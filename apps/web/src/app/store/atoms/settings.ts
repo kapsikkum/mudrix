@@ -215,7 +215,8 @@ export const DEFAULT_PREFERENCES: Preferences = {
   notificationMentionSoundPack: '',
   notificationSoundVolume: 70,
   soundOverrides: {},
-  notificationBanners: false,
+  // The desktop app raises its own banners, so they start on there; a browser has to ask first
+  notificationBanners: import.meta.env.DESKTOP === true,
   sendReadReceipts: true,
   prettifyLinks: false,
   markdown: true,
