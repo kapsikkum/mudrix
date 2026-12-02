@@ -35,6 +35,7 @@ import {
 import { useMessageLayout } from '@/app/hooks/useMessageLayout';
 import type { RoomMessageMatch } from '@/app/store/atoms';
 import { useRoomReceipts } from '@/app/hooks/useRoomReceipts';
+import { placeReceipts } from './placeReceipts';
 import type { ReceiptUser } from '@/app/hooks/useRoomReceipts';
 import { useTimeline, itemContainsEvent, buildItems } from '@/app/hooks/useTimeline';
 import type { TimelineItem } from '@/app/hooks/useTimeline';
@@ -972,49 +973,19 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
   // someone read what came before it, so it must not move their marker: that showed avatars under
   // messages the person had never opened. A reader's marker never sits on their own messages, so
   // the last step moves it back to the last message from someone else.
-  const effectiveReceiptMap = useMemo(() => {
-    const indexOfEvent = new Map<string, number>();
-    const lastSenderPos = new Map<string, number>();
-    items.forEach((it, i) => {
-      const id = it.eventId;
-      if (id) indexOfEvent.set(id, i);
-      if (it.senderId && !it.isSystemMessage) {
-        lastSenderPos.set(it.senderId, i);
-      }
-      it.galleryEvents?.forEach((e) => {
-        const gid = entryEventId(e);
-        if (gid) indexOfEvent.set(gid, i);
-      });
-    });
-
-    const readers = new Map<string, { user: ReceiptUser; pos: number }>();
-    for (const [eventId, users] of receiptMap) {
-      const idx = indexOfEvent.get(eventId);
-      if (idx === undefined) continue;
-      for (const user of users) {
-        // If a receipt landed on the timeline tail from a thread or server synthesis,
-        // do not advance past the reader's latest message in the room unless they sent one here.
-        const senderPos = lastSenderPos.get(user.userId);
-        const effectivePos =
-          senderPos !== undefined && idx === items.length - 1 && idx > senderPos ? senderPos : idx;
-        const known = readers.get(user.userId);
-        if (!known || effectivePos > known.pos)
-          readers.set(user.userId, { user, pos: effectivePos });
-      }
-    }
-
-    const out = new Map<string, ReceiptUser[]>();
-    for (const { user, pos } of readers.values()) {
-      let i = pos;
-      while (i >= 0 && items[i].senderId === user.userId) i -= 1;
-      const targetId = i >= 0 ? items[i].eventId : null;
-      if (!targetId) continue;
-      const list = out.get(targetId) ?? [];
-      list.push(user);
-      out.set(targetId, list);
-    }
-    return out;
-  }, [items, receiptMap]);
+  const effectiveReceiptMap = useMemo(
+    () =>
+      placeReceipts(
+        items.map((it) => ({
+          eventId: it.eventId,
+          senderId: it.senderId,
+          isSystemMessage: it.isSystemMessage,
+          coveredEventIds: it.galleryEvents?.map((e) => entryEventId(e)),
+        })),
+        receiptMap
+      ),
+    [items, receiptMap]
+  );
 
   // Your latest message that has actually been sent: the bubble layout marks it Sent until read.
   const lastOwnEventId = useMemo(() => {
