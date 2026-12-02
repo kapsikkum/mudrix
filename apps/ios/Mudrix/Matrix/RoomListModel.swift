@@ -85,9 +85,14 @@ final class RoomListModel: ObservableObject {
     weak var prefs: AppPreferences?
     /// The DM screen's saved order, sections and pins (`io.github.kapsikkum.mudrix.room_list`)
     @Published private(set) var options = RoomListOptions()
+    /// Unread mentions per room as the server counts them, for messages the local counts haven't loaded (see `refreshNotifications()`).
+    @Published private(set) var serverMentions: [String: Int] = [:]
+    /// Rooms with unread thread replies, as the server's notifications show them.
+    @Published private(set) var threadRoomIds: Set<String> = []
 
     static let roomsAnchor = "chats"
     static let homeSpace = "home-space"
+    private static let notificationLimit = 100
     private static let homeOrderEvent = Namespace.mudrixKey("home_order")
     /// The upstream base kept the order under its own name; it is read until the first save writes the Mudrix one
     private static let upstreamHomeOrderEvent = Namespace.upstreamKey("home_order")
@@ -101,6 +106,7 @@ final class RoomListModel: ObservableObject {
     private var roomsCache: [SidebarSelection: [RoomSummary]] = [:]
     private var subscriptions: [Subscription] = []
     private var graphTask: Task<Void, Never>?
+    private var notificationsTask: Task<Void, Never>?
     private var roomsReceived = false
     private var spacesReceived = false
 
@@ -109,6 +115,7 @@ final class RoomListModel: ObservableObject {
     }
 
     func start() {
+        notificationsTask = Task { [weak self] in await self?.refreshNotifications() }
         subscriptions = [
             client.watchRooms(pageSize: 5000) { [weak self] diffs in
                 MainActor.assumeIsolated { self?.apply(diffs) }
@@ -155,6 +162,10 @@ final class RoomListModel: ObservableObject {
         subscriptions.forEach { $0.cancel() }
         subscriptions = []
         graphTask?.cancel()
+        notificationsTask?.cancel()
+        notificationsTask = nil
+        serverMentions = [:]
+        threadRoomIds = []
     }
 
     func room(id: String) -> RoomSummary? {
@@ -197,6 +208,30 @@ final class RoomListModel: ObservableObject {
 
     func markAsRead(_ rooms: [RoomSummary]) async {
         for room in rooms { await setRead(room, read: true) }
+        await refreshNotifications()
+    }
+
+    /// Unread mentions in the room: its own count, or the server's when that is higher
+    func mentionCount(of room: RoomSummary) -> Int {
+        max(room.mentionCount, serverMentions[room.id] ?? 0)
+    }
+
+    /// Asks the server for its notifications: the unread mentions, and the rooms with unread thread replies.
+    /// The room counts only see messages loaded since the app started, so older unread ones are found this way.
+    func refreshNotifications() async {
+        let highlights = try? await client.serverNotifications(highlights: true, limit: Self.notificationLimit)
+        let all = try? await client.serverNotifications(highlights: false, limit: Self.notificationLimit)
+        guard !Task.isCancelled else { return }
+        if let highlights {
+            serverMentions = Dictionary(
+                highlights.filter { !$0.read && $0.threadRootId == nil }.map { ($0.roomId, 1) },
+                uniquingKeysWith: +
+            )
+        }
+        if let all {
+            threadRoomIds = Set(all.filter { !$0.read && $0.threadRootId != nil }.map(\.roomId))
+        }
+        mentionRooms = joinedRooms.filter { mentionCount(of: $0) > 0 }
     }
 
     var allJoinedRooms: [RoomSummary] { joinedRooms }
@@ -215,8 +250,9 @@ final class RoomListModel: ObservableObject {
 
     func unreadState(of selection: SidebarSelection) -> UnreadState {
         rooms(for: selection).reduce(into: UnreadState()) { state, room in
-            if room.mentionCount > 0 { state.mention = true }
-            if room.unreadCount > 0 || room.mentionCount > 0 { state.unread = true }
+            let mentions = mentionCount(of: room)
+            if mentions > 0 { state.mention = true }
+            if room.unreadCount > 0 || mentions > 0 { state.unread = true }
         }
     }
 
@@ -475,7 +511,7 @@ final class RoomListModel: ObservableObject {
             joinedRooms.first { $0.id == id }?.notificationMode != mode
         }
         invites = rooms.filter(\.isInvite)
-        mentionRooms = joinedRooms.filter { $0.mentionCount > 0 }
+        mentionRooms = joinedRooms.filter { mentionCount(of: $0) > 0 }
         roomsReceived = true
         refreshGraph()
     }

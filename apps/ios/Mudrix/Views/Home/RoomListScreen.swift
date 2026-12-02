@@ -316,19 +316,22 @@ struct RoomListScreen: View {
     }
 
     private func roomRow(_ room: RoomSummary, modern: Bool = false) -> some View {
-        Group {
+        let mentions = roomList.mentionCount(of: room)
+        return Group {
             if let onOpenRoom {
                 Button { onOpenRoom(room.id) } label: {
                     RoomRow(room: room, showsHashIcon: modern ? !room.isDirect : !prefs.showRoomAvatars && !room.isDirect,
                             isVoice: modern ? isVoice(room) : nil,
-                            muted: roomList.notificationMode(of: room) == .mute)
+                            muted: roomList.notificationMode(of: room) == .mute,
+                            mentionCount: mentions)
                 }
                 .buttonStyle(.plain)
             } else {
                 NavigationLink(value: Route.room(room.id)) {
                     RoomRow(room: room, showsHashIcon: modern ? !room.isDirect : !prefs.showRoomAvatars && !room.isDirect,
                             isVoice: modern ? isVoice(room) : nil,
-                            muted: roomList.notificationMode(of: room) == .mute)
+                            muted: roomList.notificationMode(of: room) == .mute,
+                            mentionCount: mentions)
                 }
             }
         }
@@ -336,7 +339,7 @@ struct RoomListScreen: View {
         .listRowBackground(theme.bgPrimary)
         .listRowSeparator(.hidden)
         .swipeActions(edge: .leading) {
-            let unread = room.unreadCount > 0 || room.mentionCount > 0
+            let unread = room.unreadCount > 0 || mentions > 0
             Button {
                 Task { await roomList.setRead(room, read: unread) }
             } label: {
@@ -357,7 +360,7 @@ struct RoomListScreen: View {
             .tint(theme.danger)
         }
         .contextMenu {
-            let readActions = RoomMenu.actions(readCount: room.unreadCount, mentionCount: room.mentionCount)
+            let readActions = RoomMenu.actions(readCount: room.unreadCount, mentionCount: mentions)
             if readActions.markRead {
                 Button { Task { await roomList.setRead(room, read: true) } } label: {
                     Label(menu: String(localized: "common.markRead"), icon: "ph-envelope-open-regular")
@@ -536,9 +539,9 @@ struct RoomListScreen: View {
                 .frame(minWidth: WZ.Space.space6)
                 .background(theme.fill, in: Capsule())
         } else {
-            let unread = group.rooms.reduce(0) { $0 + max($1.unreadCount, $1.mentionCount) }
+            let unread = group.rooms.reduce(0) { $0 + max($1.unreadCount, roomList.mentionCount(of: $1)) }
             if unread > 0 {
-                UnreadBadge(count: unread, isMention: group.rooms.contains { $0.mentionCount > 0 })
+                UnreadBadge(count: unread, isMention: group.rooms.contains { roomList.mentionCount(of: $0) > 0 })
             }
         }
     }
@@ -764,6 +767,7 @@ struct RoomRow: View {
     /// Overrides `room.isVoice` (Modern spaces also treat rooms flagged as voice channels in their state as voice)
     var isVoice: Bool?
     var muted = false
+    var mentionCount: Int?
     @EnvironmentObject private var session: MatrixSession
     @EnvironmentObject private var prefs: AppPreferences
     @Environment(\.theme) private var theme
@@ -778,7 +782,8 @@ struct RoomRow: View {
         Icon(voice ? "speaker-high" : "hash-straight", voice ? .regular : .bold, size: size)
             .foregroundStyle(inCall ? theme.success : theme.textMuted)
     }
-    private var hasUnread: Bool { room.unreadCount > 0 || room.mentionCount > 0 }
+    private var mentions: Int { mentionCount ?? room.mentionCount }
+    private var hasUnread: Bool { room.unreadCount > 0 || mentions > 0 }
 
     /// The latest message, left out in the compact density as on Android
     private var preview: String? {
@@ -901,8 +906,8 @@ struct RoomRow: View {
                     .foregroundStyle(theme.textMuted)
                     .accessibilityLabel(String(localized: "room.notifications.mute"))
             }
-            if room.mentionCount > 0 {
-                UnreadBadge(count: max(room.unreadCount, room.mentionCount), isMention: true)
+            if mentions > 0 {
+                UnreadBadge(count: max(room.unreadCount, mentions), isMention: true)
             } else if room.unreadCount > 0 {
                 UnreadBadge(count: room.unreadCount, isMention: false)
             }

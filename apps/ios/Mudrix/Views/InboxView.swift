@@ -88,6 +88,7 @@ struct InboxView: View {
             .tint(theme.control)
         }
         .presentationDetents([.medium, .large])
+        .task { await roomList.refreshNotifications() }
         .alert(L10n.format("invite.declineAndBlockTitle", blockName),
                isPresented: Binding(get: { blocking != nil }, set: { if !$0 { blocking = nil } }),
                presenting: blocking) { invite in
@@ -218,19 +219,20 @@ struct InboxView: View {
     }
 
     private func mentionRow(_ room: RoomSummary) -> some View {
-        HStack(spacing: WZ.Space.space5) {
+        let count = roomList.mentionCount(of: room)
+        return HStack(spacing: WZ.Space.space5) {
             avatar(room)
             VStack(alignment: .leading, spacing: WZ.Space.space0) {
                 Text(room.displayName)
                     .font(.wizard(WZ.FontSize.md, .semibold))
                     .foregroundStyle(theme.textPrimary)
-                Text(room.mentionCount == 1 ? String(localized: "inbox.youWereMentioned") : L10n.format("inbox.youWereMentionedTimes", room.mentionCount))
+                Text(count == 1 ? String(localized: "inbox.youWereMentioned") : L10n.format("inbox.youWereMentionedTimes", count))
                     .font(.wizard(WZ.FontSize.sm))
                     .foregroundStyle(theme.textMuted)
             }
             .lineLimit(1)
             Spacer(minLength: WZ.Space.space4)
-            UnreadBadge(count: room.mentionCount, isMention: true)
+            UnreadBadge(count: count, isMention: true)
         }
         .contentShape(Rectangle())
         .onTapGesture {

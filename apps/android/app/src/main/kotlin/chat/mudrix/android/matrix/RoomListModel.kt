@@ -85,7 +85,7 @@ class RoomListModel(val client: MudrixClient, private val scope: CoroutineScope)
     private var graphJob: Job? = null
 
     /** Unread mentions per room as the server counts them, for messages the local counts haven't loaded (see [refreshNotifications]) */
-    private var serverMentions = mapOf<String, Int>()
+    private var serverMentions by mutableStateOf(mapOf<String, Int>())
     /** Rooms with unread thread replies, as the server's notifications show them */
     var threadRoomIds by mutableStateOf(setOf<String>())
         private set
@@ -201,8 +201,9 @@ class RoomListModel(val client: MudrixClient, private val scope: CoroutineScope)
     fun unreadState(selection: SidebarSelection): UnreadState {
         var state = UnreadState()
         for (room in rooms(selection)) {
-            if (room.mentionCount > 0) state = state.copy(mention = true)
-            if (room.unreadCount > 0 || room.mentionCount > 0) state = state.copy(unread = true)
+            val mentions = mentionCountOf(room)
+            if (mentions > 0) state = state.copy(mention = true)
+            if (room.unreadCount > 0 || mentions > 0) state = state.copy(unread = true)
         }
         return state
     }

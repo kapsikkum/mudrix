@@ -432,6 +432,7 @@ fun RoomListScreen(
                                 group,
                                 anchors,
                                 closed = isClosed(group) && !reordering,
+                                mentionCountOf = roomList::mentionCountOf,
                                 onToggle = { if (!reordering) toggle(group) },
                                 onRename = { renaming = it },
                                 onMove = { offset -> sectionTask { roomList.moveGroup(group.id, offset, groups) } },
@@ -447,6 +448,7 @@ fun RoomListScreen(
                                 voiceChannel = voice,
                                 voiceFlagged = SpaceModern.isVoiceChannelFlagged(stores.states[room.id]),
                                 modern = true,
+                                mentionCount = roomList.mentionCountOf(room),
                                 onOpen = { navigator.push(Route.Room(room.id)) },
                                 onToggleRead = { read -> scope.launch { roomList.setRead(room, read) } },
                                 onMarkUnread = { markUnread(room) },
@@ -475,6 +477,7 @@ fun RoomListScreen(
                                 SwipeableRoomRow(
                                     room,
                                     showsHashIcon = !prefs.showRoomAvatars && !room.isDirect,
+                                    mentionCount = roomList.mentionCountOf(room),
                                     onOpen = { navigator.push(Route.Room(room.id)) },
                                     onToggleRead = { read -> scope.launch { roomList.setRead(room, read) } },
                                     onMarkUnread = { markUnread(room) },
@@ -502,6 +505,7 @@ fun RoomListScreen(
                         SwipeableRoomRow(
                             room,
                             showsHashIcon = !prefs.showRoomAvatars && !room.isDirect,
+                            mentionCount = roomList.mentionCountOf(room),
                             onOpen = { navigator.push(Route.Room(room.id)) },
                             onToggleRead = { read -> scope.launch { roomList.setRead(room, read) } },
                             onMarkUnread = { markUnread(room) },
@@ -699,6 +703,7 @@ private fun SwipeableRoomRow(
     voiceChannel: Boolean = false,
     voiceFlagged: Boolean = false,
     modern: Boolean = false,
+    mentionCount: Int = room.mentionCount,
     onOpen: () -> Unit,
     onToggleRead: (Boolean) -> Unit,
     onMarkUnread: () -> Unit,
@@ -717,12 +722,12 @@ private fun SwipeableRoomRow(
     pinned: Boolean = false,
     onTogglePin: (() -> Unit)? = null,
 ) {
-    val unread = room.unreadCount > 0 || room.mentionCount > 0
+    val unread = room.unreadCount > 0 || mentionCount > 0
     val session = chat.mudrix.android.LocalSession.current
     var menuOpen by remember { mutableStateOf(false) }
     var notificationsOpen by remember { mutableStateOf(false) }
     var canFlagVoice by remember(room.id) { mutableStateOf(false) }
-    val actions = RoomMenu.actions(room.unreadCount, room.mentionCount)
+    val actions = RoomMenu.actions(room.unreadCount, mentionCount)
     val cosmetics = room.dmUserId?.let { chat.mudrix.android.ui.cosmetics.rememberCosmetics(it) }
     LaunchedEffect(menuOpen, modern, room.isVoice) {
         if (menuOpen && modern && !room.isVoice) canFlagVoice = session.canSendState(MudrixTypes.VOICE_CHANNEL, room.id)
@@ -793,6 +798,7 @@ private fun SwipeableRoomRow(
                     voiceChannel = voiceChannel || room.isVoice,
                     muted = notificationMode == NotificationMode.mute,
                     cosmetics = cosmetics,
+                    mentionCount = mentionCount,
                 )
                 if (reorder != null) {
                     BarButton("caret-left", tr("room.sections.moveUp"), { reorder(-1) }, modifier = Modifier.rotate(90f), weight = PhWeight.bold, tint = theme.textPrimary)
@@ -891,6 +897,7 @@ fun RoomRow(
     voiceChannel: Boolean = room.isVoice,
     muted: Boolean = false,
     cosmetics: chat.mudrix.android.ui.cosmetics.CosmeticCatalog.Cosmetics? = null,
+    mentionCount: Int = room.mentionCount,
 ) {
     val prefs = LocalPrefs.current
     // A DM row is one card: nameplate or not, every row shares the box, so the list never changes height
@@ -898,7 +905,7 @@ fun RoomRow(
     val dmRow = room.dmUserId != null
     val avatarSize = prefs.roomAvatarSize
     val inCall = voiceChannel && room.callParticipants.isNotEmpty()
-    val hasUnread = room.unreadCount > 0 || room.mentionCount > 0
+    val hasUnread = room.unreadCount > 0 || mentionCount > 0
     val preview = if (prefs.uiDensity == Density.compact) null else room.lastMessage?.let {
         RoomPreview.line(it, room.isDirect, previewLabels())
     }
@@ -1000,10 +1007,10 @@ fun RoomRow(
         Spacer(Modifier.width(6.dp))
         if (muted) {
             PhIcon("bell-slash", size = WZ.SizeIcon.sm, tint = theme.textMuted, contentDescription = tr("room.notifications.mute"))
-            if (room.mentionCount > 0 || room.unreadCount > 0) Spacer(Modifier.width(WZ.Space.space3))
+            if (mentionCount > 0 || room.unreadCount > 0) Spacer(Modifier.width(WZ.Space.space3))
         }
         when {
-            room.mentionCount > 0 -> UnreadBadge(maxOf(room.unreadCount, room.mentionCount), isMention = true)
+            mentionCount > 0 -> UnreadBadge(maxOf(room.unreadCount, mentionCount), isMention = true)
             room.unreadCount > 0 -> UnreadBadge(room.unreadCount, isMention = false)
         }
     }
@@ -1039,6 +1046,7 @@ private fun GroupHeader(
     group: RoomGroup,
     anchors: List<String>,
     closed: Boolean,
+    mentionCountOf: (RoomSummary) -> Int = { it.mentionCount },
     onToggle: () -> Unit,
     onRename: (RoomSection) -> Unit,
     onMove: (Int) -> Unit,
@@ -1080,8 +1088,8 @@ private fun GroupHeader(
             PhIcon("caret-right", PhWeight.bold, WZ.SizeIcon.xs, tint = theme.textMuted, modifier = Modifier.rotate(rotation))
             Text(title, style = wizardFont(WZ.FontSize.md, FontWeight.SemiBold), color = theme.textSecondary, maxLines = 1)
             if (closed) {
-                val unread = group.rooms.sumOf { maxOf(it.unreadCount, it.mentionCount) }
-                if (unread > 0) UnreadBadge(unread, group.rooms.any { it.mentionCount > 0 })
+                val unread = group.rooms.sumOf { maxOf(it.unreadCount, mentionCountOf(it)) }
+                if (unread > 0) UnreadBadge(unread, group.rooms.any { mentionCountOf(it) > 0 })
             }
         }
         if (index >= 0 && (anchors.size > 1 || section != null)) {
