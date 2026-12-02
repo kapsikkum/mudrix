@@ -134,3 +134,14 @@ globalStyle(
   'input, textarea, [contenteditable="true"], [contenteditable="plaintext-only"], pre, code, [data-selectable], [data-selectable] *',
   { userSelect: 'text', WebkitUserSelect: 'text' }
 );
+
+// A frameless desktop window (the app draws its own buttons) gets a thin outline, so it stays
+// readable against another window of the same colour. A maximised or fullscreen window has no edge.
+globalStyle('html.desktop-frameless:not(.desktop-maximized):not(.desktop-fullscreen)::after', {
+  content: '""',
+  position: 'fixed',
+  inset: 0,
+  border: `1px solid ${vars.color.border}`,
+  pointerEvents: 'none',
+  zIndex: 2147483647,
+});

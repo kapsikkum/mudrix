@@ -4,6 +4,7 @@
  * follows the setting when it changes.
  */
 import { useSyncExternalStore } from 'react';
+import { getCurrentWindow } from '@tauri-apps/api/window';
 import { desktopApi, onDesktopEvent } from './desktopApi';
 import {
   desktopPlatform,
@@ -23,6 +24,8 @@ function applyClasses(): void {
   const root = document.documentElement;
   root.classList.toggle('desktop-controls-right', current === 'windows' || current === 'kde');
   root.classList.toggle('desktop-controls-left', current === 'mac');
+  // Without the system's frame the window needs an edge of its own
+  root.classList.toggle('desktop-frameless', current !== null);
 }
 
 function set(setting: WindowControlsSetting | undefined): void {
@@ -36,6 +39,15 @@ function set(setting: WindowControlsSetting | undefined): void {
 /** Reads the setting and follows its changes; call once on desktop. */
 export function startWindowControls(): void {
   applyClasses();
+  const appWindow = getCurrentWindow();
+  const syncMaximized = () =>
+    appWindow
+      .isMaximized()
+      .then((maximized) =>
+        document.documentElement.classList.toggle('desktop-maximized', maximized)
+      );
+  void syncMaximized();
+  void appWindow.onResized(syncMaximized);
   desktopApi.getSettings?.().then(
     (settings) => set(settings.windowControls),
     () => {}
