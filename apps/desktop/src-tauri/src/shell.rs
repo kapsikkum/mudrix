@@ -55,7 +55,17 @@ pub fn hide_main_window<R: Runtime>(app: &AppHandle<R>) {
 /// macOS keeps its native traffic lights under the overlay title bar whatever the setting says.
 #[cfg(not(target_os = "macos"))]
 pub fn apply_window_frame<R: Runtime>(window: &WebviewWindow<R>, controls: WindowControls) {
+    if window.is_decorated().ok() == Some(controls.native_frame()) {
+        return;
+    }
     let _ = window.set_decorations(controls.native_frame());
+    // Wayland compositors settle the frame when the window is mapped: map it again
+    #[cfg(target_os = "linux")]
+    if window.is_visible().unwrap_or(false) && !window.is_maximized().unwrap_or(false) {
+        let _ = window.hide();
+        let _ = window.show();
+        let _ = window.set_focus();
+    }
 }
 
 pub fn toggle_main_window<R: Runtime>(app: &AppHandle<R>) {

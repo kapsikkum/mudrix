@@ -276,6 +276,11 @@ pub fn run() {
             std::fs::create_dir_all(&data)?;
             std::env::set_current_dir(&data)?;
 
+            // Read first: the window's frame is chosen when it is built, because a Wayland
+            // compositor settles server-side decorations when the window is first mapped
+            let loaded = settings::load(app.handle());
+            let start_hidden =
+                loaded.start_minimized && std::env::args().any(|a| a == AUTOSTART_FLAG);
             if let Some(config) = app
                 .config()
                 .app
@@ -289,25 +294,20 @@ pub fn run() {
                 let window = window.on_new_window(move |url, features| {
                     popout::on_new_window(&popout_handle, url, features)
                 });
+                // The app draws its own title bar and, unless the setting asks for the system's
+                // frame, the window buttons too. macOS keeps its native traffic lights.
+                #[cfg(not(target_os = "macos"))]
+                let window = window.decorations(loaded.window_controls.native_frame());
                 #[cfg(all(debug_assertions, windows))]
                 let window = window
                     .data_directory(app.path().app_local_data_dir()?.join(webview_data_folder()));
                 window.build()?;
             }
-            let loaded = settings::load(app.handle());
-            let start_hidden =
-                loaded.start_minimized && std::env::args().any(|a| a == AUTOSTART_FLAG);
             app.manage(settings::SettingsState(Mutex::new(loaded)));
             #[cfg(windows)]
             toast::init(app.handle());
             tray::build(app.handle())?;
             activity::init(app.handle());
-            // The app draws its own title bar and, unless the setting asks for the system's frame,
-            // the window buttons too. macOS keeps its native traffic lights.
-            #[cfg(not(target_os = "macos"))]
-            if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
-                shell::apply_window_frame(&window, settings::get(app.handle()).window_controls);
-            }
             // The window starts hidden (no flash): place it, then show it unless this is a start
             // at login that should stay in the tray
             if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
