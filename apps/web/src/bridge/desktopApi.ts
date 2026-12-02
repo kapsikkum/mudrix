@@ -35,7 +35,7 @@ export const desktopApi: DesktopAPI = {
     }),
   // A clicked notification leaves its room with the app until the UI takes it
   onOpenRoom(listener) {
-    onDesktopEvent('open-room', () => {
+    return onDesktopEvent('open-room', () => {
       void takePendingRoom().then((url) => url && listener(url));
     });
   },

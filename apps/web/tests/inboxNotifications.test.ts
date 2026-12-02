@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { ServerNotification } from '@mudrix/core';
+import type { RoomSummary, ServerNotification } from '@mudrix/core';
 import {
   mergeMentionCounts,
   roomsWithUnreadThreads,
   threadCandidates,
   unreadCountsByRoom,
 } from '../src/app/features/inbox/inboxNotifications.ts';
+import { getRoomUnreadState } from '../src/util/mentions.ts';
 
 const note = (
   roomId: string,
@@ -91,4 +92,17 @@ test('a busy room with unread threads is listed once', () => {
     picked.map((room) => room.id),
     ['!1', '!2']
   );
+});
+
+test('room unread state uses the higher of unread notifications and mentions', () => {
+  const summary = (
+    unreadNotifications: number,
+    unreadMentions: number,
+    markedUnread = false
+  ): RoomSummary => ({ unreadNotifications, unreadMentions, markedUnread }) as RoomSummary;
+
+  assert.deepEqual(getRoomUnreadState(summary(0, 3)), { count: 3, hasMention: true });
+  assert.deepEqual(getRoomUnreadState(summary(5, 2)), { count: 5, hasMention: true });
+  assert.deepEqual(getRoomUnreadState(summary(0, 0, true)), { count: 1, hasMention: false });
+  assert.deepEqual(getRoomUnreadState(summary(0, 0, false)), { count: 0, hasMention: false });
 });

@@ -38,12 +38,12 @@ interface DesktopAPI {
     title: string;
     body: string;
     icon?: string;
-    /** The sender's avatar as PNG bytes; the Windows toast shows it in place of the app icon */
+    /** The sender's avatar as PNG bytes; Windows and Linux show it in place of the app icon */
     avatar?: Uint8Array;
     silent?: boolean;
     roomUrl?: string;
   }) => Promise<boolean>;
-  onOpenRoom?: (cb: (url: string) => void) => void;
+  onOpenRoom?: (cb: (url: string) => void) => () => void;
   /** Flashes the taskbar entry or bounces the dock icon until the window is focused or `false` */
   requestAttention?: (on: boolean) => void;
   getPendingRoom?: () => Promise<string | null>;

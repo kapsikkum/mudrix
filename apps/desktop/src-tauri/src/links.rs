@@ -99,12 +99,64 @@ pub fn setup<R: Runtime>(app: &AppHandle<R>) {
             .notification()
             .and_then(|n| n.extra().get("roomUrl"))
             .and_then(|url| url.as_str())
-            .filter(|url| url.starts_with('/'));
+            .filter(|url| is_app_route(url));
         match room {
             Some(room) => open_room(&handle, room.to_owned()),
             None => crate::focus_main(&handle),
         }
     });
+}
+
+/// Avatar files kept for Linux notifications; older ones are deleted past this.
+#[cfg(target_os = "linux")]
+const AVATAR_CACHE_MAX: usize = 64;
+
+/// The sender's avatar (PNG bytes from the web app) as a local file for freedesktop notifications,
+/// named by content so repeat senders reuse the cached file.
+#[cfg(target_os = "linux")]
+fn write_avatar_to_dir(dir: &std::path::Path, png: &[u8]) -> Option<String> {
+    use std::hash::{Hash, Hasher};
+    if !png.starts_with(&[0x89, b'P', b'N', b'G']) {
+        return None;
+    }
+    std::fs::create_dir_all(dir).ok()?;
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    png.hash(&mut hasher);
+    let path = dir.join(format!("{:016x}.png", hasher.finish()));
+    if !path.exists() {
+        std::fs::write(&path, png).ok()?;
+        prune_avatars(dir, AVATAR_CACHE_MAX);
+    }
+    Some(path.to_string_lossy().into_owned())
+}
+
+#[cfg(target_os = "linux")]
+fn prune_avatars(dir: &std::path::Path, max: usize) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    let mut files: Vec<_> = entries
+        .flatten()
+        .filter_map(|e| Some((e.metadata().ok()?.modified().ok()?, e.path())))
+        .collect();
+    if files.len() <= max {
+        return;
+    }
+    files.sort();
+    for (_, path) in &files[..files.len() - max] {
+        let _ = std::fs::remove_file(path);
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn avatar_file<R: Runtime>(app: &AppHandle<R>, png: &[u8]) -> Option<String> {
+    let dir = app
+        .path()
+        .app_cache_dir()
+        .ok()?
+        .join("notification")
+        .join("avatars");
+    write_avatar_to_dir(&dir, png)
 }
 
 /// The themed notification icon, a file of the web app, as a file the notification server can read
@@ -120,8 +172,8 @@ fn icon_file<R: Runtime>(app: &AppHandle<R>, icon: &str) -> Option<String> {
         .ok()?
         .join("notification")
         .join(name);
-    if !path.exists() {
-        let asset = app.asset_resolver().get(icon.to_owned())?;
+    let asset = app.asset_resolver().get(icon.to_owned())?;
+    if std::fs::read(&path).ok().as_deref() != Some(asset.bytes()) {
         std::fs::create_dir_all(path.parent()?).ok()?;
         std::fs::write(&path, asset.bytes()).ok()?;
     }
@@ -135,7 +187,7 @@ pub fn show_notification(
     title: String,
     body: String,
     icon: Option<String>,
-    // The sender's avatar as PNG bytes; Windows shows it in place of the app icon.
+    // The sender's avatar as PNG bytes; Windows and Linux show it in place of the app icon.
     avatar: Option<Vec<u8>>,
     room_url: Option<String>,
 ) -> bool {
@@ -144,23 +196,16 @@ pub fn show_notification(
         return true;
     }
     let body: String = body.chars().take(240).collect();
+    let room_url = room_url.filter(|url| is_app_route(url));
     // Windows: the plugin would label an unpackaged build "Windows PowerShell" (see `toast`)
     #[cfg(windows)]
     {
         let _ = icon;
-        crate::toast::show(
-            &app,
-            &title,
-            &body,
-            avatar.as_deref(),
-            room_url.filter(|url| url.starts_with('/')),
-        )
-        .is_ok()
+        crate::toast::show(&app, &title, &body, avatar.as_deref(), room_url).is_ok()
     }
     #[cfg(not(windows))]
     {
-        let _ = avatar;
-        show_with_plugin(&app, title, body, icon, room_url)
+        show_with_plugin(&app, title, body, icon, avatar.as_deref(), room_url)
     }
 }
 
@@ -170,16 +215,22 @@ fn show_with_plugin<R: Runtime>(
     title: String,
     body: String,
     icon: Option<String>,
+    avatar: Option<&[u8]>,
     room_url: Option<String>,
 ) -> bool {
     let mut notification = app.notification().builder().title(title).body(body);
-    // macOS and Windows always show the app icon
+    // macOS always shows the app icon; Linux can display the sender's avatar or the themed icon
     #[cfg(target_os = "linux")]
-    if let Some(icon) = icon.and_then(|icon| icon_file(app, &icon)) {
+    if let Some(icon) = avatar
+        .and_then(|png| avatar_file(app, png))
+        .or_else(|| icon.and_then(|icon| icon_file(app, &icon)))
+    {
         notification = notification.icon(icon);
     }
     #[cfg(not(target_os = "linux"))]
-    let _ = icon;
+    {
+        let _ = (icon, avatar);
+    }
     if let Some(room_url) = room_url {
         notification = notification.extra("roomUrl", room_url);
     }
@@ -261,5 +312,28 @@ mod route_tests {
         ] {
             assert_eq!(open(url), None, "{url} must be dropped");
         }
+    }
+
+    #[test]
+    fn notification_room_routes_reject_non_app_paths() {
+        assert!(is_app_route("/r/!room:server"));
+        assert!(is_app_route("/dm/!room:server"));
+        assert!(!is_app_route("/welcome/https://evil.example"));
+        assert!(!is_app_route("//evil.example/r/x"));
+        assert!(!is_app_route("/r/x/../../evil"));
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn linux_avatar_cache_validates_png_and_reuses_file() {
+        let dir = std::env::temp_dir().join(format!("mudrix-avatar-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(write_avatar_to_dir(&dir, b"not a png"), None);
+        let png = [0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3];
+        let first = write_avatar_to_dir(&dir, &png).expect("valid png written");
+        let second = write_avatar_to_dir(&dir, &png).expect("repeat png reused");
+        assert_eq!(first, second);
+        assert_eq!(std::fs::read(&first).unwrap(), png);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

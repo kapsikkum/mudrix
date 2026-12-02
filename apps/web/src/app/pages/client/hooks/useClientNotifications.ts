@@ -128,13 +128,14 @@ export function useClientNotifications() {
 
   useEffect(() => {
     const onOpenRoom = (url: string) => navigateRef.current(url);
-    window.desktopAPI?.onOpenRoom?.(onOpenRoom);
+    const stop = window.desktopAPI?.onOpenRoom?.(onOpenRoom);
     window.desktopAPI
       ?.getPendingRoom?.()
       .then((url) => {
         if (url) navigateRef.current(url);
       })
       .catch(() => {});
+    return stop;
   }, []);
 
   useEffect(() => {

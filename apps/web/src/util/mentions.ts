@@ -5,9 +5,10 @@ export interface RoomUnreadState {
   hasMention: boolean;
 }
 
-/** Unread count as the core counts it (notifying messages after the read marker), or 1 when marked unread */
+/** Unread count as the core counts it (notifying messages or mentions after the read marker), or 1 when marked unread */
 export function getRoomUnreadState(room: RoomSummary): RoomUnreadState {
-  const count = room.unreadNotifications || (room.markedUnread ? 1 : 0);
+  const count =
+    Math.max(room.unreadNotifications, room.unreadMentions) || (room.markedUnread ? 1 : 0);
   return { count, hasMention: room.unreadMentions > 0 };
 }
 
