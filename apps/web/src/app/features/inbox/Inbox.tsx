@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { useAtom, useAtomValue, useSetAtom } from 'jotai';
@@ -24,16 +24,20 @@ import { useToast } from '@/app/hooks/useToast';
 import { useConfirm } from '@/app/hooks/useConfirm';
 import { getErrorMessage } from '@/util/error';
 import { formatRelativeTime } from '@/util/format';
+import { getRoomUnreadCount } from '@/util/mentions';
 import { markRoomsAsRead } from '@/app/pages/client/spaceContextMenu';
 import { savedMessagesAtom, toggleSavedMessage } from '@/util/savedMessages';
+import { useAllRooms } from '@/app/data';
 import { useInvites, type Invite } from './useInvites';
 import { useMentions, useHasUnreadMentions } from './useMentions';
+import { useInboxCounts } from './useInboxCounts';
+import { countLabel, unreadRooms } from './inboxCounts';
 import { SavedRow, ThreadRow, type RowKind } from './InboxRows';
 import { useThreadsInbox, type InboxThread } from './useThreadsInbox';
 import * as css from './Inbox.css';
 import { vars } from '@/theme/vars.css';
 
-type Tab = 'invites' | 'mentions' | 'threads' | 'saved';
+type Tab = 'invites' | 'unreads' | 'mentions' | 'threads' | 'saved';
 
 const ROUTE_PREFIX: Record<Invite['kind'], string> = {
   room: '/r/',
@@ -49,7 +53,7 @@ function InboxContent({ mobile = false }: { mobile?: boolean }) {
   const client = getMatrixClientOrNull();
   const setOpen = useSetAtom(inboxOpenAtom);
   const setDrawerOpen = useSetAtom(mobileDrawerOpenAtom);
-  const [tab, setTab] = useState<Tab>('invites');
+  const [pickedTab, setTab] = useState<Tab | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const sendReadReceipts = useAtomValue(sendReadReceiptsAtom);
 
@@ -59,16 +63,30 @@ function InboxContent({ mobile = false }: { mobile?: boolean }) {
   const saved = useAtomValue(savedMessagesAtom);
   const setPendingJump = useSetAtom(pendingEventJumpAtom);
   const setThreadsPanelView = useSetAtom(threadsPanelViewAtom);
+  const allRooms = useAllRooms();
+  const unreadList = useMemo(() => unreadRooms(allRooms), [allRooms]);
+  // Opens on the first tab with something in it until a tab is picked
+  const tab: Tab =
+    pickedTab ??
+    (invites.length > 0
+      ? 'invites'
+      : unreadList.length > 0
+        ? 'unreads'
+        : mentions.length > 0
+          ? 'mentions'
+          : 'invites');
   const { threads: inboxThreads } = useThreadsInbox(tab === 'threads');
 
   const activeCount =
     tab === 'invites'
       ? invites.length
-      : tab === 'mentions'
-        ? mentions.length
-        : tab === 'threads'
-          ? inboxThreads.length
-          : saved.length;
+      : tab === 'unreads'
+        ? unreadList.length
+        : tab === 'mentions'
+          ? mentions.length
+          : tab === 'threads'
+            ? inboxThreads.length
+            : saved.length;
 
   const openRoom = (kind: Invite['kind'], roomId: string) => {
     setOpen(false);
@@ -83,7 +101,8 @@ function InboxContent({ mobile = false }: { mobile?: boolean }) {
 
   const handleMarkAllRead = () => {
     if (!client) return;
-    void markRoomsAsRead(client, sendReadReceipts, mentionRoomIds).then(refreshMentions);
+    const roomIds = tab === 'unreads' ? unreadList.map((room) => room.id) : mentionRoomIds;
+    void markRoomsAsRead(client, sendReadReceipts, roomIds).then(refreshMentions);
   };
 
   const closeForRoom = () => {
@@ -160,7 +179,8 @@ function InboxContent({ mobile = false }: { mobile?: boolean }) {
     }
   };
 
-  const markAllButton = tab === 'mentions' && hasUnreadMentions && (
+  const markAllButton = ((tab === 'mentions' && hasUnreadMentions) ||
+    (tab === 'unreads' && unreadList.length > 0)) && (
     <Tooltip content={t('common.markAllRead')}>
       <button
         type="button"
@@ -197,6 +217,20 @@ function InboxContent({ mobile = false }: { mobile?: boolean }) {
           {invites.length > 0 && (
             <span className={tab === 'invites' ? css.tabCountAccent : css.tabCount}>
               {invites.length > 99 ? '99+' : invites.length}
+            </span>
+          )}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'unreads'}
+          className={tab === 'unreads' ? css.tabActive : css.tab}
+          onClick={() => setTab('unreads')}
+        >
+          {t('inbox.tabUnreads')}
+          {unreadList.length > 0 && (
+            <span className={tab === 'unreads' ? css.tabCountAccent : css.tabCount}>
+              {countLabel(unreadList.length)}
             </span>
           )}
         </button>
@@ -245,11 +279,13 @@ function InboxContent({ mobile = false }: { mobile?: boolean }) {
           <div className={css.empty}>
             {tab === 'invites'
               ? t('inbox.emptyInvites')
-              : tab === 'mentions'
-                ? t('inbox.emptyMentions')
-                : tab === 'threads'
-                  ? t('inbox.emptyThreads')
-                  : t('inbox.emptySaved')}
+              : tab === 'unreads'
+                ? t('inbox.emptyUnreads')
+                : tab === 'mentions'
+                  ? t('inbox.emptyMentions')
+                  : tab === 'threads'
+                    ? t('inbox.emptyThreads')
+                    : t('inbox.emptySaved')}
           </div>
         ) : tab === 'invites' ? (
           invites.map((invite) => {
@@ -316,6 +352,64 @@ function InboxContent({ mobile = false }: { mobile?: boolean }) {
                     </Tooltip>
                   )}
                 </div>
+              </div>
+            );
+          })
+        ) : tab === 'unreads' ? (
+          unreadList.map((room) => {
+            const kind: Invite['kind'] = room.isDirect ? 'dm' : 'room';
+            const name = room.isDirect
+              ? (room.dmUserName ?? room.name ?? room.id)
+              : (room.name ?? room.id);
+            const count = getRoomUnreadCount(room);
+            return (
+              <div
+                key={room.id}
+                className={css.item}
+                role="button"
+                tabIndex={0}
+                onClick={() => openRoom(kind, room.id)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    openRoom(kind, room.id);
+                  }
+                }}
+              >
+                <Avatar
+                  name={name}
+                  mxcUrl={room.isDirect ? room.dmUserAvatar : room.avatarUrl}
+                  client={client ?? undefined}
+                  size="sm"
+                />
+                <div className={css.info}>
+                  <span className={css.name}>{name}</span>
+                  <span className={css.sub}>
+                    {room.unreadMentions > 0
+                      ? t('inbox.mentionedTimes', { count: room.unreadMentions })
+                      : t('inbox.newMessages', { count })}
+                  </span>
+                </div>
+                <span className={css.entryMeta}>
+                  {room.lastActivity != null && (
+                    <span className={css.time}>
+                      {formatRelativeTime(room.lastActivity, t, i18n.language)}
+                    </span>
+                  )}
+                  <Tooltip placement="left" content={t('common.markRead')}>
+                    <button
+                      type="button"
+                      className={css.markReadButton}
+                      aria-label={t('common.markRead')}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleMarkRead(room.id);
+                      }}
+                    >
+                      <ChecksIcon size={14} />
+                    </button>
+                  </Tooltip>
+                </span>
               </div>
             );
           })
@@ -394,9 +488,8 @@ function InboxContent({ mobile = false }: { mobile?: boolean }) {
 }
 
 export function useInboxBadge() {
-  const invites = useInvites();
-  const hasUnreadMentions = useHasUnreadMentions();
-  return { show: invites.length > 0 || hasUnreadMentions, mention: hasUnreadMentions };
+  const { total, mention } = useInboxCounts();
+  return { show: total > 0, mention, count: total };
 }
 
 export function Inbox() {
@@ -419,7 +512,11 @@ export function Inbox() {
             onClick={() => setOpen((v) => !v)}
           >
             <TrayIcon size={18} weight={open ? 'fill' : 'regular'} />
-            {badge.show && <span className={badge.mention ? css.notifDotMention : css.notifDot} />}
+            {badge.show && (
+              <span className={badge.mention ? css.countBadgeMention : css.countBadge}>
+                {countLabel(badge.count)}
+              </span>
+            )}
           </button>
         </Tooltip>
       </div>

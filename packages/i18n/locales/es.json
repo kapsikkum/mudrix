@@ -1719,7 +1719,13 @@
     "emptySaved": "Aún no hay nada guardado. Usa «Guardar mensaje» en el menú de un mensaje.",
     "savedUnavailable": "Mensaje no disponible",
     "tabThreads": "Hilos",
-    "emptyThreads": "Aún no hay hilos. Los hilos en los que participes aparecerán aquí."
+    "emptyThreads": "Aún no hay hilos. Los hilos en los que participes aparecerán aquí.",
+    "tabUnreads": "Sin leer",
+    "emptyUnreads": "Estás al día",
+    "mentionedTimes_one": "Te mencionaron",
+    "mentionedTimes_other": "Te mencionaron {{count}} veces",
+    "newMessages_one": "{{count}} mensaje nuevo",
+    "newMessages_other": "{{count}} mensajes nuevos"
   },
   "invite": {
     "inviteTo": "Invitar a {{name}}",

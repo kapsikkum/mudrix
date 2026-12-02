@@ -1719,7 +1719,13 @@
     "emptySaved": "Noch nichts gespeichert. Nutze „Nachricht speichern“ im Nachrichtenmenü.",
     "savedUnavailable": "Nachricht nicht verfügbar",
     "tabThreads": "Threads",
-    "emptyThreads": "Noch keine Threads. Threads, an denen du teilnimmst, erscheinen hier."
+    "emptyThreads": "Noch keine Threads. Threads, an denen du teilnimmst, erscheinen hier.",
+    "tabUnreads": "Ungelesen",
+    "emptyUnreads": "Du bist auf dem neuesten Stand",
+    "mentionedTimes_one": "Du wurdest erwähnt",
+    "mentionedTimes_other": "Du wurdest {{count}}-mal erwähnt",
+    "newMessages_one": "{{count}} neue Nachricht",
+    "newMessages_other": "{{count}} neue Nachrichten"
   },
   "invite": {
     "inviteTo": "Einladen zu {{name}}",

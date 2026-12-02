@@ -1719,7 +1719,13 @@
     "emptySaved": "Ancora nulla di salvato. Usa «Salva messaggio» nel menu di un messaggio.",
     "savedUnavailable": "Messaggio non disponibile",
     "tabThreads": "Thread",
-    "emptyThreads": "Ancora nessun thread. I thread a cui partecipi compaiono qui."
+    "emptyThreads": "Ancora nessun thread. I thread a cui partecipi compaiono qui.",
+    "tabUnreads": "Non letti",
+    "emptyUnreads": "Sei al passo",
+    "mentionedTimes_one": "Sei stato menzionato",
+    "mentionedTimes_other": "Sei stato menzionato {{count}} volte",
+    "newMessages_one": "{{count}} nuovo messaggio",
+    "newMessages_other": "{{count}} nuovi messaggi"
   },
   "invite": {
     "inviteTo": "Invita in {{name}}",

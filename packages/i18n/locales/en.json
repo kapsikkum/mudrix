@@ -1719,7 +1719,13 @@
     "emptySaved": "Nothing saved yet. Use “Save message” in a message’s menu.",
     "savedUnavailable": "Message unavailable",
     "tabThreads": "Threads",
-    "emptyThreads": "No threads yet. Threads you take part in show up here."
+    "emptyThreads": "No threads yet. Threads you take part in show up here.",
+    "tabUnreads": "Unreads",
+    "emptyUnreads": "You're all caught up",
+    "mentionedTimes_one": "You were mentioned",
+    "mentionedTimes_other": "You were mentioned {{count}} times",
+    "newMessages_one": "{{count}} new message",
+    "newMessages_other": "{{count}} new messages"
   },
   "invite": {
     "inviteTo": "Invite to {{name}}",

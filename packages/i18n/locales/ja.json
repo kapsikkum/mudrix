@@ -1719,7 +1719,13 @@
     "emptySaved": "まだ何も保存されていません。メッセージのメニューから「メッセージを保存」を使ってください。",
     "savedUnavailable": "メッセージを表示できません",
     "tabThreads": "スレッド",
-    "emptyThreads": "スレッドはまだありません。参加しているスレッドがここに表示されます。"
+    "emptyThreads": "スレッドはまだありません。参加しているスレッドがここに表示されます。",
+    "tabUnreads": "未読",
+    "emptyUnreads": "すべて確認済みです",
+    "mentionedTimes_one": "あなたはメンションされました",
+    "mentionedTimes_other": "{{count}}件のメンションがあります",
+    "newMessages_one": "新着メッセージ{{count}}件",
+    "newMessages_other": "新着メッセージ{{count}}件"
   },
   "invite": {
     "inviteTo": "{{name}} に招待",

@@ -1719,7 +1719,13 @@
     "emptySaved": "Rien d’enregistré. Utilisez « Enregistrer le message » dans le menu d’un message.",
     "savedUnavailable": "Message indisponible",
     "tabThreads": "Fils",
-    "emptyThreads": "Aucun fil pour l’instant. Les fils auxquels vous participez apparaissent ici."
+    "emptyThreads": "Aucun fil pour l’instant. Les fils auxquels vous participez apparaissent ici.",
+    "tabUnreads": "Non lus",
+    "emptyUnreads": "Vous êtes à jour",
+    "mentionedTimes_one": "Vous avez été mentionné",
+    "mentionedTimes_other": "Vous avez été mentionné {{count}} fois",
+    "newMessages_one": "{{count}} nouveau message",
+    "newMessages_other": "{{count}} nouveaux messages"
   },
   "invite": {
     "inviteTo": "Inviter dans {{name}}",

@@ -1719,7 +1719,13 @@
     "emptySaved": "Nog niets opgeslagen. Gebruik “Bericht opslaan” in het menu van een bericht.",
     "savedUnavailable": "Bericht niet beschikbaar",
     "tabThreads": "Threads",
-    "emptyThreads": "Nog geen threads. Threads waaraan je deelneemt verschijnen hier."
+    "emptyThreads": "Nog geen threads. Threads waaraan je deelneemt verschijnen hier.",
+    "tabUnreads": "Ongelezen",
+    "emptyUnreads": "Je bent helemaal bij",
+    "mentionedTimes_one": "Je bent genoemd",
+    "mentionedTimes_other": "Je bent {{count}} keer genoemd",
+    "newMessages_one": "{{count}} nieuw bericht",
+    "newMessages_other": "{{count}} nieuwe berichten"
   },
   "invite": {
     "inviteTo": "Uitnodigen voor {{name}}",

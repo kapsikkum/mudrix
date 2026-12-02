@@ -1719,7 +1719,13 @@
     "emptySaved": "Nic jeszcze nie zapisano. Użyj „Zapisz wiadomość” w menu wiadomości.",
     "savedUnavailable": "Wiadomość niedostępna",
     "tabThreads": "Wątki",
-    "emptyThreads": "Brak wątków. Wątki, w których uczestniczysz, pojawią się tutaj."
+    "emptyThreads": "Brak wątków. Wątki, w których uczestniczysz, pojawią się tutaj.",
+    "tabUnreads": "Nieprzeczytane",
+    "emptyUnreads": "Wszystko przeczytane",
+    "mentionedTimes_one": "Wspomniano o tobie",
+    "mentionedTimes_other": "Wspomniano o tobie {{count}} razy",
+    "newMessages_one": "{{count}} nowa wiadomość",
+    "newMessages_other": "Nowe wiadomości: {{count}}"
   },
   "invite": {
     "inviteTo": "Zaproś do: {{name}}",

@@ -53,16 +53,33 @@ export const notifDot = style({
   pointerEvents: 'none',
 });
 
-export const notifDotMention = style({
+// Discord-style count over the corner of the button
+const countBadgeBase = {
   position: 'absolute',
-  top: '4px',
-  right: '4px',
-  width: '10px',
-  height: '10px',
-  borderRadius: '50%',
-  backgroundColor: vars.color.mention,
+  top: '-2px',
+  right: '-2px',
+  minWidth: '16px',
+  height: '16px',
+  padding: '0 4px',
+  boxSizing: 'border-box',
+  borderRadius: '8px',
   border: `2px solid ${vars.color.bgPrimary}`,
+  color: '#ffffff',
+  fontSize: '10px',
+  fontWeight: 700,
+  lineHeight: '12px',
+  textAlign: 'center',
   pointerEvents: 'none',
+} as const;
+
+export const countBadge = style({
+  ...countBadgeBase,
+  backgroundColor: vars.color.accent,
+});
+
+export const countBadgeMention = style({
+  ...countBadgeBase,
+  backgroundColor: vars.color.mention,
 });
 
 export const panel = style({

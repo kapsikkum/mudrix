@@ -1719,7 +1719,13 @@
     "emptySaved": "Ainda nada guardado. Use «Guardar mensagem» no menu de uma mensagem.",
     "savedUnavailable": "Mensagem indisponível",
     "tabThreads": "Tópicos",
-    "emptyThreads": "Ainda sem tópicos. Os tópicos em que participa aparecem aqui."
+    "emptyThreads": "Ainda sem tópicos. Os tópicos em que participa aparecem aqui.",
+    "tabUnreads": "Não lidas",
+    "emptyUnreads": "Você está em dia",
+    "mentionedTimes_one": "Você foi mencionado",
+    "mentionedTimes_other": "Você foi mencionado {{count}} vezes",
+    "newMessages_one": "{{count}} nova mensagem",
+    "newMessages_other": "{{count}} novas mensagens"
   },
   "invite": {
     "inviteTo": "Convidar para {{name}}",
