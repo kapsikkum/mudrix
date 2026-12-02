@@ -10,6 +10,7 @@
   wrapGAppsHook3,
   alsa-lib,
   gtk3,
+  glib-networking,
   gst_all_1,
   libayatana-appindicator,
   libsoup_3,
@@ -45,12 +46,14 @@ stdenv.mkDerivation {
   ];
 
   # What the binary links or loads at runtime: the WebKitGTK 4.1 webview, GTK 3, the tray icon
-  # (libayatana-appindicator, which libappindicator-sys dlopens), ALSA and GStreamer for calls, and X11
+  # (libayatana-appindicator, which libappindicator-sys dlopens), glib-networking (https in the webview), ALSA and GStreamer for calls, and X11
   # for input and idle detection.
   buildInputs = [
     webkitgtk_4_1
     libsoup_3
     gtk3
+    # TLS for the webview: without it WebKitGTK cannot load a single https image or video
+    glib-networking
     libayatana-appindicator
     alsa-lib
     gst_all_1.gstreamer
