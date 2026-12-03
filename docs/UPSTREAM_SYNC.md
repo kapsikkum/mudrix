@@ -879,6 +879,6 @@ lightbox pan/zoom gestures, and watch-together track metadata, volume and contro
 Still open from tier 2: the watch-together queue/history and floating tile, and lightbox
 toolbar zoom buttons. Tier 3 is untouched.
 
-Known follow-up: desktop watch together loads its YouTube bridge from
-`app.wizardchat.org/youtube-player.html`; pointing it at our own hosted copy removes the last
-upstream runtime dependency, and the new seek/volume controls need that copy to be deployed.
+The YouTube bridge is ours now: desktop loads the published copy from our GitHub Pages site and
+the mobile apps use it as their embed origin, so no runtime dependency on upstream's domain is
+left.
