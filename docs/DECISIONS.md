@@ -79,7 +79,7 @@ iOS delivered for the same event, so there is only ever one entry.
 - **Discord cosmetics sync script stays.** Running it is up to each user and is not a supported feature. The art
   shipped in the repo is original. No scraped packs in the repo or default config.
 - **Mobile shell has two styles.** "Modern" is the default: a persistent space rail plus one content pane, matching
-  the desktop look, with sheets and docked pickers as in `docs/MOBILE_BEHAVIOUR_NOTES.md`. "Classic" keeps the
+  the desktop look, with sheets and docked pickers. "Classic" keeps the
   current shell (bottom pill navigation). The choice is a setting on Android and iOS.
 - **Mobile swipes.** Swiping a message to the left replies. Swiping right in a chat goes back.
 - **All built-in cosmetic art is original**, including the `eevee-stars` effect sprite and the `eevee-meadow`
@@ -117,7 +117,7 @@ iOS delivered for the same event, so there is only ever one entry.
 
 ## Parity: won't-do
 
-Rows in `docs/PARITY_MATRIX.md` that stay undone on purpose, with the reason a user would be given:
+Things that stay undone on purpose, with the reason a user would be given:
 
 - **N1, iOS reminders with the app closed.** iOS schedules the reminder as a local notification, but a suspended app
   cannot learn that another device already delivered the event. That ceiling is the platform's, so this stays

@@ -1,6 +1,6 @@
 /**
  * Screen capture definitions for Mudrix Visual Parity Harness.
- * Covers all screens in docs/PARITY_PLAN.md phase 3.
+ * Covers all screens in the parity plan's phase 3.
  */
 
 const CLICK_OPTS = { timeout: 3000, force: true };

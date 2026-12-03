@@ -272,13 +272,8 @@ function checkJson(file, text, where, { keys = null, includeKeys = false } = {})
 
 const DOCS_ABOUT_UPSTREAM = new Set([
   'BRANDING.md',
-  'PORT.md',
-  'MISSING.md',
-  'PARITY_PLAN.md',
-  'PARITY_MATRIX.md',
   'SECRETS.md',
   'DECISIONS.md',
-  'UPSTREAM_SYNC.md',
   'CONTRIBUTING.md',
 ]);
 const PLIST_KEYS = (key) =>

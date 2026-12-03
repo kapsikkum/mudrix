@@ -130,5 +130,5 @@ compatibility decision.
 - **Packaging and CI:** `packaging/aur/mudrix-bin` is renamed; `apps/desktop/scripts/package-linux.mjs` and
   `publish-update.mjs` keep their generic names, and `.gitlab-ci.yml` / `.gitlab/` are upstream's GitLab-era release
   tooling, unused here (see [RELEASING.md](../RELEASING.md)); the live workflows are in `.github/workflows/`.
-- **Research docs:** [PORT.md](PORT.md) and [MISSING.md](MISSING.md) name WizardChat as the upstream the port starts
-  from.
+- **Porting research:** the fork's port reports and parity matrices are kept in the project memory, outside the
+  repository.

@@ -21,12 +21,6 @@ docs/CODEBASE.md
 # names. Remove this entry together with the rename (the commands in the doc change then anyway).
 docs/CI.md
 
-# Engineering doc that names the upstream account-data types the apps still read for migration. Not user-facing text; the paths go away with the internal rename.
-docs/WEB_LOOK_FIXES.md :: org\.wizardchat
-
-# The mobile behaviour notes quote Android source paths, which still use the unrenamed internal package until the rename.
-docs/MOBILE_BEHAVIOUR_NOTES.md :: org[/.]wizardchat
-
 # Build docs quote the unrenamed internal names (WizardChat.app, the mudrix-core crate, upstream's feed) that the
 # build still produces. Remove these entries together with the internal rename.
 docs/BUILDING.md
@@ -48,12 +42,6 @@ apps/web/src/util/notificationSounds.ts :: clientPack\('wizardchat', 'Original'
 # with the id it knows, and the host stays upstream's until the bridge is hosted by Mudrix.
 apps/web/src/app/features/calls/watchTogether/youtube.ts :: wizardchat-youtube|\.wizardchat\.org/youtube-player\.html
 apps/web/public/youtube-player.html :: wizardchat-youtube
-
-# The same upstream-hosted bridge page as the base URL of the native YouTube/Watch Together cards.
-apps/android/app/src/main/kotlin/chat/mudrix/android/ui/room/YouTubeCard.kt :: https://app\.wizardchat\.org/
-apps/android/app/src/main/kotlin/chat/mudrix/android/ui/voice/WatchTogetherUi.kt :: https://app\.wizardchat\.org/
-apps/ios/Mudrix/Views/Messages/YouTubeCard.swift :: https://app\.wizardchat\.org/
-apps/ios/Mudrix/Views/Voice/WatchTogetherViews.swift :: https://app\.wizardchat\.org/
 
 # RELEASING.md explains why upstream's GitLab pipeline files are still in the tree (they are referenced from there, so
 # they cannot be deleted yet).

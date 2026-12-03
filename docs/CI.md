@@ -127,8 +127,8 @@ triggers on tags directly, so a tag does not build the Flatpak twice.
 ### branding-gate.yml
 
 `node tools/ci/branding-gate.mjs` (Node, no dependencies). Looks for `wizardchat` in any case, only in user-visible
-places: translation **values** in `packages/i18n/locales/*.json`, `README*.md`, `docs/*.md` (except `BRANDING`, `PORT`,
-`MISSING`, `PARITY_PLAN`, `UPSTREAM_SYNC` and `CONTRIBUTING`), `apps/web/index.html` and web manifests, Tauri
+places: translation **values** in `packages/i18n/locales/*.json`, `README*.md`, `docs/*.md` (except the docs that
+discuss the upstream project, plus `CONTRIBUTING`), `apps/web/index.html` and web manifests, Tauri
 `productName` / `title` / description / publisher, Android manifest labels and `strings*.xml`, iOS `Info.plist` display
 names and usage descriptions (also when `project.yml` generates them) and `*.xcstrings` values.
 
