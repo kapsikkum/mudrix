@@ -103,6 +103,10 @@ interface DesktopAPI {
   /** The window and tray icon follow the theme; null restores the bundled icons */
   setAppIcon?: (logoUrl: string | null) => Promise<void>;
   getPlatform?: () => string;
+  /** Pasted or copied files, read natively on Linux where WebKitGTK hides them */
+  readClipboardFiles?: () => Promise<File[]>;
+  /** Files dragged in from the desktop, read natively on Linux where the page gets no File */
+  readFilePaths?: (paths: string[]) => Promise<File[]>;
   setTitleBarTheme?: (background: string, foreground: string) => void;
   onFullscreenChange?: (cb: (fullscreen: boolean) => void) => () => void;
   /** Closes the call's window of its own, if the shell has one open */

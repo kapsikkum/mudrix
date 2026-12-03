@@ -407,6 +407,7 @@ export const Message = memo(function Message({
     setMediaSrc,
     videoLoad,
     requestFullRes,
+    onMediaError,
   } = useDecryptedMedia(event, client, mediaEnabled);
 
   const handleRevealMedia = useCallback(() => {
@@ -855,6 +856,7 @@ export const Message = memo(function Message({
         imagePacks={imagePacks}
         requestFullRes={requestFullRes}
         videoLoad={videoLoad}
+        onMediaError={onMediaError}
         mediaCover={mediaCover}
         onRevealMedia={handleRevealMedia}
         onMentionClick={(userId, rect) =>

@@ -19,6 +19,7 @@ import { fetchMediaBlobUrl, mediaBlobCacheKey } from '@/app/components/Avatar';
 import { entryMedia, type EventEntry } from './entry';
 import { downloadMedia, isCancelled } from './mediaDownload';
 import { isTextCardFile } from './FilePreviewModal';
+import { isLinuxDesktop, openMediaStream } from '@/bridge/desktop';
 
 const DOWNLOAD_TIMEOUT_MS = 30000;
 // Videos at or above this size (or of unknown size) wait for a click instead of downloading on render.
@@ -34,6 +35,8 @@ export interface ManualVideoLoad {
   progress: DownloadProgress | null;
   /** The user started this download, so playback may begin as soon as it is ready. */
   autoPlay: boolean;
+  /** The desktop shell streams the file by range, so there is nothing to download first. */
+  streaming: boolean;
   start: () => void;
   cancel: () => void;
 }
@@ -155,6 +158,8 @@ export function useDecryptedMedia(
   videoLoad: ManualVideoLoad | null;
   /** `force` skips the in-memory blob URL cache (its URL may have been revoked). */
   requestFullRes: (force?: boolean) => Promise<string | null>;
+  /** The streamed video failed to play: fall back to loading the whole file */
+  onMediaError: () => void;
 } {
   const { t } = useTranslation();
   const toast = useToast();
@@ -202,7 +207,43 @@ export function useDecryptedMedia(
   const videoCachedInMemory = videoCacheKey !== null && getCachedBlobUrl(videoCacheKey) !== null;
   // An encrypted video may still sit in the persistent cache: wait for that check before offering a click.
   const videoCacheMissed = fullTarget ? missedKey === fullTarget.key : true;
-  const videoNeedsClick = enabled && videoCacheKey !== null && !videoCachedInMemory;
+  // Desktop: WebKitGTK reads videos badly from blob URLs (no seeking, stalls on large files), so
+  // the shell serves the file by byte range instead and playback starts before it has arrived.
+  const streamWanted = isVideo && isLinuxDesktop && enabled && media?.source != null;
+  const streamKey = streamWanted && media ? JSON.stringify(media.source) : null;
+  const [streamUrl, setStreamUrl] = useState<string | null>(null);
+  const [streamFailedKey, setStreamFailedKey] = useState<string | null>(null);
+  const streaming = streamKey !== null && streamFailedKey !== streamKey;
+  const streamSourceRef = useRef<unknown>(media?.source ?? null);
+  streamSourceRef.current = media?.source ?? null;
+
+  useEffect(() => {
+    if (!streaming || streamUrl || streamKey === null) return;
+    let cancelled = false;
+    openMediaStream(
+      client as unknown as { ready: Promise<number> },
+      streamSourceRef.current,
+      fullMimeType,
+      videoSize
+    ).then(
+      (url) => {
+        if (!cancelled) setStreamUrl(url);
+      },
+      () => {
+        if (!cancelled) setStreamFailedKey(streamKey);
+      }
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [client, streaming, streamKey, streamUrl, fullMimeType, videoSize]);
+
+  const onMediaError = useCallback(() => {
+    if (streaming) setStreamFailedKey(streamKey);
+  }, [streaming, streamKey]);
+
+  const videoNeedsClick =
+    enabled && !streaming && videoCacheKey !== null && !videoCachedInMemory;
 
   const thumbSource = isImage || isVideo ? (media?.thumbnailSource ?? null) : null;
   const thumbTarget = encryptedTarget(thumbSource, fullMimeType);
@@ -453,18 +494,20 @@ export function useDecryptedMedia(
         loading: manualRequested,
         progress: manualRequested ? videoProgress : null,
         autoPlay: manualRequested,
+        streaming,
         start: startVideo,
         cancel: cancelVideo,
       }
     : null;
 
   return {
-    mediaSrc,
+    mediaSrc: streaming ? streamUrl : mediaSrc,
     thumbnailSrc,
     isDecrypting,
     hasFailed,
     setMediaSrc,
     videoLoad,
     requestFullRes,
+    onMediaError,
   };
 }

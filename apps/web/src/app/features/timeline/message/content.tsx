@@ -24,6 +24,7 @@ import {
 import { CopyButton } from '@/app/components/Button';
 import { Tooltip } from '@/app/components/Tooltip';
 import { highlightQuery } from '@/app/hooks/useSearch';
+import { isDesktop } from '@/bridge/desktop';
 import type { ImagePackImage } from '@/app/hooks/useImagePacks';
 import { useRoom } from '@/app/data';
 import {
@@ -528,6 +529,7 @@ interface MessageContentProps {
   mediaCover?: MediaCover | null;
   onRevealMedia?: () => void;
   videoLoad?: ManualVideoLoad | null;
+  onMediaError?: () => void;
   hideCaption?: boolean;
 }
 
@@ -593,6 +595,7 @@ export function MessageContent({
   mediaCover = null,
   onRevealMedia,
   videoLoad = null,
+  onMediaError,
   hideCaption = false,
 }: MessageContentProps) {
   const { t } = useTranslation();
@@ -863,7 +866,9 @@ export function MessageContent({
     const awaitsClick = videoLoad?.needsClick === true;
     const src =
       mediaSrc ??
-      (!isCovered && !awaitsClick && mxcUrl ? getMediaBlobUrl(mxcUrl, client, onMediaLoad) : null);
+      (!isCovered && !awaitsClick && !videoLoad?.streaming && mxcUrl
+        ? getMediaBlobUrl(mxcUrl, client, onMediaLoad)
+        : null);
     const vidW = media.width;
     const vidH = media.height;
     const hasDimensions =
@@ -908,8 +913,9 @@ export function MessageContent({
           playsInline
           autoPlay={videoLoad?.autoPlay}
           className={css.mediaFill}
+          onError={onMediaError}
         />
-        {src && (
+        {src && (!isDesktop || !document.fullscreenEnabled) && (
           <button
             type="button"
             className={css.videoExpandBtn}

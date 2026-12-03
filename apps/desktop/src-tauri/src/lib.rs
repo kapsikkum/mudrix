@@ -4,10 +4,13 @@ mod activity;
 mod badge;
 mod dev;
 mod downloads;
+mod clipboard;
 mod global_keys;
 mod keep_awake;
 mod keyfile;
 mod links;
+mod media_server;
+mod media_stream;
 mod loopback;
 mod popout;
 mod rpc;
@@ -176,6 +179,24 @@ fn webview_data_folder() -> &'static str {
     }
 }
 
+// WebKitGTK before 2.52 aborts the whole app when an element goes fullscreen
+#[cfg(target_os = "linux")]
+fn disable_broken_fullscreen(window: &tauri::WebviewWindow) -> tauri::Result<()> {
+    let version = unsafe {
+        use webkit2gtk::ffi::{webkit_get_major_version, webkit_get_minor_version};
+        (webkit_get_major_version(), webkit_get_minor_version())
+    };
+    if version >= (2, 52) {
+        return Ok(());
+    }
+    window.with_webview(|webview| {
+        use webkit2gtk::{SettingsExt, WebViewExt};
+        if let Some(settings) = webview.inner().settings() {
+            settings.set_enable_fullscreen(false);
+        }
+    })
+}
+
 pub fn run() {
     #[cfg(all(debug_assertions, windows))]
     if std::env::var_os("WEBVIEW2_USER_DATA_FOLDER").is_none() {
@@ -225,6 +246,7 @@ pub fn run() {
         .manage(keep_awake::KeepAwake::default())
         .manage(update::PendingUpdate::default())
         .manage(screen_share::Capture::default())
+        .manage(media_stream::Streams::default())
         // Calls, screen sharing, location sharing and what WebView2 asks the host for. Only the
         // app's own pages may ask: a page that somehow loaded elsewhere gets nothing.
         .on_permission_request(|webview, kind| {
@@ -278,6 +300,10 @@ pub fn run() {
 
             // Read first: the window's frame is chosen when it is built, because a Wayland
             // compositor settles server-side decorations when the window is first mapped
+            #[cfg(target_os = "linux")]
+            app.manage(media_server::start(app.handle().clone())?);
+            #[cfg(not(target_os = "linux"))]
+            app.manage(media_server::Server { port: 0 });
             let loaded = settings::load(app.handle());
             let start_hidden =
                 loaded.start_minimized && std::env::args().any(|a| a == AUTOSTART_FLAG);
@@ -298,6 +324,10 @@ pub fn run() {
                 // frame, the window buttons too. macOS keeps its native traffic lights.
                 #[cfg(not(target_os = "macos"))]
                 let window = window.decorations(loaded.window_controls.native_frame());
+                // Linux takes drops natively (WebKitGTK hides dragged files from the page); the
+                // other shells let the webview hand the page its `File`s, as they always did.
+                #[cfg(not(target_os = "linux"))]
+                let window = window.disable_drag_drop_handler();
                 #[cfg(all(debug_assertions, windows))]
                 let window = window
                     .data_directory(app.path().app_local_data_dir()?.join(webview_data_folder()));
@@ -311,6 +341,8 @@ pub fn run() {
             // The window starts hidden (no flash): place it, then show it unless this is a start
             // at login that should stay in the tray
             if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
+                #[cfg(target_os = "linux")]
+                disable_broken_fullscreen(&window)?;
                 if let Some(icon) = dev::window_icon() {
                     let _ = window.set_icon(icon);
                 }
@@ -332,6 +364,9 @@ pub fn run() {
             rpc::rpc_release,
             rpc::rpc_cancel,
             core_delete_store,
+            media_stream::media_stream_open,
+            clipboard::clipboard_files,
+            clipboard::read_file_paths,
             set_background_color,
             loopback::loopback_listen,
             loopback::loopback_wait,

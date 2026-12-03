@@ -3959,8 +3959,10 @@ dependencies = [
 name = "mudrix-core"
 version = "0.1.0"
 dependencies = [
+ "aes",
  "base64 0.22.1",
  "chacha20poly1305",
+ "ctr",
  "eyeball-im",
  "futures-channel",
  "futures-util",
@@ -4054,6 +4056,7 @@ dependencies = [
  "tauri-winrt-notification",
  "tokio",
  "url",
+ "webkit2gtk",
  "webview2-com",
  "windows 0.62.2",
  "windows-core",

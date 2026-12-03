@@ -25,6 +25,8 @@ mod error;
 mod event_history;
 mod extras;
 mod features;
+#[cfg(not(target_arch = "wasm32"))]
+mod media_stream;
 mod homeserver;
 mod key_export;
 mod key_recovery;
@@ -76,6 +78,8 @@ pub use encryption::{
 pub use error::{Error, Result};
 pub use event_history::{EventVersion, SearchDirection, TimestampEvent};
 pub use extras::{ThreadInfo, ThreadPage, UrlPreview};
+#[cfg(not(target_arch = "wasm32"))]
+pub use media_stream::MediaStream;
 pub use features::{
     EmojiPack, Notification, PackImage, SearchHit, SearchResults, ServerNotification,
 };

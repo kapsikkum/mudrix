@@ -751,6 +751,44 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
   }, []);
   const clearDroppedFile = useCallback(() => setDroppedFile(null), []);
 
+  // Linux: WebKitGTK never hands the page a dropped File, so the shell reads the paths GTK gives
+  // it. The same drag in the browser or on Windows/macOS arrives through `handleDrop` above.
+  useEffect(() => {
+    const readPaths = window.desktopAPI?.readFilePaths;
+    if (!readPaths) return undefined;
+    let cancelled = false;
+    let stop: (() => void) | undefined;
+    void import('@tauri-apps/api/webview')
+      .then(({ getCurrentWebview }) =>
+        getCurrentWebview().onDragDropEvent((event) => {
+          const payload = event.payload;
+          if (payload.type === 'enter') {
+            setIsDragging(true);
+          } else if (payload.type === 'leave') {
+            dragDepthRef.current = 0;
+            setIsDragging(false);
+          } else if (payload.type === 'drop') {
+            dragDepthRef.current = 0;
+            setIsDragging(false);
+            if (payload.paths.length === 0) return;
+            void readPaths(payload.paths)
+              .then((files) => {
+                if (files.length > 0) setDroppedFile(files);
+              })
+              .catch(() => undefined);
+          }
+        })
+      )
+      .then((unlisten) => {
+        if (cancelled) unlisten();
+        else stop = unlisten;
+      });
+    return () => {
+      cancelled = true;
+      stop?.();
+    };
+  }, []);
+
   // A drag that is dropped outside the message area, or ends outside the window, never sends the
   // `dragleave` that would take the hint away: clear it on the window's own end of the drag.
   useEffect(() => {

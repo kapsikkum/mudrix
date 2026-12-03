@@ -7,6 +7,8 @@ import { desktopApi, onDesktopEvent } from './desktopApi';
 import { startWindowControls } from './windowControls';
 
 export const isDesktop = import.meta.env.DESKTOP;
+/** The Linux shell: only there does WebKitGTK need media served by range instead of a blob */
+export const isLinuxDesktop = isDesktop && /Linux/.test(navigator.userAgent);
 const isMacDesktop = isDesktop && /Mac/.test(navigator.userAgent);
 
 /**
@@ -41,6 +43,21 @@ export async function signInInBrowser<T>(
     void invoke('loopback_cancel', { port });
     throw error;
   }
+}
+
+/** A URL the webview loads by byte range while the file downloads, so playback starts early */
+export async function openMediaStream(
+  client: { ready: Promise<number> },
+  source: unknown,
+  mimetype: string | null | undefined,
+  size: number | null | undefined
+): Promise<string> {
+  return invoke<string>('media_stream_open', {
+    client: await client.ready,
+    source,
+    mimetype: mimetype ?? null,
+    size: size ?? null,
+  });
 }
 
 export function deleteDesktopStore(location: string): Promise<void> {

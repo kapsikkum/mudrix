@@ -59,6 +59,10 @@ stdenv.mkDerivation {
     gst_all_1.gstreamer
     gst_all_1.gst-plugins-base
     gst_all_1.gst-plugins-good
+    # H.264/AAC and friends: Matrix videos are mostly mp4, and the decoder lives in libav
+    gst_all_1.gst-libav
+    gst_all_1.gst-plugins-bad
+    gst_all_1.gst-plugins-ugly
     xorg.libX11
     xorg.libXi
     xorg.libXtst
@@ -82,7 +86,13 @@ stdenv.mkDerivation {
     gappsWrapperArgs+=(
       --prefix LD_LIBRARY_PATH : ${lib.makeLibraryPath [ libayatana-appindicator ]}
       --prefix GST_PLUGIN_SYSTEM_PATH_1_0 : ${
-        lib.makeSearchPath "lib/gstreamer-1.0" [ gst_all_1.gst-plugins-base gst_all_1.gst-plugins-good ]
+        lib.makeSearchPath "lib/gstreamer-1.0" [
+          gst_all_1.gst-plugins-base
+          gst_all_1.gst-plugins-good
+          gst_all_1.gst-libav
+          gst_all_1.gst-plugins-bad
+          gst_all_1.gst-plugins-ugly
+        ]
       }
     )
   '';

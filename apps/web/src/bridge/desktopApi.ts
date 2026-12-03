@@ -22,6 +22,29 @@ function platform(): string {
   return 'linux';
 }
 
+interface ClipboardFile {
+  name: string;
+  mime: string;
+  data: string;
+}
+
+function asFiles(files: ClipboardFile[]): File[] {
+  return files.map(({ name, mime, data }) => {
+    const binary = atob(data);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    return new File([bytes], name, { type: mime });
+  });
+}
+
+async function readClipboardFiles(): Promise<File[]> {
+  return asFiles(await invoke<ClipboardFile[]>('clipboard_files'));
+}
+
+async function readFilePaths(paths: string[]): Promise<File[]> {
+  return asFiles(await invoke<ClipboardFile[]>('read_file_paths', { paths }));
+}
+
 const takePendingRoom = () => invoke<string | null>('take_pending_room');
 
 export const desktopApi: DesktopAPI = {
@@ -125,4 +148,6 @@ export const desktopApi: DesktopAPI = {
   selectDesktopSource,
   screenShareAudioSupported,
   startScreenShare,
+  readClipboardFiles: platform() === 'linux' ? readClipboardFiles : undefined,
+  readFilePaths: platform() === 'linux' ? readFilePaths : undefined,
 };

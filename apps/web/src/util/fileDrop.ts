@@ -27,9 +27,13 @@ export function hasDraggedFiles(dataTransfer: DataTransfer | null): boolean {
  */
 export function droppedFiles(dataTransfer: DataTransfer | null): File[] {
   if (!dataTransfer) return [];
+  // `files` first: on Linux (WebKitGTK) an external drag lists file items whose
+  // `getAsFile()` is null at drop time, so trusting `items` alone attaches nothing.
+  const listed = Array.from(dataTransfer.files ?? []);
+  if (listed.length > 0) return listed;
   const items = Array.from(dataTransfer.items ?? []).filter((item) => item.kind === 'file');
-  // Webviews without items still carry the files themselves.
-  if (items.length === 0) return Array.from(dataTransfer.files ?? []);
+  // Webviews without files still carry the items themselves.
+  if (items.length === 0) return [];
   const files: File[] = [];
   for (const item of items) {
     if (item.webkitGetAsEntry?.()?.isDirectory) continue;

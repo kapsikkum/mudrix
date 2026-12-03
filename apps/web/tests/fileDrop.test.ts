@@ -10,12 +10,19 @@ function transfer({
   types = [],
   items = [],
   files = [],
+  data = {},
 }: {
   types?: string[];
   items?: DataTransferItem[];
   files?: File[];
+  data?: Record<string, string>;
 }): DataTransfer {
-  return { types, items, files } as unknown as DataTransfer;
+  return {
+    types,
+    items,
+    files,
+    getData: (type: string) => data[type] ?? '',
+  } as unknown as DataTransfer;
 }
 
 function item(contents: File | null, directory = false): DataTransferItem {
@@ -71,4 +78,18 @@ test('a webview without items still reports its files', () => {
 test('nothing to drop is no files at all', () => {
   assert.deepEqual(droppedFiles(null), []);
   assert.deepEqual(droppedFiles(transfer({})), []);
+});
+
+test('a webview that lists file items without contents still hands over its files', () => {
+  const files = droppedFiles(
+    transfer({
+      types: ['Files'],
+      items: [item(null)],
+      files: [file('a.png')],
+    })
+  );
+  assert.deepEqual(
+    files.map((f) => f.name),
+    ['a.png']
+  );
 });

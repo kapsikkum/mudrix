@@ -38,6 +38,9 @@ matrix-sdk-sqlite = { version = "0.19.1", default-features = false }
 # `token_file.rs`: the refreshed tokens beside the store, encrypted at rest
 chacha20poly1305 = "0.11"
 sha2 = "0.10"
+# Ranged reads of encrypted media (media_stream.rs)
+aes = "0.9"
+ctr = "0.10"
 # Atomic, unique temporary files for the token file (replaces the destination on Windows too)
 tempfile = "3"
 # `tokio::net::lookup_host` in homeserver.rs; mio has no wasm support, so native only
