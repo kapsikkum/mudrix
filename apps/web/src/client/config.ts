@@ -2,6 +2,9 @@ import { publicUrl } from '@/util/publicUrl';
 
 /** Self-hosting knobs read from `config.json`; everything else keeps the built-in defaults */
 export interface ClientConfig {
+  /** Homeservers offered when signing in, and which is preselected */
+  homeserverList: string[];
+  defaultHomeserver: number | null;
   featuredCommunities: FeaturedCommunities;
 }
 
@@ -15,6 +18,8 @@ export interface FeaturedCommunities {
 }
 
 const DEFAULTS: ClientConfig = {
+  homeserverList: [],
+  defaultHomeserver: 0,
   featuredCommunities: { spaces: [], rooms: [], servers: null },
 };
 
@@ -66,8 +71,19 @@ export async function loadClientConfig(): Promise<void> {
     if (!res.ok) return;
     const raw: unknown = await res.json();
     if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+      const values = raw as Record<string, unknown>;
+      const list = stringList(values.homeserverList, isServerName, serverName);
+      const index = values.defaultHomeserver;
+      const count = list?.length ?? 0;
       config = {
-        featuredCommunities: parseFeatured((raw as Record<string, unknown>).featuredCommunities),
+        homeserverList: list ?? DEFAULTS.homeserverList,
+        defaultHomeserver:
+          Number.isInteger(index) && (index as number) >= 0 && (index as number) < count
+            ? (index as number)
+            : index === null
+              ? null
+              : DEFAULTS.defaultHomeserver,
+        featuredCommunities: parseFeatured(values.featuredCommunities),
       };
     } else {
       console.warn('config.json is not a JSON object, using the defaults');

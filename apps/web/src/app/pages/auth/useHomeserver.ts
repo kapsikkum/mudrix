@@ -5,7 +5,8 @@ import {
   DiscoveryStatus,
   type AuthCapabilities,
 } from '@/app/features/sso/sso';
-import { PRESET_SERVERS } from '@/app/features/sso/presetServers';
+import { presetServers } from '@/app/features/sso/presetServers';
+import { clientConfig } from '@/client/config';
 import { STORAGE_KEY_LAST_HOMESERVER } from '@/const/storageKeys';
 import { displayHost, hostOf, isCompleteAddress } from './authInput';
 import { addressFromLink } from './serverAddress';
@@ -60,7 +61,10 @@ export function initialHomeserver(configured?: string): string {
   } catch {
     // ignore
   }
-  return displayHost(PRESET_SERVERS[0].value);
+  const servers = presetServers();
+  const index = clientConfig().defaultHomeserver;
+  const chosen = index !== null ? servers[index] : undefined;
+  return displayHost((chosen ?? servers[0]).value);
 }
 
 export function useHomeserver(initial: string): Homeserver {

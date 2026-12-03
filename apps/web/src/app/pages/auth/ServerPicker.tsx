@@ -4,7 +4,7 @@ import type { TFunction } from 'i18next';
 import { GlobeSimpleIcon, PencilSimpleIcon } from '@phosphor-icons/react';
 import { Input } from '@/app/components/Input';
 import { DiscoveryStatus } from '@/app/features/sso/sso';
-import { PRESET_SERVERS } from '@/app/features/sso/presetServers';
+import { presetServers } from '@/app/features/sso/presetServers';
 import { displayHost } from './authInput';
 import type { Homeserver } from './useHomeserver';
 import * as css from './WelcomePage.css';
@@ -212,7 +212,7 @@ export function ServerPicker({ hs, label, open, onOpenChange, onAddressEntered, 
           />
           <StatusLine hs={hs} id={statusId} />
           <div className={css.presets} role="group" aria-label={t('welcome.serverPopular')}>
-            {PRESET_SERVERS.map((p) => (
+            {presetServers().map((p) => (
               <button
                 key={p.value}
                 type="button"
