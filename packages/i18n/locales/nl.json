@@ -31,6 +31,7 @@
     "newMessage": "Nieuw bericht",
     "newDm": "New DM",
     "spoilerNotification": "[Spoiler]",
+    "notificationTitle": "{{sender}} in {{room}}",
     "emoji": "Emoji",
     "members": "Leden",
     "commands": "Opdrachten",
@@ -368,6 +369,7 @@
   "room": {
     "preview": {
       "sticker": "Sticker",
+      "voice": "Spraakbericht",
       "call": "Oproep"
     },
     "addFavourite": "Toevoegen aan favorieten",

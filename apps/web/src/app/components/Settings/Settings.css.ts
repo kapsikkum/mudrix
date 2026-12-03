@@ -421,7 +421,6 @@ export const permRowId = style({
   overflow: 'hidden',
   textOverflow: 'ellipsis',
   whiteSpace: 'nowrap',
-  maxWidth: '140px',
   display: 'none',
   '@media': {
     '(min-width: 768px)': { display: 'block' },

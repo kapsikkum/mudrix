@@ -11,6 +11,7 @@ import {
 } from '@phosphor-icons/react';
 import { useTranslation } from 'react-i18next';
 import { Avatar } from '@/app/components/Avatar';
+import { Spinner } from '@/app/components/Spinner';
 import { MediaSpoiler } from '@/app/features/timeline/message/MediaSpoiler';
 import { DownloadLink } from '@/app/components/DownloadLink/DownloadLink';
 import { useBackToClose } from '@/app/hooks/useBackToClose';
@@ -48,6 +49,7 @@ interface MediaLightboxProps {
   saveAllBusy?: boolean;
   /** A picture from a third-party site: no referrer is sent, and there is nothing to save. */
   remote?: boolean;
+  loadingFull?: boolean;
 }
 
 const DEFAULT_ZOOM = 2.5;
@@ -72,6 +74,7 @@ export function MediaLightbox({
   onSaveAll,
   saveAllBusy = false,
   remote = false,
+  loadingFull = false,
 }: MediaLightboxProps) {
   // Click the image to zoom in on the spot you clicked; drag to move around, scroll to change the
   // zoom, and click without dragging to zoom back out.
@@ -388,6 +391,11 @@ export function MediaLightbox({
             />
           ) : (
             <div className={css.loading} />
+          )}
+          {loadingFull && showsImage && (
+            <div className={css.fullResLoading} role="status" aria-label={t('common.loading')}>
+              <Spinner size="sm" className={css.fullResSpinner} />
+            </div>
           )}
         </div>
         <div

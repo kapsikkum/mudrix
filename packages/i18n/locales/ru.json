@@ -31,6 +31,7 @@
     "newMessage": "Новое сообщение",
     "newDm": "New DM",
     "spoilerNotification": "[Спойлер]",
+    "notificationTitle": "{{sender}} в {{room}}",
     "emoji": "Эмодзи",
     "members": "Участники",
     "commands": "Команды",
@@ -368,6 +369,7 @@
   "room": {
     "preview": {
       "sticker": "Стикер",
+      "voice": "Голосовое сообщение",
       "call": "Звонок"
     },
     "addFavourite": "Добавить в избранное",

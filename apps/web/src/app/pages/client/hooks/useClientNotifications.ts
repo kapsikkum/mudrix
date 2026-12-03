@@ -93,7 +93,10 @@ export function useClientNotifications() {
         : `/r/${encodeURIComponent(notification.roomId)}`;
       const title = notification.isDirect
         ? (notification.roomName ?? senderName)
-        : `${senderName} in ${notification.roomName ?? notification.roomId}`;
+        : tRef.current('common.notificationTitle', {
+            sender: senderName,
+            room: notification.roomName ?? notification.roomId,
+          });
       // The desktop toast shows the sender's avatar where the web banner shows the logo.
       const avatar =
         mx && window.desktopAPI?.showNotification

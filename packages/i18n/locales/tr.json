@@ -31,6 +31,7 @@
     "newMessage": "Yeni mesaj",
     "newDm": "New DM",
     "spoilerNotification": "[Spoiler]",
+    "notificationTitle": "{{sender}} ({{room}})",
     "emoji": "Emoji",
     "members": "Üyeler",
     "commands": "Komutlar",
@@ -368,6 +369,7 @@
   "room": {
     "preview": {
       "sticker": "Çıkartma",
+      "voice": "Sesli mesaj",
       "call": "Arama"
     },
     "addFavourite": "Favorilere ekle",

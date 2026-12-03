@@ -30,7 +30,9 @@ export function ReplyPreview({ replyTo, onClear, roomId }: ReplyPreviewProps) {
   const body =
     preview?.isUndecryptable || replyTo.content.type === 'unableToDecrypt'
       ? t('timeline.couldNotDecrypt')
-      : (preview?.body ?? '');
+      : replyTo.content.type === 'audio' && replyTo.content.media.voice
+        ? t('room.preview.voice')
+        : (preview?.body ?? '');
 
   return (
     <div className={css.replyPreview}>

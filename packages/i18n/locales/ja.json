@@ -31,6 +31,7 @@
     "newMessage": "新着メッセージ",
     "newDm": "New DM",
     "spoilerNotification": "[ネタバレ]",
+    "notificationTitle": "{{sender}}（{{room}}）",
     "emoji": "絵文字",
     "members": "メンバー",
     "commands": "コマンド",
@@ -368,6 +369,7 @@
   "room": {
     "preview": {
       "sticker": "スタンプ",
+      "voice": "ボイスメッセージ",
       "call": "通話"
     },
     "addFavourite": "お気に入りに追加",

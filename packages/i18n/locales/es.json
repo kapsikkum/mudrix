@@ -31,6 +31,7 @@
     "newMessage": "Nuevo mensaje",
     "newDm": "New DM",
     "spoilerNotification": "[Spoiler]",
+    "notificationTitle": "{{sender}} en {{room}}",
     "emoji": "Emoji",
     "members": "Miembros",
     "commands": "Comandos",
@@ -368,6 +369,7 @@
   "room": {
     "preview": {
       "sticker": "Sticker",
+      "voice": "Mensaje de voz",
       "call": "Llamada"
     },
     "addFavourite": "Añadir a favoritos",

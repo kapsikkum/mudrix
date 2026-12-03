@@ -315,10 +315,12 @@ const msgBubbleBase = {
   maxWidth: 'min(78%, 620px)',
 };
 
+globalStyle(`${msgContentGrouped} > *`, { minWidth: 0 });
+
 export const msgContentClassic = style([
   msgContent,
   msgBubbleBase,
-  { display: 'inline-block', alignSelf: 'flex-start' },
+  { display: 'inline-block', alignSelf: 'flex-start', maxWidth: '100%' },
 ]);
 
 const ownBubble = {
@@ -1472,18 +1474,6 @@ const inlineEmojiPlaceholder = {
   animation: `${pulse} 1.5s ease-in-out infinite`,
   color: 'transparent',
 };
-
-export const inlinePackEmoji = style({
-  display: 'inline-block',
-  width: 'auto',
-  height: '1em',
-  verticalAlign: 'middle',
-  objectFit: 'contain',
-  margin: '0 1px',
-  selectors: {
-    '&:not([data-media-loaded])': inlineEmojiPlaceholder,
-  },
-});
 
 globalStyle('img[data-mx-emoticon]', {
   display: 'inline-block',
