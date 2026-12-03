@@ -66,6 +66,9 @@ pub struct NotificationPrefs {
     pub keywords: Vec<String>,
 }
 
+/// Our own push rule: the server must not push answers to a poll
+const REFERENCE_PUSH_RULE: &str = "org.wizardchat.suppress_references";
+
 #[derive(Clone, Copy, Debug, Deserialize)]
 #[cfg_attr(feature = "typegen", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
@@ -233,6 +236,23 @@ impl MudrixClient {
                 .map_err(notification_error)?;
         }
         self.refresh_push_rules().await
+    }
+
+    /// Keeps the server from pushing poll answers (references to a poll), which would otherwise
+    /// notify everyone watching the poll on each vote.
+    pub(crate) async fn add_reference_push_rule(&self) -> Result<()> {
+        let rule = NewConditionalPushRule::new(
+            REFERENCE_PUSH_RULE.to_owned(),
+            vec![PushCondition::EventMatch(EventMatchConditionData::new(
+                r"content.m\.relates_to.rel_type".to_owned(),
+                "m.reference".to_owned(),
+            ))],
+            vec![],
+        );
+        self.sdk()
+            .send(set_pushrule::v3::Request::new(NewPushRule::Override(rule)))
+            .await?;
+        Ok(())
     }
 
     /// The room's own mode, or `None` when it follows the default.

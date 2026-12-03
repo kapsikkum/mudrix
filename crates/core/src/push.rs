@@ -50,6 +50,9 @@ impl MudrixClient {
             lang: config.lang,
         };
         self.sdk().pusher().set(pusher.into(), false).await?;
+        if let Err(error) = self.add_reference_push_rule().await {
+            tracing::warn!("couldn't add the push rule for poll answers: {error}");
+        }
         Ok(())
     }
 

@@ -1147,6 +1147,8 @@ impl RoomTimeline {
             .unwedge()
             .await
             .map_err(|e| Error::Sdk(e.to_string()))?;
+        // The queue stayed off after the failed send: turn it back on, so the retry goes out
+        self.room.send_queue().set_enabled(true);
         Ok(())
     }
 

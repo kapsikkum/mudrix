@@ -85,6 +85,10 @@ const MAX_SENDER_SKEW_MS: u64 = 5 * 60 * 1000;
 const KEY_ROTATION_GRACE_MS: u64 = 10_000;
 /// Others need a moment to receive a new key before media is encrypted with it
 const KEY_USE_DELAY_MS: u64 = 1_000;
+/// How soon to try again to reach the members whose devices weren't known yet, and the cap on
+/// how far apart the tries get
+const KEY_RETRY_MS: u64 = 1_000;
+const KEY_RETRY_MAX_MS: u64 = 30_000;
 
 /// One device in a room's call
 #[derive(Clone, Debug, Serialize, PartialEq)]
@@ -1320,6 +1324,9 @@ struct OutboundKey {
     created_at: u64,
     /// (user, device, joined at)
     shared_with: Vec<(String, String, u64)>,
+    /// Members whose key didn't go out (their device wasn't known yet, or the send failed), to
+    /// try again on the next pass
+    undelivered: Vec<(String, String, u64)>,
 }
 
 enum Input {
@@ -1695,6 +1702,8 @@ impl CallSession {
 
         let mut last_members: Option<Vec<CallMember>> = None;
         let mut pending_own_key: Option<(u64, CallEvent)> = None;
+        // When to try again to reach the members the key missed, and the interval it grows to
+        let mut key_retry = (0, KEY_RETRY_MS);
         let mut others_seen = false;
         let mut declined: std::collections::HashSet<String> = std::collections::HashSet::new();
         // Raised hand reaction event id -> who raised it
@@ -1721,6 +1730,15 @@ impl CallSession {
                         .is_some_and(|(due, _)| *due <= now_ms())
                     {
                         on_event(pending_own_key.take().unwrap().1);
+                    }
+                    // A member joined before this device knew of its device: keep trying
+                    if encrypted && key_retry.0 <= now_ms() && self.has_undelivered_key() {
+                        if let Some(members) = last_members.as_deref() {
+                            let shared = self.share_key(members).await;
+                            self.use_own_key(shared, &mut pending_own_key, &mut on_event);
+                        }
+                        let interval = (key_retry.1 * 2).min(KEY_RETRY_MAX_MS);
+                        key_retry = (now_ms() + interval, interval);
                     }
                     let rung_at = self.state.lock().unwrap().rung_at;
                     if let Some(rung_at) = rung_at {
@@ -1756,21 +1774,9 @@ impl CallSession {
                             members: members.clone(),
                         });
                         if encrypted {
-                            match self.share_key(&members).await {
-                                Ok(Some((event, delay))) => {
-                                    if delay {
-                                        pending_own_key =
-                                            Some((now_ms() + KEY_USE_DELAY_MS, event));
-                                    } else {
-                                        on_event(event);
-                                    }
-                                }
-                                Ok(None) => {}
-                                Err(e) => on_event(CallEvent::Error {
-                                    message: e.to_string(),
-                                    fatal: false,
-                                }),
-                            }
+                            let shared = self.share_key(&members).await;
+                            self.use_own_key(shared, &mut pending_own_key, &mut on_event);
+                            key_retry = (now_ms() + KEY_RETRY_MS, KEY_RETRY_MS);
                         }
                         last_members = Some(members);
                     }
@@ -2038,40 +2044,45 @@ impl CallSession {
             .collect();
         let current = self.state.lock().unwrap().outbound.clone();
         let now = now_ms();
+        let fresh = |index| -> Result<OutboundKey> {
+            Ok(OutboundKey {
+                index,
+                key: random_key()?,
+                created_at: now,
+                shared_with: Vec::new(),
+                undelivered: Vec::new(),
+            })
+        };
         let (key, recipients, changed) = match current {
-            None => {
-                let key = OutboundKey {
-                    index: 0,
-                    key: random_key()?,
-                    created_at: now,
-                    shared_with: Vec::new(),
-                };
-                (key, targets.clone(), true)
-            }
-            Some(current) => {
+            None => (fresh(0)?, targets.clone(), true),
+            Some(mut current) => {
+                // A member who left no longer needs the key, or deserves it
+                current.undelivered.retain(|t| targets.contains(t));
                 let left = current.shared_with.iter().any(|s| !targets.contains(s));
                 let joined: Vec<_> = targets
                     .iter()
-                    .filter(|t| !current.shared_with.contains(t))
+                    .filter(|t| {
+                        !current.shared_with.contains(t) && !current.undelivered.contains(t)
+                    })
                     .cloned()
                     .collect();
                 if left || (!joined.is_empty() && now - current.created_at >= KEY_ROTATION_GRACE_MS)
                 {
-                    let key = OutboundKey {
-                        index: (current.index + 1) % 256,
-                        key: random_key()?,
-                        created_at: now,
-                        shared_with: Vec::new(),
-                    };
-                    (key, targets.clone(), true)
+                    (fresh((current.index + 1) % 256)?, targets.clone(), true)
                 } else if !joined.is_empty() {
-                    (current, joined, false)
+                    let mut recipients = joined;
+                    recipients.extend(std::mem::take(&mut current.undelivered));
+                    (current, recipients, false)
+                } else if !current.undelivered.is_empty() {
+                    let recipients = std::mem::take(&mut current.undelivered);
+                    (current, recipients, false)
                 } else {
                     return Ok(None);
                 }
             }
         };
         let encoded = STANDARD.encode(key.key);
+        let mut delivered: Vec<(String, String, u64)> = Vec::new();
         if !recipients.is_empty() {
             let content = json!({
                 "keys": { "index": key.index, "key": encoded },
@@ -2084,15 +2095,23 @@ impl CallSession {
                 Raw::new(&content).map_err(call_error)?.cast_unchecked();
             let encryption = self.client.encryption();
             let mut devices = Vec::new();
-            for (user, device, _) in &recipients {
-                let (Ok(user), device) = (
-                    <&matrix_sdk::ruma::UserId>::try_from(user.as_str()),
-                    device.as_str(),
-                ) else {
+            let mut queried = Vec::new();
+            for target in &recipients {
+                let Ok(user) = <&matrix_sdk::ruma::UserId>::try_from(target.0.as_str()) else {
                     continue;
                 };
-                if let Ok(Some(device)) = encryption.get_device(user, device.into()).await {
-                    devices.push(device);
+                let device_id: &matrix_sdk::ruma::DeviceId = target.1.as_str().into();
+                let mut device = encryption.get_device(user, device_id).await.ok().flatten();
+                if device.is_none() && !queried.contains(&user) {
+                    // The member is new to this device: ask the server for its devices
+                    queried.push(user);
+                    if let Err(error) = encryption.request_user_identity(user).await {
+                        tracing::debug!(%user, %error, "couldn't ask for a call member's devices");
+                    }
+                    device = encryption.get_device(user, device_id).await.ok().flatten();
+                }
+                if let Some(device) = device {
+                    devices.push((target, device));
                 }
             }
             // With `exclude_insecure_devices` the client asks for identity-based sharing: call
@@ -2102,14 +2121,35 @@ impl CallSession {
             } else {
                 CollectStrategy::AllDevices
             };
-            encryption
-                .encrypt_and_send_raw_to_device(devices.iter().collect(), KEYS_EVENT, raw, strategy)
+            let failed = encryption
+                .encrypt_and_send_raw_to_device(
+                    devices.iter().map(|(_, device)| device).collect(),
+                    KEYS_EVENT,
+                    raw,
+                    strategy,
+                )
                 .await
                 .map_err(call_error)?;
+            delivered = devices
+                .iter()
+                .filter(|(_, device)| {
+                    !failed
+                        .iter()
+                        .any(|(user, id)| user == device.user_id() && id == device.device_id())
+                })
+                .map(|(target, _)| (*target).clone())
+                .collect();
         }
         let mut shared = key.clone();
-        shared.shared_with.extend(recipients);
-        let delay = changed && !shared.shared_with.is_empty();
+        // Whatever didn't go out is tried again on the next pass
+        shared.undelivered.extend(
+            recipients
+                .iter()
+                .filter(|t| !delivered.contains(t))
+                .cloned(),
+        );
+        shared.shared_with.extend(delivered);
+        let delay = changed && !recipients.is_empty();
         self.state.lock().unwrap().outbound = Some(shared);
         Ok(changed.then(|| {
             (
@@ -2121,6 +2161,33 @@ impl CallSession {
                 delay,
             )
         }))
+    }
+
+    /// Hands the own key event to the app, or holds it until others have it.
+    fn use_own_key(
+        &self,
+        shared: Result<Option<(CallEvent, bool)>>,
+        pending: &mut Option<(u64, CallEvent)>,
+        on_event: &mut impl FnMut(CallEvent),
+    ) {
+        match shared {
+            Ok(Some((event, true))) => *pending = Some((now_ms() + KEY_USE_DELAY_MS, event)),
+            Ok(Some((event, false))) => on_event(event),
+            Ok(None) => {}
+            Err(error) => on_event(CallEvent::Error {
+                message: error.to_string(),
+                fatal: false,
+            }),
+        }
+    }
+
+    fn has_undelivered_key(&self) -> bool {
+        self.state
+            .lock()
+            .unwrap()
+            .outbound
+            .as_ref()
+            .is_some_and(|key| !key.undelivered.is_empty())
     }
 
     /// Rings the others again (when nobody answered); returns false when someone is in the call.

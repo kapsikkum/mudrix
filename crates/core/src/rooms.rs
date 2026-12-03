@@ -960,10 +960,29 @@ impl MudrixClient {
     }
 
     pub async fn invite(&self, room_id: &str, user_id: &str) -> Result<()> {
-        Ok(self
-            .room(room_id)?
-            .invite_user_by_id(parse_user_id(user_id)?)
-            .await?)
+        use matrix_sdk::ruma::api::client::membership::invite_user::v3::{
+            InvitationRecipient, InviteUserId, Request as InviteRequest,
+        };
+        use matrix_sdk_crypto::OlmError;
+
+        let room = self.room(room_id)?;
+        let user = parse_user_id(user_id)?;
+        match room.invite_user_by_id(user).await {
+            // The SDK cannot share room history with a device whose keys it has not collected;
+            // the invite must still go out, just without history
+            Err(matrix_sdk::Error::OlmError(error))
+                if matches!(*error, OlmError::SessionRecipientCollectionError(_)) =>
+            {
+                tracing::warn!("Inviting without room history: {error}");
+                let recipient = InvitationRecipient::UserId(InviteUserId::new(user.to_owned()));
+                room.client()
+                    .send(InviteRequest::new(room.room_id().to_owned(), recipient))
+                    .await?;
+                room.mark_members_missing();
+                Ok(())
+            }
+            result => Ok(result?),
+        }
     }
 
     pub async fn set_favourite(&self, room_id: &str, favourite: bool) -> Result<()> {
@@ -1396,13 +1415,17 @@ fn preview_of_content(event_type: &str, content: &Value) -> Option<(LastMessageK
         let is_reply = content
             .pointer("/m.relates_to/m.in_reply_to/event_id")
             .is_some();
-        preview_text(
-            content
-                .get("body")
-                .and_then(Value::as_str)
-                .unwrap_or_default(),
-            is_reply,
-        )
+        let body = content
+            .get("body")
+            .and_then(Value::as_str)
+            .unwrap_or_default();
+        // The formatted body reads better than its Markdown source when it has one
+        let formatted = (content.get("format").and_then(Value::as_str)
+            == Some("org.matrix.custom.html"))
+        .then(|| content.get("formatted_body").and_then(Value::as_str))
+        .flatten()
+        .and_then(crate::content::formatted_text);
+        preview_text(formatted.as_deref().unwrap_or(body), is_reply)
     };
     Some(match event_type {
         "m.room.message" => match content
@@ -1836,6 +1859,20 @@ mod tests {
         assert!(is_thread_reply(&thread));
         assert!(!is_thread_reply(&reply));
         assert!(!is_thread_reply(&json!({ "content": { "body": "plain" } })));
+    }
+
+    #[test]
+    fn a_preview_shows_formatted_text_not_its_markdown() {
+        let preview = preview_of_content(
+            "m.room.message",
+            &json!({
+                "msgtype": "m.text",
+                "body": "# News\n**bold**",
+                "format": "org.matrix.custom.html",
+                "formatted_body": "<h1>News</h1>\n<p><strong>bold</strong></p>",
+            }),
+        );
+        assert_eq!(preview, Some((LastMessageKind::Text, "News bold".to_owned())));
     }
 
     #[test]
