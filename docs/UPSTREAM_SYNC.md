@@ -763,3 +763,106 @@ Upstream look, nothing in old Mudrix to match: settings search (`SettingsSearch`
 | `npm run core:web:dev`         | Done                                                                            |
 | `npx vite build`               | built                                                                           |
 | Android / iOS                  | not built                                                                       |
+
+## Next sync: 26.12.2 .. upstream/main (291 commits)
+
+Range: `2190243` (previous merge base, upstream v26.12.2) .. `4c3413b2`. Split by area:
+154 commits touch `apps/web`/`packages`, 72 touch `apps/desktop`/`crates/core`, the rest are
+Android, iOS and CI. This is the triage for what to take next; it is not a merge report.
+
+### Ported already (this session, adapted to our tree)
+
+- `3bed6576` desktop: install the video decoder with the .deb (also .rpm; Nix adds libav itself)
+- `dc288412` desktop: WebKitGTK before 2.52 aborting on video fullscreen
+- `cf6a0f7a` desktop: no duplicate expand button over native video controls
+- `b7ef3074` desktop: paste clipboard images and copied files on Linux
+- `3a6fc51e` desktop: play videos by byte range (our version serves over loopback HTTP, because
+  WebKitGTK refuses both custom-scheme media and blob seeking; Linux only)
+- `bf6a4999` desktop: file drops work again (ours is GTK-level drops, since WebKitGTK hands the
+  page no File and no readable uri list)
+
+### Already covered by Mudrix's own work (skip upstream's)
+
+`026fb4ce` tray/close-to-tray, `9e50635c` unread on the app icon, `31c40ae9` inbox threads tab,
+`341e74b8` Linux notification sounds, `6e3e8af7` Flatpak bundle, `0b567ada` call soundboard,
+`7e940279` unread indicator rework, `f81b461f` audit log tab (ours predates it), `673ac010`
+media loading perf (partly; revisit if timelines feel slow).
+
+### Tier 1: small fixes, take first
+
+- `59700c0d` core: formatted messages as plain text in previews
+- `21ae38aa` web: typed custom emoji shortcodes must not turn into images
+- `7bd5b4e0` web: long code blocks stay inside bubbles
+- `f12d48f3` web: Matrix IDs no longer cut off in ignored users and permission rows
+- `be1b6a74` web: focus the thread composer when a thread opens
+- `eb0d0f8d` web: loading indicator in the lightbox for the full image
+- `58aa420a` voice message replies say "Voice message", not the file name
+- `68f5b522` DM notifications titled with the person's name
+- `36697933` rooms everyone left show "(was user)"
+- `de85f40d` custom status in the members list
+- `991f99dd` core: the server must not push poll answers
+- `66d44a2c` core: invite even when room history cannot be shared
+- `5e451a0a` core: ignore member and call events in the unread badge
+- `77fac57d` core: show unread rooms when the server sends no counts
+- `e54cf383` core: resume a room's send queue after a failed send
+- `87390ace` core: cap SQLite pools for the 256 open-file limit
+- `95f34d8d` calls: resend the call media key to unknown devices
+- `797b541a` desktop: hide the yellow border while screen sharing on Windows
+
+### Tier 2: features worth adopting, moderate conflict risk
+
+- `bda4c5dd` composer drafts kept per room and thread
+- `9c1e3b5a` remember the open thread panel per room
+- `83578480` show which composer you are typing into
+- `0eacc3d0` optional message previews in the room list
+- `e62070b7` per-room and per-space nicknames
+- `352cf6d5` manage room addresses and directory listing
+- `9f3a3fc9` / `d77b44c6` report users and rooms to homeserver admins
+- `8cc3971f` rooms can turn the soundboard off
+- `eedb21c6` time format setting (automatic, 12h, 24h)
+- `a80e4eed` own messages on the right in the classic layout
+- `6ff1960c` resizable member and room list columns
+- `33d36470` download and copy media from the context menu
+- `d7cecde2` blurhash previews for images and videos
+- `4dbd63c4` standard pan/zoom in the media lightbox
+- `b7de7d8c` watch together with its own player
+- `3c02f952` screen share frame rate, 30 or 60 fps
+- `4dabd82c` new spaces start with a General chat and a Voice room
+- `00072345` join a space or room from one place
+- `e9f7bacf` crop and zoom avatars before upload
+- `f702f1fd` runtime config.json for self-hosting
+- `3579eecd` configurable featured communities
+- `22c2f553` help centre button in the header
+
+### Tier 3: large or architectural, needs its own release
+
+- `70899a55` sync settings per account, per form factor or per device
+- `3e1be797` matrix widget support
+- `fda07136` move notification levels and synced settings into the core
+- `6e69fdb0` harden the desktop shell, far-back mention counts, read receipt retries
+- `529492e3` sidebar zoom replaces interface size and density
+- `147b0c6b` separate dark/light theme modes (ours has 29 themes; this needs a design pass)
+- `f06f95c1` pin the Rust toolchain for rustfmt; `da2f3b54` release ordering; `3802e7af`
+  large runners
+
+### Skip
+
+- `c42b408f` drop old migrations (forks must keep upgrade paths)
+- `3c692deb`, `2307b3c8`, `05d74f5a`, `1151402b`, `b71f504b` unused-key and copy cleanups
+  (they delete keys and wording our 11 locales and features still use)
+- `c04adb05`, `2d963478`, `16a2e6d1` remove Capacitor/Electron leftovers (check before taking;
+  our mobile web layout may still rely on some of it)
+- Mobile-only work stays in the mobile backlog; see the Android/iOS commits in the range.
+
+### Mobile backlog (separate builds needed)
+
+Knock rooms (`ce0a5004`), banned members with unban (`070dda00`), remove a user's recent
+messages (`569ebb53`), report users (`9f3a3fc9`), predictive back (`4c3413b2`), grouped settings
+sheets (`3f0afce5`, `03521395`), share sheet improvements (`be3bf6f5`, `f893af90`), audit log
+(`cc720346`), invite picker (`d8974d48`), leave a DM call when alone (`304a8f28`).
+
+### Order of work
+
+1. Tier 1 in parallel batches, each with tests.
+2. Tier 2 features one at a time, each behind a review of how it interacts with our own UI work.
+3. Tier 3 planned per release; the settings sync needs a data migration story before it ships.
