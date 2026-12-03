@@ -307,7 +307,7 @@ export function MediaLightbox({
     if (e.detail > 1) return;
     if (zoomed) {
       // A drag ends in a click too; only a plain click zooms back out.
-      if (!suppressClick.current) setZoomed(false);
+      if (!suppressClick.current) resetZoom();
       suppressClick.current = false;
       return;
     }
@@ -613,6 +613,7 @@ export function MediaLightbox({
               onPointerMove={handleImagePointerMove}
               onPointerUp={handleImagePointerUp}
               onPointerCancel={handleImagePointerUp}
+              onLostPointerCapture={handleImagePointerUp}
               draggable={false}
             />
           ) : (

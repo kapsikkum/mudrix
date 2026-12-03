@@ -1,14 +1,21 @@
 //! Serves timeline media to the webview over `http://127.0.0.1:<port>/<id>`. WebKitGTK refuses to
 //! play a `<video>` from a custom URI scheme, and HTTP gives the player byte ranges it can seek in.
 
+use std::sync::Arc;
 use tauri::Manager;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
+use tokio::sync::Semaphore;
+use tokio::time::{timeout, Duration};
 
 use crate::media_stream::Streams;
 
 /// How much of a file one response carries; the player asks again for the rest
 const CHUNK: u64 = 2 * 1024 * 1024;
+/// How many connections are served at once, so a local client cannot exhaust the process
+const MAX_CONNECTIONS: usize = 48;
+/// How long a client may take to send its request head
+const HEAD_TIMEOUT: Duration = Duration::from_secs(5);
 
 pub struct Server {
     pub port: u16,
@@ -19,6 +26,7 @@ pub fn start(app: tauri::AppHandle) -> std::io::Result<Server> {
     let listener = std::net::TcpListener::bind(("127.0.0.1", 0))?;
     listener.set_nonblocking(true)?;
     let port = listener.local_addr()?.port();
+    let permits = Arc::new(Semaphore::new(MAX_CONNECTIONS));
     tauri::async_runtime::spawn(async move {
         let Ok(listener) = TcpListener::from_std(listener) else {
             return;
@@ -27,9 +35,13 @@ pub fn start(app: tauri::AppHandle) -> std::io::Result<Server> {
             let Ok((socket, _)) = listener.accept().await else {
                 continue;
             };
+            let Ok(permit) = permits.clone().acquire_owned().await else {
+                continue;
+            };
             let app = app.clone();
             tauri::async_runtime::spawn(async move {
                 let _ = serve(app, socket).await;
+                drop(permit);
             });
         }
     });
@@ -50,15 +62,22 @@ fn parse_range(value: &str) -> Option<(u64, Option<u64>)> {
 async fn serve(app: tauri::AppHandle, mut socket: TcpStream) -> std::io::Result<()> {
     let mut buf = vec![0u8; 8192];
     let mut read = 0;
-    while read < buf.len() {
-        let n = socket.read(&mut buf[read..]).await?;
-        if n == 0 {
-            return Ok(());
+    let head = timeout(HEAD_TIMEOUT, async {
+        while read < buf.len() {
+            let n = socket.read(&mut buf[read..]).await?;
+            if n == 0 {
+                break;
+            }
+            read += n;
+            if buf[..read].windows(4).any(|window| window == b"\r\n\r\n") {
+                break;
+            }
         }
-        read += n;
-        if buf[..read].windows(4).any(|window| window == b"\r\n\r\n") {
-            break;
-        }
+        Ok::<_, std::io::Error>(())
+    })
+    .await;
+    if !matches!(head, Ok(Ok(()))) {
+        return Ok(());
     }
 
     let request = String::from_utf8_lossy(&buf[..read]).to_string();
@@ -76,17 +95,24 @@ async fn serve(app: tauri::AppHandle, mut socket: TcpStream) -> std::io::Result<
             .flatten()
     });
 
+    if id.len() != 32 || !id.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+        return respond(&mut socket, 404, "Not Found", &[], b"").await;
+    }
     let Some((stream, mime, declared)) = app.state::<Streams>().get(id) else {
         return respond(&mut socket, 404, "Not Found", &[], b"").await;
     };
-    let (start, _) = range.unwrap_or((0, None));
+    let (start, end) = range.unwrap_or((0, None));
 
     // One response carries the rest of the file, streamed: ending the body after a small chunk
     // makes WebKit treat it as the end of the video, which shows as a paused or "finished" player.
-    let (first, total) = match stream.read(start, CHUNK).await {
+    let (first, total, end) = match stream.read(start, CHUNK).await {
         // A server that sends no Content-Length leaves the length unknown, and a player that
         // doesn't know the length calls the video a live stream with no seek bar
-        Ok((bytes, total)) if !bytes.is_empty() => (bytes, total.or(declared)),
+        Ok((bytes, total)) if !bytes.is_empty() => {
+            let total = total.or(declared);
+            let end = end.map(|end| total.map_or(end, |total| end.min(total.saturating_sub(1))));
+            (bytes, total, end)
+        }
         Ok((_, total)) => {
             let total = total
                 .or(declared)
@@ -97,15 +123,22 @@ async fn serve(app: tauri::AppHandle, mut socket: TcpStream) -> std::io::Result<
         Err(_) => return respond(&mut socket, 502, "Bad Gateway", &[], b"").await,
     };
 
+    let last_claim = match (total, end) {
+        (Some(total), Some(end)) => end.min(total.saturating_sub(1)),
+        (Some(total), None) => total.saturating_sub(1),
+        (None, Some(end)) => end,
+        (None, None) => start + first.len() as u64 - 1,
+    };
+    let partial = total.is_some() || end.is_some();
     let mut head = format!(
         "HTTP/1.1 {} {}\r\nContent-Type: {mime}\r\nAccept-Ranges: bytes\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n",
-        if total.is_some() { 206 } else { 200 },
-        if total.is_some() { "Partial Content" } else { "OK" },
+        if partial { 206 } else { 200 },
+        if partial { "Partial Content" } else { "OK" },
     );
-    if let Some(total) = total {
+    if partial {
+        let total = total.map_or_else(|| "*".to_string(), |total| total.to_string());
         head.push_str(&format!(
-            "Content-Range: bytes {start}-{}/{total}\r\n",
-            total - 1
+            "Content-Range: bytes {start}-{last_claim}/{total}\r\n"
         ));
     }
     head.push_str("\r\n");
@@ -113,6 +146,10 @@ async fn serve(app: tauri::AppHandle, mut socket: TcpStream) -> std::io::Result<
 
     let mut position = start;
     let mut chunk = first;
+    if let Some(end) = end {
+        let room = end.saturating_sub(start).saturating_add(1) as usize;
+        chunk.truncate(room.max(1));
+    }
     loop {
         let chunk_head = format!("{:x}\r\n", chunk.len());
         if socket.write_all(chunk_head.as_bytes()).await.is_err()
@@ -122,12 +159,20 @@ async fn serve(app: tauri::AppHandle, mut socket: TcpStream) -> std::io::Result<
             return Ok(());
         }
         position += chunk.len() as u64;
-        if total.is_some_and(|total| position >= total) {
+        let done =
+            total.is_some_and(|total| position >= total) || end.is_some_and(|end| position > end);
+        if done {
             break;
         }
         match stream.read(position, CHUNK).await {
+            // A failed read must not look like the end of the file: close without the terminator
             Ok((bytes, _)) if !bytes.is_empty() => chunk = bytes,
-            _ => break,
+            Ok(_) => break,
+            Err(_) => return Ok(()),
+        }
+        if let Some(end) = end {
+            let room = end.saturating_sub(position).saturating_add(1) as usize;
+            chunk.truncate(room.max(1));
         }
     }
     let _ = socket.write_all(b"0\r\n\r\n").await;

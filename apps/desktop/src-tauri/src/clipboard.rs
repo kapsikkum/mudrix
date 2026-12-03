@@ -56,6 +56,22 @@ mod linux {
 
     const MAX_FILES: usize = 20;
     const MAX_BYTES: u64 = 200 * 1024 * 1024;
+    /// Everything one paste may carry, so a handful of large files cannot exhaust memory
+    const MAX_TOTAL_BYTES: u64 = 256 * 1024 * 1024;
+
+    /// Only ordinary files: no symlinks, devices, or kernel pseudo-files
+    fn readable_file(path: &std::path::Path) -> Option<u64> {
+        for prefix in ["/proc", "/sys", "/dev"] {
+            if path.starts_with(prefix) {
+                return None;
+            }
+        }
+        let meta = std::fs::symlink_metadata(path).ok()?;
+        if !meta.file_type().is_file() || meta.file_type().is_symlink() {
+            return None;
+        }
+        (meta.len() <= MAX_BYTES).then_some(meta.len())
+    }
 
     pub enum Clip {
         Paths(Vec<std::path::PathBuf>),
@@ -97,22 +113,29 @@ mod linux {
                 mime: "image/png".into(),
                 data: encode(&png),
             }],
-            Clip::Paths(paths) => paths
-                .into_iter()
-                .filter(|path| path.metadata().is_ok_and(|m| m.len() <= MAX_BYTES))
-                .filter_map(|path| {
-                    let data = std::fs::read(&path).ok()?;
-                    let (content_type, _) = gtk::gio::content_type_guess(Some(&path), &data);
-                    let mime = gtk::gio::content_type_get_mime_type(&content_type)
-                        .map(|m| m.to_string())
-                        .unwrap_or_else(|| "application/octet-stream".into());
-                    Some(ClipboardFile {
-                        name: path.file_name()?.to_string_lossy().into_owned(),
-                        mime,
-                        data: encode(&data),
+            Clip::Paths(paths) => {
+                let mut total = 0u64;
+                paths
+                    .into_iter()
+                    .filter_map(|path| readable_file(&path).map(|size| (path, size)))
+                    .filter_map(|(path, size)| {
+                        total = total.saturating_add(size);
+                        if total > MAX_TOTAL_BYTES {
+                            return None;
+                        }
+                        let data = std::fs::read(&path).ok()?;
+                        let (content_type, _) = gtk::gio::content_type_guess(Some(&path), &data);
+                        let mime = gtk::gio::content_type_get_mime_type(&content_type)
+                            .map(|m| m.to_string())
+                            .unwrap_or_else(|| "application/octet-stream".into());
+                        Some(ClipboardFile {
+                            name: path.file_name()?.to_string_lossy().into_owned(),
+                            mime,
+                            data: encode(&data),
+                        })
                     })
-                })
-                .collect(),
+                    .collect()
+            }
         }
     }
 }

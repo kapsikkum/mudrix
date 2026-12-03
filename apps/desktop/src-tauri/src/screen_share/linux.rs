@@ -484,7 +484,7 @@ fn capture(x: X, target: Target, sink: Sink, stop: Arc<AtomicBool>) {
             origin,
         }) = region
         {
-            let size = rect.width * rect.height * 4;
+            let size = rect.width.saturating_mul(rect.height).saturating_mul(4);
             if let Some(segment) = shm.as_mut() {
                 if let Some(old) = segment.take_if(|s| s.size < size) {
                     old.free(&x.conn);

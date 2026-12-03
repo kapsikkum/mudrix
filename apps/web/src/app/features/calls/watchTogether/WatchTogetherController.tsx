@@ -108,11 +108,23 @@ export function WatchTogetherController() {
       update: (patch) => {
         const current = stateRef.current;
         if (!current) return;
-        const position = patch.position ?? expectedPosition(current);
+        // Another participant controls these; keep both inside what the player can do
+        const wanted = patch.position ?? expectedPosition(current);
+        const position =
+          Number.isFinite(wanted) && wanted >= 0 && wanted <= 24 * 3600
+            ? wanted
+            : expectedPosition(current);
+        const rate =
+          patch.rate === undefined
+            ? current.rate
+            : Number.isFinite(patch.rate)
+              ? Math.min(2, Math.max(0.25, patch.rate))
+              : current.rate;
         publish({
           ...current,
           ...patch,
           position,
+          rate,
           waitingFor:
             patch.waitingFor !== undefined
               ? patch.waitingFor

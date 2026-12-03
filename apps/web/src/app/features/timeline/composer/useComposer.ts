@@ -824,11 +824,11 @@ export function useComposer({
       const data = e.clipboardData;
       const text = data.getData('text/plain');
       const lines = text.split(/\r?\n/).filter((line) => line.trim());
+      // Only a real file drag/copy: typed text such as "/etc/hosts" must not read the clipboard
       const looksLikeFiles =
         /^file:\/\//m.test(data.getData('text/uri-list')) ||
         data.types.some((type) => type.startsWith('image/')) ||
-        lines.length === 0 ||
-        lines.every((line) => /^(file:\/\/|\/)/.test(line.trim()));
+        lines.length === 0;
       if (!looksLikeFiles) return;
       e.preventDefault();
       void readNative()

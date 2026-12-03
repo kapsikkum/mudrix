@@ -105,6 +105,7 @@ export function ThreadPanel({
   useEffect(() => publishTimelineEntries(roomId, rootId, entries), [roomId, rootId, entries]);
   const [loaded, setLoaded] = useState(false);
   const pagesRef = useRef(0);
+  const lastCountRef = useRef(-1);
   const { data: members } = useMembers(roomId);
   const layout = useMessageLayout();
 
@@ -112,17 +113,19 @@ export function ThreadPanel({
     setLoaded(false);
     setReplyTo(null);
     pagesRef.current = 0;
+    lastCountRef.current = -1;
   }, [roomId, rootEventId]);
 
   useEffect(() => {
     if (!timeline || loading) return;
-    if (!atStart && pagesRef.current < MAX_PAGES) {
+    if (!atStart && pagesRef.current < MAX_PAGES && entries.length !== lastCountRef.current) {
+      lastCountRef.current = entries.length;
       pagesRef.current += 1;
       void loadOlder();
       return;
     }
     setLoaded(true);
-  }, [timeline, loading, atStart, loadOlder]);
+  }, [timeline, entries.length, loading, atStart, loadOlder]);
 
   const buildContext = useBuildContext(client, roomId);
   const items = useMemo<TimelineItem[]>(

@@ -2,6 +2,7 @@
 //! arrives. `media_server.rs` answers the HTTP requests; WebKitGTK will not play a custom scheme.
 
 use std::collections::VecDeque;
+use std::hash::{BuildHasher, Hasher};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -11,6 +12,17 @@ use crate::rpc;
 
 const MAX_STREAMS: usize = 8;
 static NEXT_ID: AtomicU64 = AtomicU64::new(1);
+
+/// A capability token, not a counter: another local process must not be able to guess a stream
+fn new_id() -> String {
+    let mut id = String::with_capacity(32);
+    for _ in 0..2 {
+        let mut hasher = std::collections::hash_map::RandomState::new().build_hasher();
+        hasher.write_u64(NEXT_ID.fetch_add(1, Ordering::Relaxed));
+        id.push_str(&format!("{:016x}", hasher.finish()));
+    }
+    id
+}
 
 struct Entry {
     id: String,
@@ -62,7 +74,7 @@ pub async fn media_stream_open(
         .media_stream(source)
         .await
         .map_err(|e| e.to_string())?;
-    let id = NEXT_ID.fetch_add(1, Ordering::Relaxed).to_string();
+    let id = new_id();
     let mut entries = streams.0.lock().unwrap();
     entries.push_back(Entry {
         id: id.clone(),

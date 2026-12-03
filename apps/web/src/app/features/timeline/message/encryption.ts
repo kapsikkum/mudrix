@@ -176,6 +176,8 @@ export function useDecryptedMedia(
 
   const eventId = event.eventId ?? event.itemKey;
   const failedRef = useRef(false);
+  // A broken thumbnail must not block decrypting the file itself
+  const thumbFailedRef = useRef(false);
 
   const setMediaSrc = useCallback((url: string | null) => setMediaSrc_(url), []);
   const setThumbnailSrc = useCallback((url: string | null) => setThumbnailSrc_(url), []);
@@ -400,7 +402,7 @@ export function useDecryptedMedia(
       return;
     }
     if (thumbnailSrc) return;
-    if (failedRef.current) return;
+    if (thumbFailedRef.current) return;
 
     let cancelled = false;
     (async () => {
@@ -412,7 +414,7 @@ export function useDecryptedMedia(
         setThumbnailSrc(url);
       } catch (err) {
         if (cancelled) return;
-        failedRef.current = true;
+        thumbFailedRef.current = true;
         setHasFailed(true);
         if (showErrors) {
           toast.error(t('timeline.decryptFailed', { error: getErrorMessage(err) }));
@@ -441,8 +443,10 @@ export function useDecryptedMedia(
   ]);
 
   useEffect(() => {
-    if (syncState !== 'running' || !failedRef.current) return;
+    if (syncState !== 'running') return;
+    if (!failedRef.current && !thumbFailedRef.current) return;
     failedRef.current = false;
+    thumbFailedRef.current = false;
     setHasFailed(false);
     setReconnectTick((n) => n + 1);
   }, [syncState]);

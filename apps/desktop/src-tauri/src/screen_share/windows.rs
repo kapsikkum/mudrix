@@ -496,9 +496,13 @@ impl Frames {
                 .Map(&staging, 0, D3D11_MAP_READ, 0, Some(&mut mapped))
         }?;
         let stride = mapped.RowPitch as usize;
-        let data = unsafe {
-            std::slice::from_raw_parts(mapped.pData.cast::<u8>(), stride * (height - 1) + width * 4)
+        let Some(len) = stride
+            .checked_mul(height - 1)
+            .and_then(|rows| width.checked_mul(4).and_then(|last| rows.checked_add(last)))
+        else {
+            return Ok(());
         };
+        let data = unsafe { std::slice::from_raw_parts(mapped.pData.cast::<u8>(), len) };
         let (w, h) = fit(width, height, MAX_WIDTH, MAX_HEIGHT);
         if (w, h) == (width & !1, height & !1) {
             self.sink.video(w, h, stride, data);

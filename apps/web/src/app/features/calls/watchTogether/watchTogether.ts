@@ -73,16 +73,26 @@ export interface TrackInfo {
 }
 
 /** A YouTube title and channel, read as a track: `Artist - Title` videos, VEVO and Topic channels. */
+// Titles and authors come from YouTube and are shown as text; drop control characters and cap them
+function safeText(value: string): string {
+  return value
+    .replace(/[\u0000-\u001f\u007f]/g, '')
+    .trim()
+    .slice(0, 200);
+}
+
 export function trackInfo(title: string, author: string): TrackInfo {
-  if (TOPIC_SUFFIX.test(author)) {
-    const artist = author.replace(TOPIC_SUFFIX, '');
-    return { title, artist: artist === 'Release' ? '' : artist, music: true };
+  const rawTitle = safeText(title);
+  const channel = safeText(author);
+  if (TOPIC_SUFFIX.test(channel)) {
+    const artist = channel.replace(TOPIC_SUFFIX, '');
+    return { title: rawTitle, artist: artist === 'Release' ? '' : artist, music: true };
   }
-  const clean = title.replace(TITLE_NOISE, '').trim() || title;
-  const musicVideo = clean !== title || /VEVO$/.test(author);
+  const clean = rawTitle.replace(TITLE_NOISE, '').trim() || rawTitle;
+  const musicVideo = clean !== rawTitle || /VEVO$/.test(channel);
   const split = musicVideo ? /^(.+?)\s+[-–—]\s+(.+)$/.exec(clean) : null;
   if (split) return { title: split[2], artist: split[1], music: false };
-  return { title: clean, artist: author.replace(/\s*VEVO$/, ''), music: false };
+  return { title: clean, artist: channel.replace(/\s*VEVO$/, ''), music: false };
 }
 
 export function formatPlaybackTime(seconds: number): string {
