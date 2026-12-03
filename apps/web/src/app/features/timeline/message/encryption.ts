@@ -240,8 +240,11 @@ export function useDecryptedMedia(
   }, [client, streaming, streamKey, streamUrl, fullMimeType]);
 
   const onMediaError = useCallback(() => {
-    if (streaming) setStreamFailedKey(streamKey);
-  }, [streaming, streamKey]);
+    // An element with no source of its own (a poster-only placeholder, or the render between two
+    // sources) reports an error too; that is not the stream failing, and treating it as one leaves
+    // the message without a player until it is reopened.
+    if (streaming && streamUrl) setStreamFailedKey(streamKey);
+  }, [streaming, streamKey, streamUrl]);
 
   const videoNeedsClick = enabled && !streaming && videoCacheKey !== null && !videoCachedInMemory;
 

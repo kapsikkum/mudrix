@@ -63,7 +63,8 @@ pub async fn media_stream_open(
             let entry = entries.remove(index).unwrap();
             let id = entry.id.clone();
             entries.push_back(entry);
-            return Ok(id);
+            // The caller expects a URL, not just the id: a bare id resolves against the page
+            return Ok(format!("http://127.0.0.1:{}/{id}", server.port));
         }
     }
     let client = core.client(client).ok_or("this client was released")?;

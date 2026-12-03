@@ -800,11 +800,14 @@ export function MessageContent({
     const isCovered = mediaCover != null;
     // A large video that has not been fetched waits for a click, so do not start the download here.
     const awaitsClick = videoLoad?.needsClick === true;
-    const src =
-      mediaSrc ??
-      (!isCovered && !awaitsClick && !videoLoad?.streaming && mxcUrl
-        ? getMediaBlobUrl(mxcUrl, client, onMediaLoad)
-        : null);
+    // While the desktop shell is serving the file by range, its URL is the only source: a blob
+    // that happens to be cached would take over and play the wrong (or undecrypted) bytes.
+    const src = videoLoad?.streaming
+      ? mediaSrc
+      : (mediaSrc ??
+        (!isCovered && !awaitsClick && mxcUrl
+          ? getMediaBlobUrl(mxcUrl, client, onMediaLoad)
+          : null));
     const vidW = media.width;
     const vidH = media.height;
     const hasDimensions =
@@ -851,7 +854,22 @@ export function MessageContent({
           playsInline
           autoPlay={videoLoad?.autoPlay}
           className={css.mediaFill}
-          onError={onMediaError}
+          onError={(e) => {
+            const v = e.currentTarget;
+            if (!v.getAttribute('src')) return;
+            console.error(
+              '[video] error',
+              JSON.stringify({
+                code: v.error?.code,
+                network: v.networkState,
+                message: v.error?.message,
+                currentSrc: v.currentSrc,
+                attr: v.getAttribute('src'),
+                duration: v.duration,
+              })
+            );
+            onMediaError?.();
+          }}
         />
         {src && (!isDesktop || !document.fullscreenEnabled) && (
           <button

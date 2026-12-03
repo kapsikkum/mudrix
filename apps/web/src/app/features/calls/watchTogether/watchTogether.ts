@@ -75,10 +75,12 @@ export interface TrackInfo {
 /** A YouTube title and channel, read as a track: `Artist - Title` videos, VEVO and Topic channels. */
 // Titles and authors come from YouTube and are shown as text; drop control characters and cap them
 function safeText(value: string): string {
-  return value
-    .replace(/[\u0000-\u001f\u007f]/g, '')
-    .trim()
-    .slice(0, 200);
+  let clean = '';
+  for (const char of value) {
+    const code = char.codePointAt(0) ?? 0;
+    if (code >= 0x20 && code !== 0x7f) clean += char;
+  }
+  return clean.trim().slice(0, 200);
 }
 
 export function trackInfo(title: string, author: string): TrackInfo {
