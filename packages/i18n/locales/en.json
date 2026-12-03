@@ -526,6 +526,10 @@
       },
       "addresses": {
         "title": "Addresses",
+        "publish": "Show in room directory",
+        "publishNote": "Anyone on this server can find it when browsing public rooms.",
+        "publishNeedsPublic": "Only public rooms can be shown in the directory.",
+        "publishRefused": "Your server doesn't allow showing this room in its directory.",
         "mainAddress": "Main address",
         "addAddress": "Add address",
         "addressPlaceholder": "#myroom:server.org",
@@ -2841,7 +2845,8 @@
     "search": "Search rooms and messages...",
     "minimize": "Minimize",
     "maximize": "Maximize",
-    "restore": "Restore"
+    "restore": "Restore",
+    "help": "Help center"
   },
   "search": {
     "global": {
@@ -2883,6 +2888,10 @@
     "filterSpaces": "Spaces",
     "filterRooms": "Rooms",
     "featuredSpaces": "Featured Communities",
+    "featuredSpacesTitle": "Featured spaces",
+    "featuredRoomsTitle": "Featured rooms",
+    "featuredEmpty": "Couldn't load the featured communities",
+    "featuredEmptyBody": "Try again later, or browse a server's public rooms.",
     "publicRoomsOn": "Public rooms on {{server}}",
     "typeSpace": "Space",
     "typeRoom": "Room",

@@ -526,6 +526,10 @@
       },
       "addresses": {
         "title": "Adresses",
+        "publish": "Afficher dans l'annuaire des salons",
+        "publishNote": "Toute personne sur ce serveur peut le trouver en parcourant les salons publics.",
+        "publishNeedsPublic": "Seuls les salons publics peuvent figurer dans l'annuaire.",
+        "publishRefused": "Votre serveur n'autorise pas l'affichage de ce salon dans son annuaire.",
         "mainAddress": "Adresse principale",
         "addAddress": "Ajouter une adresse",
         "addressPlaceholder": "#monsalon:serveur.org",
@@ -2841,7 +2845,8 @@
     "search": "Rechercher des salons et des messages...",
     "minimize": "Réduire",
     "maximize": "Agrandir",
-    "restore": "Restaurer"
+    "restore": "Restaurer",
+    "help": "Centre d'aide"
   },
   "search": {
     "global": {
@@ -2883,6 +2888,10 @@
     "filterSpaces": "Espaces",
     "filterRooms": "Salons",
     "featuredSpaces": "Communautés en vedette",
+    "featuredSpacesTitle": "Espaces en vedette",
+    "featuredRoomsTitle": "Salons en vedette",
+    "featuredEmpty": "Impossible de charger les communautés en vedette",
+    "featuredEmptyBody": "Réessaie plus tard ou parcours les salons publics d'un serveur.",
     "publicRoomsOn": "Salons publics sur {{server}}",
     "typeSpace": "Espace",
     "typeRoom": "Salon",

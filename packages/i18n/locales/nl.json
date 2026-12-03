@@ -526,6 +526,10 @@
       },
       "addresses": {
         "title": "Adressen",
+        "publish": "Tonen in de ruimtegids",
+        "publishNote": "Iedereen op deze server kan het vinden bij het doorbladeren van openbare kamers.",
+        "publishNeedsPublic": "Alleen openbare kamers kunnen in de gids worden getoond.",
+        "publishRefused": "Je server staat niet toe dat deze kamer in de gids wordt getoond.",
         "mainAddress": "Hoofdadres",
         "addAddress": "Adres toevoegen",
         "addressPlaceholder": "#mijnkamer:server.org",
@@ -2841,7 +2845,8 @@
     "search": "Zoeken in kamers en berichten...",
     "minimize": "Minimaliseren",
     "maximize": "Maximaliseren",
-    "restore": "Herstellen"
+    "restore": "Herstellen",
+    "help": "Helpcentrum"
   },
   "search": {
     "global": {
@@ -2883,6 +2888,10 @@
     "filterSpaces": "Spaces",
     "filterRooms": "Kamers",
     "featuredSpaces": "Uitgelichte gemeenschappen",
+    "featuredSpacesTitle": "Uitgelichte spaces",
+    "featuredRoomsTitle": "Uitgelichte kamers",
+    "featuredEmpty": "Kon de uitgelichte gemeenschappen niet laden",
+    "featuredEmptyBody": "Probeer het later opnieuw of bekijk de openbare kamers van een server.",
     "publicRoomsOn": "Openbare kamers op {{server}}",
     "typeSpace": "Space",
     "typeRoom": "Kamer",

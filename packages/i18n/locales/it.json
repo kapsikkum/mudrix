@@ -526,6 +526,10 @@
       },
       "addresses": {
         "title": "Indirizzi",
+        "publish": "Mostra nella directory delle stanze",
+        "publishNote": "Chiunque su questo server può trovarla sfogliando le stanze pubbliche.",
+        "publishNeedsPublic": "Solo le stanze pubbliche possono comparire nella directory.",
+        "publishRefused": "Il tuo server non consente di mostrare questa stanza nella sua directory.",
         "mainAddress": "Indirizzo principale",
         "addAddress": "Aggiungi indirizzo",
         "addressPlaceholder": "#miastanza:server.org",
@@ -2841,7 +2845,8 @@
     "search": "Cerca stanze e messaggi...",
     "minimize": "Riduci a icona",
     "maximize": "Massimizza",
-    "restore": "Ripristina"
+    "restore": "Ripristina",
+    "help": "Centro assistenza"
   },
   "search": {
     "global": {
@@ -2883,6 +2888,10 @@
     "filterSpaces": "Spazi",
     "filterRooms": "Stanze",
     "featuredSpaces": "Comunità in evidenza",
+    "featuredSpacesTitle": "Spazi in evidenza",
+    "featuredRoomsTitle": "Stanze in evidenza",
+    "featuredEmpty": "Impossibile caricare le comunità in evidenza",
+    "featuredEmptyBody": "Riprova più tardi o sfoglia le stanze pubbliche di un server.",
     "publicRoomsOn": "Stanze pubbliche su {{server}}",
     "typeSpace": "Spazio",
     "typeRoom": "Stanza",

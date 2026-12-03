@@ -526,6 +526,10 @@
       },
       "addresses": {
         "title": "アドレス",
+        "publish": "ルームディレクトリに表示",
+        "publishNote": "このサーバーの誰でも、公開ルームを閲覧するときに見つけられます。",
+        "publishNeedsPublic": "ディレクトリに表示できるのは公開ルームのみです。",
+        "publishRefused": "このサーバーでは、このルームをディレクトリに表示できません。",
         "mainAddress": "メインアドレス",
         "addAddress": "アドレスを追加",
         "addressPlaceholder": "#myroom:server.org",
@@ -2841,7 +2845,8 @@
     "search": "ルームとメッセージを検索...",
     "minimize": "最小化",
     "maximize": "最大化",
-    "restore": "元に戻す"
+    "restore": "元に戻す",
+    "help": "ヘルプセンター"
   },
   "search": {
     "global": {
@@ -2883,6 +2888,10 @@
     "filterSpaces": "スペース",
     "filterRooms": "ルーム",
     "featuredSpaces": "注目のコミュニティ",
+    "featuredSpacesTitle": "注目のスペース",
+    "featuredRoomsTitle": "注目のルーム",
+    "featuredEmpty": "注目のコミュニティを読み込めませんでした",
+    "featuredEmptyBody": "後でもう一度試すか、サーバーの公開ルームを閲覧してください。",
     "publicRoomsOn": "{{server}} の公開ルーム",
     "typeSpace": "スペース",
     "typeRoom": "ルーム",

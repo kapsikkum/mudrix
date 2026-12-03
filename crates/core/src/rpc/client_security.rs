@@ -3,8 +3,8 @@
 
 use super::{Handle, Listener, Subscription};
 use crate::{
-    DeviceInfo, EncryptionStatus, IdentityChange, MudrixClient, PublicRoomsPage, SessionEvent,
-    ThreadPage, UiaAuth, UiaOutcome, UrlPreview, UserTrust, VerificationFlow,
+    DeviceInfo, EncryptionStatus, IdentityChange, MudrixClient, PublicRoom, PublicRoomsPage,
+    SessionEvent, ThreadPage, UiaAuth, UiaOutcome, UrlPreview, UserTrust, VerificationFlow,
 };
 
 rpc_methods! {
@@ -168,6 +168,11 @@ rpc_methods! {
                 since.as_deref(),
             )
             .await
+        }
+
+        /// What a room or space looks like before joining, from its ID or address.
+        call fn roomPreview(id_or_alias: String, via: Option<Vec<String>>) -> PublicRoom {
+            this.room_preview(&id_or_alias, &via.unwrap_or_default()).await
         }
 
         /// Calls `listener` with a `VerificationFlow` for every incoming verification request.

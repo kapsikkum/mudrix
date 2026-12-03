@@ -5,8 +5,9 @@ import { useCanSendState } from '@/app/hooks/useCanSendState';
 
 /**
  * The addresses of a room or space: the main one, the others (published ones and the ones on the
- * server's directory, without the main one), and the three changes that keep the alias directory
- * and the room's `m.room.canonical_alias` in step. Failures are thrown for the caller to show.
+ * server's directory, without the main one), whether the room is in the server's directory, and
+ * the changes that keep the alias directory and the room's `m.room.canonical_alias` in step.
+ * Failures are thrown for the caller to show.
  */
 export function useRoomAliases(roomId: string) {
   const client = useClient();
@@ -25,6 +26,10 @@ export function useRoomAliases(roomId: string) {
     [altAliases, localAliases, canonicalAlias]
   );
 
+  const published = settings?.published ?? false;
+  // The directory only takes public rooms; a listed one can always be taken off the list.
+  const canPublish = published || settings?.joinRule === 'public';
+
   const refresh = useCallback(
     () => refreshRoomSettings(queryClient, roomId),
     [queryClient, roomId]
@@ -32,45 +37,47 @@ export function useRoomAliases(roomId: string) {
 
   const onAdd = useCallback(
     async (alias: string) => {
-      await client.addRoomAlias(roomId, alias);
-      if (canEdit && !(altAliases ?? []).includes(alias) && canonicalAlias !== alias) {
-        await client.setCanonicalAlias(roomId, canonicalAlias, [...(altAliases ?? []), alias]);
-      }
+      await client.addAddress(roomId, alias);
       void refresh();
     },
-    [client, roomId, canEdit, altAliases, canonicalAlias, refresh]
+    [client, roomId, refresh]
   );
 
   const onRemove = useCallback(
     async (alias: string) => {
-      await client.removeRoomAlias(alias);
-      if (canEdit && (canonicalAlias === alias || (altAliases ?? []).includes(alias))) {
-        await client.setCanonicalAlias(
-          roomId,
-          canonicalAlias === alias ? null : canonicalAlias,
-          (altAliases ?? []).filter((a) => a !== alias)
-        );
-      }
+      await client.removeAddress(roomId, alias);
       void refresh();
     },
-    [client, roomId, canEdit, altAliases, canonicalAlias, refresh]
+    [client, roomId, refresh]
   );
 
   const onSetCanonical = useCallback(
     async (alias: string) => {
-      const newAlt = [
-        ...new Set([
-          ...(canonicalAlias && canonicalAlias !== alias ? [canonicalAlias] : []),
-          ...(altAliases ?? []).filter((a) => a !== alias),
-        ]),
-      ];
-      await client.setCanonicalAlias(roomId, alias, newAlt);
+      await client.setMainAddress(roomId, alias);
       void refresh();
     },
-    [client, roomId, altAliases, canonicalAlias, refresh]
+    [client, roomId, refresh]
   );
 
-  return { canonicalAlias, aliases, canEdit, onAdd, onRemove, onSetCanonical };
+  const onPublish = useCallback(
+    async (value: boolean) => {
+      await client.setPublished(roomId, value);
+      void refresh();
+    },
+    [client, roomId, refresh]
+  );
+
+  return {
+    canonicalAlias,
+    aliases,
+    canEdit,
+    published,
+    canPublish,
+    onAdd,
+    onRemove,
+    onSetCanonical,
+    onPublish,
+  };
 }
 
 export type RoomAliases = ReturnType<typeof useRoomAliases>;

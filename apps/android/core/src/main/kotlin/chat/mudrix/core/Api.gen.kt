@@ -2656,6 +2656,21 @@ class MudrixClient(handle: Long, props: JsonObject) : Remote(handle, props) {
         Runtime.callUnit("MudrixClient.setCanonicalAlias", handle, listOf(Arg.value<String>(roomId), Arg.value<String?>(alias), Arg.value<List<String>>(altAliases)))
     }
 
+    /** Adds a local address and publishes it among the room's aliases. */
+    suspend fun addAddress(roomId: String, alias: String) {
+        Runtime.callUnit("MudrixClient.addAddress", handle, listOf(Arg.value<String>(roomId), Arg.value<String>(alias)))
+    }
+
+    /** Deletes a local address and takes it out of the room's published aliases. */
+    suspend fun removeAddress(roomId: String, alias: String) {
+        Runtime.callUnit("MudrixClient.removeAddress", handle, listOf(Arg.value<String>(roomId), Arg.value<String>(alias)))
+    }
+
+    /** Makes one of the room's addresses the main one. */
+    suspend fun setMainAddress(roomId: String, alias: String) {
+        Runtime.callUnit("MudrixClient.setMainAddress", handle, listOf(Arg.value<String>(roomId), Arg.value<String>(alias)))
+    }
+
     suspend fun setPowerLevels(roomId: String, content: JsonElement) {
         Runtime.callUnit("MudrixClient.setPowerLevels", handle, listOf(Arg.value<String>(roomId), Arg.value<JsonElement>(content)))
     }

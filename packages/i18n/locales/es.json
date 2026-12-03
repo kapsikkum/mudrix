@@ -526,6 +526,10 @@
       },
       "addresses": {
         "title": "Direcciones",
+        "publish": "Mostrar en el directorio de salas",
+        "publishNote": "Cualquiera en este servidor puede encontrarla al explorar salas públicas.",
+        "publishNeedsPublic": "Solo las salas públicas pueden aparecer en el directorio.",
+        "publishRefused": "Tu servidor no permite mostrar esta sala en su directorio.",
         "mainAddress": "Dirección principal",
         "addAddress": "Añadir dirección",
         "addressPlaceholder": "#miSala:servidor.org",
@@ -2841,7 +2845,8 @@
     "search": "Buscar salas y mensajes...",
     "minimize": "Minimizar",
     "maximize": "Maximizar",
-    "restore": "Restaurar"
+    "restore": "Restaurar",
+    "help": "Centro de ayuda"
   },
   "search": {
     "global": {
@@ -2883,6 +2888,10 @@
     "filterSpaces": "Espacios",
     "filterRooms": "Salas",
     "featuredSpaces": "Comunidades destacadas",
+    "featuredSpacesTitle": "Espacios destacados",
+    "featuredRoomsTitle": "Salas destacadas",
+    "featuredEmpty": "No se pudieron cargar las comunidades destacadas",
+    "featuredEmptyBody": "Inténtalo más tarde o explora las salas públicas de un servidor.",
     "publicRoomsOn": "Salas públicas en {{server}}",
     "typeSpace": "Espacio",
     "typeRoom": "Sala",

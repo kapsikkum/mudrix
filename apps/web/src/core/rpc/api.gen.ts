@@ -2447,6 +2447,21 @@ export class MudrixClient extends Remote {
     ]) as Promise<void>;
   }
 
+  /** Adds a local address and publishes it among the room's aliases. */
+  addAddress(roomId: string, alias: string): Promise<void> {
+    return runtime.call('MudrixClient.addAddress', this, [roomId, alias]) as Promise<void>;
+  }
+
+  /** Deletes a local address and takes it out of the room's published aliases. */
+  removeAddress(roomId: string, alias: string): Promise<void> {
+    return runtime.call('MudrixClient.removeAddress', this, [roomId, alias]) as Promise<void>;
+  }
+
+  /** Makes one of the room's addresses the main one. */
+  setMainAddress(roomId: string, alias: string): Promise<void> {
+    return runtime.call('MudrixClient.setMainAddress', this, [roomId, alias]) as Promise<void>;
+  }
+
   setPowerLevels(roomId: string, content: JsonValue): Promise<void> {
     return runtime.call('MudrixClient.setPowerLevels', this, [roomId, content]) as Promise<void>;
   }
@@ -3318,6 +3333,11 @@ export class MudrixClient extends Remote {
       limit,
       since,
     ]) as Promise<PublicRoomsPage>;
+  }
+
+  /** What a room or space looks like before joining, from its ID or address. */
+  roomPreview(idOrAlias: string, via?: Array<string> | null): Promise<PublicRoom> {
+    return runtime.call('MudrixClient.roomPreview', this, [idOrAlias, via]) as Promise<PublicRoom>;
   }
 
   /** Calls `listener` with a `VerificationFlow` for every incoming verification request. */

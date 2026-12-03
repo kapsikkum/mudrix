@@ -80,6 +80,7 @@ import { useAutoJoinSpaceRooms } from '@/app/hooks/useAutoJoinSpaceRooms';
 import { useVoiceMoves } from '@/app/features/voice/useVoiceMoves';
 import { UpdateButton } from '@/app/components/UpdateButton/UpdateButton';
 import { EncryptionWarningButton } from '@/app/components/EncryptionWarningButton/EncryptionWarningButton';
+import { HelpButton } from '@/app/components/HelpButton/HelpButton';
 import { SpacesList } from './SpacesList';
 import { MobileTabBar } from './MobileTabBar';
 import { useMobileListOpen } from './hooks/useMobileListOpen';
@@ -595,6 +596,7 @@ export function ClientLayout() {
                   <UpdateButton />
                   <EncryptionWarningButton />
                   <Inbox />
+                  <HelpButton />
                 </>
               }
             />

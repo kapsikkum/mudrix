@@ -526,6 +526,10 @@
       },
       "addresses": {
         "title": "Adressen",
+        "publish": "Im Raumverzeichnis anzeigen",
+        "publishNote": "Alle auf diesem Server finden den Raum, wenn sie öffentliche Räume durchsuchen.",
+        "publishNeedsPublic": "Nur öffentliche Räume können im Verzeichnis angezeigt werden.",
+        "publishRefused": "Dein Server erlaubt es nicht, diesen Raum in seinem Verzeichnis anzuzeigen.",
         "mainAddress": "Hauptadresse",
         "addAddress": "Adresse hinzufügen",
         "addressPlaceholder": "#meinraum:server.org",
@@ -2841,7 +2845,8 @@
     "search": "Räume und Nachrichten durchsuchen...",
     "minimize": "Minimieren",
     "maximize": "Maximieren",
-    "restore": "Wiederherstellen"
+    "restore": "Wiederherstellen",
+    "help": "Hilfe-Center"
   },
   "search": {
     "global": {
@@ -2883,6 +2888,10 @@
     "filterSpaces": "Spaces",
     "filterRooms": "Räume",
     "featuredSpaces": "Empfohlene Communities",
+    "featuredSpacesTitle": "Empfohlene Spaces",
+    "featuredRoomsTitle": "Empfohlene Räume",
+    "featuredEmpty": "Die empfohlenen Communities konnten nicht geladen werden",
+    "featuredEmptyBody": "Versuch es später noch einmal oder sieh dir die öffentlichen Räume eines Servers an.",
     "publicRoomsOn": "Öffentliche Räume auf {{server}}",
     "typeSpace": "Space",
     "typeRoom": "Raum",

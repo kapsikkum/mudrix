@@ -109,6 +109,21 @@ rpc_methods! {
             this.set_canonical_alias(&room_id, alias.as_deref(), &alt_aliases).await
         }
 
+        /// Adds a local address and publishes it among the room's aliases.
+        call fn addAddress(room_id: String, alias: String) -> () {
+            this.add_address(&room_id, &alias).await
+        }
+
+        /// Deletes a local address and takes it out of the room's published aliases.
+        call fn removeAddress(room_id: String, alias: String) -> () {
+            this.remove_address(&room_id, &alias).await
+        }
+
+        /// Makes one of the room's addresses the main one.
+        call fn setMainAddress(room_id: String, alias: String) -> () {
+            this.set_main_address(&room_id, &alias).await
+        }
+
         call fn setPowerLevels(room_id: String, content: Value) -> () {
             this.set_power_levels(&room_id, content).await
         }

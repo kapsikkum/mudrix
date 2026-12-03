@@ -3790,6 +3790,21 @@ public final class MudrixClient: Remote, @unchecked Sendable {
         _ = try await call("MudrixClient.setCanonicalAlias", [.value(roomId), .value(alias), .value(altAliases)]) as Empty
     }
 
+    /// Adds a local address and publishes it among the room's aliases.
+    public func addAddress(roomId: String, alias: String) async throws {
+        _ = try await call("MudrixClient.addAddress", [.value(roomId), .value(alias)]) as Empty
+    }
+
+    /// Deletes a local address and takes it out of the room's published aliases.
+    public func removeAddress(roomId: String, alias: String) async throws {
+        _ = try await call("MudrixClient.removeAddress", [.value(roomId), .value(alias)]) as Empty
+    }
+
+    /// Makes one of the room's addresses the main one.
+    public func setMainAddress(roomId: String, alias: String) async throws {
+        _ = try await call("MudrixClient.setMainAddress", [.value(roomId), .value(alias)]) as Empty
+    }
+
     public func setPowerLevels(roomId: String, content: JSONValue) async throws {
         _ = try await call("MudrixClient.setPowerLevels", [.value(roomId), .value(content)]) as Empty
     }

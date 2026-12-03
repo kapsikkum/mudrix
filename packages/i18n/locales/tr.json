@@ -526,6 +526,10 @@
       },
       "addresses": {
         "title": "Adresler",
+        "publish": "Oda dizininde göster",
+        "publishNote": "Bu sunucudaki herkes herkese açık odaları gezerken onu bulabilir.",
+        "publishNeedsPublic": "Dizinde yalnızca herkese açık odalar gösterilebilir.",
+        "publishRefused": "Sunucun bu odanın dizininde gösterilmesine izin vermiyor.",
         "mainAddress": "Ana adres",
         "addAddress": "Adres ekle",
         "addressPlaceholder": "#odam:sunucu.org",
@@ -2841,7 +2845,8 @@
     "search": "Odalarda ve mesajlarda ara...",
     "minimize": "Küçült",
     "maximize": "Büyüt",
-    "restore": "Geri yükle"
+    "restore": "Geri yükle",
+    "help": "Yardım merkezi"
   },
   "search": {
     "global": {
@@ -2883,6 +2888,10 @@
     "filterSpaces": "Alanlar",
     "filterRooms": "Odalar",
     "featuredSpaces": "Öne çıkan topluluklar",
+    "featuredSpacesTitle": "Öne çıkan alanlar",
+    "featuredRoomsTitle": "Öne çıkan odalar",
+    "featuredEmpty": "Öne çıkan topluluklar yüklenemedi",
+    "featuredEmptyBody": "Daha sonra tekrar dene veya bir sunucunun herkese açık odalarına göz at.",
     "publicRoomsOn": "{{server}} üzerindeki herkese açık odalar",
     "typeSpace": "Alan",
     "typeRoom": "Oda",

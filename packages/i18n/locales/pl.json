@@ -526,6 +526,10 @@
       },
       "addresses": {
         "title": "Adresy",
+        "publish": "Pokaż w katalogu pokoi",
+        "publishNote": "Każdy na tym serwerze może go znaleźć, przeglądając publiczne pokoje.",
+        "publishNeedsPublic": "W katalogu mogą być pokazywane tylko publiczne pokoje.",
+        "publishRefused": "Twój serwer nie pozwala pokazać tego pokoju w swoim katalogu.",
         "mainAddress": "Adres główny",
         "addAddress": "Dodaj adres",
         "addressPlaceholder": "#mojpokoj:serwer.org",
@@ -2841,7 +2845,8 @@
     "search": "Szukaj pokoi i wiadomości...",
     "minimize": "Minimalizuj",
     "maximize": "Maksymalizuj",
-    "restore": "Przywróć"
+    "restore": "Przywróć",
+    "help": "Centrum pomocy"
   },
   "search": {
     "global": {
@@ -2883,6 +2888,10 @@
     "filterSpaces": "Przestrzenie",
     "filterRooms": "Pokoje",
     "featuredSpaces": "Wyróżnione społeczności",
+    "featuredSpacesTitle": "Wyróżnione przestrzenie",
+    "featuredRoomsTitle": "Wyróżnione pokoje",
+    "featuredEmpty": "Nie udało się wczytać wyróżnionych społeczności",
+    "featuredEmptyBody": "Spróbuj później lub przejrzyj publiczne pokoje serwera.",
     "publicRoomsOn": "Publiczne pokoje na serwerze {{server}}",
     "typeSpace": "Przestrzeń",
     "typeRoom": "Pokój",

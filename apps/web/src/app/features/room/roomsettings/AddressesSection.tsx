@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { TrashIcon } from '@phosphor-icons/react';
 import { Button, IconButton } from '@/app/components/Button';
 import { Input } from '@/app/components/Input';
+import { Toggle } from '@/app/components/Toggle';
 import { useToast } from '@/app/hooks/useToast';
 import { getErrorMessage } from '@/util/error';
 import * as css from '@/app/components/Settings/Settings.css';
@@ -35,15 +36,40 @@ const ALIAS_STYLE: CSSProperties = {
   whiteSpace: 'nowrap',
 };
 
-/** A room's or space's published addresses: the list, and a field to add one. */
+/** A room's or space's published addresses: the directory listing, the list, and a field to add one. */
 export function AddressesSection({ aliases }: { aliases: RoomAliases }) {
   const { t } = useTranslation();
   const toast = useToast();
-  const { canonicalAlias, canEdit, onAdd, onRemove, onSetCanonical } = aliases;
+  const {
+    canonicalAlias,
+    canEdit,
+    published,
+    canPublish,
+    onAdd,
+    onRemove,
+    onSetCanonical,
+    onPublish,
+  } = aliases;
   const [newAlias, setNewAlias] = useState('');
   const [adding, setAdding] = useState(false);
+  const [publishing, setPublishing] = useState(false);
 
   const canAdd = canEdit && isValidAlias(newAlias.trim());
+
+  const publish = async (value: boolean) => {
+    setPublishing(true);
+    try {
+      await onPublish(value);
+    } catch (err) {
+      toast.error(
+        /not (allowed|permitted) to publish/i.test(getErrorMessage(err))
+          ? t('room.settings.addresses.publishRefused')
+          : getErrorMessage(err)
+      );
+    } finally {
+      setPublishing(false);
+    }
+  };
 
   const add = async () => {
     const trimmed = newAlias.trim();
@@ -77,6 +103,23 @@ export function AddressesSection({ aliases }: { aliases: RoomAliases }) {
     <div className={css.section}>
       <h3 className={css.sectionTitle}>{t('room.settings.addresses.title')}</h3>
 
+      <div className={css.settingRow}>
+        <div className={css.settingInfo}>
+          <span className={css.settingLabel}>{t('room.settings.addresses.publish')}</span>
+          <span className={css.settingNote}>
+            {canPublish
+              ? t('room.settings.addresses.publishNote')
+              : t('room.settings.addresses.publishNeedsPublic')}
+          </span>
+        </div>
+        <Toggle
+          checked={published}
+          disabled={!canEdit || !canPublish || publishing}
+          onChange={(checked) => void publish(checked)}
+          ariaLabel={t('room.settings.addresses.publish')}
+        />
+      </div>
+
       {canonicalAlias ? (
         <div style={ROW_STYLE}>
           <span style={ALIAS_STYLE}>{canonicalAlias}</span>
@@ -91,8 +134,16 @@ export function AddressesSection({ aliases }: { aliases: RoomAliases }) {
               flexShrink: 0,
             }}
           >
-            {t('room.settings.general.title')}
+            {t('room.settings.addresses.mainAddress')}
           </span>
+          <IconButton
+            size="sm"
+            onClick={() => remove(canonicalAlias)}
+            aria-label={t('common.remove')}
+            disabled={!canEdit}
+          >
+            <TrashIcon size={14} />
+          </IconButton>
         </div>
       ) : (
         <p className={css.settingNote}>{t('room.settings.addresses.noAddresses')}</p>
