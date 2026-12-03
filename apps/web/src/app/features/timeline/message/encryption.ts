@@ -242,8 +242,7 @@ export function useDecryptedMedia(
     if (streaming) setStreamFailedKey(streamKey);
   }, [streaming, streamKey]);
 
-  const videoNeedsClick =
-    enabled && !streaming && videoCacheKey !== null && !videoCachedInMemory;
+  const videoNeedsClick = enabled && !streaming && videoCacheKey !== null && !videoCachedInMemory;
 
   const thumbSource = isImage || isVideo ? (media?.thumbnailSource ?? null) : null;
   const thumbTarget = encryptedTarget(thumbSource, fullMimeType);
