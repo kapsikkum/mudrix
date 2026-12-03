@@ -203,7 +203,7 @@ private fun EmbeddedPlayer(video: YouTubeVideo, modifier: Modifier = Modifier) {
                 settings.domStorageEnabled = true
                 setBackgroundColor(android.graphics.Color.BLACK)
                 loadDataWithBaseURL(
-                    "https://app.wizardchat.org/",
+                    "https://kapsikkum.github.io/mudrix/",
                     """
                     <!doctype html><html><head><meta charset="utf-8">
                     <meta name="viewport" content="width=device-width,initial-scale=1">

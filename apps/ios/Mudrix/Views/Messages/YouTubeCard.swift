@@ -171,7 +171,7 @@ private struct YouTubeEmbedPlayer: UIViewRepresentable {
               allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen
               referrerpolicy="strict-origin-when-cross-origin"></iframe></body></html>
             """
-        view.loadHTMLString(html, baseURL: URL(string: "https://app.wizardchat.org/"))
+        view.loadHTMLString(html, baseURL: URL(string: "https://kapsikkum.github.io/mudrix/"))
         return view
     }
 

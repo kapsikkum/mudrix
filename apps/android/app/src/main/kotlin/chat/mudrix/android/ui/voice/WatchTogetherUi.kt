@@ -141,7 +141,7 @@ private class YouTubeCoordinator {
         addJavascriptInterface(Bridge(), "ytAndroid")
         webView = this
         loadDataWithBaseURL(
-            "https://app.wizardchat.org/",
+            "https://kapsikkum.github.io/mudrix/",
             html(state.videoId, state.playing, state.expectedPosition()),
             "text/html",
             "utf-8",

@@ -24,7 +24,7 @@ struct YouTubeSyncPlayer: UIViewRepresentable {
         context.coordinator.onFailed = onFailed
         webView.loadHTMLString(Coordinator.html(videoId: state.videoId, autoplay: state.playing,
                                                 start: state.expectedPosition()),
-                               baseURL: URL(string: "https://app.wizardchat.org/"))
+                               baseURL: URL(string: "https://kapsikkum.github.io/mudrix/"))
         context.coordinator.startTicking()
         return webView
     }

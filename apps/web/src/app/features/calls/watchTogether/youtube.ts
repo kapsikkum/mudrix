@@ -31,18 +31,18 @@ export interface YTPlayer {
 }
 
 const SOURCE = 'mudrix-youtube';
-// Desktop and the native apps still load the upstream-hosted bridge, which speaks the old id.
-// Accept both ids on receive, and address the bridge with the id it knows.
+// Older builds spoke a different id; accept both so an old bridge keeps working.
 const LEGACY_SOURCE = 'wizardchat-youtube';
 const BRIDGE_TIMEOUT_MS = 10_000;
+// Desktop needs an https origin for the YouTube iframe; this is our published copy of the page
+const HOSTED_BRIDGE = 'https://kapsikkum.github.io/mudrix/youtube-player.html';
 
 function bridgeUrl(): URL {
   if (!window.desktopAPI) return new URL(publicUrl('youtube-player.html'), window.location.origin);
-  const host = import.meta.env.APP_VERSION?.includes('-next') ? 'next' : 'app';
-  return new URL(`https://${host}.wizardchat.org/youtube-player.html`);
+  return new URL(HOSTED_BRIDGE);
 }
 
-const bridgeSource = () => (window.desktopAPI ? LEGACY_SOURCE : SOURCE);
+const bridgeSource = () => SOURCE;
 
 interface PlayerOptions {
   videoId: string;
