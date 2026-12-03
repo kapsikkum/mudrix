@@ -6,12 +6,10 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 use mudrix_core::MediaStream;
-use tauri::Manager;
 
 use crate::rpc;
 
 const MAX_STREAMS: usize = 8;
-const CHUNK: u64 = 2 * 1024 * 1024;
 static NEXT_ID: AtomicU64 = AtomicU64::new(1);
 
 struct Entry {
