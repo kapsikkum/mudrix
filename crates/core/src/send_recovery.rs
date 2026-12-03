@@ -5,7 +5,11 @@
 //! later message in the room waits behind it. This watches the queue's errors and turns it back
 //! on, backing off while the failure repeats.
 
-use std::{collections::HashMap, time::Duration};
+use std::{
+    collections::{HashMap, HashSet},
+    sync::{Arc, Mutex},
+    time::Duration,
+};
 
 use matrix_sdk::{executor::spawn, sleep::sleep, Client};
 use tokio::sync::broadcast::error::RecvError;
@@ -20,6 +24,8 @@ pub(crate) fn watch_send_errors(client: Client) {
     let mut errors = client.send_queue().subscribe_errors();
     spawn(async move {
         let mut attempts: HashMap<String, (u32, u64)> = HashMap::new();
+        // A room with a retry already scheduled does not need another timer
+        let pending: Arc<Mutex<HashSet<String>>> = Arc::default();
         loop {
             let error = match errors.recv().await {
                 Ok(error) => error,
@@ -46,9 +52,15 @@ pub(crate) fn watch_send_errors(client: Client) {
             entry.1 = now;
             let delay = (FIRST_DELAY_SECS << entry.0.min(5)).min(MAX_DELAY_SECS);
             entry.0 += 1;
+            let key = error.room_id.to_string();
+            if !pending.lock().unwrap().insert(key.clone()) {
+                continue;
+            }
+            let pending = pending.clone();
             spawn(async move {
                 sleep(Duration::from_secs(delay)).await;
                 room.send_queue().set_enabled(true);
+                pending.lock().unwrap().remove(&key);
             });
         }
     });

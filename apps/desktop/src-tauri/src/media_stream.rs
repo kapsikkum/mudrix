@@ -28,8 +28,6 @@ struct Entry {
     id: String,
     key: String,
     mime: String,
-    /// The size the message declared, for servers that send no Content-Length
-    declared: Option<u64>,
     stream: Arc<MediaStream>,
 }
 
@@ -37,10 +35,10 @@ struct Entry {
 pub struct Streams(Mutex<VecDeque<Entry>>);
 
 impl Streams {
-    pub fn get(&self, id: &str) -> Option<(Arc<MediaStream>, String, Option<u64>)> {
+    pub fn get(&self, id: &str) -> Option<(Arc<MediaStream>, String)> {
         let entries = self.0.lock().unwrap();
         let entry = entries.iter().find(|e| e.id == id)?;
-        Some((entry.stream.clone(), entry.mime.clone(), entry.declared))
+        Some((entry.stream.clone(), entry.mime.clone()))
     }
 }
 
@@ -57,7 +55,6 @@ pub async fn media_stream_open(
     client: u64,
     source: serde_json::Value,
     mimetype: Option<String>,
-    size: Option<u64>,
 ) -> Result<String, String> {
     let key = format!("{client}:{source}");
     {
@@ -80,7 +77,6 @@ pub async fn media_stream_open(
         id: id.clone(),
         key,
         mime: playable_mime(mimetype),
-        declared: size,
         stream,
     });
     while entries.len() > MAX_STREAMS {

@@ -49,14 +49,12 @@ export async function signInInBrowser<T>(
 export async function openMediaStream(
   client: { ready: Promise<number> },
   source: unknown,
-  mimetype: string | null | undefined,
-  size: number | null | undefined
+  mimetype: string | null | undefined
 ): Promise<string> {
   return invoke<string>('media_stream_open', {
     client: await client.ready,
     source,
     mimetype: mimetype ?? null,
-    size: size ?? null,
   });
 }
 

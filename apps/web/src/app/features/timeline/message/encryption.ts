@@ -225,8 +225,7 @@ export function useDecryptedMedia(
     openMediaStream(
       client as unknown as { ready: Promise<number> },
       streamSourceRef.current,
-      fullMimeType,
-      videoSize
+      fullMimeType
     ).then(
       (url) => {
         if (!cancelled) setStreamUrl(url);
@@ -238,7 +237,7 @@ export function useDecryptedMedia(
     return () => {
       cancelled = true;
     };
-  }, [client, streaming, streamKey, streamUrl, fullMimeType, videoSize]);
+  }, [client, streaming, streamKey, streamUrl, fullMimeType]);
 
   const onMediaError = useCallback(() => {
     if (streaming) setStreamFailedKey(streamKey);

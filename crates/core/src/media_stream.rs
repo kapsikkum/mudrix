@@ -126,7 +126,11 @@ impl MediaStream {
         if start >= end {
             return Ok((Vec::new(), total));
         }
-        let mut bytes = self.data.lock().unwrap()[start as usize..end as usize].to_vec();
+        let (start_index, end_index) = (
+            usize::try_from(start).map_err(|_| Error::Sdk("media offset out of range".into()))?,
+            usize::try_from(end).map_err(|_| Error::Sdk("media offset out of range".into()))?,
+        );
+        let mut bytes = self.data.lock().unwrap()[start_index..end_index].to_vec();
         if let Some(cipher) = &self.cipher {
             let mut aes = Aes256Ctr::new(&cipher.key.into(), &cipher.iv.into());
             aes.seek(start);
@@ -154,7 +158,16 @@ impl MediaStream {
                 stream.progress.send_modify(|p| p.failed = Some(message));
             }
         };
-        let mut request = reqwest::Client::new().get(&url);
+        // A stalled server must not hold a stream open forever
+        let http = match reqwest::Client::builder()
+            .connect_timeout(std::time::Duration::from_secs(30))
+            .timeout(std::time::Duration::from_secs(10 * 60))
+            .build()
+        {
+            Ok(http) => http,
+            Err(e) => return fail(format!("media client: {e}")),
+        };
+        let mut request = http.get(&url);
         if let Some(token) = token {
             request = request.bearer_auth(token);
         }
@@ -163,10 +176,17 @@ impl MediaStream {
             Ok(response) => return fail(format!("media download failed: {}", response.status())),
             Err(e) => return fail(format!("media download failed: {e}")),
         };
+        let cap = crate::media_download::MAX_MEDIA_BYTES;
         let total = response.content_length();
+        if total.is_some_and(|total| total > cap) {
+            return fail(format!(
+                "media is larger than the {} MiB limit",
+                cap / (1024 * 1024)
+            ));
+        }
         if let Some(stream) = this.upgrade() {
-            if let Some(total) = total {
-                stream.data.lock().unwrap().reserve_exact(total as usize);
+            if let Some(total) = total.and_then(|total| usize::try_from(total).ok()) {
+                stream.data.lock().unwrap().reserve_exact(total);
             }
             stream.progress.send_modify(|p| p.total = total);
         }
@@ -181,6 +201,13 @@ impl MediaStream {
             sha.update(&chunk);
             let len = {
                 let mut data = stream.data.lock().unwrap();
+                if data.len() as u64 + chunk.len() as u64 > cap {
+                    drop(data);
+                    return fail(format!(
+                        "media is larger than the {} MiB limit",
+                        cap / (1024 * 1024)
+                    ));
+                }
                 data.extend_from_slice(&chunk);
                 data.len() as u64
             };

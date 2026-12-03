@@ -98,30 +98,31 @@ async fn serve(app: tauri::AppHandle, mut socket: TcpStream) -> std::io::Result<
     if id.len() != 32 || !id.bytes().all(|byte| byte.is_ascii_hexdigit()) {
         return respond(&mut socket, 404, "Not Found", &[], b"").await;
     }
-    let Some((stream, mime, declared)) = app.state::<Streams>().get(id) else {
+    let Some((stream, mime)) = app.state::<Streams>().get(id) else {
         return respond(&mut socket, 404, "Not Found", &[], b"").await;
     };
     let (start, end) = range.unwrap_or((0, None));
 
     // One response carries the rest of the file, streamed: ending the body after a small chunk
     // makes WebKit treat it as the end of the video, which shows as a paused or "finished" player.
-    let (first, total, end) = match stream.read(start, CHUNK).await {
-        // A server that sends no Content-Length leaves the length unknown, and a player that
-        // doesn't know the length calls the video a live stream with no seek bar
-        Ok((bytes, total)) if !bytes.is_empty() => {
-            let total = total.or(declared);
-            let end = end.map(|end| total.map_or(end, |total| end.min(total.saturating_sub(1))));
-            (bytes, total, end)
-        }
+    let (mut first, mut total) = match stream.read(start, CHUNK).await {
+        Ok((bytes, total)) if !bytes.is_empty() => (bytes, total),
         Ok((_, total)) => {
-            let total = total
-                .or(declared)
-                .map_or_else(|| "*".to_string(), |total| total.to_string());
+            let total = total.map_or_else(|| "*".to_string(), |total| total.to_string());
             let headers = [("Content-Range".to_string(), format!("bytes */{total}"))];
             return respond(&mut socket, 416, "Range Not Satisfiable", &headers, b"").await;
         }
         Err(_) => return respond(&mut socket, 502, "Bad Gateway", &[], b"").await,
     };
+    // Without a Content-Length from the homeserver, wait for the download to finish: an unknown
+    // or declared size makes the player call the video a live stream with no seek bar
+    if total.is_none() {
+        if let Ok((bytes, done_total)) = stream.read(start, u64::MAX).await {
+            first = bytes;
+            total = done_total;
+        }
+    }
+    let end = end.map(|end| total.map_or(end, |total| end.min(total.saturating_sub(1))));
 
     let last_claim = match (total, end) {
         (Some(total), Some(end)) => end.min(total.saturating_sub(1)),
