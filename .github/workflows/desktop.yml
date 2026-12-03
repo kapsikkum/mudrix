@@ -196,8 +196,12 @@ jobs:
         id: bundles
         shell: bash
         run: |
+          version=$(node -p "require('./package.json').version")
           case "$RUNNER_OS" in
-            Windows) list="nsis,msi" ;;
+            # WiX only accepts numeric versions, so a pre-release ships NSIS alone
+            Windows)
+              if [ "${version%%-*}" = "$version" ]; then list="nsis,msi"; else list="nsis"; fi
+              ;;
             Linux)   list="appimage,deb" ;;
             macOS)   list="app,dmg" ;;
           esac
