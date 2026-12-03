@@ -108,7 +108,7 @@ export default [
     },
   },
   // Integrations reach third-party hosts through util/integrationFetch.ts only: it holds the
-  // allow-list, https, size, timeout, content-type and redirect rules (see docs/PORT.md section 9).
+  // allow-list, https, size, timeout, content-type and redirect rules (see docs/CODEBASE.md).
   {
     files: [
       'apps/web/src/app/features/integrations/**/*.{ts,tsx}',

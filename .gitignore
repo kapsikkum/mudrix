@@ -62,3 +62,6 @@ tools/test-server/.generated/
 
 # graphify knowledge-graph output (local tool cache)
 graphify-out/
+
+# Local agent tooling state
+.serena/

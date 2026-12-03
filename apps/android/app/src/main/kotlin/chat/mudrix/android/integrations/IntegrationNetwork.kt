@@ -22,7 +22,7 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 
 /**
- * The only place integrations and link details reach a third-party host (PORT.md, "Network policy"). Nothing else under
+ * The only place integrations and link details reach a third-party host (docs/CODEBASE.md, "Network policy"). Nothing else under
  * `integrations` opens a connection, so every rule about outbound requests lives here, the same rules as the web app's
  * `util/integrationFetch.ts`:
  *

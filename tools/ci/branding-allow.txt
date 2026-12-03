@@ -37,10 +37,9 @@ crates/core/src/profile.rs :: "org\.wizardchat\.status"
 # Renaming it would silently change their sound. Its display name is "Original".
 apps/web/src/util/notificationSounds.ts :: clientPack\('wizardchat', 'Original'
 
-# Watch-together YouTube bridge: our page and source are `mudrix-youtube`, but desktop and the native apps still
-# load the upstream-hosted page, which speaks the old id. Both ids are accepted on receive; the bridge is addressed
-# with the id it knows, and the host stays upstream's until the bridge is hosted by Mudrix.
-apps/web/src/app/features/calls/watchTogether/youtube.ts :: wizardchat-youtube|\.wizardchat\.org/youtube-player\.html
+# Watch-together YouTube bridge: our page and source are `mudrix-youtube`; the old id is accepted on receive so
+# an older hosted copy still talks to the app.
+apps/web/src/app/features/calls/watchTogether/youtube.ts :: wizardchat-youtube
 apps/web/public/youtube-player.html :: wizardchat-youtube
 
 # RELEASING.md explains why upstream's GitLab pipeline files are still in the tree (they are referenced from there, so

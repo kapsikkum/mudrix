@@ -1,7 +1,7 @@
 import Foundation
 import MudrixCore
 
-/// The only place integrations and link details reach a third-party host (PORT.md section 9, "Outbound network policy").
+/// The only place integrations and link details reach a third-party host (docs/CODEBASE.md, "Outbound network policy").
 /// Nothing else under `Integrations` opens a connection, so every rule about outbound requests lives here, the same rules
 /// as the web app's `util/integrationFetch.ts` and Android's `IntegrationNetwork`:
 ///
