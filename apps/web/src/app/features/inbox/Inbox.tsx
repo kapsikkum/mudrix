@@ -16,7 +16,7 @@ import {
   inboxOpenAtom,
   mobileDrawerOpenAtom,
   pendingEventJumpAtom,
-  threadsPanelViewAtom,
+  openRoomThreadAtom,
 } from '@/app/store/atoms';
 import { sendReadReceiptsAtom } from '@/app/store/atoms/settings';
 import { getMatrixClientOrNull } from '@/client/initMatrix';
@@ -62,7 +62,7 @@ function InboxContent({ mobile = false }: { mobile?: boolean }) {
   const hasUnreadMentions = useHasUnreadMentions();
   const saved = useAtomValue(savedMessagesAtom);
   const setPendingJump = useSetAtom(pendingEventJumpAtom);
-  const setThreadsPanelView = useSetAtom(threadsPanelViewAtom);
+  const openRoomThread = useSetAtom(openRoomThreadAtom);
   const allRooms = useAllRooms();
   const unreadList = useMemo(() => unreadRooms(allRooms), [allRooms]);
   // Opens on the first tab with something in it until a tab is picked
@@ -118,12 +118,8 @@ function InboxContent({ mobile = false }: { mobile?: boolean }) {
 
   const handleOpenThread = (item: InboxThread, kind: RowKind) => {
     closeForRoom();
+    openRoomThread({ roomId: item.room.id, rootEventId: item.info.rootEventId });
     navigate(ROUTE_PREFIX[kind] + encodeURIComponent(item.room.id));
-    // After the route change, so opening the room does not close the panel again.
-    setTimeout(
-      () => setThreadsPanelView({ type: 'thread', rootEventId: item.info.rootEventId }),
-      50
-    );
   };
 
   const handleRemoveSaved = (entry: { roomId: string; eventId: string }) => {

@@ -9,6 +9,7 @@ import {
   prettifyLinksAtom,
   groupImagesAtom,
   showRoomAvatarsAtom,
+  showLastMessageAtom,
   themedAppIconAtom,
   customThemesAtom,
   useSystemAccentAtom,
@@ -195,6 +196,7 @@ export function Appearance() {
   const [prettifyLinks, setPrettifyLinks] = useAtom(prettifyLinksAtom);
   const [groupImages, setGroupImages] = useAtom(groupImagesAtom);
   const [showRoomAvatars, setShowRoomAvatars] = useAtom(showRoomAvatarsAtom);
+  const [showLastMessage, setShowLastMessage] = useAtom(showLastMessageAtom);
   const [themedAppIcon, setThemedAppIcon] = useAtom(themedAppIconAtom);
   const [followSystem, setFollowSystem] = useAtom(followSystemThemeAtom);
   const [darkTheme, setDarkTheme] = useAtom(systemDarkThemeAtom);
@@ -479,6 +481,11 @@ export function Appearance() {
           label={t('settings.appearance.showRoomAvatars')}
           checked={showRoomAvatars}
           onChange={setShowRoomAvatars}
+        />
+        <ToggleRow
+          label={t('settings.appearance.showLastMessage')}
+          checked={showLastMessage}
+          onChange={setShowLastMessage}
         />
       </div>
 

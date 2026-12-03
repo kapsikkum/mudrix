@@ -14,6 +14,7 @@ import {
   spaceMembersPanelOpenAtom,
   threadsPanelViewAtom,
   threadPanelExpandedAtom,
+  panelRoomIdAtom,
   roomChatPanelOpenAtom,
   roomChatRoomIdAtom,
   closeRoomChatAtom,
@@ -456,24 +457,16 @@ export function ClientLayout() {
     closeRoomChatPanel,
   ]);
 
-  const threadPanelRoomIdRef = useRef<string | null>(null);
-  useEffect(() => {
-    if (threadsPanelView && currentRoomId) threadPanelRoomIdRef.current = currentRoomId;
-  }, [threadsPanelView, currentRoomId]);
+  const setPanelRoomId = useSetAtom(panelRoomIdAtom);
+  // Scope the remembered thread panel to the selected room before paint, so the
+  // panel for the previous room never shows over the new one.
+  useLayoutEffect(() => {
+    setPanelRoomId(currentRoomId);
+  }, [currentRoomId, setPanelRoomId]);
 
-  const prevRoomIdRef = useRef<string | null>(currentRoomId);
   useEffect(() => {
-    const prev = prevRoomIdRef.current;
-    prevRoomIdRef.current = currentRoomId;
-    if (
-      currentRoomId !== null &&
-      prev !== currentRoomId &&
-      threadPanelRoomIdRef.current !== currentRoomId
-    ) {
-      cancelThreadsClose();
-      setThreadsPanelView(null);
-    }
-  }, [currentRoomId, cancelThreadsClose, setThreadsPanelView]);
+    cancelThreadsClose();
+  }, [currentRoomId, cancelThreadsClose]);
 
   useEffect(() => {
     if (membersPanelOpen) cancelThreadsClose();

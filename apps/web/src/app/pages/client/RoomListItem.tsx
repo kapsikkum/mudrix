@@ -42,7 +42,12 @@ import { usePrompt } from '@/app/hooks/usePrompt';
 import type { ContextMenuItem } from '@/app/features/contextMenu/contextMenuAtom';
 import { getMatrixClientOrNull } from '@/client/initMatrix';
 import { markRoomAsRead } from './markAsRead';
-import { sendReadReceiptsAtom, showRoomAvatarsAtom } from '@/app/store/atoms/settings';
+import {
+  sendReadReceiptsAtom,
+  showLastMessageAtom,
+  showRoomAvatarsAtom,
+} from '@/app/store/atoms/settings';
+import { lastMessagePreview } from '@/util/lastMessage';
 import { activeRoomListStyleAtom } from '@/app/features/space/spaceListStyle';
 import { useToast } from '@/app/hooks/useToast';
 import { useContextMenu } from '@/app/hooks/useContextMenu';
@@ -141,6 +146,7 @@ export const RoomListItem = memo(function RoomListItem({
   const roomActions = useRoomActions();
   const [, setRoomSettings] = useAtom(roomSettingsRoomIdAtom);
   const sendReadReceipts = useAtomValue(sendReadReceiptsAtom);
+  const showLastMessage = useAtomValue(showLastMessageAtom);
   // Modern lists are plain channel rows
   const avatarsOn = useAtomValue(showRoomAvatarsAtom);
   const modernStyle = useAtomValue(activeRoomListStyleAtom) === 'modern';
@@ -444,6 +450,7 @@ export const RoomListItem = memo(function RoomListItem({
       isMuted={level === 'mute'}
       showTypeBadge={true}
       hideAvatar={!showRoomAvatars}
+      preview={showLastMessage && !entry.hasVoiceRoom ? lastMessagePreview(entry.room, t) : null}
       onClick={handleClick}
       onDoubleClick={handleDoubleClick}
       onContextMenu={handleContextMenu}
@@ -474,6 +481,7 @@ export const DmListItem = memo(function DmListItem({
   const { level, setLevel } = useRoomNotifLevel(entry.roomId);
   const client = getMatrixClientOrNull();
   const sendReadReceipts = useAtomValue(sendReadReceiptsAtom);
+  const showLastMessage = useAtomValue(showLastMessageAtom);
   const [, setRoomSettings] = useAtom(roomSettingsRoomIdAtom);
 
   // DM rows only: the partner's decoration, custom status and presence. The profile request
@@ -599,6 +607,7 @@ export const DmListItem = memo(function DmListItem({
       isMuted={level === 'mute'}
       decoration={decoration}
       nameplate={nameplate}
+      preview={showLastMessage ? lastMessagePreview(entry.room, t) : null}
       fixedHeight
       presence={dotPresence}
       statusEmoji={status?.emoji}

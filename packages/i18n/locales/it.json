@@ -364,7 +364,16 @@
     "dms": "DMs",
     "spaces": "Spaces",
     "you": "You",
-    "newRoom": "New room"
+    "newRoom": "New room",
+    "preview": {
+      "image": "Foto",
+      "video": "Video",
+      "audio": "Audio",
+      "file": "File",
+      "sticker": "Adesivo",
+      "poll": "Sondaggio",
+      "call": "Chiamata"
+    }
   },
   "room": {
     "preview": {
@@ -2260,7 +2269,8 @@
       "themedAppIconNote": "Usa l’icona dell’app del tema attuale.",
       "themedAppIconNoteNoArt": "Il tema attuale non ha un’icona propria; ha effetto sui temi che ce l’hanno (Parrot, Hallow).",
       "systemAccent": "Usa il colore di accento di sistema",
-      "systemAccentNote": "Prende il colore di accento da Windows, macOS o dal desktop Linux. Solo nell’app desktop e con il tema Carbon."
+      "systemAccentNote": "Prende il colore di accento da Windows, macOS o dal desktop Linux. Solo nell’app desktop e con il tema Carbon.",
+      "showLastMessage": "Mostra anteprime dei messaggi"
     },
     "accessibility": {
       "title": "Accessibilità",

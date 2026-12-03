@@ -369,6 +369,26 @@ export const chatStatusText = style({
   whiteSpace: 'nowrap',
 });
 
+/**
+ * Name and message preview on two tight lines, held to the avatar's height so the row keeps the
+ * same height (and the virtualizer's fixed estimate) whether or not previews are on.
+ */
+export const chatTextStack = style({
+  height: uiSize('roomAvatar'),
+  lineHeight: 1.05,
+});
+
+export const chatPreview = style({
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
+  fontSize: fontSize.xs,
+  lineHeight: 1.05,
+  // Follows the row's colour (muted, stronger on hover or active) and stays legible over art
+  color: 'inherit',
+  opacity: 0.8,
+});
+
 export const presenceDot = style({
   position: 'absolute',
   // Tucked into the avatar's corner, 12px with a 2px page-coloured ring so it reads over art

@@ -364,7 +364,16 @@
     "dms": "Nachrichten",
     "spaces": "Spaces",
     "you": "Du",
-    "newRoom": "Neuer Raum"
+    "newRoom": "Neuer Raum",
+    "preview": {
+      "image": "Foto",
+      "video": "Video",
+      "audio": "Audio",
+      "file": "Datei",
+      "sticker": "Sticker",
+      "poll": "Umfrage",
+      "call": "Anruf"
+    }
   },
   "room": {
     "preview": {
@@ -2260,7 +2269,8 @@
       "themedAppIconNote": "Das App-Symbol des aktuellen Designs verwenden.",
       "themedAppIconNoteNoArt": "Das aktuelle Design hat kein eigenes Symbol; die Einstellung gilt für Designs mit eigenem Symbol (Parrot, Hallow).",
       "systemAccent": "Systemakzentfarbe verwenden",
-      "systemAccentNote": "Übernimmt die Akzentfarbe von Windows, macOS oder deinem Linux-Desktop. Nur in der Desktop-App und im Carbon-Design."
+      "systemAccentNote": "Übernimmt die Akzentfarbe von Windows, macOS oder deinem Linux-Desktop. Nur in der Desktop-App und im Carbon-Design.",
+      "showLastMessage": "Nachrichtenvorschau anzeigen"
     },
     "accessibility": {
       "title": "Barrierefreiheit",

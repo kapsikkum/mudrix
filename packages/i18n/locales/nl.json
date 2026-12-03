@@ -364,7 +364,16 @@
     "dms": "DMs",
     "spaces": "Spaces",
     "you": "You",
-    "newRoom": "New room"
+    "newRoom": "New room",
+    "preview": {
+      "image": "Foto",
+      "video": "Video",
+      "audio": "Audio",
+      "file": "Bestand",
+      "sticker": "Sticker",
+      "poll": "Peiling",
+      "call": "Oproep"
+    }
   },
   "room": {
     "preview": {
@@ -2260,7 +2269,8 @@
       "themedAppIconNote": "Gebruik het app-pictogram dat bij het huidige thema hoort.",
       "themedAppIconNoteNoArt": "Het huidige thema heeft geen eigen pictogram; dit werkt bij thema’s die er wel een hebben (Parrot, Hallow).",
       "systemAccent": "Systeemaccentkleur gebruiken",
-      "systemAccentNote": "Neemt de accentkleur over van Windows, macOS of je Linux-desktop. Alleen in de desktop-app en met het Carbon-thema."
+      "systemAccentNote": "Neemt de accentkleur over van Windows, macOS of je Linux-desktop. Alleen in de desktop-app en met het Carbon-thema.",
+      "showLastMessage": "Berichtvoorbeelden tonen"
     },
     "accessibility": {
       "title": "Toegankelijkheid",

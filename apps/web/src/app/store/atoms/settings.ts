@@ -95,6 +95,8 @@ export interface Preferences {
   prettifyLinks: boolean;
   markdown: boolean;
   showRoomAvatars: boolean;
+  /** One-line preview of the latest message under a room's name */
+  showLastMessage: boolean;
   showPresenceDots: boolean;
   colorUsernames: boolean;
   autoplayGifs: boolean;
@@ -221,6 +223,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   prettifyLinks: false,
   markdown: true,
   showRoomAvatars: true,
+  showLastMessage: false,
   showPresenceDots: true,
   colorUsernames: true,
   autoplayGifs: false,
@@ -324,6 +327,7 @@ export const sendReadReceiptsAtom = preferenceFieldAtom('sendReadReceipts');
 export const prettifyLinksAtom = preferenceFieldAtom('prettifyLinks');
 export const markdownAtom = preferenceFieldAtom('markdown');
 export const showRoomAvatarsAtom = preferenceFieldAtom('showRoomAvatars');
+export const showLastMessageAtom = preferenceFieldAtom('showLastMessage');
 export const showPresenceDotsAtom = preferenceFieldAtom('showPresenceDots');
 export const colorUsernamesAtom = preferenceFieldAtom('colorUsernames');
 export const autoplayGifsAtom = preferenceFieldAtom('autoplayGifs');

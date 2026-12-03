@@ -72,6 +72,8 @@ interface ChatListItemProps {
   /** People in the voice channel can be dragged to another channel */
   canMoveVoiceUsers?: boolean;
   compactVoice?: boolean;
+  /** One-line preview of the latest message, under the name; takes the status line's slot */
+  preview?: string | null;
   /** DM rows: avatar decoration id (static overlay), presence dot and custom status line. */
   decoration?: string | null;
   nameplate?: NameplateId | null;
@@ -106,6 +108,7 @@ export function ChatListItem({
   voiceMembers,
   canMoveVoiceUsers,
   compactVoice,
+  preview,
   decoration,
   nameplate,
   fixedHeight,
@@ -254,7 +257,11 @@ export function ChatListItem({
           </span>
         )}
 
-        <span className={css.chatTextColumn}>
+        <span
+          className={[css.chatTextColumn, preview ? css.chatTextStack : '']
+            .filter(Boolean)
+            .join(' ')}
+        >
           <span className={css.nameLine}>
             <span className={css.chatTextContent}>{name}</span>
             {nameBadge}
@@ -263,6 +270,12 @@ export function ChatListItem({
             <span className={css.chatStatusLine} title={statusText || undefined}>
               {statusEmoji && <span className={css.chatStatusEmoji}>{statusEmoji}</span>}
               {statusText && <span className={css.chatStatusText}>{statusText}</span>}
+            </span>
+          )}
+          {/* A custom status is the person's own line, so it wins the second line over a preview */}
+          {preview && !statusEmoji && !statusText && (
+            <span className={css.chatPreview} title={preview}>
+              {preview}
             </span>
           )}
         </span>
