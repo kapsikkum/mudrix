@@ -4,9 +4,10 @@ import { vars } from '@/theme/vars.css';
 import { med } from '@/theme/animations.css';
 import { zIndex } from '@/theme/zIndex';
 import { fontSize } from '@/theme/typeScale';
+import { MEMBERS_PANEL_WIDTH_DEFAULT, MEMBERS_PANEL_WIDTH_MIN } from '@/const/panelWidths';
 
 const base = {
-  width: '260px',
+  width: `${MEMBERS_PANEL_WIDTH_DEFAULT}px`,
   backgroundColor: vars.color.bgSecondary,
   borderLeft: `1px solid ${vars.color.border}`,
   display: 'flex',
@@ -31,7 +32,10 @@ export const membersSidebar = style(base);
 
 export const membersSidebarOpen = style({
   ...base,
+  position: 'relative',
   '@media': {
+    // Desktop: the column is draggable; below this the panel is a fixed sheet.
+    '(min-width: 1101px)': { flexShrink: 1, minWidth: `${MEMBERS_PANEL_WIDTH_MIN}px` },
     [SIDE_PANEL_OVERLAY_QUERY]: {
       position: 'fixed',
       right: 'var(--safe-right)',
@@ -54,8 +58,8 @@ export const membersSidebarClosed = style({
   padding: 0,
   '@media': {
     [SIDE_PANEL_OVERLAY_QUERY]: {
-      width: '260px',
-      minWidth: '260px',
+      width: `${MEMBERS_PANEL_WIDTH_DEFAULT}px`,
+      minWidth: `${MEMBERS_PANEL_WIDTH_DEFAULT}px`,
       flex: '0 0 auto',
       overflow: 'hidden',
       borderLeft: `1px solid ${vars.color.border}`,

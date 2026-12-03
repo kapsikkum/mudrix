@@ -1,11 +1,11 @@
 import { useState, useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { HistoryVisibility } from '@mudrix/core';
-import { useAtom } from 'jotai';
+import { useAtom, useSetAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import { ArrowUpIcon } from '@phosphor-icons/react';
-import { developerModeAtom } from '@/app/store/atoms';
+import { ArrowUpIcon, FlagIcon } from '@phosphor-icons/react';
+import { developerModeAtom, reportMessageAtom } from '@/app/store/atoms';
 import { useConfirm } from '@/app/hooks/useConfirm';
 import {
   parentSpacesOf,
@@ -48,6 +48,7 @@ export function GeneralPanel({ roomId, onClose }: GeneralPanelProps) {
   const confirmDialog = useConfirm();
   const toast = useToast();
   const [devModeEnabled] = useAtom(developerModeAtom);
+  const setReport = useSetAtom(reportMessageAtom);
 
   const { data: settings } = useRoomSettings(roomId);
   const details = useRoomDetails(roomId);
@@ -165,6 +166,19 @@ export function GeneralPanel({ roomId, onClose }: GeneralPanelProps) {
       toast.error(t('common.saveFailed', { error: getErrorMessage(err) }));
     } finally {
       setHistorySaving(false);
+    }
+  };
+
+  const handleReportRoom = async () => {
+    const reason = await new Promise<string | null>((resolve) => {
+      setReport({ open: true, kind: 'room', roomId, eventId: '', senderId: '', resolve });
+    });
+    if (reason === null) return;
+    try {
+      await client.reportRoom(roomId, reason);
+      toast.success(t('room.reportRoomSuccess'));
+    } catch (err) {
+      toast.error(t('room.reportRoomFailed', { error: getErrorMessage(err) }));
     }
   };
 
@@ -292,6 +306,15 @@ export function GeneralPanel({ roomId, onClose }: GeneralPanelProps) {
           </div>
         </>
       )}
+
+      <div className={css.divider} />
+
+      <div className={css.section}>
+        <Button variant="danger" onClick={handleReportRoom}>
+          <FlagIcon size={14} className={css.iconBefore} />
+          {t('room.reportRoom')}
+        </Button>
+      </div>
     </div>
   );
 }

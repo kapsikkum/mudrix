@@ -12,6 +12,7 @@ import {
   emojiStyleAtom,
   emojiOnlySizeAtom,
   useSystemAccentAtom,
+  alignOwnRightAtom,
 } from '@/app/store/atoms';
 import { useSystemAccent } from '@/app/hooks/useSystemAccent';
 import { withAccent } from '@/theme/themeTokens';
@@ -51,6 +52,7 @@ export function App() {
   const uiZoom = useAtomValue(uiZoomAtom);
   const messageSendAnimation = useAtomValue(messageSendAnimationAtom);
   const messageLayout = useMessageLayout();
+  const alignOwnRight = useAtomValue(alignOwnRightAtom);
   const timeFormat = useAtomValue(timeFormatAtom);
   const dateFormat = useAtomValue(dateFormatAtom);
   const emojiStyle = useAtomValue(emojiStyleAtom);
@@ -92,7 +94,11 @@ export function App() {
   useEffect(() => {
     document.documentElement.toggleAttribute('data-compact-layout', messageLayout === 'compact');
     document.documentElement.toggleAttribute('data-bubble-layout', messageLayout === 'classic');
-  }, [messageLayout]);
+    document.documentElement.toggleAttribute(
+      'data-own-right',
+      messageLayout === 'classic' && alignOwnRight
+    );
+  }, [messageLayout, alignOwnRight]);
 
   useEffect(() => {
     document.documentElement.toggleAttribute('data-no-send-anim', !messageSendAnimation);

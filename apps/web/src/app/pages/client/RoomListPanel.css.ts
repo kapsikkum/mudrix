@@ -3,15 +3,21 @@ import { vars } from '@/theme/vars.css';
 import { fast } from '@/theme/animations.css';
 import { zIndex } from '@/theme/zIndex';
 import { fontSize } from '@/theme/typeScale';
+import { ROOM_LIST_WIDTH_DEFAULT, ROOM_LIST_WIDTH_MIN } from '@/const/panelWidths';
 
 export const roomListPanel = style({
-  width: '240px',
+  width: `${ROOM_LIST_WIDTH_DEFAULT}px`,
+  position: 'relative',
   backgroundColor: vars.color.bgPrimary,
   display: 'flex',
   flexDirection: 'column',
   height: '100%',
   borderRight: `1px solid ${vars.color.border}`,
   flexShrink: 0,
+  '@media': {
+    // Desktop: the column can be dragged wider or narrower, but keeps the timeline a usable width.
+    '(min-width: 769px)': { flexShrink: 1, minWidth: `${ROOM_LIST_WIDTH_MIN}px` },
+  },
 });
 
 export const roomHeader = style({

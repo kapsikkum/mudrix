@@ -97,6 +97,7 @@ export const SETTINGS_INDEX: SettingsIndexEntry[] = [
 
   ['appearance', 'settings.appearance.theme'],
   ['appearance', 'settings.appearance.messageLayout'],
+  ['appearance', 'settings.appearance.alignOwnRight'],
   ['appearance', 'settings.appearance.textSize'],
   ['appearance', 'settings.appearance.density'],
   ['appearance', 'settings.appearance.uiDensity', 'settings.appearance.uiDensityNote'],

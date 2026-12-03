@@ -3,7 +3,8 @@ import { vars } from '@/theme/vars.css';
 import { med } from '@/theme/animations.css';
 import { PANEL_OVERLAY_QUERY, SIDE_PANEL_OVERLAY_QUERY, TABLET_QUERY } from '@/const/breakpoints';
 import { TITLE_BAR_HEIGHT } from '@/app/components/TitleBar/TitleBar.css';
-import { spacesList } from './SpacesList.css';
+import { SPACES_LIST_WIDTH, spacesList } from './SpacesList.css';
+import { ROOM_LIST_WIDTH_MIN, TIMELINE_WIDTH_MIN } from '@/const/panelWidths';
 import { bottomDock, roomList } from './RoomListPanel.css';
 import { NATIVE_TAB_BAR, TAB_BAR_HEIGHT } from './MobileTabBar.css';
 import { navList } from '@/app/components/Settings/Settings.css';
@@ -49,6 +50,11 @@ export const sidebar = style({
   height: '100%',
   overflow: 'hidden',
   '@media': {
+    // The rail plus the narrowest room list: dragging the column must not push the chat off-screen.
+    '(min-width: 769px)': {
+      flexShrink: 1,
+      minWidth: `${SPACES_LIST_WIDTH + ROOM_LIST_WIDTH_MIN}px`,
+    },
     // Phones and touch tablets: a drawer that slides in over the chat.
     [PANEL_OVERLAY_QUERY]: {
       position: 'fixed',
@@ -92,6 +98,9 @@ export const mainContent = style({
   overflow: 'hidden',
   position: 'relative',
   backgroundColor: vars.color.bgSecondary,
+  '@media': {
+    '(min-width: 769px)': { minWidth: `${TIMELINE_WIDTH_MIN}px` },
+  },
 });
 
 export const mainContentHidden = style({

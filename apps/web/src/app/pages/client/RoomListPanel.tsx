@@ -30,6 +30,10 @@ import {
   lowPriorityRoomsAtom,
   openRoomChatAtom,
   createCategoryOpenAtom,
+  roomListWidthAtom,
+  ROOM_LIST_WIDTH_DEFAULT,
+  ROOM_LIST_WIDTH_MIN,
+  ROOM_LIST_WIDTH_MAX,
 } from '@/app/store/atoms';
 import { useToast } from '@/app/hooks/useToast';
 import { useContextMenu } from '@/app/hooks/useContextMenu';
@@ -62,6 +66,8 @@ import { RoomListItem, DmListItem } from './RoomListItem';
 import { UserPanel } from './UserPanel';
 import { isTextFieldTarget } from '@/app/features/keyboardShortcuts/keyEvents';
 import { useMediaQuery } from '@/app/hooks/useMediaQuery';
+import { PANEL_OVERLAY_QUERY } from '@/const/breakpoints';
+import { PanelResizer } from '@/app/components/PanelResizer/PanelResizer';
 import * as css from './RoomListPanel.css';
 import {
   planSpaceReorder,
@@ -350,6 +356,8 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
   const { spaces } = useSpaces();
   const setDrawerOpen = useSetAtom(mobileDrawerOpenAtom);
   const isMobile = useMediaQuery('(max-width: 768px)');
+  const sidebarOverlay = useMediaQuery(PANEL_OVERLAY_QUERY);
+  const [roomListWidth, setRoomListWidth] = useAtom(roomListWidthAtom);
   // Phones: a tap on a voice room shows who is in it, and a second tap joins
   const [voicePreviewId, setVoicePreviewId] = useState<string | null>(null);
 
@@ -2121,7 +2129,20 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
   };
 
   return (
-    <div className={css.roomListPanel}>
+    <div
+      className={css.roomListPanel}
+      style={sidebarOverlay ? undefined : { width: `${roomListWidth}px` }}
+    >
+      {!sidebarOverlay && (
+        <PanelResizer
+          edge="right"
+          width={roomListWidth}
+          onWidthChange={setRoomListWidth}
+          defaultWidth={ROOM_LIST_WIDTH_DEFAULT}
+          min={ROOM_LIST_WIDTH_MIN}
+          max={ROOM_LIST_WIDTH_MAX}
+        />
+      )}
       {isSpaceView && spaceBanner && (
         <SpaceBannerView client={client} banner={spaceBanner} className={bannerCss.headerBanner} />
       )}

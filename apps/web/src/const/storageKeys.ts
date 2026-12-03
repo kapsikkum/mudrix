@@ -43,6 +43,8 @@ export const STORAGE_KEY_EMOJI_FREQUENCY = 'wz_emoji_frequency';
 export const STORAGE_KEY_THREAD_LAST_SEEN = 'wz_thread_last_seen';
 export const STORAGE_KEY_HIDDEN_MEDIA = 'wz_hidden_media';
 export const STORAGE_KEY_THREAD_PANEL_WIDTH = 'wz_thread_panel_width';
+export const STORAGE_KEY_ROOM_LIST_WIDTH = 'wz_room_list_width';
+export const STORAGE_KEY_MEMBERS_PANEL_WIDTH = 'wz_members_panel_width';
 export const STORAGE_KEY_GIF_FAVOURITES = 'wz_gif_favourites';
 /** Descriptors of encrypted favourite GIFs; they carry decryption keys, so they stay on this device. */
 export const STORAGE_KEY_GIF_FAVOURITE_FILES = 'wz_gif_favourite_files';

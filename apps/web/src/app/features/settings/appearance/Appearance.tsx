@@ -5,6 +5,7 @@ import {
   themeAtom,
   effectiveThemeAtom,
   messageLayoutAtom,
+  alignOwnRightAtom,
   messageLayoutMobileAtom,
   prettifyLinksAtom,
   groupImagesAtom,
@@ -186,6 +187,7 @@ export function Appearance() {
   const { t } = useTranslation();
   const [theme, setTheme] = useAtom(themeAtom);
   const [mainLayout, setMainLayout] = useAtom(messageLayoutAtom);
+  const [alignOwnRight, setAlignOwnRight] = useAtom(alignOwnRightAtom);
   const [mobileLayoutSetting, setMobileLayout] = useAtom(messageLayoutMobileAtom);
   // Phones have their own layout setting (until chosen they follow the main one); on a phone that is
   // the only one shown, so changing it can never change the desktop layout or the other way round.
@@ -361,6 +363,14 @@ export function Appearance() {
             onChange={setLayout}
           />
         </div>
+
+        {layout === 'classic' && (
+          <ToggleRow
+            label={t('settings.appearance.alignOwnRight')}
+            checked={alignOwnRight}
+            onChange={setAlignOwnRight}
+          />
+        )}
 
         {!onMobile && (
           <div className={layoutCss.settingRow}>

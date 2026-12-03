@@ -2575,13 +2575,18 @@ globalStyle(`:root[data-compact-layout] ${emojiOnly}`, {
 });
 
 // Bubble layout (root attribute): your messages sit on the right without avatar or name, the time
-// is always visible, and receipts / the Sent marker sit under the bubble.
-globalStyle(`:root[data-bubble-layout] ${msgRowOwn} ${msgAvatarCol}`, { display: 'none' });
+// is always visible, and receipts / the Sent marker sit under the bubble. `data-own-right` carries
+// the appearance setting that can send your own messages back to the left.
+globalStyle(`:root[data-bubble-layout][data-own-right] ${msgRowOwn} ${msgAvatarCol}`, {
+  display: 'none',
+});
 globalStyle(`:root[data-bubble-layout] ${msgSender}`, { fontSize: fontSize.rem80 });
 globalStyle(`:root[data-bubble-layout] ${msgTime}`, { fontSize: fontSize.rem66, opacity: 1 });
 globalStyle(`:root[data-bubble-layout] ${msgAvatarCol}`, { width: '24px' });
-globalStyle(`:root[data-bubble-layout] ${msgRowOwn} ${msgMeta}`, { justifyContent: 'flex-end' });
-globalStyle(`:root[data-bubble-layout] ${msgRowOwn} ${msgBody}`, {
+globalStyle(`:root[data-bubble-layout][data-own-right] ${msgRowOwn} ${msgMeta}`, {
+  justifyContent: 'flex-end',
+});
+globalStyle(`:root[data-bubble-layout][data-own-right] ${msgRowOwn} ${msgBody}`, {
   alignItems: 'flex-end',
   paddingRight: '16px',
 });
@@ -2664,7 +2669,7 @@ export const bubbleGroupedTime = style({
 
 // Your own replies sit on the right, so their quote hugs the right edge with the accent bar on its
 // right side instead of floating at the far left of the row.
-globalStyle(`:root[data-bubble-layout] ${msgRowOwn} ${replyQuote}`, {
+globalStyle(`:root[data-bubble-layout][data-own-right] ${msgRowOwn} ${replyQuote}`, {
   width: 'auto',
   maxWidth: 'min(78%, 620px)',
   alignSelf: 'flex-end',
@@ -2674,7 +2679,7 @@ globalStyle(`:root[data-bubble-layout] ${msgRowOwn} ${replyQuote}`, {
   paddingLeft: 0,
   paddingRight: '8px',
 });
-globalStyle(`:root[data-bubble-layout] ${msgRowOwn} ${replyQuoteSkeleton}`, {
+globalStyle(`:root[data-bubble-layout][data-own-right] ${msgRowOwn} ${replyQuoteSkeleton}`, {
   alignSelf: 'flex-end',
 });
 

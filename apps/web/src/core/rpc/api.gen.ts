@@ -2508,6 +2508,10 @@ export class MudrixClient extends Remote {
     return runtime.call('MudrixClient.reportRoom', this, [roomId, reason]) as Promise<void>;
   }
 
+  reportUser(userId: string, reason: string): Promise<void> {
+    return runtime.call('MudrixClient.reportUser', this, [userId, reason]) as Promise<void>;
+  }
+
   /** One state event's content from the server, or null. */
   stateEvent(roomId: string, eventType: string, stateKey: string): Promise<JsonValue | null> {
     return runtime.call('MudrixClient.stateEvent', this, [

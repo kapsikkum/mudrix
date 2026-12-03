@@ -3833,6 +3833,10 @@ public final class MudrixClient: Remote, @unchecked Sendable {
         _ = try await call("MudrixClient.reportRoom", [.value(roomId), .value(reason)]) as Empty
     }
 
+    public func reportUser(userId: String, reason: String) async throws {
+        _ = try await call("MudrixClient.reportUser", [.value(userId), .value(reason)]) as Empty
+    }
+
     /// One state event's content from the server, or null.
     public func stateEvent(roomId: String, eventType: String, stateKey: String) async throws -> JSONValue? {
         try await call("MudrixClient.stateEvent", [.value(roomId), .value(eventType), .value(stateKey)])

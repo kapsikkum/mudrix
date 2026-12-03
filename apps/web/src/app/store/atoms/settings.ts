@@ -138,6 +138,8 @@ export interface Preferences {
   uiZoom: number;
   timeFormat: TimeFormatPreference;
   dateFormat: DateFormatPreference;
+  /** Keep your own messages on the right in the bubble (classic) layout. */
+  alignOwnRight: boolean;
   useSystemAccent: boolean;
   hideMembershipEvents: boolean;
   hideProfileEvents: boolean;
@@ -264,6 +266,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   hideProfileEvents: true,
   timeFormat: 'auto',
   dateFormat: 'long',
+  alignOwnRight: true,
   profileEffects: true,
   emojiStyle: DEFAULT_EMOJI_STYLE,
   emojiOnlySize: DEFAULT_EMOJI_ONLY_SIZE,
@@ -385,6 +388,7 @@ export const hideMembershipEventsAtom = preferenceFieldAtom('hideMembershipEvent
 export const hideProfileEventsAtom = preferenceFieldAtom('hideProfileEvents');
 export const timeFormatAtom = preferenceFieldAtom('timeFormat');
 export const dateFormatAtom = preferenceFieldAtom('dateFormat');
+export const alignOwnRightAtom = preferenceFieldAtom('alignOwnRight');
 export const profileEffectsAtom = preferenceFieldAtom('profileEffects');
 export const emojiStyleAtom = preferenceFieldAtom('emojiStyle');
 export const emojiOnlySizeAtom = preferenceFieldAtom('emojiOnlySize');

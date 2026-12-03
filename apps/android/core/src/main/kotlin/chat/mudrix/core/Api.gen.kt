@@ -2695,6 +2695,10 @@ class MudrixClient(handle: Long, props: JsonObject) : Remote(handle, props) {
         Runtime.callUnit("MudrixClient.reportRoom", handle, listOf(Arg.value<String>(roomId), Arg.value<String>(reason)))
     }
 
+    suspend fun reportUser(userId: String, reason: String) {
+        Runtime.callUnit("MudrixClient.reportUser", handle, listOf(Arg.value<String>(userId), Arg.value<String>(reason)))
+    }
+
     /** One state event's content from the server, or null. */
     suspend fun stateEvent(roomId: String, eventType: String, stateKey: String): JsonElement? =
         Runtime.call("MudrixClient.stateEvent", handle, listOf(Arg.value<String>(roomId), Arg.value<String>(eventType), Arg.value<String>(stateKey)))

@@ -4,8 +4,10 @@ import { uiSize } from '@/theme/uiDensity';
 import { fast } from '@/theme/animations.css';
 import { fontSize } from '@/theme/typeScale';
 
+export const SPACES_LIST_WIDTH = 64;
+
 export const spacesList = style({
-  width: '64px',
+  width: `${SPACES_LIST_WIDTH}px`,
   backgroundColor: vars.color.bgPrimary,
   display: 'flex',
   flexDirection: 'column',

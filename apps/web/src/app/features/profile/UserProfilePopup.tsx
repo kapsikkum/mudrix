@@ -16,6 +16,7 @@ import {
   EraserIcon,
   SignOutIcon,
   ProhibitInsetIcon,
+  FlagIcon,
   GearIcon,
   LinkSimpleIcon,
   DotsThreeVerticalIcon,
@@ -36,6 +37,7 @@ import {
   settingsOpenAtom,
   settingsPageAtom,
   callActionsAtom,
+  reportMessageAtom,
 } from '@/app/store/atoms';
 import type { PresenceState } from '@/app/store/atoms';
 import { getMatrixClient, getMatrixClientOrNull } from '@/client/initMatrix';
@@ -345,6 +347,22 @@ export function UserProfilePopup() {
     }
   }, [client, profileState, profile, toast, t, confirmDialog, isIgnored, unignoreUser, rooms]);
 
+  const setReport = useSetAtom(reportMessageAtom);
+  const handleReport = useCallback(async () => {
+    if (!client || !profile) return;
+    const userId = profile.userId;
+    const reason = await new Promise<string | null>((resolve) => {
+      setReport({ open: true, kind: 'user', roomId: '', eventId: '', senderId: userId, resolve });
+    });
+    if (reason === null) return;
+    try {
+      await client.reportUser(userId, reason);
+      toast.success(t('profile.reportUserSuccess'));
+    } catch (err) {
+      toast.error(t('profile.reportUserFailed', { error: getErrorMessage(err) }));
+    }
+  }, [client, profile, setReport, toast, t]);
+
   // Close on Escape
   useEffect(() => {
     if (!profileState) return;
@@ -588,6 +606,13 @@ export function UserProfilePopup() {
             aria-label={isIgnored ? t('profile.unignoreUser') : t('profile.ignoreUser')}
           >
             <ProhibitInsetIcon size={14} />
+          </IconButton>
+        </Tooltip>
+      )}
+      {!isOwn && (
+        <Tooltip content={t('profile.reportUser')}>
+          <IconButton size="xs" danger onClick={handleReport} aria-label={t('profile.reportUser')}>
+            <FlagIcon size={14} />
           </IconButton>
         </Tooltip>
       )}
