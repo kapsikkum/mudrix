@@ -71,7 +71,15 @@ interface DesktopAPI {
     maxHeight: number | null;
     fps: number;
   }) => Promise<
-    { video: MediaStreamTrack; audio: MediaStreamTrack | null; stop(): void } | null | undefined
+    | {
+        video: MediaStreamTrack;
+        audio: MediaStreamTrack | null;
+        fps: number;
+        setFps(fps: number): void;
+        stop(): void;
+      }
+    | null
+    | undefined
   >;
   onUpdateDownloaded?: (cb: () => void) => () => void;
   /** How far the update download has come; `percent` is absent while its size is unknown */

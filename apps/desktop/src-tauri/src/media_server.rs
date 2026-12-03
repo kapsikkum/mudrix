@@ -88,7 +88,9 @@ async fn serve(app: tauri::AppHandle, mut socket: TcpStream) -> std::io::Result<
         // doesn't know the length calls the video a live stream with no seek bar
         Ok((bytes, total)) if !bytes.is_empty() => (bytes, total.or(declared)),
         Ok((_, total)) => {
-            let total = total.or(declared).map_or_else(|| "*".to_string(), |total| total.to_string());
+            let total = total
+                .or(declared)
+                .map_or_else(|| "*".to_string(), |total| total.to_string());
             let headers = [("Content-Range".to_string(), format!("bytes */{total}"))];
             return respond(&mut socket, 416, "Range Not Satisfiable", &headers, b"").await;
         }
@@ -101,7 +103,10 @@ async fn serve(app: tauri::AppHandle, mut socket: TcpStream) -> std::io::Result<
         if total.is_some() { "Partial Content" } else { "OK" },
     );
     if let Some(total) = total {
-        head.push_str(&format!("Content-Range: bytes {start}-{}/{total}\r\n", total - 1));
+        head.push_str(&format!(
+            "Content-Range: bytes {start}-{}/{total}\r\n",
+            total - 1
+        ));
     }
     head.push_str("\r\n");
     socket.write_all(head.as_bytes()).await?;

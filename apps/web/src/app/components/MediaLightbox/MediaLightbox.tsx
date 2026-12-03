@@ -52,8 +52,28 @@ interface MediaLightboxProps {
   loadingFull?: boolean;
 }
 
+interface WebKitGestureEvent extends UIEvent {
+  scale: number;
+  clientX: number;
+  clientY: number;
+}
+
 const DEFAULT_ZOOM = 2.5;
+const MAX_ZOOM = 10;
+const ZOOM_EPSILON = 1.05; // a zoom this close to fitting snaps back to it
+const WHEEL_ZOOM_STEP = 1.15;
+const ZOOM_SPEED = 0.01; // per pixel of a pinch's wheel delta
 const DRAG_THRESHOLD_PX = 4;
+
+/** Keeps the zoomed picture covering the window: an axis that still fits stays centred. */
+const clampToViewport = (x: number, y: number, w: number, h: number) => {
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  return {
+    x: w <= vw ? (vw - w) / 2 : Math.min(0, Math.max(vw - w, x)),
+    y: h <= vh ? (vh - h) / 2 : Math.min(0, Math.max(vh - h, y)),
+  };
+};
 
 export function MediaLightbox({
   src,
@@ -77,20 +97,27 @@ export function MediaLightbox({
   loadingFull = false,
 }: MediaLightboxProps) {
   // Click the image to zoom in on the spot you clicked; drag to move around, scroll to change the
-  // zoom, and click without dragging to zoom back out.
+  // zoom, and click without dragging to zoom back out. A trackpad's two-finger pan moves the
+  // picture instead of zooming it, its pinch zooms around the fingers, and a double click puts the
+  // picture back to fitting the window.
   const [zoomed, setZoomed] = useState(false);
   const [zoomFactor, setZoomFactor] = useState(DEFAULT_ZOOM);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const [dragging, setDragging] = useState(false);
   const suppressClick = useRef(false);
-  const drag = useRef<{ x: number; y: number; ox: number; oy: number; moved: boolean } | null>(
-    null
-  );
+  const pressAt = useRef({ x: 0, y: 0 });
   const [fitW, setFitW] = useState(0);
   const [fitH, setFitH] = useState(0);
   const imgRef = useRef<HTMLImageElement>(null);
+  const overlayRef = useRef<HTMLDivElement>(null);
+  /** Every pointer that is down on the picture: two of them pinch and pan together. */
+  const pointers = useRef(new Map<number, { x: number; y: number }>());
   const videoRef = useRef<HTMLVideoElement>(null);
   const hasStartedPlayback = useRef(false);
+
+  // The wheel, gesture and pointer handlers run outside a render and need the view as it is now.
+  const view = useRef({ zoomed, zoomFactor, offset, fitW, fitH });
+  view.current = { zoomed, zoomFactor, offset, fitW, fitH };
 
   const isCarousel = items && items.length > 0;
   const curIndex = isCarousel
@@ -101,6 +128,7 @@ export function MediaLightbox({
   const curFilename = isCarousel ? (current?.filename ?? '') : (filename ?? '');
 
   useEffect(() => {
+    pointers.current.clear();
     setZoomed(false);
     setZoomFactor(DEFAULT_ZOOM);
     setFitW(0);
@@ -163,44 +191,117 @@ export function MediaLightbox({
     [onClose, zoomed]
   );
 
-  // Keeps the zoomed picture covering the window: an axis that still fits stays centred.
-  const clampOffset = (x: number, y: number, w: number, h: number) => {
-    const vw = window.innerWidth;
-    const vh = window.innerHeight;
-    return {
-      x: w <= vw ? (vw - w) / 2 : Math.min(0, Math.max(vw - w, x)),
-      y: h <= vh ? (vh - h) / 2 : Math.min(0, Math.max(vh - h, y)),
-    };
-  };
+  const resetZoom = useCallback(() => {
+    setZoomed(false);
+    setZoomFactor(DEFAULT_ZOOM);
+    setOffset({ x: 0, y: 0 });
+  }, []);
+
+  /** The zoom in use, counting a picture that still fits the window as 1. */
+  const currentZoom = useCallback(() => (view.current.zoomed ? view.current.zoomFactor : 1), []);
+
+  /**
+   * Zooms to `next` so the point under (clientX, clientY) stays under it — carried by `dx`/`dy`
+   * when the whole picture travels too, as a pinch's midpoint does — and keeps it in the window.
+   */
+  const zoomAround = useCallback(
+    (next: number, clientX: number, clientY: number, dx = 0, dy = 0) => {
+      const v = view.current;
+      const rect = imgRef.current?.getBoundingClientRect();
+      if (!rect || rect.width === 0 || rect.height === 0) return;
+      const factor = Math.min(Math.max(next, 1), MAX_ZOOM);
+      if (factor <= ZOOM_EPSILON) {
+        resetZoom();
+        return;
+      }
+      const baseW = v.fitW > 0 ? v.fitW : rect.width;
+      const baseH = v.fitH > 0 ? v.fitH : rect.height;
+      // The spot under the pointer, as a share of the picture.
+      const fx = (clientX - rect.left) / rect.width;
+      const fy = (clientY - rect.top) / rect.height;
+      const w = baseW * factor;
+      const h = baseH * factor;
+      setFitW(baseW);
+      setFitH(baseH);
+      setZoomFactor(factor);
+      setOffset(clampToViewport(clientX + dx - fx * w, clientY + dy - fy * h, w, h));
+      setZoomed(true);
+    },
+    [resetZoom]
+  );
+
+  const panBy = useCallback((dx: number, dy: number) => {
+    const v = view.current;
+    if (!v.zoomed) return;
+    const w = v.fitW * v.zoomFactor;
+    const h = v.fitH * v.zoomFactor;
+    if (w === 0 || h === 0) return;
+    setOffset(clampToViewport(v.offset.x + dx, v.offset.y + dy, w, h));
+  }, []);
 
   const handleImagePointerDown = (e: React.PointerEvent<HTMLImageElement>) => {
+    // Fingers belong to useLightboxTouch, which knows about flicks and dismissing.
+    if (e.pointerType === 'touch') return;
     if (e.button !== 0) return;
-    suppressClick.current = false;
-    if (zoomed) {
-      drag.current = { x: e.clientX, y: e.clientY, ox: offset.x, oy: offset.y, moved: false };
+    try {
       e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      return;
+    }
+    pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.current.size === 1) {
+      suppressClick.current = false;
+      pressAt.current = { x: e.clientX, y: e.clientY };
     }
   };
 
   const handleImagePointerMove = (e: React.PointerEvent<HTMLImageElement>) => {
-    const d = drag.current;
-    if (!d) return;
-    const dx = e.clientX - d.x;
-    const dy = e.clientY - d.y;
-    if (!d.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD_PX) return;
-    if (!d.moved) setDragging(true);
-    d.moved = true;
+    const down = pointers.current;
+    const prev = down.get(e.pointerId);
+    if (!prev) return;
+    if (down.size === 1) {
+      down.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      const moved = Math.hypot(e.clientX - pressAt.current.x, e.clientY - pressAt.current.y);
+      if (moved > DRAG_THRESHOLD_PX) {
+        suppressClick.current = true;
+        if (view.current.zoomed) setDragging(true);
+      }
+      panBy(e.clientX - prev.x, e.clientY - prev.y);
+      return;
+    }
+    // Two pointers or more: pinch around their midpoint and carry the picture along with it.
+    const [a, b] = [...down.values()];
+    const beforeDist = Math.hypot(a.x - b.x, a.y - b.y);
+    const beforeX = (a.x + b.x) / 2;
+    const beforeY = (a.y + b.y) / 2;
+    down.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const [c, d] = [...down.values()];
+    const afterX = (c.x + d.x) / 2;
+    const afterY = (c.y + d.y) / 2;
     suppressClick.current = true;
-    setOffset(clampOffset(d.ox + dx, d.oy + dy, fitW * zoomFactor, fitH * zoomFactor));
+    if (beforeDist > 0) {
+      const afterDist = Math.hypot(c.x - d.x, c.y - d.y);
+      zoomAround(
+        (currentZoom() * afterDist) / beforeDist,
+        afterX,
+        afterY,
+        afterX - beforeX,
+        afterY - beforeY
+      );
+    } else {
+      panBy(afterX - beforeX, afterY - beforeY);
+    }
   };
 
-  const handleImagePointerUp = () => {
-    drag.current = null;
-    setDragging(false);
+  const handleImagePointerUp = (e: React.PointerEvent<HTMLImageElement>) => {
+    pointers.current.delete(e.pointerId);
+    if (pointers.current.size === 0) setDragging(false);
   };
 
   const handleImageClick = (e: React.MouseEvent<HTMLImageElement>) => {
     e.stopPropagation();
+    // The second click of a double click is a reset, not another zoom step.
+    if (e.detail > 1) return;
     if (zoomed) {
       // A drag ends in a click too; only a plain click zooms back out.
       if (!suppressClick.current) setZoomed(false);
@@ -217,24 +318,94 @@ export function MediaLightbox({
     setFitW(rect.width);
     setFitH(rect.height);
     setZoomFactor(DEFAULT_ZOOM);
-    setOffset(clampOffset(e.clientX - fx * w, e.clientY - fy * h, w, h));
+    setOffset(clampToViewport(e.clientX - fx * w, e.clientY - fy * h, w, h));
     setZoomed(true);
   };
 
-  const handleWheel = (e: React.WheelEvent) => {
-    if (!zoomed) return;
-    const next = Math.min(Math.max(zoomFactor * (e.deltaY < 0 ? 1.15 : 1 / 1.15), 1.25), 10);
-    const ratio = next / zoomFactor;
-    const w = fitW * zoomFactor;
-    const h = fitH * zoomFactor;
-    // Zoom around the pointer.
-    const fx = (e.clientX - offset.x) / w;
-    const fy = (e.clientY - offset.y) / h;
-    setZoomFactor(next);
-    setOffset(
-      clampOffset(e.clientX - fx * w * ratio, e.clientY - fy * h * ratio, w * ratio, h * ratio)
-    );
-  };
+  const handleImageDoubleClick = useCallback(() => {
+    if (view.current.zoomed) resetZoom();
+  }, [resetZoom]);
+
+  // Wheel and gesture events need native listeners for `preventDefault` to work: a trackpad pinch
+  // must not zoom the page instead, and two fingers gliding across the pad must pan.
+  useEffect(() => {
+    const overlay = overlayRef.current;
+    if (!overlay || !showsImage) return undefined;
+
+    let inGesture = false;
+    let lastGestureScale = 1;
+    const unitsOf = (e: WheelEvent) =>
+      e.deltaMode === WheelEvent.DOM_DELTA_LINE
+        ? 16
+        : e.deltaMode === WheelEvent.DOM_DELTA_PAGE
+          ? window.innerHeight
+          : 1;
+    // A wheel sends notches; a trackpad's two-finger pan sends small, often fractional deltas.
+    const isTrackpadPan = (e: WheelEvent) =>
+      e.deltaMode === WheelEvent.DOM_DELTA_PIXEL &&
+      (e.deltaX !== 0 || !Number.isInteger(e.deltaY) || Math.abs(e.deltaY) < 50);
+
+    const onWheel = (e: WheelEvent) => {
+      if (e.ctrlKey) {
+        // A trackpad pinch arrives as a ctrl-wheel; Safari sends its own gesture events instead.
+        e.preventDefault();
+        if (inGesture) return;
+        const delta = Math.min(Math.max(e.deltaY * unitsOf(e), -50), 50);
+        zoomAround(currentZoom() * Math.exp(-delta * ZOOM_SPEED), e.clientX, e.clientY);
+        return;
+      }
+      if (!view.current.zoomed) return;
+      if (isTrackpadPan(e)) {
+        e.preventDefault();
+        panBy(-e.deltaX * unitsOf(e), -e.deltaY * unitsOf(e));
+        return;
+      }
+      // A wheel notch still changes the zoom, as it always has.
+      e.preventDefault();
+      zoomAround(
+        e.deltaY < 0 ? currentZoom() * WHEEL_ZOOM_STEP : currentZoom() / WHEEL_ZOOM_STEP,
+        e.clientX,
+        e.clientY
+      );
+    };
+    const onGestureStart = (e: Event) => {
+      e.preventDefault();
+      inGesture = true;
+      lastGestureScale = 1;
+    };
+    const onGestureChange = (e: Event) => {
+      e.preventDefault();
+      const g = e as WebKitGestureEvent;
+      if (!(g.scale > 0)) return;
+      zoomAround(currentZoom() * (g.scale / lastGestureScale), g.clientX, g.clientY);
+      lastGestureScale = g.scale;
+    };
+    const onGestureEnd = (e: Event) => {
+      e.preventDefault();
+      inGesture = false;
+    };
+    const onResize = () => {
+      const v = view.current;
+      if (!v.zoomed) return;
+      const w = v.fitW * v.zoomFactor;
+      const h = v.fitH * v.zoomFactor;
+      if (w === 0 || h === 0) return;
+      setOffset(clampToViewport(v.offset.x, v.offset.y, w, h));
+    };
+
+    overlay.addEventListener('wheel', onWheel, { passive: false });
+    overlay.addEventListener('gesturestart', onGestureStart);
+    overlay.addEventListener('gesturechange', onGestureChange);
+    overlay.addEventListener('gestureend', onGestureEnd);
+    window.addEventListener('resize', onResize);
+    return () => {
+      overlay.removeEventListener('wheel', onWheel);
+      overlay.removeEventListener('gesturestart', onGestureStart);
+      overlay.removeEventListener('gesturechange', onGestureChange);
+      overlay.removeEventListener('gestureend', onGestureEnd);
+      window.removeEventListener('resize', onResize);
+    };
+  }, [showsImage, zoomAround, panBy, currentZoom]);
 
   const handleImgLoad = useCallback((e: React.SyntheticEvent<HTMLImageElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -336,12 +507,12 @@ export function MediaLightbox({
 
   return createPortal(
     <div
+      ref={overlayRef}
       className={css.overlay}
       role="presentation"
       data-back-escape
       onClick={handleOverlayClick}
       onContextMenu={handleContextMenu}
-      onWheel={handleWheel}
     >
       <div ref={backdropRef} className={css.backdrop} aria-hidden="true" />
       <div ref={dragRef} className={css.dragLayer}>
@@ -383,6 +554,7 @@ export function MediaLightbox({
               style={imgStyle}
               onLoad={handleImgLoad}
               onClick={handleImageClick}
+              onDoubleClick={handleImageDoubleClick}
               onPointerDown={handleImagePointerDown}
               onPointerMove={handleImagePointerMove}
               onPointerUp={handleImagePointerUp}

@@ -381,6 +381,14 @@
       "voice": "Voice message",
       "call": "Call"
     },
+    "nickname": {
+      "title": "Nickname",
+      "spaceNote": "Your display name in this space and every room in it you've joined. Leave empty to use your global name.",
+      "saved": "Nickname updated",
+      "reset": "Reset",
+      "someFailed_one": "Nickname updated, but {{count}} room couldn't be changed",
+      "someFailed_other": "Nickname updated, but {{count}} rooms couldn't be changed"
+    },
     "addFavourite": "Add to Favourites",
     "removeFavourite": "Remove from Favourites",
     "toggleFavouriteFailed": "Couldn't update favourite: {{error}}",
@@ -1298,6 +1306,9 @@
       "roomname": {
         "description": "Set the room name. Example: /roomname My Room"
       },
+      "myroomnick": {
+        "description": "Set your display name in this room only, empty to reset. Example: /myroomnick NewName"
+      },
       "nick": {
         "description": "Set your display name. Example: /nick NewDisplayName"
       },
@@ -1546,6 +1557,11 @@
     "incomingVideoCall": "Incoming video call",
     "moreParticipants": "{{count}} more",
     "watchTogether": {
+      "play": "Play",
+      "pause": "Pause",
+      "seek": "Playback position",
+      "volume": "Volume",
+
       "videoUnplayable": "This video can't be played here",
       "stopJustMe": "Stop watching (just you)",
       "stopForEveryone": "Stop for everyone",
@@ -1639,6 +1655,9 @@
     "failed": "The call failed: {{error}}",
     "volume": "Volume",
     "unmuteForMe": "Unmute for me",
+    "streamQuality": "{{height}}p · {{fps}} FPS",
+    "streamFrameRate": "Frame rate",
+    "streamFps": "{{fps}} FPS",
     "streamViewers_one": "{{count}} person watching",
     "streamViewers_other": "{{count}} people watching",
     "micPermission": "Microphone access is needed to join calls. Turn it on in the Settings app.",

@@ -4,6 +4,7 @@ import { fromMarkdown, type MentionResolver } from './editor/fromMarkdown';
 import { buildTextContent } from './editor/buildTextContent';
 import { sendTextMessage, textMessageFrom, type ReplyTarget } from './sendMessageContent';
 import { viaServersFor } from '@/util/matrix';
+import { saveRoomNickname } from '@/util/spaceNicknames';
 import type { CustomElement, EmoticonElement } from './editor/types';
 
 export interface CommandContext {
@@ -301,6 +302,10 @@ const handleNick: CommandHandler = async (args, { client }) => {
   await client.setDisplayName(name);
 };
 
+const handleRoomNick: CommandHandler = async (args, { client, roomId }) => {
+  await saveRoomNickname(client, roomId, args.trim() || null);
+};
+
 const handleSpoiler: CommandHandler = async (args, ctx) => {
   if (!args.trim()) throw new Error('Usage: /spoiler ["reason"] <message>');
   let reason = '';
@@ -425,6 +430,13 @@ export const COMMANDS: CommandDefinition[] = [
     description: (t) => t('timeline.commands.nick.description'),
     usage: '/nick <display_name>',
     fn: handleNick,
+  },
+  {
+    command: 'myroomnick',
+    aliases: ['roomnick'],
+    description: (t) => t('timeline.commands.myroomnick.description'),
+    usage: '/myroomnick [display_name]',
+    fn: handleRoomNick,
   },
   {
     command: 'spoiler',

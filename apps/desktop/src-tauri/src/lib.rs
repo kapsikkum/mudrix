@@ -2,16 +2,16 @@
 
 mod activity;
 mod badge;
+mod clipboard;
 mod dev;
 mod downloads;
-mod clipboard;
 mod global_keys;
 mod keep_awake;
 mod keyfile;
 mod links;
+mod loopback;
 mod media_server;
 mod media_stream;
-mod loopback;
 mod popout;
 mod rpc;
 mod screen_share;
@@ -394,6 +394,7 @@ pub fn run() {
             screen_share::screen_capture_supported,
             screen_share::desktop_sources,
             screen_share::start_screen_capture,
+            screen_share::set_screen_capture_fps,
             screen_share::stop_screen_capture,
             screenshare::show_screen_share_bar,
             screenshare::hide_screen_share_bar,

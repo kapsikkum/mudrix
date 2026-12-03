@@ -14,7 +14,7 @@ use matrix_sdk::ruma::{
 use sha2::{Digest, Sha256};
 use tokio::sync::watch;
 
-use crate::{Error, Result, MudrixClient};
+use crate::{Error, MudrixClient, Result};
 
 type Aes256Ctr = ctr::Ctr128BE<aes::Aes256>;
 

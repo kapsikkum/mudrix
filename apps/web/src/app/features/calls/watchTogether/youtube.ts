@@ -25,6 +25,8 @@ export interface YTPlayer {
   /** An advert is playing in place of the video: its time and length are not the video's. */
   isAdvert(): boolean;
   supportsRate(): boolean;
+  setVolume(volume: number): void;
+  setMuted(muted: boolean): void;
   destroy(): void;
 }
 
@@ -50,6 +52,8 @@ interface PlayerOptions {
   onReady: () => void;
   onStateChange: (state: number) => void;
   onRateChange?: (rate: number) => void;
+  /** The video's length, when the player knows it; adverts do not count. */
+  onDuration?: (seconds: number) => void;
   onError: (kind: 'video' | 'bridge') => void;
 }
 
@@ -92,6 +96,8 @@ export function createYouTubePlayer(host: HTMLElement, options: PlayerOptions): 
         videoId: options.videoId,
         autoplay: options.autoplay,
         start,
+        // The app draws its own controls, which know about the room
+        controls: false,
       });
     } else if (data.type === 'ready') {
       options.onReady();
@@ -101,6 +107,9 @@ export function createYouTubePlayer(host: HTMLElement, options: PlayerOptions): 
       if (typeof data.duration === 'number') status.duration = data.duration;
       if (typeof data.videoId === 'string') status.videoId = data.videoId;
       if (typeof data.advert === 'boolean') status.advert = data.advert;
+      if (typeof data.duration === 'number' && !status.advert) {
+        options.onDuration?.(data.duration);
+      }
       if (typeof data.rate === 'number') {
         status.rate = data.rate;
         status.reportsRate = true;
@@ -144,11 +153,33 @@ export function createYouTubePlayer(host: HTMLElement, options: PlayerOptions): 
     getPlaybackRate: () => status.rate,
     getLoadedFraction: () => status.loaded,
     supportsRate: () => status.reportsRate,
+    setVolume: (volume) => send({ type: 'volume', volume }),
+    setMuted: (muted) => send({ type: 'mute', muted }),
     isAdvert: () => status.advert,
     destroy: () => {
       clearTimeout(bridgeTimeout);
       hostWindow.removeEventListener('message', onMessage);
       iframe.remove();
     },
+  };
+}
+
+export interface VideoInfo {
+  title: string;
+  author: string;
+}
+
+/** The video's title and channel, from YouTube's oEmbed endpoint. Only asked for after consent. */
+export async function fetchVideoInfo(videoId: string): Promise<VideoInfo> {
+  const watch = encodeURIComponent(`https://www.youtube.com/watch?v=${videoId}`);
+  const response = await fetch(`https://www.youtube.com/oembed?url=${watch}&format=json`, {
+    credentials: 'omit',
+    referrerPolicy: 'no-referrer',
+  });
+  if (!response.ok) throw new Error(String(response.status));
+  const data = (await response.json()) as { title?: unknown; author_name?: unknown };
+  return {
+    title: typeof data.title === 'string' ? data.title : videoId,
+    author: typeof data.author_name === 'string' ? data.author_name : '',
   };
 }

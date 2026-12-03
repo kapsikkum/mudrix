@@ -8,6 +8,7 @@ import { Input } from '@/app/components/Input';
 import * as css from '@/app/components/Settings/Settings.css';
 import { useToast } from '@/app/hooks/useToast';
 import { getErrorMessage } from '@/util/error';
+import { saveRoomNickname } from '@/util/spaceNicknames';
 
 interface Props {
   roomId: string;
@@ -68,7 +69,7 @@ export function MemberProfileSection({ roomId }: Props) {
   const saveName = () =>
     run(async () => {
       const next = name.trim();
-      await client.setRoomNickname(roomId, next || null);
+      await saveRoomNickname(client, roomId, next || null);
       setSavedName(next);
       toast.success(t('room.settings.general.myProfile.saved'));
     });

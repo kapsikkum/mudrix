@@ -101,7 +101,7 @@ async function audioTrack(channel: Channel<ArrayBuffer>) {
   return { track: destination.stream.getAudioTracks()[0], close: () => void context.close() };
 }
 
-function videoTrack(channel: Channel<ArrayBuffer>, maxHeight: number | null, fps: number) {
+function videoTrack(channel: Channel<ArrayBuffer>, maxHeight: number | null) {
   const canvas = document.createElement('canvas');
   canvas.width = 1280;
   canvas.height = 720;
@@ -128,12 +128,14 @@ function videoTrack(channel: Channel<ArrayBuffer>, maxHeight: number | null, fps
         decoding = false;
       });
   };
-  return canvas.captureStream(fps).getVideoTracks()[0];
+  return canvas.captureStream().getVideoTracks()[0];
 }
 
 export interface NativeScreenShare {
   video: MediaStreamTrack;
   audio: MediaStreamTrack | null;
+  fps: number;
+  setFps(fps: number): void;
   stop(): void;
 }
 
@@ -158,15 +160,16 @@ export async function startScreenShare(settings: {
   const choice = await pickSource();
   if (!choice) return null;
   const maxHeight = choice.maxHeight ?? settings.maxHeight;
-  const fps = choice.fps ?? settings.fps;
+  const fps = Math.max(1, Math.min(60, Math.round(choice.fps ?? settings.fps)));
   const frames = new Channel<ArrayBuffer>();
   const audioChunks = new Channel<ArrayBuffer>();
-  const video = videoTrack(frames, maxHeight, fps);
+  const video = videoTrack(frames, maxHeight);
   const withAudio = choice.audio && supported.audio;
   const audio = withAudio ? await audioTrack(audioChunks) : null;
   await invoke('start_screen_capture', {
     id: choice.id,
     audio: withAudio,
+    fps,
     frames,
     audioOut: audioChunks,
   });
@@ -174,6 +177,10 @@ export async function startScreenShare(settings: {
   return {
     video,
     audio: audio?.track ?? null,
+    fps,
+    setFps(next) {
+      if (!stopped) void invoke('set_screen_capture_fps', { fps: next });
+    },
     stop() {
       if (stopped) return;
       stopped = true;

@@ -4,20 +4,30 @@ import {
   ArrowSquareOutIcon,
   ArrowsOutSimpleIcon,
   EyeSlashIcon,
+  PauseIcon,
+  PlayIcon,
+  SpeakerHighIcon,
+  SpeakerLowIcon,
+  SpeakerXIcon,
   XIcon,
   YoutubeLogoIcon,
 } from '@phosphor-icons/react';
-import { useSetAtom } from 'jotai';
+import { useAtom, useAtomValue, useSetAtom } from 'jotai';
 import { Tooltip } from '@/app/components/Tooltip';
+import { Popover } from '@/app/components/Popover';
 import { getMatrixClientOrNull } from '@/client/initMatrix';
 import { useProfile } from '@/app/data';
 import {
   expectedPosition,
+  formatPlaybackTime,
+  watchDurationAtom,
+  watchVolumeAtom,
   watchingVideoIdAtom,
   youtubeWatchUrl,
   type WatchPatch,
   type WatchState,
 } from './watchTogether';
+import { useTrack } from './useVideoInfo';
 import { YT_STATE, createYouTubePlayer, type YTPlayer } from './youtube';
 import * as css from './WatchTogether.css';
 
@@ -40,6 +50,10 @@ const DURATION_JUMP_S = 2;
 // Just after an advert the player moves by itself, so for a moment nothing it does counts as this
 // person pressing play, pause or seek.
 const QUIET_MS = 1500;
+// The seek bar and clock follow the room's clock between the player's own reports.
+const POSITION_TICK_MS = 250;
+const VOLUME_CLOSE_DELAY_MS = 200;
+const VOLUME_WHEEL_STEP = 5;
 
 interface Sample {
   time: number;
@@ -52,6 +66,149 @@ function setRate(player: YTPlayer, requested: { current: number }, rate: number)
   if (requested.current === rate) return;
   requested.current = rate;
   player.setPlaybackRate(rate);
+}
+
+function usePosition(state: WatchState): number {
+  const [, tick] = useState(0);
+  useEffect(() => {
+    if (!state.playing) return;
+    const timer = setInterval(() => tick((n) => n + 1), POSITION_TICK_MS);
+    return () => clearInterval(timer);
+  }, [state.playing]);
+  return expectedPosition(state);
+}
+
+interface SeekProps {
+  state: WatchState;
+  duration: number;
+  onSeek: (seconds: number) => void;
+}
+
+function Seek({ state, duration, onSeek }: SeekProps) {
+  const { t } = useTranslation();
+  const live = usePosition(state);
+  const [drag, setDrag] = useState<number | null>(null);
+  const known = duration > 0;
+  const position = drag ?? (known ? Math.min(live, duration) : live);
+  const percent = known ? (position / duration) * 100 : 0;
+
+  const commit = () => {
+    if (drag === null) return;
+    onSeek(drag);
+    setDrag(null);
+  };
+
+  return (
+    <>
+      <input
+        type="range"
+        className={css.playerSeek}
+        min={0}
+        max={known ? duration : 1}
+        step={1}
+        value={known ? position : 0}
+        disabled={!known}
+        style={{ '--progress': `${percent}%` } as React.CSSProperties}
+        onChange={(e) => setDrag(Number(e.target.value))}
+        onPointerUp={commit}
+        onKeyUp={commit}
+        onBlur={commit}
+        aria-label={t('call.watchTogether.seek')}
+        aria-valuetext={`${formatPlaybackTime(position)} / ${formatPlaybackTime(duration)}`}
+      />
+      <span className={css.playerTime}>
+        {formatPlaybackTime(position)}
+        {known && <span className={css.playerTimeTotal}> / {formatPlaybackTime(duration)}</span>}
+      </span>
+    </>
+  );
+}
+
+// The volume is this person's own: it is remembered on this device and never shared with the room.
+function Volume() {
+  const { t } = useTranslation();
+  const [{ volume, muted }, setVolume] = useAtom(watchVolumeAtom);
+  const anchorRef = useRef<HTMLSpanElement>(null);
+  const closeTimer = useRef<number | undefined>(undefined);
+  const [open, setOpen] = useState(false);
+  const silent = muted || volume === 0;
+  const Icon = silent ? SpeakerXIcon : volume < 50 ? SpeakerLowIcon : SpeakerHighIcon;
+  const label = silent ? t('call.unmute') : t('call.mute');
+  const shown = muted ? 0 : volume;
+
+  useEffect(() => () => window.clearTimeout(closeTimer.current), []);
+
+  const show = () => {
+    window.clearTimeout(closeTimer.current);
+    setOpen(true);
+  };
+  const hide = () => {
+    window.clearTimeout(closeTimer.current);
+    closeTimer.current = window.setTimeout(() => setOpen(false), VOLUME_CLOSE_DELAY_MS);
+  };
+  const onWheel = (e: React.WheelEvent) => {
+    const step = e.deltaY < 0 ? VOLUME_WHEEL_STEP : -VOLUME_WHEEL_STEP;
+    setVolume({ volume: Math.max(0, Math.min(100, shown + step)), muted: false });
+  };
+
+  return (
+    <>
+      <span
+        ref={anchorRef}
+        className={css.playerVolume}
+        onMouseEnter={show}
+        onMouseLeave={hide}
+        onFocus={show}
+        onBlur={hide}
+        onWheel={onWheel}
+      >
+        <Tooltip content={label}>
+          <button
+            type="button"
+            className={css.playerButton}
+            onClick={() =>
+              setVolume((prev) =>
+                prev.volume === 0 ? { volume: 50, muted: false } : { ...prev, muted: !prev.muted }
+              )
+            }
+            aria-label={label}
+          >
+            <Icon size={16} />
+          </button>
+        </Tooltip>
+      </span>
+      <Popover
+        open={open}
+        onClose={() => setOpen(false)}
+        anchorRef={anchorRef}
+        placement="top"
+        role="dialog"
+        className={css.playerVolumePopover}
+      >
+        <div
+          className={css.playerVolumePanel}
+          onMouseEnter={show}
+          onMouseLeave={hide}
+          onFocus={show}
+          onBlur={hide}
+          onWheel={onWheel}
+        >
+          <input
+            type="range"
+            className={css.playerVolumeSlider}
+            min={0}
+            max={100}
+            step={1}
+            value={shown}
+            style={{ '--progress': `${shown}%` } as React.CSSProperties}
+            onChange={(e) => setVolume({ volume: Number(e.target.value), muted: false })}
+            aria-label={t('call.watchTogether.volume')}
+            aria-orientation="vertical"
+          />
+        </div>
+      </Popover>
+    </>
+  );
 }
 
 interface Props {
@@ -94,6 +251,16 @@ export function WatchTogetherPlayer({
   const quietUntilRef = useRef(0);
   const [failed, setFailed] = useState<'video' | 'bridge' | null>(null);
   const setWatching = useSetAtom(watchingVideoIdAtom);
+  const duration = useAtomValue(watchDurationAtom);
+  const setDuration = useSetAtom(watchDurationAtom);
+  // The bridge reports its status a few times a second; only a changed length is worth a write.
+  const durationRef = useRef(duration);
+  durationRef.current = duration;
+  const volume = useAtomValue(watchVolumeAtom);
+  // Read by the player's callbacks, which are set up once and must not see a stale volume.
+  const volumeRef = useRef(volume);
+  volumeRef.current = volume;
+  const track = useTrack(state.videoId);
 
   // Whether a pause, play or seek in the player was this person's doing. The player is in a frame
   // we cannot hear clicks from, but the pointer being over it, or it holding the keyboard, says so.
@@ -229,10 +396,17 @@ export function WatchTogetherPlayer({
         start: () => (justStarted ? startAt : expectedPosition(stateRef.current)),
         onReady: () => {
           readyRef.current = true;
+          playerRef.current?.setVolume(volumeRef.current.volume);
+          playerRef.current?.setMuted(volumeRef.current.muted);
           apply(stateRef.current);
         },
         onStateChange: handlePlayerState,
         onRateChange: handleRateChange,
+        onDuration: (seconds) => {
+          if (seconds === durationRef.current) return;
+          durationRef.current = seconds;
+          setDuration(seconds);
+        },
         onError: (kind) => {
           if (!cancelled) setFailed(kind);
         },
@@ -244,9 +418,18 @@ export function WatchTogetherPlayer({
       playerRef.current?.destroy();
       playerRef.current = null;
     };
-  }, [apply, handlePlayerState, handleRateChange]);
+  }, [apply, handlePlayerState, handleRateChange, setDuration]);
 
   useEffect(() => apply(state), [state, apply]);
+
+  // This person's volume follows the player, and a new video starts with it.
+  useEffect(() => {
+    playerRef.current?.setVolume(volume.volume);
+    playerRef.current?.setMuted(volume.muted);
+  }, [volume, state.videoId]);
+
+  // A length belongs to one video: a new one starts out unknown until the player reports it.
+  useEffect(() => setDuration(0), [state.videoId, setDuration]);
 
   // Closing the player while the room waits for it would leave everyone waiting
   useEffect(
@@ -391,6 +574,9 @@ export function WatchTogetherPlayer({
     state.waitingFor && state.waitingFor !== myIdRef.current ? state.waitingFor : null;
   const { data: waitingProfile } = useProfile(waitingFor);
   const waitingName = waitingFor ? (waitingProfile?.displayName ?? waitingFor) : null;
+  const trackLabel = track ? [track.artist, track.title].filter(Boolean).join(' – ') : '';
+  const label = trackLabel || t('call.watchTogether.startedBy', { name: startedByName });
+  const playLabel = state.playing ? t('call.watchTogether.pause') : t('call.watchTogether.play');
 
   return (
     <div className={compact ? css.playerCompact : css.player}>
@@ -409,11 +595,33 @@ export function WatchTogetherPlayer({
       )}
       {!compact && (
         <>
-          <span className={css.playerLabel}>
+          <span className={css.playerLabel} title={label}>
             <YoutubeLogoIcon size={14} weight="fill" />
-            {t('call.watchTogether.startedBy', { name: startedByName })}
+            {label}
           </span>
           <div className={css.playerBar}>
+            <div className={css.playerControls}>
+              <Tooltip content={playLabel}>
+                <button
+                  type="button"
+                  className={css.playerButton}
+                  onClick={() => onUpdate({ playing: !state.playing })}
+                  aria-label={playLabel}
+                >
+                  {state.playing ? (
+                    <PauseIcon size={14} weight="fill" />
+                  ) : (
+                    <PlayIcon size={14} weight="fill" />
+                  )}
+                </button>
+              </Tooltip>
+              <Seek
+                state={state}
+                duration={duration}
+                onSeek={(position) => onUpdate({ position })}
+              />
+              <Volume />
+            </div>
             <span className={css.playerButtons}>
               {onFocus && (
                 <Tooltip content={t('call.watchTogether.focus')}>

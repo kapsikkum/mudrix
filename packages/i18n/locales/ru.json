@@ -381,6 +381,14 @@
       "voice": "Голосовое сообщение",
       "call": "Звонок"
     },
+    "nickname": {
+      "title": "Никнейм",
+      "spaceNote": "Ваше отображаемое имя в этом пространстве и во всех комнатах, куда вы вступили. Оставьте пустым, чтобы использовать глобальное имя.",
+      "saved": "Никнейм обновлён",
+      "reset": "Сбросить",
+      "someFailed_one": "Никнейм обновлён, но не удалось изменить {{count}} комнату",
+      "someFailed_other": "Никнейм обновлён, но не удалось изменить {{count}} комнат"
+    },
     "addFavourite": "Добавить в избранное",
     "removeFavourite": "Убрать из избранного",
     "toggleFavouriteFailed": "Не удалось обновить избранное: {{error}}",
@@ -1298,6 +1306,9 @@
       "roomname": {
         "description": "Установить название комнаты. Пример: /roomname Моя комната"
       },
+      "myroomnick": {
+        "description": "Установить отображаемое имя только в этой комнате; пусто — сбросить. Пример: /myroomnick НовоеИмя"
+      },
       "nick": {
         "description": "Установить отображаемое имя. Пример: /nick НовоеИмя"
       },
@@ -1546,6 +1557,11 @@
     "incomingVideoCall": "Incoming video call",
     "moreParticipants": "{{count}} more",
     "watchTogether": {
+      "play": "Воспроизвести",
+      "pause": "Пауза",
+      "seek": "Позиция воспроизведения",
+      "volume": "Громкость",
+
       "videoUnplayable": "This video can't be played here",
       "stopJustMe": "Stop watching (just you)",
       "stopForEveryone": "Stop for everyone",
@@ -1639,6 +1655,9 @@
     "failed": "Звонок не удался: {{error}}",
     "volume": "Громкость",
     "unmuteForMe": "Включить звук для меня",
+    "streamQuality": "{{height}}p · {{fps}} FPS",
+    "streamFrameRate": "Частота кадров",
+    "streamFps": "{{fps}} FPS",
     "streamViewers_one": "{{count}} человек смотрит",
     "streamViewers_other": "{{count}} человек смотрят",
     "micPermission": "Для участия в звонках нужен доступ к микрофону. Включи его в приложении «Настройки».",

@@ -5,6 +5,7 @@ import type { TFunction } from 'i18next';
 import {
   ArrowsInIcon,
   ArrowsOutIcon,
+  CaretDownIcon,
   DotsThreeIcon,
   LockKeyIcon,
   EyeIcon,
@@ -35,7 +36,8 @@ import { buildCallBackground } from '@/app/features/calls/callBackground';
 import { useCallView } from '../useCallView';
 import { useCallSnapshot } from './useCallSnapshot';
 import { TileAvatar } from './TileAvatar';
-import { StreamCallMenu, UserCallMenu, type UserMenuAnchor } from './UserCallMenu';
+import { StreamCallMenu, StreamFpsMenu, UserCallMenu, type UserMenuAnchor } from './UserCallMenu';
+import { useStreamStats } from './useStreamStats';
 import { useMemberLookup, type MemberInfo } from '../useMemberLookup';
 import {
   watchActionsAtom,
@@ -149,6 +151,9 @@ function Tile({
   const speaking = !screen && participant.speaking;
   const videoHidden = !screen && participant.cameraHidden;
   const canFullscreen = !!track && !previewHidden && !unwatched;
+  const sendingFps = useCallSnapshot()?.screenShareFps ?? 30;
+  const streamStats = useStreamStats(track, screen && !previewHidden && !unwatched, sendingFps);
+  const [fpsMenu, setFpsMenu] = useState<{ x: number; y: number } | null>(null);
   const [isFullscreen, toggleFullscreen] = useFullscreen(ref);
   const fullscreenLabel = isFullscreen ? t('common.exitFullscreen') : t('common.fullscreen');
 
@@ -222,6 +227,28 @@ function Tile({
       {screen && (
         <span className={css.liveRow}>
           <span className={css.liveBadge}>{t('call.live')}</span>
+          {streamStats &&
+            (participant.isLocal ? (
+              <button
+                type="button"
+                className={css.qualityChipButton}
+                aria-haspopup="menu"
+                aria-expanded={!!fpsMenu}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  const rect = e.currentTarget.getBoundingClientRect();
+                  setFpsMenu(fpsMenu ? null : { x: rect.left, y: rect.bottom + 4 });
+                }}
+              >
+                {t('call.streamQuality', { height: streamStats.height, fps: streamStats.fps })}
+                <CaretDownIcon size={10} weight="bold" />
+              </button>
+            ) : (
+              <span className={css.viewersChip}>
+                {t('call.streamQuality', { height: streamStats.height, fps: streamStats.fps })}
+              </span>
+            ))}
+          {fpsMenu && <StreamFpsMenu anchor={fpsMenu} onClose={() => setFpsMenu(null)} />}
           {participant.isLocal && participant.screenWatchers.length > 0 && (
             <Tooltip content={participant.screenWatchers.map((uid) => lookup(uid).name).join(', ')}>
               <span

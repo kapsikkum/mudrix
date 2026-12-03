@@ -41,7 +41,7 @@ export const playerError = style({
 export const playerWaiting = style({
   position: 'absolute',
   left: '50%',
-  bottom: '16px',
+  bottom: '52px',
   transform: 'translateX(-50%)',
   padding: '6px 12px',
   borderRadius: '999px',
@@ -54,15 +54,28 @@ export const playerWaiting = style({
 
 export const playerBar = style({
   position: 'absolute',
-  top: '50%',
   left: '8px',
   right: '8px',
-  transform: 'translateY(-50%)',
+  bottom: '8px',
   display: 'flex',
   alignItems: 'center',
-  justifyContent: 'flex-end',
+  justifyContent: 'space-between',
+  flexWrap: 'wrap',
+  rowGap: '6px',
   gap: '8px',
   pointerEvents: 'none',
+});
+
+export const playerControls = style({
+  display: 'flex',
+  alignItems: 'center',
+  flex: 1,
+  minWidth: 0,
+  gap: '4px',
+  padding: '2px 6px 2px 2px',
+  borderRadius: '999px',
+  backgroundColor: 'rgba(0, 0, 0, 0.55)',
+  pointerEvents: 'auto',
 });
 
 export const playerLabel = style({
@@ -155,6 +168,16 @@ export const inviteBody = style({
   color: 'rgba(255, 255, 255, 0.72)',
 });
 
+export const inviteTrack = style({
+  maxWidth: '100%',
+  fontSize: fontSize.sm,
+  fontWeight: 600,
+  color: 'rgba(255, 255, 255, 0.88)',
+  whiteSpace: 'nowrap',
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+});
+
 export const inviteActions = style({
   display: 'flex',
   gap: '8px',
@@ -195,9 +218,105 @@ export const inviteLink = style({
 
 export const playerButtons = style({
   display: 'flex',
-  flexDirection: 'column',
+  flexDirection: 'row',
   gap: '6px',
   pointerEvents: 'auto',
+});
+
+const rangeTrack = {
+  height: '4px',
+  borderRadius: '2px',
+  background:
+    'linear-gradient(to right, #fff var(--progress, 0%), rgba(255, 255, 255, 0.25) var(--progress, 0%))',
+} as const;
+
+const rangeThumb = {
+  width: '12px',
+  height: '12px',
+  border: 'none',
+  borderRadius: '50%',
+  backgroundColor: '#fff',
+  boxShadow: '0 1px 4px rgba(0, 0, 0, 0.4)',
+  opacity: 0,
+} as const;
+
+const range = {
+  display: 'block',
+  height: '16px',
+  margin: 0,
+  appearance: 'none',
+  background: 'transparent',
+  cursor: 'pointer',
+  ':disabled': { cursor: 'default' },
+  ':focus-visible': { outline: 'none' },
+  selectors: {
+    '&::-webkit-slider-runnable-track': rangeTrack,
+    '&::-moz-range-track': rangeTrack,
+    '&::-webkit-slider-thumb': { ...rangeThumb, appearance: 'none', marginTop: '-4px' },
+    '&::-moz-range-thumb': rangeThumb,
+    '&:hover:not(:disabled)::-webkit-slider-thumb, &:focus-visible::-webkit-slider-thumb': {
+      opacity: 1,
+    },
+    '&:hover:not(:disabled)::-moz-range-thumb, &:focus-visible::-moz-range-thumb': { opacity: 1 },
+  },
+} as const;
+
+export const playerSeek = style({ ...range, flex: 1, minWidth: '60px' });
+
+export const playerTime = style({
+  flexShrink: 0,
+  padding: '0 2px',
+  color: '#fff',
+  fontSize: fontSize.xs,
+  fontVariantNumeric: 'tabular-nums',
+  whiteSpace: 'nowrap',
+  userSelect: 'none',
+});
+
+export const playerTimeTotal = style({ color: 'rgba(255, 255, 255, 0.6)' });
+
+export const playerVolume = style({
+  display: 'inline-flex',
+  alignItems: 'center',
+  flexShrink: 0,
+});
+
+export const playerVolumePopover = style({
+  selectors: {
+    '&[data-popover]': {
+      minWidth: 0,
+      width: '40px',
+      padding: 0,
+      overflow: 'visible',
+      border: '1px solid rgba(255, 255, 255, 0.08)',
+      backgroundColor: 'rgba(0, 0, 0, 0.55)',
+      boxShadow: 'none',
+      borderRadius: '999px',
+    },
+  },
+});
+
+export const playerVolumePanel = style({
+  position: 'relative',
+  display: 'flex',
+  flexDirection: 'column',
+  alignItems: 'center',
+  height: '120px',
+  color: '#fff',
+});
+
+export const playerVolumeSlider = style({
+  ...range,
+  position: 'absolute',
+  top: '50%',
+  left: '50%',
+  width: '92px',
+  transform: 'translate(-50%, -50%) rotate(-90deg)',
+  selectors: {
+    ...range.selectors,
+    '&::-webkit-slider-thumb': { ...rangeThumb, appearance: 'none', marginTop: '-4px', opacity: 1 },
+    '&::-moz-range-thumb': { ...rangeThumb, opacity: 1 },
+  },
 });
 
 export const slot = style({

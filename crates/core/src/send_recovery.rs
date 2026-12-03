@@ -37,7 +37,9 @@ pub(crate) fn watch_send_errors(client: Client) {
                 continue;
             }
             let now = u64::from(matrix_sdk::ruma::MilliSecondsSinceUnixEpoch::now().0);
-            let entry = attempts.entry(error.room_id.to_string()).or_insert((0, now));
+            let entry = attempts
+                .entry(error.room_id.to_string())
+                .or_insert((0, now));
             if now.saturating_sub(entry.1) > CALM_AFTER_MS {
                 entry.0 = 0;
             }

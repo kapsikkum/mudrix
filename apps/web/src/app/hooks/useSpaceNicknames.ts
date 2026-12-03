@@ -6,10 +6,13 @@ import { usePrompt } from '@/app/hooks/usePrompt';
 import { useToast } from '@/app/hooks/useToast';
 import {
   LEGACY_NICKNAMES_TYPE,
+  LEGACY_ROOM_NICKNAMES_TYPE,
   MAX_NICKNAME_LENGTH,
   NICKNAMES_TYPE,
+  ROOM_NICKNAMES_TYPE,
   joinedRoomsOfSpace,
   nicknameTargets,
+  parseRoomNicknames,
   parseSpaceNicknames,
   targetsKey,
   withSpaceNickname,
@@ -22,6 +25,13 @@ export function useSpaceNicknames(): Record<string, string> {
   const current = useAccountData(NICKNAMES_TYPE);
   const legacy = useAccountData(LEGACY_NICKNAMES_TYPE);
   return useMemo(() => parseSpaceNicknames(current, legacy), [current, legacy]);
+}
+
+/** Room id to the nickname chosen for that room alone (account data, current and old name), live. */
+export function useRoomNicknames(): Record<string, string> {
+  const current = useAccountData(ROOM_NICKNAMES_TYPE);
+  const legacy = useAccountData(LEGACY_ROOM_NICKNAMES_TYPE);
+  return useMemo(() => parseRoomNicknames(current, legacy), [current, legacy]);
 }
 
 /** The ids of the rooms and spaces the user is in. */
@@ -66,6 +76,7 @@ export async function applyDisplayName(
 export function useSpaceNicknameSync(client: MudrixClient | null): void {
   const syncReady = useSyncReady();
   const nicknames = useSpaceNicknames();
+  const roomNicknames = useRoomNicknames();
   const graph = useSpaceGraph();
   const joined = useJoinedIds();
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -74,8 +85,8 @@ export function useSpaceNicknameSync(client: MudrixClient | null): void {
   const done = useRef(new Map<string, string>());
 
   const targets = useMemo(
-    () => nicknameTargets(graph, joined, nicknames),
-    [graph, joined, nicknames]
+    () => nicknameTargets(graph, joined, nicknames, roomNicknames),
+    [graph, joined, nicknames, roomNicknames]
   );
   const key = targetsKey(targets);
 
@@ -114,14 +125,45 @@ export function useSpaceNicknameSync(client: MudrixClient | null): void {
   }, [client, syncReady, key]);
 }
 
+/**
+ * Remembers your nickname for a space and applies it to the space and its joined rooms. A room
+ * with a nickname of its own (or in a sub-space with one) keeps that one. Resolves to how many
+ * rooms couldn't be changed.
+ */
+export function useSpaceNicknameSetter(client: MudrixClient | null) {
+  const nicknames = useSpaceNicknames();
+  const roomNicknames = useRoomNicknames();
+  const graph = useSpaceGraph();
+  const joined = useJoinedIds();
+
+  return useCallback(
+    async (spaceId: string, nickname: string | null): Promise<number> => {
+      if (!client) return 0;
+      const next = withSpaceNickname(nicknames, spaceId, nickname);
+      await client.setAccountData(NICKNAMES_TYPE, next);
+      const targets = nicknameTargets(graph, joined, next, roomNicknames);
+      const accountName = (await client.ownProfile()).displayName;
+      let failed = 0;
+      for (const roomId of joinedRoomsOfSpace(graph, joined, spaceId)) {
+        try {
+          await applyDisplayName(client, [roomId], targets.get(roomId) ?? null, accountName);
+        } catch {
+          failed += 1;
+        }
+      }
+      return failed;
+    },
+    [client, nicknames, roomNicknames, graph, joined]
+  );
+}
+
 /** Opens the "Nickname in this space" prompt and applies the answer; empty goes back to your name. */
 export function useSpaceNicknamePrompt(client: MudrixClient | null) {
   const { t } = useTranslation();
   const toast = useToast();
   const prompt = usePrompt();
   const nicknames = useSpaceNicknames();
-  const graph = useSpaceGraph();
-  const joined = useJoinedIds();
+  const setSpaceNickname = useSpaceNicknameSetter(client);
 
   return useCallback(
     async (spaceId: string, spaceName: string) => {
@@ -136,21 +178,14 @@ export function useSpaceNicknamePrompt(client: MudrixClient | null) {
       const nickname = answer.trim().slice(0, MAX_NICKNAME_LENGTH);
       if (nickname === current) return;
       try {
-        const next = withSpaceNickname(nicknames, spaceId, nickname || null);
-        await client.setAccountData(NICKNAMES_TYPE, next);
         toast.info(t(nickname ? 'room.space.nickname.applying' : 'room.space.nickname.resetting'));
-        // Rooms that a sub-space (or another space) has its own nickname for keep that one; the
-        // rest take this nickname, or your own name when it was cleared.
-        const targets = nicknameTargets(graph, joined, next);
-        const accountName = (await client.ownProfile()).displayName;
-        for (const roomId of joinedRoomsOfSpace(graph, joined, spaceId)) {
-          await applyDisplayName(client, [roomId], targets.get(roomId) ?? null, accountName);
-        }
-        toast.success(t(nickname ? 'room.space.nickname.done' : 'room.space.nickname.reset'));
+        const failed = await setSpaceNickname(spaceId, nickname || null);
+        if (failed > 0) toast.error(t('room.nickname.someFailed', { count: failed }));
+        else toast.success(t(nickname ? 'room.space.nickname.done' : 'room.space.nickname.reset'));
       } catch {
         toast.error(t('room.space.nickname.failed'));
       }
     },
-    [client, nicknames, graph, joined, prompt, t, toast]
+    [client, nicknames, prompt, t, toast, setSpaceNickname]
   );
 }

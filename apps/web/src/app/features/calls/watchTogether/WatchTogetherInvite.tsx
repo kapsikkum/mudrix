@@ -10,6 +10,7 @@ import {
   type WatchState,
 } from './watchTogether';
 import * as css from './WatchTogether.css';
+import { useTrack } from './useVideoInfo';
 
 interface Props {
   state: WatchState;
@@ -22,6 +23,7 @@ export function WatchTogetherInvite({ state, startedByName, compact }: Props) {
   const [consent, setConsent] = useAtom(youtubeConsentAtom);
   const setWatching = useSetAtom(watchingVideoIdAtom);
   const [asking, setAsking] = useState(false);
+  const track = useTrack(state.videoId);
 
   const watch = () => {
     if (consent) setWatching(state.videoId);
@@ -58,6 +60,14 @@ export function WatchTogetherInvite({ state, startedByName, compact }: Props) {
       {!compact && (
         <p className={css.inviteTitle}>
           {t('call.watchTogether.startedVideo', { name: startedByName })}
+        </p>
+      )}
+      {!compact && track && (
+        <p
+          className={css.inviteTrack}
+          title={[track.artist, track.title].filter(Boolean).join(' – ')}
+        >
+          {[track.artist, track.title].filter(Boolean).join(' – ')}
         </p>
       )}
       <button type="button" className={css.invitePrimary} onClick={watch}>

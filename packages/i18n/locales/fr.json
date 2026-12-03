@@ -381,6 +381,14 @@
       "voice": "Message vocal",
       "call": "Appel"
     },
+    "nickname": {
+      "title": "Pseudo",
+      "spaceNote": "Votre nom affiché dans cet espace et dans chaque salon que vous y avez rejoint. Laissez vide pour utiliser votre nom global.",
+      "saved": "Pseudo mis à jour",
+      "reset": "Réinitialiser",
+      "someFailed_one": "Pseudo mis à jour, mais {{count}} salon n'a pas pu être modifié",
+      "someFailed_other": "Pseudo mis à jour, mais {{count}} salons n'ont pas pu être modifiés"
+    },
     "addFavourite": "Ajouter aux favoris",
     "removeFavourite": "Retirer des favoris",
     "toggleFavouriteFailed": "Impossible de mettre à jour le favori : {{error}}",
@@ -1298,6 +1306,9 @@
       "roomname": {
         "description": "Définir le nom du salon. Exemple : /roomname Mon salon"
       },
+      "myroomnick": {
+        "description": "Définir votre nom affiché uniquement dans ce salon ; vide pour réinitialiser. Exemple : /myroomnick NouveauNom"
+      },
       "nick": {
         "description": "Définir votre nom d'affichage. Exemple : /nick NouveauNom"
       },
@@ -1546,6 +1557,11 @@
     "incomingVideoCall": "Incoming video call",
     "moreParticipants": "{{count}} more",
     "watchTogether": {
+      "play": "Lire",
+      "pause": "Pause",
+      "seek": "Position de lecture",
+      "volume": "Volume",
+
       "videoUnplayable": "This video can't be played here",
       "stopJustMe": "Stop watching (just you)",
       "stopForEveryone": "Stop for everyone",
@@ -1639,6 +1655,9 @@
     "failed": "L'appel a échoué : {{error}}",
     "volume": "Volume",
     "unmuteForMe": "Réactiver le son pour moi",
+    "streamQuality": "{{height}}p · {{fps}} FPS",
+    "streamFrameRate": "Fréquence d'images",
+    "streamFps": "{{fps}} FPS",
     "streamViewers_one": "{{count}} spectateur",
     "streamViewers_other": "{{count}} spectateurs",
     "micPermission": "L'accès au micro est nécessaire pour rejoindre des appels. Active-le dans l'appli Réglages.",

@@ -15,6 +15,7 @@ import {
   type RemoteTrackPublication,
   type RoomOptions,
   type ScreenShareCaptureOptions,
+  type VideoEncoding,
 } from 'livekit-client';
 import E2EEWorker from 'livekit-client/e2ee-worker?worker';
 import type { CallEvent, CallMember, CallSession, Subscription, MudrixClient } from '@mudrix/core';
@@ -42,6 +43,9 @@ export type PreferredDevices = Partial<Record<DeviceKind, string>>;
 export interface TrackHandle {
   attach(element: HTMLMediaElement): HTMLMediaElement;
   detach(element: HTMLMediaElement): HTMLMediaElement;
+  /** Sender or receiver stats, for the stream's resolution and frame rate */
+  getRTCStatsReport(): Promise<RTCStatsReport | undefined>;
+  readonly mediaStreamTrack: MediaStreamTrack;
 }
 
 export interface CallParticipant {
@@ -97,6 +101,8 @@ export interface CallSnapshot {
   camera: boolean;
   deafened: boolean;
   screenshare: boolean;
+  /** Frame rate of our own screen share (30 unless 60 was picked) */
+  screenShareFps: number;
   handRaised: boolean;
   pushToTalk: boolean;
   participants: CallParticipant[];
@@ -180,6 +186,12 @@ const SCREEN_SHARE: ScreenShareCaptureOptions = {
   audio: { restrictOwnAudio: true } as AudioCaptureOptions,
   systemAudio: 'include',
 };
+
+/** Encoder settings for a screen share at `fps`; 30 keeps the existing 1080p preset */
+const screenShareEncoding = (fps: number): VideoEncoding =>
+  fps >= 60
+    ? { maxBitrate: 8_000_000, maxFramerate: 60, priority: 'medium' }
+    : ScreenSharePresets.h1080fps30.encoding;
 
 /** What the screen share settings ask the capture for */
 export interface ScreenShareSettings {
@@ -318,8 +330,13 @@ export class CallMedia {
   private manualShare: {
     video: MediaStreamTrack;
     audio: MediaStreamTrack | null;
+    /** Native capture only: its frame rate and how to change it */
+    fps?: number;
+    setFps?(fps: number): void;
     stop(): void;
   } | null = null;
+  /** Frame rate of our own screen share */
+  private screenShareFps = 30;
 
   constructor(
     private readonly client: MudrixClient,
@@ -335,6 +352,7 @@ export class CallMedia {
       camera: false,
       deafened: false,
       screenshare: false,
+      screenShareFps: 30,
       handRaised: false,
       pushToTalk: false,
       participants: [],
@@ -539,6 +557,7 @@ export class CallMedia {
   }
 
   async setScreenShare(enabled: boolean, settings: ScreenShareSettings = DEFAULT_SCREEN_SHARE) {
+    if (enabled) this.screenShareFps = settings.fps;
     try {
       if (await this.setNativeScreenShare(enabled, settings)) {
         this.scheduleUpdate();
@@ -578,10 +597,11 @@ export class CallMedia {
     if (share === null) return true;
     this.stopManualShare();
     this.manualShare = share;
+    this.screenShareFps = share.fps;
     share.video.addEventListener('ended', () => void this.setScreenShare(false));
     await participant.publishTrack(share.video, {
       source: Track.Source.ScreenShare,
-      videoEncoding: ScreenSharePresets.h1080fps30.encoding,
+      videoEncoding: screenShareEncoding(share.fps),
       simulcast: false,
     });
     if (share.audio) {
@@ -640,7 +660,7 @@ export class CallMedia {
           : ScreenSharePresets.original;
     await participant.publishTrack(videoTrack, {
       source: Track.Source.ScreenShare,
-      videoEncoding: preset.encoding,
+      videoEncoding: settings.fps >= 60 ? screenShareEncoding(settings.fps) : preset.encoding,
       simulcast: false,
     });
     if (audioTrack) {
@@ -651,6 +671,23 @@ export class CallMedia {
       });
     }
     return true;
+  }
+
+  /** Changes the frame rate of the running screen share */
+  async setScreenShareFps(fps: number) {
+    const track = this.localParticipant?.getTrackPublication(Track.Source.ScreenShare)?.track;
+    if (!track) return;
+    this.screenShareFps = fps;
+    this.scheduleUpdate();
+    const native = this.manualShare;
+    if (native?.setFps) native.setFps(fps);
+    else await track.mediaStreamTrack.applyConstraints({ frameRate: fps }).catch(() => {});
+    const sender = track.sender;
+    if (!sender) return;
+    const params = sender.getParameters();
+    const { maxFramerate, maxBitrate } = screenShareEncoding(fps);
+    for (const encoding of params.encodings) Object.assign(encoding, { maxFramerate, maxBitrate });
+    await sender.setParameters(params).catch(() => {});
   }
 
   private stopManualShare() {
@@ -1311,6 +1348,7 @@ export class CallMedia {
         microphone: !!local?.isMicrophoneEnabled,
         camera: !!local?.isCameraEnabled,
         screenshare: !!local?.isScreenShareEnabled,
+        screenShareFps: this.screenShareFps,
         deafened: this.deafened,
         participants: this.readParticipants(),
         awaitingMembership:

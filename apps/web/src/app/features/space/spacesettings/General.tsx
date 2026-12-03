@@ -11,6 +11,7 @@ import {
   type AccessOption,
 } from '@/app/features/room/roomsettings/useIdentityForm';
 import { useRoomAliases } from '@/app/features/room/roomsettings/useRoomAliases';
+import { NicknameSection } from '@/app/features/room/roomsettings/NicknameSection';
 import { SpaceModernSettings } from './SpaceModernSettings';
 import * as css from '@/app/components/Settings/Settings.css';
 
@@ -58,6 +59,10 @@ export function GeneralPanel({ spaceId }: GeneralPanelProps) {
           />
         </div>
       </div>
+
+      <div className={css.divider} />
+
+      <NicknameSection spaceId={spaceId} />
 
       {devModeEnabled && (
         <>

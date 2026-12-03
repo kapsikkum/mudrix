@@ -1872,7 +1872,10 @@ mod tests {
                 "formatted_body": "<h1>News</h1>\n<p><strong>bold</strong></p>",
             }),
         );
-        assert_eq!(preview, Some((LastMessageKind::Text, "News bold".to_owned())));
+        assert_eq!(
+            preview,
+            Some((LastMessageKind::Text, "News bold".to_owned()))
+        );
     }
 
     #[test]

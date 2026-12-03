@@ -381,6 +381,14 @@
       "voice": "Wiadomość głosowa",
       "call": "Połączenie"
     },
+    "nickname": {
+      "title": "Pseudonim",
+      "spaceNote": "Twoja nazwa wyświetlana w tej przestrzeni i każdym pokoju, do którego dołączyłeś. Zostaw puste, aby użyć globalnej nazwy.",
+      "saved": "Pseudonim zaktualizowany",
+      "reset": "Resetuj",
+      "someFailed_one": "Pseudonim zaktualizowany, ale nie udało się zmienić {{count}} pokoju",
+      "someFailed_other": "Pseudonim zaktualizowany, ale nie udało się zmienić {{count}} pokoi"
+    },
     "addFavourite": "Dodaj do ulubionych",
     "removeFavourite": "Usuń z ulubionych",
     "toggleFavouriteFailed": "Nie udało się zaktualizować ulubionych: {{error}}",
@@ -1298,6 +1306,9 @@
       "roomname": {
         "description": "Ustaw nazwę pokoju. Przykład: /roomname Mój pokój"
       },
+      "myroomnick": {
+        "description": "Ustaw nazwę wyświetlaną tylko w tym pokoju; puste, aby zresetować. Przykład: /myroomnick NowaNazwa"
+      },
       "nick": {
         "description": "Ustaw swoją nazwę wyświetlaną. Przykład: /nick NowaNazwa"
       },
@@ -1546,6 +1557,11 @@
     "incomingVideoCall": "Incoming video call",
     "moreParticipants": "{{count}} more",
     "watchTogether": {
+      "play": "Odtwórz",
+      "pause": "Wstrzymaj",
+      "seek": "Pozycja odtwarzania",
+      "volume": "Głośność",
+
       "videoUnplayable": "This video can't be played here",
       "stopJustMe": "Stop watching (just you)",
       "stopForEveryone": "Stop for everyone",
@@ -1639,6 +1655,9 @@
     "failed": "Połączenie nie powiodło się: {{error}}",
     "volume": "Głośność",
     "unmuteForMe": "Wyłącz wyciszenie dla mnie",
+    "streamQuality": "{{height}}p · {{fps}} FPS",
+    "streamFrameRate": "Liczba klatek na sekundę",
+    "streamFps": "{{fps}} FPS",
     "streamViewers_one": "{{count}} osoba ogląda",
     "streamViewers_other": "{{count}} osób ogląda",
     "micPermission": "Do dołączania do połączeń potrzebny jest dostęp do mikrofonu. Włącz go w aplikacji Ustawienia.",

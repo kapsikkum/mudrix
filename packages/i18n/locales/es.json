@@ -381,6 +381,14 @@
       "voice": "Mensaje de voz",
       "call": "Llamada"
     },
+    "nickname": {
+      "title": "Apodo",
+      "spaceNote": "Tu nombre visible en este espacio y en todas las salas a las que te has unido. Déjalo vacío para usar tu nombre global.",
+      "saved": "Apodo actualizado",
+      "reset": "Restablecer",
+      "someFailed_one": "Apodo actualizado, pero no se pudo cambiar {{count}} sala",
+      "someFailed_other": "Apodo actualizado, pero no se pudieron cambiar {{count}} salas"
+    },
     "addFavourite": "Añadir a favoritos",
     "removeFavourite": "Quitar de favoritos",
     "toggleFavouriteFailed": "No se pudo actualizar el favorito: {{error}}",
@@ -1298,6 +1306,9 @@
       "roomname": {
         "description": "Establece el nombre de la sala. Ejemplo: /roomname Mi sala"
       },
+      "myroomnick": {
+        "description": "Establece tu nombre visible solo en esta sala; vacío para restablecer. Ejemplo: /myroomnick NuevoNombre"
+      },
       "nick": {
         "description": "Establece tu nombre visible. Ejemplo: /nick NuevoNombre"
       },
@@ -1546,6 +1557,11 @@
     "incomingVideoCall": "Incoming video call",
     "moreParticipants": "{{count}} more",
     "watchTogether": {
+      "play": "Reproducir",
+      "pause": "Pausar",
+      "seek": "Posición de reproducción",
+      "volume": "Volumen",
+
       "videoUnplayable": "This video can't be played here",
       "stopJustMe": "Stop watching (just you)",
       "stopForEveryone": "Stop for everyone",
@@ -1639,6 +1655,9 @@
     "failed": "La llamada falló: {{error}}",
     "volume": "Volumen",
     "unmuteForMe": "Activar sonido para mí",
+    "streamQuality": "{{height}}p · {{fps}} FPS",
+    "streamFrameRate": "Fotogramas por segundo",
+    "streamFps": "{{fps}} FPS",
     "streamViewers_one": "{{count}} persona viendo",
     "streamViewers_other": "{{count}} personas viendo",
     "micPermission": "Se necesita acceso al micrófono para unirse a llamadas. Actívalo en la app Ajustes.",

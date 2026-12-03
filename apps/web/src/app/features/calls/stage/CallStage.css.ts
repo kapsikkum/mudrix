@@ -252,6 +252,18 @@ export const viewersChip = style({
   userSelect: 'none',
 });
 
+/** The quality badge on our own stream; clickable to change its frame rate */
+export const qualityChipButton = style([
+  viewersChip,
+  {
+    border: 'none',
+    fontFamily: 'inherit',
+    cursor: 'pointer',
+    transition: `background-color ${fast}`,
+    ':hover': { background: 'rgba(0, 0, 0, 0.8)' },
+  },
+]);
+
 export const liveBadge = style({
   padding: '0 8px',
   borderRadius: '999px',
@@ -574,6 +586,8 @@ export const userMenuItem = style({
   transition: `background-color ${fast}`,
   ':hover': { backgroundColor: vars.color.bgHover },
 });
+
+export const userMenuCheck = style({ flexShrink: 0, color: vars.color.accent });
 
 export const bubbleRingSmall = style({ width: '72px', height: '72px' });
 

@@ -57,9 +57,7 @@ pub async fn media_stream_open(
             return Ok(id);
         }
     }
-    let client = core
-        .client(client)
-        .ok_or("this client was released")?;
+    let client = core.client(client).ok_or("this client was released")?;
     let stream = client
         .media_stream(source)
         .await

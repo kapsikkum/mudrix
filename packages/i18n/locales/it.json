@@ -381,6 +381,14 @@
       "voice": "Messaggio vocale",
       "call": "Chiamata"
     },
+    "nickname": {
+      "title": "Soprannome",
+      "spaceNote": "Il tuo nome visualizzato in questo spazio e in ogni stanza a cui hai aderito. Lascia vuoto per usare il tuo nome globale.",
+      "saved": "Soprannome aggiornato",
+      "reset": "Reimposta",
+      "someFailed_one": "Soprannome aggiornato, ma non è stato possibile modificare {{count}} stanza",
+      "someFailed_other": "Soprannome aggiornato, ma non è stato possibile modificare {{count}} stanze"
+    },
     "addFavourite": "Aggiungi ai preferiti",
     "removeFavourite": "Rimuovi dai preferiti",
     "toggleFavouriteFailed": "Impossibile aggiornare il preferito: {{error}}",
@@ -1298,6 +1306,9 @@
       "roomname": {
         "description": "Imposta il nome della stanza. Esempio: /roomname La mia stanza"
       },
+      "myroomnick": {
+        "description": "Imposta il tuo nome visualizzato solo in questa stanza; vuoto per reimpostare. Esempio: /myroomnick NuovoNome"
+      },
       "nick": {
         "description": "Imposta il tuo nome visualizzato. Esempio: /nick NuovoNome"
       },
@@ -1546,6 +1557,11 @@
     "incomingVideoCall": "Incoming video call",
     "moreParticipants": "{{count}} more",
     "watchTogether": {
+      "play": "Riproduci",
+      "pause": "Pausa",
+      "seek": "Posizione di riproduzione",
+      "volume": "Volume",
+
       "videoUnplayable": "This video can't be played here",
       "stopJustMe": "Stop watching (just you)",
       "stopForEveryone": "Stop for everyone",
@@ -1639,6 +1655,9 @@
     "failed": "La chiamata non è riuscita: {{error}}",
     "volume": "Volume",
     "unmuteForMe": "Riattiva audio per me",
+    "streamQuality": "{{height}}p · {{fps}} FPS",
+    "streamFrameRate": "Frequenza fotogrammi",
+    "streamFps": "{{fps}} FPS",
     "streamViewers_one": "{{count}} persona che guarda",
     "streamViewers_other": "{{count}} persone che guardano",
     "micPermission": "Serve l'accesso al microfono per entrare nelle chiamate. Attivalo nell'app Impostazioni.",

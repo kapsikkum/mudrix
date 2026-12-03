@@ -381,6 +381,14 @@
       "voice": "Sesli mesaj",
       "call": "Arama"
     },
+    "nickname": {
+      "title": "Takma ad",
+      "spaceNote": "Bu alandaki ve katıldığın tüm odalardaki görünen adın. Genel adını kullanmak için boş bırak.",
+      "saved": "Takma ad güncellendi",
+      "reset": "Sıfırla",
+      "someFailed_one": "Takma ad güncellendi, ancak {{count}} oda değiştirilemedi",
+      "someFailed_other": "Takma ad güncellendi, ancak {{count}} oda değiştirilemedi"
+    },
     "addFavourite": "Favorilere ekle",
     "removeFavourite": "Favorilerden çıkar",
     "toggleFavouriteFailed": "Favori güncellenemedi: {{error}}",
@@ -1298,6 +1306,9 @@
       "roomname": {
         "description": "Oda adını ayarlayın. Örnek: /roomname Odam"
       },
+      "myroomnick": {
+        "description": "Görünen adını yalnızca bu odada ayarla; sıfırlamak için boş bırak. Örnek: /myroomnick YeniAd"
+      },
       "nick": {
         "description": "Görünen adınızı ayarlayın. Örnek: /nick YeniGörünenAd"
       },
@@ -1546,6 +1557,11 @@
     "incomingVideoCall": "Incoming video call",
     "moreParticipants": "{{count}} more",
     "watchTogether": {
+      "play": "Oynat",
+      "pause": "Duraklat",
+      "seek": "Oynatma konumu",
+      "volume": "Ses düzeyi",
+
       "videoUnplayable": "This video can't be played here",
       "stopJustMe": "Stop watching (just you)",
       "stopForEveryone": "Stop for everyone",
@@ -1639,6 +1655,9 @@
     "failed": "Arama başarısız oldu: {{error}}",
     "volume": "Ses düzeyi",
     "unmuteForMe": "Benim için sesi aç",
+    "streamQuality": "{{height}}p · {{fps}} FPS",
+    "streamFrameRate": "Kare hızı",
+    "streamFps": "{{fps}} FPS",
     "streamViewers_one": "{{count}} kişi izliyor",
     "streamViewers_other": "{{count}} kişi izliyor",
     "micPermission": "Aramalara katılmak için mikrofon erişimi gerekir. Ayarlar uygulamasından aç.",

@@ -381,6 +381,14 @@
       "voice": "Spraakbericht",
       "call": "Oproep"
     },
+    "nickname": {
+      "title": "Bijnaam",
+      "spaceNote": "Je weergavenaam in deze space en elke kamer die je erin hebt betreden. Laat leeg om je globale naam te gebruiken.",
+      "saved": "Bijnaam bijgewerkt",
+      "reset": "Herstellen",
+      "someFailed_one": "Bijnaam bijgewerkt, maar {{count}} kamer kon niet worden gewijzigd",
+      "someFailed_other": "Bijnaam bijgewerkt, maar {{count}} kamers konden niet worden gewijzigd"
+    },
     "addFavourite": "Toevoegen aan favorieten",
     "removeFavourite": "Verwijderen uit favorieten",
     "toggleFavouriteFailed": "Favoriet bijwerken mislukt: {{error}}",
@@ -1298,6 +1306,9 @@
       "roomname": {
         "description": "Stel de kamernaam in. Voorbeeld: /roomname Mijn kamer"
       },
+      "myroomnick": {
+        "description": "Stel je weergavenaam alleen in deze kamer in; leeg om te herstellen. Voorbeeld: /myroomnick NieuweWeergavenaam"
+      },
       "nick": {
         "description": "Stel je weergavenaam in. Voorbeeld: /nick NieuweWeergavenaam"
       },
@@ -1546,6 +1557,11 @@
     "incomingVideoCall": "Incoming video call",
     "moreParticipants": "{{count}} more",
     "watchTogether": {
+      "play": "Afspelen",
+      "pause": "Pauzeren",
+      "seek": "Afspeelpositie",
+      "volume": "Volume",
+
       "videoUnplayable": "This video can't be played here",
       "stopJustMe": "Stop watching (just you)",
       "stopForEveryone": "Stop for everyone",
@@ -1639,6 +1655,9 @@
     "failed": "De oproep is mislukt: {{error}}",
     "volume": "Volume",
     "unmuteForMe": "Dempen opheffen voor mij",
+    "streamQuality": "{{height}}p · {{fps}} FPS",
+    "streamFrameRate": "Framesnelheid",
+    "streamFps": "{{fps}} FPS",
     "streamViewers_one": "{{count}} persoon kijkt mee",
     "streamViewers_other": "{{count}} personen kijken mee",
     "micPermission": "Toegang tot de microfoon is nodig om deel te nemen aan oproepen. Zet dit aan in de app Instellingen.",

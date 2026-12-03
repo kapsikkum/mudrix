@@ -381,6 +381,14 @@
       "voice": "ボイスメッセージ",
       "call": "通話"
     },
+    "nickname": {
+      "title": "ニックネーム",
+      "spaceNote": "このスペースと、参加しているそのすべてのルームでの表示名です。空欄にするとグローバル名を使用します。",
+      "saved": "ニックネームを更新しました",
+      "reset": "リセット",
+      "someFailed_one": "ニックネームを更新しましたが、{{count}} 件のルームを変更できませんでした",
+      "someFailed_other": "ニックネームを更新しましたが、{{count}} 件のルームを変更できませんでした"
+    },
     "addFavourite": "お気に入りに追加",
     "removeFavourite": "お気に入りから削除",
     "toggleFavouriteFailed": "お気に入りを更新できませんでした: {{error}}",
@@ -1298,6 +1306,9 @@
       "roomname": {
         "description": "ルーム名を設定します。例: /roomname マイルーム"
       },
+      "myroomnick": {
+        "description": "このルームだけで表示名を設定します。空欄でリセット。例: /myroomnick 新しい名前"
+      },
       "nick": {
         "description": "表示名を設定します。例: /nick 新しい名前"
       },
@@ -1546,6 +1557,11 @@
     "incomingVideoCall": "Incoming video call",
     "moreParticipants": "{{count}} more",
     "watchTogether": {
+      "play": "再生",
+      "pause": "一時停止",
+      "seek": "再生位置",
+      "volume": "音量",
+
       "videoUnplayable": "This video can't be played here",
       "stopJustMe": "Stop watching (just you)",
       "stopForEveryone": "Stop for everyone",
@@ -1639,6 +1655,9 @@
     "failed": "通話に失敗しました: {{error}}",
     "volume": "音量",
     "unmuteForMe": "自分だけミュート解除",
+    "streamQuality": "{{height}}p · {{fps}} FPS",
+    "streamFrameRate": "フレームレート",
+    "streamFps": "{{fps}} FPS",
     "streamViewers_one": "{{count}} 人が視聴中",
     "streamViewers_other": "{{count}} 人が視聴中",
     "micPermission": "通話に参加するにはマイクへのアクセスが必要です。設定アプリでオンにしてください。",

@@ -381,6 +381,14 @@
       "voice": "Sprachnachricht",
       "call": "Anruf"
     },
+    "nickname": {
+      "title": "Spitzname",
+      "spaceNote": "Dein Anzeigename in diesem Space und allen beigetretenen Räumen darin. Leer lassen, um deinen globalen Namen zu verwenden.",
+      "saved": "Spitzname aktualisiert",
+      "reset": "Zurücksetzen",
+      "someFailed_one": "Spitzname aktualisiert, aber {{count}} Raum konnte nicht geändert werden",
+      "someFailed_other": "Spitzname aktualisiert, aber {{count}} Räume konnten nicht geändert werden"
+    },
     "addFavourite": "Zu Favoriten hinzufügen",
     "removeFavourite": "Aus Favoriten entfernen",
     "toggleFavouriteFailed": "Favorit konnte nicht aktualisiert werden: {{error}}",
@@ -1298,6 +1306,9 @@
       "roomname": {
         "description": "Raumname setzen. Beispiel: /roomname Mein Raum"
       },
+      "myroomnick": {
+        "description": "Anzeigenamen nur für diesen Raum setzen, leer zum Zurücksetzen. Beispiel: /myroomnick NeuerName"
+      },
       "nick": {
         "description": "Anzeigenamen setzen. Beispiel: /nick NeuerName"
       },
@@ -1546,6 +1557,11 @@
     "incomingVideoCall": "Eingehender Videoanruf",
     "moreParticipants": "{{count}} weitere",
     "watchTogether": {
+      "play": "Abspielen",
+      "pause": "Pause",
+      "seek": "Wiedergabeposition",
+      "volume": "Lautstärke",
+
       "videoUnplayable": "Dieses Video kann hier nicht abgespielt werden",
       "stopJustMe": "Nicht mehr schauen (nur du)",
       "stopForEveryone": "Für alle beenden",
@@ -1639,6 +1655,9 @@
     "failed": "Der Anruf ist fehlgeschlagen: {{error}}",
     "volume": "Lautstärke",
     "unmuteForMe": "Für mich wieder einschalten",
+    "streamQuality": "{{height}}p · {{fps}} FPS",
+    "streamFrameRate": "Bildrate",
+    "streamFps": "{{fps}} FPS",
     "streamViewers_one": "{{count}} Person schaut zu",
     "streamViewers_other": "{{count}} Personen schauen zu",
     "micPermission": "Für Anrufe braucht Mudrix Zugriff auf das Mikrofon. Du kannst ihn in den Einstellungen erlauben.",

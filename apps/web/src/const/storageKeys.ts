@@ -51,6 +51,7 @@ export const STORAGE_KEY_GIF_FAVOURITE_FILES = 'wz_gif_favourite_files';
 export const STORAGE_KEY_GIF_RECENT = 'wz_gif_recent';
 export const STORAGE_KEY_GIF_SEARCH_CONSENT = 'wz_gif_search_consent';
 export const STORAGE_KEY_YOUTUBE_CONSENT = 'wz_youtube_consent';
+export const STORAGE_KEY_WATCH_VOLUME = 'wz_watch_volume';
 export const STORAGE_KEY_CALL_RTC_OVERRIDE = 'wz_call_rtc_override';
 export const STORAGE_KEY_SPELLCHECK_WORDS = 'wz_spellcheck_words';
 

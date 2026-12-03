@@ -3,8 +3,10 @@ import { test } from 'node:test';
 import {
   joinedRoomsOfSpace,
   nicknameTargets,
+  parseRoomNicknames,
   parseSpaceNicknames,
   targetsKey,
+  withRoomNickname,
   withSpaceNickname,
 } from '../src/util/spaceNicknames.ts';
 
@@ -49,6 +51,24 @@ test('a sub-space nickname wins in its own rooms', () => {
 
 test('a nickname for a space you left is ignored', () => {
   assert.equal(nicknameTargets(graph, joined, { '!gone': 'X' }).size, 0);
+});
+
+test('room nicknames are read and changed like space ones', () => {
+  assert.deepEqual(parseRoomNicknames({ '!a': 'Neo' }, { '!a': 'Old' }), { '!a': 'Neo' });
+  assert.deepEqual(withRoomNickname({ '!a': 'A' }, '!a', ' Z '), { '!a': 'Z' });
+  assert.deepEqual(withRoomNickname({ '!a': 'A' }, '!a', ''), {});
+});
+
+test('a room nickname wins over the space one in that room only', () => {
+  const t = nicknameTargets(graph, joined, { '!top': 'Top', '!sub': 'Sub' }, { '!a': 'Mine' });
+  assert.equal(t.get('!a'), 'Mine');
+  assert.equal(t.get('!b'), 'Sub');
+  assert.equal(t.get('!sub'), 'Sub');
+});
+
+test('a room nickname for a room you are not in is ignored', () => {
+  const t = nicknameTargets(graph, joined, { '!top': 'Top' }, { '!gone': 'Mine' });
+  assert.equal(t.has('!gone'), false);
 });
 
 test('the key changes only when the targets do', () => {

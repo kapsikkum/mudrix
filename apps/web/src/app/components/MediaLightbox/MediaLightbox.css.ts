@@ -11,6 +11,8 @@ export const overlay = style({
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'center',
+  // A zoomed picture is moved by its transform; it must never make the page scroll.
+  overflow: 'hidden',
   animation: `${fadeIn} ${fast} ease`,
 });
 
