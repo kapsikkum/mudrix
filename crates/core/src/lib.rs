@@ -25,13 +25,13 @@ mod error;
 mod event_history;
 mod extras;
 mod features;
-#[cfg(not(target_arch = "wasm32"))]
-mod media_stream;
 mod homeserver;
 mod key_export;
 mod key_recovery;
 mod link_embed;
 mod media_download;
+#[cfg(not(target_arch = "wasm32"))]
+mod media_stream;
 mod member_profile;
 mod net;
 mod profile;
@@ -66,7 +66,7 @@ pub use calls::CallTimings;
 pub use calls::{
     CallEvent, CallMember, CallSession, IncomingCall, IncomingCallEvent, RingEnd, SfuConfig,
 };
-pub use client::{sniff_mime_type, LoadState};
+pub use client::{decode_blurhash, encode_blurhash, sniff_mime_type, LoadState};
 pub use client::{MudrixClient, SyncState};
 pub use content::{EntryContent, MediaInfo, PollAnswerView, PollView, ReplyPreview};
 pub use custom_state::{mudrix_state_types, StateEventView};
@@ -79,8 +79,6 @@ pub use encryption::{
 pub use error::{Error, Result};
 pub use event_history::{EventVersion, SearchDirection, TimestampEvent};
 pub use extras::{ThreadInfo, ThreadPage, UrlPreview};
-#[cfg(not(target_arch = "wasm32"))]
-pub use media_stream::MediaStream;
 pub use features::{
     EmojiPack, Notification, PackImage, SearchHit, SearchResults, ServerNotification,
 };
@@ -91,6 +89,8 @@ pub use link_embed::{
     link_embed, LinkEmbedBlock, LinkEmbedButton, LinkEmbedCard, LinkEmbedMedia, LinkEmbedMediaKind,
 };
 pub use media_download::DownloadProgress;
+#[cfg(not(target_arch = "wasm32"))]
+pub use media_stream::MediaStream;
 pub use member_profile::RoomMemberProfile;
 pub use profile::{
     CustomStatus, Presence, PresenceInfo, UserProfile, MAX_STATUS_LENGTH, STATUS_FIELD,

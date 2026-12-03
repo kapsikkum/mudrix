@@ -690,6 +690,7 @@ pub struct Attachment {
     pub waveform: Option<Vec<u16>>,
     /// A preview image for images and videos (encoded bytes, its type and size)
     pub thumbnail: Option<(Vec<u8>, String, u32, u32)>,
+    pub blurhash: Option<String>,
     pub duration_ms_video: Option<u64>,
     pub is_animated: bool,
     /// The caption as HTML (Markdown otherwise)
@@ -717,6 +718,7 @@ pub struct UploadedAttachment {
     pub is_animated: bool,
     /// The uploaded preview: its source, type, size in pixels and bytes
     pub thumbnail: Option<(serde_json::Value, String, u32, u32, u64)>,
+    pub blurhash: Option<String>,
     pub mentions: Option<MentionsInput>,
     /// More content keys (an object) to send with the message, like a gallery tag; keys the
     /// message already has are kept as they are
@@ -752,6 +754,12 @@ impl UploadedAttachment {
         }
         if msgtype == "m.image" {
             info.insert("is_animated".into(), json!(self.is_animated));
+        }
+        if let Some(blurhash) = self
+            .blurhash
+            .filter(|_| matches!(msgtype, "m.image" | "m.video"))
+        {
+            info.insert("xyz.amorgan.blurhash".into(), json!(blurhash));
         }
         if let Some((source, mimetype, w, h, size)) = self.thumbnail {
             info.insert(
@@ -1345,7 +1353,7 @@ impl RoomTimeline {
                     width: attachment.width.map(UInt::from),
                     height: attachment.height.map(UInt::from),
                     size: UInt::new(attachment.bytes.len() as u64),
-                    ..Default::default()
+                    blurhash: attachment.blurhash.clone(),
                 },
             ));
         }
@@ -1358,7 +1366,7 @@ impl RoomTimeline {
                 height: attachment.height.map(UInt::from),
                 size: UInt::new(attachment.bytes.len() as u64),
                 is_animated: Some(attachment.is_animated),
-                ..Default::default()
+                blurhash: attachment.blurhash.clone(),
             }));
         }
         if let Some(caption) = attachment.caption.filter(|c| !c.trim().is_empty()) {
@@ -1719,5 +1727,44 @@ mod tests {
         assert_eq!(content["xyz.mudrix.gif"]["id"], "9");
         assert_eq!(content["msgtype"], "m.image");
         assert_eq!(content["url"], "mxc://example.org/abc");
+    }
+
+    #[test]
+    fn uploaded_images_and_videos_carry_their_blurhash() {
+        let image = UploadedAttachment {
+            source: json!({ "url": "mxc://example.org/abc" }),
+            size: 3,
+            filename: "a.png".into(),
+            mimetype: "image/png".into(),
+            blurhash: Some("LEHV6nWB2yk8pyo0adR*.7kCMdnj".into()),
+            ..Default::default()
+        }
+        .content();
+        assert_eq!(
+            image["info"]["xyz.amorgan.blurhash"],
+            "LEHV6nWB2yk8pyo0adR*.7kCMdnj"
+        );
+
+        let video = UploadedAttachment {
+            source: json!({ "url": "mxc://example.org/vid" }),
+            size: 3,
+            filename: "a.mp4".into(),
+            mimetype: "video/mp4".into(),
+            blurhash: Some("LEHV6nWB2yk8".into()),
+            ..Default::default()
+        }
+        .content();
+        assert_eq!(video["info"]["xyz.amorgan.blurhash"], "LEHV6nWB2yk8");
+
+        let file = UploadedAttachment {
+            source: json!({ "url": "mxc://example.org/doc" }),
+            size: 3,
+            filename: "a.txt".into(),
+            mimetype: "text/plain".into(),
+            blurhash: Some("LEHV6nWB2yk8".into()),
+            ..Default::default()
+        }
+        .content();
+        assert!(file["info"].get("xyz.amorgan.blurhash").is_none());
     }
 }

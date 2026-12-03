@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { watchRoomPills } from '../roomPills';
 import { useTranslation } from 'react-i18next';
 import { useAtomValue, useStore } from 'jotai';
@@ -60,8 +60,13 @@ import { formatFileSize } from '@/util/format';
 import { DownloadLink } from '@/app/components/DownloadLink/DownloadLink';
 import { fetchMediaBlobUrl } from '@/app/components/Avatar';
 import type { EventEntry } from './entry';
+import { blurhashDataUrl } from '@/util/blurhash';
 import * as css from '../Timeline.css';
 import * as headerCss from '../RoomHeader.css';
+
+function blurBackground(url: string): CSSProperties {
+  return { backgroundImage: `url(${url})`, backgroundSize: '100% 100%' };
+}
 
 function parseGeoUri(uri: string | undefined): { lat: number; lon: number } | null {
   if (!uri) return null;
@@ -701,6 +706,8 @@ export function MessageContent({
           };
         })()
       : { width: MAX_MEDIA_W, height: 200 };
+    const blur = blurhashDataUrl(media.blurhash);
+    const blurStyle = blur ? { ...boxStyle, ...blurBackground(blur) } : boxStyle;
 
     const captionHtml = renderCaptionHtml(media);
     const gif = mimetype === 'image/gif' ? gifSourceRef(media.source) : null;
@@ -713,7 +720,7 @@ export function MessageContent({
         />
       </div>
     ) : src ? (
-      <div className={css.mediaBox} style={boxStyle}>
+      <div className={css.mediaBox} style={blurStyle}>
         <AnimatedImage
           src={src}
           alt={body || 'image'}
@@ -729,8 +736,8 @@ export function MessageContent({
     ) : mediaFailed ? (
       <MediaError />
     ) : (
-      <div className={css.mediaBox} style={boxStyle}>
-        <div className={css.mediaBoxPulse} />
+      <div className={css.mediaBox} style={blurStyle}>
+        {!blur && <div className={css.mediaBoxPulse} />}
       </div>
     );
     return captionHtml ? (
@@ -814,6 +821,8 @@ export function MessageContent({
           };
         })()
       : { width: MAX_MEDIA_W, height: 200 };
+    const blur = blurhashDataUrl(media.blurhash);
+    const blurStyle = blur ? { ...boxStyle, ...blurBackground(blur) } : boxStyle;
     const captionHtml = renderCaptionHtml(media);
     const mediaEl = isCovered ? (
       <div className={css.mediaBox} style={boxStyle}>
@@ -824,16 +833,16 @@ export function MessageContent({
         />
       </div>
     ) : awaitsClick && videoLoad ? (
-      <div className={css.mediaBox} style={boxStyle}>
+      <div className={css.mediaBox} style={blurStyle}>
         <VideoPlaceholder
-          poster={thumbnailSrc}
+          poster={thumbnailSrc ?? blur}
           sizeBytes={typeof media.size === 'number' && media.size >= 0 ? media.size : undefined}
           durationMs={media.durationMs ?? undefined}
           load={videoLoad}
         />
       </div>
     ) : src || thumbnailSrc ? (
-      <div className={css.mediaBox} style={boxStyle}>
+      <div className={css.mediaBox} style={blurStyle}>
         <video
           ref={videoRef}
           src={src ?? undefined}
@@ -864,8 +873,8 @@ export function MessageContent({
     ) : mediaFailed ? (
       <MediaError />
     ) : (
-      <div className={css.mediaBox} style={boxStyle}>
-        <div className={css.mediaBoxPulse} />
+      <div className={css.mediaBox} style={blurStyle}>
+        {!blur && <div className={css.mediaBoxPulse} />}
       </div>
     );
     return captionHtml ? (

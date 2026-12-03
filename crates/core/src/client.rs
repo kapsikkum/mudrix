@@ -612,6 +612,29 @@ impl MudrixClient {
 
 const LOGOUT_TIMEOUT: Duration = Duration::from_secs(10);
 
+/// A BlurHash for RGBA pixels, sized to keep the hash short for large pictures.
+pub fn encode_blurhash(rgba: &[u8], width: u32, height: u32) -> Result<String> {
+    if width == 0 || height == 0 || rgba.len() != width as usize * height as usize * 4 {
+        return Err(Error::Sdk(
+            "blurhash needs width × height RGBA pixels".into(),
+        ));
+    }
+    let (long, short) = (width.max(height), width.min(height));
+    let minor = ((4 * short + long / 2) / long).clamp(2, 4);
+    let (x, y) = if width >= height {
+        (4, minor)
+    } else {
+        (minor, 4)
+    };
+    blurhash::encode(x, y, width, height, rgba).map_err(|e| Error::Sdk(e.to_string()))
+}
+
+/// RGBA pixels of a BlurHash, at most 64 px a side.
+pub fn decode_blurhash(hash: &str, width: u32, height: u32) -> Result<Vec<u8>> {
+    let (width, height) = (width.clamp(1, 64), height.clamp(1, 64));
+    blurhash::decode(hash, width, height, 1.0).map_err(|e| Error::Sdk(e.to_string()))
+}
+
 /// The type of media bytes, recognised by their first bytes, for the types clients display or
 /// play. Servers don't hand the uploaded type through the SDK.
 pub fn sniff_mime_type(bytes: &[u8]) -> Option<&'static str> {
@@ -709,6 +732,14 @@ mod tests {
             "http://matrix.example.org"
         );
         assert!(normalize_restored_homeserver("ftp://matrix.example.org").is_err());
+    }
+
+    #[test]
+    fn blurhash_round_trips() {
+        let rgba = vec![200u8; 4 * 8 * 6];
+        let hash = encode_blurhash(&rgba, 8, 6).unwrap();
+        assert_eq!(decode_blurhash(&hash, 4, 4).unwrap().len(), 4 * 4 * 4);
+        assert!(encode_blurhash(&rgba, 8, 5).is_err());
     }
 
     #[cfg(debug_assertions)]

@@ -41,6 +41,10 @@ export type AttachmentOptions = {
   thumbnail?: AttachmentThumbnail | null;
   isAnimated?: boolean;
   /**
+   * From `MudrixClient.encodeBlurhash`, for images and videos
+   */
+  blurhash?: string | null;
+  /**
    * The caption as HTML (otherwise Markdown)
    */
   captionHtml?: string | null;
@@ -1720,6 +1724,10 @@ export type UploadedFile = {
   waveform?: Array<number> | null;
   isAnimated?: boolean;
   thumbnail?: UploadedThumbnail | null;
+  /**
+   * From `MudrixClient.encodeBlurhash`, for images and videos
+   */
+  blurhash?: string | null;
   mentions?: Mentions | null;
   replyTo?: string | null;
   /**
@@ -2067,6 +2075,24 @@ export class MudrixClient extends Remote {
   /** The MIME type of media bytes, from their first bytes (images, audio, video, PDF). */
   static sniffMimeType(head: Uint8Array): Promise<string | null> {
     return runtime.call('MudrixClient.sniffMimeType', null, [head]) as Promise<string | null>;
+  }
+
+  /** A BlurHash to send with an image or video, from RGBA pixels of a copy about 32 px wide. */
+  static encodeBlurhash(rgba: Uint8Array, width: number, height: number): Promise<string> {
+    return runtime.call('MudrixClient.encodeBlurhash', null, [
+      rgba,
+      width,
+      height,
+    ]) as Promise<string>;
+  }
+
+  /** RGBA pixels of a received BlurHash (at most 64 px a side), to show while media loads. */
+  static decodeBlurhash(hash: string, width: number, height: number): Promise<Uint8Array> {
+    return runtime.call('MudrixClient.decodeBlurhash', null, [
+      hash,
+      width,
+      height,
+    ]) as Promise<Uint8Array>;
   }
 
   /**

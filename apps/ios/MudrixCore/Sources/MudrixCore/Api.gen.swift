@@ -37,11 +37,13 @@ public struct AttachmentOptions: Codable, Hashable, Sendable {
     /// A preview image (encoded bytes) for images and videos
     public var thumbnail: AttachmentThumbnail?
     public var isAnimated: Bool?
+    /// From `MudrixClient.encodeBlurhash`, for images and videos
+    public var blurhash: String?
     /// The caption as HTML (otherwise Markdown)
     public var captionHtml: String?
     public var mentions: Mentions?
 
-    public init(filename: String? = nil, mimetype: String? = nil, caption: String? = nil, width: Int? = nil, height: Int? = nil, spoiler: Bool? = nil, spoilerReason: String? = nil, voice: Bool? = nil, durationMs: Int? = nil, waveform: [Int]? = nil, replyTo: String? = nil, thumbnail: AttachmentThumbnail? = nil, isAnimated: Bool? = nil, captionHtml: String? = nil, mentions: Mentions? = nil) {
+    public init(filename: String? = nil, mimetype: String? = nil, caption: String? = nil, width: Int? = nil, height: Int? = nil, spoiler: Bool? = nil, spoilerReason: String? = nil, voice: Bool? = nil, durationMs: Int? = nil, waveform: [Int]? = nil, replyTo: String? = nil, thumbnail: AttachmentThumbnail? = nil, isAnimated: Bool? = nil, blurhash: String? = nil, captionHtml: String? = nil, mentions: Mentions? = nil) {
         self.filename = filename
         self.mimetype = mimetype
         self.caption = caption
@@ -55,6 +57,7 @@ public struct AttachmentOptions: Codable, Hashable, Sendable {
         self.replyTo = replyTo
         self.thumbnail = thumbnail
         self.isAnimated = isAnimated
+        self.blurhash = blurhash
         self.captionHtml = captionHtml
         self.mentions = mentions
     }
@@ -3087,13 +3090,15 @@ public struct UploadedFile: Codable, Hashable, Sendable {
     public var waveform: [Int]?
     public var isAnimated: Bool?
     public var thumbnail: UploadedThumbnail?
+    /// From `MudrixClient.encodeBlurhash`, for images and videos
+    public var blurhash: String?
     public var mentions: Mentions?
     public var replyTo: String?
     /// More content keys (an object) merged into the message, like a gallery tag or a GIF's
     /// source. Keys the message already has (`body`, `url`, ...) are kept as they are.
     public var extraContent: JSONValue?
 
-    public init(source: JSONValue, size: Int, filename: String, mimetype: String, caption: String? = nil, captionHtml: String? = nil, width: Int? = nil, height: Int? = nil, durationMs: Int? = nil, spoiler: Bool? = nil, spoilerReason: String? = nil, voice: Bool? = nil, waveform: [Int]? = nil, isAnimated: Bool? = nil, thumbnail: UploadedThumbnail? = nil, mentions: Mentions? = nil, replyTo: String? = nil, extraContent: JSONValue? = nil) {
+    public init(source: JSONValue, size: Int, filename: String, mimetype: String, caption: String? = nil, captionHtml: String? = nil, width: Int? = nil, height: Int? = nil, durationMs: Int? = nil, spoiler: Bool? = nil, spoilerReason: String? = nil, voice: Bool? = nil, waveform: [Int]? = nil, isAnimated: Bool? = nil, thumbnail: UploadedThumbnail? = nil, blurhash: String? = nil, mentions: Mentions? = nil, replyTo: String? = nil, extraContent: JSONValue? = nil) {
         self.source = source
         self.size = size
         self.filename = filename
@@ -3109,6 +3114,7 @@ public struct UploadedFile: Codable, Hashable, Sendable {
         self.waveform = waveform
         self.isAnimated = isAnimated
         self.thumbnail = thumbnail
+        self.blurhash = blurhash
         self.mentions = mentions
         self.replyTo = replyTo
         self.extraContent = extraContent
@@ -3514,6 +3520,16 @@ public final class MudrixClient: Remote, @unchecked Sendable {
     /// The MIME type of media bytes, from their first bytes (images, audio, video, PDF).
     public static func sniffMimeType(head: Data) async throws -> String? {
         try await Runtime.shared.call("MudrixClient.sniffMimeType", this: nil, [.bytes(head)])
+    }
+
+    /// A BlurHash to send with an image or video, from RGBA pixels of a copy about 32 px wide.
+    public static func encodeBlurhash(rgba: Data, width: Int, height: Int) async throws -> String {
+        try await Runtime.shared.call("MudrixClient.encodeBlurhash", this: nil, [.bytes(rgba), .value(width), .value(height)])
+    }
+
+    /// RGBA pixels of a received BlurHash (at most 64 px a side), to show while media loads.
+    public static func decodeBlurhash(hash: String, width: Int, height: Int) async throws -> Data {
+        try await Runtime.shared.call("MudrixClient.decodeBlurhash", this: nil, [.value(hash), .value(width), .value(height)])
     }
 
     /// The embed card (post text, pictures, video) embeds.now makes for a link, or null when
@@ -4407,6 +4423,11 @@ public final class MudrixClient: Remote, @unchecked Sendable {
     /// A page of a server's room directory; `kind` narrows to `spaces` or `rooms`.
     public func publicRoomsPage(query: String, server: String?, kind: String?, limit: Int, since: String? = nil) async throws -> PublicRoomsPage {
         try await call("MudrixClient.publicRoomsPage", [.value(query), .value(server), .value(kind), .value(limit), .value(since)])
+    }
+
+    /// What a room or space looks like before joining, from its ID or address.
+    public func roomPreview(idOrAlias: String, via: [String]? = nil) async throws -> PublicRoom {
+        try await call("MudrixClient.roomPreview", [.value(idOrAlias), .value(via)])
     }
 
     /// Calls `listener` with a `VerificationFlow` for every incoming verification request.

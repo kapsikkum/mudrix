@@ -44,6 +44,8 @@ data class AttachmentOptions(
     /** A preview image (encoded bytes) for images and videos */
     val thumbnail: AttachmentThumbnail? = null,
     val isAnimated: Boolean? = null,
+    /** From `MudrixClient.encodeBlurhash`, for images and videos */
+    val blurhash: String? = null,
     /** The caption as HTML (otherwise Markdown) */
     val captionHtml: String? = null,
     val mentions: Mentions? = null,
@@ -2026,6 +2028,8 @@ data class UploadedFile(
     val waveform: List<Long>? = null,
     val isAnimated: Boolean? = null,
     val thumbnail: UploadedThumbnail? = null,
+    /** From `MudrixClient.encodeBlurhash`, for images and videos */
+    val blurhash: String? = null,
     val mentions: Mentions? = null,
     val replyTo: String? = null,
     /**
@@ -2174,6 +2178,14 @@ class MudrixClient(handle: Long, props: JsonObject) : Remote(handle, props) {
         /** The MIME type of media bytes, from their first bytes (images, audio, video, PDF). */
         suspend fun sniffMimeType(head: Bytes): String? =
             Runtime.call("MudrixClient.sniffMimeType", null, listOf(Arg.bytes(head)))
+
+        /** A BlurHash to send with an image or video, from RGBA pixels of a copy about 32 px wide. */
+        suspend fun encodeBlurhash(rgba: Bytes, width: Long, height: Long): String =
+            Runtime.call("MudrixClient.encodeBlurhash", null, listOf(Arg.bytes(rgba), Arg.value<Long>(width), Arg.value<Long>(height)))
+
+        /** RGBA pixels of a received BlurHash (at most 64 px a side), to show while media loads. */
+        suspend fun decodeBlurhash(hash: String, width: Long, height: Long): Bytes =
+            Runtime.call("MudrixClient.decodeBlurhash", null, listOf(Arg.value<String>(hash), Arg.value<Long>(width), Arg.value<Long>(height)))
 
         /**
          * The embed card (post text, pictures, video) embeds.now makes for a link, or null when
@@ -3229,6 +3241,10 @@ class MudrixClient(handle: Long, props: JsonObject) : Remote(handle, props) {
     /** A page of a server's room directory; `kind` narrows to `spaces` or `rooms`. */
     suspend fun publicRoomsPage(query: String, server: String?, kind: String?, limit: Long, since: String? = null): PublicRoomsPage =
         Runtime.call("MudrixClient.publicRoomsPage", handle, listOf(Arg.value<String>(query), Arg.value<String?>(server), Arg.value<String?>(kind), Arg.value<Long>(limit), Arg.value<String?>(since)))
+
+    /** What a room or space looks like before joining, from its ID or address. */
+    suspend fun roomPreview(idOrAlias: String, via: List<String>? = null): PublicRoom =
+        Runtime.call("MudrixClient.roomPreview", handle, listOf(Arg.value<String>(idOrAlias), Arg.value<List<String>?>(via)))
 
     /** Calls `listener` with a `VerificationFlow` for every incoming verification request. */
     fun watchVerificationRequests(listener: (VerificationFlow) -> Unit): Subscription =
