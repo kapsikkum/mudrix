@@ -51,10 +51,10 @@ Where the version lives today:
 | desktop (`tauri.conf.json`)                                                               | reads `../../../package.json`                                                                                                                                                                                                                                                                                                                                                                               |
 | iOS                                                                                       | `apps/ios/scripts/set-version.sh` copies it into `CFBundleShortVersionString` at build time, minus the pre-release suffix                                                                                                                                                                                                                                                                                   |
 | Cargo workspace (`Cargo.toml`, `version = "0.1.0"`)                                       | **not** in step: set by hand if you want crate versions to match                                                                                                                                                                                                                                                                                                                                            |
-| Android (`apps/android/app/build.gradle.kts`: `versionName = "0.1.0"`, `versionCode = 1`) | **not** in step: set both by hand. `versionCode` must increase with every release. The old Tauri app used base `major * 1000000 + minor * 1000 + patch`, then `base * 10 + ABI digit` (26.11.0 x86_64 was 260110004). The new universal APK keeps the same base and uses digit 9 for a stable release or the `-next.N` number for a pre-release, so it upgrades an installed old app: 26.12.0 is 260120009. |
+| Android (`apps/android/app/build.gradle.kts`)                                              | reads `version` from `package.json`: `versionName` is the version, `versionCode` follows the old app's base `major * 1000000 + minor * 1000 + patch`, times ten, with digit 9 for a stable release or the `-next.N` number for a pre-release, so it upgrades an installed old app: 26.12.0 is 260120009. |
 
-A script that sets all of these from one version (the old repos had `set-version.mjs` and `check-version.mjs`) is
-still to be written.
+The only version that does not follow `package.json` is the Cargo workspace's. A `check-version.mjs` that also compares
+the tag with `package.json` (the old repos had one) is still to be written.
 
 ## What a release should contain
 
