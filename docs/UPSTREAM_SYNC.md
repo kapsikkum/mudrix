@@ -866,3 +866,19 @@ sheets (`3f0afce5`, `03521395`), share sheet improvements (`be3bf6f5`, `f893af90
 1. Tier 1 in parallel batches, each with tests.
 2. Tier 2 features one at a time, each behind a review of how it interacts with our own UI work.
 3. Tier 3 planned per release; the settings sync needs a data migration story before it ships.
+
+### Status after this wave
+
+Taken (commits on the branch): tier 1 entirely except the two that do not apply, plus tier 2's
+thread panel memory, composer indicator, room-list previews, reporting users and rooms,
+own-messages-right, resizable columns, room addresses and directory publishing, help button,
+featured communities with a `config.json` (homeserver list and default server, documented in
+`docs/SELFHOSTING.md`), blurhash previews, per-room nicknames, screen-share frame rate,
+lightbox pan/zoom gestures, and watch-together track metadata, volume and controls.
+
+Still open from tier 2: the watch-together queue/history and floating tile, and lightbox
+toolbar zoom buttons. Tier 3 is untouched.
+
+Known follow-up: desktop watch together loads its YouTube bridge from
+`app.wizardchat.org/youtube-player.html`; pointing it at our own hosted copy removes the last
+upstream runtime dependency, and the new seek/volume controls need that copy to be deployed.
