@@ -993,17 +993,21 @@
       "failed": "Failed to create Space: {{error}}",
       "aliasCreateFailed": "Space created but failed to set address: {{error}}",
       "titleInParent": "Creating sub-space in {{name}}",
+      "starterRooms": "Inizia con una stanza chat e una vocale",
+      "starterRoomsNote": "Aggiunge una stanza chat Generale e una stanza Vocale a cui tutti nello spazio possono unirsi. Disattiva per iniziare da zero.",
+      "starterChat": "Generale",
+      "starterVoice": "Vocale",
       "accessInvite": "Private Space (Invite Only)",
       "accessPublicNote": "Anyone can find and join this space",
       "access": "Who can join this space?"
     },
     "join": {
-      "title": "Join Space",
+      "title": "Unisciti a uno spazio o a una stanza",
       "titleShort": "Join",
-      "spaceId": "Space ID, Alias or Link",
-      "spaceIdPlaceholder": "#spacename:server.org, !abc123:server.org or matrix.to link",
-      "failed": "Failed to join space: {{error}}",
-      "discoverSpaces": "Don't have a link? Discover Spaces"
+      "spaceId": "Indirizzo o link",
+      "spaceIdPlaceholder": "#nome:server.org, !id:server.org o link matrix.to",
+      "discoverSpaces": "Nessun link? Esplora spazi e stanze pubbliche",
+      "createRoomInstead": "Vuoi invece creare una stanza?"
     },
     "settings": {
       "general": {
@@ -1015,7 +1019,7 @@
     "overview": "Space Overview",
     "setSuggested": "Set Suggested",
     "unsetSuggested": "Unset Suggested",
-    "chooseCreateJoin": "Create or Join Space",
+    "chooseCreateJoin": "Crea o unisciti",
     "suggested": "Suggested",
     "createSubspace": "Create Sub-space",
     "addExistingRooms": "Add existing rooms",
@@ -1028,7 +1032,7 @@
     "settingsTitle": "Space Settings",
     "addSpace": "Add a Space",
     "addSpaceHint": "Group rooms together for a community, team or project.",
-    "joinHint": "Join with a space address, ID or matrix.to link."
+    "joinHint": "Incolla un link di invito o l'indirizzo di uno spazio o di una stanza."
   },
   "composer": {
     "typeMessage": "Scrivi il tuo messaggio...",
@@ -1245,6 +1249,7 @@
     "threadListEmpty": "Nessun thread per ora",
     "threadListEmptyMy": "Non hai ancora partecipato a nessun thread",
     "threadPanel": "Thread",
+    "threadStartedBy": "<name>{{name}}</name> ha avviato questo thread",
     "threadEmpty": "Nessuna risposta per ora. Sii il primo a rispondere.",
     "replyInThread": "Rispondi nel thread",
     "editPlaceholder": "Modifica il tuo messaggio...",
@@ -1702,6 +1707,9 @@
     "shrinkTo": "{{from}} → ~{{to}}"
   },
   "mediaLightbox": {
+    "zoomOut": "Riduci",
+    "zoomIn": "Ingrandisci",
+    "fit": "Adatta",
     "replace": "Sostituisci",
     "previous": "Immagine precedente",
     "next": "Immagine successiva",
@@ -2528,7 +2536,7 @@
       "groupNavigation": "Navigazione",
       "openInbox": "Apri la posta in arrivo",
       "openPinned": "Apri i messaggi fissati",
-      "createJoinSpace": "Crea o unisciti a uno spazio",
+      "createJoinSpace": "Crea o unisciti a uno spazio o una stanza",
       "navigateRooms": "Naviga tra le stanze",
       "navigateSpaces": "Naviga tra gli spazi",
       "editMessage": "Naviga tra i messaggi da modificare",
@@ -3274,6 +3282,7 @@
     "startDmMessage": "Iniziare un messaggio diretto con {{user}}?",
     "startDm": "Inizia chat",
     "joinTitle": "Entrare nella stanza?",
+    "joinSpaceTitle": "Unirsi allo spazio?",
     "joinMessage": "Entrare in {{room}}?",
     "failed": "Impossibile aprire il link: {{error}}"
   },

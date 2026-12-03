@@ -12,10 +12,10 @@ import {
   ClockCounterClockwiseIcon,
   CompassIcon,
   EnvelopeSimpleIcon,
+  LinkIcon,
   ShieldWarningIcon,
   NewspaperIcon,
   SpeakerHighIcon,
-  StackIcon,
   XIcon,
 } from '@phosphor-icons/react';
 import {
@@ -228,10 +228,10 @@ export function HomeWelcome({ client }: { client: MudrixClient }) {
     },
     {
       id: 'space',
-      icon: <StackIcon size={20} />,
-      title: t('space.chooseCreateJoin'),
+      icon: <LinkIcon size={20} />,
+      title: t('space.join.title'),
       description: t('timeline.home.spaceDesc'),
-      onClick: () => setCreateSpaceOpen({ open: true }),
+      onClick: () => setCreateSpaceOpen({ open: true, view: 'join' }),
     },
     {
       id: 'explore',

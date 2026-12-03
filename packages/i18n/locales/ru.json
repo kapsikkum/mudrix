@@ -993,17 +993,21 @@
       "failed": "Failed to create Space: {{error}}",
       "aliasCreateFailed": "Space created but failed to set address: {{error}}",
       "titleInParent": "Creating sub-space in {{name}}",
+      "starterRooms": "Начать с комнаты чата и голосовой комнаты",
+      "starterRoomsNote": "Добавляет общую комнату чата и голосовую комнату, к которым могут присоединиться все в пространстве. Отключите, чтобы начать с нуля.",
+      "starterChat": "Общая",
+      "starterVoice": "Голосовая",
       "accessInvite": "Private Space (Invite Only)",
       "accessPublicNote": "Anyone can find and join this space",
       "access": "Who can join this space?"
     },
     "join": {
-      "title": "Join Space",
+      "title": "Войти в пространство или комнату",
       "titleShort": "Join",
-      "spaceId": "Space ID, Alias or Link",
-      "spaceIdPlaceholder": "#spacename:server.org, !abc123:server.org or matrix.to link",
-      "failed": "Failed to join space: {{error}}",
-      "discoverSpaces": "Don't have a link? Discover Spaces"
+      "spaceId": "Адрес или ссылка",
+      "spaceIdPlaceholder": "#имя:server.org, !id:server.org или ссылка matrix.to",
+      "discoverSpaces": "Нет ссылки? Просмотрите публичные пространства и комнаты",
+      "createRoomInstead": "Хотите вместо этого создать комнату?"
     },
     "settings": {
       "general": {
@@ -1015,7 +1019,7 @@
     "overview": "Space Overview",
     "setSuggested": "Set Suggested",
     "unsetSuggested": "Unset Suggested",
-    "chooseCreateJoin": "Create or Join Space",
+    "chooseCreateJoin": "Создать или войти",
     "suggested": "Suggested",
     "createSubspace": "Create Sub-space",
     "addExistingRooms": "Add existing rooms",
@@ -1028,7 +1032,7 @@
     "settingsTitle": "Space Settings",
     "addSpace": "Add a Space",
     "addSpaceHint": "Group rooms together for a community, team or project.",
-    "joinHint": "Join with a space address, ID or matrix.to link."
+    "joinHint": "Вставьте ссылку-приглашение или адрес пространства либо комнаты."
   },
   "composer": {
     "typeMessage": "Напиши сообщение...",
@@ -1245,6 +1249,7 @@
     "threadListEmpty": "Тредов пока нет",
     "threadListEmptyMy": "Вы пока не участвовали ни в одном треде",
     "threadPanel": "Тред",
+    "threadStartedBy": "<name>{{name}}</name> начал(а) этот тред",
     "threadEmpty": "Ответов пока нет. Будьте первым!",
     "replyInThread": "Ответить в треде",
     "editPlaceholder": "Измените сообщение...",
@@ -1702,6 +1707,9 @@
     "shrinkTo": "{{from}} → ~{{to}}"
   },
   "mediaLightbox": {
+    "zoomOut": "Уменьшить",
+    "zoomIn": "Увеличить",
+    "fit": "По размеру",
     "replace": "Заменить",
     "previous": "Предыдущее изображение",
     "next": "Следующее изображение",
@@ -2528,7 +2536,7 @@
       "groupNavigation": "Навигация",
       "openInbox": "Открыть входящие",
       "openPinned": "Открыть закреплённые сообщения",
-      "createJoinSpace": "Создать пространство или вступить в него",
+      "createJoinSpace": "Создать пространство или комнату либо войти",
       "navigateRooms": "Переход между комнатами",
       "navigateSpaces": "Переход между пространствами",
       "editMessage": "Переход между сообщениями для редактирования",
@@ -3274,6 +3282,7 @@
     "startDmMessage": "Начать личную беседу с {{user}}?",
     "startDm": "Начать чат",
     "joinTitle": "Войти в комнату?",
+    "joinSpaceTitle": "Войти в пространство?",
     "joinMessage": "Войти в {{room}}?",
     "failed": "Не удалось открыть ссылку: {{error}}"
   },

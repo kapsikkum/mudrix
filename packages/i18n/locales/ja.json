@@ -993,17 +993,21 @@
       "failed": "Failed to create Space: {{error}}",
       "aliasCreateFailed": "Space created but failed to set address: {{error}}",
       "titleInParent": "Creating sub-space in {{name}}",
+      "starterRooms": "チャットルームとボイスルームから始める",
+      "starterRoomsNote": "スペースの全員が参加できる一般チャットルームとボイスルームを追加します。オフにすると最初から始められます。",
+      "starterChat": "一般",
+      "starterVoice": "ボイス",
       "accessInvite": "Private Space (Invite Only)",
       "accessPublicNote": "Anyone can find and join this space",
       "access": "Who can join this space?"
     },
     "join": {
-      "title": "Join Space",
+      "title": "スペースまたはルームに参加",
       "titleShort": "Join",
-      "spaceId": "Space ID, Alias or Link",
-      "spaceIdPlaceholder": "#spacename:server.org, !abc123:server.org or matrix.to link",
-      "failed": "Failed to join space: {{error}}",
-      "discoverSpaces": "Don't have a link? Discover Spaces"
+      "spaceId": "アドレスまたはリンク",
+      "spaceIdPlaceholder": "#name:server.org、!id:server.org、または matrix.to リンク",
+      "discoverSpaces": "リンクがない場合は、公開スペースとルームを閲覧",
+      "createRoomInstead": "代わりにルームを作成しますか？"
     },
     "settings": {
       "general": {
@@ -1015,7 +1019,7 @@
     "overview": "Space Overview",
     "setSuggested": "Set Suggested",
     "unsetSuggested": "Unset Suggested",
-    "chooseCreateJoin": "Create or Join Space",
+    "chooseCreateJoin": "作成または参加",
     "suggested": "Suggested",
     "createSubspace": "Create Sub-space",
     "addExistingRooms": "Add existing rooms",
@@ -1028,7 +1032,7 @@
     "settingsTitle": "Space Settings",
     "addSpace": "Add a Space",
     "addSpaceHint": "Group rooms together for a community, team or project.",
-    "joinHint": "Join with a space address, ID or matrix.to link."
+    "joinHint": "招待リンク、またはスペースやルームのアドレスを貼り付けてください。"
   },
   "composer": {
     "typeMessage": "メッセージを入力...",
@@ -1245,6 +1249,7 @@
     "threadListEmpty": "スレッドはまだありません",
     "threadListEmptyMy": "まだどのスレッドにも参加していません",
     "threadPanel": "スレッド",
+    "threadStartedBy": "<name>{{name}}</name> がこのスレッドを開始しました",
     "threadEmpty": "まだ返信はありません。最初の返信をしてみましょう。",
     "replyInThread": "スレッドで返信",
     "editPlaceholder": "メッセージを編集...",
@@ -1702,6 +1707,9 @@
     "shrinkTo": "{{from}} → ~{{to}}"
   },
   "mediaLightbox": {
+    "zoomOut": "縮小",
+    "zoomIn": "拡大",
+    "fit": "フィット",
     "replace": "置き換え",
     "previous": "前の画像",
     "next": "次の画像",
@@ -2528,7 +2536,7 @@
       "groupNavigation": "ナビゲーション",
       "openInbox": "受信トレイを開く",
       "openPinned": "ピン留めメッセージを開く",
-      "createJoinSpace": "スペースを作成または参加",
+      "createJoinSpace": "スペースまたはルームを作成または参加",
       "navigateRooms": "ルーム間を移動",
       "navigateSpaces": "スペース間を移動",
       "editMessage": "編集するメッセージ間を移動",
@@ -3274,6 +3282,7 @@
     "startDmMessage": "{{user}} とのダイレクトメッセージを始めますか？",
     "startDm": "チャットを始める",
     "joinTitle": "ルームに参加しますか？",
+    "joinSpaceTitle": "スペースに参加しますか？",
     "joinMessage": "{{room}} に参加しますか？",
     "failed": "リンクを開けませんでした: {{error}}"
   },

@@ -993,17 +993,21 @@
       "failed": "Fehler beim Erstellen des Spaces: {{error}}",
       "aliasCreateFailed": "Space erstellt, aber Adresse konnte nicht gesetzt werden: {{error}}",
       "titleInParent": "Unterraum in {{name}} erstellen",
+      "starterRooms": "Mit einem Chat- und Sprachraum starten",
+      "starterRoomsNote": "Fügt einen Allgemein-Chatraum und einen Sprachraum hinzu, denen alle im Space beitreten können. Ausschalten, um bei null anzufangen.",
+      "starterChat": "Allgemein",
+      "starterVoice": "Sprache",
       "accessInvite": "Privater Space (Nur mit Einladung)",
       "accessPublicNote": "Alle können diesen Space finden und beitreten",
       "access": "Wer kann diesem Space beitreten?"
     },
     "join": {
-      "title": "Space beitreten",
+      "title": "Space oder Raum beitreten",
       "titleShort": "Beitreten",
-      "spaceId": "Space-ID, Alias oder Link",
-      "spaceIdPlaceholder": "#spacename:server.org, !abc123:server.org oder matrix.to-Link",
-      "failed": "Fehler beim Beitreten des Spaces: {{error}}",
-      "discoverSpaces": "Keinen Link? Spaces entdecken"
+      "spaceId": "Adresse oder Link",
+      "spaceIdPlaceholder": "#name:server.org, !id:server.org oder matrix.to-Link",
+      "discoverSpaces": "Kein Link? Öffentliche Spaces und Räume durchsuchen",
+      "createRoomInstead": "Möchtest du stattdessen einen Raum erstellen?"
     },
     "settings": {
       "general": {
@@ -1015,7 +1019,7 @@
     "overview": "Space-Übersicht",
     "setSuggested": "Als vorgeschlagen markieren",
     "unsetSuggested": "Vorschlag entfernen",
-    "chooseCreateJoin": "Space erstellen oder beitreten",
+    "chooseCreateJoin": "Erstellen oder beitreten",
     "suggested": "Vorgeschlagen",
     "createSubspace": "Unterraum erstellen",
     "addExistingRooms": "Vorhandene Räume hinzufügen",
@@ -1028,7 +1032,7 @@
     "settingsTitle": "Space-Einstellungen",
     "addSpace": "Space hinzufügen",
     "addSpaceHint": "Fasse Räume für eine Community, ein Team oder ein Projekt zusammen.",
-    "joinHint": "Tritt mit einer Space-Adresse, ID oder einem matrix.to-Link bei."
+    "joinHint": "Füge einen Einladungslink oder die Adresse eines Spaces oder Raums ein."
   },
   "composer": {
     "typeMessage": "Schreibe eine Nachricht...",
@@ -1245,6 +1249,7 @@
     "threadListEmpty": "Noch keine Threads",
     "threadListEmptyMy": "Du hast noch in keinem Thread mitgeschrieben",
     "threadPanel": "Thread",
+    "threadStartedBy": "<name>{{name}}</name> hat diesen Thread gestartet",
     "threadEmpty": "Noch keine Antworten. Sei der Erste, der antwortet.",
     "replyInThread": "Im Thread antworten",
     "editPlaceholder": "Deine Nachricht bearbeiten...",
@@ -1702,6 +1707,9 @@
     "shrinkTo": "{{from}} → ~{{to}}"
   },
   "mediaLightbox": {
+    "zoomOut": "Verkleinern",
+    "zoomIn": "Vergrößern",
+    "fit": "Einpassen",
     "replace": "Ersetzen",
     "previous": "Vorheriges Bild",
     "next": "Nächstes Bild",
@@ -2528,7 +2536,7 @@
       "groupNavigation": "Navigation",
       "openInbox": "Posteingang öffnen",
       "openPinned": "Angeheftete Nachrichten öffnen",
-      "createJoinSpace": "Space erstellen oder beitreten",
+      "createJoinSpace": "Space oder Raum erstellen oder beitreten",
       "navigateRooms": "Zwischen Räumen navigieren",
       "navigateSpaces": "Zwischen Spaces navigieren",
       "editMessage": "Zwischen Nachrichten zum Bearbeiten navigieren",
@@ -3274,6 +3282,7 @@
     "startDmMessage": "Direktnachricht mit {{user}} starten?",
     "startDm": "Chat starten",
     "joinTitle": "Raum beitreten?",
+    "joinSpaceTitle": "Space beitreten?",
     "joinMessage": "{{room}} beitreten?",
     "failed": "Link konnte nicht geöffnet werden: {{error}}"
   },

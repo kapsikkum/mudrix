@@ -993,17 +993,21 @@
       "failed": "Failed to create Space: {{error}}",
       "aliasCreateFailed": "Space created but failed to set address: {{error}}",
       "titleInParent": "Creating sub-space in {{name}}",
+      "starterRooms": "Bir sohbet ve ses odasıyla başla",
+      "starterRoomsNote": "Alandaki herkesin katılabileceği bir Genel sohbet odası ve bir Ses odası ekler. Sıfırdan başlamak için kapat.",
+      "starterChat": "Genel",
+      "starterVoice": "Ses",
       "accessInvite": "Private Space (Invite Only)",
       "accessPublicNote": "Anyone can find and join this space",
       "access": "Who can join this space?"
     },
     "join": {
-      "title": "Join Space",
+      "title": "Bir alana veya odaya katıl",
       "titleShort": "Join",
-      "spaceId": "Space ID, Alias or Link",
-      "spaceIdPlaceholder": "#spacename:server.org, !abc123:server.org or matrix.to link",
-      "failed": "Failed to join space: {{error}}",
-      "discoverSpaces": "Don't have a link? Discover Spaces"
+      "spaceId": "Adres veya bağlantı",
+      "spaceIdPlaceholder": "#ad:server.org, !id:server.org veya matrix.to bağlantısı",
+      "discoverSpaces": "Bağlantı yok mu? Herkese açık alanlara ve odalara göz at",
+      "createRoomInstead": "Bunun yerine oda oluşturmak ister misin?"
     },
     "settings": {
       "general": {
@@ -1015,7 +1019,7 @@
     "overview": "Space Overview",
     "setSuggested": "Set Suggested",
     "unsetSuggested": "Unset Suggested",
-    "chooseCreateJoin": "Create or Join Space",
+    "chooseCreateJoin": "Oluştur veya katıl",
     "suggested": "Suggested",
     "createSubspace": "Create Sub-space",
     "addExistingRooms": "Add existing rooms",
@@ -1028,7 +1032,7 @@
     "settingsTitle": "Space Settings",
     "addSpace": "Add a Space",
     "addSpaceHint": "Group rooms together for a community, team or project.",
-    "joinHint": "Join with a space address, ID or matrix.to link."
+    "joinHint": "Bir davet bağlantısı ya da alan veya oda adresi yapıştır."
   },
   "composer": {
     "typeMessage": "Mesajını yaz...",
@@ -1245,6 +1249,7 @@
     "threadListEmpty": "Henüz konu zinciri yok",
     "threadListEmptyMy": "Henüz hiçbir konu zincirine katılmadınız",
     "threadPanel": "Konu zinciri",
+    "threadStartedBy": "<name>{{name}}</name> bu konu zincirini başlattı",
     "threadEmpty": "Henüz yanıt yok. İlk yanıtı siz verin.",
     "replyInThread": "Konu zincirinde yanıtla",
     "editPlaceholder": "Mesajınızı düzenleyin...",
@@ -1702,6 +1707,9 @@
     "shrinkTo": "{{from}} → ~{{to}}"
   },
   "mediaLightbox": {
+    "zoomOut": "Uzaklaştır",
+    "zoomIn": "Yakınlaştır",
+    "fit": "Sığdır",
     "replace": "Değiştir",
     "previous": "Önceki görsel",
     "next": "Sonraki görsel",
@@ -2528,7 +2536,7 @@
       "groupNavigation": "Gezinme",
       "openInbox": "Gelen kutusunu aç",
       "openPinned": "Sabitlenmiş mesajları aç",
-      "createJoinSpace": "Alan oluştur veya alana katıl",
+      "createJoinSpace": "Alan veya oda oluştur ya da katıl",
       "navigateRooms": "Odalar arasında gezin",
       "navigateSpaces": "Alanlar arasında gezin",
       "editMessage": "Düzenlemek için mesajlar arasında gezin",
@@ -3274,6 +3282,7 @@
     "startDmMessage": "{{user}} ile doğrudan mesaj başlatılsın mı?",
     "startDm": "Sohbet başlat",
     "joinTitle": "Odaya katılınsın mı?",
+    "joinSpaceTitle": "Alana katılınsın mı?",
     "joinMessage": "{{room}} odasına katılınsın mı?",
     "failed": "Bağlantı açılamadı: {{error}}"
   },

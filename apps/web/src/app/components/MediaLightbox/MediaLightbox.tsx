@@ -8,6 +8,8 @@ import {
   TrashIcon,
   CaretLeftIcon,
   CaretRightIcon,
+  MinusIcon,
+  PlusIcon,
 } from '@phosphor-icons/react';
 import { useTranslation } from 'react-i18next';
 import { Avatar } from '@/app/components/Avatar';
@@ -62,6 +64,7 @@ const DEFAULT_ZOOM = 2.5;
 const MAX_ZOOM = 10;
 const ZOOM_EPSILON = 1.05; // a zoom this close to fitting snaps back to it
 const WHEEL_ZOOM_STEP = 1.15;
+const BUTTON_ZOOM_STEP = 1.5; // the toolbar's plus and minus
 const ZOOM_SPEED = 0.01; // per pixel of a pinch's wheel delta
 const DRAG_THRESHOLD_PX = 4;
 
@@ -326,6 +329,22 @@ export function MediaLightbox({
     if (view.current.zoomed) resetZoom();
   }, [resetZoom]);
 
+  /** The toolbar zooms around the middle of the screen, where the eye already is. */
+  const zoomToCentre = useCallback(
+    (next: number) => {
+      zoomAround(next, window.innerWidth / 2, window.innerHeight / 2);
+    },
+    [zoomAround]
+  );
+
+  const handleZoomIn = useCallback(() => {
+    zoomToCentre(currentZoom() * BUTTON_ZOOM_STEP);
+  }, [currentZoom, zoomToCentre]);
+
+  const handleZoomOut = useCallback(() => {
+    zoomToCentre(currentZoom() / BUTTON_ZOOM_STEP);
+  }, [currentZoom, zoomToCentre]);
+
   // Wheel and gesture events need native listeners for `preventDefault` to work: a trackpad pinch
   // must not zoom the page instead, and two fingers gliding across the pad must pan.
   useEffect(() => {
@@ -426,6 +445,9 @@ export function MediaLightbox({
   }
 
   const { t } = useTranslation();
+  const zoomPercent = isZoomed ? `${Math.round(zoomFactor * 100)}%` : t('mediaLightbox.fit');
+  const canZoomIn = showsImage && fitW > 0 && (!zoomed || zoomFactor < MAX_ZOOM);
+  const canZoomOut = zoomed;
 
   const toolbarContent = (
     <div className={css.toolbar}>
@@ -465,6 +487,38 @@ export function MediaLightbox({
             aria-label={t('mediaLightbox.next')}
           >
             <CaretRightIcon size={18} weight="bold" />
+          </button>
+        </>
+      )}
+
+      {showsImage && (
+        <>
+          <button
+            type="button"
+            className={css.zoomBtn}
+            onClick={handleZoomOut}
+            disabled={!canZoomOut}
+            aria-label={t('mediaLightbox.zoomOut')}
+          >
+            <MinusIcon size={14} />
+          </button>
+          <button
+            type="button"
+            className={css.zoomLabel}
+            onClick={resetZoom}
+            disabled={!canZoomOut}
+            aria-label={t('mediaLightbox.fit')}
+          >
+            {zoomPercent}
+          </button>
+          <button
+            type="button"
+            className={css.zoomBtn}
+            onClick={handleZoomIn}
+            disabled={!canZoomIn}
+            aria-label={t('mediaLightbox.zoomIn')}
+          >
+            <PlusIcon size={14} />
           </button>
         </>
       )}

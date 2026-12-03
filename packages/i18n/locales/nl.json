@@ -993,17 +993,21 @@
       "failed": "Failed to create Space: {{error}}",
       "aliasCreateFailed": "Space created but failed to set address: {{error}}",
       "titleInParent": "Creating sub-space in {{name}}",
+      "starterRooms": "Begin met een chat- en een gesprekskamer",
+      "starterRoomsNote": "Voegt een algemene chatkamer en een gesprekskamer toe waar iedereen in de space aan kan deelnemen. Zet uit om vanaf nul te beginnen.",
+      "starterChat": "Algemeen",
+      "starterVoice": "Gesprek",
       "accessInvite": "Private Space (Invite Only)",
       "accessPublicNote": "Anyone can find and join this space",
       "access": "Who can join this space?"
     },
     "join": {
-      "title": "Join Space",
+      "title": "Deelnemen aan een space of kamer",
       "titleShort": "Join",
-      "spaceId": "Space ID, Alias or Link",
-      "spaceIdPlaceholder": "#spacename:server.org, !abc123:server.org or matrix.to link",
-      "failed": "Failed to join space: {{error}}",
-      "discoverSpaces": "Don't have a link? Discover Spaces"
+      "spaceId": "Adres of link",
+      "spaceIdPlaceholder": "#naam:server.org, !id:server.org of matrix.to-link",
+      "discoverSpaces": "Geen link? Blader door openbare spaces en kamers",
+      "createRoomInstead": "Wil je liever een kamer aanmaken?"
     },
     "settings": {
       "general": {
@@ -1015,7 +1019,7 @@
     "overview": "Space Overview",
     "setSuggested": "Set Suggested",
     "unsetSuggested": "Unset Suggested",
-    "chooseCreateJoin": "Create or Join Space",
+    "chooseCreateJoin": "Aanmaken of deelnemen",
     "suggested": "Suggested",
     "createSubspace": "Create Sub-space",
     "addExistingRooms": "Add existing rooms",
@@ -1028,7 +1032,7 @@
     "settingsTitle": "Space Settings",
     "addSpace": "Add a Space",
     "addSpaceHint": "Group rooms together for a community, team or project.",
-    "joinHint": "Join with a space address, ID or matrix.to link."
+    "joinHint": "Plak een uitnodigingslink of het adres van een space of kamer."
   },
   "composer": {
     "typeMessage": "Typ je bericht...",
@@ -1245,6 +1249,7 @@
     "threadListEmpty": "Nog geen threads",
     "threadListEmptyMy": "Je hebt nog niet aan threads deelgenomen",
     "threadPanel": "Thread",
+    "threadStartedBy": "<name>{{name}}</name> begon deze thread",
     "threadEmpty": "Nog geen antwoorden. Reageer als eerste.",
     "replyInThread": "Antwoorden in thread",
     "editPlaceholder": "Bewerk je bericht...",
@@ -1702,6 +1707,9 @@
     "shrinkTo": "{{from}} → ~{{to}}"
   },
   "mediaLightbox": {
+    "zoomOut": "Uitzoomen",
+    "zoomIn": "Inzoomen",
+    "fit": "Passend",
     "replace": "Vervangen",
     "previous": "Vorige afbeelding",
     "next": "Volgende afbeelding",
@@ -2528,7 +2536,7 @@
       "groupNavigation": "Navigatie",
       "openInbox": "Inbox openen",
       "openPinned": "Vastgezette berichten openen",
-      "createJoinSpace": "Een space aanmaken of lid worden",
+      "createJoinSpace": "Een space of kamer aanmaken of deelnemen",
       "navigateRooms": "Navigeren tussen kamers",
       "navigateSpaces": "Navigeren tussen spaces",
       "editMessage": "Navigeren tussen berichten om te bewerken",
@@ -3274,6 +3282,7 @@
     "startDmMessage": "Een direct bericht starten met {{user}}?",
     "startDm": "Chat starten",
     "joinTitle": "Kamer binnengaan?",
+    "joinSpaceTitle": "Deelnemen aan space?",
     "joinMessage": "{{room}} binnengaan?",
     "failed": "De link kon niet worden geopend: {{error}}"
   },
