@@ -10,9 +10,10 @@ name: Release
 # published as a pre-release and never as "latest", it leaves out the msi/deb/rpm and it ships no
 # latest.json, so the desktop updater never offers it. A stable tag must be reachable from `main`.
 #
-# Re-running a failed release: Actions -> Release -> Run workflow with the tag, and `replace` when
-# the release already exists. `main` is the source of truth for the version: the tag and
-# package.json must agree.
+# Re-running a failed release: `gh workflow run release.yml --ref v<version> -f tag=v<version>
+# -f replace=true`, or the same tag picked in the UI's "Use workflow from" (a dispatch from a
+# branch runs the called workflows on that branch, where they do not sign). `main` is the source of
+# truth for the version: the tag and package.json must agree.
 on:
   push:
     tags:

@@ -50,7 +50,8 @@ npm run dev            # web app on http://localhost:5180
 ```
 
 Rust (rustup), wasm-pack and Node 22+ are needed. More in [Development](docs/DEVELOPMENT.md),
-[Building](docs/BUILDING.md), [Releasing](RELEASING.md) and [Contributing](CONTRIBUTING.md).
+[Building](docs/BUILDING.md), [Self-hosting](docs/SELFHOSTING.md), [Releasing](RELEASING.md) and
+[Contributing](CONTRIBUTING.md).
 
 ## Based on WizardChat
 

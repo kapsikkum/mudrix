@@ -58,20 +58,20 @@ the tag with `package.json` (the old repos had one) is still to be written.
 
 ## What a release should contain
 
-| file                                 | what                                                                                |
-| ------------------------------------ | ----------------------------------------------------------------------------------- |
-| `Mudrix_<v>_x64-setup.exe`           | NSIS installer, per user; also the Windows updater bundle                           |
-| `Mudrix_<v>_x64_en-US.msi`           | MSI, stable releases only (WiX only takes numeric versions)                         |
-| `Mudrix_<v>_aarch64.dmg`             | macOS disk image                                                                    |
-| `Mudrix.app.tar.gz`                  | macOS updater bundle (its `.sig` goes into `latest.json`, the file is not an asset) |
-| `Mudrix_<v>_amd64.AppImage` / `.deb` | Linux; also the updater bundle. Pre-releases ship the AppImage only                 |
-| `mudrix-<v>-1.fc45.x86_64.rpm`       | Fedora package, stable releases only (rpm rejects a `-` in the version)             |
-| `mudrix-<v>-linux-x86_64.tar.gz`     | Linux tarball, with the PKGBUILD and RPM spec filled in                             |
-| `Mudrix-<v>-release.apk`             | Android, release-signed (the Android workflow's `mudrix-android-fdroid-release`)    |
-| `Mudrix-unsigned.ipa`                | iOS for SideStore; there is no device-signed IPA                                    |
-| `mudrix-<v>.flatpak`                 | Flatpak bundle from `flatpak.yml`, installed from a remote                          |
-| `latest.json`                        | update manifest read by the desktop updater; stable releases only                   |
-| `SHA256SUMS`                         | checksums of everything above                                                       |
+| file                                 | what                                                                             |
+| ------------------------------------ | -------------------------------------------------------------------------------- |
+| `Mudrix_<v>_x64-setup.exe`           | NSIS installer, per user; also the Windows updater bundle                        |
+| `Mudrix_<v>_x64_en-US.msi`           | MSI, stable releases only (WiX only takes numeric versions)                      |
+| `Mudrix_<v>_aarch64.dmg`             | macOS disk image                                                                 |
+| `Mudrix.app.tar.gz`                  | macOS updater bundle (its `.sig` goes into `latest.json`)                        |
+| `Mudrix_<v>_amd64.AppImage` / `.deb` | Linux; also the updater bundle. Pre-releases ship the AppImage only              |
+| `mudrix-<v>-1.fc<NN>.x86_64.rpm`     | Fedora package, stable releases only (rpm rejects a `-` in the version)          |
+| `mudrix-<v>-linux-x86_64.tar.gz`     | Linux tarball, with the PKGBUILD and RPM spec filled in                          |
+| `Mudrix-<v>-release.apk`             | Android, release-signed (the Android workflow's `mudrix-android-fdroid-release`) |
+| `Mudrix-unsigned.ipa`                | iOS for SideStore; there is no device-signed IPA                                 |
+| `mudrix-<v>.flatpak`                 | Flatpak bundle from `flatpak.yml`, installed from a remote                       |
+| `latest.json`                        | update manifest read by the desktop updater; stable releases only                |
+| `SHA256SUMS`                         | checksums of everything above                                                    |
 
 These names are the old Mudrix convention and are kept so that installs of the old apps can find their update.
 `tools/ci/assemble-release.mjs` writes exactly this list from a run's artifacts; it fails rather than leave a file
@@ -98,8 +98,10 @@ signatures are signed, the rest is not.
    `release.yml` checks that the tag matches `package.json` and is on the right branch, then builds everything on the
    tag, assembles the assets and publishes the release. A pre-release is published as a pre-release (never
    "latest"), without the msi/deb/rpm and without `latest.json`, so the updater does not offer it.
-5. If the run fails, fix the cause and re-run it: Actions -> Release -> Run workflow with the tag, and `replace` when
-   the release already exists. The assets are re-uploaded with `--clobber`; nothing is deleted.
+5. If the run fails, fix the cause and re-run it on the tag:
+   `gh workflow run release.yml --ref v26.12.0 -f tag=v26.12.0 -f replace=true` (`replace` when the release already
+   exists; from the UI, pick the tag in "Use workflow from"). The assets are re-uploaded with `--clobber`; nothing is
+   deleted.
 6. After a stable release, refresh the distribution repos: `gh workflow run update.yml -R kapsikkum/apps` (the
    workflow does it itself when the optional `APPS_REPO_TOKEN` secret exists). That rebuilds the F-Droid repository
    and the SideStore source (`https://kapsikkum.github.io/apps/sidestore.json`); creating a release does not notify
@@ -121,7 +123,7 @@ profile live outside the app, so a downgrade keeps the user's data.
 
 No secret values belong in this repository or in this file.
 
-- **Desktop installers are not code-signed** (no Windows certificate, no Apple notarization). The release notes say so.
+- **Desktop installers are not code-signed** (no Windows certificate, no Apple notarization).
 - **In-app update artifacts are signed with the old mudrix-desktop minisign key.** The public key is committed as
   `plugins.updater.pubkey` in `apps/desktop/src-tauri/tauri.conf.json`. The private key and its password live only in the
   CI secrets `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (and in a backup you keep). Installs
