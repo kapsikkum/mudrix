@@ -357,9 +357,9 @@ export function UserProfilePopup() {
     if (reason === null) return;
     try {
       await client.reportUser(userId, reason);
-      toast.success(t('profile.reportUserSuccess'));
+      toast.success(t('settings.account.reportUserSuccess'));
     } catch (err) {
-      toast.error(t('profile.reportUserFailed', { error: getErrorMessage(err) }));
+      toast.error(t('settings.account.reportUserFailed', { error: getErrorMessage(err) }));
     }
   }, [client, profile, setReport, toast, t]);
 
@@ -610,8 +610,13 @@ export function UserProfilePopup() {
         </Tooltip>
       )}
       {!isOwn && (
-        <Tooltip content={t('profile.reportUser')}>
-          <IconButton size="xs" danger onClick={handleReport} aria-label={t('profile.reportUser')}>
+        <Tooltip content={t('settings.account.reportUser')}>
+          <IconButton
+            size="xs"
+            danger
+            onClick={handleReport}
+            aria-label={t('settings.account.reportUser')}
+          >
             <FlagIcon size={14} />
           </IconButton>
         </Tooltip>
