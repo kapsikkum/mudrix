@@ -49,6 +49,8 @@ pub async fn read_file_paths(paths: Vec<String>) -> Result<Vec<ClipboardFile>, S
 
 #[cfg(target_os = "linux")]
 mod linux {
+    use std::io::Read;
+
     use base64::Engine;
     use gtk::gio::prelude::FileExt;
 
@@ -60,7 +62,7 @@ mod linux {
     const MAX_TOTAL_BYTES: u64 = 256 * 1024 * 1024;
 
     /// Only ordinary files: no symlinks, devices, or kernel pseudo-files
-    fn readable_file(path: &std::path::Path) -> Option<u64> {
+    fn readable_file(path: &std::path::Path) -> Option<()> {
         for prefix in ["/proc", "/sys", "/dev"] {
             if path.starts_with(prefix) {
                 return None;
@@ -70,7 +72,7 @@ mod linux {
         if !meta.file_type().is_file() || meta.file_type().is_symlink() {
             return None;
         }
-        (meta.len() <= MAX_BYTES).then_some(meta.len())
+        Some(())
     }
 
     pub enum Clip {
@@ -117,13 +119,25 @@ mod linux {
                 let mut total = 0u64;
                 paths
                     .into_iter()
-                    .filter_map(|path| readable_file(&path).map(|size| (path, size)))
-                    .filter_map(|(path, size)| {
-                        total = total.saturating_add(size);
-                        if total > MAX_TOTAL_BYTES {
+                    .filter_map(|path| {
+                        readable_file(&path)?;
+                        let file = std::fs::File::open(&path).ok()?;
+                        let meta = file.metadata().ok()?;
+                        if !meta.is_file() || meta.len() > MAX_BYTES {
                             return None;
                         }
-                        let data = std::fs::read(&path).ok()?;
+                        let remaining = MAX_TOTAL_BYTES.saturating_sub(total);
+                        if meta.len() > remaining {
+                            return None;
+                        }
+                        let mut data = Vec::new();
+                        file.take(meta.len().saturating_add(1))
+                            .read_to_end(&mut data)
+                            .ok()?;
+                        if data.len() as u64 > meta.len() {
+                            return None;
+                        }
+                        total = total.saturating_add(data.len() as u64);
                         let (content_type, _) = gtk::gio::content_type_guess(Some(&path), &data);
                         let mime = gtk::gio::content_type_get_mime_type(&content_type)
                             .map(|m| m.to_string())
