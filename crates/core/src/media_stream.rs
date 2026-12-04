@@ -78,7 +78,7 @@ impl MudrixClient {
             authenticated_media::get_content::v1::Request::PATH_BUILDER.is_supported(&versions);
         Ok(Arc::new(MediaStream {
             url: download_url(&self.sdk().homeserver(), &uri, authenticated)?,
-            token: authenticated.then(|| self.sdk().access_token()).flatten(),
+            token: self.sdk().access_token(),
             cipher,
             data: Mutex::default(),
             progress: watch::Sender::new(Progress::default()),

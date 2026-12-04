@@ -59,8 +59,8 @@ pub(crate) fn watch_send_errors(client: Client) {
             let pending = pending.clone();
             spawn(async move {
                 sleep(Duration::from_secs(delay)).await;
-                room.send_queue().set_enabled(true);
                 pending.lock().unwrap().remove(&key);
+                room.send_queue().set_enabled(true);
             });
         }
     });
