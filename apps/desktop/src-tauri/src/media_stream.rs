@@ -36,15 +36,21 @@ pub struct Streams(Mutex<VecDeque<Entry>>);
 
 impl Streams {
     pub fn get(&self, id: &str) -> Option<(Arc<MediaStream>, String)> {
-        let entries = self.0.lock().unwrap();
-        let entry = entries.iter().find(|e| e.id == id)?;
-        Some((entry.stream.clone(), entry.mime.clone()))
+        let mut entries = self.0.lock().unwrap();
+        let index = entries.iter().position(|e| e.id == id)?;
+        let entry = entries.remove(index)?;
+        let found = (entry.stream.clone(), entry.mime.clone());
+        entries.push_back(entry);
+        Some(found)
     }
 }
 
 fn playable_mime(mime: Option<String>) -> String {
-    mime.filter(|m| m.starts_with("video/") || m.starts_with("audio/"))
-        .unwrap_or_else(|| "application/octet-stream".into())
+    mime.filter(|m| {
+        (m.starts_with("video/") || m.starts_with("audio/"))
+            && m.bytes().all(|b| b.is_ascii_graphic() || b == b' ')
+    })
+    .unwrap_or_else(|| "application/octet-stream".into())
 }
 
 #[tauri::command]

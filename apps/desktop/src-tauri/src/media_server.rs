@@ -56,6 +56,9 @@ fn parse_range(value: &str) -> Option<(u64, Option<u64>)> {
         "" => None,
         end => Some(end.parse().ok()?),
     };
+    if end.is_some_and(|end| end < start) {
+        return None;
+    }
     Some((start, end))
 }
 
@@ -168,7 +171,12 @@ async fn serve(app: tauri::AppHandle, mut socket: TcpStream) -> std::io::Result<
         match stream.read(position, CHUNK).await {
             // A failed read must not look like the end of the file: close without the terminator
             Ok((bytes, _)) if !bytes.is_empty() => chunk = bytes,
-            Ok(_) => break,
+            Ok(_) => {
+                if total.is_some_and(|total| position < total) {
+                    return Ok(());
+                }
+                break;
+            }
             Err(_) => return Ok(()),
         }
         if let Some(end) = end {
@@ -199,4 +207,20 @@ async fn respond(
     socket.write_all(head.as_bytes()).await?;
     socket.write_all(body).await?;
     socket.shutdown().await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_range;
+
+    #[test]
+    fn a_range_ending_before_it_starts_is_ignored() {
+        assert_eq!(parse_range("bytes=100-50"), None);
+    }
+
+    #[test]
+    fn open_ended_and_bounded_ranges_still_parse() {
+        assert_eq!(parse_range("bytes=5-"), Some((5, None)));
+        assert_eq!(parse_range("bytes=5-9"), Some((5, Some(9))));
+    }
 }
