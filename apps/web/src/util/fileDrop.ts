@@ -1,11 +1,11 @@
 /**
  * Files dragged in from the desktop (Explorer, Finder, a file manager).
  *
- * The desktop shell has to leave drag and drop to the webview for these to arrive: Tauri replaces
- * WebView2's drop target with its own on Windows (and hooks the one of WKWebView and WebKitGTK),
- * which turns off `AllowExternalDrop` and with it the `dragenter`/`dragover`/`drop` events a drop
- * zone needs. The main window says `"dragDropEnabled": false` for that reason, the same thing the
- * call window and the share bar ask of their builders.
+ * Tauri replaces the webview's drop target with its own, which turns off `AllowExternalDrop` and
+ * with it the `dragenter`/`dragover`/`drop` events a drop zone needs, so windows call
+ * `disable_drag_drop_handler()` to give the page those events back. The one exception is the main
+ * window on Linux, where WebKitGTK hides dragged files from the page anyway: it keeps Tauri's
+ * handler and the shell reads the paths from `onDragDropEvent` instead.
  */
 
 const FILES = 'Files';
