@@ -111,9 +111,12 @@ const wanted = [
     required: !prerelease,
   },
   {
-    name: `mudrix-${version}-1.fc45.x86_64.rpm`,
-    sources: [`mudrix-${version}-1.fc45.x86_64.rpm`],
+    // `match` picks the file: the Fedora release in its name follows `fedora:latest` (fc45, fc46,
+    // ...), so the release ships it under the base name the packager gave it.
+    name: `mudrix-${version}-1.fcNN.x86_64.rpm`,
+    sources: [],
     match: (name) => /^mudrix-\d+\.\d+\.\d+-[0-9.]+\.fc\d+\.x86_64\.rpm$/.test(name),
+    nameFromPath: true,
     required: !prerelease,
   },
   {
@@ -145,7 +148,7 @@ for (const item of wanted) {
     if (item.required) missing.push(item.name);
     continue;
   }
-  plan.push({ ...item, path });
+  plan.push({ ...item, path, name: item.nameFromPath ? basename(path) : item.name });
 }
 if (missing.length > 0) {
   console.error(`missing release file(s): ${missing.join(', ')}`);

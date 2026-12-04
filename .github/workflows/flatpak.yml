@@ -1,10 +1,9 @@
 name: Flatpak
 
 # Builds a Flatpak (.flatpak bundle) of the desktop app from the prebuilt Linux Tauri binary, so the
-# user gets one from CI instead of a local Windows build. The bundle is a workflow artifact; nothing
-# is published. There is no release-publishing workflow in the repository yet, so a v* tag only names
-# the artifact after the version (mudrix-flatpak-<version>); attach it to the release by hand until a
-# release job exists, and never create a second release.
+# user gets one from CI instead of a local Windows build. On its own it only uploads the bundle as a
+# workflow artifact, named after the version (mudrix-flatpak-<version>); release.yml calls it on a
+# version tag and publishes the bundle as a release asset.
 #
 # Two jobs: the Tauri toolchain (Node, Rust, webkit2gtk) needs the normal Ubuntu runner, while the
 # flatpak-builder action expects to run inside the Flathub GNOME container, which has flatpak-builder,
@@ -100,8 +99,9 @@ jobs:
           install -m644 apps/desktop/src-tauri/icons/128x128@2x.png "$stage/icons/256x256.png"
           install -m644 apps/desktop/src-tauri/icons/icon.png "$stage/icons/512x512.png"
 
-          # The metainfo's <release> carries a version and the linter compares it with the build.
-          sed -i "s|<release version=\"[^\"]*\"|<release version=\"$VERSION\"|" \
+          # The metainfo's <release> carries the version and date of the build; the linter compares
+          # the version with the binary's.
+          sed -i "s|<release version=\"[^\"]*\" date=\"[^\"]*\"|<release version=\"$VERSION\" date=\"$(date -u +%F)\"|" \
             "$stage/chat.mudrix.desktop.metainfo.xml"
           grep -F "version=\"$VERSION\"" "$stage/chat.mudrix.desktop.metainfo.xml"
 
