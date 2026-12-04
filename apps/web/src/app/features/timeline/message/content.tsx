@@ -855,20 +855,8 @@ export function MessageContent({
           autoPlay={videoLoad?.autoPlay}
           className={css.mediaFill}
           onError={(e) => {
-            const v = e.currentTarget;
-            if (!v.getAttribute('src')) return;
-            console.error(
-              '[video] error',
-              JSON.stringify({
-                code: v.error?.code,
-                network: v.networkState,
-                message: v.error?.message,
-                currentSrc: v.currentSrc,
-                attr: v.getAttribute('src'),
-                duration: v.duration,
-              })
-            );
-            onMediaError?.();
+            // A poster-only video has no `src` to fail: the error is the poster's, not the player's
+            if (e.currentTarget.getAttribute('src')) onMediaError?.();
           }}
         />
         {src && (!isDesktop || !document.fullscreenEnabled) && (

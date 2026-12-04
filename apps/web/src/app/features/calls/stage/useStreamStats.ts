@@ -10,6 +10,8 @@ export interface StreamStats {
 interface VideoRtpStats {
   type: string;
   kind?: string;
+  /** WebKitGTK and older engines report this instead of `kind`. */
+  mediaType?: string;
   timestamp: number;
   frameWidth?: number;
   frameHeight?: number;
@@ -43,7 +45,8 @@ export function useStreamStats(
       let best: VideoRtpStats | null = null;
       report.forEach((entry: VideoRtpStats) => {
         if (entry.type !== 'inbound-rtp' && entry.type !== 'outbound-rtp') return;
-        if (entry.kind && entry.kind !== 'video') return;
+        const media = entry.kind ?? entry.mediaType;
+        if (media && media !== 'video') return;
         if (!best || (entry.frameHeight ?? 0) > (best.frameHeight ?? 0)) best = entry;
       });
       const rtp = best as VideoRtpStats | null;
