@@ -290,6 +290,7 @@ fn sanitize(html: &str) -> String {
 pub(crate) fn formatted_text(html: &str) -> Option<String> {
     crate::rich_text::rich_blocks(&sanitize(html))
         .map(|blocks| crate::rich_text::plain_text(&blocks))
+        .filter(|text| !text.trim().is_empty())
 }
 
 /// The HTML a message's Markdown turns into, as sending it without HTML would produce; `None`
@@ -698,6 +699,12 @@ mod tests {
         );
         assert_eq!(info.filename, "cat.png");
         assert_eq!(info.caption.as_deref(), Some("look at this"));
+    }
+
+    #[test]
+    fn an_empty_formatted_body_has_no_text() {
+        assert_eq!(formatted_text("<pre></pre>"), None);
+        assert_eq!(formatted_text("<p></p>"), None);
     }
 
     #[test]
