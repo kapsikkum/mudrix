@@ -20,8 +20,10 @@
   # of truth for the version (RELEASING.md); a pre-release is spelled out in full, as in the tarball
   # name (26.12.1-next.1).
   version ? (builtins.fromJSON (builtins.readFile ../package.json)).version,
-  # Fill this in once a release carries the tarball: `nix store prefetch-file <url>` prints it.
-  sha256 ? lib.fakeHash,
+  # From the release tarball: `nix store prefetch-file <url>` prints it. A version bump moves the
+  # tarball URL, so this is updated after a stable release (RELEASING.md) and is a placeholder again
+  # for the next version until then.
+  sha256 ? "sha256-eA0PTiKreuaIIEk5ZXWtfnM+5h4ATgPoBTVaUVkYuzA=",
   # Point this at a tarball you built yourself (CI does, from the Linux job):
   #   MUDRIX_TARBALL=$PWD/mudrix-26.12.2-linux-x86_64.tar.gz nix build --impure .#mudrix
   # Not named `src`: `callPackage` would then fill it from `pkgs.src`, a removed package alias that

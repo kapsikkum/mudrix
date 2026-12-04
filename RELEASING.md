@@ -108,6 +108,10 @@ signatures are signed, the rest is not.
    it, and its own schedule only runs every 6 hours.
 7. Smoke test on a clean profile: install, sign in, receive a notification with the window closed (tray), check the
    unread badge, open a `matrix:` link, quit from the tray, and update from an older build.
+8. Point `nix/package.nix` at the new Linux tarball. `nix store prefetch-file
+https://github.com/kapsikkum/mudrix/releases/download/v26.12.0/mudrix-26.12.0-linux-x86_64.tar.gz` prints the
+   `sha256` to put on the `sha256 ?` line; commit it to `main`. The file falls back to a placeholder for any version
+   it has no hash for, so `nix build .#mudrix` fails until this is done.
 
 The pieces can still be run by hand when `release.yml` cannot: dispatch the three workflows **on the tag**
 (`gh workflow run desktop.yml --ref v26.12.0 -f profile=release`, `android.yml`, `ios.yml -f device-ipa=true`) and
