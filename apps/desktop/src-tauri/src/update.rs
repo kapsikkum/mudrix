@@ -146,12 +146,27 @@ impl ProgressReporter<'_> {
     }
 }
 
+/// Whether the update already waiting stops this check. A downloaded installer stops every check,
+/// since there is nothing left to fetch. A Linux background poll only has a release link
+/// (`Pending::Download`): that must not stop the user's own check, which may download and install
+/// the very same release, but it must stop another background poll from fetching it again.
+fn blocks_check(pending_is_install: bool, install: bool) -> bool {
+    pending_is_install || !install
+}
+
 async fn check(
     app: &AppHandle,
     feed: &Url,
     install: bool,
 ) -> tauri_plugin_updater::Result<CheckOutcome> {
-    if app.state::<PendingUpdate>().0.lock().unwrap().is_some() {
+    let blocked = {
+        let state = app.state::<PendingUpdate>();
+        let pending = state.0.lock().unwrap();
+        pending
+            .as_ref()
+            .is_some_and(|pending| blocks_check(matches!(pending, Pending::Install(..)), install))
+    };
+    if blocked {
         return Ok(CheckOutcome::Ready);
     }
     // The builder starts from the `plugins.updater` config (pubkey, `requireSignedVersion`,
@@ -283,6 +298,19 @@ mod tests {
     fn stable_and_next_feeds_differ() {
         assert_eq!(feed_url(false).unwrap().as_str(), FEED);
         assert_eq!(feed_url(true).unwrap().as_str(), NEXT_FEED);
+    }
+
+    #[test]
+    fn a_downloaded_installer_stops_every_check() {
+        assert!(blocks_check(true, true));
+        assert!(blocks_check(true, false));
+    }
+
+    #[test]
+    fn a_release_link_only_stops_another_background_check() {
+        // The startup poll on Linux leaves a link; About's check still has to download it
+        assert!(!blocks_check(false, true));
+        assert!(blocks_check(false, false));
     }
 
     #[test]
