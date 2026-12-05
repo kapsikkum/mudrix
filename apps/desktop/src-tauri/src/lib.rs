@@ -348,6 +348,10 @@ pub fn run() {
             // The window starts hidden (no flash): place it, then show it unless this is a start
             // at login that should stay in the tray
             if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
+                // WebView2 may run its browser process outside this app's process tree; the
+                // screen share's loopback capture has to exclude it by its own ID
+                #[cfg(windows)]
+                screen_share::track_webview(&window);
                 #[cfg(target_os = "linux")]
                 disable_broken_fullscreen(&window)?;
                 if let Some(icon) = dev::window_icon() {
