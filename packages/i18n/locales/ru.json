@@ -1687,7 +1687,8 @@
     "talking": "Talking…",
     "frontCamera": "Front camera",
     "backCamera": "Back camera",
-    "systemDefault": "System default"
+    "systemDefault": "System default",
+    "noWebrtc": "Для звонков нужен WebRTC, которого нет в этой настольной сборке. Откройте Mudrix в браузере, чтобы звонить."
   },
   "attachment": {
     "uploading": "Загрузка",

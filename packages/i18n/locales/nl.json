@@ -1687,7 +1687,8 @@
     "talking": "Talking…",
     "frontCamera": "Front camera",
     "backCamera": "Back camera",
-    "systemDefault": "System default"
+    "systemDefault": "System default",
+    "noWebrtc": "Bellen vereist WebRTC, dat deze desktopversie niet heeft. Open Mudrix in je browser om te bellen."
   },
   "attachment": {
     "uploading": "Uploaden",

@@ -1687,7 +1687,8 @@
     "talking": "Talking…",
     "frontCamera": "Front camera",
     "backCamera": "Back camera",
-    "systemDefault": "System default"
+    "systemDefault": "System default",
+    "noWebrtc": "Calls need WebRTC, which this desktop build does not have. Open Mudrix in your browser to make calls."
   },
   "attachment": {
     "uploading": "Uploading",

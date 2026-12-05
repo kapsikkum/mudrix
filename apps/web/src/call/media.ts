@@ -35,7 +35,8 @@ import { mudrixKey, upstreamKey } from '@/util/namespace';
 
 export type CallPhase = 'joining' | 'joined' | 'left' | 'error';
 export type RingState = 'ringing' | 'declined' | 'unanswered';
-export type CallErrorKind = 'noSfu' | 'auth' | 'connection' | 'membership' | 'unknown';
+export type CallErrorKind =
+  'noSfu' | 'unsupported' | 'auth' | 'connection' | 'membership' | 'unknown';
 export type DeviceKind = 'audioinput' | 'videoinput' | 'audiooutput';
 export type PreferredDevices = Partial<Record<DeviceKind, string>>;
 
@@ -379,6 +380,11 @@ export class CallMedia {
     this.inputVolume = options.inputVolume;
     this.outputVolume = options.outputVolume;
     try {
+      // A webview without WebRTC (the Linux desktop shell) cannot join at all; say so instead of
+      // failing deep inside the call client with a connection error.
+      if (typeof RTCPeerConnection === 'undefined') {
+        throw new CallError('unsupported', 'This build has no WebRTC');
+      }
       const serviceUrl =
         options.serviceUrl ?? (await this.client.rtcServiceUrl().catch(() => null));
       if (!serviceUrl) throw new CallError('noSfu', 'This homeserver has no call server (LiveKit)');

@@ -1687,7 +1687,8 @@
     "talking": "Talking…",
     "frontCamera": "Front camera",
     "backCamera": "Back camera",
-    "systemDefault": "System default"
+    "systemDefault": "System default",
+    "noWebrtc": "通話には WebRTC が必要ですが、このデスクトップ版にはありません。ブラウザで Mudrix を開いて通話してください。"
   },
   "attachment": {
     "uploading": "アップロード中",

@@ -264,13 +264,15 @@ export function CallController() {
               ? t('call.noSfu')
               : t('call.startFailed', {
                   error:
-                    snap.errorKind === 'auth'
-                      ? t('call.errorAuth')
-                      : snap.errorKind === 'membership'
-                        ? t('call.errorMembership')
-                        : snap.errorKind === 'connection'
-                          ? t('call.errorConnection')
-                          : snap.error,
+                    snap.errorKind === 'unsupported'
+                      ? t('call.noWebrtc')
+                      : snap.errorKind === 'auth'
+                        ? t('call.errorAuth')
+                        : snap.errorKind === 'membership'
+                          ? t('call.errorMembership')
+                          : snap.errorKind === 'connection'
+                            ? t('call.errorConnection')
+                            : snap.error,
                 })
           );
         }

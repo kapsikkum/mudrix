@@ -1687,7 +1687,8 @@
     "talking": "Du sprichst…",
     "frontCamera": "Frontkamera",
     "backCamera": "Rückkamera",
-    "systemDefault": "Systemstandard"
+    "systemDefault": "Systemstandard",
+    "noWebrtc": "Anrufe brauchen WebRTC, das dieser Desktop-Build nicht hat. Öffne Mudrix im Browser, um Anrufe zu führen."
   },
   "attachment": {
     "uploading": "Wird hochgeladen",
