@@ -2956,7 +2956,8 @@
     "androidNote": "Download the APK from the latest release",
     "sideload": "Sideload",
     "iosNote": "Sideload the IPA with AltStore, SideStore or Sideloadly, or build it yourself.",
-    "allReleases": "All releases"
+    "allReleases": "All releases",
+    "flatpak": "Flatpak"
   },
   "banner": {
     "incomingVerification": "Входящий запрос на подтверждение",

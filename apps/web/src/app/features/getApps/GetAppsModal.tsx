@@ -30,6 +30,8 @@ interface Variant {
   labelKey: string;
 }
 
+const FLATPAK_URL = 'https://kapsikkum.github.io/apps/flatpak/chat.mudrix.desktop.flatpakref';
+
 const DESKTOP: {
   platform: DesktopPlatform;
   name: string;
@@ -180,7 +182,15 @@ function DesktopSection() {
                     })}
                   </span>
                 ) : (
-                  <DownloadButton variants={variants} link={link} primary={mine} />
+                  <>
+                    <DownloadButton variants={variants} link={link} primary={mine} />
+                    {platform === 'linux' && (
+                      <ExternalButton href={FLATPAK_URL}>
+                        <DownloadSimpleIcon size={16} />
+                        {t('getApps.flatpak')}
+                      </ExternalButton>
+                    )}
+                  </>
                 )}
               </div>
             </div>

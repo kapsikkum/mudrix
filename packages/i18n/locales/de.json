@@ -2956,7 +2956,8 @@
     "androidNote": "Lade die APK aus dem neuesten Release herunter",
     "sideload": "Sideload",
     "iosNote": "Installiere die IPA per Sideloading (AltStore, SideStore, Sideloadly) oder baue sie selbst.",
-    "allReleases": "Alle Versionen"
+    "allReleases": "Alle Versionen",
+    "flatpak": "Flatpak"
   },
   "banner": {
     "incomingVerification": "Eingehende Verifizierungsanfrage",
