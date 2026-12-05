@@ -1,6 +1,6 @@
 {
   "name": "mudrix",
-  "version": "26.12.9",
+  "version": "26.12.10",
   "description": "Mudrix: a Matrix client",
   "type": "module",
   "license": "AGPL-3.0",
