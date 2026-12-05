@@ -381,8 +381,9 @@ export function UserProfilePopup() {
 
   const handleAvatarClick = useCallback(async () => {
     if (!client) return;
-    if (isOwn && !ownAvatarMxc) {
-      avatarFileRef.current?.click();
+    // The gear over your own avatar says "edit": it opens the account settings, not the viewer.
+    if (isOwn) {
+      openAccountSettings();
       return;
     }
     if (!ownAvatarMxc) return;
@@ -390,7 +391,7 @@ export function UserProfilePopup() {
     setAvatarLightboxOpen(true);
     const full = await fetchMediaBlobUrl(ownAvatarMxc, client);
     if (full) setAvatarSrc(full);
-  }, [client, isOwn, ownAvatarMxc, avatarBlob]);
+  }, [client, isOwn, ownAvatarMxc, avatarBlob, openAccountSettings]);
 
   const handleAvatarFileChange = useCallback(
     async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -940,7 +941,6 @@ export function UserProfilePopup() {
                     />
                   )}
                 </div>
-                {!isPhone && cosmetics}
               </div>
 
               <div className={css.fullModalRight}>
@@ -1085,7 +1085,7 @@ export function UserProfilePopup() {
                 </div>
               </div>
             </div>
-            {isPhone && cosmetics}
+            {cosmetics}
           </div>
         </div>
       </FocusTrap>
