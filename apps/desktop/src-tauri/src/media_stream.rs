@@ -59,7 +59,7 @@ impl Streams {
                 .key
                 .split_once(':')
                 .and_then(|(client, _)| client.parse::<u64>().ok())
-                .is_some_and(|client| live(client))
+                .is_some_and(&mut live)
         });
     }
 }
