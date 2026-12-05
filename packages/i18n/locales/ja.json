@@ -543,7 +543,9 @@
         "addressPlaceholder": "#myroom:server.org",
         "noAddresses": "このルームにはアドレスが設定されていません",
         "invalidFormat": "アドレスは # で始まり、ドメインを含む必要があります。例: #myroom:server.org",
-        "aliasInUse": "このアドレスはすでに使用されています"
+        "aliasInUse": "このアドレスはすでに使用されています",
+        "removeTitle": "アドレスを削除",
+        "removeConfirm": "このルームから {{alias}} を削除しますか？"
       },
       "widgets": {
         "title": "ウィジェット",

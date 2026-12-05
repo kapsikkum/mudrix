@@ -543,7 +543,9 @@
         "addressPlaceholder": "#odam:sunucu.org",
         "noAddresses": "Bu oda için adres ayarlanmamış",
         "invalidFormat": "Adres # ile başlamalı ve bir alan adı içermelidir, ör. #odam:sunucu.org",
-        "aliasInUse": "Bu adres zaten kullanımda"
+        "aliasInUse": "Bu adres zaten kullanımda",
+        "removeTitle": "Adresi kaldır",
+        "removeConfirm": "{{alias}} bu odadan kaldırılsın mı?"
       },
       "widgets": {
         "title": "Widget'lar",

@@ -543,7 +543,9 @@
         "addressPlaceholder": "#myroom:server.org",
         "noAddresses": "No addresses set for this room",
         "invalidFormat": "Address must start with # and include a domain, e.g. #myroom:server.org",
-        "aliasInUse": "This address is already in use"
+        "aliasInUse": "This address is already in use",
+        "removeTitle": "Remove address",
+        "removeConfirm": "Remove {{alias}} from this room?"
       },
       "widgets": {
         "title": "Widgets",

@@ -543,7 +543,9 @@
         "addressPlaceholder": "#monsalon:serveur.org",
         "noAddresses": "Aucune adresse définie pour ce salon",
         "invalidFormat": "L'adresse doit commencer par # et comporter un domaine, par ex. #monsalon:serveur.org",
-        "aliasInUse": "Cette adresse est déjà utilisée"
+        "aliasInUse": "Cette adresse est déjà utilisée",
+        "removeTitle": "Supprimer l'adresse",
+        "removeConfirm": "Supprimer {{alias}} de ce salon ?"
       },
       "widgets": {
         "title": "Widgets",

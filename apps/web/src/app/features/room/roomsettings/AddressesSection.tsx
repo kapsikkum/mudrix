@@ -5,6 +5,7 @@ import { Button, IconButton } from '@/app/components/Button';
 import { Input } from '@/app/components/Input';
 import { Toggle } from '@/app/components/Toggle';
 import { useToast } from '@/app/hooks/useToast';
+import { useConfirm } from '@/app/hooks/useConfirm';
 import { getErrorMessage } from '@/util/error';
 import * as css from '@/app/components/Settings/Settings.css';
 import { vars } from '@/theme/vars.css';
@@ -40,6 +41,7 @@ const ALIAS_STYLE: CSSProperties = {
 export function AddressesSection({ aliases }: { aliases: RoomAliases }) {
   const { t } = useTranslation();
   const toast = useToast();
+  const confirmDialog = useConfirm();
   const {
     canonicalAlias,
     canEdit,
@@ -96,7 +98,16 @@ export function AddressesSection({ aliases }: { aliases: RoomAliases }) {
       toast.error(getErrorMessage(err));
     }
   };
-  const remove = guarded(onRemove);
+  const remove = async (alias: string) => {
+    const confirmed = await confirmDialog({
+      title: t('room.settings.addresses.removeTitle'),
+      message: t('room.settings.addresses.removeConfirm', { alias }),
+      danger: true,
+      confirmLabel: t('common.remove'),
+    });
+    if (!confirmed) return;
+    await guarded(onRemove)(alias);
+  };
   const setMain = guarded(onSetCanonical);
 
   return (

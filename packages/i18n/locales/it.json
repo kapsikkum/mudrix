@@ -543,7 +543,9 @@
         "addressPlaceholder": "#miastanza:server.org",
         "noAddresses": "Nessun indirizzo impostato per questa stanza",
         "invalidFormat": "L'indirizzo deve iniziare con # e includere un dominio, ad es. #miastanza:server.org",
-        "aliasInUse": "Questo indirizzo è già in uso"
+        "aliasInUse": "Questo indirizzo è già in uso",
+        "removeTitle": "Rimuovi indirizzo",
+        "removeConfirm": "Rimuovere {{alias}} da questa stanza?"
       },
       "widgets": {
         "title": "Widget",

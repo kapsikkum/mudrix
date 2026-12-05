@@ -543,7 +543,9 @@
         "addressPlaceholder": "#mojpokoj:serwer.org",
         "noAddresses": "Ten pokój nie ma ustawionych adresów",
         "invalidFormat": "Adres musi zaczynać się od # i zawierać domenę, np. #mojpokoj:serwer.org",
-        "aliasInUse": "Ten adres jest już używany"
+        "aliasInUse": "Ten adres jest już używany",
+        "removeTitle": "Usuń adres",
+        "removeConfirm": "Usunąć {{alias}} z tego pokoju?"
       },
       "widgets": {
         "title": "Widżety",

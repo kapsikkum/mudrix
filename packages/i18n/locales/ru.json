@@ -543,7 +543,9 @@
         "addressPlaceholder": "#myroom:server.org",
         "noAddresses": "Для этой комнаты адреса не заданы",
         "invalidFormat": "Адрес должен начинаться с # и содержать домен, например #myroom:server.org",
-        "aliasInUse": "Этот адрес уже используется"
+        "aliasInUse": "Этот адрес уже используется",
+        "removeTitle": "Удалить адрес",
+        "removeConfirm": "Удалить {{alias}} из этой комнаты?"
       },
       "widgets": {
         "title": "Виджеты",

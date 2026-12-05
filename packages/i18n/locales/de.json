@@ -543,7 +543,9 @@
         "addressPlaceholder": "#meinraum:server.org",
         "noAddresses": "Für diesen Raum wurden keine Adressen festgelegt",
         "invalidFormat": "Die Adresse muss mit # beginnen und eine Domain enthalten, z.B. #meinraum:server.org",
-        "aliasInUse": "Diese Adresse wird bereits verwendet"
+        "aliasInUse": "Diese Adresse wird bereits verwendet",
+        "removeTitle": "Adresse entfernen",
+        "removeConfirm": "{{alias}} aus diesem Raum entfernen?"
       },
       "widgets": {
         "title": "Widgets",

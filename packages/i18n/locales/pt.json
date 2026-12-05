@@ -543,7 +543,9 @@
         "addressPlaceholder": "#minhasala:servidor.org",
         "noAddresses": "Nenhum endereço definido para esta sala",
         "invalidFormat": "O endereço deve começar com # e incluir um domínio, ex.: #minhasala:servidor.org",
-        "aliasInUse": "Este endereço já está em uso"
+        "aliasInUse": "Este endereço já está em uso",
+        "removeTitle": "Remover endereço",
+        "removeConfirm": "Remover {{alias}} desta sala?"
       },
       "widgets": {
         "title": "Widgets",

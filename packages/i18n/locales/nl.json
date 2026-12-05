@@ -543,7 +543,9 @@
         "addressPlaceholder": "#mijnkamer:server.org",
         "noAddresses": "Er zijn geen adressen ingesteld voor deze kamer",
         "invalidFormat": "Het adres moet beginnen met # en een domein bevatten, bijv. #mijnkamer:server.org",
-        "aliasInUse": "Dit adres is al in gebruik"
+        "aliasInUse": "Dit adres is al in gebruik",
+        "removeTitle": "Adres verwijderen",
+        "removeConfirm": "{{alias}} uit deze kamer verwijderen?"
       },
       "widgets": {
         "title": "Widgets",
