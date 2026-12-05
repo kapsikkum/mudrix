@@ -1,6 +1,8 @@
 #![recursion_limit = "256"]
 
 mod activity;
+#[cfg(windows)]
+mod audio_session;
 mod badge;
 mod clipboard;
 mod dev;
@@ -365,6 +367,10 @@ pub fn run() {
                     focus_main(app.handle());
                 }
             }
+            // Name the webview's audio in the volume mixer after the app, not after
+            // msedgewebview2.exe; starts after `track_webview` so it knows the browser process
+            #[cfg(windows)]
+            audio_session::start(app.package_info().name.clone());
             links::setup(app.handle());
             update::start(app.handle().clone());
             Ok(())
