@@ -103,9 +103,9 @@ signatures are signed, the rest is not.
    exists; from the UI, pick the tag in "Use workflow from"). The assets are re-uploaded with `--clobber`; nothing is
    deleted.
 6. After a stable release, refresh the distribution repos: `gh workflow run update.yml -R kapsikkum/apps` (the
-   workflow does it itself when the optional `APPS_REPO_TOKEN` secret exists). That rebuilds the F-Droid repository
-   and the SideStore source (`https://kapsikkum.github.io/apps/sidestore.json`); creating a release does not notify
-   it, and its own schedule only runs every 6 hours.
+   workflow does it itself when the optional `APPS_REPO_TOKEN` secret exists). That rebuilds the F-Droid repository,
+   the SideStore source (`https://kapsikkum.github.io/apps/sidestore.json`) and the Flatpak repository from the
+   release's `.flatpak` bundle; creating a release does not notify it, and its own schedule only runs every 6 hours.
 7. Smoke test on a clean profile: install, sign in, receive a notification with the window closed (tray), check the
    unread badge, open a `matrix:` link, quit from the tray, and update from an older build.
 8. Point `nix/package.nix` at the new Linux tarball. `nix store prefetch-file
