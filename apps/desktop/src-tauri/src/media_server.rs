@@ -140,12 +140,18 @@ async fn serve(app: tauri::AppHandle, mut socket: TcpStream) -> std::io::Result<
     let head_only = request_head.method.eq_ignore_ascii_case("HEAD");
 
     if id.len() != 32 || !id.bytes().all(|byte| byte.is_ascii_hexdigit()) {
-        return respond(&mut socket, head_only, 404, "Not Found", &[], b"").await;
+        return respond(&mut socket, 404, "Not Found", &[], b"").await;
     }
     let Some((stream, mime)) = app.state::<Streams>().get(id) else {
-        return respond(&mut socket, head_only, 404, "Not Found", &[], b"").await;
+        return respond(&mut socket, 404, "Not Found", &[], b"").await;
     };
     let (start, end) = range.unwrap_or((0, None));
+    // A HEAD asks only for the headers of the GET it names, so answer it before reading any media:
+    // reading first (and, with an unknown total, to the end of the file) would pull the whole
+    // download just to throw the body away.
+    if head_only {
+        return send_head_only(&mut socket, &mime).await;
+    }
 
     // One response carries the rest of the file, streamed: ending the body after a small chunk
     // makes WebKit treat it as the end of the video, which shows as a paused or "finished" player.
@@ -154,18 +160,10 @@ async fn serve(app: tauri::AppHandle, mut socket: TcpStream) -> std::io::Result<
         Ok((_, total)) => {
             let total = total.map_or_else(|| "*".to_string(), |total| total.to_string());
             let headers = [("Content-Range".to_string(), format!("bytes */{total}"))];
-            return respond(
-                &mut socket,
-                head_only,
-                416,
-                "Range Not Satisfiable",
-                &headers,
-                b"",
-            )
-            .await;
+            return respond(&mut socket, 416, "Range Not Satisfiable", &headers, b"").await;
         }
         Err(_) => {
-            return respond(&mut socket, head_only, 502, "Bad Gateway", &[], b"").await;
+            return respond(&mut socket, 502, "Bad Gateway", &[], b"").await;
         }
     };
     // Without a Content-Length from the homeserver, wait for the download to finish: an unknown
@@ -198,10 +196,6 @@ async fn serve(app: tauri::AppHandle, mut socket: TcpStream) -> std::io::Result<
     }
     head.push_str("\r\n");
     send(&mut socket, head.as_bytes()).await?;
-    if head_only {
-        let _ = socket.shutdown().await;
-        return Ok(());
-    }
 
     let mut position = start;
     let mut chunk = first;
@@ -246,7 +240,6 @@ async fn serve(app: tauri::AppHandle, mut socket: TcpStream) -> std::io::Result<
 
 async fn respond(
     socket: &mut TcpStream,
-    head_only: bool,
     status: u16,
     reason: &str,
     headers: &[(String, String)],
@@ -261,15 +254,26 @@ async fn respond(
         body.len()
     ));
     send(socket, head.as_bytes()).await?;
-    if !head_only {
-        send(socket, body).await?;
-    }
+    send(socket, body).await?;
+    socket.shutdown().await
+}
+
+/// The reply to a HEAD: the headers a GET would start with, and no body. There is no
+/// `Content-Length`, since the length isn't known before the media is read.
+fn head_reply(mime: &str) -> String {
+    format!(
+        "HTTP/1.1 200 OK\r\nContent-Type: {mime}\r\nAccept-Ranges: bytes\r\nConnection: close\r\n\r\n"
+    )
+}
+
+async fn send_head_only(socket: &mut TcpStream, mime: &str) -> std::io::Result<()> {
+    send(socket, head_reply(mime).as_bytes()).await?;
     socket.shutdown().await
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{parse_head, parse_range};
+    use super::{head_reply, parse_head, parse_range};
 
     #[test]
     fn a_range_ending_before_it_starts_is_ignored() {
@@ -303,5 +307,17 @@ mod tests {
         assert_eq!(head.method, "");
         assert_eq!(head.path, "/");
         assert_eq!(head.range, None);
+    }
+
+    #[test]
+    fn a_head_reply_carries_type_and_ranges_but_no_length_or_body() {
+        let reply = head_reply("video/mp4");
+        assert!(reply.starts_with("HTTP/1.1 200 OK\r\n"));
+        assert!(reply.contains("Content-Type: video/mp4\r\n"));
+        assert!(reply.contains("Accept-Ranges: bytes\r\n"));
+        assert!(reply.contains("Connection: close\r\n"));
+        // No length: HEAD answers without reading the media, and no body follows the blank line
+        assert!(!reply.to_ascii_lowercase().contains("content-length"));
+        assert!(reply.ends_with("\r\n\r\n"));
     }
 }
