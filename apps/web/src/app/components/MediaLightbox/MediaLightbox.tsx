@@ -115,6 +115,8 @@ export function MediaLightbox({
   const overlayRef = useRef<HTMLDivElement>(null);
   /** Every pointer that is down on the picture: two of them pinch and pan together. */
   const pointers = useRef(new Map<number, { x: number; y: number }>());
+  /** The two pointers that started the pinch; a later finger must not take over. */
+  const pinchPair = useRef<[number, number] | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const hasStartedPlayback = useRef(false);
 
@@ -132,6 +134,7 @@ export function MediaLightbox({
 
   useEffect(() => {
     pointers.current.clear();
+    pinchPair.current = null;
     setZoomed(false);
     setZoomFactor(DEFAULT_ZOOM);
     setFitW(0);
@@ -255,6 +258,9 @@ export function MediaLightbox({
     if (pointers.current.size === 1) {
       suppressClick.current = false;
       pressAt.current = { x: e.clientX, y: e.clientY };
+    } else if (pointers.current.size === 2) {
+      const [first, second] = [...pointers.current.keys()];
+      pinchPair.current = [first, second];
     }
   };
 
@@ -262,7 +268,8 @@ export function MediaLightbox({
     const down = pointers.current;
     const prev = down.get(e.pointerId);
     if (!prev) return;
-    if (down.size === 1) {
+    const pair = pinchPair.current;
+    if (down.size === 1 || !pair) {
       down.set(e.pointerId, { x: e.clientX, y: e.clientY });
       const moved = Math.hypot(e.clientX - pressAt.current.x, e.clientY - pressAt.current.y);
       if (moved > DRAG_THRESHOLD_PX) {
@@ -272,13 +279,22 @@ export function MediaLightbox({
       panBy(e.clientX - prev.x, e.clientY - prev.y);
       return;
     }
+    // A third finger does not join or replace the pinch; it is carried along untouched.
+    if (e.pointerId !== pair[0] && e.pointerId !== pair[1]) {
+      down.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      return;
+    }
     // Two pointers or more: pinch around their midpoint and carry the picture along with it.
-    const [a, b] = [...down.values()];
+    const a = down.get(pair[0]);
+    const b = down.get(pair[1]);
+    if (!a || !b) return;
     const beforeDist = Math.hypot(a.x - b.x, a.y - b.y);
     const beforeX = (a.x + b.x) / 2;
     const beforeY = (a.y + b.y) / 2;
     down.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    const [c, d] = [...down.values()];
+    const c = down.get(pair[0]);
+    const d = down.get(pair[1]);
+    if (!c || !d) return;
     const afterX = (c.x + d.x) / 2;
     const afterY = (c.y + d.y) / 2;
     suppressClick.current = true;
@@ -298,12 +314,15 @@ export function MediaLightbox({
 
   const handleImagePointerUp = (e: React.PointerEvent<HTMLImageElement>) => {
     pointers.current.delete(e.pointerId);
+    if (pinchPair.current?.includes(e.pointerId)) pinchPair.current = null;
     if (pointers.current.size === 0) setDragging(false);
   };
 
   const handleImageClick = (e: React.MouseEvent<HTMLImageElement>) => {
     e.stopPropagation();
-    // The second click of a double click is a reset, not another zoom step.
+    // The first click does the work; a second click would only undo it. A double click on an
+    // unzoomed picture therefore zooms once, and a double click while zoomed is back to fit after
+    // its first click already.
     if (e.detail > 1) return;
     if (zoomed) {
       // A drag ends in a click too; only a plain click zooms back out.
@@ -324,10 +343,6 @@ export function MediaLightbox({
     setOffset(clampToViewport(e.clientX - fx * w, e.clientY - fy * h, w, h));
     setZoomed(true);
   };
-
-  const handleImageDoubleClick = useCallback(() => {
-    if (view.current.zoomed) resetZoom();
-  }, [resetZoom]);
 
   /** The toolbar zooms around the middle of the screen, where the eye already is. */
   const zoomToCentre = useCallback(
@@ -608,7 +623,6 @@ export function MediaLightbox({
               style={imgStyle}
               onLoad={handleImgLoad}
               onClick={handleImageClick}
-              onDoubleClick={handleImageDoubleClick}
               onPointerDown={handleImagePointerDown}
               onPointerMove={handleImagePointerMove}
               onPointerUp={handleImagePointerUp}
