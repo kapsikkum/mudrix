@@ -10,18 +10,20 @@ Linux, and on Android and iOS.
 
 ## Try it
 
-| Where                     | How                                                                                                                                                                |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Web**                   | Open <https://kapsikkum.github.io/mudrix/>. Nothing to install.                                                                                                    |
-| **Windows, macOS, Linux** | Download the installer from the [latest release](https://github.com/kapsikkum/mudrix/releases/latest). The app updates itself.                                     |
-| **Android**               | Download the APK from the [latest release](https://github.com/kapsikkum/mudrix/releases/latest), or add `https://kapsikkum.github.io/apps/fdroid/repo` to F-Droid. |
-| **iOS**                   | Add `https://kapsikkum.github.io/apps/sidestore.json` to [SideStore](https://sidestore.io) (iOS 18), or sideload `Mudrix-unsigned.ipa` from the release.           |
+| Where                     | How                                                                                                                                                                                                                                                 |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Web**                   | Open <https://kapsikkum.github.io/mudrix/>. Nothing to install.                                                                                                                                                                                     |
+| **Windows, macOS, Linux** | Download the installer from the [latest release](https://github.com/kapsikkum/mudrix/releases/latest). The app updates itself.                                                                                                                      |
+| **Android**               | Download the APK from the [latest release](https://github.com/kapsikkum/mudrix/releases/latest), or add `https://kapsikkum.github.io/apps/fdroid/repo` to F-Droid.                                                                                  |
+| **Linux (Flatpak)**       | Add the [kapsikkum apps Flatpak repository](https://kapsikkum.github.io/apps/flatpak/kapsikkum-apps.flatpakrepo), then install `chat.mudrix.desktop` from your software center or with `flatpak install --user kapsikkum-apps chat.mudrix.desktop`. |
+| **iOS**                   | Add `https://kapsikkum.github.io/apps/sidestore.json` to [SideStore](https://sidestore.io) (iOS 18), or sideload `Mudrix-unsigned.ipa` from the release.                                                                                            |
 
 The installers are not code-signed, so your system warns the first time:
 
 - **Windows:** click "More info", then "Run anyway".
 - **macOS (Apple silicon):** open **System Settings -> Privacy & Security** and click **Open Anyway**.
-- **Linux:** make the AppImage executable (`chmod +x`) and run it, or install the `.deb` or `.rpm`.
+- **Linux:** make the AppImage executable (`chmod +x`) and run it, install the `.deb` or `.rpm`, or use the Flatpak above.
+  Flatpak installs update from that repository, in the software center or with `flatpak update`.
 
 ## Features
 
