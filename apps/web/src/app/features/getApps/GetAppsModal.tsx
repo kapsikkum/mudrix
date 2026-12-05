@@ -15,6 +15,7 @@ import { Dialog } from '@/app/components/Dialog/Dialog';
 import { Popover } from '@/app/components/Popover';
 import { getAppsOpenAtom } from '@/app/store/atoms';
 import { isDesktop } from '@/bridge/desktop';
+import { displayVersion } from '@/util/versionDisplay';
 import {
   RELEASES_URL,
   detectDesktopPlatform,
@@ -174,7 +175,9 @@ function DesktopSection() {
                 {installed ? (
                   <span className={css.installed}>
                     <CheckCircleIcon size={16} weight="fill" />
-                    {t('getApps.installed', { version: import.meta.env.APP_VERSION })}
+                    {t('getApps.installed', {
+                      version: displayVersion(import.meta.env.APP_VERSION),
+                    })}
                   </span>
                 ) : (
                   <DownloadButton variants={variants} link={link} primary={mine} />

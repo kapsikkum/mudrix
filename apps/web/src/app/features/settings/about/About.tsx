@@ -12,6 +12,7 @@ import { useSetAtom } from 'jotai';
 import { getAppsOpenAtom, updateAvailableAtom, whatsNewOpenAtom } from '@/app/store/atoms';
 import { isTauriDesktop } from '@/util/desktop';
 import { checkForUpdate, type UpdateCheck } from '@/util/versionCheck';
+import { displayVersion } from '@/util/versionDisplay';
 import { latestWhatsNew } from '@/app/features/whatsNew';
 import { useUpdateProgress } from '@/app/hooks/useUpdateProgress';
 import { aboutUpdateLabel } from '@/app/components/UpdateButton/updateProgress';
@@ -84,7 +85,7 @@ export function About() {
         <div className={heroCss.heroInfo}>
           <div className={heroCss.nameRow}>
             <span className={heroCss.appName}>Mudrix</span>
-            <span className={heroCss.versionTag}>v{version}</span>
+            <span className={heroCss.versionTag}>v{displayVersion(version)}</span>
           </div>
           <div className={heroCss.heroActions}>
             {!import.meta.env.DEV && (!isTauriDesktop() || !!window.desktopAPI?.checkForUpdate) && (

@@ -15,6 +15,7 @@ import { isDesktop } from '@/bridge/desktop';
 import { loadCredentials, loadCore } from '@/client/initMatrix';
 import { languageAtom } from '@/app/store/atoms';
 import { SUPPORTED_LANGUAGES } from '@/i18n/languages';
+import { displayVersion } from '@/util/versionDisplay';
 import * as css from './WelcomePage.css';
 
 type View = 'login' | 'register' | 'reset';
@@ -154,7 +155,7 @@ function WelcomeContent({ canGoBack }: { canGoBack: boolean }) {
             }))}
             onChange={handleLanguageChange}
           />
-          <span>v{version}</span>
+          <span>v{displayVersion(version)}</span>
         </footer>
       </div>
     </div>
