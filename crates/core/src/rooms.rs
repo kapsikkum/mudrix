@@ -13,7 +13,8 @@ use matrix_sdk::{
         },
         events::{
             room::{
-                create::RoomCreateEventContent, encryption::RoomEncryptionEventContent,
+                create::RoomCreateEventContent,
+                encryption::RoomEncryptionEventContent,
                 message::{OriginalSyncRoomMessageEvent, Relation},
             },
             space::{child::SpaceChildEventContent, parent::SpaceParentEventContent},
@@ -488,22 +489,23 @@ impl MudrixClient {
         // An edit (`m.replace`) can leave the room's latest event untouched, so the watcher above
         // may never see it: wake the row here when an edit lands on the message it previews.
         let (edit_sender, edit_receiver) = futures_channel::mpsc::unbounded::<OwnedRoomId>();
-        let edit_handle = self.sdk().add_event_handler(
-            move |event: OriginalSyncRoomMessageEvent, room: Room| {
-                let sender = edit_sender.clone();
-                async move {
-                    let Some(Relation::Replacement(replacement)) = event.content.relates_to else {
-                        return;
-                    };
-                    // Only an edit of the previewed message changes a preview. When the SDK has
-                    // already made the edit itself the latest event, it forwards the change on
-                    // its own and this would be a second, identical row update.
-                    if room.latest_event().event_id().as_ref() == Some(&replacement.event_id) {
-                        let _ = sender.unbounded_send(room.room_id().to_owned());
+        let edit_handle =
+            self.sdk()
+                .add_event_handler(move |event: OriginalSyncRoomMessageEvent, room: Room| {
+                    let sender = edit_sender.clone();
+                    async move {
+                        let Some(Relation::Replacement(replacement)) = event.content.relates_to
+                        else {
+                            return;
+                        };
+                        // Only an edit of the previewed message changes a preview. When the SDK has
+                        // already made the edit itself the latest event, it forwards the change on
+                        // its own and this would be a second, identical row update.
+                        if room.latest_event().event_id().as_ref() == Some(&replacement.event_id) {
+                            let _ = sender.unbounded_send(room.room_id().to_owned());
+                        }
                     }
-                }
-            },
-        );
+                });
         let _edit_guard = self.sdk().event_handler_drop_guard(edit_handle);
         // Archiving is local state in account data; wake the row so it moves without waiting for
         // the next sync event.
@@ -1892,9 +1894,8 @@ mod tests {
     use serde_json::json;
 
     use super::{
-        is_thread_reply, preview_of_content, preview_of_event, preview_text,
-        replacement_content, strip_reply_fallback, unread_counts_from, LastMessageKind,
-        UnreadCounts,
+        is_thread_reply, preview_of_content, preview_of_event, preview_text, replacement_content,
+        strip_reply_fallback, unread_counts_from, LastMessageKind, UnreadCounts,
     };
 
     #[test]
