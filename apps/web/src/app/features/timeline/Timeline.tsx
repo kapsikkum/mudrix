@@ -782,6 +782,11 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
       .then((unlisten) => {
         if (cancelled) unlisten();
         else stop = unlisten;
+      })
+      .catch(() => {
+        // The optional native drag bridge failing to load must not reject the session; browser file
+        // drops keep working through `handleDrop`.
+        if (import.meta.env.DEV) console.warn('Native drag and drop is unavailable');
       });
     return () => {
       cancelled = true;
