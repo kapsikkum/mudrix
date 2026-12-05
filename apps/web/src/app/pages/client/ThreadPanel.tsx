@@ -321,6 +321,7 @@ export function ThreadPanel({
   return (
     <aside
       ref={sheetRef}
+      data-chat-pane="thread"
       data-swipe-back="panel"
       data-swipe-drawer={overlay ? undefined : 'right'}
       data-no-swipe={overlay ? true : undefined}

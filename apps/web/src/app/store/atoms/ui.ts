@@ -28,6 +28,7 @@ import {
   MEMBERS_PANEL_WIDTH_DEFAULT,
 } from '@/const/panelWidths';
 import { atomWithAccountStorage } from './accountStorage';
+import type { CustomEditor } from '@/app/features/timeline/composer/editor/types';
 
 export {
   THREAD_PANEL_WIDTH_MIN,
@@ -332,6 +333,18 @@ export const editComposerEmojiInserterAtom = atom<{
   (emoji: string, mxcUrl?: string): void;
 } | null>(null);
 
+export const editComposerEditorAtom = atom<CustomEditor | null>(null);
+
+export type ChatPane = 'main' | 'thread';
+const activeChatPanesAtom = atom<Record<string, ChatPane>>({});
+export const activeChatPaneAtom = atom(
+  (get) => get(activeChatPanesAtom),
+  (get, set, { roomId, pane }: { roomId: string; pane: ChatPane }) => {
+    if (get(activeChatPanesAtom)[roomId] === pane) return;
+    set(activeChatPanesAtom, { ...get(activeChatPanesAtom), [roomId]: pane });
+  }
+);
+
 export interface EmojiPickerState {
   anchor: HTMLElement | null;
   anchorRect?: { x: number; y: number; width: number; height: number } | null;
@@ -425,6 +438,8 @@ export const threadsPanelViewAtom = atom<ThreadsPanelView | null, [ThreadsUpdate
     const panel = get(sidePanelAtom);
     const view = resolveThreads(updater, panel.kind === 'threads' ? panel.view : null);
     if (view) setRoomChat(get, set, null);
+    const roomId = get(panelRoomIdAtom);
+    if (view?.type === 'thread' && roomId) set(activeChatPaneAtom, { roomId, pane: 'thread' });
     setRoomThreads(get, set, view);
   }
 );
@@ -443,6 +458,7 @@ export const openRoomThreadAtom = atom(
   null,
   (get, set, { roomId, rootEventId }: { roomId: string; rootEventId: string }) => {
     set(roomThreadsAtom, { ...get(roomThreadsAtom), [roomId]: { type: 'thread', rootEventId } });
+    set(activeChatPaneAtom, { roomId, pane: 'thread' });
     if (get(panelRoomIdAtom) === roomId) setRoomChat(get, set, null);
   }
 );
