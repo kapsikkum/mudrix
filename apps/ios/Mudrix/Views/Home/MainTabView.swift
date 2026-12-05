@@ -64,7 +64,9 @@ struct MainTabView: View {
             CopyToastView().padding(.top, WZ.Space.space2)
         }
         .overlay(alignment: .top) {
-            ConnectionBanner().padding(.top, WZ.Space.space1)
+            if showsConnectionBanner {
+                ConnectionBanner()
+            }
         }
         .animation(.spring(duration: WZ.MotionDuration.slow), value: session.connectionLost)
         .overlay(alignment: .top) {
@@ -280,6 +282,16 @@ struct MainTabView: View {
         guard calls.isInCall, calls.room?.id != nil else { return false }
         switch paths[item]?.last {
         case .room?, .chat?: return false
+        default: return true
+        }
+    }
+
+    /// Inside chats the offline status sits above the composer instead (RoomScreen)
+    private var showsConnectionBanner: Bool {
+        let route: Route? = prefs.navigationStyle == .rail ? railPath.last : paths[tab]?.last
+        switch route {
+        case .chat?: return false
+        case .room(let id)?: return roomList.room(id: id)?.isVoice ?? true
         default: return true
         }
     }

@@ -61,7 +61,6 @@
     "leave": "退出",
     "accept": "承諾",
     "decline": "拒否",
-    "offlineReconnecting": "オフライン — 再接続中…",
     "useAnotherDeviceOr": "暗号化されたメッセージを読むには、別のデバイスまたはリカバリーキーを使用してください。",
     "copyImage": "画像をコピー",
     "copyImageFailed": "画像をコピーできませんでした",

@@ -210,6 +210,13 @@ fun MainScreen(roomList: RoomListModel) {
         return calls.isInCall && !keyboardVisible && paths[item]?.lastOrNull() != Route.Room(callRoom.id)
     }
 
+    // Inside chats the offline status sits above the composer instead (RoomScreen)
+    fun showsConnectionBanner(item: Tab) = when (val route = paths[item]?.lastOrNull()) {
+        is Route.Chat, is Route.Thread -> false
+        is Route.Room -> roomList.room(route.id)?.isVoice ?: true
+        else -> true
+    }
+
     val navigator = remember(tab) {
         Navigator(
             openRoom = ::show,
@@ -438,7 +445,7 @@ fun MainScreen(roomList: RoomListModel) {
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(WZ.Space.space2),
             ) {
-                ConnectionBanner(Modifier.padding(top = WZ.Space.space1))
+                ConnectionBanner(visible = showsConnectionBanner(tab))
                 CopyToastView(Modifier.padding(top = WZ.Space.space2))
                 IncomingCallBanner(Modifier.padding(top = WZ.Space.space2))
                 CallErrorBanner(Modifier.padding(top = WZ.Space.space2))

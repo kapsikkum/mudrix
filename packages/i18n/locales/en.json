@@ -61,7 +61,6 @@
     "leave": "Leave",
     "accept": "Accept",
     "decline": "Decline",
-    "offlineReconnecting": "Offline - reconnecting...",
     "useAnotherDeviceOr": "Use another device or your recovery key to read encrypted messages.",
     "copyImage": "Copy image",
     "copyImageFailed": "Could not copy the image",
