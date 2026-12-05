@@ -141,6 +141,7 @@ export function ContextMenu() {
     document.addEventListener('contextmenu', handleContextmenu);
     document.addEventListener('keydown', handleKeyDown);
     window.addEventListener('blur', handleBlur);
+    window.addEventListener('scroll', handleUserScroll, { capture: true, passive: true });
     window.addEventListener('wheel', handleUserScroll, { capture: true, passive: true });
     window.addEventListener('touchmove', handleUserScroll, { capture: true, passive: true });
 
@@ -149,6 +150,7 @@ export function ContextMenu() {
       document.removeEventListener('contextmenu', handleContextmenu);
       document.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('blur', handleBlur);
+      window.removeEventListener('scroll', handleUserScroll, true);
       window.removeEventListener('wheel', handleUserScroll, true);
       window.removeEventListener('touchmove', handleUserScroll, true);
     };
