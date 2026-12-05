@@ -35,9 +35,12 @@ impl Core {
 #[tauri::command]
 pub async fn rpc_connect(
     core: tauri::State<'_, Core>,
+    streams: tauri::State<'_, crate::media_stream::Streams>,
     events: Channel<String>,
 ) -> Result<(), String> {
     core.rpc.reset();
+    // A new page holds new handles: the old page's streams would download forever otherwise
+    streams.retain_clients(|handle| core.client(handle).is_some());
     *core.events.lock().unwrap() = Some(events);
     Ok(())
 }

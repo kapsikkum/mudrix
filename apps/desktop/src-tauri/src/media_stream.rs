@@ -43,6 +43,25 @@ impl Streams {
         entries.push_back(entry);
         Some(found)
     }
+
+    /// Releases the stream `media_stream_open` started for this client and source
+    fn close(&self, client: u64, source: &serde_json::Value) {
+        let key = format!("{client}:{source}");
+        self.0.lock().unwrap().retain(|entry| entry.key != key);
+    }
+
+    /// Drops the streams of clients the core has released (a reload or account switch), keeping
+    /// the ones a client that still exists is playing.
+    pub fn retain_clients(&self, mut live: impl FnMut(u64) -> bool) {
+        let mut entries = self.0.lock().unwrap();
+        entries.retain(|entry| {
+            entry
+                .key
+                .split_once(':')
+                .and_then(|(client, _)| client.parse::<u64>().ok())
+                .is_some_and(|client| live(client))
+        });
+    }
 }
 
 fn playable_mime(mime: Option<String>) -> String {
@@ -90,4 +109,14 @@ pub async fn media_stream_open(
         entries.pop_front();
     }
     Ok(format!("http://127.0.0.1:{}/{id}", server.port))
+}
+
+/// Releases the stream a `<video>` no longer plays, so its download and buffer can go
+#[tauri::command]
+pub fn media_stream_close(
+    streams: tauri::State<'_, Streams>,
+    client: u64,
+    source: serde_json::Value,
+) {
+    streams.close(client, &source);
 }

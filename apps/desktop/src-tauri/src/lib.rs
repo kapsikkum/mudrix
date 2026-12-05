@@ -365,6 +365,7 @@ pub fn run() {
             rpc::rpc_cancel,
             core_delete_store,
             media_stream::media_stream_open,
+            media_stream::media_stream_close,
             clipboard::clipboard_files,
             clipboard::read_file_paths,
             set_background_color,

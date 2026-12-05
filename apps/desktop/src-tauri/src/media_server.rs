@@ -6,7 +6,7 @@ use tauri::Manager;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::Semaphore;
-use tokio::time::{timeout, Duration};
+use tokio::time::{sleep, timeout, Duration};
 
 use crate::media_stream::Streams;
 
@@ -16,6 +16,10 @@ const CHUNK: u64 = 2 * 1024 * 1024;
 const MAX_CONNECTIONS: usize = 48;
 /// How long a client may take to send its request head
 const HEAD_TIMEOUT: Duration = Duration::from_secs(5);
+/// How long one write may take before the client is considered gone and the connection closed
+const WRITE_TIMEOUT: Duration = Duration::from_secs(10);
+/// Pause after a failed accept (out of descriptors, ...), so the loop does not spin hot
+const ACCEPT_BACKOFF: Duration = Duration::from_millis(50);
 
 pub struct Server {
     pub port: u16,
@@ -32,16 +36,22 @@ pub fn start(app: tauri::AppHandle) -> std::io::Result<Server> {
             return;
         };
         loop {
-            let Ok((socket, _)) = listener.accept().await else {
-                continue;
+            let (socket, _) = match listener.accept().await {
+                Ok(accepted) => accepted,
+                Err(_) => {
+                    sleep(ACCEPT_BACKOFF).await;
+                    continue;
+                }
             };
-            let Ok(permit) = permits.clone().acquire_owned().await else {
+            // Take the slot without waiting: a head that never arrives must not stall the
+            // accept loop and keep every other connection out.
+            let Ok(permit) = permits.clone().try_acquire_owned() else {
                 continue;
             };
             let app = app.clone();
             tauri::async_runtime::spawn(async move {
+                let _permit = permit;
                 let _ = serve(app, socket).await;
-                drop(permit);
             });
         }
     });
@@ -60,6 +70,40 @@ fn parse_range(value: &str) -> Option<(u64, Option<u64>)> {
         return None;
     }
     Some((start, end))
+}
+
+/// The parts of a request head that decide the reply
+struct Head<'a> {
+    method: &'a str,
+    path: &'a str,
+    range: Option<(u64, Option<u64>)>,
+}
+
+fn parse_head(request: &str) -> Head<'_> {
+    let mut lines = request.lines();
+    let mut request_line = lines.next().unwrap_or_default().split_whitespace();
+    let method = request_line.next().unwrap_or_default();
+    let path = request_line.next().unwrap_or("/");
+    let range = lines.find_map(|line| {
+        let (name, value) = line.split_once(':')?;
+        name.trim()
+            .eq_ignore_ascii_case("range")
+            .then(|| parse_range(value.trim()))
+            .flatten()
+    });
+    Head {
+        method,
+        path,
+        range,
+    }
+}
+
+/// A write that gives up on a client that stopped reading, so it cannot hold a task forever
+async fn send(socket: &mut TcpStream, bytes: &[u8]) -> std::io::Result<()> {
+    match timeout(WRITE_TIMEOUT, socket.write_all(bytes)).await {
+        Ok(result) => result,
+        Err(_) => Err(std::io::Error::from(std::io::ErrorKind::TimedOut)),
+    }
 }
 
 async fn serve(app: tauri::AppHandle, mut socket: TcpStream) -> std::io::Result<()> {
@@ -84,25 +128,22 @@ async fn serve(app: tauri::AppHandle, mut socket: TcpStream) -> std::io::Result<
     }
 
     let request = String::from_utf8_lossy(&buf[..read]).to_string();
-    let mut lines = request.lines();
-    let path = lines
+    let request_head = parse_head(&request);
+    let id = request_head
+        .path
+        .trim_start_matches('/')
+        .split('?')
         .next()
-        .and_then(|line| line.split_whitespace().nth(1))
-        .unwrap_or("/");
-    let id = path.trim_start_matches('/').split('?').next().unwrap_or("");
-    let range = lines.find_map(|line| {
-        let (name, value) = line.split_once(':')?;
-        name.trim()
-            .eq_ignore_ascii_case("range")
-            .then(|| parse_range(value.trim()))
-            .flatten()
-    });
+        .unwrap_or("");
+    let range = request_head.range;
+    // A HEAD reply carries the headers of the GET it asks about, but no body
+    let head_only = request_head.method.eq_ignore_ascii_case("HEAD");
 
     if id.len() != 32 || !id.bytes().all(|byte| byte.is_ascii_hexdigit()) {
-        return respond(&mut socket, 404, "Not Found", &[], b"").await;
+        return respond(&mut socket, head_only, 404, "Not Found", &[], b"").await;
     }
     let Some((stream, mime)) = app.state::<Streams>().get(id) else {
-        return respond(&mut socket, 404, "Not Found", &[], b"").await;
+        return respond(&mut socket, head_only, 404, "Not Found", &[], b"").await;
     };
     let (start, end) = range.unwrap_or((0, None));
 
@@ -113,9 +154,19 @@ async fn serve(app: tauri::AppHandle, mut socket: TcpStream) -> std::io::Result<
         Ok((_, total)) => {
             let total = total.map_or_else(|| "*".to_string(), |total| total.to_string());
             let headers = [("Content-Range".to_string(), format!("bytes */{total}"))];
-            return respond(&mut socket, 416, "Range Not Satisfiable", &headers, b"").await;
+            return respond(
+                &mut socket,
+                head_only,
+                416,
+                "Range Not Satisfiable",
+                &headers,
+                b"",
+            )
+            .await;
         }
-        Err(_) => return respond(&mut socket, 502, "Bad Gateway", &[], b"").await,
+        Err(_) => {
+            return respond(&mut socket, head_only, 502, "Bad Gateway", &[], b"").await;
+        }
     };
     // Without a Content-Length from the homeserver, wait for the download to finish: an unknown
     // or declared size makes the player call the video a live stream with no seek bar
@@ -146,7 +197,11 @@ async fn serve(app: tauri::AppHandle, mut socket: TcpStream) -> std::io::Result<
         ));
     }
     head.push_str("\r\n");
-    socket.write_all(head.as_bytes()).await?;
+    send(&mut socket, head.as_bytes()).await?;
+    if head_only {
+        let _ = socket.shutdown().await;
+        return Ok(());
+    }
 
     let mut position = start;
     let mut chunk = first;
@@ -156,9 +211,9 @@ async fn serve(app: tauri::AppHandle, mut socket: TcpStream) -> std::io::Result<
     }
     loop {
         let chunk_head = format!("{:x}\r\n", chunk.len());
-        if socket.write_all(chunk_head.as_bytes()).await.is_err()
-            || socket.write_all(&chunk).await.is_err()
-            || socket.write_all(b"\r\n").await.is_err()
+        if send(&mut socket, chunk_head.as_bytes()).await.is_err()
+            || send(&mut socket, &chunk).await.is_err()
+            || send(&mut socket, b"\r\n").await.is_err()
         {
             return Ok(());
         }
@@ -184,13 +239,14 @@ async fn serve(app: tauri::AppHandle, mut socket: TcpStream) -> std::io::Result<
             chunk.truncate(room.max(1));
         }
     }
-    let _ = socket.write_all(b"0\r\n\r\n").await;
+    let _ = send(&mut socket, b"0\r\n\r\n").await;
     let _ = socket.shutdown().await;
     Ok(())
 }
 
 async fn respond(
     socket: &mut TcpStream,
+    head_only: bool,
     status: u16,
     reason: &str,
     headers: &[(String, String)],
@@ -204,14 +260,16 @@ async fn respond(
         "Content-Length: {}\r\nConnection: close\r\n\r\n",
         body.len()
     ));
-    socket.write_all(head.as_bytes()).await?;
-    socket.write_all(body).await?;
+    send(socket, head.as_bytes()).await?;
+    if !head_only {
+        send(socket, body).await?;
+    }
     socket.shutdown().await
 }
 
 #[cfg(test)]
 mod tests {
-    use super::parse_range;
+    use super::{parse_head, parse_range};
 
     #[test]
     fn a_range_ending_before_it_starts_is_ignored() {
@@ -222,5 +280,28 @@ mod tests {
     fn open_ended_and_bounded_ranges_still_parse() {
         assert_eq!(parse_range("bytes=5-"), Some((5, None)));
         assert_eq!(parse_range("bytes=5-9"), Some((5, Some(9))));
+    }
+
+    #[test]
+    fn a_get_carries_its_path_and_range() {
+        let head = parse_head("GET /abc?x=1 HTTP/1.1\r\nRange: bytes=5-9\r\n\r\n");
+        assert_eq!(head.method, "GET");
+        assert_eq!(head.path, "/abc?x=1");
+        assert_eq!(head.range, Some((5, Some(9))));
+    }
+
+    #[test]
+    fn a_head_is_recognised_and_has_no_body_use() {
+        let head = parse_head("HEAD /abc HTTP/1.1\r\nRange: bytes=0-\r\n\r\n");
+        assert_eq!(head.method, "HEAD");
+        assert_eq!(head.range, Some((0, None)));
+    }
+
+    #[test]
+    fn a_malformed_request_line_still_has_a_path() {
+        let head = parse_head("");
+        assert_eq!(head.method, "");
+        assert_eq!(head.path, "/");
+        assert_eq!(head.range, None);
     }
 }
