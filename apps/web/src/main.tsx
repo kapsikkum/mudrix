@@ -32,10 +32,8 @@ window.addEventListener('vite:preloadError', () => {
 });
 window.addEventListener('load', () => sessionStorage.removeItem('chunk_reload_attempted'));
 
-// config.json only feeds startup defaults (the homeserver list and featured communities), but a
-// hanging fetch must not leave the static logo up: the app starts after this short wait, and a
-// fetch that finishes later still fills in the config for the screens that read it.
-const CONFIG_WAIT_MS = 1500;
+// config.json only feeds startup defaults (the homeserver list and featured communities); the
+// fetch gives up after 1.5 s, so a missing or slow file costs at most that before the app starts.
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -57,10 +55,7 @@ if (!handleAuthCallbackPopup()) {
 
   const root = document.getElementById('root');
   if (!root) throw new Error('Root element not found');
-  void Promise.race([
-    loadClientConfig(),
-    new Promise<void>((resolve) => window.setTimeout(resolve, CONFIG_WAIT_MS)),
-  ]).then(() =>
+  void loadClientConfig().then(() =>
     createRoot(root).render(
       <StrictMode>
         <QueryClientProvider client={queryClient}>

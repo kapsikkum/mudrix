@@ -66,7 +66,7 @@ export async function loadClientConfig(): Promise<void> {
     // A missing, broken or slow config.json must not hold the app up
     const res = await fetch(publicUrl('config.json'), {
       cache: 'no-store',
-      signal: AbortSignal.timeout(5000),
+      signal: AbortSignal.timeout(1500),
     });
     if (!res.ok) return;
     const raw: unknown = await res.json();
