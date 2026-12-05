@@ -941,6 +941,7 @@ export function UserProfilePopup() {
                     />
                   )}
                 </div>
+                {!isPhone && cosmetics}
               </div>
 
               <div className={css.fullModalRight}>
@@ -1085,7 +1086,7 @@ export function UserProfilePopup() {
                 </div>
               </div>
             </div>
-            {cosmetics}
+            {isPhone && cosmetics}
           </div>
         </div>
       </FocusTrap>
