@@ -60,6 +60,11 @@ fn has_pubkey(app: &AppHandle) -> bool {
         .is_some_and(|key| !key.trim().is_empty())
 }
 
+/// A Flatpak build updates through the Flatpak remote; it must never download a release itself.
+fn is_flatpak() -> bool {
+    std::path::Path::new("/.flatpak-info").exists()
+}
+
 /// CI marks the AppImage, deb and rpm binaries; the tarball and Arch package are left unmarked
 fn can_install() -> bool {
     if !cfg!(target_os = "linux") || std::env::var_os("APPIMAGE").is_some() {
@@ -69,6 +74,39 @@ fn can_install() -> bool {
         tauri::utils::platform::bundle_type(),
         Some(BundleType::AppImage | BundleType::Deb | BundleType::Rpm)
     )
+}
+
+/// How this build gets its updates, so the About page asks the right thing of the user
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum UpdateMode {
+    /// The Flatpak repository: the software center or `flatpak update` installs new versions
+    Flatpak,
+    /// The app downloads its own bundle and installs it (Windows, macOS, AppImage, deb, rpm)
+    SelfManaged,
+    /// A package manager or a manual download; the app only points at the release
+    Manual,
+}
+
+fn mode_for(flatpak: bool, installable: bool) -> UpdateMode {
+    if flatpak {
+        UpdateMode::Flatpak
+    } else if installable {
+        UpdateMode::SelfManaged
+    } else {
+        UpdateMode::Manual
+    }
+}
+
+fn mode() -> UpdateMode {
+    mode_for(is_flatpak(), can_install())
+}
+
+/// About asks once: a Flatpak build explains that its software center updates it instead of
+/// offering a button that downloads an installer.
+#[tauri::command]
+pub fn update_mode() -> UpdateMode {
+    mode()
 }
 
 /// What a check found
@@ -168,6 +206,9 @@ pub async fn check_for_update(
     if !has_pubkey(&app) {
         return Err("updates are not available in this build".into());
     }
+    if is_flatpak() {
+        return Err("updates come from the Flatpak repository".into());
+    }
     let feed = feed_url(include_prereleases).ok_or("bad feed")?;
     check(&app, &feed, can_install())
         .await
@@ -175,13 +216,15 @@ pub async fn check_for_update(
 }
 
 pub fn start(app: AppHandle) {
-    if !has_pubkey(&app) {
+    if !has_pubkey(&app) || is_flatpak() {
         return;
     }
     let Ok(feed) = Url::parse(FEED) else {
         return;
     };
-    let install = can_install();
+    // Linux keeps its downloads explicit: a background check reports a new version, and only the
+    // user asking for it downloads the bundle. Windows and macOS still fetch ahead of time.
+    let install = can_install() && !cfg!(target_os = "linux");
     tauri::async_runtime::spawn(async move {
         loop {
             if let Err(error) = check(&app, &feed, install).await {
@@ -219,6 +262,22 @@ pub fn install_update(app: AppHandle, pending: State<'_, PendingUpdate>) -> Resu
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_flatpak_build_is_managed_by_its_remote() {
+        assert_eq!(mode_for(true, true), UpdateMode::Flatpak);
+        assert_eq!(mode_for(true, false), UpdateMode::Flatpak);
+        assert_eq!(mode_for(false, true), UpdateMode::SelfManaged);
+        assert_eq!(mode_for(false, false), UpdateMode::Manual);
+    }
+
+    #[test]
+    fn update_modes_serialise_for_the_webview() {
+        let json = |mode| serde_json::to_string(&mode).unwrap();
+        assert_eq!(json(UpdateMode::Flatpak), r#""flatpak""#);
+        assert_eq!(json(UpdateMode::SelfManaged), r#""selfManaged""#);
+        assert_eq!(json(UpdateMode::Manual), r#""manual""#);
+    }
 
     #[test]
     fn stable_and_next_feeds_differ() {

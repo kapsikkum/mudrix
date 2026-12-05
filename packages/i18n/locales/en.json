@@ -1568,7 +1568,6 @@
       "pause": "Pause",
       "seek": "Playback position",
       "volume": "Volume",
-
       "videoUnplayable": "This video can't be played here",
       "stopJustMe": "Stop watching (just you)",
       "stopForEveryone": "Stop for everyone",
@@ -3217,7 +3216,8 @@
     "upToDate": "You're up to date",
     "checkFailed": "Couldn't check for updates",
     "checking": "Checking…",
-    "available": "A new version of Mudrix is available"
+    "available": "A new version of Mudrix is available",
+    "flatpakManaged": "Updates come from the Flatpak repository. Your software center or `flatpak update` installs them."
   },
   "presence": {
     "title": "Online status",

@@ -3216,7 +3216,8 @@
     "upToDate": "Vous êtes à jour",
     "checkFailed": "Impossible de rechercher les mises à jour",
     "checking": "Vérification…",
-    "available": "Une nouvelle version de Mudrix est disponible"
+    "available": "Une nouvelle version de Mudrix est disponible",
+    "flatpakManaged": "Les mises à jour viennent du dépôt Flatpak. Le centre de logiciels ou `flatpak update` les installe."
   },
   "presence": {
     "title": "Statut en ligne",

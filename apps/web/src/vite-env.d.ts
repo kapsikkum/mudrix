@@ -91,6 +91,8 @@ interface DesktopAPI {
   checkForUpdate?: (
     includePrereleases: boolean
   ) => Promise<{ status: 'upToDate' | 'ready' } | { status: 'available'; version: string }>;
+  /** How this build receives updates; a Flatpak build is updated by its repository. */
+  updateMode?: () => Promise<'flatpak' | 'selfManaged' | 'manual'>;
   /** Saves bytes into the Downloads folder and resolves with the saved path; needs a native command. */
   saveDownload?: (bytes: Uint8Array, filename: string) => Promise<string>;
   /**

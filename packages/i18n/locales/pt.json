@@ -3216,7 +3216,8 @@
     "upToDate": "Você está atualizado",
     "checkFailed": "Não foi possível verificar atualizações",
     "checking": "A verificar…",
-    "available": "Uma nova versão do Mudrix está disponível"
+    "available": "Uma nova versão do Mudrix está disponível",
+    "flatpakManaged": "As atualizações vêm do repositório Flatpak. O centro de software ou `flatpak update` as instala."
   },
   "presence": {
     "title": "Estado online",

@@ -31,6 +31,8 @@ export function About() {
   const hasWhatsNew = !!latestWhatsNew('en');
   const setUpdateAvailable = useSetAtom(updateAvailableAtom);
   const [updateCheck, setUpdateCheck] = useState<UpdateCheck | 'checking' | null>(null);
+  const [updateMode, setUpdateMode] = useState<'flatpak' | 'selfManaged' | 'manual' | null>(null);
+  const managedByFlatpak = updateMode === 'flatpak';
   const { percent: downloadPercent, ready: updateReady } = useUpdateProgress();
   const checking = updateCheck === 'checking';
   const updateLabel = aboutUpdateLabel({
@@ -74,6 +76,7 @@ export function About() {
 
   useEffect(() => {
     window.desktopAPI?.getAppVersion?.().then((v) => v && setVersion(v));
+    window.desktopAPI?.updateMode?.().then(setUpdateMode, () => setUpdateMode(null));
   }, []);
 
   return (
@@ -88,38 +91,40 @@ export function About() {
             <span className={heroCss.versionTag}>v{displayVersion(version)}</span>
           </div>
           <div className={heroCss.heroActions}>
-            {!import.meta.env.DEV && (!isTauriDesktop() || !!window.desktopAPI?.checkForUpdate) && (
-              <button
-                type="button"
-                className={heroCss.downloadBtn}
-                onClick={() => void handleCheck()}
-                disabled={checking}
-                aria-busy={updateLabel === 'downloading' ? true : undefined}
-              >
-                {updateLabel === 'upToDate' ? (
-                  <>
-                    <CheckCircleIcon size={16} />
-                    {t('update.upToDate')}
-                  </>
-                ) : (
-                  <>
-                    <ArrowClockwiseIcon
-                      size={16}
-                      className={
-                        updateLabel === 'checking' || updateLabel === 'downloading'
-                          ? heroCss.spinning
-                          : undefined
-                      }
-                    />
-                    {updateLabel === 'downloading'
-                      ? t('update.downloading', { percent: downloadPercent })
-                      : updateLabel === 'checking'
-                        ? t('update.checking')
-                        : t('update.checkNow')}
-                  </>
-                )}
-              </button>
-            )}
+            {!managedByFlatpak &&
+              !import.meta.env.DEV &&
+              (!isTauriDesktop() || !!window.desktopAPI?.checkForUpdate) && (
+                <button
+                  type="button"
+                  className={heroCss.downloadBtn}
+                  onClick={() => void handleCheck()}
+                  disabled={checking}
+                  aria-busy={updateLabel === 'downloading' ? true : undefined}
+                >
+                  {updateLabel === 'upToDate' ? (
+                    <>
+                      <CheckCircleIcon size={16} />
+                      {t('update.upToDate')}
+                    </>
+                  ) : (
+                    <>
+                      <ArrowClockwiseIcon
+                        size={16}
+                        className={
+                          updateLabel === 'checking' || updateLabel === 'downloading'
+                            ? heroCss.spinning
+                            : undefined
+                        }
+                      />
+                      {updateLabel === 'downloading'
+                        ? t('update.downloading', { percent: downloadPercent })
+                        : updateLabel === 'checking'
+                          ? t('update.checking')
+                          : t('update.checkNow')}
+                    </>
+                  )}
+                </button>
+              )}
             <button
               type="button"
               className={heroCss.sourceBtn}
@@ -148,7 +153,12 @@ export function About() {
               </button>
             )}
           </div>
-          {!import.meta.env.DEV && isTauriDesktop() && (
+          {managedByFlatpak && (
+            <span className={heroCss.updateStatus} role="status">
+              {t('update.flatpakManaged')}
+            </span>
+          )}
+          {!managedByFlatpak && !import.meta.env.DEV && isTauriDesktop() && (
             <label className={heroCss.prereleaseRow}>
               <input
                 type="checkbox"

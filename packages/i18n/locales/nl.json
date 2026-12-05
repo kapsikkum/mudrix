@@ -3216,7 +3216,8 @@
     "upToDate": "Je bent up-to-date",
     "checkFailed": "Kon niet controleren op updates",
     "checking": "Controleren…",
-    "available": "Er is een nieuwe versie van Mudrix beschikbaar"
+    "available": "Er is een nieuwe versie van Mudrix beschikbaar",
+    "flatpakManaged": "Updates komen uit de Flatpak-repository. Je softwarecentrum of `flatpak update` installeert ze."
   },
   "presence": {
     "title": "Onlinestatus",

@@ -3216,7 +3216,8 @@
     "upToDate": "最新の状態です",
     "checkFailed": "アップデートを確認できませんでした",
     "checking": "確認中…",
-    "available": "Mudrixの新しいバージョンが利用可能です"
+    "available": "Mudrixの新しいバージョンが利用可能です",
+    "flatpakManaged": "アップデートは Flatpak リポジトリから配信されます。ソフトウェアセンターまたは `flatpak update` でインストールされます。"
   },
   "presence": {
     "title": "オンライン状態",

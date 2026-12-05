@@ -387,6 +387,7 @@ pub fn run() {
             keep_awake::keep_awake,
             popout::hide_call_popout,
             update::update_ready,
+            update::update_mode,
             activity::set_activity_detection,
             activity::get_activity,
             activity::list_running_programs,

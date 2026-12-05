@@ -3216,7 +3216,8 @@
     "upToDate": "Güncelsiniz",
     "checkFailed": "Güncellemeler denetlenemedi",
     "checking": "Denetleniyor…",
-    "available": "Mudrix'in yeni bir sürümü mevcut"
+    "available": "Mudrix'in yeni bir sürümü mevcut",
+    "flatpakManaged": "Güncellemeler Flatpak deposundan gelir. Yazılım merkeziniz veya `flatpak update` bunları kurar."
   },
   "presence": {
     "title": "Çevrimiçi durumu",

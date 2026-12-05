@@ -3216,7 +3216,8 @@
     "upToDate": "У вас последняя версия",
     "checkFailed": "Не удалось проверить обновления",
     "checking": "Проверка…",
-    "available": "Доступна новая версия Mudrix"
+    "available": "Доступна новая версия Mudrix",
+    "flatpakManaged": "Обновления приходят из репозитория Flatpak. Их устанавливает центр приложений или `flatpak update`."
   },
   "presence": {
     "title": "Статус в сети",
