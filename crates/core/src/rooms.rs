@@ -12,7 +12,10 @@ use matrix_sdk::{
             Visibility,
         },
         events::{
-            room::{create::RoomCreateEventContent, encryption::RoomEncryptionEventContent},
+            room::{
+                create::RoomCreateEventContent, encryption::RoomEncryptionEventContent,
+                message::{OriginalSyncRoomMessageEvent, Relation},
+            },
             space::{child::SpaceChildEventContent, parent::SpaceParentEventContent},
             tag::{TagInfo, TagName, UserTagName},
             InitialStateEvent, SyncStateEvent,
@@ -482,6 +485,26 @@ impl MudrixClient {
         let (latest_sender, latest_receiver) = futures_channel::mpsc::unbounded::<OwnedRoomId>();
         // Read receipts change a room's unread counts without a new event, so its row is redone
         let _read_receipts = watch_read_receipts(self.sdk().clone(), latest_sender.clone());
+        // An edit (`m.replace`) can leave the room's latest event untouched, so the watcher above
+        // may never see it: wake the row here when an edit lands on the message it previews.
+        let (edit_sender, edit_receiver) = futures_channel::mpsc::unbounded::<OwnedRoomId>();
+        let edit_handle = self.sdk().add_event_handler(
+            move |event: OriginalSyncRoomMessageEvent, room: Room| {
+                let sender = edit_sender.clone();
+                async move {
+                    let Some(Relation::Replacement(replacement)) = event.content.relates_to else {
+                        return;
+                    };
+                    // Only an edit of the previewed message changes a preview. When the SDK has
+                    // already made the edit itself the latest event, it forwards the change on
+                    // its own and this would be a second, identical row update.
+                    if room.latest_event().event_id().as_ref() == Some(&replacement.event_id) {
+                        let _ = sender.unbounded_send(room.room_id().to_owned());
+                    }
+                }
+            },
+        );
+        let _edit_guard = self.sdk().event_handler_drop_guard(edit_handle);
         // Archiving is local state in account data; wake the row so it moves without waiting for
         // the next sync event.
         let archive_receiver = self.archive_changed.subscribe();
@@ -495,14 +518,20 @@ impl MudrixClient {
             }
         });
         let updates = stream::select(
-            stream::select(entries.map(Update::Diffs), filters.map(Update::Filter)),
             stream::select(
+                stream::select(entries.map(Update::Diffs), filters.map(Update::Filter)),
                 stream::select(
-                    space_changes.map(|_| Update::SpacesChanged),
-                    stream::select(ticks, rule_changes),
+                    stream::select(
+                        space_changes.map(|_| Update::SpacesChanged),
+                        stream::select(ticks, rule_changes),
+                    ),
+                    stream::select(
+                        latest_receiver.map(Update::RowChanged),
+                        edit_receiver.map(Update::RowChanged),
+                    ),
                 ),
-                stream::select(latest_receiver.map(Update::RowChanged), archive_changes),
             ),
+            archive_changes,
         );
         pin_mut!(updates);
         let mut shown: eyeball_im::Vector<RoomListItem> = eyeball_im::Vector::new();
@@ -1455,12 +1484,60 @@ fn preview_of_content(event_type: &str, content: &Value) -> Option<(LastMessageK
     })
 }
 
+/// The content an edit event replaces its target with. An `m.replace` relation carries the text to
+/// show under `m.new_content`; the edit's own body is only a fallback that still quotes the old
+/// text.
+fn replacement_content(event: &Value) -> Option<&Value> {
+    (str_at(event, "/content/m.relates_to/rel_type") == Some("m.replace"))
+        .then(|| event.pointer("/content/m.new_content"))
+        .flatten()
+}
+
+/// The replacement content of the newest edit of `event_id` still in memory, by `sender`. An edit
+/// does not always become the room's latest event, so the row looks for one next to the message it
+/// replaces. Reading the event cache keeps this free of any request.
+async fn latest_edit_content(room: &Room, event_id: &str, sender: &str) -> Option<Value> {
+    let (cache, _handles) = room.event_cache().await.ok()?;
+    cache
+        .rfind_map_event_in_memory_by(|event| {
+            let value = event.raw().deserialize_as_unchecked::<Value>().ok()?;
+            let content = value.get("content")?;
+            let is_edit = str_at(content, "/m.relates_to/rel_type") == Some("m.replace")
+                && str_at(content, "/m.relates_to/event_id") == Some(event_id)
+                && str_at(&value, "/sender") == Some(sender);
+            is_edit
+                .then(|| content.get("m.new_content").cloned())
+                .flatten()
+        })
+        .await
+        .ok()
+        .flatten()
+}
+
+/// The preview of the room's latest event, with an edit's text in place of the text it replaced.
+/// An edit that leaves no text behind (the message was cleared) doesn't blank the row: the preview
+/// it replaced stays.
+fn preview_of_event(event: &Value, edited: Option<&Value>) -> Option<(LastMessageKind, String)> {
+    let event_type = event.get("type")?.as_str()?;
+    let original = preview_of_content(event_type, event.get("content")?);
+    let edited = edited.and_then(|content| preview_of_content(event_type, content));
+    match edited {
+        Some((LastMessageKind::Text, body)) if body.is_empty() => original,
+        Some(edited) => Some(edited),
+        None => original,
+    }
+}
+
 /// The preview of a local message (this device is sending it, or it failed to send): its content
 /// wasn't encrypted, so it can always be read.
 fn local_message(value: &LocalLatestEventValue, own: &UserId) -> Option<LastMessage> {
     let (raw, event_type) = value.content.raw();
     let content: Value = raw.deserialize_as_unchecked().ok()?;
-    let (kind, body) = preview_of_content(event_type, &content)?;
+    // An edit sent from this device carries only its fallback body, like the edit event it becomes
+    let replacement = (str_at(&content, "/m.relates_to/rel_type") == Some("m.replace"))
+        .then(|| content.get("m.new_content"))
+        .flatten();
+    let (kind, body) = preview_of_content(event_type, replacement.unwrap_or(&content))?;
     Some(LastMessage {
         body,
         sender_id: own.to_string(),
@@ -1475,9 +1552,9 @@ fn local_message(value: &LocalLatestEventValue, own: &UserId) -> Option<LastMess
 ///
 /// That value is the last displayable event of the room, already decrypted when the room is
 /// encrypted, and recomputed from the event cache and the send queue (never with a request of
-/// its own): the SDK drops redactions, reactions, edits and still-encrypted events when it picks
-/// it. A latest event that can't be shown at all (an invite, a membership change, a redacted
-/// message) has no preview.
+/// its own): the SDK drops redactions, reactions and still-encrypted events when it picks it, and
+/// resolves an edit onto the message it replaced. A latest event that can't be shown at all (an
+/// invite, a membership change, a redacted message) has no preview.
 async fn last_message(room: &Room) -> Option<LastMessage> {
     let own = room.own_user_id();
     match room.latest_event() {
@@ -1504,8 +1581,17 @@ async fn last_message(room: &Room) -> Option<LastMessage> {
             {
                 return None;
             }
-            let (kind, body) =
-                preview_of_content(value.get("type")?.as_str()?, value.get("content")?)?;
+            // The SDK resolves an edit onto the message it replaces, handing the edit event as the
+            // latest one: the text to show is then the replacement, never the fallback body of the
+            // edit itself.
+            let edited = match replacement_content(&value) {
+                Some(content) => Some(content.clone()),
+                None => match str_at(&value, "/event_id") {
+                    Some(id) => latest_edit_content(room, id, &sender_id).await,
+                    None => None,
+                },
+            };
+            let (kind, body) = preview_of_event(&value, edited.as_ref())?;
             let sender_name = if is_own {
                 None
             } else {
@@ -1806,8 +1892,9 @@ mod tests {
     use serde_json::json;
 
     use super::{
-        is_thread_reply, preview_of_content, preview_text, strip_reply_fallback,
-        unread_counts_from, LastMessageKind, UnreadCounts,
+        is_thread_reply, preview_of_content, preview_of_event, preview_text,
+        replacement_content, strip_reply_fallback, unread_counts_from, LastMessageKind,
+        UnreadCounts,
     };
 
     #[test]
@@ -1984,6 +2071,62 @@ mod tests {
                 })
             ),
             Some((LastMessageKind::Text, "new".to_owned()))
+        );
+    }
+
+    // The event the row previews, and an edit of it: the edit's body is only the fallback.
+    fn message_and_edit(new_text: &str) -> (serde_json::Value, serde_json::Value) {
+        let message = json!({
+            "type": "m.room.message",
+            "event_id": "$message",
+            "sender": "@alice:example.org",
+            "content": { "msgtype": "m.text", "body": "old text" },
+        });
+        let edit = json!({
+            "type": "m.room.message",
+            "event_id": "$edit",
+            "sender": "@alice:example.org",
+            "content": {
+                "msgtype": "m.text",
+                "body": format!("* {new_text}"),
+                "m.new_content": { "msgtype": "m.text", "body": new_text },
+                "m.relates_to": { "rel_type": "m.replace", "event_id": "$message" },
+            },
+        });
+        (message, edit)
+    }
+
+    #[test]
+    fn an_edited_message_is_previewed_with_its_new_text() {
+        let (message, edit) = message_and_edit("new text");
+        assert_eq!(
+            preview_of_event(&message, replacement_content(&edit)),
+            Some((LastMessageKind::Text, "new text".to_owned()))
+        );
+        // The SDK can hand the edit itself as the latest event: it still shows the new text
+        assert_eq!(
+            preview_of_event(&edit, replacement_content(&edit)),
+            Some((LastMessageKind::Text, "new text".to_owned()))
+        );
+    }
+
+    #[test]
+    fn an_edit_without_its_target_leaves_the_previous_preview() {
+        let (message, _) = message_and_edit("new text");
+        assert_eq!(replacement_content(&message), None);
+        // No edit of the previewed message was found, so only its own content shows
+        assert_eq!(
+            preview_of_event(&message, None),
+            Some((LastMessageKind::Text, "old text".to_owned()))
+        );
+    }
+
+    #[test]
+    fn an_edit_without_text_does_not_blank_the_preview() {
+        let (message, edit) = message_and_edit("");
+        assert_eq!(
+            preview_of_event(&message, replacement_content(&edit)),
+            Some((LastMessageKind::Text, "old text".to_owned()))
         );
     }
 }
