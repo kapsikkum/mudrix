@@ -1337,6 +1337,24 @@ enum Input {
     Timeline(Value),
 }
 
+/// How many times a call key is re-sent to a member whose device never appeared; after that the
+/// member is left out instead of querying `/keys` for the rest of the call.
+const KEY_RETRY_LIMIT: u32 = 5;
+
+/// Drops the members whose key delivery has been attempted `KEY_RETRY_LIMIT` times, keeping the
+/// ones still worth a try.
+fn give_up_on_missing(
+    missing: &mut Vec<(String, String, u64)>,
+    attempts: &mut HashMap<(String, String, u64), u32>,
+) {
+    attempts.retain(|target, _| missing.contains(target));
+    missing.retain(|target| {
+        let tries = attempts.entry(target.clone()).or_insert(0);
+        *tries += 1;
+        *tries <= KEY_RETRY_LIMIT
+    });
+}
+
 /// This device's membership in a room's call
 #[derive(Clone)]
 pub struct CallSession {
@@ -1704,6 +1722,8 @@ impl CallSession {
         let mut pending_own_key: Option<(u64, CallEvent)> = None;
         // When to try again to reach the members the key missed, and the interval it grows to
         let mut key_retry = (0, KEY_RETRY_MS);
+        // How often each missing member has been tried, so a device that never appears is given up
+        let mut key_attempts: HashMap<(String, String, u64), u32> = HashMap::new();
         let mut others_seen = false;
         let mut declined: std::collections::HashSet<String> = std::collections::HashSet::new();
         // Raised hand reaction event id -> who raised it
@@ -1736,6 +1756,11 @@ impl CallSession {
                         if let Some(members) = last_members.as_deref() {
                             let shared = self.share_key(members).await;
                             self.use_own_key(shared, &mut pending_own_key, &mut on_event);
+                        }
+                        // Some devices never appear: after a few tries the call goes on without
+                        // them instead of querying `/keys` and raising an error for its whole run
+                        if let Some(outbound) = self.state.lock().unwrap().outbound.as_mut() {
+                            give_up_on_missing(&mut outbound.undelivered, &mut key_attempts);
                         }
                         let interval = (key_retry.1 * 2).min(KEY_RETRY_MAX_MS);
                         key_retry = (now_ms() + interval, interval);
@@ -2574,6 +2599,27 @@ mod tests {
             classify_delayed(&server_error(403, ErrorKind::Forbidden)),
             Failure::Unsupported
         ));
+    }
+
+    #[test]
+    fn a_missing_call_device_is_given_up_on_but_others_still_retry() {
+        let mut missing = vec![
+            ("@a:x".to_string(), "A".to_string(), 1),
+            ("@b:x".to_string(), "B".to_string(), 2),
+        ];
+        let mut attempts = HashMap::new();
+        for _ in 0..KEY_RETRY_LIMIT {
+            give_up_on_missing(&mut missing, &mut attempts);
+        }
+        assert_eq!(missing.len(), 2, "still retried within the cap");
+        give_up_on_missing(&mut missing, &mut attempts);
+        assert!(missing.is_empty(), "dropped after the cap");
+
+        // A device that joined later gets its own attempts, not the call's old count
+        let mut missing = vec![("@c:x".to_string(), "C".to_string(), 3)];
+        give_up_on_missing(&mut missing, &mut attempts);
+        assert_eq!(missing.len(), 1);
+        assert!(!attempts.contains_key(&("@a:x".to_string(), "A".to_string(), 1)));
     }
 
     #[test]

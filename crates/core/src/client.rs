@@ -612,9 +612,21 @@ impl MudrixClient {
 
 const LOGOUT_TIMEOUT: Duration = Duration::from_secs(10);
 
+/// The most pixels a BlurHash is calculated for: the encoder visits every pixel, so a larger
+/// image would keep a core busy for no visible gain.
+const MAX_BLURHASH_PIXELS: u64 = 16_000_000;
+
 /// A BlurHash for RGBA pixels, sized to keep the hash short for large pictures.
 pub fn encode_blurhash(rgba: &[u8], width: u32, height: u32) -> Result<String> {
-    if width == 0 || height == 0 || rgba.len() != width as usize * height as usize * 4 {
+    let pixels = u64::from(width)
+        .checked_mul(u64::from(height))
+        .filter(|pixels| *pixels != 0 && *pixels <= MAX_BLURHASH_PIXELS)
+        .ok_or_else(|| {
+            Error::Sdk(format!(
+                "blurhash needs 1 to {MAX_BLURHASH_PIXELS} pixels, got {width} × {height}"
+            ))
+        })?;
+    if rgba.len() != pixels as usize * 4 {
         return Err(Error::Sdk(
             "blurhash needs width × height RGBA pixels".into(),
         ));
@@ -740,6 +752,26 @@ mod tests {
         let hash = encode_blurhash(&rgba, 8, 6).unwrap();
         assert_eq!(decode_blurhash(&hash, 4, 4).unwrap().len(), 4 * 4 * 4);
         assert!(encode_blurhash(&rgba, 8, 5).is_err());
+    }
+
+    #[test]
+    fn blurhash_refuses_empty_or_oversized_dimensions_before_working() {
+        for (width, height) in [
+            (0u32, 0u32),
+            (0, 6),
+            (8, 0),
+            (4000, 4000),
+            (u32::MAX, u32::MAX),
+        ] {
+            let error = encode_blurhash(&[], width, height).unwrap_err().to_string();
+            assert!(
+                error.contains("blurhash needs"),
+                "{width} × {height}: {error}"
+            );
+        }
+        // A legitimately large image is still under the budget.
+        let rgba = vec![128u8; 4 * 512 * 512];
+        assert!(encode_blurhash(&rgba, 512, 512).is_ok());
     }
 
     #[cfg(debug_assertions)]
