@@ -2611,6 +2611,7 @@
       "devicesDescription": "Oturum açtığınız cihazları yönetin. Tanıdığınız oturumları doğrulayın, tanımadıklarınızı kaldırın.",
       "noSessionsFound": "Oturum bulunamadı",
       "yourDevices": "Cihazlarınız",
+      "otherDevices": "Diğer cihazlar",
       "currentDevice": "Mevcut cihaz",
       "unverified": "Doğrulanmadı",
       "verify": "Doğrula",

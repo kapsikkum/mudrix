@@ -2611,6 +2611,7 @@
       "devicesDescription": "Beheer je aangemelde apparaten. Verifieer sessies die je herkent en verwijder sessies die je niet herkent.",
       "noSessionsFound": "Geen sessies gevonden",
       "yourDevices": "Je apparaten",
+      "otherDevices": "Andere apparaten",
       "currentDevice": "Huidig apparaat",
       "unverified": "Niet geverifieerd",
       "verify": "Verifiëren",

@@ -2611,6 +2611,7 @@
       "devicesDescription": "Gestisci i tuoi dispositivi connessi. Verifica le sessioni che riconosci e rimuovi quelle che non riconosci.",
       "noSessionsFound": "Nessuna sessione trovata",
       "yourDevices": "I tuoi dispositivi",
+      "otherDevices": "Altri dispositivi",
       "currentDevice": "Dispositivo attuale",
       "unverified": "Non verificata",
       "verify": "Verifica",

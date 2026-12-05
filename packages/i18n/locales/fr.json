@@ -2611,6 +2611,7 @@
       "devicesDescription": "Gérez vos appareils connectés. Vérifiez les sessions que vous reconnaissez et supprimez celles que vous ne reconnaissez pas.",
       "noSessionsFound": "Aucune session trouvée",
       "yourDevices": "Vos appareils",
+      "otherDevices": "Autres appareils",
       "currentDevice": "Appareil actuel",
       "unverified": "Non vérifiée",
       "verify": "Vérifier",

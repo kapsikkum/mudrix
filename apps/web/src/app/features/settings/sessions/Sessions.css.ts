@@ -1,6 +1,7 @@
 import { style } from '@vanilla-extract/css';
 import { vars } from '@/theme/vars.css';
 import { fontSize } from '@/theme/typeScale';
+import { sectionTitle } from '../Settings.css';
 
 export const deviceList = style({
   display: 'flex',
@@ -19,13 +20,43 @@ export const deviceCard = style({
   borderRadius: vars.radius.md,
 });
 
-export const deviceCardCurrent = style([
-  deviceCard,
+export const deviceSubtitle = style({
+  fontSize: fontSize.xs,
+  color: vars.color.textMuted,
+});
+
+const statusPill = style({
+  flexShrink: 0,
+  padding: '2px 8px',
+  borderRadius: vars.radius.sm,
+  fontSize: fontSize.xs,
+  fontWeight: 600,
+});
+
+export const statusPillVerified = style([
+  statusPill,
   {
-    borderColor: vars.color.accent,
-    backgroundColor: `color-mix(in srgb, ${vars.color.accent} 6%, ${vars.color.bgSecondary})`,
+    color: vars.color.success,
+    backgroundColor: `color-mix(in srgb, ${vars.color.success} 14%, transparent)`,
   },
 ]);
+
+export const statusPillUnverified = style([
+  statusPill,
+  {
+    color: vars.color.danger,
+    backgroundColor: `color-mix(in srgb, ${vars.color.danger} 14%, transparent)`,
+  },
+]);
+
+export const deviceFooter = style({
+  margin: '0 -16px -12px',
+  padding: '10px 16px',
+  borderTop: `1px solid ${vars.color.border}`,
+  backgroundColor: vars.color.bgTertiary,
+  borderBottomLeftRadius: vars.radius.md,
+  borderBottomRightRadius: vars.radius.md,
+});
 
 export const deviceRow = style({
   display: 'flex',
@@ -249,30 +280,6 @@ export const deviceMenuBtn = style({
   ':disabled': { opacity: 0.45, cursor: 'not-allowed' },
 });
 
-export const recoveryKeyBox = style({
-  display: 'flex',
-  flexDirection: 'column',
-  alignItems: 'flex-start',
-  gap: '8px',
-  padding: '16px',
-  borderRadius: vars.radius.md,
-  border: `1px solid ${vars.color.danger}`,
-  backgroundColor: `color-mix(in srgb, ${vars.color.danger} 8%, ${vars.color.bgSecondary})`,
-});
-
-export const recoveryKeyHint = style({
-  fontSize: fontSize.xs,
-  color: vars.color.textMuted,
-  lineHeight: '1.5',
-});
-
-export const recoveryKeyActions = style({
-  display: 'flex',
-  alignItems: 'center',
-  gap: '8px',
-  flexWrap: 'wrap',
-});
-
 export const uiaPanel = style({
   margin: '0 0 20px',
   padding: '20px',
@@ -343,15 +350,55 @@ export const emptyState = style({
   padding: '24px 0',
 });
 
-export const sessionNote = style({
-  marginBottom: '16px',
+export const verifyFooter = style({
+  display: 'flex',
+  alignItems: 'center',
+  gap: '8px 12px',
+  flexWrap: 'wrap',
 });
 
-export const sessionActions = style({
+export const verifyHint = style({
+  flex: '1 1 220px',
+  margin: 0,
+  fontSize: fontSize.sm,
+  color: vars.color.textMuted,
+  lineHeight: '1.5',
+});
+
+export const verifyActions = style({
   display: 'flex',
-  justifyContent: 'flex-end',
   gap: '8px',
-  marginBottom: '16px',
+  flexWrap: 'wrap',
+});
+
+export const devicesHeader = style({
+  display: 'flex',
+  alignItems: 'center',
+  gap: '8px',
+  marginBottom: '10px',
+});
+
+export const devicesTitle = style([
+  sectionTitle,
+  {
+    flex: 1,
+    minWidth: 0,
+    marginBottom: 0,
+    display: 'flex',
+    alignItems: 'center',
+    gap: '8px',
+  },
+]);
+
+export const devicesCount = style({
+  minWidth: '20px',
+  padding: '1px 7px',
+  borderRadius: '999px',
+  backgroundColor: vars.color.bgTertiary,
+  color: vars.color.textMuted,
+  fontSize: fontSize.xs,
+  fontWeight: 600,
+  textAlign: 'center',
 });
 
 export const spinner = style({

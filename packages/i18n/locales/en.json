@@ -2612,6 +2612,7 @@
       "devicesDescription": "Manage your signed-in devices. Verify sessions you recognise and remove any you don't.",
       "noSessionsFound": "No sessions found",
       "yourDevices": "Your Devices",
+      "otherDevices": "Other Devices",
       "currentDevice": "Current Device",
       "unverified": "Unverified",
       "verify": "Verify",

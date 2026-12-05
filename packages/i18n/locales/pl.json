@@ -2611,6 +2611,7 @@
       "devicesDescription": "Zarządzaj zalogowanymi urządzeniami. Weryfikuj sesje, które rozpoznajesz, i usuwaj te, których nie znasz.",
       "noSessionsFound": "Nie znaleziono sesji",
       "yourDevices": "Twoje urządzenia",
+      "otherDevices": "Inne urządzenia",
       "currentDevice": "Bieżące urządzenie",
       "unverified": "Niezweryfikowana",
       "verify": "Zweryfikuj",

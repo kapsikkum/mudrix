@@ -2611,6 +2611,7 @@
       "devicesDescription": "サインイン中のデバイスを管理します。見覚えのあるセッションは認証し、覚えのないセッションは削除してください。",
       "noSessionsFound": "セッションが見つかりません",
       "yourDevices": "あなたのデバイス",
+      "otherDevices": "他のデバイス",
       "currentDevice": "現在のデバイス",
       "unverified": "未認証",
       "verify": "認証",

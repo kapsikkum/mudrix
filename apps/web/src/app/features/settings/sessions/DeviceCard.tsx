@@ -32,7 +32,7 @@ interface DeviceCardProps {
   onVerify: (deviceId: string) => void;
   onRemove: (deviceId: string, displayName: string) => void;
   onRename: (deviceId: string, newName: string) => void;
-  belowRow?: ReactNode;
+  footer?: ReactNode;
   extraMenuItems?: ContextMenuItem[];
 }
 
@@ -42,7 +42,7 @@ export function DeviceCard({
   onVerify,
   onRemove,
   onRename,
-  belowRow,
+  footer,
   extraMenuItems,
 }: DeviceCardProps) {
   const { t, i18n } = useTranslation();
@@ -102,7 +102,7 @@ export function DeviceCard({
     : '-';
 
   return (
-    <div className={d.isCurrentDevice ? css.deviceCardCurrent : css.deviceCard}>
+    <div className={css.deviceCard}>
       <div className={css.deviceRow}>
         <div className={css.deviceIconWrap}>
           <div className={css.deviceIcon}>
@@ -192,7 +192,16 @@ export function DeviceCard({
               </Tooltip>
             </div>
           )}
+          {d.isCurrentDevice && !editing && (
+            <span className={css.deviceSubtitle}>{t('settings.sessions.currentDevice')}</span>
+          )}
         </div>
+
+        {d.isCurrentDevice && d.isVerified !== null && (
+          <span className={d.isVerified ? css.statusPillVerified : css.statusPillUnverified}>
+            {d.isVerified ? t('common.verified') : t('settings.sessions.unverified')}
+          </span>
+        )}
 
         {!d.isCurrentDevice && d.isVerified === false && (
           <button
@@ -241,7 +250,7 @@ export function DeviceCard({
         </div>
       )}
 
-      {belowRow}
+      {footer && <div className={css.deviceFooter}>{footer}</div>}
     </div>
   );
 }
