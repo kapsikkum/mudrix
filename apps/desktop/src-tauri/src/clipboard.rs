@@ -21,7 +21,7 @@ pub async fn clipboard_files(app: tauri::AppHandle) -> Result<Vec<ClipboardFile>
         let clip = rx.await.map_err(|e| e.to_string())?;
         tokio::task::spawn_blocking(move || linux::files(clip))
             .await
-            .map_err(|e| e.to_string())
+            .map_err(|e| e.to_string())?
     }
     #[cfg(not(target_os = "linux"))]
     {
@@ -38,7 +38,7 @@ pub async fn read_file_paths(paths: Vec<String>) -> Result<Vec<ClipboardFile>, S
         let paths = paths.into_iter().map(std::path::PathBuf::from).collect();
         tokio::task::spawn_blocking(move || linux::files(linux::Clip::Paths(paths)))
             .await
-            .map_err(|e| e.to_string())
+            .map_err(|e| e.to_string())?
     }
     #[cfg(not(target_os = "linux"))]
     {
@@ -106,10 +106,19 @@ mod linux {
         Clip::Empty
     }
 
-    pub fn files(clip: Clip) -> Vec<ClipboardFile> {
+    pub fn files(clip: Clip) -> Result<Vec<ClipboardFile>, String> {
         let encode = |data: &[u8]| base64::engine::general_purpose::STANDARD.encode(data);
-        match clip {
+        Ok(match clip {
             Clip::Empty => Vec::new(),
+            // A pasted image carries no file name or size of its own, so the same budget applies
+            // here as to a pasted file: a larger one is refused before it is copied and encoded.
+            Clip::Png(png) if png.len() as u64 > MAX_BYTES => {
+                return Err(format!(
+                    "the pasted image is {} MiB; the limit is {} MiB",
+                    png.len() / (1024 * 1024),
+                    MAX_BYTES / (1024 * 1024)
+                ));
+            }
             Clip::Png(png) => vec![ClipboardFile {
                 name: "image.png".into(),
                 mime: "image/png".into(),
@@ -150,6 +159,6 @@ mod linux {
                     })
                     .collect()
             }
-        }
+        })
     }
 }
