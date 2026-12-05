@@ -502,6 +502,24 @@ impl MudrixClient {
                         // already made the edit itself the latest event, it forwards the change on
                         // its own and this would be a second, identical row update.
                         if room.latest_event().event_id().as_ref() == Some(&replacement.event_id) {
+                            // The preview is read from the in-memory event cache, which a sync
+                            // event reaches slightly after this handler runs: wait for the edit to
+                            // land so the wake doesn't paint the text it replaced. This is its own
+                            // task, so the wait holds no other handler.
+                            for _ in 0..20 {
+                                let found = latest_edit_content(
+                                    &room,
+                                    replacement.event_id.as_str(),
+                                    event.sender.as_str(),
+                                )
+                                .await
+                                .is_some();
+                                if found {
+                                    break;
+                                }
+                                matrix_sdk::sleep::sleep(std::time::Duration::from_millis(25))
+                                    .await;
+                            }
                             let _ = sender.unbounded_send(room.room_id().to_owned());
                         }
                     }
