@@ -1412,6 +1412,14 @@ struct MessageRow: View {
         .frame(maxWidth: bubbleMaxWidth, alignment: .leading)
     }
 
+    private func tombstone(_ text: String, icon: String) -> some View {
+        (Text(Image(icon)).font(.system(size: 13 * scale)) + Text(verbatim: " ") + Text(text).italic())
+            .font(.wizard(WZ.FontSize.sm * scale))
+            .lineSpacing(3 * scale)
+            .frame(minHeight: (WZ.FontSize.lg * 1.2 + 3) * scale)
+            .foregroundStyle(theme.textMuted)
+    }
+
     /// A caption under media: padded inside the bubble in the bubble layout, a plain line otherwise.
     private func captionText(_ caption: String) -> some View {
         Text(caption)
@@ -1496,14 +1504,10 @@ struct MessageRow: View {
                 .onTapGesture { if !entry.spoilers.isEmpty { withAnimation { spoilersRevealed.toggle() } } }
                 .accessibilityHint(entry.spoilers.isEmpty || spoilersRevealed ? "" : String(localized: "timeline.containsASpoilerTap"))
         case .redacted:
-            Label(String(localized: "timeline.messageDeleted"), image: "ph-trash-regular")
-                .foregroundStyle(theme.textMuted)
-                .italic()
+            tombstone(String(localized: "timeline.messageDeleted"), icon: "ph-trash-regular")
         case .undecryptable(let reason):
             VStack(alignment: .leading, spacing: WZ.Space.space3) {
-                Label(String(localized: "timeline.waitingForThisMessage"), image: "ph-lock-regular")
-                    .foregroundStyle(theme.textMuted)
-                    .italic()
+                tombstone(String(localized: "timeline.waitingForThisMessage"), icon: "ph-lock-regular")
                 Text(TimelineModel.decryptionMessage(reason))
                     .font(.wizard(WZ.FontSize.sm * scale))
                     .foregroundStyle(theme.textMuted)

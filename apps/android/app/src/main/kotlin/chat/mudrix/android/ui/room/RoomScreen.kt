@@ -56,6 +56,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -93,6 +94,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.Placeholder
+import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
@@ -1718,9 +1721,9 @@ private fun TextContent(
                 )
             }
         }
-        is ChatEntry.Kind.Redacted -> DeletedLabel("trash", tr("timeline.messageDeleted"), style)
+        is ChatEntry.Kind.Redacted -> DeletedLabel("trash", tr("timeline.messageDeleted"), scale)
         is ChatEntry.Kind.Undecryptable -> UndecryptableContent(roomId, kind.reason) {
-            DeletedLabel("lock", tr("timeline.waitingForThisMessage"), style)
+            DeletedLabel("lock", tr("timeline.waitingForThisMessage"), scale)
         }
         else -> {}
     }
@@ -1859,10 +1862,25 @@ private fun richText(spans: List<RichSpan>, style: RichStyle): AnnotatedString =
 }
 
 @Composable
-private fun DeletedLabel(icon: String, text: String, style: androidx.compose.ui.text.TextStyle) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3)) {
-        PhIcon(icon, size = WZ.SizeIcon.sm, tint = theme.textMuted)
-        Text(text, style = style.copy(fontStyle = FontStyle.Italic), color = theme.textMuted)
+private fun DeletedLabel(icon: String, text: String, scale: Float) {
+    val lineHeight = WZ.FontSize.lg.value * scale + 3 * scale + 4
+    val iconSize = 14f * scale
+    val tint = theme.textMuted
+    Box(Modifier.heightIn(min = lineHeight.dp), contentAlignment = Alignment.CenterStart) {
+        Text(
+            buildAnnotatedString {
+                appendInlineContent("icon", " ")
+                append(" ")
+                append(text)
+            },
+            style = wizardFont(WZ.FontSize.sm * scale).copy(fontStyle = FontStyle.Italic),
+            color = tint,
+            inlineContent = mapOf(
+                "icon" to InlineTextContent(Placeholder(iconSize.sp, iconSize.sp, PlaceholderVerticalAlign.TextCenter)) {
+                    PhIcon(icon, size = iconSize.dp, tint = tint)
+                },
+            ),
+        )
     }
 }
 
