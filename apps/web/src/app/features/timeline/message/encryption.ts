@@ -213,9 +213,13 @@ export function useDecryptedMedia(
   // the shell serves the file by byte range instead and playback starts before it has arrived.
   const streamWanted = isVideo && isLinuxDesktop && enabled && media?.source != null;
   const streamKey = streamWanted && media ? JSON.stringify(media.source) : null;
-  const [streamUrl, setStreamUrl] = useState<string | null>(null);
+  // A streamed URL and a stream failure belong to the media source that produced them. Keying both
+  // by source makes edited or replaced media drop the old stream, and gives the new source its own
+  // attempt even when the previous one failed.
+  const [stream, setStream] = useState<{ key: string; url: string } | null>(null);
   const [streamFailedKey, setStreamFailedKey] = useState<string | null>(null);
   const streaming = streamKey !== null && streamFailedKey !== streamKey;
+  const streamUrl = stream !== null && stream.key === streamKey ? stream.url : null;
   const streamSourceRef = useRef<unknown>(media?.source ?? null);
   streamSourceRef.current = media?.source ?? null;
 
@@ -228,7 +232,7 @@ export function useDecryptedMedia(
       fullMimeType
     ).then(
       (url) => {
-        if (!cancelled) setStreamUrl(url);
+        if (!cancelled) setStream({ key: streamKey, url });
       },
       () => {
         if (!cancelled) setStreamFailedKey(streamKey);
