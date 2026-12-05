@@ -1,5 +1,5 @@
 import { Editor, Element, Range, Text, Transforms } from 'slate';
-import type { CustomEditor } from './types';
+import type { CustomEditor, LinkElement } from './types';
 
 const PASTED_URL_RE = /^https?:\/\/[^\s<>"()]+$/i;
 
@@ -36,11 +36,12 @@ export function withLinkPaste(editor: CustomEditor): CustomEditor {
   editor.insertData = (data) => {
     const { selection } = editor;
     const label = selection && linkableLabel(editor, selection);
-    const link = label && markdownLink(label, data.getData('text/plain'));
-    if (link) {
+    const url = label && pastedLinkUrl(data.getData('text/plain'));
+    if (label && url && markdownLink(label, url)) {
+      const link: LinkElement = { type: 'link', url, children: [{ text: label }] };
       Editor.withoutNormalizing(editor, () => {
         Transforms.delete(editor);
-        Transforms.insertNodes(editor, { text: link });
+        Transforms.insertNodes(editor, link);
       });
       return;
     }
