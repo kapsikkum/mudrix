@@ -109,7 +109,7 @@
       "failedBody": "Zamknij tę kartę i spróbuj ponownie w Mudrix"
     },
     "title": "Zaloguj się do Mudrix",
-    "tagline": "Simple, Secure, Magical",
+    "tagline": "Prosto, bezpiecznie, błotniście",
     "sourceCode": "Source code",
     "poweredByMatrix": "Powered by [matrix]",
     "login": "Login",
@@ -1568,7 +1568,6 @@
       "pause": "Wstrzymaj",
       "seek": "Pozycja odtwarzania",
       "volume": "Głośność",
-
       "videoUnplayable": "This video can't be played here",
       "stopJustMe": "Stop watching (just you)",
       "stopForEveryone": "Stop for everyone",

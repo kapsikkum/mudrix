@@ -109,7 +109,7 @@
       "failedBody": "Bu sekmeyi kapat ve Mudrix'te tekrar dene"
     },
     "title": "Mudrix'e giriş yap",
-    "tagline": "Simple, Secure, Magical",
+    "tagline": "Basit, Güvenli, Çamurlu",
     "sourceCode": "Source code",
     "poweredByMatrix": "Powered by [matrix]",
     "login": "Login",
@@ -1568,7 +1568,6 @@
       "pause": "Duraklat",
       "seek": "Oynatma konumu",
       "volume": "Ses düzeyi",
-
       "videoUnplayable": "This video can't be played here",
       "stopJustMe": "Stop watching (just you)",
       "stopForEveryone": "Stop for everyone",

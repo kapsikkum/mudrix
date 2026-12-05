@@ -109,7 +109,7 @@
       "failedBody": "Cierra esta pestaña e inténtalo de nuevo en Mudrix"
     },
     "title": "Inicia sesión en Mudrix",
-    "tagline": "Simple, Secure, Magical",
+    "tagline": "Sencillo, Seguro, Barroso",
     "sourceCode": "Source code",
     "poweredByMatrix": "Powered by [matrix]",
     "login": "Login",
@@ -1568,7 +1568,6 @@
       "pause": "Pausar",
       "seek": "Posición de reproducción",
       "volume": "Volumen",
-
       "videoUnplayable": "This video can't be played here",
       "stopJustMe": "Stop watching (just you)",
       "stopForEveryone": "Stop for everyone",

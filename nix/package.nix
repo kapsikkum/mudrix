@@ -100,7 +100,7 @@ stdenv.mkDerivation {
   '';
 
   meta = {
-    description = "Simple, secure, magical Matrix client";
+    description = "End-to-end encrypted Matrix client";
     homepage = "https://github.com/kapsikkum/mudrix";
     license = lib.licenses.agpl3Only;
     # A release tarball with the compiled app, not something Nix builds from source.

@@ -2,7 +2,7 @@
 <component type="desktop-application">
   <id>chat.mudrix.desktop</id>
   <name>Mudrix</name>
-  <summary>Simple, secure, magical Matrix client</summary>
+  <summary>End-to-end encrypted Matrix client</summary>
 
   <developer id="chat.mudrix">
     <name>kapsikkum</name>

@@ -109,7 +109,7 @@
       "failedBody": "Закрой эту вкладку и попробуй ещё раз в Mudrix"
     },
     "title": "Вход в Mudrix",
-    "tagline": "Simple, Secure, Magical",
+    "tagline": "Просто, надёжно, по-домашнему",
     "sourceCode": "Source code",
     "poweredByMatrix": "Powered by [matrix]",
     "login": "Login",
@@ -1568,7 +1568,6 @@
       "pause": "Пауза",
       "seek": "Позиция воспроизведения",
       "volume": "Громкость",
-
       "videoUnplayable": "This video can't be played here",
       "stopJustMe": "Stop watching (just you)",
       "stopForEveryone": "Stop for everyone",

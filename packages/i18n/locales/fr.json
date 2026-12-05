@@ -109,7 +109,7 @@
       "failedBody": "Ferme cet onglet et réessaie dans Mudrix"
     },
     "title": "Connecte-toi à Mudrix",
-    "tagline": "Simple, Secure, Magical",
+    "tagline": "Simple, Sécurisé, Boueux",
     "sourceCode": "Source code",
     "poweredByMatrix": "Powered by [matrix]",
     "login": "Login",
@@ -1568,7 +1568,6 @@
       "pause": "Pause",
       "seek": "Position de lecture",
       "volume": "Volume",
-
       "videoUnplayable": "This video can't be played here",
       "stopJustMe": "Stop watching (just you)",
       "stopForEveryone": "Stop for everyone",

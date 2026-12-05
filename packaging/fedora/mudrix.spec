@@ -11,7 +11,7 @@
 Name:           mudrix
 Version:        0.0.0
 Release:        1
-Summary:        Simple, secure, magical Matrix client
+Summary:        End-to-end encrypted Matrix client
 URL:            https://github.com/kapsikkum/mudrix
 License:        AGPL-3.0-only
 Source0:        mudrix-0.0.0-linux-x86_64.tar.gz

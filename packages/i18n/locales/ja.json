@@ -109,7 +109,7 @@
       "failedBody": "このタブを閉じて、Mudrixでもう一度お試しください"
     },
     "title": "Mudrixにサインイン",
-    "tagline": "Simple, Secure, Magical",
+    "tagline": "シンプル、安全、泥臭く",
     "sourceCode": "Source code",
     "poweredByMatrix": "Powered by [matrix]",
     "login": "Login",
@@ -1568,7 +1568,6 @@
       "pause": "一時停止",
       "seek": "再生位置",
       "volume": "音量",
-
       "videoUnplayable": "This video can't be played here",
       "stopJustMe": "Stop watching (just you)",
       "stopForEveryone": "Stop for everyone",

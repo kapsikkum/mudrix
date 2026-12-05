@@ -109,7 +109,7 @@
       "failedBody": "Schließe diesen Tab und versuche es in Mudrix noch einmal"
     },
     "title": "Bei Mudrix anmelden",
-    "tagline": "Einfach, Sicher, Magisch",
+    "tagline": "Einfach, Sicher, Matschig",
     "sourceCode": "Quellcode",
     "poweredByMatrix": "Powered by [matrix]",
     "login": "Anmelden",
@@ -1568,7 +1568,6 @@
       "pause": "Pause",
       "seek": "Wiedergabeposition",
       "volume": "Lautstärke",
-
       "videoUnplayable": "Dieses Video kann hier nicht abgespielt werden",
       "stopJustMe": "Nicht mehr schauen (nur du)",
       "stopForEveryone": "Für alle beenden",
