@@ -19,7 +19,7 @@ import { fetchMediaBlobUrl, mediaBlobCacheKey } from '@/app/components/Avatar';
 import { entryMedia, type EventEntry } from './entry';
 import { downloadMedia, isCancelled } from './mediaDownload';
 import { isTextCardFile } from './FilePreviewModal';
-import { isLinuxDesktop, openMediaStream } from '@/bridge/desktop';
+import { closeMediaStream, isLinuxDesktop, openMediaStream } from '@/bridge/desktop';
 
 const DOWNLOAD_TIMEOUT_MS = 30000;
 // Videos at or above this size (or of unknown size) wait for a click instead of downloading on render.
@@ -222,17 +222,24 @@ export function useDecryptedMedia(
   const streamUrl = stream !== null && stream.key === streamKey ? stream.url : null;
   const streamSourceRef = useRef<unknown>(media?.source ?? null);
   streamSourceRef.current = media?.source ?? null;
+  // The stream this component opened, so cleanup closes only what it opened on this path
+  const openedStreamRef = useRef<{ key: string; source: unknown } | null>(null);
 
   useEffect(() => {
     if (!streaming || streamUrl || streamKey === null) return;
     let cancelled = false;
-    openMediaStream(
-      client as unknown as { ready: Promise<number> },
-      streamSourceRef.current,
-      fullMimeType
-    ).then(
+    const source = streamSourceRef.current;
+    openMediaStream(client as unknown as { ready: Promise<number> }, source, fullMimeType).then(
       (url) => {
-        if (!cancelled) setStream({ key: streamKey, url });
+        if (cancelled) {
+          // The effect went away while the shell was still opening it: release it right away
+          void closeMediaStream(client as unknown as { ready: Promise<number> }, source).catch(
+            () => {}
+          );
+          return;
+        }
+        openedStreamRef.current = { key: streamKey, source };
+        setStream({ key: streamKey, url });
       },
       () => {
         if (!cancelled) setStreamFailedKey(streamKey);
@@ -242,6 +249,19 @@ export function useDecryptedMedia(
       cancelled = true;
     };
   }, [client, streaming, streamKey, streamUrl, fullMimeType]);
+
+  // Close the stream when its source changes or the message unmounts, not when the URL arrives
+  useEffect(() => {
+    if (streamKey === null) return;
+    return () => {
+      const opened = openedStreamRef.current;
+      if (opened?.key !== streamKey) return;
+      openedStreamRef.current = null;
+      void closeMediaStream(client as unknown as { ready: Promise<number> }, opened.source).catch(
+        () => {}
+      );
+    };
+  }, [client, streamKey]);
 
   const onMediaError = useCallback(() => {
     // An element with no source of its own (a poster-only placeholder, or the render between two

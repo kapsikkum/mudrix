@@ -45,17 +45,45 @@ export async function signInInBrowser<T>(
   }
 }
 
+/** How many streams are open per client and source, so the last user of a URL closes it */
+const openStreams = new Map<string, number>();
+
+function mediaStreamKey(client: number, source: unknown): string {
+  return `${client}:${JSON.stringify(source)}`;
+}
+
 /** A URL the webview loads by byte range while the file downloads, so playback starts early */
 export async function openMediaStream(
   client: { ready: Promise<number> },
   source: unknown,
   mimetype: string | null | undefined
 ): Promise<string> {
-  return invoke<string>('media_stream_open', {
-    client: await client.ready,
+  const clientId = await client.ready;
+  const url = await invoke<string>('media_stream_open', {
+    client: clientId,
     source,
     mimetype: mimetype ?? null,
   });
+  const key = mediaStreamKey(clientId, source);
+  openStreams.set(key, (openStreams.get(key) ?? 0) + 1);
+  return url;
+}
+
+/** Releases the stream once nothing plays it any more, so its download and buffer can go */
+export async function closeMediaStream(
+  client: { ready: Promise<number> },
+  source: unknown
+): Promise<void> {
+  const clientId = await client.ready;
+  const key = mediaStreamKey(clientId, source);
+  const count = openStreams.get(key) ?? 0;
+  if (count <= 0) return;
+  if (count > 1) {
+    openStreams.set(key, count - 1);
+    return;
+  }
+  openStreams.delete(key);
+  await invoke('media_stream_close', { client: clientId, source });
 }
 
 export function deleteDesktopStore(location: string): Promise<void> {
