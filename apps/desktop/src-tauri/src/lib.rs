@@ -131,6 +131,13 @@ fn set_background_color(window: WebviewWindow, color: Color) {
     let _ = window.set_background_color(Some(color));
 }
 
+/// Restarts the whole shell: the recovery path when the webview is stuck and a page reload is
+/// not enough. The store and settings live on disk, so nothing is lost.
+#[tauri::command]
+fn restart_app(app: AppHandle) {
+    app.restart();
+}
+
 pub(crate) fn focus_main<R: Runtime>(app: &AppHandle<R>) {
     if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
         let _ = window.unminimize();
@@ -386,6 +393,7 @@ pub fn run() {
             global_keys::global_keys_permission,
             keep_awake::keep_awake,
             popout::hide_call_popout,
+            restart_app,
             update::update_ready,
             update::update_mode,
             activity::set_activity_detection,

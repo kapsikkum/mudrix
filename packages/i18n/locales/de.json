@@ -2750,7 +2750,9 @@
       "accountDataSaved": "Kontodaten gespeichert",
       "accountDataSaveFailed": "Kontodaten konnten nicht gespeichert werden: {{error}}",
       "accountDataCount_one": "{{count}} Ereignistyp",
-      "accountDataCount_other": "{{count}} Ereignistypen"
+      "accountDataCount_other": "{{count}} Ereignistypen",
+      "reloadInterface": "Oberfläche neu laden",
+      "restartApp": "Mudrix neu starten"
     },
     "roomKeys": {
       "title": "Verschlüsselungsschlüssel sichern",

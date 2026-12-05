@@ -2750,7 +2750,9 @@
       "accountDataSaved": "Account data saved",
       "accountDataSaveFailed": "Couldn't save account data: {{error}}",
       "accountDataCount_one": "{{count}} event type",
-      "accountDataCount_other": "{{count}} event types"
+      "accountDataCount_other": "{{count}} event types",
+      "reloadInterface": "Reload interface",
+      "restartApp": "Restart Mudrix"
     },
     "roomKeys": {
       "title": "Encryption keys backup",

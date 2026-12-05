@@ -2750,7 +2750,9 @@
       "accountDataSaved": "Zapisano dane konta",
       "accountDataSaveFailed": "Nie udało się zapisać danych konta: {{error}}",
       "accountDataCount_one": "{{count}} typ zdarzenia",
-      "accountDataCount_other": "{{count}} typu zdarzeń"
+      "accountDataCount_other": "{{count}} typu zdarzeń",
+      "reloadInterface": "Odśwież interfejs",
+      "restartApp": "Uruchom Mudrix ponownie"
     },
     "roomKeys": {
       "title": "Kopia zapasowa kluczy szyfrowania",

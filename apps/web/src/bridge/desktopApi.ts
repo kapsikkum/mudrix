@@ -144,6 +144,9 @@ export const desktopApi: DesktopAPI = {
   },
   checkForUpdate: (includePrereleases) => invoke('check_for_update', { includePrereleases }),
   updateMode: () => invoke('update_mode'),
+  restartApp: () => {
+    void invoke('restart_app');
+  },
   getDesktopSources,
   onOpenDesktopPicker,
   selectDesktopSource,

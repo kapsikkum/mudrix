@@ -93,6 +93,8 @@ interface DesktopAPI {
   ) => Promise<{ status: 'upToDate' | 'ready' } | { status: 'available'; version: string }>;
   /** How this build receives updates; a Flatpak build is updated by its repository. */
   updateMode?: () => Promise<'flatpak' | 'selfManaged' | 'manual'>;
+  /** Restarts the desktop shell, for when the webview is stuck. */
+  restartApp?: () => void;
   /** Saves bytes into the Downloads folder and resolves with the saved path; needs a native command. */
   saveDownload?: (bytes: Uint8Array, filename: string) => Promise<string>;
   /**

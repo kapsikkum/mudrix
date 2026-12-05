@@ -2750,7 +2750,9 @@
       "accountDataSaved": "Accountgegevens opgeslagen",
       "accountDataSaveFailed": "Accountgegevens opslaan mislukt: {{error}}",
       "accountDataCount_one": "{{count}} gebeurtenistype",
-      "accountDataCount_other": "{{count}} gebeurtenistypen"
+      "accountDataCount_other": "{{count}} gebeurtenistypen",
+      "reloadInterface": "Interface herladen",
+      "restartApp": "Mudrix opnieuw starten"
     },
     "roomKeys": {
       "title": "Back-up van versleutelingssleutels",

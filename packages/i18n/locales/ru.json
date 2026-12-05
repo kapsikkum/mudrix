@@ -2750,7 +2750,9 @@
       "accountDataSaved": "Данные аккаунта сохранены",
       "accountDataSaveFailed": "Не удалось сохранить данные аккаунта: {{error}}",
       "accountDataCount_one": "{{count}} тип события",
-      "accountDataCount_other": "{{count}} типа события"
+      "accountDataCount_other": "{{count}} типа события",
+      "reloadInterface": "Перезагрузить интерфейс",
+      "restartApp": "Перезапустить Mudrix"
     },
     "roomKeys": {
       "title": "Резервная копия ключей шифрования",

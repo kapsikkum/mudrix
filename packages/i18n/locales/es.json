@@ -2750,7 +2750,9 @@
       "accountDataSaved": "Datos de cuenta guardados",
       "accountDataSaveFailed": "No se pudieron guardar los datos de cuenta: {{error}}",
       "accountDataCount_one": "{{count}} tipo de evento",
-      "accountDataCount_other": "{{count}} tipos de evento"
+      "accountDataCount_other": "{{count}} tipos de evento",
+      "reloadInterface": "Recargar la interfaz",
+      "restartApp": "Reiniciar Mudrix"
     },
     "roomKeys": {
       "title": "Copia de seguridad de claves de cifrado",

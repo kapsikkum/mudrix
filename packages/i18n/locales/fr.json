@@ -2750,7 +2750,9 @@
       "accountDataSaved": "Données de compte enregistrées",
       "accountDataSaveFailed": "Impossible d'enregistrer les données de compte : {{error}}",
       "accountDataCount_one": "{{count}} type d'événement",
-      "accountDataCount_other": "{{count}} types d'événements"
+      "accountDataCount_other": "{{count}} types d'événements",
+      "reloadInterface": "Recharger l'interface",
+      "restartApp": "Redémarrer Mudrix"
     },
     "roomKeys": {
       "title": "Sauvegarde des clés de chiffrement",

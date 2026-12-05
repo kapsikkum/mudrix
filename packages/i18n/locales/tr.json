@@ -2750,7 +2750,9 @@
       "accountDataSaved": "Hesap verisi kaydedildi",
       "accountDataSaveFailed": "Hesap verisi kaydedilemedi: {{error}}",
       "accountDataCount_one": "{{count}} olay türü",
-      "accountDataCount_other": "{{count}} olay türü"
+      "accountDataCount_other": "{{count}} olay türü",
+      "reloadInterface": "Arayüzü yenile",
+      "restartApp": "Mudrix'i yeniden başlat"
     },
     "roomKeys": {
       "title": "Şifreleme anahtarları yedeği",

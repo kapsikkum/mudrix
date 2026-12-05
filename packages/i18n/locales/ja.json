@@ -2750,7 +2750,9 @@
       "accountDataSaved": "アカウントデータを保存しました",
       "accountDataSaveFailed": "アカウントデータを保存できませんでした: {{error}}",
       "accountDataCount_one": "{{count}} 件のイベントタイプ",
-      "accountDataCount_other": "{{count}} 件のイベントタイプ"
+      "accountDataCount_other": "{{count}} 件のイベントタイプ",
+      "reloadInterface": "画面を再読み込み",
+      "restartApp": "Mudrix を再起動"
     },
     "roomKeys": {
       "title": "暗号化キーのバックアップ",

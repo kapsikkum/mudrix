@@ -208,6 +208,22 @@ export function DeveloperTools({ client }: { client: MatrixClient }) {
           <button type="button" className={css.actionBtnSecondary} onClick={clearMedia}>
             {t('settings.developer.clearMedia')}
           </button>
+          <button
+            type="button"
+            className={css.actionBtnSecondary}
+            onClick={() => window.location.reload()}
+          >
+            {t('settings.developer.reloadInterface')}
+          </button>
+          {window.desktopAPI?.restartApp && (
+            <button
+              type="button"
+              className={css.actionBtnSecondary}
+              onClick={() => window.desktopAPI?.restartApp?.()}
+            >
+              {t('settings.developer.restartApp')}
+            </button>
+          )}
         </div>
       </div>
     </>
