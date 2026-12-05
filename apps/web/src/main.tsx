@@ -32,6 +32,11 @@ window.addEventListener('vite:preloadError', () => {
 });
 window.addEventListener('load', () => sessionStorage.removeItem('chunk_reload_attempted'));
 
+// config.json only feeds startup defaults (the homeserver list and featured communities), but a
+// hanging fetch must not leave the static logo up: the app starts after this short wait, and a
+// fetch that finishes later still fills in the config for the screens that read it.
+const CONFIG_WAIT_MS = 1500;
+
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
@@ -52,7 +57,10 @@ if (!handleAuthCallbackPopup()) {
 
   const root = document.getElementById('root');
   if (!root) throw new Error('Root element not found');
-  void loadClientConfig().then(() =>
+  void Promise.race([
+    loadClientConfig(),
+    new Promise<void>((resolve) => window.setTimeout(resolve, CONFIG_WAIT_MS)),
+  ]).then(() =>
     createRoot(root).render(
       <StrictMode>
         <QueryClientProvider client={queryClient}>
