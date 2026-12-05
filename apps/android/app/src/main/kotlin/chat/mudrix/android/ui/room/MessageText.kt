@@ -103,8 +103,7 @@ object MessageText {
             for ((part, url) in parts) {
                 val range = offset until offset + part.length
                 if (url != null && hidden.none { it.overlaps(range) }) {
-                    // The underline is the affordance (the colour alone is never the only signal),
-                    // and it stays on the on-accent colour in an own bubble where it is passed in.
+                    // The underline is the affordance: the colour alone is never the only signal.
                     pushLink(
                         LinkAnnotation.Url(
                             url,

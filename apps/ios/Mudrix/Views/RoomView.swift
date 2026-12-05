@@ -1337,7 +1337,7 @@ struct MessageRow: View {
                     textContent
                         .font(.wizard((emojiOnlyFontSize ?? WZ.FontSize.lg) * scale))
                         .lineSpacing(3 * scale)
-                        .tint(entry.isOwn && !isEmojiOnlyMessage ? theme.textOnAccent : theme.linkColor)
+                        .tint(theme.linkColor)
                     // Every bubble carries its time in the same place, first of a run or not.
                     HStack(spacing: WZ.Space.space2) {
                         Text(verbatim: Formats.time(entry.timestamp, prefs.timeFormat))

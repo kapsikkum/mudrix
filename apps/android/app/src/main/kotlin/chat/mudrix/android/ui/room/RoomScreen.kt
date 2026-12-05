@@ -1643,7 +1643,7 @@ private fun TextContent(
                 RichStyle(
                     text = style,
                     color = if (kind.isNotice) theme.textMuted else textColor,
-                    linkColor = if (linkOnAccent) theme.textOnAccent else theme.linkColor,
+                    linkColor = theme.linkColor,
                     mentionColors = MentionColors(theme.mention, if (linkOnAccent) theme.textOnAccent else theme.accent),
                     mentions = entry.mentions,
                     revealSpoilers = spoilersRevealed || entry.spoilers.isEmpty(),
@@ -1664,7 +1664,7 @@ private fun TextContent(
     }
     when (val kind = entry.kind) {
         is ChatEntry.Kind.Message -> {
-            val linkColor = if (linkOnAccent) theme.textOnAccent else theme.linkColor
+            val linkColor = theme.linkColor
             val body = if (kind.isEmote) "* ${entry.senderName} ${kind.body}" else kind.body
             // Messages of only emoji are shown larger, like on the web
             val onlyEmoji = remember(body) { !kind.isEmote && DisplayFormats.isOnlyEmoji(body) }

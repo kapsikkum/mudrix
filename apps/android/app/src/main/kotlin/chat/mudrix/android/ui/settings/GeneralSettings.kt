@@ -372,7 +372,7 @@ private fun PreviewMessage(
     val scale = prefs.chatScale
     val spacing = prefs.chatSpacing
     val isClassic = prefs.messageLayout == MessageLayout.classic
-    val linkColor = if (isClassic && isOwn && theme.isDark) theme.textOnAccent else theme.linkColor
+    val linkColor = theme.linkColor
     val text = MessageText.attributed(
         body,
         prefs.prettifyLinks,
