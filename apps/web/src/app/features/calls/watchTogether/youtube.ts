@@ -31,8 +31,6 @@ export interface YTPlayer {
 }
 
 const SOURCE = 'mudrix-youtube';
-// Older builds spoke a different id; accept both so an old bridge keeps working.
-const LEGACY_SOURCE = 'wizardchat-youtube';
 const BRIDGE_TIMEOUT_MS = 10_000;
 // Desktop needs an https origin for the YouTube iframe; this is our published copy of the page
 const HOSTED_BRIDGE = 'https://kapsikkum.github.io/mudrix/youtube-player.html';
@@ -41,8 +39,6 @@ function bridgeUrl(): URL {
   if (!window.desktopAPI) return new URL(publicUrl('youtube-player.html'), window.location.origin);
   return new URL(HOSTED_BRIDGE);
 }
-
-const bridgeSource = () => SOURCE;
 
 interface PlayerOptions {
   videoId: string;
@@ -80,12 +76,12 @@ export function createYouTubePlayer(host: HTMLElement, options: PlayerOptions): 
     reportsRate: false,
   };
   const send = (command: Record<string, unknown>) =>
-    iframe.contentWindow?.postMessage({ ...command, target: bridgeSource() }, url.origin);
+    iframe.contentWindow?.postMessage({ ...command, target: SOURCE }, url.origin);
 
   const onMessage = (event: MessageEvent) => {
     if (event.source !== iframe.contentWindow || event.origin !== url.origin) return;
     const data = event.data as Record<string, unknown> | null;
-    if (!data || (data.source !== SOURCE && data.source !== LEGACY_SOURCE)) return;
+    if (!data || data.source !== SOURCE) return;
     if (data.type === 'loaded') {
       clearTimeout(bridgeTimeout);
       iframe.style.visibility = '';
