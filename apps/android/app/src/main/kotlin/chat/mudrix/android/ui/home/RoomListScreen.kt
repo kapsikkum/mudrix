@@ -729,7 +729,6 @@ private fun SwipeableRoomRow(
     var canFlagVoice by remember(room.id) { mutableStateOf(false) }
     val actions = RoomMenu.actions(room.unreadCount, mentionCount)
     val cosmetics = room.dmUserId?.let { chat.mudrix.android.ui.cosmetics.rememberCosmetics(it) }
-    val dmPresence = chat.mudrix.android.ui.cosmetics.rememberPresence(room.dmUserId)
     LaunchedEffect(menuOpen, modern, room.isVoice) {
         if (menuOpen && modern && !room.isVoice) canFlagVoice = session.canSendState(MudrixTypes.VOICE_CHANNEL, room.id)
     }
@@ -900,6 +899,7 @@ fun RoomRow(
     cosmetics: chat.mudrix.android.ui.cosmetics.CosmeticCatalog.Cosmetics? = null,
     mentionCount: Int = room.mentionCount,
 ) {
+    val dmPresence = chat.mudrix.android.ui.cosmetics.rememberPresence(room.dmUserId)
     val prefs = LocalPrefs.current
     // A DM row is one card: nameplate or not, every row shares the box, so the list never changes height
     val nameplate = cosmetics?.nameplate != null
