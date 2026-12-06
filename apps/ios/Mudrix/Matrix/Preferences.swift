@@ -173,6 +173,8 @@ final class AppPreferences: ObservableObject {
     @Published private(set) var ownScreenSharing = false
 
     @Published var showPresence: Bool { didSet { save("showPresence", showPresence); syncIfNeeded() } }
+    /// Whether presence dots show on avatars, anyone's; sharing presence is `showPresence`'s job
+    @Published var showPresenceDots: Bool { didSet { save("showPresenceDots", showPresenceDots); syncIfNeeded() } }
     @Published var presenceChoice: PresenceChoice { didSet { save("presenceChoice", presenceChoice.rawValue) } }
     @Published var showHomeserverSoftware: Bool { didSet { save("showHomeserverSoftware", showHomeserverSoftware); syncIfNeeded() } }
     /// Draw cosmetics that come from packs, anyone's; built-in ones always draw
@@ -302,6 +304,8 @@ final class AppPreferences: ObservableObject {
         streamerMode = Self.stored(d, "streamerMode", .auto)
         // Off until chosen, like Mudrix: you appear offline and nobody sees your status
         showPresence = d.object(forKey: "showPresence") as? Bool ?? false
+        // On by default, so dots show for everyone until someone turns them off; this is not sharing
+        showPresenceDots = d.object(forKey: "showPresenceDots") as? Bool ?? true
         presenceChoice = Self.initialPresenceChoice(
             storedChoice: d.string(forKey: "presenceChoice"),
             storedShowPresence: d.object(forKey: "showPresence") as? Bool
@@ -472,6 +476,7 @@ final class AppPreferences: ObservableObject {
             boolKey("emoticonsToEmoji", \.emoticonsToEmoji),
             boolKey("shareActivity", \.shareActivity),
             boolKey("showPresence", \.showPresence),
+            boolKey("showPresenceDots", \.showPresenceDots),
             boolKey("showHomeserverSoftware", \.showHomeserverSoftware),
             boolKey("showCosmeticPacks", \.showCosmeticPacks),
             boolKey("notificationSounds", \.notificationSounds),

@@ -191,8 +191,8 @@ private struct MemberRow: View {
             RoleBadge(level: member.level)
         }
         .contentShape(Rectangle())
-        .task(id: "\(member.userId)|\(prefs.showPresence)") {
-            guard prefs.showPresence, let client = session.client else {
+        .task(id: "\(member.userId)|\(prefs.showPresenceDots)") {
+            guard prefs.showPresenceDots, let client = session.client else {
                 presence = nil
                 statusMode = nil
                 return

@@ -265,6 +265,10 @@ struct PrivacySettings: View {
                           options: [(.off, "settings.privacy.streamer.off"), (.auto, "settings.privacy.streamer.auto"), (.on, "settings.privacy.streamer.on")])
             }
             SettingsSection(title: "settings.privacy.other") {
+                ToggleRow(label: "settings.appearance.showPresenceDots",
+                          note: "settings.appearance.showPresenceDotsNote",
+                          isOn: $prefs.showPresenceDots)
+                SettingsDivider()
                 ToggleRow(label: "settings.privacy.showPresence",
                           note: "settings.privacy.showPresenceNote",
                           isOn: $prefs.showPresence)

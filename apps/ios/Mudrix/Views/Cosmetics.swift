@@ -107,7 +107,7 @@ struct CosmeticDecoration: View {
 }
 
 /// The presence dot on an avatar's corner (online green, away amber, busy red, offline none), gated on
-/// `prefs.showPresence`. `dot` carries a custom status's mode (`StatusFields.dot`); without one the
+/// `prefs.showPresenceDots`. `dot` carries a custom status's mode (`StatusFields.dot`); without one the
 /// plain presence decides.
 struct PresenceDot: View {
     let presence: Presence?
@@ -123,7 +123,7 @@ struct PresenceDot: View {
     }
 
     private var color: Color? {
-        guard prefs.showPresence else { return nil }
+        guard prefs.showPresenceDots else { return nil }
         switch resolved {
         case .online: return theme.presenceOnline
         case .unavailable: return theme.presenceAway

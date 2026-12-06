@@ -922,8 +922,8 @@ struct RoomRow: View {
         // Air between two cards, unclipped by the list's zero row insets
         .padding(.vertical, dmRow ? WZ.Space.space1 : 0)
         .contentShape(Rectangle())
-        .task(id: "\(room.isDirect)|\(room.dmUserId ?? "")|\(prefs.showPresence)") {
-            guard prefs.showPresence, room.isDirect, let partnerId = room.dmUserId, !partnerId.isEmpty,
+        .task(id: "\(room.isDirect)|\(room.dmUserId ?? "")|\(prefs.showPresenceDots)") {
+            guard prefs.showPresenceDots, room.isDirect, let partnerId = room.dmUserId, !partnerId.isEmpty,
                   let client = session.client else {
                 partnerPresence = nil
                 partnerStatusMode = nil

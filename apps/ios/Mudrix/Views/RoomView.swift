@@ -859,7 +859,7 @@ private struct RoomChatTitle: View {
     }
 
     private var presence: String? {
-        guard prefs.showPresence, let state = partner?.presence?.state else { return nil }
+        guard prefs.showPresenceDots, let state = partner?.presence?.state else { return nil }
         switch state {
         case .online: return String(localized: "presence.online")
         case .unavailable: return String(localized: "presence.away")
