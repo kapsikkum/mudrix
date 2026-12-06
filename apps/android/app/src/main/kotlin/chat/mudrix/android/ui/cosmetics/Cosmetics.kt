@@ -88,6 +88,56 @@ object ProfileCosmeticsCache {
     }
 }
 
+/** Other people's presence, cached briefly and deduplicated so a list does not spam the homeserver */
+object PresenceCache {
+    private const val TTL_MS = 60_000L
+    private class Entry(val at: Long, val state: String?)
+
+    private val entries = ConcurrentHashMap<String, Entry>()
+    private val pending = ConcurrentHashMap<String, Deferred<String?>>()
+
+    fun reset() {
+        entries.clear()
+        pending.clear()
+    }
+
+    suspend fun get(client: MudrixClient, userId: String): String? {
+        entries[userId]?.takeIf { System.currentTimeMillis() - it.at < TTL_MS }?.let { return it.state }
+        val request = CompletableDeferred<String?>()
+        val existing = pending.putIfAbsent(userId, request)
+        if (existing != null) return existing.await()
+        try {
+            val state = runCatching { client.presence(userId) }.getOrNull()?.state?.name
+            entries[userId] = Entry(System.currentTimeMillis(), state)
+            request.complete(state)
+            return state
+        } catch (error: Throwable) {
+            request.complete(null)
+            throw error
+        } finally {
+            pending.remove(userId)
+        }
+    }
+}
+
+/** The presence a row should show for `userId`, or null while it is unknown or presence is off */
+@Composable
+fun rememberPresence(userId: String?): String? {
+    val session = LocalSession.current
+    val prefs = LocalPrefs.current
+    var presence by remember(userId) { mutableStateOf<String?>(null) }
+    LaunchedEffect(userId, session.client, prefs.showPresence) {
+        val client = session.client
+        presence =
+            if (userId != null && client != null && prefs.showPresence) {
+                PresenceCache.get(client, userId)
+            } else {
+                null
+            }
+    }
+    return presence
+}
+
 /** "🎮 Playing Game" or "🎧 Listening to Song by Band", for a status line under a name */
 fun activityLine(activity: chat.mudrix.android.matrix.ProfileActivity): String {
     val text = when {

@@ -729,6 +729,7 @@ private fun SwipeableRoomRow(
     var canFlagVoice by remember(room.id) { mutableStateOf(false) }
     val actions = RoomMenu.actions(room.unreadCount, mentionCount)
     val cosmetics = room.dmUserId?.let { chat.mudrix.android.ui.cosmetics.rememberCosmetics(it) }
+    val dmPresence = chat.mudrix.android.ui.cosmetics.rememberPresence(room.dmUserId)
     LaunchedEffect(menuOpen, modern, room.isVoice) {
         if (menuOpen && modern && !room.isVoice) canFlagVoice = session.canSendState(MudrixTypes.VOICE_CHANNEL, room.id)
     }
@@ -944,6 +945,7 @@ fun RoomRow(
                         cosmetics?.status,
                         avatarSize,
                         Modifier.align(Alignment.BottomEnd),
+                        presence = dmPresence,
                     )
                 } else {
                     Avatar(room.displayName, room.avatarUrl, avatarSize)
