@@ -709,7 +709,7 @@ private fun RoomTopBar(
     LaunchedEffect(partnerId) { partner = partnerId?.let { session.profile(it) } }
     val name = if (inThread) tr("timeline.threadPanel") else room.displayName
     val status = partner?.customStatus?.takeIf { (it.expiresAt ?: Long.MAX_VALUE) > System.currentTimeMillis() }?.text
-    val presence = if (!prefs.showPresence) null else when (partner?.presence?.state) {
+    val presence = if (!prefs.showPresenceDots) null else when (partner?.presence?.state) {
         Presence.online -> tr("presence.online")
         Presence.unavailable -> tr("presence.away")
         Presence.offline -> tr("presence.offline")

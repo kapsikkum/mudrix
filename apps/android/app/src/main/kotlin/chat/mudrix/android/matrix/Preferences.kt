@@ -223,6 +223,8 @@ class AppPreferences(context: Context) {
     var streamerMode by pref(jsonEnumPref("streamerMode", StreamerMode.entries, StreamerMode.auto)) { putString("streamerMode", it.json) }
 
     var showPresence by pref(defaults.getBoolean("showPresence", false), boolCodec("showPresence")) { putBoolean("showPresence", it) }
+    /** Whether presence dots show on avatars, anyone's; sharing presence is [showPresence]'s job (the web's `showPresenceDots`) */
+    var showPresenceDots by pref(defaults.getBoolean("showPresenceDots", true), boolCodec("showPresenceDots")) { putBoolean("showPresenceDots", it) }
     var notificationSounds by pref(defaults.getBoolean("notificationSounds", true), boolCodec("notificationSounds")) { putBoolean("notificationSounds", it) }
     /** Message sounds also play while the app is open on screen */
     var notificationSoundsWhenFocused by pref(

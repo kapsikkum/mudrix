@@ -494,6 +494,13 @@ internal fun PrivacySettings(onBack: () -> Unit) {
             )
         }
         SettingsSection(tr("settings.privacy.other")) {
+            ToggleRow(
+                tr("settings.appearance.showPresenceDots"),
+                prefs.showPresenceDots,
+                { prefs.showPresenceDots = it },
+                note = tr("settings.appearance.showPresenceDotsNote"),
+            )
+            SettingsDivider()
             ToggleRow(tr("settings.privacy.showPresence"), prefs.showPresence, { prefs.showPresence = it }, note = tr("settings.privacy.showPresenceNote"))
             if (prefs.showPresence) {
                 SettingsDivider()

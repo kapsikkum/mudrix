@@ -126,10 +126,10 @@ fun rememberPresence(userId: String?): String? {
     val session = LocalSession.current
     val prefs = LocalPrefs.current
     var presence by remember(userId) { mutableStateOf<String?>(null) }
-    LaunchedEffect(userId, session.client, prefs.showPresence) {
+    LaunchedEffect(userId, session.client, prefs.showPresenceDots) {
         val client = session.client
         presence =
-            if (userId != null && client != null && prefs.showPresence) {
+            if (userId != null && client != null && prefs.showPresenceDots) {
                 PresenceCache.get(client, userId)
             } else {
                 null
@@ -187,16 +187,16 @@ fun CosmeticAvatar(
     Box(modifier.size(size), contentAlignment = Alignment.Center) {
         Avatar(name, url, size)
         DecorationOverlay(cosmetics?.decoration, size, animateDecoration)
-        if (prefs.showPresence) {
+        if (prefs.showPresenceDots) {
             CosmeticStatusDot(cosmetics?.status, size, Modifier.align(Alignment.BottomEnd), presence)
         }
     }
 }
 
-/** The status-mode presence dot for a loaded profile, drawn only while presence is shared */
+/** The status-mode presence dot for a loaded profile, drawn only while presence dots are on */
 @Composable
 fun CosmeticStatusDot(status: ProfileStatus?, size: Dp, modifier: Modifier = Modifier, presence: String? = null) {
-    if (!LocalPrefs.current.showPresence) return
+    if (!LocalPrefs.current.showPresenceDots) return
     PresenceDot(ProfileFields.effectiveDotPresence(presence, ProfileFields.activeStatus(status)?.mode), size, modifier)
 }
 

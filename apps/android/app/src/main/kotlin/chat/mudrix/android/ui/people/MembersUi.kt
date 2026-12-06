@@ -406,7 +406,7 @@ fun UserProfileSheet(
                                 contentAlignment = Alignment.BottomEnd,
                             ) {
                                 AccentAvatar(name ?: userId, avatarUrl, extended.accent, cosmetics?.decoration)
-                                if (prefs.showPresence) {
+                                if (prefs.showPresenceDots) {
                                     chat.mudrix.android.ui.cosmetics.PresenceDot(
                                         ProfileFields.effectiveDotPresence(
                                             presenceState,
