@@ -166,6 +166,19 @@ fn parse_url(url: &str) -> Result<Url> {
     Url::parse(url).map_err(|e| Error::InvalidId(format!("url: {e}")))
 }
 
+/// Whether an `UnknownToken` is worth a token refresh before the session is called invalid.
+///
+/// A soft logout keeps the refresh token usable, a hard one doesn't. Refreshing produces a new
+/// access token; if that is the token the server just rejected again (`refreshed_token`), the
+/// refresh token buys nothing and retrying would loop.
+fn rescues_soft_logout(
+    soft_logout: bool,
+    refreshed_token: Option<&str>,
+    current_token: Option<&str>,
+) -> bool {
+    soft_logout && current_token.is_some() && refreshed_token != current_token
+}
+
 /// A random one-time value that ties an SSO callback to the login that started it.
 fn new_sso_nonce() -> Result<String> {
     let mut bytes = [0u8; 16];
@@ -585,6 +598,15 @@ impl MudrixClient {
     /// Reports refreshed tokens (to persist) and sessions the server stopped accepting.
     pub async fn watch_session(&self, mut on_event: impl FnMut(SessionEvent)) {
         let mut changes = self.sdk().subscribe_to_session_changes();
+        // A soft logout only means the access token is stale, not that the session is gone: the
+        // refresh token can still buy a new one, so try that before reporting the session as
+        // invalid (which signs the user out and drops their local encryption store).
+        //
+        // `refreshed_token` is the access token such a refresh produced. If the server rejects
+        // that one too, refreshing again would find a new token, fail again and loop: so one
+        // rescue per token. Tokens refreshed by the SDK on its own give a token we didn't
+        // rescue with, which allows the next soft logout to be rescued again.
+        let mut refreshed_token: Option<String> = None;
         loop {
             match changes.recv().await {
                 Ok(SessionChange::TokensRefreshed) => {
@@ -592,9 +614,35 @@ impl MudrixClient {
                         on_event(SessionEvent::Refreshed { session });
                     }
                 }
-                Ok(SessionChange::UnknownToken(data)) => on_event(SessionEvent::Invalid {
-                    soft_logout: data.soft_logout,
-                }),
+                Ok(SessionChange::UnknownToken(data)) => {
+                    let token = self.session().ok().map(|session| session.access_token);
+                    if rescues_soft_logout(
+                        data.soft_logout,
+                        refreshed_token.as_deref(),
+                        token.as_deref(),
+                    ) {
+                        tracing::debug!("soft logout: refreshing the access token first");
+                        match self.sdk().refresh_access_token().await {
+                            Ok(()) => {
+                                let session = self.session().ok();
+                                refreshed_token = session.as_ref().map(|s| s.access_token.clone());
+                                if let Some(session) = session {
+                                    on_event(SessionEvent::Refreshed { session });
+                                }
+                                continue;
+                            }
+                            Err(error) => {
+                                tracing::debug!(
+                                    %error,
+                                    "soft logout: refreshing the access token failed"
+                                );
+                            }
+                        }
+                    }
+                    on_event(SessionEvent::Invalid {
+                        soft_logout: data.soft_logout,
+                    });
+                }
                 Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
                 Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
             }
@@ -747,6 +795,20 @@ mod tests {
         for status in [200, 302, 408, 429, 500, 502, 503, 521] {
             assert!(!is_not_matrix_status(status), "{status}");
         }
+    }
+
+    #[test]
+    fn only_a_soft_logout_with_an_untried_token_is_refreshed() {
+        // A hard logout means the session is gone; refreshing can't bring it back.
+        assert!(!rescues_soft_logout(false, None, Some("t1")));
+        // A soft logout with a token nobody has rescued yet is worth one refresh.
+        assert!(rescues_soft_logout(true, None, Some("t1")));
+        // The token a refresh just bought is rejected again: refreshing doesn't help.
+        assert!(!rescues_soft_logout(true, Some("t2"), Some("t2")));
+        // The SDK refreshed on its own in the meantime, so rescue once more.
+        assert!(rescues_soft_logout(true, Some("t2"), Some("t3")));
+        // No session means no refresh token to spend.
+        assert!(!rescues_soft_logout(true, None, None));
     }
 
     #[test]
