@@ -206,6 +206,39 @@ fn disable_broken_fullscreen(window: &tauri::WebviewWindow) -> tauri::Result<()>
     })
 }
 
+// WebKit's watchdog kills a hung web process after ~10 s; nothing would put a page back on screen
+#[cfg(target_os = "linux")]
+fn recover_dead_web_process(window: &tauri::WebviewWindow) -> tauri::Result<()> {
+    use std::sync::{
+        atomic::{AtomicU32, Ordering},
+        Arc,
+    };
+    window.with_webview(move |webview| {
+        use webkit2gtk::{LoadEvent, WebViewExt};
+        let view = webview.inner();
+        // Terminations since the page last finished loading. A page that dies while loading
+        // never reaches `Finished`, so the count keeps growing and the reloads stop.
+        let deaths = Arc::new(AtomicU32::new(0));
+        {
+            let deaths = Arc::clone(&deaths);
+            view.connect_web_process_terminated(move |view, reason| {
+                let deaths = deaths.fetch_add(1, Ordering::Relaxed) + 1;
+                eprintln!("webview: web process terminated ({reason:?}), {deaths} in a row");
+                if deaths > 3 {
+                    eprintln!("webview: web process keeps dying, leaving the page alone");
+                    return;
+                }
+                view.reload();
+            });
+        }
+        view.connect_load_changed(move |_, event| {
+            if event == LoadEvent::Finished {
+                deaths.store(0, Ordering::Relaxed);
+            }
+        });
+    })
+}
+
 pub fn run() {
     #[cfg(all(debug_assertions, windows))]
     if std::env::var_os("WEBVIEW2_USER_DATA_FOLDER").is_none() {
@@ -356,6 +389,8 @@ pub fn run() {
                 screen_share::track_webview(&window);
                 #[cfg(target_os = "linux")]
                 disable_broken_fullscreen(&window)?;
+                #[cfg(target_os = "linux")]
+                recover_dead_web_process(&window)?;
                 if let Some(icon) = dev::window_icon() {
                     let _ = window.set_icon(icon);
                 }
