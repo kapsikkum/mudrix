@@ -35,7 +35,7 @@ pub fn build(app: &AppHandle) -> tauri::Result<()> {
     let icon = crate::dev::window_icon()
         .unwrap_or_else(|| Image::from_bytes(ICON_NORMAL).expect("bundled tray icon"));
 
-    TrayIconBuilder::with_id(TRAY_ID)
+    let tray = TrayIconBuilder::with_id(TRAY_ID)
         .icon(icon)
         .tooltip(name)
         .menu(&menu)
@@ -67,8 +67,18 @@ pub fn build(app: &AppHandle) -> tauri::Result<()> {
             {
                 shell::toggle_main_window(tray.app_handle());
             }
-        })
-        .build(app)?;
+        });
+
+    // On Linux the tray icon is a PNG on disk that the indicator loads by name. Keep it in the
+    // app cache dir: under `$XDG_RUNTIME_DIR` or `/tmp` (when unset) a tmp cleanup deletes the file
+    // and the icon vanishes from the bar until the next icon update.
+    #[cfg(target_os = "linux")]
+    let tray = match app.path().app_cache_dir() {
+        Ok(dir) => tray.temp_dir_path(dir.join("tray-icon")),
+        Err(_) => tray,
+    };
+
+    tray.build(app)?;
 
     app.manage(TrayMenu { mute });
     Ok(())
