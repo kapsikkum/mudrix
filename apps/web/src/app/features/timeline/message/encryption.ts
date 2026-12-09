@@ -61,9 +61,17 @@ function encryptedTarget(source: MediaSource | null, mimeType?: string): MediaTa
   };
 }
 
+function isMediaDownloadTimeout(err: unknown): boolean {
+  return err instanceof Error && err.name === 'MediaDownloadTimeout';
+}
+
 function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   return new Promise<T>((resolve, reject) => {
-    const timer = window.setTimeout(() => reject(new Error('Media download timed out')), ms);
+    const timer = window.setTimeout(() => {
+      const err = new Error('Media download timed out');
+      err.name = 'MediaDownloadTimeout';
+      reject(err);
+    }, ms);
     promise.then(
       (value) => {
         window.clearTimeout(timer);
@@ -196,6 +204,9 @@ export function useDecryptedMedia(
   const failedRef = useRef(false);
   // A broken thumbnail must not block decrypting the file itself
   const thumbFailedRef = useRef(false);
+  // A timeout is a slow download, not a broken one: it must not block a later retry.
+  const primaryTimeoutRef = useRef(false);
+  const thumbTimeoutRef = useRef(false);
 
   const setMediaSrc = useCallback((url: string | null) => setMediaSrc_(url), []);
   const setThumbnailSrc = useCallback((url: string | null) => setThumbnailSrc_(url), []);
@@ -324,12 +335,15 @@ export function useDecryptedMedia(
       try {
         setIsDecrypting(true);
         setHasFailed(false);
+        primaryTimeoutRef.current = false;
         const url = await resolveEncrypted(client, target);
         if (cancelled) return;
+        primaryTimeoutRef.current = false;
         setMediaSrc(url);
       } catch (err) {
         if (cancelled) return;
-        failedRef.current = true;
+        if (isMediaDownloadTimeout(err)) primaryTimeoutRef.current = true;
+        else failedRef.current = true;
         setHasFailed(true);
         if (showErrors) {
           toast.error(t('timeline.decryptFailed', { error: getErrorMessage(err) }));
@@ -453,12 +467,15 @@ export function useDecryptedMedia(
       try {
         setIsDecrypting(true);
         setHasFailed(false);
+        thumbTimeoutRef.current = false;
         const url = await resolveEncrypted(client, target);
         if (cancelled) return;
+        thumbTimeoutRef.current = false;
         setThumbnailSrc(url);
       } catch (err) {
         if (cancelled) return;
-        thumbFailedRef.current = true;
+        if (isMediaDownloadTimeout(err)) thumbTimeoutRef.current = true;
+        else thumbFailedRef.current = true;
         setHasFailed(true);
         if (showErrors) {
           toast.error(t('timeline.decryptFailed', { error: getErrorMessage(err) }));
@@ -488,9 +505,17 @@ export function useDecryptedMedia(
 
   useEffect(() => {
     if (syncState !== 'running') return;
-    if (!failedRef.current && !thumbFailedRef.current) return;
+    if (
+      !failedRef.current &&
+      !thumbFailedRef.current &&
+      !primaryTimeoutRef.current &&
+      !thumbTimeoutRef.current
+    )
+      return;
     failedRef.current = false;
     thumbFailedRef.current = false;
+    primaryTimeoutRef.current = false;
+    thumbTimeoutRef.current = false;
     setHasFailed(false);
     setReconnectTick((n) => n + 1);
   }, [syncState]);
