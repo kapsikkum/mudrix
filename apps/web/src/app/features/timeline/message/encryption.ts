@@ -90,10 +90,12 @@ async function storeDecrypted(
   if (!isMediaCacheScopeCurrent(scope)) throw new Error('Media cache session changed');
   const type = getSafeMimeType(target.mimeType ?? '');
   const buffer = bytes.slice().buffer as ArrayBuffer;
-  await setCachedMedia(target.key, buffer, type, scope);
-  if (!isMediaCacheScopeCurrent(scope)) throw new Error('Media cache session changed');
   const blobUrl = URL.createObjectURL(new Blob([buffer], { type }));
   setCachedBlobUrl(target.key, blobUrl, type);
+  // Persist after the blob exists: the image can show as soon as its bytes arrived instead of
+  // waiting for the IndexedDB write (and its limit scan) to finish, which is slow on WebKitGTK.
+  // setCachedMedia re-checks the session scope itself, so a sign-out in between cannot store it.
+  void setCachedMedia(target.key, buffer, type, scope);
   return blobUrl;
 }
 
