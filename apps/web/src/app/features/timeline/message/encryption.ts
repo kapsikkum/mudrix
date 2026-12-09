@@ -15,16 +15,16 @@ import {
   setCachedBlobUrl,
   deleteCachedBlobUrl,
   isMediaCacheScopeCurrent,
+  onMediaCacheCleared,
   type MediaCacheScope,
 } from './mediaCache';
 import { getMediaBlobUrl, plainMediaUrl } from './media';
 import { fetchMediaBlobUrl, mediaBlobCacheKey } from '@/app/components/Avatar';
 import { entryMedia, type EventEntry } from './entry';
-import { downloadMedia, isCancelled } from './mediaDownload';
+import { DownloadStalledError, downloadMedia, isCancelled } from './mediaDownload';
 import { isTextCardFile } from './FilePreviewModal';
 import { closeMediaStream, isLinuxDesktop, openMediaStream } from '@/bridge/desktop';
 
-const DOWNLOAD_TIMEOUT_MS = 30000;
 // Videos at or above this size (or of unknown size) wait for a click instead of downloading on render.
 const MANUAL_VIDEO_MIN_BYTES = 8 * 1024 * 1024;
 
@@ -61,28 +61,9 @@ function encryptedTarget(source: MediaSource | null, mimeType?: string): MediaTa
   };
 }
 
+/** A stalled download is slow, not broken: it must not block a later retry the way a real failure does. */
 function isMediaDownloadTimeout(err: unknown): boolean {
-  return err instanceof Error && err.name === 'MediaDownloadTimeout';
-}
-
-function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    const timer = window.setTimeout(() => {
-      const err = new Error('Media download timed out');
-      err.name = 'MediaDownloadTimeout';
-      reject(err);
-    }, ms);
-    promise.then(
-      (value) => {
-        window.clearTimeout(timer);
-        resolve(value);
-      },
-      (err: unknown) => {
-        window.clearTimeout(timer);
-        reject(err);
-      }
-    );
-  });
+  return err instanceof DownloadStalledError;
 }
 
 /** The decrypted media from the in-memory or persistent cache, if it is in either. */
@@ -116,17 +97,41 @@ async function storeDecrypted(
   return blobUrl;
 }
 
-async function resolveEncrypted(
-  client: MudrixClient,
-  target: MediaTarget,
-  timeoutMs = DOWNLOAD_TIMEOUT_MS
-): Promise<string> {
+// Downloads in flight, by cache key and session. The same media is often mounted twice at once
+// (the message itself and a reply quote or gallery tile of it); without sharing, each mount
+// downloaded and decrypted the whole file separately.
+const inFlightEncrypted = new Map<string, Promise<string>>();
+let inFlightEncryptedClearRegistered = false;
+
+function registerInFlightEncryptedClear(): void {
+  if (inFlightEncryptedClearRegistered) return;
+  inFlightEncryptedClearRegistered = true;
+  onMediaCacheCleared(() => inFlightEncrypted.clear());
+}
+
+async function resolveEncrypted(client: MudrixClient, target: MediaTarget): Promise<string> {
+  registerInFlightEncryptedClear();
   const scope = captureMediaCacheScope();
   const cachedUrl = await resolveCached(target.key, scope);
   if (cachedUrl) return cachedUrl;
 
-  const bytes = await withTimeout(client.media(target.source), timeoutMs);
-  return storeDecrypted(target, bytes, scope);
+  const flightKey = `${scope.userId ?? ''}\0${scope.generation}\0${target.key}`;
+  const pending = inFlightEncrypted.get(flightKey);
+  if (pending) return pending;
+
+  // downloadMedia (not client.media) so a stall or unmount actually cancels the core download:
+  // a timer that only rejects this promise would leave the transfer running and a retry would
+  // start a second one beside it.
+  const request = (async () => {
+    const bytes = await downloadMedia(client, target.source, {});
+    return storeDecrypted(target, bytes, scope);
+  })();
+  inFlightEncrypted.set(flightKey, request);
+  try {
+    return await request;
+  } finally {
+    if (inFlightEncrypted.get(flightKey) === request) inFlightEncrypted.delete(flightKey);
+  }
 }
 
 interface ProgressOptions {
