@@ -9,7 +9,7 @@ use matrix_sdk::{
         api::{
             client::{
                 account::register, discovery::get_authorization_server_metadata::v1::GrantType,
-                session::get_login_types::v3::LoginType, uiaa::AuthData,
+                session::get_login_types::v3::LoginType,
             },
             error::FromHttpResponseError,
             FeatureFlag,
@@ -422,8 +422,9 @@ impl MudrixClient {
         }
     }
 
-    /// Creates an account and signs in. Completes the dummy step, and a registration-token
-    /// step with `token`; steps the user has to do (terms, captcha, email) make it fail.
+    /// Creates an account and signs in. Completes the dummy and terms steps, and a
+    /// registration-token step with `token`; steps the user has to do (captcha, email) make
+    /// it fail. This is [`Self::register`] under the name the apps call it by.
     pub async fn create_account(
         server: &str,
         username: &str,
@@ -432,73 +433,7 @@ impl MudrixClient {
         token: Option<&str>,
         store: StoreConfig,
     ) -> Result<(Self, Session)> {
-        let server = crate::client::normalize_homeserver(server)?;
-        let client = Self::build_client(&server, &store).await?;
-        let request = |auth: Option<AuthData>| {
-            let mut request = register::v3::Request::new();
-            request.username = Some(username.to_owned());
-            request.password = Some(password.to_owned());
-            request.initial_device_display_name = Some(device_name.to_owned());
-            request.refresh_token = true;
-            request.auth = auth;
-            request
-        };
-        let mut attempt = client.matrix_auth().register(request(None)).await;
-        for _ in 0..3 {
-            let Err(error) = &attempt else { break };
-            let Some(info) = error.as_uiaa_response() else {
-                break;
-            };
-            let flow = info
-                .flows
-                .iter()
-                .find(|f| {
-                    f.stages.iter().all(|s| {
-                        s.as_str() == "m.login.dummy"
-                            || (s.as_str() == "m.login.registration_token" && token.is_some())
-                    })
-                })
-                .ok_or_else(|| {
-                    Error::Sdk(
-                        info.flows
-                            .iter()
-                            .map(|f| {
-                                f.stages
-                                    .iter()
-                                    .map(|s| s.as_str())
-                                    .collect::<Vec<_>>()
-                                    .join(" -> ")
-                            })
-                            .collect::<Vec<_>>()
-                            .join(", "),
-                    )
-                })?;
-            let next = flow
-                .stages
-                .iter()
-                .find(|s| !info.completed.contains(s))
-                .ok_or_else(|| Error::Sdk("registration stuck".into()))?;
-            let mut data = serde_json::json!({ "type": next.as_str(), "session": info.session });
-            if next.as_str() == "m.login.registration_token" {
-                data["token"] = serde_json::json!(token);
-            }
-            let auth = serde_json::from_value(data).map_err(|e| Error::Sdk(e.to_string()))?;
-            attempt = client.matrix_auth().register(request(Some(auth))).await;
-        }
-        attempt?;
-        // Servers that withhold the session on registration (`inhibit_login`) need a sign-in
-        if client.matrix_auth().session().is_none() {
-            client
-                .matrix_auth()
-                .login_username(username, password)
-                .initial_device_display_name(device_name)
-                .request_refresh_token()
-                .await
-                .map_err(Error::from_login)?;
-        }
-        let this = Self::from_sdk(client);
-        let session = this.session()?;
-        Ok((this, session))
+        Self::register(server, username, password, device_name, token, store).await
     }
 
     /// Starts an OAuth sign-in: open `url()` (in a popup) and pass the redirect to `finish`.
