@@ -1,7 +1,10 @@
 use std::{
     collections::HashMap,
     path::PathBuf,
-    sync::{Arc, Mutex},
+    sync::{
+        atomic::AtomicU64,
+        Arc, Mutex,
+    },
     time::Duration,
 };
 
@@ -166,7 +169,11 @@ pub struct MudrixClient {
     sync: Mutex<Option<Arc<SyncService>>>,
     /// The connection that brings Mudrix's own room state (see `custom_state`)
     pub(crate) state_sync: Mutex<Option<matrix_sdk::executor::JoinHandle<()>>>,
-    pub(crate) identity_reset_cancel: Mutex<Option<futures_channel::oneshot::Sender<()>>>,
+    /// The running identity reset's cancel sender, tagged with its generation so a
+    /// finishing reset only ever clears its own slot (see `reset_identity_with_auth`)
+    pub(crate) identity_reset_cancel:
+        Mutex<Option<(u64, futures_channel::oneshot::Sender<()>>)>>,
+    pub(crate) identity_reset_seq: AtomicU64,
     pub(crate) downloads: Mutex<crate::media_download::Downloads>,
     pub(crate) spaces: Mutex<Option<Arc<SpaceService>>>,
     /// Space hierarchies fetched this session, so revisiting a space doesn't ask the server again
@@ -251,6 +258,7 @@ impl MudrixClient {
             sync: Mutex::new(None),
             state_sync: Mutex::new(None),
             identity_reset_cancel: Mutex::new(None),
+            identity_reset_seq: AtomicU64::new(0),
             downloads: Mutex::default(),
             spaces: Mutex::new(None),
             hierarchies: Mutex::default(),
