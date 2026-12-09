@@ -3,26 +3,63 @@ import { MudrixClient, type MediaSource } from '@mudrix/core';
 import { saveBlob } from '@/util/download';
 import { getSafeMimeType } from '@/util/safeMimeType';
 
-const cache = new Map<string, Promise<string | null>>();
+const MAX_CACHE_ENTRIES = 200;
+
+/** Settled blob URLs, least recently used first. In-flight loads live apart so eviction never
+ * revokes a URL a caller is about to receive. */
+const urls = new Map<string, string>();
+const inFlight = new Map<string, Promise<string | null>>();
+
+function remember(key: string, url: string): void {
+  urls.delete(key);
+  urls.set(key, url);
+  while (urls.size > MAX_CACHE_ENTRIES) {
+    const oldest = urls.keys().next().value;
+    if (oldest === undefined) break;
+    const evicted = urls.get(oldest);
+    if (evicted) URL.revokeObjectURL(evicted);
+    urls.delete(oldest);
+  }
+}
+
+/** Drops every cached blob URL; called when the session ends so the next account starts clean. */
+export function clearCoreMediaCache(): void {
+  inFlight.clear();
+  for (const url of urls.values()) URL.revokeObjectURL(url);
+  urls.clear();
+}
 
 function load(key: string, fetchBytes: () => Promise<Uint8Array>, mimetype?: string | null) {
-  let request = cache.get(key);
-  if (!request) {
-    request = fetchBytes()
-      .then(async (bytes) => {
-        const type =
-          mimetype ||
-          (await MudrixClient.sniffMimeType(bytes.subarray(0, 32)).catch(() => null)) ||
-          '';
-        return URL.createObjectURL(new Blob([bytes as BlobPart], { type: getSafeMimeType(type) }));
-      })
-      .catch((error: unknown) => {
-        cache.delete(key);
-        console.warn('[mudrix] media failed to load', error);
-        return null;
-      });
-    cache.set(key, request);
+  const cached = urls.get(key);
+  if (cached) {
+    urls.delete(key);
+    urls.set(key, cached);
+    return Promise.resolve(cached);
   }
+  const pending = inFlight.get(key);
+  if (pending) return pending;
+
+  const request = (async () => {
+    try {
+      const bytes = await fetchBytes();
+      const type =
+        mimetype ||
+        (await MudrixClient.sniffMimeType(bytes.subarray(0, 32)).catch(() => null)) ||
+        '';
+      const url = URL.createObjectURL(
+        new Blob([bytes as BlobPart], { type: getSafeMimeType(type) })
+      );
+      remember(key, url);
+      return url;
+    } catch (error: unknown) {
+      console.warn('[mudrix] media failed to load', error);
+      return null;
+    }
+  })();
+  inFlight.set(key, request);
+  void request.then(() => {
+    if (inFlight.get(key) === request) inFlight.delete(key);
+  });
   return request;
 }
 
@@ -54,7 +91,9 @@ export function useMediaUrl(
 ) {
   const { thumbnail, mimetype, enabled = true } = options;
   const key =
-    client && source && enabled ? `${JSON.stringify(source)}@${thumbnail ?? 'full'}` : null;
+    client && source && enabled
+      ? `${client.userId() ?? ''}:${JSON.stringify(source)}@${thumbnail ?? 'full'}`
+      : null;
   return useBlobUrl(
     key,
     () =>
@@ -74,7 +113,11 @@ export async function downloadMedia(
   filename: string,
   mimetype?: string | null
 ) {
-  const url = await load(`${JSON.stringify(source)}@full`, () => client.media(source), mimetype);
+  const url = await load(
+    `${client.userId() ?? ''}:${JSON.stringify(source)}@full`,
+    () => client.media(source),
+    mimetype
+  );
   if (!url) return;
   await saveBlob(await (await fetch(url)).blob(), filename);
 }

@@ -19,6 +19,7 @@ import {
   deleteStore,
 } from '@/core/storage';
 import { clearMediaCache, mediaCacheDbName } from '@/app/features/timeline/message/mediaCache';
+import { clearCoreMediaCache } from '@/core/media';
 import { publicUrl } from '@/util/publicUrl';
 import { toCredentials } from './accounts';
 import type { MatrixCredentials } from './types';
@@ -56,6 +57,7 @@ async function endSession() {
     sleep(SESSION_END_TIMEOUT_MS),
   ]);
   subscriptions.splice(0).forEach((s) => s.cancel());
+  clearCoreMediaCache();
   try {
     navigator.serviceWorker?.controller?.postMessage({ type: 'clearSession' });
     const registration = await navigator.serviceWorker?.getRegistration();
