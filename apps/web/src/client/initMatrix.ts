@@ -38,6 +38,28 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+/**
+ * Native work still running against a client. The timeouts below only bound how long the caller
+ * waits; `free()` must not run while the work is still going, so it waits for the real thing.
+ */
+const pendingClientWork = new WeakMap<MudrixClient, Promise<void>>();
+
+function trackClientWork(target: MudrixClient, work: Promise<unknown>): void {
+  const tracked = Promise.resolve(work).then(
+    () => undefined,
+    () => undefined
+  );
+  const prior = pendingClientWork.get(target);
+  pendingClientWork.set(target, prior ? prior.then(() => tracked) : tracked);
+}
+
+async function freeClient(target: MudrixClient): Promise<void> {
+  const pending = pendingClientWork.get(target);
+  if (pending) await pending;
+  pendingClientWork.delete(target);
+  target.free();
+}
+
 /** Runs `handler` when the server ends the session (signed out elsewhere, token revoked) */
 export function onSessionInvalid(handler: (softLogout: boolean) => void): () => void {
   invalidHandlers.add(handler);
@@ -51,11 +73,11 @@ export function onSessionEnd(handler: () => Promise<void> | void): () => void {
 }
 
 async function endSession() {
+  const target = client;
   const handlers = [...sessionEndHandlers];
-  await Promise.race([
-    Promise.allSettled(handlers.map(async (handler) => handler())),
-    sleep(SESSION_END_TIMEOUT_MS),
-  ]);
+  const handlersDone = Promise.allSettled(handlers.map(async (handler) => handler()));
+  if (target) trackClientWork(target, handlersDone);
+  await Promise.race([handlersDone, sleep(SESSION_END_TIMEOUT_MS)]);
   subscriptions.splice(0).forEach((s) => s.cancel());
   clearCoreMediaCache();
   try {
@@ -65,8 +87,11 @@ async function endSession() {
   } catch {
     // best effort
   }
-  if (client)
-    await Promise.race([client.stopSync().catch(() => {}), sleep(SESSION_END_TIMEOUT_MS)]);
+  if (target) {
+    const stopping = target.stopSync();
+    trackClientWork(target, stopping);
+    await Promise.race([stopping.catch(() => {}), sleep(SESSION_END_TIMEOUT_MS)]);
+  }
   client = null;
 }
 
@@ -136,7 +161,11 @@ function storedSessionIsNewer(current: MudrixClient): boolean {
 }
 
 async function restore(credentials: MatrixCredentials): Promise<MudrixClient> {
-  if (client) await endSession();
+  const previous = client;
+  if (previous) {
+    await endSession();
+    await freeClient(previous);
+  }
   const restored = await MudrixClient.restore(credentials.session, {
     ...credentials.store,
     manualEncryptionSetup: true,
@@ -225,9 +254,12 @@ export async function switchAccount(userId: string): Promise<void> {
 }
 
 function deleteDatabase(name: string): Promise<void> {
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     const request = indexedDB.deleteDatabase(name);
-    request.onsuccess = request.onerror = request.onblocked = () => resolve();
+    request.onsuccess = () => resolve();
+    request.onerror = () => reject(request.error ?? new Error(`Could not delete ${name}`));
+    // Another tab still has the database open: the data is still there, so this has failed.
+    request.onblocked = () => reject(new Error(`Deleting ${name} is blocked by another tab`));
   });
 }
 
@@ -254,8 +286,10 @@ export async function logout(fallbackUserId?: string | null): Promise<void> {
 
   if (isCurrent) await endSession();
   if (isCurrent && current) {
-    await Promise.race([current.logout(), sleep(LOGOUT_TIMEOUT_MS)]).catch(() => {});
-    current.free();
+    const loggingOut = current.logout();
+    trackClientWork(current, loggingOut);
+    await Promise.race([loggingOut.catch(() => {}), sleep(LOGOUT_TIMEOUT_MS)]);
+    await freeClient(current);
   } else if (stored) {
     await loadCore();
     await MudrixClient.logoutSession(stored.session).catch(() => {});
@@ -273,5 +307,5 @@ export async function logout(fallbackUserId?: string | null): Promise<void> {
 export async function endSessionForOtherTab(): Promise<void> {
   const current = client;
   await endSession();
-  current?.free();
+  if (current) await freeClient(current);
 }
