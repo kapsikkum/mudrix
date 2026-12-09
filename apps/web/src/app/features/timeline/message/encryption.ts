@@ -121,9 +121,9 @@ async function resolveEncrypted(client: MudrixClient, target: MediaTarget): Prom
   const pending = inFlightEncrypted.get(flightKey);
   if (pending) return pending;
 
-  // downloadMedia (not client.media) so a stall or unmount actually cancels the core download:
-  // a timer that only rejects this promise would leave the transfer running and a retry would
-  // start a second one beside it.
+  // downloadMedia (not client.media) so a stall actually cancels the core download: a timer
+  // that only rejects this promise would leave the transfer running and a retry would start a
+  // second one beside it.
   const request = (async () => {
     const bytes = await downloadMedia(client, target.source, {});
     return storeDecrypted(target, bytes, scope);
