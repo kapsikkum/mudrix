@@ -56,6 +56,8 @@ function stableFiles(version = VERSION, { dmg = true, msi = true, distro = true 
     },
     'mudrix-linux-tarball': {
       [`mudrix-${version}-linux-x86_64.tar.gz`]: 'tarball',
+      PKGBUILD: 'pkgbuild',
+      'mudrix.spec': 'spec',
     },
     'mudrix-android-fdroid-release': {
       [`Mudrix-${version}-release.apk`]: 'apk',
@@ -107,10 +109,12 @@ test('stable run ships every file, latest.json and a sorted SHA256SUMS', () => {
     'Mudrix_26.12.6_amd64.deb',
     'Mudrix_26.12.6_x64-setup.exe',
     'Mudrix_26.12.6_x64_en-US.msi',
+    'PKGBUILD',
     'latest.json',
     'mudrix-26.12.6-1.fc45.x86_64.rpm',
     'mudrix-26.12.6-linux-x86_64.tar.gz',
     'mudrix-26.12.6.flatpak',
+    'mudrix.spec',
   ]);
   for (const line of readFileSync(join(out, 'SHA256SUMS'), 'utf8').trim().split('\n')) {
     assert.match(line, /^[0-9a-f]{64} {2}\S+$/);
@@ -143,8 +147,10 @@ test('stable run ships every file, latest.json and a sorted SHA256SUMS', () => {
 
 test('a pre-release skips the msi, deb, rpm and latest.json', () => {
   const version = `${VERSION}-next.1`;
-  // A pre-release build produces no msi, deb or rpm at all.
-  const { artifacts, out } = fixture(stableFiles(version, { msi: false, distro: false }));
+  const files = stableFiles(version);
+  // Even files a pre-release build produced (an msi, a deb, a stable-named rpm) never ship.
+  files['mudrix-fedora-package'] = { [`mudrix-${VERSION}-1.fc45.x86_64.rpm`]: 'rpm' };
+  const { artifacts, out } = fixture(files);
   run([
     '--artifacts',
     artifacts,

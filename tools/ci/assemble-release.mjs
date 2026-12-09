@@ -80,7 +80,8 @@ const files = index(resolve(artifacts));
 
 /**
  * The release's files. `name` is the name on the release page; `required` says whether its
- * absence fails the run. `signature` marks the updater bundle whose `.sig` goes into latest.json,
+ * absence fails the run. `stableOnly` files never ship on a pre-release, even when a build
+ * produced one. `signature` marks the updater bundle whose `.sig` goes into latest.json,
  * next to the platform that updates from it.
  */
 const wanted = [
@@ -92,7 +93,8 @@ const wanted = [
   {
     name: `Mudrix_${version}_x64_en-US.msi`,
     sources: [`Mudrix_${version}_x64_en-US.msi`],
-    required: !prerelease,
+    required: true,
+    stableOnly: true,
   },
   {
     name: `Mudrix_${version}_aarch64.dmg`,
@@ -108,7 +110,8 @@ const wanted = [
   {
     name: `Mudrix_${version}_amd64.deb`,
     sources: [`Mudrix_${version}_amd64.deb`],
-    required: !prerelease,
+    required: true,
+    stableOnly: true,
   },
   {
     // `match` picks the file: the Fedora release in its name follows `fedora:latest` (fc45, fc46,
@@ -117,12 +120,25 @@ const wanted = [
     sources: [],
     match: (name) => /^mudrix-\d+\.\d+\.\d+-[0-9.]+\.fc\d+\.x86_64\.rpm$/.test(name),
     nameFromPath: true,
-    required: !prerelease,
+    required: true,
+    stableOnly: true,
   },
   {
     name: `mudrix-${version}-linux-x86_64.tar.gz`,
     sources: [`mudrix-${version}-linux-x86_64.tar.gz`],
     match: (name) => /^mudrix-\d+\.\d+\.\d+-linux-x86_64\.tar\.gz$/.test(name),
+    required: true,
+  },
+  {
+    // Filled in for the tarball above by packaging/ci/make-linux-tarball.mjs and published with
+    // every release, next to that tarball (packaging/aur/mudrix-bin/PKGBUILD, RELEASING.md).
+    name: 'PKGBUILD',
+    sources: ['PKGBUILD'],
+    required: true,
+  },
+  {
+    name: 'mudrix.spec',
+    sources: ['mudrix.spec'],
     required: true,
   },
   {
@@ -142,6 +158,8 @@ const wanted = [
 const plan = [];
 const missing = [];
 for (const item of wanted) {
+  // A pre-release never ships the stable-only msi/deb/rpm, even if a build produced one.
+  if (prerelease && item.stableOnly) continue;
   const path =
     find(files, ...item.sources) ?? (item.match ? findMatching(files, item.match) : undefined);
   if (!path) {
