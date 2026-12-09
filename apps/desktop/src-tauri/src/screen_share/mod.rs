@@ -119,7 +119,7 @@ impl Sink {
 }
 
 /// Encodes the newest frame and sends it to the webview until the capture stops
-fn encode_frames(frame: FrameSlot, out: Channel<InvokeResponseBody>) {
+fn encode_frames(frame: FrameSlot, capture: CaptureSlot, out: Channel<InvokeResponseBody>) {
     let (slot, ready) = &*frame;
     loop {
         let next = {
@@ -135,6 +135,8 @@ fn encode_frames(frame: FrameSlot, out: Channel<InvokeResponseBody>) {
         let Some(next) = next else { continue };
         if let Ok(jpeg) = jpeg(&next.bgra, next.width, next.height, 80) {
             if out.send(InvokeResponseBody::Raw(jpeg)).is_err() {
+                // The webview is gone; a capture nobody watches would run forever
+                Capture::stop_slot(&capture);
                 return;
             }
         }
@@ -163,17 +165,29 @@ pub(crate) fn thumbnail(bgra: &[u8], width: usize, height: usize) -> Option<Stri
 
 type FrameSlot = Arc<(Mutex<Slot>, Condvar)>;
 
+type CaptureSlot = Arc<Mutex<Option<(Box<dyn Session>, FrameSlot)>>>;
+
 #[derive(Default)]
-pub struct Capture(Mutex<Option<(Box<dyn Session>, FrameSlot)>>);
+pub struct Capture(CaptureSlot);
 
 impl Capture {
     fn stop(&self) {
-        let Some((session, frame)) = self.0.lock().unwrap().take() else {
+        Self::stop_slot(&self.0);
+    }
+
+    /// Stops the capture on a background thread, for callers that cannot block (window teardown)
+    pub(crate) fn stop_background(&self) {
+        let slot = self.0.clone();
+        let _ = tauri::async_runtime::spawn_blocking(move || Self::stop_slot(&slot));
+    }
+
+    fn stop_slot(slot: &CaptureSlot) {
+        let Some((session, frame)) = slot.lock().unwrap().take() else {
             return;
         };
         session.stop();
-        let (slot, ready) = &*frame;
-        slot.lock().unwrap().stopped = true;
+        let (state, ready) = &*frame;
+        state.lock().unwrap().stopped = true;
         ready.notify_all();
     }
 }
@@ -226,7 +240,8 @@ pub fn start_screen_capture(
     };
     let session = platform::start(&id, audio, sink)?;
     let encoder_frame = frame.clone();
-    std::thread::spawn(move || encode_frames(encoder_frame, frames));
+    let encoder_capture = capture.0.clone();
+    std::thread::spawn(move || encode_frames(encoder_frame, encoder_capture, frames));
     *capture.0.lock().unwrap() = Some((session, frame));
     Ok(())
 }

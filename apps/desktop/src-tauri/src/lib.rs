@@ -140,7 +140,13 @@ fn restart_app(app: AppHandle) {
     app.restart();
 }
 
+/// Bumped on every focus, so a hide scheduled by a fullscreen close is dropped when the user
+/// comes back before the delay runs out
+static HIDE_AFTER_FULLSCREEN: std::sync::atomic::AtomicU64 =
+    std::sync::atomic::AtomicU64::new(0);
+
 pub(crate) fn focus_main<R: Runtime>(app: &AppHandle<R>) {
+    HIDE_AFTER_FULLSCREEN.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
     if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
         let _ = window.unminimize();
         let _ = window.show();
@@ -167,9 +173,13 @@ fn hide_on_close<R: Runtime>(window: &tauri::Window<R>, event: &tauri::WindowEve
     if window.is_fullscreen().unwrap_or(false) {
         // A fullscreen window that hides leaves a black space behind: leave fullscreen first
         let _ = window.set_fullscreen(false);
+        let generation =
+            HIDE_AFTER_FULLSCREEN.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
         std::thread::spawn(move || {
             std::thread::sleep(std::time::Duration::from_millis(800));
-            shell::hide_main_window(&app);
+            if HIDE_AFTER_FULLSCREEN.load(std::sync::atomic::Ordering::SeqCst) == generation {
+                shell::hide_main_window(&app);
+            }
         });
     } else {
         shell::hide_main_window(&app);
@@ -253,8 +263,9 @@ pub fn run() {
 
     #[allow(unused_mut)]
     let mut builder = tauri::Builder::default();
-    #[cfg(not(debug_assertions))]
-    {
+    // Shipped installers are debug-profile builds (unsigned), so gate on the dev session, not
+    // the profile: a `tauri dev` run may sit next to the installed app, an installer may not
+    if !dev::IS_DEV {
         builder = builder.plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
             focus_main(app)
         }));
@@ -332,6 +343,14 @@ pub fn run() {
             if matches!(event, tauri::WindowEvent::Destroyed) {
                 screenshare::close_bar(window.app_handle());
                 popout::close_popout(window.app_handle());
+                // The webview is gone: nothing may keep capturing or holding the display awake
+                if let Some(capture) = window.app_handle().try_state::<screen_share::Capture>() {
+                    capture.stop_background();
+                }
+                if let Some(keep_awake) = window.app_handle().try_state::<keep_awake::KeepAwake>()
+                {
+                    keep_awake.clear();
+                }
             }
         })
         .setup(|app| {
