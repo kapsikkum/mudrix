@@ -13,6 +13,10 @@ const TRAY_ID: &str = "main";
 /// Themed app icon (PNG) chosen in the web UI; replaces the plain tray icon when set.
 static THEMED_ICON: Mutex<Option<Vec<u8>>> = Mutex::new(None);
 
+/// The last unread counts from `set_unread`, so changing the themed icon can re-derive the
+/// tray icon instead of overwriting an unread/mention icon with the plain one
+static UNREAD: Mutex<(u32, u32)> = Mutex::new((0, 0));
+
 const ICON_NORMAL: &[u8] = include_bytes!("../icons/tray/tray.png");
 const ICON_UNREAD: &[u8] = include_bytes!("../icons/tray/tray-unread.png");
 const ICON_MENTION: &[u8] = include_bytes!("../icons/tray/tray-mention.png");
@@ -91,13 +95,10 @@ pub fn sync_mute(app: &AppHandle, muted: bool) {
     }
 }
 
-/// Update every unread indicator. `total` is the unread message count, `highlight` the
-/// number of rooms with a mention (0 = plain unread).
-pub fn set_unread(app: &AppHandle, total: u32, highlight: u32) {
+/// The tray icon for these counts: mention/unread variants win, then the themed icon, then plain
+fn set_tray_icon(app: &AppHandle, total: u32, highlight: u32) {
     let mention = highlight > 0;
     let unread = total > 0 || mention;
-    let shown = if total > 0 { total } else { highlight };
-
     if let Some(tray) = app.tray_by_id(TRAY_ID) {
         let themed = THEMED_ICON.lock().ok().and_then(|t| t.clone());
         let bytes: &[u8] = if mention {
@@ -112,6 +113,21 @@ pub fn set_unread(app: &AppHandle, total: u32, highlight: u32) {
         if let Ok(icon) = Image::from_bytes(bytes) {
             let _ = tray.set_icon(Some(icon));
         }
+    }
+}
+
+/// Update every unread indicator. `total` is the unread message count, `highlight` the
+/// number of rooms with a mention (0 = plain unread).
+pub fn set_unread(app: &AppHandle, total: u32, highlight: u32) {
+    if let Ok(mut unread_state) = UNREAD.lock() {
+        *unread_state = (total, highlight);
+    }
+    let mention = highlight > 0;
+    let unread = total > 0 || mention;
+    let shown = if total > 0 { total } else { highlight };
+
+    set_tray_icon(app, total, highlight);
+    if let Some(tray) = app.tray_by_id(TRAY_ID) {
         let name = crate::dev::name(app);
         let tooltip = match (unread, mention) {
             (false, _) => name,
@@ -159,11 +175,9 @@ pub fn set_themed_icon(app: &AppHandle, png: Option<Vec<u8>>) {
     if let Ok(mut themed) = THEMED_ICON.lock() {
         *themed = png.filter(|_| image.is_some());
     }
-    if let Some(tray) = app.tray_by_id(TRAY_ID) {
-        let _ = tray.set_icon(Some(image.unwrap_or_else(|| {
-            Image::from_bytes(ICON_NORMAL).expect("bundled tray icon")
-        })));
-    }
+    // Re-derive from the last unread counts: an unread/mention icon must survive an icon change
+    let (total, highlight) = UNREAD.lock().map(|state| *state).unwrap_or((0, 0));
+    set_tray_icon(app, total, highlight);
 }
 
 #[tauri::command]
