@@ -136,13 +136,15 @@ pub struct RunningProgram {
 /// Nothing is looked at unless activity detection is on: it is the same opt-in as the scan. The
 /// scan itself runs off the main thread, like the scan thread's own.
 #[tauri::command]
-pub async fn list_running_programs(state: State<'_, ActivityState>) -> Vec<RunningProgram> {
+pub async fn list_running_programs(
+    state: State<'_, ActivityState>,
+) -> Result<Vec<RunningProgram>, String> {
     if !lock(&state.shared.config).any() {
-        return Vec::new();
+        return Ok(Vec::new());
     }
-    tauri::async_runtime::spawn_blocking(scan_running_programs)
+    Ok(tauri::async_runtime::spawn_blocking(scan_running_programs)
         .await
-        .unwrap_or_default()
+        .unwrap_or_default())
 }
 
 fn scan_running_programs() -> Vec<RunningProgram> {

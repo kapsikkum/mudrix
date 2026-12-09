@@ -174,7 +174,10 @@ impl Capture {
     /// Stops the capture on a background thread, for callers that cannot block (window teardown)
     pub(crate) fn stop_background(&self) {
         let slot = self.0.clone();
-        let _ = tauri::async_runtime::spawn_blocking(move || Self::stop_slot(&slot));
+        // Fire and forget: the join handle is deliberately dropped.
+        drop(tauri::async_runtime::spawn_blocking(move || {
+            Self::stop_slot(&slot)
+        }));
     }
 
     fn stop_slot(slot: &CaptureSlot) {
@@ -259,7 +262,8 @@ pub fn set_screen_capture_fps(capture: State<'_, Capture>, fps: u32) {
 }
 
 #[tauri::command]
-pub async fn stop_screen_capture(capture: State<'_, Capture>) {
+pub async fn stop_screen_capture(capture: State<'_, Capture>) -> Result<(), String> {
     let slot = capture.0.clone();
     let _ = tauri::async_runtime::spawn_blocking(move || Capture::stop_slot(&slot)).await;
+    Ok(())
 }

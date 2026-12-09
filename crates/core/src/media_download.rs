@@ -503,10 +503,22 @@ mod tests {
     fn a_redirect_keeps_the_token_only_on_the_homeservers_origin() {
         let homeserver = url::Url::parse("https://example.org").unwrap();
         let at = |raw: &str| url::Url::parse(raw).unwrap();
-        assert!(redirect_keeps_auth(&homeserver, &at("https://example.org/file")));
-        assert!(!redirect_keeps_auth(&homeserver, &at("https://cdn.example.net/file")));
-        assert!(!redirect_keeps_auth(&homeserver, &at("http://example.org/file")));
-        assert!(!redirect_keeps_auth(&homeserver, &at("https://example.org:8443/file")));
+        assert!(redirect_keeps_auth(
+            &homeserver,
+            &at("https://example.org/file")
+        ));
+        assert!(!redirect_keeps_auth(
+            &homeserver,
+            &at("https://cdn.example.net/file")
+        ));
+        assert!(!redirect_keeps_auth(
+            &homeserver,
+            &at("http://example.org/file")
+        ));
+        assert!(!redirect_keeps_auth(
+            &homeserver,
+            &at("https://example.org:8443/file")
+        ));
     }
 
     #[test]

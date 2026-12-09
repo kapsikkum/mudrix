@@ -230,7 +230,8 @@ async fn check(
     };
     {
         // Re-check under the lock: a pending update may have landed while this one downloaded
-        let mut slot = app.state::<PendingUpdate>().0.lock().unwrap();
+        let state = app.state::<PendingUpdate>();
+        let mut slot = state.0.lock().unwrap();
         if slot
             .as_ref()
             .is_some_and(|pending| blocks_check(matches!(pending, Pending::Install(..)), install))
