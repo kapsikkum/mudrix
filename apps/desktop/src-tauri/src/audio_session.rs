@@ -26,6 +26,7 @@ use windows::{
 const WEBVIEW_EXE: &str = "msedgewebview2.exe";
 const ICON_RESOURCE_ID: u16 = 32512;
 const DEVICE_CHANGE_SETTLE: Duration = Duration::from_millis(500);
+const RETRY_DELAY: Duration = Duration::from_secs(1);
 
 pub fn start(name: String) {
     let Ok(exe) = std::env::current_exe() else {
@@ -77,34 +78,58 @@ fn watch(label: Label) -> Result<()> {
         for manager in managers.drain(..) {
             let _ = unsafe { manager.UnregisterSessionNotification(&new_sessions) };
         }
-        let outputs = unsafe { devices.EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE) }?;
-        for index in 0..unsafe { outputs.GetCount() }? {
-            let Ok(manager) = (unsafe {
-                outputs
-                    .Item(index)
-                    .and_then(|device| device.Activate::<IAudioSessionManager2>(CLSCTX_ALL, None))
-            }) else {
-                continue;
-            };
-            if unsafe { manager.RegisterSessionNotification(&new_sessions) }.is_err() {
-                continue;
+        match register_sessions(&devices, &label, &new_sessions, &mut managers) {
+            Ok(()) => {
+                if changes.recv().is_err() {
+                    return Ok(());
+                }
+                thread::sleep(DEVICE_CHANGE_SETTLE);
+                while changes.try_recv().is_ok() {}
             }
-            // New sessions are only reported once the list was read
-            if let Ok(sessions) = unsafe { manager.GetSessionEnumerator() } {
-                for index in 0..unsafe { sessions.GetCount() }.unwrap_or(0) {
-                    if let Ok(session) = unsafe { sessions.GetSession(index) } {
-                        label.apply(&session);
-                    }
+            Err(error) => {
+                // A transient enumeration failure (a device vanishing mid-scan) must not end
+                // the watcher: unregister what was registered, wait, and enumerate again
+                eprintln!("[audio] could not list output sessions ({error:?}); retrying");
+                for manager in managers.drain(..) {
+                    let _ = unsafe { manager.UnregisterSessionNotification(&new_sessions) };
+                }
+                thread::sleep(RETRY_DELAY);
+            }
+        }
+    }
+}
+
+/// Registers the new-session callback on every active output device and labels the sessions
+/// that already exist; the managers stay registered in `managers` until the next device change
+fn register_sessions(
+    devices: &IMMDeviceEnumerator,
+    label: &Label,
+    new_sessions: &IAudioSessionNotification,
+    managers: &mut Vec<IAudioSessionManager2>,
+) -> Result<()> {
+    let outputs = unsafe { devices.EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE) }?;
+    for index in 0..unsafe { outputs.GetCount() }? {
+        let Ok(manager) = (unsafe {
+            outputs
+                .Item(index)
+                .and_then(|device| device.Activate::<IAudioSessionManager2>(CLSCTX_ALL, None))
+        }) else {
+            continue;
+        };
+        if unsafe { manager.RegisterSessionNotification(new_sessions) }.is_err() {
+            continue;
+        }
+        // New sessions are only reported once the list was read
+        if let Ok(sessions) = unsafe { manager.GetSessionEnumerator() } {
+            for index in 0..unsafe { sessions.GetCount() }.unwrap_or(0) {
+                if let Ok(session) = unsafe { sessions.GetSession(index) } {
+                    label.apply(&session);
                 }
             }
-            managers.push(manager);
         }
-        if changes.recv().is_err() {
-            return Ok(());
-        }
-        thread::sleep(DEVICE_CHANGE_SETTLE);
-        while changes.try_recv().is_ok() {}
+        managers.push(manager);
     }
+    Ok(())
 }
 
 /// A webview process of this app, also when WebView2 started its browser process elsewhere
