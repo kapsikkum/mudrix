@@ -1044,7 +1044,16 @@ export function useComposer({
       setUploadFileInfo(null);
       uploadAbortRef.current = null;
     }
-  }, [uploadOne, sendLeadingText, onSent, toast, t, getTimeline, imageOptions, removeSentAttachment]);
+  }, [
+    uploadOne,
+    sendLeadingText,
+    onSent,
+    toast,
+    t,
+    getTimeline,
+    imageOptions,
+    removeSentAttachment,
+  ]);
 
   const cancelUpload = useCallback(() => {
     // Cancelling drops the files, but text sent along with them still goes out
