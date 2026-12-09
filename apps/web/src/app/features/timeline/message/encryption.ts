@@ -7,12 +7,15 @@ import { useToast } from '@/app/hooks/useToast';
 import { getErrorMessage } from '@/util/error';
 import { getSafeMimeType } from '@/util/safeMimeType';
 import {
+  captureMediaCacheScope,
   getMediaCacheKey,
   getCachedMedia,
   setCachedMedia,
   getCachedBlobUrl,
   setCachedBlobUrl,
   deleteCachedBlobUrl,
+  isMediaCacheScopeCurrent,
+  type MediaCacheScope,
 } from './mediaCache';
 import { getMediaBlobUrl, plainMediaUrl } from './media';
 import { fetchMediaBlobUrl, mediaBlobCacheKey } from '@/app/components/Avatar';
@@ -75,21 +78,31 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
 }
 
 /** The decrypted media from the in-memory or persistent cache, if it is in either. */
-async function resolveCached(key: string): Promise<string | null> {
+async function resolveCached(
+  key: string,
+  scope: MediaCacheScope = captureMediaCacheScope()
+): Promise<string | null> {
+  if (!isMediaCacheScopeCurrent(scope)) return null;
   const cachedUrl = getCachedBlobUrl(key);
   if (cachedUrl) return cachedUrl;
 
-  const cached = await getCachedMedia(key);
-  if (!cached) return null;
+  const cached = await getCachedMedia(key, scope);
+  if (!cached || !isMediaCacheScopeCurrent(scope)) return null;
   const blobUrl = URL.createObjectURL(new Blob([cached.data], { type: cached.mimeType }));
   setCachedBlobUrl(key, blobUrl, cached.mimeType);
   return blobUrl;
 }
 
-async function storeDecrypted(target: MediaTarget, bytes: Uint8Array): Promise<string> {
+async function storeDecrypted(
+  target: MediaTarget,
+  bytes: Uint8Array,
+  scope: MediaCacheScope
+): Promise<string> {
+  if (!isMediaCacheScopeCurrent(scope)) throw new Error('Media cache session changed');
   const type = getSafeMimeType(target.mimeType ?? '');
   const buffer = bytes.slice().buffer as ArrayBuffer;
-  await setCachedMedia(target.key, buffer, type);
+  await setCachedMedia(target.key, buffer, type, scope);
+  if (!isMediaCacheScopeCurrent(scope)) throw new Error('Media cache session changed');
   const blobUrl = URL.createObjectURL(new Blob([buffer], { type }));
   setCachedBlobUrl(target.key, blobUrl, type);
   return blobUrl;
@@ -100,11 +113,12 @@ async function resolveEncrypted(
   target: MediaTarget,
   timeoutMs = DOWNLOAD_TIMEOUT_MS
 ): Promise<string> {
-  const cachedUrl = await resolveCached(target.key);
+  const scope = captureMediaCacheScope();
+  const cachedUrl = await resolveCached(target.key, scope);
   if (cachedUrl) return cachedUrl;
 
   const bytes = await withTimeout(client.media(target.source), timeoutMs);
-  return storeDecrypted(target, bytes);
+  return storeDecrypted(target, bytes, scope);
 }
 
 interface ProgressOptions {
@@ -119,9 +133,10 @@ async function resolveEncryptedWithProgress(
   target: MediaTarget,
   options: ProgressOptions
 ): Promise<string> {
-  const cachedUrl = await resolveCached(target.key);
+  const scope = captureMediaCacheScope();
+  const cachedUrl = await resolveCached(target.key, scope);
   if (cachedUrl) return cachedUrl;
-  return storeDecrypted(target, await downloadMedia(client, target.source, options));
+  return storeDecrypted(target, await downloadMedia(client, target.source, options), scope);
 }
 
 /** The same for an unencrypted video, kept in the in-memory cache under its `mxc://` key. */
@@ -131,11 +146,14 @@ async function resolvePlainWithProgress(
   mimeType: string | undefined,
   options: ProgressOptions
 ): Promise<string> {
+  const scope = captureMediaCacheScope();
   const key = mediaBlobCacheKey(mxcUrl);
   const cached = getCachedBlobUrl(key);
   if (cached) return cached;
   const bytes = await downloadMedia(client, { url: mxcUrl }, options);
+  if (!isMediaCacheScopeCurrent(scope)) throw new Error('Media cache session changed');
   const sniffed = await MudrixClient.sniffMimeType(bytes.subarray(0, 32)).catch(() => null);
+  if (!isMediaCacheScopeCurrent(scope)) throw new Error('Media cache session changed');
   // Never trust a declared type: only known-safe ones reach the blob
   const type = getSafeMimeType(sniffed ?? mimeType ?? '');
   const blobUrl = URL.createObjectURL(new Blob([bytes as BlobPart], { type }));
