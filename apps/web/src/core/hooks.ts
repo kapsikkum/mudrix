@@ -10,6 +10,8 @@ import { applyDiffs } from './listDiff';
 
 const PAGE = 30;
 const MAIN: TimelineKind = { type: 'main' };
+const RETRY_BASE_MS = 400;
+const RETRY_MAX_MS = 5000;
 
 /** The live timeline of a room (or one of its threads, or its pinned messages) */
 export function useTimeline(
@@ -24,6 +26,14 @@ export function useTimeline(
   const [loading, setLoading] = useState(false);
   const timelineRef = useRef<RoomTimeline | null>(null);
   const [timeline, setTimeline] = useState<RoomTimeline | null>(null);
+  // Page-fetch failures back off instead of reading as "start of room" or retrying at full tilt.
+  const pageFailuresRef = useRef(0);
+  const pageRetryAtRef = useRef(0);
+  const nextPageBackoff = useCallback(() => {
+    const delay = Math.min(RETRY_BASE_MS * 2 ** pageFailuresRef.current, RETRY_MAX_MS);
+    pageFailuresRef.current++;
+    return delay;
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -32,23 +42,38 @@ export function useTimeline(
 
     setEntries([]);
     setAtStart(false);
+    pageFailuresRef.current = 0;
+    pageRetryAtRef.current = 0;
     if (!enabled) return;
+    let retryDelay = RETRY_BASE_MS;
 
     const connect = async () => {
       try {
         const t = await client.timelineOf(roomId, JSON.parse(kindKey) as TimelineKind);
         if (cancelled) return;
+        retryDelay = RETRY_BASE_MS;
         timelineRef.current = t;
         setTimeline(t);
         subscription = t.watch((diffs) => setEntries((list) => applyDiffs(list, diffs)));
         setLoading(true);
-        const atStartResult = await t.paginateBack(PAGE).catch(() => false);
+        try {
+          const atStartResult = await t.paginateBack(PAGE);
+          if (cancelled) return;
+          setAtStart(atStartResult);
+          pageFailuresRef.current = 0;
+          pageRetryAtRef.current = 0;
+        } catch {
+          // An error is not the start of the room: leave atStart alone and back off.
+          if (cancelled) return;
+          pageRetryAtRef.current = Date.now() + nextPageBackoff();
+        }
         if (cancelled) return;
-        setAtStart(atStartResult);
         setLoading(false);
       } catch {
         if (cancelled) return;
-        retryTimer = setTimeout(connect, 400);
+        const delay = retryDelay;
+        retryDelay = Math.min(retryDelay * 2, RETRY_MAX_MS);
+        retryTimer = setTimeout(connect, delay);
       }
     };
 
@@ -61,15 +86,23 @@ export function useTimeline(
       timelineRef.current = null;
       setTimeline(null);
     };
-  }, [client, roomId, kindKey, enabled]);
+  }, [client, roomId, kindKey, enabled, nextPageBackoff]);
 
   const loadOlder = useCallback(async () => {
     const timeline = timelineRef.current;
     if (!timeline || loading || atStart) return;
+    if (Date.now() < pageRetryAtRef.current) return;
     setLoading(true);
-    setAtStart(await timeline.paginateBack(PAGE).catch(() => false));
+    try {
+      setAtStart(await timeline.paginateBack(PAGE));
+      pageFailuresRef.current = 0;
+      pageRetryAtRef.current = 0;
+    } catch {
+      // Not the end of the room: keep atStart false and wait out the backoff before retrying.
+      pageRetryAtRef.current = Date.now() + nextPageBackoff();
+    }
     setLoading(false);
-  }, [loading, atStart]);
+  }, [loading, atStart, nextPageBackoff]);
 
   return { entries, atStart, loading, loadOlder, timeline };
 }
