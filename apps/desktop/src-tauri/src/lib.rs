@@ -142,8 +142,7 @@ fn restart_app(app: AppHandle) {
 
 /// Bumped on every focus, so a hide scheduled by a fullscreen close is dropped when the user
 /// comes back before the delay runs out
-static HIDE_AFTER_FULLSCREEN: std::sync::atomic::AtomicU64 =
-    std::sync::atomic::AtomicU64::new(0);
+static HIDE_AFTER_FULLSCREEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 pub(crate) fn focus_main<R: Runtime>(app: &AppHandle<R>) {
     HIDE_AFTER_FULLSCREEN.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
@@ -347,8 +346,7 @@ pub fn run() {
                 if let Some(capture) = window.app_handle().try_state::<screen_share::Capture>() {
                     capture.stop_background();
                 }
-                if let Some(keep_awake) = window.app_handle().try_state::<keep_awake::KeepAwake>()
-                {
+                if let Some(keep_awake) = window.app_handle().try_state::<keep_awake::KeepAwake>() {
                     keep_awake.clear();
                 }
             }

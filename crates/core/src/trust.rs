@@ -210,14 +210,16 @@ impl MudrixClient {
         let (cancel, cancelled) = futures_channel::oneshot::channel::<()>();
         // One reset at a time: a second would overwrite the first's cancel slot (so it
         // could no longer be cancelled) and interleave the sync stop/start below.
-        let generation =
-            self.identity_reset_seq
-                .fetch_add(1, std::sync::atomic::Ordering::Relaxed)
-                + 1;
+        let generation = self
+            .identity_reset_seq
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+            + 1;
         {
             let mut slot = self.identity_reset_cancel.lock().unwrap();
             if slot.is_some() {
-                return Err(Error::Sdk("an identity reset is already in progress".into()));
+                return Err(Error::Sdk(
+                    "an identity reset is already in progress".into(),
+                ));
             }
             *slot = Some((generation, cancel));
         }

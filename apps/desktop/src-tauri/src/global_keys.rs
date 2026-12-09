@@ -451,9 +451,7 @@ fn watch_key_state(app: AppHandle, keys: &GlobalKeys, id: String, code: &str) ->
             });
         // Bounded: holding `watched` across an unbounded recv would wedge every later key
         // registration (and the watch thread's own lock) if the spawned thread died first
-        if spawned.is_err()
-            || !matches!(result.recv_timeout(Duration::from_secs(5)), Ok(true))
-        {
+        if spawned.is_err() || !matches!(result.recv_timeout(Duration::from_secs(5)), Ok(true)) {
             return "unsupported";
         }
         watched.running = true;
