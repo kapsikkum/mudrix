@@ -268,19 +268,30 @@ function kindVolume(kind: SoundKind, volume: number): number {
 
 /** Blob URLs made for sounds the webview refuses to play from their own URL. */
 const soundBlobUrls = new Map<string, string>();
+const soundBlobUrlPromises = new Map<string, Promise<string | null>>();
 
-async function soundBlobUrl(url: string): Promise<string | null> {
+function soundBlobUrl(url: string): Promise<string | null> {
   const cached = soundBlobUrls.get(url);
-  if (cached) return cached;
-  try {
-    const res = await fetch(url);
-    if (!res.ok) return null;
-    const blobUrl = URL.createObjectURL(await res.blob());
-    soundBlobUrls.set(url, blobUrl);
-    return blobUrl;
-  } catch {
-    return null;
-  }
+  if (cached) return Promise.resolve(cached);
+  const pending = soundBlobUrlPromises.get(url);
+  if (pending) return pending;
+  const promise = (async (): Promise<string | null> => {
+    try {
+      const res = await fetch(url);
+      if (!res.ok) return null;
+      const blobUrl = URL.createObjectURL(await res.blob());
+      soundBlobUrls.set(url, blobUrl);
+      return blobUrl;
+    } catch {
+      return null;
+    }
+  })();
+  soundBlobUrlPromises.set(url, promise);
+  // Settled values live in soundBlobUrls; failures must be retryable.
+  void promise.then(() => {
+    if (soundBlobUrlPromises.get(url) === promise) soundBlobUrlPromises.delete(url);
+  });
+  return promise;
 }
 
 /**
@@ -290,9 +301,11 @@ async function soundBlobUrl(url: string): Promise<string | null> {
 function playAudio(
   url: string,
   volume: number,
-  onElement?: (audio: HTMLAudioElement) => void
+  onElement?: (audio: HTMLAudioElement) => void,
+  isCancelled: () => boolean = () => false
 ): void {
   const attempt = (src: string, retry: boolean) => {
+    if (isCancelled()) return;
     try {
       const audio = new Audio(src);
       audio.volume = volume;
@@ -303,7 +316,9 @@ function playAudio(
           console.warn('[sounds] could not play', url, err);
           return;
         }
+        if (isCancelled()) return;
         void soundBlobUrl(url).then((blobUrl) => {
+          if (isCancelled()) return;
           if (blobUrl && blobUrl !== src) attempt(blobUrl, false);
         });
       });
@@ -330,15 +345,22 @@ function activeSound(kind: SoundKind): { url: string; volume: number } | null {
 }
 
 let current: HTMLAudioElement | null = null;
+let currentGeneration = 0;
 
 /** Play the notification sound for an incoming message (a mention, DM or invite is `priority`). */
 export function playNotificationSoundFor(priority: boolean): void {
   const sound = activeSound(priority ? 'mention' : 'message');
   if (!sound) return;
+  const generation = ++currentGeneration;
   current?.pause();
-  playAudio(sound.url, sound.volume, (audio) => {
-    current = audio;
-  });
+  playAudio(
+    sound.url,
+    sound.volume,
+    (audio) => {
+      current = audio;
+    },
+    () => generation !== currentGeneration
+  );
 }
 
 /** Play a call or voice sound once, as the settings say. Own audio element, so messages do not cut it. */
@@ -434,11 +456,18 @@ function loadLoopBuffer(ctx: AudioContext, url: string): Promise<AudioBuffer> {
 
 function startElementLoop(url: string, volume: number): () => void {
   let audio: HTMLAudioElement | null = null;
-  playAudio(url, volume, (element) => {
-    element.loop = true;
-    audio = element;
-  });
+  let cancelled = false;
+  playAudio(
+    url,
+    volume,
+    (element) => {
+      element.loop = true;
+      audio = element;
+    },
+    () => cancelled
+  );
   return () => {
+    cancelled = true;
     const element = audio as HTMLAudioElement | null;
     if (!element) return;
     element.pause();
