@@ -16,8 +16,9 @@ The app id is `chat.mudrix.desktop` (the Tauri identifier), the command is `mudr
 
 ## How CI builds it
 
-`Flatpak` can be started by hand, runs on every `v*` tag, and on pull requests that touch
-`packaging/flatpak/` or the workflow itself.
+`Flatpak` can be started by hand, is called by `release.yml` on a version tag (it has no tag
+trigger of its own, so a tag does not build the Flatpak twice), and runs on pull requests that
+touch `packaging/flatpak/` or the workflow itself.
 
 1. **build** (`ubuntu-latest`): checkout, Node 22, the pinned Rust toolchain, Tauri's Ubuntu
    libraries, `npm ci --ignore-scripts`, `npm run tokens`, then
@@ -35,9 +36,10 @@ The app id is `chat.mudrix.desktop` (the Tauri identifier), the command is `mudr
    its `.sha256` are uploaded.
 
 The artifact is **`mudrix-flatpak-<version>`** (for example `mudrix-flatpak-26.12.4`) and holds
-`mudrix.flatpak` and `mudrix.flatpak.sha256`. Nothing is published: the repository has no release
-job, so attaching the bundle to the GitHub release is a manual step. Do not create a second release
-for it.
+`mudrix.flatpak` and `mudrix.flatpak.sha256`. On its own (a manual run or a pull request) nothing
+is published. On a version tag `release.yml` calls this workflow and attaches the bundle to the
+GitHub release as `mudrix-<version>.flatpak` (`tools/ci/assemble-release.mjs`); do not create a
+second release for it.
 
 ## Install the artifact
 

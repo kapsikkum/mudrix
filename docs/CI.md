@@ -9,13 +9,14 @@ minutes bill 10x; see
 
 | Workflow                                                    | Runs on                                                                                                                                                         | What it does                                                                                                                                                                          |
 | ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [check.yml](../.github/workflows/check.yml)                 | push to `main`, every pull request                                                                                                                              | The root `npm run check` as jobs, plus a web build (`mudrix-web-dist`) and web tests                                                                                                  |
+| [check.yml](../.github/workflows/check.yml)                 | push to `main`, `next`, every pull request                                                                                                                      | The root `npm run check` as jobs, plus a web build (`mudrix-web-dist`) and web tests                                                                                                  |
 | [android.yml](../.github/workflows/android.yml)             | push to `main`, `next` or `web-look` / PR touching `apps/android`, `crates`, `packages` (and build inputs), manual                                              | Core for Android, `fdroid` debug APK (+ `SHA256SUMS.txt`), unit tests; a release-signed `fdroid` APK when the signing secrets exist                                                   |
 | [ios.yml](../.github/workflows/ios.yml)                     | push to `main` / PR touching `apps/ios`, `crates`, `packages` (and build inputs), manual                                                                        | Core for iOS, `xcodegen`, unsigned Simulator build, XCTest, `.app` + screenshots + raw logs                                                                                           |
 | [desktop.yml](../.github/workflows/desktop.yml)             | push to `main`, `next` or `web-look` / PR touching `apps/desktop`, `apps/web`, `crates`, `packages`, `packaging`, `flake.nix`, `nix` (and build inputs), manual | `tauri build --debug` on Windows, Linux and macOS: installers + raw binary; then Arch (`makepkg`), Fedora (`rpmbuild`) and Nix (`nix build` + module) packages from the Linux tarball |
 | [flatpak.yml](../.github/workflows/flatpak.yml)             | manual, PR touching `packaging/flatpak/**` or the workflow, called by `release.yml`                                                                             | Linux release binary, Flathub tray shared module, `mudrix.flatpak` + SHA-256                                                                                                          |
 | [release.yml](../.github/workflows/release.yml)             | `v*` tag, manual with a tag                                                                                                                                     | Calls the four build workflows on the tag, assembles the release assets with `tools/ci/assemble-release.mjs` and publishes the GitHub release                                         |
-| [branding-gate.yml](../.github/workflows/branding-gate.yml) | push to `main`, every pull request                                                                                                                              | Fails when the upstream name shows up in user-visible text                                                                                                                            |
+| [pages.yml](../.github/workflows/pages.yml)                 | push to `main`, `next` or `web-look`, `v*` tag (pre-release tags do not deploy), manual                                                                         | Builds the newest stable tag and the pushed branch (or `next`/`web-look`/`main`) web builds and deploys them to GitHub Pages (`/` and `/next/`)                                       |
+| [branding-gate.yml](../.github/workflows/branding-gate.yml) | push to `main`, `next`, every pull request                                                                                                                      | Fails when the upstream name shows up in user-visible text                                                                                                                            |
 
 Shared steps are local composite actions: `.github/actions/setup-rust` (toolchain from `rust-toolchain.toml`, extra
 targets, `Swatinem/rust-cache`) and `.github/actions/tauri-linux-deps` (apt packages for Tauri v2 on Ubuntu). Every
@@ -32,7 +33,8 @@ Three jobs on `ubuntu-latest`:
   `npm run lint`, `npm run format:check`, `vite build` for the web app, uploaded as `mudrix-web-dist` (a static build
   testers can serve without Rust; nothing is uploaded when an earlier step fails). wasm-pack 0.15.0 is the version
   upstream pins.
-- **web-tests**: `npm test -w @mudrix/web` (Node's test runner over `apps/web/tests`). Not part of `npm run check`.
+- **web-tests**: `npm test -w @mudrix/web` (Node's test runner over `apps/web/tests`), then `npm run test:ci`
+  (the `tools/ci/assemble-release.mjs` tests). The web tests are not part of `npm run check`; `test:ci` is.
 - **rust**: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --all-features -- -D warnings`, and
   clippy for the core and wasm crates on `wasm32-unknown-unknown`. The workspace includes the Tauri crate, so the job
   installs Tauri's Linux libraries and creates an empty `apps/web/dist-desktop` (the Tauri macro fails to compile
@@ -94,11 +96,12 @@ pre-release version), `appimage,deb` on Linux, `app,dmg` on macOS. A release run
 (`--ref v<version> -f profile=release`) builds the optimised profile, runs `release-config.mjs` to require that tag, and
 passes `--config src-tauri/tauri.release.conf.json`, which makes Tauri write the minisign-signed updater bundles
 (`.sig` files) into the bundle directory; the signing key is only exposed on that tag-and-release path. Debug builds,
-branch pushes and pull requests stay unsigned. The updater bundles are uploaded as `mudrix-desktop-updater-<OS>`. Two
-artifacts per leg:
-`mudrix-desktop-<OS>-unsigned` (the installers plus a `SHA256SUMS.txt`; the macOS `.app` is zipped with `ditto`, because
-`upload-artifact` loses a bundle's symlinks and file modes) and `mudrix-desktop-debug-<OS>` (the raw
-`target/debug/mudrix-desktop[.exe]`, plus `.pdb` on Windows). The installers themselves are not code-signed, so
+branch pushes and pull requests stay unsigned. The updater bundles are uploaded as `mudrix-desktop-updater-<OS>`. Per leg:
+`mudrix-desktop-<OS>-<label>` (the installers plus a `SHA256SUMS.txt`; the macOS `.app` is zipped with `ditto`, because
+`upload-artifact` loses a bundle's symlinks and file modes) and `mudrix-desktop-<label>-<OS>` (the raw
+`target/<dir>/mudrix-desktop[.exe]`, plus `.pdb` on Windows), where `<label>` is `debug` or `release` and `<dir>` is the
+matching profile directory. The Linux leg also uploads `mudrix-linux-tarball` (the tarball with its filled `PKGBUILD` and
+`mudrix.spec`, which the Arch, Fedora and Nix jobs install). The installers themselves are not code-signed, so
 SmartScreen and Gatekeeper complain.
 Ubuntu installs `libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev
 librsvg2-dev libx11-dev libxi-dev libxtst-dev libxdo-dev libssl-dev patchelf`.
@@ -158,8 +161,9 @@ are ever signed. See [SIGNING.md](SIGNING.md).
 | `APPLE_DEVELOPER_ID_CERT_BASE64`, `APPLE_DEVELOPER_ID_CERT_PASSWORD`, `APPLE_ID`, `APPLE_APP_PASSWORD`                          | Only if the macOS desktop app gets signed and notarized (none today; Tauri reads them as `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_ID`, `APPLE_PASSWORD`, `APPLE_TEAM_ID`)                                                      |
 | `VITE_GIPHY_API_KEY`, `VITE_KLIPY_API_KEY`                                                                                      | Optional GIF picker keys baked into the web bundle (the old web check workflow passed them)                                                                                                                                                     |
 
-Also needed, but public (a repository variable, not a secret): `TAURI_UPDATER_PUBKEY`, because
-`apps/desktop/scripts/release-config.mjs` insists on it. Publishing a GitHub release, GHCR images or GitHub Pages only
+Public, not a secret: `TAURI_UPDATER_PUBKEY` (a repository variable) optionally overrides the updater public key;
+`apps/desktop/scripts/release-config.mjs` uses it when set and otherwise the `plugins.updater.pubkey` committed in
+`tauri.conf.json`, so a release does not need the variable. Publishing a GitHub release, GHCR images or GitHub Pages only
 needs the built-in `GITHUB_TOKEN` with `contents: write` / `packages: write` / `pages: write` on that job.
 
 ## Upstream GitLab jobs
@@ -169,12 +173,12 @@ needs the built-in `GITHUB_TOKEN` with `contents: write` / `packages: write` / `
 | `lint` (`npm run lint`, `format:check`, `i18n`)                         | ported        | `check.yml` web job                                                                                                                                                 |
 | `build-web` (`npm run build`)                                           | ported        | `check.yml` web job (tokens, wasm core, type check, vite build; pull requests use the dev wasm profile to save time)                                                |
 | rustfmt and clippy                                                      | added         | Upstream only had them in the local `npm run check`                                                                                                                 |
-| `build-android` (signed `assembleGplayRelease`)                         | partly ported | `android.yml` builds `fdroid` debug and runs unit tests with the same SDK/NDK versions; the signed gplay release needs secrets and Firebase config                  |
+| `build-android` (signed `assembleGplayRelease`)                         | partly ported | `android.yml`: `fdroid` debug + unit tests (same SDK/NDK), signed `fdroid` release when secrets exist; `gplay` flavour not built (needs Firebase config)            |
 | iOS                                                                     | added         | Upstream has no iOS job                                                                                                                                             |
-| `build-desktop-mac` / `-linux` / `-win`                                 | not ported    | Release bundling and signing. `desktop.yml` only proves the app compiles (`--debug --no-bundle`) on native runners; no `cargo-xwin` cross build is needed on GitHub |
-| `build-desktop-arch`                                                    | not ported    | Release packaging (Arch package from the Linux tarball)                                                                                                             |
-| `prepare-release`, `release-notes`, `create-release`, `publish-desktop` | not ported    | Use GitLab's MR/tag API, `release-cli` and the GitLab package registry; replaced by a GitHub release workflow later (`RELEASING.md`)                                |
-| `build-web-release`, `deploy`                                           | not ported    | Cloudflare Pages deployment of upstream's domains. A GitHub Pages workflow is a future item                                                                         |
+| `build-desktop-mac` / `-linux` / `-win`                                 | ported        | `desktop.yml` bundles on native runners (debug test builds; release profile with updater signing on the version tag); no `cargo-xwin` cross build on GitHub         |
+| `build-desktop-arch`                                                    | ported        | `desktop.yml` `arch` job runs `makepkg` on the Linux tarball (artifact only, nothing published)                                                                     |
+| `prepare-release`, `release-notes`, `create-release`, `publish-desktop` | partly ported | `release.yml` replaces `release-notes`/`create-release`/`publish-desktop`; `prepare-release` (auto version, tag, MR) not ported: manual (`RELEASING.md`)            |
+| `build-web-release`, `deploy`                                           | ported        | `pages.yml` deploys the web build to GitHub Pages (stable tag `/`, branch `/next/`); Cloudflare deployment of upstream domains not ported                           |
 | `build-docker`                                                          | not ported    | GitLab registry; a GHCR publish is future work (`Dockerfile` exists)                                                                                                |
 
 ## Cost
