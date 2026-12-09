@@ -52,6 +52,8 @@ const MIN_MEDIA_CAP: u64 = 10 * 1024 * 1024;
 const MIN_PROGRESS_STEP: u64 = 64 * 1024;
 /// How long a media request may take to answer, and its body may take in total
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
+/// Redirects followed per download before giving up to the SDK fallback
+const MAX_REDIRECTS: usize = 5;
 #[cfg(not(target_arch = "wasm32"))]
 const DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(10 * 60);
 
@@ -311,9 +313,9 @@ impl MudrixClient {
 
 /// The one download client for the process: building a `reqwest::Client` per download throws
 /// away its connection pool, so every file paid a fresh TCP+TLS handshake to the homeserver.
-/// Redirects are not followed here (they could hand the access token to another host, and the
-/// caller decides about them); the timeout also covers reading the body, so a request without
-/// a deadline cannot hang forever.
+/// The client itself does not follow redirects: `open_download` follows them manually so the
+/// access token is never sent to another origin. The timeout also covers reading the body, so
+/// a request without a deadline cannot hang forever.
 #[cfg(not(target_arch = "wasm32"))]
 fn download_http() -> Option<&'static reqwest::Client> {
     static HTTP: std::sync::OnceLock<Result<reqwest::Client, String>> = std::sync::OnceLock::new();
@@ -348,9 +350,16 @@ async fn open_download(
     // The browser decides about redirects for a fetch
     #[cfg(target_arch = "wasm32")]
     let http = reqwest::Client::builder().build().ok()?;
-    for attempt in 0..2 {
+    // Homeservers that redirect media (to storage or a CDN) used to send every download down
+    // the SDK fallback, which buffers the whole file before returning anything — ranged heads
+    // included. Follow such redirects here, resending the Range but never the access token to
+    // another origin.
+    let homeserver = url.clone();
+    let mut send_auth = authenticated;
+    let mut refreshed = false;
+    for _ in 0..=MAX_REDIRECTS {
         let mut request = http.get(url.clone());
-        if authenticated {
+        if send_auth {
             request = request.bearer_auth(client.access_token()?);
         }
         if let Some(length) = range {
@@ -360,14 +369,39 @@ async fn open_download(
         if response.status().is_success() {
             return Some(response);
         }
+        if matches!(
+            response.status(),
+            reqwest::StatusCode::MOVED_PERMANENTLY
+                | reqwest::StatusCode::FOUND
+                | reqwest::StatusCode::SEE_OTHER
+                | reqwest::StatusCode::TEMPORARY_REDIRECT
+                | reqwest::StatusCode::PERMANENT_REDIRECT
+        ) {
+            let location = response
+                .headers()
+                .get(reqwest::header::LOCATION)
+                .and_then(|value| value.to_str().ok())?;
+            url = url.join(location).ok()?;
+            if !redirect_keeps_auth(&homeserver, &url) {
+                send_auth = false;
+            }
+            continue;
+        }
         // An expired token: any request of the SDK's own refreshes it, then try again
-        if attempt == 0 && response.status() == reqwest::StatusCode::UNAUTHORIZED {
+        if !refreshed && send_auth && response.status() == reqwest::StatusCode::UNAUTHORIZED {
+            refreshed = true;
             let _ = client.whoami().await;
             continue;
         }
         return None;
     }
     None
+}
+
+/// Whether a redirect target is still the homeserver's own origin, so the access token may be
+/// sent there. Another host, a scheme downgrade or another port all lose it.
+fn redirect_keeps_auth(homeserver: &url::Url, next: &url::Url) -> bool {
+    homeserver.origin() == next.origin()
 }
 
 #[cfg(test)]
@@ -463,6 +497,16 @@ mod tests {
             download_path(false, "example.org", "abc"),
             ["_matrix", "media", "v3", "download", "example.org", "abc"]
         );
+    }
+
+    #[test]
+    fn a_redirect_keeps_the_token_only_on_the_homeservers_origin() {
+        let homeserver = url::Url::parse("https://example.org").unwrap();
+        let at = |raw: &str| url::Url::parse(raw).unwrap();
+        assert!(redirect_keeps_auth(&homeserver, &at("https://example.org/file")));
+        assert!(!redirect_keeps_auth(&homeserver, &at("https://cdn.example.net/file")));
+        assert!(!redirect_keeps_auth(&homeserver, &at("http://example.org/file")));
+        assert!(!redirect_keeps_auth(&homeserver, &at("https://example.org:8443/file")));
     }
 
     #[test]
