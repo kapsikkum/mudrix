@@ -175,7 +175,7 @@ export async function getCachedMedia(
     if (!isMediaCacheScopeCurrent(scope)) return null;
     // A readonly read: showing cached media must not wait for a write transaction. The LRU
     // timestamp is touched afterwards, off the display path (see touchMediaMeta).
-    const result = await new Promise<{ record: CacheRecord; meta: MetaRecord } | null>(
+    const result = await new Promise<{ record: CacheRecord | null; meta?: MetaRecord }>(
       (resolve, reject) => {
         const tx = db.transaction([META_STORE, DATA_STORE], 'readonly');
         tx.onabort = () => reject(tx.error);
@@ -185,28 +185,27 @@ export async function getCachedMedia(
         metaReq.onsuccess = () => {
           const meta = metaReq.result as MetaRecord | undefined;
           if (!meta) {
-            resolve(null);
+            resolve({ record: null });
             return;
           }
           const dataReq = tx.objectStore(DATA_STORE).get(key);
           dataReq.onerror = () => reject(dataReq.error);
           dataReq.onsuccess = () => {
             const data = dataReq.result as ArrayBuffer | undefined;
-            if (!data) {
-              resolve(null);
-              return;
-            }
-            resolve({ record: { data, mimeType: meta.mimeType }, meta });
+            // Meta without data is stale bookkeeping, reported via `meta` so it can be dropped.
+            resolve({
+              record: data ? { data, mimeType: meta.mimeType } : null,
+              meta,
+            });
           };
         };
       }
     );
-    if (!result) {
-      // Meta without data is stale bookkeeping; drop it without holding up the caller.
-      void deleteMediaMeta(db, key);
+    if (!result.record) {
+      if (result.meta) void deleteMediaMeta(db, key);
       return null;
     }
-    void touchMediaMeta(db, result.meta);
+    void touchMediaMeta(db, result.meta!);
     return isMediaCacheScopeCurrent(scope) ? result.record : null;
   } catch {
     return null;
