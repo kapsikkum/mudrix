@@ -179,6 +179,19 @@ fn rescues_soft_logout(
     soft_logout && current_token.is_some() && refreshed_token != current_token
 }
 
+/// Whether a failed `whoami` proves the server rejected the current token, as opposed to a
+/// network or server failure, which proves nothing. The SDK's send wrapper turns an
+/// `UnknownToken` into a refresh attempt and retries once, so a rejection surfaces either as a
+/// fresh `UnknownToken` (the refreshed token was rejected too) or as a `RefreshToken` error
+/// (the refresh itself was refused).
+fn token_rejected(error: &matrix_sdk::HttpError) -> bool {
+    matches!(error, matrix_sdk::HttpError::RefreshToken(_))
+        || matches!(
+            error.client_api_error_kind(),
+            Some(matrix_sdk::ruma::api::error::ErrorKind::UnknownToken(_))
+        )
+}
+
 /// A random one-time value that ties an SSO callback to the login that started it.
 fn new_sso_nonce() -> Result<String> {
     let mut bytes = [0u8; 16];
@@ -607,6 +620,9 @@ impl MudrixClient {
         // rescue per token. Tokens refreshed by the SDK on its own give a token we didn't
         // rescue with, which allows the next soft logout to be rescued again.
         let mut refreshed_token: Option<String> = None;
+        // Set once `Invalid` is reported: the revalidation below makes the SDK broadcast the
+        // same rejection again, and reporting it (and re-checking) forever would spin.
+        let mut invalid_reported = false;
         loop {
             match changes.recv().await {
                 Ok(SessionChange::TokensRefreshed) => {
@@ -615,6 +631,9 @@ impl MudrixClient {
                     }
                 }
                 Ok(SessionChange::UnknownToken(data)) => {
+                    if invalid_reported {
+                        continue;
+                    }
                     let token = self.session().ok().map(|session| session.access_token);
                     if rescues_soft_logout(
                         data.soft_logout,
@@ -639,11 +658,41 @@ impl MudrixClient {
                             }
                         }
                     }
-                    on_event(SessionEvent::Invalid {
-                        soft_logout: data.soft_logout,
-                    });
+                    // The event carries no token id, so a queued duplicate for the token a
+                    // rescue just replaced looks exactly like the new token being rejected.
+                    // Asking the server about the current token tells them apart; without
+                    // this, that duplicate signs the user out and drops their store while
+                    // holding a perfectly good session. Only a proven rejection is invalid:
+                    // a network or server failure signs nobody out.
+                    match self.sdk().whoami().await {
+                        Ok(_) => {
+                            if let Ok(session) = self.session() {
+                                on_event(SessionEvent::Refreshed { session });
+                            }
+                        }
+                        Err(error) if token_rejected(&error) => {
+                            invalid_reported = true;
+                            on_event(SessionEvent::Invalid {
+                                soft_logout: data.soft_logout,
+                            });
+                        }
+                        Err(error) => {
+                            tracing::debug!(
+                                %error,
+                                "session check inconclusive; not reporting the session invalid"
+                            );
+                        }
+                    }
                 }
-                Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
+                Err(tokio::sync::broadcast::error::RecvError::Lagged(missed)) => {
+                    // Events were dropped, possibly a `TokensRefreshed` carrying the newest
+                    // (rotated) tokens: re-read the current session so they still reach the
+                    // app instead of vanishing with the missed events.
+                    tracing::debug!(missed, "session events dropped; re-reading the session");
+                    if let Ok(session) = self.session() {
+                        on_event(SessionEvent::Refreshed { session });
+                    }
+                }
                 Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
             }
         }
