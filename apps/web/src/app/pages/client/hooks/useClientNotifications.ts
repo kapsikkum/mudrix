@@ -102,9 +102,14 @@ export function useClientNotifications() {
         mx && window.desktopAPI?.showNotification
           ? notificationAvatar(mx, notification.roomId, notification.sender)
           : Promise.resolve(null);
-      void avatar.then((png) =>
-        showBrowserNotification(title, body, roomUrl, undefined, undefined, png ?? undefined)
-      );
+      void avatar.then((png) => {
+        // The avatar fetch is slow: by the time it lands the window may be frontmost (maybe on
+        // this very room), so recheck instead of trusting the snapshot taken above.
+        const visibleNow = isAppVisible();
+        if (visibleNow && notification.roomId === currentRoomIdRef.current) return;
+        if (visibleNow || !notificationBannersRef.current) return;
+        showBrowserNotification(title, body, roomUrl, undefined, undefined, png ?? undefined);
+      });
     }
     // The window being looked at is quiet unless the person asked for sounds there too.
     const isWindowActive = isWindowVisible && isAppFocused();
@@ -144,15 +149,23 @@ export function useClientNotifications() {
   useEffect(() => {
     // The desktop shell raises its own notifications; the webview's permission is not theirs
     if (window.desktopAPI?.showNotification || !('permissions' in navigator)) return;
-    navigator.permissions.query({ name: 'notifications' }).then((status) => {
-      const handler = () => {
-        if (status.state !== 'granted') {
+    let cancelled = false;
+    let status: PermissionStatus | null = null;
+    let handler: (() => void) | null = null;
+    navigator.permissions.query({ name: 'notifications' }).then((queried) => {
+      if (cancelled) return;
+      status = queried;
+      handler = () => {
+        if (queried.state !== 'granted') {
           setNotificationBanners(false);
         }
       };
-      status.addEventListener('change', handler);
-      return () => status.removeEventListener('change', handler);
+      queried.addEventListener('change', handler);
     });
+    return () => {
+      cancelled = true;
+      if (status && handler) status.removeEventListener('change', handler);
+    };
   }, [setNotificationBanners]);
 
   useEffect(() => {
@@ -165,6 +178,8 @@ export function useClientNotifications() {
   }, [client]);
 
   const rooms = useAllRooms();
+  const roomsRef = useRef(rooms);
+  roomsRef.current = rooms;
   const knownInvitesRef = useRef<Set<string> | null>(null);
   useEffect(() => {
     const invites = new Set(rooms.filter((r) => r.isInvite).map((r) => r.id));
@@ -178,6 +193,8 @@ export function useClientNotifications() {
         .inviteInfo(roomId)
         .catch(() => null)
         .then((info) => {
+          // The invite may have been accepted or withdrawn while its details loaded.
+          if (!roomsRef.current.some((r) => r.id === roomId && r.isInvite)) return;
           const inviterName =
             info?.inviterName ??
             (info?.inviterId ? formatUserId(info.inviterId) : null) ??
@@ -185,10 +202,15 @@ export function useClientNotifications() {
 
           const msg = t('invite.receivedInviteSimple', { user: inviterName });
 
-          if (!isAppVisible() && notificationBannersRef.current) {
+          const isWindowVisible = isAppVisible();
+          if (!isWindowVisible && notificationBannersRef.current) {
             showBrowserNotification(t('invite.newInvite'), msg);
           }
-          playNotificationSound(true);
+          // Same gate as a message: quiet while the window is being looked at, unless asked.
+          const isWindowActive = isWindowVisible && isAppFocused();
+          if (!isWindowActive || soundsWhenFocusedRef.current) {
+            playNotificationSound(true);
+          }
         });
     }
   }, [client, rooms, syncReady, t]);
