@@ -28,6 +28,7 @@ on:
   pull_request:
     paths:
       - apps/desktop/**
+      - apps/web/**
       - crates/**
       - Cargo.toml
       - Cargo.lock
@@ -321,14 +322,17 @@ jobs:
           retention-days: 14
 
   # The three distro packages install the same tarball the Linux leg made. They only build: nothing is
-  # published, and a package that cannot be built fails the run (docs/BUILDING.md, "Distribution
-  # packages").
+  # published (docs/BUILDING.md, "Distribution packages"). The Fedora rpm is a release asset
+  # (assemble-release.mjs ships it), so that job stays blocking; the Arch and Nix packages are not
+  # release assets, so on a release-profile run they are continue-on-error and cannot block
+  # publishing, while on normal runs a failure still fails the run.
   arch:
     name: Arch package
     needs: build
     if: >-
       needs.build.result == 'success' && inputs.bundles != 'false' &&
       contains(fromJSON(inputs.platforms || '["windows-latest","ubuntu-latest","macos-latest"]'), 'ubuntu-latest')
+    continue-on-error: ${{ inputs.profile == 'release' }}
     runs-on: ubuntu-latest
     container: archlinux:latest
     timeout-minutes: 30
@@ -400,6 +404,7 @@ jobs:
     if: >-
       needs.build.result == 'success' && inputs.bundles != 'false' &&
       contains(fromJSON(inputs.platforms || '["windows-latest","ubuntu-latest","macos-latest"]'), 'ubuntu-latest')
+    continue-on-error: ${{ inputs.profile == 'release' }}
     # Not the nixos/nix container: that image has no FHS loader, so the runner's Node binary, which
     # actions/checkout needs, cannot execute inside it (exec /__e/node24/bin/node: no such file).
     # Installing Nix on the runner gives the same clean Nix without breaking the JS actions.
