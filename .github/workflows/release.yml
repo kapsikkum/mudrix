@@ -122,6 +122,9 @@ jobs:
     name: Flatpak
     needs: check-tag
     uses: ./.github/workflows/flatpak.yml
+    # The GIF provider keys are build-time web env (VITE_*): without this the
+    # Flatpak bundle disables the GIF picker while every other release build has it.
+    secrets: inherit
 
   publish:
     name: Publish the release
