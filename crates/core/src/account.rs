@@ -181,7 +181,8 @@ impl MudrixClient {
     }
 
     /// Creates an account and signs in. Handles the dummy and terms steps; `token` answers a
-    /// registration-token step.
+    /// registration-token step. Requests a refresh token, signing in afterwards on servers
+    /// that withhold the session on registration.
     pub async fn register(
         server: &str,
         username: &str,
@@ -196,6 +197,7 @@ impl MudrixClient {
             request.username = Some(username.to_owned());
             request.password = Some(password.to_owned());
             request.initial_device_display_name = Some(device_name.to_owned());
+            request.refresh_token = true;
             request.auth = auth;
             request
         };
@@ -230,6 +232,16 @@ impl MudrixClient {
                 .await;
         }
         attempt?;
+        // Servers that withhold the session on registration (`inhibit_login`) need a sign-in
+        if client.matrix_auth().session().is_none() {
+            client
+                .matrix_auth()
+                .login_username(username, password)
+                .initial_device_display_name(device_name)
+                .request_refresh_token()
+                .await
+                .map_err(Error::from_login)?;
+        }
         let this = Self::from_sdk(client);
         let session = this.session()?;
         Ok((this, session))

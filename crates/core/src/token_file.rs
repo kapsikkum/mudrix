@@ -2,7 +2,7 @@
 //! notification extension) can read what another one just refreshed to. The server rotates the
 //! refresh token on every refresh and ends the session when an old one is used again.
 
-use std::{fs, io::Write, path::PathBuf};
+use std::{fs, io::Write, path::PathBuf, sync::Mutex};
 
 use chacha20poly1305::{
     aead::{Aead, KeyInit},
@@ -21,25 +21,78 @@ const NONCE_LEN: usize = 12;
 struct Stored {
     access_token: String,
     refresh_token: Option<String>,
+    /// Whose tokens these are. Absent in token files written before this was recorded; such
+    /// files are adopted as-is (nothing to check them against) and stamped on the next write.
+    #[serde(default)]
+    user_id: Option<String>,
+    #[serde(default)]
+    device_id: Option<String>,
+    /// Bumped on every write. A writer whose last-seen generation is behind the file's knows
+    /// another process refreshed since, so its own tokens are stale.
+    #[serde(default)]
+    generation: u64,
+}
+
+impl Stored {
+    fn tokens(&self) -> SessionTokens {
+        SessionTokens {
+            access_token: self.access_token.clone(),
+            refresh_token: self.refresh_token.clone(),
+        }
+    }
+
+    /// Whether these tokens may belong to `owner` (the session being restored).
+    fn matches_owner(&self, owner: Option<&(String, String)>) -> bool {
+        let Some((user_id, device_id)) = owner else {
+            return true;
+        };
+        self.user_id.as_deref().is_none_or(|u| u == user_id.as_str())
+            && self.device_id.as_deref().is_none_or(|d| d == device_id.as_str())
+    }
 }
 
 pub(crate) struct TokenFile {
     path: PathBuf,
     cipher: ChaCha20Poly1305,
+    /// The session this instance serves, when restored for a known one. Tokens recorded
+    /// for anyone else are neither adopted nor overwritten.
+    owner: Option<(String, String)>,
+    /// The newest generation this instance has read or written.
+    generation: Mutex<u64>,
 }
 
 impl TokenFile {
     pub(crate) fn new(store: &StoreConfig) -> Option<Self> {
+        Self::with_owner(store, None)
+    }
+
+    /// Like [`Self::new`], for the session of `user_id` on `device_id`.
+    pub(crate) fn for_owner(
+        store: &StoreConfig,
+        user_id: &str,
+        device_id: &str,
+    ) -> Option<Self> {
+        Self::with_owner(store, Some((user_id.to_owned(), device_id.to_owned())))
+    }
+
+    fn with_owner(store: &StoreConfig, owner: Option<(String, String)>) -> Option<Self> {
         let passphrase = store.passphrase.as_deref()?;
+        // One SHA-256, no stretching: every app generates this passphrase as 32 random
+        // bytes (see `newStoreConfig` in the apps), so it is a high-entropy key rather
+        // than a typed password and brute-forcing it is not the weak point. A stretched
+        // KDF would need a salt and format version in the file; revisit if a passphrase
+        // ever comes from a person.
         let key = Sha256::digest(passphrase.as_bytes());
         let cipher = ChaCha20Poly1305::new_from_slice(&key).ok()?;
         Some(Self {
             path: PathBuf::from(&store.location).join(FILE_NAME),
             cipher,
+            owner,
+            generation: Mutex::new(0),
         })
     }
 
-    pub(crate) fn read(&self) -> Option<SessionTokens> {
+    fn read_stored(&self) -> Option<Stored> {
         let bytes = fs::read(&self.path).ok()?;
         if bytes.len() <= NONCE_LEN {
             return None;
@@ -49,17 +102,46 @@ impl TokenFile {
             .cipher
             .decrypt(&Nonce::try_from(nonce).ok()?, ciphertext)
             .ok()?;
-        let stored: Stored = serde_json::from_slice(&plain).ok()?;
-        Some(SessionTokens {
-            access_token: stored.access_token,
-            refresh_token: stored.refresh_token,
-        })
+        serde_json::from_slice(&plain).ok()
     }
 
-    pub(crate) fn write(&self, tokens: &SessionTokens) -> std::io::Result<()> {
+    /// The stored tokens, unless they belong to another session than this one's.
+    pub(crate) fn read(&self) -> Option<SessionTokens> {
+        let stored = self.read_stored()?;
+        if !stored.matches_owner(self.owner.as_ref()) {
+            return None;
+        }
+        let mut generation = self.generation.lock().unwrap();
+        *generation = (*generation).max(stored.generation);
+        Some(stored.tokens())
+    }
+
+    /// Stores `tokens` for the next reader, stamped with the next generation. Returns
+    /// `false` (writing nothing) when the file holds another session's tokens, or tokens
+    /// another process refreshed to after this instance last read or wrote: writing ours
+    /// would resurrect a pair the server has already rotated out. The check and the
+    /// replace are not atomic across processes; for OAuth the SDK's cross-process refresh
+    /// lock is the real guard, this only stops confident overwrites.
+    pub(crate) fn write(&self, tokens: &SessionTokens) -> std::io::Result<bool> {
+        let mut generation = self.generation.lock().unwrap();
+        if let Some(existing) = self.read_stored() {
+            if !existing.matches_owner(self.owner.as_ref()) {
+                return Ok(false);
+            }
+            let same = existing.access_token == tokens.access_token
+                && existing.refresh_token == tokens.refresh_token;
+            if !same && existing.generation > *generation {
+                return Ok(false);
+            }
+            *generation = (*generation).max(existing.generation);
+        }
+        *generation += 1;
         let plain = serde_json::to_vec(&Stored {
             access_token: tokens.access_token.clone(),
             refresh_token: tokens.refresh_token.clone(),
+            user_id: self.owner.as_ref().map(|owner| owner.0.clone()),
+            device_id: self.owner.as_ref().map(|owner| owner.1.clone()),
+            generation: *generation,
         })?;
         let mut nonce = [0u8; NONCE_LEN];
         getrandom::fill(&mut nonce).map_err(std::io::Error::other)?;
@@ -81,7 +163,11 @@ impl TokenFile {
             .tempfile_in(parent)?;
         temp.write_all(&bytes)?;
         temp.persist(&self.path).map_err(|err| err.error)?;
-        Ok(())
+        Ok(true)
+    }
+
+    pub(crate) fn path(&self) -> &PathBuf {
+        &self.path
     }
 }
 
@@ -138,6 +224,76 @@ mod tests {
         let read = file.read().unwrap();
         assert_eq!(read.access_token, "second");
         assert_eq!(read.refresh_token.as_deref(), Some("second-refresh"));
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    fn tokens(access: &str) -> SessionTokens {
+        SessionTokens {
+            access_token: access.into(),
+            refresh_token: Some(format!("{access}-refresh")),
+        }
+    }
+
+    #[test]
+    fn another_sessions_tokens_are_neither_adopted_nor_overwritten() {
+        let dir =
+            std::env::temp_dir().join(format!("mudrix-token-owner-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let config = store(&dir, "secret");
+        let owner = TokenFile::for_owner(&config, "@ash:x.org", "DEV1").unwrap();
+        assert!(owner.write(&tokens("access")).unwrap());
+        let other = TokenFile::for_owner(&config, "@eve:x.org", "DEV2").unwrap();
+        assert!(other.read().is_none());
+        assert!(!other.write(&tokens("eve-access")).unwrap());
+        assert_eq!(owner.read().unwrap().access_token, "access");
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_stale_writer_cannot_overwrite_newer_tokens() {
+        let dir =
+            std::env::temp_dir().join(format!("mudrix-token-stale-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let config = store(&dir, "secret");
+        let stale = TokenFile::for_owner(&config, "@ash:x.org", "DEV1").unwrap();
+        let fresh = TokenFile::for_owner(&config, "@ash:x.org", "DEV1").unwrap();
+        assert!(fresh.write(&tokens("first")).unwrap());
+        assert_eq!(fresh.read_stored().unwrap().generation, 1);
+        assert!(fresh.write(&tokens("second")).unwrap());
+        assert_eq!(fresh.read_stored().unwrap().generation, 2);
+        // The stale instance never saw generation 2, so its older tokens are refused.
+        assert!(!stale.write(&tokens("first")).unwrap());
+        assert_eq!(fresh.read().unwrap().access_token, "second");
+        // Once it has re-read the file, writing the successor tokens works again.
+        stale.read().unwrap();
+        assert!(stale.write(&tokens("third")).unwrap());
+        assert_eq!(fresh.read_stored().unwrap().generation, 3);
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_legacy_file_without_owner_or_generation_still_reads() {
+        let dir =
+            std::env::temp_dir().join(format!("mudrix-token-legacy-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let file = TokenFile::for_owner(&store(&dir, "secret"), "@ash:x.org", "DEV1").unwrap();
+        let plain =
+            serde_json::to_vec(&serde_json::json!({
+                "access_token": "old",
+                "refresh_token": "old-refresh",
+            }))
+            .unwrap();
+        let nonce = [7u8; NONCE_LEN];
+        let ciphertext = file.cipher.encrypt(&Nonce::from(nonce), plain.as_slice()).unwrap();
+        let mut bytes = nonce.to_vec();
+        bytes.extend_from_slice(&ciphertext);
+        fs::write(dir.join(FILE_NAME), bytes).unwrap();
+        assert_eq!(file.read().unwrap().access_token, "old");
+        assert!(file.write(&tokens("new")).unwrap());
+        let stored = file.read_stored().unwrap();
+        assert_eq!(stored.user_id.as_deref(), Some("@ash:x.org"));
+        assert_eq!(stored.device_id.as_deref(), Some("DEV1"));
+        assert_eq!(stored.generation, 1);
         fs::remove_dir_all(&dir).unwrap();
     }
 

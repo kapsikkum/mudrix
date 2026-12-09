@@ -208,7 +208,19 @@ impl MudrixClient {
         mut on_approval_url: impl FnMut(String),
     ) -> Result<UiaOutcome> {
         let (cancel, cancelled) = futures_channel::oneshot::channel::<()>();
-        *self.identity_reset_cancel.lock().unwrap() = Some(cancel);
+        // One reset at a time: a second would overwrite the first's cancel slot (so it
+        // could no longer be cancelled) and interleave the sync stop/start below.
+        let generation =
+            self.identity_reset_seq
+                .fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+                + 1;
+        {
+            let mut slot = self.identity_reset_cancel.lock().unwrap();
+            if slot.is_some() {
+                return Err(Error::Sdk("an identity reset is already in progress".into()));
+            }
+            *slot = Some((generation, cancel));
+        }
         // A key query racing the reset can bring back the old identity and make the device
         // drop its new private keys; keep sync quiet until the new keys are on the server. Only
         // asking what the server wants (no auth yet, no OAuth approval to wait for) uploads nothing
@@ -226,7 +238,14 @@ impl MudrixClient {
             }
             future::Either::Right((Err(_), reset)) => reset.await,
         };
-        self.identity_reset_cancel.lock().unwrap().take();
+        // Only clear the slot if it is still ours: `cancel_identity_reset` may have
+        // taken it, and a newer reset may have taken its place since.
+        {
+            let mut slot = self.identity_reset_cancel.lock().unwrap();
+            if slot.as_ref().is_some_and(|(owner, _)| *owner == generation) {
+                slot.take();
+            }
+        }
         if resume_sync {
             self.start_sync().await?;
         }
@@ -235,7 +254,7 @@ impl MudrixClient {
 
     /// Stops a running identity reset (the user closed the approval or sign-on step).
     pub fn cancel_identity_reset(&self) {
-        if let Some(cancel) = self.identity_reset_cancel.lock().unwrap().take() {
+        if let Some((_, cancel)) = self.identity_reset_cancel.lock().unwrap().take() {
             let _ = cancel.send(());
         }
     }

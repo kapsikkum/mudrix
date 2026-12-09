@@ -9,7 +9,7 @@ use matrix_sdk::{
         api::{
             client::{
                 account::register, discovery::get_authorization_server_metadata::v1::GrantType,
-                session::get_login_types::v3::LoginType, uiaa::AuthData,
+                session::get_login_types::v3::LoginType,
             },
             error::FromHttpResponseError,
             FeatureFlag,
@@ -177,6 +177,19 @@ fn rescues_soft_logout(
     current_token: Option<&str>,
 ) -> bool {
     soft_logout && current_token.is_some() && refreshed_token != current_token
+}
+
+/// Whether a failed `whoami` proves the server rejected the current token, as opposed to a
+/// network or server failure, which proves nothing. The SDK's send wrapper turns an
+/// `UnknownToken` into a refresh attempt and retries once, so a rejection surfaces either as a
+/// fresh `UnknownToken` (the refreshed token was rejected too) or as a `RefreshToken` error
+/// (the refresh itself was refused).
+fn token_rejected(error: &matrix_sdk::HttpError) -> bool {
+    matches!(error, matrix_sdk::HttpError::RefreshToken(_))
+        || matches!(
+            error.client_api_error_kind(),
+            Some(matrix_sdk::ruma::api::error::ErrorKind::UnknownToken(_))
+        )
 }
 
 /// A random one-time value that ties an SSO callback to the login that started it.
@@ -409,8 +422,9 @@ impl MudrixClient {
         }
     }
 
-    /// Creates an account and signs in. Completes the dummy step, and a registration-token
-    /// step with `token`; steps the user has to do (terms, captcha, email) make it fail.
+    /// Creates an account and signs in. Completes the dummy and terms steps, and a
+    /// registration-token step with `token`; steps the user has to do (captcha, email) make
+    /// it fail. This is [`Self::register`] under the name the apps call it by.
     pub async fn create_account(
         server: &str,
         username: &str,
@@ -419,73 +433,7 @@ impl MudrixClient {
         token: Option<&str>,
         store: StoreConfig,
     ) -> Result<(Self, Session)> {
-        let server = crate::client::normalize_homeserver(server)?;
-        let client = Self::build_client(&server, &store).await?;
-        let request = |auth: Option<AuthData>| {
-            let mut request = register::v3::Request::new();
-            request.username = Some(username.to_owned());
-            request.password = Some(password.to_owned());
-            request.initial_device_display_name = Some(device_name.to_owned());
-            request.refresh_token = true;
-            request.auth = auth;
-            request
-        };
-        let mut attempt = client.matrix_auth().register(request(None)).await;
-        for _ in 0..3 {
-            let Err(error) = &attempt else { break };
-            let Some(info) = error.as_uiaa_response() else {
-                break;
-            };
-            let flow = info
-                .flows
-                .iter()
-                .find(|f| {
-                    f.stages.iter().all(|s| {
-                        s.as_str() == "m.login.dummy"
-                            || (s.as_str() == "m.login.registration_token" && token.is_some())
-                    })
-                })
-                .ok_or_else(|| {
-                    Error::Sdk(
-                        info.flows
-                            .iter()
-                            .map(|f| {
-                                f.stages
-                                    .iter()
-                                    .map(|s| s.as_str())
-                                    .collect::<Vec<_>>()
-                                    .join(" -> ")
-                            })
-                            .collect::<Vec<_>>()
-                            .join(", "),
-                    )
-                })?;
-            let next = flow
-                .stages
-                .iter()
-                .find(|s| !info.completed.contains(s))
-                .ok_or_else(|| Error::Sdk("registration stuck".into()))?;
-            let mut data = serde_json::json!({ "type": next.as_str(), "session": info.session });
-            if next.as_str() == "m.login.registration_token" {
-                data["token"] = serde_json::json!(token);
-            }
-            let auth = serde_json::from_value(data).map_err(|e| Error::Sdk(e.to_string()))?;
-            attempt = client.matrix_auth().register(request(Some(auth))).await;
-        }
-        attempt?;
-        // Servers that withhold the session on registration (`inhibit_login`) need a sign-in
-        if client.matrix_auth().session().is_none() {
-            client
-                .matrix_auth()
-                .login_username(username, password)
-                .initial_device_display_name(device_name)
-                .request_refresh_token()
-                .await
-                .map_err(Error::from_login)?;
-        }
-        let this = Self::from_sdk(client);
-        let session = this.session()?;
-        Ok((this, session))
+        Self::register(server, username, password, device_name, token, store).await
     }
 
     /// Starts an OAuth sign-in: open `url()` (in a popup) and pass the redirect to `finish`.
@@ -607,6 +555,9 @@ impl MudrixClient {
         // rescue per token. Tokens refreshed by the SDK on its own give a token we didn't
         // rescue with, which allows the next soft logout to be rescued again.
         let mut refreshed_token: Option<String> = None;
+        // Set once `Invalid` is reported: the revalidation below makes the SDK broadcast the
+        // same rejection again, and reporting it (and re-checking) forever would spin.
+        let mut invalid_reported = false;
         loop {
             match changes.recv().await {
                 Ok(SessionChange::TokensRefreshed) => {
@@ -615,6 +566,9 @@ impl MudrixClient {
                     }
                 }
                 Ok(SessionChange::UnknownToken(data)) => {
+                    if invalid_reported {
+                        continue;
+                    }
                     let token = self.session().ok().map(|session| session.access_token);
                     if rescues_soft_logout(
                         data.soft_logout,
@@ -639,11 +593,41 @@ impl MudrixClient {
                             }
                         }
                     }
-                    on_event(SessionEvent::Invalid {
-                        soft_logout: data.soft_logout,
-                    });
+                    // The event carries no token id, so a queued duplicate for the token a
+                    // rescue just replaced looks exactly like the new token being rejected.
+                    // Asking the server about the current token tells them apart; without
+                    // this, that duplicate signs the user out and drops their store while
+                    // holding a perfectly good session. Only a proven rejection is invalid:
+                    // a network or server failure signs nobody out.
+                    match self.sdk().whoami().await {
+                        Ok(_) => {
+                            if let Ok(session) = self.session() {
+                                on_event(SessionEvent::Refreshed { session });
+                            }
+                        }
+                        Err(error) if token_rejected(&error) => {
+                            invalid_reported = true;
+                            on_event(SessionEvent::Invalid {
+                                soft_logout: data.soft_logout,
+                            });
+                        }
+                        Err(error) => {
+                            tracing::debug!(
+                                %error,
+                                "session check inconclusive; not reporting the session invalid"
+                            );
+                        }
+                    }
                 }
-                Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
+                Err(tokio::sync::broadcast::error::RecvError::Lagged(missed)) => {
+                    // Events were dropped, possibly a `TokensRefreshed` carrying the newest
+                    // (rotated) tokens: re-read the current session so they still reach the
+                    // app instead of vanishing with the missed events.
+                    tracing::debug!(missed, "session events dropped; re-reading the session");
+                    if let Ok(session) = self.session() {
+                        on_event(SessionEvent::Refreshed { session });
+                    }
+                }
                 Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
             }
         }
