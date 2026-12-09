@@ -117,15 +117,19 @@ export function firstFrameToBlobUrl(
         resolve(null);
         return;
       }
+      // The still is only displayed in the timeline media box (at most 320x420 CSS pixels) or
+      // smaller thumbnails, so rasterise at most twice that: encoding a full-resolution frame
+      // (a 4K GIF frame is a multi-megapixel canvas plus a PNG encode) is wasted main-thread work.
+      const scale = Math.min(1, 640 / width, 840 / height);
       const canvas = document.createElement('canvas');
-      canvas.width = width;
-      canvas.height = height;
+      canvas.width = Math.max(1, Math.round(width * scale));
+      canvas.height = Math.max(1, Math.round(height * scale));
       const ctx = canvas.getContext('2d');
       if (!ctx) {
         resolve(null);
         return;
       }
-      ctx.drawImage(img, 0, 0, width, height);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
       canvas.toBlob((blob) => {
         if (!blob) {
           resolve(null);
