@@ -6,6 +6,7 @@ import {
   SOUND_KINDS,
   SOUND_PACKS,
   getSoundUrl,
+  previewSound,
   resolveSoundPack,
 } from '../src/util/notificationSounds.ts';
 
@@ -35,4 +36,39 @@ test('an override picks the pack, off silences, an unknown pack reads as the mai
   assert.equal(resolveSoundPack('mention', 'bloop', { mention: 'off' }), null);
   assert.equal(resolveSoundPack('mention', 'bloop', { mention: 'gone' }), 'bloop');
   assert.equal(resolveSoundPack('message', 'gone', {}), DEFAULT_SOUND_PACK);
+});
+
+test('a sound the webview refuses to play is retried as a blob URL', async () => {
+  const played: string[] = [];
+  const realAudio = globalThis.Audio;
+  const realFetch = globalThis.fetch;
+  const realCreateObjectURL = URL.createObjectURL;
+  class FakeAudio {
+    volume = 1;
+    src: string;
+    constructor(src: string) {
+      this.src = src;
+    }
+    play(): Promise<void> {
+      played.push(this.src);
+      return this.src.startsWith('blob:')
+        ? Promise.resolve()
+        : Promise.reject(new Error('refused'));
+    }
+  }
+  globalThis.Audio = FakeAudio as unknown as typeof Audio;
+  globalThis.fetch = (async () => ({
+    ok: true,
+    blob: async () => new Blob(['x'], { type: 'audio/mpeg' }),
+  })) as unknown as typeof fetch;
+  URL.createObjectURL = () => 'blob:sound';
+  try {
+    previewSound('message', 'bloop', 70);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  } finally {
+    globalThis.Audio = realAudio;
+    globalThis.fetch = realFetch;
+    URL.createObjectURL = realCreateObjectURL;
+  }
+  assert.deepEqual(played, ['/assets/sounds/snd_bloop_message.mp3', 'blob:sound']);
 });

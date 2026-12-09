@@ -266,15 +266,56 @@ function kindVolume(kind: SoundKind, volume: number): number {
   return KINDS_AT_SLIDER_VOLUME.has(kind) ? clampVolume(volume) : FEEDBACK_VOLUME;
 }
 
-function playUrl(url: string, volume: number): void {
+/** Blob URLs made for sounds the webview refuses to play from their own URL. */
+const soundBlobUrls = new Map<string, string>();
+
+async function soundBlobUrl(url: string): Promise<string | null> {
+  const cached = soundBlobUrls.get(url);
+  if (cached) return cached;
   try {
-    const audio = new Audio(url);
-    audio.volume = volume;
-    routeToOutput(audio);
-    audio.play().catch(() => {});
+    const res = await fetch(url);
+    if (!res.ok) return null;
+    const blobUrl = URL.createObjectURL(await res.blob());
+    soundBlobUrls.set(url, blobUrl);
+    return blobUrl;
   } catch {
-    // ignore
+    return null;
   }
+}
+
+/**
+ * Play a sound, retrying once through a blob URL. WebKitGTK (the Linux desktop app) will not play
+ * media loaded from a custom scheme such as tauri://, while fetching it and playing the blob does.
+ */
+function playAudio(
+  url: string,
+  volume: number,
+  onElement?: (audio: HTMLAudioElement) => void
+): void {
+  const attempt = (src: string, retry: boolean) => {
+    try {
+      const audio = new Audio(src);
+      audio.volume = volume;
+      routeToOutput(audio);
+      onElement?.(audio);
+      audio.play().catch((err: unknown) => {
+        if (!retry) {
+          console.warn('[sounds] could not play', url, err);
+          return;
+        }
+        void soundBlobUrl(url).then((blobUrl) => {
+          if (blobUrl && blobUrl !== src) attempt(blobUrl, false);
+        });
+      });
+    } catch {
+      // ignore
+    }
+  };
+  attempt(url, true);
+}
+
+function playUrl(url: string, volume: number): void {
+  playAudio(url, volume);
 }
 
 /** The URL and volume a sound would play with now, or null when it is off. */
@@ -294,16 +335,10 @@ let current: HTMLAudioElement | null = null;
 export function playNotificationSoundFor(priority: boolean): void {
   const sound = activeSound(priority ? 'mention' : 'message');
   if (!sound) return;
-  try {
-    current?.pause();
-    const audio = new Audio(sound.url);
-    audio.volume = sound.volume;
-    routeToOutput(audio);
+  current?.pause();
+  playAudio(sound.url, sound.volume, (audio) => {
     current = audio;
-    audio.play().catch(() => {});
-  } catch {
-    // ignore
-  }
+  });
 }
 
 /** Play a call or voice sound once, as the settings say. Own audio element, so messages do not cut it. */
@@ -399,20 +434,16 @@ function loadLoopBuffer(ctx: AudioContext, url: string): Promise<AudioBuffer> {
 
 function startElementLoop(url: string, volume: number): () => void {
   let audio: HTMLAudioElement | null = null;
-  try {
-    audio = new Audio(url);
-    audio.loop = true;
-    audio.volume = volume;
-    routeToOutput(audio);
-    audio.play().catch(() => {});
-  } catch {
-    audio = null;
-  }
+  playAudio(url, volume, (element) => {
+    element.loop = true;
+    audio = element;
+  });
   return () => {
-    if (!audio) return;
-    audio.pause();
-    audio.removeAttribute('src');
-    audio.load();
+    const element = audio as HTMLAudioElement | null;
+    if (!element) return;
+    element.pause();
+    element.removeAttribute('src');
+    element.load();
     audio = null;
   };
 }
