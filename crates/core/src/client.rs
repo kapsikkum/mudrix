@@ -1,10 +1,7 @@
 use std::{
     collections::HashMap,
     path::PathBuf,
-    sync::{
-        atomic::AtomicU64,
-        Arc, Mutex,
-    },
+    sync::{atomic::AtomicU64, Arc, Mutex},
     time::Duration,
 };
 
@@ -171,8 +168,7 @@ pub struct MudrixClient {
     pub(crate) state_sync: Mutex<Option<matrix_sdk::executor::JoinHandle<()>>>,
     /// The running identity reset's cancel sender, tagged with its generation so a
     /// finishing reset only ever clears its own slot (see `reset_identity_with_auth`)
-    pub(crate) identity_reset_cancel:
-        Mutex<Option<(u64, futures_channel::oneshot::Sender<()>>)>>,
+    pub(crate) identity_reset_cancel: Mutex<Option<(u64, futures_channel::oneshot::Sender<()>)>>,
     pub(crate) identity_reset_seq: AtomicU64,
     pub(crate) downloads: Mutex<crate::media_download::Downloads>,
     pub(crate) spaces: Mutex<Option<Arc<SpaceService>>>,

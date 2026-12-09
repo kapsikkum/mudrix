@@ -46,8 +46,13 @@ impl Stored {
         let Some((user_id, device_id)) = owner else {
             return true;
         };
-        self.user_id.as_deref().is_none_or(|u| u == user_id.as_str())
-            && self.device_id.as_deref().is_none_or(|d| d == device_id.as_str())
+        self.user_id
+            .as_deref()
+            .is_none_or(|u| u == user_id.as_str())
+            && self
+                .device_id
+                .as_deref()
+                .is_none_or(|d| d == device_id.as_str())
     }
 }
 
@@ -62,16 +67,14 @@ pub(crate) struct TokenFile {
 }
 
 impl TokenFile {
+    /// The file without an owner, for tests of legacy (unowned) files.
+    #[cfg(test)]
     pub(crate) fn new(store: &StoreConfig) -> Option<Self> {
         Self::with_owner(store, None)
     }
 
     /// Like [`Self::new`], for the session of `user_id` on `device_id`.
-    pub(crate) fn for_owner(
-        store: &StoreConfig,
-        user_id: &str,
-        device_id: &str,
-    ) -> Option<Self> {
+    pub(crate) fn for_owner(store: &StoreConfig, user_id: &str, device_id: &str) -> Option<Self> {
         Self::with_owner(store, Some((user_id.to_owned(), device_id.to_owned())))
     }
 
@@ -236,8 +239,7 @@ mod tests {
 
     #[test]
     fn another_sessions_tokens_are_neither_adopted_nor_overwritten() {
-        let dir =
-            std::env::temp_dir().join(format!("mudrix-token-owner-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("mudrix-token-owner-{}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
         let config = store(&dir, "secret");
         let owner = TokenFile::for_owner(&config, "@ash:x.org", "DEV1").unwrap();
@@ -251,8 +253,7 @@ mod tests {
 
     #[test]
     fn a_stale_writer_cannot_overwrite_newer_tokens() {
-        let dir =
-            std::env::temp_dir().join(format!("mudrix-token-stale-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("mudrix-token-stale-{}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
         let config = store(&dir, "secret");
         let stale = TokenFile::for_owner(&config, "@ash:x.org", "DEV1").unwrap();
@@ -273,18 +274,19 @@ mod tests {
 
     #[test]
     fn a_legacy_file_without_owner_or_generation_still_reads() {
-        let dir =
-            std::env::temp_dir().join(format!("mudrix-token-legacy-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("mudrix-token-legacy-{}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
         let file = TokenFile::for_owner(&store(&dir, "secret"), "@ash:x.org", "DEV1").unwrap();
-        let plain =
-            serde_json::to_vec(&serde_json::json!({
-                "access_token": "old",
-                "refresh_token": "old-refresh",
-            }))
-            .unwrap();
+        let plain = serde_json::to_vec(&serde_json::json!({
+            "access_token": "old",
+            "refresh_token": "old-refresh",
+        }))
+        .unwrap();
         let nonce = [7u8; NONCE_LEN];
-        let ciphertext = file.cipher.encrypt(&Nonce::from(nonce), plain.as_slice()).unwrap();
+        let ciphertext = file
+            .cipher
+            .encrypt(&Nonce::from(nonce), plain.as_slice())
+            .unwrap();
         let mut bytes = nonce.to_vec();
         bytes.extend_from_slice(&ciphertext);
         fs::write(dir.join(FILE_NAME), bytes).unwrap();
