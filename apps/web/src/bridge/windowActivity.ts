@@ -23,6 +23,8 @@ const listeners = new Set<Listener>();
 /** The shell's answer; null until it has answered (and on the web, which never asks). */
 let desktopFocused: boolean | null = null;
 let started = false;
+/** Bumped by every refresh and every synchronous answer, so a slow refresh cannot undo a blur. */
+let focusGeneration = 0;
 
 function notify(): void {
   for (const listener of listeners) listener();
@@ -35,11 +37,15 @@ function setDesktopFocused(focused: boolean): void {
 }
 
 function refreshDesktopFocus(): void {
+  const generation = ++focusGeneration;
   const appWindow = getCurrentWindow();
   // A window hidden to the tray or minimised is not in front, whatever its last focus event said:
   // Wayland keeps reporting a hidden window as focused.
   Promise.all([appWindow.isFocused(), appWindow.isVisible(), appWindow.isMinimized()]).then(
-    ([focused, visible, minimized]) => setDesktopFocused(focused && visible && !minimized),
+    ([focused, visible, minimized]) => {
+      if (generation !== focusGeneration) return;
+      setDesktopFocused(focused && visible && !minimized);
+    },
     () => {}
   );
 }
@@ -52,7 +58,10 @@ function onWindowFocus(): void {
 
 /** The window lost the keyboard: it is behind another app even if the page still says visible. */
 function onWindowBlur(): void {
-  if (isDesktop) setDesktopFocused(false);
+  if (isDesktop) {
+    focusGeneration++;
+    setDesktopFocused(false);
+  }
   notify();
 }
 
@@ -71,10 +80,16 @@ function start(): void {
   if (!isDesktop) return;
   // Desktop: the window's, including the focus it gets back from the tray or after Alt+Tab.
   const appWindow = getCurrentWindow();
-  void appWindow.onFocusChanged(({ payload }) => setDesktopFocused(payload));
+  void appWindow.onFocusChanged(({ payload }) => {
+    focusGeneration++;
+    setDesktopFocused(payload);
+  });
   void appWindow.onResized(refreshDesktopFocus);
   // The shell hid the window to the tray
-  onDesktopEvent('desktop://window-hidden', () => setDesktopFocused(false));
+  onDesktopEvent('desktop://window-hidden', () => {
+    focusGeneration++;
+    setDesktopFocused(false);
+  });
   refreshDesktopFocus();
 }
 
