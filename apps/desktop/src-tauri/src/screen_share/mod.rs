@@ -119,7 +119,7 @@ impl Sink {
 }
 
 /// Encodes the newest frame and sends it to the webview until the capture stops
-fn encode_frames(frame: FrameSlot, out: Channel<InvokeResponseBody>) {
+fn encode_frames(frame: FrameSlot, capture: CaptureSlot, out: Channel<InvokeResponseBody>) {
     let (slot, ready) = &*frame;
     loop {
         let next = {
@@ -135,6 +135,8 @@ fn encode_frames(frame: FrameSlot, out: Channel<InvokeResponseBody>) {
         let Some(next) = next else { continue };
         if let Ok(jpeg) = jpeg(&next.bgra, next.width, next.height, 80) {
             if out.send(InvokeResponseBody::Raw(jpeg)).is_err() {
+                // The webview is gone; a capture nobody watches would run forever
+                Capture::stop_slot(&capture);
                 return;
             }
         }
@@ -163,17 +165,25 @@ pub(crate) fn thumbnail(bgra: &[u8], width: usize, height: usize) -> Option<Stri
 
 type FrameSlot = Arc<(Mutex<Slot>, Condvar)>;
 
+type CaptureSlot = Arc<Mutex<Option<(Box<dyn Session>, FrameSlot)>>>;
+
 #[derive(Default)]
-pub struct Capture(Mutex<Option<(Box<dyn Session>, FrameSlot)>>);
+pub struct Capture(CaptureSlot);
 
 impl Capture {
-    fn stop(&self) {
-        let Some((session, frame)) = self.0.lock().unwrap().take() else {
+    /// Stops the capture on a background thread, for callers that cannot block (window teardown)
+    pub(crate) fn stop_background(&self) {
+        let slot = self.0.clone();
+        let _ = tauri::async_runtime::spawn_blocking(move || Self::stop_slot(&slot));
+    }
+
+    fn stop_slot(slot: &CaptureSlot) {
+        let Some((session, frame)) = slot.lock().unwrap().take() else {
             return;
         };
         session.stop();
-        let (slot, ready) = &*frame;
-        slot.lock().unwrap().stopped = true;
+        let (state, ready) = &*frame;
+        state.lock().unwrap().stopped = true;
         ready.notify_all();
     }
 }
@@ -202,9 +212,12 @@ pub async fn desktop_sources(width: u32, height: u32) -> Result<Vec<Source>, Str
         .map_err(|e| e.to_string())?
 }
 
-/// Starts capturing `id`; JPEG frames arrive on `frames`, system audio (if `audio`) on `audio_out`
+/// Starts capturing `id`; JPEG frames arrive on `frames`, system audio (if `audio`) on `audio_out`.
+/// Starting (and the `stop()` it begins with, which joins capture threads on Linux) runs off the
+/// main thread, like `desktop_sources`: a platform that waits to confirm the capture started
+/// would otherwise freeze the window for seconds.
 #[tauri::command]
-pub fn start_screen_capture(
+pub async fn start_screen_capture(
     capture: State<'_, Capture>,
     id: String,
     audio: bool,
@@ -212,23 +225,29 @@ pub fn start_screen_capture(
     frames: Channel<InvokeResponseBody>,
     audio_out: Channel<InvokeResponseBody>,
 ) -> Result<(), String> {
-    capture.stop();
-    let frame = Arc::new((
-        Mutex::new(Slot {
-            fps: fps.clamp(1, 60),
-            ..Slot::default()
-        }),
-        Condvar::new(),
-    ));
-    let sink = Sink {
-        frame: frame.clone(),
-        audio: audio_out,
-    };
-    let session = platform::start(&id, audio, sink)?;
-    let encoder_frame = frame.clone();
-    std::thread::spawn(move || encode_frames(encoder_frame, frames));
-    *capture.0.lock().unwrap() = Some((session, frame));
-    Ok(())
+    let slot = capture.0.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        Capture::stop_slot(&slot);
+        let frame = Arc::new((
+            Mutex::new(Slot {
+                fps: fps.clamp(1, 60),
+                ..Slot::default()
+            }),
+            Condvar::new(),
+        ));
+        let sink = Sink {
+            frame: frame.clone(),
+            audio: audio_out,
+        };
+        let session = platform::start(&id, audio, sink)?;
+        let encoder_frame = frame.clone();
+        let encoder_capture = slot.clone();
+        std::thread::spawn(move || encode_frames(encoder_frame, encoder_capture, frames));
+        *slot.lock().unwrap() = Some((session, frame));
+        Ok(())
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 /// Changes the frame rate of the running capture
@@ -240,6 +259,7 @@ pub fn set_screen_capture_fps(capture: State<'_, Capture>, fps: u32) {
 }
 
 #[tauri::command]
-pub fn stop_screen_capture(capture: State<'_, Capture>) {
-    capture.stop();
+pub async fn stop_screen_capture(capture: State<'_, Capture>) {
+    let slot = capture.0.clone();
+    let _ = tauri::async_runtime::spawn_blocking(move || Capture::stop_slot(&slot)).await;
 }

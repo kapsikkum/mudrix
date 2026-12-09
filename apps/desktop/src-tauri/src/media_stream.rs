@@ -97,8 +97,16 @@ pub async fn media_stream_open(
         .media_stream(source)
         .await
         .map_err(|e| e.to_string())?;
-    let id = new_id();
     let mut entries = streams.0.lock().unwrap();
+    // Another open for the same source may have finished while this one was downloading:
+    // reuse its stream instead of registering a duplicate (the new one is dropped here)
+    if let Some(index) = entries.iter().position(|e| e.key == key) {
+        let entry = entries.remove(index).unwrap();
+        let id = entry.id.clone();
+        entries.push_back(entry);
+        return Ok(format!("http://127.0.0.1:{}/{id}", server.port));
+    }
+    let id = new_id();
     entries.push_back(Entry {
         id: id.clone(),
         key,

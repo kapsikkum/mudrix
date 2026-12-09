@@ -111,10 +111,25 @@ pub fn load(app: &AppHandle) -> DesktopSettings {
 fn save(app: &AppHandle, settings: &DesktopSettings) {
     let Some(path) = file(app) else { return };
     if let Some(dir) = path.parent() {
-        let _ = std::fs::create_dir_all(dir);
+        if let Err(e) = std::fs::create_dir_all(dir) {
+            eprintln!("[desktop] could not create the settings directory: {e}");
+            return;
+        }
     }
-    if let Ok(json) = serde_json::to_string_pretty(settings) {
-        let _ = std::fs::write(path, json);
+    let Ok(json) = serde_json::to_string_pretty(settings) else {
+        eprintln!("[desktop] could not serialise the desktop settings");
+        return;
+    };
+    // Write beside the real file and rename over it: a torn in-place write would leave invalid
+    // JSON behind, and `load` would silently reset every setting to its default
+    let tmp = path.with_file_name("desktop.json.tmp");
+    if let Err(e) = std::fs::write(&tmp, json) {
+        eprintln!("[desktop] could not write the settings file: {e}");
+        return;
+    }
+    if let Err(e) = std::fs::rename(&tmp, &path) {
+        eprintln!("[desktop] could not replace the settings file: {e}");
+        let _ = std::fs::remove_file(&tmp);
     }
 }
 

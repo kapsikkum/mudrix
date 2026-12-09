@@ -79,7 +79,8 @@ struct Shared {
 #[derive(Default)]
 pub struct ActivityState {
     shared: Arc<Shared>,
-    started: Mutex<bool>,
+    /// The scan thread, kept so a thread that died (or never started) is respawned next time
+    scan_thread: Mutex<Option<std::thread::JoinHandle<()>>>,
 }
 
 fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
@@ -104,14 +105,22 @@ pub fn set_activity_detection(
     state.shared.wake.notify_all();
 
     if any {
-        let mut started = lock(&state.started);
-        if !*started {
-            *started = true;
+        let mut scan_thread = lock(&state.scan_thread);
+        let running = scan_thread
+            .as_ref()
+            .is_some_and(|handle| !handle.is_finished());
+        if !running {
             let shared = state.shared.clone();
-            std::thread::Builder::new()
+            match std::thread::Builder::new()
                 .name("mudrix-activity".into())
                 .spawn(move || run(app, shared))
-                .ok();
+            {
+                Ok(handle) => *scan_thread = Some(handle),
+                Err(error) => {
+                    eprintln!("[desktop] could not start the activity scan thread: {error}");
+                    *scan_thread = None;
+                }
+            }
         }
     }
 }
@@ -124,12 +133,19 @@ pub struct RunningProgram {
 }
 
 /// The programs with a window open right now (one per exe), so the person can pick the one to add.
-/// Nothing is looked at unless activity detection is on: it is the same opt-in as the scan.
+/// Nothing is looked at unless activity detection is on: it is the same opt-in as the scan. The
+/// scan itself runs off the main thread, like the scan thread's own.
 #[tauri::command]
-pub fn list_running_programs(state: State<'_, ActivityState>) -> Vec<RunningProgram> {
+pub async fn list_running_programs(state: State<'_, ActivityState>) -> Vec<RunningProgram> {
     if !lock(&state.shared.config).any() {
         return Vec::new();
     }
+    tauri::async_runtime::spawn_blocking(scan_running_programs)
+        .await
+        .unwrap_or_default()
+}
+
+fn scan_running_programs() -> Vec<RunningProgram> {
     #[cfg(windows)]
     {
         let mut seen = std::collections::HashSet::new();

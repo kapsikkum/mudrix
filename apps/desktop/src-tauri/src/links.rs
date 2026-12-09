@@ -115,15 +115,22 @@ const AVATAR_CACHE_MAX: usize = 64;
 /// named by content so repeat senders reuse the cached file.
 #[cfg(target_os = "linux")]
 fn write_avatar_to_dir(dir: &std::path::Path, png: &[u8]) -> Option<String> {
-    use std::hash::{Hash, Hasher};
     if !png.starts_with(&[0x89, b'P', b'N', b'G']) {
         return None;
     }
     std::fs::create_dir_all(dir).ok()?;
-    let mut hasher = std::collections::hash_map::DefaultHasher::new();
-    png.hash(&mut hasher);
-    let path = dir.join(format!("{:016x}.png", hasher.finish()));
-    if !path.exists() {
+    // FNV-1a over the bytes: stable across processes, unlike DefaultHasher (per-process keys),
+    // whose filenames no later run would ever reuse
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    for byte in png {
+        hash ^= u64::from(*byte);
+        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    let path = dir.join(format!("{hash:016x}.png"));
+    if path.exists() {
+        // Touch the mtime (rewriting the same bytes) so pruning by age keeps hot avatars
+        let _ = std::fs::write(&path, png);
+    } else {
         std::fs::write(&path, png).ok()?;
         prune_avatars(dir, AVATAR_CACHE_MAX);
     }
