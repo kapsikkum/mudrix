@@ -2,7 +2,13 @@
 //! every 10 minutes, downloaded in the background, installed when the user clicks the update button.
 //! The Linux tarball and Arch package can't install updates, so there the button opens the release.
 
-use std::{sync::Mutex, time::Duration};
+use std::{
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc, Mutex,
+    },
+    time::Duration,
+};
 
 use tauri::{utils::config::BundleType, AppHandle, Emitter, Manager, State, Url};
 use tauri_plugin_opener::OpenerExt;
@@ -23,7 +29,17 @@ pub enum Pending {
 }
 
 #[derive(Default)]
-pub struct PendingUpdate(Mutex<Option<Pending>>);
+pub struct PendingUpdate(Mutex<Option<Pending>>, Arc<AtomicBool>);
+
+/// Clears the single-flight flag when a check ends (or is dropped), so no exit path leaves
+/// every later check reporting Ready forever
+struct Checking(Arc<AtomicBool>);
+
+impl Drop for Checking {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::SeqCst);
+    }
+}
 
 /// How far the download of an update has come, for its button and the About page
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
@@ -159,6 +175,18 @@ async fn check(
     feed: &Url,
     install: bool,
 ) -> tauri_plugin_updater::Result<CheckOutcome> {
+    // Single flight: the poll and a manual check must not download the same update twice
+    let _checking = {
+        let state = app.state::<PendingUpdate>();
+        if state
+            .1
+            .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+            .is_err()
+        {
+            return Ok(CheckOutcome::Ready);
+        }
+        Checking(state.1.clone())
+    };
     let blocked = {
         let state = app.state::<PendingUpdate>();
         let pending = state.0.lock().unwrap();
@@ -200,7 +228,17 @@ async fn check(
     } else {
         Pending::Download(format!("{RELEASES}/tag/v{}", update.version))
     };
-    *app.state::<PendingUpdate>().0.lock().unwrap() = Some(pending);
+    {
+        // Re-check under the lock: a pending update may have landed while this one downloaded
+        let mut slot = app.state::<PendingUpdate>().0.lock().unwrap();
+        if slot
+            .as_ref()
+            .is_some_and(|pending| blocks_check(matches!(pending, Pending::Install(..)), install))
+        {
+            return Ok(CheckOutcome::Ready);
+        }
+        *slot = Some(pending);
+    }
     let _ = app.emit("update-downloaded", ());
     Ok(CheckOutcome::Available { version })
 }
@@ -256,18 +294,40 @@ pub fn update_ready(pending: State<'_, PendingUpdate>) -> bool {
 }
 
 /// Installs the downloaded update and restarts (on Windows the installer restarts the app; deb and
-/// rpm ask for the password), or opens the release page where it can't install
+/// rpm ask for the password), or opens the release page where it can't install. The lock is held
+/// only to take the pending update: installing runs off the main thread, and a failed install
+/// puts the update back so the user can retry it.
 #[tauri::command]
-pub fn install_update(app: AppHandle, pending: State<'_, PendingUpdate>) -> Result<(), String> {
-    let mut pending = pending.0.lock().unwrap();
-    match pending.take() {
+pub async fn install_update(
+    app: AppHandle,
+    pending: State<'_, PendingUpdate>,
+) -> Result<(), String> {
+    let taken = pending.0.lock().unwrap().take();
+    match taken {
         Some(Pending::Install(update, bytes)) => {
-            update.install(bytes).map_err(|e| e.to_string())?;
-            app.restart()
+            let (update, bytes, result) = tauri::async_runtime::spawn_blocking(move || {
+                let result = update.install(&bytes).map_err(|e| e.to_string());
+                (update, bytes, result)
+            })
+            .await
+            .map_err(|e| e.to_string())?;
+            match result {
+                Ok(()) => app.restart(),
+                Err(error) => {
+                    let mut slot = pending.0.lock().unwrap();
+                    if slot.is_none() {
+                        *slot = Some(Pending::Install(update, bytes));
+                    }
+                    Err(error)
+                }
+            }
         }
         Some(Pending::Download(url)) => {
             let opened = app.opener().open_url(&url, None::<&str>);
-            *pending = Some(Pending::Download(url));
+            let mut slot = pending.0.lock().unwrap();
+            if slot.is_none() {
+                *slot = Some(Pending::Download(url));
+            }
             opened.map_err(|e| e.to_string())
         }
         None => Err("no update".into()),
