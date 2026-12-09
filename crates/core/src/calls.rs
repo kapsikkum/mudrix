@@ -1240,6 +1240,27 @@ fn member_name(member: &matrix_sdk::room::RoomMember) -> String {
     }
 }
 
+/// Whether anyone is in a call in `room` right now. Unlike [`call_members_of`] this skips the
+/// SFU discovery (a homeserver request, cached for minutes at most when empty) that only fills
+/// each member's service URL: callers that only need liveness, like the timeline's call tiles
+/// on every update, must not wait on it.
+pub(crate) async fn has_live_call_members(room: &Room, own: (String, String)) -> bool {
+    let Ok(events) = room
+        .get_state_events(StateEventType::from(CALL_MEMBER_EVENT))
+        .await
+    else {
+        return false;
+    };
+    let now = now_ms();
+    events.iter().any(|raw| match raw {
+        RawAnySyncOrStrippedState::Sync(raw) => raw
+            .deserialize_as_unchecked::<Value>()
+            .ok()
+            .is_some_and(|event| parse_member(&event, (&own.0, &own.1), now).is_some()),
+        RawAnySyncOrStrippedState::Stripped(_) => false,
+    })
+}
+
 pub(crate) async fn call_members_of(
     room: &Room,
     own: (String, String),

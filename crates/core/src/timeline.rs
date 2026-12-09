@@ -2,6 +2,7 @@ use std::{
     collections::{HashMap, HashSet},
     future::IntoFuture,
     sync::{Arc, Mutex, PoisonError},
+    time::Duration,
 };
 
 use eyeball_im::{Vector, VectorDiff};
@@ -905,13 +906,22 @@ const FIRST_PAGE: u16 = 40;
 /// A thread opens with a smaller batch so its panel paints sooner; the rest follows at once
 const THREAD_FIRST_PAGE: u16 = 20;
 
-/// Updates that end without a single update, in a row, before a watch gives up on rebuilding
+/// Updates that end without a single update, in a row, before a watch backs off before rebuilding
 const MAX_IDLE_REBUILDS: u32 = 3;
 
-/// Whether a timeline whose updates ended should be built again, given how many times in a row its
-/// updates ended without delivering anything
+/// Whether a timeline whose updates ended should be built again at once, given how many times in
+/// a row its updates ended without delivering anything. Past this the watch backs off first
+/// (see [`rebuild_backoff`]) instead of giving up, which would freeze the room silently.
 fn should_rebuild(idle_ends: u32) -> bool {
     idle_ends < MAX_IDLE_REBUILDS
+}
+
+/// How long to pause before rebuilding a timeline after `idle_ends` empty stream endings (or
+/// failed rebuilds) in a row: doubling from a second, capped, so a timeline that keeps ending
+/// at once can't spin the watch loop.
+fn rebuild_backoff(idle_ends: u32) -> Duration {
+    let shift = idle_ends.saturating_sub(1).min(5);
+    Duration::from_secs((1u64 << shift).min(30))
 }
 
 /// Whether the items hold a message, or another message-like event, to show
@@ -944,6 +954,7 @@ impl RoomTimeline {
     pub async fn watch(&self, mut on_update: impl FnMut(Vec<ListDiff<TimelineEntry>>)) {
         let own = self.own_user.as_ref();
         let mut ends_without_updates = 0;
+        let mut rebuild_failures = 0;
         loop {
             let timeline = self.timeline();
             // A thread paints after a small batch; the rest of the page follows once its first
@@ -989,7 +1000,7 @@ impl RoomTimeline {
                     });
                     diff.clone().apply(&mut shown);
                 }
-                let mut mapped: Vec<ListDiff<TimelineEntry>> = diffs
+                let mapped: Vec<ListDiff<TimelineEntry>> = diffs
                     .into_iter()
                     .map(|diff| {
                         ListDiff::map(diff, |item: &Arc<TimelineItem>| {
@@ -997,35 +1008,51 @@ impl RoomTimeline {
                         })
                     })
                     .collect();
+                // The diffs go out first; the call tiles are worked out after and sent as their
+                // own update, so computing them never holds this batch (or the next poll) up.
+                on_update(mapped);
                 let fresh = self.call_tiles(&shown).await;
                 if !fresh.is_empty() || !calls.is_empty() {
+                    let mut tiles = Vec::new();
                     for (index, item) in shown.iter().enumerate() {
                         let id = item_id(item);
                         let tile = fresh.get(id);
                         if tile != calls.get(id) || (tile.is_some() && touched.contains(id)) {
-                            mapped.push(ListDiff::Set {
+                            tiles.push(ListDiff::Set {
                                 index,
                                 value: TimelineEntry::from_item(item, own).with_call(tile),
                             });
                         }
                     }
+                    if !tiles.is_empty() {
+                        on_update(tiles);
+                    }
                 }
                 calls = fresh;
-                on_update(mapped);
             }
             ends_without_updates = if delivered {
                 0
             } else {
                 ends_without_updates + 1
             };
-            if !should_rebuild(ends_without_updates) {
-                tracing::warn!(room = %self.room.room_id(), "timeline updates keep ending, not rebuilding");
-                return;
+            if should_rebuild(ends_without_updates) {
+                tracing::warn!(room = %self.room.room_id(), "timeline updates ended, rebuilding the timeline");
+            } else {
+                // Never return (and freeze the room on the last frame): pause with backoff,
+                // then rebuild below. `ends_without_updates` keeps counting past the threshold,
+                // so a stream that keeps ending empty waits longer each time until it delivers.
+                let wait = rebuild_backoff(ends_without_updates);
+                tracing::warn!(room = %self.room.room_id(), wait = ?wait, ends_without_updates, "timeline updates keep ending, backing off before rebuilding");
+                matrix_sdk::sleep::sleep(wait).await;
             }
-            tracing::warn!(room = %self.room.room_id(), "timeline updates ended, rebuilding the timeline");
-            if let Err(error) = self.rebuild().await {
-                tracing::warn!(room = %self.room.room_id(), %error, "couldn't rebuild the timeline");
-                return;
+            match self.rebuild().await {
+                Ok(()) => rebuild_failures = 0,
+                Err(error) => {
+                    rebuild_failures += 1;
+                    let wait = rebuild_backoff(rebuild_failures);
+                    tracing::warn!(room = %self.room.room_id(), wait = ?wait, %error, "couldn't rebuild the timeline, backing off");
+                    matrix_sdk::sleep::sleep(wait).await;
+                }
             }
         }
     }
@@ -1052,9 +1079,7 @@ impl RoomTimeline {
                 .map(ToString::to_string)
                 .unwrap_or_default(),
         );
-        let live = crate::calls::call_members_of(room, own.clone(), false)
-            .await
-            .is_ok_and(|members| !members.is_empty());
+        let live = crate::calls::has_live_call_members(room, own.clone()).await;
         crate::call_history::call_tiles(&calls, live, &own.0)
     }
 
@@ -1638,6 +1663,16 @@ mod tests {
         assert!(should_rebuild(0));
         assert!(should_rebuild(MAX_IDLE_REBUILDS - 1));
         assert!(!should_rebuild(MAX_IDLE_REBUILDS));
+    }
+
+    #[test]
+    fn rebuild_backoff_doubles_from_a_second_and_is_capped() {
+        assert_eq!(rebuild_backoff(0), Duration::from_secs(1));
+        assert_eq!(rebuild_backoff(1), Duration::from_secs(1));
+        assert_eq!(rebuild_backoff(2), Duration::from_secs(2));
+        assert_eq!(rebuild_backoff(3), Duration::from_secs(4));
+        assert_eq!(rebuild_backoff(6), Duration::from_secs(30));
+        assert_eq!(rebuild_backoff(u32::MAX), Duration::from_secs(30));
     }
 
     #[test]
