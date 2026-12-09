@@ -34,7 +34,10 @@ struct Progress {
 
 pub struct MediaStream {
     url: String,
-    token: Option<String>,
+    /// The SDK client, kept so the access token is read when the download starts (and again
+    /// after a refresh), not when the stream was created: a token rotated in between would
+    /// otherwise 401 the one download this stream ever makes.
+    client: matrix_sdk::Client,
     cipher: Option<Cipher>,
     data: Mutex<Vec<u8>>,
     progress: watch::Sender<Progress>,
@@ -78,7 +81,7 @@ impl MudrixClient {
             authenticated_media::get_content::v1::Request::PATH_BUILDER.is_supported(&versions);
         Ok(Arc::new(MediaStream {
             url: download_url(&self.sdk().homeserver(), &uri, authenticated)?,
-            token: self.sdk().access_token(),
+            client: self.sdk().clone(),
             cipher,
             data: Mutex::default(),
             progress: watch::Sender::new(Progress::default()),
@@ -141,9 +144,18 @@ impl MediaStream {
 
     fn start(self: &Arc<Self>) {
         let mut download = self.download.lock().unwrap();
-        if download.is_some() {
+        if download.is_some() || self.progress.borrow().done {
             return;
         }
+        // Starting (again, after a failure cleared the handle below): drop whatever a failed
+        // attempt left behind, so the retry downloads from the beginning instead of appending
+        // to a partial file, and clear the failure a reader may still be holding.
+        self.data.lock().unwrap().clear();
+        self.progress.send_modify(|p| {
+            p.failed = None;
+            p.len = 0;
+            p.total = None;
+        });
         let (task, handle) = abortable(Self::fetch(Arc::downgrade(self)));
         *download = Some(handle);
         spawn(task);
@@ -151,11 +163,15 @@ impl MediaStream {
 
     async fn fetch(this: Weak<Self>) {
         let Some(stream) = this.upgrade() else { return };
-        let (url, token) = (stream.url.clone(), stream.token.clone());
+        let (url, client) = (stream.url.clone(), stream.client.clone());
         drop(stream);
+        // Report the failure, then clear the download handle: keeping it made `start` a no-op
+        // forever, so no later read could retry this stream. Clearing happens after the
+        // failure is published, so a reader woken by it can't race a fresh attempt.
         let fail = |message: String| {
             if let Some(stream) = this.upgrade() {
                 stream.progress.send_modify(|p| p.failed = Some(message));
+                *stream.download.lock().unwrap() = None;
             }
         };
         // A stalled server must not hold a stream open forever
@@ -167,14 +183,9 @@ impl MediaStream {
             Ok(http) => http,
             Err(e) => return fail(format!("media client: {e}")),
         };
-        let mut request = http.get(&url);
-        if let Some(token) = token {
-            request = request.bearer_auth(token);
-        }
-        let mut response = match request.send().await {
-            Ok(response) if response.status().is_success() => response,
-            Ok(response) => return fail(format!("media download failed: {}", response.status())),
-            Err(e) => return fail(format!("media download failed: {e}")),
+        let mut response = match fetch_response(&http, &url, &client).await {
+            Ok(response) => response,
+            Err(message) => return fail(message),
         };
         let cap = crate::media_download::MAX_MEDIA_BYTES;
         let total = response.content_length();
@@ -223,5 +234,35 @@ impl MediaStream {
             p.total = Some(p.len);
             p.done = true;
         });
+        *stream.download.lock().unwrap() = None;
     }
+}
+
+/// Starts the download with the client's current access token. On a 401 any request of the
+/// SDK's own refreshes the token (as in `media_download::open_download`), so read it again
+/// and retry once instead of failing the stream for good.
+async fn fetch_response(
+    http: &reqwest::Client,
+    url: &str,
+    client: &matrix_sdk::Client,
+) -> std::result::Result<reqwest::Response, String> {
+    for attempt in 0..2 {
+        let mut request = http.get(url);
+        if let Some(token) = client.access_token() {
+            request = request.bearer_auth(token);
+        }
+        match request.send().await {
+            Ok(response) if response.status().is_success() => return Ok(response),
+            Ok(response)
+                if response.status() == reqwest::StatusCode::UNAUTHORIZED && attempt == 0 =>
+            {
+                let _ = client.whoami().await;
+            }
+            Ok(response) => {
+                return Err(format!("media download failed: {}", response.status()));
+            }
+            Err(e) => return Err(format!("media download failed: {e}")),
+        }
+    }
+    Err("media download failed: 401 Unauthorized".into())
 }
