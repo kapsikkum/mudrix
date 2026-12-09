@@ -1,5 +1,6 @@
 use std::{
     collections::HashMap,
+    path::PathBuf,
     sync::{Arc, Mutex},
     time::Duration,
 };
@@ -158,6 +159,10 @@ pub struct MudrixClient {
     restored: bool,
     /// The newest tokens another instance on the same store refreshed (another browser tab)
     shared_tokens: Arc<Mutex<Option<SessionTokens>>>,
+    /// Where those shared tokens live on disk, when this client was restored with a token
+    /// file; the file is deleted on logout so the ended session's tokens can't be adopted
+    /// by a later restore on the same store. Always `None` on wasm (no token file there).
+    token_file_path: Option<PathBuf>,
     sync: Mutex<Option<Arc<SyncService>>>,
     /// The connection that brings Mudrix's own room state (see `custom_state`)
     pub(crate) state_sync: Mutex<Option<matrix_sdk::executor::JoinHandle<()>>>,
@@ -242,6 +247,7 @@ impl MudrixClient {
             client,
             restored: false,
             shared_tokens: Arc::new(Mutex::new(None)),
+            token_file_path: None,
             sync: Mutex::new(None),
             state_sync: Mutex::new(None),
             identity_reset_cancel: Mutex::new(None),
@@ -310,12 +316,23 @@ impl MudrixClient {
         // Another process on this store (the notification extension, or the app after a restart)
         // may have refreshed since this session was saved; its tokens are the only ones the
         // server still accepts.
+        // The token file is stamped with this session's owner: another account's tokens
+        // left on the store are neither adopted here nor overwritten by our refreshes.
         #[cfg(not(target_arch = "wasm32"))]
-        let token_file = crate::token_file::TokenFile::new(&store).map(Arc::new);
+        let token_file = crate::token_file::TokenFile::for_owner(
+            &store,
+            meta.user_id.as_str(),
+            meta.device_id.as_str(),
+        )
+        .map(Arc::new);
         #[cfg(not(target_arch = "wasm32"))]
         if let Some(newer) = token_file.as_ref().and_then(|file| file.read()) {
             tokens = newer;
         }
+        #[cfg(not(target_arch = "wasm32"))]
+        let token_file_path = token_file.as_ref().map(|file| file.path().clone());
+        #[cfg(target_arch = "wasm32")]
+        let token_file_path: Option<PathBuf> = None;
         let shared_tokens = Arc::new(Mutex::new(Some(tokens.clone())));
         let newest = shared_tokens.clone();
         #[cfg(not(target_arch = "wasm32"))]
@@ -336,7 +353,8 @@ impl MudrixClient {
         let save = Box::new(move |_client: Client| {
             #[cfg(not(target_arch = "wasm32"))]
             if let (Some(file), Some(tokens)) = (writer.as_ref(), _client.session_tokens()) {
-                file.write(&tokens)?;
+                // A refused write (stale or another session's tokens on disk) is `Ok(false)`
+                let _ = file.write(&tokens)?;
             }
             Ok(())
         });
@@ -366,6 +384,7 @@ impl MudrixClient {
         Ok(Self {
             restored: true,
             shared_tokens,
+            token_file_path,
             ..Self::from_sdk(client)
         })
     }
@@ -373,7 +392,12 @@ impl MudrixClient {
     /// Takes over a session another instance on the same store stored after refreshing its
     /// tokens, so this one doesn't refresh with tokens the server already rotated out.
     pub fn adopt_session(&self, session: &Session) {
-        if self.user_id().as_deref() == Some(session.user_id.as_str()) {
+        if self.user_id().as_deref() == Some(session.user_id.as_str())
+            && self
+                .sdk()
+                .device_id()
+                .is_some_and(|device| device.as_str() == session.device_id)
+        {
             *self.shared_tokens.lock().unwrap() = Some(SessionTokens {
                 access_token: session.access_token.clone(),
                 refresh_token: session.refresh_token.clone(),
@@ -500,6 +524,11 @@ impl MudrixClient {
     pub async fn logout(&self) -> Result<()> {
         self.stop_sync().await;
         self.client.logout().await?;
+        // The shared token file must not survive logout: a later restore on this store
+        // would adopt tokens for the session the server just ended.
+        if let Some(path) = &self.token_file_path {
+            let _ = std::fs::remove_file(path);
+        }
         Ok(())
     }
 
