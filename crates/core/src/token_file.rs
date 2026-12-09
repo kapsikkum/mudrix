@@ -46,8 +46,8 @@ impl Stored {
         let Some((user_id, device_id)) = owner else {
             return true;
         };
-        self.user_id.as_deref().is_none_or(|u| u == user_id)
-            && self.device_id.as_deref().is_none_or(|d| d == device_id)
+        self.user_id.as_deref().is_none_or(|u| u == user_id.as_str())
+            && self.device_id.as_deref().is_none_or(|d| d == device_id.as_str())
     }
 }
 

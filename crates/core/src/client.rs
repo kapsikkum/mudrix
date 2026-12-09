@@ -404,7 +404,7 @@ impl MudrixClient {
             && self
                 .sdk()
                 .device_id()
-                .is_some_and(|device| device.as_str() == session.device_id)
+                .is_some_and(|device| device.as_str() == session.device_id.as_str())
         {
             *self.shared_tokens.lock().unwrap() = Some(SessionTokens {
                 access_token: session.access_token.clone(),
