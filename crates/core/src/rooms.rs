@@ -1053,29 +1053,35 @@ impl MudrixClient {
     /// newer message unarchives it. Stored in Mudrix's own global account data (the only account
     /// data sliding sync delivers), with the `u.archived` tag written best-effort for other clients.
     pub async fn set_archived(&self, room_id: &str, archived: bool) -> Result<()> {
-        self.load_archived().await;
         let room = self.room(room_id)?;
         let id = room.room_id().to_string();
         let at = now_ms();
         {
-            let mut times = self
-                .archived
-                .lock()
-                .map_err(|_| Error::InvalidId("archived rooms lock poisoned".into()))?;
-            if archived {
-                times.insert(id, Some(at));
-            } else {
-                // Explicitly unarchived: remember it so the legacy `u.archived` tag fallback
-                // cannot bring the room back.
-                times.insert(id, None);
+            // Load, local change and save are one serialized unit: no load can merge a server
+            // copy fetched before this change over it, and no other change can slip between
+            // the snapshot saved here and the local map.
+            let _op = self.archived_op.lock().await;
+            self.load_archived_locked().await;
+            {
+                let mut times = self
+                    .archived
+                    .lock()
+                    .map_err(|_| Error::InvalidId("archived rooms lock poisoned".into()))?;
+                if archived {
+                    times.insert(id, Some(at));
+                } else {
+                    // Explicitly unarchived: remember it so the legacy `u.archived` tag fallback
+                    // cannot bring the room back.
+                    times.insert(id, None);
+                }
             }
-        }
-        if let Err(error) = self.save_archived().await {
-            // The cache no longer matches the server; reload it on the next call.
-            if let Ok(mut loaded) = self.archived_loaded.lock() {
-                *loaded = false;
+            if let Err(error) = self.save_archived().await {
+                // The cache no longer matches the server; reload it on the next call.
+                if let Ok(mut loaded) = self.archived_loaded.lock() {
+                    *loaded = false;
+                }
+                return Err(error);
             }
-            return Err(error);
         }
         // Best effort: other clients ignore `u.archived`, and some servers may not accept tags.
         if let Err(error) = set_room_archived_tag(&room, archived, at).await {
@@ -1088,6 +1094,13 @@ impl MudrixClient {
 
     /// Reads the archive times once per session. Called before the room list is built.
     async fn load_archived(&self) {
+        let _op = self.archived_op.lock().await;
+        self.load_archived_locked().await;
+    }
+
+    /// [`Self::load_archived`] with `archived_op` already held, so its fetch and merge can't
+    /// race a `set_archived`'s load, change and save.
+    async fn load_archived_locked(&self) {
         {
             let Ok(loaded) = self.archived_loaded.lock() else {
                 return;
@@ -1095,9 +1108,6 @@ impl MudrixClient {
             if *loaded {
                 return;
             }
-        }
-        if let Ok(mut loaded) = self.archived_loaded.lock() {
-            *loaded = true;
         }
         let account = self.sdk().account();
         // The server copy is authoritative (another Mudrix may have archived something); fall back
@@ -1113,23 +1123,33 @@ impl MudrixClient {
                 .ok()
                 .flatten(),
         };
-        let Some(raw) = raw else {
-            return;
-        };
-        let Ok(value) = raw.deserialize_as::<Value>() else {
-            return;
-        };
-        let Some(rooms) = value.get("rooms").and_then(Value::as_object) else {
-            return;
-        };
-        let Ok(mut times) = self.archived.lock() else {
-            return;
-        };
-        times.clear();
-        for (room_id, at) in rooms {
-            if let Some(at) = at.as_u64() {
-                times.insert(room_id.clone(), Some(at));
+        let rooms = raw
+            .and_then(|raw| raw.deserialize_as::<Value>().ok())
+            .and_then(|value| value.get("rooms").and_then(Value::as_object).cloned());
+        if let Some(rooms) = rooms {
+            let Ok(mut times) = self.archived.lock() else {
+                return;
+            };
+            // Merge, never clear: entries written locally in the meantime (a tag fallback read,
+            // a change whose save failed) survive a reload. The server wins over a cached
+            // archive time, but an explicit unarchive (`None`) is kept, so the tag fallback
+            // can't resurrect that room.
+            for (room_id, at) in &rooms {
+                if let Some(at) = at.as_u64() {
+                    match times.get(room_id) {
+                        Some(None) => {}
+                        _ => {
+                            times.insert(room_id.clone(), Some(at));
+                        }
+                    }
+                }
             }
+        }
+        // Only now, after the fetch and merge, is this session's copy loaded: marking it
+        // before the fetch let a concurrent `set_archived` skip the load entirely and then
+        // have its change merged away (and dropped from the server by the next save).
+        if let Ok(mut loaded) = self.archived_loaded.lock() {
+            *loaded = true;
         }
     }
 

@@ -852,9 +852,23 @@ impl MudrixClient {
         to_room_id: &str,
     ) -> Result<()> {
         let source = self.event_source(from_room_id, event_id).await?;
+        // An encrypted event with no decrypted form must not fall back to the original: that
+        // would post its ciphertext into the other room.
+        if source.decrypted.is_none()
+            && source.original.get("type").and_then(Value::as_str) == Some("m.room.encrypted")
+        {
+            return Err(Error::Sdk(
+                "can't forward an encrypted message that couldn't be decrypted".into(),
+            ));
+        }
         let event = source.decrypted.unwrap_or(source.original);
         let event_type =
             str_of(&event, "/type").ok_or_else(|| Error::InvalidId("no event type".into()))?;
+        if event_type == "m.room.encrypted" {
+            return Err(Error::Sdk(
+                "can't forward an encrypted message that couldn't be decrypted".into(),
+            ));
+        }
         let mut content = event.get("content").cloned().unwrap_or_else(|| json!({}));
         if let Some(obj) = content.as_object_mut() {
             obj.remove("m.relates_to");

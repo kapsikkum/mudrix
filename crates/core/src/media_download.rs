@@ -225,7 +225,23 @@ impl MudrixClient {
         let cap = media_cap(size_hint);
         let range = head;
         let Some(response) = open_download(self.sdk(), &uri, range).await else {
+            // The SDK fallback returns a finished buffer, so it may only be used within a
+            // bound: a full download stays under the declared-size cap, and a head (which may
+            // legitimately ask for the prefix of a larger file) under the hard ceiling. A size
+            // the event already announces beyond that bound is refused before anything is
+            // buffered. The size is re-checked after the fallback too, since the server may
+            // send more than the event declared.
+            let fallback_limit = match head {
+                Some(_) => MAX_MEDIA_BYTES,
+                None => cap,
+            };
+            if size_hint.is_some_and(|size| size > fallback_limit) {
+                return Err(media_too_large(fallback_limit));
+            }
             let mut bytes = self.media(source, None).await?;
+            if bytes.len() as u64 > fallback_limit {
+                return Err(media_too_large(fallback_limit));
+            }
             if let Some(head) = head {
                 bytes.truncate(head.min(bytes.len() as u64) as usize);
             }

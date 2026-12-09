@@ -187,6 +187,9 @@ pub struct MudrixClient {
     pub(crate) archived: std::sync::Mutex<HashMap<String, Option<u64>>>,
     /// Whether `archived` has been read from account data this session
     pub(crate) archived_loaded: std::sync::Mutex<bool>,
+    /// Serializes loading, merging and saving `archived`: a load that merged while a
+    /// `set_archived` saved in between would drop that change locally and on the server.
+    pub(crate) archived_op: tokio::sync::Mutex<()>,
     /// Fires when a room is archived or unarchived, so the room list re-emits that row
     pub(crate) archive_changed: tokio::sync::broadcast::Sender<OwnedRoomId>,
 }
@@ -266,6 +269,7 @@ impl MudrixClient {
             sound_states: Default::default(),
             archived: Default::default(),
             archived_loaded: Default::default(),
+            archived_op: tokio::sync::Mutex::new(()),
             archive_changed: tokio::sync::broadcast::channel(16).0,
         }
     }
