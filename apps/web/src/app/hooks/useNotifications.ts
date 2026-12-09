@@ -33,8 +33,7 @@ let swRegistrationPromise: Promise<ServiceWorkerRegistration | null> | null = nu
 export function registerNotificationServiceWorker(): Promise<ServiceWorkerRegistration | null> {
   if (swRegistrationPromise) return swRegistrationPromise;
   if (!('serviceWorker' in navigator)) {
-    swRegistrationPromise = Promise.resolve(null);
-    return swRegistrationPromise;
+    return Promise.resolve(null);
   }
   swRegistrationPromise = (async () => {
     try {
@@ -60,6 +59,8 @@ export function registerNotificationServiceWorker(): Promise<ServiceWorkerRegist
       return reg;
     } catch (err) {
       console.warn('[useNotifications] service worker registration failed', err);
+      // A transient failure must not be remembered forever: the next show retries.
+      swRegistrationPromise = null;
       return null;
     }
   })();
@@ -67,6 +68,27 @@ export function registerNotificationServiceWorker(): Promise<ServiceWorkerRegist
 }
 
 const taggedNotifications = new Map<string, Notification>();
+
+/**
+ * The show in flight for a tag, if any. Closing a tag cancels its token, so a show still waiting
+ * on the service worker does not resurrect a notification that was just withdrawn; a newer show
+ * replaces the token, and only the cancelled show closes what it managed to display.
+ */
+interface TaggedShow {
+  cancelled: boolean;
+}
+const currentTaggedShows = new Map<string, TaggedShow>();
+
+function beginTaggedShow(tag?: string): TaggedShow | null {
+  if (!tag) return null;
+  const token: TaggedShow = { cancelled: false };
+  currentTaggedShows.set(tag, token);
+  return token;
+}
+
+function isTaggedShowCurrent(tag: string | undefined, token: TaggedShow | null): boolean {
+  return !tag || (!!token && currentTaggedShows.get(tag) === token && !token.cancelled);
+}
 
 const NOTIFICATION_AVATAR_PX = 96;
 
@@ -126,6 +148,7 @@ export async function showBrowserNotification(
   /** The sender's avatar as PNG bytes, for the desktop toast's own icon. */
   avatar?: Uint8Array
 ): Promise<void> {
+  const taggedShow = beginTaggedShow(tag);
   // Streamer mode: the banner says who, not what.
   if (isStreamerModeActive()) body = i18n.t('settings.privacy.streamer.notificationBody');
   if (window.desktopAPI?.showNotification) {
@@ -139,6 +162,8 @@ export async function showBrowserNotification(
         roomUrl,
       });
       if (shown !== false) return;
+      // Withdrawn while the desktop shell was deciding: do not fall back to another banner.
+      if (!isTaggedShowCurrent(tag, taggedShow)) return;
     } catch (err) {
       console.warn('[useNotifications] desktop showNotification failed, falling back', err);
     }
@@ -150,25 +175,47 @@ export async function showBrowserNotification(
   const data = roomUrl ? { url: publicUrl(roomUrl) } : undefined;
 
   const reg = await registerNotificationServiceWorker();
+  if (!isTaggedShowCurrent(tag, taggedShow)) return;
   if (reg) {
     try {
       await reg.showNotification(title, { body, icon, silent: true, data, tag });
+      if (tag) {
+        // The service-worker notification replaces any fallback one shown under this tag.
+        taggedNotifications.get(tag)?.close();
+        taggedNotifications.delete(tag);
+        if (taggedShow?.cancelled) {
+          // Withdrawn while showing: take down what this call just put up. A show superseded
+          // by a newer one must not do this, or it would kill the newer notification.
+          const shownNow = await reg.getNotifications({ tag }).catch(() => []);
+          for (const notification of shownNow ?? []) notification.close();
+        }
+      }
       return;
     } catch (err) {
       console.warn('[useNotifications] SW showNotification failed, falling back', err);
+      if (!isTaggedShowCurrent(tag, taggedShow)) return;
     }
   }
 
   try {
     const n = new Notification(title, { body, icon, silent: true, data, tag });
-    if (tag) taggedNotifications.set(tag, n);
+    const forgetTagged = () => {
+      if (tag && taggedNotifications.get(tag) === n) taggedNotifications.delete(tag);
+    };
+    if (tag) {
+      // Reusing a tag replaces the notification shown under it before.
+      taggedNotifications.get(tag)?.close();
+      taggedNotifications.set(tag, n);
+    }
     n.onclick = roomUrl
       ? () => {
+          forgetTagged();
           window.focus();
           window.location.href = publicUrl(roomUrl);
         }
       : null;
-    n.onerror = () => {};
+    n.onclose = forgetTagged;
+    n.onerror = forgetTagged;
   } catch {
     // ignore
   }
@@ -176,10 +223,15 @@ export async function showBrowserNotification(
 
 /** Closes a notification shown with `tag`; desktop notifications can't be withdrawn */
 export async function closeBrowserNotification(tag: string): Promise<void> {
+  const token = currentTaggedShows.get(tag);
+  // Cancel a show still in flight so it cannot put this notification back up when it lands.
+  if (token) token.cancelled = true;
   taggedNotifications.get(tag)?.close();
   taggedNotifications.delete(tag);
   if (!('serviceWorker' in navigator) || !swRegistrationPromise) return;
   const reg = await swRegistrationPromise;
+  // A newer show has taken over the tag meanwhile: its notification is not this one's to close.
+  if (currentTaggedShows.get(tag) !== token) return;
   const shown = await reg?.getNotifications({ tag }).catch(() => []);
   for (const notification of shown ?? []) notification.close();
 }

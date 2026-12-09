@@ -23,20 +23,52 @@ interface MetaRecord {
 const MAX_CACHE_BYTES = 100 * 1024 * 1024;
 const MAX_CACHE_ENTRIES = 400;
 
-// In-memory blob URL cache
+/**
+ * Who a fetch started for. A completion landing after a sign-out, account switch or cache clear
+ * belongs to the previous session and must not be cached (or handed back) under the new one.
+ */
+export interface MediaCacheScope {
+  userId: string | null;
+  generation: number;
+}
+
+let mediaCacheGeneration = 0;
+const mediaCacheClearListeners = new Set<() => void>();
+
+export function captureMediaCacheScope(): MediaCacheScope {
+  return { userId: getStoredUserId(), generation: mediaCacheGeneration };
+}
+
+export function isMediaCacheScopeCurrent(scope: MediaCacheScope): boolean {
+  return scope.generation === mediaCacheGeneration && scope.userId === getStoredUserId();
+}
+
+/** Runs when the cache is cleared (sign-out, account switch, manual clear). */
+export function onMediaCacheCleared(listener: () => void): () => void {
+  mediaCacheClearListeners.add(listener);
+  return () => void mediaCacheClearListeners.delete(listener);
+}
+
+// In-memory blob URL cache, keyed per account so one account's URLs are never served to another.
 const blobUrlCache = new Map<string, { blobUrl: string; mimeType: string }>();
 const MAX_MEMORY_ENTRIES = 2000;
 
+function scopedBlobKey(key: string): string {
+  return `${getStoredUserId() ?? 'anon'}\0${key}`;
+}
+
 export function getCachedBlobUrl(key: string): string | null {
-  const entry = blobUrlCache.get(key);
+  const scopedKey = scopedBlobKey(key);
+  const entry = blobUrlCache.get(scopedKey);
   if (!entry) return null;
-  blobUrlCache.delete(key);
-  blobUrlCache.set(key, entry);
+  blobUrlCache.delete(scopedKey);
+  blobUrlCache.set(scopedKey, entry);
   return entry.blobUrl;
 }
 
 export function setCachedBlobUrl(key: string, blobUrl: string, mimeType: string): void {
-  const existing = blobUrlCache.get(key);
+  const scopedKey = scopedBlobKey(key);
+  const existing = blobUrlCache.get(scopedKey);
   if (existing) {
     URL.revokeObjectURL(existing.blobUrl);
   }
@@ -48,24 +80,28 @@ export function setCachedBlobUrl(key: string, blobUrl: string, mimeType: string)
       blobUrlCache.delete(lruKey);
     }
   }
-  blobUrlCache.set(key, { blobUrl, mimeType });
+  blobUrlCache.set(scopedKey, { blobUrl, mimeType });
 }
 
 export function deleteCachedBlobUrl(key: string, revoke = false): void {
-  const existing = blobUrlCache.get(key);
+  const scopedKey = scopedBlobKey(key);
+  const existing = blobUrlCache.get(scopedKey);
   if (!existing) return;
   if (revoke) URL.revokeObjectURL(existing.blobUrl);
-  blobUrlCache.delete(key);
+  blobUrlCache.delete(scopedKey);
 }
 
 let dbPromise: Promise<IDBDatabase> | null = null;
 let openDbName: string | null = null;
 
 export function clearMediaCache(): Promise<void> {
+  // Invalidate every fetch started before the clear, then drop its in-flight bookkeeping.
+  mediaCacheGeneration++;
   for (const entry of blobUrlCache.values()) {
     URL.revokeObjectURL(entry.blobUrl);
   }
   blobUrlCache.clear();
+  for (const listener of [...mediaCacheClearListeners]) listener();
 
   const pending = dbPromise;
   dbPromise = null;
@@ -128,10 +164,14 @@ export function getMediaCacheKey(file: { url: string; iv: string }): string {
   return `enc:${file.url}:${file.iv}`;
 }
 
-export async function getCachedMedia(key: string): Promise<CacheRecord | null> {
+export async function getCachedMedia(
+  key: string,
+  scope: MediaCacheScope = captureMediaCacheScope()
+): Promise<CacheRecord | null> {
   try {
     const db = await openDB();
-    return await new Promise<CacheRecord | null>((resolve, reject) => {
+    if (!isMediaCacheScopeCurrent(scope)) return null;
+    const result = await new Promise<CacheRecord | null>((resolve, reject) => {
       const tx = db.transaction([META_STORE, DATA_STORE], 'readwrite');
       tx.onabort = () => reject(tx.error);
 
@@ -157,6 +197,7 @@ export async function getCachedMedia(key: string): Promise<CacheRecord | null> {
         };
       };
     });
+    return isMediaCacheScopeCurrent(scope) ? result : null;
   } catch {
     return null;
   }
@@ -165,11 +206,14 @@ export async function getCachedMedia(key: string): Promise<CacheRecord | null> {
 export async function setCachedMedia(
   key: string,
   data: ArrayBuffer,
-  mimeType: string
+  mimeType: string,
+  scope: MediaCacheScope = captureMediaCacheScope()
 ): Promise<void> {
   if (data.byteLength > MAX_CACHE_BYTES) return;
+  if (!isMediaCacheScopeCurrent(scope)) return;
   try {
     const db = await openDB();
+    if (!isMediaCacheScopeCurrent(scope)) return;
     await new Promise<void>((resolve, reject) => {
       const tx = db.transaction([META_STORE, DATA_STORE], 'readwrite');
       const meta: MetaRecord = {
@@ -184,6 +228,7 @@ export async function setCachedMedia(
       tx.onerror = () => reject(tx.error);
       tx.onabort = () => reject(tx.error);
     });
+    if (!isMediaCacheScopeCurrent(scope)) return;
 
     await enforceCacheLimits(db, key);
   } catch {

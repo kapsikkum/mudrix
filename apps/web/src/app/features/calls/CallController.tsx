@@ -149,6 +149,16 @@ export function CallController() {
     setUi((prev) => ({ ...prev, ...IDLE_UI }));
   }, [setUi]);
 
+  // Starts are serialized: a second start waits for the first instead of racing it into two
+  // sessions. The generation says whether a start is still the one the user asked for last.
+  const startGenerationRef = useRef(0);
+  const startChainRef = useRef<Promise<void>>(Promise.resolve());
+  const enqueueStart = useCallback((task: () => Promise<void>) => {
+    const run = startChainRef.current.then(task);
+    startChainRef.current = run.catch(() => {});
+    return run;
+  }, []);
+
   const start = useCallback(
     async (
       roomId: string,
@@ -156,7 +166,11 @@ export function CallController() {
     ) => {
       const client = getMatrixClientOrNull();
       if (!client) return;
-      const runStart = async () => {
+      const generation = ++startGenerationRef.current;
+      const isCurrent = () => generation === startGenerationRef.current;
+      const runStart = async (gen: number) => {
+        const isCurrentRun = () => gen === startGenerationRef.current;
+        if (!isCurrentRun()) return;
         playSoundKind('join');
         store.set(pendingCallRoomIdAtom, roomId);
         const presentation = opts.presentation ?? 'room';
@@ -173,6 +187,7 @@ export function CallController() {
         } else {
           setUi((prev) => ({ ...prev, incoming: null, presentation }));
         }
+        if (!isCurrentRun()) return;
 
         const micMuted = store.get(micMutedAtom);
         const deafened = store.get(deafenedAtom);
@@ -201,6 +216,10 @@ export function CallController() {
         }));
         store.set(pendingCallRoomIdAtom, null);
 
+        if (!isCurrentRun()) {
+          await next.leave();
+          return;
+        }
         try {
           await next.join({
             video: !voiceOnly,
@@ -216,28 +235,42 @@ export function CallController() {
         } catch {
           // Reported through the session snapshot (phase 'error')
         }
+        if (!isCurrentRun()) {
+          // Superseded while joining: leave this session instead of orphaning it publishing.
+          await next.leave();
+          if (sessionRef.current === next) setSession(null);
+        }
       };
 
-      const domain = client.userId()?.split(':').slice(1).join(':') || null;
-      const overrideDomain = store.get(callRtcOverrideDomainAtom);
-      store.set(pendingCallRoomIdAtom, roomId);
-      const supported =
-        overrideDomain === domain || (await client.rtcSupported().catch(() => false));
-      if (!supported) {
-        store.set(pendingCallRoomIdAtom, null);
-        toast.error(t('call.homeserverUnsupported'), {
-          duration: 10000,
-          actionLabel: t('call.tryAnyway'),
-          onClick: () => {
-            if (domain) setOverrideDomain(domain);
-            void runStart();
-          },
-        });
-        return;
-      }
-      await runStart();
+      const runCheckedStart = async () => {
+        if (!isCurrent()) return;
+        const domain = client.userId()?.split(':').slice(1).join(':') || null;
+        const overrideDomain = store.get(callRtcOverrideDomainAtom);
+        store.set(pendingCallRoomIdAtom, roomId);
+        const supported =
+          overrideDomain === domain || (await client.rtcSupported().catch(() => false));
+        if (!isCurrent()) {
+          store.set(pendingCallRoomIdAtom, null);
+          return;
+        }
+        if (!supported) {
+          store.set(pendingCallRoomIdAtom, null);
+          toast.error(t('call.homeserverUnsupported'), {
+            duration: 10000,
+            actionLabel: t('call.tryAnyway'),
+            onClick: () => {
+              if (domain) setOverrideDomain(domain);
+              const gen = ++startGenerationRef.current;
+              void enqueueStart(() => runStart(gen));
+            },
+          });
+          return;
+        }
+        await runStart(generation);
+      };
+      await enqueueStart(runCheckedStart);
     },
-    [store, setSession, setUi, setOverrideDomain, toast, t]
+    [store, setSession, setUi, setOverrideDomain, toast, t, enqueueStart]
   );
 
   const pushToTalkMode = useAtomValue(pushToTalkModeAtom);
@@ -318,6 +351,8 @@ export function CallController() {
   }, [session, setSession, setUi, resetUi, toast, t]);
 
   const hangup = useCallback(() => {
+    // A start still joining must not publish into the call the user just hung up.
+    startGenerationRef.current++;
     const current = sessionRef.current;
     // A voice channel says you left it; a call between people says it ended
     if (current) playSoundKind(store.get(callIsVoiceRoomAtom) ? 'leave' : 'callend');
@@ -470,6 +505,7 @@ export function CallController() {
   useEffect(
     () =>
       onSessionEnd(async () => {
+        startGenerationRef.current++;
         const current = sessionRef.current;
         if (!current) return;
         setSession(null);

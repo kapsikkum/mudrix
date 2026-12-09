@@ -280,6 +280,18 @@ export function useComposer({
       }),
     [draftKey, setAllAttachments]
   );
+  /** Drops a tray entry once its file has actually been sent. */
+  const removeSentAttachment = useCallback(
+    (id: string) => {
+      setAttachmentQuality(id, undefined);
+      setAttachments((prev) => {
+        const item = prev.find((a) => a.id === id);
+        if (item) revokeAttachment(item);
+        return prev.filter((a) => a.id !== id);
+      });
+    },
+    [setAttachments]
+  );
 
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const [compressing, setCompressing] = useState(false);
@@ -386,16 +398,12 @@ export function useComposer({
         };
       }
       enqueueUploadsRef.current(items);
-      attachments.forEach((a) => setAttachmentQuality(a.id, undefined));
-      attachments.forEach(revokeAttachment);
-      // Only the files that went into this send leave the tray: the user may have added more
-      // while the timeline was resolving.
-      const sentIds = new Set(attachments.map((a) => a.id));
-      setAttachments((prev) => prev.filter((a) => !sentIds.has(a.id)));
+      // The tray entries stay until each upload actually lands (see processUploadQueue), so a
+      // failed send keeps its files instead of losing them.
       if (replyToEvent) onClearReply();
       return true;
     },
-    [attachments, setAttachments, onClearReply, defaultQuality, videoPrefs, maxUploadBytes]
+    [attachments, onClearReply, defaultQuality, videoPrefs, maxUploadBytes]
   );
 
   const sendMessage = useCallback(async () => {
@@ -610,11 +618,15 @@ export function useComposer({
       });
       if (threadId) applyThreadRelation(built.content, threadId, replyTo);
       await scheduleMessage(client, roomId, built.content, delayMs);
+      // The user may have typed a new draft meanwhile: only clear the text that was scheduled.
+      if (roomIdRef.current !== roomId) return;
+      if (toMarkdown(editor.children).markdown.trim() !== text) return;
       clearEditor();
       if (replyTo) onClearReply();
     },
     [
       editorValue,
+      editor,
       emoticonsToEmoji,
       markdownEnabled,
       client,
@@ -1011,6 +1023,7 @@ export function useComposer({
             item.compressTarget,
             item.gallery
           );
+          removeSentAttachment(item.attachmentId);
           onSent?.();
         } catch (err) {
           if (err instanceof DOMException && err.name === 'AbortError') break;
@@ -1031,7 +1044,16 @@ export function useComposer({
       setUploadFileInfo(null);
       uploadAbortRef.current = null;
     }
-  }, [uploadOne, sendLeadingText, onSent, toast, t, getTimeline, imageOptions]);
+  }, [
+    uploadOne,
+    sendLeadingText,
+    onSent,
+    toast,
+    t,
+    getTimeline,
+    imageOptions,
+    removeSentAttachment,
+  ]);
 
   const cancelUpload = useCallback(() => {
     // Cancelling drops the files, but text sent along with them still goes out

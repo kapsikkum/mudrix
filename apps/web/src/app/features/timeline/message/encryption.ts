@@ -7,12 +7,15 @@ import { useToast } from '@/app/hooks/useToast';
 import { getErrorMessage } from '@/util/error';
 import { getSafeMimeType } from '@/util/safeMimeType';
 import {
+  captureMediaCacheScope,
   getMediaCacheKey,
   getCachedMedia,
   setCachedMedia,
   getCachedBlobUrl,
   setCachedBlobUrl,
   deleteCachedBlobUrl,
+  isMediaCacheScopeCurrent,
+  type MediaCacheScope,
 } from './mediaCache';
 import { getMediaBlobUrl, plainMediaUrl } from './media';
 import { fetchMediaBlobUrl, mediaBlobCacheKey } from '@/app/components/Avatar';
@@ -58,9 +61,17 @@ function encryptedTarget(source: MediaSource | null, mimeType?: string): MediaTa
   };
 }
 
+function isMediaDownloadTimeout(err: unknown): boolean {
+  return err instanceof Error && err.name === 'MediaDownloadTimeout';
+}
+
 function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   return new Promise<T>((resolve, reject) => {
-    const timer = window.setTimeout(() => reject(new Error('Media download timed out')), ms);
+    const timer = window.setTimeout(() => {
+      const err = new Error('Media download timed out');
+      err.name = 'MediaDownloadTimeout';
+      reject(err);
+    }, ms);
     promise.then(
       (value) => {
         window.clearTimeout(timer);
@@ -75,21 +86,31 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
 }
 
 /** The decrypted media from the in-memory or persistent cache, if it is in either. */
-async function resolveCached(key: string): Promise<string | null> {
+async function resolveCached(
+  key: string,
+  scope: MediaCacheScope = captureMediaCacheScope()
+): Promise<string | null> {
+  if (!isMediaCacheScopeCurrent(scope)) return null;
   const cachedUrl = getCachedBlobUrl(key);
   if (cachedUrl) return cachedUrl;
 
-  const cached = await getCachedMedia(key);
-  if (!cached) return null;
+  const cached = await getCachedMedia(key, scope);
+  if (!cached || !isMediaCacheScopeCurrent(scope)) return null;
   const blobUrl = URL.createObjectURL(new Blob([cached.data], { type: cached.mimeType }));
   setCachedBlobUrl(key, blobUrl, cached.mimeType);
   return blobUrl;
 }
 
-async function storeDecrypted(target: MediaTarget, bytes: Uint8Array): Promise<string> {
+async function storeDecrypted(
+  target: MediaTarget,
+  bytes: Uint8Array,
+  scope: MediaCacheScope
+): Promise<string> {
+  if (!isMediaCacheScopeCurrent(scope)) throw new Error('Media cache session changed');
   const type = getSafeMimeType(target.mimeType ?? '');
   const buffer = bytes.slice().buffer as ArrayBuffer;
-  await setCachedMedia(target.key, buffer, type);
+  await setCachedMedia(target.key, buffer, type, scope);
+  if (!isMediaCacheScopeCurrent(scope)) throw new Error('Media cache session changed');
   const blobUrl = URL.createObjectURL(new Blob([buffer], { type }));
   setCachedBlobUrl(target.key, blobUrl, type);
   return blobUrl;
@@ -100,11 +121,12 @@ async function resolveEncrypted(
   target: MediaTarget,
   timeoutMs = DOWNLOAD_TIMEOUT_MS
 ): Promise<string> {
-  const cachedUrl = await resolveCached(target.key);
+  const scope = captureMediaCacheScope();
+  const cachedUrl = await resolveCached(target.key, scope);
   if (cachedUrl) return cachedUrl;
 
   const bytes = await withTimeout(client.media(target.source), timeoutMs);
-  return storeDecrypted(target, bytes);
+  return storeDecrypted(target, bytes, scope);
 }
 
 interface ProgressOptions {
@@ -119,9 +141,10 @@ async function resolveEncryptedWithProgress(
   target: MediaTarget,
   options: ProgressOptions
 ): Promise<string> {
-  const cachedUrl = await resolveCached(target.key);
+  const scope = captureMediaCacheScope();
+  const cachedUrl = await resolveCached(target.key, scope);
   if (cachedUrl) return cachedUrl;
-  return storeDecrypted(target, await downloadMedia(client, target.source, options));
+  return storeDecrypted(target, await downloadMedia(client, target.source, options), scope);
 }
 
 /** The same for an unencrypted video, kept in the in-memory cache under its `mxc://` key. */
@@ -131,11 +154,14 @@ async function resolvePlainWithProgress(
   mimeType: string | undefined,
   options: ProgressOptions
 ): Promise<string> {
+  const scope = captureMediaCacheScope();
   const key = mediaBlobCacheKey(mxcUrl);
   const cached = getCachedBlobUrl(key);
   if (cached) return cached;
   const bytes = await downloadMedia(client, { url: mxcUrl }, options);
+  if (!isMediaCacheScopeCurrent(scope)) throw new Error('Media cache session changed');
   const sniffed = await MudrixClient.sniffMimeType(bytes.subarray(0, 32)).catch(() => null);
+  if (!isMediaCacheScopeCurrent(scope)) throw new Error('Media cache session changed');
   // Never trust a declared type: only known-safe ones reach the blob
   const type = getSafeMimeType(sniffed ?? mimeType ?? '');
   const blobUrl = URL.createObjectURL(new Blob([bytes as BlobPart], { type }));
@@ -178,6 +204,9 @@ export function useDecryptedMedia(
   const failedRef = useRef(false);
   // A broken thumbnail must not block decrypting the file itself
   const thumbFailedRef = useRef(false);
+  // A timeout is a slow download, not a broken one: it must not block a later retry.
+  const primaryTimeoutRef = useRef(false);
+  const thumbTimeoutRef = useRef(false);
 
   const setMediaSrc = useCallback((url: string | null) => setMediaSrc_(url), []);
   const setThumbnailSrc = useCallback((url: string | null) => setThumbnailSrc_(url), []);
@@ -306,12 +335,15 @@ export function useDecryptedMedia(
       try {
         setIsDecrypting(true);
         setHasFailed(false);
+        primaryTimeoutRef.current = false;
         const url = await resolveEncrypted(client, target);
         if (cancelled) return;
+        primaryTimeoutRef.current = false;
         setMediaSrc(url);
       } catch (err) {
         if (cancelled) return;
-        failedRef.current = true;
+        if (isMediaDownloadTimeout(err)) primaryTimeoutRef.current = true;
+        else failedRef.current = true;
         setHasFailed(true);
         if (showErrors) {
           toast.error(t('timeline.decryptFailed', { error: getErrorMessage(err) }));
@@ -435,12 +467,15 @@ export function useDecryptedMedia(
       try {
         setIsDecrypting(true);
         setHasFailed(false);
+        thumbTimeoutRef.current = false;
         const url = await resolveEncrypted(client, target);
         if (cancelled) return;
+        thumbTimeoutRef.current = false;
         setThumbnailSrc(url);
       } catch (err) {
         if (cancelled) return;
-        thumbFailedRef.current = true;
+        if (isMediaDownloadTimeout(err)) thumbTimeoutRef.current = true;
+        else thumbFailedRef.current = true;
         setHasFailed(true);
         if (showErrors) {
           toast.error(t('timeline.decryptFailed', { error: getErrorMessage(err) }));
@@ -470,9 +505,17 @@ export function useDecryptedMedia(
 
   useEffect(() => {
     if (syncState !== 'running') return;
-    if (!failedRef.current && !thumbFailedRef.current) return;
+    if (
+      !failedRef.current &&
+      !thumbFailedRef.current &&
+      !primaryTimeoutRef.current &&
+      !thumbTimeoutRef.current
+    )
+      return;
     failedRef.current = false;
     thumbFailedRef.current = false;
+    primaryTimeoutRef.current = false;
+    thumbTimeoutRef.current = false;
     setHasFailed(false);
     setReconnectTick((n) => n + 1);
   }, [syncState]);

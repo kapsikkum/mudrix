@@ -387,6 +387,7 @@ export class CallMedia {
       }
       const serviceUrl =
         options.serviceUrl ?? (await this.client.rtcServiceUrl().catch(() => null));
+      if (this.disposed) return;
       if (!serviceUrl) throw new CallError('noSfu', 'This homeserver has no call server (LiveKit)');
       const session = await this.client
         .joinCall(this.roomId, options.video, options.ring, serviceUrl)
@@ -399,6 +400,7 @@ export class CallMedia {
       }
       this.session = session;
       const encrypted = await session.encrypted();
+      if (this.disposed) return;
       if (encrypted) {
         this.keyProvider = new MatrixKeyProvider();
         this.keyProvider.onKey = (identity) => {
@@ -417,7 +419,9 @@ export class CallMedia {
       const local = publisher.room.localParticipant;
       if (this.micWanted && !this.deafened) {
         await local.setMicrophoneEnabled(true);
+        if (this.disposed) return;
         await this.applyInputVolume();
+        if (this.disposed) return;
       }
       this.applyGate();
       this.patch({ phase: 'joined', pushToTalk: this.pushToTalk });
@@ -536,6 +540,7 @@ export class CallMedia {
     this.audioContext ??= new AudioContext();
     this.gain = new GainProcessor(this.inputVolume);
     await track.setAudioContext(this.audioContext);
+    if (this.disposed) return;
     await track.setProcessor(this.gain);
     this.applyGate();
   }
