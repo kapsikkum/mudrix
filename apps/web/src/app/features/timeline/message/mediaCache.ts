@@ -93,10 +93,12 @@ export function deleteCachedBlobUrl(key: string, revoke = false): void {
 
 let dbPromise: Promise<IDBDatabase> | null = null;
 let openDbName: string | null = null;
+let enforceInFlight: Promise<void> | null = null;
 
 export function clearMediaCache(): Promise<void> {
   // Invalidate every fetch started before the clear, then drop its in-flight bookkeeping.
   mediaCacheGeneration++;
+  enforceInFlight = null;
   for (const entry of blobUrlCache.values()) {
     URL.revokeObjectURL(entry.blobUrl);
   }
@@ -171,35 +173,71 @@ export async function getCachedMedia(
   try {
     const db = await openDB();
     if (!isMediaCacheScopeCurrent(scope)) return null;
-    const result = await new Promise<CacheRecord | null>((resolve, reject) => {
-      const tx = db.transaction([META_STORE, DATA_STORE], 'readwrite');
-      tx.onabort = () => reject(tx.error);
+    // A readonly read: showing cached media must not wait for a write transaction. The LRU
+    // timestamp is touched afterwards, off the display path (see touchMediaMeta).
+    const result = await new Promise<{ record: CacheRecord | null; meta?: MetaRecord }>(
+      (resolve, reject) => {
+        const tx = db.transaction([META_STORE, DATA_STORE], 'readonly');
+        tx.onabort = () => reject(tx.error);
 
-      const metaReq = tx.objectStore(META_STORE).get(key);
-      metaReq.onerror = () => reject(metaReq.error);
-      metaReq.onsuccess = () => {
-        const meta = metaReq.result as MetaRecord | undefined;
-        if (!meta) {
-          resolve(null);
-          return;
-        }
-        const dataReq = tx.objectStore(DATA_STORE).get(key);
-        dataReq.onerror = () => reject(dataReq.error);
-        dataReq.onsuccess = () => {
-          const data = dataReq.result as ArrayBuffer | undefined;
-          if (!data) {
-            tx.objectStore(META_STORE).delete(key);
-            resolve(null);
+        const metaReq = tx.objectStore(META_STORE).get(key);
+        metaReq.onerror = () => reject(metaReq.error);
+        metaReq.onsuccess = () => {
+          const meta = metaReq.result as MetaRecord | undefined;
+          if (!meta) {
+            resolve({ record: null });
             return;
           }
-          tx.objectStore(META_STORE).put({ ...meta, lastAccess: Date.now() });
-          resolve({ data, mimeType: meta.mimeType });
+          const dataReq = tx.objectStore(DATA_STORE).get(key);
+          dataReq.onerror = () => reject(dataReq.error);
+          dataReq.onsuccess = () => {
+            const data = dataReq.result as ArrayBuffer | undefined;
+            // Meta without data is stale bookkeeping, reported via `meta` so it can be dropped.
+            resolve({
+              record: data ? { data, mimeType: meta.mimeType } : null,
+              meta,
+            });
+          };
         };
-      };
-    });
-    return isMediaCacheScopeCurrent(scope) ? result : null;
+      }
+    );
+    if (!result.record) {
+      if (result.meta) void deleteMediaMeta(db, key);
+      return null;
+    }
+    void touchMediaMeta(db, result.meta!);
+    return isMediaCacheScopeCurrent(scope) ? result.record : null;
   } catch {
     return null;
+  }
+}
+
+/** Best-effort LRU timestamp update after a cache hit; never awaited by the reader. */
+async function touchMediaMeta(db: IDBDatabase, meta: MetaRecord): Promise<void> {
+  try {
+    await new Promise<void>((resolve) => {
+      const tx = db.transaction(META_STORE, 'readwrite');
+      tx.objectStore(META_STORE).put({ ...meta, lastAccess: Date.now() });
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+      tx.onabort = () => resolve();
+    });
+  } catch {
+    // A later write refreshes the timestamp anyway.
+  }
+}
+
+async function deleteMediaMeta(db: IDBDatabase, key: string): Promise<void> {
+  try {
+    await new Promise<void>((resolve) => {
+      const tx = db.transaction(META_STORE, 'readwrite');
+      tx.objectStore(META_STORE).delete(key);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+      tx.onabort = () => resolve();
+    });
+  } catch {
+    // Stale metadata is harmless; the next write of the key replaces it.
   }
 }
 
@@ -230,10 +268,22 @@ export async function setCachedMedia(
     });
     if (!isMediaCacheScopeCurrent(scope)) return;
 
-    await enforceCacheLimits(db, key);
+    await enforceCacheLimitsCoalesced(db, key);
   } catch {
     // Non-critical - next access will re-download and re-decrypt
   }
+}
+
+// One limit scan at a time: a burst of downloads would otherwise each re-read every meta record
+// while a scan is already running. A write that lands during a scan is picked up by the next one.
+function enforceCacheLimitsCoalesced(db: IDBDatabase, keepKey: string): Promise<void> {
+  if (enforceInFlight) return enforceInFlight;
+  enforceInFlight = enforceCacheLimits(db, keepKey)
+    .catch(() => {})
+    .finally(() => {
+      enforceInFlight = null;
+    });
+  return enforceInFlight;
 }
 
 async function enforceCacheLimits(db: IDBDatabase, keepKey: string): Promise<void> {

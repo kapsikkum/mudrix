@@ -18,6 +18,21 @@ use crate::{Error, MudrixClient, Result};
 
 type Aes256Ctr = ctr::Ctr128BE<aes::Aes256>;
 
+/// The shared stream client. A stalled server must not hold a stream open forever, hence the
+/// connect and total timeouts.
+fn stream_http() -> std::result::Result<&'static reqwest::Client, &'static String> {
+    static HTTP: std::sync::OnceLock<std::result::Result<reqwest::Client, String>> =
+        std::sync::OnceLock::new();
+    HTTP.get_or_init(|| {
+        reqwest::Client::builder()
+            .connect_timeout(std::time::Duration::from_secs(30))
+            .timeout(std::time::Duration::from_secs(10 * 60))
+            .build()
+            .map_err(|e| e.to_string())
+    })
+    .as_ref()
+}
+
 struct Cipher {
     key: [u8; 32],
     iv: [u8; 16],
@@ -174,16 +189,13 @@ impl MediaStream {
                 *stream.download.lock().unwrap() = None;
             }
         };
-        // A stalled server must not hold a stream open forever
-        let http = match reqwest::Client::builder()
-            .connect_timeout(std::time::Duration::from_secs(30))
-            .timeout(std::time::Duration::from_secs(10 * 60))
-            .build()
-        {
+        // One client for every stream: building it per fetch throws away its connection pool,
+        // so each video paid a fresh TCP+TLS handshake to the homeserver.
+        let http = match stream_http() {
             Ok(http) => http,
             Err(e) => return fail(format!("media client: {e}")),
         };
-        let mut response = match fetch_response(&http, &url, &client).await {
+        let mut response = match fetch_response(http, &url, &client).await {
             Ok(response) => response,
             Err(message) => return fail(message),
         };
