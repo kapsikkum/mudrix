@@ -309,6 +309,25 @@ impl MudrixClient {
     }
 }
 
+/// The one download client for the process: building a `reqwest::Client` per download throws
+/// away its connection pool, so every file paid a fresh TCP+TLS handshake to the homeserver.
+/// Redirects are not followed here (they could hand the access token to another host, and the
+/// caller decides about them); the timeout also covers reading the body, so a request without
+/// a deadline cannot hang forever.
+#[cfg(not(target_arch = "wasm32"))]
+fn download_http() -> Option<&'static reqwest::Client> {
+    static HTTP: std::sync::OnceLock<Result<reqwest::Client, String>> = std::sync::OnceLock::new();
+    HTTP.get_or_init(|| {
+        reqwest::Client::builder()
+            .redirect(reqwest::redirect::Policy::none())
+            .timeout(DOWNLOAD_TIMEOUT)
+            .build()
+            .map_err(|e| e.to_string())
+    })
+    .as_ref()
+    .ok()
+}
+
 /// Starts the download of an `mxc://` file from the homeserver; `None` when it can't be started
 /// this way (the caller then uses the SDK).
 async fn open_download(
@@ -324,14 +343,8 @@ async fn open_download(
         .ok()?
         .pop_if_empty()
         .extend(download_path(authenticated, server.as_str(), media_id));
-    // Redirects could hand the access token to another host, and a request without a deadline
-    // could hang forever; the timeout also covers reading the body.
     #[cfg(not(target_arch = "wasm32"))]
-    let http = reqwest::Client::builder()
-        .redirect(reqwest::redirect::Policy::none())
-        .timeout(DOWNLOAD_TIMEOUT)
-        .build()
-        .ok()?;
+    let http = download_http()?;
     // The browser decides about redirects for a fetch
     #[cfg(target_arch = "wasm32")]
     let http = reqwest::Client::builder().build().ok()?;
