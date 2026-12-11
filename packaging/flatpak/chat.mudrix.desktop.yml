@@ -11,7 +11,11 @@ app-id: chat.mudrix.desktop
 runtime: org.gnome.Platform
 runtime-version: '51'
 sdk: org.gnome.Sdk
-command: mudrix-desktop
+# The binary is named after the app-id on purpose: with no GTK application ID set, GTK/Wayland
+# takes the window's app_id from the executable's file name, and the panel only finds this app's
+# desktop file and icon when that app_id matches the app-id. Named mudrix-desktop, the taskbar
+# showed a generic Wayland icon instead.
+command: chat.mudrix.desktop
 separate-locales: false
 
 finish-args:
@@ -45,10 +49,10 @@ modules:
   # The GNOME runtime does not ship it, so the standard Flathub shared module is built in.
   # CI downloads flathub/shared-modules at the pinned commit (see .github/workflows/flatpak.yml).
   - shared-modules/libayatana-appindicator/libayatana-appindicator-gtk3.json
-  - name: mudrix-desktop
+  - name: chat.mudrix.desktop
     buildsystem: simple
     build-commands:
-      - install -Dm755 mudrix-desktop /app/bin/mudrix-desktop
+      - install -Dm755 chat.mudrix.desktop /app/bin/chat.mudrix.desktop
       - install -Dm644 chat.mudrix.desktop.desktop /app/share/applications/chat.mudrix.desktop.desktop
       - install -Dm644 chat.mudrix.desktop.metainfo.xml /app/share/metainfo/chat.mudrix.desktop.metainfo.xml
       - install -Dm644 icons/32x32.png /app/share/icons/hicolor/32x32/apps/chat.mudrix.desktop.png

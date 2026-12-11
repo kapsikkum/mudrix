@@ -83,7 +83,7 @@ npm run tauri -w @mudrix/desktop -- build --no-bundle
 # 2. The same staging CI does
 stage=packaging/flatpak/stage
 rm -rf "$stage"; mkdir -p "$stage/icons"
-install -m755 target/release/mudrix-desktop "$stage/mudrix-desktop"
+install -m755 target/release/mudrix-desktop "$stage/chat.mudrix.desktop"
 install -m644 packaging/flatpak/chat.mudrix.desktop.desktop "$stage/"
 install -m644 packaging/flatpak/chat.mudrix.desktop.metainfo.xml "$stage/"
 install -m644 apps/desktop/src-tauri/icons/32x32.png "$stage/icons/32x32.png"
