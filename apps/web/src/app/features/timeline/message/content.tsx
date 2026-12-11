@@ -24,7 +24,7 @@ import {
 import { CopyButton } from '@/app/components/Button';
 import { Tooltip } from '@/app/components/Tooltip';
 import { highlightQuery } from '@/app/hooks/useSearch';
-import { isDesktop } from '@/bridge/desktop';
+import { isDesktop, isLinuxDesktop } from '@/bridge/desktop';
 import { useRoom } from '@/app/data';
 import {
   renderTextContent,
@@ -49,6 +49,7 @@ import { AnimatedImage } from './AnimatedImage';
 import { StickerPackPreviewModal, useStickerPackPreview } from './StickerPackPreviewModal';
 import { prettifyLinksAtom, sessionVerificationAtom } from '@/app/store/atoms';
 import { AudioFilePlayer } from '@/app/components/AudioFilePlayer/AudioFilePlayer';
+import { VideoOverlayControls } from '@/app/components/VideoOverlayControls';
 import { VoiceMessagePlayer } from '@/app/components/VoiceMessagePlayer/VoiceMessagePlayer';
 import { PollViewer } from './PollViewer';
 import { UndecryptableNote } from './UndecryptableMessage';
@@ -827,6 +828,30 @@ export function MessageContent({
     const blur = blurhashDataUrl(media.blurhash);
     const blurStyle = blur ? { ...boxStyle, ...blurBackground(blur) } : boxStyle;
     const captionHtml = renderCaptionHtml(media);
+    // WebKitGTK renders no native controls, so the Linux desktop app gets the custom bar
+    // over the video instead; everywhere else keeps the native controls untouched.
+    const useCustomControls = isLinuxDesktop && !!src;
+    const handleVideoFullscreen = () => {
+      const fallback = () => {
+        videoRef.current?.pause();
+        if (src) {
+          onMediaClick?.(src, 'video', {
+            currentTime: videoRef.current?.currentTime ?? 0,
+          });
+        }
+      };
+      const video = videoRef.current;
+      if (!video || !src) {
+        fallback();
+        return;
+      }
+      try {
+        const result = video.requestFullscreen() as Promise<void> | undefined;
+        result?.catch(fallback);
+      } catch {
+        fallback();
+      }
+    };
     const mediaEl = isCovered ? (
       <div className={css.mediaBox} style={boxStyle}>
         <MediaSpoiler
@@ -850,7 +875,7 @@ export function MessageContent({
           ref={videoRef}
           src={src ?? undefined}
           poster={thumbnailSrc ?? undefined}
-          controls
+          controls={!useCustomControls}
           playsInline
           autoPlay={videoLoad?.autoPlay}
           className={css.mediaFill}
@@ -859,7 +884,10 @@ export function MessageContent({
             if (e.currentTarget.getAttribute('src')) onMediaError?.();
           }}
         />
-        {src && (!isDesktop || !document.fullscreenEnabled) && (
+        {useCustomControls && (
+          <VideoOverlayControls videoRef={videoRef} onFullscreen={handleVideoFullscreen} />
+        )}
+        {src && !isLinuxDesktop && (!isDesktop || !document.fullscreenEnabled) && (
           <button
             type="button"
             className={css.videoExpandBtn}
