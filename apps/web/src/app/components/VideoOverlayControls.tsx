@@ -125,11 +125,7 @@ export function VideoOverlayControls({ videoRef, onFullscreen }: VideoOverlayCon
           onClick={togglePlay}
           aria-label={playing ? t('voiceMessagePlayer.pause') : t('voiceMessagePlayer.play')}
         >
-          {playing ? (
-            <PauseIcon size={18} weight="fill" />
-          ) : (
-            <PlayIcon size={18} weight="fill" />
-          )}
+          {playing ? <PauseIcon size={18} weight="fill" /> : <PlayIcon size={18} weight="fill" />}
         </button>
         <span className={css.time}>{formatVideoTime(currentTime)}</span>
         <input
