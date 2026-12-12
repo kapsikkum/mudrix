@@ -19,7 +19,7 @@ import {
   callUserAudioAtom,
   showOwnScreenShareAtom,
 } from '@/app/store/atoms/call';
-import { userProfileAtom } from '@/app/store/atoms/userProfile';
+import { toggleUserProfileAtom } from '@/app/store/atoms/userProfile';
 import { useDismiss } from './useDismiss';
 import { useCallSnapshot } from './useCallSnapshot';
 import { VolumeSlider } from '../VolumeSlider';
@@ -253,7 +253,7 @@ export function UserCallMenu({
   const [savedAudio, setSaved] = useAtom(callUserAudioAtom);
   const volume = savedAudio[anchor.userId]?.volume ?? 1;
   const muted = savedAudio[anchor.userId]?.muted ?? false;
-  const setProfile = useSetAtom(userProfileAtom);
+  const toggleProfile = useSetAtom(toggleUserProfileAtom);
   const position = useMenuPosition(ref, anchor);
   useDismiss(ref, onClose);
   const participant = useCallSnapshot()?.participants.find(
@@ -272,7 +272,7 @@ export function UserCallMenu({
 
   const openProfile = () => {
     const rect = ref.current?.getBoundingClientRect();
-    setProfile({
+    toggleProfile({
       userId: anchor.userId,
       roomId,
       anchorRect: {

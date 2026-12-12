@@ -7,7 +7,7 @@ import { useAtomValue, useSetAtom } from 'jotai';
 import { Tooltip } from '@/app/components/Tooltip';
 import {
   currentRoomIdAtom,
-  userProfileAtom,
+  toggleUserProfileAtom,
   presenceVisibleAtom,
   ownPresenceAtom,
   userIdAtom,
@@ -60,7 +60,7 @@ const MemberRow = memo(function MemberRow({
   roles: SpaceRoles;
   roomSettings: RoomSettings | undefined;
 }) {
-  const setProfile = useSetAtom(userProfileAtom);
+  const toggleProfile = useSetAtom(toggleUserProfileAtom);
   const localUserId = useAtomValue(userIdAtom);
   const nameColor = roleColorOf(
     roles,
@@ -72,13 +72,14 @@ const MemberRow = memo(function MemberRow({
     (e: React.MouseEvent) => {
       if (!roomId) return;
       const rect = e.currentTarget.getBoundingClientRect();
-      setProfile({
+      toggleProfile({
         userId: member.userId,
         roomId,
         anchorRect: { top: rect.top, left: rect.left, width: rect.width, height: rect.height },
+        triggerElement: e.currentTarget as HTMLElement,
       });
     },
-    [member.userId, roomId, setProfile]
+    [member.userId, roomId, toggleProfile]
   );
 
   const { data: ext } = useExtendedProfile(client, member.userId, {

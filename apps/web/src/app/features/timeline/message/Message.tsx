@@ -106,7 +106,7 @@ import { ReadReceiptsPopover, useReadReceiptsPopover } from './readReceiptsPopov
 import { ReactorsSheet } from './ReactorsSheet';
 import {
   editMessageAtom,
-  userProfileAtom,
+  toggleUserProfileAtom,
   mentionInsertAtom,
   developerModeAtom,
   threadLastSeenAtom,
@@ -244,7 +244,7 @@ export const Message = memo(function Message({
   const [devModeEnabled] = useAtom(developerModeAtom);
   const threadLastSeen = useAtomValue(threadLastSeenAtom);
   const { openContextMenu } = useContextMenu();
-  const setProfile = useSetAtom(userProfileAtom);
+  const toggleProfile = useSetAtom(toggleUserProfileAtom);
   const setMentionInsert = useSetAtom(mentionInsertAtom);
   const confirmDialog = useConfirm();
   const receipts = useReadReceiptsPopover();
@@ -276,13 +276,14 @@ export const Message = memo(function Message({
         return;
       }
       const rect = e.currentTarget.getBoundingClientRect();
-      setProfile({
+      toggleProfile({
         userId: senderId,
         roomId,
         anchorRect: { top: rect.top, left: rect.left, width: rect.width, height: rect.height },
+        triggerElement: e.currentTarget as HTMLElement,
       });
     },
-    [senderId, roomId, senderName, setMentionInsert, setProfile]
+    [senderId, roomId, senderName, setMentionInsert, toggleProfile]
   );
 
   const handleMouseEnter = useCallback(() => {
@@ -861,7 +862,7 @@ export const Message = memo(function Message({
         mediaCover={mediaCover}
         onRevealMedia={handleRevealMedia}
         onMentionClick={(userId, rect) =>
-          setProfile({
+          toggleProfile({
             userId,
             roomId,
             anchorRect: { top: rect.top, left: rect.left, width: rect.width, height: rect.height },

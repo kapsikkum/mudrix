@@ -6,7 +6,7 @@ import { Tooltip } from '@/app/components/Tooltip';
 import { MicrophoneSlashIcon, VideoCameraIcon } from '@phosphor-icons/react';
 import { useProfile, useRoom } from '@/app/data';
 import type { VoiceParticipant } from '@/app/features/calls/types';
-import { userProfileAtom } from '@/app/store/atoms';
+import { toggleUserProfileAtom } from '@/app/store/atoms';
 import { callUiAtom } from '@/app/store/atoms/call';
 import { useCallLiveState } from '@/app/features/calls/useCallParticipants';
 import { useMemberLookup } from '@/app/features/calls/useMemberLookup';
@@ -37,7 +37,7 @@ function ParticipantRow({
   const { t } = useTranslation();
   const client = getMatrixClientOrNull();
   const touchUi = useTouchUi();
-  const setProfile = useSetAtom(userProfileAtom);
+  const toggleProfile = useSetAtom(toggleUserProfileAtom);
   const [menu, setMenu] = useState<UserMenuAnchor | null>(null);
   const closeMenu = useCallback(() => setMenu(null), []);
   const room = useRoom(roomId);
@@ -52,13 +52,14 @@ function ParticipantRow({
     (e: React.MouseEvent) => {
       if (!p.userId) return;
       const rect = e.currentTarget.getBoundingClientRect();
-      setProfile({
+      toggleProfile({
         userId: p.userId,
         roomId,
         anchorRect: { top: rect.top, left: rect.left, width: rect.width, height: rect.height },
+        triggerElement: e.currentTarget as HTMLElement,
       });
     },
-    [p.userId, roomId, setProfile]
+    [p.userId, roomId, toggleProfile]
   );
 
   return (
@@ -142,7 +143,7 @@ function CompactParticipants({
   const { t } = useTranslation();
   const client = getMatrixClientOrNull();
   const touchUi = useTouchUi();
-  const setProfile = useSetAtom(userProfileAtom);
+  const toggleProfile = useSetAtom(toggleUserProfileAtom);
   const visible = participants.slice(0, COMPACT_VISIBLE);
   const rest = participants.length - visible.length;
 
@@ -157,7 +158,7 @@ function CompactParticipants({
             onClick={(e) => {
               if (!p.userId) return;
               const rect = e.currentTarget.getBoundingClientRect();
-              setProfile({
+              toggleProfile({
                 userId: p.userId,
                 roomId,
                 anchorRect: {
@@ -166,6 +167,7 @@ function CompactParticipants({
                   width: rect.width,
                   height: rect.height,
                 },
+                triggerElement: e.currentTarget,
               });
             }}
           >

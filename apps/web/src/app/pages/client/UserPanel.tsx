@@ -17,6 +17,7 @@ import {
   showPresenceAtom,
   ownPresenceAtom,
   userProfileAtom,
+  toggleUserProfileAtom,
 } from '@/app/store/atoms';
 import { useStreamerMode } from '@/app/hooks/useStreamerMode';
 import { useSyncReady } from '@/app/hooks/useSync';
@@ -45,6 +46,7 @@ export function UserPanel() {
   const showPresence = useAtomValue(showPresenceAtom);
   const ownPresence = useAtomValue(ownPresenceAtom);
   const setProfile = useSetAtom(userProfileAtom);
+  const toggleProfile = useSetAtom(toggleUserProfileAtom);
   const panelRef = useRef<HTMLDivElement>(null);
   const identityRef = useRef<HTMLDivElement>(null);
   const { micMuted, deafened, toggleMic, toggleDeafen } = useGlobalVoiceState();
@@ -67,14 +69,14 @@ export function UserPanel() {
     const anchor = panelRef.current;
     if (!anchor) return;
     const rect = anchor.getBoundingClientRect();
-    setProfile({
+    toggleProfile({
       userId,
       roomId: null,
       anchorRect: { top: rect.top, left: rect.left, width: rect.width, height: rect.height },
       placement: 'top',
       source: 'userpanel',
     });
-  }, [userId, setProfile]);
+  }, [userId, toggleProfile]);
 
   const MicIcon = micMuted ? MicrophoneSlashIcon : MicrophoneIcon;
   const micTitle = micMuted ? t('call.unmute') : t('call.mute');

@@ -34,7 +34,7 @@ import {
   saveMemberRoles,
   useSpaceMemberRoles,
 } from '@/app/features/space/spaceRoles';
-import { membersPanelStateAtom, userProfileAtom } from '@/app/store/atoms';
+import { membersPanelStateAtom, toggleUserProfileAtom } from '@/app/store/atoms';
 import { useConfirm } from '@/app/hooks/useConfirm';
 import { getErrorMessage } from '@/util/error';
 import * as css from '@/app/components/Settings/Settings.css';
@@ -52,7 +52,7 @@ export function PermissionsPanel({ roomId }: PermissionsPanelProps) {
   const queryClient = useQueryClient();
   const toast = useToast();
   const confirmDialog = useConfirm();
-  const setProfile = useSetAtom(userProfileAtom);
+  const toggleProfile = useSetAtom(toggleUserProfileAtom);
   const myUserId = useUserId();
   const { members: allMembers } = useMembers(client, roomId);
   const { knockRequests } = useKnockRequests(client, roomId);
@@ -211,13 +211,14 @@ export function PermissionsPanel({ roomId }: PermissionsPanelProps) {
   const openProfile = useCallback(
     (member: MemberEntry, e: React.MouseEvent) => {
       const rect = e.currentTarget.getBoundingClientRect();
-      setProfile({
+      toggleProfile({
         userId: member.userId,
         roomId,
         anchorRect: { top: rect.top, left: rect.left, width: rect.width, height: rect.height },
+        triggerElement: e.currentTarget as HTMLElement,
       });
     },
-    [roomId, setProfile]
+    [roomId, toggleProfile]
   );
 
   const grouped = useMemo(() => {

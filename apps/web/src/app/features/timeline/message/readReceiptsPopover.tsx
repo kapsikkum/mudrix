@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSetAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
 import type { MudrixClient as MatrixClient } from '@mudrix/core';
-import { userProfileAtom } from '@/app/store/atoms';
+import { toggleUserProfileAtom } from '@/app/store/atoms';
 import { formatShortDateLabel, formatTime } from '@/util/format';
 import { formatUserId } from '@/util/matrix';
 import { Avatar } from '@/app/components/Avatar';
@@ -46,7 +46,7 @@ export function ReadReceiptsPopover({
   showTimestamp = true,
 }: ReadReceiptsPopoverProps) {
   const { t, i18n } = useTranslation();
-  const setProfile = useSetAtom(userProfileAtom);
+  const toggleProfile = useSetAtom(toggleUserProfileAtom);
 
   useEffect(() => {
     if (open && users.length === 0) onClose();
@@ -56,14 +56,14 @@ export function ReadReceiptsPopover({
     (user: ReceiptUser) => (e: React.MouseEvent<HTMLButtonElement>) => {
       e.stopPropagation();
       const rect = e.currentTarget.getBoundingClientRect();
-      setProfile({
+      toggleProfile({
         userId: user.userId,
         roomId,
         anchorRect: { top: rect.top, left: rect.left, width: rect.width, height: rect.height },
       });
       onClose();
     },
-    [roomId, setProfile, onClose]
+    [roomId, toggleProfile, onClose]
   );
 
   return (

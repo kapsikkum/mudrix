@@ -29,7 +29,7 @@ import type { Placement } from '@floating-ui/dom';
 import { Popover } from '@/app/components/Popover';
 import { Tooltip } from '@/app/components/Tooltip';
 import { Select } from '@/app/components/Select';
-import { userProfileAtom } from '@/app/store/atoms/userProfile';
+import { userProfileAtom, type UserProfileState } from '@/app/store/atoms/userProfile';
 import {
   currentRoomIdAtom as roomAtom,
   sidebarViewAtom,
@@ -142,6 +142,12 @@ export function UserProfilePopup() {
   // Desktop opens the small anchored card first; its expand button flips this to the full modal.
   const [expanded, setExpanded] = useState(false);
   const sheetRef = useRef<HTMLDivElement>(null);
+  // The trigger that opened the small card: its presses must not dismiss the card on
+  // mousedown (that would beat a re-click toggle on click), and focus returns to it on
+  // close. Kept in a stable ref the Popover outside-press handler reads live.
+  const outsidePressIgnoreRef = useRef<HTMLElement | null>(null);
+  outsidePressIgnoreRef.current = profileState?.triggerElement ?? null;
+  const prevProfileStateRef = useRef<UserProfileState | null>(null);
   const modalRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const pressedOnMargin = useRef(false);
@@ -194,6 +200,28 @@ export function UserProfilePopup() {
     setFullTab('info');
     setExpanded(false);
   }, [profileState]);
+
+  // Small card only: the full modal's FocusTrap owns focus. `expanded`/`isPhone` here are
+  // this render's values, so a close from the full modal still reads as expanded on the
+  // render where the state clears (the reset above applies on the next one).
+  useEffect(() => {
+    const prev = prevProfileStateRef.current;
+    prevProfileStateRef.current = profileState;
+    if (!prev || profileState || isPhone || expanded) return;
+    const trigger = prev.triggerElement;
+    if (!trigger?.isConnected || typeof trigger.focus !== 'function') return;
+    const raf = requestAnimationFrame(() => {
+      try {
+        if (!trigger.isConnected) return;
+        const active = document.activeElement;
+        const focusLost = !active || active === document.body;
+        if (focusLost && document.hasFocus()) trigger.focus({ preventScroll: true });
+      } catch {
+        // The trigger went away between close and frame; nothing to return focus to.
+      }
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [profileState, expanded, isPhone]);
 
   const handleClose = useCallback(() => {
     setProfileState(null);
@@ -826,6 +854,7 @@ export function UserProfilePopup() {
       <Popover
         open
         onClose={handleClose}
+        outsidePressIgnoreRef={outsidePressIgnoreRef}
         anchorRect={profileState.anchorRect}
         placement={popoverPlacement}
         role="dialog"

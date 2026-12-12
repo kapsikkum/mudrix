@@ -34,6 +34,13 @@ interface PopoverProps {
    */
   anchorRef?: RefObject<HTMLElement | null>;
   /**
+   * Presses inside this element do not count as outside presses, without anchoring the
+   * popover to it. For virtual anchors: the trigger that opened the popover gets its
+   * mousedown before its click, so ignoring it here is what lets a re-click toggle
+   * (close on click) instead of closing on mousedown and reopening on click.
+   */
+  outsidePressIgnoreRef?: RefObject<HTMLElement | null>;
+  /**
    * Virtual anchor: a rect snapshot in viewport coordinates. The popover is positioned from it
    * once (and re-positioned on window resize); it does not track the original element if that
    * element moves or unmounts afterwards.
@@ -58,6 +65,7 @@ export function Popover({
   open,
   onClose,
   anchorRef,
+  outsidePressIgnoreRef,
   anchorRect,
   children,
   placement = 'bottom-start',
@@ -160,6 +168,7 @@ export function Popover({
     const handleMouseDown = (e: MouseEvent) => {
       const el = e.target as Node;
       if (anchorRef?.current?.contains(el)) return;
+      if (outsidePressIgnoreRef?.current?.contains(el)) return;
       if (surfaceRef.current?.contains(el)) return;
       onClose();
     };
@@ -173,7 +182,7 @@ export function Popover({
       doc.removeEventListener('mousedown', handleMouseDown);
       doc.removeEventListener('keydown', handleKeyDown);
     };
-  }, [open, sheet, onClose, anchorRef, surfaceRef, portalContainer]);
+  }, [open, sheet, onClose, anchorRef, outsidePressIgnoreRef, surfaceRef, portalContainer]);
 
   // A sheet has no outside-press handler: its backdrop closes it, and Escape still does.
   useEffect(() => {

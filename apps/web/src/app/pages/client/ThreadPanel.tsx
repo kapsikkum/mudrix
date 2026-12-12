@@ -23,7 +23,7 @@ import {
   emojiPickerAtom,
   sendReadReceiptsAtom,
   reportMessageAtom,
-  userProfileAtom,
+  toggleUserProfileAtom,
   threadPanelWidthAtom,
   threadPanelExpandedAtom,
   THREAD_PANEL_WIDTH_MIN,
@@ -87,7 +87,7 @@ export function ThreadPanel({
   const rootId = rootEventId;
   const setThreadLastSeen = useSetAtom(threadLastSeenAtom);
   const setReport = useSetAtom(reportMessageAtom);
-  const setProfile = useSetAtom(userProfileAtom);
+  const toggleProfile = useSetAtom(toggleUserProfileAtom);
   const roleColorFor = useRoleNameColor(roomId);
   const [threadPanelWidth, setThreadPanelWidth] = useAtom(threadPanelWidthAtom);
   const [expanded, setExpanded] = useAtom(threadPanelExpandedAtom);
@@ -398,7 +398,7 @@ export function ThreadPanel({
                           style={{ color: starterColor }}
                           onClick={(e) => {
                             const rect = e.currentTarget.getBoundingClientRect();
-                            setProfile({
+                            toggleProfile({
                               userId: starter.senderId,
                               roomId,
                               anchorRect: {
@@ -407,6 +407,7 @@ export function ThreadPanel({
                                 width: rect.width,
                                 height: rect.height,
                               },
+                              triggerElement: e.currentTarget,
                             });
                           }}
                         />

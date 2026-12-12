@@ -5,7 +5,7 @@ import type { MudrixClient } from '@mudrix/core';
 import { ArrowSquareOutIcon } from '@phosphor-icons/react';
 import { Avatar } from '@/app/components/Avatar';
 import { useClient } from '@/app/data';
-import { userProfileAtom } from '@/app/store/atoms';
+import { toggleUserProfileAtom } from '@/app/store/atoms';
 import { formatUserId } from '@/util/matrix';
 import * as settingsCss from '@/app/components/Settings/Settings.css';
 import * as css from './RoomBridges.css';
@@ -85,7 +85,7 @@ const sectionName = (section: BridgeSection) => section.displayname ?? section.i
 export function RoomBridges({ roomId }: { roomId: string }) {
   const { t } = useTranslation();
   const client = useClient();
-  const setProfile = useSetAtom(userProfileAtom);
+  const toggleProfile = useSetAtom(toggleUserProfileAtom);
   const [bridges, setBridges] = useState<Bridge[]>([]);
 
   useEffect(() => {
@@ -114,10 +114,11 @@ export function RoomBridges({ roomId }: { roomId: string }) {
       className={css.userLink}
       onClick={(e) => {
         const rect = e.currentTarget.getBoundingClientRect();
-        setProfile({
+        toggleProfile({
           userId,
           roomId,
           anchorRect: { top: rect.top, left: rect.left, width: rect.width, height: rect.height },
+          triggerElement: e.currentTarget,
         });
       }}
     >

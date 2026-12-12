@@ -2,7 +2,7 @@ import { Trans } from 'react-i18next';
 import { useSetAtom } from 'jotai';
 import type { MudrixClient } from '@mudrix/core';
 import { Avatar } from '@/app/components/Avatar';
-import { userProfileAtom } from '@/app/store/atoms';
+import { toggleUserProfileAtom } from '@/app/store/atoms';
 import type { EventEntry } from './entry';
 import { useLoadedMembers } from './members';
 import * as css from '../Timeline.css';
@@ -15,14 +15,15 @@ interface SystemMessageProps {
 }
 
 function useProfileOpener(userId: string, roomId: string | null | undefined) {
-  const setProfile = useSetAtom(userProfileAtom);
+  const toggleProfile = useSetAtom(toggleUserProfileAtom);
   return (e: React.MouseEvent) => {
     e.stopPropagation();
     const rect = e.currentTarget.getBoundingClientRect();
-    setProfile({
+    toggleProfile({
       userId,
       roomId,
       anchorRect: { top: rect.top, left: rect.left, width: rect.width, height: rect.height },
+      triggerElement: e.currentTarget as HTMLElement,
     });
   };
 }
