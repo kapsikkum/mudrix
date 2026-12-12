@@ -8,6 +8,7 @@ import {
   offset,
   size,
   type Placement,
+  type VirtualElement,
 } from '@floating-ui/dom';
 import { useSwipeDownDismiss } from '@/app/hooks/useSwipeDownDismiss';
 import { useMediaQuery } from '@/app/hooks/useMediaQuery';
@@ -16,15 +17,34 @@ import { usePortalContainer } from '@/app/components/PortalContainer';
 import { PANEL_OVERLAY_QUERY } from '@/const/breakpoints';
 import * as css from './Popover.css';
 
+/** A viewport rect captured at click time (see `anchorRect` below). */
+export interface PopoverAnchorRect {
+  top: number;
+  left: number;
+  width: number;
+  height: number;
+}
+
 interface PopoverProps {
   open: boolean;
   onClose: () => void;
-  anchorRef: RefObject<HTMLElement | null>;
+  /**
+   * Anchor element. Optional when `anchorRect` is given instead: some callers only have the
+   * click's bounding rect (no live element to hold a ref to by the time the popover opens).
+   */
+  anchorRef?: RefObject<HTMLElement | null>;
+  /**
+   * Virtual anchor: a rect snapshot in viewport coordinates. The popover is positioned from it
+   * once (and re-positioned on window resize); it does not track the original element if that
+   * element moves or unmounts afterwards.
+   */
+  anchorRect?: PopoverAnchorRect;
   children: React.ReactNode;
   placement?: Placement;
   role?: string;
   id?: string;
   labelledBy?: string;
+  ariaLabel?: string;
   matchAnchorWidth?: boolean;
   contentWidth?: boolean;
   dense?: boolean;
@@ -38,11 +58,13 @@ export function Popover({
   open,
   onClose,
   anchorRef,
+  anchorRect,
   children,
   placement = 'bottom-start',
   role = 'menu',
   id,
   labelledBy,
+  ariaLabel,
   matchAnchorWidth,
   contentWidth,
   dense,
@@ -61,37 +83,83 @@ export function Popover({
   useSwipeDownDismiss({ enabled: open && sheet, sheetRef: surfaceRef, onClose });
 
   useEffect(() => {
-    if (!open || sheet || !anchorRef.current || !surfaceRef.current) return;
-    const cleanup = autoUpdate(anchorRef.current, surfaceRef.current, () => {
-      if (!anchorRef.current?.isConnected || !surfaceRef.current) return;
+    if (!open || sheet || !surfaceRef.current) return;
+    const elementAnchor = anchorRef?.current ?? null;
+    if (!elementAnchor && !anchorRect) return;
+
+    // A virtual anchor is just a frozen rect: floating-ui only ever calls getBoundingClientRect
+    // on it, so it can stand in for an element that no longer exists (or never had a ref).
+    const virtualAnchor: VirtualElement | null = anchorRect
+      ? {
+          getBoundingClientRect: () => ({
+            x: anchorRect.left,
+            y: anchorRect.top,
+            width: anchorRect.width,
+            height: anchorRect.height,
+            top: anchorRect.top,
+            left: anchorRect.left,
+            right: anchorRect.left + anchorRect.width,
+            bottom: anchorRect.top + anchorRect.height,
+          }),
+        }
+      : null;
+    const anchor = elementAnchor ?? virtualAnchor;
+    if (!anchor) return;
+
+    const update = () => {
+      // Element anchors bail once unmounted; a virtual rect has nothing to disconnect from.
+      if (elementAnchor && !elementAnchor.isConnected) return;
       const surface = surfaceRef.current;
+      if (!surface) return;
 
       const sizing = size({
         padding: 8,
         apply({ availableWidth, availableHeight }) {
           if (matchAnchorWidth) {
-            surface.style.minWidth = `${anchorRef.current!.getBoundingClientRect().width}px`;
+            const width = elementAnchor
+              ? elementAnchor.getBoundingClientRect().width
+              : (anchorRect?.width ?? 0);
+            surface.style.minWidth = `${width}px`;
           }
           surface.style.maxWidth = `${availableWidth}px`;
           surface.style.maxHeight = `${Math.min(availableHeight, maxHeight ?? Infinity)}px`;
         },
       });
 
-      computePosition(anchorRef.current, surface, {
+      computePosition(anchor, surface, {
         placement,
         middleware: [offset(8), flip(), shift({ padding: 8, crossAxis: shiftCrossAxis }), sizing],
       }).then(({ x, y }) => {
         Object.assign(surface.style, { left: `${x}px`, top: `${y}px` });
       });
-    });
+    };
+
+    if (virtualAnchor && !elementAnchor) {
+      // autoUpdate needs a live element to observe; a frozen rect only needs recomputing when
+      // the viewport changes (which can flip/shift the placement).
+      update();
+      window.addEventListener('resize', update);
+      return () => window.removeEventListener('resize', update);
+    }
+    const cleanup = autoUpdate(elementAnchor!, surfaceRef.current, update);
     return cleanup;
-  }, [open, sheet, placement, anchorRef, surfaceRef, matchAnchorWidth, shiftCrossAxis, maxHeight]);
+  }, [
+    open,
+    sheet,
+    placement,
+    anchorRef,
+    anchorRect,
+    surfaceRef,
+    matchAnchorWidth,
+    shiftCrossAxis,
+    maxHeight,
+  ]);
 
   useEffect(() => {
     if (!open || sheet) return;
     const handleMouseDown = (e: MouseEvent) => {
       const el = e.target as Node;
-      if (anchorRef.current?.contains(el)) return;
+      if (anchorRef?.current?.contains(el)) return;
       if (surfaceRef.current?.contains(el)) return;
       onClose();
     };
@@ -130,6 +198,7 @@ export function Popover({
         id={id}
         role={role}
         data-popover
+        aria-label={ariaLabel}
         aria-labelledby={labelledBy}
         className={[
           css.popover,
