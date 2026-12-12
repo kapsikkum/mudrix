@@ -725,9 +725,9 @@ export function UserProfilePopup() {
               <DotsThreeVerticalIcon size={18} />
             </IconButton>
           )}
-      </div>
-    )
-  );
+        </div>
+      )
+    );
 
   const detailRows = (
     <>
