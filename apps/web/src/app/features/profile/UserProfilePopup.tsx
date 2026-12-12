@@ -23,7 +23,10 @@ import {
   ClockIcon,
   PhoneIcon,
   PencilSimpleIcon,
+  ArrowsOutSimpleIcon,
 } from '@phosphor-icons/react';
+import type { Placement } from '@floating-ui/dom';
+import { Popover } from '@/app/components/Popover';
 import { Tooltip } from '@/app/components/Tooltip';
 import { Select } from '@/app/components/Select';
 import { userProfileAtom } from '@/app/store/atoms/userProfile';
@@ -136,11 +139,14 @@ export function UserProfilePopup() {
   const setSettingsOpen = useSetAtom(settingsOpenAtom);
   const setSettingsPage = useSetAtom(settingsPageAtom);
   const [fullTab, setFullTab] = useState<'info' | 'activity' | 'mutual'>('info');
+  // Desktop opens the small anchored card first; its expand button flips this to the full modal.
+  const [expanded, setExpanded] = useState(false);
   const sheetRef = useRef<HTMLDivElement>(null);
   const modalRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const pressedOnMargin = useRef(false);
   const fullModalTitleId = useId();
+  const popoverTitleId = useId();
   const { rooms: mutualRooms, spaces: mutualSpaces } = useMutualRooms(
     client,
     profileState?.userId ?? null
@@ -186,6 +192,7 @@ export function UserProfilePopup() {
 
   useEffect(() => {
     setFullTab('info');
+    setExpanded(false);
   }, [profileState]);
 
   const handleClose = useCallback(() => {
@@ -666,54 +673,58 @@ export function UserProfilePopup() {
     </div>
   );
 
-  const primaryActions = isOwn ? (
-    <div className={css.primaryRow}>
-      <Button variant="secondary" className={css.primaryBtn} onClick={openAccountSettings}>
-        <PencilSimpleIcon size={16} />
-        {t('presence.editProfile')}
-      </Button>
-    </div>
-  ) : (
-    profileState.roomId && (
+  // The moderation menu is a nested context menu: inside the small popover its items would sit
+  // outside the popover surface and trigger its outside-press dismiss first, so it stays
+  // full-modal only. DM/call are plain buttons and are safe in both.
+  const renderPrimaryActions = (compact: boolean) =>
+    isOwn ? (
       <div className={css.primaryRow}>
-        <Button
-          variant="primary"
-          className={css.primaryBtn}
-          loading={startingDm}
-          onClick={handleStartDm}
-        >
-          <ChatCircleIcon size={16} />
-          {t('profile.message')}
+        <Button variant="secondary" className={css.primaryBtn} onClick={openAccountSettings}>
+          <PencilSimpleIcon size={16} />
+          {t('presence.editProfile')}
         </Button>
-        {canCall && (
-          <IconButton
-            size="md"
-            tooltip={t('call.startCall')}
-            aria-label={t('call.startCall')}
-            disabled={startingCall}
-            onClick={handleStartCall}
+      </div>
+    ) : (
+      profileState.roomId && (
+        <div className={css.primaryRow}>
+          <Button
+            variant="primary"
+            className={css.primaryBtn}
+            loading={startingDm}
+            onClick={handleStartDm}
           >
-            <PhoneIcon size={18} />
-          </IconButton>
-        )}
-        {hasModActions && (
-          <IconButton
-            ref={modMenuBtnRef}
-            size="md"
-            aria-label={t('common.more')}
-            aria-haspopup="menu"
-            aria-expanded={modMenuOpen}
-            onClick={openModMenu}
-            onKeyDown={(e) => {
-              if (!isMenuOpenKey(e)) return;
-              e.preventDefault();
-              e.stopPropagation();
-              openModMenu();
-            }}
-          >
-            <DotsThreeVerticalIcon size={18} />
-          </IconButton>
-        )}
+            <ChatCircleIcon size={16} />
+            {t('profile.message')}
+          </Button>
+          {canCall && (
+            <IconButton
+              size="md"
+              tooltip={t('call.startCall')}
+              aria-label={t('call.startCall')}
+              disabled={startingCall}
+              onClick={handleStartCall}
+            >
+              <PhoneIcon size={18} />
+            </IconButton>
+          )}
+          {hasModActions && !compact && (
+            <IconButton
+              ref={modMenuBtnRef}
+              size="md"
+              aria-label={t('common.more')}
+              aria-haspopup="menu"
+              aria-expanded={modMenuOpen}
+              onClick={openModMenu}
+              onKeyDown={(e) => {
+                if (!isMenuOpenKey(e)) return;
+                e.preventDefault();
+                e.stopPropagation();
+                openModMenu();
+              }}
+            >
+              <DotsThreeVerticalIcon size={18} />
+            </IconButton>
+          )}
       </div>
     )
   );
@@ -804,6 +815,70 @@ export function UserProfilePopup() {
     </>
   );
 
+  // Phones keep today's full-screen sheet; on desktop the first step is the small anchored card,
+  // and only its expand button opens the full modal below. Banner/avatar are decorative in the
+  // small card (no lightbox/edit clicks): nested portals would fight the popover's
+  // outside-press dismiss, and editing lives in the full modal / account settings.
+  const showFull = isPhone || expanded;
+  if (!showFull) {
+    const popoverPlacement: Placement = profileState.placement ?? 'right-start';
+    return (
+      <Popover
+        open
+        onClose={handleClose}
+        anchorRect={profileState.anchorRect}
+        placement={popoverPlacement}
+        role="dialog"
+        ariaLabel={profile.displayName}
+        labelledBy={popoverTitleId}
+        className={css.popoverCard}
+        maxHeight={560}
+      >
+        <div className={css.popoverInner}>
+          <div className={css.popoverCoverWrap}>
+            {cover}
+            <button
+              type="button"
+              className={css.popoverExpandBtn}
+              onClick={() => setExpanded(true)}
+              aria-label={t('profile.viewFullScreen')}
+              title={t('profile.viewFullScreen')}
+            >
+              <ArrowsOutSimpleIcon size={16} />
+            </button>
+          </div>
+          <div className={css.popoverBody}>
+            <div className={css.popoverTopRow}>
+              <DecoratedAvatar decoration={extFields?.avatarDecoration ?? null} client={client}>
+                <div className={css.popoverAvatarWrap}>
+                  <Avatar
+                    name={profile.displayName}
+                    mxcUrl={ownAvatarMxc}
+                    client={client ?? undefined}
+                    size="md"
+                    placeholder="logo"
+                    presence={dotPresence}
+                  />
+                </div>
+              </DecoratedAvatar>
+              {nameSection(popoverTitleId)}
+            </div>
+            <StatusMessageRow client={client} userId={profile.userId} />
+            {profileState.roomId && (
+              <div className={css.popoverMetaRow}>
+                <span className={roleClass}>
+                  <span className={roleDotClass} />
+                  {roleLabel}
+                </span>
+              </div>
+            )}
+            {renderPrimaryActions(true)}
+          </div>
+        </div>
+      </Popover>
+    );
+  }
+
   return (
     <>
       <div className={css.fullModalOverlay} role="presentation" onClick={handleClose} />
@@ -892,7 +967,7 @@ export function UserProfilePopup() {
                     {nameSection(fullModalTitleId)}
                   </div>
 
-                  {primaryActions}
+                  {renderPrimaryActions(false)}
 
                   {isKnock && canModerate && (
                     <div className={css.modActions}>

@@ -701,3 +701,74 @@ export const accountSwitcherSlot = style({
   paddingTop: '12px',
   borderTop: `1px solid ${vars.color.border}`,
 });
+
+// The small anchored card (desktop): the shared Popover surface supplies the shell, these
+// classes take its padding/gap away so the banner runs flush to the rounded corners.
+export const popoverCard = style({
+  width: '320px',
+  minWidth: 0,
+  padding: 0,
+  gap: 0,
+  overflowY: 'auto',
+});
+
+export const popoverInner = style({
+  display: 'flex',
+  flexDirection: 'column',
+  borderRadius: vars.radius.md,
+  overflow: 'hidden',
+});
+
+export const popoverCoverWrap = style({
+  position: 'relative',
+  height: '88px',
+  flexShrink: 0,
+  overflow: 'hidden',
+});
+
+export const popoverExpandBtn = style({
+  position: 'absolute',
+  top: '8px',
+  right: '8px',
+  zIndex: zIndex.lifted,
+  width: '28px',
+  height: '28px',
+  borderRadius: '50%',
+  border: 'none',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  backgroundColor: 'rgba(0, 0, 0, 0.5)',
+  color: 'rgba(255, 255, 255, 0.95)',
+  backdropFilter: 'blur(6px)',
+  cursor: 'pointer',
+  selectors: {
+    '&:hover': { backgroundColor: 'rgba(0, 0, 0, 0.7)', color: '#fff' },
+  },
+});
+
+export const popoverBody = style({
+  display: 'flex',
+  flexDirection: 'column',
+  gap: '10px',
+  padding: '0 16px 16px',
+});
+
+export const popoverTopRow = style({
+  display: 'flex',
+  flexDirection: 'column',
+  alignItems: 'flex-start',
+  gap: '4px',
+  marginTop: '-36px',
+  position: 'relative',
+  zIndex: zIndex.lifted,
+});
+
+export const popoverAvatarWrap = style([avatarWrap, { cursor: 'default' }]);
+
+export const popoverMetaRow = style({
+  display: 'flex',
+  alignItems: 'center',
+  flexWrap: 'wrap',
+  gap: '8px',
+});
