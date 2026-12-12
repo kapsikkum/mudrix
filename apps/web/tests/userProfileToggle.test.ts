@@ -1,9 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import {
-  nextUserProfileState,
-  type UserProfileState,
-} from '../src/app/store/atoms/userProfile.ts';
+import { nextUserProfileState, type UserProfileState } from '../src/app/store/atoms/userProfile.ts';
 
 const rect = { top: 0, left: 0, width: 32, height: 32 };
 
