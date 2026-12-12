@@ -17,6 +17,12 @@ static THEMED_ICON: Mutex<Option<Vec<u8>>> = Mutex::new(None);
 /// tray icon instead of overwriting an unread/mention icon with the plain one
 static UNREAD: Mutex<(u32, u32)> = Mutex::new((0, 0));
 
+/// The icon bytes last given to the tray. `set_unread` fires on every count change (a burst
+/// while the first sync lands), and on Linux each `set_icon` rewrites the icon PNG the panel
+/// reads by path; replacing it that often can make the panel drop the item when it reads
+/// during a rewrite. Only an actual variant change touches the tray icon.
+static SHOWN_ICON: Mutex<Option<Vec<u8>>> = Mutex::new(None);
+
 const ICON_NORMAL: &[u8] = include_bytes!("../icons/tray/tray.png");
 const ICON_UNREAD: &[u8] = include_bytes!("../icons/tray/tray-unread.png");
 const ICON_MENTION: &[u8] = include_bytes!("../icons/tray/tray-mention.png");
@@ -84,6 +90,14 @@ pub fn build(app: &AppHandle) -> tauri::Result<()> {
 
     tray.build(app)?;
 
+    // The build already shows this icon; record it so the first unread update does not
+    // rewrite the same bytes (dev builds show their own window icon instead).
+    if crate::dev::window_icon().is_none() {
+        if let Ok(mut shown) = SHOWN_ICON.lock() {
+            *shown = Some(ICON_NORMAL.to_vec());
+        }
+    }
+
     app.manage(TrayMenu { mute });
     Ok(())
 }
@@ -110,8 +124,16 @@ fn set_tray_icon(app: &AppHandle, total: u32, highlight: u32) {
         } else {
             ICON_NORMAL
         };
+        let unchanged = matches!(SHOWN_ICON.lock(), Ok(last) if last.as_deref() == Some(bytes));
+        if unchanged {
+            return;
+        }
         if let Ok(icon) = Image::from_bytes(bytes) {
-            let _ = tray.set_icon(Some(icon));
+            if tray.set_icon(Some(icon)).is_ok() {
+                if let Ok(mut shown) = SHOWN_ICON.lock() {
+                    *shown = Some(bytes.to_vec());
+                }
+            }
         }
     }
 }
