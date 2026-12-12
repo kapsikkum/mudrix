@@ -144,10 +144,28 @@ export function Popover({
 
     if (virtualAnchor && !elementAnchor) {
       // autoUpdate needs a live element to observe; a frozen rect only needs recomputing when
-      // the viewport changes (which can flip/shift the placement).
+      // the viewport changes (which can flip/shift the placement) or when the surface itself
+      // changes size (content arriving after the first positioning was computed for the old
+      // size; autoUpdate's elementResize covers this for live anchors).
       update();
       window.addEventListener('resize', update);
-      return () => window.removeEventListener('resize', update);
+      let lastSize = '';
+      const observer =
+        typeof ResizeObserver !== 'undefined'
+          ? new ResizeObserver((entries) => {
+              const rect = entries[0]?.contentRect;
+              if (!rect) return;
+              const sizeKey = `${rect.width}x${rect.height}`;
+              if (sizeKey === lastSize) return;
+              lastSize = sizeKey;
+              update();
+            })
+          : null;
+      if (observer && surfaceRef.current) observer.observe(surfaceRef.current);
+      return () => {
+        window.removeEventListener('resize', update);
+        observer?.disconnect();
+      };
     }
     const cleanup = autoUpdate(elementAnchor!, surfaceRef.current, update);
     return cleanup;
