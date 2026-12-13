@@ -453,6 +453,8 @@ pub struct RoomTimeline {
     kind: TimelineKind,
     own_user: Option<OwnedUserId>,
     thread_root: Option<OwnedEventId>,
+    /// Wakes the room's row in the room list after it was marked read here
+    row_changed: tokio::sync::broadcast::Sender<matrix_sdk::ruma::OwnedRoomId>,
 }
 
 /// Which part of a room a timeline shows
@@ -496,13 +498,14 @@ impl MudrixClient {
             kind,
             own_user: self.sdk().user_id().map(ToOwned::to_owned),
             thread_root,
+            row_changed: self.row_changed.clone(),
         })
     }
 
     /// Moves the read receipt (unthreaded) and the fully-read marker to the room's latest
     /// message, as "Mark as read" does; a private receipt isn't shown to others.
     pub async fn mark_room_as_read(&self, room_id: &str, private: bool) -> Result<()> {
-        mark_room_read(&self.room(room_id)?, private).await
+        mark_room_read(&self.room(room_id)?, private, &self.row_changed).await
     }
 
     /// Joins the room that replaced an upgraded one, through the server of whoever upgraded it.
@@ -594,8 +597,10 @@ const RECEIPTABLE_TYPES: [&str; 7] = [
     "org.matrix.msc4075.rtc.notification",
 ];
 
-/// The event, when read receipts may point at it: messages and call rings, not joins or call state
-fn receiptable(raw: &Raw<AnySyncTimelineEvent>, in_threads: bool) -> Option<OwnedEventId> {
+/// The event, when read receipts may point at it: messages and call rings, not joins or call
+/// state. Thread replies count too: an unthreaded receipt reads everything before it, threads
+/// included.
+fn receiptable(raw: &Raw<AnySyncTimelineEvent>) -> Option<OwnedEventId> {
     let json: serde_json::Value = raw.deserialize_as_unchecked().ok()?;
     let event_type = json.get("type")?.as_str()?;
     if !RECEIPTABLE_TYPES.contains(&event_type)
@@ -603,17 +608,94 @@ fn receiptable(raw: &Raw<AnySyncTimelineEvent>, in_threads: bool) -> Option<Owne
     {
         return None;
     }
-    let threaded = json
-        .pointer("/content/m.relates_to/rel_type")
-        .and_then(serde_json::Value::as_str)
-        == Some("m.thread");
-    if threaded && !in_threads {
-        return None;
-    }
     OwnedEventId::try_from(json.get("event_id")?.as_str()?).ok()
 }
 
-async fn mark_room_read(room: &matrix_sdk::Room, private: bool) -> Result<()> {
+/// Where "mark as read" puts the receipt among events listed newest first: the newest receiptable
+/// one, or else the newest event of any kind, so a room with only state changes loaded still ends
+/// up read.
+fn receipt_target<'a>(
+    newest_first: impl Iterator<Item = &'a Raw<AnySyncTimelineEvent>> + Clone,
+) -> Option<OwnedEventId> {
+    newest_first.clone().find_map(receiptable).or_else(|| {
+        newest_first
+            .filter_map(|raw| raw.get_field::<OwnedEventId>("event_id").ok().flatten())
+            .next()
+    })
+}
+
+/// The room's newest event a receipt can point at: from the event cache, or from the server when
+/// nothing is loaded (a room the list only knows by its summary).
+async fn latest_receipt_target(room: &matrix_sdk::Room) -> Result<Option<OwnedEventId>> {
+    match room.event_cache().await {
+        Ok((cache, _drop)) => {
+            let message = cache
+                .rfind_map_event_in_memory_by(|event| receiptable(event.raw()))
+                .await;
+            let found = match message {
+                Ok(Some(id)) => Some(id),
+                // Only state changes loaded so far: the room should still end up read
+                Ok(None) => cache
+                    .rfind_map_event_in_memory_by(|event| event.event_id().map(ToOwned::to_owned))
+                    .await
+                    .unwrap_or_else(|error| {
+                        tracing::debug!("event cache unreadable, asking the server: {error}");
+                        None
+                    }),
+                Err(error) => {
+                    tracing::debug!("event cache unreadable, asking the server: {error}");
+                    None
+                }
+            };
+            if found.is_some() {
+                return Ok(found);
+            }
+        }
+        Err(error) => tracing::debug!("no event cache, asking the server: {error}"),
+    }
+    let messages = room
+        .messages(matrix_sdk::room::MessagesOptions::backward())
+        .await?;
+    // Backward pagination lists the newest event first
+    Ok(receipt_target(
+        messages.chunk.iter().map(|event| event.raw()),
+    ))
+}
+
+/// Saves a receipt the server accepted as if its sync echo had come, so the room list's unread
+/// scan (`scan_unread`) sees it as the read marker now; the echo later stores the same. Best
+/// effort: the receipt is already on the server.
+async fn store_own_receipt(
+    room: &matrix_sdk::Room,
+    receipt_type: matrix_sdk::ruma::events::receipt::ReceiptType,
+    event_id: OwnedEventId,
+) {
+    use matrix_sdk::ruma::{
+        events::receipt::{Receipt, ReceiptEventContent, ReceiptThread},
+        MilliSecondsSinceUnixEpoch,
+    };
+    let mut receipt = Receipt::new(MilliSecondsSinceUnixEpoch::now());
+    receipt.thread = ReceiptThread::Unthreaded;
+    let users = std::collections::BTreeMap::from([(room.own_user_id().to_owned(), receipt)]);
+    let content = ReceiptEventContent(std::collections::BTreeMap::from([(
+        event_id,
+        std::collections::BTreeMap::from([(receipt_type, users)]),
+    )]));
+    let mut changes = matrix_sdk_base::StateChanges::default();
+    changes.add_receipts(room.room_id(), content);
+    if let Err(error) = room.client().state_store().save_changes(&changes).await {
+        tracing::debug!("sent receipt not stored ahead of its echo: {error}");
+    }
+}
+
+/// Marks the whole room read: the unthreaded receipt (which covers threads too) and the
+/// fully-read marker go on its newest event. The SDK clears `m.marked_unread` along with it.
+/// The room's row is woken so the list shows it read without waiting for the sync echo.
+async fn mark_room_read(
+    room: &matrix_sdk::Room,
+    private: bool,
+    row_changed: &tokio::sync::broadcast::Sender<matrix_sdk::ruma::OwnedRoomId>,
+) -> Result<()> {
     use matrix_sdk::{
         room::Receipts,
         ruma::events::{
@@ -621,26 +703,8 @@ async fn mark_room_read(room: &matrix_sdk::Room, private: bool) -> Result<()> {
             receipt::{ReceiptThread, ReceiptType as StoredReceiptType},
         },
     };
-    let latest = match room.event_cache().await {
-        Ok((cache, _drop)) => {
-            let message = cache
-                .rfind_map_event_in_memory_by(|event| receiptable(event.raw(), false))
-                .await
-                .ok()
-                .flatten();
-            match message {
-                Some(id) => Some(id),
-                // Only state changes loaded so far: the room should still end up read
-                None => cache
-                    .rfind_map_event_in_memory_by(|event| event.event_id().map(ToOwned::to_owned))
-                    .await
-                    .ok()
-                    .flatten(),
-            }
-        }
-        Err(_) => None,
-    };
-    let Some(event_id) = latest else {
+    let Some(event_id) = latest_receipt_target(room).await? else {
+        // A room without a single event: only the "marked unread" flag can be cleared
         room.set_unread_flag(false).await?;
         return Ok(());
     };
@@ -650,7 +714,11 @@ async fn mark_room_read(room: &matrix_sdk::Room, private: bool) -> Result<()> {
         StoredReceiptType::Read
     };
     let receipt = room
-        .load_user_receipt(stored_type, &ReceiptThread::Unthreaded, room.own_user_id())
+        .load_user_receipt(
+            stored_type.clone(),
+            &ReceiptThread::Unthreaded,
+            room.own_user_id(),
+        )
         .await?
         .map(|(id, _)| id);
     let fully_read = room
@@ -664,11 +732,14 @@ async fn mark_room_read(room: &matrix_sdk::Room, private: bool) -> Result<()> {
     }
     let receipts = Receipts::new().fully_read_marker(event_id.clone());
     let receipts = if private {
-        receipts.private_read_receipt(event_id)
+        receipts.private_read_receipt(event_id.clone())
     } else {
-        receipts.public_read_receipt(event_id)
+        receipts.public_read_receipt(event_id.clone())
     };
+    // Also clears `m.marked_unread` when it is set
     room.send_multiple_receipts(receipts).await?;
+    store_own_receipt(room, stored_type, event_id).await;
+    let _ = row_changed.send(room.room_id().to_owned());
     Ok(())
 }
 
@@ -1570,13 +1641,13 @@ impl RoomTimeline {
         let timeline = self.timeline();
         let room = timeline.room();
         let Some(root) = &self.thread_root else {
-            return mark_room_read(room, private).await;
+            return mark_room_read(room, private, &self.row_changed).await;
         };
         use matrix_sdk::ruma::events::receipt::{ReceiptThread, ReceiptType as StoredReceiptType};
         let latest = self.timeline().items().await.iter().rev().find_map(|item| {
             item.as_event()
                 .and_then(|event| event.original_json())
-                .and_then(|raw| receiptable(raw, true))
+                .and_then(receiptable)
         });
         let Some(event_id) = latest else {
             return Ok(());
@@ -1657,6 +1728,66 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+
+    fn raw_event(event: serde_json::Value) -> Raw<AnySyncTimelineEvent> {
+        Raw::new(&event).unwrap().cast_unchecked()
+    }
+
+    fn message(id: &str) -> serde_json::Value {
+        json!({ "type": "m.room.message", "event_id": id, "sender": "@a:x", "origin_server_ts": 1,
+            "content": { "msgtype": "m.text", "body": "hi" } })
+    }
+
+    fn thread_reply(id: &str) -> serde_json::Value {
+        json!({ "type": "m.room.message", "event_id": id, "sender": "@a:x", "origin_server_ts": 1,
+            "content": { "msgtype": "m.text", "body": "hi",
+                "m.relates_to": { "rel_type": "m.thread", "event_id": "$root" } } })
+    }
+
+    fn member(id: &str) -> serde_json::Value {
+        json!({ "type": "m.room.member", "event_id": id, "sender": "@a:x", "state_key": "@a:x",
+            "origin_server_ts": 1, "content": { "membership": "join" } })
+    }
+
+    #[test]
+    fn receipts_may_point_at_messages_and_thread_replies_but_not_state_or_redactions() {
+        assert_eq!(
+            receiptable(&raw_event(message("$m"))).map(|id| id.to_string()),
+            Some("$m".to_owned())
+        );
+        // An unthreaded receipt covers threads, so a thread reply is a valid target
+        assert_eq!(
+            receiptable(&raw_event(thread_reply("$t"))).map(|id| id.to_string()),
+            Some("$t".to_owned())
+        );
+        assert_eq!(receiptable(&raw_event(member("$s"))), None);
+        let mut redacted = message("$r");
+        redacted["unsigned"] = json!({ "redacted_because": {} });
+        assert_eq!(receiptable(&raw_event(redacted)), None);
+    }
+
+    #[test]
+    fn mark_as_read_targets_the_newest_message_even_in_a_thread() {
+        let target = |events: Vec<serde_json::Value>| {
+            let raws: Vec<_> = events.into_iter().map(raw_event).collect();
+            receipt_target(raws.iter()).map(|id| id.to_string())
+        };
+        // Newest first: a thread reply newer than the main timeline's latest message wins
+        assert_eq!(
+            target(vec![member("$s"), thread_reply("$t"), message("$m")]),
+            Some("$t".to_owned())
+        );
+        assert_eq!(
+            target(vec![message("$m"), thread_reply("$t")]),
+            Some("$m".to_owned())
+        );
+        // Only state loaded: the newest event, so the room still ends up read
+        assert_eq!(
+            target(vec![member("$s2"), member("$s1")]),
+            Some("$s2".to_owned())
+        );
+        assert_eq!(target(Vec::new()), None);
+    }
 
     #[test]
     fn a_timeline_is_built_again_until_its_updates_keep_ending_empty() {
