@@ -40,6 +40,9 @@ struct NotificationPreview: Equatable {
     var categoryIdentifier: String?
     /// A direct message or a mention: worth the mention sound and time-sensitive delivery
     var priority: Bool
+    /// When the message was sent (ms since the epoch), so the app can drop the notification once
+    /// the room is read past it; a push that only carries ids doesn't know it
+    var ts: Int? = nil
 
     /// The keys the app's tap handling reads (`MessageNotifier`), plus the ones the gateway sent,
     /// so a tap still opens the room even if only one of the two is looked at.
@@ -55,6 +58,7 @@ struct NotificationPreview: Equatable {
         }
         if let userId { info["userId"] = userId }
         info["priority"] = priority ? "1" : "0"
+        if let ts { info["ts"] = String(ts) }
         return info
     }
 }
@@ -101,7 +105,7 @@ enum NotificationPreviewBuilder {
     /// the same way the app's own local notifications read.
     static func message(roomId: String, eventId: String, userId: String?, sender: String,
                         senderName: String?, roomName: String?, body: String, isDirect: Bool,
-                        highlight: Bool, hideContent: Bool = false,
+                        highlight: Bool, ts: Int? = nil, hideContent: Bool = false,
                         strings: NotificationPreview.Strings = .localized) -> NotificationPreview {
         let name = (senderName?.isEmpty == false ? senderName : nil) ?? sender
         let title = (roomName?.isEmpty == false ? roomName : nil) ?? name
@@ -122,7 +126,8 @@ enum NotificationPreviewBuilder {
             body: text,
             threadIdentifier: roomId,
             categoryIdentifier: messageCategory,
-            priority: highlight || isDirect)
+            priority: highlight || isDirect,
+            ts: ts)
     }
 
     private static func clean(_ text: String?) -> String? {

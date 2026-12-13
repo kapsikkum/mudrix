@@ -89,6 +89,8 @@ final class RoomListModel: ObservableObject {
     @Published private(set) var serverMentions: [String: Int] = [:]
     /// Rooms with unread thread replies, as the server's notifications show them.
     @Published private(set) var threadRoomIds: Set<String> = []
+    /// Told the rooms just marked read here (`MessageNotifier` clears their notifications and the badge)
+    var onMarkedRead: (@MainActor ([String]) -> Void)?
 
     static let roomsAnchor = "chats"
     static let homeSpace = "home-space"
@@ -181,10 +183,39 @@ final class RoomListModel: ObservableObject {
     }
 
     func setRead(_ room: RoomSummary, read: Bool) async {
-        if read {
-            try? await client.timeline(roomId: room.id).markAsRead(_private: prefs?.sendReadReceipts == false)
+        guard read else {
+            do {
+                try await client.setMarkedUnread(roomId: room.id, unread: true)
+            } catch {
+                NSLog("RoomList: couldn't mark %@ unread: %@", room.id, String(describing: error))
+            }
+            return
         }
-        try? await client.setMarkedUnread(roomId: room.id, unread: !read)
+        await sendRead(room)
+        markedRead([room.id])
+    }
+
+    /// Sends the read receipt through the client itself: a timeline built here would replace the
+    /// open room's sync subscription. Drops the "marked unread" flag too.
+    private func sendRead(_ room: RoomSummary) async {
+        do {
+            try await client.markRoomAsRead(roomId: room.id, _private: prefs?.sendReadReceipts == false)
+        } catch {
+            NSLog("RoomList: couldn't mark %@ read: %@", room.id, String(describing: error))
+        }
+        do {
+            try await client.setMarkedUnread(roomId: room.id, unread: false)
+        } catch {
+            NSLog("RoomList: couldn't clear the unread mark of %@: %@", room.id, String(describing: error))
+        }
+    }
+
+    /// The server's mention counts for the rooms are stale now, and their notifications and the
+    /// badge follow at once instead of waiting for the room list to catch up
+    private func markedRead(_ roomIds: [String]) {
+        for id in roomIds { serverMentions[id] = nil }
+        mentionRooms = joinedRooms.filter { mentionCount(of: $0) > 0 }
+        onMarkedRead?(roomIds)
     }
 
     func notificationMode(of room: RoomSummary) -> NotificationMode? {
@@ -207,7 +238,8 @@ final class RoomListModel: ObservableObject {
     }
 
     func markAsRead(_ rooms: [RoomSummary]) async {
-        for room in rooms { await setRead(room, read: true) }
+        for room in rooms { await sendRead(room) }
+        markedRead(rooms.map(\.id))
         await refreshNotifications()
     }
 

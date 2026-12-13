@@ -1,5 +1,6 @@
 import Foundation
 import MudrixCore
+import UIKit
 import UserNotifications
 
 @MainActor
@@ -34,6 +35,7 @@ final class MessageNotifier: NSObject, ObservableObject, UNUserNotificationCente
     func start(roomList: RoomListModel, prefs: AppPreferences) {
         self.roomList = roomList
         self.prefs = prefs
+        roomList.onMarkedRead = { [weak self] roomIds in self?.markedRead(roomIds) }
         UNUserNotificationCenter.current().delegate = self
         subscription?.cancel()
         subscription = roomList.client.watchNotifications { [weak self] notification in
@@ -51,12 +53,13 @@ final class MessageNotifier: NSObject, ObservableObject, UNUserNotificationCente
         updateBadge(0)
         subscription?.cancel()
         subscription = nil
+        roomList?.onMarkedRead = nil
         roomList = nil
     }
 
     private func notify(_ notification: MudrixCore.Notification) async {
         guard let prefs, prefs.notificationBanners || prefs.notificationSounds,
-              notification.roomId != activeRoomId else { return }
+              !isOnScreen(notification.roomId) else { return }
         let content = UNMutableNotificationContent()
         let sender = notification.senderName ?? notification.sender
         content.title = notification.roomName ?? sender
@@ -81,6 +84,12 @@ final class MessageNotifier: NSObject, ObservableObject, UNUserNotificationCente
         Self.removeDeliveredPushes(eventId: notification.eventId)
     }
 
+    /// The room is open and the app is in front: its messages need no notification (as on Android,
+    /// a room left open in the background still notifies)
+    private func isOnScreen(_ roomId: String) -> Bool {
+        roomId == activeRoomId && UIApplication.shared.applicationState == .active
+    }
+
     /// Shows a message a push told the app about
     func show(_ notification: MudrixCore.Notification) {
         Task { await notify(notification) }
@@ -88,7 +97,7 @@ final class MessageNotifier: NSObject, ObservableObject, UNUserNotificationCente
 
     func notifyMissedCall(_ call: IncomingCall) {
         guard let prefs, prefs.notificationBanners || prefs.notificationSounds,
-              call.roomId != activeRoomId else { return }
+              !isOnScreen(call.roomId) else { return }
         let content = UNMutableNotificationContent()
         content.title = call.roomName ?? call.senderName ?? call.sender
         content.body = L10n.format("call.missedFrom", call.senderName ?? call.sender)
@@ -182,25 +191,53 @@ final class MessageNotifier: NSObject, ObservableObject, UNUserNotificationCente
         guard !seen.isEmpty else { return }
         Task {
             await Self.remove(userId: userId) { delivered in
-                let info = delivered.request.content.userInfo
-                guard let roomId = info["roomId"] as? String, let latest = seen[roomId] else { return false }
-                let sent = (info["ts"] as? String).flatMap(Int.init)
-                    ?? Int(delivered.date.timeIntervalSince1970 * 1000)
-                return latest >= sent
+                guard let roomId = Self.roomId(of: delivered), let latest = seen[roomId] else { return false }
+                return NotificationDedup.isSeen(
+                    latest: latest,
+                    sent: NotificationDedup.timestamp(delivered.request.content.userInfo["ts"]),
+                    delivered: Int(delivered.date.timeIntervalSince1970 * 1000))
+            }
+        }
+    }
+
+    /// Rooms just marked read in the app: their notifications go, and the badge drops now rather
+    /// than when the room list catches up (which sets it again through `MainTabView`)
+    private func markedRead(_ roomIds: [String]) {
+        guard let roomList else { return }
+        let ids = Set(roomIds)
+        updateBadge(roomList.joinedRooms.filter { !ids.contains($0.id) }.reduce(0) { $0 + $1.unreadCount })
+        guard let userId = roomList.client.userId else { return }
+        Task {
+            await Self.remove(userId: userId) { delivered in
+                guard let roomId = Self.roomId(of: delivered) else { return false }
+                return ids.contains(roomId)
             }
         }
     }
 
     private static func remove(userId: String, roomId: String) async {
-        await remove(userId: userId) { $0.request.content.userInfo["roomId"] as? String == roomId }
+        await remove(userId: userId) { Self.roomId(of: $0) == roomId }
     }
 
     private static func remove(userId: String, where matches: (UNNotification) -> Bool) async {
         let center = UNUserNotificationCenter.current()
         let ids = await center.deliveredNotifications()
-            .filter { $0.request.content.userInfo["userId"] as? String == userId && matches($0) }
+            .filter { Self.userId(of: $0) == userId && matches($0) }
             .map(\.request.identifier)
         if !ids.isEmpty { center.removeDeliveredNotifications(withIdentifiers: ids) }
+    }
+
+    /// The room of a delivered notification: the key the app and the service extension set, or the
+    /// gateway's own on a push iOS showed untouched
+    private static func roomId(of delivered: UNNotification) -> String? {
+        let info = delivered.request.content.userInfo
+        return (info["roomId"] as? String) ?? PushPayload.parse(info)?.roomId
+    }
+
+    /// The account a delivered notification belongs to, read the same two ways as its room
+    private static func userId(of delivered: UNNotification) -> String? {
+        let info = delivered.request.content.userInfo
+        return (info["userId"] as? String) ?? PushPayload.parse(info)?.userId
     }
 
     static func removeDelivered(userId: String) {

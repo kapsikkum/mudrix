@@ -102,4 +102,21 @@ final class NotificationPreviewTests: XCTestCase {
             roomName: nil, body: "Hello", isDirect: true, highlight: false, strings: strings)
         XCTAssertEqual(preview.title, "@alice:x")
     }
+
+    func testMessageCarriesItsSendTimeForClearingOnceRead() {
+        let preview = NotificationPreviewBuilder.message(
+            roomId: "!r:x", eventId: "$e", userId: "@me:x", sender: "@alice:x", senderName: "Alice",
+            roomName: "Design", body: "Hello", isDirect: false, highlight: false,
+            ts: 1_700_000_000_000, strings: strings)
+        XCTAssertEqual(preview.ts, 1_700_000_000_000)
+        XCTAssertEqual(preview.userInfo["ts"], "1700000000000")
+    }
+
+    func testFallbackHasNoSendTime() {
+        let preview = NotificationPreviewBuilder.fallback(
+            payload: PushPayload(roomId: "!r:x", eventId: "$e"),
+            alertTitle: "Mudrix", alertBody: "New message", rooms: rooms, strings: strings)
+        XCTAssertNil(preview.ts)
+        XCTAssertNil(preview.userInfo["ts"])
+    }
 }
