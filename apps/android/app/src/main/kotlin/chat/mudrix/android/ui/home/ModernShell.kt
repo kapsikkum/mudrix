@@ -188,7 +188,7 @@ internal fun SpaceRailBar(
                     unread = slot?.unread == true,
                     mentions = slot?.mentions ?: 0,
                     onOpen = { onSpace(space.id) },
-                    onMarkRead = { roomList.markAsRead(roomList.rooms(SidebarSelection.Space(space.id))) },
+                    onMarkRead = { roomList.markAsReadInBackground(roomList.rooms(SidebarSelection.Space(space.id))) },
                 )
             }
             item { RailAddButton(onCreateSpace, onExplore) }
@@ -220,10 +220,9 @@ private fun RailSpaceItem(
     unread: Boolean,
     mentions: Int,
     onOpen: () -> Unit,
-    onMarkRead: suspend () -> Unit,
+    onMarkRead: () -> Unit,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
     val unreadState = UnreadState(unread, mentions > 0)
     Box {
         RailSlotItem(
@@ -242,7 +241,7 @@ private fun RailSpaceItem(
             )
             Avatar(name, avatarUrl, railAvatar, cornerRadius = radius)
         }
-        SpaceMenu(menuOpen, spaceId, unreadState, { scope.launch { onMarkRead() } }) { menuOpen = false }
+        SpaceMenu(menuOpen, spaceId, unreadState, onMarkRead) { menuOpen = false }
     }
 }
 

@@ -185,13 +185,13 @@ fun InboxSheet(roomList: RoomListModel, onDismiss: () -> Unit, onOpenRoom: (Stri
                                                 onOpenRoom(room.id)
                                                 onDismiss()
                                             },
-                                            onMarkRead = { scope.launch { roomList.markAsRead(listOf(room)) } },
+                                            onMarkRead = { roomList.markAsReadInBackground(listOf(room)) },
                                         )
                                     }
                                 }
                                 GroupedSection {
                                     GroupedRow(tr("common.markAllRead"), icon = "check-circle", onClick = {
-                                        scope.launch { roomList.markAsRead(roomList.mentionRooms) }
+                                        roomList.markAsReadInBackground(roomList.mentionRooms)
                                     })
                                 }
                             }

@@ -4,6 +4,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import android.util.Log
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -151,18 +153,62 @@ class RoomListModel(val client: MudrixClient, private val scope: CoroutineScope)
         }
     }
 
+    /**
+     * Marks a room read or unread; throws when the server refuses. Reading it goes through the client, not a timeline
+     * (one would replace an open room's subscription), then drops its notifications and the server's mention count.
+     */
     suspend fun setRead(room: RoomSummary, read: Boolean) {
-        if (read) runCatching { client.timeline(room.id).markAsRead(!MudrixApplication.instance.prefs.sendReadReceipts) }
-        runCatching { client.setMarkedUnread(room.id, !read) }
+        if (read) {
+            client.markRoomAsRead(room.id, !MudrixApplication.instance.prefs.sendReadReceipts)
+            client.userId?.let { MessageNotifier.shared.clear(it, room.id) }
+            forgetMentions(setOf(room.id))
+        }
+        client.setMarkedUnread(room.id, !read)
     }
 
     suspend fun leave(room: RoomSummary) {
         runCatching { client.leave(room.id) }
     }
 
+    /** Marks each room read, going on past failures; the first one is rethrown at the end */
     suspend fun markAsRead(rooms: List<RoomSummary>) {
-        rooms.forEach { setRead(it, true) }
+        var failure: Exception? = null
+        val done = mutableSetOf<String>()
+        for (room in rooms) {
+            try {
+                setRead(room, true)
+                done += room.id
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "couldn't mark ${room.id} as read", e)
+                if (failure == null) failure = e
+            }
+        }
         refreshNotifications()
+        // The server may not have counted the new receipts yet
+        forgetMentions(done)
+        failure?.let { throw it }
+    }
+
+    /**
+     * Marks rooms read in the model's scope, so closing the sheet or menu that asked doesn't stop it halfway.
+     * Failures are logged.
+     */
+    fun markAsReadInBackground(rooms: List<RoomSummary>): Job = scope.launch {
+        try {
+            markAsRead(rooms)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "marking ${rooms.size} rooms as read failed", e)
+        }
+    }
+
+    private fun forgetMentions(roomIds: Set<String>) {
+        if (roomIds.isEmpty()) return
+        serverMentions = serverMentions.withoutRooms(roomIds)
+        mentionRooms = joinedRooms.filter { mentionCountOf(it) > 0 }
     }
 
     /** Unread mentions in the room: its own count, or the server's when that is higher */
@@ -473,7 +519,11 @@ internal fun List<RoomSummary>.withoutArchived(): List<RoomSummary> = filter { !
 internal fun List<RoomGroup>.withArchivedGroup(archived: List<RoomSummary>): List<RoomGroup> =
     if (archived.isEmpty()) this else this + RoomGroup(RoomGroup.Kind.Archived, archived)
 
+/** The server's mention counts without the rooms just marked read */
+internal fun Map<String, Int>.withoutRooms(roomIds: Set<String>): Map<String, Int> = filterKeys { it !in roomIds }
+
 const val ROOMS_ANCHOR = "chats"
+private const val TAG = "RoomListModel"
 const val HOME_SPACE = "home-space"
 private const val NOTIFICATION_LIMIT = 100L
 private val HOME_ORDER_EVENT = Namespace.mudrixKey("home_order")

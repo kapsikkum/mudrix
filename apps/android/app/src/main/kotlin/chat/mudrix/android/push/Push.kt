@@ -95,19 +95,25 @@ object Push {
         }.takeIf { it.isNotEmpty() }
     }
 
+    /** The push says the account has no unread notifications left, e.g. its event was read before it arrived */
+    internal fun isAllRead(data: Map<String, String>): Boolean = data["unread"] == "0"
+
     fun forget(userId: String) {
         registered.edit().remove(userId).apply()
     }
 
     suspend fun handle(data: Map<String, String>) {
+        val receivedAt = System.currentTimeMillis()
         val userId = data["user_id"] ?: SessionStore.active()?.session?.userId ?: return
         val stored = SessionStore.all().firstOrNull { it.session.userId == userId } ?: return
         val roomId = data["room_id"]
         val eventId = data["event_id"]
-        if (roomId == null || eventId == null) {
-            if (data["unread"] == "0") MessageNotifier.shared.removeDelivered(userId)
+        // Nothing is unread any more (read here or on another device): no notification should stay up
+        if (isAllRead(data)) {
+            MessageNotifier.shared.removeDelivered(userId)
             return
         }
+        if (roomId == null || eventId == null) return
         val session = MudrixApplication.instance.session
         if (session.userId == userId && session.syncState == SyncState.running) return
         try {
@@ -115,7 +121,7 @@ object Push {
             val notification = withTimeout(FETCH_TIMEOUT_MS) { client.pushedNotification(roomId, eventId) }
             if (notification != null) MessageNotifier.shared.show(notification, client)
         } catch (_: Exception) {
-            MessageNotifier.shared.showPlaceholder(userId, roomId, eventId)
+            MessageNotifier.shared.showPlaceholder(userId, roomId, eventId, receivedAt)
         }
     }
 }

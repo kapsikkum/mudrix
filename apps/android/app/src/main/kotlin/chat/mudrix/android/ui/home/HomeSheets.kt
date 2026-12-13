@@ -71,7 +71,6 @@ import chat.mudrix.tokens.WZ
 @Composable
 fun SpacesScreen(roomList: RoomListModel, onCreateSpace: () -> Unit, onExplore: () -> Unit) {
     val navigator = LocalNavigator.current
-    val scope = rememberCoroutineScope()
     var search by remember { mutableStateOf("") }
     val spaces = if (search.isEmpty()) roomList.spaces else roomList.spaces.filter { it.name.contains(search, ignoreCase = true) }
 
@@ -102,7 +101,7 @@ fun SpacesScreen(roomList: RoomListModel, onCreateSpace: () -> Unit, onExplore: 
                 SpaceGridItem(
                     space,
                     roomList.unreadState(SidebarSelection.Space(space.id)),
-                    onMarkRead = { scope.launch { roomList.markAsRead(roomList.rooms(SidebarSelection.Space(space.id))) } },
+                    onMarkRead = { roomList.markAsReadInBackground(roomList.rooms(SidebarSelection.Space(space.id))) },
                 ) {
                     navigator.push(Route.Space(space.id))
                 }

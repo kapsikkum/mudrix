@@ -230,6 +230,11 @@ fun RoomListScreen(
         roomList.client.setMarkedUnread(room.id, true)
     }
 
+    /** Reading runs in the room list's scope, so it finishes (and clears the notifications) after the list goes */
+    fun toggleRead(room: RoomSummary, read: Boolean) {
+        if (read) roomList.markAsReadInBackground(listOf(room)) else action("room.markUnreadFailed") { roomList.setRead(room, false) }
+    }
+
     fun setLowPriority(room: RoomSummary, low: Boolean) = action("room.toggleLowPriorityFailed") {
         roomList.client.setLowPriority(room.id, low)
     }
@@ -450,7 +455,7 @@ fun RoomListScreen(
                                 modern = true,
                                 mentionCount = roomList.mentionCountOf(room),
                                 onOpen = { navigator.push(Route.Room(room.id)) },
-                                onToggleRead = { read -> scope.launch { roomList.setRead(room, read) } },
+                                onToggleRead = { read -> toggleRead(room, read) },
                                 onMarkUnread = { markUnread(room) },
                                 onLeave = { leaving = room },
                                 onToggleFavourite = { sectionTask { roomList.client.setFavourite(room.id, !room.isFavourite) } },
@@ -479,7 +484,7 @@ fun RoomListScreen(
                                     showsHashIcon = !prefs.showRoomAvatars && !room.isDirect,
                                     mentionCount = roomList.mentionCountOf(room),
                                     onOpen = { navigator.push(Route.Room(room.id)) },
-                                    onToggleRead = { read -> scope.launch { roomList.setRead(room, read) } },
+                                    onToggleRead = { read -> toggleRead(room, read) },
                                     onMarkUnread = { markUnread(room) },
                                     onLeave = { leaving = room },
                                     onToggleFavourite = { sectionTask { roomList.client.setFavourite(room.id, !room.isFavourite) } },
@@ -507,7 +512,7 @@ fun RoomListScreen(
                             showsHashIcon = !prefs.showRoomAvatars && !room.isDirect,
                             mentionCount = roomList.mentionCountOf(room),
                             onOpen = { navigator.push(Route.Room(room.id)) },
-                            onToggleRead = { read -> scope.launch { roomList.setRead(room, read) } },
+                            onToggleRead = { read -> toggleRead(room, read) },
                             onMarkUnread = { markUnread(room) },
                             onLeave = { leaving = room },
                             onToggleFavourite = { sectionTask { roomList.client.setFavourite(room.id, !room.isFavourite) } },
