@@ -4,6 +4,7 @@ import type { RoomTimeline, MudrixClient } from '@mudrix/core';
 import { sendReadReceiptsAtom } from '@/app/store/atoms/settings';
 import { isAppFocused } from '@/bridge/windowActivity';
 import { markRoomAsRead } from '@/app/pages/client/markAsRead';
+import { closeRoomNotifications } from '@/app/hooks/useNotifications';
 
 export function useRoomReadReceipts(
   client: MudrixClient,
@@ -25,7 +26,11 @@ export function useRoomReadReceipts(
       lastEventIdRef.current = latest;
     }
     if (timeline) {
-      timeline.markAsRead(!sendReadReceipts).catch(() => {});
+      // Read in the open room: its notifications are seen
+      closeRoomNotifications(client, roomId);
+      timeline.markAsRead(!sendReadReceipts).catch((err) => {
+        console.warn('[useRoomReadReceipts] could not mark the room as read', roomId, err);
+      });
     } else {
       void markRoomAsRead(client, roomId, sendReadReceipts);
     }

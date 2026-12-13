@@ -17,6 +17,7 @@ import type { Notification as CoreNotification } from '@mudrix/core';
 import { getMatrixClientOrNull } from '@/client/initMatrix';
 import { useAllRooms } from '@/app/data';
 import { formatUserId } from '@/util/matrix';
+import { roomNotificationTag } from '@/util/notificationTag';
 import { useSyncReady } from '@/app/hooks/useSync';
 import { stripBase } from '@/util/publicUrl';
 import { isAppFocused, isAppVisible } from '@/bridge/windowActivity';
@@ -108,7 +109,14 @@ export function useClientNotifications() {
         const visibleNow = isAppVisible();
         if (visibleNow && notification.roomId === currentRoomIdRef.current) return;
         if (visibleNow || !notificationBannersRef.current) return;
-        showBrowserNotification(title, body, roomUrl, undefined, undefined, png ?? undefined);
+        showBrowserNotification(
+          title,
+          body,
+          roomUrl,
+          undefined,
+          roomNotificationTag(notification.roomId, myId),
+          png ?? undefined
+        );
       });
     }
     // The window being looked at is quiet unless the person asked for sounds there too.

@@ -2,6 +2,7 @@
 //! clicks on notifications. The target waits here until the web app takes it, so it isn't lost
 //! while the app is still loading.
 
+use std::collections::HashMap;
 use std::sync::Mutex;
 
 use tauri::{AppHandle, Emitter, Manager, Runtime, State, Url};
@@ -187,16 +188,53 @@ fn icon_file<R: Runtime>(app: &AppHandle<R>, icon: &str) -> Option<String> {
     Some(path.to_string_lossy().into_owned())
 }
 
-/// A message notification; clicking it focuses the window and opens `room_url`
+/// The notifications shown under each tag the web app gives (one per room), by plugin id, so
+/// reading the room can take them down again.
+#[derive(Default)]
+pub struct Shown(Mutex<ShownIds>);
+
+#[derive(Default)]
+struct ShownIds {
+    next: i32,
+    by_tag: HashMap<String, Vec<i32>>,
+}
+
+/// Ids kept per tag; a room nobody reads must not grow the list forever, and the server will
+/// long have dropped its oldest notifications anyway.
+const SHOWN_PER_TAG_MAX: usize = 32;
+
+impl ShownIds {
+    /// A fresh id for a notification shown under `tag`.
+    fn record(&mut self, tag: &str) -> i32 {
+        self.next = self.next.wrapping_add(1).max(1);
+        let id = self.next;
+        let ids = self.by_tag.entry(tag.to_owned()).or_default();
+        ids.push(id);
+        if ids.len() > SHOWN_PER_TAG_MAX {
+            ids.remove(0);
+        }
+        id
+    }
+
+    fn take(&mut self, tag: &str) -> Vec<i32> {
+        self.by_tag.remove(tag).unwrap_or_default()
+    }
+}
+
+/// A message notification; clicking it focuses the window and opens `room_url`. `tag` groups it
+/// for `close_notifications`.
 #[tauri::command]
+#[allow(clippy::too_many_arguments)]
 pub fn show_notification(
     app: AppHandle,
+    shown: State<'_, Shown>,
     title: String,
     body: String,
     icon: Option<String>,
     // The sender's avatar as PNG bytes; Windows and Linux show it in place of the app icon.
     avatar: Option<Vec<u8>>,
     room_url: Option<String>,
+    tag: Option<String>,
 ) -> bool {
     // "Mute notifications" in the tray menu
     if crate::settings::get_if_ready(&app).is_some_and(|settings| settings.notifications_muted) {
@@ -207,12 +245,34 @@ pub fn show_notification(
     // Windows: the plugin would label an unpackaged build "Windows PowerShell" (see `toast`)
     #[cfg(windows)]
     {
-        let _ = icon;
+        let _ = (icon, shown, tag);
         crate::toast::show(&app, &title, &body, avatar.as_deref(), room_url).is_ok()
     }
     #[cfg(not(windows))]
     {
-        show_with_plugin(&app, title, body, icon, avatar.as_deref(), room_url)
+        let id = tag.map(|tag| shown.0.lock().unwrap().record(&tag));
+        show_with_plugin(&app, title, body, icon, avatar.as_deref(), room_url, id)
+    }
+}
+
+/// Takes down the notifications shown with `tag`, once their room has been read.
+///
+/// Linux closes them through the notification server (`CloseNotification`). macOS and Windows
+/// cannot: notify-rust has no way to remove a delivered notification there, and the Windows
+/// toasts (see `toast`) are sent without a tag to remove them by, so they stay until dismissed.
+#[tauri::command]
+pub fn close_notifications(app: AppHandle, shown: State<'_, Shown>, tag: String) {
+    let ids = shown.0.lock().unwrap().take(&tag);
+    if ids.is_empty() {
+        return;
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = app.notification().remove_active(ids);
+    }
+    #[cfg(windows)]
+    {
+        let _ = app;
     }
 }
 
@@ -224,8 +284,13 @@ fn show_with_plugin<R: Runtime>(
     icon: Option<String>,
     avatar: Option<&[u8]>,
     room_url: Option<String>,
+    id: Option<i32>,
 ) -> bool {
     let mut notification = app.notification().builder().title(title).body(body);
+    // The plugin can only close a notification it knows by id; untagged ones get a random id
+    if let Some(id) = id {
+        notification = notification.id(id);
+    }
     // macOS always shows the app icon; Linux can display the sender's avatar or the themed icon
     #[cfg(target_os = "linux")]
     if let Some(icon) = avatar
@@ -328,6 +393,36 @@ mod route_tests {
         assert!(!is_app_route("/welcome/https://evil.example"));
         assert!(!is_app_route("//evil.example/r/x"));
         assert!(!is_app_route("/r/x/../../evil"));
+    }
+
+    #[test]
+    fn shown_notifications_are_taken_by_tag() {
+        let mut shown = ShownIds::default();
+        let a1 = shown.record("room:a");
+        let b1 = shown.record("room:b");
+        let a2 = shown.record("room:a");
+        assert_ne!(a1, a2);
+        assert_eq!(shown.take("room:a"), [a1, a2]);
+        assert!(shown.take("room:a").is_empty());
+        assert_eq!(shown.take("room:b"), [b1]);
+    }
+
+    #[test]
+    fn shown_notifications_per_tag_are_bounded() {
+        let mut shown = ShownIds::default();
+        let ids: Vec<i32> = (0..SHOWN_PER_TAG_MAX + 5)
+            .map(|_| shown.record("room:a"))
+            .collect();
+        assert_eq!(shown.take("room:a"), ids[5..]);
+    }
+
+    #[test]
+    fn shown_ids_stay_positive_when_they_wrap() {
+        let mut shown = ShownIds {
+            next: i32::MAX,
+            ..Default::default()
+        };
+        assert_eq!(shown.record("room:a"), 1);
     }
 
     #[cfg(target_os = "linux")]

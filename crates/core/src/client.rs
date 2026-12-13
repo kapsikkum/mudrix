@@ -186,8 +186,9 @@ pub struct MudrixClient {
     /// Serializes loading, merging and saving `archived`: a load that merged while a
     /// `set_archived` saved in between would drop that change locally and on the server.
     pub(crate) archived_op: tokio::sync::Mutex<()>,
-    /// Fires when a room is archived or unarchived, so the room list re-emits that row
-    pub(crate) archive_changed: tokio::sync::broadcast::Sender<OwnedRoomId>,
+    /// Fires when a room's row changes locally, without a sync event to tell the room list: it
+    /// was archived or unarchived, or marked read
+    pub(crate) row_changed: tokio::sync::broadcast::Sender<OwnedRoomId>,
 }
 
 impl MudrixClient {
@@ -266,7 +267,7 @@ impl MudrixClient {
             archived: Default::default(),
             archived_loaded: Default::default(),
             archived_op: tokio::sync::Mutex::new(()),
-            archive_changed: tokio::sync::broadcast::channel(16).0,
+            row_changed: tokio::sync::broadcast::channel(16).0,
         }
     }
 

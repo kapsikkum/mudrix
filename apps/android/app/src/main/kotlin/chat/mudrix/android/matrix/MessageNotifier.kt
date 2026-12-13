@@ -17,6 +17,7 @@ import android.graphics.Shader
 import android.os.Build
 import android.os.Bundle
 import android.service.notification.StatusBarNotification
+import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -26,6 +27,7 @@ import androidx.core.app.RemoteInput
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -90,7 +92,8 @@ class MessageNotifier {
         clear(userId, roomId)
     }
 
-    private fun clear(userId: String, roomId: String) = cancel { it.tag == "$userId|$roomId" }
+    /** Drops the notifications [userId]'s account has for one room, e.g. when it is marked read */
+    fun clear(userId: String, roomId: String) = cancel { it.tag == "$userId|$roomId" }
 
     /** Drops the notifications of the rooms that are read now, leaving unread ones alone */
     fun clearRead(rooms: List<RoomSummary>) {
@@ -102,7 +105,7 @@ class MessageNotifier {
             val tag = delivered.tag ?: return@cancel false
             if (!tag.startsWith("$userId|")) return@cancel false
             val latest = seen[tag.substringAfter('|')] ?: return@cancel false
-            latest >= delivered.notification.extras.getLong(EXTRA_TS, delivered.postTime)
+            isSeen(latest, delivered.notification.extras.getLong(EXTRA_TS, delivered.postTime))
         }
     }
 
@@ -177,7 +180,8 @@ class MessageNotifier {
         }
     }
 
-    fun showPlaceholder(userId: String, roomId: String, eventId: String) {
+    /** A message notification for a push whose event couldn't be fetched; [receivedAt] is when the push came */
+    fun showPlaceholder(userId: String, roomId: String, eventId: String, receivedAt: Long = System.currentTimeMillis()) {
         val prefs = prefs ?: MudrixApplication.instance.prefs
         if (!(prefs.notificationBanners || prefs.notificationSounds) || !canPost()) return
         createChannels()
@@ -189,6 +193,8 @@ class MessageNotifier {
             .setSilent(!sound)
             .setOnlyAlertOnce(true)
             .setAutoCancel(true)
+            // The push carries no event time, so the read check compares against a little before it came
+            .addExtras(Bundle().apply { putLong(EXTRA_TS, placeholderTs(receivedAt)) })
             .setContentIntent(openIntent(roomId, userId))
         try {
             manager.notify("$userId|$roomId", eventId.hashCode(), builder.build())
@@ -333,6 +339,10 @@ class MessageNotifier {
                     }
                     ACTION_MARK_READ -> room(roomId)?.let { currentRoomList()?.setRead(it, read = true) }
                 }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "notification action ${intent.action} failed", e)
             } finally {
                 if (userId != null) clear(userId, roomId) else manager.cancel(tag, id)
                 done()
@@ -384,8 +394,21 @@ class MessageNotifier {
         internal const val EXTRA_TAG = "tag"
         internal const val EXTRA_PERMISSION = "requestPermission"
         private const val EXTRA_TS = "chat.mudrix.ts"
+        private const val TAG = "MessageNotifier"
     }
 }
+
+/**
+ * How far before a push's arrival its event may have been sent (delivery delay and clock skew), so a read room
+ * whose latest message is at least this recent clears the placeholder.
+ */
+internal const val PLACEHOLDER_MARGIN_MS = 2 * 60_000L
+
+/** The time a placeholder notification is compared against, as its event's own time isn't known */
+internal fun placeholderTs(receivedAt: Long): Long = receivedAt - PLACEHOLDER_MARGIN_MS
+
+/** Whether a read room's latest activity covers a notification posted for an event at [notificationTs] */
+internal fun isSeen(latestActivity: Long, notificationTs: Long): Boolean = latestActivity >= notificationTs
 
 /** Handles the reply and mark-as-read buttons of message notifications */
 class NotificationActionReceiver : BroadcastReceiver() {

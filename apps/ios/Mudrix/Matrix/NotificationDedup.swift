@@ -18,4 +18,25 @@ enum NotificationDedup {
     static func remoteDuplicates(of delivered: [Delivered], eventId: String) -> [String] {
         delivered.filter { $0.isRemote && $0.eventId == eventId }.map(\.identifier)
     }
+
+    /// How long after its event iOS can show a push: the gateway's delay plus the service
+    /// extension's own deadline (milliseconds)
+    static let deliveryGrace = 30_000
+
+    /// Whether a notification in a room that is read now, whose latest event is at `latest`, is
+    /// about a message already seen. `sent` is the event's own time (`ts`) when the notification
+    /// carries it; without it there is only the time iOS showed it (`delivered`), always a little
+    /// after the event, so that one is given `deliveryGrace` of slack. All in milliseconds.
+    static func isSeen(latest: Int, sent: Int?, delivered: Int) -> Bool {
+        if let sent { return latest >= sent }
+        return latest > 0 && latest >= delivered - deliveryGrace
+    }
+
+    /// The `ts` of a notification's userInfo: a string as the app writes it, or a number
+    static func timestamp(_ value: Any?) -> Int? {
+        if let text = value as? String { return Int(text) }
+        if let number = value as? Int { return number }
+        if let number = value as? NSNumber { return number.intValue }
+        return nil
+    }
 }

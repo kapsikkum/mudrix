@@ -198,6 +198,7 @@ pub(crate) struct RoomExtras {
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 struct UnreadCounts {
+    messages: u64,
     notifications: u64,
     mentions: u64,
 }
@@ -233,7 +234,7 @@ impl RoomSummary {
             is_direct,
             is_invite: room.state() == RoomState::Invited,
             is_favourite: room.is_favourite(),
-            unread_messages: room.num_unread_messages(),
+            unread_messages: unread.map_or(room.num_unread_messages(), |u| u.messages),
             unread_mentions: unread.map_or(room.num_unread_mentions(), |u| u.mentions),
             unread_notifications: unread
                 .map_or(room.num_unread_notifications(), |u| u.notifications),
@@ -525,10 +526,10 @@ impl MudrixClient {
                     }
                 });
         let _edit_guard = self.sdk().event_handler_drop_guard(edit_handle);
-        // Archiving is local state in account data; wake the row so it moves without waiting for
-        // the next sync event.
-        let archive_receiver = self.archive_changed.subscribe();
-        let archive_changes = stream::unfold(archive_receiver, |mut receiver| async move {
+        // Archiving is local state in account data, and a room marked read keeps its counts until
+        // the receipt's echo; wake the row so it updates without waiting for the next sync event.
+        let row_receiver = self.row_changed.subscribe();
+        let row_changes = stream::unfold(row_receiver, |mut receiver| async move {
             loop {
                 match receiver.recv().await {
                     Ok(room_id) => return Some((Update::RowChanged(room_id), receiver)),
@@ -551,7 +552,7 @@ impl MudrixClient {
                     ),
                 ),
             ),
-            archive_changes,
+            row_changes,
         );
         pin_mut!(updates);
         let mut shown: eyeball_im::Vector<RoomListItem> = eyeball_im::Vector::new();
@@ -1088,7 +1089,7 @@ impl MudrixClient {
             tracing::debug!("archive tag not written: {error}");
         }
         // Wake the room list so this row moves now rather than at the next event.
-        let _ = self.archive_changed.send(room.room_id().to_owned());
+        let _ = self.row_changed.send(room.room_id().to_owned());
         Ok(())
     }
 
@@ -1186,6 +1187,17 @@ const NOTIFYING_TYPES: [&str; 5] = [
     "m.poll.start",
     "org.matrix.msc3381.poll.start",
 ];
+/// Events that make a room unread whatever the push rules say, as the SDK's
+/// `Room::num_unread_messages` counts them
+const UNREAD_TYPES: [&str; 7] = [
+    "m.room.message",
+    "m.sticker",
+    "m.room.encrypted",
+    "m.poll.start",
+    "org.matrix.msc3381.poll.start",
+    "m.poll.end",
+    "org.matrix.msc3381.poll.end",
+];
 const MAX_SCANNED_EVENTS: usize = 200;
 
 /// A message that mentions the user and hasn't been read yet
@@ -1200,6 +1212,7 @@ pub struct UnreadMention {
 }
 
 struct UnreadScan {
+    messages: u64,
     count: u64,
     mentions: Vec<(Value, u64)>,
     boundary_found: bool,
@@ -1270,6 +1283,7 @@ async fn scan_unread(room: &Room, mention_limit: usize) -> Option<UnreadScan> {
         })
     };
     let mut scan = UnreadScan {
+        messages: 0,
         count: 0,
         mentions: Vec::new(),
         boundary_found: boundary.is_some(),
@@ -1289,6 +1303,10 @@ async fn scan_unread(room: &Room, mention_limit: usize) -> Option<UnreadScan> {
             continue;
         }
         let rel_type = str_at(event, "/content/m.relates_to/rel_type");
+        let event_type = str_at(event, "/type").unwrap_or_default();
+        if UNREAD_TYPES.contains(&event_type) && rel_type != Some("m.replace") {
+            scan.messages += 1;
+        }
         let actions = match actions {
             Some(actions) => actions.clone(),
             None => {
@@ -1300,7 +1318,6 @@ async fn scan_unread(room: &Room, mention_limit: usize) -> Option<UnreadScan> {
                     .unwrap_or_default()
             }
         };
-        let event_type = str_at(event, "/type").unwrap_or_default();
         if event_type == "m.room.message"
             && rel_type != Some("m.replace")
             && scan.mentions.len() < mention_limit
@@ -1335,15 +1352,19 @@ fn is_muted(room: &Room) -> bool {
     )
 }
 
-/// Unread counts the way the room list shows them: notifying messages after the read marker,
-/// nothing for muted rooms. Thread replies are left out. The server's counts include them, and
-/// the SDK doesn't ask the server to split them out, so the server's counts aren't used.
+/// Unread counts the way the room list shows them: messages and notifying messages after the read
+/// marker, no notifications for muted rooms. Thread replies are left out. The server's counts
+/// include them, and the SDK doesn't ask the server to split them out, so the server's counts
+/// aren't used.
 async fn unread_counts(room: &Room) -> Option<UnreadCounts> {
     if room.state() != RoomState::Joined {
         return None;
     }
     if is_muted(room) {
-        return Some(UnreadCounts::default());
+        return Some(UnreadCounts {
+            messages: room.num_unread_messages(),
+            ..UnreadCounts::default()
+        });
     }
     if room.num_unread_messages() == 0 && room.read_receipts().latest_active.is_some() {
         return Some(UnreadCounts::default());
@@ -1351,28 +1372,36 @@ async fn unread_counts(room: &Room) -> Option<UnreadCounts> {
     let scan = scan_unread(room, MAX_SCANNED_EVENTS).await?;
     Some(unread_counts_from(
         scan.boundary_found,
-        (scan.count, scan.mentions.len() as u64),
-        (room.num_unread_notifications(), room.num_unread_mentions()),
+        UnreadCounts {
+            messages: scan.messages,
+            notifications: scan.count,
+            mentions: scan.mentions.len() as u64,
+        },
+        UnreadCounts {
+            messages: room.num_unread_messages(),
+            notifications: room.num_unread_notifications(),
+            mentions: room.num_unread_mentions(),
+        },
     ))
 }
 
-/// The unread counts from the scan of the loaded timeline (`scanned`: notifications and mentions
-/// after the read marker) and the SDK's own counts (`sdk`: the same, as the SDK counts them). Both
-/// leave thread replies out. The scan decides once it has found the marker: it also finds a
-/// receipt that points at a thread reply, which a thread's read receipt does, and the SDK's counts
-/// skip that. Without the marker, the SDK's counts stand in: it isn't among the loaded messages,
+/// The unread counts from the scan of the loaded timeline (`scanned`: messages, notifications and
+/// mentions after the read marker) and the SDK's own counts (`sdk`: the same, as the SDK counts
+/// them). Both leave thread replies out. The scan decides once it has found the marker: it also
+/// finds a receipt that points at a thread reply, which a thread's read receipt and "mark as read"
+/// (when a thread reply is the newest message) both send, and the SDK's counts skip that. Without the marker, the SDK's counts stand in: it isn't among the loaded messages,
 /// so they count every loaded one. The scan's mentions are kept when there are more.
-fn unread_counts_from(boundary_found: bool, scanned: (u64, u64), sdk: (u64, u64)) -> UnreadCounts {
-    let (count, mentions) = scanned;
+fn unread_counts_from(
+    boundary_found: bool,
+    scanned: UnreadCounts,
+    sdk: UnreadCounts,
+) -> UnreadCounts {
     if boundary_found {
-        return UnreadCounts {
-            notifications: count,
-            mentions,
-        };
+        return scanned;
     }
     UnreadCounts {
-        notifications: sdk.0,
-        mentions: mentions.max(sdk.1),
+        mentions: scanned.mentions.max(sdk.mentions),
+        ..sdk
     }
 }
 
@@ -1936,42 +1965,48 @@ mod tests {
         strip_reply_fallback, unread_counts_from, LastMessageKind, UnreadCounts,
     };
 
+    /// Messages, notifications and mentions, in that order
+    fn counts(messages: u64, notifications: u64, mentions: u64) -> UnreadCounts {
+        UnreadCounts {
+            messages,
+            notifications,
+            mentions,
+        }
+    }
+
     #[test]
     fn a_loaded_read_marker_decides_the_unread_counts() {
-        let counts = unread_counts_from(true, (3, 1), (9, 4));
         assert_eq!(
-            counts,
-            UnreadCounts {
-                notifications: 3,
-                mentions: 1
-            }
+            unread_counts_from(true, counts(4, 3, 1), counts(12, 9, 4)),
+            counts(4, 3, 1)
         );
         // A mention that was read is gone, even while the SDK still counts it
-        let counts = unread_counts_from(true, (3, 0), (3, 1));
         assert_eq!(
-            counts,
-            UnreadCounts {
-                notifications: 3,
-                mentions: 0
-            }
+            unread_counts_from(true, counts(3, 3, 0), counts(3, 3, 1)),
+            counts(3, 3, 0)
+        );
+        // A receipt on a thread reply (the newest message when the room was marked read): the SDK
+        // can't place it and keeps counting, the scan finds it and nothing is unread
+        assert_eq!(
+            unread_counts_from(true, counts(0, 0, 0), counts(5, 2, 0)),
+            counts(0, 0, 0)
         );
     }
 
     #[test]
     fn without_the_read_marker_the_sdk_counts_stand_in() {
-        let counts = unread_counts_from(false, (0, 0), (3, 1));
         assert_eq!(
-            counts,
-            UnreadCounts {
-                notifications: 3,
-                mentions: 1
-            }
+            unread_counts_from(false, counts(0, 0, 0), counts(5, 3, 1)),
+            counts(5, 3, 1)
         );
         // Mentions the scan did find are kept, and never fewer than the SDK's
-        assert_eq!(unread_counts_from(false, (1, 2), (3, 1)).mentions, 2);
-        assert_eq!(unread_counts_from(false, (1, 0), (3, 2)).mentions, 2);
+        let mentions = |scanned, sdk| {
+            unread_counts_from(false, counts(1, 1, scanned), counts(3, 3, sdk)).mentions
+        };
+        assert_eq!(mentions(2, 1), 2);
+        assert_eq!(mentions(0, 2), 2);
         // No mention found: no mention
-        assert_eq!(unread_counts_from(false, (0, 0), (3, 0)).mentions, 0);
+        assert_eq!(mentions(0, 0), 0);
     }
 
     #[test]
