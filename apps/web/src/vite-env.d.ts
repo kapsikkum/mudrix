@@ -42,7 +42,11 @@ interface DesktopAPI {
     avatar?: Uint8Array;
     silent?: boolean;
     roomUrl?: string;
+    /** Groups the notification so `closeNotifications` can take it down */
+    tag?: string;
   }) => Promise<boolean>;
+  /** Withdraws the notifications shown with `tag`, where the platform allows it */
+  closeNotifications?: (tag: string) => Promise<void>;
   onOpenRoom?: (cb: (url: string) => void) => () => void;
   /** Flashes the taskbar entry or bounces the dock icon until the window is focused or `false` */
   requestAttention?: (on: boolean) => void;

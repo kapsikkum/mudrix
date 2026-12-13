@@ -294,6 +294,7 @@ pub fn run() {
         .manage(keyfile::KeyFiles::default())
         .manage(shell::FullscreenState::default())
         .manage(links::Pending::default())
+        .manage(links::Shown::default())
         .manage(global_keys::GlobalKeys::default())
         .manage(keep_awake::KeepAwake::default())
         .manage(update::PendingUpdate::default())
@@ -449,6 +450,7 @@ pub fn run() {
             shell::set_desktop_settings,
             shell::set_unread_count,
             links::show_notification,
+            links::close_notifications,
             links::take_pending_room,
             links::take_deep_link,
             global_keys::global_key_set,

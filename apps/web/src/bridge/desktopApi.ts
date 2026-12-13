@@ -48,14 +48,16 @@ async function readFilePaths(paths: string[]): Promise<File[]> {
 const takePendingRoom = () => invoke<string | null>('take_pending_room');
 
 export const desktopApi: DesktopAPI = {
-  showNotification: ({ title, body, icon, avatar, roomUrl }) =>
+  showNotification: ({ title, body, icon, avatar, roomUrl, tag }) =>
     invoke<boolean>('show_notification', {
       title,
       body,
       icon,
       avatar: avatar && Array.from(avatar),
       roomUrl,
+      tag,
     }),
+  closeNotifications: (tag) => invoke('close_notifications', { tag }),
   // A clicked notification leaves its room with the app until the UI takes it
   onOpenRoom(listener) {
     return onDesktopEvent('open-room', () => {

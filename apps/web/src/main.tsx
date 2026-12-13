@@ -1,7 +1,8 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { queryClient } from '@/app/queryClient';
 import '@mudrix/design-tokens/tokens.css';
 import { App } from './App';
 import { SessionProvider } from '@/app/SessionProvider';
@@ -34,16 +35,6 @@ window.addEventListener('load', () => sessionStorage.removeItem('chunk_reload_at
 
 // config.json only feeds startup defaults (the homeserver list and featured communities); the
 // fetch gives up after 1.5 s, so a missing or slow file costs at most that before the app starts.
-
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      staleTime: 30_000,
-      retry: 2,
-      refetchOnWindowFocus: false,
-    },
-  },
-});
 
 // The sign-in popup only hands its URL back and closes
 if (!handleAuthCallbackPopup()) {

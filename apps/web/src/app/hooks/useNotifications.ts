@@ -4,6 +4,7 @@ import i18n from '@/i18n';
 import { publicUrl } from '@/util/publicUrl';
 import { isStreamerModeActive } from '@/util/streamerMode';
 import { fetchMediaBlobUrl } from '@/app/components/Avatar';
+import { roomNotificationTag } from '@/util/notificationTag';
 import type { MudrixClient } from '@mudrix/core';
 
 export type NotifLevel = 'default' | 'all' | 'mentions' | 'mute';
@@ -160,8 +161,16 @@ export async function showBrowserNotification(
         avatar,
         silent: true,
         roomUrl,
+        tag,
       });
-      if (shown !== false) return;
+      if (shown !== false) {
+        // Withdrawn while the shell was still showing it, before it knew the tag: close it now.
+        // Not when a newer show has taken the tag over, as that would close the newer one.
+        if (tag && taggedShow?.cancelled && currentTaggedShows.get(tag) === taggedShow) {
+          window.desktopAPI.closeNotifications?.(tag).catch(() => {});
+        }
+        return;
+      }
       // Withdrawn while the desktop shell was deciding: do not fall back to another banner.
       if (!isTaggedShowCurrent(tag, taggedShow)) return;
     } catch (err) {
@@ -221,11 +230,22 @@ export async function showBrowserNotification(
   }
 }
 
-/** Closes a notification shown with `tag`; desktop notifications can't be withdrawn */
+/** Takes down a room's message notifications once it has been read. */
+export function closeRoomNotifications(client: MudrixClient, roomId: string): void {
+  void closeBrowserNotification(roomNotificationTag(roomId, client.userId()));
+}
+
+/**
+ * Closes the notifications shown with `tag`. The desktop shell withdraws its own where the
+ * platform lets it (Linux); elsewhere they stay until dismissed.
+ */
 export async function closeBrowserNotification(tag: string): Promise<void> {
   const token = currentTaggedShows.get(tag);
   // Cancel a show still in flight so it cannot put this notification back up when it lands.
   if (token) token.cancelled = true;
+  window.desktopAPI?.closeNotifications?.(tag).catch((err) => {
+    console.warn('[useNotifications] desktop closeNotifications failed', err);
+  });
   taggedNotifications.get(tag)?.close();
   taggedNotifications.delete(tag);
   if (!('serviceWorker' in navigator) || !swRegistrationPromise) return;

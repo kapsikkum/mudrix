@@ -1,5 +1,5 @@
 import type { RoomSummary, SpaceNode, MudrixClient } from '@mudrix/core';
-import { markRoomAsRead } from './markAsRead';
+import { markRoomsAsRead } from './markAsRead';
 import {
   ChecksIcon,
   StackIcon,
@@ -233,15 +233,6 @@ export function markSpaceAsRead(
     sendReadReceipts,
     unreadRoomIds(rooms, spaceRoomIds(rooms, graph, spaceId))
   );
-}
-
-export async function markRoomsAsRead(
-  client: MudrixClient | null,
-  sendReadReceipts: boolean,
-  roomIds: string[]
-): Promise<void> {
-  if (!client) return;
-  await Promise.all(roomIds.map((roomId) => markRoomAsRead(client, roomId, sendReadReceipts)));
 }
 
 export function getHomeRoomIds(rooms: RoomSummary[], graph: SpaceNode[]): string[] {

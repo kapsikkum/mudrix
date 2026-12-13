@@ -25,7 +25,7 @@ import { useConfirm } from '@/app/hooks/useConfirm';
 import { getErrorMessage } from '@/util/error';
 import { formatRelativeTime } from '@/util/format';
 import { getRoomUnreadCount } from '@/util/mentions';
-import { markRoomsAsRead } from '@/app/pages/client/spaceContextMenu';
+import { markRoomsAsRead } from '@/app/pages/client/markAsRead';
 import { savedMessagesAtom, toggleSavedMessage } from '@/util/savedMessages';
 import { useAllRooms } from '@/app/data';
 import { useInvites, type Invite } from './useInvites';
@@ -58,7 +58,7 @@ function InboxContent({ mobile = false }: { mobile?: boolean }) {
   const sendReadReceipts = useAtomValue(sendReadReceiptsAtom);
 
   const invites = useInvites();
-  const { mentions, mentionRoomIds, refresh: refreshMentions } = useMentions(true);
+  const { mentions, mentionRoomIds } = useMentions(true);
   const hasUnreadMentions = useHasUnreadMentions();
   const saved = useAtomValue(savedMessagesAtom);
   const setPendingJump = useSetAtom(pendingEventJumpAtom);
@@ -96,13 +96,13 @@ function InboxContent({ mobile = false }: { mobile?: boolean }) {
 
   const handleMarkRead = (roomId: string) => {
     if (!client) return;
-    void markRoomsAsRead(client, sendReadReceipts, [roomId]).then(refreshMentions);
+    void markRoomsAsRead(client, sendReadReceipts, [roomId]);
   };
 
   const handleMarkAllRead = () => {
     if (!client) return;
     const roomIds = tab === 'unreads' ? unreadList.map((room) => room.id) : mentionRoomIds;
-    void markRoomsAsRead(client, sendReadReceipts, roomIds).then(refreshMentions);
+    void markRoomsAsRead(client, sendReadReceipts, roomIds);
   };
 
   const closeForRoom = () => {
