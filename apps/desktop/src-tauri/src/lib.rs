@@ -7,6 +7,8 @@ mod badge;
 mod clipboard;
 mod dev;
 mod downloads;
+#[cfg(target_os = "linux")]
+mod file_drop;
 mod global_keys;
 mod keep_awake;
 mod keyfile;
@@ -384,9 +386,7 @@ pub fn run() {
                 // frame, the window buttons too. macOS keeps its native traffic lights.
                 #[cfg(not(target_os = "macos"))]
                 let window = window.decorations(loaded.window_controls.native_frame());
-                // Linux takes drops natively (WebKitGTK hides dragged files from the page); the
-                // other shells let the webview hand the page its `File`s, as they always did.
-                #[cfg(not(target_os = "linux"))]
+                // Linux installs a portal-aware GTK handler below; other shells use DOM Files.
                 let window = window.disable_drag_drop_handler();
                 #[cfg(all(debug_assertions, windows))]
                 let window = window
@@ -409,6 +409,8 @@ pub fn run() {
                 disable_broken_fullscreen(&window)?;
                 #[cfg(target_os = "linux")]
                 recover_dead_web_process(&window)?;
+                #[cfg(target_os = "linux")]
+                file_drop::install(&window)?;
                 if let Some(icon) = dev::window_icon() {
                     let _ = window.set_icon(icon);
                 }

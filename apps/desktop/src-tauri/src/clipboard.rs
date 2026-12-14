@@ -36,9 +36,15 @@ pub async fn read_file_paths(paths: Vec<String>) -> Result<Vec<ClipboardFile>, S
     #[cfg(target_os = "linux")]
     {
         let paths = paths.into_iter().map(std::path::PathBuf::from).collect();
-        tokio::task::spawn_blocking(move || linux::files(linux::Clip::Paths(paths)))
-            .await
-            .map_err(|e| e.to_string())?
+        tokio::task::spawn_blocking(move || {
+            let files = linux::files(linux::Clip::Paths(paths))?;
+            if files.is_empty() {
+                return Err("no readable files in this drop; try the attachment picker".into());
+            }
+            Ok(files)
+        })
+        .await
+        .map_err(|e| e.to_string())?
     }
     #[cfg(not(target_os = "linux"))]
     {

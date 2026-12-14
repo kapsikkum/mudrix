@@ -237,17 +237,21 @@ export function useDecryptedMedia(
 
   const videoSize =
     isVideo && typeof media?.size === 'number' && media.size >= 0 ? media.size : undefined;
-  const deferVideo = isVideo && (videoSize === undefined || videoSize >= MANUAL_VIDEO_MIN_BYTES);
+  // Linux streams are opened on play, not for every row: registering poster-only videos would
+  // evict the bounded native stream registry before the user could play them.
+  const deferVideo =
+    isVideo && (isLinuxDesktop || videoSize === undefined || videoSize >= MANUAL_VIDEO_MIN_BYTES);
   const videoCacheKey =
     deferVideo && !mediaSrc
       ? (fullTarget?.key ?? (mxcUrl ? mediaBlobCacheKey(mxcUrl) : null))
       : null;
   const videoCachedInMemory = videoCacheKey !== null && getCachedBlobUrl(videoCacheKey) !== null;
   // An encrypted video may still sit in the persistent cache: wait for that check before offering a click.
-  const videoCacheMissed = fullTarget ? missedKey === fullTarget.key : true;
+  const videoCacheMissed = isLinuxDesktop || !fullTarget || missedKey === fullTarget.key;
   // Desktop: WebKitGTK reads videos badly from blob URLs (no seeking, stalls on large files), so
   // the shell serves the file by byte range instead and playback starts before it has arrived.
-  const streamWanted = isVideo && isLinuxDesktop && enabled && media?.source != null;
+  const streamWanted =
+    isVideo && isLinuxDesktop && enabled && manualRequested && media?.source != null;
   const streamKey = streamWanted && media ? JSON.stringify(media.source) : null;
   // A streamed URL and a stream failure belong to the media source that produced them. Keying both
   // by source makes edited or replaced media drop the old stream, and gives the new source its own
@@ -306,7 +310,11 @@ export function useDecryptedMedia(
     if (streaming && streamUrl) setStreamFailedKey(streamKey);
   }, [streaming, streamKey, streamUrl]);
 
-  const videoNeedsClick = enabled && !streaming && videoCacheKey !== null && !videoCachedInMemory;
+  const videoNeedsClick =
+    enabled &&
+    !streaming &&
+    !mediaSrc &&
+    (isLinuxDesktop || (videoCacheKey !== null && !videoCachedInMemory));
 
   const thumbSource = isImage || isVideo ? (media?.thumbnailSource ?? null) : null;
   const thumbTarget = encryptedTarget(thumbSource, fullMimeType);
@@ -323,7 +331,7 @@ export function useDecryptedMedia(
   posterRef.current = posterTarget;
 
   useEffect(() => {
-    if (!enabled || textCard) return;
+    if (!enabled || textCard || streaming) return;
     const target = primaryRef.current;
     if (!target) {
       if (isImage && thumbUrl) {
@@ -368,6 +376,7 @@ export function useDecryptedMedia(
     client,
     enabled,
     textCard,
+    streaming,
     primaryCacheKey,
     isImage,
     deferVideo,
@@ -386,7 +395,8 @@ export function useDecryptedMedia(
 
   // A deferred encrypted video that is already in the persistent cache needs no click.
   useEffect(() => {
-    if (!enabled || !deferVideo || !fullTargetKey || mediaSrc) return;
+    if (!enabled || streaming || isLinuxDesktop || !deferVideo || !fullTargetKey || mediaSrc)
+      return;
     let cancelled = false;
     resolveCached(fullTargetKey)
       .then((url) => {
@@ -400,11 +410,11 @@ export function useDecryptedMedia(
     return () => {
       cancelled = true;
     };
-  }, [enabled, deferVideo, fullTargetKey, mediaSrc, setMediaSrc]);
+  }, [enabled, streaming, deferVideo, fullTargetKey, mediaSrc, setMediaSrc]);
 
   // The click-to-download of a deferred video; cancelling or leaving drops the result.
   useEffect(() => {
-    if (!enabled || !deferVideo || !manualRequested || mediaSrc) return;
+    if (!enabled || streaming || !deferVideo || !manualRequested || mediaSrc) return;
     let cancelled = false;
     const controller = new AbortController();
     const options: ProgressOptions = {
@@ -440,6 +450,7 @@ export function useDecryptedMedia(
     };
   }, [
     enabled,
+    streaming,
     deferVideo,
     manualRequested,
     mediaSrc,

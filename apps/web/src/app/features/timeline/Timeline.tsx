@@ -49,6 +49,7 @@ import { useWidgets } from '@/app/hooks/useWidgets';
 import { useVirtualPaginator } from '@/app/hooks/useVirtualPaginator';
 import { MessageSkeletonList } from './MessageSkeleton';
 import { ROW_KEY_ATTR, useTimelineScrollAnchor } from './useTimelineScrollAnchor';
+import { TimelinePinState } from './scrollPin';
 import { SearchResults } from './SearchResults';
 import { useRoomServerSearch } from '@/app/hooks/useRoomServerSearch';
 import * as searchCss from './SearchResults.css';
@@ -92,7 +93,6 @@ const BACK_SKELETON_ROWS = 4;
 const FRONT_SKELETON_ROWS = 4;
 /** Least time between two pages of unreadable history loaded by scrolling up at the top. */
 const MANUAL_BACKFILL_INTERVAL_MS = 1500;
-const STICK_TO_BOTTOM_PX = 4;
 const EMPTY_SEARCH_ITEMS: TimelineItem[] = [];
 
 function UnreadDivider({ onDismiss, label }: { onDismiss: () => void; label: string }) {
@@ -152,7 +152,7 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
   const [optimisticRedactedIds, setOptimisticRedactedIds] = useAtom(optimisticRedactedIdsAtom);
   const optimisticEditBodies = useAtomValue(optimisticEditBodiesAtom);
 
-  const atBottomRef = useRef(true);
+  const pinStateRef = useRef(new TimelinePinState());
 
   const {
     timeline,
@@ -187,7 +187,7 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
     },
     optimisticRedactedIds,
     optimisticEditBodies,
-    isAtBottom: () => atBottomRef.current,
+    isAtBottom: () => pinStateRef.current.pinned,
   });
 
   // After a jump the window shows older messages; sending and arrow-up editing stay on the
@@ -320,10 +320,8 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
-  const stickToBottomRef = useRef(false);
   const atBottomAnchorRef = useRef<HTMLElement>(null);
   const [atBottom, setAtBottom] = useState(true);
-  atBottomRef.current = atBottom;
   const atLiveEndRef = useRef(liveTimelineLinked && rangeAtEnd);
   atLiveEndRef.current = liveTimelineLinked && rangeAtEnd;
 
@@ -331,10 +329,12 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
   // loading, replies fetched, decryption finishing): stays at the bottom at the live end, and
   // otherwise moves the scroll by the growth of rows above the viewport so what is being read stays
   // put. The container turns native scroll anchoring off, so this does it.
-  const { registerRow, markPinned } = useTimelineScrollAnchor(
+  const { registerRow, markPinned, releasePin, isPinned } = useTimelineScrollAnchor(
     scrollRef,
     useCallback(() => atLiveEndRef.current, []),
-    !isInvite
+    !isInvite,
+    bodyRef,
+    pinStateRef.current
   );
   const showScrollBtn = !atBottom && !isSearching;
 
@@ -388,7 +388,7 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
 
   useEffect(() => {
     // The receipt hook decides from the live scroll geometry whether the newest event is on
-    // screen, so a stale atBottomRef can no longer swallow the receipt for a new message.
+    // screen, so a stale intersection flag cannot swallow the receipt for a new message.
     if (items.length > 0) sendReadReceiptIfDue();
   }, [items, sendReadReceiptIfDue]);
 
@@ -446,7 +446,7 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
 
   const handleJumpToEvent = useCallback(
     async (eventId: string, flash: boolean = true) => {
-      stickToBottomRef.current = false;
+      releasePin();
       const absIndex = getEventIndex(eventId);
       if (typeof absIndex === 'number') {
         scrollToItem(absIndex, {
@@ -473,7 +473,7 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
         () => {}
       );
     },
-    [getEventIndex, scrollToItem, loadEventTimeline]
+    [getEventIndex, scrollToItem, loadEventTimeline, releasePin]
   );
 
   const [pendingJump, setPendingJump] = useAtom(pendingEventJumpAtom);
@@ -502,7 +502,6 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
 
   const handleJumpToLatest = useCallback(() => {
     setInitialTimeline();
-    stickToBottomRef.current = true;
     forceScrollToBottomRef.current.count += 1;
     forceScrollToBottomRef.current.smooth = false;
   }, [setInitialTimeline]);
@@ -615,6 +614,7 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
     if (readUpToEventId) {
       const absIndex = getEventIndex(readUpToEventId);
       if (typeof absIndex === 'number') {
+        releasePin();
         scrollToItem(absIndex, {
           behavior: 'instant',
           align: 'start',
@@ -623,10 +623,9 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
         return;
       }
     }
-    stickToBottomRef.current = true;
     markPinned();
     scrollToBottom(scrollEl, 'instant');
-  }, [epoch, eventsLength, readUpToEventId, scrollToItem, getEventIndex, markPinned]);
+  }, [epoch, eventsLength, readUpToEventId, scrollToItem, getEventIndex, markPinned, releasePin]);
 
   const scrollToBottomCount = scrollToBottomRef.current.count;
   const forceScrollToBottom = forceScrollToBottomRef.current.count > 0;
@@ -642,39 +641,14 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
       return;
     }
     if (scrollToBottomCount > 0) {
-      if (!atBottomRef.current || !atLiveEndRef.current) return;
+      if (!isPinned() || !atLiveEndRef.current) return;
       const scrollEl = scrollRef.current;
       if (scrollEl) {
         markPinned(scrollToBottomRef.current.smooth);
         scrollToBottom(scrollEl, scrollToBottomRef.current.smooth ? 'smooth' : 'instant');
       }
     }
-  }, [forceScrollToBottom, scrollToBottomCount, items, markPinned]);
-
-  useEffect(() => {
-    const scrollEl = scrollRef.current;
-    const body = bodyRef.current;
-    if (!scrollEl || !body || typeof ResizeObserver === 'undefined') return;
-    let lastTop = scrollEl.scrollTop;
-    const onScroll = () => {
-      const distance = scrollEl.scrollHeight - scrollEl.scrollTop - scrollEl.clientHeight;
-      if (distance <= STICK_TO_BOTTOM_PX) stickToBottomRef.current = atLiveEndRef.current;
-      else if (scrollEl.scrollTop < lastTop) stickToBottomRef.current = false;
-      lastTop = scrollEl.scrollTop;
-    };
-    const observer = new ResizeObserver(() => {
-      if (!stickToBottomRef.current || !atLiveEndRef.current) return;
-      scrollToBottom(scrollEl, 'instant');
-      lastTop = scrollEl.scrollTop;
-    });
-    observer.observe(body);
-    observer.observe(scrollEl);
-    scrollEl.addEventListener('scroll', onScroll, { passive: true });
-    return () => {
-      observer.disconnect();
-      scrollEl.removeEventListener('scroll', onScroll);
-    };
-  }, [isInvite]);
+  }, [forceScrollToBottom, scrollToBottomCount, items, markPinned, isPinned]);
 
   const liveIdsRef = useRef(new Set<string>());
   const lastEventRef = useRef<string | null>(null);
@@ -691,14 +665,14 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
 
   useLayoutEffect(() => {
     if (!liveArrival) return;
-    if (atBottomRef.current && atLiveEndRef.current) {
+    if (isPinned() && atLiveEndRef.current) {
       if (isAppVisible()) {
         requestAnimationFrame(() => sendReadReceiptIfDue());
       }
       const scrollEl = scrollRef.current;
       if (scrollEl) scrollToBottom(scrollEl, 'instant');
     }
-  }, [liveArrival, sendReadReceiptIfDue]);
+  }, [liveArrival, sendReadReceiptIfDue, isPinned]);
 
   // Regaining focus and becoming visible again are handled by useTimelineReadReceipts, so a
   // receipt is sent even when the message arrived while the tab was in the background.
@@ -773,9 +747,11 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
             if (payload.paths.length === 0) return;
             void readPaths(payload.paths)
               .then((files) => {
-                if (files.length > 0) setDroppedFile(files);
+                if (!cancelled && files.length > 0) setDroppedFile(files);
               })
-              .catch(() => undefined);
+              .catch((error) => {
+                if (!cancelled) toast.error(getErrorMessage(error));
+              });
           }
         })
       )
@@ -792,7 +768,7 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
       cancelled = true;
       stop?.();
     };
-  }, []);
+  }, [toast]);
 
   // A drag that is dropped outside the message area, or ends outside the window, never sends the
   // `dragleave` that would take the hint away: clear it on the window's own end of the drag.
@@ -1172,11 +1148,12 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
   // Scroll to the active search match.
   useEffect(() => {
     if (!isSearching || activeItemIndex === null) return;
+    releasePin();
     const activeId = searchItems[activeItemIndex]?.eventId;
     if (!activeId) return;
     const el = scrollRef.current?.querySelector(`[data-event-id="${activeId}"]`);
     el?.scrollIntoView({ block: 'center', behavior: scrollBehavior() });
-  }, [isSearching, activeItemIndex, searchItems]);
+  }, [isSearching, activeItemIndex, searchItems, releasePin]);
 
   useEffect(
     () => () => {

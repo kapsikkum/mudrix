@@ -116,6 +116,11 @@ app's own D-Bus name and the StatusNotifier watcher for the tray. No host filesy
 system bus. They are the minimum the Tauri shelf needs; the bundled app still asks for files through
 the portal where possible.
 
+Native file drops prefer the FileTransfer portal, so a compatible file manager can grant access
+to a dropped file outside those four folders without granting the app access to the whole home
+directory. URI-only sources can only drop files the sandbox can already read; use the attachment
+picker for other files. The portal grant lasts for the session.
+
 ## Known limitations
 
 - **Not a Flathub submission.** The app id `chat.mudrix.desktop` ends in a lowercase `.desktop`, which

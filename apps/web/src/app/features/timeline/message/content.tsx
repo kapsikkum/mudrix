@@ -877,6 +877,7 @@ export function MessageContent({
           poster={thumbnailSrc ?? undefined}
           controls={!useCustomControls}
           playsInline
+          preload={isLinuxDesktop ? 'none' : undefined}
           autoPlay={videoLoad?.autoPlay}
           className={css.mediaFill}
           onError={(e) => {

@@ -10,8 +10,8 @@ use tokio::time::{sleep, timeout, Duration};
 
 use crate::media_stream::Streams;
 
-/// How much of a file one response carries; the player asks again for the rest
-const CHUNK: u64 = 2 * 1024 * 1024;
+/// Flush early instead of waiting for 2 MiB before the player sees even its headers.
+const CHUNK: u64 = 64 * 1024;
 /// How many connections are served at once, so a local client cannot exhaust the process
 const MAX_CONNECTIONS: usize = 48;
 /// How long a client may take to send its request head
@@ -145,7 +145,7 @@ async fn serve(app: tauri::AppHandle, mut socket: TcpStream) -> std::io::Result<
     let Some((stream, mime)) = app.state::<Streams>().get(id) else {
         return respond(&mut socket, 404, "Not Found", &[], b"").await;
     };
-    let (start, end) = range.unwrap_or((0, None));
+    let (mut start, mut end) = range.unwrap_or((0, None));
     // A HEAD asks only for the headers of the GET it names, so answer it before reading any media:
     // reading first (and, with an unknown total, to the end of the file) would pull the whole
     // download just to throw the body away.
@@ -155,7 +155,10 @@ async fn serve(app: tauri::AppHandle, mut socket: TcpStream) -> std::io::Result<
 
     // One response carries the rest of the file, streamed: ending the body after a small chunk
     // makes WebKit treat it as the end of the video, which shows as a paused or "finished" player.
-    let (mut first, mut total) = match stream.read(start, CHUNK).await {
+    let first_size = end.map_or(CHUNK, |end| {
+        CHUNK.min(end.saturating_sub(start).saturating_add(1))
+    });
+    let (mut first, total) = match stream.read(start, first_size).await {
         Ok((bytes, total)) if !bytes.is_empty() => (bytes, total),
         Ok((_, total)) => {
             let total = total.map_or_else(|| "*".to_string(), |total| total.to_string());
@@ -166,35 +169,21 @@ async fn serve(app: tauri::AppHandle, mut socket: TcpStream) -> std::io::Result<
             return respond(&mut socket, 502, "Bad Gateway", &[], b"").await;
         }
     };
-    // Without a Content-Length from the homeserver, wait for the download to finish: an unknown
-    // or declared size makes the player call the video a live stream with no seek bar
+    // HTTP allows ignoring Range. With no known length, stream a normal response from zero
+    // rather than downloading the entire file before replying. Later requests can seek once
+    // the final length is known.
     if total.is_none() {
-        if let Ok((bytes, done_total)) = stream.read(start, u64::MAX).await {
-            first = bytes;
-            total = done_total;
+        if start != 0 || end.is_some() {
+            first = match stream.read(0, CHUNK).await {
+                Ok((bytes, _)) => bytes,
+                Err(_) => return respond(&mut socket, 502, "Bad Gateway", &[], b"").await,
+            };
         }
+        start = 0;
+        end = None;
     }
     let end = end.map(|end| total.map_or(end, |total| end.min(total.saturating_sub(1))));
-
-    let last_claim = match (total, end) {
-        (Some(total), Some(end)) => end.min(total.saturating_sub(1)),
-        (Some(total), None) => total.saturating_sub(1),
-        (None, Some(end)) => end,
-        (None, None) => start + first.len() as u64 - 1,
-    };
-    let partial = total.is_some() || end.is_some();
-    let mut head = format!(
-        "HTTP/1.1 {} {}\r\nContent-Type: {mime}\r\nAccept-Ranges: bytes\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n",
-        if partial { 206 } else { 200 },
-        if partial { "Partial Content" } else { "OK" },
-    );
-    if partial {
-        let total = total.map_or_else(|| "*".to_string(), |total| total.to_string());
-        head.push_str(&format!(
-            "Content-Range: bytes {start}-{last_claim}/{total}\r\n"
-        ));
-    }
-    head.push_str("\r\n");
+    let head = playback_head(&mime, total, range.filter(|_| total.is_some()));
     send(&mut socket, head.as_bytes()).await?;
 
     let mut position = start;
@@ -204,12 +193,14 @@ async fn serve(app: tauri::AppHandle, mut socket: TcpStream) -> std::io::Result<
         chunk.truncate(room.max(1));
     }
     loop {
-        let chunk_head = format!("{:x}\r\n", chunk.len());
-        if send(&mut socket, chunk_head.as_bytes()).await.is_err()
-            || send(&mut socket, &chunk).await.is_err()
-            || send(&mut socket, b"\r\n").await.is_err()
-        {
+        if total.is_none() {
+            send(&mut socket, format!("{:x}\r\n", chunk.len()).as_bytes()).await?;
+        }
+        if send(&mut socket, &chunk).await.is_err() {
             return Ok(());
+        }
+        if total.is_none() {
+            send(&mut socket, b"\r\n").await?;
         }
         position += chunk.len() as u64;
         let done =
@@ -233,9 +224,37 @@ async fn serve(app: tauri::AppHandle, mut socket: TcpStream) -> std::io::Result<
             chunk.truncate(room.max(1));
         }
     }
-    let _ = send(&mut socket, b"0\r\n\r\n").await;
+    if total.is_none() {
+        let _ = send(&mut socket, b"0\r\n\r\n").await;
+    }
     let _ = socket.shutdown().await;
     Ok(())
+}
+
+fn playback_head(mime: &str, total: Option<u64>, range: Option<(u64, Option<u64>)>) -> String {
+    let partial = total.is_some() && range.is_some();
+    let mut head = format!(
+        "HTTP/1.1 {}\r\nContent-Type: {mime}\r\nAccept-Ranges: bytes\r\nConnection: close\r\n",
+        if partial {
+            "206 Partial Content"
+        } else {
+            "200 OK"
+        },
+    );
+    if let Some(total) = total {
+        let (start, end) = range.unwrap_or((0, None));
+        let end = end
+            .unwrap_or(total.saturating_sub(1))
+            .min(total.saturating_sub(1));
+        if partial {
+            head.push_str(&format!("Content-Range: bytes {start}-{end}/{total}\r\n"));
+        }
+        head.push_str(&format!("Content-Length: {}\r\n", end + 1 - start));
+    } else {
+        head.push_str("Transfer-Encoding: chunked\r\n");
+    }
+    head.push_str("\r\n");
+    head
 }
 
 async fn respond(
@@ -273,7 +292,32 @@ async fn send_head_only(socket: &mut TcpStream, mime: &str) -> std::io::Result<(
 
 #[cfg(test)]
 mod tests {
-    use super::{head_reply, parse_head, parse_range};
+    use super::{head_reply, parse_head, parse_range, playback_head};
+
+    #[test]
+    fn playback_replies_advertise_an_exact_length_for_seeking() {
+        let full = playback_head("video/mp4", Some(1000), None);
+        assert!(full.starts_with("HTTP/1.1 200 OK\r\n"));
+        assert!(full.contains("Content-Length: 1000\r\n"));
+        assert!(!full.contains("Content-Range"));
+        assert!(!full.contains("Transfer-Encoding"));
+        let range = playback_head("video/mp4", Some(1000), Some((10, Some(19))));
+        assert!(range.starts_with("HTTP/1.1 206 Partial Content\r\n"));
+        assert!(range.contains("Content-Range: bytes 10-19/1000\r\n"));
+        assert!(range.contains("Content-Length: 10\r\n"));
+        let tail = playback_head("video/mp4", Some(1000), Some((10, Some(5000))));
+        assert!(tail.contains("Content-Range: bytes 10-999/1000\r\n"));
+        assert!(tail.contains("Content-Length: 990\r\n"));
+    }
+
+    #[test]
+    fn unknown_lengths_stream_without_waiting_for_the_entire_download() {
+        let head = playback_head("video/mp4", None, None);
+        assert!(head.starts_with("HTTP/1.1 200 OK\r\n"));
+        assert!(head.contains("Transfer-Encoding: chunked\r\n"));
+        assert!(!head.contains("Content-Range"));
+        assert!(!head.contains("Content-Length"));
+    }
 
     #[test]
     fn a_range_ending_before_it_starts_is_ignored() {

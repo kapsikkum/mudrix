@@ -37,6 +37,8 @@ finish-args:
   # Notifications, file dialogs/URI opening (portals) and the Matrix session's secret storage.
   - --talk-name=org.freedesktop.Notifications
   - --talk-name=org.freedesktop.portal.Desktop
+  # Native GTK drops exchange single-use keys for sandbox-readable paths here.
+  - --talk-name=org.freedesktop.portal.Documents
   - --talk-name=org.freedesktop.secrets
   # The app's own D-Bus name; the single-instance plugin owns a name under it on Linux.
   - --own-name=chat.mudrix.desktop

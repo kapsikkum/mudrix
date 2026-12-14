@@ -118,7 +118,7 @@ const getRestoreAnchor = (
 
 const getRestoreScrollData = (scrollTop: number, restoreAnchorData: RestoreAnchorData) => {
   const [anchorItem, anchorElement] = restoreAnchorData;
-  if (!anchorItem || !anchorElement) {
+  if (anchorItem === undefined || !anchorElement) {
     return undefined;
   }
   return {
@@ -237,7 +237,7 @@ export const useVirtualPaginator = <TScrollElement extends HTMLElement>(
 
       const targetItems = generateItems({ start: currentRange.start, end: index + 1 });
       const targetItem = targetItems.reverse().find((i) => getItemElement(i) !== undefined);
-      const itemElement = targetItem && getItemElement(targetItem);
+      const itemElement = targetItem === undefined ? undefined : getItemElement(targetItem);
 
       if (!itemElement) {
         const scrollElement = getScrollElement();

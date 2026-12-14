@@ -1,11 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react';
 import type { RefObject } from 'react';
-
-// Within this distance of the bottom the timeline counts as "pinned".
-const PIN_THRESHOLD_PX = 16;
-// A smooth scroll to the bottom keeps the pin alive for this long, unless the
-// user touches the list in the meantime.
-const SMOOTH_PIN_WINDOW_MS = 900;
+import { TimelinePinState } from './scrollPin';
 // A remounted row keeps its last measured height as a min-height for this long
 // while its async content (replies, previews, media) comes back.
 const HEIGHT_HINT_TTL_MS = 1500;
@@ -29,6 +24,8 @@ export interface TimelineScrollAnchor {
   registerRow: (el: HTMLElement | null) => void | (() => void);
   /** Call whenever the timeline is deliberately scrolled to the bottom. */
   markPinned: (smooth?: boolean) => void;
+  releasePin: () => void;
+  isPinned: () => boolean;
 }
 
 /**
@@ -54,7 +51,9 @@ export function useTimelineScrollAnchor(
   scrollRef: RefObject<HTMLElement | null>,
   isLiveEnd: () => boolean,
   /** False while the scroll container is not mounted (e.g. invite placeholder). */
-  active = true
+  active = true,
+  bodyRef?: RefObject<HTMLElement | null>,
+  pinState?: TimelinePinState
 ): TimelineScrollAnchor {
   const isLiveEndRef = useRef(isLiveEnd);
   isLiveEndRef.current = isLiveEnd;
@@ -63,9 +62,7 @@ export function useTimelineScrollAnchor(
   const heightCacheRef = useRef(new Map<string, CachedRow>());
   const observerRef = useRef<ResizeObserver | null>(null);
 
-  const pinnedRef = useRef(true);
-  const lastUserInputRef = useRef(0);
-  const smoothPinRef = useRef({ start: 0, until: 0 });
+  const pinRef = useRef(pinState ?? new TimelinePinState());
 
   const handleResize = useCallback(
     (entries: ResizeObserverEntry[]) => {
@@ -76,12 +73,17 @@ export function useTimelineScrollAnchor(
       const cache = heightCacheRef.current;
 
       let containerResized = false;
+      let bodyResized = false;
       const rows: { el: HTMLElement; oldHeight: number; newHeight: number }[] = [];
 
       for (const entry of entries) {
         const target = entry.target as HTMLElement;
         if (target === container) {
           containerResized = true;
+          continue;
+        }
+        if (target === bodyRef?.current) {
+          bodyResized = true;
           continue;
         }
         const newHeight = entry.borderBoxSize?.[0]?.blockSize ?? entry.contentRect.height;
@@ -104,12 +106,13 @@ export function useTimelineScrollAnchor(
         rows.push({ el: target, oldHeight, newHeight });
       }
 
-      const pinned = pinnedRef.current;
+      const pinned = pinRef.current.pinned;
       const liveEnd = isLiveEndRef.current();
 
-      if (pinned && (liveEnd || containerResized)) {
-        if (rows.length > 0 || containerResized) {
+      if (pinned && liveEnd) {
+        if (rows.length > 0 || containerResized || bodyResized) {
           container.scrollTop = container.scrollHeight - container.clientHeight;
+          pinRef.current.recordScroll(container.scrollTop);
         }
         return;
       }
@@ -137,9 +140,10 @@ export function useTimelineScrollAnchor(
 
       if (adjustment !== 0) {
         container.scrollTop = scrollTop + adjustment;
+        pinRef.current.recordScroll(container.scrollTop);
       }
     },
-    [scrollRef]
+    [scrollRef, bodyRef]
   );
 
   const getObserver = useCallback(() => {
@@ -175,59 +179,78 @@ export function useTimelineScrollAnchor(
   );
 
   const markPinned = useCallback((smooth = false) => {
-    pinnedRef.current = true;
-    if (smooth) {
-      const now = performance.now();
-      smoothPinRef.current = { start: now, until: now + SMOOTH_PIN_WINDOW_MS };
-    }
+    pinRef.current.pin(smooth, performance.now());
   }, []);
+  const releasePin = useCallback(() => pinRef.current.unpin(), []);
+  const isPinned = useCallback(() => pinRef.current.pinned, []);
 
   useEffect(() => {
     const container = scrollRef.current;
     if (!active || !container) return;
 
-    let lastScrollTop = container.scrollTop;
+    pinRef.current.recordScroll(container.scrollTop);
     const onScroll = () => {
       const { scrollTop } = container;
-      const movedUp = scrollTop < lastScrollTop - 1;
-      lastScrollTop = scrollTop;
       const distance = container.scrollHeight - scrollTop - container.clientHeight;
-      if (distance <= PIN_THRESHOLD_PX) {
-        pinnedRef.current = true;
-        return;
-      }
-      // Scroll events arrive a frame late: the one for a scroll to the bottom can be read after
-      // rows below have grown (media laying out), which looks like being far from the bottom.
-      // Only leave the bottom when the view actually moved up.
-      if (!movedUp) return;
-      const { start, until } = smoothPinRef.current;
-      const now = performance.now();
-      const smoothScrollInFlight = now < until && lastUserInputRef.current < start;
-      if (!smoothScrollInFlight) pinnedRef.current = false;
+      pinRef.current.scroll(scrollTop, distance, performance.now());
     };
     const onUserInput = () => {
-      lastUserInputRef.current = performance.now();
+      pinRef.current.interrupt();
+    };
+    const onWheel = (event: WheelEvent) => {
+      if (event.ctrlKey) return;
+      onUserInput();
+      // WebKit scroll events lag behind compositor scrolling. Unpin before a resize can snap back.
+      if (event.deltaY < 0) releasePin();
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (
+        event.target instanceof Element &&
+        event.target.closest('input, textarea, [contenteditable="true"]')
+      ) {
+        return;
+      }
+      onUserInput();
+      if (
+        ['ArrowUp', 'PageUp', 'Home'].includes(event.key) ||
+        (event.key === ' ' && event.shiftKey)
+      ) {
+        releasePin();
+      }
+    };
+    let touchY: number | undefined;
+    const onTouchStart = (event: TouchEvent) => {
+      onUserInput();
+      touchY = event.touches[0]?.clientY;
+    };
+    const onTouchMove = (event: TouchEvent) => {
+      const y = event.touches[0]?.clientY;
+      if (y !== undefined && touchY !== undefined && y > touchY) releasePin();
+      touchY = y;
     };
 
     container.addEventListener('scroll', onScroll, { passive: true });
-    container.addEventListener('wheel', onUserInput, { passive: true });
-    container.addEventListener('touchstart', onUserInput, { passive: true });
+    container.addEventListener('wheel', onWheel, { passive: true });
+    container.addEventListener('touchstart', onTouchStart, { passive: true });
+    container.addEventListener('touchmove', onTouchMove, { passive: true });
     container.addEventListener('pointerdown', onUserInput, { passive: true });
-    container.addEventListener('keydown', onUserInput, { passive: true });
+    container.addEventListener('keydown', onKeyDown, { passive: true });
 
     const observer = getObserver();
     observer?.observe(container);
+    if (bodyRef?.current) observer?.observe(bodyRef.current);
 
     return () => {
       container.removeEventListener('scroll', onScroll);
-      container.removeEventListener('wheel', onUserInput);
-      container.removeEventListener('touchstart', onUserInput);
+      container.removeEventListener('wheel', onWheel);
+      container.removeEventListener('touchstart', onTouchStart);
+      container.removeEventListener('touchmove', onTouchMove);
       container.removeEventListener('pointerdown', onUserInput);
-      container.removeEventListener('keydown', onUserInput);
+      container.removeEventListener('keydown', onKeyDown);
       observer?.disconnect();
       observerRef.current = null;
     };
-  }, [scrollRef, getObserver, active]);
+  }, [scrollRef, getObserver, active, bodyRef, releasePin]);
 
-  return { registerRow, markPinned };
+  return { registerRow, markPinned, releasePin, isPinned };
 }
