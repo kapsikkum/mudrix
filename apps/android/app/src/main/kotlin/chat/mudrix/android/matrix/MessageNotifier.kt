@@ -105,7 +105,13 @@ class MessageNotifier {
             val tag = delivered.tag ?: return@cancel false
             if (!tag.startsWith("$userId|")) return@cancel false
             val latest = seen[tag.substringAfter('|')] ?: return@cancel false
-            isSeen(latest, delivered.notification.extras.getLong(EXTRA_TS, delivered.postTime))
+            val extras = delivered.notification.extras
+            if (extras.containsKey(EXTRA_RECEIVED_AT)) {
+                // A placeholder: its event's time isn't known, so a cached "read" summary can't vouch for it
+                isPlaceholderSeen(latest, extras.getLong(EXTRA_RECEIVED_AT))
+            } else {
+                isSeen(latest, extras.getLong(EXTRA_TS, delivered.postTime))
+            }
         }
     }
 
@@ -164,7 +170,10 @@ class MessageNotifier {
             .setOnlyAlertOnce(true)
             .setAutoCancel(true)
             .setNumber(badge)
-            .addExtras(Bundle().apply { putLong(EXTRA_TS, notification.ts) })
+            .addExtras(Bundle().apply {
+                putLong(EXTRA_TS, notification.ts)
+                putString(EXTRA_EVENT_ID, notification.eventId)
+            })
             .setContentIntent(openIntent(notification.roomId, userId))
             .addAction(reply)
             .addAction(markRead)
@@ -193,8 +202,12 @@ class MessageNotifier {
             .setSilent(!sound)
             .setOnlyAlertOnce(true)
             .setAutoCancel(true)
-            // The push carries no event time, so the read check compares against a little before it came
-            .addExtras(Bundle().apply { putLong(EXTRA_TS, placeholderTs(receivedAt)) })
+            // The push carries no event time: the read check waits for the room to sync past its arrival.
+            // The full notification for the same event replaces this one (same tag and ID) when it comes.
+            .addExtras(Bundle().apply {
+                putLong(EXTRA_RECEIVED_AT, receivedAt)
+                putString(EXTRA_EVENT_ID, eventId)
+            })
             .setContentIntent(openIntent(roomId, userId))
         try {
             manager.notify("$userId|$roomId", eventId.hashCode(), builder.build())
@@ -394,21 +407,22 @@ class MessageNotifier {
         internal const val EXTRA_TAG = "tag"
         internal const val EXTRA_PERMISSION = "requestPermission"
         private const val EXTRA_TS = "chat.mudrix.ts"
+        /** When a placeholder's push came; only placeholders carry it */
+        private const val EXTRA_RECEIVED_AT = "chat.mudrix.receivedAt"
+        private const val EXTRA_EVENT_ID = "chat.mudrix.eventId"
         private const val TAG = "MessageNotifier"
     }
 }
 
-/**
- * How far before a push's arrival its event may have been sent (delivery delay and clock skew), so a read room
- * whose latest message is at least this recent clears the placeholder.
- */
-internal const val PLACEHOLDER_MARGIN_MS = 2 * 60_000L
-
-/** The time a placeholder notification is compared against, as its event's own time isn't known */
-internal fun placeholderTs(receivedAt: Long): Long = receivedAt - PLACEHOLDER_MARGIN_MS
-
 /** Whether a read room's latest activity covers a notification posted for an event at [notificationTs] */
 internal fun isSeen(latestActivity: Long, notificationTs: Long): Boolean = latestActivity >= notificationTs
+
+/**
+ * Whether a read room covers a placeholder for a push that came at [receivedAt]. The pushed event's time isn't
+ * known, and a summary cached from before the push can say "read" with activity from just before it, so only
+ * activity strictly after the push's arrival (sync has caught up past the pushed event) counts.
+ */
+internal fun isPlaceholderSeen(latestActivity: Long, receivedAt: Long): Boolean = latestActivity > receivedAt
 
 /** Handles the reply and mark-as-read buttons of message notifications */
 class NotificationActionReceiver : BroadcastReceiver() {
