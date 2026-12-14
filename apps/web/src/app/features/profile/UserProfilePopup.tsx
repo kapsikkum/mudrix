@@ -863,6 +863,7 @@ export function UserProfilePopup() {
         className={css.popoverCard}
         maxHeight={560}
       >
+        {cosmetics}
         <div className={css.popoverInner}>
           <div className={css.popoverCoverWrap}>
             {cover}

@@ -709,14 +709,18 @@ export const popoverCard = style({
   minWidth: 0,
   padding: 0,
   gap: 0,
-  overflowY: 'auto',
+  // Frames overhang the card; only the content below may clip or scroll.
+  overflow: 'visible',
 });
 
 export const popoverInner = style({
   display: 'flex',
   flexDirection: 'column',
   borderRadius: vars.radius.md,
-  overflow: 'hidden',
+  minHeight: 0,
+  maxHeight: 'inherit',
+  overflowX: 'hidden',
+  overflowY: 'auto',
 });
 
 export const popoverCoverWrap = style({
