@@ -182,32 +182,43 @@ final class RoomListModel: ObservableObject {
         try await client.declineInvite(roomId: invite.id)
     }
 
-    func setRead(_ room: RoomSummary, read: Bool) async {
+    /// Whether the change reached the server. A failed read (e.g. offline) leaves the room's
+    /// notifications, mentions and badge alone, since the room is still unread there.
+    @discardableResult
+    func setRead(_ room: RoomSummary, read: Bool) async -> Bool {
         guard read else {
             do {
                 try await client.setMarkedUnread(roomId: room.id, unread: true)
+                return true
             } catch {
                 NSLog("RoomList: couldn't mark %@ unread: %@", room.id, String(describing: error))
+                return false
             }
-            return
         }
-        await sendRead(room)
+        guard await sendRead(room) else { return false }
         markedRead([room.id])
+        return true
     }
 
     /// Sends the read receipt through the client itself: a timeline built here would replace the
-    /// open room's sync subscription. Drops the "marked unread" flag too.
-    private func sendRead(_ room: RoomSummary) async {
+    /// open room's sync subscription. Whether the receipt was sent: only then is the room read.
+    private func sendRead(_ room: RoomSummary) async -> Bool {
         do {
             try await client.markRoomAsRead(roomId: room.id, _private: prefs?.sendReadReceipts == false)
         } catch {
             NSLog("RoomList: couldn't mark %@ read: %@", room.id, String(describing: error))
+            return false
         }
-        do {
-            try await client.setMarkedUnread(roomId: room.id, unread: false)
-        } catch {
-            NSLog("RoomList: couldn't clear the unread mark of %@: %@", room.id, String(describing: error))
+        // The receipt drops the "marked unread" flag as well; this only makes sure of it, so a
+        // failure here doesn't make the read itself fail
+        if room.markedUnread {
+            do {
+                try await client.setMarkedUnread(roomId: room.id, unread: false)
+            } catch {
+                NSLog("RoomList: couldn't clear the unread mark of %@: %@", room.id, String(describing: error))
+            }
         }
+        return true
     }
 
     /// The server's mention counts for the rooms are stale now, and their notifications and the
@@ -238,8 +249,11 @@ final class RoomListModel: ObservableObject {
     }
 
     func markAsRead(_ rooms: [RoomSummary]) async {
-        for room in rooms { await sendRead(room) }
-        markedRead(rooms.map(\.id))
+        var read: [String] = []
+        for room in rooms {
+            if await sendRead(room) { read.append(room.id) }
+        }
+        if !read.isEmpty { markedRead(read) }
         await refreshNotifications()
     }
 

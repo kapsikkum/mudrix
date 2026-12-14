@@ -19,17 +19,16 @@ enum NotificationDedup {
         delivered.filter { $0.isRemote && $0.eventId == eventId }.map(\.identifier)
     }
 
-    /// How long after its event iOS can show a push: the gateway's delay plus the service
-    /// extension's own deadline (milliseconds)
-    static let deliveryGrace = 30_000
-
     /// Whether a notification in a room that is read now, whose latest event is at `latest`, is
     /// about a message already seen. `sent` is the event's own time (`ts`) when the notification
-    /// carries it; without it there is only the time iOS showed it (`delivered`), always a little
-    /// after the event, so that one is given `deliveryGrace` of slack. All in milliseconds.
+    /// carries it. Without it there is only the time iOS showed it (`delivered`), always a little
+    /// after its event, and the room's summary may not have caught up with that event yet (e.g. a
+    /// reply that came just after the room was read, while the app was suspended): so the room has
+    /// to show activity strictly after the delivery before such a push counts as seen. Opening the
+    /// room or marking it read in the app drops its notifications regardless. All in milliseconds.
     static func isSeen(latest: Int, sent: Int?, delivered: Int) -> Bool {
         if let sent { return latest >= sent }
-        return latest > 0 && latest >= delivered - deliveryGrace
+        return latest > 0 && latest > delivered
     }
 
     /// The `ts` of a notification's userInfo: a string as the app writes it, or a number
