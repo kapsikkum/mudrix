@@ -24,8 +24,6 @@ struct MainTabView: View {
     @State private var railSelection: SidebarSelection = .home
     @State private var railPath: [Route] = []
     @State private var whatsNew: WhatsNew.Entry?
-    /// Set on coming back to the foreground, until the room list has updated
-    @State private var clearReadOnUpdate = false
     @StateObject private var encryptionSetup = EncryptionSetupModel()
     @AppStorage(EncryptionSetupScreen.skippedKey) private var skippedVerificationDevice = ""
 
@@ -86,13 +84,6 @@ struct MainTabView: View {
         }
         .onChange(of: totalUnread, initial: true) { _, count in notifier.updateBadge(count) }
         .onChange(of: readRooms, initial: true) { _, _ in notifier.clearRead(roomList.joinedRooms) }
-        .onChange(of: roomList.joinedRooms) { _, rooms in
-            // The first room list update after coming back: only now does it reflect what
-            // arrived while the app was suspended
-            guard clearReadOnUpdate else { return }
-            clearReadOnUpdate = false
-            notifier.clearRead(rooms)
-        }
         .onChange(of: roomList.joinedRooms.map(\.id), initial: true) { _, _ in ShareSender.publishRooms(roomList) }
         .fullScreenCover(isPresented: Binding(get: {
             session.needsEncryptionSetup || encryptionSetup.recoveryKey != nil
@@ -110,9 +101,7 @@ struct MainTabView: View {
         }
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active else { return }
-            // The rooms are still as they were before the app was suspended: clearing against
-            // them would drop notifications of messages sync hasn't brought in yet
-            clearReadOnUpdate = true
+            notifier.clearRead(roomList.joinedRooms)
             sendShared()
         }
         .onChange(of: roomList.isLoaded, initial: true) { _, loaded in

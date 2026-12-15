@@ -528,12 +528,16 @@ impl MudrixClient {
         let _edit_guard = self.sdk().event_handler_drop_guard(edit_handle);
         // Archiving is local state in account data, and a room marked read keeps its counts until
         // the receipt's echo; wake the row so it updates without waiting for the next sync event.
-        // Marking a whole space read can queue more rooms than the channel holds; after a lag
-        // every room is woken, as `watch_read_receipts` does.
-        let (row_sender, row_changes) = futures_channel::mpsc::unbounded::<OwnedRoomId>();
-        let _row_changes =
-            watch_row_changes(self.sdk().clone(), self.row_changed.subscribe(), row_sender);
-        let row_changes = row_changes.map(Update::RowChanged);
+        let row_receiver = self.row_changed.subscribe();
+        let row_changes = stream::unfold(row_receiver, |mut receiver| async move {
+            loop {
+                match receiver.recv().await {
+                    Ok(room_id) => return Some((Update::RowChanged(room_id), receiver)),
+                    Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
+                    Err(tokio::sync::broadcast::error::RecvError::Closed) => return None,
+                }
+            }
+        });
         let updates = stream::select(
             stream::select(
                 stream::select(entries.map(Update::Diffs), filters.map(Update::Filter)),
@@ -1727,35 +1731,6 @@ fn watch_read_receipts(
                     vec![update.room_id]
                 }
                 Ok(_) => continue,
-                Err(RecvError::Lagged(_)) => client
-                    .rooms()
-                    .iter()
-                    .map(|room| room.room_id().to_owned())
-                    .collect(),
-                Err(RecvError::Closed) => return,
-            };
-            for room_id in room_ids {
-                if sender.unbounded_send(room_id).is_err() {
-                    return;
-                }
-            }
-        }
-    }))
-}
-
-/// Forwards every room woken through `row_changed` (archived, marked read) to `sender`, until
-/// dropped. After a lag, every room is forwarded, as any of them may have been dropped; rows not
-/// shown are skipped by the list.
-fn watch_row_changes(
-    client: matrix_sdk::Client,
-    mut receiver: tokio::sync::broadcast::Receiver<OwnedRoomId>,
-    sender: futures_channel::mpsc::UnboundedSender<OwnedRoomId>,
-) -> matrix_sdk::executor::AbortOnDrop<()> {
-    use tokio::sync::broadcast::error::RecvError;
-    matrix_sdk::executor::AbortOnDrop::new(matrix_sdk::executor::spawn(async move {
-        loop {
-            let room_ids: Vec<OwnedRoomId> = match receiver.recv().await {
-                Ok(room_id) => vec![room_id],
                 Err(RecvError::Lagged(_)) => client
                     .rooms()
                     .iter()
