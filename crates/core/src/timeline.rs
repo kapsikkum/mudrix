@@ -662,6 +662,78 @@ async fn latest_receipt_target(room: &matrix_sdk::Room) -> Result<Option<OwnedEv
     ))
 }
 
+/// Where a new read marker sits relative to the one already stored.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum MarkerOrder {
+    /// After the stored one, or nothing is stored: sending it moves the marker forward
+    Ahead,
+    /// The stored one is the same event or newer: sending it would move nothing
+    NotAhead,
+    /// One of the two isn't among the loaded events, so their order isn't known
+    Unknown,
+}
+
+/// Orders `target` against the `stored` marker, given event ids listed newest first. Only the
+/// relative order of the two ids matters, so the list may hold just those.
+fn marker_order<'a>(
+    newest_first: impl IntoIterator<Item = &'a EventId>,
+    target: &EventId,
+    stored: Option<&EventId>,
+) -> MarkerOrder {
+    let Some(stored) = stored else {
+        return MarkerOrder::Ahead;
+    };
+    if target == stored {
+        return MarkerOrder::NotAhead;
+    }
+    let mut first = None;
+    for id in newest_first {
+        if id == target || id == stored {
+            match first {
+                None => first = Some(id == target),
+                Some(target_first) if (id == target) != target_first => {
+                    return if target_first {
+                        MarkerOrder::Ahead
+                    } else {
+                        MarkerOrder::NotAhead
+                    };
+                }
+                Some(_) => {}
+            }
+        }
+    }
+    MarkerOrder::Unknown
+}
+
+/// Orders `target` against the `stored` marker by where both sit in the room's loaded events.
+async fn loaded_marker_order(
+    room: &matrix_sdk::Room,
+    target: &EventId,
+    stored: Option<&EventId>,
+) -> MarkerOrder {
+    let Some(stored_id) = stored else {
+        return MarkerOrder::Ahead;
+    };
+    if target == stored_id {
+        return MarkerOrder::NotAhead;
+    }
+    let Ok((cache, _drop)) = room.event_cache().await else {
+        return MarkerOrder::Unknown;
+    };
+    // Only the two ids are kept, newest first, and the search stops once both are found
+    let mut hits: Vec<OwnedEventId> = Vec::with_capacity(2);
+    let _ = cache
+        .rfind_map_event_in_memory_by(|event| {
+            let id = event.event_id()?;
+            if id == target || id == stored_id {
+                hits.push(id.to_owned());
+            }
+            (hits.len() >= 2).then_some(())
+        })
+        .await;
+    marker_order(hits.iter().map(|id| id.as_ref()), target, stored)
+}
+
 /// Saves a receipt the server accepted as if its sync echo had come, so the room list's unread
 /// scan (`scan_unread`) sees it as the read marker now; the echo later stores the same. Best
 /// effort: the receipt is already on the server.
@@ -726,19 +798,46 @@ async fn mark_room_read(
         .await?
         .and_then(|raw| raw.deserialize().ok())
         .map(|event| event.content.event_id);
-    if receipt.as_ref() == Some(&event_id) && fully_read.as_ref() == Some(&event_id) {
-        room.set_unread_flag(false).await?;
-        return Ok(());
+    // This device may have loaded fewer events than the one that last moved a marker, and the
+    // server ignores a receipt that goes backwards, so no echo would ever correct a stored one
+    // that did: a marker already at or past the target is left alone.
+    let receipt_order = loaded_marker_order(room, &event_id, receipt.as_deref()).await;
+    let fully_read_order = loaded_marker_order(room, &event_id, fully_read.as_deref()).await;
+    let mut receipts = Receipts::new();
+    if fully_read_order != MarkerOrder::NotAhead {
+        receipts = receipts.fully_read_marker(event_id.clone());
     }
-    let receipts = Receipts::new().fully_read_marker(event_id.clone());
-    let receipts = if private {
-        receipts.private_read_receipt(event_id.clone())
-    } else {
-        receipts.public_read_receipt(event_id.clone())
-    };
-    // Also clears `m.marked_unread` when it is set
+    if receipt_order != MarkerOrder::NotAhead {
+        receipts = if private {
+            receipts.private_read_receipt(event_id.clone())
+        } else {
+            receipts.public_read_receipt(event_id.clone())
+        };
+    }
+    // Sends nothing when both markers are already there; clears `m.marked_unread` otherwise
     room.send_multiple_receipts(receipts).await?;
-    store_own_receipt(room, stored_type, event_id).await;
+    // No-op when the request above already cleared it
+    room.set_unread_flag(false).await?;
+    if receipt_order == MarkerOrder::Ahead {
+        // An echo from another device may have moved the receipt during the request: check again
+        // so a newer one isn't overwritten. With the order unknown, the sync echo stores it.
+        let current = room
+            .load_user_receipt(
+                stored_type.clone(),
+                &ReceiptThread::Unthreaded,
+                room.own_user_id(),
+            )
+            .await
+            .ok()
+            .flatten()
+            .map(|(id, _)| id);
+        let unchanged = current == receipt;
+        if unchanged
+            || loaded_marker_order(room, &event_id, current.as_deref()).await == MarkerOrder::Ahead
+        {
+            store_own_receipt(room, stored_type, event_id).await;
+        }
+    }
     let _ = row_changed.send(room.room_id().to_owned());
     Ok(())
 }
@@ -1787,6 +1886,30 @@ mod tests {
             Some("$s2".to_owned())
         );
         assert_eq!(target(Vec::new()), None);
+    }
+
+    #[test]
+    fn a_read_marker_only_moves_forward() {
+        let id = |s: &str| OwnedEventId::try_from(s).unwrap();
+        let (a, b, c) = (id("$a:x"), id("$b:x"), id("$c:x"));
+        // Newest first
+        let loaded = [c.as_ref(), b.as_ref(), a.as_ref()];
+        let order = |target: &EventId, stored: Option<&EventId>| {
+            marker_order(loaded.iter().copied(), target, stored)
+        };
+        // Newer than the stored receipt, or nothing stored
+        assert_eq!(order(&c, Some(&a)), MarkerOrder::Ahead);
+        assert_eq!(order(&a, None), MarkerOrder::Ahead);
+        // Older or the same: leave it
+        assert_eq!(order(&a, Some(&c)), MarkerOrder::NotAhead);
+        assert_eq!(order(&b, Some(&b)), MarkerOrder::NotAhead);
+        // The stored receipt (or the target) isn't loaded
+        assert_eq!(order(&c, Some(&id("$old:x"))), MarkerOrder::Unknown);
+        assert_eq!(order(&id("$new:x"), Some(&a)), MarkerOrder::Unknown);
+        assert_eq!(
+            marker_order(std::iter::empty(), &c, Some(&a)),
+            MarkerOrder::Unknown
+        );
     }
 
     #[test]

@@ -21,11 +21,15 @@ class MarkReadTest {
     }
 
     @Test
-    fun `a placeholder clears once its room is read past a little before the push came`() {
-        val receivedAt = 10_000_000L
-        val eventTs = receivedAt - 3_000 // sent a few seconds before the push arrived
-        assertTrue(isSeen(latestActivity = eventTs, notificationTs = placeholderTs(receivedAt)))
-        // An older message being read doesn't clear a push that came long after it
-        assertFalse(isSeen(latestActivity = receivedAt - PLACEHOLDER_MARGIN_MS - 1, notificationTs = placeholderTs(receivedAt)))
+    fun `a placeholder clears only once its room has synced past the push`() {
+        val readAt = 10_000_000L
+        val receivedAt = readAt + 10_000 // a new message pushed 10 s after the room was read
+        // Cached summary unchanged since the read: still "read", latest activity from before the push
+        assertFalse(isPlaceholderSeen(latestActivity = readAt, receivedAt = receivedAt))
+        // Even activity right up to the push's arrival may be the pushed event itself, not yet read
+        assertFalse(isPlaceholderSeen(latestActivity = receivedAt - 1, receivedAt = receivedAt))
+        assertFalse(isPlaceholderSeen(latestActivity = receivedAt, receivedAt = receivedAt))
+        // Sync delivered something after the push and the room is still read: the pushed event was read
+        assertTrue(isPlaceholderSeen(latestActivity = receivedAt + 1, receivedAt = receivedAt))
     }
 }

@@ -3,6 +3,8 @@ import { useAtomValue } from 'jotai';
 import type { MudrixClient, RoomTimeline } from '@mudrix/core';
 import { sendReadReceiptsAtom } from '@/app/store/atoms/settings';
 import { isAppFocused, isAppVisible, onAppActivityChange } from '@/bridge/windowActivity';
+import { closeRoomNotifications } from '@/app/hooks/useNotifications';
+import { scheduleNotificationCountsRefresh } from '@/app/pages/client/markAsRead';
 import { decideReadReceipt, isServerEventId } from './readReceipt';
 
 /** Anything on screen at the bottom of an open room gets read within a couple of seconds. */
@@ -54,13 +56,22 @@ export function useTimelineReadReceipts(options: Options): () => void {
       const sent = timeline
         ? timeline.markAsRead(!sendReadReceipts)
         : client.markRoomAsRead(roomId, !sendReadReceipts);
-      void sent.catch(() => {
-        // Let the next attempt (the safety net) try the same event again: a receipt that failed
-        // must not be remembered as sent, or the room stays unread until it is reopened.
-        if (lastSentRef.current?.roomId === roomId && lastSentRef.current.eventId === eventId) {
-          lastSentRef.current = null;
+      void sent.then(
+        () => {
+          // Read in the open room: its banners are seen, and it drops out of the mention and
+          // inbox counts. The refresh is shared and throttled, so reading along does not refetch
+          // the counts for every message.
+          closeRoomNotifications(client, roomId);
+          scheduleNotificationCountsRefresh();
+        },
+        () => {
+          // Let the next attempt (the safety net) try the same event again: a receipt that failed
+          // must not be remembered as sent, or the room stays unread until it is reopened.
+          if (lastSentRef.current?.roomId === roomId && lastSentRef.current.eventId === eventId) {
+            lastSentRef.current = null;
+          }
         }
-      });
+      );
     },
     [sendReadReceipts]
   );

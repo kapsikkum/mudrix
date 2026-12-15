@@ -148,7 +148,8 @@ final class MessageNotifier: NSObject, ObservableObject, UNUserNotificationCente
                 await reply(text, in: roomId)
                 if let userId = info["userId"] as? String { await Self.remove(userId: userId, roomId: roomId) }
             case "markRead":
-                if let room = await room(roomId) { await roomList?.setRead(room, read: true) }
+                // Offline, or the room never showed up: it stays unread, so its notifications stay
+                guard let room = await room(roomId), await roomList?.setRead(room, read: true) == true else { return }
                 if let userId = info["userId"] as? String {
                     await Self.remove(userId: userId, roomId: roomId)
                 } else {

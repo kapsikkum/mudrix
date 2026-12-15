@@ -158,12 +158,27 @@ class RoomListModel(val client: MudrixClient, private val scope: CoroutineScope)
      * (one would replace an open room's subscription), then drops its notifications and the server's mention count.
      */
     suspend fun setRead(room: RoomSummary, read: Boolean) {
-        if (read) {
-            client.markRoomAsRead(room.id, !MudrixApplication.instance.prefs.sendReadReceipts)
-            client.userId?.let { MessageNotifier.shared.clear(it, room.id) }
-            forgetMentions(setOf(room.id))
+        if (!read) {
+            client.setMarkedUnread(room.id, true)
+            return
         }
-        client.setMarkedUnread(room.id, !read)
+        markRead(room)
+        clearMarkedUnread(room)
+    }
+
+    /** Sends the read receipts, then drops the room's notifications and mention count; throws when the server refuses */
+    private suspend fun markRead(room: RoomSummary) {
+        client.markRoomAsRead(room.id, !MudrixApplication.instance.prefs.sendReadReceipts)
+        client.userId?.let { MessageNotifier.shared.clear(it, room.id) }
+        forgetMentions(setOf(room.id))
+    }
+
+    /**
+     * Drops the room's "marked unread" flag, only when it has one: sending the read receipts clears it in the core
+     * too, so a request per room would only double the requests of a bulk mark-read.
+     */
+    private suspend fun clearMarkedUnread(room: RoomSummary) {
+        if (room.markedUnread) client.setMarkedUnread(room.id, false)
     }
 
     suspend fun leave(room: RoomSummary) {
@@ -176,12 +191,22 @@ class RoomListModel(val client: MudrixClient, private val scope: CoroutineScope)
         val done = mutableSetOf<String>()
         for (room in rooms) {
             try {
-                setRead(room, true)
-                done += room.id
+                markRead(room)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Log.w(TAG, "couldn't mark ${room.id} as read", e)
+                if (failure == null) failure = e
+                continue
+            }
+            // Read (and its notifications gone) from here on, even if dropping the flag fails
+            done += room.id
+            try {
+                clearMarkedUnread(room)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "couldn't drop the marked-unread flag of ${room.id}", e)
                 if (failure == null) failure = e
             }
         }
