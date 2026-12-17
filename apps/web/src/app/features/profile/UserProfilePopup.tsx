@@ -848,6 +848,13 @@ export function UserProfilePopup() {
   // small card (no lightbox/edit clicks): nested portals would fight the popover's
   // outside-press dismiss, and editing lives in the full modal / account settings.
   const showFull = isPhone || expanded;
+  const mutualCount = mutualRooms.length + mutualSpaces.length;
+  const mutualSummary = [
+    mutualSpaces.length > 0 && t('profile.mutualSpaces', { count: mutualSpaces.length }),
+    mutualRooms.length > 0 && t('profile.mutualRooms', { count: mutualRooms.length }),
+  ]
+    .filter(Boolean)
+    .join(' · ');
   if (!showFull) {
     const popoverPlacement: Placement = profileState.placement ?? 'right-start';
     return (
@@ -894,15 +901,44 @@ export function UserProfilePopup() {
               {nameSection(popoverTitleId)}
             </div>
             <StatusMessageRow client={client} userId={profile.userId} />
-            {profileState.roomId && (
+            <ActivityCards activities={liveActivities} />
+            {extFields?.bio && (
+              <ExpandableBio
+                text={extFields.bio}
+                displayName={profile.displayName}
+                onViewFull={() => setExpanded(true)}
+              />
+            )}
+            {(profileState.roomId || mutualCount > 0) && (
               <div className={css.popoverMetaRow}>
-                <span className={roleClass}>
-                  <span className={roleDotClass} />
-                  {roleLabel}
-                </span>
+                {profileState.roomId && (
+                  <span className={roleClass}>
+                    <span className={roleDotClass} />
+                    {roleLabel}
+                  </span>
+                )}
+                {mutualCount > 0 && (
+                  <button
+                    type="button"
+                    className={cardCss.viewBioButton}
+                    onClick={() => {
+                      setFullTab('mutual');
+                      setExpanded(true);
+                    }}
+                  >
+                    {mutualSummary}
+                  </button>
+                )}
               </div>
             )}
             {renderPrimaryActions(true)}
+            <button
+              type="button"
+              className={cardCss.viewBioButton}
+              onClick={() => setExpanded(true)}
+            >
+              {t('profile.viewFullProfile')}
+            </button>
           </div>
         </div>
       </Popover>
