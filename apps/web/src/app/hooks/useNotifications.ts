@@ -4,7 +4,7 @@ import i18n from '@/i18n';
 import { publicUrl } from '@/util/publicUrl';
 import { isStreamerModeActive } from '@/util/streamerMode';
 import { fetchMediaBlobUrl } from '@/app/components/Avatar';
-import { roomNotificationTag } from '@/util/notificationTag';
+import { createNotificationVersions, roomNotificationTag } from '@/util/notificationTag';
 import type { MudrixClient } from '@mudrix/core';
 
 export type NotifLevel = 'default' | 'all' | 'mentions' | 'mute';
@@ -79,9 +79,11 @@ interface TaggedShow {
   cancelled: boolean;
 }
 const currentTaggedShows = new Map<string, TaggedShow>();
+const notificationVersions = createNotificationVersions();
 
 function beginTaggedShow(tag?: string): TaggedShow | null {
   if (!tag) return null;
+  notificationVersions.begin(tag);
   const token: TaggedShow = { cancelled: false };
   currentTaggedShows.set(tag, token);
   return token;
@@ -230,9 +232,26 @@ export async function showBrowserNotification(
   }
 }
 
-/** Takes down a room's message notifications once it has been read. */
-export function closeRoomNotifications(client: MudrixClient, roomId: string): void {
-  void closeBrowserNotification(roomNotificationTag(roomId, client.userId()));
+/** The notification version for the tag a room's messages are shown under, for a read in flight. */
+export function roomNotificationVersion(client: MudrixClient, roomId: string): number {
+  return notificationVersions.current(roomNotificationTag(roomId, client.userId()));
+}
+
+/**
+ * Takes down a room's message notifications once it has been read. When a read captures the
+ * room's notification version first, a banner shown after the read started is left alone: it is
+ * for a message newer than the receipt, so withdrawing it would hide an unread notification.
+ */
+export function closeRoomNotifications(
+  client: MudrixClient,
+  roomId: string,
+  expectedVersion?: number
+): void {
+  const tag = roomNotificationTag(roomId, client.userId());
+  if (expectedVersion !== undefined && !notificationVersions.unchanged(tag, expectedVersion)) {
+    return;
+  }
+  void closeBrowserNotification(tag);
 }
 
 /**

@@ -3,7 +3,7 @@ import { useAtomValue } from 'jotai';
 import type { MudrixClient, RoomTimeline } from '@mudrix/core';
 import { sendReadReceiptsAtom } from '@/app/store/atoms/settings';
 import { isAppFocused, isAppVisible, onAppActivityChange } from '@/bridge/windowActivity';
-import { closeRoomNotifications } from '@/app/hooks/useNotifications';
+import { closeRoomNotifications, roomNotificationVersion } from '@/app/hooks/useNotifications';
 import { scheduleNotificationCountsRefresh } from '@/app/pages/client/markAsRead';
 import { decideReadReceipt, isServerEventId } from './readReceipt';
 
@@ -53,6 +53,10 @@ export function useTimelineReadReceipts(options: Options): () => void {
     (eventId: string) => {
       const { client, roomId, timeline } = optionsRef.current;
       lastSentRef.current = { roomId, eventId, at: Date.now() };
+      // Capture before the request: a banner shown while the receipt is in flight belongs to a
+      // newer message, so its arrival must stop the read from withdrawing it when the request
+      // resolves (Linux closes the popup synchronously through the notification server).
+      const notificationVersion = roomNotificationVersion(client, roomId);
       const sent = timeline
         ? timeline.markAsRead(!sendReadReceipts)
         : client.markRoomAsRead(roomId, !sendReadReceipts);
@@ -61,7 +65,7 @@ export function useTimelineReadReceipts(options: Options): () => void {
           // Read in the open room: its banners are seen, and it drops out of the mention and
           // inbox counts. The refresh is shared and throttled, so reading along does not refetch
           // the counts for every message.
-          closeRoomNotifications(client, roomId);
+          closeRoomNotifications(client, roomId, notificationVersion);
           scheduleNotificationCountsRefresh();
         },
         () => {
