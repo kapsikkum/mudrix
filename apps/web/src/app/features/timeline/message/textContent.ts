@@ -99,24 +99,7 @@ export function textRenderContent(body: string, html: string | null): Record<str
   return html ? { body, format: 'org.matrix.custom.html', formatted_body: html } : { body };
 }
 
-const EMOJI_PRESENTATION = /^\p{Emoji_Presentation}$/u;
-
-export function isRenderedEmojiOnly(html: string): boolean {
-  const div = document.createElement('div');
-  div.innerHTML = html;
-  let hasContent = false;
-  const walker = document.createTreeWalker(div, NodeFilter.SHOW_TEXT);
-  let node: Text | null;
-  while ((node = walker.nextNode() as Text | null)) {
-    const text = node.nodeValue ?? '';
-    if (text.trim().length > 0) hasContent = true;
-    for (const ch of text) {
-      if (!/\s/.test(ch) && !EMOJI_PRESENTATION.test(ch)) return false;
-    }
-  }
-  if (!hasContent) hasContent = div.querySelector('img') !== null;
-  return hasContent;
-}
+export { isRenderedEmojiOnly } from '@/util/emojiOnly';
 
 export function renderTextContent(
   content: Record<string, unknown>,
