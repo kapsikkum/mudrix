@@ -18,6 +18,7 @@ import type { CustomTheme } from '@/theme/customThemes';
 import { DEFAULT_SOUND_PACK, type SoundKind } from '@/util/notificationSounds';
 import type { ThemeName } from '@/theme/themeTokens';
 import { isMobileDevice } from '@/util/desktop';
+import { effectiveNotificationBanners } from '@/util/notificationBanners';
 import { dictionaryForLocale, isSpellcheckAvailable } from '@/util/spellcheck/languages';
 import {
   STORAGE_KEY_THEME,
@@ -325,7 +326,15 @@ export const notificationSoundsWhenFocusedAtom = preferenceFieldAtom(
 );
 export const notificationSoundPackAtom = preferenceFieldAtom('notificationSoundPack');
 export const notificationSoundVolumeAtom = preferenceFieldAtom('notificationSoundVolume');
-export const notificationBannersAtom = preferenceFieldAtom('notificationBanners');
+export const notificationBannersAtom = atom(
+  (get) =>
+    effectiveNotificationBanners(
+      get(preferencesAtom).notificationBanners,
+      import.meta.env.DESKTOP === true
+    ),
+  (_get, set, value: boolean) =>
+    set(preferencesAtom, (prev) => ({ ...prev, notificationBanners: value }))
+);
 export const sendReadReceiptsAtom = preferenceFieldAtom('sendReadReceipts');
 export const prettifyLinksAtom = preferenceFieldAtom('prettifyLinks');
 export const markdownAtom = preferenceFieldAtom('markdown');

@@ -156,24 +156,26 @@ export function Notifications() {
             {t('settings.notifications.chooseSounds')}
           </button>
         </p>
-        <ToggleRow
-          label={t('settings.notifications.notificationBanners')}
-          description={t(
-            isTouchDevice()
-              ? 'settings.notifications.notificationBannersNoteTouch'
-              : 'settings.notifications.notificationBannersNote'
-          )}
-          checked={notificationBanners}
-          disabled={!window.desktopAPI?.showNotification && !('Notification' in window)}
-          onChange={async (v) => {
-            if (!v) {
-              setNotificationBanners(false);
-              return;
-            }
-            const result = await requestNotificationPermission();
-            setNotificationBanners(result === 'granted');
-          }}
-        />
+        {import.meta.env.DESKTOP !== true && (
+          <ToggleRow
+            label={t('settings.notifications.notificationBanners')}
+            description={t(
+              isTouchDevice()
+                ? 'settings.notifications.notificationBannersNoteTouch'
+                : 'settings.notifications.notificationBannersNote'
+            )}
+            checked={notificationBanners}
+            disabled={!window.desktopAPI?.showNotification && !('Notification' in window)}
+            onChange={async (v) => {
+              if (!v) {
+                setNotificationBanners(false);
+                return;
+              }
+              const result = await requestNotificationPermission();
+              setNotificationBanners(result === 'granted');
+            }}
+          />
+        )}
       </div>
 
       <div className={layoutCss.divider} />

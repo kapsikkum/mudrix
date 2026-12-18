@@ -19,6 +19,12 @@ const SOUNDS = [
   'watchTogether',
 ];
 
+const BANNER_ENTRY: SettingsIndexEntry = [
+  'notifications',
+  'settings.notifications.notificationBanners',
+  'settings.notifications.notificationBannersNote',
+];
+
 export const SETTINGS_INDEX: SettingsIndexEntry[] = [
   ['account', 'settings.account.displayName'],
   ['account', 'settings.account.username'],
@@ -61,11 +67,8 @@ export const SETTINGS_INDEX: SettingsIndexEntry[] = [
     'settings.notifications.notificationSounds',
     'settings.notifications.notificationSoundsNote',
   ],
-  [
-    'notifications',
-    'settings.notifications.notificationBanners',
-    'settings.notifications.notificationBannersNote',
-  ],
+  // Desktop hides the banners toggle; the OS notification settings control banners there.
+  ...(import.meta.env.DESKTOP === true ? [] : [BANNER_ENTRY]),
   ['notifications', 'settings.notifications.dms'],
   ['notifications', 'settings.notifications.rooms'],
   ['notifications', 'settings.notifications.userMention'],
