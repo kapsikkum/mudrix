@@ -25,6 +25,7 @@ import {
 } from '@/app/features/timeline/message/permissions';
 import { entryEventId, isEventEntry, type EventEntry } from '@/app/features/timeline/message/entry';
 import { getGalleryTag, isPendingEcho } from '@/app/features/timeline/message/gallery';
+import { getMediaCaption } from '@/app/features/timeline/message/textContent';
 import type { ItemRange } from '@/app/hooks/useVirtualPaginator';
 import {
   isReceiptAnchorEntry,
@@ -114,6 +115,8 @@ function isGalleryCandidate(e: EventEntry, redacted: ReadonlySet<string>): boole
   if (e.content.type !== 'image') return false;
   if (redacted.has(entryEventId(e))) return false;
   if (e.threadRoot) return false;
+  // A captioned photo shows its caption under itself; a gallery would hide it.
+  if (getMediaCaption(e.content.media) !== undefined) return false;
   return e.content.media.mimetype !== 'image/svg+xml';
 }
 
