@@ -11,12 +11,12 @@ function buildFallbackEmojiOnlyRegex(): RegExp {
   const tag = `${base}[\\u{E0020}-\\u{E007E}]+\\u{E007F}`;
   const item = `(?:${base}${modifier}?|\\p{Emoji_Modifier_Base}${modifier}|${modifier})`;
   const sequence = `${item}(?:\\u200D${item})*`;
-  return new RegExp(`^(?:\\s|${keycap}|${flag}|${tag}|${sequence})+$`, 'u');
+  return new RegExp(`(?:\\s|${keycap}|${flag}|${tag}|${sequence})`, 'uy');
 }
 
 function buildEmojiOnlyRegex(): RegExp {
   try {
-    return new RegExp('^(?:\\p{RGI_Emoji}|[0-9#*]\\u20E3|\\s)+$', 'v');
+    return new RegExp('(?:\\p{RGI_Emoji}|[0-9#*]\\u20E3|\\s)', 'vy');
   } catch {
     // Fallback for engines without Unicode string properties (v flag).
     return buildFallbackEmojiOnlyRegex();
@@ -25,14 +25,22 @@ function buildEmojiOnlyRegex(): RegExp {
 
 const EMOJI_ONLY_RE = buildEmojiOnlyRegex();
 
+// Commit to one complete emoji at a time. A trailing letter must not make the engine
+// retry every possible split of a long run of emoji and skin-tone modifiers.
+function matchesEmojiRun(text: string, token: RegExp): boolean {
+  token.lastIndex = 0;
+  while (token.lastIndex < text.length) {
+    if (!token.test(text)) return false;
+  }
+  return true;
+}
+
 export function isEmojiOnlyTextFallback(text: string): boolean {
-  return buildFallbackEmojiOnlyRegex().test(text.trim());
+  return matchesEmojiRun(text, buildFallbackEmojiOnlyRegex());
 }
 
 export function isEmojiOnlyText(text: string): boolean {
-  const trimmed = text.trim();
-  if (!trimmed) return true;
-  return EMOJI_ONLY_RE.test(trimmed);
+  return matchesEmojiRun(text, EMOJI_ONLY_RE);
 }
 
 export function isRenderedEmojiOnly(html: string): boolean {

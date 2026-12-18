@@ -44,6 +44,12 @@ test('text mixed with emoji or symbols is not emoji-only', () => {
   assert.equal(isEmojiOnlyText('🇫'), false);
 });
 
+test('long runs of modified emoji followed by text stay normal size', () => {
+  const mixed = '👍🏽'.repeat(500) + 'x';
+  assert.equal(isEmojiOnlyText(mixed), false);
+  assert.equal(isEmojiOnlyTextFallback(mixed), false);
+});
+
 test('the fallback matcher agrees with the RGI_Emoji matcher', () => {
   const samples = [
     '😀',
