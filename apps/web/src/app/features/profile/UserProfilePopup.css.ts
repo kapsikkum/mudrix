@@ -9,7 +9,7 @@ export const modalScaleIn = keyframes({
   },
 });
 
-import { PANEL_OVERLAY_QUERY } from '@/const/breakpoints';
+import { PROFILE_SHEET_QUERY } from '@/const/breakpoints';
 import { style, keyframes, globalStyle } from '@vanilla-extract/css';
 import { vars } from '@/theme/vars.css';
 import { profileFramePieceBottom } from './ProfileCard.css';
@@ -369,7 +369,7 @@ export const fullModalOverlay = style({
   backdropFilter: 'blur(2px)',
   '@media': {
     // The sheet on phones: a light scrim, so the chat behind stays visible. A tap on it dismisses.
-    [PANEL_OVERLAY_QUERY]: {
+    [PROFILE_SHEET_QUERY]: {
       backgroundColor: vars.scrim.soft,
       backdropFilter: 'none',
     },
@@ -396,7 +396,7 @@ export const fullModal = style({
   '@media': {
     // Phones: a bottom-sheet host. The sheet (fullModalCard) sits at the bottom with room above it
     // for the frame art to hang over its top edge.
-    [PANEL_OVERLAY_QUERY]: {
+    [PROFILE_SHEET_QUERY]: {
       flexDirection: 'column',
       justifyContent: 'flex-end',
       inset: 0,
@@ -424,7 +424,7 @@ const sheetUp = keyframes({
 export const fullModalCard = style({
   display: 'contents',
   '@media': {
-    [PANEL_OVERLAY_QUERY]: {
+    [PROFILE_SHEET_QUERY]: {
       display: 'flex',
       flexDirection: 'column',
       position: 'relative',
@@ -440,7 +440,7 @@ export const fullModalCard = style({
 export const fullModalScroll = style({
   display: 'contents',
   '@media': {
-    [PANEL_OVERLAY_QUERY]: {
+    [PROFILE_SHEET_QUERY]: {
       display: 'block',
       flex: 1,
       minHeight: 0,
@@ -458,7 +458,7 @@ export const fullModalScroll = style({
 export const fullModalHandle = style({
   display: 'none',
   '@media': {
-    [PANEL_OVERLAY_QUERY]: {
+    [PROFILE_SHEET_QUERY]: {
       display: 'block',
       position: 'absolute',
       top: '8px',
@@ -485,7 +485,7 @@ export const fullModalLeftWrap = style({
   width: '300px',
   flexShrink: 0,
   '@media': {
-    [PANEL_OVERLAY_QUERY]: {
+    [PROFILE_SHEET_QUERY]: {
       width: '100%',
     },
   },
@@ -505,7 +505,7 @@ export const fullModalLeft = style({
   padding: '20px',
   gap: '12px',
   '@media': {
-    [PANEL_OVERLAY_QUERY]: {
+    [PROFILE_SHEET_QUERY]: {
       width: '100%',
       overflowY: 'visible',
       borderRight: 'none',
@@ -528,7 +528,7 @@ export const fullModalRight = style({
   position: 'relative',
   backgroundColor: vars.color.bgSecondary,
   '@media': {
-    [PANEL_OVERLAY_QUERY]: {
+    [PROFILE_SHEET_QUERY]: {
       borderTopRightRadius: 0,
       borderBottomLeftRadius: 0,
       borderBottomRightRadius: 0,
@@ -607,7 +607,7 @@ export const fullModalBody = style({
   gap: '12px',
   '@media': {
     // The whole sheet scrolls as one on phones.
-    [PANEL_OVERLAY_QUERY]: { flex: 'none', overflowY: 'visible' },
+    [PROFILE_SHEET_QUERY]: { flex: 'none', overflowY: 'visible' },
   },
 });
 
@@ -657,7 +657,7 @@ export const notesSaved = style({
 
 // Discord's phone profile only shows the top of the frame; the bottom piece is not drawn.
 globalStyle(`${fullModalCard} .${profileFramePieceBottom}`, {
-  '@media': { [PANEL_OVERLAY_QUERY]: { display: 'none' } },
+  '@media': { [PROFILE_SHEET_QUERY]: { display: 'none' } },
 });
 
 /**
@@ -705,18 +705,26 @@ export const accountSwitcherSlot = style({
 // The small anchored card (desktop): the shared Popover surface supplies the shell, these
 // classes take its padding/gap away so the banner runs flush to the rounded corners.
 export const popoverCard = style({
-  width: '320px',
-  minWidth: 0,
-  padding: 0,
-  gap: 0,
-  // Frames overhang the card; only the content below may clip or scroll.
-  overflow: 'visible',
+  selectors: {
+    '&[data-popover]': {
+      width: '320px',
+      minWidth: 0,
+      padding: 0,
+      gap: 0,
+      // Frames overhang the card; only the content below may clip or scroll.
+      overflow: 'visible',
+      zIndex: zIndex.dialogRaised,
+      backgroundColor: vars.color.bgPrimary,
+      borderRadius: '16px',
+    },
+  },
 });
 
 export const popoverInner = style({
   display: 'flex',
   flexDirection: 'column',
-  borderRadius: vars.radius.md,
+  borderRadius: 'inherit',
+  backgroundImage: `radial-gradient(130% 55% at 50% 0%, color-mix(in srgb, var(--card-accent, ${vars.color.accent}) 26%, transparent), transparent 75%)`,
   minHeight: 0,
   maxHeight: 'inherit',
   overflowX: 'hidden',
@@ -725,9 +733,20 @@ export const popoverInner = style({
 
 export const popoverCoverWrap = style({
   position: 'relative',
-  height: '88px',
+  height: '110px',
   flexShrink: 0,
   overflow: 'hidden',
+});
+
+export const popoverBanner = style({
+  position: 'absolute',
+  inset: 0,
+  border: 0,
+  padding: 0,
+  background: 'transparent',
+  maskImage: 'linear-gradient(to bottom, #000 55%, transparent 100%)',
+  WebkitMaskImage: 'linear-gradient(to bottom, #000 55%, transparent 100%)',
+  selectors: { '&:enabled': { cursor: 'pointer' } },
 });
 
 export const popoverExpandBtn = style({
@@ -763,14 +782,16 @@ export const popoverTopRow = style({
   flexDirection: 'column',
   alignItems: 'flex-start',
   gap: '4px',
-  marginTop: '-36px',
+  marginTop: '-42px',
   position: 'relative',
   zIndex: zIndex.lifted,
 });
 
-export const popoverAvatarWrap = style([avatarWrap, { cursor: 'default' }]);
+export const popoverAvatarWrap = style([avatarWrap, { border: 0 }]);
 
-export const popoverMetaRow = style({
+export const popoverAvatarRow = style({
+  width: '100%',
+  justifyContent: 'space-between',
   display: 'flex',
   alignItems: 'center',
   flexWrap: 'wrap',

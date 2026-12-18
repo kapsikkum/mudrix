@@ -14,3 +14,6 @@ export const SIDE_PANEL_OVERLAY_QUERY = '(max-width: 1100px)';
 
 /** Touch tablets: the panel layout of phones, but wide enough to keep the title bar. */
 export const TABLET_QUERY = '(min-width: 769px) and (pointer: coarse) and (max-width: 1100px)';
+
+// A profile floats over chat, so it doesn't need the wider side-panel breakpoint on touch PCs.
+export const PROFILE_SHEET_QUERY = '(max-width: 768px)';

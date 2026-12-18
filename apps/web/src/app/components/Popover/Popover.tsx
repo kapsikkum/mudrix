@@ -59,6 +59,8 @@ interface PopoverProps {
   className?: string;
   popoverRef?: RefObject<HTMLDivElement | null>;
   maxHeight?: number;
+  /** Caller already handles the small-screen layout. */
+  anchoredOnly?: boolean;
 }
 
 export function Popover({
@@ -80,11 +82,13 @@ export function Popover({
   className,
   popoverRef: externalRef,
   maxHeight,
+  anchoredOnly,
 }: PopoverProps) {
   const innerRef = useRef<HTMLDivElement>(null);
   const surfaceRef = externalRef ?? innerRef;
   // Same breakpoint as the context menu: phones and touch tablets get bottom sheets.
-  const sheet = useMediaQuery(PANEL_OVERLAY_QUERY);
+  const sheet = useMediaQuery(PANEL_OVERLAY_QUERY) && !anchoredOnly;
+  const insidePress = useRef(new WeakSet<MouseEvent>());
   const portalContainer = usePortalContainer();
 
   useBackToClose(open && sheet, onClose);
@@ -184,6 +188,8 @@ export function Popover({
   useEffect(() => {
     if (!open || sheet) return;
     const handleMouseDown = (e: MouseEvent) => {
+      // A nested Select can render its list in a portal outside the surface DOM.
+      if (insidePress.current.has(e)) return;
       const el = e.target as Node;
       if (anchorRef?.current?.contains(el)) return;
       if (outsidePressIgnoreRef?.current?.contains(el)) return;
@@ -191,7 +197,7 @@ export function Popover({
       onClose();
     };
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape' && !e.defaultPrevented) onClose();
     };
     const doc = portalContainer.ownerDocument;
     doc.addEventListener('mousedown', handleMouseDown);
@@ -225,6 +231,9 @@ export function Popover({
         id={id}
         role={role}
         data-popover
+        onMouseDownCapture={(event) => {
+          insidePress.current.add(event.nativeEvent);
+        }}
         aria-label={ariaLabel}
         aria-labelledby={labelledBy}
         className={[

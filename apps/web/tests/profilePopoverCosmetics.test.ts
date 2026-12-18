@@ -11,7 +11,7 @@ test('compact profiles render the shared frame/effect layer outside their scroll
     source.indexOf('if (!showFull)'),
     source.indexOf('key="full-profile-modal"')
   );
-  assert.match(compact, /\{cosmetics\}\s*<div className=\{css\.popoverInner\}>/);
+  assert.match(compact, /\{cosmetics\}\s*<div className=\{css\.popoverInner\}[^>]*>/);
   assert.match(compact, /<DecoratedAvatar decoration=\{extFields\?\.avatarDecoration/);
 });
 
@@ -24,7 +24,8 @@ test('compact profiles show the bio, mutual summary and a way to the full profil
     source.indexOf('if (!showFull)'),
     source.indexOf('key="full-profile-modal"')
   );
-  assert.match(compact, /<ExpandableBio[\s\S]*onViewFull=/);
+  assert.match(compact, /\{bio\}/);
+  assert.match(source, /<ExpandableBio[\s\S]*onViewFull=\{\(\) => setBioOpen\(true\)\}/);
   assert.match(compact, /mutualSummary/);
   assert.match(compact, /profile\.viewFullProfile/);
 });

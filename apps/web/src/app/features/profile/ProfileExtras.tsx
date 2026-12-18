@@ -89,18 +89,20 @@ export function ExpandableBio({
   text,
   displayName,
   plain = false,
+  open,
   onViewFull,
+  onClose,
 }: {
   text: string;
   displayName: string;
   plain?: boolean;
-  /** Replaces the bio modal, for callers that cannot host a nested portal (the small card). */
-  onViewFull?: () => void;
+  open: boolean;
+  onViewFull: () => void;
+  onClose: () => void;
 }) {
   const { t } = useTranslation();
   const previewRef = useRef<HTMLDivElement>(null);
   const [overflowing, setOverflowing] = useState(false);
-  const [open, setOpen] = useState(false);
 
   useLayoutEffect(() => {
     const el = previewRef.current;
@@ -113,17 +115,13 @@ export function ExpandableBio({
         <LinkifiedText text={text} />
       </div>
       {overflowing && (
-        <button
-          type="button"
-          className={cardCss.viewBioButton}
-          onClick={onViewFull ?? (() => setOpen(true))}
-        >
+        <button type="button" className={cardCss.viewBioButton} onClick={onViewFull}>
           {t('profile.viewFullBio')}
         </button>
       )}
       <Modal
-        open={open && !onViewFull}
-        onClose={() => setOpen(false)}
+        open={open}
+        onClose={onClose}
         title={t('profile.bioTitle', { name: displayName })}
         size="md"
         zIndex={7600}

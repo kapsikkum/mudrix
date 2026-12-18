@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef, useId } from 'react';
-import { PANEL_OVERLAY_QUERY } from '@/const/breakpoints';
+import { PROFILE_SHEET_QUERY } from '@/const/breakpoints';
 import { FocusTrap } from 'focus-trap-react';
 import { useMediaQuery } from '@/app/hooks/useMediaQuery';
 import { useSwipeDownDismiss } from '@/app/hooks/useSwipeDownDismiss';
@@ -41,6 +41,8 @@ import {
   settingsPageAtom,
   callActionsAtom,
   reportMessageAtom,
+  confirmModalAtom,
+  emojiVerificationAtom,
 } from '@/app/store/atoms';
 import type { PresenceState } from '@/app/store/atoms';
 import { getMatrixClient, getMatrixClientOrNull } from '@/client/initMatrix';
@@ -135,11 +137,11 @@ export function UserProfilePopup() {
   const bannerGradient = useBannerGradient(avatarBlob, profile?.displayName ?? '');
   const fileRef = useRef<HTMLInputElement>(null);
   const [bannerLightboxOpen, setBannerLightboxOpen] = useState(false);
-  const isPhone = useMediaQuery(PANEL_OVERLAY_QUERY);
+  const isPhone = useMediaQuery(PROFILE_SHEET_QUERY);
   const setSettingsOpen = useSetAtom(settingsOpenAtom);
   const setSettingsPage = useSetAtom(settingsPageAtom);
   const [fullTab, setFullTab] = useState<'info' | 'activity' | 'mutual'>('info');
-  // Desktop opens the small anchored card first; its expand button flips this to the full modal.
+  const [bioOpen, setBioOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const sheetRef = useRef<HTMLDivElement>(null);
   // The trigger that opened the small card: its presses must not dismiss the card on
@@ -153,6 +155,7 @@ export function UserProfilePopup() {
   const pressedOnMargin = useRef(false);
   const fullModalTitleId = useId();
   const popoverTitleId = useId();
+  const popoverRef = useRef<HTMLDivElement>(null);
   const { rooms: mutualRooms, spaces: mutualSpaces } = useMutualRooms(
     client,
     profileState?.userId ?? null
@@ -199,6 +202,9 @@ export function UserProfilePopup() {
   useEffect(() => {
     setFullTab('info');
     setExpanded(false);
+    setBioOpen(false);
+    setBannerLightboxOpen(false);
+    setAvatarLightboxOpen(false);
   }, [profileState]);
 
   // Small card only: the full modal's FocusTrap owns focus. `expanded`/`isPhone` here are
@@ -386,6 +392,8 @@ export function UserProfilePopup() {
   const handleReport = useCallback(async () => {
     if (!client || !profile) return;
     const userId = profile.userId;
+    // The global report dialog sits below the profile layer.
+    handleClose();
     const reason = await new Promise<string | null>((resolve) => {
       setReport({ open: true, kind: 'user', roomId: '', eventId: '', senderId: userId, resolve });
     });
@@ -396,17 +404,27 @@ export function UserProfilePopup() {
     } catch (err) {
       toast.error(t('settings.account.reportUserFailed', { error: getErrorMessage(err) }));
     }
-  }, [client, profile, setReport, toast, t]);
+  }, [client, profile, handleClose, setReport, toast, t]);
 
-  // Close on Escape
+  const showFull = isPhone || expanded;
+  const confirmOpen = useAtomValue(confirmModalAtom).open;
+  const verificationOpen = useAtomValue(emojiVerificationAtom).open;
+  const nestedOpen =
+    bioOpen ||
+    bannerLightboxOpen ||
+    avatarLightboxOpen ||
+    !!contextMenu ||
+    confirmOpen ||
+    verificationOpen;
+  // The anchored Popover handles its own Escape. Let the topmost dialog dismiss first.
   useEffect(() => {
-    if (!profileState) return;
+    if (!profileState || !showFull || nestedOpen) return;
     const handler = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') handleClose();
+      if (e.key === 'Escape' && !e.defaultPrevented) handleClose();
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [profileState, handleClose]);
+  }, [profileState, showFull, nestedOpen, handleClose]);
 
   const openAccountSettings = useCallback(() => {
     handleClose();
@@ -701,61 +719,57 @@ export function UserProfilePopup() {
     </div>
   );
 
-  // The moderation menu is a nested context menu: inside the small popover its items would sit
-  // outside the popover surface and trigger its outside-press dismiss first, so it stays
-  // full-modal only. DM/call are plain buttons and are safe in both.
-  const renderPrimaryActions = (compact: boolean) =>
-    isOwn ? (
+  const primaryActions = isOwn ? (
+    <div className={css.primaryRow}>
+      <Button variant="secondary" className={css.primaryBtn} onClick={openAccountSettings}>
+        <PencilSimpleIcon size={16} />
+        {t('presence.editProfile')}
+      </Button>
+    </div>
+  ) : (
+    profileState.roomId && (
       <div className={css.primaryRow}>
-        <Button variant="secondary" className={css.primaryBtn} onClick={openAccountSettings}>
-          <PencilSimpleIcon size={16} />
-          {t('presence.editProfile')}
+        <Button
+          variant="primary"
+          className={css.primaryBtn}
+          loading={startingDm}
+          onClick={handleStartDm}
+        >
+          <ChatCircleIcon size={16} />
+          {t('profile.message')}
         </Button>
-      </div>
-    ) : (
-      profileState.roomId && (
-        <div className={css.primaryRow}>
-          <Button
-            variant="primary"
-            className={css.primaryBtn}
-            loading={startingDm}
-            onClick={handleStartDm}
+        {canCall && (
+          <IconButton
+            size="md"
+            tooltip={t('call.startCall')}
+            aria-label={t('call.startCall')}
+            disabled={startingCall}
+            onClick={handleStartCall}
           >
-            <ChatCircleIcon size={16} />
-            {t('profile.message')}
-          </Button>
-          {canCall && (
-            <IconButton
-              size="md"
-              tooltip={t('call.startCall')}
-              aria-label={t('call.startCall')}
-              disabled={startingCall}
-              onClick={handleStartCall}
-            >
-              <PhoneIcon size={18} />
-            </IconButton>
-          )}
-          {hasModActions && !compact && (
-            <IconButton
-              ref={modMenuBtnRef}
-              size="md"
-              aria-label={t('common.more')}
-              aria-haspopup="menu"
-              aria-expanded={modMenuOpen}
-              onClick={openModMenu}
-              onKeyDown={(e) => {
-                if (!isMenuOpenKey(e)) return;
-                e.preventDefault();
-                e.stopPropagation();
-                openModMenu();
-              }}
-            >
-              <DotsThreeVerticalIcon size={18} />
-            </IconButton>
-          )}
-        </div>
-      )
-    );
+            <PhoneIcon size={18} />
+          </IconButton>
+        )}
+        {hasModActions && (
+          <IconButton
+            ref={modMenuBtnRef}
+            size="md"
+            aria-label={t('common.more')}
+            aria-haspopup="menu"
+            aria-expanded={modMenuOpen}
+            onClick={openModMenu}
+            onKeyDown={(e) => {
+              if (!isMenuOpenKey(e)) return;
+              e.preventDefault();
+              e.stopPropagation();
+              openModMenu();
+            }}
+          >
+            <DotsThreeVerticalIcon size={18} />
+          </IconButton>
+        )}
+      </div>
+    )
+  );
 
   const detailRows = (
     <>
@@ -843,11 +857,95 @@ export function UserProfilePopup() {
     </>
   );
 
-  // Phones keep today's full-screen sheet; on desktop the first step is the small anchored card,
-  // and only its expand button opens the full modal below. Banner/avatar are decorative in the
-  // small card (no lightbox/edit clicks): nested portals would fight the popover's
-  // outside-press dismiss, and editing lives in the full modal / account settings.
-  const showFull = isPhone || expanded;
+  const memberActions = (
+    <>
+      {isKnock && canModerate && (
+        <div className={css.modActions}>
+          <Button
+            variant="secondary"
+            className={css.modActionBtn}
+            loading={rejecting}
+            onClick={handleReject}
+          >
+            <XIcon size={16} />
+            {t('room.members.reject')}
+          </Button>
+          <Button
+            variant="primary"
+            className={css.modActionBtn}
+            loading={approving}
+            onClick={handleApprove}
+          >
+            <CheckIcon size={16} />
+            {t('room.members.approve')}
+          </Button>
+        </div>
+      )}
+
+      {isOwn && profileState.source === 'userpanel' && (
+        <div className={css.accountSwitcherSlot}>
+          <AccountSwitcher
+            onAddAccount={() => {
+              handleClose();
+              navigate('/welcome?add=1');
+            }}
+          />
+        </div>
+      )}
+    </>
+  );
+  const bannerMedia = (
+    <>
+      {bannerLightboxOpen && (
+        <MediaLightbox
+          src={bannerSrc ?? undefined}
+          name={profile.displayName}
+          client={client}
+          avatarMxc={ownAvatarMxc}
+          onClose={() => setBannerLightboxOpen(false)}
+          onReplace={
+            banner?.canModify
+              ? () => {
+                  setBannerLightboxOpen(false);
+                  setTimeout(() => handleBannerEdit(), 100);
+                }
+              : undefined
+          }
+          onRemove={
+            banner?.canModify
+              ? () => {
+                  setBannerLightboxOpen(false);
+                  handleBannerRemove();
+                }
+              : undefined
+          }
+        />
+      )}
+
+      {banner?.canModify && (
+        <input
+          ref={fileRef}
+          type="file"
+          accept="image/*"
+          className={css.hiddenInput}
+          onChange={handleBannerFileChange}
+        />
+      )}
+    </>
+  );
+  const bio = extFields?.bio && (
+    <ExpandableBio
+      text={extFields.bio}
+      displayName={profile.displayName}
+      plain={!showFull}
+      open={bioOpen}
+      onViewFull={() => setBioOpen(true)}
+      onClose={() => setBioOpen(false)}
+    />
+  );
+  const popoverStyle = washColor
+    ? ({ '--card-accent': washColor } as React.CSSProperties)
+    : undefined;
   const mutualCount = mutualRooms.length + mutualSpaces.length;
   const mutualSummary = [
     mutualSpaces.length > 0 && t('profile.mutualSpaces', { count: mutualSpaces.length }),
@@ -858,90 +956,111 @@ export function UserProfilePopup() {
   if (!showFull) {
     const popoverPlacement: Placement = profileState.placement ?? 'right-start';
     return (
-      <Popover
-        open
-        onClose={handleClose}
-        outsidePressIgnoreRef={outsidePressIgnoreRef}
-        anchorRect={profileState.anchorRect}
-        placement={popoverPlacement}
-        role="dialog"
-        ariaLabel={profile.displayName}
-        labelledBy={popoverTitleId}
-        className={css.popoverCard}
-        maxHeight={560}
-      >
-        {cosmetics}
-        <div className={css.popoverInner}>
-          <div className={css.popoverCoverWrap}>
-            {cover}
-            <button
-              type="button"
-              className={css.popoverExpandBtn}
-              onClick={() => setExpanded(true)}
-              aria-label={t('profile.viewFullScreen')}
-              title={t('profile.viewFullScreen')}
-            >
-              <ArrowsOutSimpleIcon size={16} />
-            </button>
-          </div>
-          <div className={css.popoverBody}>
-            <div className={css.popoverTopRow}>
-              <DecoratedAvatar decoration={extFields?.avatarDecoration ?? null} client={client}>
-                <div className={css.popoverAvatarWrap}>
-                  <Avatar
-                    name={profile.displayName}
-                    mxcUrl={ownAvatarMxc}
-                    client={client ?? undefined}
-                    size="md"
-                    placeholder="logo"
-                    presence={dotPresence}
-                  />
-                </div>
-              </DecoratedAvatar>
-              {nameSection(popoverTitleId)}
+      <>
+        <Popover
+          open
+          anchoredOnly
+          popoverRef={popoverRef}
+          onClose={() => {
+            if (nestedOpen) return;
+            // Notes save on blur. Outside mousedown and Escape can unmount them first.
+            const active = document.activeElement;
+            if (active instanceof HTMLTextAreaElement && popoverRef.current?.contains(active)) {
+              active.blur();
+            }
+            handleClose();
+          }}
+          outsidePressIgnoreRef={outsidePressIgnoreRef}
+          anchorRect={profileState.anchorRect}
+          placement={popoverPlacement}
+          role="dialog"
+          ariaLabel={profile.displayName}
+          labelledBy={popoverTitleId}
+          className={css.popoverCard}
+          maxHeight={720}
+        >
+          {cosmetics}
+          <div className={css.popoverInner} style={popoverStyle}>
+            <div className={css.popoverCoverWrap}>
+              <button
+                type="button"
+                className={css.popoverBanner}
+                disabled={!bannerClickable}
+                aria-label={t('settings.account.banner')}
+                onClick={handleBannerClick}
+              >
+                {cover}
+              </button>
+              <button
+                type="button"
+                className={css.popoverExpandBtn}
+                onClick={() => setExpanded(true)}
+                aria-label={t('profile.viewFullScreen')}
+                title={t('profile.viewFullScreen')}
+              >
+                <ArrowsOutSimpleIcon size={16} />
+              </button>
             </div>
-            <StatusMessageRow client={client} userId={profile.userId} />
-            <ActivityCards activities={liveActivities} />
-            {extFields?.bio && (
-              <ExpandableBio
-                text={extFields.bio}
-                displayName={profile.displayName}
-                onViewFull={() => setExpanded(true)}
-              />
-            )}
-            {(profileState.roomId || mutualCount > 0) && (
-              <div className={css.popoverMetaRow}>
-                {profileState.roomId && (
-                  <span className={roleClass}>
-                    <span className={roleDotClass} />
-                    {roleLabel}
-                  </span>
-                )}
-                {mutualCount > 0 && (
-                  <button
-                    type="button"
-                    className={cardCss.viewBioButton}
-                    onClick={() => {
-                      setFullTab('mutual');
-                      setExpanded(true);
-                    }}
-                  >
-                    {mutualSummary}
-                  </button>
-                )}
+            <div className={css.popoverBody}>
+              <div className={css.popoverTopRow}>
+                <div className={css.popoverAvatarRow}>
+                  <DecoratedAvatar decoration={extFields?.avatarDecoration ?? null} client={client}>
+                    <button
+                      type="button"
+                      className={`${css.popoverAvatarWrap}${isOwn ? ` ${css.avatarWrapEditable}` : ''}`}
+                      aria-label={isOwn ? t('presence.editProfile') : t('profile.viewFullScreen')}
+                      onClick={isOwn ? openAccountSettings : () => setExpanded(true)}
+                    >
+                      <Avatar
+                        name={profile.displayName}
+                        mxcUrl={ownAvatarMxc}
+                        client={client ?? undefined}
+                        size="xl"
+                        placeholder="logo"
+                        presence={dotPresence}
+                      />
+                      {isOwn && (
+                        <div className={css.avatarEdit}>
+                          <GearIcon size={20} />
+                        </div>
+                      )}
+                    </button>
+                  </DecoratedAvatar>
+                  {avatarActions}
+                </div>
+                {nameSection(popoverTitleId)}
               </div>
-            )}
-            {renderPrimaryActions(true)}
-            <button
-              type="button"
-              className={cardCss.viewBioButton}
-              onClick={() => setExpanded(true)}
-            >
-              {t('profile.viewFullProfile')}
-            </button>
+              {!isOwn && mutualCount > 0 && (
+                <button
+                  type="button"
+                  className={cardCss.viewBioButton}
+                  onClick={() => {
+                    setFullTab('mutual');
+                    setExpanded(true);
+                  }}
+                >
+                  {mutualSummary}
+                </button>
+              )}
+              <ActivityCards activities={liveActivities} />
+              {bio && <strong className={css.notesLabel}>{t('profile.cosmetics.aboutMe')}</strong>}
+              {bio}
+              {detailRows}
+              {!isOwn && <NotesSection client={client} userId={profile.userId} />}
+              {memberActions}
+              {primaryActions}
+              <button
+                type="button"
+                className={cardCss.viewBioButton}
+                onClick={() => setExpanded(true)}
+              >
+                {t('profile.viewFullProfile')}
+              </button>
+            </div>
           </div>
-        </div>
-      </Popover>
+        </Popover>
+        {bannerMedia}
+      </>
     );
   }
 
@@ -1033,46 +1152,11 @@ export function UserProfilePopup() {
                     {nameSection(fullModalTitleId)}
                   </div>
 
-                  {renderPrimaryActions(false)}
+                  {primaryActions}
 
-                  {isKnock && canModerate && (
-                    <div className={css.modActions}>
-                      <Button
-                        variant="secondary"
-                        className={css.modActionBtn}
-                        loading={rejecting}
-                        onClick={handleReject}
-                      >
-                        <XIcon size={16} />
-                        {t('room.members.reject')}
-                      </Button>
-                      <Button
-                        variant="primary"
-                        className={css.modActionBtn}
-                        loading={approving}
-                        onClick={handleApprove}
-                      >
-                        <CheckIcon size={16} />
-                        {t('room.members.approve')}
-                      </Button>
-                    </div>
-                  )}
-
-                  {isOwn && profileState.source === 'userpanel' && (
-                    <div className={css.accountSwitcherSlot}>
-                      <AccountSwitcher
-                        onAddAccount={() => {
-                          handleClose();
-                          navigate('/welcome?add=1');
-                        }}
-                      />
-                    </div>
-                  )}
-
+                  {memberActions}
                   <ActivityCards activities={liveActivities} />
-                  {extFields?.bio && (
-                    <ExpandableBio text={extFields.bio} displayName={profile.displayName} />
-                  )}
+                  {bio}
 
                   {profileState.roomId && (
                     <MemberSinceRow
@@ -1258,41 +1342,7 @@ export function UserProfilePopup() {
         />
       )}
 
-      {bannerLightboxOpen && (
-        <MediaLightbox
-          src={bannerSrc ?? undefined}
-          name={profile.displayName}
-          client={client}
-          avatarMxc={ownAvatarMxc}
-          onClose={() => setBannerLightboxOpen(false)}
-          onReplace={
-            banner?.canModify
-              ? () => {
-                  setBannerLightboxOpen(false);
-                  setTimeout(() => handleBannerEdit(), 100);
-                }
-              : undefined
-          }
-          onRemove={
-            banner?.canModify
-              ? () => {
-                  setBannerLightboxOpen(false);
-                  handleBannerRemove();
-                }
-              : undefined
-          }
-        />
-      )}
-
-      {banner?.canModify && (
-        <input
-          ref={fileRef}
-          type="file"
-          accept="image/*"
-          className={css.hiddenInput}
-          onChange={handleBannerFileChange}
-        />
-      )}
+      {bannerMedia}
       {isOwn && (
         <input
           ref={avatarFileRef}
