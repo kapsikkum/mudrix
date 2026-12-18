@@ -29,7 +29,13 @@ struct MainTabView: View {
     @StateObject private var encryptionSetup = EncryptionSetupModel()
     @AppStorage(EncryptionSetupScreen.skippedKey) private var skippedVerificationDevice = ""
 
+    // Split across a few computed views: one modifier chain this long makes the Swift
+    // type checker give up in a release build ("unable to type-check in reasonable time").
     var body: some View {
+        settingsPresentation
+    }
+
+    private var shell: some View {
         Group {
             if prefs.navigationStyle == .rail {
                 ModernShell(roomList: roomList, selection: $railSelection, path: $railPath,
@@ -80,76 +86,96 @@ struct MainTabView: View {
         }
         .animation(.spring(duration: WZ.MotionDuration.slow), value: calls.incoming)
         .fullScreenCover(isPresented: $calls.showCallScreen) { DMCallScreen() }
-        .alert(calls.alert ?? "", isPresented: Binding(get: { calls.alert != nil && !calls.showCallScreen },
-                                                       set: { if !$0 { calls.alert = nil } })) {
+        .alert(calls.alert ?? "", isPresented: callsAlertPresented) {
             Button(String(localized: "common.ok"), role: .cancel) {}
         }
-        .onChange(of: totalUnread, initial: true) { _, count in notifier.updateBadge(count) }
-        .onChange(of: readRooms, initial: true) { _, _ in notifier.clearRead(roomList.joinedRooms) }
-        .onChange(of: roomList.joinedRooms) { _, rooms in
-            // The first room list update after coming back: only now does it reflect what
-            // arrived while the app was suspended
-            guard clearReadOnUpdate else { return }
-            clearReadOnUpdate = false
-            notifier.clearRead(rooms)
-        }
-        .onChange(of: roomList.joinedRooms.map(\.id), initial: true) { _, _ in ShareSender.publishRooms(roomList) }
-        .fullScreenCover(isPresented: Binding(get: {
+    }
+
+    private var notifications: some View {
+        shell
+            .onChange(of: totalUnread, initial: true) { _, count in notifier.updateBadge(count) }
+            .onChange(of: readRooms, initial: true) { _, _ in notifier.clearRead(roomList.joinedRooms) }
+            .onChange(of: roomList.joinedRooms) { _, rooms in roomListUpdated(rooms) }
+            .onChange(of: roomList.joinedRooms.map(\.id), initial: true) { _, _ in ShareSender.publishRooms(roomList) }
+            .fullScreenCover(isPresented: encryptionSetupPresented) {
+                EncryptionSetupScreen(model: encryptionSetup)
+            }
+            .environment(\.roomOpener, RoomOpener { id, isSpace in
+                if isSpace { showSpace(id) } else { show(id) }
+            })
+            .onOpenURL { url in
+                guard let scheme = url.scheme, MatrixSession.shareSchemes.contains(scheme) else { return }
+                sendShared()
+            }
+            .onChange(of: scenePhase) { _, phase in foregrounded(phase) }
+            .onChange(of: roomList.isLoaded, initial: true) { _, loaded in
+                if loaded { sendShared() }
+            }
+    }
+
+    private var settingsPresentation: some View {
+        notifications
+            .animation(.easeOut(duration: WZ.MotionDuration.normal), value: calls.isInCall)
+            .onChange(of: notifier.roomToOpen) { _, _ in openNotificationRoom() }
+            .onChange(of: notifier.spaceToOpen) { _, _ in openNotificationSpace() }
+            .onAppear(perform: openNotificationRoom)
+            .onChange(of: roomList.isLoaded) { _, _ in openNotificationRoom() }
+            .sheet(item: $whatsNew) { entry in
+                WhatsNewSheet(entry: entry)
+            }
+            .onChange(of: roomList.isLoaded, initial: true) { _, loaded in
+                if loaded, whatsNew == nil { whatsNew = WhatsNew.unseen }
+            }
+            .sheet(isPresented: $showInbox) {
+                InboxView(roomList: roomList, onOpenRoom: show, onOpenSpace: showSpace)
+            }
+            .sheet(isPresented: $showCreateSpace) {
+                CreateSpaceView { spaceId in showSpace(spaceId) }
+            }
+            .sheet(isPresented: $showExplore) {
+                ExploreView(roomList: roomList) { roomId in
+                    if roomList.room(id: roomId) != nil { show(roomId) } else { showSpace(roomId) }
+                }
+            }
+            // Presented here, above the Modern/Classic switch, so changing the navigation in Settings keeps it open
+            .fullScreenCover(isPresented: $showSettings, onDismiss: { settingsInitialPage = nil }) {
+                SettingsView(isTab: false, initialPage: settingsInitialPage)
+            }
+            .onChange(of: prefs.navigationStyle) { _, style in
+                // Settings from the You tab moves to the same cover, which then survives the switch to the Modern shell
+                guard style == .rail, tab == .me else { return }
+                tab = .home
+                showSettings = true
+            }
+    }
+
+    private var callsAlertPresented: Binding<Bool> {
+        Binding(get: { calls.alert != nil && !calls.showCallScreen },
+                set: { if !$0 { calls.alert = nil } })
+    }
+
+    private var encryptionSetupPresented: Binding<Bool> {
+        Binding(get: {
             session.needsEncryptionSetup || encryptionSetup.recoveryKey != nil
                 || (session.needsVerification && skippedVerificationDevice != (session.deviceId ?? ""))
         },
-                                              set: { _ in })) {
-            EncryptionSetupScreen(model: encryptionSetup)
-        }
-        .environment(\.roomOpener, RoomOpener { id, isSpace in
-            if isSpace { showSpace(id) } else { show(id) }
-        })
-        .onOpenURL { url in
-            guard let scheme = url.scheme, MatrixSession.shareSchemes.contains(scheme) else { return }
-            sendShared()
-        }
-        .onChange(of: scenePhase) { _, phase in
-            guard phase == .active else { return }
-            // The rooms are still as they were before the app was suspended: clearing against
-            // them would drop notifications of messages sync hasn't brought in yet
-            clearReadOnUpdate = true
-            sendShared()
-        }
-        .onChange(of: roomList.isLoaded, initial: true) { _, loaded in
-            if loaded { sendShared() }
-        }
-        .animation(.easeOut(duration: WZ.MotionDuration.normal), value: calls.isInCall)
-        .onChange(of: notifier.roomToOpen) { _, _ in openNotificationRoom() }
-        .onChange(of: notifier.spaceToOpen) { _, _ in openNotificationSpace() }
-        .onAppear(perform: openNotificationRoom)
-        .onChange(of: roomList.isLoaded) { _, _ in openNotificationRoom() }
-        .sheet(item: $whatsNew) { entry in
-            WhatsNewSheet(entry: entry)
-        }
-        .onChange(of: roomList.isLoaded, initial: true) { _, loaded in
-            if loaded, whatsNew == nil { whatsNew = WhatsNew.unseen }
-        }
-        .sheet(isPresented: $showInbox) {
-            InboxView(roomList: roomList, onOpenRoom: show, onOpenSpace: showSpace)
-        }
-        .sheet(isPresented: $showCreateSpace) {
-            CreateSpaceView { spaceId in showSpace(spaceId) }
-        }
-        .sheet(isPresented: $showExplore) {
-            ExploreView(roomList: roomList) { roomId in
-                if roomList.room(id: roomId) != nil { show(roomId) } else { showSpace(roomId) }
-            }
-        }
-        // Presented here, above the Modern/Classic switch, so changing the navigation in Settings keeps it open
-        .fullScreenCover(isPresented: $showSettings, onDismiss: { settingsInitialPage = nil }) {
-            SettingsView(isTab: false, initialPage: settingsInitialPage)
-        }
-        .onChange(of: prefs.navigationStyle) { _, style in
-            // Settings from the You tab moves to the same cover, which then survives the switch to the Modern shell
-            guard style == .rail, tab == .me else { return }
-            tab = .home
-            showSettings = true
-        }
+                set: { _ in })
+    }
+
+    private func roomListUpdated(_ rooms: [RoomSummary]) {
+        // The first room list update after coming back: only now does it reflect what
+        // arrived while the app was suspended
+        guard clearReadOnUpdate else { return }
+        clearReadOnUpdate = false
+        notifier.clearRead(rooms)
+    }
+
+    private func foregrounded(_ phase: ScenePhase) {
+        guard phase == .active else { return }
+        // The rooms are still as they were before the app was suspended: clearing against
+        // them would drop notifications of messages sync hasn't brought in yet
+        clearReadOnUpdate = true
+        sendShared()
     }
 
     private var tabView: some View {
