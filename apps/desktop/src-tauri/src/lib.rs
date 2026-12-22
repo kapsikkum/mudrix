@@ -294,6 +294,7 @@ pub fn run() {
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .manage(rpc::Core::new())
         .manage(keyfile::KeyFiles::default())
+        .manage(clipboard::DroppedPaths::default())
         .manage(shell::FullscreenState::default())
         .manage(links::Pending::default())
         .manage(links::Shown::default())

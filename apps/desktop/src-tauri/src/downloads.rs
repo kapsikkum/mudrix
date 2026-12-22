@@ -66,36 +66,69 @@ fn mark_downloaded(path: &std::path::Path) {
     let _ = std::fs::write(stream, "[ZoneTransfer]RNZoneId=3RN".replace("RN", "\r\n"));
 }
 
-/// Picks `name`, `name (1).ext`, `name (2).ext`... so an existing file is never overwritten.
-fn unique_path(dir: &std::path::Path, name: &str) -> std::path::PathBuf {
-    let candidate = dir.join(name);
-    if !candidate.exists() {
-        return candidate;
-    }
+/// Longest file name most filesystems take, in bytes, less room for a ` (999)`.
+const MAX_NAME_BYTES: usize = 255 - 6;
+
+/// Splits a name so a number can go before its extension, and cuts it to what a filesystem takes.
+fn stem_and_extension(name: &str) -> (&str, Option<&str>) {
     let path = std::path::Path::new(name);
     let stem = path
         .file_stem()
         .and_then(|s| s.to_str())
         .unwrap_or("download");
-    let ext = path.extension().and_then(|e| e.to_str());
-    for n in 1..1000 {
-        let numbered = match ext {
-            Some(e) => format!("{stem} ({n}).{e}"),
-            None => format!("{stem} ({n})"),
-        };
-        let candidate = dir.join(numbered);
-        if !candidate.exists() {
-            return candidate;
-        }
+    // A longer "extension" is a sentence with a dot in it, not a file type
+    let extension = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .filter(|e| e.len() <= 32);
+    let stem = if extension.is_some() { stem } else { name };
+    let room = MAX_NAME_BYTES - extension.map_or(0, |e| e.len() + 1);
+    let mut end = stem.len().min(room);
+    while !stem.is_char_boundary(end) {
+        end -= 1;
     }
-    dir.join(name)
+    (&stem[..end], extension)
+}
+
+/// Writes `bytes` as `name`, `name (1).ext`, `name (2).ext`..., whichever is still free. The file
+/// is created anew, so nothing that exists (or appears meanwhile) is overwritten or followed.
+fn write_new(
+    dir: &std::path::Path,
+    name: &str,
+    bytes: &[u8],
+) -> std::io::Result<std::path::PathBuf> {
+    use std::io::{Error, ErrorKind, Write};
+    let (stem, extension) = stem_and_extension(name);
+    let extension = extension.map_or(String::new(), |e| format!(".{e}"));
+    for n in 0..1000 {
+        let path = dir.join(match n {
+            0 => format!("{stem}{extension}"),
+            n => format!("{stem} ({n}){extension}"),
+        });
+        let mut file = match std::fs::File::create_new(&path) {
+            Ok(file) => file,
+            Err(e) if e.kind() == ErrorKind::AlreadyExists => continue,
+            Err(e) => return Err(e),
+        };
+        if let Err(e) = file.write_all(bytes) {
+            let _ = std::fs::remove_file(&path);
+            return Err(e);
+        }
+        #[cfg(windows)]
+        mark_downloaded(&path);
+        return Ok(path);
+    }
+    Err(Error::from(ErrorKind::AlreadyExists))
 }
 
 /// Saves a downloaded attachment into the user's Downloads folder (webview `<a download>` links
 /// do nothing in the desktop shell). The body is the raw file; the name comes in the
 /// `x-filename` header (URL-encoded). Returns the path it was saved to.
 #[tauri::command]
-pub fn save_download(app: AppHandle, request: tauri::ipc::Request<'_>) -> Result<String, String> {
+pub async fn save_download(
+    app: AppHandle,
+    request: tauri::ipc::Request<'_>,
+) -> Result<String, String> {
     let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
         return Err("expected the file as a raw body".into());
     };
@@ -110,10 +143,7 @@ pub fn save_download(app: AppHandle, request: tauri::ipc::Request<'_>) -> Result
         .download_dir()
         .map_err(|e| format!("no downloads folder: {e}"))?;
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    let path = unique_path(&dir, &sanitize_file_name(&decoded));
-    std::fs::write(&path, bytes).map_err(|e| e.to_string())?;
-    #[cfg(windows)]
-    mark_downloaded(&path);
+    let path = write_new(&dir, &sanitize_file_name(&decoded), bytes).map_err(|e| e.to_string())?;
     Ok(path.to_string_lossy().into_owned())
 }
 
@@ -151,10 +181,8 @@ pub async fn save_files(
         let bytes = base64::engine::general_purpose::STANDARD
             .decode(file.data.as_bytes())
             .map_err(|e| format!("bad file data: {e}"))?;
-        let path = unique_path(&dir, &sanitize_file_name(&file.filename));
-        std::fs::write(&path, bytes).map_err(|e| e.to_string())?;
-        #[cfg(windows)]
-        mark_downloaded(&path);
+        let path = write_new(&dir, &sanitize_file_name(&file.filename), &bytes)
+            .map_err(|e| e.to_string())?;
         saved.push(path.to_string_lossy().into_owned());
     }
     Ok(Some(saved))
@@ -207,6 +235,40 @@ mod download_tests {
     fn trailing_spaces_and_dots_are_removed() {
         assert_eq!(sanitize_file_name("report. . "), "report");
         assert_eq!(sanitize_file_name("a.txt "), "a.txt");
+    }
+
+    #[test]
+    fn a_long_name_is_cut_before_its_extension() {
+        let name = format!("{}.png", "ä".repeat(300));
+        let (stem, extension) = stem_and_extension(&name);
+        assert_eq!(extension, Some("png"));
+        assert!(stem.len() + 4 <= MAX_NAME_BYTES);
+        assert!(stem.chars().all(|c| c == 'ä'));
+        let sentence = format!("v1.{}", "x".repeat(60));
+        assert_eq!(stem_and_extension(&sentence), (sentence.as_str(), None));
+    }
+
+    #[test]
+    fn an_existing_file_is_never_overwritten() {
+        let dir = std::env::temp_dir().join(format!("mudrix-downloads-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let first = write_new(&dir, "a.txt", b"one").unwrap();
+        let second = write_new(&dir, "a.txt", b"two").unwrap();
+        assert_eq!(first, dir.join("a.txt"));
+        assert_eq!(second, dir.join("a (1).txt"));
+        assert_eq!(std::fs::read(&first).unwrap(), b"one");
+        #[cfg(unix)]
+        {
+            // A dangling link is not free to write through
+            std::os::unix::fs::symlink(dir.join("elsewhere"), dir.join("b.txt")).unwrap();
+            assert_eq!(
+                write_new(&dir, "b.txt", b"x").unwrap(),
+                dir.join("b (1).txt")
+            );
+            assert!(!dir.join("elsewhere").exists());
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

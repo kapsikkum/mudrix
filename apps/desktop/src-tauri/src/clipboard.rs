@@ -1,5 +1,7 @@
 //! WebKitGTK often hides pasted images and copied files from the page, so Linux reads them natively
 
+use std::{collections::HashSet, path::PathBuf, sync::Mutex};
+
 use serde::Serialize;
 
 #[derive(Serialize)]
@@ -30,12 +32,36 @@ pub async fn clipboard_files(app: tauri::AppHandle) -> Result<Vec<ClipboardFile>
     }
 }
 
+/// The paths of the last drop. The page may only ask for files the person dropped on the window,
+/// never for a path of its own choosing.
+#[derive(Default)]
+pub struct DroppedPaths(Mutex<HashSet<PathBuf>>);
+
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+impl DroppedPaths {
+    pub fn set(&self, paths: &[PathBuf]) {
+        *self.0.lock().unwrap_or_else(|e| e.into_inner()) = paths.iter().cloned().collect();
+    }
+
+    fn only_dropped(&self, paths: Vec<String>) -> Vec<PathBuf> {
+        let dropped = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        paths
+            .into_iter()
+            .map(PathBuf::from)
+            .filter(|path| dropped.contains(path))
+            .collect()
+    }
+}
+
 /// Files dropped from the desktop on Linux, which reach the page only as `file://` paths
 #[tauri::command]
-pub async fn read_file_paths(paths: Vec<String>) -> Result<Vec<ClipboardFile>, String> {
+pub async fn read_file_paths(
+    dropped: tauri::State<'_, DroppedPaths>,
+    paths: Vec<String>,
+) -> Result<Vec<ClipboardFile>, String> {
     #[cfg(target_os = "linux")]
     {
-        let paths = paths.into_iter().map(std::path::PathBuf::from).collect();
+        let paths = dropped.only_dropped(paths);
         tokio::task::spawn_blocking(move || {
             let files = linux::files(linux::Clip::Paths(paths))?;
             if files.is_empty() {
@@ -48,7 +74,7 @@ pub async fn read_file_paths(paths: Vec<String>) -> Result<Vec<ClipboardFile>, S
     }
     #[cfg(not(target_os = "linux"))]
     {
-        let _ = paths;
+        let _ = (dropped, paths);
         Ok(Vec::new())
     }
 }
@@ -166,5 +192,22 @@ mod linux {
                     .collect()
             }
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_the_last_drop_is_readable() {
+        let dropped = DroppedPaths::default();
+        let ask = |path: &str| dropped.only_dropped(vec![path.into()]);
+        assert!(ask("/home/me/.ssh/id_ed25519").is_empty());
+        dropped.set(&["/home/me/cat.png".into()]);
+        assert_eq!(ask("/home/me/cat.png"), [PathBuf::from("/home/me/cat.png")]);
+        assert!(ask("/home/me/.ssh/id_ed25519").is_empty());
+        dropped.set(&["/home/me/dog.png".into()]);
+        assert!(ask("/home/me/cat.png").is_empty());
     }
 }

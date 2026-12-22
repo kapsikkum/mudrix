@@ -3,7 +3,9 @@
 use std::{cell::Cell, collections::HashMap, path::PathBuf, rc::Rc};
 
 use gtk::{gdk, gio, glib, prelude::*};
-use tauri::Emitter;
+use tauri::{Emitter, Manager};
+
+use crate::clipboard::DroppedPaths;
 
 const PORTAL: &str = "application/vnd.portal.filetransfer";
 const LEGACY_PORTAL: &str = "application/vnd.portal.files";
@@ -112,14 +114,18 @@ pub fn install(window: &tauri::WebviewWindow) -> tauri::Result<()> {
                     Err("invalid file-transfer key".into())
                 };
                 let success = match paths {
-                    Ok(paths) if !paths.is_empty() => target
-                        .emit(
-                            "tauri://drag-drop",
-                            serde_json::json!({
-                                "paths": paths, "position": { "x": x * scale, "y": y * scale }
-                            }),
-                        )
-                        .is_ok(),
+                    Ok(paths) if !paths.is_empty() => {
+                        target.state::<DroppedPaths>().set(&paths);
+                        target
+                            .emit(
+                                "tauri://drag-drop",
+                                serde_json::json!({
+                                    "paths": paths,
+                                    "position": { "x": x * scale, "y": y * scale }
+                                }),
+                            )
+                            .is_ok()
+                    }
                     Ok(_) => false,
                     Err(error) => {
                         eprintln!("file drop: {error}");
