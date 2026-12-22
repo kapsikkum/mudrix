@@ -1,10 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useAtomValue } from 'jotai';
 import { useTranslation } from 'react-i18next';
 import { HandIcon, SmileyIcon } from '@phosphor-icons/react';
+import { usePortalContainer } from '@/app/components/PortalContainer';
 import { Tooltip } from '@/app/components/Tooltip';
+import { useEscape } from '@/app/hooks/useEscape';
 import { callSessionAtom } from '@/app/store/atoms/call';
 import { useCallSnapshot } from './stage/useCallSnapshot';
+import { useNarrowCall } from './useNarrowCall';
 import * as css from './CallControlBar.css';
 
 const REACTIONS: { emoji: string; name: string }[] = [
@@ -36,6 +39,13 @@ export function CallReactionsRail() {
     return () => window.clearTimeout(timer);
   }, [cooling]);
 
+  // The element may be in the call's window of its own, which is another document
+  const doc = usePortalContainer().ownerDocument;
+  useEscape(open && !!session, () => setOpen(false), doc);
+
+  const railRef = useRef<HTMLDivElement>(null);
+  const narrow = useNarrowCall(railRef, !!session);
+
   if (!session) return null;
 
   const handRaised = !!snapshot?.participants.find((p) => p.isLocal)?.handRaised;
@@ -48,7 +58,7 @@ export function CallReactionsRail() {
   };
 
   return (
-    <div className={css.reactionsRail}>
+    <div ref={railRef} className={narrow ? css.reactionsRailRaised : css.reactionsRail}>
       {open && (
         <div
           className={css.reactionsColumn}

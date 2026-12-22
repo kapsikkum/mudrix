@@ -282,10 +282,7 @@ mod tests {
         let labels = TrayLabels::default();
         assert_eq!(labels.tooltip("Mudrix", 0, 0), "Mudrix");
         assert_eq!(labels.tooltip("Mudrix", 3, 0), "Mudrix - 3 unread");
-        assert_eq!(
-            labels.tooltip("Mudrix", 0, 2),
-            "Mudrix - 2 with mentions"
-        );
+        assert_eq!(labels.tooltip("Mudrix", 0, 2), "Mudrix - 2 with mentions");
         assert_eq!(
             labels.tooltip("Mudrix", 3, 2),
             "Mudrix - 3 unread, 2 with mentions"

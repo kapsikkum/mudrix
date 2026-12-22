@@ -29,13 +29,15 @@ export function GeneralPanel({ spaceId }: GeneralPanelProps) {
     <div>
       <h2 className={css.panelTitle}>{t('room.settings.general.title')}</h2>
 
-      <SpaceModernSettings spaceId={spaceId} />
-
       <IdentitySection
         form={identity}
         nameLabel={t('space.name')}
         namePlaceholder={t('space.namePlaceholder')}
       />
+
+      <div className={css.divider} />
+
+      <SpaceModernSettings spaceId={spaceId} />
 
       <div className={css.divider} />
 

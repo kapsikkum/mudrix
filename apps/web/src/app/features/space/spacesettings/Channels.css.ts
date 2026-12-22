@@ -9,6 +9,8 @@ export const toolbar = style({
   margin: '12px 0',
 });
 
+export const rows = style({ display: 'flex', flexDirection: 'column', gap: '6px' });
+
 export const category = style({
   display: 'flex',
   flexDirection: 'column',

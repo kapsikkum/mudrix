@@ -7,25 +7,34 @@ import { sidebarViewAtom } from '@/app/store/atoms/ui';
 import { roomsByIdAtom } from '@/app/data';
 import { isDmRoom } from '@/util/matrix';
 
-export function useReturnToCall(): () => void {
-  const ui = useAtomValue(callUiAtom);
-  const actions = useAtomValue(callActionsAtom);
+/** Opens a call's room, which shows the call with it */
+export function useOpenCallRoom(): (roomId: string) => void {
   const currentRoomId = useAtomValue(currentRoomIdAtom);
   const [currentSpaceId] = useAtom(currentSpaceIdAtom);
   const [sidebarView] = useAtom(sidebarViewAtom);
   const navigate = useNavigate();
   const roomsById = useAtomValue(roomsByIdAtom);
 
-  return useCallback(() => {
-    const roomId = ui.roomId;
-    if (!roomId) return;
-    if (currentRoomId !== roomId) {
-      const room = roomsById.get(roomId);
-      const path = isDmRoom(room)
+  return useCallback(
+    (roomId) => {
+      if (currentRoomId === roomId) return;
+      const path = isDmRoom(roomsById.get(roomId))
         ? `/dm/${encodeURIComponent(roomId)}`
         : `/r/${encodeURIComponent(roomId)}`;
       navigate(path, { state: { sidebarView, currentSpaceId } });
-    }
+    },
+    [currentRoomId, roomsById, navigate, sidebarView, currentSpaceId]
+  );
+}
+
+export function useReturnToCall(): () => void {
+  const { roomId } = useAtomValue(callUiAtom);
+  const actions = useAtomValue(callActionsAtom);
+  const openCallRoom = useOpenCallRoom();
+
+  return useCallback(() => {
+    if (!roomId) return;
+    openCallRoom(roomId);
     actions?.setPresentation('room');
-  }, [ui.roomId, currentRoomId, roomsById, navigate, sidebarView, currentSpaceId, actions]);
+  }, [roomId, openCallRoom, actions]);
 }

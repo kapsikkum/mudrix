@@ -97,9 +97,9 @@ const roundBtn = style({
 export const declineBtn = style([
   roundBtn,
   {
-    backgroundColor: vars.color.bgTertiary,
-    color: vars.color.textPrimary,
-    ':hover': { backgroundColor: vars.color.bgHover },
+    backgroundColor: vars.color.danger,
+    color: '#fff',
+    ':hover': { opacity: 0.85 },
   },
 ]);
 

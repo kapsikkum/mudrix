@@ -170,6 +170,9 @@ export const reactionsRail = style({
   userSelect: 'none',
 });
 
+/** Over the controls, where both don't fit in one row */
+export const reactionsRailRaised = style([reactionsRail, { bottom: '76px' }]);
+
 const reactionsPanel = {
   background: vars.color.bgSecondary,
   border: `1px solid ${vars.color.border}`,
@@ -183,7 +186,7 @@ export const reactionsColumn = style({
   flexDirection: 'column',
   gap: '2px',
   padding: '4px',
-  maxHeight: 'calc(100vh - 120px)',
+  maxHeight: 'calc(100vh - 200px)',
   overflowY: 'auto',
   scrollbarWidth: 'none',
 });

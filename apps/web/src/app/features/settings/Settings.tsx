@@ -356,7 +356,7 @@ export function Settings() {
                     onClick={() => setActivePage(item.key)}
                   >
                     <item.Icon size={16} weight={isActive ? 'fill' : 'regular'} />
-                    <span className={css.navLabelText}>{item.label}</span>
+                    <span>{item.label}</span>
                   </button>
                   {isActive && subs.sections.length > 1 && (
                     <NavSubList
@@ -377,7 +377,7 @@ export function Settings() {
                 aria-label={t('settings.account.logout')}
               >
                 <SignOutIcon size={16} />
-                <span className={css.navLabelText}>{t('settings.account.logout')}</span>
+                <span>{t('settings.account.logout')}</span>
               </button>
             </div>
           </nav>

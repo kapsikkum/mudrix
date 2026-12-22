@@ -57,6 +57,7 @@ import { useEdgeSwipeBack, useLongPressContextMenu } from '@/app/hooks/useTouchG
 import { TOUCH_FIRST_QUERY } from '@/theme/uiDensity';
 import { AccountSwitchGuard } from '@/app/components/AccountSwitchGuard';
 import { CallLayer } from '@/app/features/calls/CallLayer';
+import { ReturnToCallBar } from '@/app/features/calls/ReturnToCallBar';
 import { useJoinVoiceRoom } from '@/app/features/calls/useJoinVoiceRoom';
 import { CallContainerProvider, CallContainer } from '@/app/features/calls/CallContainer';
 import { CallController } from '@/app/features/calls/CallController';
@@ -648,6 +649,7 @@ export function ClientLayout() {
               data-swipe-back="screen"
               className={`${css.mainContent}${threadsPanelView && threadPanelExpanded ? ` ${css.mainContentHidden}` : ''}`}
             >
+              <ReturnToCallBar />
               <CallContainer />
               <Routes>
                 <Route path="/" element={<HomePage />} />

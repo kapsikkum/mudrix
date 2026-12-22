@@ -27,9 +27,6 @@ export const nav = style({
   gap: '2px',
   overflowY: 'auto',
   flexShrink: 0,
-  '@media': {
-    [PANEL_OVERLAY_QUERY]: { width: '56px' },
-  },
 });
 
 export const navLabel = style({
@@ -38,19 +35,6 @@ export const navLabel = style({
   fontWeight: 600,
   color: vars.color.textMuted,
   letterSpacing: '0.01em',
-  '@media': {
-    [PANEL_OVERLAY_QUERY]: {
-      display: 'none',
-    },
-  },
-});
-
-export const navLabelText = style({
-  '@media': {
-    [PANEL_OVERLAY_QUERY]: {
-      display: 'none',
-    },
-  },
 });
 
 export const navItem = style({
@@ -605,10 +589,6 @@ globalStyle(`${narrowPage} ${panelTitle}`, { display: 'none' });
 
 export const navSearch = style({
   padding: '0 2px 6px',
-  '@media': {
-    // The nav collapses to an icon rail here; there is no room for the field.
-    [PANEL_OVERLAY_QUERY]: { display: 'none' },
-  },
 });
 
 export const navListSearch = style({

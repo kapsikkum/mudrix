@@ -20,6 +20,9 @@ function topLayer(win: Window): EscapeLayer | undefined {
   return top;
 }
 
+/** Whether Escape will close something first */
+export const hasEscapeLayer = (win: Window): boolean => !!topLayer(win);
+
 /** Closes the topmost layer of a window. A field that used the key itself has prevented it. */
 export function handleEscape(win: Window, e: KeyEvent): void {
   if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing) return;

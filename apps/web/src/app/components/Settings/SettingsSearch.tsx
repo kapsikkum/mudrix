@@ -128,7 +128,7 @@ export function SettingsSearchResults<K extends string>({
           ) : (
             <result.Icon size={16} />
           )}
-          <span className={`${narrow ? css.navRowLabel : css.navLabelText} ${css.navResult}`}>
+          <span className={narrow ? `${css.navRowLabel} ${css.navResult}` : css.navResult}>
             {result.label}
             {result.pageLabel && <span className={css.navResultPage}>{result.pageLabel}</span>}
           </span>

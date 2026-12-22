@@ -140,47 +140,49 @@ export function MatrixRoomsPanel({ spaceId }: { spaceId: string }) {
       {children.length === 0 && (
         <p className={css.settingNote}>{t('room.settings.channels.empty')}</p>
       )}
-      {children.map((child, index) => (
-        <div key={child.roomId} className={chCss.row} data-testid="matrix-room-row">
-          <div className={chCss.head}>
-            {child.isSpace ? <StackIcon size={16} /> : <HashIcon size={16} />}
-            <span className={chCss.rowName}>{child.name}</span>
-            {editable && (
-              <>
-                <span className={css.permRowRole}>{t('space.suggested')}</span>
-                <Toggle
-                  size="sm"
-                  checked={child.suggested}
-                  ariaLabel={t('space.suggested')}
-                  onChange={(on) => setSuggested(child, on)}
-                />
-                <IconButton
-                  aria-label={t('room.moveUp')}
-                  disabled={index === 0}
-                  onClick={() => moveSpaceChild(client, node, ids, child.roomId, -1).catch(fail)}
-                >
-                  <ArrowUpIcon size={14} />
-                </IconButton>
-                <IconButton
-                  aria-label={t('room.moveDown')}
-                  disabled={index === children.length - 1}
-                  onClick={() => moveSpaceChild(client, node, ids, child.roomId, 1).catch(fail)}
-                >
-                  <ArrowDownIcon size={14} />
-                </IconButton>
-                <IconButton
-                  danger
-                  aria-label={t('space.removeRoom')}
-                  tooltip={t('space.removeRoom')}
-                  onClick={() => remove(child)}
-                >
-                  <XIcon size={14} />
-                </IconButton>
-              </>
-            )}
+      <div className={chCss.rows}>
+        {children.map((child, index) => (
+          <div key={child.roomId} className={chCss.row} data-testid="matrix-room-row">
+            <div className={chCss.head}>
+              {child.isSpace ? <StackIcon size={16} /> : <HashIcon size={16} />}
+              <span className={chCss.rowName}>{child.name}</span>
+              {editable && (
+                <>
+                  <span className={css.permRowRole}>{t('space.suggested')}</span>
+                  <Toggle
+                    size="sm"
+                    checked={child.suggested}
+                    ariaLabel={t('space.suggested')}
+                    onChange={(on) => setSuggested(child, on)}
+                  />
+                  <IconButton
+                    aria-label={t('room.moveUp')}
+                    disabled={index === 0}
+                    onClick={() => moveSpaceChild(client, node, ids, child.roomId, -1).catch(fail)}
+                  >
+                    <ArrowUpIcon size={14} />
+                  </IconButton>
+                  <IconButton
+                    aria-label={t('room.moveDown')}
+                    disabled={index === children.length - 1}
+                    onClick={() => moveSpaceChild(client, node, ids, child.roomId, 1).catch(fail)}
+                  >
+                    <ArrowDownIcon size={14} />
+                  </IconButton>
+                  <IconButton
+                    danger
+                    aria-label={t('space.removeRoom')}
+                    tooltip={t('space.removeRoom')}
+                    onClick={() => remove(child)}
+                  >
+                    <XIcon size={14} />
+                  </IconButton>
+                </>
+              )}
+            </div>
           </div>
-        </div>
-      ))}
+        ))}
+      </div>
     </div>
   );
 }

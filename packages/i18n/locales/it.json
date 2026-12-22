@@ -508,7 +508,7 @@
       },
       "security": {
         "title": "Sicurezza e privacy",
-        "access": "Chi può accedere a questa stanza?",
+        "access": "Chi può entrare?",
         "accessInvite": "Privata (solo su invito)",
         "accessSpaceMembers": "Membri dello spazio",
         "accessKnock": "Chiedi di entrare",
@@ -523,7 +523,7 @@
       },
       "emojis": {
         "title": "Emoji e adesivi",
-        "description": "Gestisci i pacchetti di emoji e adesivi personalizzati per questa stanza.",
+        "description": "Gestisci i pacchetti di emoji e adesivi personalizzati.",
         "createPack": "Crea pacchetto",
         "packName": "Nome del pacchetto",
         "packNamePlaceholder": "Il mio pacchetto",
@@ -534,7 +534,7 @@
         "createFailed": "Creazione del pacchetto non riuscita: {{error}}",
         "deletePack": "Elimina pacchetto",
         "deletePackConfirm": "Eliminare \"{{name}}\"? L'operazione non può essere annullata.",
-        "noPacks": "Nessun pacchetto di emoji o adesivi in questa stanza",
+        "noPacks": "Ancora nessun pacchetto di emoji o adesivi",
         "usage": "Utilizzo",
         "usageSticker": "Adesivo",
         "usageEmoji": "Emoji (reazioni)",
@@ -685,7 +685,7 @@
       },
       "auditLog": {
         "title": "Registro attività",
-        "note": "Chi ha cambiato cosa in questa stanza, dal più recente",
+        "note": "Chi ha cambiato cosa, dal più recente",
         "filter": "Filtra per tipo",
         "empty": "Ancora niente da mostrare",
         "loading": "Caricamento…",
@@ -1140,7 +1140,7 @@
     "decrypting": "Decifratura in corso...",
     "decryptFailed": "Decifratura non riuscita: {{error}}",
     "spoilerMedia": "Spoiler",
-    "revealMedia": "Clicca per mostrare il contenuto multimediale",
+    "revealMedia": "Mostra il contenuto multimediale",
     "hideMedia": "Nascondi contenuto multimediale",
     "showMedia": "Mostra contenuto multimediale",
     "reply": "Rispondi",
@@ -1414,7 +1414,7 @@
     "userRemovedName": "<name>{{name}}</name> ha rimosso il proprio nome visualizzato.",
     "userChangedAvatar": "<name>{{name}}</name> ha cambiato avatar",
     "userRemovedAvatar": "<name>{{name}}</name> ha rimosso il proprio avatar",
-    "mediaRetry": "Caricamento non riuscito. Clicca per riprovare",
+    "mediaRetry": "Caricamento non riuscito. Riprova",
     "stickerPack": {
       "stickerCount_one": "{{count}} sticker",
       "stickerCount_other": "{{count}} sticker",
@@ -1644,7 +1644,7 @@
   "voice": {
     "stats": {
       "title": "Connessione vocale",
-      "unavailable": "Le statistiche richiedono la build di Element Call di Mudrix.",
+      "unavailable": "Le statistiche di connessione non sono disponibili al momento.",
       "averagePing": "Media",
       "lastPing": "Ultimo",
       "server": "Server",
@@ -1698,7 +1698,7 @@
   "invite": {
     "inviteTo": "Invita in {{name}}",
     "title": "Invita",
-    "hint": "Clicca su un utente o scrivi il suo ID sopra, poi premi Invita",
+    "hint": "Scegli qualcuno o scrivi il suo ID sopra, poi premi Invita",
     "userId": "ID utente",
     "userIdPlaceholder": "@utente:tuo.server.org",
     "recent": "Recenti",
@@ -2834,7 +2834,7 @@
     "viewFullBio": "Visualizza bio completa",
     "bioTitle": "Info su {{name}}",
     "notes": "Note",
-    "notesPlaceholder": "Clicca per aggiungere una nota: la vedi solo tu",
+    "notesPlaceholder": "Aggiungi una nota: la vedi solo tu",
     "notesPlaceholderTouch": "Tocca per aggiungere una nota: la vedi solo tu",
     "notesSaved": "Salvato",
     "badge": {

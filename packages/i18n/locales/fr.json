@@ -508,7 +508,7 @@
       },
       "security": {
         "title": "Sécurité et confidentialité",
-        "access": "Qui peut accéder à ce salon ?",
+        "access": "Qui peut rejoindre ?",
         "accessInvite": "Privé (sur invitation uniquement)",
         "accessSpaceMembers": "Membres de l'espace",
         "accessKnock": "Demander à rejoindre",
@@ -523,7 +523,7 @@
       },
       "emojis": {
         "title": "Émojis et autocollants",
-        "description": "Gérez les packs d'émojis et d'autocollants personnalisés de ce salon.",
+        "description": "Gérez les packs d'émojis et d'autocollants personnalisés.",
         "createPack": "Créer un pack",
         "packName": "Nom du pack",
         "packNamePlaceholder": "Mon pack",
@@ -534,7 +534,7 @@
         "createFailed": "Échec de la création du pack : {{error}}",
         "deletePack": "Supprimer le pack",
         "deletePackConfirm": "Supprimer « {{name}} » ? Cette action est irréversible.",
-        "noPacks": "Aucun pack d'émojis ou d'autocollants dans ce salon pour le moment",
+        "noPacks": "Aucun pack d'émojis ou d'autocollants pour le moment",
         "usage": "Utilisation",
         "usageSticker": "Autocollant",
         "usageEmoji": "Émoji (réactions)",
@@ -685,7 +685,7 @@
       },
       "auditLog": {
         "title": "Journal d'audit",
-        "note": "Qui a changé quoi dans ce salon, du plus récent au plus ancien",
+        "note": "Qui a changé quoi, du plus récent au plus ancien",
         "filter": "Filtrer par type",
         "empty": "Rien à afficher pour l'instant",
         "loading": "Chargement…",
@@ -1140,7 +1140,7 @@
     "decrypting": "Déchiffrement...",
     "decryptFailed": "Échec du déchiffrement : {{error}}",
     "spoilerMedia": "Spoiler",
-    "revealMedia": "Cliquez pour afficher le média",
+    "revealMedia": "Afficher le média",
     "hideMedia": "Masquer le média",
     "showMedia": "Afficher le média",
     "reply": "Répondre",
@@ -1414,7 +1414,7 @@
     "userRemovedName": "<name>{{name}}</name> a supprimé son nom d'affichage.",
     "userChangedAvatar": "<name>{{name}}</name> a changé d'avatar",
     "userRemovedAvatar": "<name>{{name}}</name> a supprimé son avatar",
-    "mediaRetry": "Échec du chargement. Cliquez pour réessayer",
+    "mediaRetry": "Échec du chargement. Réessayer",
     "stickerPack": {
       "stickerCount_one": "{{count}} sticker",
       "stickerCount_other": "{{count}} stickers",
@@ -1644,7 +1644,7 @@
   "voice": {
     "stats": {
       "title": "Connexion vocale",
-      "unavailable": "Les statistiques nécessitent la version Element Call de Mudrix.",
+      "unavailable": "Les statistiques de connexion ne sont pas disponibles pour le moment.",
       "averagePing": "Moyenne",
       "lastPing": "Dernier",
       "server": "Serveur",
@@ -1698,7 +1698,7 @@
   "invite": {
     "inviteTo": "Inviter dans {{name}}",
     "title": "Inviter",
-    "hint": "Cliquez sur un utilisateur ou saisissez son identifiant ci-dessus, puis appuyez sur Inviter",
+    "hint": "Choisissez quelqu'un ou saisissez son identifiant ci-dessus, puis appuyez sur Inviter",
     "userId": "Identifiant utilisateur",
     "userIdPlaceholder": "@utilisateur:votre.serveur.org",
     "recent": "Récents",
@@ -2834,7 +2834,7 @@
     "viewFullBio": "Voir la bio complète",
     "bioTitle": "À propos de {{name}}",
     "notes": "Notes",
-    "notesPlaceholder": "Cliquez pour ajouter une note : vous seul pouvez la voir",
+    "notesPlaceholder": "Ajoutez une note : vous seul pouvez la voir",
     "notesPlaceholderTouch": "Appuyez pour ajouter une note : vous seul pouvez la voir",
     "notesSaved": "Enregistré",
     "badge": {

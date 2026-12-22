@@ -518,7 +518,7 @@
       },
       "security": {
         "title": "Bezpieczeństwo i prywatność",
-        "access": "Kto ma dostęp do tego pokoju?",
+        "access": "Kto może dołączyć?",
         "accessInvite": "Prywatny (tylko na zaproszenie)",
         "accessSpaceMembers": "Członkowie przestrzeni",
         "accessKnock": "Proś o dołączenie",
@@ -533,7 +533,7 @@
       },
       "emojis": {
         "title": "Emoji i naklejki",
-        "description": "Zarządzaj własnymi pakietami emoji i naklejek dla tego pokoju.",
+        "description": "Zarządzaj własnymi pakietami emoji i naklejek.",
         "createPack": "Utwórz pakiet",
         "packName": "Nazwa pakietu",
         "packNamePlaceholder": "Mój pakiet",
@@ -544,7 +544,7 @@
         "createFailed": "Nie udało się utworzyć pakietu: {{error}}",
         "deletePack": "Usuń pakiet",
         "deletePackConfirm": "Usunąć „{{name}}”? Tej operacji nie można cofnąć.",
-        "noPacks": "W tym pokoju nie ma jeszcze pakietów emoji ani naklejek",
+        "noPacks": "Nie ma jeszcze pakietów emoji ani naklejek",
         "usage": "Użycie",
         "usageSticker": "Naklejka",
         "usageEmoji": "Emoji (reakcje)",
@@ -707,7 +707,7 @@
       },
       "auditLog": {
         "title": "Dziennik zdarzeń",
-        "note": "Kto co zmienił w tym pokoju, od najnowszych",
+        "note": "Kto co zmienił, od najnowszych",
         "filter": "Filtruj według typu",
         "empty": "Na razie nic do pokazania",
         "loading": "Wczytywanie…",
@@ -1164,7 +1164,7 @@
     "decrypting": "Odszyfrowywanie...",
     "decryptFailed": "Odszyfrowywanie nie powiodło się: {{error}}",
     "spoilerMedia": "Spoiler",
-    "revealMedia": "Kliknij, aby pokazać multimedia",
+    "revealMedia": "Pokaż multimedia",
     "hideMedia": "Ukryj multimedia",
     "showMedia": "Pokaż multimedia",
     "reply": "Odpowiedz",
@@ -1452,7 +1452,7 @@
     "userRemovedName": "<name>{{name}}</name> usunął(ęła) nazwę wyświetlaną.",
     "userChangedAvatar": "<name>{{name}}</name> zmienił(a) awatar",
     "userRemovedAvatar": "<name>{{name}}</name> usunął(ęła) awatar",
-    "mediaRetry": "Nie udało się załadować. Kliknij, aby spróbować ponownie",
+    "mediaRetry": "Nie udało się załadować. Spróbuj ponownie",
     "stickerPack": {
       "stickerCount_one": "{{count}} naklejka",
       "stickerCount_other": "{{count}} naklejek",
@@ -1688,7 +1688,7 @@
   "voice": {
     "stats": {
       "title": "Połączenie głosowe",
-      "unavailable": "Statystyki wymagają wersji Element Call od Mudrix.",
+      "unavailable": "Statystyki połączenia są teraz niedostępne.",
       "averagePing": "Średni",
       "lastPing": "Ostatni",
       "server": "Serwer",
@@ -1752,7 +1752,7 @@
   "invite": {
     "inviteTo": "Zaproś do: {{name}}",
     "title": "Zaproś",
-    "hint": "Kliknij użytkownika lub wpisz jego identyfikator powyżej, a następnie naciśnij Zaproś",
+    "hint": "Wybierz kogoś lub wpisz identyfikator powyżej, a następnie naciśnij Zaproś",
     "userId": "Identyfikator użytkownika",
     "userIdPlaceholder": "@uzytkownik:twoj.serwer.org",
     "recent": "Ostatnie",
@@ -2904,7 +2904,7 @@
     "viewFullBio": "Zobacz pełny opis",
     "bioTitle": "O: {{name}}",
     "notes": "Notatki",
-    "notesPlaceholder": "Kliknij, aby dodać notatkę - widzisz ją tylko Ty",
+    "notesPlaceholder": "Dodaj notatkę - widzisz ją tylko Ty",
     "notesPlaceholderTouch": "Dotknij, aby dodać notatkę - widzisz ją tylko Ty",
     "notesSaved": "Zapisano",
     "badge": {

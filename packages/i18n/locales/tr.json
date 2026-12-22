@@ -508,7 +508,7 @@
       },
       "security": {
         "title": "Güvenlik ve gizlilik",
-        "access": "Bu odaya kim erişebilir?",
+        "access": "Kimler katılabilir?",
         "accessInvite": "Özel (yalnızca davetle)",
         "accessSpaceMembers": "Alan üyeleri",
         "accessKnock": "Katılmak için kapıyı çal",
@@ -523,7 +523,7 @@
       },
       "emojis": {
         "title": "Emoji ve çıkartmalar",
-        "description": "Bu oda için özel emoji ve çıkartma paketlerini yönetin.",
+        "description": "Özel emoji ve çıkartma paketlerini yönetin.",
         "createPack": "Paket oluştur",
         "packName": "Paket adı",
         "packNamePlaceholder": "Paketim",
@@ -534,7 +534,7 @@
         "createFailed": "Paket oluşturulamadı: {{error}}",
         "deletePack": "Paketi sil",
         "deletePackConfirm": "“{{name}}” silinsin mi? Bu işlem geri alınamaz.",
-        "noPacks": "Bu odada henüz emoji veya çıkartma paketi yok",
+        "noPacks": "Henüz emoji veya çıkartma paketi yok",
         "usage": "Kullanım",
         "usageSticker": "Çıkartma",
         "usageEmoji": "Emoji (tepkiler)",
@@ -685,7 +685,7 @@
       },
       "auditLog": {
         "title": "Denetim günlüğü",
-        "note": "Bu odada kimin neyi değiştirdiği, en yeni en üstte",
+        "note": "Kimin neyi değiştirdiği, en yeni en üstte",
         "filter": "Türe göre filtrele",
         "empty": "Henüz gösterilecek bir şey yok",
         "loading": "Yükleniyor…",
@@ -1140,7 +1140,7 @@
     "decrypting": "Şifre çözülüyor...",
     "decryptFailed": "Şifre çözme başarısız: {{error}}",
     "spoilerMedia": "Spoiler",
-    "revealMedia": "Medyayı göstermek için tıklayın",
+    "revealMedia": "Medyayı göster",
     "hideMedia": "Medyayı gizle",
     "showMedia": "Medyayı göster",
     "reply": "Yanıtla",
@@ -1414,7 +1414,7 @@
     "userRemovedName": "<name>{{name}}</name> görünen adını kaldırdı.",
     "userChangedAvatar": "<name>{{name}}</name> avatarını değiştirdi",
     "userRemovedAvatar": "<name>{{name}}</name> avatarını kaldırdı",
-    "mediaRetry": "Yüklenemedi. Yeniden denemek için tıklayın",
+    "mediaRetry": "Yüklenemedi. Yeniden dene",
     "stickerPack": {
       "stickerCount_one": "{{count}} çıkartma",
       "stickerCount_other": "{{count}} çıkartma",
@@ -1644,7 +1644,7 @@
   "voice": {
     "stats": {
       "title": "Sesli bağlantı",
-      "unavailable": "Bağlantı istatistikleri Mudrix’in Element Call sürümünü gerektirir.",
+      "unavailable": "Bağlantı istatistikleri şu anda kullanılamıyor.",
       "averagePing": "Ortalama",
       "lastPing": "Son",
       "server": "Sunucu",
@@ -1698,7 +1698,7 @@
   "invite": {
     "inviteTo": "{{name}} odasına davet et",
     "title": "Davet et",
-    "hint": "Yukarıdan bir kullanıcıya tıklayın veya kimliğini yazın, ardından Davet et'e basın",
+    "hint": "Birini seçin veya kimliğini yukarıya yazın, ardından Davet et'e basın",
     "userId": "Kullanıcı kimliği",
     "userIdPlaceholder": "@kullanici:sunucunuz.org",
     "recent": "Son",
@@ -2834,7 +2834,7 @@
     "viewFullBio": "Tüm biyografiyi görüntüle",
     "bioTitle": "{{name}} hakkında",
     "notes": "Notlar",
-    "notesPlaceholder": "Not eklemek için tıklayın - yalnızca siz görebilirsiniz",
+    "notesPlaceholder": "Not ekleyin - yalnızca siz görebilirsiniz",
     "notesPlaceholderTouch": "Not eklemek için dokunun - yalnızca siz görebilirsiniz",
     "notesSaved": "Kaydedildi",
     "badge": {

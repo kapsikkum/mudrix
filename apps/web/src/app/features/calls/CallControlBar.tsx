@@ -33,6 +33,7 @@ import {
   roomChatRoomIdAtom,
 } from '@/app/store/atoms';
 import { useReturnToCall } from './useReturnToCall';
+import { useNarrowCall } from './useNarrowCall';
 import { DeviceControl } from './DeviceMenu';
 import { PushToTalkDot } from './PushToTalkDot';
 import { SoundboardButton } from '@/app/features/soundboard/SoundboardButton';
@@ -91,6 +92,10 @@ export function CallControlBar() {
   const watchActions = useAtomValue(watchActionsAtom);
   const openWatchDialog = useSetAtom(watchDialogOpenAtom);
 
+  const barRef = useRef<HTMLDivElement>(null);
+  // Then the buttons that also fit in the menu are only there, and hanging up stays on screen
+  const narrow = useNarrowCall(barRef, !!actions);
+
   if (!actions) return null;
 
   const micTitle = ui.isMuted ? t('call.unmute') : t('call.mute');
@@ -109,7 +114,7 @@ export function CallControlBar() {
   };
 
   return (
-    <div className={css.bar} role="group" aria-label={t('call.controls')}>
+    <div ref={barRef} className={css.bar} role="group" aria-label={t('call.controls')}>
       {(reconnecting || awaitingMembership) && (
         <div className={css.reconnecting} role="status" aria-live="polite">
           <span className={css.reconnectingSpinner} aria-hidden="true" />
@@ -159,17 +164,19 @@ export function CallControlBar() {
           </Tooltip>
         </DeviceControl>
 
-        <Tooltip content={shareTitle}>
-          <button
-            type="button"
-            className={ui.isScreenSharing ? css.ctrlActive : css.ctrl}
-            onClick={() => actions.toggleScreenshare()}
-            aria-label={shareTitle}
-            aria-pressed={ui.isScreenSharing}
-          >
-            <MonitorArrowUpIcon size={20} weight={ui.isScreenSharing ? 'fill' : 'regular'} />
-          </button>
-        </Tooltip>
+        {!narrow && (
+          <Tooltip content={shareTitle}>
+            <button
+              type="button"
+              className={ui.isScreenSharing ? css.ctrlActive : css.ctrl}
+              onClick={() => actions.toggleScreenshare()}
+              aria-label={shareTitle}
+              aria-pressed={ui.isScreenSharing}
+            >
+              <MonitorArrowUpIcon size={20} weight={ui.isScreenSharing ? 'fill' : 'regular'} />
+            </button>
+          </Tooltip>
+        )}
 
         {view !== 'tile' && <SoundboardButton />}
       </div>
@@ -177,7 +184,7 @@ export function CallControlBar() {
       <span className={css.divider} />
 
       <div className={css.group}>
-        {view !== 'docked' && (
+        {!narrow && view !== 'docked' && (
           <Tooltip content={viewTitle}>
             <button
               type="button"
@@ -310,6 +317,21 @@ export function CallControlBar() {
             view === 'docked' ||
             (view === 'fullscreen' && !isVoiceCall && !popoutOpen) ||
             view === 'tile') && <div className={css.menuDivider} role="separator" />}
+
+          {narrow && view !== 'docked' && (
+            <button
+              type="button"
+              role="menuitem"
+              className={css.menuItem}
+              onClick={() => {
+                actions.setSpotlight(!ui.isSpotlight);
+                closeMenu();
+              }}
+            >
+              {ui.isSpotlight ? <PresentationIcon size={16} /> : <SquaresFourIcon size={16} />}
+              <span className={css.menuItemLabel}>{viewTitle}</span>
+            </button>
+          )}
 
           <button
             type="button"

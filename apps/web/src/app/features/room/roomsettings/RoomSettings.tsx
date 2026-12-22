@@ -208,7 +208,7 @@ export function RoomSettings() {
                     onClick={() => setActiveTab(item.tab)}
                   >
                     <item.Icon size={16} weight={isActive ? 'fill' : 'regular'} />
-                    <span className={css.navLabelText}>{t(item.labelKey)}</span>
+                    <span>{t(item.labelKey)}</span>
                   </button>
                 );
               })

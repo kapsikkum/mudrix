@@ -2,6 +2,8 @@ import { useState, useLayoutEffect, useCallback, useRef } from 'react';
 import { useAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
 import { zIndex } from '@/theme/zIndex';
+import { useMediaQuery } from '@/app/hooks/useMediaQuery';
+import { NarrowSettingsList, NarrowSettingsPage } from '@/app/components/Settings/NarrowSettings';
 import {
   SlidersIcon,
   ListBulletsIcon,
@@ -80,6 +82,9 @@ export function SpaceSettings() {
   const [spaceId, setSpaceId] = useAtom(spaceSettingsRoomIdAtom);
   const client = getMatrixClientOrNull();
   const [selectedTab, setActiveTab] = useState<Tab>('general');
+  const isNarrow = useMediaQuery('(max-width: 768px)');
+  const [narrowView, setNarrowView] = useState<'list' | 'page'>('list');
+  const backToList = useCallback(() => setNarrowView('list'), []);
   const [query, setQuery] = useState('');
   const [highlight, setHighlight] = useState<string | null>(null);
   const pageRef = useRef<HTMLDivElement>(null);
@@ -111,6 +116,7 @@ export function SpaceSettings() {
     if (spaceId) {
       setQuery('');
       setActiveTab('general');
+      setNarrowView('list');
     }
   }, [spaceId]);
 
@@ -118,7 +124,11 @@ export function SpaceSettings() {
 
   const valid = Boolean(spaceId && space);
 
-  const openTab = (tab: Tab) => setActiveTab(tab);
+  const showPage = isNarrow && narrowView === 'page';
+  const openTab = (tab: Tab) => {
+    setActiveTab(tab);
+    setNarrowView('page');
+  };
   const openResult = (result: SettingsSearchResult<Tab>) => {
     openTab(result.page);
     setHighlight(result.pageLabel ? result.label : null);
@@ -152,17 +162,38 @@ export function SpaceSettings() {
   return (
     <Dialog
       open={Boolean(spaceId)}
-      onClose={close}
+      onClose={showPage ? backToList : close}
       size="xl"
       zIndex={zIndex.modal}
       maxWidth="900px"
       height="640px"
       surface="primary"
       fullscreenOnMobile
-      bodyClassName={css.dialogBody}
+      bodyClassName={isNarrow ? `${css.dialogBody} ${css.dialogBodyColumn}` : css.dialogBody}
       ariaLabel={t('common.settings')}
     >
-      {!valid ? null : (
+      {!valid ? null : isNarrow ? (
+        showPage ? (
+          <NarrowSettingsPage
+            title={t(nav.find((item) => item.tab === activeTab)?.labelKey ?? '')}
+            onBack={backToList}
+            onClose={close}
+          >
+            {panel}
+          </NarrowSettingsPage>
+        ) : (
+          <NarrowSettingsList
+            title={space?.name ?? t('common.settings')}
+            items={pages}
+            onSelect={openTab}
+            onClose={close}
+            search={search(css.navListSearch)}
+            results={
+              results && <SettingsSearchResults results={results} onSelect={openResult} narrow />
+            }
+          />
+        )
+      ) : (
         <>
           <nav className={css.nav}>
             <span className={css.navLabel}>{t('common.settings')}</span>
@@ -180,7 +211,7 @@ export function SpaceSettings() {
                     onClick={() => setActiveTab(item.tab)}
                   >
                     <item.Icon size={16} weight={isActive ? 'fill' : 'regular'} />
-                    <span className={css.navLabelText}>{t(item.labelKey)}</span>
+                    <span>{t(item.labelKey)}</span>
                   </button>
                 );
               })

@@ -24,6 +24,7 @@ import { CallReactionsRail } from './CallReactionsRail';
 import { ScreenShareNotice } from './ScreenShareNotice';
 import { CallStage } from './stage/CallStage';
 import { CallPopoutWindow, CallWindowProvider, callPopoutRootAtom } from './CallPopoutWindow';
+import { hasEscapeLayer } from '@/app/hooks/escapeLayers';
 import * as css from './CallLayer.css';
 import { DOCKED_HEADER_HEIGHT } from './CallLayer.css';
 
@@ -253,7 +254,7 @@ export function CallLayer({ client }: Props) {
   useEffect(() => {
     if (!isFullscreen || (isVoiceRoomCall && !dedicatedScreen)) return;
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      if (e.key !== 'Escape' || e.defaultPrevented || hasEscapeLayer(window)) return;
       const target = e.target instanceof Element ? e.target : null;
       if (
         target?.closest(

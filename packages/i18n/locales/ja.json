@@ -508,7 +508,7 @@
       },
       "security": {
         "title": "セキュリティとプライバシー",
-        "access": "このルームにアクセスできるのは誰ですか？",
+        "access": "参加できる人",
         "accessInvite": "非公開（招待のみ）",
         "accessSpaceMembers": "スペースのメンバー",
         "accessKnock": "ノックして参加",
@@ -523,7 +523,7 @@
       },
       "emojis": {
         "title": "絵文字とスタンプ",
-        "description": "このルームのカスタム絵文字とスタンプのパックを管理します。",
+        "description": "カスタム絵文字とスタンプのパックを管理します。",
         "createPack": "パックを作成",
         "packName": "パック名",
         "packNamePlaceholder": "マイパック",
@@ -534,7 +534,7 @@
         "createFailed": "パックの作成に失敗しました: {{error}}",
         "deletePack": "パックを削除",
         "deletePackConfirm": "「{{name}}」を削除しますか？この操作は元に戻せません。",
-        "noPacks": "このルームにはまだ絵文字またはスタンプのパックがありません",
+        "noPacks": "絵文字やスタンプのパックはまだありません",
         "usage": "用途",
         "usageSticker": "スタンプ",
         "usageEmoji": "絵文字（リアクション）",
@@ -685,7 +685,7 @@
       },
       "auditLog": {
         "title": "監査ログ",
-        "note": "このルームで誰が何を変更したか（新しい順）",
+        "note": "誰が何を変更したか（新しい順）",
         "filter": "種類で絞り込む",
         "empty": "まだ表示するものがありません",
         "loading": "読み込み中…",
@@ -1140,7 +1140,7 @@
     "decrypting": "復号中...",
     "decryptFailed": "復号に失敗しました: {{error}}",
     "spoilerMedia": "ネタバレ",
-    "revealMedia": "クリックしてメディアを表示",
+    "revealMedia": "メディアを表示",
     "hideMedia": "メディアを非表示",
     "showMedia": "メディアを表示",
     "reply": "返信",
@@ -1414,7 +1414,7 @@
     "userRemovedName": "<name>{{name}}</name> が表示名を削除しました。",
     "userChangedAvatar": "<name>{{name}}</name> がアバターを変更しました",
     "userRemovedAvatar": "<name>{{name}}</name> がアバターを削除しました",
-    "mediaRetry": "読み込めませんでした。クリックで再試行",
+    "mediaRetry": "読み込めませんでした。再試行",
     "stickerPack": {
       "stickerCount_one": "{{count}} 個のスタンプ",
       "stickerCount_other": "{{count}} 個のスタンプ",
@@ -1644,7 +1644,7 @@
   "voice": {
     "stats": {
       "title": "音声接続",
-      "unavailable": "接続統計には Mudrix 版の Element Call が必要です。",
+      "unavailable": "接続統計は現在利用できません。",
       "averagePing": "平均",
       "lastPing": "最新",
       "server": "サーバー",
@@ -1698,7 +1698,7 @@
   "invite": {
     "inviteTo": "{{name}} に招待",
     "title": "招待",
-    "hint": "ユーザーをクリックするか、上にIDを入力してから「招待」を押してください",
+    "hint": "ユーザーを選ぶか、上にIDを入力してから「招待」を押してください",
     "userId": "ユーザーID",
     "userIdPlaceholder": "@user:your.server.org",
     "recent": "最近",
@@ -2834,7 +2834,7 @@
     "viewFullBio": "自己紹介の全文を表示",
     "bioTitle": "{{name}} さんについて",
     "notes": "メモ",
-    "notesPlaceholder": "クリックしてメモを追加 - あなたにだけ表示されます",
+    "notesPlaceholder": "メモを追加 - あなたにだけ表示されます",
     "notesPlaceholderTouch": "タップしてメモを追加 - あなたにだけ表示されます",
     "notesSaved": "保存しました",
     "badge": {

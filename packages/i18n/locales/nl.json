@@ -508,7 +508,7 @@
       },
       "security": {
         "title": "Beveiliging en privacy",
-        "access": "Wie heeft toegang tot deze kamer?",
+        "access": "Wie kan deelnemen?",
         "accessInvite": "Privé (alleen op uitnodiging)",
         "accessSpaceMembers": "Leden van de space",
         "accessKnock": "Aanvragen om deel te nemen",
@@ -523,7 +523,7 @@
       },
       "emojis": {
         "title": "Emoji's en stickers",
-        "description": "Beheer aangepaste emoji- en stickerpakketten voor deze kamer.",
+        "description": "Beheer aangepaste emoji- en stickerpakketten.",
         "createPack": "Pakket aanmaken",
         "packName": "Pakketnaam",
         "packNamePlaceholder": "Mijn pakket",
@@ -534,7 +534,7 @@
         "createFailed": "Pakket aanmaken mislukt: {{error}}",
         "deletePack": "Pakket verwijderen",
         "deletePackConfirm": "“{{name}}” verwijderen? Dit kan niet ongedaan worden gemaakt.",
-        "noPacks": "Er zijn nog geen emoji- of stickerpakketten in deze kamer",
+        "noPacks": "Nog geen emoji- of stickerpakketten",
         "usage": "Gebruik",
         "usageSticker": "Sticker",
         "usageEmoji": "Emoji (reacties)",
@@ -685,7 +685,7 @@
       },
       "auditLog": {
         "title": "Auditlog",
-        "note": "Wie wat heeft gewijzigd in deze kamer, nieuwste eerst",
+        "note": "Wie wat heeft gewijzigd, nieuwste eerst",
         "filter": "Filteren op type",
         "empty": "Nog niets te tonen",
         "loading": "Laden…",
@@ -1140,7 +1140,7 @@
     "decrypting": "Ontsleutelen...",
     "decryptFailed": "Ontsleutelen mislukt: {{error}}",
     "spoilerMedia": "Spoiler",
-    "revealMedia": "Klik om media te tonen",
+    "revealMedia": "Media tonen",
     "hideMedia": "Media verbergen",
     "showMedia": "Media tonen",
     "reply": "Antwoorden",
@@ -1414,7 +1414,7 @@
     "userRemovedName": "<name>{{name}}</name> heeft de weergavenaam verwijderd.",
     "userChangedAvatar": "<name>{{name}}</name> heeft de avatar gewijzigd",
     "userRemovedAvatar": "<name>{{name}}</name> heeft de avatar verwijderd",
-    "mediaRetry": "Laden mislukt. Klik om opnieuw te proberen",
+    "mediaRetry": "Laden mislukt. Opnieuw proberen",
     "stickerPack": {
       "stickerCount_one": "{{count}} sticker",
       "stickerCount_other": "{{count}} stickers",
@@ -1644,7 +1644,7 @@
   "voice": {
     "stats": {
       "title": "Spraakverbinding",
-      "unavailable": "Verbindingsstatistieken hebben de Element Call-build van Mudrix nodig.",
+      "unavailable": "Verbindingsstatistieken zijn nu niet beschikbaar.",
       "averagePing": "Gemiddeld",
       "lastPing": "Laatste",
       "server": "Server",
@@ -1698,7 +1698,7 @@
   "invite": {
     "inviteTo": "Uitnodigen voor {{name}}",
     "title": "Uitnodigen",
-    "hint": "Klik op een gebruiker of typ hun ID hierboven en druk daarna op Uitnodigen",
+    "hint": "Kies iemand of typ de ID hierboven en druk daarna op Uitnodigen",
     "userId": "Gebruikers-ID",
     "userIdPlaceholder": "@gebruiker:jouw.server.org",
     "recent": "Recent",
@@ -2834,7 +2834,7 @@
     "viewFullBio": "Volledige bio bekijken",
     "bioTitle": "Over {{name}}",
     "notes": "Notities",
-    "notesPlaceholder": "Klik om een notitie toe te voegen - alleen jij kunt dit zien",
+    "notesPlaceholder": "Voeg een notitie toe - alleen jij kunt dit zien",
     "notesPlaceholderTouch": "Tik om een notitie toe te voegen - alleen jij kunt dit zien",
     "notesSaved": "Opgeslagen",
     "badge": {

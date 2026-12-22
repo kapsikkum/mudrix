@@ -7,6 +7,7 @@ import { callActionsAtom, callUiAtom, type IncomingCall } from '@/app/store/atom
 import { notificationBannersAtom } from '@/app/store/atoms/settings';
 import { closeBrowserNotification, showBrowserNotification } from '@/app/hooks/useNotifications';
 import { formatUserId, isDmRoom } from '@/util/matrix';
+import { useOpenCallRoom } from './useReturnToCall';
 import { loopSoundKind } from '@/util/notificationSounds';
 
 const ringTag = (roomId: string) => `ring:${roomId}`;
@@ -16,6 +17,7 @@ export function useIncomingCall(client: MudrixClient | null) {
   const store = useStore();
   const setUi = useSetAtom(callUiAtom);
   const callActions = useAtomValue(callActionsAtom);
+  const openCallRoom = useOpenCallRoom();
 
   const ui = useAtomValue(callUiAtom);
   const uiRef = useRef(ui);
@@ -53,12 +55,13 @@ export function useIncomingCall(client: MudrixClient | null) {
     async (incoming: IncomingCall) => {
       if (!client) return;
       if (!store.get(roomsByIdAtom).has(incoming.roomId)) return;
+      openCallRoom(incoming.roomId);
       await callActions?.start(incoming.roomId, {
         voiceOnly: incoming.voiceOnly,
         presentation: 'room',
       });
     },
-    [client, callActions, store]
+    [client, callActions, openCallRoom, store]
   );
 
   useEffect(() => {
