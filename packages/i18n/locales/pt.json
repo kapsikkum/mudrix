@@ -79,7 +79,8 @@
     "fullscreen": "Tela cheia",
     "exitFullscreen": "Sair da tela cheia",
     "verified": "Verificado",
-    "name": "Nome"
+    "name": "Nome",
+    "loadPartFailed": "Não foi possível carregar esta parte do aplicativo. Verifique sua conexão e tente novamente."
   },
   "auth": {
     "sessionLoadFailed": "Não foi possível restaurar sua sessão",

@@ -34,6 +34,8 @@ import {
   isEmojiVersionSupported,
   searchEmoji,
   emojiToShortcode,
+  loadEmojiData,
+  useEmojiDataReady,
   type EmojiCategory,
   type EmojiItem,
   type CustomEmojiItem,
@@ -149,21 +151,25 @@ export function EmojiPicker({
 
   const emojiStyle = useAtomValue(emojiStyleAtom);
   const maxEmojiVersion = getMaxEmojiVersion(emojiStyle);
+  const emojiReady = useEmojiDataReady();
+  useEffect(() => {
+    if (ctx) loadEmojiData().catch(() => {});
+  }, [ctx]);
   const recentEmojis = useMemo(() => {
-    if (searchQuery) return [];
+    if (searchQuery || !emojiReady) return [];
     return recent.filter((r) => r.url || isEmojiVersionSupported(r.emoji, maxEmojiVersion));
-  }, [recent, searchQuery, maxEmojiVersion]);
+  }, [recent, searchQuery, maxEmojiVersion, emojiReady]);
 
   const { packs: imagePacks, loading: packsLoading } = useImagePacks(
     ctx?.client ?? null,
     ctx?.roomId ?? null
   );
-  const showPacksSkeleton = useDelayedFlag(packsLoading, 300);
+  const showPacksSkeleton = useDelayedFlag(packsLoading || !emojiReady, 300);
 
   const categories = useMemo(() => {
-    if (!ctx) return [];
+    if (!ctx || !emojiReady) return [];
     return getAllCategories(imagePacks, maxEmojiVersion);
-  }, [ctx, imagePacks, maxEmojiVersion]);
+  }, [ctx, imagePacks, maxEmojiVersion, emojiReady]);
 
   const filteredCategories = useMemo(
     () => searchEmoji(searchQuery, categories),

@@ -26,13 +26,22 @@ import '@/theme/touch.css';
 
 import { i18nReady } from '@/i18n';
 
+const CHUNK_RELOAD_INTERVAL_MS = 60_000;
 window.addEventListener('vite:preloadError', () => {
-  if (!sessionStorage.getItem('chunk_reload_attempted')) {
-    sessionStorage.setItem('chunk_reload_attempted', '1');
-    window.location.reload();
-  }
+  // After an update the old files are gone from the server, and a reload fetches the new ones. Not
+  // when the server can't be reached (that would replace a working app with an error page), and not
+  // over and over.
+  const last = Number(sessionStorage.getItem('chunk_reload_attempted'));
+  if (Date.now() - last < CHUNK_RELOAD_INTERVAL_MS) return;
+  void fetch(import.meta.env.BASE_URL, { method: 'HEAD', cache: 'no-store' }).then(
+    (response) => {
+      if (!response.ok) return;
+      sessionStorage.setItem('chunk_reload_attempted', String(Date.now()));
+      window.location.reload();
+    },
+    () => {}
+  );
 });
-window.addEventListener('load', () => sessionStorage.removeItem('chunk_reload_attempted'));
 
 // config.json only feeds startup defaults (the homeserver list and featured communities); the
 // fetch gives up after 1.5 s, so a missing or slow file costs at most that before the app starts.

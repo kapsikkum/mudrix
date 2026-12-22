@@ -79,7 +79,8 @@
     "fullscreen": "Pełny ekran",
     "exitFullscreen": "Zamknij pełny ekran",
     "verified": "Zweryfikowane",
-    "name": "Nazwa"
+    "name": "Nazwa",
+    "loadPartFailed": "Nie udało się wczytać tej części aplikacji. Sprawdź połączenie i spróbuj ponownie."
   },
   "auth": {
     "sessionLoadFailed": "Nie udało się przywrócić sesji",

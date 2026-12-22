@@ -79,7 +79,8 @@
     "fullscreen": "Schermo intero",
     "exitFullscreen": "Esci da schermo intero",
     "verified": "Verificato",
-    "name": "Nome"
+    "name": "Nome",
+    "loadPartFailed": "Impossibile caricare questa parte dell'app. Controlla la connessione e riprova."
   },
   "auth": {
     "sessionLoadFailed": "Impossibile ripristinare la sessione",

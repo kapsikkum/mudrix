@@ -79,7 +79,8 @@
     "fullscreen": "Pantalla completa",
     "exitFullscreen": "Salir de pantalla completa",
     "verified": "Verificado",
-    "name": "Nombre"
+    "name": "Nombre",
+    "loadPartFailed": "No se pudo cargar esta parte de la aplicación. Comprueba tu conexión e inténtalo de nuevo."
   },
   "auth": {
     "sessionLoadFailed": "No se pudo restaurar tu sesión",

@@ -79,7 +79,8 @@
     "fullscreen": "Fullscreen",
     "exitFullscreen": "Exit fullscreen",
     "verified": "Verified",
-    "name": "Name"
+    "name": "Name",
+    "loadPartFailed": "Couldn't load this part of the app. Check your connection and try again."
   },
   "auth": {
     "sessionLoadFailed": "Couldn't restore your session",

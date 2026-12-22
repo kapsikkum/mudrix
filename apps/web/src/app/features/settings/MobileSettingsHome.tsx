@@ -10,7 +10,7 @@ import {
   useSettingsSearch,
 } from '@/app/components/Settings/SettingsSearch';
 import { AccountSwitcher } from './AccountSwitcher';
-import { useSettingsNav } from './Settings';
+import { useSettingsNav } from './useSettingsNav';
 import { SETTINGS_INDEX } from './searchIndex';
 import * as css from './Settings.css';
 

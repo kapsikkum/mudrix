@@ -79,7 +79,8 @@
     "fullscreen": "Tam ekran",
     "exitFullscreen": "Tam ekrandan çık",
     "verified": "Doğrulandı",
-    "name": "Ad"
+    "name": "Ad",
+    "loadPartFailed": "Uygulamanın bu bölümü yüklenemedi. Bağlantını kontrol edip tekrar dene."
   },
   "auth": {
     "sessionLoadFailed": "Oturumunuz geri yüklenemedi",

@@ -79,7 +79,8 @@
     "fullscreen": "Volledig scherm",
     "exitFullscreen": "Volledig scherm verlaten",
     "verified": "Geverifieerd",
-    "name": "Naam"
+    "name": "Naam",
+    "loadPartFailed": "Dit deel van de app kon niet worden geladen. Controleer je verbinding en probeer het opnieuw."
   },
   "auth": {
     "sessionLoadFailed": "Je sessie kon niet worden hersteld",

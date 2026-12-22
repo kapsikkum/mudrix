@@ -79,7 +79,8 @@
     "fullscreen": "全画面",
     "exitFullscreen": "全画面を終了",
     "verified": "認証済み",
-    "name": "名前"
+    "name": "名前",
+    "loadPartFailed": "アプリのこの部分を読み込めませんでした。接続を確認して、もう一度お試しください。"
   },
   "auth": {
     "sessionLoadFailed": "セッションを復元できませんでした",

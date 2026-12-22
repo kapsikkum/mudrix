@@ -1,7 +1,8 @@
+import { useEffect } from 'react';
 import { ToastContainer } from '@/app/components/Toast';
 import { ConfirmModal } from '@/app/components/ConfirmModal';
 import { PromptModal } from '@/app/components/PromptModal';
-import { CreateRoomModal, InviteModal, RoomSettings } from '@/app/features/room';
+import { CreateRoomModal, InviteModal } from '@/app/features/room';
 import { EmojiPicker, ReportMessageModal } from '@/app/features/timeline';
 import { NewDmModal } from '@/app/features/dm/NewDmModal';
 import { VerificationBanner, EmojiVerificationModal } from '@/app/features/device';
@@ -12,18 +13,57 @@ import {
 } from '@/app/features/keybackup';
 import { LocalMediaMenu } from '@/app/features/contextMenu/LocalMediaMenu';
 import { ContextMenu } from '@/app/features/contextMenu/ContextMenu';
-import { SpaceSettings, CreateSpaceModal, CreateCategoryModal } from '@/app/features/space';
+import { CreateSpaceModal, CreateCategoryModal } from '@/app/features/space';
 import { UserProfilePopup } from '@/app/features/profile';
-import { Settings } from '@/app/features/settings';
 import { RoomSwitcher } from '@/app/features/roomSwitcher/RoomSwitcher';
 import { GlobalSearch } from '@/app/features/globalSearch';
 import { WhatsNewModal } from '@/app/features/whatsNew';
 import { DesktopSourcePicker } from '@/app/features/calls/desktopPicker/DesktopSourcePicker';
-import { ExploreModal } from '@/app/features/explore';
 import { GetAppsModal } from '@/app/features/getApps';
 import { CustomStatusDialog } from '@/app/features/status/CustomStatusDialog';
+import { lazyModal } from '@/app/components/LazyModal';
+import { useSyncReady } from '@/app/hooks/useSync';
+import { loadEmojiData } from '@/app/features/timeline/emojiData';
+import {
+  exploreOpenAtom,
+  roomSettingsRoomIdAtom,
+  settingsOpenAtom,
+  spaceSettingsRoomIdAtom,
+} from '@/app/store/atoms';
+import { whenIdle } from '@/util/whenIdle';
+
+const loadSettings = () => import('@/app/features/settings/Settings').then((m) => m.Settings);
+const loadRoomSettings = () =>
+  import('@/app/features/room/roomsettings/RoomSettings').then((m) => m.RoomSettings);
+const loadSpaceSettings = () =>
+  import('@/app/features/space/spacesettings/SpaceSettings').then((m) => m.SpaceSettings);
+const loadExplore = () => import('@/app/features/explore/ExploreModal').then((m) => m.ExploreModal);
+
+const Settings = lazyModal(settingsOpenAtom, false, loadSettings);
+const RoomSettings = lazyModal(roomSettingsRoomIdAtom, null, loadRoomSettings);
+const SpaceSettings = lazyModal(spaceSettingsRoomIdAtom, null, loadSpaceSettings);
+const ExploreModal = lazyModal(exploreOpenAtom, false, loadExplore);
+
+/** Fetched once the app has settled, so they open at once and don't depend on the connection. */
+const LATER = [
+  loadEmojiData,
+  loadSettings,
+  loadRoomSettings,
+  loadSpaceSettings,
+  loadExplore,
+  () => import('@/call/media'),
+];
 
 export function GlobalModals() {
+  const syncReady = useSyncReady();
+  useEffect(() => {
+    if (!syncReady) return undefined;
+    return whenIdle(() => {
+      // One failing (offline) is fine: it is fetched again when it is needed
+      for (const load of LATER) load().catch(() => {});
+    });
+  }, [syncReady]);
+
   return (
     <>
       <ToastContainer />

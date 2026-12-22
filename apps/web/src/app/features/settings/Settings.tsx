@@ -5,31 +5,7 @@ import { zIndex } from '@/theme/zIndex';
 import { useNavigate } from 'react-router-dom';
 import { useAtom, useAtomValue, useSetAtom } from 'jotai';
 import { Dialog } from '@/app/components/Dialog/Dialog';
-import {
-  ArrowSquareOutIcon,
-  UserIcon,
-  PaletteIcon,
-  PersonSimpleCircleIcon,
-  ShieldIcon,
-  BellIcon,
-  HeadphonesIcon,
-  SmileyStickerIcon,
-  SparkleIcon,
-  FilmStripIcon,
-  PuzzlePieceIcon,
-  GameControllerIcon,
-  KeyboardIcon,
-  GlobeSimpleIcon,
-  WrenchIcon,
-  DevicesIcon,
-  DesktopIcon,
-  LockKeyIcon,
-  VinylRecordIcon,
-  InfoIcon,
-  XIcon,
-  SpinnerGapIcon,
-  SignOutIcon,
-} from '@phosphor-icons/react';
+import { ArrowSquareOutIcon, XIcon, SpinnerGapIcon, SignOutIcon } from '@phosphor-icons/react';
 import { logout } from '@/client/initMatrix';
 import {
   mobileYouOpenAtom,
@@ -63,7 +39,6 @@ import { Media } from './media';
 import { Integrations } from './integrations';
 import { Keybinds } from './keybinds';
 import { Activity } from './activity';
-import { isTauriDesktop } from '@/util/desktop';
 import { DeveloperOptions } from './developer';
 import { Sessions } from './sessions';
 import { Encryption } from './encryption';
@@ -71,13 +46,10 @@ import { About } from './about';
 import { SoundboardSettings } from './soundboard/SoundboardSettings';
 import { DesktopSettings } from './desktop/DesktopSettings';
 import { useKeyboardHints } from '@/app/hooks/useKeyboardHints';
-import {
-  NarrowSettingsList,
-  NarrowSettingsPage,
-  type NarrowSettingsItem,
-} from '@/app/components/Settings/NarrowSettings';
+import { NarrowSettingsList, NarrowSettingsPage } from '@/app/components/Settings/NarrowSettings';
 import { useSubSections, type SubSection } from './useSubSections';
 import { useHighlightSetting } from '@/app/components/Settings/SettingsSearch';
+import { useSettingsNav } from './useSettingsNav';
 import * as css from './Settings.css';
 
 function AccountPage() {
@@ -225,64 +197,6 @@ function PageContent({ page }: { page: SettingsPage }) {
     case 'about':
       return <About />;
   }
-}
-
-export function useSettingsNav(): NarrowSettingsItem<SettingsPage>[] {
-  const { t } = useTranslation();
-  const keyboardHints = useKeyboardHints();
-  const hasDesktop = typeof window !== 'undefined' && !!window.desktopAPI?.getSettings;
-  return [
-    { key: 'account', label: t('settings.account.title'), Icon: UserIcon },
-    {
-      key: 'appearance',
-      label: t('settings.appearance.title'),
-      Icon: PaletteIcon,
-      dividerBefore: true,
-    },
-    { key: 'privacy', label: t('settings.privacy.title'), Icon: ShieldIcon },
-    ...(isTauriDesktop()
-      ? [
-          {
-            key: 'activity' as const,
-            label: t('settings.activity.title'),
-            Icon: GameControllerIcon,
-          },
-        ]
-      : []),
-    { key: 'integrations', label: t('settings.integrations.title'), Icon: PuzzlePieceIcon },
-    {
-      key: 'emojis-stickers',
-      label: t('settings.emojisStickers.title'),
-      Icon: SmileyStickerIcon,
-    },
-    { key: 'cosmetics', label: t('settings.cosmetics.title'), Icon: SparkleIcon },
-    { key: 'soundboard', label: t('settings.soundboard.title'), Icon: VinylRecordIcon },
-    { key: 'media', label: t('settings.media.title'), Icon: FilmStripIcon },
-    { key: 'notifications', label: t('settings.notifications.title'), Icon: BellIcon },
-    { key: 'voice-video', label: t('settings.voiceVideo.title'), Icon: HeadphonesIcon },
-    {
-      key: 'accessibility',
-      label: t('settings.accessibility.title'),
-      Icon: PersonSimpleCircleIcon,
-      dividerBefore: true,
-    },
-    ...(keyboardHints
-      ? [{ key: 'keybinds' as const, label: t('settings.keybinds.title'), Icon: KeyboardIcon }]
-      : []),
-    { key: 'language', label: t('settings.language.title'), Icon: GlobeSimpleIcon },
-    {
-      key: 'sessions',
-      label: t('settings.sessions.title'),
-      Icon: DevicesIcon,
-      dividerBefore: true,
-    },
-    ...(hasDesktop
-      ? [{ key: 'desktop' as const, label: t('settings.desktop.title'), Icon: DesktopIcon }]
-      : []),
-    { key: 'encryption', label: t('settings.encryption.title'), Icon: LockKeyIcon },
-    { key: 'developer', label: t('developer.title'), Icon: WrenchIcon },
-    { key: 'about', label: t('settings.about.title'), Icon: InfoIcon },
-  ];
 }
 
 /** The sections of the open page under its sidebar entry; it opens out when it first appears. */

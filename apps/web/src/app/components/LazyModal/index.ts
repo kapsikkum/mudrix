@@ -1,0 +1,1 @@
+export { lazyModal } from './LazyModal';

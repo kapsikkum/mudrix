@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { useAtomValue, useSetAtom, useStore } from 'jotai';
 import { useTranslation } from 'react-i18next';
-import { CallMedia, type CallSnapshot } from '@/call/media';
+import type { CallMedia, CallSnapshot } from '@/call/media';
 import {
   callRtcOverrideDomainAtom,
   callDevicesAtom,
@@ -171,8 +171,16 @@ export function CallController() {
       const runStart = async (gen: number) => {
         const isCurrentRun = () => gen === startGenerationRef.current;
         if (!isCurrentRun()) return;
-        playSoundKind('join');
         store.set(pendingCallRoomIdAtom, roomId);
+        // The call code is big and most sessions never call, so it is fetched on its own
+        const media = await import('@/call/media').catch(() => null);
+        if (!isCurrentRun()) return;
+        if (!media) {
+          store.set(pendingCallRoomIdAtom, null);
+          toast.error(t('common.loadPartFailed'));
+          return;
+        }
+        playSoundKind('join');
         const presentation = opts.presentation ?? 'room';
         const previous = sessionRef.current;
         const previousRoomId = store.get(callUiAtom).roomId;
@@ -192,7 +200,7 @@ export function CallController() {
         const micMuted = store.get(micMutedAtom);
         const deafened = store.get(deafenedAtom);
         const voiceOnly = !!opts.voiceOnly;
-        const next = new CallMedia(client, roomId);
+        const next = new media.CallMedia(client, roomId);
         for (const [userId, audio] of Object.entries(store.get(callUserAudioAtom))) {
           next.setUserVolume(userId, audio.volume);
           next.setUserMuted(userId, audio.muted);

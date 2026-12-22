@@ -79,7 +79,8 @@
     "fullscreen": "Vollbild",
     "exitFullscreen": "Vollbild beenden",
     "verified": "Verifiziert",
-    "name": "Name"
+    "name": "Name",
+    "loadPartFailed": "Dieser Teil der App konnte nicht geladen werden. Prüfe deine Verbindung und versuche es erneut."
   },
   "auth": {
     "sessionLoadFailed": "Sitzung konnte nicht wiederhergestellt werden",

@@ -7,8 +7,8 @@ import { Editor, Transforms, Range } from 'slate';
 import { ReactEditor } from 'slate-react';
 import { emojiFrequencyAtom, emojiStyleAtom } from '@/app/store/atoms';
 import { getMaxEmojiVersion } from '@/util/emojiStyle';
-import emojibaseData from 'emojibase-data/en/data.json';
 import emojibaseShortcodes from 'emojibase-data/en/shortcodes/emojibase.json';
+import { getEmojiData, unicodeToChar } from './emojiData';
 import { getCommandSuggestions } from './composer/commands';
 import { useIntegrationCommands } from '@/app/features/integrations/ui/useIntegrationCommands';
 import { useImagePacks } from '@/app/hooks/useImagePacks';
@@ -30,22 +30,15 @@ interface EmojiEntry {
 
 let EMOJI_LIST: EmojiEntry[] | null = null;
 
-function unicodeToChar(hexcode: string): string {
-  try {
-    return String.fromCodePoint(...hexcode.split('-').map((h) => parseInt(h, 16)));
-  } catch {
-    return '';
-  }
-}
-
 function getEmojiList(): EmojiEntry[] {
   if (EMOJI_LIST) return EMOJI_LIST;
 
   const shortcodeMap = emojibaseShortcodes as Record<string, string | string[]>;
 
-  EMOJI_LIST = (
-    emojibaseData as Array<{ hexcode: string; label: string; tags?: string[]; version: number }>
-  )
+  const data = getEmojiData();
+  if (!data) return [];
+
+  EMOJI_LIST = data
     .filter((e) => shortcodeMap[e.hexcode])
     .map((e) => {
       const sc = shortcodeMap[e.hexcode];

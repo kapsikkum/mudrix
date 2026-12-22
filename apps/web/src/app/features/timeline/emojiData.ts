@@ -1,12 +1,47 @@
+import { useSyncExternalStore } from 'react';
 import type { ImagePackImage } from '@/app/hooks/useImagePacks';
 
-import rawEmojiData from 'emojibase-data/en/data.json';
 import rawMessages from 'emojibase-data/en/messages.json';
 import emojibaseShortcodes from 'emojibase-data/en/shortcodes/emojibase.json';
 
 const messages = rawMessages as MessagesDataset;
 
-function unicodeToChar(hexcode: string): string {
+let rawEmojiData: readonly RawEmoji[] | null = null;
+let loading: Promise<void> | null = null;
+const loadListeners = new Set<() => void>();
+
+/** The full emoji list is big, so it is a file of its own that comes after the app has started. */
+export function loadEmojiData(): Promise<void> {
+  loading ??= import('emojibase-data/en/data.json').then(
+    (file) => {
+      rawEmojiData = file.default as unknown as RawEmoji[];
+      loadListeners.forEach((listener) => listener());
+    },
+    (error: unknown) => {
+      loading = null;
+      throw error;
+    }
+  );
+  return loading;
+}
+
+/** The emoji list, or null while it is on its way (asking for it starts fetching it) */
+export function getEmojiData(): readonly RawEmoji[] | null {
+  if (!rawEmojiData) loadEmojiData().catch(() => {});
+  return rawEmojiData;
+}
+
+const onEmojiData = (listener: () => void) => {
+  loadListeners.add(listener);
+  return () => loadListeners.delete(listener);
+};
+
+/** Whether the emoji list has arrived; renders again once it has */
+export function useEmojiDataReady(): boolean {
+  return useSyncExternalStore(onEmojiData, () => rawEmojiData !== null);
+}
+
+export function unicodeToChar(hexcode: string): string {
   try {
     return String.fromCodePoint(...hexcode.split('-').map((h) => parseInt(h, 16)));
   } catch {
@@ -42,7 +77,7 @@ interface MessagesDataset {
   skinTones: { key: string; message: string }[];
 }
 
-interface RawEmoji {
+export interface RawEmoji {
   hexcode: string;
   emoji: string;
   label: string;
@@ -95,7 +130,8 @@ let cachedCategories: EmojiCategory[] | null = null;
 function buildEmojiData(): EmojiCategory[] {
   if (cachedCategories) return cachedCategories;
 
-  const data = rawEmojiData as unknown as RawEmoji[];
+  const data = getEmojiData();
+  if (!data) return [];
   const groups = messages.groups.sort((a, b) => a.order - b.order);
 
   const categories: EmojiCategory[] = [];
@@ -176,7 +212,9 @@ let cachedVersionByEmoji: Map<string, number> | null = null;
 function getVersionByEmoji(): Map<string, number> {
   if (cachedVersionByEmoji) return cachedVersionByEmoji;
   const map = new Map<string, number>();
-  for (const emoji of rawEmojiData as unknown as RawEmoji[]) {
+  const data = getEmojiData();
+  if (!data) return map;
+  for (const emoji of data) {
     if (emoji.emoji) map.set(emoji.emoji, emoji.version);
     for (const skin of emoji.skins ?? []) {
       if (skin.emoji) map.set(skin.emoji, skin.version ?? emoji.version);

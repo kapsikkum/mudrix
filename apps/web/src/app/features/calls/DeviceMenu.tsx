@@ -8,7 +8,7 @@ import {
   MicrophoneIcon,
   SpeakerHighIcon,
 } from '@phosphor-icons/react';
-import { listDevices as listMediaDevices, type DeviceKind } from '@/call/media';
+import type { DeviceKind } from '@/call/media';
 import { Popover } from '@/app/components/Popover';
 import { Tooltip } from '@/app/components/Tooltip';
 import { callDevicesAtom, callSessionAtom, callVolumesAtom } from '@/app/store/atoms/call';
@@ -47,7 +47,12 @@ export function useDevices(kinds: DeviceKind[], requestPermissions = true, reloa
       void Promise.all(
         kindsKey.split(',').map(async (kind) => {
           try {
-            return [kind, await listMediaDevices(kind as DeviceKind, requestPermissions)] as const;
+            return [
+              kind,
+              await (
+                await import('@/call/media')
+              ).listDevices(kind as DeviceKind, requestPermissions),
+            ] as const;
           } catch {
             return [kind, []] as const;
           }
