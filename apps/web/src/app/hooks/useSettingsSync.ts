@@ -10,6 +10,7 @@ import {
   preferencesAtom,
   keybindsAtom,
 } from '@/app/store/atoms';
+import { watchAccountData } from '@/app/data/accountData';
 import { useSyncReady } from '@/app/hooks/useSync';
 import i18n from '@/i18n';
 import { SUPPORTED_LANGUAGES } from '@/i18n/languages';
@@ -97,7 +98,7 @@ export function useSettingsSync(client: MatrixClient | null): void {
     if (!client || !syncReady) return;
     let cancelled = false;
     const subscriptions = SETTINGS_READ_TYPES.map((type) =>
-      client.watchAccountData(type, (content) => {
+      watchAccountData(client, type, (content) => {
         if (cancelled) return;
         contentsRef.current = { ...contentsRef.current, [type]: content };
         const settings = readSettings(contentsRef.current);

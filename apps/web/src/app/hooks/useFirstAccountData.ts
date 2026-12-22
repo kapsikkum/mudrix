@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { MudrixClient } from '@mudrix/core';
+import { watchAccountData } from '@/app/data/accountData';
 
 /**
  * The content of the first of `types` the account has data for, kept current. Lists that moved
@@ -16,7 +17,7 @@ export function useFirstAccountData(
     if (!client) return undefined;
     const names = key.split('\n');
     const subscriptions = names.map((type, index) =>
-      client.watchAccountData(type, (content) =>
+      watchAccountData(client, type, (content) =>
         setContents((prev) => {
           const next = prev.slice();
           next[index] = content ?? null;

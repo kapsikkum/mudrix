@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { atom, useAtomValue, useSetAtom, useStore } from 'jotai';
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import type {
@@ -14,6 +14,7 @@ import type {
 } from '@mudrix/core';
 import { getMatrixClientOrNull } from '@/client/initMatrix';
 import { applyDiffs } from '@/core/listDiff';
+import { currentAccountData, watchAccountData } from './accountData';
 import {
   knockedRoomIdsAtom,
   markRoomLeftAtom,
@@ -274,14 +275,18 @@ export function useRoomAccountData<T = Record<string, unknown>>(
 
 /** An account data event's content, live */
 export function useAccountData<T = Record<string, unknown>>(eventType: string): T | null {
-  const [content, setContent] = useState<T | null>(null);
-  useEffect(() => {
-    const client = getMatrixClientOrNull();
-    if (!client) return;
-    const subscription = client.watchAccountData(eventType, (c) => setContent((c as T) ?? null));
-    return () => subscription.cancel();
-  }, [eventType]);
-  return content;
+  const client = getMatrixClientOrNull();
+  const subscribe = useCallback(
+    (onChange: () => void) => {
+      if (!client) return () => {};
+      const subscription = watchAccountData(client, eventType, onChange);
+      return () => subscription.cancel();
+    },
+    [client, eventType]
+  );
+  return useSyncExternalStore(subscribe, () =>
+    client ? (currentAccountData(client, eventType) as T | null) : null
+  );
 }
 
 /** The power level a user has in the room, from the power levels content */

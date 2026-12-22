@@ -3,6 +3,7 @@ import { useAtomValue } from 'jotai';
 import type { MudrixClient, SoundPack, SoundboardSound as CoreSound } from '@mudrix/core';
 import { spaceGraphAtom } from '@/app/data';
 import { getMatrixClientOrNull } from '@/client/initMatrix';
+import { watchAccountData } from '@/app/data/accountData';
 import { callUiAtom } from '@/app/store/atoms/call';
 import { soundboardEnabledAtom } from '@/app/store/atoms/settings';
 import {
@@ -134,7 +135,7 @@ export function useSoundboard(roomId: string | null | undefined): UseSoundboardR
   useEffect(() => {
     if (!client) return undefined;
     const subscriptions = [
-      ...PACK_ACCOUNT_TYPES.map((type) => client.watchAccountData(type, refresh)),
+      ...PACK_ACCOUNT_TYPES.map((type) => watchAccountData(client, type, refresh)),
       client.watchStateEvents([SOUNDBOARD_PACK_TYPE], refresh),
     ];
     const unsubscribe = subscribeRoomSoundboardData(refresh);
