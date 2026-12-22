@@ -94,6 +94,8 @@ export function useGifFavourites(client: MudrixClient | null | undefined): {
   const localKeys = useMemo(() => localDescriptorKeys(filesKey), [filesKey]);
   const legacyUrls = useMemo(
     () => readLegacyFavourites(storage, legacyKey),
+    // Read again once synced: the account data the old list moved to is only known then.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [legacyKey, syncReady]
   );
 

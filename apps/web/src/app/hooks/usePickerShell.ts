@@ -1,5 +1,6 @@
 import { useEffect, type RefObject } from 'react';
 import { PANEL_OVERLAY_QUERY } from '@/const/breakpoints';
+import { useEscape } from './useEscape';
 import { useMediaQuery } from './useMediaQuery';
 import { useSwipeDownDismiss } from './useSwipeDownDismiss';
 
@@ -9,20 +10,15 @@ export function useOutsideDismiss(
   onClose: () => void,
   enabled = true
 ): void {
+  useEscape(enabled, onClose);
+
   useEffect(() => {
     if (!enabled) return undefined;
     const handleMouseDown = (e: MouseEvent) => {
       if (ref.current && !ref.current.contains(e.target as Node)) onClose();
     };
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
     document.addEventListener('mousedown', handleMouseDown);
-    document.addEventListener('keydown', handleKey);
-    return () => {
-      document.removeEventListener('mousedown', handleMouseDown);
-      document.removeEventListener('keydown', handleKey);
-    };
+    return () => document.removeEventListener('mousedown', handleMouseDown);
   }, [ref, onClose, enabled]);
 }
 

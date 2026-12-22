@@ -25,7 +25,14 @@ globalStyle(`${body} h1, ${body} h2, ${body} h3`, {
   color: vars.color.accent,
 });
 
-globalStyle(`${body} h1::after, ${body} h2::after, ${body} h3::after`, {
+// "Desktop and web" under "Fixed"
+globalStyle(`${body} h3`, {
+  margin: '16px 0 6px',
+  fontSize: '0.9rem',
+  color: vars.color.textPrimary,
+});
+
+globalStyle(`${body} h1::after, ${body} h2::after`, {
   content: '""',
   flex: 1,
   minWidth: '24px',
@@ -43,6 +50,10 @@ globalStyle(`${body} ul, ${body} ol`, {
   margin: '0 0 12px',
   paddingLeft: '1.25em',
 });
+
+globalStyle(`${body} ul`, { listStyle: 'disc' });
+
+globalStyle(`${body} ol`, { listStyle: 'decimal' });
 
 globalStyle(`${body} li`, { marginBottom: '6px', paddingLeft: '2px' });
 

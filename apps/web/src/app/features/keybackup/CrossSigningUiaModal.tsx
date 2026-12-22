@@ -31,13 +31,13 @@ export function CrossSigningUiaModal() {
     setState({ open: false, offerSso: false, resolve: undefined });
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = (e: React.SubmitEvent) => {
     e.preventDefault();
-    if (!password.trim()) return;
+    if (!password) return;
     setSubmitting(true);
     // Resolve the promise - the callback will re-open the modal with an error
     // if the password is wrong, or close it permanently on success/cancel.
-    close({ type: 'password', password: password.trim() });
+    close({ type: 'password', password });
   };
 
   if (state.resetUrl) {
@@ -90,7 +90,7 @@ export function CrossSigningUiaModal() {
           <Button
             variant="primary"
             onClick={handleSubmit as unknown as React.MouseEventHandler}
-            disabled={submitting || !password.trim()}
+            disabled={submitting || !password}
             loading={submitting}
           >
             <LockIcon size={14} style={{ marginRight: 6 }} />

@@ -65,7 +65,7 @@ export function NewDmModal() {
         setLoading(false);
       }
     },
-    [userId, setCurrentRoom, navigate, close, toast, t]
+    [userId, setCurrentRoom, setRecentInvites, navigate, close, toast, t]
   );
 
   const handleSelect = useCallback((suggestion: UserSuggestion) => {

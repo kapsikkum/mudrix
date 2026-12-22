@@ -14,7 +14,7 @@ import { useRoom } from '@/app/data';
 import { useToast } from '@/app/hooks/useToast';
 import { Tooltip } from '@/app/components/Tooltip';
 import { useCoarsePointer } from '@/app/hooks/useCoarsePointer';
-import { usePickerDrawer } from '@/app/hooks/usePickerShell';
+import { useOutsideDismiss, usePickerDrawer } from '@/app/hooks/usePickerShell';
 import { gifProviderAtom } from '@/app/store/atoms';
 import { type ReplyTarget } from './sendMessageContent';
 import { sendGif } from './sendGif';
@@ -260,21 +260,7 @@ export function GifPicker({
     if (gridRef.current) gridRef.current.scrollTop = 0;
   }, [tab]);
 
-  useEffect(() => {
-    if (naked) return;
-    const onMouseDown = (e: MouseEvent) => {
-      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) onClose();
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    document.addEventListener('mousedown', onMouseDown);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onMouseDown);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [onClose, naked]);
+  useOutsideDismiss(wrapRef, onClose, !naked);
 
   const sendImage = useCallback(
     async (item: GifItem) => {

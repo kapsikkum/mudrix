@@ -29,7 +29,7 @@ export function useSignInVerificationPrompt() {
   // On a device that hasn't seen this version's notes, "What's new" opens by itself right after
   // sign-in; wait for it to be dismissed rather than stacking two dialogs.
   const notes = latestWhatsNew(i18n.language);
-  const whatsNewOpen = !!notes && seenWhatsNew !== notes.version;
+  const whatsNewOpen = !!notes && seenWhatsNew !== null && seenWhatsNew !== notes.version;
 
   useEffect(() => {
     if (handled.current || status === 'checking' || whatsNewOpen) return;

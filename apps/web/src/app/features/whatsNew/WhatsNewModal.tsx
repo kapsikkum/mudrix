@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
 import { marked } from 'marked';
@@ -36,8 +36,14 @@ export function WhatsNewModal() {
     [entry]
   );
 
+  // Someone who has only just signed in here has no older version to compare with.
+  const version = entry?.version;
+  useEffect(() => {
+    if (syncReady && seen === null && version) setSeen(version);
+  }, [syncReady, seen, version, setSeen]);
+
   if (!entry) return null;
-  const open = openedManually || (syncReady && seen !== entry.version);
+  const open = openedManually || (syncReady && seen !== null && seen !== entry.version);
   const date = entry.date && formatDate(entry.date, i18n.language);
 
   const close = () => {

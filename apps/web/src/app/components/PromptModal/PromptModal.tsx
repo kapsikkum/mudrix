@@ -43,6 +43,7 @@ export function PromptModal() {
         value={value}
         onChange={(e) => setValue(e.target.value)}
         onKeyDown={(e) => e.key === 'Enter' && close(true)}
+        aria-label={state.title}
         data-dialog-autofocus
       />
     </Modal>

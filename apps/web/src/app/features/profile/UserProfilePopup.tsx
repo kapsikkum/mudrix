@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef, useId } from 'react';
 import { PROFILE_SHEET_QUERY } from '@/const/breakpoints';
 import { FocusTrap } from 'focus-trap-react';
+import { useEscape } from '@/app/hooks/useEscape';
 import { useMediaQuery } from '@/app/hooks/useMediaQuery';
 import { useSwipeDownDismiss } from '@/app/hooks/useSwipeDownDismiss';
 import { useMutualRooms, type MutualRoom } from '@/app/hooks/useMutualRooms';
@@ -41,8 +42,6 @@ import {
   settingsPageAtom,
   callActionsAtom,
   reportMessageAtom,
-  confirmModalAtom,
-  emojiVerificationAtom,
 } from '@/app/store/atoms';
 import type { PresenceState } from '@/app/store/atoms';
 import { getMatrixClient, getMatrixClientOrNull } from '@/client/initMatrix';
@@ -407,24 +406,8 @@ export function UserProfilePopup() {
   }, [client, profile, handleClose, setReport, toast, t]);
 
   const showFull = isPhone || expanded;
-  const confirmOpen = useAtomValue(confirmModalAtom).open;
-  const verificationOpen = useAtomValue(emojiVerificationAtom).open;
-  const nestedOpen =
-    bioOpen ||
-    bannerLightboxOpen ||
-    avatarLightboxOpen ||
-    !!contextMenu ||
-    confirmOpen ||
-    verificationOpen;
-  // The anchored Popover handles its own Escape. Let the topmost dialog dismiss first.
-  useEffect(() => {
-    if (!profileState || !showFull || nestedOpen) return;
-    const handler = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !e.defaultPrevented) handleClose();
-    };
-    window.addEventListener('keydown', handler);
-    return () => window.removeEventListener('keydown', handler);
-  }, [profileState, showFull, nestedOpen, handleClose]);
+  // The anchored Popover handles its own Escape.
+  useEscape(!!profileState && showFull, handleClose);
 
   const openAccountSettings = useCallback(() => {
     handleClose();
@@ -962,7 +945,6 @@ export function UserProfilePopup() {
           anchoredOnly
           popoverRef={popoverRef}
           onClose={() => {
-            if (nestedOpen) return;
             // Notes save on blur. Outside mousedown and Escape can unmount them first.
             const active = document.activeElement;
             if (active instanceof HTMLTextAreaElement && popoverRef.current?.contains(active)) {

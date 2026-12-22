@@ -138,8 +138,12 @@ export function DeviceCard({
                 ref={nameInputRef}
                 onChange={(e) => setDraft(e.target.value)}
                 onKeyDown={(e) => {
+                  if (e.nativeEvent.isComposing) return;
                   if (e.key === 'Enter') commitRename();
-                  if (e.key === 'Escape') cancelEdit();
+                  if (e.key === 'Escape') {
+                    e.preventDefault();
+                    cancelEdit();
+                  }
                 }}
                 disabled={actionLoading !== null}
                 aria-label={t('common.rename')}

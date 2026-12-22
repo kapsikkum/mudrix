@@ -47,8 +47,10 @@ export function RoomSearchField() {
         value={roomSearch.query}
         onChange={(e) => setRoomSearch({ ...roomSearch, query: e.target.value })}
         onKeyDown={(e) => {
-          if (e.key === 'Escape') close();
-          else if (e.key === 'Enter' && showNav) {
+          if (e.key === 'Escape') {
+            e.preventDefault();
+            close();
+          } else if (e.key === 'Enter' && showNav) {
             if (e.shiftKey) ownResults?.prev();
             else ownResults?.next();
           }

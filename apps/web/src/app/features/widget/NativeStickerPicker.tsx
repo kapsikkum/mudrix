@@ -4,7 +4,7 @@ import { StickerIcon, XIcon } from '@phosphor-icons/react';
 import type { MudrixClient as MatrixClient } from '@mudrix/core';
 import { useToast } from '@/app/hooks/useToast';
 import { useCoarsePointer } from '@/app/hooks/useCoarsePointer';
-import { usePickerDrawer } from '@/app/hooks/usePickerShell';
+import { useOutsideDismiss, usePickerDrawer } from '@/app/hooks/usePickerShell';
 import { getErrorMessage } from '@/util/error';
 import { useAtom } from 'jotai';
 import { roomSettingsRoomIdAtom, roomSettingsTabAtom } from '@/app/store/atoms';
@@ -171,23 +171,7 @@ export function NativeStickerPicker({
     [client, threadId, getTimeline, onClose, replyTo, onReplySent, toast, t]
   );
 
-  useEffect(() => {
-    if (naked || !wrapRef.current) return;
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    const handleMouse = (e: MouseEvent) => {
-      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
-        onClose();
-      }
-    };
-    document.addEventListener('keydown', handleKey);
-    document.addEventListener('mousedown', handleMouse);
-    return () => {
-      document.removeEventListener('keydown', handleKey);
-      document.removeEventListener('mousedown', handleMouse);
-    };
-  }, [onClose, naked]);
+  useOutsideDismiss(wrapRef, onClose, !naked);
 
   useEffect(() => {
     if (!coarse) searchRef.current?.focus();

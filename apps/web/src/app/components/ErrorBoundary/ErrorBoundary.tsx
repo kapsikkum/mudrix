@@ -14,14 +14,14 @@ interface State {
   error: string | null;
 }
 
-function ErrorFallback({ error }: { error: string }): ReactNode {
+function ErrorFallback({ error }: { error: string | null }): ReactNode {
   const { t } = useTranslation();
   return (
     <div className={css.overlay}>
       <LogoLoader />
       <div className={css.errorBox}>
         <h2 className={css.heading}>{t('common.somethingWentWrong')}</h2>
-        <pre className={css.message}>{error}</pre>
+        {error && <pre className={css.message}>{error}</pre>}
         <button type="button" className={css.refreshBtn} onClick={() => window.location.reload()}>
           {t('common.refresh')}
         </button>
@@ -42,7 +42,7 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 
   render() {
-    if (this.state.hasError && this.state.error) {
+    if (this.state.hasError) {
       return this.props.fallback ?? <ErrorFallback error={this.state.error} />;
     }
     return <>{this.props.children}</>;

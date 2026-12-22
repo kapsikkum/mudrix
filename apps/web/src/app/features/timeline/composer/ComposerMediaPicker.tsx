@@ -8,6 +8,7 @@ import { GifPicker } from '@/app/features/timeline/composer/GifPicker';
 import { GifConsentGate } from '@/app/features/timeline/composer/GifConsentGate';
 import { NativeStickerPicker } from '@/app/features/widget/NativeStickerPicker';
 import { useBackToClose } from '@/app/hooks/useBackToClose';
+import { useEscape } from '@/app/hooks/useEscape';
 import { useOutsideDismiss, usePickerDrawer } from '@/app/hooks/usePickerShell';
 import * as css from './ComposerMediaPicker.css';
 
@@ -46,6 +47,7 @@ export function ComposerMediaPicker({
   const drawer = usePickerDrawer(wrapperRef, onClose);
 
   useBackToClose(drawer, onClose);
+  useEscape(drawer, onClose);
   useOutsideDismiss(wrapperRef, onClose, !drawer);
 
   return (

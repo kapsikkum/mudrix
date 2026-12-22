@@ -4,6 +4,7 @@ import { computePosition, autoUpdate, flip, shift, offset } from '@floating-ui/d
 import { CheckIcon, CaretLeftIcon, CaretRightIcon } from '@phosphor-icons/react';
 import { useTranslation } from 'react-i18next';
 import { useBackToClose } from '@/app/hooks/useBackToClose';
+import { useEscape } from '@/app/hooks/useEscape';
 import { useSwipeDownDismiss } from '@/app/hooks/useSwipeDownDismiss';
 import { PANEL_OVERLAY_QUERY } from '@/const/breakpoints';
 import { contextMenuAtom, type ContextMenuItem } from './contextMenuAtom';
@@ -100,26 +101,16 @@ export function ContextMenu() {
   }, [menu, submenuItems, totalMainCount]);
 
   useBackToClose(!!menu && asSheet, closeMenu);
+  useEscape(!!menu, closeMenu);
 
-  // Close on outside click, Escape, or a scroll the person starts
+  // Close on outside click or a scroll the person starts
   useEffect(() => {
-    if (!menu) return;
-
-    if (asSheet) {
-      // The backdrop closes the sheet; scrolling inside it must not.
-      const onKey = (e: KeyboardEvent) => {
-        if (e.key === 'Escape') closeMenu();
-      };
-      document.addEventListener('keydown', onKey);
-      return () => document.removeEventListener('keydown', onKey);
-    }
+    // The backdrop closes the sheet; scrolling inside it must not.
+    if (!menu || asSheet) return;
 
     const isInsidePicker = (target: EventTarget | null): boolean =>
       target instanceof Element && target.closest('[data-emoji-picker]') !== null;
 
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') closeMenu();
-    };
     const handleMousedown = (e: MouseEvent) => {
       if (!isInsidePicker(e.target)) closeMenu();
     };
@@ -139,7 +130,6 @@ export function ContextMenu() {
 
     document.addEventListener('mousedown', handleMousedown);
     document.addEventListener('contextmenu', handleContextmenu);
-    document.addEventListener('keydown', handleKeyDown);
     window.addEventListener('blur', handleBlur);
     window.addEventListener('scroll', handleUserScroll, { capture: true, passive: true });
     window.addEventListener('wheel', handleUserScroll, { capture: true, passive: true });
@@ -148,7 +138,6 @@ export function ContextMenu() {
     return () => {
       document.removeEventListener('mousedown', handleMousedown);
       document.removeEventListener('contextmenu', handleContextmenu);
-      document.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('blur', handleBlur);
       window.removeEventListener('scroll', handleUserScroll, true);
       window.removeEventListener('wheel', handleUserScroll, true);

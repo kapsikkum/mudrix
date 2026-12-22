@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useAtom, useAtomValue } from 'jotai';
 import { useTranslation } from 'react-i18next';
 import { Modal } from '@/app/components/Modal/Modal';
@@ -43,9 +43,13 @@ export function CustomStatusDialog() {
   const [clearAfter, setClearAfter] = useState<ClearAfter>('today');
 
   const active = current && !isExpired(current) ? current : null;
+  const activeRef = useRef(active);
+  activeRef.current = active;
 
+  // Filled in once per opening: a status arriving from another device must not replace the draft.
   useEffect(() => {
     if (!open) return;
+    const active = activeRef.current;
     setText(active?.text ?? '');
     setClearAfter(active ? (active.expiresAt ? 'today' : 'never') : 'today');
   }, [open]);

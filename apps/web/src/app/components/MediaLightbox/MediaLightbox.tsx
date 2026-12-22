@@ -19,6 +19,7 @@ import { DownloadLink } from '@/app/components/DownloadLink/DownloadLink';
 import { VideoOverlayControls } from '@/app/components/VideoOverlayControls';
 import { isLinuxDesktop } from '@/bridge/desktop';
 import { useBackToClose } from '@/app/hooks/useBackToClose';
+import { useEscape } from '@/app/hooks/useEscape';
 import { useLocalMediaMenu } from '@/app/features/contextMenu/LocalMediaMenu';
 import * as css from './MediaLightbox.css';
 import { useLightboxTouch } from './useLightboxTouch';
@@ -144,6 +145,7 @@ export function MediaLightbox({
   }, [curIndex, src]);
 
   useBackToClose(true, onClose);
+  useEscape(true, onClose);
 
   // On touch screens: pinch and double-tap to zoom, drag to pan, swipe down to dismiss (the picture
   // follows the finger and the black fades), swipe sideways between pictures, tap to hide the bars.
@@ -171,14 +173,14 @@ export function MediaLightbox({
   });
 
   useEffect(() => {
+    if (!isCarousel) return;
     const handler = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-      if (isCarousel && e.key === 'ArrowLeft') onPrev?.();
-      if (isCarousel && e.key === 'ArrowRight') onNext?.();
+      if (e.key === 'ArrowLeft') onPrev?.();
+      if (e.key === 'ArrowRight') onNext?.();
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [onClose, onPrev, onNext, isCarousel]);
+  }, [onPrev, onNext, isCarousel]);
 
   const openLocalMediaMenu = useLocalMediaMenu();
   // Stops the message menu behind the viewer from opening; a right-click on the picture gets the app's own menu.

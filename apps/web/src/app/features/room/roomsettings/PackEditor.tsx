@@ -621,8 +621,12 @@ export function PackEditor({
                     onChange={(e) => setEditValue(e.target.value)}
                     onBlur={handleFinishEditShortcode}
                     onKeyDown={(e) => {
+                      if (e.nativeEvent.isComposing) return;
                       if (e.key === 'Enter') handleFinishEditShortcode();
-                      if (e.key === 'Escape') setEditingShortcode(null);
+                      if (e.key === 'Escape') {
+                        e.preventDefault();
+                        setEditingShortcode(null);
+                      }
                     }}
                     data-dialog-autofocus
                     style={{

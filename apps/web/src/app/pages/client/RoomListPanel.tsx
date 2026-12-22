@@ -900,6 +900,8 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
       }
     }
     return items.concat(roomsPart, sectionBlock(false), subspacePart, lowBlock, archivedBlock);
+    // `favouriteOrdersVersion` stands for the orders sortFavourites reads from its store.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     modernList,
     groupBySection,
@@ -1087,6 +1089,8 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
       }
     }
     return items;
+    // `favouriteOrdersVersion` stands for the orders sortFavourites reads from its store.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     groupBySection,
     isCollapsed,

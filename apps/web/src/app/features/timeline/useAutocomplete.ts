@@ -398,7 +398,7 @@ export function useAutocomplete(
 
       setState(CLOSED);
     },
-    [disableCommands, maxEmojiVersion, integrationCommands]
+    [disableCommands, maxEmojiVersion, integrationCommands, freq]
   );
 
   const onArrow = useCallback(

@@ -26,6 +26,7 @@ import {
   mobileDrawerOpenAtom,
   globalSearchOpenAtom,
 } from '@/app/store/atoms';
+import { useEscape } from '@/app/hooks/useEscape';
 import { useMediaQuery } from '@/app/hooks/useMediaQuery';
 import { useCanSendState } from '@/app/hooks/useCanSendState';
 import { useHasUnreadThreads } from '@/app/hooks/useHasUnreadThreads';
@@ -122,14 +123,11 @@ export function RoomHeader({
   const pinnedAnchorRef = useRef<HTMLDivElement>(null);
 
   const topicPanelRef = useRef<HTMLDivElement>(null);
+  useEscape(showTopic, () => setShowTopic(false));
   useEffect(() => {
     if (!showTopic) return;
-    const handler = (e: MouseEvent | KeyboardEvent) => {
+    const handler = (e: MouseEvent) => {
       const target = e.target as Node;
-      if (e.type === 'keydown') {
-        if ((e as KeyboardEvent).key === 'Escape') setShowTopic(false);
-        return;
-      }
       if (
         topicPanelRef.current &&
         !topicPanelRef.current.contains(target) &&
@@ -139,11 +137,7 @@ export function RoomHeader({
       }
     };
     document.addEventListener('mousedown', handler);
-    document.addEventListener('keydown', handler);
-    return () => {
-      document.removeEventListener('mousedown', handler);
-      document.removeEventListener('keydown', handler);
-    };
+    return () => document.removeEventListener('mousedown', handler);
   }, [showTopic]);
 
   useEffect(() => {

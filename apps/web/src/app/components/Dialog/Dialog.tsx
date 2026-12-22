@@ -5,6 +5,7 @@ import { XIcon } from '@phosphor-icons/react';
 import { FocusTrap } from 'focus-trap-react';
 import { IconButton } from '@/app/components/Button';
 import { useBackToClose } from '@/app/hooks/useBackToClose';
+import { useEscape } from '@/app/hooks/useEscape';
 import { usePortalContainer } from '@/app/components/PortalContainer';
 import * as css from './Dialog.css';
 
@@ -74,15 +75,7 @@ export function Dialog({
   const portalContainer = usePortalContainer();
   const doc = portalContainer.ownerDocument;
 
-  useEffect(() => {
-    if (!open) return;
-    const handler = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onCloseRef.current?.();
-    };
-    const win = doc.defaultView ?? window;
-    win.addEventListener('keydown', handler);
-    return () => win.removeEventListener('keydown', handler);
-  }, [open, doc]);
+  useEscape(open, onClose, doc);
 
   useEffect(() => {
     if (!rendered) return;

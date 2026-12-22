@@ -18,7 +18,7 @@ import {
 } from '@/app/features/timeline/composer/sendMessageContent';
 import { useComposerTimeline } from '@/app/features/timeline/composer/composerTimeline';
 import { isLightTheme } from '@/theme/customThemes';
-import { usePickerDrawer } from '@/app/hooks/usePickerShell';
+import { useOutsideDismiss, usePickerDrawer } from '@/app/hooks/usePickerShell';
 import { isSafeMatrixMediaUrl } from '@/util/safeUrl';
 import * as css from './StickerPicker.css';
 
@@ -156,23 +156,7 @@ export function StickerPicker({
     return () => window.removeEventListener('message', handleMessage);
   }, [picker, widgetUrl, client, threadId, getTimeline, close, replyTo, onReplySent, toast, t]);
 
-  useEffect(() => {
-    if (!picker) return;
-    const onMouseDown = (e: MouseEvent) => {
-      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
-        close();
-      }
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') close();
-    };
-    document.addEventListener('mousedown', onMouseDown);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onMouseDown);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [picker, close]);
+  useOutsideDismiss(wrapRef, close, !!picker);
 
   // Teardown widget API on close
   useEffect(() => {

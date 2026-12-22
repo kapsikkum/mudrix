@@ -13,6 +13,7 @@ import {
 import { useSwipeDownDismiss } from '@/app/hooks/useSwipeDownDismiss';
 import { useMediaQuery } from '@/app/hooks/useMediaQuery';
 import { useBackToClose } from '@/app/hooks/useBackToClose';
+import { useEscape } from '@/app/hooks/useEscape';
 import { usePortalContainer } from '@/app/components/PortalContainer';
 import { PANEL_OVERLAY_QUERY } from '@/const/breakpoints';
 import * as css from './Popover.css';
@@ -92,6 +93,7 @@ export function Popover({
   const portalContainer = usePortalContainer();
 
   useBackToClose(open && sheet, onClose);
+  useEscape(open, onClose, portalContainer.ownerDocument);
   useSwipeDownDismiss({ enabled: open && sheet, sheetRef: surfaceRef, onClose });
 
   useEffect(() => {
@@ -185,6 +187,7 @@ export function Popover({
     maxHeight,
   ]);
 
+  // A sheet has a backdrop to press instead.
   useEffect(() => {
     if (!open || sheet) return;
     const handleMouseDown = (e: MouseEvent) => {
@@ -196,28 +199,10 @@ export function Popover({
       if (surfaceRef.current?.contains(el)) return;
       onClose();
     };
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !e.defaultPrevented) onClose();
-    };
     const doc = portalContainer.ownerDocument;
     doc.addEventListener('mousedown', handleMouseDown);
-    doc.addEventListener('keydown', handleKeyDown);
-    return () => {
-      doc.removeEventListener('mousedown', handleMouseDown);
-      doc.removeEventListener('keydown', handleKeyDown);
-    };
+    return () => doc.removeEventListener('mousedown', handleMouseDown);
   }, [open, sheet, onClose, anchorRef, outsidePressIgnoreRef, surfaceRef, portalContainer]);
-
-  // A sheet has no outside-press handler: its backdrop closes it, and Escape still does.
-  useEffect(() => {
-    if (!open || !sheet) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    const doc = portalContainer.ownerDocument;
-    doc.addEventListener('keydown', handleKeyDown);
-    return () => doc.removeEventListener('keydown', handleKeyDown);
-  }, [open, sheet, onClose, portalContainer]);
 
   if (!open) return null;
 

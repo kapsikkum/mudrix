@@ -97,8 +97,8 @@ export function ToastContainer() {
     [setToasts]
   );
 
-  if (toasts.length === 0) return null;
-
+  // Always there, even when empty: screen readers only announce what is added to a live region they
+  // already know.
   return (
     <div className={css.container} role="status" aria-live="polite" aria-relevant="additions">
       {toasts.map((t) => (
