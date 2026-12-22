@@ -24,7 +24,7 @@ import '@/theme/reset.css';
 import '@/theme/global.css';
 import '@/theme/touch.css';
 
-import '@/i18n';
+import { i18nReady } from '@/i18n';
 
 window.addEventListener('vite:preloadError', () => {
   if (!sessionStorage.getItem('chunk_reload_attempted')) {
@@ -48,7 +48,7 @@ if (!handleAuthCallbackPopup()) {
 
   const root = document.getElementById('root');
   if (!root) throw new Error('Root element not found');
-  void loadClientConfig().then(() =>
+  void Promise.all([loadClientConfig(), i18nReady]).then(() =>
     createRoot(root).render(
       <StrictMode>
         <QueryClientProvider client={queryClient}>
