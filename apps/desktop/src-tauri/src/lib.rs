@@ -478,6 +478,7 @@ pub fn run() {
             screenshare::screen_share_bar_stop,
             screenshare::screen_share_bar_return,
             tray::set_app_icon,
+            tray::set_tray_labels,
         ])
         .build(tauri::generate_context!())
         .expect("error while running Mudrix");

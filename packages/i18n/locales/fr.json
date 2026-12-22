@@ -1692,7 +1692,8 @@
     "mentionedTimes_one": "Vous avez été mentionné",
     "mentionedTimes_other": "Vous avez été mentionné {{count}} fois",
     "newMessages_one": "{{count}} nouveau message",
-    "newMessages_other": "{{count}} nouveaux messages"
+    "newMessages_other": "{{count}} nouveaux messages",
+    "calledYou": "{{name}} a appelé"
   },
   "invite": {
     "inviteTo": "Inviter dans {{name}}",
@@ -2713,7 +2714,7 @@
       "roomsAndDms": "Salons et MP",
       "spaces": "Espaces",
       "messagesIn": "Messages dans #{{room}}",
-      "showAll": "Afficher les {{count}} résultats dans #{{room}}",
+      "showAll": "Afficher tous les résultats dans #{{room}} ({{count}})",
       "noMessages": "Aucun résultat dans les messages chargés de ce salon"
     },
     "switcher": {
@@ -3263,5 +3264,12 @@
     "pinned": "Épinglés",
     "pin": "Épingler",
     "unpin": "Désépingler"
+  },
+  "tray": {
+    "open": "Ouvrir {{name}}",
+    "mute": "Couper les notifications",
+    "quit": "Quitter {{name}}",
+    "unread": "{{number}} non lus",
+    "mentions": "{{number}} avec mentions"
   }
 }

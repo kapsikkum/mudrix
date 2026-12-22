@@ -131,6 +131,7 @@ function placeSwipe(target: SwipeTarget, dx: number, animate: boolean) {
   if (reveal) {
     slide.style.zIndex = '1';
     reveal.style.zIndex = '0';
+    reveal.style.visibility = 'visible';
     reveal.style.transition = transition;
     reveal.style.transform = `translateX(${(dx - window.innerWidth) * 0.3}px)`;
   }
@@ -143,6 +144,7 @@ function clearSwipe(target: SwipeTarget) {
     el.style.transform = '';
     el.style.boxShadow = '';
     el.style.zIndex = '';
+    el.style.visibility = '';
   }
 }
 

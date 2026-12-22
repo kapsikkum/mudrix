@@ -456,7 +456,9 @@ function InboxContent({ mobile = false }: { mobile?: boolean }) {
               <div className={css.info}>
                 <span className={css.name}>{mention.roomName}</span>
                 <span className={css.sub}>
-                  {t('inbox.mentionedYou', { name: mention.senderName })}
+                  {t(mention.isCall ? 'inbox.calledYou' : 'inbox.mentionedYou', {
+                    name: mention.senderName,
+                  })}
                 </span>
               </div>
               <span className={css.entryMeta}>

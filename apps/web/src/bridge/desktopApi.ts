@@ -92,6 +92,9 @@ export const desktopApi: DesktopAPI = {
   setUnreadCount(total, highlight) {
     void invoke('set_unread_count', { total, highlight }).catch(() => {});
   },
+  setTrayLabels(labels) {
+    void invoke('set_tray_labels', { labels }).catch(() => {});
+  },
   // The window and taskbar icon follow the theme; null restores the bundled icons
   async setAppIcon(logoUrl) {
     try {

@@ -18,6 +18,8 @@ export interface Mention {
   senderId: string;
   senderName: string;
   ts: number;
+  /** They started a call rather than wrote something */
+  isCall: boolean;
   kind: 'room' | 'dm';
 }
 
@@ -78,6 +80,7 @@ export function useMentions(enabled: boolean): UseMentionsResult {
           senderId: event.sender,
           senderName: event.senderName || formatUserId(event.sender),
           ts: event.timestamp,
+          isCall: false,
         });
       }
     });
@@ -91,8 +94,9 @@ export function useMentions(enabled: boolean): UseMentionsResult {
         roomId: n.roomId,
         ...label,
         senderId: n.sender,
-        senderName: formatUserId(n.sender),
+        senderName: n.senderName || formatUserId(n.sender),
         ts: n.timestamp,
+        isCall: n.isCall,
       });
     }
     return list.sort((a, b) => b.ts - a.ts).slice(0, MAX_MENTIONS);

@@ -65,7 +65,9 @@ export const sidebar = style({
       height: 'auto',
       zIndex: zIndex.panel,
       transform: 'translateX(-100%)',
-      transition: `transform ${med} ease`,
+      // Off the screen is out of reach of the keyboard and screen readers too
+      visibility: 'hidden',
+      transition: `transform ${med} ease, visibility 0s linear ${med}`,
     },
     // Tablets keep the title bar (and its menu button) uncovered.
     [TABLET_QUERY]: {
@@ -87,6 +89,8 @@ export const sidebarOpen = style({
   '@media': {
     [PANEL_OVERLAY_QUERY]: {
       transform: 'translateX(0)',
+      visibility: 'visible',
+      transition: `transform ${med} ease`,
     },
   },
 });

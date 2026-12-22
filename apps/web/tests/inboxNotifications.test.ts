@@ -16,6 +16,8 @@ const note = (
   roomId,
   eventId: `$event-${roomId}`,
   sender: '@alice:example.org',
+  senderName: null,
+  isCall: false,
   timestamp: 1,
   read: extra.read ?? false,
   threadRootId: extra.threadRootId ?? null,

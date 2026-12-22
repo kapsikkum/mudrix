@@ -10,8 +10,16 @@ const TYPE_CLASS: Record<Toast['type'], string> = {
   warning: css.toastWarning,
 };
 
+/** Long enough to read the message; errors stay longer, since they are rarely expected. */
+function defaultDuration({ message, type }: Toast): number {
+  return Math.min(
+    (type === 'error' ? 6_000 : 4_000) + Math.max(0, message.length - 40) * 40,
+    12_000
+  );
+}
+
 function ToastItem({ toast, onDismiss }: { toast: Toast; onDismiss: (id: string) => void }) {
-  const duration = toast.duration ?? 4000;
+  const duration = toast.duration ?? defaultDuration(toast);
   const remainingRef = useRef(duration);
   const startedAtRef = useRef<number>(Date.now());
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);

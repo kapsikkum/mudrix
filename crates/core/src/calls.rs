@@ -404,6 +404,8 @@ static RTC_SUPPORTED: Mutex<Vec<String>> = Mutex::new(Vec::new());
 const RTC_TRANSPORTS_TTL_MS: u64 = 60 * 60 * 1000;
 /// A discovery that found nothing is retried sooner: the server may just have been unreachable
 const RTC_TRANSPORTS_EMPTY_TTL_MS: u64 = 5 * 60 * 1000;
+/// A call server that doesn't answer fails the call instead of leaving it connecting forever
+const CALL_SERVER_TIMEOUT_MS: u64 = 20_000;
 /// Discovery must never hold up a call list
 const RTC_DISCOVERY_TIMEOUT_MS: u64 = 5_000;
 
@@ -743,11 +745,10 @@ fn delay_parts(body: &mut Value, delay: &Option<(String, u64, String)>) {
 }
 
 async fn post(url: String, body: &Value) -> Result<reqwest::Response> {
-    reqwest::Client::new()
-        .post(url)
-        .json(body)
-        .send()
+    let request = reqwest::Client::new().post(url).json(body).send();
+    within(CALL_SERVER_TIMEOUT_MS, request)
         .await
+        .ok_or_else(|| Error::Call("the call server didn't answer in time".into()))?
         .map_err(|e| Error::Call(format!("the call server can't be reached: {e}")))
 }
 

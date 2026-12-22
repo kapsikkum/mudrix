@@ -2307,6 +2307,9 @@ public struct ServerNotification: Codable, Hashable, Sendable {
     public var roomId: String
     public var eventId: String
     public var sender: String
+    public var senderName: String?
+    /// Someone started a call, rather than wrote a message
+    public var isCall: Bool
     /// Milliseconds since the Unix epoch of the event
     public var timestamp: Int
     /// The user has read up to this event
@@ -2314,10 +2317,12 @@ public struct ServerNotification: Codable, Hashable, Sendable {
     /// The thread the event is a reply in
     public var threadRootId: String?
 
-    public init(roomId: String, eventId: String, sender: String, timestamp: Int, read: Bool, threadRootId: String? = nil) {
+    public init(roomId: String, eventId: String, sender: String, senderName: String? = nil, isCall: Bool, timestamp: Int, read: Bool, threadRootId: String? = nil) {
         self.roomId = roomId
         self.eventId = eventId
         self.sender = sender
+        self.senderName = senderName
+        self.isCall = isCall
         self.timestamp = timestamp
         self.read = read
         self.threadRootId = threadRootId

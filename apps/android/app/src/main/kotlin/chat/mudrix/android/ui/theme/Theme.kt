@@ -10,6 +10,8 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.TextUnit
@@ -18,6 +20,8 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import chat.mudrix.android.LocalPrefs
+import chat.mudrix.android.ui.CopyToast
+import chat.mudrix.android.ui.L10n
 import chat.mudrix.tokens.WZ
 
 /**
@@ -136,6 +140,13 @@ fun withNameColors(text: String, names: List<Pair<String, Color>>): AnnotatedStr
 /** Text in the app font (Roboto, Android's own) at a token size */
 fun wizardFont(size: TextUnit, weight: FontWeight = FontWeight.Normal) = TextStyle(fontSize = size, fontWeight = weight)
 
+/** The system's handler throws when no app opens a link, which would end the app */
+private class SafeUriHandler(private val system: UriHandler) : UriHandler {
+    override fun openUri(uri: String) {
+        if (runCatching { system.openUri(uri) }.isFailure) CopyToast.show(L10n.format("common.somethingWentWrong"))
+    }
+}
+
 @Composable
 fun MudrixThemeRoot(resolved: MudrixTheme, content: @Composable () -> Unit) {
     val scheme = if (resolved.isDark) {
@@ -175,7 +186,9 @@ fun MudrixThemeRoot(resolved: MudrixTheme, content: @Composable () -> Unit) {
             error = resolved.error,
         )
     }
-    CompositionLocalProvider(LocalTheme provides resolved) {
+    val systemUriHandler = LocalUriHandler.current
+    val uriHandler = remember(systemUriHandler) { SafeUriHandler(systemUriHandler) }
+    CompositionLocalProvider(LocalTheme provides resolved, LocalUriHandler provides uriHandler) {
         MaterialTheme(colorScheme = scheme, content = content)
     }
 }

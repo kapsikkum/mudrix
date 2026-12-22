@@ -6,7 +6,7 @@ export const filters = style({
   display: 'flex',
   flexWrap: 'wrap',
   gap: '6px',
-  marginBottom: '12px',
+  margin: '12px 0',
 });
 
 export const chip = style({

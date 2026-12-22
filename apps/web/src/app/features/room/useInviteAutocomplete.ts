@@ -140,12 +140,12 @@ export function useInviteAutocomplete(client: MudrixClient) {
 
     const merged = [...recentMatches, ...dedupedDirectory];
 
-    setState({
+    setState((prev) => ({
       open: merged.length > 0,
       suggestions: merged,
-      selectedIndex: 0,
+      selectedIndex: Math.min(prev.selectedIndex, Math.max(merged.length - 1, 0)),
       loading: false,
-    });
+    }));
   }, [directoryQuery.data, debouncedQuery, buildRecentList]);
 
   // Sync loading state from React Query (handles fetch failure too)

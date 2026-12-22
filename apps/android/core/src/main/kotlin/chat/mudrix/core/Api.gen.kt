@@ -1506,6 +1506,9 @@ data class ServerNotification(
     val roomId: String,
     val eventId: String,
     val sender: String,
+    val senderName: String? = null,
+    /** Someone started a call, rather than wrote a message */
+    val isCall: Boolean,
     /** Milliseconds since the Unix epoch of the event */
     val timestamp: Long,
     /** The user has read up to this event */

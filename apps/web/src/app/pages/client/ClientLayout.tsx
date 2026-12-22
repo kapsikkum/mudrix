@@ -51,6 +51,7 @@ import { useMediaQuery } from '@/app/hooks/useMediaQuery';
 import { ListIcon } from '@phosphor-icons/react';
 import { SIDE_PANEL_OVERLAY_QUERY, TABLET_QUERY } from '@/const/breakpoints';
 import { useBackToClose } from '@/app/hooks/useBackToClose';
+import { useEscape } from '@/app/hooks/useEscape';
 import { SWIPE_DRAWER_ATTR, SWIPE_SCRIM_ATTR, useSwipePanels } from '@/app/hooks/useSwipePanels';
 import { useEdgeSwipeBack, useLongPressContextMenu } from '@/app/hooks/useTouchGestures';
 import { TOUCH_FIRST_QUERY } from '@/theme/uiDensity';
@@ -550,6 +551,11 @@ export function ClientLayout() {
   useBackToClose(backCloses && membersPanelVisible, () => setMembersVisible(false));
   useBackToClose(backCloses && !!threadsPanelView, closeThreads);
   useBackToClose(backCloses && roomChatOpen, closeRoomChatPanel);
+  // Over the chat they are layers like any other, so Escape closes them too
+  useEscape(panelsOverlay && membersPanelVisible, () => setMembersVisible(false));
+  useEscape(panelsOverlay && !!threadsPanelView && !threadsClosing, closeThreads);
+  useEscape(panelsOverlay && roomChatOpen && !roomChatClosing, closeRoomChatPanel);
+  useEscape(drawerOpen && !mobileListOpen, () => setDrawerOpen(false));
   const [listFromBack, setListFromBack] = useState(false);
   useEffect(() => {
     if (!drawerOpen) setListFromBack(false);

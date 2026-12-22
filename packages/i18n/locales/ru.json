@@ -1746,7 +1746,8 @@
     "newMessages_one": "{{count}} новое сообщение",
     "newMessages_other": "Новых сообщений: {{count}}",
     "newMessages_few": "{{count}} новых сообщения",
-    "newMessages_many": "{{count}} новых сообщений"
+    "newMessages_many": "{{count}} новых сообщений",
+    "calledYou": "Звонок от {{name}}"
   },
   "invite": {
     "inviteTo": "Пригласить в {{name}}",
@@ -2779,7 +2780,7 @@
       "roomsAndDms": "Комнаты и ЛС",
       "spaces": "Пространства",
       "messagesIn": "Сообщения в #{{room}}",
-      "showAll": "Показать все совпадения в #{{room}}: {{count}}",
+      "showAll": "Показать все совпадения в #{{room}} ({{count}})",
       "noMessages": "Нет совпадений в загруженных сообщениях этой комнаты"
     },
     "switcher": {
@@ -3345,5 +3346,12 @@
     "pinned": "Закреплённые",
     "pin": "Закрепить",
     "unpin": "Открепить"
+  },
+  "tray": {
+    "open": "Открыть {{name}}",
+    "mute": "Отключить уведомления",
+    "quit": "Выйти из {{name}}",
+    "unread": "Непрочитанных: {{number}}",
+    "mentions": "С упоминаниями: {{number}}"
   }
 }

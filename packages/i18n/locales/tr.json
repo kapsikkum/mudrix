@@ -1692,7 +1692,8 @@
     "mentionedTimes_one": "Anıldınız",
     "mentionedTimes_other": "{{count}} kez anıldınız",
     "newMessages_one": "{{count}} yeni mesaj",
-    "newMessages_other": "{{count}} yeni mesaj"
+    "newMessages_other": "{{count}} yeni mesaj",
+    "calledYou": "{{name}} aradı"
   },
   "invite": {
     "inviteTo": "{{name}} odasına davet et",
@@ -3263,5 +3264,12 @@
     "pinned": "Sabitlenenler",
     "pin": "Sabitle",
     "unpin": "Sabitlemeyi kaldır"
+  },
+  "tray": {
+    "open": "{{name}} uygulamasını aç",
+    "mute": "Bildirimleri sessize al",
+    "quit": "{{name}} uygulamasından çık",
+    "unread": "{{number}} okunmamış",
+    "mentions": "{{number}} bahsetme içeren"
   }
 }

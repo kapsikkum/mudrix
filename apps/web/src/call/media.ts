@@ -949,7 +949,9 @@ export class CallMedia {
     const session = this.session;
     if (!session) throw new CallError('unknown', 'Not in a call');
     const sfu = await session.sfuConfig(serviceUrl, publisher).catch((error: unknown) => {
-      throw new CallError('auth', messageOf(error));
+      const message = messageOf(error);
+      const refused = message.includes('SFU token request failed');
+      throw new CallError(refused ? 'auth' : 'connection', message);
     });
     // Hung up while the server was being asked: nothing is left to tear this connection down
     if (this.disposed) throw new CallError('unknown', 'The call ended');

@@ -14,9 +14,14 @@ import {
   syncStateAtom,
 } from './atoms';
 
+const STALE_DELAY_MS = 200;
+/** People coming, going and calling; none of it is a room setting */
+const NOT_A_SETTING = /^m\.room\.member$|\bcall\.member$|\brtc\.member$/;
+
 /** Which cached queries a state event type makes stale */
 function staleQueries(roomId: string, eventType: string): unknown[][] {
-  const keys: unknown[][] = [['roomSettings', roomId]];
+  // Reading the settings again fetches the room's whole state, so not for every join or call
+  const keys: unknown[][] = NOT_A_SETTING.test(eventType) ? [] : [['roomSettings', roomId]];
   if (eventType === 'm.room.member') {
     keys.push(['members', roomId], ['membersIn', roomId]);
   }
@@ -53,6 +58,17 @@ export function DataSync({ client }: { client: MudrixClient }) {
       graphTimer = setTimeout(refreshGraphNow, 150);
     };
     refreshGraphNow();
+    // Changes come in bursts (a join, a new room); each query is read again once per burst
+    let staleTimer: ReturnType<typeof setTimeout> | undefined;
+    const stale = new Map<string, unknown[]>();
+    const markStale = (queryKey: unknown[]) => {
+      stale.set(JSON.stringify(queryKey), queryKey);
+      staleTimer ??= setTimeout(() => {
+        staleTimer = undefined;
+        for (const key of stale.values()) void queryClient.invalidateQueries({ queryKey: key });
+        stale.clear();
+      }, STALE_DELAY_MS);
+    };
     const subscriptions = [
       client.watchSyncState(setSyncState),
       client.watchLoadState((state) => {
@@ -78,8 +94,7 @@ export function DataSync({ client }: { client: MudrixClient }) {
         )
       ),
       client.watchStateChanges(({ roomId, eventType }) => {
-        for (const queryKey of staleQueries(roomId, eventType))
-          void queryClient.invalidateQueries({ queryKey });
+        staleQueries(roomId, eventType).forEach(markStale);
         if (eventType === 'm.space.child' || eventType === 'm.space.parent') refreshGraph();
         if (/^(im\.ponies\.room_emotes|m\.room\.image_pack|m\.space\.parent)$/.test(eventType))
           invalidateImagePacks();
@@ -88,6 +103,7 @@ export function DataSync({ client }: { client: MudrixClient }) {
     ];
     return () => {
       clearTimeout(graphTimer);
+      clearTimeout(staleTimer);
       subscriptions.forEach((s) => s.cancel());
     };
   }, [

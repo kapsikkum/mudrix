@@ -148,7 +148,14 @@ impl MediaStream {
             usize::try_from(start).map_err(|_| Error::Sdk("media offset out of range".into()))?,
             usize::try_from(end).map_err(|_| Error::Sdk("media offset out of range".into()))?,
         );
-        let mut bytes = self.data.lock().unwrap()[start_index..end_index].to_vec();
+        // A retry after a failure can have emptied the buffer since the wait above
+        let mut bytes = self
+            .data
+            .lock()
+            .unwrap()
+            .get(start_index..end_index)
+            .ok_or_else(|| Error::Sdk("media download restarted".into()))?
+            .to_vec();
         if let Some(cipher) = &self.cipher {
             let mut aes = Aes256Ctr::new(&cipher.key.into(), &cipher.iv.into());
             aes.seek(start);

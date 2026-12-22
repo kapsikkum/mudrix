@@ -144,11 +144,11 @@ export function EmojiVerificationModal() {
       return (
         <>
           <Button variant="secondary" size="md" onClick={handleMismatch}>
-            <XIcon size={14} className={css.iconBefore} />
+            <XIcon size={14} />
             {t('verification.theyDontMatch')}
           </Button>
           <Button variant="primary" size="md" onClick={handleConfirm}>
-            <CheckIcon size={14} className={css.iconBefore} />
+            <CheckIcon size={14} />
             {t('verification.theyMatch')}
           </Button>
         </>

@@ -107,6 +107,9 @@ pub struct ServerNotification {
     pub room_id: String,
     pub event_id: String,
     pub sender: String,
+    pub sender_name: Option<String>,
+    /// Someone started a call, rather than wrote a message
+    pub is_call: bool,
     /// Milliseconds since the Unix epoch of the event
     pub timestamp: u64,
     /// The user has read up to this event
@@ -475,11 +478,12 @@ impl MudrixClient {
             request.only = Some("highlight".to_owned());
         }
         let response = self.sdk().send(request).await?;
-        Ok(response
+        let mut found: Vec<ServerNotification> = response
             .notifications
             .into_iter()
             .filter_map(|notification| {
                 let event: Value = notification.event.deserialize_as().ok()?;
+                let event_type = event.get("type").and_then(Value::as_str);
                 let relates = event.pointer("/content/m.relates_to").filter(|relates| {
                     relates.get("rel_type").and_then(Value::as_str) == Some("m.thread")
                 });
@@ -487,6 +491,11 @@ impl MudrixClient {
                     room_id: notification.room_id.to_string(),
                     event_id: event.get("event_id")?.as_str()?.to_owned(),
                     sender: event.get("sender")?.as_str()?.to_owned(),
+                    sender_name: None,
+                    is_call: matches!(
+                        event_type,
+                        Some("org.matrix.msc4075.rtc.notification" | "m.rtc.notification")
+                    ),
                     timestamp: u64::from(notification.ts.0),
                     read: notification.read,
                     thread_root_id: relates
@@ -495,7 +504,21 @@ impl MudrixClient {
                         .map(ToOwned::to_owned),
                 })
             })
-            .collect())
+            .collect();
+        for notification in &mut found {
+            notification.sender_name = self
+                .known_member_name(&notification.room_id, &notification.sender)
+                .await;
+        }
+        Ok(found)
+    }
+
+    /// A member's display name as far as the local store knows it
+    async fn known_member_name(&self, room_id: &str, user_id: &str) -> Option<String> {
+        let room = self.room(room_id).ok()?;
+        let user_id = matrix_sdk::ruma::UserId::parse(user_id).ok()?;
+        let member = room.get_member_no_sync(&user_id).await.ok()??;
+        member.display_name().map(ToOwned::to_owned)
     }
 }
 

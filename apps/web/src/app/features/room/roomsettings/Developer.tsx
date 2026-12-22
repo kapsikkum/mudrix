@@ -125,7 +125,7 @@ export function DeveloperPanel({ roomId, client }: { roomId: string; client: Mud
             variant="secondary"
             onClick={() => setComposing({ type: '', stateKey: '', content: '{}', state: true })}
           >
-            <PaperPlaneTiltIcon size={14} className={panelCss.iconBefore} />
+            <PaperPlaneTiltIcon size={14} />
             {t('developer.roomState.sendEvent')}
           </Button>
         </div>
@@ -133,7 +133,7 @@ export function DeveloperPanel({ roomId, client }: { roomId: string; client: Mud
           <div className={css.toolbar}>
             <span className={css.count}>{t('developer.typeCount', { count: groups.length })}</span>
             <Button variant="ghost" size="sm" loading={loading} onClick={refresh}>
-              <ArrowClockwiseIcon size={14} className={panelCss.iconBefore} />
+              <ArrowClockwiseIcon size={14} />
               {t('common.refresh')}
             </Button>
           </div>
@@ -239,7 +239,7 @@ function StateEventModal({
             {t('common.close')}
           </Button>
           <Button variant="primary" onClick={onEdit}>
-            <PencilSimpleIcon size={14} className={panelCss.iconBefore} />
+            <PencilSimpleIcon size={14} />
             {t('common.edit')}
           </Button>
         </>

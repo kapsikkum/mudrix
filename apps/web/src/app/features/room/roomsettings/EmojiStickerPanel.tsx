@@ -549,11 +549,11 @@ export function EmojiStickerPanel({ client, roomId, scope = 'emoji' }: Props) {
 
       <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
         <Button variant="primary" onClick={() => setCreateModalOpen(true)} disabled={!canManage}>
-          <PlusIcon size={14} className={panelCss.iconBefore} />
+          <PlusIcon size={14} />
           {t('room.settings.emojis.createPack')}
         </Button>
         <Button variant="secondary" onClick={() => setUploadModalOpen(true)} disabled={!canManage}>
-          <UploadSimpleIcon size={14} className={panelCss.iconBefore} />
+          <UploadSimpleIcon size={14} />
           {t('room.settings.emojis.uploadAndCreate')}
         </Button>
       </div>
@@ -771,7 +771,7 @@ export function EmojiStickerPanel({ client, roomId, scope = 'emoji' }: Props) {
                 disabled={uploading}
                 onClick={() => fileInputRef.current?.click()}
               >
-                <UploadSimpleIcon size={16} className={panelCss.iconBefore} />
+                <UploadSimpleIcon size={16} />
                 {uploadFiles.length > 0
                   ? `${t('room.settings.emojis.images')} (${uploadFiles.length})`
                   : t('room.settings.emojis.addImages')}

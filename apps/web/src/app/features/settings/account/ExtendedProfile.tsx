@@ -148,14 +148,14 @@ function BannerEditor({ disabled }: { disabled: boolean }) {
               disabled={disabled || busy}
               onClick={() => fileRef.current?.click()}
             >
-              <ImageIcon size={14} className={settingsCss.iconBefore} />
+              <ImageIcon size={14} />
               {fields?.bannerMxc
                 ? t('settings.account.changeBanner')
                 : t('settings.account.uploadBanner')}
             </Button>
             {fields?.bannerMxc && (
               <Button size="sm" variant="danger" disabled={disabled || busy} onClick={handleRemove}>
-                <TrashIcon size={14} className={settingsCss.iconBefore} />
+                <TrashIcon size={14} />
                 {t('common.remove')}
               </Button>
             )}

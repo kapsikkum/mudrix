@@ -143,7 +143,7 @@ export function Widgets({ roomId, client }: Props) {
           onClick={() => setModalMode({ kind: 'add-custom' })}
           disabled={!canManageWidgets}
         >
-          <PlusIcon size={14} className={panelCss.iconBefore} />
+          <PlusIcon size={14} />
           {t('room.settings.widgets.addCustomWidget')}
         </Button>
       </div>

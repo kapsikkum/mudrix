@@ -116,6 +116,14 @@ interface DesktopAPI {
   onSettingsChange?: (cb: (settings: DesktopSettings) => void) => () => void;
   /** Tray icon and tooltip, taskbar overlay and dock badge: unread messages and rooms with a mention */
   setUnreadCount?: (total: number, highlight: number) => void;
+  /** The tray menu and tooltip in the app's language, with `{name}` and `{count}` left for the shell */
+  setTrayLabels?: (labels: {
+    open: string;
+    mute: string;
+    quit: string;
+    unread: string;
+    mentions: string;
+  }) => void;
   /** The window and tray icon follow the theme; null restores the bundled icons */
   setAppIcon?: (logoUrl: string | null) => Promise<void>;
   getPlatform?: () => string;

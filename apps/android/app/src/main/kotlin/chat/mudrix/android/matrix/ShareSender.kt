@@ -36,11 +36,16 @@ object ShareSender {
                 delay(250)
                 room = session.roomList?.room(roomId)
             }
-            val summary = room ?: return@launch
-            val client = session.roomList?.client ?: return@launch
-            val timeline = runCatching { client.timeline(roomId) }.getOrNull() ?: return@launch
+            val summary = room ?: return@launch showFailed()
+            val client = session.roomList?.client ?: return@launch showFailed()
+            val timeline = runCatching { client.timeline(roomId) }.getOrNull() ?: return@launch showFailed()
+            var failed = false
             for (shared in files) {
-                val read = withContext(Dispatchers.IO) { runCatching { shared.file.readBytes() }.getOrNull() } ?: continue
+                val read = withContext(Dispatchers.IO) { runCatching { shared.file.readBytes() }.getOrNull() }
+                if (read == null) {
+                    failed = true
+                    continue
+                }
                 // Photos lose their details and shrink as in the composer; a photo that cannot be cleaned is not sent
                 val prefs = MudrixApplication.instance.prefs
                 val options = ImagePrep.Options(prefs.photoStripMetadata, prefs.photoUploadSize.maxSide)
@@ -50,6 +55,7 @@ object ShareSender {
                     val prepared = withContext(Dispatchers.Default) { runCatching { ImagePrep.prepare(read, options) } }
                     if (prepared.isFailure && options.stripMetadata) {
                         withContext(Dispatchers.IO) { shared.file.delete() }
+                        failed = true
                         continue
                     }
                     (prepared.getOrNull() ?: read).also {
@@ -70,11 +76,13 @@ object ShareSender {
                         bytes,
                         AttachmentOptions(filename = shared.name, mimetype = shared.mimetype, width = width, height = height),
                     )
-                }
+                }.onFailure { failed = true }
                 withContext(Dispatchers.IO) { shared.file.delete() }
             }
-            if (text != null) runCatching { timeline.sendText(text) }
-            CopyToast.show(L10n.format("share.sentTo", summary.displayName))
+            if (text != null) runCatching { timeline.sendText(text) }.onFailure { failed = true }
+            if (failed) showFailed() else CopyToast.show(L10n.format("share.sentTo", summary.displayName))
         }
     }
+
+    private fun showFailed() = CopyToast.show(L10n.format("timeline.sendFailedGeneric"))
 }

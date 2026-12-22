@@ -71,7 +71,7 @@ function DefaultPack({
           </div>
           <div className={css.packCardActions}>
             <Button variant="secondary" size="sm" onClick={() => onEdit(pack)}>
-              <PencilSimpleIcon size={14} className={panelCss.iconBefore} />
+              <PencilSimpleIcon size={14} />
               {t('common.edit')}
             </Button>
           </div>

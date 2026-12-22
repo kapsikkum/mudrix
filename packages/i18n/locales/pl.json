@@ -1746,7 +1746,8 @@
     "newMessages_one": "{{count}} nowa wiadomość",
     "newMessages_other": "Nowe wiadomości: {{count}}",
     "newMessages_few": "{{count}} nowe wiadomości",
-    "newMessages_many": "{{count}} nowych wiadomości"
+    "newMessages_many": "{{count}} nowych wiadomości",
+    "calledYou": "Połączenie od {{name}}"
   },
   "invite": {
     "inviteTo": "Zaproś do: {{name}}",
@@ -3345,5 +3346,12 @@
     "pinned": "Przypięte",
     "pin": "Przypnij",
     "unpin": "Odepnij"
+  },
+  "tray": {
+    "open": "Otwórz {{name}}",
+    "mute": "Wycisz powiadomienia",
+    "quit": "Zakończ {{name}}",
+    "unread": "Nieprzeczytane: {{number}}",
+    "mentions": "Ze wzmiankami: {{number}}"
   }
 }

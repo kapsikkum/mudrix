@@ -217,23 +217,6 @@ fun InboxSheet(roomList: RoomListModel, onDismiss: () -> Unit, onOpenRoom: (Stri
     }
 }
 
-/** Two equal halves, the active one raised, each with its count */
-@Composable
-private fun Tabs(selected: InboxTab, invites: Int, mentions: Int, onSelect: (InboxTab) -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = WZ.Space.space6, vertical = WZ.Space.space3)
-            .clip(CircleShape)
-            .background(theme.fill)
-            .padding(WZ.Space.space1),
-        horizontalArrangement = Arrangement.spacedBy(WZ.Space.space1),
-    ) {
-        TabButton(tr("inbox.tabInvites"), invites, selected == InboxTab.invites) { onSelect(InboxTab.invites) }
-        TabButton(tr("inbox.tabMentions"), mentions, selected == InboxTab.mentions) { onSelect(InboxTab.mentions) }
-    }
-}
-
 @Composable
 private fun androidx.compose.foundation.layout.RowScope.TabButton(title: String, count: Int, isActive: Boolean, onClick: () -> Unit) {
     Row(

@@ -43,6 +43,19 @@ const setDocumentLanguage = (language: string) => {
 };
 i18n.on('languageChanged', setDocumentLanguage);
 
+/** The desktop app's tray speaks the same language; it fills in `{name}` and `{count}` itself */
+const setTrayLanguage = () => {
+  const { t } = i18n;
+  window.desktopAPI?.setTrayLabels?.({
+    open: t('tray.open', { name: '{name}' }),
+    mute: t('tray.mute'),
+    quit: t('tray.quit', { name: '{name}' }),
+    unread: t('tray.unread', { number: '{count}' }),
+    mentions: t('tray.mentions', { number: '{count}' }),
+  });
+};
+i18n.on('languageChanged', setTrayLanguage);
+
 /** Settles once the texts are there (or their file failed to load and English stands in). */
 export const i18nReady: Promise<unknown> = i18n
   .use(localeFiles)

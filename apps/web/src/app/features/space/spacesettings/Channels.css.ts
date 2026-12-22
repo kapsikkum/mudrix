@@ -2,7 +2,12 @@ import { globalStyle, style } from '@vanilla-extract/css';
 import { vars } from '@/theme/vars.css';
 import { fontSize } from '@/theme/typeScale';
 
-export const toolbar = style({ display: 'flex', gap: '8px', margin: '12px 0' });
+export const toolbar = style({
+  display: 'flex',
+  flexWrap: 'wrap',
+  gap: '8px',
+  margin: '12px 0',
+});
 
 export const category = style({
   display: 'flex',

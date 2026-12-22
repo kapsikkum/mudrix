@@ -1692,7 +1692,8 @@
     "mentionedTimes_one": "Je bent genoemd",
     "mentionedTimes_other": "Je bent {{count}} keer genoemd",
     "newMessages_one": "{{count}} nieuw bericht",
-    "newMessages_other": "{{count}} nieuwe berichten"
+    "newMessages_other": "{{count}} nieuwe berichten",
+    "calledYou": "{{name}} heeft gebeld"
   },
   "invite": {
     "inviteTo": "Uitnodigen voor {{name}}",
@@ -2713,7 +2714,7 @@
       "roomsAndDms": "Kamers en DM's",
       "spaces": "Spaces",
       "messagesIn": "Berichten in #{{room}}",
-      "showAll": "Alle {{count}} resultaten in #{{room}} tonen",
+      "showAll": "Alle resultaten in #{{room}} tonen ({{count}})",
       "noMessages": "Geen resultaten in de geladen berichten van deze kamer"
     },
     "switcher": {
@@ -3263,5 +3264,12 @@
     "pinned": "Vastgezet",
     "pin": "Vastzetten",
     "unpin": "Losmaken"
+  },
+  "tray": {
+    "open": "{{name}} openen",
+    "mute": "Meldingen dempen",
+    "quit": "{{name}} afsluiten",
+    "unread": "{{number}} ongelezen",
+    "mentions": "{{number}} met vermeldingen"
   }
 }

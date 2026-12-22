@@ -1,5 +1,6 @@
 package chat.mudrix.android.ui.share
 
+import android.content.ContentResolver
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -146,6 +147,8 @@ class ShareActivity : ComponentActivity() {
 
     /** The grant to read a shared file ends with this screen, so copy it out */
     private fun copy(uri: Uri): SharedFile? = runCatching {
+        // A `file://` path would be read with this app's own rights, its private files included
+        if (uri.scheme != ContentResolver.SCHEME_CONTENT) return null
         val name = contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
             if (cursor.moveToFirst()) cursor.getString(0) else null
         } ?: uri.lastPathSegment ?: "file"

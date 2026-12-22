@@ -38,7 +38,7 @@ export const column = style({
   flexDirection: 'column',
   alignItems: 'center',
   padding: '24px 24px 16px',
-  paddingTop: 'max(24px, calc((100vh - 780px) / 2))',
+  paddingTop: 'max(24px, calc((100vh - 680px) / 2))',
   '@media': {
     // On touch screens the viewport height changes when the keyboard opens; a vh-based offset
     // would make the whole form jump on focus.

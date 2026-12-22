@@ -87,7 +87,7 @@ export function ChannelsPanel({ spaceId }: { spaceId: string }) {
             size="sm"
             onClick={() => setCreateCategory({ open: true, parentSpaceId: spaceId })}
           >
-            <StackIcon size={14} className={css.iconBefore} />
+            <StackIcon size={14} />
             {t('room.createCategory')}
           </Button>
         </div>

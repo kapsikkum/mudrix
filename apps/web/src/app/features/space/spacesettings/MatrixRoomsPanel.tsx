@@ -106,7 +106,7 @@ export function MatrixRoomsPanel({ spaceId }: { spaceId: string }) {
             size="sm"
             onClick={() => setAddRoom({ open: true, spaceId, spaceName })}
           >
-            <PlusIcon size={14} className={css.iconBefore} />
+            <PlusIcon size={14} />
             {t('space.addExistingRoom')}
           </Button>
           <Button
@@ -114,7 +114,7 @@ export function MatrixRoomsPanel({ spaceId }: { spaceId: string }) {
             size="sm"
             onClick={() => setCreateRoom({ open: true, spaceId, spaceName })}
           >
-            <HashIcon size={14} className={css.iconBefore} />
+            <HashIcon size={14} />
             {t('room.settings.channels.createRoom')}
           </Button>
           <Button
@@ -124,7 +124,7 @@ export function MatrixRoomsPanel({ spaceId }: { spaceId: string }) {
               setCreateSpace({ open: true, parentSpaceId: spaceId, parentSpaceName: spaceName })
             }
           >
-            <StackIcon size={14} className={css.iconBefore} />
+            <StackIcon size={14} />
             {t('space.createSubspace')}
           </Button>
           <Button
@@ -132,7 +132,7 @@ export function MatrixRoomsPanel({ spaceId }: { spaceId: string }) {
             size="sm"
             onClick={() => setAddRoom({ open: true, spaceId, spaceName, type: 'subspace' })}
           >
-            <StackIcon size={14} className={css.iconBefore} />
+            <StackIcon size={14} />
             {t('space.addExistingSubSpace')}
           </Button>
         </div>

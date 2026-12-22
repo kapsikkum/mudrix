@@ -2,6 +2,7 @@
 //! the unread badge (tray icon, Windows taskbar overlay, macOS dock badge).
 
 use crate::{settings, shell, MAIN_WINDOW};
+use serde::Deserialize;
 use std::sync::Mutex;
 use tauri::image::Image;
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
@@ -27,18 +28,73 @@ const ICON_NORMAL: &[u8] = include_bytes!("../icons/tray/tray.png");
 const ICON_UNREAD: &[u8] = include_bytes!("../icons/tray/tray-unread.png");
 const ICON_MENTION: &[u8] = include_bytes!("../icons/tray/tray-mention.png");
 
-/// Handle kept so the settings code can reflect "muted" in the menu.
+/// The menu and tooltip texts. The web app sends them in its language (`set_tray_labels`);
+/// `{name}` stands for the app's name and `{count}` for a number.
+#[derive(Clone, Deserialize)]
+pub struct TrayLabels {
+    open: String,
+    mute: String,
+    quit: String,
+    unread: String,
+    mentions: String,
+}
+
+impl Default for TrayLabels {
+    fn default() -> Self {
+        Self {
+            open: "Open {name}".into(),
+            mute: "Mute notifications".into(),
+            quit: "Quit {name}".into(),
+            unread: "{count} unread".into(),
+            mentions: "{count} with mentions".into(),
+        }
+    }
+}
+
+impl TrayLabels {
+    fn tooltip(&self, name: &str, total: u32, highlight: u32) -> String {
+        let count = |label: &str, n: u32| label.replace("{count}", &n.to_string());
+        let mut counts = Vec::new();
+        if total > 0 {
+            counts.push(count(&self.unread, total));
+        }
+        if highlight > 0 {
+            counts.push(count(&self.mentions, highlight));
+        }
+        if counts.is_empty() {
+            name.to_owned()
+        } else {
+            format!("{name} - {}", counts.join(", "))
+        }
+    }
+}
+
+static LABELS: Mutex<Option<TrayLabels>> = Mutex::new(None);
+
+fn labels() -> TrayLabels {
+    LABELS
+        .lock()
+        .ok()
+        .and_then(|labels| labels.clone())
+        .unwrap_or_default()
+}
+
+/// Handles kept so the menu can follow the "muted" setting and the app's language.
 pub struct TrayMenu {
+    open: MenuItem<Wry>,
     mute: CheckMenuItem<Wry>,
+    quit: MenuItem<Wry>,
 }
 
 pub fn build(app: &AppHandle) -> tauri::Result<()> {
     let name = crate::dev::name(app);
     let muted = settings::get(app).notifications_muted;
-    let open = MenuItem::with_id(app, "open", format!("Open {name}"), true, None::<&str>)?;
-    let mute =
-        CheckMenuItem::with_id(app, "mute", "Mute notifications", true, muted, None::<&str>)?;
-    let quit = MenuItem::with_id(app, "quit", format!("Quit {name}"), true, None::<&str>)?;
+    let labels = labels();
+    let open_label = labels.open.replace("{name}", &name);
+    let quit_label = labels.quit.replace("{name}", &name);
+    let open = MenuItem::with_id(app, "open", open_label, true, None::<&str>)?;
+    let mute = CheckMenuItem::with_id(app, "mute", &labels.mute, true, muted, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", quit_label, true, None::<&str>)?;
     let separator = PredefinedMenuItem::separator(app)?;
     let menu = Menu::with_items(app, &[&open, &mute, &separator, &quit])?;
 
@@ -98,7 +154,7 @@ pub fn build(app: &AppHandle) -> tauri::Result<()> {
         }
     }
 
-    app.manage(TrayMenu { mute });
+    app.manage(TrayMenu { open, mute, quit });
     Ok(())
 }
 
@@ -151,15 +207,7 @@ pub fn set_unread(app: &AppHandle, total: u32, highlight: u32) {
     set_tray_icon(app, total, highlight);
     if let Some(tray) = app.tray_by_id(TRAY_ID) {
         let name = crate::dev::name(app);
-        let tooltip = match (unread, mention) {
-            (false, _) => name,
-            (true, false) => format!("{name} - {total} unread"),
-            (true, true) if total > 0 => {
-                format!("{name} - {total} unread, {highlight} with mentions")
-            }
-            (true, true) => format!("{name} - {highlight} with mentions"),
-        };
-        let _ = tray.set_tooltip(Some(tooltip));
+        let _ = tray.set_tooltip(Some(labels().tooltip(&name, total, highlight)));
     }
 
     let Some(window) = app.get_webview_window(MAIN_WINDOW) else {
@@ -205,4 +253,42 @@ pub fn set_themed_icon(app: &AppHandle, png: Option<Vec<u8>>) {
 #[tauri::command]
 pub fn set_app_icon(app: AppHandle, png: Option<Vec<u8>>) {
     set_themed_icon(&app, png);
+}
+
+/// The menu and tooltip in the web app's language
+#[tauri::command]
+pub fn set_tray_labels(app: AppHandle, labels: TrayLabels) {
+    let name = crate::dev::name(&app);
+    if let Some(menu) = app.try_state::<TrayMenu>() {
+        let _ = menu.open.set_text(labels.open.replace("{name}", &name));
+        let _ = menu.mute.set_text(&labels.mute);
+        let _ = menu.quit.set_text(labels.quit.replace("{name}", &name));
+    }
+    let (total, highlight) = UNREAD.lock().map(|state| *state).unwrap_or((0, 0));
+    if let Some(tray) = app.tray_by_id(TRAY_ID) {
+        let _ = tray.set_tooltip(Some(labels.tooltip(&name, total, highlight)));
+    }
+    if let Ok(mut current) = LABELS.lock() {
+        *current = Some(labels);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::TrayLabels;
+
+    #[test]
+    fn the_tooltip_names_only_what_is_there() {
+        let labels = TrayLabels::default();
+        assert_eq!(labels.tooltip("Mudrix", 0, 0), "Mudrix");
+        assert_eq!(labels.tooltip("Mudrix", 3, 0), "Mudrix - 3 unread");
+        assert_eq!(
+            labels.tooltip("Mudrix", 0, 2),
+            "Mudrix - 2 with mentions"
+        );
+        assert_eq!(
+            labels.tooltip("Mudrix", 3, 2),
+            "Mudrix - 3 unread, 2 with mentions"
+        );
+    }
 }

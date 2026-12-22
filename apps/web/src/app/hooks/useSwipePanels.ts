@@ -180,6 +180,7 @@ export function useSwipePanels(opts: SwipePanels) {
       if (!target) return;
       // A sideways swipe must not also scroll the page behind it.
       if (e.cancelable) e.preventDefault();
+      target.el.style.visibility = 'visible';
       target.el.style.transition = 'none';
       target.el.style.transform = `translateX(${offsetFor(target, dx)}px)`;
       target.scrim.style.transition = 'none';
@@ -209,6 +210,7 @@ export function useSwipePanels(opts: SwipePanels) {
       window.setTimeout(() => {
         t.el.style.transition = '';
         t.el.style.transform = '';
+        t.el.style.visibility = '';
       }, ms + 40);
 
       // The scrim fades to the same end; the layout's own scrim takes over once it has settled.

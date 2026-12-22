@@ -94,7 +94,6 @@ import {
   getBuiltinNameplate,
 } from '@/util/builtinCosmetics';
 import { formatPronouns } from '@/util/profileFields';
-import * as settingsCss from '@/app/components/Settings/Settings.css';
 import * as css from './ProfileStyle.css';
 import { zIndex } from '@/theme/zIndex';
 import { fontSize } from '@/theme/typeScale';
@@ -1056,7 +1055,7 @@ export function ProfileStyle() {
                   disabled={disabled}
                   onClick={() => setDecorationModalOpen(true)}
                 >
-                  <UserCircleIcon size={16} className={settingsCss.iconBefore} />
+                  <UserCircleIcon size={16} />
                   {t('profile.decoration.changeDecoration')}
                 </Button>
                 {decoration && (
@@ -1100,7 +1099,7 @@ export function ProfileStyle() {
                   disabled={disabled}
                   onClick={() => setNameplateModalOpen(true)}
                 >
-                  <IdentificationBadgeIcon size={16} className={settingsCss.iconBefore} />
+                  <IdentificationBadgeIcon size={16} />
                   {t('profile.nameplate.change', { defaultValue: 'Change Nameplate' })}
                 </Button>
                 {nameplate && (
@@ -1141,7 +1140,7 @@ export function ProfileStyle() {
                   disabled={disabled}
                   onClick={() => setEffectModalOpen(true)}
                 >
-                  <SparkleIcon size={16} className={settingsCss.iconBefore} />
+                  <SparkleIcon size={16} />
                   {t('profile.effect.changeEffect')}
                 </Button>
                 {effect && (
@@ -1183,7 +1182,7 @@ export function ProfileStyle() {
                   disabled={disabled}
                   onClick={() => setFrameModalOpen(true)}
                 >
-                  <FrameCornersIcon size={16} className={settingsCss.iconBefore} />
+                  <FrameCornersIcon size={16} />
                   {t('profile.frame.change', { defaultValue: 'Change Profile Frame' })}
                 </Button>
                 {profileFrame && (
@@ -1214,7 +1213,7 @@ export function ProfileStyle() {
                 disabled={disabled}
                 onClick={() => setStatusOpen(true)}
               >
-                <SmileyIcon size={14} className={settingsCss.iconBefore} />
+                <SmileyIcon size={14} />
                 {status ? t('profile.status.edit') : t('profile.status.set')}
               </Button>
             </div>
@@ -1383,7 +1382,7 @@ export function ProfileStyle() {
           <span className={css.floatingSaveText}>{t('profile.cosmetics.unsavedChanges')}</span>
           <div className={css.floatingSaveActions}>
             <Button variant="secondary" size="sm" disabled={disabled || busy} onClick={handleReset}>
-              <ArrowCounterClockwiseIcon size={14} className={settingsCss.iconBefore} />
+              <ArrowCounterClockwiseIcon size={14} />
               {t('profile.cosmetics.resetChanges')}
             </Button>
             <Button

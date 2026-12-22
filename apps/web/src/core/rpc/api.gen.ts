@@ -1284,6 +1284,11 @@ export type ServerNotification = {
   roomId: string;
   eventId: string;
   sender: string;
+  senderName: string | null;
+  /**
+   * Someone started a call, rather than wrote a message
+   */
+  isCall: boolean;
   /**
    * Milliseconds since the Unix epoch of the event
    */

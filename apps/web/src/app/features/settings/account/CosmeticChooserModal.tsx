@@ -12,7 +12,6 @@ import { getErrorMessage } from '@/util/error';
 import type { RoomPackSummary } from '@/app/hooks/useUserPacks';
 import { FavoritePacksSelect } from '@/app/features/settings/emojis/SelectFavoritePacksModal';
 import * as css from './ProfileStyle.css';
-import * as settingsCss from '@/app/components/Settings/Settings.css';
 
 export interface CosmeticActionsOptions<T> {
   client: MatrixClient | null;
@@ -202,7 +201,7 @@ export function CosmeticChooserModal({
             loading={uploading}
             onClick={() => fileInputRef.current?.click()}
           >
-            <UploadSimpleIcon size={16} className={settingsCss.iconBefore} />
+            <UploadSimpleIcon size={16} />
             {uploadButtonLabel}
           </Button>
           {client && (

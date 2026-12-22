@@ -50,6 +50,8 @@ export const membersSidebarOpen = style({
 
 export const membersSidebarClosed = style({
   ...base,
+  // Out of reach of the keyboard and screen readers too
+  visibility: 'hidden',
   width: '0px',
   minWidth: '0px',
   flex: '0 0 0px',
@@ -70,10 +72,11 @@ export const membersSidebarClosed = style({
       bottom: 'var(--safe-bottom)',
       zIndex: zIndex.panel,
       transform: 'translateX(100%)',
-      transition: `transform ${med} ease`,
+      transition: `transform ${med} ease, visibility 0s linear ${med}`,
     },
   },
 });
+
 export const membersSidebarHeader = style({
   display: 'flex',
   alignItems: 'center',

@@ -128,7 +128,8 @@ export function Composer({
   // On phones the picker is docked under the message box (see ComposerMediaPicker), not floating.
   const pickerDocked = useMediaQuery(PANEL_OVERLAY_QUERY);
   const [mediaPickerTab, setMediaPickerTab] = useState<MediaTab>('emoji');
-  const emojiActive = mediaPickerOpen && mediaPickerTab === 'emoji';
+  // The docked picker has tabs of its own, so one button opens all of it
+  const emojiActive = mediaPickerOpen && (pickerDocked || mediaPickerTab === 'emoji');
   const stickerActive = mediaPickerOpen && mediaPickerTab === 'sticker';
   const gifActive = mediaPickerOpen && mediaPickerTab === 'gif';
   const [gifSending, setGifSending] = useState(false);
@@ -588,43 +589,47 @@ export function Composer({
 
                   {!hasContent && (
                     <>
-                      <Tooltip content={t('composer.stickers')}>
-                        <button
-                          type="button"
-                          className={stickerActive ? css.emojiBtnActive : css.emojiBtn}
-                          aria-label={t('composer.stickers')}
-                          aria-pressed={stickerActive}
-                          onClick={() => {
-                            if (stickerActive) {
-                              setMediaPickerOpen(false);
-                            } else {
-                              setMediaPickerTab('sticker');
-                              setMediaPickerOpen(true);
-                            }
-                          }}
-                        >
-                          <StickerIcon size={20} weight={stickerActive ? 'fill' : 'regular'} />
-                        </button>
-                      </Tooltip>
+                      {!pickerDocked && (
+                        <>
+                          <Tooltip content={t('composer.stickers')}>
+                            <button
+                              type="button"
+                              className={stickerActive ? css.emojiBtnActive : css.emojiBtn}
+                              aria-label={t('composer.stickers')}
+                              aria-pressed={stickerActive}
+                              onClick={() => {
+                                if (stickerActive) {
+                                  setMediaPickerOpen(false);
+                                } else {
+                                  setMediaPickerTab('sticker');
+                                  setMediaPickerOpen(true);
+                                }
+                              }}
+                            >
+                              <StickerIcon size={20} weight={stickerActive ? 'fill' : 'regular'} />
+                            </button>
+                          </Tooltip>
 
-                      <Tooltip content={t('composer.gif')}>
-                        <button
-                          type="button"
-                          className={gifActive ? css.emojiBtnActive : css.emojiBtn}
-                          aria-label={t('composer.gif')}
-                          aria-pressed={gifActive}
-                          onClick={() => {
-                            if (gifActive) {
-                              setMediaPickerOpen(false);
-                            } else {
-                              setMediaPickerTab('gif');
-                              setMediaPickerOpen(true);
-                            }
-                          }}
-                        >
-                          <GifIcon size={20} weight="bold" />
-                        </button>
-                      </Tooltip>
+                          <Tooltip content={t('composer.gif')}>
+                            <button
+                              type="button"
+                              className={gifActive ? css.emojiBtnActive : css.emojiBtn}
+                              aria-label={t('composer.gif')}
+                              aria-pressed={gifActive}
+                              onClick={() => {
+                                if (gifActive) {
+                                  setMediaPickerOpen(false);
+                                } else {
+                                  setMediaPickerTab('gif');
+                                  setMediaPickerOpen(true);
+                                }
+                              }}
+                            >
+                              <GifIcon size={20} weight="bold" />
+                            </button>
+                          </Tooltip>
+                        </>
+                      )}
 
                       <Tooltip content={t('common.moreOptions')}>
                         <button

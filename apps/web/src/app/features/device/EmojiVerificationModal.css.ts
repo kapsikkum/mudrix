@@ -67,7 +67,3 @@ export const doneMsgSubtitle = style({
   color: vars.color.textMuted,
   fontSize: fontSize.sm,
 });
-
-export const iconBefore = style({
-  marginRight: '6px',
-});

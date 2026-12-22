@@ -59,6 +59,7 @@
         <!-- "Share to Mudrix" from other apps -->
         <activity
             android:name=".ui.share.ShareActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|uiMode"
             android:exported="true"
             android:label="@string/app_name"
             android:windowSoftInputMode="adjustResize">

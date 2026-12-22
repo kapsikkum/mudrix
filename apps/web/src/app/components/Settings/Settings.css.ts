@@ -203,10 +203,6 @@ export const avatarOverlay = style({
   ':hover': { opacity: 1 },
 });
 
-export const iconBefore = style({
-  marginRight: '6px',
-});
-
 export const fieldGroup = style({
   display: 'flex',
   flexDirection: 'column',
@@ -269,7 +265,7 @@ export const settingInfo = style({
   gap: '2px',
   selectors: {
     // A control that leaves the text less room than this goes on a line of its own
-    [`${settingRow} > &`]: { flex: '1 1 200px', minWidth: 0 },
+    [`${settingRow} > &`]: { flex: '1 1 160px', minWidth: 0 },
   },
 });
 
@@ -330,13 +326,14 @@ export const flexOne = style({
 
 export const permSearchRow = style({
   display: 'flex',
+  flexWrap: 'wrap',
   gap: '8px',
   alignItems: 'flex-end',
   marginBottom: '12px',
 });
 
 export const permSearchWrap = style({
-  flex: 1,
+  flex: '1 1 220px',
   minWidth: 0,
 });
 

@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { MudrixClient as MatrixClient } from '@mudrix/core';
 import { Input } from '@/app/components/Input';
@@ -38,9 +38,13 @@ export function UserPickerInput({
   const autocomplete = useInviteAutocomplete(client);
   const { open: openAutocomplete } = autocomplete;
 
+  // The recent people are read again when rooms change, but never over what was typed, and not
+  // once the list was closed
+  const dismissed = useRef(false);
+  const empty = !value;
   useEffect(() => {
-    if (!suggestOnFocus) openAutocomplete();
-  }, [suggestOnFocus, openAutocomplete]);
+    if (!suggestOnFocus && empty && !dismissed.current) openAutocomplete();
+  }, [suggestOnFocus, empty, openAutocomplete]);
 
   const allowed = autocomplete.state.suggestions.filter((s) => !excludeUserIds?.has(s.userId));
   const suggestions = [
@@ -56,6 +60,7 @@ export function UserPickerInput({
     (!suggestOnFocus || focused) && state.open && (state.suggestions.length > 0 || state.loading);
 
   const pick = (suggestion: UserSuggestion) => {
+    dismissed.current = true;
     onPick(suggestion);
     autocomplete.close();
   };
@@ -67,6 +72,7 @@ export function UserPickerInput({
     } else if (e.key === 'Escape' && visible) {
       e.preventDefault();
       e.stopPropagation();
+      dismissed.current = true;
       autocomplete.close();
     } else if (e.key === 'Enter') {
       e.preventDefault();
@@ -85,6 +91,7 @@ export function UserPickerInput({
         placeholder={t('invite.userIdPlaceholder')}
         value={value}
         onChange={(e) => {
+          dismissed.current = false;
           onValueChange(e.target.value);
           autocomplete.onInput(e.target.value);
         }}

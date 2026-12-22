@@ -343,12 +343,13 @@ class MessageNotifier {
         val tag = intent.getStringExtra(EXTRA_TAG) ?: roomId
         val id = intent.getIntExtra(EXTRA_ID, 0)
         scope.launch {
+            var unsent: String? = null
             try {
                 if (userId != null) openAccount(userId)
                 when (intent.action) {
                     ACTION_REPLY -> {
                         val text = RemoteInput.getResultsFromIntent(intent)?.getCharSequence(KEY_REPLY)?.toString()?.trim()
-                        if (!text.isNullOrEmpty()) reply(text, roomId)
+                        if (!text.isNullOrEmpty() && !reply(text, roomId)) unsent = text
                     }
                     ACTION_MARK_READ -> room(roomId)?.let { currentRoomList()?.setRead(it, read = true) }
                 }
@@ -358,6 +359,7 @@ class MessageNotifier {
                 Log.w(TAG, "notification action ${intent.action} failed", e)
             } finally {
                 if (userId != null) clear(userId, roomId) else manager.cancel(tag, id)
+                unsent?.let { showUnsentReply(it, roomId, userId ?: return@let) }
                 done()
             }
         }
@@ -381,14 +383,36 @@ class MessageNotifier {
         return null
     }
 
-    private suspend fun reply(text: String, roomId: String) {
-        if (room(roomId) == null) return
-        val client = currentRoomList()?.client ?: return
-        val timeline = runCatching { client.timeline(roomId) }.getOrNull() ?: return
-        runCatching { timeline.sendText(text) }
+    /** Whether the reply is on its way; the send queue retries from there */
+    private suspend fun reply(text: String, roomId: String): Boolean {
+        if (room(roomId) == null) return false
+        val client = currentRoomList()?.client ?: return false
+        val timeline = runCatching { client.timeline(roomId) }.getOrNull() ?: return false
+        if (runCatching { timeline.sendText(text) }.isFailure) return false
         runCatching { timeline.markAsRead(!MudrixApplication.instance.prefs.sendReadReceipts) }
         // Give the send queue a moment before the process may be stopped again
         delay(2000)
+        return true
+    }
+
+    /** Keeps the words of a reply that could not be sent, and a way back to the room */
+    private fun showUnsentReply(text: String, roomId: String, userId: String) {
+        if (!canPost()) return
+        createChannels()
+        val notification = NotificationCompat.Builder(context, CHANNEL_SILENT)
+            .setSmallIcon(smallIcon())
+            .setContentTitle(L10n.format("timeline.sendFailedGeneric"))
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setCategory(NotificationCompat.CATEGORY_ERROR)
+            .setSilent(true)
+            .setAutoCancel(true)
+            .setContentIntent(openIntent(roomId, userId))
+            .build()
+        try {
+            manager.notify("unsent|$roomId", text.hashCode(), notification)
+        } catch (_: SecurityException) {
+        }
     }
 
     companion object {

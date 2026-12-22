@@ -1692,7 +1692,8 @@
     "mentionedTimes_one": "あなたはメンションされました",
     "mentionedTimes_other": "{{count}}件のメンションがあります",
     "newMessages_one": "新着メッセージ{{count}}件",
-    "newMessages_other": "新着メッセージ{{count}}件"
+    "newMessages_other": "新着メッセージ{{count}}件",
+    "calledYou": "{{name}} から着信"
   },
   "invite": {
     "inviteTo": "{{name}} に招待",
@@ -3263,5 +3264,12 @@
     "pinned": "ピン留め",
     "pin": "ピン留めする",
     "unpin": "ピン留めを解除"
+  },
+  "tray": {
+    "open": "{{name}} を開く",
+    "mute": "通知をミュート",
+    "quit": "{{name}} を終了",
+    "unread": "未読 {{number}} 件",
+    "mentions": "メンション {{number}} 件"
   }
 }

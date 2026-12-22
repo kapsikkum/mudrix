@@ -436,7 +436,9 @@ export function HomeWelcome({ client }: { client: MudrixClient }) {
                         <span className={css.rowText}>
                           <span className={css.rowTitle}>{mention.roomName}</span>
                           <span className={css.rowSub}>
-                            {t('timeline.home.mentionedYou', { name: mention.senderName })}
+                            {t(mention.isCall ? 'inbox.calledYou' : 'timeline.home.mentionedYou', {
+                              name: mention.senderName,
+                            })}
                           </span>
                         </span>
                         <span className={css.rowTag}>

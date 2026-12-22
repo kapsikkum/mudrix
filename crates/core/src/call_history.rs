@@ -152,6 +152,11 @@ pub(crate) fn call_items<'a>(
         .collect()
 }
 
+/// How long after a call ended its own ring can still turn up (a call given up right away)
+const LATE_RING_MS: u64 = 10_000;
+/// How long after a ring a join still answers it, when the caller's own join isn't there
+const RING_ANSWER_MS: u64 = 120_000;
+
 struct Building {
     head: String,
     view: CallHistoryView,
@@ -199,6 +204,26 @@ impl Building {
     fn ended(&self) -> bool {
         self.view.ended_at.is_some()
     }
+
+    /// Whether someone joining an empty call at `ts` starts a new one
+    fn over_at(&self, ts: u64) -> bool {
+        self.ended() || (!self.saw_join && ts > self.last_ts + RING_ANSWER_MS)
+    }
+
+    /// Whether a ring belongs to this call even though it has ended: the ring and the leave of a
+    /// call given up right away can arrive in either order
+    fn takes_late_ring(&self, item: &CallItem) -> bool {
+        self.ring_sender.is_none()
+            && self
+                .view
+                .participants
+                .iter()
+                .any(|p| p.user_id == item.sender)
+            && self
+                .view
+                .ended_at
+                .is_some_and(|ended| item.ts <= ended + LATE_RING_MS)
+    }
 }
 
 /// Groups call items into calls: one starts when someone joins while nobody is in the call and
@@ -230,7 +255,7 @@ pub(crate) fn call_tiles(
                 video,
             } => {
                 let new_device = !open.contains_key(state_key);
-                if new_device && current.as_ref().is_none_or(Building::ended) {
+                if new_device && current.as_ref().is_none_or(|c| c.over_at(item.ts)) {
                     calls.extend(current.take());
                     current = Some(Building::new(id, item, *renewal));
                 }
@@ -255,7 +280,10 @@ pub(crate) fn call_tiles(
                 video,
                 declined_by,
             } => {
-                if current.as_ref().is_none_or(Building::ended) {
+                if current
+                    .as_ref()
+                    .is_none_or(|c| c.ended() && !c.takes_late_ring(item))
+                {
                     calls.extend(current.take());
                     current = Some(Building::new(id, item, false));
                 }
@@ -432,6 +460,31 @@ mod tests {
         assert_eq!(tiles.len(), 2);
         assert_eq!(tiles[&items[0].0].outcome, CallOutcome::Ended);
         assert_eq!(tiles[&items[2].0].outcome, CallOutcome::Ongoing);
+    }
+
+    #[test]
+    fn a_ring_after_the_leave_belongs_to_the_call_it_rang_for() {
+        let items = vec![
+            join("@a", "A1", 0),
+            leave("@a", "A1", 40),
+            ring("@a", 30, &[]),
+            join("@a", "A1", 125_000),
+            ring("@a", 125_001, &[]),
+        ];
+        let tiles = call_tiles(&items, true, "@a");
+        assert_eq!(tiles.len(), 2);
+        assert_eq!(tiles[&items[0].0].outcome, CallOutcome::Unanswered);
+        let live = &tiles[&items[3].0];
+        assert_eq!(live.outcome, CallOutcome::Ongoing);
+        assert_eq!(live.started_at, 125_000);
+    }
+
+    #[test]
+    fn an_old_ring_without_its_join_is_a_call_of_its_own() {
+        let items = vec![ring("@a", 0, &[]), join("@b", "B1", 500_000)];
+        let tiles = call_tiles(&items, true, "@b");
+        assert_eq!(tiles.len(), 2);
+        assert_eq!(tiles[&items[1].0].started_at, 500_000);
     }
 
     #[test]
