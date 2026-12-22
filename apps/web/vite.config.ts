@@ -21,6 +21,37 @@ function versionFilePlugin(): Plugin {
   };
 }
 
+// What the web app may load and run. The desktop app has its own in tauri.conf.json; this one also
+// allows plain http, for homeservers on a local network. Builds only: the dev server injects scripts.
+const CONTENT_SECURITY_POLICY = [
+  "default-src 'self'",
+  "script-src 'self' 'wasm-unsafe-eval' blob:",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob: https: http:",
+  "media-src 'self' data: blob: https: http:",
+  "font-src 'self' data:",
+  "connect-src 'self' https: http: wss: ws: blob: data:",
+  "frame-src 'self' https: http: blob:",
+  "worker-src 'self' blob:",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'none'",
+].join('; ');
+
+function contentSecurityPolicyPlugin(): Plugin {
+  return {
+    name: 'content-security-policy',
+    apply: 'build',
+    transformIndexHtml: () => [
+      {
+        tag: 'meta',
+        attrs: { 'http-equiv': 'Content-Security-Policy', content: CONTENT_SECURITY_POLICY },
+        injectTo: 'head-prepend',
+      },
+    ],
+  };
+}
+
 // The shared sounds (packages/sounds/raw) at /assets/sounds/<name>.<wav|mp3|ogg>: served in dev, copied into builds
 const soundsDir = fileURLToPath(new URL('../../packages/sounds/raw/', import.meta.url));
 const SOUND_TYPES: Record<string, string> = {
@@ -142,6 +173,7 @@ export default defineConfig(({ mode }) => {
       soundsPlugin(),
       spellcheckDictionariesPlugin(),
       livekitDataEncryptionPlugin(),
+      ...(desktop ? [] : [contentSecurityPolicyPlugin()]),
     ],
     resolve: {
       alias: {
