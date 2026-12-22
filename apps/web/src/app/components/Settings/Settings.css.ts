@@ -254,8 +254,9 @@ export const settingRow = style({
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'space-between',
+  flexWrap: 'wrap',
   padding: '12px 0',
-  gap: '16px',
+  gap: '8px 16px',
 });
 
 export const settingRowClickable = style({
@@ -266,6 +267,10 @@ export const settingInfo = style({
   display: 'flex',
   flexDirection: 'column',
   gap: '2px',
+  selectors: {
+    // A control that leaves the text less room than this goes on a line of its own
+    [`${settingRow} > &`]: { flex: '1 1 200px', minWidth: 0 },
+  },
 });
 
 export const settingLabel = style({

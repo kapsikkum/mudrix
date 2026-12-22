@@ -40,6 +40,12 @@ export function isLightColor(hex: string): boolean {
   return luminance(hex) > 0.4;
 }
 
+/** Text for a filled accent button: white, or near-black where white would be hard to read. */
+export function onAccentColor(accent: string): string {
+  const whiteContrast = 1.05 / (luminance(accent) + 0.05);
+  return whiteContrast >= 3 ? '#ffffff' : '#0b0d12';
+}
+
 /**
  * Nudges a system accent colour until it works as an accent: bright enough to read on a dark
  * theme (or dark enough on a light one) and dark enough to carry white button text.

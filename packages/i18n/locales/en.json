@@ -2522,7 +2522,8 @@
       "creditMatrix": "is © The Matrix.org Foundation C.I.C. used under the terms of the Apache License, Version 2.0.",
       "creditRoboto": "is © Google used under the terms of the Apache License, Version 2.0.",
       "updates": "Updates",
-      "elementCall": "The <elementCallLink>Element Call</elementCallLink> is © New Vector Ltd (Element), used under the terms of the GNU Affero General Public License v3.0."
+      "elementCall": "The <elementCallLink>Element Call</elementCallLink> is © New Vector Ltd (Element), used under the terms of the GNU Affero General Public License v3.0.",
+      "forkOf": "Mudrix is a fork of <wizardLink>WizardChat</wizardLink> (AGPL-3.0)."
     },
     "encryption": {
       "title": "Encryption",

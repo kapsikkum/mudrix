@@ -49,7 +49,7 @@ export const refreshBtn = style({
   fontWeight: 600,
   fontSize: fontSize.sm,
   backgroundColor: vars.color.accent,
-  color: '#fff',
+  color: vars.color.onAccent,
   ':hover': {
     backgroundColor: vars.color.accentHover,
   },

@@ -6,7 +6,7 @@ export const chips = style({
   display: 'flex',
   flexWrap: 'wrap',
   gap: '8px',
-  padding: '4px 0 12px',
+  padding: '8px 0 12px',
 });
 
 export const chip = style({

@@ -141,7 +141,7 @@ export function AddressesSection({ aliases }: { aliases: RoomAliases }) {
               padding: '2px 8px',
               borderRadius: 10,
               backgroundColor: vars.color.accent,
-              color: '#fff',
+              color: vars.color.onAccent,
               flexShrink: 0,
             }}
           >

@@ -183,16 +183,20 @@ export function About() {
       <div className={css.section}>
         <h3 className={css.sectionTitle}>{t('settings.about.credits')}</h3>
         <p className={heroCss.credit}>
-          Mudrix is a fork of{' '}
-          <a
-            href={WIZARDCHAT_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={css.externalLink}
-          >
-            WizardChat
-          </a>{' '}
-          (AGPL-3.0).
+          <Trans
+            i18nKey="settings.about.forkOf"
+            components={{
+              wizardLink: (
+                // eslint-disable-next-line jsx-a11y/anchor-has-content
+                <a
+                  href={WIZARDCHAT_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={css.externalLink}
+                />
+              ),
+            }}
+          />
         </p>
         <p className={heroCss.credit}>
           <Trans

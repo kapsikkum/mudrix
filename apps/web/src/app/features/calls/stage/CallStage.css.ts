@@ -268,7 +268,7 @@ export const liveBadge = style({
   padding: '0 8px',
   borderRadius: '999px',
   background: vars.color.live,
-  color: vars.color.onAccent,
+  color: '#fff',
   fontSize: fontSize.xs,
   fontWeight: 600,
   lineHeight: 1.5,

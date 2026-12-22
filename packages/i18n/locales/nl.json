@@ -107,7 +107,7 @@
       "failedTitle": "Inloggen is niet gelukt",
       "failedBody": "Sluit dit tabblad en probeer het opnieuw in Mudrix"
     },
-    "title": "Inloggen bij Mudrix",
+    "title": "Welkom bij Mudrix",
     "tagline": "Eenvoudig, veilig, modderig",
     "login": "Inloggen",
     "register": "Registreren",
@@ -253,7 +253,7 @@
       "okay": "Redelijk",
       "strong": "Sterk"
     },
-    "registrationUnavailable": "Deze server ondersteunt in deze client geen accountregistratie.",
+    "registrationUnavailable": "Je kunt je hier niet aanmelden bij deze server. Kies een andere, of vraag de beheerder om een account.",
     "registrationRateLimited": "Te veel registratiepogingen. Wacht even en probeer het opnieuw.",
     "resetEmailPrompt": "Voer het e-mailadres in dat bij je account hoort. We sturen je een verificatielink zodat je je wachtwoord kunt resetten.",
     "emailPlaceholder": "jouw.email@voorbeeld.com",
@@ -364,7 +364,7 @@
       "ignoreConfirm": "{{name}} negeren?",
       "searchHint": "Zoek op naam of typ een volledige ID zoals @naam:server.org",
       "noOneFound": "Niemand gevonden",
-      "searchPlaceholder": "Leden zoeken...",
+      "searchPlaceholder": "Naam of Matrix-ID",
       "changeRole": "Rol wijzigen",
       "selfDemoteWarning": "Je kunt dit zelf niet ongedaan maken",
       "equalLevelWarning": "Diegene krijgt evenveel rechten als jij en je kunt dat niet meer verlagen.",
@@ -1459,8 +1459,8 @@
     "unmute": "Dempen opheffen",
     "deafen": "Doof maken",
     "undeafen": "Doofstand opheffen",
-    "cameraOn": "Camera inschakelen",
-    "cameraOff": "Camera uitschakelen",
+    "cameraOn": "Camera uitschakelen",
+    "cameraOff": "Camera inschakelen",
     "popOutWindow": "Losmaken in eigen venster",
     "returnToCall": "Terug naar gesprek",
     "poppedOut": "Je hebt het gesprek in een apart venster geopend",
@@ -1520,7 +1520,7 @@
     },
     "volumeHint": "Tik om het volume te wijzigen",
     "userScreen": "Scherm van {{name}}",
-    "empty": "Er is nog niemand in de oproep.",
+    "empty": "Er is nog niemand",
     "inVoice": "{{count}} in spraak",
     "turnCameraOff": "Camera uitzetten",
     "turnCameraOn": "Camera aanzetten",
@@ -1854,7 +1854,7 @@
     },
     "integrations": {
       "title": "Integraties",
-      "intro": "Integraties verbinden Mudrix met andere apps. Ze komen uit opslagplaatsen en zijn alleen beschrijvingen: welke links worden herkend en welke knoppen, opdrachten en verzoeken worden aangeboden. Niets uit een opslagplaats wordt als code uitgevoerd. Ze worden op dit apparaat bewaard. Opslagplaatsen zijn ondertekend; Mudrix controleert elke handtekening en pint de sleutel van de uitgever vast wanneer je er voor het eerst een toevoegt.",
+      "intro": "Integraties verbinden Mudrix met andere apps. Ze komen uit opslagplaatsen en zijn beschrijvingen: welke links worden herkend en welke knoppen, opdrachten en verzoeken worden aangeboden. De enige uitzondering is een widget: die voert code van zijn eigen website uit in een afgeschermd kader, en Mudrix geeft dat altijd aan met ‘Voert code uit’. Ze worden op dit apparaat bewaard. Opslagplaatsen zijn ondertekend; Mudrix controleert elke handtekening en pint de sleutel van de uitgever vast wanneer je er voor het eerst een toevoegt.",
       "installed": "Geïnstalleerd",
       "installedEmpty": "Nog niets geïnstalleerd",
       "available": "Beschikbaar",
@@ -1933,7 +1933,7 @@
         },
         "linkDetails": {
           "title": "Details van links online opzoeken",
-          "summary": "Wanneer een passende link wordt getoond, vraagt je apparaat de details op bij {{host}}, zonder cookies of accountgegevens. {{host}} ziet je IP-adres en welke links je bekijkt. In versleutelde kamers wordt alleen gevraagd wanneer je op de knop van de kaart drukt, en nooit zolang de streamermodus aan staat.",
+          "summary": "Wanneer een passende link wordt getoond, vraagt je apparaat de details op bij {{host}}, zonder cookies of accountgegevens. {{host}} ziet je IP-adres en welke links je bekijkt. In versleutelde kamers wordt alleen gevraagd wanneer je op de knop van de kaart drukt.",
           "shows": "en toont: {{fields}}",
           "shownTitle": "een titel",
           "shownDescription": "een beschrijving"
@@ -2020,7 +2020,7 @@
     },
     "accounts": {
       "logoutOf": "Uitloggen bij {{name}}",
-      "switch": "Accounts wisselen",
+      "switch": "Account wisselen",
       "add": "Account toevoegen"
     },
     "account": {
@@ -2095,7 +2095,7 @@
       "uiDensityNote": "Afstand in de kamerlijst, ledenlijst en spacebalk.",
       "uiScale": "Interfacegrootte",
       "uiScaleNote": "Aanraken maakt de kamerlijst groter voor vingers. Automatisch gebruikt dit op telefoons. Geldt alleen voor dit apparaat.",
-      "classic": "Klassiek",
+      "classic": "Bellen",
       "modern": "Modern",
       "compact": "Compact",
       "alignOwnRight": "Mijn berichten aan de rechterkant tonen",
@@ -2395,9 +2395,9 @@
       "groupGeneral": "Algemeen",
       "groupComposer": "Invoerveld",
       "voiceRoom": "Spraakkamer",
-      "searchGlobal": "Zoeken in kamers en berichten",
+      "searchGlobal": "Ga naar kamer, DM of space",
       "searchInRoom": "Zoeken in kamer",
-      "close": "Dialoogvenster of contextmenu sluiten",
+      "close": "Sluiten / annuleren",
       "newLine": "Nieuwe regel",
       "inlineCode": "Inlinecode",
       "emojiPicker": "Emojikiezer openen",
@@ -2414,9 +2414,9 @@
       "openInbox": "Inbox openen",
       "openPinned": "Vastgezette berichten openen",
       "createJoinSpace": "Een space of kamer aanmaken of deelnemen",
-      "navigateRooms": "Navigeren tussen kamers",
-      "navigateSpaces": "Navigeren tussen spaces",
-      "editMessage": "Navigeren tussen berichten om te bewerken",
+      "navigateRooms": "Vorige / volgende kamer",
+      "navigateSpaces": "Vorige / volgende space",
+      "editMessage": "Je vorige / volgende bericht bewerken",
       "pushToTalk": "Push-to-talk",
       "pushToTalkPermission": "Push-to-talk op het hele systeem heeft toestemming nodig om toetsenbordinvoer te volgen. Tot die tijd werkt het alleen terwijl Mudrix actief is.",
       "resetDefault": "Standaard herstellen",
@@ -2522,7 +2522,8 @@
       "creditMatrix": "is © The Matrix.org Foundation C.I.C. en wordt gebruikt onder de voorwaarden van de Apache License, versie 2.0.",
       "creditRoboto": "is © Google en wordt gebruikt onder de voorwaarden van de Apache License, versie 2.0.",
       "updates": "Updates",
-      "elementCall": "De <elementCallLink>Element Call</elementCallLink> is © New Vector Ltd (Element) en wordt gebruikt onder de voorwaarden van de GNU Affero General Public License v3.0."
+      "elementCall": "De <elementCallLink>Element Call</elementCallLink> is © New Vector Ltd (Element) en wordt gebruikt onder de voorwaarden van de GNU Affero General Public License v3.0.",
+      "forkOf": "Mudrix is een fork van <wizardLink>WizardChat</wizardLink> (AGPL-3.0)."
     },
     "encryption": {
       "title": "Versleuteling",

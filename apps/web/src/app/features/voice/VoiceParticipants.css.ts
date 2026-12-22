@@ -103,7 +103,7 @@ export const livePill = style({
   padding: '0 6px',
   borderRadius: '999px',
   background: vars.color.live,
-  color: vars.color.onAccent,
+  color: '#fff',
   fontSize: fontSize.xs,
   fontWeight: 600,
   lineHeight: 1.33,

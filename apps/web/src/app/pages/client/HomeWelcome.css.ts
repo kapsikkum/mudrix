@@ -449,7 +449,7 @@ export const badge = style({
 
 export const badgeMention = style({
   ...badgeBase,
-  color: vars.color.onAccent,
+  color: '#fff',
   backgroundColor: vars.color.danger,
 });
 

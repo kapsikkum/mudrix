@@ -355,7 +355,7 @@ export const actionPrimary = style([
     flex: 1,
     border: 'none',
     backgroundColor: vars.color.accent,
-    color: '#fff',
+    color: vars.color.onAccent,
     ':hover': { backgroundColor: vars.color.accentHover },
   },
 ]);
@@ -379,7 +379,7 @@ export const chip = style({
   padding: '0 6px',
   borderRadius: '999px',
   backgroundColor: vars.color.accent,
-  color: '#fff',
+  color: vars.color.onAccent,
   fontSize: fontSize.xs,
   fontWeight: 600,
   lineHeight: 1.25,

@@ -87,6 +87,11 @@ enum ThemeDerive {
         luminance(hex) > 0.4
     }
 
+    /// Text for a filled accent button: white, or near-black where white would be hard to read
+    static func onAccentColor(_ accent: String) -> String {
+        1.05 / (luminance(accent) + 0.05) >= 3 ? "#ffffff" : "#0b0d12"
+    }
+
     /// `#rrggbb` or `#rrggbbaa` as a colour
     static func parse(_ hex: String) -> Color {
         let value = UInt64(hex.dropFirst(), radix: 16) ?? 0
@@ -131,7 +136,7 @@ enum ThemeDerive {
             textSecondary: mixHex(spec.textPrimary, spec.textMuted, 0.5),
             textMuted: spec.textMuted,
             textDisabled: mixHex(spec.textMuted, spec.bgPrimary, 0.35),
-            textOnAccent: "#ffffff",
+            textOnAccent: onAccentColor(spec.accent),
             textLink: light ? "#1f6fd1" : "#4ea8ff",
             accentDefault: spec.accent,
             accentHover: hover,

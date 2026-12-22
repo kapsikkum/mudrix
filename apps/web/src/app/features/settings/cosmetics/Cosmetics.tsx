@@ -37,9 +37,9 @@ export function Cosmetics() {
         </p>
       )}
 
-      {COSMETIC_KINDS.map((kind, i) => (
+      {COSMETIC_KINDS.map((kind) => (
         <Fragment key={kind}>
-          {i > 0 && <div className={panelCss.divider} />}
+          <div className={panelCss.divider} />
           <div className={panelCss.section}>
             <FavoritePacks
               client={client}

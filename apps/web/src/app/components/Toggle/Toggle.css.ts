@@ -18,7 +18,8 @@ const trackBase = style({
   alignItems: 'center',
   borderRadius: '999px',
   backgroundColor: vars.color.bgTertiary,
-  border: `1px solid ${vars.color.border}`,
+  // Stronger than other borders: in light themes it is all that sets an off switch apart
+  border: `1px solid color-mix(in srgb, ${vars.color.textMuted} 70%, ${vars.color.bgTertiary})`,
   cursor: 'pointer',
   flexShrink: 0,
   transition: `background-color ${med}, border-color ${med}`,

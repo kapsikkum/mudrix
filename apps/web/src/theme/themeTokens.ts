@@ -1,5 +1,13 @@
 import { themeColors, themes, type ThemeId } from '@mudrix/design-tokens';
-import { hexToRgb, isHexColor, isLightColor, mixHex, readableAccent, withAlpha } from './colorMath';
+import {
+  hexToRgb,
+  isHexColor,
+  isLightColor,
+  mixHex,
+  onAccentColor,
+  readableAccent,
+  withAlpha,
+} from './colorMath';
 
 /**
  * Themes are build-time JSON in packages/design-tokens (the native apps read the same files). This
@@ -115,6 +123,7 @@ export function withAccent(colors: ThemeColors, systemAccent: string): ThemeColo
   return {
     ...colors,
     bg: { ...colors.bg, active: withAlpha(accent, light ? 0.14 : 0.2) },
+    text: { ...colors.text, onAccent: onAccentColor(accent) },
     accent: {
       default: accent,
       hover,
@@ -151,7 +160,7 @@ export function buildThemeColors(spec: ThemeSpec): ThemeColors {
       secondary: mixHex(spec.textPrimary, spec.textMuted, 0.5),
       muted: spec.textMuted,
       disabled: mixHex(spec.textMuted, spec.bgPrimary, 0.35),
-      onAccent: '#ffffff',
+      onAccent: onAccentColor(spec.accent),
       link: light ? '#1f6fd1' : '#4ea8ff',
     },
     accent: {

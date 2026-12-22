@@ -107,7 +107,7 @@
       "failedTitle": "Giriş yapılamadı",
       "failedBody": "Bu sekmeyi kapat ve Mudrix'te tekrar dene"
     },
-    "title": "Mudrix'e giriş yap",
+    "title": "Mudrix'e hoş geldiniz",
     "tagline": "Basit, Güvenli, Çamurlu",
     "login": "Giriş yap",
     "register": "Kayıt ol",
@@ -253,7 +253,7 @@
       "okay": "Orta",
       "strong": "Güçlü"
     },
-    "registrationUnavailable": "Bu sunucu, bu istemcide hesap kaydını desteklemiyor.",
+    "registrationUnavailable": "Bu sunucuya buradan kayıt olunamıyor. Başka bir sunucu seçin veya yöneticisinden hesap isteyin.",
     "registrationRateLimited": "Çok fazla kayıt denemesi yapıldı. Lütfen biraz bekleyip yeniden deneyin.",
     "resetEmailPrompt": "Hesabınızla ilişkili e-posta adresini girin. Parolanızı sıfırlamanız için size bir doğrulama bağlantısı göndereceğiz.",
     "emailPlaceholder": "e-posta.adresiniz@ornek.com",
@@ -364,7 +364,7 @@
       "ignoreConfirm": "{{name}} yok sayılsın mı?",
       "searchHint": "Ada göre ara veya @ad:sunucu.org gibi tam bir kimlik yaz",
       "noOneFound": "Kimse bulunamadı",
-      "searchPlaceholder": "Üyelerde ara...",
+      "searchPlaceholder": "Ad veya Matrix kimliği",
       "changeRole": "Rolü değiştir",
       "selfDemoteWarning": "Bunu kendin geri alamazsın",
       "equalLevelWarning": "Seninle aynı yetkiye sahip olacak ve bunu bir daha düşüremeyeceksin.",
@@ -1459,8 +1459,8 @@
     "unmute": "Sesi aç",
     "deafen": "Sağırlaştır",
     "undeafen": "Sağırlaştırmayı kaldır",
-    "cameraOn": "Kamerayı aç",
-    "cameraOff": "Kamerayı kapat",
+    "cameraOn": "Kamerayı kapat",
+    "cameraOff": "Kamerayı aç",
     "popOutWindow": "Ayrı pencerede aç",
     "returnToCall": "Aramaya dön",
     "poppedOut": "Aramayı ayrı pencerede açtın",
@@ -1520,7 +1520,7 @@
     },
     "volumeHint": "Ses düzeyini değiştirmek için dokun",
     "userScreen": "{{name}} ekranı",
-    "empty": "Aramada henüz kimse yok.",
+    "empty": "Henüz kimse yok",
     "inVoice": "Seste {{count}} kişi",
     "turnCameraOff": "Kamerayı kapat",
     "turnCameraOn": "Kamerayı aç",
@@ -1854,7 +1854,7 @@
     },
     "integrations": {
       "title": "Entegrasyonlar",
-      "intro": "Entegrasyonlar Mudrix’i diğer uygulamalara bağlar. Depolardan gelir ve yalnızca açıklamalardır: hangi bağlantıların tanınacağı, hangi düğmelerin, komutların ve isteklerin sunulacağı. Bir depodan hiçbir şey kod olarak çalıştırılmaz. Bu cihazda saklanır. Depolar imzalıdır; Mudrix her imzayı doğrular ve ilk eklediğinizde yayıncının anahtarını sabitler.",
+      "intro": "Entegrasyonlar Mudrix’i diğer uygulamalara bağlar. Depolardan gelir ve açıklamalardır: hangi bağlantıların tanınacağı, hangi düğmelerin, komutların ve isteklerin sunulacağı. Tek istisna widget'lardır: kendi web sitelerindeki kodu yalıtılmış bir çerçevede çalıştırırlar ve Mudrix bunları her zaman “Kod çalıştırır” olarak işaretler. Bu cihazda saklanır. Depolar imzalıdır; Mudrix her imzayı doğrular ve ilk eklediğinizde yayıncının anahtarını sabitler.",
       "installed": "Yüklü",
       "installedEmpty": "Henüz hiçbir şey yüklenmedi",
       "available": "Kullanılabilir",
@@ -1933,7 +1933,7 @@
         },
         "linkDetails": {
           "title": "Bağlantı ayrıntılarını çevrimiçi ara",
-          "summary": "Eşleşen bir bağlantı gösterildiğinde cihazınız çerezler veya hesap bilgileri olmadan {{host}} sunucusundan ayrıntılarını ister. {{host}} IP adresinizi ve hangi bağlantılara baktığınızı görür. Şifreli odalarda yalnızca kartın düğmesine bastığınızda sorar, yayıncı modu açıkken ise hiç sormaz.",
+          "summary": "Eşleşen bir bağlantı gösterildiğinde cihazınız çerezler veya hesap bilgileri olmadan {{host}} sunucusundan ayrıntılarını ister. {{host}} IP adresinizi ve hangi bağlantılara baktığınızı görür. Şifreli odalarda yalnızca kartın düğmesine bastığınızda sorar.",
           "shows": "ve şunu gösterir: {{fields}}",
           "shownTitle": "bir başlık",
           "shownDescription": "bir açıklama"
@@ -2020,7 +2020,7 @@
     },
     "accounts": {
       "logoutOf": "{{name}} hesabından çıkış yap",
-      "switch": "Hesaplar arasında geçiş yap",
+      "switch": "Hesap değiştir",
       "add": "Hesap ekle"
     },
     "account": {
@@ -2095,7 +2095,7 @@
       "uiDensityNote": "Oda listesi, üye listesi ve alan çubuğundaki aralıklar.",
       "uiScale": "Arayüz boyutu",
       "uiScaleNote": "Dokunmatik, oda listesini parmaklar için büyütür. Otomatik, telefonlarda bunu kullanır. Yalnızca bu cihazda geçerlidir.",
-      "classic": "Klasik",
+      "classic": "Balon",
       "modern": "Modern",
       "compact": "Kompakt",
       "alignOwnRight": "Mesajlarımı sağda göster",
@@ -2395,9 +2395,9 @@
       "groupGeneral": "Genel",
       "groupComposer": "Mesaj kutusu",
       "voiceRoom": "Sesli oda",
-      "searchGlobal": "Odalarda ve mesajlarda ara",
+      "searchGlobal": "Oda, DM veya alana git",
       "searchInRoom": "Odada ara",
-      "close": "İletişim kutusunu veya bağlam menüsünü kapat",
+      "close": "Kapat / iptal",
       "newLine": "Yeni satır",
       "inlineCode": "Satır içi kod",
       "emojiPicker": "Emoji seçiciyi aç",
@@ -2414,9 +2414,9 @@
       "openInbox": "Gelen kutusunu aç",
       "openPinned": "Sabitlenmiş mesajları aç",
       "createJoinSpace": "Alan veya oda oluştur ya da katıl",
-      "navigateRooms": "Odalar arasında gezin",
-      "navigateSpaces": "Alanlar arasında gezin",
-      "editMessage": "Düzenlemek için mesajlar arasında gezin",
+      "navigateRooms": "Önceki / sonraki oda",
+      "navigateSpaces": "Önceki / sonraki alan",
+      "editMessage": "Önceki / sonraki mesajınızı düzenleyin",
       "pushToTalk": "Bas-konuş",
       "pushToTalkPermission": "Sistem genelinde bas-konuş için klavye girişini izleme izni gerekir. O zamana kadar yalnızca Mudrix odaktayken çalışır.",
       "resetDefault": "Varsayılana sıfırla",
@@ -2522,7 +2522,8 @@
       "creditMatrix": "© The Matrix.org Foundation C.I.C. olup Apache License 2.0 sürümü koşulları altında kullanılmaktadır.",
       "creditRoboto": "© Google olup Apache License 2.0 sürümü koşulları altında kullanılmaktadır.",
       "updates": "Güncellemeler",
-      "elementCall": "<elementCallLink>Element Call</elementCallLink> © New Vector Ltd (Element) tarafından olup GNU Affero Genel Kamu Lisansı v3.0 koşullarına göre kullanılmaktadır."
+      "elementCall": "<elementCallLink>Element Call</elementCallLink> © New Vector Ltd (Element) tarafından olup GNU Affero Genel Kamu Lisansı v3.0 koşullarına göre kullanılmaktadır.",
+      "forkOf": "Mudrix, <wizardLink>WizardChat</wizardLink> projesinin bir çatalıdır (AGPL-3.0)."
     },
     "encryption": {
       "title": "Şifreleme",

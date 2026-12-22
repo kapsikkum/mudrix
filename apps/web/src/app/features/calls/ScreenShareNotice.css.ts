@@ -45,7 +45,7 @@ export const stopButton = style({
   border: 'none',
   borderRadius: vars.radius.sm,
   backgroundColor: vars.color.danger,
-  color: vars.color.onAccent,
+  color: '#fff',
   fontSize: fontSize.rem82,
   fontWeight: 600,
   cursor: 'pointer',

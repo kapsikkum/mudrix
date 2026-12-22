@@ -60,7 +60,7 @@
     "leave": "Sair",
     "accept": "Aceitar",
     "decline": "Recusar",
-    "useAnotherDeviceOr": "Usa outro dispositivo ou a tua chave de recuperação para ler mensagens encriptadas.",
+    "useAnotherDeviceOr": "Use outro dispositivo ou sua chave de recuperação para ler mensagens criptografadas.",
     "copyImage": "Copiar imagem",
     "copyImageFailed": "Não foi possível copiar a imagem",
     "saveImage": "Guardar imagem",
@@ -107,7 +107,7 @@
       "failedTitle": "O início de sessão não funcionou",
       "failedBody": "Fecha este separador e tenta novamente no Mudrix"
     },
-    "title": "Iniciar sessão no Mudrix",
+    "title": "Boas-vindas ao Mudrix",
     "tagline": "Simples, seguro e barrento",
     "login": "Entrar",
     "register": "Cadastrar",
@@ -253,7 +253,7 @@
       "okay": "Razoável",
       "strong": "Forte"
     },
-    "registrationUnavailable": "Este servidor não permite criar contas neste cliente.",
+    "registrationUnavailable": "Este servidor não aceita cadastros por aqui. Escolha outro ou peça uma conta ao administrador.",
     "registrationRateLimited": "Muitas tentativas de cadastro. Aguarde um pouco e tente novamente.",
     "resetEmailPrompt": "Digite o endereço de e-mail associado à sua conta. Enviaremos um link de verificação para você redefinir sua senha.",
     "emailPlaceholder": "seu.email@exemplo.com",
@@ -312,7 +312,7 @@
     },
     "nickname": {
       "title": "Apelido",
-      "spaceNote": "O teu nome visível neste espaço e em todas as salas a que te juntaste. Deixa vazio para usar o teu nome global.",
+      "spaceNote": "Seu nome visível neste espaço e em todas as salas dele em que você entrou. Deixe vazio para usar seu nome global.",
       "saved": "Apelido atualizado",
       "reset": "Repor",
       "someFailed_one": "Apelido atualizado, mas não foi possível alterar {{count}} sala",
@@ -364,7 +364,7 @@
       "ignoreConfirm": "Ignorar {{name}}?",
       "searchHint": "Busque por nome ou digite um ID completo como @nome:servidor.org",
       "noOneFound": "Ninguém encontrado",
-      "searchPlaceholder": "Pesquisar membros...",
+      "searchPlaceholder": "Nome ou ID Matrix",
       "changeRole": "Alterar cargo",
       "selfDemoteWarning": "Você não poderá desfazer isso sozinho",
       "equalLevelWarning": "A pessoa terá o mesmo poder que você, e você não poderá reduzi-lo novamente.",
@@ -763,12 +763,12 @@
       "removeRoomConfirmTitle": "Remover {{name}} do espaço?",
       "nickname": {
         "menu": "Apelido neste espaço…",
-        "title": "O teu apelido em {{name}}",
-        "message": "Mostrado nas salas deste espaço em vez do teu nome habitual. Deixa vazio para voltar ao nome habitual.",
+        "title": "Seu apelido em {{name}}",
+        "message": "Mostrado nas salas deste espaço em vez do seu nome habitual. Deixe vazio para voltar ao nome habitual.",
         "applying": "A definir o apelido…",
         "done": "Apelido definido neste espaço",
-        "resetting": "A restaurar o teu nome…",
-        "reset": "De volta ao teu nome habitual",
+        "resetting": "Restaurando seu nome…",
+        "reset": "De volta ao seu nome habitual",
         "failed": "Não foi possível alterar o apelido"
       }
     },
@@ -966,7 +966,7 @@
     "joinHint": "Cole um link de convite ou o endereço de um espaço ou sala."
   },
   "composer": {
-    "typeMessage": "Escreve a tua mensagem...",
+    "typeMessage": "Escreva sua mensagem...",
     "messageInput": "Mensagem",
     "enterUrl": "Digite a URL:",
     "formatting": {
@@ -1052,7 +1052,7 @@
     "favouritesFull": "Favoritos cheios",
     "loadingStickers": "A carregar autocolantes...",
     "noStickers": "Sem autocolantes",
-    "addImagesToYour": "Adiciona imagens ao teu pacote em Definições › Emojis e autocolantes.",
+    "addImagesToYour": "Adicione imagens ao seu pacote em Configurações > Emojis e figurinhas.",
     "option": "Opção {{index}}",
     "replyingToName": "A responder a {{name}}",
     "photosVideos": "Fotos e vídeos",
@@ -1237,7 +1237,7 @@
         "description": "Define o nome da sala. Exemplo: /roomname Minha sala"
       },
       "myroomnick": {
-        "description": "Define o teu nome visível apenas nesta sala; vazio para repor. Exemplo: /myroomnick NovoNome"
+        "description": "Define seu nome visível apenas nesta sala; vazio para restaurar. Exemplo: /myroomnick NovoNome"
       },
       "nick": {
         "description": "Define seu nome de exibição. Exemplo: /nick NovoNome"
@@ -1256,8 +1256,8 @@
     "decryptUnverifiedSender": "Enviada de um dispositivo não verificado",
     "decryptSenderIdentityReset": "A identidade verificada do remetente foi reposta",
     "decryptBeforeJoined": "Enviada antes de entrares",
-    "decryptHistoryVerify": "Enviada antes de esta sessão existir. Verifica esta sessão para leres o teu histórico",
-    "decryptHistoryNoKey": "Enviada antes de esta sessão existir e a chave não está na tua cópia de segurança",
+    "decryptHistoryVerify": "Enviada antes de esta sessão existir. Verifique esta sessão para ler seu histórico",
+    "decryptHistoryNoKey": "Enviada antes de esta sessão existir, e a chave não está no seu backup",
     "decryptWaitingForKey": "A aguardar a chave desta mensagem",
     "verificationRequest": "Pediu a verificação de identidade",
     "editing": "A editar mensagem",
@@ -1273,7 +1273,7 @@
     "reportMessage": "Denunciar mensagem?",
     "reportShort": "Denunciar",
     "reported": "Denunciada",
-    "yourHomeserverSAdmins": "Os administradores do teu homeserver verão esta mensagem e o motivo.",
+    "yourHomeserverSAdmins": "Os administradores do seu servidor verão esta mensagem e o motivo.",
     "messageNotFound": "Não foi possível encontrar essa mensagem",
     "jumpToNewestNew": "Ir para a mais recente, {{count}} novas",
     "jumpToNewest": "Ir para a mais recente",
@@ -1459,8 +1459,8 @@
     "unmute": "Ativar som",
     "deafen": "Ensurdecer",
     "undeafen": "Desensurdecer",
-    "cameraOn": "Ligar câmera",
-    "cameraOff": "Desligar câmera",
+    "cameraOn": "Desligar câmera",
+    "cameraOff": "Ligar câmera",
     "popOutWindow": "Destacar",
     "returnToCall": "Voltar à chamada",
     "poppedOut": "Você abriu a chamada em outra janela",
@@ -1520,7 +1520,7 @@
     },
     "volumeHint": "Toque para alterar o volume da pessoa",
     "userScreen": "Tela de {{name}}",
-    "empty": "Ainda não está ninguém na chamada.",
+    "empty": "Ainda não há ninguém",
     "inVoice": "{{count}} em voz",
     "turnCameraOff": "Desligar câmera",
     "turnCameraOn": "Ligar câmera",
@@ -1548,9 +1548,9 @@
     "homeserverUnsupported": "Seu homeserver não oferece suporte a chamadas MatrixRTC. Peça ao administrador do seu homeserver para ativá-las.",
     "tryAnyway": "Tentar mesmo assim",
     "startFailed": "Não foi possível iniciar a chamada: {{error}}",
-    "errorAuth": "o servidor de chamadas recusou a tua entrada",
+    "errorAuth": "o servidor de chamadas recusou sua entrada",
     "errorConnection": "não é possível contactar o servidor de chamadas",
-    "errorMembership": "o teu homeserver não aceitou a entrada na chamada",
+    "errorMembership": "seu servidor não aceitou a entrada na chamada",
     "inputDevice": "Dispositivo de entrada",
     "outputDevice": "Dispositivo de saída",
     "noDevices": "Nenhum dispositivo encontrado",
@@ -1854,7 +1854,7 @@
     },
     "integrations": {
       "title": "Integrações",
-      "intro": "As integrações conectam o Mudrix a outros aplicativos. Vêm de repositórios e são apenas descrições: quais links reconhecer e quais botões, comandos e solicitações oferecer. Nada de um repositório é executado como código. Ficam guardadas neste dispositivo. Os repositórios são assinados; o Mudrix verifica cada assinatura e fixa a chave do editor na primeira vez que você adiciona um.",
+      "intro": "As integrações conectam o Mudrix a outros aplicativos. Vêm de repositórios e são descrições: quais links reconhecer e quais botões, comandos e solicitações oferecer. A única exceção são os widgets: eles executam código do próprio site em um quadro isolado, e o Mudrix sempre os marca com “Executa código”. Ficam guardadas neste dispositivo. Os repositórios são assinados; o Mudrix verifica cada assinatura e fixa a chave do editor na primeira vez que você adiciona um.",
       "installed": "Instaladas",
       "installedEmpty": "Nada instalado ainda",
       "available": "Disponíveis",
@@ -1933,7 +1933,7 @@
         },
         "linkDetails": {
           "title": "Consultar detalhes de links on-line",
-          "summary": "Quando um link correspondente é exibido, seu dispositivo pede os detalhes a {{host}}, sem cookies nem dados da conta. {{host}} vê seu endereço IP e quais links você olha. Em salas criptografadas, só pergunta quando você pressiona o botão do cartão, e nunca enquanto o modo streamer estiver ativado.",
+          "summary": "Quando um link correspondente é exibido, seu dispositivo pede os detalhes a {{host}}, sem cookies nem dados da conta. {{host}} vê seu endereço IP e quais links você olha. Em salas criptografadas, só pergunta quando você pressiona o botão do cartão.",
           "shows": "e mostra: {{fields}}",
           "shownTitle": "um título",
           "shownDescription": "uma descrição"
@@ -2020,7 +2020,7 @@
     },
     "accounts": {
       "logoutOf": "Terminar sessão em {{name}}",
-      "switch": "Trocar de conta",
+      "switch": "Trocar conta",
       "add": "Adicionar conta"
     },
     "account": {
@@ -2095,7 +2095,7 @@
       "uiDensityNote": "Espaçamento na lista de salas, na lista de membros e na barra de espaços.",
       "uiScale": "Tamanho da interface",
       "uiScaleNote": "O modo tátil aumenta a lista de salas para os dedos. O automático usa-o em telemóveis. Aplica-se apenas a este dispositivo.",
-      "classic": "Clássico",
+      "classic": "Balões",
       "modern": "Moderno",
       "compact": "Compacto",
       "alignOwnRight": "Mostrar minhas mensagens à direita",
@@ -2110,7 +2110,7 @@
       "markdownNote": "Começa as mensagens com /plain para enviar sem markdown.",
       "showRoomAvatars": "Mostrar avatares das salas",
       "showPresenceDots": "Mostrar pontos de estado",
-      "showPresenceDotsNote": "Pontos de online, ausente e offline nos avatares, incluindo o teu.",
+      "showPresenceDotsNote": "Pontos de online, ausente e offline nos avatares, incluindo o seu.",
       "customTheme": {
         "accent": "Destaque",
         "bgPrimary": "Fundo",
@@ -2395,9 +2395,9 @@
       "groupGeneral": "Geral",
       "groupComposer": "Caixa de mensagem",
       "voiceRoom": "Sala de voz",
-      "searchGlobal": "Pesquisar salas e mensagens",
+      "searchGlobal": "Ir para sala, mensagem direta ou espaço",
       "searchInRoom": "Pesquisar na sala",
-      "close": "Fechar diálogo ou menu de contexto",
+      "close": "Fechar / cancelar",
       "newLine": "Nova linha",
       "inlineCode": "Código em linha",
       "emojiPicker": "Abrir o seletor de emojis",
@@ -2414,9 +2414,9 @@
       "openInbox": "Abrir caixa de entrada",
       "openPinned": "Abrir mensagens fixadas",
       "createJoinSpace": "Criar ou entrar em um espaço ou sala",
-      "navigateRooms": "Navegar entre salas",
-      "navigateSpaces": "Navegar entre espaços",
-      "editMessage": "Navegar entre mensagens para editar",
+      "navigateRooms": "Sala anterior / próxima",
+      "navigateSpaces": "Espaço anterior / próximo",
+      "editMessage": "Editar sua mensagem anterior / próxima",
       "pushToTalk": "Pressionar para falar",
       "pushToTalkPermission": "Pressionar para falar em todo o sistema precisa de permissão para monitorar o teclado. Até lá, só funciona enquanto o Mudrix está em foco.",
       "resetDefault": "Restaurar padrão",
@@ -2487,7 +2487,7 @@
       "confirmRemove": "Confirmar remoção",
       "ssoCancelled": "A autenticação SSO foi cancelada ou a janela pop-up foi fechada. Tente novamente.",
       "authMethodUnsupported": "Seu homeserver exige um método de autenticação que não é suportado aqui.",
-      "verifyThisSession": "Esta sessão ainda não está verificada, por isso não consegue ler todas as tuas mensagens encriptadas. Verifica-a:",
+      "verifyThisSession": "Esta sessão ainda não foi verificada, por isso não consegue ler todas as suas mensagens criptografadas. Verifique-a:",
       "cannotVerifyThisSession": "Esta sessão não está verificada e não há outro dispositivo verificado nem chave de recuperação para a verificar. Repõe a encriptação no separador Encriptação para começar do zero.",
       "removeConfirm": "Remover a sessão \"{{id}}\"? Esse dispositivo será desconectado permanentemente."
     },
@@ -2522,17 +2522,18 @@
       "creditMatrix": "é © The Matrix.org Foundation C.I.C. e é usado ao abrigo dos termos da Licença Apache, versão 2.0.",
       "creditRoboto": "é © Google e é usado ao abrigo dos termos da Licença Apache, versão 2.0.",
       "updates": "Atualizações",
-      "elementCall": "O <elementCallLink>Element Call</elementCallLink> é © New Vector Ltd (Element), usado sob os termos da GNU Affero General Public License v3.0."
+      "elementCall": "O <elementCallLink>Element Call</elementCallLink> é © New Vector Ltd (Element), usado sob os termos da GNU Affero General Public License v3.0.",
+      "forkOf": "O Mudrix é um fork do <wizardLink>WizardChat</wizardLink> (AGPL-3.0)."
     },
     "encryption": {
       "title": "Encriptação",
       "reset": "Repor encriptação",
-      "resetNote": "Só se perdeste o acesso a todas as tuas outras sessões e à chave de recuperação. As tuas outras sessões deixam de estar verificadas e as mensagens encriptadas mais antigas podem ficar ilegíveis.",
+      "resetNote": "Só se você perdeu o acesso a todas as suas outras sessões e à chave de recuperação. Suas outras sessões deixarão de ser verificadas, e mensagens criptografadas antigas podem ficar ilegíveis.",
       "resetButton": "Repor encriptação",
       "endToEnd": "Criptografia de ponta a ponta",
       "active": "Ativa",
-      "activeNote": "A tua identidade de encriptação está configurada",
-      "notSetUpNote": "Configura a encriptação para criar a tua identidade e chave de recuperação, para que as mensagens fiquem legíveis em todos os teus dispositivos.",
+      "activeNote": "Sua identidade de criptografia está configurada",
+      "notSetUpNote": "Configure a criptografia para criar sua identidade e chave de recuperação, para que suas mensagens continuem legíveis em todos os seus dispositivos.",
       "excludeInsecure": "Excluir sessões inseguras",
       "excludeInsecureNote": "Quando ativado, as mensagens criptografadas não são compartilhadas com sessões não verificadas, e as mensagens enviadas de sessões não verificadas aparecem como erro. Você pode não conseguir conversar com quem não verificou suas sessões.",
       "excludeInsecureReload": "A alteração aplica-se após recarregar",
@@ -2601,7 +2602,7 @@
       "error_rounds": "Este arquivo de chaves tem configurações de derivação de chave inválidas."
     },
     "activity": {
-      "simultaneous": "Mostrado junto ao teu estado, por isso um jogo e uma música podem aparecer ao mesmo tempo.",
+      "simultaneous": "Mostrado junto ao seu status, por isso um jogo e uma música podem aparecer ao mesmo tempo.",
       "detected": "Neste momento",
       "hideThis": "Nunca compartilhar",
       "title": "Atividade",
@@ -3247,7 +3248,7 @@
   "mobile": {
     "publish": {
       "title": "Publicar no diretório de salas",
-      "note": "Qualquer pessoa pode encontrar esta sala no diretório público do teu servidor."
+      "note": "Qualquer pessoa pode encontrar esta sala no diretório público do seu servidor."
     }
   },
   "roomList": {

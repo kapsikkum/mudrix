@@ -5,6 +5,7 @@ import {
   isLightColor,
   luminance,
   mixHex,
+  onAccentColor,
   readableAccent,
   withAlpha,
 } from '../src/theme/colorMath.ts';
@@ -20,6 +21,11 @@ test('computed colours become hex', () => {
 test('mixing and alpha', () => {
   assert.equal(mixHex('#000000', '#ffffff', 0.5), '#808080');
   assert.equal(withAlpha('#ff0000', 0.2), '#ff000033');
+});
+
+test('text on the accent stays readable', () => {
+  assert.equal(onAccentColor('#5865f2'), '#ffffff');
+  assert.equal(onAccentColor('#88c0d0'), '#0b0d12');
 });
 
 test('a very light accent is darkened until white text reads on it', () => {

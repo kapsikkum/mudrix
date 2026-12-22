@@ -117,7 +117,7 @@ export const nameBadge = style({
   padding: '0 6px',
   borderRadius: vars.radius.pill,
   backgroundColor: vars.scrim.base,
-  color: vars.color.onAccent,
+  color: '#fff',
   fontSize: fontSize.xs,
   fontWeight: 600,
   letterSpacing: '0.04em',

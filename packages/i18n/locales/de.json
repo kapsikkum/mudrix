@@ -107,7 +107,7 @@
       "failedTitle": "Die Anmeldung hat nicht geklappt",
       "failedBody": "Schließe diesen Tab und versuche es in Mudrix noch einmal"
     },
-    "title": "Bei Mudrix anmelden",
+    "title": "Willkommen bei Mudrix",
     "tagline": "Einfach, Sicher, Matschig",
     "login": "Anmelden",
     "register": "Registrieren",
@@ -1854,13 +1854,13 @@
     },
     "integrations": {
       "title": "Integrationen",
-      "intro": "Integrationen verbinden Mudrix mit anderen Apps. Sie stammen aus Repositories und sind reine Beschreibungen: welche Links erkannt werden und welche Schaltflächen, Befehle und Anfragen angeboten werden. Nichts aus einem Repository wird als Code ausgeführt. Sie werden auf diesem Gerät gespeichert. Repositories sind signiert; Mudrix überprüft jede Signatur und merkt sich den Schlüssel des Herausgebers, wenn du ein Repository zum ersten Mal hinzufügst.",
+      "intro": "Integrationen verbinden Mudrix mit anderen Apps. Sie stammen aus Repositories und sind Beschreibungen: welche Links erkannt werden und welche Schaltflächen, Befehle und Anfragen angeboten werden. Die einzige Ausnahme ist ein Widget: Es führt Code von seiner eigenen Website in einem isolierten Rahmen aus, und Mudrix kennzeichnet es immer mit „Führt Code aus“. Sie werden auf diesem Gerät gespeichert. Repositories sind signiert; Mudrix überprüft jede Signatur und merkt sich den Schlüssel des Herausgebers, wenn du ein Repository zum ersten Mal hinzufügst.",
       "installed": "Installiert",
       "installedEmpty": "Noch nichts installiert",
       "available": "Verfügbar",
-      "availableEmpty": "Fügen Sie unten ein Repository hinzu, um Integrationen zu finden",
+      "availableEmpty": "Füge unten ein Repository hinzu, um Integrationen zu finden",
       "repositories": "Repositories",
-      "repositoriesNote": "Ein Repository ist eine repo.json auf einem beliebigen HTTPS-Host. Fügen Sie dessen URL ein oder ein github.com-Repository mit einer repo.json im Stammverzeichnis. Repositories sind signiert; Mudrix überprüft jede Signatur und speichert den Schlüssel des Herausgebers beim ersten Hinzufügen dauerhaft.",
+      "repositoriesNote": "Ein Repository ist eine repo.json auf einem beliebigen HTTPS-Host. Füge deren URL ein oder ein github.com-Repository mit einer repo.json im Stammverzeichnis. Repositories sind signiert; Mudrix überprüft jede Signatur und merkt sich den Schlüssel des Herausgebers beim ersten Hinzufügen.",
       "repoUrl": "Repository-URL",
       "add": "Hinzufügen",
       "refresh": "Aktualisieren",
@@ -1920,7 +1920,7 @@
       "updateAvailable": "Update verfügbar",
       "updateAvailableVersion": "Update auf {{version}} verfügbar",
       "updateRequests": "Das Update erfordert neue Berechtigungen.",
-      "updateOldStays": "Die bisherige Version bleibt aktiv, bis Sie das Update genehmigen.",
+      "updateOldStays": "Die bisherige Version bleibt aktiv, bis du das Update genehmigst.",
       "approveUpdate": "Update genehmigen",
       "dismiss": "Verwerfen",
       "cap": {
@@ -1933,7 +1933,7 @@
         },
         "linkDetails": {
           "title": "Details zu Links online abrufen",
-          "summary": "Wenn ein passender Link angezeigt wird, fragt dein Gerät bei {{host}} nach den Details, ohne Cookies oder Kontodaten. {{host}} sieht deine IP-Adresse und welche Links du dir ansiehst. In verschlüsselten Räumen wird nur nachgefragt, wenn du auf die Schaltfläche der Karte drückst, und nie, solange der Streamer-Modus aktiv ist.",
+          "summary": "Wenn ein passender Link angezeigt wird, fragt dein Gerät bei {{host}} nach den Details, ohne Cookies oder Kontodaten. {{host}} sieht deine IP-Adresse und welche Links du dir ansiehst. In verschlüsselten Räumen wird nur nachgefragt, wenn du auf die Schaltfläche der Karte drückst.",
           "shows": "und zeigt: {{fields}}",
           "shownTitle": "einen Titel",
           "shownDescription": "eine Beschreibung"
@@ -1953,7 +1953,7 @@
           "summary": "Mudrix kontaktiert {{host}}, wenn du Folgendes verwendest: {{labels}}. Du bestätigst jede Anfrage und siehst genau, was gesendet wird.",
           "sends": "und sendet:",
           "sendsNothing": "Sendet keine persönlichen Daten",
-          "link": "Ein Link in der Antwort kann in Ihr Eingabefeld eingefügt werden."
+          "link": "Ein Link in der Antwort kann in dein Eingabefeld eingefügt werden."
         },
         "widget": {
           "title": "Ein Widget öffnen, das Code ausführt",
@@ -1962,11 +1962,11 @@
       },
       "consent": {
         "title": "{{name}} installieren?",
-        "intro": "Wenn Sie dies installieren, ist Folgendes erlaubt:",
-        "safety": "Nichts wird aus dem Repository ausgeführt und nichts irgendwohin gesendet. Schaltflächen fügen lediglich Text in das Eingabefeld ein; Sie entscheiden, ob Sie ihn absenden. Sie können jede Berechtigung jederzeit deaktivieren oder die Integration deinstallieren.",
-        "safetyApi": "Nichts wird aus dem Repository ausgeführt. Nichts wird gesendet, bis Sie eine dieser Aktionen ausführen und die Anfrage bestätigen, in der genau angezeigt wird, was gesendet wird. Sie können jede Berechtigung jederzeit deaktivieren oder deinstallieren.",
+        "intro": "Wenn du dies installierst, ist Folgendes erlaubt:",
+        "safety": "Nichts wird aus dem Repository ausgeführt und nichts irgendwohin gesendet. Schaltflächen fügen lediglich Text in das Eingabefeld ein; du entscheidest, ob du ihn absendest. Du kannst jede Berechtigung jederzeit deaktivieren oder die Integration deinstallieren.",
+        "safetyApi": "Nichts wird aus dem Repository ausgeführt. Nichts wird gesendet, bis du eine dieser Aktionen ausführst und die Anfrage bestätigst, in der genau angezeigt wird, was gesendet wird. Du kannst jede Berechtigung jederzeit deaktivieren oder die Integration deinstallieren.",
         "safetyDetails": "Aus dem Repository wird nichts ausgeführt. Dein Gerät kontaktiert nur die oben genannten Dienste: um Details zu passenden Links abzurufen (es werden nur die aufgeführten Felder angezeigt) und bei einer Aktion erst, nachdem du sie bestätigt hast. Du kannst jede Berechtigung jederzeit ausschalten oder die Integration deinstallieren.",
-        "safetyCode": "Nichts wird ausgeführt, bis Sie das Widget selbst öffnen. Sie können jede Berechtigung jederzeit deaktivieren oder deinstallieren."
+        "safetyCode": "Nichts wird ausgeführt, bis du das Widget selbst öffnest. Du kannst jede Berechtigung jederzeit deaktivieren oder die Integration deinstallieren."
       },
       "hosts": {
         "title": "Server, die sie kontaktieren darf",
@@ -1980,36 +1980,36 @@
         "warning": {
           "title": "Diese Integration führt Code aus",
           "source": "Der Code stammt von {{host}} und wird bei jedem Öffnen von dort geladen.",
-          "changes": "Der Autor kann ihn jederzeit ändern, ohne dass Mudrix Sie erneut fragt.",
-          "isolated": "Er wird in einem isolierten Frame ausgeführt und kann Ihre Nachrichten, Schlüssel oder Ihr Konto nicht einsehen, außer über die unten aufgeführten Dinge, die Sie erlauben.",
-          "trust": "Installieren Sie nur Integrationen von Personen, denen Sie vertrauen"
+          "changes": "Der Autor kann ihn jederzeit ändern, ohne dass Mudrix dich erneut fragt.",
+          "isolated": "Er wird in einem isolierten Frame ausgeführt und kann deine Nachrichten, Schlüssel oder dein Konto nicht einsehen, außer über die unten aufgeführten Dinge, die du erlaubst.",
+          "trust": "Installiere nur Integrationen von Personen, denen du vertraust"
         },
         "understand": "Ich verstehe, dass dies Code von {{host}} ausführt",
         "refused": "Diese Integration kann nicht verwendet werden: {{error}}",
-        "noAccess": "Sie kann nur Inhalte anzeigen. Sie kann in Ihren Räumen weder mitlesen noch Nachrichten senden.",
+        "noAccess": "Sie kann nur Inhalte anzeigen. Sie kann in deinen Räumen weder mitlesen noch Nachrichten senden.",
         "highAccess": "Erweiterter Zugriff",
         "events": {
           "item": "Senden und Lesen von Ereignissen des Typs <mono>{{type}}</mono> in diesem Raum. Dies sind benutzerdefinierte Ereignisse: Andere Apps im Raum können sie sehen, die meisten Chat-Apps zeigen dafür nichts an. Das Widget sieht auch die Raum-ID und wer jedes Ereignis gesendet hat."
         },
         "fromLinks": "Links zu {{host}} in einem Fenster über eine Schaltfläche auf deren Karten öffnen. Die Seite unter dem Link ist Code von {{host}}, und die Person, die den Link geteilt hat, wählt die Seite auf diesem Host.",
-        "saveFiles": "Dieser Seite erlauben, Dateien auf Ihrem Gerät zu speichern",
-        "address": "Wird an die Adresse angehängt: Ihr Design und Ihre Sprache",
+        "saveFiles": "Dieser Seite erlauben, Dateien auf deinem Gerät zu speichern",
+        "address": "Wird an die Adresse angehängt: dein Design und deine Sprache",
         "addressExtra": "Ebenfalls angehängt: {{values}}",
         "param": {
           "room_id": "die Raum-ID",
-          "user_id": "Ihre Benutzer-ID",
-          "display_name": "Ihr Anzeigename"
+          "user_id": "Deine Benutzer-ID",
+          "display_name": "Dein Anzeigename"
         },
         "cap": {
           "send": {
-            "message": "Nachrichten in dem Raum senden, in dem Sie es öffnen, in Ihrem Namen. Es erfährt auch die Raum-ID."
+            "message": "Nachrichten in dem Raum senden, in dem du es öffnest, in deinem Namen. Es erfährt auch die Raum-ID."
           },
           "read": {
             "messages": "Nachrichten in diesem Raum lesen, einschließlich deren Absender",
             "room": "Name und Thema dieses Raumes lesen"
           },
           "upload": {
-            "file": "Dateien in Ihrem Namen in Ihren Medienspeicher hochladen (bis zu 20 Dateien mit je 25 MB, nicht nur selbst ausgewählte)"
+            "file": "Dateien in deinem Namen in deinen Medienspeicher hochladen (bis zu 20 Dateien mit je 25 MB, nicht nur selbst ausgewählte)"
           },
           "download": {
             "file": "Dateien aus Nachrichten in diesem Raum herunterladen"
@@ -2020,7 +2020,7 @@
     },
     "accounts": {
       "logoutOf": "Von {{name}} abmelden",
-      "switch": "Konten wechseln",
+      "switch": "Konto wechseln",
       "add": "Konto hinzufügen"
     },
     "account": {
@@ -2095,7 +2095,7 @@
       "uiDensityNote": "Abstände in der Raumliste, Mitgliederliste und Space-Leiste.",
       "uiScale": "Oberflächengröße",
       "uiScaleNote": "Touch vergrößert die Raumliste für die Bedienung mit dem Finger. Automatisch nutzt es auf Smartphones. Gilt nur für dieses Gerät.",
-      "classic": "Klassisch",
+      "classic": "Sprechblasen",
       "modern": "Modern",
       "compact": "Kompakt",
       "alignOwnRight": "Eigene Nachrichten rechts anzeigen",
@@ -2395,9 +2395,9 @@
       "groupGeneral": "Allgemein",
       "groupComposer": "Eingabefeld",
       "voiceRoom": "Sprachraum",
-      "searchGlobal": "Räume und Nachrichten durchsuchen...",
+      "searchGlobal": "Zu Raum, DM oder Space springen",
       "searchInRoom": "Im Raum suchen",
-      "close": "Dialog oder Kontextmenü schließen",
+      "close": "Schließen / abbrechen",
       "newLine": "Neue Zeile",
       "inlineCode": "Inline-Code",
       "emojiPicker": "Emoji-Auswahl öffnen",
@@ -2414,9 +2414,9 @@
       "openInbox": "Posteingang öffnen",
       "openPinned": "Angeheftete Nachrichten öffnen",
       "createJoinSpace": "Space oder Raum erstellen oder beitreten",
-      "navigateRooms": "Zwischen Räumen navigieren",
-      "navigateSpaces": "Zwischen Spaces navigieren",
-      "editMessage": "Zwischen Nachrichten zum Bearbeiten navigieren",
+      "navigateRooms": "Vorheriger / nächster Raum",
+      "navigateSpaces": "Vorheriger / nächster Space",
+      "editMessage": "Deine vorherige / nächste Nachricht bearbeiten",
       "pushToTalk": "Push-to-Talk",
       "pushToTalkPermission": "Systemweites Push-to-Talk braucht die Berechtigung, Tastatureingaben zu überwachen. Bis dahin funktioniert es nur, solange Mudrix im Fokus ist.",
       "resetDefault": "Auf Standard zurücksetzen",
@@ -2522,7 +2522,8 @@
       "creditMatrix": "ist © The Matrix.org Foundation C.I.C. und wird unter den Bedingungen der Apache License, Version 2.0 verwendet.",
       "creditRoboto": "ist © Google und wird unter den Bedingungen der Apache License, Version 2.0 verwendet.",
       "updates": "Updates",
-      "elementCall": "Der <elementCallLink>Element Call</elementCallLink> ist © New Vector Ltd (Element) und wird unter den Bedingungen der GNU Affero General Public License v3.0 verwendet."
+      "elementCall": "Der <elementCallLink>Element Call</elementCallLink> ist © New Vector Ltd (Element) und wird unter den Bedingungen der GNU Affero General Public License v3.0 verwendet.",
+      "forkOf": "Mudrix ist ein Fork von <wizardLink>WizardChat</wizardLink> (AGPL-3.0)."
     },
     "encryption": {
       "title": "Verschlüsselung",
@@ -3188,7 +3189,7 @@
       "open": "Öffnen",
       "openHere": "Hier öffnen",
       "openInBrowser": "Im Browser öffnen",
-      "nothingLoaded": "Nichts von {{host}} wird geladen, bis Sie „{{label}}“ drücken. Es wird dann in einem isolierten Fenster ausgeführt.",
+      "nothingLoaded": "Nichts von {{host}} wird geladen, bis du „{{label}}“ drückst. Es wird dann in einem isolierten Fenster ausgeführt.",
       "via": "über {{name}}",
       "viaDetails": "über {{name}} · Details von {{host}}",
       "loadDetails": "Details von {{host}} anzeigen",
@@ -3204,15 +3205,15 @@
     },
     "api": {
       "title": "An {{host}} senden?",
-      "intro": "{{name}} ({{label}}) sendet die folgende Anfrage, wenn Sie auf Senden klicken.",
+      "intro": "{{name}} ({{label}}) sendet die folgende Anfrage, wenn du auf Senden klickst.",
       "host": "Gesendet an",
       "path": "Anfrage",
       "body": "Genau das wird gesendet",
       "noBody": "Mit dieser Anfrage werden keine Daten gesendet",
-      "onlyThis": "Nichts anderes wird an {{host}} gesendet: keine Cookies, keine Kontodaten und keine weiteren Nachrichten. Wie jede Webanfrage kann der Server Ihre IP-Adresse sehen.",
+      "onlyThis": "Nichts anderes wird an {{host}} gesendet: keine Cookies, keine Kontodaten und keine weiteren Nachrichten. Wie bei jeder Webanfrage kann der Server deine IP-Adresse sehen.",
       "send": "Senden",
       "sent": "An {{host}} gesendet",
-      "sentLink": "An {{host}} gesendet. Ein Link wurde zu Ihrem Eingabefeld hinzugefügt.",
+      "sentLink": "An {{host}} gesendet. Ein Link wurde zu deinem Eingabefeld hinzugefügt.",
       "failed": "Senden fehlgeschlagen: {{error}}",
       "unavailable": "Diese Aktion ist nicht mehr verfügbar. Die Integration wurde möglicherweise deaktiviert oder deinstalliert."
     },

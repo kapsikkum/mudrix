@@ -46,6 +46,10 @@ object ThemeDerive {
     /** True for a light background (relative luminance above the midpoint) */
     fun isLightColor(hex: String) = luminance(hex) > 0.4
 
+    /** Text for a filled accent button: white, or near-black where white would be hard to read */
+    fun onAccentColor(accent: String) =
+        if (1.05 / (luminance(accent) + 0.05) >= 3) "#ffffff" else "#0b0d12"
+
     /** `#rrggbb` or `#rrggbbaa` as a colour */
     fun parse(hex: String): Color {
         val r = hex.substring(1, 3).toInt(16)
@@ -99,7 +103,7 @@ object ThemeDerive {
             textSecondary = parse(mixHex(spec.textPrimary, spec.textMuted, 0.5)),
             textMuted = parse(spec.textMuted),
             textDisabled = parse(mixHex(spec.textMuted, spec.bgPrimary, 0.35)),
-            textOnAccent = parse("#ffffff"),
+            textOnAccent = parse(onAccentColor(spec.accent)),
             textLink = parse(if (light) "#1f6fd1" else "#4ea8ff"),
             accentDefault = parse(spec.accent),
             accentHover = parse(hover),

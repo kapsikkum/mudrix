@@ -49,14 +49,14 @@ export const secondary = variantBase({
 
 export const danger = variantBase({
   backgroundColor: vars.color.danger,
-  color: vars.color.onAccent,
+  color: '#fff',
   ':disabled': { opacity: 0.5, cursor: 'not-allowed' },
   selectors: { '&:hover:not(:disabled)': { opacity: 0.85 } },
 });
 
 export const success = variantBase({
   backgroundColor: vars.color.success,
-  color: vars.color.onAccent,
+  color: '#fff',
   ':disabled': { opacity: 0.5, cursor: 'not-allowed' },
   selectors: { '&:hover:not(:disabled)': { opacity: 0.85 } },
 });

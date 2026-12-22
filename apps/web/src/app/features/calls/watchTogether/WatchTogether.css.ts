@@ -89,7 +89,7 @@ export const playerLabel = style({
   padding: '0 8px',
   borderRadius: '999px',
   background: vars.color.live,
-  color: vars.color.onAccent,
+  color: '#fff',
   fontSize: fontSize.xs,
   fontWeight: 600,
   lineHeight: 1.67,
@@ -195,7 +195,7 @@ const inviteButton = {
 export const invitePrimary = style({
   ...inviteButton,
   backgroundColor: vars.color.accent,
-  color: '#fff',
+  color: vars.color.onAccent,
   ':hover': { backgroundColor: vars.color.accentHover },
 });
 

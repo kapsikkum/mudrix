@@ -123,7 +123,7 @@ export const segmented = style({
 });
 
 export const segment = style({
-  flex: '1 1 0',
+  flex: '1 1 auto',
   minWidth: '60px',
   minHeight: '28px',
   padding: '4px 12px',

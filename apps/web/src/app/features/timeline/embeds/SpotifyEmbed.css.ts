@@ -59,5 +59,5 @@ export const btn = style({
 
 export const btnPrimary = style([
   btn,
-  { backgroundColor: vars.color.accent, borderColor: 'transparent', color: '#fff' },
+  { backgroundColor: vars.color.accent, borderColor: 'transparent', color: vars.color.onAccent },
 ]);
