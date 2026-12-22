@@ -190,41 +190,6 @@ export function parseExtendedProfile(raw: Record<string, unknown> | null | undef
   } satisfies ExtendedProfileFields;
 }
 
-export type TextPart =
-  { type: 'text'; text: string } | { type: 'link'; text: string; href: string };
-
-const URL_RE = /https?:\/\/[^\s<>"'`]+/gi;
-const TRAILING_PUNCT = /[.,;:!?)\]}'"]$/;
-
-/** Split plain text into text and http(s) link parts. Never produces HTML. */
-export function linkifyParts(text: string): TextPart[] {
-  const parts: TextPart[] = [];
-  let last = 0;
-  for (const m of text.matchAll(URL_RE)) {
-    const start = m.index ?? 0;
-    let url = m[0];
-    // Drop trailing punctuation, but keep a ')' that closes a '(' inside the URL.
-    const count = (str: string, ch: string) => str.split(ch).length - 1;
-    while (TRAILING_PUNCT.test(url)) {
-      if (url.endsWith(')') && count(url, '(') >= count(url, ')')) break;
-      url = url.slice(0, -1);
-    }
-    let href: string | null = null;
-    try {
-      const u = new URL(url);
-      if (u.protocol === 'http:' || u.protocol === 'https:') href = u.href;
-    } catch {
-      href = null;
-    }
-    if (!href) continue;
-    if (start > last) parts.push({ type: 'text', text: text.slice(last, start) });
-    parts.push({ type: 'link', text: url, href });
-    last = start + url.length;
-  }
-  if (last < text.length) parts.push({ type: 'text', text: text.slice(last) });
-  return parts;
-}
-
 /** Local time in `tz` as e.g. "14:32", plus the offset relative to the viewer in hours. */
 export function localTimeIn(
   tz: string,

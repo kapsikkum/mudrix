@@ -13,6 +13,7 @@ import type {
   RoomLinkElement,
   EmoticonElement,
 } from './types';
+import { findUrls } from '@/util/findUrls';
 import { parseMatrixToUrl } from '@/util/matrixTo';
 
 type Segment = { kind: 'code'; lang: string; lines: string[] } | { kind: 'node'; node: Descendant };
@@ -235,23 +236,15 @@ function escapeHtml(s: string): string {
     .replace(/"/g, '&quot;');
 }
 
-const OUTBOUND_URL_RE = /https?:\/\/[^\s<>"')]+/g;
-
 function autoLinkUrlsInText(text: string): string {
-  OUTBOUND_URL_RE.lastIndex = 0;
-  if (!OUTBOUND_URL_RE.test(text)) return escapeHtml(text);
-  OUTBOUND_URL_RE.lastIndex = 0;
-
   const parts: string[] = [];
-  let lastIndex = 0;
-  let m: RegExpExecArray | null;
-  while ((m = OUTBOUND_URL_RE.exec(text)) !== null) {
-    if (m.index > lastIndex) parts.push(escapeHtml(text.slice(lastIndex, m.index)));
-    const href = escapeHtml(m[0]);
-    parts.push(`<a href="${href}">${href}</a>`);
-    lastIndex = m.index + m[0].length;
+  let last = 0;
+  for (const { start, end, url } of findUrls(text)) {
+    const href = escapeHtml(url);
+    parts.push(escapeHtml(text.slice(last, start)), `<a href="${href}">${href}</a>`);
+    last = end;
   }
-  if (lastIndex < text.length) parts.push(escapeHtml(text.slice(lastIndex)));
+  parts.push(escapeHtml(text.slice(last)));
   return parts.join('');
 }
 

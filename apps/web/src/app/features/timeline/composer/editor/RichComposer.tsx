@@ -19,7 +19,7 @@ import type { MudrixClient as MatrixClient } from '@mudrix/core';
 import type { CustomEditor } from './types';
 import { Element, Leaf, MatrixClientContext } from './Elements';
 import { handleEditorKeyDown } from './keyboard';
-import { URL_RE } from '@/util/markdownToHtml';
+import { findUrls } from '@/util/findUrls';
 import { isMobileDevice } from '@/util/desktop';
 import { useSpellcheck } from './useSpellcheck';
 import { useComposerMenu } from './useComposerMenu';
@@ -87,8 +87,9 @@ export function RichComposer({
         return;
       }
 
-      if (e.key === 'Escape') {
-        onEscape?.();
+      if (e.key === 'Escape' && onEscape) {
+        e.preventDefault();
+        onEscape();
         return;
       }
 
@@ -110,9 +111,9 @@ export function RichComposer({
       )
         return spellDecorate(entry);
       return [
-        ...Array.from(node.text.matchAll(URL_RE), (m) => ({
-          anchor: { path, offset: m.index },
-          focus: { path, offset: m.index + m[0].length },
+        ...findUrls(node.text).map(({ start, end }) => ({
+          anchor: { path, offset: start },
+          focus: { path, offset: end },
           url: true,
         })),
         ...spellDecorate(entry),

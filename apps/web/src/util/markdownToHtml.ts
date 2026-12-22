@@ -1,5 +1,6 @@
 import { marked, Renderer } from 'marked';
 import DOMPurify from 'dompurify';
+import { findUrls } from './findUrls';
 import { parseMatrixToUrl } from './matrixTo';
 
 // Set before each parse call to pass current user context into the renderer.
@@ -138,8 +139,23 @@ const PURIFY_CONFIG = {
   ADD_ATTR: ['target'],
 };
 
+/**
+ * A message may only name the classes messages use. Any other class is one of the app's own, and
+ * would let a message dress itself up as (or lay itself over) the app's interface.
+ */
+const MESSAGE_CLASS_RE = /^(?:language-[\w+#.-]+|mention-pill(?:-self)?)$/;
+
+function keepMessageClasses(node: Element): void {
+  const names = node.getAttribute('class')?.split(/\s+/);
+  if (!names) return;
+  const kept = names.filter((name) => MESSAGE_CLASS_RE.test(name));
+  if (kept.length > 0) node.setAttribute('class', kept.join(' '));
+  else node.removeAttribute('class');
+}
+
 // Force every link to open in new tab after sanitization
 DOMPurify.addHook('afterSanitizeAttributes', (node) => {
+  keepMessageClasses(node);
   if (node.tagName === 'A') {
     node.setAttribute('target', '_blank');
     node.setAttribute('rel', 'noopener noreferrer');
@@ -167,9 +183,9 @@ function roomPillLabel(href: string, text: string): string | null {
   return label.startsWith('#') || label.startsWith('!') ? label : `#${label}`;
 }
 
-function isRoomLink(href: string): boolean {
+function isPillLink(href: string): boolean {
   const target = parseMatrixToUrl(href);
-  return target?.kind === 'room' && !target.eventId;
+  return target?.kind === 'user' || (target?.kind === 'room' && !target.eventId);
 }
 
 function applyMentionPills(html: string, myUserId?: string): string {
@@ -180,7 +196,8 @@ function applyMentionPills(html: string, myUserId?: string): string {
 
   tmp.querySelectorAll<HTMLAnchorElement>('a[href]').forEach((a) => {
     const href = a.getAttribute('href') ?? '';
-    if (!href.startsWith('https://matrix.to/#/@')) {
+    const target = parseMatrixToUrl(href);
+    if (target?.kind !== 'user') {
       const label = roomPillLabel(href, a.textContent ?? '');
       if (label) {
         a.className = 'mention-pill room-pill';
@@ -189,8 +206,8 @@ function applyMentionPills(html: string, myUserId?: string): string {
       return;
     }
 
-    const userId = href.slice('https://matrix.to/#/'.length);
-    const displayName = a.textContent ?? userId;
+    const { userId } = target;
+    const displayName = a.textContent || userId;
     const label = displayName.startsWith('@') ? displayName : `@${displayName}`;
     const isSelf = myUserId && userId === myUserId;
 
@@ -213,7 +230,7 @@ function prettifyAnchors(html: string): string {
   tmp.querySelectorAll<HTMLAnchorElement>('a[href]').forEach((a) => {
     const href = a.getAttribute('href') ?? '';
     // Skip mention-pill links (already handled by applyMentionPills)
-    if (href.startsWith('https://matrix.to/#/@') || isRoomLink(href)) return;
+    if (isPillLink(href)) return;
 
     const pretty = prettifyUrl(href);
     if (!pretty || pretty === a.textContent) return;
@@ -285,8 +302,6 @@ function highlightRoomMentions(html: string): string {
   return tmp.innerHTML;
 }
 
-export const URL_RE = /https?:\/\/[^\s<>"')]+/g;
-
 function autoLinkUrls(html: string): string {
   if (!html.includes('://')) return html;
 
@@ -301,20 +316,18 @@ function autoLinkUrls(html: string): string {
     const textNode = node as Text;
     const parent = textNode.parentElement;
     const skip = parent && parent.closest('a, code, pre');
-    if (!skip && textNode.data && URL_RE.test(textNode.data)) {
-      URL_RE.lastIndex = 0;
+    if (!skip && textNode.data) {
       const parts: Array<string | Node> = [];
       let lastIndex = 0;
-      let m: RegExpExecArray | null;
-      while ((m = URL_RE.exec(textNode.data)) !== null) {
-        if (m.index > lastIndex) parts.push(textNode.data.slice(lastIndex, m.index));
+      for (const { start, end, url } of findUrls(textNode.data)) {
+        if (start > lastIndex) parts.push(textNode.data.slice(lastIndex, start));
         const a = tmp.ownerDocument.createElement('a');
-        a.href = m[0];
+        a.href = url;
         a.target = '_blank';
         a.rel = 'noopener noreferrer';
-        a.textContent = m[0];
+        a.textContent = url;
         parts.push(a);
-        lastIndex = m.index + m[0].length;
+        lastIndex = end;
       }
       if (parts.length > 0) {
         if (lastIndex < textNode.data.length) parts.push(textNode.data.slice(lastIndex));
@@ -355,10 +368,10 @@ function isSingleEmptyListItem(el: Element): boolean {
 }
 
 function isPlainTextOnly(html: string): boolean {
-  const tmp = document.createElement('div');
-  tmp.innerHTML = html;
+  // Not sanitised yet, so it is parsed in a document that neither loads images nor runs handlers.
+  const { body } = new DOMParser().parseFromString(html, 'text/html');
 
-  const nodes = Array.from(tmp.children);
+  const nodes = Array.from(body.children);
   if (nodes.length === 0) return false;
 
   for (const node of nodes) {

@@ -10,8 +10,8 @@ import {
   type LinkViewer,
 } from '../matching';
 import type { LinkLookup } from '../manifest';
+import { findUrls } from '@/util/findUrls';
 
-const URL_RE = /https?:\/\/[^\s<>"']+/gi;
 const MAX_CARDS = 3;
 
 export interface IntegrationCardData extends LinkCardMatch {
@@ -36,9 +36,8 @@ export function useIntegrationCards(body?: string, formattedBody?: string): Inte
     const seen = new Set<string>();
     const out: IntegrationCardData[] = [];
     for (const src of [body, formattedBody]) {
-      for (const raw of src?.match(URL_RE) ?? []) {
+      for (const { url } of findUrls(src ?? '')) {
         if (out.length >= MAX_CARDS) return out;
-        const url = raw.replace(/[.,!?;:)"'\]]+$/, '');
         if (!seen.has(url)) {
           seen.add(url);
           const m = matchLinkCard(url, installed, grants, stored);

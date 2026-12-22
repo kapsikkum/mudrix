@@ -14,7 +14,8 @@ import {
 import type { MudrixClient as MatrixClient } from '@mudrix/core';
 import { Modal } from '@/app/components/Modal';
 import { Tooltip } from '@/app/components/Tooltip';
-import { linkifyParts, localTimeIn } from '@/util/profileFields';
+import { linkifyParts } from '@/util/findUrls';
+import { localTimeIn } from '@/util/profileFields';
 import { formatRelativeTime } from '@/util/format';
 import { getErrorMessage } from '@/util/error';
 import { useToast } from '@/app/hooks/useToast';
