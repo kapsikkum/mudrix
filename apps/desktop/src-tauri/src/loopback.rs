@@ -131,9 +131,7 @@ async fn answer(mut stream: TcpStream, page: &Page) -> Option<String> {
         .ok()??;
     if !is_callback(&target) {
         let _ = stream
-            .write_all(
-                b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
-            )
+            .write_all(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
             .await;
         return None;
     }
