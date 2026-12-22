@@ -1317,7 +1317,8 @@
     },
     "filePreview": {
       "open": "Vista previa",
-      "zoom": "Zoom"
+      "zoom": "Zoom",
+      "failed": "No se puede mostrar una vista previa de este archivo."
     },
     "youtube": {
       "video": "Vídeo de YouTube",

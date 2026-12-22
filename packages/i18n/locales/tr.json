@@ -1317,7 +1317,8 @@
     },
     "filePreview": {
       "open": "Önizleme",
-      "zoom": "Yakınlaştır"
+      "zoom": "Yakınlaştır",
+      "failed": "Bu dosya önizlenemiyor."
     },
     "youtube": {
       "video": "YouTube videosu",

@@ -1349,7 +1349,8 @@
     },
     "filePreview": {
       "open": "Podgląd",
-      "zoom": "Powiększenie"
+      "zoom": "Powiększenie",
+      "failed": "Nie można wyświetlić podglądu tego pliku."
     },
     "youtube": {
       "video": "Film z YouTube",

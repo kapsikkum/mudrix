@@ -91,12 +91,10 @@ pub async fn rpc_call(
     let mut offset = 4 + length;
     let mut blobs = Vec::with_capacity(header.blobs.len());
     for size in header.blobs {
-        blobs.push(
-            body.get(offset..offset + size)
-                .ok_or_else(malformed)?
-                .to_vec(),
-        );
-        offset += size;
+        // The sizes come from the page, so a huge one must not overflow
+        let end = offset.checked_add(size).ok_or_else(malformed)?;
+        blobs.push(body.get(offset..end).ok_or_else(malformed)?.to_vec());
+        offset = end;
     }
     let rpc = core.rpc.clone();
     let reply = rpc

@@ -36,6 +36,12 @@ export const timelinePlaceholder = style({
   flexShrink: 0,
 });
 
+/** The first load: the skeleton fills the visible timeline and is cut off at its top */
+export const timelinePlaceholderInitial = style({
+  flex: '1 1 0',
+  minHeight: 0,
+});
+
 const pulse = keyframes({
   '0%': { opacity: 0.6 },
   '50%': { opacity: 1 },
@@ -658,6 +664,15 @@ export const filePreviewFrame = style({
   border: 'none',
   borderRadius: vars.radius.sm,
   backgroundColor: vars.color.bgPrimary,
+});
+
+export const filePreviewNotice = style({
+  display: 'flex',
+  flexDirection: 'column',
+  alignItems: 'center',
+  gap: '12px',
+  padding: '32px 16px',
+  color: vars.color.textMuted,
 });
 
 export const filePreviewText = style({

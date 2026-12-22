@@ -6,7 +6,8 @@ import { zIndex } from '@/theme/zIndex';
 
 export const container = style({
   position: 'fixed',
-  bottom: 'calc(20px + env(safe-area-inset-bottom))',
+  // Above the composer and the phone tab bar, so a toast never covers what is being typed or sent
+  bottom: 'calc(84px + env(safe-area-inset-bottom))',
   right: 'calc(20px + env(safe-area-inset-right))',
   zIndex: zIndex.toast,
   display: 'flex',
@@ -29,7 +30,7 @@ export const toast = style({
   boxShadow: '0 4px 14px rgba(0,0,0,0.22)',
   animation: `${slideInRight} ${med} ease-out`,
   pointerEvents: 'all',
-  maxWidth: '360px',
+  maxWidth: 'min(360px, calc(100vw - 40px))',
 });
 
 const outline = (color: string) => style([toast, { borderColor: color }]);

@@ -1317,7 +1317,8 @@
     },
     "filePreview": {
       "open": "Preview",
-      "zoom": "Zoom"
+      "zoom": "Zoom",
+      "failed": "This file can't be previewed."
     },
     "youtube": {
       "video": "YouTube video",

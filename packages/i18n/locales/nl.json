@@ -1317,7 +1317,8 @@
     },
     "filePreview": {
       "open": "Voorbeeld",
-      "zoom": "Zoomen"
+      "zoom": "Zoomen",
+      "failed": "Van dit bestand kan geen voorbeeld worden weergegeven."
     },
     "youtube": {
       "video": "YouTube-video",

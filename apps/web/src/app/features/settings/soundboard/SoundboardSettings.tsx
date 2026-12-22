@@ -51,7 +51,9 @@ function DefaultPack({
   return (
     <div className={panelCss.section}>
       <h3 className={panelCss.sectionTitle}>{t('settings.soundboard.defaultPack')}</h3>
-      <p className={panelCss.settingNote}>{t('settings.soundboard.defaultPackNote')}</p>
+      <p className={panelCss.settingNote} style={{ marginBottom: 12 }}>
+        {t('settings.soundboard.defaultPackNote')}
+      </p>
       {failed ? (
         <div className={css.emptyPacks}>{t('settings.soundboard.loadFailed')}</div>
       ) : !pack ? (
@@ -234,7 +236,9 @@ function FavoritePacks({ client, reload }: { client: MudrixClient; reload: numbe
       <div className={css.headerRow}>
         <div style={{ flex: 1, minWidth: 0 }}>
           <h3 className={panelCss.sectionTitle}>{t('settings.soundboard.favoritePacks')}</h3>
-          <p className={panelCss.settingNote}>{t('settings.soundboard.favoritePacksNote')}</p>
+          <p className={panelCss.settingNote} style={{ marginBottom: 12 }}>
+            {t('settings.soundboard.favoritePacksNote')}
+          </p>
         </div>
         <div className={css.headerButton}>
           <SelectPacks

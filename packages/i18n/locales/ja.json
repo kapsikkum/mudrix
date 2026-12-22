@@ -1317,7 +1317,8 @@
     },
     "filePreview": {
       "open": "プレビュー",
-      "zoom": "ズーム"
+      "zoom": "ズーム",
+      "failed": "このファイルはプレビューできません。"
     },
     "youtube": {
       "video": "YouTube動画",

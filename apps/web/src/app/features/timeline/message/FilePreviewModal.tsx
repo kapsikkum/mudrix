@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ArrowsOutSimpleIcon, CodeIcon, DownloadSimpleIcon } from '@phosphor-icons/react';
+import {
+  ArrowsOutSimpleIcon,
+  CodeIcon,
+  DownloadSimpleIcon,
+  SpinnerGapIcon,
+} from '@phosphor-icons/react';
 import type { MediaSource, MudrixClient } from '@mudrix/core';
 import { Button } from '@/app/components/Button';
 import { Tooltip } from '@/app/components/Tooltip';
@@ -36,83 +41,73 @@ interface Props {
   onClose: () => void;
 }
 
+type Preview =
+  | { status: 'loading' }
+  | { status: 'failed' }
+  | { status: 'unsupported'; blob: Blob }
+  | { status: 'pdf'; url: string }
+  | { status: 'text'; text: string };
+
 /** Previews a PDF (browser viewer) or a text/Markdown file without downloading it. */
 export function FilePreviewModal({ src, filename, kind, onClose }: Props) {
   const { t } = useTranslation();
-  const [text, setText] = useState<string | null>(null);
-  const [pdfSrc, setPdfSrc] = useState<string | null>(null);
-  const [pdfBlob, setPdfBlob] = useState<Blob | null>(null);
-  const [pdfInvalid, setPdfInvalid] = useState(false);
+  const [preview, setPreview] = useState<Preview>({ status: 'loading' });
 
   // The blob's MIME type comes from the uploader (server Content-Type), so a "PDF" served as
   // text/html would run script in the app origin. Check the actual bytes, then re-wrap them as
   // application/pdf and never hand the original blob URL to the iframe. A file that is not a
   // PDF at all is not previewed; its bytes are offered for download instead.
   useEffect(() => {
-    if (kind !== 'pdf') return undefined;
     let cancelled = false;
     let objectUrl: string | undefined;
-    setPdfSrc(null);
-    setPdfBlob(null);
-    setPdfInvalid(false);
-    fetch(src)
-      .then((r) => r.blob())
-      .then(async (blob) => {
-        if (cancelled) return;
-        const head = new Uint8Array(await blob.slice(0, PDF_MAGIC.length).arrayBuffer());
-        if (cancelled) return;
-        if (!hasPdfMagic(head)) {
-          setPdfBlob(blob);
-          setPdfInvalid(true);
-          return;
-        }
-        objectUrl = URL.createObjectURL(new Blob([blob], { type: 'application/pdf' }));
-        setPdfSrc(objectUrl);
-      })
-      .catch(() => {});
+    const load = async (): Promise<Preview> => {
+      const blob = await (await fetch(src)).blob();
+      if (kind === 'text') {
+        return { status: 'text', text: await blob.slice(0, MAX_TEXT_BYTES).text() };
+      }
+      const head = new Uint8Array(await blob.slice(0, PDF_MAGIC.length).arrayBuffer());
+      if (!hasPdfMagic(head)) return { status: 'unsupported', blob };
+      if (cancelled) return { status: 'loading' };
+      objectUrl = URL.createObjectURL(new Blob([blob], { type: 'application/pdf' }));
+      return { status: 'pdf', url: objectUrl };
+    };
+    setPreview({ status: 'loading' });
+    load().then(
+      (next) => {
+        if (!cancelled) setPreview(next);
+      },
+      () => {
+        if (!cancelled) setPreview({ status: 'failed' });
+      }
+    );
     return () => {
       cancelled = true;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
   }, [src, kind]);
 
-  useEffect(() => {
-    if (kind !== 'text') return undefined;
-    let cancelled = false;
-    fetch(src)
-      .then((r) => r.blob())
-      .then((blob) => blob.slice(0, MAX_TEXT_BYTES).text())
-      .then((value) => {
-        if (!cancelled) setText(value);
-      })
-      .catch(() => {
-        if (!cancelled) setText('');
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [src, kind]);
-
   return (
     <Modal open onClose={onClose} title={filename} size="lg" zIndex={PREVIEW_Z_INDEX}>
-      {kind === 'pdf' ? (
-        pdfSrc ? (
-          <iframe src={pdfSrc} title={filename} className={css.filePreviewFrame} sandbox="" />
-        ) : pdfInvalid ? (
-          <div style={{ display: 'flex', justifyContent: 'center', padding: '24px' }}>
-            <Button
-              variant="secondary"
-              onClick={() => {
-                if (pdfBlob) void saveBlob(pdfBlob, filename);
-              }}
-            >
+      {preview.status === 'pdf' ? (
+        // No sandbox attribute: browsers refuse to start their PDF viewer in a sandboxed frame. The
+        // type set above keeps the browser from ever reading the file as a page.
+        <iframe src={preview.url} title={filename} className={css.filePreviewFrame} />
+      ) : preview.status === 'text' ? (
+        <pre className={css.filePreviewText}>{preview.text}</pre>
+      ) : preview.status === 'loading' ? (
+        <div className={css.filePreviewNotice} role="status" aria-label={t('common.loading')}>
+          <SpinnerGapIcon size={20} className="icon-spin" />
+        </div>
+      ) : (
+        <div className={css.filePreviewNotice}>
+          {t('timeline.filePreview.failed')}
+          {preview.status === 'unsupported' && (
+            <Button variant="secondary" onClick={() => void saveBlob(preview.blob, filename)}>
               <DownloadSimpleIcon size={16} />
               {t('common.download')}
             </Button>
-          </div>
-        ) : null
-      ) : (
-        <pre className={css.filePreviewText}>{text ?? ''}</pre>
+          )}
+        </div>
       )}
     </Modal>
   );

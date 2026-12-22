@@ -1286,7 +1286,10 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
                 )}
 
                 {!isSearching && !showHistoryNotice && (canPaginateBack || !rangeAtStart) && (
-                  <div ref={observeBackAnchor} className={css.timelinePlaceholder}>
+                  <div
+                    ref={observeBackAnchor}
+                    className={`${css.timelinePlaceholder} ${showInitialSkeleton ? css.timelinePlaceholderInitial : ''}`}
+                  >
                     {showInitialSkeleton ? (
                       <MessageSkeletonList
                         count={INITIAL_SKELETON_ROWS}
