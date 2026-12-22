@@ -1,6 +1,5 @@
 import { style } from '@vanilla-extract/css';
 import { vars } from '@/theme/vars.css';
-import { pulse } from '@/theme/animations.css';
 import { imageCard } from '@/app/features/room/roomsettings/RoomSettingsEmojiSticker.css';
 
 export const card = style({
@@ -62,10 +61,4 @@ export const playBtn = style({
 
 export const playing = style({
   opacity: 1,
-});
-
-export const skeleton = style({
-  borderRadius: vars.radius.sm,
-  backgroundColor: vars.color.bgTertiary,
-  animation: `${pulse} 1.4s ease-in-out infinite`,
 });

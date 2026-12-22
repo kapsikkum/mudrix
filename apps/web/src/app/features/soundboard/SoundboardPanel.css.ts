@@ -223,19 +223,6 @@ export const empty = style({
   textAlign: 'center',
 });
 
-const pulse = keyframes({
-  '0%, 100%': { opacity: 0.45 },
-  '50%': { opacity: 0.9 },
-});
-
-export const skeleton = style({
-  minHeight: '64px',
-  borderRadius: vars.radius.md,
-  backgroundColor: vars.color.bgTertiary,
-  animation: `${pulse} 1.2s ease-in-out infinite`,
-  '@media': { '(prefers-reduced-motion: reduce)': { animation: 'none' } },
-});
-
 export const notice = style({
   minHeight: '18px',
   fontSize: fontSize.xs,
@@ -267,11 +254,6 @@ export const footerLink = style({
   ':hover': { backgroundColor: vars.color.bgHover, color: vars.color.textPrimary },
   ':focus-visible': { outline: `2px solid ${vars.color.accent}`, outlineOffset: '1px' },
   '@media': { '(pointer: coarse)': { minHeight: '44px' } },
-});
-
-export const footerNote = style({
-  color: vars.color.textMuted,
-  fontSize: fontSize.xs,
 });
 
 /* Add / edit form */
@@ -308,12 +290,6 @@ export const input = style([
 ]);
 
 export const emojiInput = style([input, { width: '72px', textAlign: 'center', flexShrink: 0 }]);
-
-export const range = style({
-  width: '100%',
-  height: '28px',
-  '@media': { '(pointer: coarse)': { height: '44px' } },
-});
 
 export const filePick = style({
   display: 'flex',

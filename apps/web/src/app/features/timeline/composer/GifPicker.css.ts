@@ -220,13 +220,6 @@ export const consentBtn = style({
   },
 });
 
-export const stateStack = style({
-  display: 'flex',
-  flexDirection: 'column',
-  alignItems: 'center',
-  gap: '12px',
-});
-
 export const loadMoreWrap = style({
   display: 'flex',
   justifyContent: 'center',
@@ -270,14 +263,6 @@ export const sourceTag = style({
   color: '#fff',
   backgroundColor: 'rgba(0,0,0,0.55)',
   pointerEvents: 'none',
-});
-
-export const tabTitle = style({
-  padding: '6px 12px 0',
-  fontSize: fontSize.rem82,
-  fontWeight: 600,
-  color: vars.color.textPrimary,
-  flexShrink: 0,
 });
 
 export const scrollSentinel = style({

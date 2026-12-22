@@ -12,12 +12,6 @@ export const group = style({
   borderTop: `1px solid ${vars.color.border}`,
 });
 
-export const headerRow = style({
-  display: 'flex',
-  flexDirection: 'column',
-  gap: '4px',
-});
-
 export const groupTitle = style({
   margin: 0,
   fontSize: fontSize.rem105,
@@ -340,36 +334,6 @@ export const accentPreview = style({
   borderRadius: vars.radius.sm,
   fontSize: fontSize.rem80,
   fontWeight: 600,
-});
-
-/* --- Badges --- */
-
-export const badgeRow = style({
-  display: 'flex',
-  flexWrap: 'wrap',
-  gap: '8px',
-});
-
-export const badgeOption = style({
-  display: 'inline-flex',
-  alignItems: 'center',
-  gap: '6px',
-  padding: '6px 12px',
-  borderRadius: vars.radius.pill,
-  border: `1px solid ${vars.color.border}`,
-  backgroundColor: vars.color.bgTertiary,
-  color: vars.color.textPrimary,
-  fontSize: fontSize.rem85,
-  cursor: 'pointer',
-  transition: `border-color ${fast}, background-color ${fast}`,
-  selectors: {
-    '&:hover': { backgroundColor: vars.color.bgHover },
-    '&[aria-pressed="true"]': {
-      borderColor: vars.color.accent,
-      backgroundColor: vars.color.bgActive,
-    },
-    '&:disabled': { opacity: 0.5, cursor: 'not-allowed' },
-  },
 });
 
 export const statusRow = style({
@@ -769,19 +733,4 @@ export const tile = style({
     },
     '&:disabled': { opacity: 0.5, cursor: 'not-allowed' },
   },
-});
-
-export const tileImage = style({
-  width: '56px',
-  height: '56px',
-  objectFit: 'contain',
-  pointerEvents: 'none',
-});
-
-export const tileWide = style({
-  width: '100%',
-  height: '28px',
-  objectFit: 'cover',
-  borderRadius: '4px',
-  pointerEvents: 'none',
 });

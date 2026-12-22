@@ -95,12 +95,6 @@ export const popEmpty = style({
   fontSize: fontSize.sm,
 });
 
-export const popRoomGroup = style({
-  display: 'flex',
-  flexDirection: 'column',
-  gap: '2px',
-});
-
 export const popRoomName = style({
   fontSize: fontSize.xs,
   fontWeight: 600,

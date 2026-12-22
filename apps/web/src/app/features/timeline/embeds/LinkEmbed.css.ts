@@ -62,15 +62,6 @@ export const player = style({
   overflow: 'hidden',
 });
 
-export const cardImage = style({
-  display: 'block',
-  width: '100%',
-  maxHeight: '200px',
-  objectFit: 'cover',
-  borderRadius: vars.radius.sm,
-  backgroundColor: vars.color.bgTertiary,
-});
-
 export const thumb = style({
   position: 'absolute',
   inset: 0,
@@ -133,15 +124,3 @@ export const btnPrimary = style([
   btn,
   { backgroundColor: vars.color.accent, borderColor: 'transparent', color: '#fff' },
 ]);
-
-export const openLink = style({
-  display: 'inline-flex',
-  alignItems: 'center',
-  gap: '5px',
-  alignSelf: 'flex-start',
-  marginTop: '2px',
-  fontSize: '12px',
-  color: vars.color.textSecondary,
-  textDecoration: 'none',
-  ':hover': { color: vars.color.textPrimary, textDecoration: 'underline' },
-});

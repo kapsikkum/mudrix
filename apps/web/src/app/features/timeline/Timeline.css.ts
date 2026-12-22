@@ -99,19 +99,6 @@ export const timelineStartTitle = style({
   color: vars.color.textSecondary,
 });
 
-const spin = keyframes({ to: { transform: 'rotate(360deg)' } });
-export const spinner = style({
-  width: '24px',
-  height: '24px',
-  border: `2px solid ${vars.color.border}`,
-  borderTopColor: vars.color.accent,
-  borderRadius: '50%',
-  animationName: spin,
-  animationDuration: '0.8s',
-  animationTimingFunction: 'linear',
-  animationIterationCount: 'infinite',
-});
-
 export const dateSeparator = style({
   display: 'flex',
   alignItems: 'center',
@@ -1012,11 +999,6 @@ export const fileSkeleton = style([
     animation: `${pulse} 1.5s ease-in-out infinite`,
   },
 ]);
-
-export const loadingText = style({
-  opacity: 0.5,
-  fontSize: chatSize(0.8),
-});
 
 export const emoteMsg = style({
   color: 'inherit',
@@ -2344,15 +2326,6 @@ export const readReceiptAvatarMark = style({
   height: '58%',
   display: 'block',
   color: '#fff',
-});
-
-export const readReceiptOverflow = style({
-  fontSize: chatSize(0.6),
-  color: vars.color.textMuted,
-  marginLeft: '3px',
-  marginRight: '2px',
-  whiteSpace: 'nowrap',
-  userSelect: 'none',
 });
 
 export const readReceiptAvatarBtn = style({

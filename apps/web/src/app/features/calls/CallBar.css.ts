@@ -130,14 +130,6 @@ export const ctrl = style({
   ':hover': { backgroundColor: vars.color.bgHover, color: vars.color.textPrimary },
 });
 
-export const ctrlActive = style([
-  ctrl,
-  {
-    color: vars.color.success,
-    ':hover': { backgroundColor: vars.color.bgHover, color: vars.color.success },
-  },
-]);
-
 export const leaveBtn = style([
   ctrl,
   {

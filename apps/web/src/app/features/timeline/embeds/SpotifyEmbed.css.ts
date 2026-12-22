@@ -17,24 +17,6 @@ export const frame = style({
   border: 'none',
 });
 
-export const gate = style({
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  width: '100%',
-  maxWidth: '520px',
-  marginTop: '8px',
-  padding: '13px 14px',
-  borderRadius: vars.radius.md,
-  border: `1px solid ${vars.color.border}`,
-  backgroundColor: vars.color.bgSecondary,
-  color: vars.color.textPrimary,
-  fontSize: '13px',
-  fontWeight: 500,
-  cursor: 'pointer',
-  ':hover': { backgroundColor: vars.color.bgHover },
-});
-
 export const prompt = style({
   display: 'flex',
   flexWrap: 'wrap',

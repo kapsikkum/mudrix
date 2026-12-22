@@ -34,16 +34,3 @@ export const customInput = style({
 export const invalidInput = style({
   borderColor: vars.color.error,
 });
-
-export const note = style({
-  fontSize: fontSize.rem80,
-  color: vars.color.textMuted,
-  marginTop: '-16px',
-  marginBottom: '24px',
-});
-
-export const errorNote = style({
-  fontSize: fontSize.rem80,
-  color: vars.color.error,
-  marginBottom: '16px',
-});

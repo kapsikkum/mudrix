@@ -227,12 +227,6 @@ export const detailValueMono = style({
   fontSize: fontSize.xs,
 });
 
-export const actions = style({
-  display: 'flex',
-  gap: '6px',
-  flexShrink: 0,
-});
-
 const actionBtnBase = style({
   padding: '6px 12px',
   borderRadius: vars.radius.sm,
@@ -249,19 +243,6 @@ export const verifyBtn = style([
     backgroundColor: vars.color.accent,
     color: '#fff',
     ':hover': { backgroundColor: vars.color.accentHover },
-  },
-]);
-
-export const removeBtn = style([
-  actionBtnBase,
-  {
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: '8px',
-    backgroundColor: 'transparent',
-    color: vars.color.danger,
-    ':hover': { backgroundColor: vars.color.bgHover, color: vars.color.danger },
   },
 ]);
 

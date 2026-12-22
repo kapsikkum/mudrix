@@ -373,14 +373,6 @@ export const declineButton = style({
   },
 });
 
-export const mentionBody = style({
-  fontSize: fontSize.rem78,
-  color: vars.color.textMuted,
-  overflow: 'hidden',
-  textOverflow: 'ellipsis',
-  whiteSpace: 'nowrap',
-});
-
 export const mobilePage = style({
   display: 'flex',
   flexDirection: 'column',

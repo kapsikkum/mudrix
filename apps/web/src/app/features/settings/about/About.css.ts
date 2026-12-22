@@ -112,8 +112,6 @@ export const label = style({
   animation: `${fadeIn} 0.4s ease`,
 });
 
-export const labelFading = style({ opacity: 0 });
-
 /** An icon that turns while its button is busy. */
 export const spinning = style({ animation: `${spin} 0.9s linear infinite` });
 

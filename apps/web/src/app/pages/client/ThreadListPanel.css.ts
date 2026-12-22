@@ -2,25 +2,6 @@ import { style } from '@vanilla-extract/css';
 import { vars } from '@/theme/vars.css';
 import { fontSize } from '@/theme/typeScale';
 
-export const headerAction = style({
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  width: '24px',
-  height: '24px',
-  padding: 0,
-  border: 'none',
-  borderRadius: vars.radius.sm,
-  background: 'transparent',
-  color: vars.color.textMuted,
-  cursor: 'pointer',
-  flexShrink: 0,
-  ':hover': {
-    backgroundColor: vars.color.bgHover,
-    color: vars.color.textPrimary,
-  },
-});
-
 export const threadTabs = style({
   display: 'flex',
   gap: '4px',
@@ -53,26 +34,6 @@ export const threadTabActive = style([
   {
     color: vars.color.textPrimary,
     borderBottom: `2px solid ${vars.color.accent}`,
-  },
-]);
-
-export const threadTabCount = style({
-  minWidth: '16px',
-  padding: '0 6px',
-  borderRadius: '8px',
-  backgroundColor: vars.color.bgTertiary,
-  color: vars.color.textMuted,
-  fontSize: fontSize.xs,
-  fontWeight: 600,
-  lineHeight: 1.33,
-  textAlign: 'center',
-});
-
-export const threadTabCountAccent = style([
-  threadTabCount,
-  {
-    backgroundColor: vars.color.accent,
-    color: '#fff',
   },
 ]);
 
@@ -165,26 +126,6 @@ export const threadItemFooter = style({
   alignItems: 'center',
   gap: '8px',
   marginTop: '2px',
-});
-
-export const markReadButton = style({
-  width: '22px',
-  height: '22px',
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  border: 'none',
-  borderRadius: '50%',
-  background: 'transparent',
-  color: vars.color.textMuted,
-  cursor: 'pointer',
-  padding: 0,
-  flexShrink: 0,
-  marginLeft: 'auto',
-  ':hover': {
-    backgroundColor: vars.color.bgTertiary,
-    color: vars.color.textPrimary,
-  },
 });
 
 export const threadItemReplyCount = style({

@@ -44,19 +44,6 @@ export const packCardMeta = style({
   flexWrap: 'wrap',
 });
 
-export const badge = style({
-  display: 'inline-flex',
-  alignItems: 'center',
-  gap: '4px',
-  fontSize: '0.72rem',
-  fontWeight: 600,
-  padding: '2px 8px',
-  borderRadius: '10px',
-  backgroundColor: vars.color.bgHover,
-  color: vars.color.textMuted,
-  textTransform: 'capitalize',
-});
-
 export const packCardPreview = style({
   display: 'flex',
   alignItems: 'center',

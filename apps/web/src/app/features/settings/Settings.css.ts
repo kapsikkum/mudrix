@@ -72,11 +72,6 @@ export const statusText = style({
   flexShrink: 0,
 });
 
-export const versionText = style({
-  color: vars.color.textMuted,
-  fontSize: fontSize.rem90,
-});
-
 export const accessTokenBtn = style({
   display: 'flex',
   alignItems: 'center',
@@ -197,46 +192,6 @@ export const keybindBtnListening = style([
   },
 ]);
 
-export const keybindEdit = style({
-  display: 'inline-flex',
-  alignItems: 'center',
-  gap: '6px',
-  minHeight: '30px',
-  padding: '4px 4px 4px 8px',
-  boxSizing: 'border-box',
-  borderRadius: vars.radius.sm,
-  border: `1px dashed ${vars.color.border}`,
-  backgroundColor: 'transparent',
-  cursor: 'pointer',
-  transition: `background-color ${fast}, border-color ${fast}`,
-  ':hover': { backgroundColor: vars.color.bgHover, borderColor: vars.color.textMuted },
-  ':focus-visible': { outline: `2px solid ${vars.color.accent}`, outlineOffset: '1px' },
-});
-
-export const keybindEditListening = style([
-  keybindEdit,
-  {
-    borderStyle: 'solid',
-    borderColor: vars.color.accent,
-    backgroundColor: vars.color.bgActive,
-    ':hover': { backgroundColor: vars.color.bgActive, borderColor: vars.color.accent },
-  },
-]);
-
-export const keybindEditIcon = style({
-  flexShrink: 0,
-  color: vars.color.textMuted,
-  transition: `color ${fast}`,
-  selectors: { [`${keybindEdit}:hover &`]: { color: vars.color.textPrimary } },
-});
-
-export const keybindPlaceholder = style({
-  padding: '0 4px',
-  fontSize: fontSize.rem80,
-  color: vars.color.textMuted,
-  whiteSpace: 'nowrap',
-});
-
 export const externalLink = style({
   display: 'inline-flex',
   alignItems: 'center',
@@ -255,84 +210,6 @@ export const externalLink = style({
     outlineOffset: '2px',
     borderRadius: '2px',
   },
-});
-
-// Phone layout: a list of sections, then one section at a time with a back arrow.
-export const mobileRoot = style({
-  flex: 1,
-  minWidth: 0,
-  display: 'flex',
-  flexDirection: 'column',
-  backgroundColor: vars.color.bgSecondary,
-  overflow: 'hidden',
-});
-
-export const mobileTopBar = style({
-  display: 'flex',
-  alignItems: 'center',
-  gap: '4px',
-  height: '56px',
-  padding: '0 8px',
-  flexShrink: 0,
-  borderBottom: `1px solid ${vars.color.border}`,
-  color: vars.color.textPrimary,
-});
-
-export const mobileTopTitle = style({
-  flex: 1,
-  minWidth: 0,
-  fontSize: fontSize.rem110,
-  fontWeight: 600,
-  overflow: 'hidden',
-  textOverflow: 'ellipsis',
-  whiteSpace: 'nowrap',
-  padding: '0 8px',
-});
-
-export const mobileIconBtn = style({
-  width: '44px',
-  height: '44px',
-  borderRadius: '50%',
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  border: 'none',
-  background: 'none',
-  color: vars.color.textPrimary,
-  cursor: 'pointer',
-  selectors: { '&:active': { backgroundColor: vars.color.bgHover } },
-});
-
-export const mobileList = style({
-  flex: 1,
-  overflowY: 'auto',
-  padding: '8px 0 calc(8px + var(--safe-bottom))',
-});
-
-export const mobileRow = style({
-  display: 'flex',
-  alignItems: 'center',
-  gap: '16px',
-  width: '100%',
-  minHeight: '56px',
-  padding: '0 20px',
-  border: 'none',
-  background: 'none',
-  color: vars.color.textPrimary,
-  fontSize: fontSize.rem100,
-  textAlign: 'left',
-  cursor: 'pointer',
-  selectors: { '&:active': { backgroundColor: vars.color.bgHover } },
-});
-
-export const mobileRowLabel = style({ flex: 1, minWidth: 0 });
-
-export const mobileRowChevron = style({ color: vars.color.textMuted, flexShrink: 0 });
-
-export const mobileDivider = style({
-  height: '1px',
-  backgroundColor: vars.color.border,
-  margin: '8px 20px',
 });
 
 export const mobileContent = style({

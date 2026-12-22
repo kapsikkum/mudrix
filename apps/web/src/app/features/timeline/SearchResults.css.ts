@@ -44,14 +44,6 @@ export const itemSender = style({
   whiteSpace: 'nowrap',
 });
 
-export const itemRoom = style({
-  fontSize: fontSize.rem75,
-  color: vars.color.textMuted,
-  overflow: 'hidden',
-  textOverflow: 'ellipsis',
-  whiteSpace: 'nowrap',
-});
-
 export const itemTime = style({
   marginLeft: 'auto',
   flexShrink: 0,

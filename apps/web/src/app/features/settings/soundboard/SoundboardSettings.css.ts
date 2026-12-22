@@ -181,9 +181,3 @@ export const skeleton = style({
   backgroundColor: vars.color.bgTertiary,
   animation: `${pulse} 1.4s ease-in-out infinite`,
 });
-
-export const errorText = style({
-  color: vars.color.danger,
-  fontSize: fontSize.sm,
-  marginTop: '8px',
-});

@@ -21,29 +21,6 @@ export const divider = style({
   margin: '24px 0',
 });
 
-export const card = style({
-  display: 'flex',
-  flexDirection: 'column',
-  gap: '10px',
-  padding: '16px',
-  backgroundColor: vars.color.bgSecondary,
-  border: `1px solid ${vars.color.border}`,
-  borderRadius: vars.radius.md,
-});
-
-export const cardInfo = style({
-  display: 'flex',
-  flexDirection: 'column',
-  gap: '2px',
-  minWidth: 0,
-});
-
-export const cardName = style({
-  fontSize: fontSize.sm,
-  fontWeight: 600,
-  color: vars.color.textPrimary,
-});
-
 export const widgetList = style({
   display: 'flex',
   flexDirection: 'column',
@@ -115,21 +92,4 @@ export const emptyState = style({
 
 export const dangerIcon = style({
   color: vars.color.danger,
-});
-
-export const jsonTextarea = style({
-  width: '100%',
-  minHeight: '120px',
-  padding: '10px 12px',
-  backgroundColor: vars.color.bgInput,
-  color: vars.color.textPrimary,
-  border: `1px solid ${vars.color.border}`,
-  borderRadius: vars.radius.sm,
-  fontFamily: 'monospace',
-  fontSize: fontSize.sm,
-  lineHeight: '1.5',
-  resize: 'vertical',
-  outline: 'none',
-  boxSizing: 'border-box',
-  ':focus': { borderColor: vars.color.accent },
 });

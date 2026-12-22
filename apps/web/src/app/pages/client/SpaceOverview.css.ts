@@ -460,16 +460,6 @@ export const spaceSectionRoomsNested = style([
   },
 ]);
 
-/** A category title: a small label over its rooms, not a room of its own. */
-export const categoryName = style({
-  fontSize: fontSize.xs,
-  fontWeight: 600,
-  color: vars.color.textMuted,
-  overflow: 'hidden',
-  textOverflow: 'ellipsis',
-  whiteSpace: 'nowrap',
-});
-
 /** The rooms and categories, kept to a readable width. */
 export const sectionList = style({
   width: '100%',

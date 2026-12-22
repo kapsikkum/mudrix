@@ -151,19 +151,6 @@ export const headerDivider = style({
   margin: '0 4px',
 });
 
-export const headerPanelButtons = style({
-  display: 'flex',
-  alignItems: 'center',
-});
-
-export const hideOnMobile = style({
-  '@media': {
-    '(max-width: 768px)': {
-      display: 'none',
-    },
-  },
-});
-
 export const desktopOnly = style({
   display: 'contents',
   '@media': {
@@ -233,16 +220,6 @@ export const headerThreadDot = style({
   backgroundColor: vars.color.accent,
   boxShadow: `0 0 0 2px ${vars.color.bgSecondary}`,
   pointerEvents: 'none',
-});
-
-export const searchBar = style({
-  display: 'flex',
-  alignItems: 'center',
-  gap: '8px',
-  padding: '6px 16px',
-  backgroundColor: vars.color.bgSecondary,
-  borderBottom: `1px solid ${vars.color.border}`,
-  flexShrink: 0,
 });
 
 const slideDown = keyframes({

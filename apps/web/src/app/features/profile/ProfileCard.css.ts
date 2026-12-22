@@ -438,11 +438,6 @@ export const verificationOk = style({
   fontWeight: 500,
 });
 
-export const verificationWarning = style({
-  color: vars.color.danger,
-  fontWeight: 500,
-});
-
 export const activityCard = style({
   display: 'flex',
   flexDirection: 'column',
@@ -457,17 +452,6 @@ export const activityCardTitle = style({
   fontSize: fontSize.xs,
   fontWeight: 600,
   color: vars.color.textMuted,
-});
-
-export const activityQuote = style({
-  margin: 0,
-  padding: '0 0 0 10px',
-  borderLeft: `3px solid var(--card-accent, ${vars.color.border})`,
-  fontSize: fontSize.sm,
-  color: vars.color.textPrimary,
-  lineHeight: 1.4,
-  whiteSpace: 'pre-wrap',
-  overflowWrap: 'anywhere',
 });
 
 export const activityMeta = style({

@@ -84,9 +84,3 @@ export const alertDanger = style([
     color: vars.color.danger,
   },
 ]);
-
-export const hint = style({
-  fontSize: fontSize.sm,
-  color: vars.color.textMuted,
-  lineHeight: '1.55',
-});

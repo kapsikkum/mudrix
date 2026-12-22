@@ -386,11 +386,6 @@ export const rowTag = style({
   color: vars.color.textMuted,
 });
 
-export const activityIcon = style({
-  marginRight: '4px',
-  verticalAlign: '-2px',
-});
-
 export const inlineIcon = style({
   marginRight: '6px',
   verticalAlign: '-1px',
