@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { volumeRange } from './stage/CallStage.css';
+import { RangeInput } from '@/app/components/Slider';
 import * as css from './VolumeSlider.css';
 
 const THUMB = 14;
@@ -36,11 +36,7 @@ export function VolumeSlider({
 
   return (
     <div className={css.wrap}>
-      <input
-        type="range"
-        className={volumeRange}
-        style={{ '--volume': `${ratio * 100}%` } as React.CSSProperties}
-        min={0}
+      <RangeInput
         max={Math.round(max * 100)}
         step={1}
         value={percent}
@@ -48,7 +44,7 @@ export function VolumeSlider({
         aria-label={label}
         aria-valuetext={`${percent}%`}
         onPointerDown={() => setDragging(true)}
-        onChange={(e) => onChange(Number(e.target.value) / 100)}
+        onChange={(next) => onChange(next / 100)}
         onDoubleClick={() => onChange(1)}
       />
       {dragging && (

@@ -68,7 +68,7 @@ export function SoundboardSection() {
           aria-label={t('settings.voice.soundboardVolume')}
           onChange={setVolume}
         />
-        <span>{volume}%</span>
+        <span className={css.volumeValue}>{volume}%</span>
         {sample && (
           <button
             type="button"

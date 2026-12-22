@@ -44,6 +44,8 @@ export function useTimeline(
     setAtStart(false);
     pageFailuresRef.current = 0;
     pageRetryAtRef.current = 0;
+    // Loading from the first frame on: opening the timeline can itself take a moment
+    setLoading(enabled);
     if (!enabled) return;
     let retryDelay = RETRY_BASE_MS;
 
@@ -55,7 +57,6 @@ export function useTimeline(
         timelineRef.current = t;
         setTimeline(t);
         subscription = t.watch((diffs) => setEntries((list) => applyDiffs(list, diffs)));
-        setLoading(true);
         try {
           const atStartResult = await t.paginateBack(PAGE);
           if (cancelled) return;

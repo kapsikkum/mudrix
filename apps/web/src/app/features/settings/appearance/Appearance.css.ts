@@ -18,6 +18,14 @@ export const previewSender = style({
   fontSize: fontSize.rem90,
 });
 
+/** A setting whose control needs the full width: it goes under the label. */
+export const stackedRow = style({
+  display: 'flex',
+  flexDirection: 'column',
+  gap: '10px',
+  padding: '12px 0',
+});
+
 export const swatchRow = style({
   display: 'flex',
   gap: '10px',

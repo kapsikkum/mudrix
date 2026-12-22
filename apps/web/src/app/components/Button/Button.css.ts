@@ -2,6 +2,7 @@ import { style, styleVariants } from '@vanilla-extract/css';
 import { vars } from '@/theme/vars.css';
 import { fast } from '@/theme/animations.css';
 import { fontSize } from '@/theme/typeScale';
+import { CONTROL_HEIGHT } from '@/theme/controls';
 
 const base = style({
   display: 'inline-flex',
@@ -21,7 +22,7 @@ const base = style({
 
 export const sizes = styleVariants({
   sm: [base, { padding: '5px 12px', fontSize: fontSize.rem82 }],
-  md: [base, { padding: '8px 18px', fontSize: fontSize.rem90 }],
+  md: [base, { minHeight: CONTROL_HEIGHT, padding: '7px 18px', fontSize: fontSize.rem90 }],
   lg: [base, { padding: '11px 20px', fontSize: fontSize.rem95, width: '100%' }],
 });
 

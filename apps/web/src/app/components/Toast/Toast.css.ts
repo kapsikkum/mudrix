@@ -2,12 +2,13 @@ import { style } from '@vanilla-extract/css';
 import { vars } from '@/theme/vars.css';
 import { slideInRight, med, fast } from '@/theme/animations.css';
 import { fontSize } from '@/theme/typeScale';
+import { zIndex } from '@/theme/zIndex';
 
 export const container = style({
   position: 'fixed',
   bottom: 'calc(20px + env(safe-area-inset-bottom))',
   right: 'calc(20px + env(safe-area-inset-right))',
-  zIndex: 8000,
+  zIndex: zIndex.toast,
   display: 'flex',
   flexDirection: 'column',
   gap: '8px',

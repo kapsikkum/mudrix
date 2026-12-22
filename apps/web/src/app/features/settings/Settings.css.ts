@@ -3,6 +3,7 @@ import { vars } from '@/theme/vars.css';
 import { fast } from '@/theme/animations.css';
 import { navItem } from '@/app/components/Settings/Settings.css';
 import { fontSize } from '@/theme/typeScale';
+import { CONTROL_HEIGHT } from '@/theme/controls';
 
 export * from '@/app/components/Settings/Settings.css';
 
@@ -17,7 +18,8 @@ export const actionBtn = style({
   alignItems: 'center',
   justifyContent: 'center',
   gap: '6px',
-  padding: '10px 20px',
+  minHeight: CONTROL_HEIGHT,
+  padding: '7px 18px',
   borderRadius: vars.radius.sm,
   fontSize: fontSize.rem90,
   fontWeight: 500,
@@ -35,7 +37,8 @@ export const actionBtnSecondary = style([
 ]);
 
 export const inputCss = style({
-  padding: '10px 12px',
+  minHeight: CONTROL_HEIGHT,
+  padding: '8px 12px',
   backgroundColor: vars.color.bgInput,
   color: vars.color.textPrimary,
   border: `1px solid ${vars.color.border}`,

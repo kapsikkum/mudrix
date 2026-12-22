@@ -138,8 +138,8 @@ export const required = style({ color: vars.color.error, marginLeft: '2px' });
  * error appearing never pushes the rest of the form down.
  */
 export const message = style({
-  minHeight: '20px',
-  padding: '4px 0 1px',
+  minHeight: '24px',
+  padding: '4px 0 5px',
   fontSize: fontSize.rem80,
   lineHeight: 1.33,
   color: vars.color.textMuted,
@@ -180,7 +180,7 @@ export const server = style({
   flexDirection: 'column',
   gap: '6px',
   // The same space as under a field (its gap, message line and padding), so the form is evenly spaced
-  marginBottom: '24px',
+  marginBottom: '28px',
 });
 
 export const serverChip = style({

@@ -2,10 +2,12 @@ import { style } from '@vanilla-extract/css';
 import { vars } from '@/theme/vars.css';
 import { fast } from '@/theme/animations.css';
 import { fontSize } from '@/theme/typeScale';
+import { CONTROL_HEIGHT } from '@/theme/controls';
 
 const inputBase = style({
   width: '100%',
-  padding: '10px 12px',
+  minHeight: CONTROL_HEIGHT,
+  padding: '8px 12px',
   backgroundColor: vars.color.bgInput,
   color: vars.color.textPrimary,
   border: `1px solid ${vars.color.border}`,

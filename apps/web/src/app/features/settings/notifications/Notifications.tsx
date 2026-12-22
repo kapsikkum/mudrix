@@ -151,7 +151,7 @@ export function Notifications() {
           checked={soundsWhenFocused}
           onChange={setSoundsWhenFocused}
         />
-        <p className={layoutCss.settingNote}>
+        <p className={`${layoutCss.settingNote} ${css.settingFollowUp}`}>
           <button type="button" className={css.linkButton} onClick={() => setSettingsPage('voice')}>
             {t('settings.notifications.chooseSounds')}
           </button>

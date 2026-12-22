@@ -539,6 +539,8 @@ export const whatsNew = style({
 export const versionPill = style({
   flexShrink: 0,
   marginInlineStart: 'auto',
+  // Taller than the heading's text, which must stay level with the headings beside it
+  marginBlock: '-3px',
   padding: '2px 10px',
   borderRadius: vars.radius.pill,
   fontSize: fontSize.xs,

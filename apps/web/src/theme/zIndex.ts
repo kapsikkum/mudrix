@@ -52,5 +52,7 @@ export const zIndex = {
   menu: MENU,
   menuRaised: MENU + 1,
   pickerRaised: MENU + 2,
+  /** Above every dialog and menu: what it says is often about the dialog that is open. */
+  toast: MENU + 100,
   top: 20000,
 } as const;

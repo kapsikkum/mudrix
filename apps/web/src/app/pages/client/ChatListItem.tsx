@@ -312,7 +312,7 @@ export function ChatListItem({
             <button
               type="button"
               className={css.itemMenuButton}
-              aria-label={t('common.menu')}
+              aria-label={`${t('common.menu')}: ${name}`}
               onClick={onMenuClick}
             >
               <DotsThreeVerticalIcon size={16} weight="bold" />

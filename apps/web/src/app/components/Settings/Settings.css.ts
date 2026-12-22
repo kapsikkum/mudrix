@@ -4,6 +4,7 @@ import { vars } from '@/theme/vars.css';
 import { fast } from '@/theme/animations.css';
 import { zIndex } from '@/theme/zIndex';
 import { fontSize } from '@/theme/typeScale';
+import { CONTROL_HEIGHT } from '@/theme/controls';
 
 export const dialogBody = style({
   selectors: {
@@ -212,6 +213,13 @@ export const fieldGroup = style({
   gap: '16px',
 });
 
+/** A label over its field. */
+export const labelledField = style({
+  display: 'flex',
+  flexDirection: 'column',
+  gap: '6px',
+});
+
 export const profileFields = style({
   flex: 1,
   display: 'flex',
@@ -284,6 +292,7 @@ export const tokenField = style({
   backgroundColor: vars.color.bgTertiary,
   border: `1px solid ${vars.color.border}`,
   borderRadius: vars.radius.sm,
+  minHeight: CONTROL_HEIGHT,
   padding: '8px 12px',
   fontSize: fontSize.rem82,
   fontFamily: 'monospace',

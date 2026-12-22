@@ -90,7 +90,7 @@ export function CustomThemesSection() {
   };
 
   return (
-    <div className={layoutCss.settingRowColumn}>
+    <div className={css.stackedRow}>
       <div className={layoutCss.settingInfo}>
         <span className={layoutCss.settingLabel}>{t('settings.appearance.customTheme.title')}</span>
         <span className={layoutCss.settingNote}>{t('settings.appearance.customTheme.note')}</span>

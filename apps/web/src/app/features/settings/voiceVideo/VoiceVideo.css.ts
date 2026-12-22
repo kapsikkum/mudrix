@@ -26,7 +26,7 @@ export const testSoundRow = style({
   display: 'flex',
   alignItems: 'center',
   gap: '8px',
-  margin: '4px 0 12px',
+  margin: '12px 0',
 });
 
 export const monitorWarning = style({

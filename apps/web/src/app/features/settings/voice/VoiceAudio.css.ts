@@ -62,12 +62,15 @@ export const soundRow = style({
   display: 'flex',
   gap: '8px',
   alignItems: 'center',
-  padding: '8px 0',
+  padding: '12px 0',
 });
 
 export const soundLabel = style({
   flexShrink: 0,
   minWidth: '96px',
+  fontSize: fontSize.rem95,
+  fontWeight: 500,
+  color: vars.color.textPrimary,
 });
 
 export const soundSelect = style({
@@ -78,6 +81,15 @@ export const soundSelect = style({
 export const volumeSlider = style({
   flex: 1,
   minWidth: 0,
+});
+
+/** As wide as "100%", so the slider keeps its length while the number changes. */
+export const volumeValue = style({
+  minWidth: '44px',
+  textAlign: 'right',
+  fontSize: fontSize.rem85,
+  fontVariantNumeric: 'tabular-nums',
+  color: vars.color.textMuted,
 });
 
 export const kindRow = style({

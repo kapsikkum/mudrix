@@ -182,74 +182,66 @@ export function About() {
 
       <div className={css.section}>
         <h3 className={css.sectionTitle}>{t('settings.about.credits')}</h3>
-        <div className={css.settingRow}>
-          <span className={css.settingLabel}>
-            Mudrix is a fork of{' '}
-            <a
-              href={WIZARDCHAT_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={css.externalLink}
-            >
-              WizardChat
-            </a>{' '}
-            (AGPL-3.0).
-          </span>
-        </div>
-        <div className={css.settingRow}>
-          <span className={css.settingLabel}>
-            <Trans
-              i18nKey="settings.about.matrixSdk"
-              components={{
-                sdkLink: (
-                  // eslint-disable-next-line jsx-a11y/anchor-has-content
-                  <a
-                    href="https://github.com/matrix-org/matrix-rust-sdk"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={css.externalLink}
-                  />
-                ),
-              }}
-            />
-          </span>
-        </div>
-        <div className={css.settingRow}>
-          <span className={css.settingLabel}>
-            <Trans
-              i18nKey="settings.about.phosphorIcons"
-              components={{
-                phosphorLink: (
-                  // eslint-disable-next-line jsx-a11y/anchor-has-content
-                  <a
-                    href="https://phosphoricons.com"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={css.externalLink}
-                  />
-                ),
-              }}
-            />
-          </span>
-        </div>
-        <div className={css.settingRow}>
-          <span className={css.settingLabel}>
-            <Trans
-              i18nKey="settings.about.elementCall"
-              components={{
-                elementCallLink: (
-                  // eslint-disable-next-line jsx-a11y/anchor-has-content
-                  <a
-                    href="https://github.com/element-hq/element-call"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={css.externalLink}
-                  />
-                ),
-              }}
-            />
-          </span>
-        </div>
+        <p className={heroCss.credit}>
+          Mudrix is a fork of{' '}
+          <a
+            href={WIZARDCHAT_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={css.externalLink}
+          >
+            WizardChat
+          </a>{' '}
+          (AGPL-3.0).
+        </p>
+        <p className={heroCss.credit}>
+          <Trans
+            i18nKey="settings.about.matrixSdk"
+            components={{
+              sdkLink: (
+                // eslint-disable-next-line jsx-a11y/anchor-has-content
+                <a
+                  href="https://github.com/matrix-org/matrix-rust-sdk"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={css.externalLink}
+                />
+              ),
+            }}
+          />
+        </p>
+        <p className={heroCss.credit}>
+          <Trans
+            i18nKey="settings.about.phosphorIcons"
+            components={{
+              phosphorLink: (
+                // eslint-disable-next-line jsx-a11y/anchor-has-content
+                <a
+                  href="https://phosphoricons.com"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={css.externalLink}
+                />
+              ),
+            }}
+          />
+        </p>
+        <p className={heroCss.credit}>
+          <Trans
+            i18nKey="settings.about.elementCall"
+            components={{
+              elementCallLink: (
+                // eslint-disable-next-line jsx-a11y/anchor-has-content
+                <a
+                  href="https://github.com/element-hq/element-call"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={css.externalLink}
+                />
+              ),
+            }}
+          />
+        </p>
       </div>
     </div>
   );

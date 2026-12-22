@@ -196,8 +196,12 @@ export function DeviceCard({
               </Tooltip>
             </div>
           )}
-          {d.isCurrentDevice && !editing && (
-            <span className={css.deviceSubtitle}>{t('settings.sessions.currentDevice')}</span>
+          {!editing && (d.isCurrentDevice || d.lastSeenTs) && (
+            <span className={css.deviceSubtitle}>
+              {d.isCurrentDevice
+                ? t('settings.sessions.currentDevice')
+                : `${t('settings.sessions.lastActivity')} ${lastActivity}`}
+            </span>
           )}
         </div>
 
@@ -226,7 +230,7 @@ export function DeviceCard({
           <button
             type="button"
             className={css.deviceMenuBtn}
-            aria-label={t('common.menu')}
+            aria-label={`${t('common.menu')}: ${d.displayName || d.deviceId}`}
             disabled={actionLoading !== null}
             onClick={handleMenu}
           >

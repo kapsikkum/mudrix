@@ -1,4 +1,4 @@
-import { keyframes, style } from '@vanilla-extract/css';
+import { globalStyle, keyframes, style } from '@vanilla-extract/css';
 import { vars } from '@/theme/vars.css';
 import { fast } from '@/theme/animations.css';
 import { fontSize } from '@/theme/typeScale';
@@ -129,3 +129,12 @@ export const downloadBtn = style([
     },
   },
 ]);
+
+export const credit = style({
+  margin: '0 0 10px',
+  fontSize: fontSize.rem90,
+  lineHeight: 1.5,
+  color: vars.color.textMuted,
+});
+
+globalStyle(`${credit} a`, { fontSize: 'inherit' });

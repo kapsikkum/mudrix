@@ -95,7 +95,7 @@ export function SoundsSection() {
           aria-label={t('settings.voice.soundVolume')}
           onChange={setSoundVolume}
         />
-        <span>{soundVolume}%</span>
+        <span className={css.volumeValue}>{soundVolume}%</span>
       </div>
 
       <p className={layoutCss.settingNote}>{t('settings.voice.soundsNote')}</p>

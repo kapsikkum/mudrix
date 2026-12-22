@@ -12,7 +12,7 @@ export function MatrixId() {
   if (!userId) return null;
 
   return (
-    <div className={css.flexOne}>
+    <div className={css.labelledField}>
       <span className={css.fieldLabel}>{t('settings.account.username')}</span>
       <div className={css.tokenRow}>
         <code className={css.tokenField}>

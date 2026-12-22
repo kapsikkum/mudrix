@@ -294,10 +294,8 @@ export function Appearance() {
             </div>
           </>
         ) : (
-          <div className={layoutCss.settingRow}>
-            <div className={layoutCss.settingInfo}>
-              <span className={layoutCss.settingLabel}>{t('settings.appearance.theme')}</span>
-            </div>
+          <div className={css.stackedRow}>
+            <span className={layoutCss.settingLabel}>{t('settings.appearance.theme')}</span>
             <div
               className={css.swatchRow}
               role="radiogroup"

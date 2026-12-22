@@ -110,6 +110,12 @@ export const errorText = style({
   marginTop: '8px',
 });
 
+/** A line that belongs to the setting above it. */
+export const settingFollowUp = style({
+  marginTop: '-8px',
+  paddingBottom: '12px',
+});
+
 export const linkButton = style({
   border: 'none',
   background: 'none',

@@ -2,6 +2,7 @@ import { style } from '@vanilla-extract/css';
 import { vars } from '@/theme/vars.css';
 import { fast } from '@/theme/animations.css';
 import { fontSize } from '@/theme/typeScale';
+import { CONTROL_HEIGHT } from '@/theme/controls';
 
 const triggerBase = style({
   display: 'flex',
@@ -26,7 +27,8 @@ export const trigger = style([triggerBase]);
 export const triggerMd = style([
   triggerBase,
   {
-    padding: '8px 12px',
+    minHeight: CONTROL_HEIGHT,
+    padding: '7px 12px',
     fontSize: fontSize.sm,
     backgroundColor: vars.color.bgInput,
     color: vars.color.textPrimary,

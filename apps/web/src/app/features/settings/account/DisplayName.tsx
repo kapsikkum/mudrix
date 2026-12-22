@@ -45,7 +45,13 @@ export function DisplayName() {
           className={css.displayNameInput}
         />
       </div>
-      <Button variant="primary" onClick={handleSave} loading={saving} spinnerWhileLoading>
+      <Button
+        variant="primary"
+        onClick={handleSave}
+        disabled={displayName.trim() === (profile.displayName ?? '')}
+        loading={saving}
+        spinnerWhileLoading
+      >
         {t('common.save')}
       </Button>
     </div>
