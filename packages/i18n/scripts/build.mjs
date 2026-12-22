@@ -2,7 +2,8 @@
 // and builds them for the native apps:
 //   dist/apple/Localizable.xcstrings        string catalog for iOS
 //   dist/android/values*/strings.xml        resources for Android
-// Fails if a language is missing keys, has extra keys, or uses different {{placeholders}}.
+// Fails if a language is missing keys (or plural forms its own grammar needs, like the Russian "few"
+// and "many"), has extra keys, or uses different {{placeholders}}.
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -32,6 +33,12 @@ const flat = Object.fromEntries(
 const placeholdersInOrder = (text) => [...text.matchAll(/\{\{\s*(\w+)\s*\}\}/g)].map((m) => m[1]);
 const placeholders = (text) => placeholdersInOrder(text).sort();
 
+// The plural forms whole numbers take in a language. Without one of them a count shows up in English.
+const pluralForms = (lang) => {
+  const rules = new Intl.PluralRules(lang);
+  return new Set(Array.from({ length: 200 }, (_, n) => rules.select(n)));
+};
+
 const problems = [];
 const sourceKeys = Object.keys(flat[SOURCE]);
 for (const [lang, strings] of Object.entries(flat)) {
@@ -42,7 +49,19 @@ for (const [lang, strings] of Object.entries(flat)) {
       problems.push(`${lang}: "${key}" uses different placeholders than ${SOURCE}`);
   }
   for (const key of Object.keys(strings)) {
-    if (!(key in flat[SOURCE])) problems.push(`${lang}: extra "${key}" not in ${SOURCE}`);
+    if (key in flat[SOURCE]) continue;
+    const other = key.replace(PLURAL, '_other');
+    if (other === key || !(other in flat[SOURCE]))
+      problems.push(`${lang}: extra "${key}" not in ${SOURCE}`);
+    else if (placeholders(strings[key]).join() !== placeholders(flat[SOURCE][other]).join())
+      problems.push(`${lang}: "${key}" uses different placeholders than ${SOURCE}`);
+  }
+  const forms = pluralForms(lang);
+  for (const key of sourceKeys.filter((k) => k.endsWith('_other'))) {
+    for (const form of forms) {
+      const needed = key.replace(PLURAL, `_${form}`);
+      if (!(needed in strings)) problems.push(`${lang}: missing plural form "${needed}"`);
+    }
   }
 }
 if (problems.length) throw new Error(`i18n check failed:\n  ${problems.join('\n  ')}`);
