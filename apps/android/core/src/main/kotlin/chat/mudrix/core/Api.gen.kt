@@ -66,6 +66,15 @@ enum class AvatarChange {
     @SerialName("removed") removed,
 }
 
+@Serializable
+enum class CallErrorKind {
+    @SerialName("membership") membership,
+    @SerialName("timeout") timeout,
+    @SerialName("disconnected") disconnected,
+    @SerialName("replaced") replaced,
+    @SerialName("removed") removed,
+}
+
 @Serializable(with = CallEvent.Serializer::class)
 sealed interface CallEvent {
     /** Everyone in the call, oldest first */
@@ -99,11 +108,20 @@ sealed interface CallEvent {
         val identity: String,
         val raised: Boolean,
     ) : CallEvent
-    /** `fatal`: the membership can't be kept up; the call has been left */
+    /** `fatal`: the call is over (and has been left, unless `kind` is `replaced`) */
     @Serializable
     data class Error(
         val message: String,
         val fatal: Boolean,
+        val kind: CallErrorKind,
+    ) : CallEvent
+    /**
+     * What to show about the connection; only sent while the platform reports its media with
+     * `CallSession::report_media`
+     */
+    @Serializable
+    data class Status(
+        val status: CallStatus,
     ) : CallEvent
 
     object Serializer : JsonUnionSerializer<CallEvent>("CallEvent") {
@@ -115,6 +133,7 @@ sealed interface CallEvent {
             "reaction" -> CoreJson.decodeFromJsonElement(Reaction.serializer(), json)
             "handRaised" -> CoreJson.decodeFromJsonElement(HandRaised.serializer(), json)
             "error" -> CoreJson.decodeFromJsonElement(Error.serializer(), json)
+            "status" -> CoreJson.decodeFromJsonElement(Status.serializer(), json)
             else -> throw SerializationException("Unknown CallEvent $tag")
         }
 
@@ -126,6 +145,7 @@ sealed interface CallEvent {
             is Reaction -> tagged(CoreJson.encodeToJsonElement(Reaction.serializer(), value), "type", "reaction")
             is HandRaised -> tagged(CoreJson.encodeToJsonElement(HandRaised.serializer(), value), "type", "handRaised")
             is Error -> tagged(CoreJson.encodeToJsonElement(Error.serializer(), value), "type", "error")
+            is Status -> tagged(CoreJson.encodeToJsonElement(Status.serializer(), value), "type", "status")
         }
     }
 }
@@ -182,6 +202,15 @@ data class CallParticipantView(
     val displayName: String? = null,
     val avatarUrl: String? = null,
 )
+
+@Serializable
+enum class CallStatus {
+    @SerialName("joiningMedia") joiningMedia,
+    @SerialName("joiningMembership") joiningMembership,
+    @SerialName("joiningSlow") joiningSlow,
+    @SerialName("connected") connected,
+    @SerialName("reconnecting") reconnecting,
+}
 
 /** Options for a new room or space */
 @Serializable
@@ -893,6 +922,15 @@ data class MediaInfo(
 
 /** Where media lives: a plain `mxc://` URL, or an encrypted file */
 typealias MediaSource = JsonElement
+
+/** The platform's media connection, as reported with `CallSession::report_media` */
+@Serializable
+enum class MediaState {
+    @SerialName("connecting") connecting,
+    @SerialName("connected") connected,
+    @SerialName("reconnecting") reconnecting,
+    @SerialName("disconnected") disconnected,
+}
 
 @Serializable
 data class Member(
@@ -3560,6 +3598,14 @@ class CallSession(handle: Long, props: JsonObject) : Remote(handle, props) {
     /** Keeps the membership and media keys going, reporting to `listener` until left. */
     fun run(listener: (CallEvent) -> Unit): Subscription =
         Runtime.watch("CallSession.run", handle, listOf(Arg.listener<CallEvent>(listener)), ::Subscription)
+
+    /**
+     * The media connection changed (`reason`: the call server's disconnect reason). Returns
+     * whether to reconnect. Once reported, `run` sends `status` events and ends a call whose
+     * media doesn't come (back) in time.
+     */
+    suspend fun reportMedia(state: MediaState, reason: String? = null): Boolean =
+        Runtime.call("CallSession.reportMedia", handle, listOf(Arg.value<MediaState>(state), Arg.value<String?>(reason)))
 
     suspend fun leave() {
         Runtime.callUnit("CallSession.leave", handle, listOf())

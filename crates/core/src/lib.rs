@@ -64,7 +64,8 @@ pub use auth::{
 pub use call_history::{CallHistoryView, CallOutcome, CallParticipantView};
 pub use calls::CallTimings;
 pub use calls::{
-    CallEvent, CallMember, CallSession, IncomingCall, IncomingCallEvent, RingEnd, SfuConfig,
+    CallErrorKind, CallEvent, CallMember, CallSession, CallStatus, IncomingCall, IncomingCallEvent,
+    MediaState, RingEnd, SfuConfig,
 };
 pub use client::{decode_blurhash, encode_blurhash, sniff_mime_type, LoadState};
 pub use client::{MudrixClient, SyncState};

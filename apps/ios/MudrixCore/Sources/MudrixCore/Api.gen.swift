@@ -83,6 +83,14 @@ public enum AvatarChange: String, Codable, Hashable, Sendable, CaseIterable {
     case removed = "removed"
 }
 
+public enum CallErrorKind: String, Codable, Hashable, Sendable, CaseIterable {
+    case membership = "membership"
+    case timeout = "timeout"
+    case disconnected = "disconnected"
+    case replaced = "replaced"
+    case removed = "removed"
+}
+
 public enum CallEvent: Codable, Hashable, Sendable {
     public struct Members: Codable, Hashable, Sendable {
         public var members: [CallMember]
@@ -131,10 +139,19 @@ public enum CallEvent: Codable, Hashable, Sendable {
     public struct Error: Codable, Hashable, Sendable {
         public var message: String
         public var fatal: Bool
+        public var kind: CallErrorKind
 
-        public init(message: String, fatal: Bool) {
+        public init(message: String, fatal: Bool, kind: CallErrorKind) {
             self.message = message
             self.fatal = fatal
+            self.kind = kind
+        }
+    }
+    public struct Status: Codable, Hashable, Sendable {
+        public var status: CallStatus
+
+        public init(status: CallStatus) {
+            self.status = status
         }
     }
     /// Everyone in the call, oldest first
@@ -148,8 +165,11 @@ public enum CallEvent: Codable, Hashable, Sendable {
     /// An emoji someone sent into the call (show it briefly)
     case reaction(Reaction)
     case handRaised(HandRaised)
-    /// `fatal`: the membership can't be kept up; the call has been left
+    /// `fatal`: the call is over (and has been left, unless `kind` is `replaced`)
     case error(Error)
+    /// What to show about the connection; only sent while the platform reports its media with
+    /// `CallSession::report_media`
+    case status(Status)
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: AnyKey.self)
@@ -161,6 +181,7 @@ public enum CallEvent: Codable, Hashable, Sendable {
         case "reaction": self = .reaction(try Reaction(from: decoder))
         case "handRaised": self = .handRaised(try HandRaised(from: decoder))
         case "error": self = .error(try Error(from: decoder))
+        case "status": self = .status(try Status(from: decoder))
         case let other: throw DecodingError.dataCorruptedError(forKey: AnyKey("type"), in: container, debugDescription: "Unknown CallEvent \(other)")
         }
     }
@@ -187,6 +208,9 @@ public enum CallEvent: Codable, Hashable, Sendable {
             try value.encode(to: encoder)
         case .error(let value):
             try container.encode("error", forKey: AnyKey("type"))
+            try value.encode(to: encoder)
+        case .status(let value):
+            try container.encode("status", forKey: AnyKey("type"))
             try value.encode(to: encoder)
         }
     }
@@ -270,6 +294,14 @@ public struct CallParticipantView: Codable, Hashable, Sendable {
         self.displayName = displayName
         self.avatarUrl = avatarUrl
     }
+}
+
+public enum CallStatus: String, Codable, Hashable, Sendable, CaseIterable {
+    case joiningMedia = "joiningMedia"
+    case joiningMembership = "joiningMembership"
+    case joiningSlow = "joiningSlow"
+    case connected = "connected"
+    case reconnecting = "reconnecting"
 }
 
 /// Options for a new room or space
@@ -1368,6 +1400,14 @@ public struct MediaInfo: Codable, Hashable, Sendable {
 
 /// Where media lives: a plain `mxc://` URL, or an encrypted file
 public typealias MediaSource = JSONValue
+
+/// The platform's media connection, as reported with `CallSession::report_media`
+public enum MediaState: String, Codable, Hashable, Sendable, CaseIterable {
+    case connecting = "connecting"
+    case connected = "connected"
+    case reconnecting = "reconnecting"
+    case disconnected = "disconnected"
+}
 
 public struct Member: Codable, Hashable, Sendable {
     public var userId: String
@@ -4836,6 +4876,13 @@ public final class CallSession: Remote, @unchecked Sendable {
     @discardableResult
     public func run(listener: @escaping @Sendable (CallEvent) -> Void) -> Subscription {
         watch("CallSession.run", [.listener(CallEvent.self, listener)])
+    }
+
+    /// The media connection changed (`reason`: the call server's disconnect reason). Returns
+    /// whether to reconnect. Once reported, `run` sends `status` events and ends a call whose
+    /// media doesn't come (back) in time.
+    public func reportMedia(state: MediaState, reason: String? = nil) async throws -> Bool {
+        try await call("CallSession.reportMedia", [.value(state), .value(reason)])
     }
 
     public func leave() async throws {

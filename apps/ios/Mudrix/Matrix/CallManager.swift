@@ -343,6 +343,9 @@ final class CallManager: NSObject, ObservableObject {
             if error.fatal {
                 Task { await fail(L10n.format("call.failed", error.message), room: room, leave: false) }
             }
+        case .status:
+            // Only sent once the call reports its media to the core
+            break
         }
     }
 
