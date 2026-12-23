@@ -4291,6 +4291,9 @@ public final class MudrixClient: Remote, @unchecked Sendable {
         _ = try await call("MudrixClient.removePusher", [.value(appId), .value(pushkey)]) as Empty
     }
 
+    /// The notification for a push. `null` means the event isn't worth one (a reaction,
+    /// an edit, a deleted message): drop the push. An error means the event couldn't be
+    /// found or read: show a generic notification.
     public func pushedNotification(roomId: String, eventId: String) async throws -> Notification? {
         try await call("MudrixClient.pushedNotification", [.value(roomId), .value(eventId)])
     }

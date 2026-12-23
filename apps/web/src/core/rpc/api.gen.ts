@@ -3064,6 +3064,11 @@ export class MudrixClient extends Remote {
     return runtime.call('MudrixClient.removePusher', this, [appId, pushkey]) as Promise<void>;
   }
 
+  /**
+   * The notification for a push. `null` means the event isn't worth one (a reaction,
+   * an edit, a deleted message): drop the push. An error means the event couldn't be
+   * found or read: show a generic notification.
+   */
   pushedNotification(roomId: string, eventId: string): Promise<Notification | null> {
     return runtime.call('MudrixClient.pushedNotification', this, [
       roomId,

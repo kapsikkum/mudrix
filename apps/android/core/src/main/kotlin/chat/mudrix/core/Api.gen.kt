@@ -3087,6 +3087,11 @@ class MudrixClient(handle: Long, props: JsonObject) : Remote(handle, props) {
         Runtime.callUnit("MudrixClient.removePusher", handle, listOf(Arg.value<String>(appId), Arg.value<String>(pushkey)))
     }
 
+    /**
+     * The notification for a push. `null` means the event isn't worth one (a reaction,
+     * an edit, a deleted message): drop the push. An error means the event couldn't be
+     * found or read: show a generic notification.
+     */
     suspend fun pushedNotification(roomId: String, eventId: String): Notification? =
         Runtime.call("MudrixClient.pushedNotification", handle, listOf(Arg.value<String>(roomId), Arg.value<String>(eventId)))
 

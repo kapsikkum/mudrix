@@ -267,6 +267,9 @@ rpc_methods! {
             this.remove_pusher(app_id, pushkey).await
         }
 
+        /// The notification for a push. `null` means the event isn't worth one (a reaction,
+        /// an edit, a deleted message): drop the push. An error means the event couldn't be
+        /// found or read: show a generic notification.
         call fn pushedNotification(room_id: String, event_id: String) -> Option<Notification> {
             this.pushed_notification(&room_id, &event_id).await
         }
