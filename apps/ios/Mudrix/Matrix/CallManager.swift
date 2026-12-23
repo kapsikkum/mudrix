@@ -83,6 +83,10 @@ final class CallManager: NSObject, ObservableObject {
     @Published var showCallScreen = false
     /// A failed DM or group call; voice rooms show their failure in the lobby
     @Published var alert: String?
+    /// The last failure may go away with another call server, so the failure offers the setting
+    @Published private(set) var failureOffersCallServer = false
+    /// matrix.org's call server, offered as a backup for homeservers without one
+    static let matrixOrgCallServer = "https://livekit-jwt.call.matrix.org"
     private var ringback: CallSounds.Loop?
     private var ringtone: CallSounds.Loop?
     private var onMissedCall: ((IncomingCall) -> Void)?
@@ -204,9 +208,10 @@ final class CallManager: NSObject, ObservableObject {
             callKit.start(id, name: room.displayName, video: intent == "video")
         }
         do {
-            guard try await client.rtcServiceUrl() != nil else { throw JoinFailure.noSfu }
+            let callServer = Self.callServer(for: client.userId)
+            if callServer == nil, try await client.rtcServiceUrl() == nil { throw JoinFailure.noSfu }
             guard attempt == current else { return }
-            let session = try await client.joinCall(roomId: room.id, video: intent == "video", ring: ring)
+            let session = try await client.joinCall(roomId: room.id, video: intent == "video", ring: ring, serviceUrl: callServer)
             guard attempt == current else {
                 try? await session.leave()
                 return
@@ -252,7 +257,7 @@ final class CallManager: NSObject, ObservableObject {
             guard attempt == current else { return }
             switch error {
             case is CancellationError: await fail(nil, room: room)
-            case JoinFailure.noSfu: await fail(String(localized: "call.noSfu"), room: room)
+            case JoinFailure.noSfu: await fail(String(localized: "call.noSfuBackup"), room: room, offerCallServer: true)
             default: await fail(L10n.format("call.failed", error.localizedDescription), room: room)
             }
         }
@@ -274,6 +279,16 @@ final class CallManager: NSObject, ObservableObject {
     }
 
     private enum JoinFailure: Error { case noSfu }
+
+    /// The call server (LiveKit service) this account uses instead of its homeserver's, if any
+    static func callServer(for userId: String?) -> String? {
+        userId.flatMap { UserDefaults.standard.string(forKey: "voice.callServer.\($0)") }
+    }
+
+    static func setCallServer(_ url: String?, for userId: String?) {
+        guard let userId else { return }
+        UserDefaults.standard.set(url, forKey: "voice.callServer.\(userId)")
+    }
 
     func leave() {
         Task { await leaveAndWait() }
@@ -343,7 +358,8 @@ final class CallManager: NSObject, ObservableObject {
     }
 
     /// Ends the call; `message` nil means it was cancelled and ends quietly
-    private func fail(_ message: String?, room failedRoom: RoomSummary?, leave: Bool = true) async {
+    private func fail(_ message: String?, room failedRoom: RoomSummary?, leave: Bool = true,
+                      offerCallServer: Bool = false) async {
         attempt += 1
         let session = session
         let wasShowingScreen = showCallScreen
@@ -355,9 +371,11 @@ final class CallManager: NSObject, ObservableObject {
         }
         room = nil
         guard let message else {
+            failureOffersCallServer = false
             state = .idle
             return
         }
+        failureOffersCallServer = offerCallServer
         state = .failed(message)
         guard failedRoom?.isVoice != true else { return }
         // The call screen is still animating away; an alert presented now would be dropped
@@ -444,7 +462,9 @@ final class CallManager: NSObject, ObservableObject {
                 case .removed: String(localized: "call.removed")
                 case .membership: L10n.format("call.failed", error.message)
                 }
-                Task { await fail(message, room: room, leave: false) }
+                // The call server picked in settings didn't answer: offer to pick another
+                let offer = error.kind == .timeout && Self.callServer(for: client?.userId) != nil
+                Task { await fail(message, room: room, leave: false, offerCallServer: offer) }
             }
         case .status(let update):
             status = update.status

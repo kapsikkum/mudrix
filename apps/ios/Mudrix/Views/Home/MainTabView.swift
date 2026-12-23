@@ -20,6 +20,7 @@ struct MainTabView: View {
     @State private var showInbox = false
     @State private var showExplore = false
     @State private var showSettings = false
+    @State private var showCallServer = false
     @State private var settingsInitialPage: SettingsView.Page?
     @State private var rail = RailNavigator()
     @State private var whatsNew: WhatsNew.Entry?
@@ -89,8 +90,12 @@ struct MainTabView: View {
         }
         .fullScreenCover(isPresented: $calls.showCallScreen) { DMCallScreen() }
         .alert(calls.alert ?? "", isPresented: callsAlertPresented) {
+            if calls.failureOffersCallServer {
+                Button(String(localized: "call.setCallServer")) { showCallServer = true }
+            }
             Button(String(localized: "common.ok"), role: .cancel) {}
         }
+        .sheet(isPresented: $showCallServer) { CallServerSheet() }
     }
 
     private var notifications: some View {

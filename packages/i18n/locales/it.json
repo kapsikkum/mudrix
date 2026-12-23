@@ -1549,6 +1549,7 @@
     "callAgain": "Richiama",
     "inProgress": "Chiamata in corso",
     "noSfu": "Questo homeserver non ha un server di chiamata (LiveKit) configurato, quindi le chiamate integrate non possono connettersi.",
+    "noSfuBackup": "Questo homeserver non ha un server di chiamata (LiveKit) configurato. Chiedi all'amministrazione del tuo homeserver di aggiungerne uno, oppure imposta un server di chiamata di riserva.",
     "handRaised": "Mano alzata",
     "raiseHand": "Alza la mano",
     "lowerHand": "Abbassa la mano",
@@ -1563,6 +1564,7 @@
     "ownScreenHidden": "L'anteprima della tua condivisione schermo è nascosta",
     "homeserverUnsupported": "Il tuo homeserver non supporta le chiamate MatrixRTC. Chiedi all'amministratore del tuo homeserver di attivarle.",
     "tryAnyway": "Prova comunque",
+    "setCallServer": "Imposta server di chiamata",
     "startFailed": "Impossibile avviare la chiamata: {{error}}",
     "errorAuth": "il server delle chiamate ha rifiutato di farti entrare",
     "errorConnection": "il server delle chiamate non è raggiungibile",
@@ -2377,7 +2379,16 @@
         "reaction": "Reazione",
         "watchTogether": "Visione insieme avviata"
       },
-      "pushToTalkNote": "Nelle chiamate, tieni premuto il pulsante del microfono per parlare. Il resto del tempo sei in silenzio."
+      "pushToTalkNote": "Nelle chiamate, tieni premuto il pulsante del microfono per parlare. Il resto del tempo sei in silenzio.",
+      "callServer": {
+        "title": "Server di chiamata",
+        "noHomeserver": "Il tuo homeserver non offre un server di chiamata, quindi le chiamate non possono connettersi. Scegli matrix.org o il tuo.",
+        "homeserverOption": "Il tuo homeserver ({{host}})",
+        "homeserverNone": "Il tuo homeserver (nessuno)",
+        "custom": "Personalizzato",
+        "customLabel": "Indirizzo del server di chiamata",
+        "invalid": "Inserisci un indirizzo web che inizi con https://"
+      }
     },
     "emojisStickers": {
       "title": "Emoji e adesivi",
