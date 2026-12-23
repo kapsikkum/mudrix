@@ -12,6 +12,8 @@ final class MessageNotifier: NSObject, ObservableObject, UNUserNotificationCente
     @Published var eventToFocus: (roomId: String, eventId: String)?
     /// A thread to open once its room is on screen (from the inbox or a thread reply's notification)
     @Published var threadToOpen: (roomId: String, rootId: String)?
+    /// `roomToOpen` is an invite: the inbox opens instead, where it can be answered
+    var inviteToOpen = false
     @Published var accountToOpen: String?
     private weak var prefs: AppPreferences?
     private weak var roomList: RoomListModel?
@@ -90,6 +92,7 @@ final class MessageNotifier: NSObject, ObservableObject, UNUserNotificationCente
                     "priority": priority ? "1" : "0", "ts": String(notification.ts)]
         if let userId = roomList?.client.userId { info["userId"] = userId }
         if let threadId = notification.threadId { info["threadId"] = threadId }
+        if notification.kind == .invite { info["invite"] = "1" }
         content.userInfo = info
         if prefs.notificationSounds && notification.sound { content.sound = Sounds.notificationSound(priority: priority) }
         if notification.highlight { content.interruptionLevel = .timeSensitive }
@@ -128,7 +131,8 @@ final class MessageNotifier: NSObject, ObservableObject, UNUserNotificationCente
 
     private func withAvatar(_ content: UNMutableNotificationContent,
                             for notification: MudrixCore.Notification) async -> UNNotificationContent {
-        guard let client = roomList?.client else { return content }
+        // An invite isn't a conversation yet: no picture for it
+        guard notification.kind != .invite, let client = roomList?.client else { return content }
         let roomAvatar = roomList?.room(id: notification.roomId)?.avatarUrl
         var avatar = roomAvatar
         if notification.isDirect, avatar == nil {
@@ -171,8 +175,13 @@ final class MessageNotifier: NSObject, ObservableObject, UNUserNotificationCente
                     center.removeDeliveredNotifications(withIdentifiers: [identifier])
                 }
             default:
-                // A thread reply opens its thread, which the room picks up once it is on screen
-                if let threadId = info["threadId"] as? String {
+                // An invite opens the inbox; a thread reply opens its thread, which the room picks up once it
+                // is on screen
+                inviteToOpen = info["invite"] != nil
+                if inviteToOpen {
+                    threadToOpen = nil
+                    eventToFocus = nil
+                } else if let threadId = info["threadId"] as? String {
                     threadToOpen = (roomId, threadId)
                 } else if let eventId = info["eventId"] as? String {
                     eventToFocus = (roomId, eventId)

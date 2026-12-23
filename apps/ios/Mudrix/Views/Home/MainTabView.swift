@@ -390,7 +390,17 @@ struct MainTabView: View {
     private func openNotificationRoom() {
         guard let roomId = notifier.roomToOpen, notifier.accountToOpen == nil, roomList.isLoaded else { return }
         notifier.roomToOpen = nil
-        showInbox = false; showCreateSpace = false; showExplore = false
+        showCreateSpace = false; showExplore = false
+        let invite = notifier.inviteToOpen
+        notifier.inviteToOpen = false
+        // An invite opens the inbox, on its invites, where it can be accepted or declined
+        if invite || roomList.invites.contains(where: { $0.id == roomId }) {
+            notifier.threadToOpen = nil
+            notifier.eventToFocus = nil
+            showInbox = true
+            return
+        }
+        showInbox = false
         show(roomId)
     }
 

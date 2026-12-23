@@ -45,6 +45,8 @@ struct NotificationPreview: Equatable {
     var ts: Int? = nil
     /// The thread's root event when the message is a thread reply, so a tap opens the thread
     var threadId: String? = nil
+    /// An invite: a tap opens the inbox, where it can be answered
+    var isInvite = false
 
     /// The keys the app's tap handling reads (`MessageNotifier`), plus the ones the gateway sent,
     /// so a tap still opens the room even if only one of the two is looked at.
@@ -62,6 +64,7 @@ struct NotificationPreview: Equatable {
         info["priority"] = priority ? "1" : "0"
         if let ts { info["ts"] = String(ts) }
         if let threadId { info["threadId"] = threadId }
+        if isInvite { info["invite"] = "1" }
         return info
     }
 }
@@ -133,7 +136,8 @@ enum NotificationPreviewBuilder {
             categoryIdentifier: messageCategory,
             priority: highlight || isDirect,
             ts: ts,
-            threadId: threadId)
+            threadId: threadId,
+            isInvite: isInvite)
     }
 
     private static func clean(_ text: String?) -> String? {
