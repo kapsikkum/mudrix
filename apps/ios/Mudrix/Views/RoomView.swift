@@ -464,7 +464,7 @@ struct RoomView: View {
             viewSource: { entry in Task { sourceText = await timeline.source(of: entry).map(IdentifiedString.init) } },
             forward: { forwarding = $0 },
             editHistory: { editHistoryFor = $0.eventId.map(IdentifiedString.init) },
-            selectText: { selectingText = IdentifiedString(id: $0.summary) },
+            selectText: { selectingText = IdentifiedString(id: $0.copyableText ?? $0.summary) },
             openThread: threadRoot != nil ? nil : { entry in
                 guard menuTarget == nil else { return }
                 openThread = entry.eventId.map(IdentifiedString.init)

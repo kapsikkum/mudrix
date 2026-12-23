@@ -124,6 +124,13 @@ struct ChatEntry: Identifiable, Equatable {
         return caption
     }
 
+    /// The text Copy and Select text act on: a message's text, or an attachment's caption
+    var copyableText: String? {
+        if case .message = kind { return summary.isEmpty ? nil : summary }
+        guard let caption = editableText, !caption.isEmpty else { return nil }
+        return caption
+    }
+
     enum ContentType: Hashable {
         case text, notice, emote, image, video, audio, file, location
     }

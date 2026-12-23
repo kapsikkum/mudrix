@@ -158,9 +158,8 @@ struct MessageMenuOverlay: View {
         if canPost, entry.isOwn, entry.isEditable, entry.editableText != nil {
             main.append(.init(title: String(localized: "common.edit"), icon: "ph-pencil-simple-regular") { actions.edit(entry) })
         }
-        if !entry.summary.isEmpty, case .message = entry.kind {
-            let text = entry.summary
-            middle.append(.init(title: String(localized: "common.copy"), icon: "ph-copy-regular") { copyToClipboard(text) })
+        if let text = entry.copyableText {
+            middle.append(.init(title: String(localized: "timeline.copyText"), icon: "ph-copy-regular") { copyToClipboard(text) })
             middle.append(.init(title: String(localized: "timeline.selectText"), icon: "ph-text-aa-regular") { actions.selectText(entry) })
         }
         // Hides every picture of the message (or the whole gallery); tapping the cover shows it again
