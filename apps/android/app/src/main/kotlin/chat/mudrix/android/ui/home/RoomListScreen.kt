@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.em
 import kotlinx.coroutines.launch
 import chat.mudrix.android.LocalPrefs
 import chat.mudrix.android.matrix.Density
+import chat.mudrix.android.matrix.MessageNotifier
 import chat.mudrix.android.matrix.RoomGroup
 import chat.mudrix.android.matrix.MudrixRoomStates
 import chat.mudrix.android.matrix.MudrixTypes
@@ -99,6 +100,7 @@ import chat.mudrix.android.ui.WizardTextField
 import chat.mudrix.android.ui.WizardTopBar
 import chat.mudrix.android.ui.copyToClipboard
 import chat.mudrix.android.ui.people.CreateRoomSheet
+import chat.mudrix.android.ui.people.RoomInfoSheet
 import chat.mudrix.android.ui.people.SpaceSettingsSheet
 import chat.mudrix.android.ui.people.UserPickerMode
 import chat.mudrix.android.ui.people.UserPickerSheet
@@ -132,6 +134,8 @@ fun RoomListScreen(
     val scope = rememberCoroutineScope()
     var search by remember { mutableStateOf("") }
     var leaving by remember { mutableStateOf<RoomSummary?>(null) }
+    var infoRoom by remember { mutableStateOf<RoomSummary?>(null) }
+    var invitingRoom by remember { mutableStateOf<RoomSummary?>(null) }
     var showNewRoom by remember { mutableStateOf(false) }
     var showNewMessage by remember { mutableStateOf(false) }
     var showSpaceSettings by remember { mutableStateOf(false) }
@@ -455,6 +459,9 @@ fun RoomListScreen(
                                 modern = true,
                                 mentionCount = roomList.mentionCountOf(room),
                                 onOpen = { navigator.push(Route.Room(room.id)) },
+                                onOpenChat = { navigator.push(Route.Chat(room.id)) },
+                                onOpenInfo = { infoRoom = room },
+                                onInvite = { invitingRoom = room },
                                 onToggleRead = { read -> toggleRead(room, read) },
                                 onMarkUnread = { markUnread(room) },
                                 onLeave = { leaving = room },
@@ -484,6 +491,9 @@ fun RoomListScreen(
                                     showsHashIcon = !prefs.showRoomAvatars && !room.isDirect,
                                     mentionCount = roomList.mentionCountOf(room),
                                     onOpen = { navigator.push(Route.Room(room.id)) },
+                                    onOpenChat = { navigator.push(Route.Chat(room.id)) },
+                                    onOpenInfo = { infoRoom = room },
+                                    onInvite = { invitingRoom = room },
                                     onToggleRead = { read -> toggleRead(room, read) },
                                     onMarkUnread = { markUnread(room) },
                                     onLeave = { leaving = room },
@@ -512,6 +522,9 @@ fun RoomListScreen(
                             showsHashIcon = !prefs.showRoomAvatars && !room.isDirect,
                             mentionCount = roomList.mentionCountOf(room),
                             onOpen = { navigator.push(Route.Room(room.id)) },
+                            onOpenChat = { navigator.push(Route.Chat(room.id)) },
+                            onOpenInfo = { infoRoom = room },
+                            onInvite = { invitingRoom = room },
                             onToggleRead = { read -> toggleRead(room, read) },
                             onMarkUnread = { markUnread(room) },
                             onLeave = { leaving = room },
@@ -602,6 +615,16 @@ fun RoomListScreen(
     if (showVerify) SessionsSheet(onDismiss = { showVerify = false })
     if (showSpaceSettings && spaceId != null) {
         roomList.space(spaceId)?.let { space -> SpaceSettingsSheet(space, roomList, onDismiss = { showSpaceSettings = false }) }
+    }
+    infoRoom?.let { room ->
+        RoomInfoSheet(room, roomList.client, onDismiss = { infoRoom = null }) { eventId ->
+            infoRoom = null
+            MessageNotifier.shared.eventToFocus = room.id to eventId
+            navigator.push(Route.Room(room.id))
+        }
+    }
+    invitingRoom?.let { room ->
+        UserPickerSheet(UserPickerMode.Invite, { invitingRoom = null }, room.id)
     }
     leaving?.let { room ->
         ConfirmDialog(
@@ -710,6 +733,9 @@ private fun SwipeableRoomRow(
     modern: Boolean = false,
     mentionCount: Int = room.mentionCount,
     onOpen: () -> Unit,
+    onOpenChat: () -> Unit,
+    onOpenInfo: () -> Unit,
+    onInvite: () -> Unit,
     onToggleRead: (Boolean) -> Unit,
     onMarkUnread: () -> Unit,
     onLeave: () -> Unit,
@@ -815,6 +841,8 @@ private fun SwipeableRoomRow(
                 menuOpen,
                 { menuOpen = false },
                 buildList {
+                    // A voice room opens to its call; its text chat is one step away here
+                    if (room.isVoice) add(MenuItem(tr("room.openChat"), "chat-text", onClick = onOpenChat))
                     if (RoomMenu.offersVoiceChannel(modern, room.isVoice, canFlagVoice)) {
                         add(
                             MenuItem(
@@ -825,6 +853,7 @@ private fun SwipeableRoomRow(
                     }
                     if (actions.markRead) add(MenuItem(tr("common.markRead"), "envelope-simple-open") { onToggleRead(true) })
                     if (actions.markUnread) add(MenuItem(tr("room.markUnread"), "envelope-simple") { onMarkUnread() })
+                    add(MenuItem(tr("room.info.title"), "info", onClick = onOpenInfo))
                     add(MenuItem(tr("room.notifications.title"), "bell") { notificationsOpen = true })
                     onTogglePin?.let {
                         add(
@@ -849,6 +878,7 @@ private fun SwipeableRoomRow(
                         add(MenuItem(tr("room.moveUp"), "arrow-circle-up") { move(-1) })
                         add(MenuItem(tr("room.moveDown"), "arrow-line-down") { move(1) })
                     }
+                    add(MenuItem(tr("common.invite"), "user-plus", onClick = onInvite))
                     add(
                         MenuItem(tr("common.copyLink"), "link-simple") {
                             copyToClipboard("https://matrix.to/#/${room.id}", L10n.format("timeline.linkCopied"))
