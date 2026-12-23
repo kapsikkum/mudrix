@@ -211,6 +211,7 @@ class MessageActions(
     val report: (ChatEntry) -> Unit = {},
     val forward: (ChatEntry) -> Unit = {},
     val viewSource: (ChatEntry) -> Unit = {},
+    val selectText: (String) -> Unit = {},
     val onEditHistory: (ChatEntry) -> Unit = {},
     val openThread: ((ChatEntry) -> Unit)? = null,
     /** Scrolls to a message by event id, e.g. the one a reply quotes */
@@ -260,6 +261,7 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
     var deleting by remember { mutableStateOf<ChatEntry?>(null) }
     var replacementRoom by remember { mutableStateOf<String?>(null) }
     var sourceText by remember { mutableStateOf<String?>(null) }
+    var selectingText by remember { mutableStateOf<String?>(null) }
     var linkPreviews by remember { mutableStateOf<LinkPreviewLoader?>(null) }
     var profileUserId by remember { mutableStateOf<String?>(null) }
     var highlightedId by remember { mutableStateOf<String?>(null) }
@@ -492,6 +494,7 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
         report = { reporting = it },
         forward = { forwarding = it },
         viewSource = { entry -> scope.launch { sourceText = timeline.source(entry) } },
+        selectText = { selectingText = it },
         onEditHistory = { entry -> editHistoryFor = entry },
         openThread = if (threadRoot != null) null else ({ entry -> entry.eventId?.let { navigator.push(Route.Thread(room.id, it)) } }),
         jumpTo = { eventId -> scope.launch { jump(eventId) } },
@@ -673,6 +676,7 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
     }
     forwarding?.let { entry -> entry.eventId?.let { ForwardSheet(room.id, it) { forwarding = null } } }
     sourceText?.let { SourceSheet(it) { sourceText = null } }
+    selectingText?.let { SelectTextSheet(it) { selectingText = null } }
     stickerPack?.let { found ->
         StickerPackSheet(found.pack, onOpenRoom = { navigator.openRoom(it) }, onDismiss = { stickerPack = null })
     }
@@ -2100,8 +2104,10 @@ private fun MessageMenu(entry: ChatEntry, actions: MessageActions?, onDismiss: (
             // No divider under an empty top group, e.g. in a read-only room
             if (actions.canReact || actions.canPost || (eventId != null && actions.canPin)) HorizontalDivider(color = theme.border)
         }
-        if (entry.summary.isNotEmpty() && entry.kind is ChatEntry.Kind.Message) {
-            item(tr("common.copy"), "copy") { copyToClipboard(entry.summary) }
+        val copyableText = entry.copyableText
+        if (copyableText != null) {
+            item(tr("timeline.copyText"), "copy") { copyToClipboard(copyableText) }
+            if (actions != null) item(tr("timeline.selectText"), "text-aa") { actions.selectText(copyableText) }
         }
         if (actions != null && eventId != null) {
             item(tr("common.copyLink"), "link-simple") {

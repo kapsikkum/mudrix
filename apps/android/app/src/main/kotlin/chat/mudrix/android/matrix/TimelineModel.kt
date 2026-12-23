@@ -160,6 +160,10 @@ data class ChatEntry(
             ?: (kind as? Kind.Gallery)?.let { it.caption ?: "" }
             ?: editableMedia?.let { media -> media.caption?.takeIf { it.isNotBlank() && it != media.filename } ?: "" }
 
+    /** The text Copy and Select text act on: a message's text, or an attachment's caption */
+    val copyableText: String?
+        get() = if (kind is Kind.Message) summary.ifEmpty { null } else editableText?.ifEmpty { null }
+
     /** `duration` is in seconds */
     data class MediaContent(
         val source: MediaSource,

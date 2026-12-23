@@ -144,3 +144,38 @@ fun SourceSheet(json: String, onDismiss: () -> Unit) {
         }
     }
 }
+
+/** A message's text in a sheet where any part of it can be selected and copied */
+@Composable
+fun SelectTextSheet(text: String, onDismiss: () -> Unit) {
+    WizardSheet(onDismiss) {
+        Column(Modifier.fillMaxWidth().fillMaxHeight(0.92f).background(theme.bgSecondary)) {
+            Box(Modifier.fillMaxWidth().height(WZ.Space.space11).padding(horizontal = WZ.Space.space3)) {
+                Box(Modifier.align(Alignment.CenterStart)) { BarButton("copy", tr("common.copy"), { copyToClipboard(text) }) }
+                Text(
+                    tr("timeline.selectText"),
+                    Modifier.align(Alignment.Center),
+                    style = wizardFont(WZ.FontSize.lg, FontWeight.SemiBold),
+                    color = theme.textPrimary,
+                    textAlign = TextAlign.Center,
+                )
+                Box(Modifier.align(Alignment.CenterEnd)) { BarTextButton(tr("common.done"), onDismiss, bold = true) }
+            }
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                SelectionContainer {
+                    Text(
+                        text,
+                        Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = WZ.Space.space5, vertical = WZ.Space.space4)
+                            .navigationBarsPadding(),
+                        style = wizardFont(WZ.FontSize.lg),
+                        color = theme.textPrimary,
+                    )
+                }
+                CopyToastView(Modifier.align(Alignment.TopCenter).padding(top = WZ.Space.space2))
+            }
+        }
+    }
+}
