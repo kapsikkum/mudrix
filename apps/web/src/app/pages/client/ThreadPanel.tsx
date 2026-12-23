@@ -8,15 +8,18 @@ import {
   ArrowsInSimpleIcon,
   ArrowsOutSimpleIcon,
   ChatDotsIcon,
+  UploadIcon,
 } from '@phosphor-icons/react';
 import { Tooltip } from '@/app/components/Tooltip';
 import { formatUserId } from '@/util/matrix';
 import { useToast } from '@/app/hooks/useToast';
 import { useConfirm } from '@/app/hooks/useConfirm';
 import { getErrorMessage } from '@/util/error';
-import { useMembers, useTimeline } from '@/app/data';
+import { useMembers, useRoomDetails, useTimeline } from '@/app/data';
 import { Composer } from '@/app/features/timeline';
 import { Message } from '@/app/features/timeline/message/Message';
+import { useFileDrop } from '@/app/features/timeline/useFileDrop';
+import { chatDropZone } from '@/app/features/timeline/Timeline.css';
 import {
   threadLastSeenAtom,
   editMessageAtom,
@@ -75,6 +78,18 @@ export function ThreadPanel({
   onBack,
 }: ThreadPanelProps) {
   const { t, i18n } = useTranslation();
+  // Files dropped on the thread go to the thread's composer, not the room's.
+  const canPost = useRoomDetails(roomId)?.permissions.sendMessages !== false;
+  const [droppedFile, setDroppedFile] = useState<File[] | null>(null);
+  const clearDroppedFile = useCallback(() => setDroppedFile(null), []);
+  const { isDragging, dropProps } = useFileDrop(
+    useCallback(
+      (files: File[]) => {
+        if (canPost) setDroppedFile(files);
+      },
+      [canPost]
+    )
+  );
   const colorFor = useUsernameColor();
   const toast = useToast();
   const sendReadReceipts = useAtomValue(sendReadReceiptsAtom);
@@ -329,7 +344,14 @@ export function ThreadPanel({
       className={`${css.threadPanel}${className ? ` ${className}` : ''}${expanded ? ` ${css.threadPanelExpanded}` : ''}`}
       aria-label={t('timeline.threadPanel')}
       style={isDesktop && !expanded ? { width: `${threadPanelWidth}px` } : undefined}
+      {...dropProps}
     >
+      {isDragging && canPost && (
+        <div className={chatDropZone}>
+          <UploadIcon size={32} />
+          <span>{t('timeline.dropToUploadThread')}</span>
+        </div>
+      )}
       {isDesktop && !expanded && (
         <PanelResizer
           width={threadPanelWidth}
@@ -476,6 +498,8 @@ export function ThreadPanel({
         stickerWidget={stickerWidget}
         className={css.threadComposerBg}
         onSent={() => {}}
+        droppedFile={droppedFile}
+        onDroppedFileConsumed={clearDroppedFile}
       />
     </aside>
   );

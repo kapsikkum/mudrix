@@ -12,9 +12,8 @@ import type { MudrixClient } from '@mudrix/core';
 import { CaretDownIcon, UploadIcon, ChatTeardropTextIcon, XIcon } from '@phosphor-icons/react';
 import { useAtom, useAtomValue, useSetAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
-import { formatUserId, isDmRoom } from '@/util/matrix';
+import { formatUserId, getRoomDisplayName, isDmRoom } from '@/util/matrix';
 import { scrollToBottom } from '@/util/dom';
-import { droppedFiles, hasDraggedFiles } from '@/util/fileDrop';
 import {
   useRoom,
   useRoomDetails,
@@ -83,6 +82,7 @@ import { RoomHeader } from './RoomHeader';
 import { getErrorMessage } from '@/util/error';
 import { ImagePacksProvider } from '@/app/hooks/useImagePacks';
 import * as css from './Timeline.css';
+import { useFileDrop } from './useFileDrop';
 import { scrollBehavior } from '@/app/hooks/useReducedMotion';
 
 interface Props {
@@ -706,43 +706,19 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
   }, [roomId, setRoomSearch, setGlobalSearchOpen]);
 
   const canPost = useRoomDetails(roomId)?.permissions.sendMessages !== false;
-  const [isDragging, setIsDragging] = useState(false);
-  const dragDepthRef = useRef(0);
-  const handleDragEnter = useCallback((e: React.DragEvent) => {
-    // Only files: dragging text, a link or a row of the room list in from elsewhere is not a drop
-    // the message area takes.
-    if (!hasDraggedFiles(e.dataTransfer)) return;
-    e.preventDefault();
-    if (++dragDepthRef.current === 1) setIsDragging(true);
-  }, []);
-  const handleDragLeave = useCallback((e: React.DragEvent) => {
-    if (!hasDraggedFiles(e.dataTransfer)) return;
-    e.preventDefault();
-    dragDepthRef.current = Math.max(dragDepthRef.current - 1, 0);
-    if (dragDepthRef.current === 0) setIsDragging(false);
-  }, []);
-  const handleDragOver = useCallback((e: React.DragEvent) => {
-    if (!hasDraggedFiles(e.dataTransfer)) return;
-    // Without this the webview refuses the drop and follows the file instead.
-    e.preventDefault();
-    e.dataTransfer.dropEffect = 'copy';
-  }, []);
   const [droppedFile, setDroppedFile] = useState<File[] | null>(null);
-  const handleDrop = useCallback(
-    (e: React.DragEvent) => {
-      if (!hasDraggedFiles(e.dataTransfer)) return;
-      e.preventDefault();
-      dragDepthRef.current = 0;
-      setIsDragging(false);
-      const files = droppedFiles(e.dataTransfer);
-      if (files.length > 0 && canPost) setDroppedFile(files);
-    },
-    [canPost]
+  const { isDragging, setDragging, dropProps } = useFileDrop(
+    useCallback(
+      (files: File[]) => {
+        if (canPost) setDroppedFile(files);
+      },
+      [canPost]
+    )
   );
   const clearDroppedFile = useCallback(() => setDroppedFile(null), []);
 
   // Linux: WebKitGTK never hands the page a dropped File, so the shell reads the paths GTK gives
-  // it. The same drag in the browser or on Windows/macOS arrives through `handleDrop` above.
+  // it. The same drag in the browser or on Windows/macOS arrives through `dropProps` above.
   useEffect(() => {
     const readPaths = window.desktopAPI?.readFilePaths;
     if (!readPaths) return undefined;
@@ -753,13 +729,11 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
         getCurrentWebview().onDragDropEvent((event) => {
           const payload = event.payload;
           if (payload.type === 'enter') {
-            setIsDragging(true);
+            setDragging(true);
           } else if (payload.type === 'leave') {
-            dragDepthRef.current = 0;
-            setIsDragging(false);
+            setDragging(false);
           } else if (payload.type === 'drop') {
-            dragDepthRef.current = 0;
-            setIsDragging(false);
+            setDragging(false);
             if (payload.paths.length === 0 || !canPost) return;
             void readPaths(payload.paths)
               .then((files) => {
@@ -777,29 +751,14 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
       })
       .catch(() => {
         // The optional native drag bridge failing to load must not reject the session; browser file
-        // drops keep working through `handleDrop`.
+        // drops keep working through `dropProps`.
         if (import.meta.env.DEV) console.warn('Native drag and drop is unavailable');
       });
     return () => {
       cancelled = true;
       stop?.();
     };
-  }, [toast, canPost]);
-
-  // A drag that is dropped outside the message area, or ends outside the window, never sends the
-  // `dragleave` that would take the hint away: clear it on the window's own end of the drag.
-  useEffect(() => {
-    const resetDrag = () => {
-      dragDepthRef.current = 0;
-      setIsDragging(false);
-    };
-    window.addEventListener('drop', resetDrag);
-    window.addEventListener('dragend', resetDrag);
-    return () => {
-      window.removeEventListener('drop', resetDrag);
-      window.removeEventListener('dragend', resetDrag);
-    };
-  }, []);
+  }, [toast, canPost, setDragging]);
 
   const [hoveredEventId, handleHover] = useMessageHover();
 
@@ -1202,15 +1161,16 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
               overflow: 'hidden',
               position: 'relative',
             }}
-            onDragEnter={handleDragEnter}
-            onDragLeave={handleDragLeave}
-            onDragOver={handleDragOver}
-            onDrop={handleDrop}
+            {...dropProps}
           >
             {isDragging && canPost && (
               <div className={css.chatDropZone}>
                 <UploadIcon size={32} />
-                <span>{t('timeline.dropToAttach')}</span>
+                <span>
+                  {isDm && dmPartnerName
+                    ? t('timeline.dropToSendDm', { name: dmPartnerName })
+                    : t('timeline.dropToUploadRoom', { name: getRoomDisplayName(room) ?? roomId })}
+                </span>
               </div>
             )}
 
