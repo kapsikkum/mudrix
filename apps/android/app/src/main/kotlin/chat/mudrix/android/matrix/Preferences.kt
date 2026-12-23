@@ -163,6 +163,8 @@ class AppPreferences(context: Context) {
             phoneNavigationStyle = value.name
         }
 
+    /** Bubble layout: your own messages sit on the right; off puts them on the left like everyone else's */
+    var alignOwnRight by pref(defaults.getBoolean("alignOwnRight", true), boolCodec("alignOwnRight")) { putBoolean("alignOwnRight", it) }
     var chatFontSize by pref(defaults.getFloat("chatFontSize", DEFAULT_CHAT_FONT_SIZE), numberCodec("chatFontSize", 8f..40f)) { putFloat("chatFontSize", it) }
     var chatDensity by pref(enumPref("chatDensity", Density.default), enumCodec<Density>("chatDensity")) { putString("chatDensity", it.name) }
     var uiDensity by pref(enumPref("uiDensity", Density.default), enumCodec<Density>("uiDensity")) { putString("uiDensity", it.name) }

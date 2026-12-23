@@ -1229,8 +1229,9 @@ fun MessageRow(entry: ChatEntry, actions: MessageActions? = null, isPrivateRoom:
     var swipe by remember { mutableFloatStateOf(0f) }
     val replyThreshold = 64f
     val isText = entry.kind is ChatEntry.Kind.Message || entry.kind is ChatEntry.Kind.Redacted || entry.kind is ChatEntry.Kind.Undecryptable
-    // Bubble layout: your rows sit on the right without an avatar; your text bubbles are right-aligned
-    val ownBubble = isBubble && entry.isOwn
+    // Bubble layout: your rows sit on the right without an avatar; your text bubbles are right-aligned.
+    // With "Show my messages on the right" off they sit on the left like everyone else's, still in your colour
+    val ownBubble = isBubble && entry.isOwn && prefs.alignOwnRight
     val ownTextBubble = ownBubble && isText
     // Bubble layout: a picture's time sits in the pill on the image, so the header does not repeat it
     val mediaBubble = isBubble && when (val kind = entry.kind) {
@@ -1374,6 +1375,7 @@ fun MessageRow(entry: ChatEntry, actions: MessageActions? = null, isPrivateRoom:
                                 isText,
                                 hiddenMedia,
                                 onRevealMedia = { HiddenMedia.reveal(mediaEventIds) },
+                                alignEnd = ownBubble,
                                 warning = if (isBubble) bubbleWarning(entry) else null,
                             )
                             if (sending && !isText) UploadProgressRing(null)
@@ -1439,7 +1441,7 @@ fun MessageRow(entry: ChatEntry, actions: MessageActions? = null, isPrivateRoom:
                     // Bubble layout: only your last message shows who has read it
                     val readers = if (isBubble) seen?.userIds.orEmpty() else entry.readBy
                     if (readers.isNotEmpty() && roomId != null) {
-                        Box(Modifier.fillMaxWidth(), contentAlignment = if (isBubble && !entry.isOwn) Alignment.CenterStart else Alignment.CenterEnd) {
+                        Box(Modifier.fillMaxWidth(), contentAlignment = if (isBubble && !ownBubble) Alignment.CenterStart else Alignment.CenterEnd) {
                             ReadReceiptsView(roomId, readers, if (isBubble) seen?.readAt.orEmpty() else entry.readAt)
                         }
                     }
@@ -1458,12 +1460,12 @@ fun MessageRow(entry: ChatEntry, actions: MessageActions? = null, isPrivateRoom:
 
 /** Bubble layout: pictures, videos and files sit in a bubble-coloured frame, at most 90% of the column (and 620 dp) wide */
 @Composable
-private fun BubbleFrame(enabled: Boolean, own: Boolean, content: @Composable () -> Unit) {
+private fun BubbleFrame(enabled: Boolean, own: Boolean, end: Boolean = own, content: @Composable () -> Unit) {
     if (!enabled) {
         content()
         return
     }
-    BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = if (own) Alignment.CenterEnd else Alignment.CenterStart) {
+    BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = if (end) Alignment.CenterEnd else Alignment.CenterStart) {
         Column(
             Modifier
                 .widthIn(max = minOf(maxWidth * 0.9f, 620.dp))
@@ -1488,6 +1490,7 @@ private fun BubbleMedia(
     timestamp: java.time.Instant,
     warning: BubbleWarning?,
     caption: (@Composable () -> Unit)?,
+    end: Boolean = own,
     content: @Composable () -> Unit,
 ) {
     val scale = LocalPrefs.current.chatScale
@@ -1498,7 +1501,7 @@ private fun BubbleMedia(
         }
         return
     }
-    BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = if (own) Alignment.CenterEnd else Alignment.CenterStart) {
+    BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = if (end) Alignment.CenterEnd else Alignment.CenterStart) {
         val shape = RoundedCornerShape(WZ.Radius.xl)
         MediaStack(
             Modifier
@@ -1605,6 +1608,8 @@ private fun MessageContent(
     hiddenMedia: Boolean = false,
     onRevealMedia: (() -> Unit)? = null,
     warning: BubbleWarning? = null,
+    /** Bubble layout: the bubble sits on the right (your own messages, unless that is turned off) */
+    alignEnd: Boolean = entry.isOwn,
 ) {
     val prefs = LocalPrefs.current
     val scale = prefs.chatScale
@@ -1628,8 +1633,8 @@ private fun MessageContent(
             remember(emojiBody) { DisplayFormats.isOnlyEmoji(emojiBody) }
         // Bubble layout: at most 78% of the column (and 620 dp), your own text on the accent colour
         BoxWithConstraints(
-            if (entry.isOwn) Modifier.fillMaxWidth() else Modifier,
-            contentAlignment = if (entry.isOwn) Alignment.CenterEnd else Alignment.CenterStart,
+            if (alignEnd) Modifier.fillMaxWidth() else Modifier,
+            contentAlignment = if (alignEnd) Alignment.CenterEnd else Alignment.CenterStart,
         ) {
             Column(
                 Modifier
@@ -1677,7 +1682,7 @@ private fun MessageContent(
         return
     }
     when (val kind = entry.kind) {
-        is ChatEntry.Kind.Image -> BubbleMedia(isClassic, entry.isOwn, entry.timestamp, warning, mediaCaption(kind.media.caption, isClassic, entry.isOwn)) {
+        is ChatEntry.Kind.Image -> BubbleMedia(isClassic, entry.isOwn, entry.timestamp, warning, mediaCaption(kind.media.caption, isClassic, entry.isOwn), end = alignEnd) {
             if (entry.galleryItems.size >= 2) {
                 GalleryGridView(entry.galleryItems, isPrivateRoom, hiddenMedia, onRevealMedia)
             } else {
@@ -1697,7 +1702,7 @@ private fun MessageContent(
             isPrivateRoom = isPrivateRoom,
             onStickerTap = actions?.let { messageActions -> ({ messageActions.stickerPack(entry) }) },
         )
-        is ChatEntry.Kind.Video -> BubbleMedia(isClassic, entry.isOwn, entry.timestamp, warning, mediaCaption(kind.media.caption, isClassic, entry.isOwn)) {
+        is ChatEntry.Kind.Video -> BubbleMedia(isClassic, entry.isOwn, entry.timestamp, warning, mediaCaption(kind.media.caption, isClassic, entry.isOwn), end = alignEnd) {
             VideoMessageView(
                 kind.media,
                 entry.mediaSpoiler,
@@ -1707,7 +1712,7 @@ private fun MessageContent(
             )
         }
         is ChatEntry.Kind.Audio -> AudioMessageView(kind.media, kind.isVoice, kind.waveform)
-        is ChatEntry.Kind.File -> BubbleFrame(isClassic, entry.isOwn) { FileMessageView(kind.media, bubble = isClassic, ownBubble = isClassic && entry.isOwn) }
+        is ChatEntry.Kind.File -> BubbleFrame(isClassic, entry.isOwn, end = alignEnd) { FileMessageView(kind.media, bubble = isClassic, ownBubble = isClassic && entry.isOwn) }
         is ChatEntry.Kind.Location -> LocationMessageView(kind.geoUri, kind.description)
         is ChatEntry.Kind.Poll -> PollMessageView(
             kind.poll,
@@ -1733,7 +1738,7 @@ private fun MessageContent(
             }
             Column(verticalArrangement = Arrangement.spacedBy(WZ.Space.space2)) {
                 if (visual.isNotEmpty()) {
-                    BubbleMedia(isClassic, entry.isOwn, entry.timestamp, warning, caption) {
+                    BubbleMedia(isClassic, entry.isOwn, entry.timestamp, warning, caption, end = alignEnd) {
                         val single = visual.singleOrNull()
                         val media = single?.kind
                         when {
@@ -1759,7 +1764,7 @@ private fun MessageContent(
                 kind.items.forEach { item ->
                     when (val file = item.kind) {
                         is ChatEntry.Kind.Audio -> AudioMessageView(file.media, file.isVoice, file.waveform)
-                        is ChatEntry.Kind.File -> BubbleFrame(isClassic, entry.isOwn) {
+                        is ChatEntry.Kind.File -> BubbleFrame(isClassic, entry.isOwn, end = alignEnd) {
                             FileMessageView(file.media, bubble = isClassic, ownBubble = isClassic && entry.isOwn)
                         }
                         else -> {}
