@@ -115,8 +115,11 @@ struct MudrixApp: App {
             switch phase {
             case .background:
                 UIApplication.shared.ignoreSnapshotOnNextApplicationLaunch()
-                Task { await session.pauseSync(keepRunning: calls.isInCall) }
+                // Nothing typed just before leaving should wait for the sync to pause
+                DraftStore.shared.flush()
+                BackgroundSync.leave(session: session) { calls.isInCall }
             case .active:
+                BackgroundSync.returnToApp()
                 Task { await session.resumeSync() }
             default:
                 break
@@ -155,6 +158,7 @@ struct MudrixApp: App {
         Push.client = { [weak session] in session?.client }
         Push.resume = { [weak session] in await session?.resumeSync() }
         Push.pause = { [weak session] in await session?.pauseSync(keepRunning: false) }
+        Push.isSyncing = { [weak session] in session?.syncState == .running }
         Push.requestToken()
         Push.scheduleRefresh()
         if let client = session.client {

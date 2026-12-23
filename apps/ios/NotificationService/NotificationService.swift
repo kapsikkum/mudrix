@@ -63,6 +63,8 @@ final class NotificationService: UNNotificationServiceExtension {
         guard FileManager.default.fileExists(atPath: store.location) else { return }
         // Keeps this process's store writes apart from the running app's
         store.processName = Self.processName
+        // Loads only the pushed room, with low-memory store settings, to stay within the extension's limits
+        store.pushRoom = roomId
         do {
             let client = try await MudrixClient.restore(session: stored.session, store: store)
             guard let message = try await client.pushedNotificationFromExtension(roomId: roomId, eventId: eventId),

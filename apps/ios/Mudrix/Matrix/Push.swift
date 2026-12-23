@@ -7,7 +7,8 @@ import MudrixCore
 enum PushMode: String {
     /// Apple's push service through a Matrix push gateway: needs the Push Notifications capability and a gateway
     case apns
-    /// No server: the system wakes the app now and then to sync (BGAppRefreshTask)
+    /// No server: the system wakes the app now and then to sync (BGAppRefreshTask, which apns mode
+    /// also uses to keep keys and tokens current between pushes)
     case keepalive
 
     static func parse(_ raw: String?) -> PushMode {
@@ -33,6 +34,7 @@ enum Push {
     static var client: () -> MudrixClient? = { nil }
     static var resume: () async -> Void = {}
     static var pause: () async -> Void = {}
+    static var isSyncing: () -> Bool = { false }
 
     /// Asks the system for a device token (apns mode only)
     static func requestToken() {
@@ -92,10 +94,11 @@ enum Push {
         if payload.unread == 0 { MessageNotifier.removeDelivered(userId: client.userId ?? "") }
     }
 
-    // MARK: keep-alive
+    // MARK: background refresh
 
+    /// One refresh task for both modes: in keep-alive mode it is how messages arrive while the app is
+    /// closed, in apns mode it keeps room keys, tokens and rooms current so a push has less to catch up on
     static func registerBackgroundRefresh() {
-        guard PushMode.current == .keepalive else { return }
         BGTaskScheduler.shared.register(forTaskWithIdentifier: refreshTaskId, using: nil) { task in
             guard let task = task as? BGAppRefreshTask else { return }
             Task { @MainActor in await runRefresh(task) }
@@ -103,7 +106,6 @@ enum Push {
     }
 
     static func scheduleRefresh() {
-        guard PushMode.current == .keepalive else { return }
         let request = BGAppRefreshTaskRequest(identifier: refreshTaskId)
         request.earliestBeginDate = Date(timeIntervalSinceNow: 15 * 60)
         try? BGTaskScheduler.shared.submit(request)
@@ -111,10 +113,15 @@ enum Push {
 
     private static func runRefresh(_ task: BGAppRefreshTask) async {
         scheduleRefresh()
+        // Open again, or still syncing (a call, or the while after leaving the app): nothing to catch up
+        guard UIApplication.shared.applicationState == .background, !isSyncing() else {
+            task.setTaskCompleted(success: true)
+            return
+        }
         let work = Task {
             await resume()
             try? await Task.sleep(for: .seconds(20))
-            await pause()
+            if UIApplication.shared.applicationState == .background { await pause() }
         }
         task.expirationHandler = { work.cancel() }
         await work.value
