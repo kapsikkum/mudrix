@@ -89,6 +89,7 @@ struct RoomPreviewView: View {
     @State private var children: [SpaceChild]?
     @State private var childrenLoaded = false
     @State private var busy = false
+    @State private var accepting = false
     @State private var knocked = false
     @State private var fitHeight: CGFloat?
     private let isInvite: Bool
@@ -371,7 +372,7 @@ struct RoomPreviewView: View {
                     .buttonStyle(PrimaryButtonStyle())
             case .invite:
                 Button(String(localized: "common.accept")) { Task { await accept() } }
-                    .buttonStyle(PrimaryButtonStyle())
+                    .buttonStyle(PrimaryButtonStyle(loading: accepting))
                 Button(String(localized: "common.decline")) { Task { await decline() } }
                     .buttonStyle(SecondaryButtonStyle())
                 if inviteInfo != nil {
@@ -426,7 +427,11 @@ struct RoomPreviewView: View {
 
     private func accept() async {
         busy = true
-        defer { busy = false }
+        accepting = true
+        defer {
+            busy = false
+            accepting = false
+        }
         do {
             try await session.requireClient.acceptInvite(roomId: roomId)
             skipLinkJoinedRooms(roomId, isSpace: isSpace)
