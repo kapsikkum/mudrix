@@ -92,7 +92,8 @@ Matrix `windows-latest`, `ubuntu-latest`, `macos-latest` (`fail-fast: false`). E
 `npm run tokens`, then `npm run tauri -w @mudrix/desktop -- build --debug --bundles <list>` (Tauri's
 `beforeBuildCommand` runs `tsc` and `vite build --mode desktop`). The bundle list is per runner, because Tauri rejects a
 target it cannot build there: `nsis,msi` on Windows (`nsis` alone for a pre-release, because WiX rejects a
-pre-release version), `appimage,deb` on Linux, `app,dmg` on macOS. A release run
+pre-release version), `appimage,deb` on Linux, `app` on macOS, where `make-dmg.sh` then builds the disk image
+with dmgbuild (installed into a venv on the runner). A release run
 (`--ref v<version> -f profile=release`) builds the optimised profile, runs `release-config.mjs` to require that tag, and
 passes `--config src-tauri/tauri.release.conf.json`, which makes Tauri write the minisign-signed updater bundles
 (`.sig` files) into the bundle directory; the signing key is only exposed on that tag-and-release path. Debug builds,
