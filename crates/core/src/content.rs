@@ -92,6 +92,8 @@ pub enum EntryContent {
         display_name: Option<String>,
         change: Option<String>,
         reason: Option<String>,
+        /// The member's picture
+        avatar_url: Option<String>,
     },
     #[serde(rename_all = "camelCase")]
     ProfileChange {
@@ -100,6 +102,10 @@ pub enum EntryContent {
         display_name: Option<DisplayNameChange>,
         /// Set when the picture changed
         avatar: Option<AvatarChange>,
+        /// The member's display name after the change
+        current_display_name: Option<String>,
+        /// The member's picture after the change
+        avatar_url: Option<String>,
     },
     /// Any other state change, with its content as sent
     #[serde(rename_all = "camelCase")]
@@ -640,6 +646,7 @@ pub(crate) fn content_of(
                 .and_then(|c| c.get("reason"))
                 .and_then(Value::as_str)
                 .map(ToOwned::to_owned),
+            avatar_url: change.avatar_url().map(|u| u.to_string()),
         },
         TimelineItemContent::ProfileChange(change) => EntryContent::ProfileChange {
             user_id: change.user_id().to_string(),
@@ -654,6 +661,14 @@ pub(crate) fn content_of(
                     AvatarChange::Removed
                 }
             }),
+            current_display_name: raw_content
+                .and_then(|c| c.get("displayname"))
+                .and_then(Value::as_str)
+                .map(ToOwned::to_owned),
+            avatar_url: raw_content
+                .and_then(|c| c.get("avatar_url"))
+                .and_then(Value::as_str)
+                .map(ToOwned::to_owned),
         },
         content
             if crate::call_history::is_call_item(
