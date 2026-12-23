@@ -189,5 +189,12 @@ export function installDesktopHooks(): void {
     }
     return open(url, target, features);
   };
+  // Some webviews go back in history on Backspace, which would jump to the last room
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Backspace' || event.defaultPrevented) return;
+    const target = event.target as HTMLElement | null;
+    if (target?.isContentEditable || target?.closest?.('input, textarea, select')) return;
+    event.preventDefault();
+  });
   interceptExternalLinks(document);
 }
