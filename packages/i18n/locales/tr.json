@@ -1549,6 +1549,7 @@
     "callAgain": "Tekrar ara",
     "inProgress": "Arama devam ediyor",
     "noSfu": "Bu ana sunucuda bir arama sunucusu (LiveKit) yapılandırılmadığı için yerleşik aramalar bağlanamıyor.",
+    "noSfuBackup": "Bu ana sunucuda yapılandırılmış bir arama sunucusu (LiveKit) yok. Ana sunucu yöneticinden bir tane eklemesini iste ya da yedek bir arama sunucusu ayarla.",
     "handRaised": "El kaldırıldı",
     "raiseHand": "El kaldır",
     "lowerHand": "Eli indir",
@@ -1563,6 +1564,7 @@
     "ownScreenHidden": "Ekran paylaşımı önizlemen gizli",
     "homeserverUnsupported": "Ana sunucun MatrixRTC aramalarını desteklemiyor. Ana sunucu yöneticinden bunu etkinleştirmesini iste.",
     "tryAnyway": "Yine de dene",
+    "setCallServer": "Arama sunucusu ayarla",
     "startFailed": "Arama başlatılamadı: {{error}}",
     "errorAuth": "arama sunucusu girmene izin vermedi",
     "errorConnection": "arama sunucusuna ulaşılamıyor",
@@ -2377,7 +2379,16 @@
         "reaction": "Tepki",
         "watchTogether": "Birlikte izleme başladı"
       },
-      "pushToTalkNote": "Aramalarda konuşmak için mikrofon düğmesini basılı tut. Diğer zamanlarda sesin duyulmaz."
+      "pushToTalkNote": "Aramalarda konuşmak için mikrofon düğmesini basılı tut. Diğer zamanlarda sesin duyulmaz.",
+      "callServer": {
+        "title": "Arama sunucusu",
+        "noHomeserver": "Ana sunucun bir arama sunucusu sunmuyor, bu yüzden aramalar bağlanamıyor. matrix.org ya da kendi sunucunu seç.",
+        "homeserverOption": "Ana sunucun ({{host}})",
+        "homeserverNone": "Ana sunucun (yok)",
+        "custom": "Özel",
+        "customLabel": "Arama sunucusu adresi",
+        "invalid": "https:// ile başlayan bir web adresi gir"
+      }
     },
     "emojisStickers": {
       "title": "Emoji ve çıkartmalar",

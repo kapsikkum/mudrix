@@ -1549,6 +1549,7 @@
     "callAgain": "Erneut anrufen",
     "inProgress": "Anruf läuft",
     "noSfu": "Auf diesem Homeserver ist kein Anrufserver (LiveKit) eingerichtet, daher können integrierte Anrufe keine Verbindung herstellen.",
+    "noSfuBackup": "Auf diesem Homeserver ist kein Anrufserver (LiveKit) eingerichtet. Bitte die Administration deines Homeservers, einen hinzuzufügen, oder lege einen Ersatz-Anrufserver fest.",
     "handRaised": "Hand gehoben",
     "raiseHand": "Hand heben",
     "lowerHand": "Hand senken",
@@ -1563,6 +1564,7 @@
     "ownScreenHidden": "Die Vorschau deiner Bildschirmübertragung ist ausgeblendet",
     "homeserverUnsupported": "Dein Homeserver unterstützt MatrixRTC Anrufe nicht. Bitte wende dich an die Administration deines Homeservers.",
     "tryAnyway": "Trotzdem versuchen",
+    "setCallServer": "Anrufserver festlegen",
     "startFailed": "Der Anruf konnte nicht gestartet werden: {{error}}",
     "errorAuth": "Der Anrufserver hat den Zutritt verweigert",
     "errorConnection": "Der Anrufserver ist nicht erreichbar",
@@ -2377,7 +2379,16 @@
         "reaction": "Reaktion",
         "watchTogether": "Watch together gestartet"
       },
-      "pushToTalkNote": "Halte in Anrufen die Mikrofontaste gedrückt, um zu sprechen. Sonst bist du still."
+      "pushToTalkNote": "Halte in Anrufen die Mikrofontaste gedrückt, um zu sprechen. Sonst bist du still.",
+      "callServer": {
+        "title": "Anrufserver",
+        "noHomeserver": "Dein Homeserver bietet keinen Anrufserver an, daher können Anrufe keine Verbindung herstellen. Wähle matrix.org oder deinen eigenen.",
+        "homeserverOption": "Dein Homeserver ({{host}})",
+        "homeserverNone": "Dein Homeserver (keiner)",
+        "custom": "Eigener",
+        "customLabel": "Adresse des Anrufservers",
+        "invalid": "Gib eine Webadresse ein, die mit https:// beginnt"
+      }
     },
     "emojisStickers": {
       "title": "Emojis & Sticker",

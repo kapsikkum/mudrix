@@ -1549,6 +1549,7 @@
     "callAgain": "Llamar de nuevo",
     "inProgress": "Llamada en curso",
     "noSfu": "Este homeserver no tiene un servidor de llamadas (LiveKit) configurado, así que las llamadas integradas no pueden conectarse.",
+    "noSfuBackup": "Este servidor no tiene configurado un servidor de llamadas (LiveKit). Pide a la administración de tu servidor que añada uno o establece un servidor de llamadas de respaldo.",
     "handRaised": "Mano levantada",
     "raiseHand": "Levantar la mano",
     "lowerHand": "Bajar la mano",
@@ -1563,6 +1564,7 @@
     "ownScreenHidden": "La vista previa de tu pantalla compartida está oculta",
     "homeserverUnsupported": "Tu homeserver no admite llamadas MatrixRTC. Pide al administrador de tu homeserver que las active.",
     "tryAnyway": "Intentar de todos modos",
+    "setCallServer": "Establecer servidor de llamadas",
     "startFailed": "No se pudo iniciar la llamada: {{error}}",
     "errorAuth": "el servidor de llamadas no te dejó entrar",
     "errorConnection": "no se puede conectar con el servidor de llamadas",
@@ -2377,7 +2379,16 @@
         "reaction": "Reacción",
         "watchTogether": "Inicio de ver juntos"
       },
-      "pushToTalkNote": "En las llamadas, mantén pulsado el botón del micrófono para hablar. El resto del tiempo estás en silencio."
+      "pushToTalkNote": "En las llamadas, mantén pulsado el botón del micrófono para hablar. El resto del tiempo estás en silencio.",
+      "callServer": {
+        "title": "Servidor de llamadas",
+        "noHomeserver": "Tu servidor no ofrece un servidor de llamadas, así que las llamadas no pueden conectarse. Elige matrix.org o uno propio.",
+        "homeserverOption": "Tu servidor ({{host}})",
+        "homeserverNone": "Tu servidor (ninguno)",
+        "custom": "Personalizado",
+        "customLabel": "Dirección del servidor de llamadas",
+        "invalid": "Introduce una dirección web que empiece por https://"
+      }
     },
     "emojisStickers": {
       "title": "Emojis y stickers",

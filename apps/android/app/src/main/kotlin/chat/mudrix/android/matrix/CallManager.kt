@@ -154,7 +154,8 @@ class CallManager {
         data object Idle : State
         data object Joining : State
         data object Joined : State
-        data class Failed(val message: String, val roomId: String? = null) : State
+        /** [offerCallServer]: picking another call server may help, so offer the setting */
+        data class Failed(val message: String, val roomId: String? = null, val offerCallServer: Boolean = false) : State
     }
 
     enum class RingState { ringing, declined, unanswered }
@@ -189,6 +190,14 @@ class CallManager {
 
     private val context: Context get() = MudrixApplication.instance
     private val defaults = MudrixApplication.instance.getSharedPreferences("calls", Context.MODE_PRIVATE)
+
+    /** The call server (LiveKit service) this account uses instead of its homeserver's, if any */
+    fun callServer(userId: String?): String? = userId?.let { defaults.getString("voice.callServer.$it", null) }
+
+    fun setCallServer(userId: String?, url: String?) {
+        if (userId == null) return
+        defaults.edit().apply { if (url == null) remove("voice.callServer.$userId") else putString("voice.callServer.$userId", url) }.apply()
+    }
 
     private var micMutedState by mutableStateOf(defaults.getBoolean("voice.micMuted", false))
     var micMuted: Boolean
@@ -315,7 +324,13 @@ class CallManager {
         state = State.Joining
         var call: CallSession? = null
         try {
-            val joined = client.joinCall(room.id, video = intent == "video", ring = ring)
+            val callServer = callServer(client.userId)
+            if (callServer == null && runCatching { client.rtcServiceUrl() }.getOrNull() == null) {
+                failJoin(current, null, L10n.format("call.noSfuBackup"), offerCallServer = true)
+                return
+            }
+            if (attempt != current) return
+            val joined = client.joinCall(room.id, video = intent == "video", ring = ring, serviceUrl = callServer)
             call = joined
             if (attempt != current) {
                 runCatching { joined.leave() }
@@ -362,13 +377,13 @@ class CallManager {
         }
     }
 
-    private suspend fun failJoin(current: Int, call: CallSession?, message: String?) {
+    private suspend fun failJoin(current: Int, call: CallSession?, message: String?, offerCallServer: Boolean = false) {
         if (attempt != current) return
         val roomId = room?.id
         tearDown()
         runCatching { call?.leave() }
         room = null
-        state = if (message == null) State.Idle else State.Failed(message, roomId)
+        state = if (message == null) State.Idle else State.Failed(message, roomId, offerCallServer)
     }
 
     /**
@@ -437,13 +452,13 @@ class CallManager {
     }
 
     /** The core already left (fatal error) or the call can't go on: show why */
-    private fun fail(message: String, leave: Boolean) {
+    private fun fail(message: String, leave: Boolean, offerCallServer: Boolean = false) {
         val call = session ?: return
         val roomId = room?.id
         tearDown()
         if (leave) pendingLeave = scope.launch { runCatching { call.leave() } }
         room = null
-        state = State.Failed(message, roomId)
+        state = State.Failed(message, roomId, offerCallServer)
     }
 
     /** Hides a shown call error, unless something newer replaced it */
@@ -561,7 +576,13 @@ class CallManager {
                 if (event.raised) raisedHands.add(event.identity) else raisedHands.remove(event.identity)
                 refresh()
             }
-            is CallEvent.Error -> if (event.fatal) fail(errorMessage(event), leave = false) else Log.w(TAG, event.message)
+            is CallEvent.Error -> if (event.fatal) {
+                // The call server picked in settings didn't answer: offer to pick another
+                val offer = event.kind == CallErrorKind.timeout && callServer(client?.userId) != null
+                fail(errorMessage(event), leave = false, offerCallServer = offer)
+            } else {
+                Log.w(TAG, event.message)
+            }
             is CallEvent.Status -> status = event.status
         }
     }
@@ -1225,6 +1246,8 @@ class CallManager {
     }
 
     companion object {
+        /** matrix.org's call server, offered as a backup for homeservers without one */
+        const val MATRIX_ORG_CALL_SERVER = "https://livekit-jwt.call.matrix.org"
         private const val TAG = "WZCALL"
         /** Sent under Mudrix's name; the upstream name is still accepted from older clients */
         private val STREAM_WATCH_TOPIC = Namespace.mudrixKey("stream-watch")
