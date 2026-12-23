@@ -194,6 +194,8 @@ private struct ChatPreview: View {
                 sender: myId, senderName: myName, avatarUrl: session.avatarUrl, isOwn: true,
                 timestamp: now.addingTimeInterval(-60)))
         }
+        // The preview's rows take the height they need instead of being squeezed and cut off
+        .fixedSize(horizontal: false, vertical: true)
         .padding(.vertical, WZ.Space.space4)
         .allowsHitTesting(false)
     }
