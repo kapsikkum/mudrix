@@ -437,6 +437,11 @@ impl MudrixClient {
             Box::new(new_filter_non_left()),
             Box::new(new_filter_deduplicate_versions()),
             Box::new(|room: &RoomListItem| !room.is_space() || room.state() == RoomState::Invited),
+            // Synapse can send a declined remote invite without any state, which the SDK keeps as
+            // joined
+            Box::new(|room: &RoomListItem| {
+                room.state() != RoomState::Joined || room.create_content().is_some()
+            }),
         ];
         match filter.kind {
             RoomKind::All => {}
