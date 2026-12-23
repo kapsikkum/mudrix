@@ -494,7 +494,7 @@
         "stickerSendFailed": "Failed to send sticker: {{error}}",
         "editWidgetTitle": "Edit: {{name}}",
         "widgetName": "Widget name",
-        "widgetNamePlaceholder": "e.g. My Custom Widget",
+        "widgetNamePlaceholder": "e.g. My custom widget",
         "widgetDataJson": "Widget data (JSON)",
         "validJson": "Valid JSON",
         "widgetDataHint": "The content object is sent to the Matrix homeserver as the widget state event. The top-level key becomes the widget's state_key.",
@@ -897,7 +897,7 @@
   },
   "space": {
     "name": "Space name",
-    "namePlaceholder": "e.g. My Community",
+    "namePlaceholder": "e.g. My community",
     "leave": "Leave space",
     "leaveConfirm": "Leave \"{{name}}\"? Rooms inside the space will not be affected.",
     "removeRoom": "Remove from space",
@@ -2328,7 +2328,7 @@
       "pushToTalkPermission": "System-wide push to talk needs permission to monitor keyboard input. Until then it only works while Mudrix is focused.",
       "pushToTalkGrant": "Grant permission",
       "keybindsHint": "Set the push to talk, mute and deafen shortcuts in Keybinds.",
-      "openKeybinds": "Open Keybinds",
+      "openKeybinds": "Open keybinds",
       "sounds": "Sounds",
       "sound": {
         "mute": "Mute and unmute",
