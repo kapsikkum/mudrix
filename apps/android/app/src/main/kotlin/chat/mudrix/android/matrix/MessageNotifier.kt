@@ -95,6 +95,14 @@ class MessageNotifier {
     /** Drops the notifications [userId]'s account has for one room, e.g. when it is marked read */
     fun clear(userId: String, roomId: String) = cancel { it.tag == "$userId|$roomId" }
 
+    /** The rooms [userId]'s account has message notifications up for */
+    fun deliveredRooms(userId: String): List<String> {
+        val system = context.getSystemService(NotificationManager::class.java) ?: return emptyList()
+        return system.activeNotifications
+            .mapNotNull { it.tag?.takeIf { tag -> tag.startsWith("$userId|") }?.substringAfter('|') }
+            .distinct()
+    }
+
     /** Drops the notifications of the rooms that are read now, leaving unread ones alone */
     fun clearRead(rooms: List<RoomSummary>) {
         val userId = roomList?.client?.userId ?: return
