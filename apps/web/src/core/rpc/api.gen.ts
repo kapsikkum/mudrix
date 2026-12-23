@@ -2008,6 +2008,16 @@ export class MudrixClient extends Remote {
     return runtime.call('MudrixClient.roomDetails', this, [roomId]) as Promise<RoomDetails>;
   }
 
+  /** Whether the user may send a state event of `event_type` in the room. */
+  canSendState(roomId: string, eventType: string): Promise<boolean> {
+    return runtime.call('MudrixClient.canSendState', this, [roomId, eventType]) as Promise<boolean>;
+  }
+
+  /** Whether the user may send a message-like event of `event_type` in the room. */
+  canSendEvent(roomId: string, eventType: string): Promise<boolean> {
+    return runtime.call('MudrixClient.canSendEvent', this, [roomId, eventType]) as Promise<boolean>;
+  }
+
   /** Calls `listener` with the room's details now and on every change. */
   watchRoomDetails(roomId: string, listener: (value: RoomDetails) => void): Subscription {
     return runtime.watch('MudrixClient.watchRoomDetails', this, [roomId, listener], Subscription);
@@ -2770,6 +2780,21 @@ export class MudrixClient extends Remote {
     );
   }
 
+  /** Moves a top-level space to `index` in the space rail (saved as `space_order`). */
+  moveSpace(spaceId: string, index: number): Promise<void> {
+    return runtime.call('MudrixClient.moveSpace', this, [spaceId, index]) as Promise<void>;
+  }
+
+  /**
+   * Saves the `space_order` values that put `ordered` (top-level spaces) in that order
+   * after `moved` changed place, and returns the `(spaceId, order)` pairs it wrote.
+   */
+  reorderSpaces(ordered: Array<string>, moved: string): Promise<Array<[string, string]>> {
+    return runtime.call('MudrixClient.reorderSpaces', this, [ordered, moved]) as Promise<
+      Array<[string, string]>
+    >;
+  }
+
   roomTags(roomId: string): Promise<Array<RoomTag>> {
     return runtime.call('MudrixClient.roomTags', this, [roomId]) as Promise<Array<RoomTag>>;
   }
@@ -2782,6 +2807,14 @@ export class MudrixClient extends Remote {
   /** Calls `listener` with the room list sections in order, now and on every change. */
   watchRoomSections(listener: (value: Array<RoomSection>) => void): Subscription {
     return runtime.watch('MudrixClient.watchRoomSections', this, [listener], Subscription);
+  }
+
+  /**
+   * Calls `listener` with the whole room list order (section tags, `chats` and
+   * `im.vector.fake.direct`), now and on every change.
+   */
+  watchRoomSectionOrder(listener: (value: Array<string>) => void): Subscription {
+    return runtime.watch('MudrixClient.watchRoomSectionOrder', this, [listener], Subscription);
   }
 
   /** Adds a room list section (Element compatible); returns its tag. */
@@ -3386,6 +3419,18 @@ export class MudrixClient extends Remote {
       suggested,
       order,
       clearOrder,
+    ]) as Promise<void>;
+  }
+
+  /**
+   * Saves the `order` fields that put `ordered` (some of the space's children) in that
+   * order after `moved` changed place.
+   */
+  reorderSpaceChildren(spaceId: string, ordered: Array<string>, moved: string): Promise<void> {
+    return runtime.call('MudrixClient.reorderSpaceChildren', this, [
+      spaceId,
+      ordered,
+      moved,
     ]) as Promise<void>;
   }
 
