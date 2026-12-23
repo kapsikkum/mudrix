@@ -129,7 +129,7 @@ private struct ShareView: View {
                 .listRowBackground(colors.bgRaised)
                 Section(String(localized: "share.sendTo")) {
                     if model.rooms.isEmpty {
-                        Text(String(localized: "share.noRoomsHint"))
+                        Text(String(localized: ShareInbox.isAvailable ? "share.noRoomsHint" : "share.noAppGroup"))
                             .foregroundStyle(.secondary)
                     }
                     ForEach(rooms) { room in

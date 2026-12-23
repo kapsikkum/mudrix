@@ -3157,6 +3157,7 @@
     "messagePlaceholder": "メッセージを追加",
     "sendTo": "送信先",
     "noRoomsHint": "ここにルームを表示するには、一度Mudrixを開いてください",
+    "noAppGroup": "共有にはアプリグループが必要ですが、Mudrixの署名に使われた証明書にはありません",
     "searchRooms": "ルームを検索"
   },
   "soundboard": {

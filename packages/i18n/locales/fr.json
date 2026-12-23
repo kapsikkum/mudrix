@@ -3157,6 +3157,7 @@
     "messagePlaceholder": "Ajouter un message",
     "sendTo": "Envoyer à",
     "noRoomsHint": "Ouvrez Mudrix une fois pour que vos salons apparaissent ici",
+    "noAppGroup": "Le partage nécessite un groupe d’apps, et le certificat avec lequel Mudrix a été signé n’en a pas",
     "searchRooms": "Rechercher des salons"
   },
   "soundboard": {

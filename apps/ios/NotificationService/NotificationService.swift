@@ -53,6 +53,9 @@ final class NotificationService: UNNotificationServiceExtension {
                         request: UNNotificationRequest) async {
         // However this ends, the fallback that `didReceive` kept is already a valid answer
         defer { deliver() }
+        // Without a shared app group this process can't open the app's store, and restoring over a store of
+        // its own could refresh the tokens and sign the app out
+        guard ShareInbox.isAvailable else { return }
         guard let userId = payload.userId, let stored = SharedSessionStore.account(userId: userId) else { return }
         var store = stored.store
         // The app moves the store on its first launch: opening the path here would create an empty

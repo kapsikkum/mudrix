@@ -3157,6 +3157,7 @@
     "messagePlaceholder": "Add a message",
     "sendTo": "Send to",
     "noRoomsHint": "Open Mudrix once so your rooms show up here",
+    "noAppGroup": "Sharing needs an app group, and the certificate Mudrix was signed with has none",
     "searchRooms": "Search rooms"
   },
   "soundboard": {
