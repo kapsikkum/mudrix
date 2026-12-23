@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useAtom, useSetAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
 import { languageAtom, spellcheckEnabledAtom, spellcheckLanguagesAtom } from '@/app/store/atoms';
-import { SUPPORTED_LANGUAGES, languageLabel } from '@/i18n/languages';
+import { SUPPORTED_LANGUAGES, languageFlag, languageHint, languageLabel } from '@/i18n/languages';
 import { Select } from '@/app/components/Select';
 import { ToggleRow } from '@/app/components/Toggle';
 import { isMobileDevice } from '@/util/desktop';
@@ -119,11 +119,14 @@ export function Language() {
             <span className={css.settingLabel}>{t('settings.language.languageDisplay')}</span>
           </div>
           <Select
+            icon={languageFlag(i18n.language) || undefined}
             aria-label={t('settings.language.languageDisplay')}
             value={i18n.language}
             options={SUPPORTED_LANGUAGES.map((code) => ({
               value: code,
               label: languageLabel(code),
+              icon: languageFlag(code) || undefined,
+              hint: languageHint(code, i18n.language),
             }))}
             onChange={handleLanguageChange}
           />
