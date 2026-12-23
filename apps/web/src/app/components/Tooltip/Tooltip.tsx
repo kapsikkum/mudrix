@@ -10,6 +10,7 @@ import {
   type Placement,
 } from '@floating-ui/dom';
 import { useCoarsePointer } from '@/app/hooks/useCoarsePointer';
+import { useEscape } from '@/app/hooks/useEscape';
 import { usePortalContainer } from '@/app/components/PortalContainer';
 import * as css from './Tooltip.css';
 
@@ -33,6 +34,10 @@ const staticSideMap = {
   left: 'right',
 } as const;
 
+// Moving from one tooltip to the next shortly after the last one closed opens it without delay.
+const WARM_MS = 300;
+let lastHiddenAt = 0;
+
 const arrowClassMap: Record<string, string | undefined> = {
   top: css.arrowDown,
   bottom: css.arrowUp,
@@ -51,6 +56,8 @@ export const Tooltip = memo(function Tooltip({
   className,
 }: TooltipProps) {
   const [visible, setVisible] = useState(false);
+  const visibleRef = useRef(false);
+  visibleRef.current = visible;
   const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const pointerInsideRef = useRef(false);
   const lastPointerAtRef = useRef(0);
@@ -119,13 +126,30 @@ export const Tooltip = memo(function Tooltip({
 
   const show = useCallback(() => {
     if (timerRef.current) clearTimeout(timerRef.current);
+    if (Date.now() - lastHiddenAt < WARM_MS) {
+      setVisible(true);
+      return;
+    }
     timerRef.current = setTimeout(() => setVisible(true), delay);
   }, [delay]);
 
   const hideNow = useCallback(() => {
     if (timerRef.current) clearTimeout(timerRef.current);
+    if (visibleRef.current) lastHiddenAt = Date.now();
     setVisible(false);
   }, []);
+
+  // Escape hides a visible tooltip as its own layer, so the same press does not also close the
+  // dialog or menu underneath it. It stays hidden until the pointer leaves and comes back.
+  useEscape(
+    visible,
+    () => {
+      suppressedRef.current = true;
+      if (timerRef.current) clearTimeout(timerRef.current);
+      setVisible(false);
+    },
+    portalContainer.ownerDocument
+  );
 
   // An interactive tooltip waits a moment, so the pointer can cross the gap onto it.
   const hide = useCallback(() => {
