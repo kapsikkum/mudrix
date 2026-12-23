@@ -73,7 +73,7 @@
         "depends": ["gstreamer1.0-libav"]
       },
       "rpm": {
-        "depends": ["gstreamer1-libav"]
+        "depends": ["libgstlibav.so()(64bit)"]
       }
     }
   },
