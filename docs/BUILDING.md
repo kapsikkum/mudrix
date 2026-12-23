@@ -38,10 +38,11 @@ uploads them as `mudrix-arch-package`, `mudrix-fedora-package` and `mudrix-linux
 ### Arch (`packaging/aur/mudrix-bin/PKGBUILD`)
 
 `mudrix-bin` copies `usr/` from the release tarball and lists the libraries the prebuilt binary needs
-(`webkit2gtk-4.1`, `gtk3`, `libayatana-appindicator`, `gst-plugins-base`/`good`). CI fills `_version`, `pkgver` and
-`sha256sums` for the local tarball and runs `makepkg --nodeps --holdver` on `archlinux:latest`, because nothing is
-compiled there. To build by hand, run `makepkg -f` in `packaging/aur/mudrix-bin` after filling it the same way, or take
-the PKGBUILD next to the CI tarball.
+(`webkit2gtk-4.1`, `gtk3`, `libayatana-appindicator`, `gst-plugins-base`/`good`). CI fills `_version`, `pkgver`,
+`pkgrel` and `sha256sums` for the local tarball and runs `makepkg --nodeps --holdver` on `archlinux:latest`, because
+nothing is compiled there. `pkgrel` is 1 unless the `PKGREL` environment variable says otherwise: when the same version
+has to be packaged again (a packaging fix, not a new release), set `PKGREL=2`, then 3, and so on. To build by hand, run
+`makepkg -f` in `packaging/aur/mudrix-bin` after filling it the same way, or take the PKGBUILD next to the CI tarball.
 
 ### Fedora and rpm-ostree systems (`packaging/fedora/mudrix.spec`)
 
