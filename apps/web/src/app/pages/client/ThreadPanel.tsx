@@ -17,6 +17,7 @@ import { getErrorMessage } from '@/util/error';
 import { useMembers, useTimeline } from '@/app/data';
 import { Composer } from '@/app/features/timeline';
 import { Message } from '@/app/features/timeline/message/Message';
+import { MessageSkeletonList } from '@/app/features/timeline/MessageSkeleton';
 import {
   threadLastSeenAtom,
   editMessageAtom,
@@ -380,7 +381,9 @@ export function ThreadPanel({
       </div>
 
       {!loaded ? (
-        <div className={css.threadLoading}>{t('common.loading')}</div>
+        <div className={css.threadLoading}>
+          <MessageSkeletonList count={3} startGroup={2} label={t('common.loading')} initial />
+        </div>
       ) : (
         <ImagePacksProvider client={client} roomId={roomId}>
           <div ref={replyListRef} className={css.threadReplyList}>
