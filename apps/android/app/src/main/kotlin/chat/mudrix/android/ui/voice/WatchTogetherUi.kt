@@ -25,6 +25,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
@@ -41,12 +43,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import kotlin.math.abs
 import kotlinx.coroutines.delay
@@ -70,6 +74,7 @@ import chat.mudrix.android.ui.WizardSheet
 import chat.mudrix.android.ui.theme.theme
 import chat.mudrix.android.ui.theme.wizardFont
 import chat.mudrix.android.ui.tr
+import chat.mudrix.android.ui.trPlural
 import chat.mudrix.core.RoomSummary
 import chat.mudrix.tokens.WZ
 
@@ -310,14 +315,14 @@ internal fun WatchTogetherStage(watch: WatchTogether, room: RoomSummary) {
     val state = watch.state ?: return
     val starterName = rememberMemberProfile(state.startedBy, room.id).name ?: state.startedBy
     if (watch.watchingVideoId == state.videoId) {
-        WatchPlayer(watch, state, starterName)
+        WatchPlayer(watch, state, starterName, room.id)
     } else {
-        WatchInvite(watch, state, starterName)
+        WatchInvite(watch, state, starterName, room.id)
     }
 }
 
 @Composable
-private fun WatchPlayer(watch: WatchTogether, state: WatchState, starterName: String) {
+private fun WatchPlayer(watch: WatchTogether, state: WatchState, starterName: String, roomId: String) {
     val uriHandler = LocalUriHandler.current
     var failed by remember(state.videoId) { mutableStateOf(false) }
     var confirmStop by remember { mutableStateOf(false) }
@@ -352,6 +357,7 @@ private fun WatchPlayer(watch: WatchTogether, state: WatchState, starterName: St
                 iconWeight = PhWeight.fill,
                 modifier = Modifier.weight(1f),
             )
+            WatchViewers(watch, roomId)
             SmallButton("arrow-square-out", tr("call.watchTogether.openOnYouTube")) {
                 runCatching { uriHandler.openUri(WatchTogether.watchUrl(state.videoId, state.expectedPosition())) }
             }
@@ -370,7 +376,7 @@ private fun WatchPlayer(watch: WatchTogether, state: WatchState, starterName: St
 }
 
 @Composable
-private fun WatchInvite(watch: WatchTogether, state: WatchState, starterName: String) {
+private fun WatchInvite(watch: WatchTogether, state: WatchState, starterName: String, roomId: String) {
     Column(
         Modifier
             .fillMaxWidth()
@@ -381,7 +387,13 @@ private fun WatchInvite(watch: WatchTogether, state: WatchState, starterName: St
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3), verticalAlignment = Alignment.CenterVertically) {
             PhIcon("youtube-logo", PhWeight.fill, size = WZ.SizeIcon.md, tint = theme.textPrimary)
-            Text(tr("call.watchTogether.isWatching", starterName), style = wizardFont(WZ.FontSize.md, FontWeight.SemiBold), color = theme.textPrimary)
+            Text(
+                tr("call.watchTogether.isWatching", starterName),
+                Modifier.weight(1f),
+                style = wizardFont(WZ.FontSize.md, FontWeight.SemiBold),
+                color = theme.textPrimary,
+            )
+            WatchViewers(watch, roomId)
         }
         if (!watch.consent) {
             Text(tr("call.watchTogether.consentNote"), style = wizardFont(WZ.FontSize.sm), color = theme.textMuted)
@@ -395,6 +407,41 @@ private fun WatchInvite(watch: WatchTogether, state: WatchState, starterName: St
             },
             iconWeight = PhWeight.fill,
         )
+    }
+}
+
+/** How many in the call watch the video; tap for their names */
+@Composable
+private fun WatchViewers(watch: WatchTogether, roomId: String, modifier: Modifier = Modifier) {
+    val viewers = watch.viewers
+    if (viewers.isEmpty()) return
+    var open by remember { mutableStateOf(false) }
+    val label = trPlural("call.streamViewers", viewers.size, viewers.size)
+    Box(modifier) {
+        Row(
+            Modifier
+                .height(28.dp)
+                .clip(CircleShape)
+                .background(theme.fill)
+                .clickable { open = true }
+                .padding(horizontal = WZ.Space.space4)
+                .clearAndSetSemantics { contentDescription = label },
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            PhIcon("eye", size = 14.dp, tint = theme.textPrimary)
+            Text("${viewers.size}", style = wizardFont(WZ.FontSize.sm, FontWeight.Bold), color = theme.textPrimary)
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = theme.bgTertiary) {
+            viewers.forEach { userId ->
+                val name = rememberMemberProfile(userId, roomId).name ?: userId
+                DropdownMenuItem(
+                    text = { Text(name, style = wizardFont(WZ.FontSize.lg), color = theme.textPrimary) },
+                    leadingIcon = { PhIcon("eye", tint = theme.textMuted) },
+                    onClick = { open = false },
+                )
+            }
+        }
     }
 }
 
