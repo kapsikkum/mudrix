@@ -93,6 +93,9 @@ pub struct RoomSummary {
     /// Milliseconds since the Unix epoch of the latest message, sticker, poll or call (not a
     /// reaction, an edit or a state change), for sorting and "5 min ago"
     pub last_activity: Option<u64>,
+    /// The `origin_server_ts` of the latest loaded event, as the server sent it (not clamped to
+    /// this device's clock), for comparing against read receipts
+    pub latest_event_ts: Option<u64>,
     /// Milliseconds since the Unix epoch of the room's `m.room.create` event, for sorting the
     /// room list by age; `null` for an invite whose stripped state carries no timestamp
     pub created_at: Option<u64>,
@@ -192,6 +195,7 @@ pub(crate) struct RoomExtras {
     dm_user_avatar: Option<String>,
     unread: Option<UnreadCounts>,
     last_activity: Option<u64>,
+    latest_event_ts: Option<u64>,
     created_at: Option<u64>,
     last_message: Option<LastMessage>,
     call: crate::calls::RoomCallState,
@@ -263,6 +267,7 @@ impl RoomSummary {
             last_activity: extras
                 .and_then(|e| e.last_activity)
                 .or_else(|| latest_event_activity(room, is_direct)),
+            latest_event_ts: extras.and_then(|e| e.latest_event_ts),
             created_at: extras.and_then(|e| e.created_at),
             is_space: room.is_space(),
             is_knocked: room.state() == RoomState::Knocked,
@@ -1941,6 +1946,17 @@ pub(crate) async fn room_extras(client: &MudrixClient, room: &Room) -> RoomExtra
             .ok()
             .flatten()
             .map(|ts| u64::from(ts.0));
+        extras.latest_event_ts = cache
+            .rfind_map_event_in_memory_by(|event| {
+                event
+                    .raw()
+                    .get_field::<u64>("origin_server_ts")
+                    .ok()
+                    .flatten()
+            })
+            .await
+            .ok()
+            .flatten();
     }
     extras
 }
