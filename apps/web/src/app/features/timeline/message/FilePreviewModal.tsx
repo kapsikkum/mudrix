@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ArrowsOutSimpleIcon,
@@ -35,7 +35,8 @@ export function getFilePreviewKind(filename: string, mimetype?: string): FilePre
 }
 
 interface Props {
-  src: string;
+  /** The file as a blob URL, fetched when the preview opens (null when it is unavailable). */
+  load: () => Promise<string | null>;
   filename: string;
   kind: FilePreviewKind;
   onClose: () => void;
@@ -49,9 +50,12 @@ type Preview =
   | { status: 'text'; text: string };
 
 /** Previews a PDF (browser viewer) or a text/Markdown file without downloading it. */
-export function FilePreviewModal({ src, filename, kind, onClose }: Props) {
+export function FilePreviewModal({ load: loadSrc, filename, kind, onClose }: Props) {
   const { t } = useTranslation();
   const [preview, setPreview] = useState<Preview>({ status: 'loading' });
+  // The preview loads once per opening, not again when the caller passes a new function.
+  const loadSrcRef = useRef(loadSrc);
+  loadSrcRef.current = loadSrc;
 
   // The blob's MIME type comes from the uploader (server Content-Type), so a "PDF" served as
   // text/html would run script in the app origin. Check the actual bytes, then re-wrap them as
@@ -61,7 +65,10 @@ export function FilePreviewModal({ src, filename, kind, onClose }: Props) {
     let cancelled = false;
     let objectUrl: string | undefined;
     const load = async (): Promise<Preview> => {
+      const src = await loadSrcRef.current();
+      if (!src) return { status: 'failed' };
       const blob = await (await fetch(src)).blob();
+      if (cancelled) return { status: 'loading' };
       if (kind === 'text') {
         return { status: 'text', text: await blob.slice(0, MAX_TEXT_BYTES).text() };
       }
@@ -84,7 +91,7 @@ export function FilePreviewModal({ src, filename, kind, onClose }: Props) {
       cancelled = true;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [src, kind]);
+  }, [kind]);
 
   return (
     <Modal open onClose={onClose} title={filename} size="lg" zIndex={PREVIEW_Z_INDEX}>
@@ -274,7 +281,7 @@ export function TextFileCard({
       </div>
       {expanded && fullSrc && (
         <FilePreviewModal
-          src={fullSrc}
+          load={getFull}
           filename={filename}
           kind="text"
           onClose={() => setExpanded(false)}

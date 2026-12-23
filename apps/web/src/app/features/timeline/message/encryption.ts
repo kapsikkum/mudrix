@@ -250,9 +250,11 @@ export function useDecryptedMedia(
       fullMimeType,
       typeof media.size === 'number' && media.size >= 0 ? media.size : undefined
     );
+  // Audio and other files download when they are played, previewed or saved, not on render.
+  const onDemand = type === 'audio' || (type === 'file' && !textCard);
   const fullTarget = encryptedTarget(media?.source ?? null, fullMimeType);
   const mxcUrl = plainMediaUrl(media?.source);
-  const near = useNearViewport(targetRef, enabled && !textCard && media !== null);
+  const near = useNearViewport(targetRef, enabled && !textCard && !onDemand && media !== null);
   // On screen first, then what is only near it; without a target the media is shown right away.
   const loadPriority = useCallback(
     (): MediaPriority => (!targetRef || isInViewport(targetRef.current) ? 'high' : 'low'),
@@ -360,8 +362,16 @@ export function useDecryptedMedia(
   posterRef.current = posterTarget;
 
   useEffect(() => {
-    if (!enabled || textCard || streaming || !near) return;
+    if (!enabled || textCard || streaming) return;
     const target = primaryRef.current;
+    if (onDemand) {
+      // Only a copy that is already in memory (such as the user's own upload) shows right away.
+      const key = target?.key ?? (mxcUrl ? mediaBlobCacheKey(mxcUrl) : null);
+      const cached = key ? getCachedBlobUrl(key) : null;
+      if (cached) setMediaSrc(cached);
+      return;
+    }
+    if (!near) return;
     if (!target) {
       if (isImage && thumbUrl) {
         const cached = getMediaBlobUrl(thumbUrl, client, setMediaSrc, loadPriority());
@@ -410,6 +420,8 @@ export function useDecryptedMedia(
     client,
     enabled,
     textCard,
+    onDemand,
+    mxcUrl,
     streaming,
     near,
     loadPriority,

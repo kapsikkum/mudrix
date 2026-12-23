@@ -763,14 +763,6 @@ export const textFileAction = style({
   ':hover': { backgroundColor: vars.color.bgHover, color: vars.color.textPrimary },
 });
 
-export const msgAudioSkeleton = style({
-  width: '280px',
-  height: '56px',
-  borderRadius: vars.radius.sm,
-  backgroundColor: vars.color.border,
-  animation: `${pulse} 1.5s ease-in-out infinite`,
-});
-
 export const mediaWrap = style({
   display: 'block',
   width: '100%',
@@ -1019,15 +1011,6 @@ export const fileDownload = style({
 globalStyle(`${fileCard} a, ${fileCard} a:hover`, {
   textDecoration: 'none',
 });
-
-export const fileSkeleton = style([
-  fileCard,
-  {
-    color: vars.color.accent,
-    opacity: 0.5,
-    animation: `${pulse} 1.5s ease-in-out infinite`,
-  },
-]);
 
 export const emoteMsg = style({
   color: 'inherit',
