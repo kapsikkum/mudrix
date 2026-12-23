@@ -254,6 +254,7 @@ fn sso_callback_token(callback: &Url, expected_nonce: &str) -> Result<String> {
 /// A sign-in that continues in the browser (OAuth or SSO) and finishes with the redirect URL
 pub struct PendingLogin {
     client: Client,
+    store: StoreConfig,
     url: String,
     kind: PendingKind,
 }
@@ -449,6 +450,7 @@ impl MudrixClient {
     ) -> Result<PendingLogin> {
         let server = crate::client::normalize_homeserver(server)?;
         let client = Self::build_client(&server, &store).await?;
+        Self::enable_refresh_lock(&client).await?;
         let redirect = parse_url(redirect_uri)?;
         // Native apps receive the redirect on a loopback port that changes every time; servers
         // match such redirects to the registered URI ignoring the port (RFC 8252)
@@ -494,6 +496,7 @@ impl MudrixClient {
             .map_err(|e| Error::Sdk(e.to_string()))?;
         Ok(PendingLogin {
             client,
+            store,
             url: data.url.to_string(),
             kind: PendingKind::OAuth { state: data.state },
         })
@@ -516,6 +519,7 @@ impl MudrixClient {
             .await?;
         Ok(PendingLogin {
             client,
+            store,
             url,
             kind: PendingKind::Sso { nonce },
         })
@@ -658,13 +662,14 @@ impl PendingLogin {
         device_name: &str,
     ) -> Result<(MudrixClient, Session)> {
         let callback = parse_url(callback_url)?;
-        match self.kind {
+        let client = match self.kind {
             PendingKind::OAuth { .. } => {
                 self.client
                     .oauth()
                     .finish_login(UrlOrQuery::Url(callback))
                     .await
                     .map_err(|e| Error::Sdk(e.to_string()))?;
+                MudrixClient::signed_in(self.client, &self.store)?
             }
             PendingKind::Sso { nonce } => {
                 let token = sso_callback_token(&callback, &nonce)?;
@@ -674,9 +679,9 @@ impl PendingLogin {
                     .initial_device_display_name(device_name)
                     .request_refresh_token()
                     .await?;
+                MudrixClient::from_sdk(self.client)
             }
-        }
-        let client = MudrixClient::from_sdk(self.client);
+        };
         let session = client.session()?;
         Ok((client, session))
     }

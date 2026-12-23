@@ -338,6 +338,91 @@ impl MudrixClient {
         if let Some(newer) = token_file.as_ref().and_then(|file| file.read()) {
             tokens = newer;
         }
+        let (shared_tokens, token_file_path) = Self::share_tokens(
+            &client,
+            &tokens,
+            #[cfg(not(target_arch = "wasm32"))]
+            token_file,
+        )?;
+        match session.oauth_client_id {
+            Some(client_id) => {
+                Self::enable_refresh_lock(&client).await?;
+                client
+                    .restore_session(OAuthSession {
+                        client_id: ClientId::new(client_id),
+                        user: UserSession { meta, tokens },
+                    })
+                    .await?
+            }
+            None => {
+                client
+                    .restore_session(MatrixSession { meta, tokens })
+                    .await?
+            }
+        }
+        Ok(Self {
+            restored: true,
+            shared_tokens,
+            token_file_path,
+            ..Self::from_sdk(client)
+        })
+    }
+
+    /// A client that just signed in with OAuth, sharing its tokens like a restored session does:
+    /// another tab or process opening the store meanwhile starts from them and takes turns
+    /// refreshing. Needs [`Self::enable_refresh_lock`] before the sign-in.
+    pub(crate) fn signed_in(client: Client, store: &StoreConfig) -> Result<Self> {
+        let Some(tokens) = client.session_tokens() else {
+            return Ok(Self::from_sdk(client));
+        };
+        #[cfg(not(target_arch = "wasm32"))]
+        let token_file = client
+            .session_meta()
+            .and_then(|meta| {
+                crate::token_file::TokenFile::for_owner(
+                    store,
+                    meta.user_id.as_str(),
+                    meta.device_id.as_str(),
+                )
+            })
+            .map(Arc::new);
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(file) = &token_file {
+            file.write(&tokens).map_err(|e| Error::Sdk(e.to_string()))?;
+        }
+        #[cfg(target_arch = "wasm32")]
+        let _ = store;
+        let (shared_tokens, token_file_path) = Self::share_tokens(
+            &client,
+            &tokens,
+            #[cfg(not(target_arch = "wasm32"))]
+            token_file,
+        )?;
+        Ok(Self {
+            shared_tokens,
+            token_file_path,
+            ..Self::from_sdk(client)
+        })
+    }
+
+    /// Processes and tabs sharing a store take turns refreshing the rotating tokens; one that
+    /// lost the race picks up the winner's, from the file or [`Self::adopt_session`]
+    pub(crate) async fn enable_refresh_lock(client: &Client) -> Result<()> {
+        client
+            .oauth()
+            .enable_cross_process_refresh_lock(TransactionId::new().to_string())
+            .await
+            .map_err(|e| Error::Sdk(e.to_string()))
+    }
+
+    /// Hands refreshed tokens to whoever else is on the store, through the token file and the
+    /// returned slot, and takes theirs when they refreshed first
+    #[allow(clippy::type_complexity)]
+    fn share_tokens(
+        client: &Client,
+        tokens: &SessionTokens,
+        #[cfg(not(target_arch = "wasm32"))] token_file: Option<Arc<crate::token_file::TokenFile>>,
+    ) -> Result<(Arc<Mutex<Option<SessionTokens>>>, Option<PathBuf>)> {
         #[cfg(not(target_arch = "wasm32"))]
         let token_file_path = token_file.as_ref().map(|file| file.path().clone());
         #[cfg(target_arch = "wasm32")]
@@ -358,7 +443,7 @@ impl MudrixClient {
                 .ok_or_else(|| "no session to reload".into())
         });
         #[cfg(not(target_arch = "wasm32"))]
-        let writer = token_file.clone();
+        let writer = token_file;
         let save = Box::new(move |_client: Client| {
             #[cfg(not(target_arch = "wasm32"))]
             if let (Some(file), Some(tokens)) = (writer.as_ref(), _client.session_tokens()) {
@@ -368,34 +453,7 @@ impl MudrixClient {
             Ok(())
         });
         client.set_session_callbacks(reload, save)?;
-        match session.oauth_client_id {
-            Some(client_id) => {
-                // Processes and tabs sharing this store take turns refreshing the rotating tokens;
-                // one that lost the race picks up the winner's, from the file or `adopt_session`
-                client
-                    .oauth()
-                    .enable_cross_process_refresh_lock(TransactionId::new().to_string())
-                    .await
-                    .map_err(|e| Error::Sdk(e.to_string()))?;
-                client
-                    .restore_session(OAuthSession {
-                        client_id: ClientId::new(client_id),
-                        user: UserSession { meta, tokens },
-                    })
-                    .await?
-            }
-            None => {
-                client
-                    .restore_session(MatrixSession { meta, tokens })
-                    .await?
-            }
-        }
-        Ok(Self {
-            restored: true,
-            shared_tokens,
-            token_file_path,
-            ..Self::from_sdk(client)
-        })
+        Ok((shared_tokens, token_file_path))
     }
 
     /// Takes over a session another instance on the same store stored after refreshing its
