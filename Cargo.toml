@@ -1,6 +1,7 @@
 [workspace]
 resolver = "2"
 members = ["crates/core", "crates/wasm", "crates/ffi", "apps/desktop/src-tauri"]
+exclude = ["crates/vendor"]
 
 [workspace.package]
 version = "0.1.0"
@@ -12,3 +13,7 @@ repository = "https://github.com/kapsikkum/mudrix"
 lto = true
 opt-level = "z"
 codegen-units = 1
+
+# See crates/vendor/README.md
+[patch.crates-io]
+matrix-sdk-indexeddb = { path = "crates/vendor/matrix-sdk-indexeddb" }

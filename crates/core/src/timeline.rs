@@ -187,19 +187,16 @@ fn event_entry(
     };
     let edited =
         msg_like.is_some_and(|m| matches!(&m.kind, MsgLikeKind::Message(msg) if msg.is_edited()));
-    let reactions = msg_like
-        .map(|m| {
-            m.reactions
-                .iter()
-                .map(|(key, senders)| Reaction {
-                    key: key.clone(),
-                    count: senders.len(),
-                    mine: own_user.is_some_and(|own| senders.contains_key(own)),
-                    senders: senders.keys().map(ToString::to_string).collect(),
-                })
-                .collect()
+    let reactions = event
+        .reactions()
+        .iter()
+        .map(|(key, senders)| Reaction {
+            key: key.clone(),
+            count: senders.len(),
+            mine: own_user.is_some_and(|own| senders.contains_key(own)),
+            senders: senders.keys().map(ToString::to_string).collect(),
         })
-        .unwrap_or_default();
+        .collect();
     let raw: Option<serde_json::Value> = event
         .latest_json()
         .or_else(|| event.original_json())
@@ -550,7 +547,7 @@ async fn build_timeline(room: &matrix_sdk::Room, kind: &TimelineKind) -> Result<
             hide_threaded_events: true,
         },
         TimelineKind::Thread { root_event_id } => TimelineFocus::Thread {
-            root_event_id: parse_event_id(root_event_id)?,
+            thread_id: parse_event_id(root_event_id)?,
         },
         TimelineKind::Pinned => TimelineFocus::PinnedEvents,
         TimelineKind::Event { event_id } => TimelineFocus::Event {
@@ -627,7 +624,7 @@ fn receipt_target<'a>(
 /// The room's newest event a receipt can point at: from the event cache, or from the server when
 /// nothing is loaded (a room the list only knows by its summary).
 async fn latest_receipt_target(room: &matrix_sdk::Room) -> Result<Option<OwnedEventId>> {
-    match room.event_cache().await {
+    match crate::rooms::event_cache_of(room).await {
         Ok((cache, _drop)) => {
             let message = cache
                 .rfind_map_event_in_memory_by(|event| receiptable(event.raw()))
@@ -717,7 +714,7 @@ async fn loaded_marker_order(
     if target == stored_id {
         return MarkerOrder::NotAhead;
     }
-    let Ok((cache, _drop)) = room.event_cache().await else {
+    let Ok((cache, _drop)) = crate::rooms::event_cache_of(room).await else {
         return MarkerOrder::Unknown;
     };
     // Only the two ids are kept, newest first, and the search stops once both are found
@@ -1350,7 +1347,7 @@ impl RoomTimeline {
             .unwedge()
             .await
             .map_err(|e| Error::Sdk(e.to_string()))?;
-        // The queue stayed off after the failed send: turn it back on, so the retry goes out
+        // An earlier network failure may have turned the queue off: the retry goes out now
         self.room.send_queue().set_enabled(true);
         Ok(())
     }

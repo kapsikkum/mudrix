@@ -37,9 +37,8 @@ pub(crate) fn watch_send_errors(client: Client) {
                 continue;
             };
             if !error.is_recoverable {
-                // Nothing to back off from: the failed message stays unsent, but the ones after
-                // it must not wait for the user to retry it
-                room.send_queue().set_enabled(true);
+                // Nothing to back off from: the message waits for the user to retry or delete it,
+                // and the ones after it wait too, which keeps them in order
                 continue;
             }
             let now = u64::from(matrix_sdk::ruma::MilliSecondsSinceUnixEpoch::now().0);

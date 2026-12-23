@@ -503,7 +503,7 @@ pub(crate) fn content_of(
                             .collect()
                     })
                     .unwrap_or_default();
-                let voters: std::collections::HashSet<&String> =
+                let voters: std::collections::HashSet<&matrix_sdk::ruma::OwnedUserId> =
                     result.votes.values().flatten().collect();
                 EntryContent::Poll {
                     poll: PollView {

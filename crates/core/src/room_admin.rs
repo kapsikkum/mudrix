@@ -22,7 +22,7 @@ use serde::Serialize;
 use serde_json::{json, Value};
 
 use crate::{
-    rooms::{parse_room_id, parse_user_id},
+    rooms::{event_cache_of, parse_room_id, parse_user_id},
     Error, MudrixClient, Result,
 };
 
@@ -1052,10 +1052,7 @@ impl MudrixClient {
     pub async fn recent_user_messages(&self, room_id: &str, user_id: &str) -> Result<Vec<String>> {
         let room = self.room(room_id)?;
         let user = parse_user_id(user_id)?;
-        let (cache, _handles) = room
-            .event_cache()
-            .await
-            .map_err(|e| Error::Sdk(e.to_string()))?;
+        let (cache, _handles) = event_cache_of(&room).await?;
         let events = cache
             .events()
             .await

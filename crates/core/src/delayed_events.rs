@@ -9,7 +9,7 @@ use matrix_sdk::{
         api::{
             client::delayed_events::{
                 delayed_message_event, delayed_state_event, get_all_delayed_events,
-                update_delayed_event::{unstable_v1 as update_delayed, UpdateAction},
+                update_delayed_event::{msc4140_v1 as update_delayed, UpdateAction},
                 DelayParameters, DelayedEventData, DelayedEventStatus,
             },
             error::ErrorKind,
@@ -133,7 +133,7 @@ impl MudrixClient {
         let once = || RequestConfig::new().disable_retry();
         let delay_id = match state_key {
             Some(state_key) => {
-                let request = delayed_state_event::unstable::Request::new_raw(
+                let request = delayed_state_event::msc4140::Request::new_raw(
                     room_id,
                     state_key,
                     StateEventType::from(event_type),
@@ -147,7 +147,7 @@ impl MudrixClient {
                     .delay_id
             }
             None => {
-                let request = delayed_message_event::unstable::Request::new_raw(
+                let request = delayed_message_event::msc4140::Request::new_raw(
                     room_id,
                     TransactionId::new(),
                     MessageLikeEventType::from(event_type),
@@ -169,7 +169,7 @@ impl MudrixClient {
         self.require_delayed_events().await?;
         let response = self
             .sdk()
-            .send(get_all_delayed_events::unstable::Request::new())
+            .send(get_all_delayed_events::msc4140::Request::new())
             .await
             .map_err(server_error)?;
         Ok(scheduled(response.delayed_events, room_id))

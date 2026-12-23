@@ -28,7 +28,7 @@ use matrix_sdk::{
                 account::request_openid_token,
                 delayed_events::{
                     delayed_state_event,
-                    update_delayed_event::{unstable_v1 as update_delayed, UpdateAction},
+                    update_delayed_event::{msc4140_v1 as update_delayed, UpdateAction},
                     DelayParameters,
                 },
                 state::send_state_event,
@@ -1501,7 +1501,7 @@ impl CallSession {
     /// Schedules the leave, falling back to "no delayed events" when the server ignores it.
     async fn send_delayed_leave(&self) -> std::result::Result<String, Failure> {
         let delay = self.state.lock().unwrap().delayed_leave_ms(&self.timings);
-        let request = delayed_state_event::unstable::Request::new_raw(
+        let request = delayed_state_event::msc4140::Request::new_raw(
             self.room.room_id().to_owned(),
             self.state_key.clone(),
             StateEventType::from(CALL_MEMBER_EVENT),

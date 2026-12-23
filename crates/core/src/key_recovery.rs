@@ -8,7 +8,7 @@ use matrix_sdk::event_cache::DecryptionRetryRequest;
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::{Error, MudrixClient, Result};
+use crate::{rooms::event_cache_of, Error, MudrixClient, Result};
 
 /// How far restoring the room keys from the key backup has come
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
@@ -43,10 +43,7 @@ impl MudrixClient {
                 tracing::warn!("couldn't fetch the room's keys from the key backup: {error}");
             }
         }
-        let (cache, _handles) = room
-            .event_cache()
-            .await
-            .map_err(|e| Error::Sdk(e.to_string()))?;
+        let (cache, _handles) = event_cache_of(&room).await?;
         let events = cache
             .events()
             .await
@@ -58,13 +55,13 @@ impl MudrixClient {
             .filter_map(|event| session_id_of(&event))
             .collect();
         if !session_ids.is_empty() {
-            self.sdk()
-                .event_cache()
-                .request_decryption(DecryptionRetryRequest {
+            if let Some(event_cache) = self.sdk().event_cache() {
+                event_cache.request_decryption(DecryptionRetryRequest {
                     room_id: room.room_id().to_owned(),
                     utd_session_ids: session_ids,
                     refresh_info_session_ids: BTreeSet::new(),
                 });
+            }
         }
         Ok(())
     }

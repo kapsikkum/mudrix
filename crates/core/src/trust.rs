@@ -273,25 +273,25 @@ impl MudrixClient {
         let auth = match handle.auth_type() {
             CrossSigningResetAuthType::Uiaa(info) => {
                 let Some(auth) = auth else {
-                    return Ok(self.uia_challenge(info));
+                    return Ok(self.uia_challenge(info.auth_info()));
                 };
                 let auth = match auth {
                     UiaAuth::Password { password, session } => UiaAuth::Password {
                         password,
-                        session: session.or_else(|| info.session.clone()),
+                        session: session.or_else(|| Some(info.session().to_owned())),
                     },
                     fallback => fallback,
                 };
-                Some(self.uia_auth_data(auth)?)
+                self.uia_auth_data(auth)?
             }
             CrossSigningResetAuthType::OAuth(info) => {
                 on_approval_url(info.approval_url.to_string());
-                None
+                info.as_auth_data()
             }
         };
         let password = matches!(
             &auth,
-            Some(matrix_sdk::ruma::api::client::uiaa::AuthData::Password(_))
+            matrix_sdk::ruma::api::client::uiaa::AuthData::Password(_)
         );
         match handle.reset(auth).await {
             Ok(()) => Ok(UiaOutcome::Done),

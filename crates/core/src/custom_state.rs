@@ -11,7 +11,7 @@ use matrix_sdk::{
     deserialized_responses::RawAnySyncOrStrippedState,
     executor::spawn,
     ruma::{
-        api::client::{state::get_state_events, sync::sync_events::v5 as http},
+        api::client::{state::get_state_events, sync::sync_events::msc4186 as http},
         assign,
         events::{AnySyncStateEvent, StateEventType},
         serde::Raw,

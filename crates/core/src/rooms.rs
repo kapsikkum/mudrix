@@ -1,9 +1,13 @@
-use std::collections::{HashMap, HashSet};
+use std::{
+    collections::{HashMap, HashSet},
+    sync::Arc,
+};
 
 use eyeball_im::VectorDiff;
 use futures_util::{pin_mut, stream, Stream, StreamExt};
 use matrix_sdk::{
     deserialized_responses::{SyncOrStrippedState, TimelineEventKind},
+    event_cache::{EventCacheDropHandles, RoomEventCache},
     latest_events::{LatestEventValue, LatestEvents, LocalLatestEventValue},
     ruma::RoomVersionId,
     ruma::{
@@ -483,7 +487,12 @@ impl MudrixClient {
         // A newer message doesn't always move its room in the list, so each room's latest event
         // is watched on its own; the SDK computes it from the event cache (see
         // `watch_latest_event`)
-        let latest_events = self.sdk().latest_events().await.clone();
+        let latest_events = self
+            .sdk()
+            .latest_events()
+            .await
+            .ok_or_else(|| Error::Sdk("the event cache is off".into()))?
+            .clone();
         let (latest_sender, latest_receiver) = futures_channel::mpsc::unbounded::<OwnedRoomId>();
         // Read receipts change a room's unread counts without a new event, so its row is redone
         let _read_receipts = watch_read_receipts(self.sdk().clone(), latest_sender.clone());
@@ -827,7 +836,7 @@ impl MudrixClient {
             .await
             .and_then(|e| e.get("origin_server_ts").and_then(Value::as_u64));
         if timestamp.is_none() {
-            if let Ok((cache, _handles)) = room.event_cache().await {
+            if let Ok((cache, _handles)) = event_cache_of(&room).await {
                 timestamp = cache
                     .rfind_map_event_in_memory_by(|event| event.timestamp())
                     .await
@@ -1230,7 +1239,7 @@ fn is_thread_reply(event: &Value) -> bool {
 async fn scan_unread(room: &Room, mention_limit: usize) -> Option<UnreadScan> {
     use matrix_sdk::ruma::events::receipt::{ReceiptThread, ReceiptType};
     let own = room.own_user_id().to_owned();
-    let (cache, _handles) = room.event_cache().await.ok()?;
+    let (cache, _handles) = event_cache_of(room).await.ok()?;
     let events: Vec<(Value, Option<Vec<matrix_sdk::ruma::push::Action>>)> = cache
         .events()
         .await
@@ -1562,7 +1571,7 @@ fn replacement_content(event: &Value) -> Option<&Value> {
 /// does not always become the room's latest event, so the row looks for one next to the message it
 /// replaces. Reading the event cache keeps this free of any request.
 async fn latest_edit_content(room: &Room, event_id: &str, sender: &str) -> Option<Value> {
-    let (cache, _handles) = room.event_cache().await.ok()?;
+    let (cache, _handles) = event_cache_of(room).await.ok()?;
     cache
         .rfind_map_event_in_memory_by(|event| {
             let value = event.raw().deserialize_as_unchecked::<Value>().ok()?;
@@ -1706,6 +1715,18 @@ fn watch_latest_event(
             }
         }
     }))
+}
+
+/// A room's loaded events. The handles keep the cache's tasks alive while it is read.
+pub(crate) async fn event_cache_of(
+    room: &Room,
+) -> Result<(RoomEventCache, Arc<EventCacheDropHandles>)> {
+    room.client()
+        .event_cache()
+        .ok_or_else(|| Error::Sdk("the event cache is off".into()))?
+        .room(room.room_id())
+        .await
+        .map_err(|e| Error::Sdk(e.to_string()))
 }
 
 /// Forwards every room whose read receipts changed to `sender`, until dropped: its unread counts
@@ -1864,7 +1885,8 @@ pub(crate) async fn room_extras(client: &MudrixClient, room: &Room) -> RoomExtra
             Err(_) => None,
         };
         if let Some(member) = member {
-            extras.dm_user_name = Some(member_name(&member));
+            // Alone with one other person the user ID adds nothing, even when both share a name
+            extras.dm_user_name = Some(member.name().to_owned());
             extras.dm_user_avatar = member.avatar_url().map(ToString::to_string);
         } else {
             let info = room.clone_info();
@@ -1880,7 +1902,7 @@ pub(crate) async fn room_extras(client: &MudrixClient, room: &Room) -> RoomExtra
     extras.created_at = room_created_at(room).await;
     extras.call = crate::calls::room_call_state(room).await;
     extras.archived_at = archived_at(client, room).await;
-    if let Ok((cache, _handles)) = room.event_cache().await {
+    if let Ok((cache, _handles)) = event_cache_of(room).await {
         extras.last_activity = cache
             .rfind_map_event_in_memory_by(|event| event.timestamp())
             .await
