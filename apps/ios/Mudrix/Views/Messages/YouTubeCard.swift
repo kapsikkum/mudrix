@@ -112,13 +112,14 @@ struct YouTubeCard: View {
             .buttonStyle(.plain)
             .accessibilityHint(String(localized: "timeline.opensTheLink"))
             ZStack {
-                Color.black
+                Color.black.overlay {
+                    if !playing, let thumbnail {
+                        Image(uiImage: thumbnail).resizable().scaledToFill()
+                    }
+                }
                 if playing {
                     YouTubeEmbedPlayer(video: video)
                 } else {
-                    if let thumbnail {
-                        Image(uiImage: thumbnail).resizable().scaledToFill()
-                    }
                     Button { playing = true } label: {
                         Image("ph-play-fill")
                             .font(.system(size: WZ.SizeIcon.lg, weight: .semibold))

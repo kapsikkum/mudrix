@@ -220,10 +220,23 @@ impl MudrixClient {
             .unwrap_or_default()
     }
 
-    /// Every joined space with the rooms it lists as children (`m.space.child` with servers)
+    /// Every joined space with the rooms it lists as children (`m.space.child` with servers), in
+    /// the order people drag them into
     async fn joined_spaces(&self) -> Vec<(Room, Vec<String>)> {
-        let mut spaces = Vec::new();
+        // The SDK hands them out in a different order on every start
+        let mut ordered = Vec::new();
         for room in self.sdk().joined_space_rooms() {
+            let order = space_order(&room).await;
+            ordered.push((order, room));
+        }
+        ordered.sort_by(|(a, x), (b, y)| {
+            compare_space_order(
+                (a.as_deref(), x.room_id().as_str()),
+                (b.as_deref(), y.room_id().as_str()),
+            )
+        });
+        let mut spaces = Vec::with_capacity(ordered.len());
+        for (_, room) in ordered {
             let children = child_links(&room)
                 .await
                 .into_iter()
@@ -596,6 +609,30 @@ async fn state_events_json(room: &Room, event_type: StateEventType) -> Vec<serde
         .collect()
 }
 
+/// Where the user dragged a space to in the rail (MSC3230)
+async fn space_order(room: &Room) -> Option<String> {
+    let raw = room
+        .account_data("org.matrix.msc3230.space_order".into())
+        .await
+        .ok()??;
+    let event: serde_json::Value = raw.deserialize_as_unchecked().ok()?;
+    let order = event.get("content")?.get("order")?.as_str()?;
+    is_valid_space_order(order).then(|| order.to_owned())
+}
+
+/// 1 to 50 printable ASCII characters, as the specification asks
+fn is_valid_space_order(order: &str) -> bool {
+    (1..=50).contains(&order.len()) && order.bytes().all(|b| (0x20..=0x7e).contains(&b))
+}
+
+/// Spaces with an order come first, the rest follow by room ID (`(order, room ID)` pairs)
+fn compare_space_order(a: (Option<&str>, &str), b: (Option<&str>, &str)) -> std::cmp::Ordering {
+    a.0.is_none()
+        .cmp(&b.0.is_none())
+        .then_with(|| a.0.cmp(&b.0))
+        .then_with(|| a.1.cmp(b.1))
+}
+
 /// A space's `m.space.child` links that name servers (an empty one removes the child), in the
 /// space's order
 async fn child_links(room: &Room) -> Vec<SpaceLink> {
@@ -688,6 +725,23 @@ mod tests {
             world_readable: false,
             children_count: 0,
         }
+    }
+
+    #[test]
+    fn spaces_follow_the_order_they_were_dragged_into() {
+        let mut spaces = [
+            (None, "!b"),
+            (Some("m"), "!d"),
+            (None, "!a"),
+            (Some("c"), "!e"),
+            (Some("c"), "!c"),
+        ];
+        spaces.sort_by(|a, b| compare_space_order(*a, *b));
+        assert_eq!(spaces.map(|(_, id)| id), ["!c", "!e", "!d", "!a", "!b"]);
+        assert!(is_valid_space_order("a~ 0"));
+        assert!(!is_valid_space_order(""));
+        assert!(!is_valid_space_order("é"));
+        assert!(!is_valid_space_order(&"a".repeat(51)));
     }
 
     fn link(id: &str, order: Option<&str>, ts: u64) -> SpaceLink {

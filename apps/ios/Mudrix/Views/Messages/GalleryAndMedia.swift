@@ -60,7 +60,7 @@ struct GalleryGridView: View {
     @State private var openIndex: Int?
     private static let maxVisible = 8
     /// The web's gallery is at most 400 wide
-    private static let maxWidth: CGFloat = 400
+    static let maxWidth: CGFloat = 400
 
     private typealias Item = (entry: ChatEntry, media: ChatEntry.MediaContent, isVideo: Bool)
 
@@ -82,11 +82,11 @@ struct GalleryGridView: View {
         let all = media
         let visible = Array(all.prefix(Self.maxVisible))
         let extra = all.count - visible.count
-        Group {
-            if visible.count == 3 {
-                tallGrid(visible)
+        GalleryLayout(ids: visible.map(\.entry.id) + (extra > 0 ? ["more"] : []), gap: gap) { index in
+            if visible.indices.contains(index) {
+                tile(visible[index], index: index)
             } else {
-                squareGrid(visible, extra: extra)
+                GalleryMoreTile(count: extra) { openIndex = Self.maxVisible }
             }
         }
         .padding(contentPadding)
@@ -98,47 +98,59 @@ struct GalleryGridView: View {
         .accessibilityLabel(L10n.format("timeline.photos", all.count))
     }
 
-    /// Two columns (three from five pictures) of square tiles, plus the "+N" tile when there are
-    /// more pictures than fit.
-    private func squareGrid(_ visible: [Item], extra: Int) -> some View {
-        let columns = visible.count >= 5 ? 3 : 2
-        return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: gap), count: columns),
-                         spacing: gap) {
-            ForEach(Array(visible.enumerated()), id: \.element.entry.id) { index, item in
-                tile(item, index: index)
-                    .aspectRatio(1, contentMode: .fit)
-            }
-            if extra > 0 {
-                GalleryMoreTile(count: extra) { openIndex = Self.maxVisible }
-                    .aspectRatio(1, contentMode: .fit)
+    private func tile(_ item: Item, index: Int) -> some View {
+        GalleryTile(media: item.media, isVideo: item.isVideo, eventId: item.entry.eventId, spoiler: item.entry.mediaSpoiler,
+                    isPrivateRoom: isPrivateRoom, cornerRadius: tileRadius) {
+            openIndex = index
+        }
+    }
+}
+
+/// The arrangement of a gallery's tiles: two columns of squares, three from five tiles
+struct GalleryLayout<Tile: View>: View {
+    let ids: [String]
+    let gap: CGFloat
+    @ViewBuilder let tile: (Int) -> Tile
+
+    private var columns: Int { ids.count >= 5 ? 3 : 2 }
+
+    var body: some View {
+        if ids.count == 3 {
+            tallGrid
+        } else {
+            // Not a lazy grid: in the flipped timeline it takes its tiles for off-screen and draws nothing
+            VStack(spacing: gap) {
+                ForEach(Array(stride(from: 0, to: ids.count, by: columns)), id: \.self) { start in
+                    HStack(spacing: gap) {
+                        ForEach(start..<(start + columns), id: \.self) { index in
+                            if ids.indices.contains(index) {
+                                tile(index).id(ids[index]).aspectRatio(1, contentMode: .fit)
+                            } else {
+                                Color.clear.aspectRatio(1, contentMode: .fit)
+                            }
+                        }
+                    }
+                }
             }
         }
     }
 
     /// Three pictures: one tall tile on the left, two equal squares stacked on the right. The grid
     /// is square, so the right tiles stay square instead of matching the tall picture's aspect.
-    private func tallGrid(_ visible: [Item]) -> some View {
+    private var tallGrid: some View {
         GeometryReader { proxy in
             let side = proxy.size.width
             let small = max((side - gap) / 2, 0)
             HStack(spacing: gap) {
-                tile(visible[0], index: 0)
-                    .frame(width: small, height: side)
+                tile(0).frame(width: small, height: side)
                 VStack(spacing: gap) {
-                    tile(visible[1], index: 1).frame(width: small, height: small)
-                    tile(visible[2], index: 2).frame(width: small, height: small)
+                    tile(1).frame(width: small, height: small)
+                    tile(2).frame(width: small, height: small)
                 }
                 .frame(width: small)
             }
         }
         .aspectRatio(1, contentMode: .fit)
-    }
-
-    private func tile(_ item: Item, index: Int) -> some View {
-        GalleryTile(media: item.media, isVideo: item.isVideo, eventId: item.entry.eventId, spoiler: item.entry.mediaSpoiler,
-                    isPrivateRoom: isPrivateRoom, cornerRadius: tileRadius) {
-            openIndex = index
-        }
     }
 }
 
@@ -221,11 +233,15 @@ private struct GalleryTile: View {
 
     var body: some View {
         ZStack {
-            theme.fill
-            if let image = shown {
-                Image(uiImage: image).resizable().scaledToFill()
-                    .transition(.opacity)
-            } else if failed && !hidden {
+            // An overlay keeps the tile's size: a picture that fills it is wider or taller than the
+            // tile, and would push the tile over its neighbours
+            theme.fill.overlay {
+                if let image = shown {
+                    Image(uiImage: image).resizable().scaledToFill()
+                        .transition(.opacity)
+                }
+            }
+            if shown == nil, failed, !hidden {
                 Image("ph-warning-circle-regular")
                     .font(.system(size: WZ.SizeIcon.md))
                     .foregroundStyle(theme.warningColor)
@@ -281,10 +297,9 @@ private struct GalleryTile: View {
 /// The viewer's black backdrop, fading while a picture is dragged away
 private struct MediaBackdrop: View {
     @ObservedObject var progress: MediaDismissProgress
-    @Environment(\.theme) private var theme
 
     var body: some View {
-        theme.overlay.opacity(1.0 - (progress.value * 0.85)).ignoresSafeArea()
+        Color.black.opacity(1.0 - (progress.value * 0.85)).ignoresSafeArea()
     }
 }
 
@@ -297,6 +312,7 @@ struct MediaPagerView: View {
     @Environment(\.theme) private var theme
     @Environment(\.mediaLoader) private var mediaLoader
     @State private var scrollId: Int?
+    @State private var placed = false
     @State private var isZoomed = false
     @State private var barsHidden = false
     @State private var menuOpen = false
@@ -308,7 +324,6 @@ struct MediaPagerView: View {
         self.items = items
         self.startIndex = startIndex
         self.isVideo = isVideo
-        _scrollId = State(initialValue: startIndex)
     }
 
     private var index: Int { scrollId ?? startIndex }
@@ -339,6 +354,16 @@ struct MediaPagerView: View {
             }
             .scrollTargetBehavior(.paging)
             .scrollPosition(id: $scrollId)
+            // A position given before the pages have a size is lost, and the first picture showed
+            // whichever one was tapped: so it is set once they have one, and shown from then on
+            .opacity(placed ? 1 : 0)
+            .onScrollGeometryChange(for: Bool.self) { $0.contentSize.width > 0 && $0.containerSize.width > 0 } action: { _, laidOut in
+                guard laidOut, !placed else { return }
+                Task {
+                    scrollId = startIndex
+                    placed = true
+                }
+            }
             .scrollDisabled(isZoomed)
             .scrollIndicators(.hidden)
             .background { MediaBackdrop(progress: dismissProgress) }

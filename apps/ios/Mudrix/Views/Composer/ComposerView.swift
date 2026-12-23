@@ -446,13 +446,22 @@ struct ComposerView: View {
 
     private var attachmentTray: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: WZ.Space.space4) {
+            HStack(alignment: .top, spacing: WZ.Space.space4) {
                 ForEach(attachments) { attachment in
                     VStack(spacing: WZ.Space.space2) {
                     ZStack(alignment: .topTrailing) {
                         Group {
                             if let thumbnail = attachment.thumbnail {
                                 Image(uiImage: thumbnail).resizable().scaledToFill()
+                                    .overlay {
+                                        if attachment.isVideo {
+                                            Image("ph-play-fill")
+                                                .font(.system(size: WZ.SizeIcon.sm))
+                                                .foregroundStyle(theme.textOnAccent)
+                                                .frame(width: WZ.Space.space9, height: WZ.Space.space9)
+                                                .background(theme.overlay, in: Circle())
+                                        }
+                                    }
                             } else {
                                 VStack(spacing: WZ.Space.space2) {
                                     Image(attachment.isVideo ? "ph-video-camera-regular" : "ph-file-regular")
@@ -594,16 +603,31 @@ struct ComposerView: View {
     private func addPhotos(_ items: [PhotosPickerItem]) async {
         for item in items {
             defer { preparing = max(preparing - 1, 0) }
-            guard let data = try? await item.loadTransferable(type: Data.self) else { continue }
             let type = item.supportedContentTypes.first { $0.conforms(to: .image) || $0.conforms(to: .movie) }
                 ?? .jpeg
-            let ext = type.preferredFilenameExtension ?? "jpg"
-            let name = "\(type.conforms(to: .movie) ? "video" : "image")-\(Int(Date().timeIntervalSince1970)).\(ext)"
-            guard let url = try? MediaMetadata.temporaryCopy(of: data, filename: name) else { continue }
-            attachments.append(PendingAttachment(url: url, thumbnail: type.conforms(to: .image) ? UIImage(data: data) : nil,
-                                                 isVideo: type.conforms(to: .movie)))
+            if type.conforms(to: .movie) {
+                await attach(try? await item.loadTransferable(type: PickedVideo.self)?.url, isVideo: true)
+            } else {
+                let data = try? await item.loadTransferable(type: Data.self)
+                await attach(data.flatMap {
+                    try? MediaMetadata.temporaryCopy(of: $0, filename: Self.stampedName("image", type.preferredFilenameExtension ?? "jpg"))
+                }, isVideo: false)
+            }
         }
         photoItems = []
+    }
+
+    fileprivate static func stampedName(_ prefix: String, _ ext: String) -> String {
+        "\(prefix)-\(Int(Date().timeIntervalSince1970 * 1000)).\(ext)"
+    }
+
+    private func attach(_ url: URL?, isVideo: Bool) async {
+        guard let url else {
+            timeline.sendError = String(localized: "composer.attachFailed")
+            return
+        }
+        attachments.append(PendingAttachment(url: url, thumbnail: await MediaMetadata.preview(at: url, isVideo: isVideo),
+                                             isVideo: isVideo))
     }
 
     private var draftKey: String { threadRoot.map { "draft.\(room.id).\($0)" } ?? "draft.\(room.id)" }
@@ -622,8 +646,9 @@ struct ComposerView: View {
                     addData(data)
                 } else if let type = [UTType.movie, .pdf, .fileURL].first(where: { provider.hasItemConformingToTypeIdentifier($0.identifier) }),
                           let url = await loadFile(provider, type: type) {
-                    let isVideo = type == .movie
-                    attachments.append(PendingAttachment(url: url, thumbnail: nil, isVideo: isVideo))
+                    await attach(url, isVideo: type == .movie)
+                } else {
+                    timeline.sendError = String(localized: "composer.attachFailed")
                 }
             }
         }
@@ -640,12 +665,9 @@ struct ComposerView: View {
     private func loadFile(_ provider: NSItemProvider, type: UTType) async -> URL? {
         await withCheckedContinuation { continuation in
             provider.loadFileRepresentation(forTypeIdentifier: type.identifier) { url, _ in
-                guard let url, let data = try? Data(contentsOf: url),
-                      let copy = try? MediaMetadata.temporaryCopy(of: data, filename: url.lastPathComponent) else {
-                    continuation.resume(returning: nil)
-                    return
-                }
-                continuation.resume(returning: copy)
+                continuation.resume(returning: url.flatMap {
+                    try? MediaMetadata.temporaryCopy(ofFile: $0, filename: $0.lastPathComponent)
+                })
             }
         }
     }
@@ -660,28 +682,26 @@ struct ComposerView: View {
         let isImage = UIImage(data: data) != nil
         let isGif = data.starts(with: [0x47, 0x49, 0x46])
         let fileExt = ext ?? (isGif ? "gif" : isImage ? "jpg" : "bin")
-        let name = "\(isImage ? "image" : "file")-\(Int(Date().timeIntervalSince1970 * 1000)).\(fileExt)"
+        let name = Self.stampedName(isImage ? "image" : "file", fileExt)
         guard let url = try? MediaMetadata.temporaryCopy(of: data, filename: name) else { return }
-        attachments.append(PendingAttachment(url: url, thumbnail: isImage ? UIImage(data: data) : nil, isVideo: false))
+        attachments.append(PendingAttachment(url: url, thumbnail: AnimatedImage.thumbnail(from: data, maxPixelSize: 1200),
+                                             isVideo: false))
     }
 
     private func addCapturedVideo(_ url: URL) {
-        guard let data = try? Data(contentsOf: url),
-              let copy = try? MediaMetadata.temporaryCopy(of: data, filename: "video-\(Int(Date().timeIntervalSince1970)).\(url.pathExtension.isEmpty ? "mov" : url.pathExtension)")
-        else { return }
-        attachments.append(PendingAttachment(url: copy, thumbnail: nil, isVideo: true))
+        let name = Self.stampedName("video", url.pathExtension.isEmpty ? "mov" : url.pathExtension)
+        let copy = try? MediaMetadata.temporaryCopy(ofFile: url, filename: name)
+        Task { await attach(copy, isVideo: true) }
     }
 
     private func addFiles(_ urls: [URL]) {
-        for url in urls {
-            let scoped = url.startAccessingSecurityScopedResource()
-            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-            guard let data = try? Data(contentsOf: url),
-                  let copy = try? MediaMetadata.temporaryCopy(of: data, filename: url.lastPathComponent) else { continue }
-            let type = UTType(filenameExtension: url.pathExtension)
-            attachments.append(PendingAttachment(url: copy,
-                                                 thumbnail: type?.conforms(to: .image) == true ? UIImage(data: data) : nil,
-                                                 isVideo: type?.conforms(to: .movie) == true))
+        preparing += urls.count
+        Task {
+            for url in urls {
+                let isVideo = UTType(filenameExtension: url.pathExtension)?.conforms(to: .movie) == true
+                await attach(try? await MediaMetadata.importFile(url), isVideo: isVideo)
+                preparing = max(preparing - 1, 0)
+            }
         }
     }
 
@@ -1022,6 +1042,19 @@ struct ComposerView: View {
         replyTo = nil
         sent += 1
         focused = false
+    }
+}
+
+/// A video from the photo library, copied as a file
+private struct PickedVideo: Transferable {
+    let url: URL
+
+    static var transferRepresentation: some TransferRepresentation {
+        FileRepresentation(importedContentType: .movie) { received in
+            let ext = received.file.pathExtension
+            return PickedVideo(url: try MediaMetadata.temporaryCopy(
+                ofFile: received.file, filename: ComposerView.stampedName("video", ext.isEmpty ? "mov" : ext)))
+        }
     }
 }
 

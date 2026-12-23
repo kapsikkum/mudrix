@@ -1067,6 +1067,7 @@
     "compressing": "Sıkıştırılıyor %{{percent}}",
     "compressFailed": "Video sıkıştırılamadı, orijinali gönderiliyor",
     "photoPrepareFailed": "Fotoğraftaki bilgiler kaldırılamadı, bu yüzden gönderilmedi",
+    "attachFailed": "Dosya açılamadı",
     "poweredBy": "{{provider}} tarafından desteklenir",
     "loadMore": "Daha fazla yükle",
     "gifRateLimited": "İstek sınırına ulaşıldı. Lütfen biraz bekleyip yeniden deneyin.",

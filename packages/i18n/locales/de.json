@@ -1067,6 +1067,7 @@
     "compressing": "Komprimiere {{percent}} %",
     "compressFailed": "Das Video konnte nicht komprimiert werden, das Original wird gesendet",
     "photoPrepareFailed": "Die Details konnten nicht aus dem Foto entfernt werden, deshalb wurde es nicht gesendet",
+    "attachFailed": "Die Datei konnte nicht geöffnet werden",
     "poweredBy": "Bereitgestellt von {{provider}}",
     "loadMore": "Mehr laden",
     "gifRateLimited": "Zu viele Anfragen. Bitte warte einen Moment und versuche es erneut.",

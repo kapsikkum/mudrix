@@ -40,11 +40,42 @@ enum MediaMetadata {
     }
 
     static func temporaryCopy(of data: Data, filename: String) throws -> URL {
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
-        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        let url = dir.appendingPathComponent(filename)
+        let url = try temporaryURL(filename)
         try data.write(to: url)
         return url
+    }
+
+    /// Copies on disk: a long video read into memory would end the app
+    static func temporaryCopy(ofFile file: URL, filename: String) throws -> URL {
+        let url = try temporaryURL(filename)
+        try FileManager.default.copyItem(at: file, to: url)
+        return url
+    }
+
+    /// A copy of a file picked in the Files app, which may still have to come from iCloud
+    static func importFile(_ file: URL) async throws -> URL {
+        let scoped = file.startAccessingSecurityScopedResource()
+        defer { if scoped { file.stopAccessingSecurityScopedResource() } }
+        var coordination: NSError?
+        var copy: Result<URL, Error>?
+        NSFileCoordinator().coordinate(readingItemAt: file, options: .withoutChanges, error: &coordination) { readable in
+            copy = Result { try temporaryCopy(ofFile: readable, filename: file.lastPathComponent) }
+        }
+        if let coordination { throw coordination }
+        guard let copy else { throw CocoaError(.fileReadUnknown) }
+        return try copy.get()
+    }
+
+    /// The picture shown before sending and while uploading; nil for anything but photos and videos
+    static func preview(at url: URL, isVideo: Bool) async -> UIImage? {
+        if isVideo { return await videoFrame(at: url).flatMap { UIImage(data: $0.data) } }
+        return AnimatedImage.thumbnail(at: url, maxPixelSize: 1200)
+    }
+
+    private static func temporaryURL(_ filename: String) throws -> URL {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir.appendingPathComponent(filename)
     }
 }
 
@@ -80,9 +111,15 @@ enum AnimatedImage {
 
     /// The first frame, scaled down to fit `maxPixelSize`
     static func thumbnail(from data: Data, maxPixelSize: CGFloat) -> UIImage? {
-        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
-              let image = CGImageSourceCreateThumbnailAtIndex(source, 0, fitting(maxPixelSize)) else { return nil }
-        return UIImage(cgImage: image)
+        CGImageSourceCreateWithData(data as CFData, nil).flatMap { thumbnail($0, maxPixelSize) }
+    }
+
+    static func thumbnail(at url: URL, maxPixelSize: CGFloat) -> UIImage? {
+        CGImageSourceCreateWithURL(url as CFURL, nil).flatMap { thumbnail($0, maxPixelSize) }
+    }
+
+    private static func thumbnail(_ source: CGImageSource, _ maxPixelSize: CGFloat) -> UIImage? {
+        CGImageSourceCreateThumbnailAtIndex(source, 0, fitting(maxPixelSize)).map { UIImage(cgImage: $0) }
     }
 
     private static let thumbnailOptions = fitting(maxPixelSize)

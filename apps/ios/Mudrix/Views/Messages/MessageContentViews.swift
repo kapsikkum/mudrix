@@ -206,7 +206,6 @@ struct FailedPictureTile: View {
 }
 
 struct ImageViewer: View {
-    @Environment(\.theme) private var theme
     let image: UIImage?
     let title: String
     @Environment(\.dismiss) private var dismiss
@@ -215,7 +214,7 @@ struct ImageViewer: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                theme.overlay.ignoresSafeArea()
+                Color.black.ignoresSafeArea()
                 if let image {
                     Image(uiImage: image)
                         .resizable()

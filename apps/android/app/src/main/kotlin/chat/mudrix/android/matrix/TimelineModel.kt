@@ -16,6 +16,7 @@ import java.time.ZoneId
 import kotlin.math.roundToLong
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
@@ -24,6 +25,8 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -283,22 +286,47 @@ class TimelineModel(
     private val converted = mutableListOf<ChatEntry?>()
     private val subscriptions = mutableListOf<Subscription>()
     private var isTyping = false
-    private var starting = false
+    private val opening = Mutex()
+    private var closed = false
+    private var sendings = 0
     private val ownUserId: String get() = client.userId ?: ""
 
     fun close() {
+        closed = true
         subscriptions.forEach { it.cancel() }
         subscriptions.clear()
-        scope.cancel()
+        if (sendings == 0) scope.cancel()
     }
 
-    suspend fun start() {
-        if (timeline != null || starting) return
-        starting = true
-        loadPinned()
+    /** Work that goes on when the chat is left: a photo still uploading must be sent all the same */
+    private fun keepSending(work: suspend () -> Unit): Deferred<Unit> {
+        sendings++
+        return scope.async {
+            try {
+                work()
+            } finally {
+                sendings--
+                if (closed && sendings == 0) scope.cancel()
+            }
+        }
+    }
+
+    private suspend fun sending(work: suspend () -> Unit) = keepSending(work).await()
+
+    /** The timeline to send with. A message written while the chat is still loading waits for it. */
+    private suspend fun opened(): RoomTimeline? {
+        start()
+        return timeline
+    }
+
+    suspend fun start() = opening.withLock {
+        if (timeline != null) return@withLock
+        // Beside the opening, not before it: only the message menu needs them
+        scope.launch { loadPinned() }
         try {
             val timeline = if (kind == TimelineKind.Main) client.timeline(roomId) else client.timelineOf(roomId, kind)
             this.timeline = timeline
+            if (closed) return@withLock
             // The core calls back on the main thread; rebuilding the rows is O(n) and must not run there
             subscriptions += timeline.watch { diffs -> scope.launch(worker) { apply(diffs) } }
             if (kind == TimelineKind.Main) {
@@ -311,8 +339,6 @@ class TimelineModel(
             throw e
         } catch (e: Exception) {
             sendError = e.message
-        } finally {
-            starting = false
         }
     }
 
@@ -411,29 +437,29 @@ class TimelineModel(
         }
     }
 
-    suspend fun send(text: String, html: String? = null, emote: Boolean = false, replyTo: String? = null, mentions: Mentions? = null) {
+    suspend fun send(text: String, html: String? = null, emote: Boolean = false, replyTo: String? = null, mentions: Mentions? = null) = sending {
         val trimmed = text.trim()
-        val timeline = timeline ?: return
-        if (trimmed.isEmpty()) return
+        val timeline = opened() ?: return@sending
+        if (trimmed.isEmpty()) return@sending
         report {
             timeline.sendMessage(if (emote) MessageKind.emote else MessageKind.text, trimmed, html, replyTo, mentions)
         }
     }
 
-    suspend fun sendNotice(text: String, replyTo: String? = null) {
-        val timeline = timeline ?: return
+    suspend fun sendNotice(text: String, replyTo: String? = null) = sending {
+        val timeline = opened() ?: return@sending
         report { timeline.sendMessage(MessageKind.notice, text, replyTo = replyTo) }
     }
 
-    suspend fun sendPlain(text: String, replyTo: String? = null) {
-        val timeline = timeline ?: return
+    suspend fun sendPlain(text: String, replyTo: String? = null) = sending {
+        val timeline = opened() ?: return@sending
         val escaped = text.replace("&", "&amp;").replace("<", "&lt;")
         report { timeline.sendHtml(text, escaped, replyTo) }
     }
 
-    suspend fun edit(entry: ChatEntry, newText: String) {
-        val timeline = timeline ?: return
-        val itemKey = entry.itemKey ?: return
+    suspend fun edit(entry: ChatEntry, newText: String) = sending {
+        val timeline = timeline ?: return@sending
+        val itemKey = entry.itemKey ?: return@sending
         report {
             if (entry.hasEditableCaption) timeline.editCaption(itemKey, newText)
             else timeline.editText(itemKey, newText)
@@ -512,7 +538,7 @@ class TimelineModel(
     }
 
     private suspend fun uploadInBackground(id: Long, uri: Uri, token: Long) {
-        val timeline = timeline ?: return
+        val timeline = opened() ?: return
         try {
             val bytes = readBytes(uri)
             val mimetype = mimeTypeOf(uri)
@@ -553,8 +579,7 @@ class TimelineModel(
         spoiler: Boolean = false,
         prep: SendPrep? = null,
         asGallery: Boolean = false,
-    ) {
-        val timeline = timeline ?: return
+    ) = sending {
         val mimeTypes = files.map { mimeTypeOf(it.uri) }
         val galleries = if (asGallery) GalleryTags.batches(mimeTypes) else emptyList()
         // Two or more pictures sent together are tagged so every client of ours shows them as one set
@@ -568,6 +593,11 @@ class TimelineModel(
             )
         }
         uploads = uploads + pending
+        val timeline = opened()
+        if (timeline == null) {
+            uploads = uploads.filter { upload -> pending.none { it.id == upload.id } }
+            return@sending
+        }
         galleries.forEachIndexed { number, batch ->
             val ready = mutableListOf<UploadedFile>()
             for (index in batch) upload(files[index], pending[index].id, prep) { ready += it.copy(spoiler = spoiler) }
@@ -777,8 +807,8 @@ class TimelineModel(
         sendFile(Uri.fromFile(file), caption, replyTo, spoiler)
 
     /** `duration` in seconds; `waveform` loudness samples from 0 to 1 */
-    suspend fun sendVoiceMessage(file: File, duration: Double, waveform: List<Float>, replyTo: String?) {
-        val timeline = timeline ?: return
+    suspend fun sendVoiceMessage(file: File, duration: Double, waveform: List<Float>, replyTo: String?) = sending {
+        val timeline = opened() ?: return@sending
         val options = AttachmentOptions(
             filename = file.name,
             mimetype = if (file.extension.lowercase() == "ogg") "audio/ogg" else "audio/mp4",
@@ -793,8 +823,8 @@ class TimelineModel(
         }
     }
 
-    suspend fun sendSticker(url: String, body: String, info: JsonElement, replyTo: String?) {
-        val timeline = timeline ?: return
+    suspend fun sendSticker(url: String, body: String, info: JsonElement, replyTo: String?) = sending {
+        val timeline = opened() ?: return@sending
         val content = mutableMapOf("body" to JsonPrimitive(body), "url" to JsonPrimitive(url), "info" to info)
         if (replyTo != null) {
             content["m.relates_to"] = JsonObject(mapOf("m.in_reply_to" to JsonObject(mapOf("event_id" to JsonPrimitive(replyTo)))))
@@ -802,8 +832,8 @@ class TimelineModel(
         report { timeline.sendEvent("m.sticker", JsonObject(content)) }
     }
 
-    suspend fun createPoll(question: String, answers: List<String>, disclosed: Boolean) {
-        val timeline = timeline ?: return
+    suspend fun createPoll(question: String, answers: List<String>, disclosed: Boolean) = sending {
+        val timeline = opened() ?: return@sending
         report { timeline.sendPoll(question, answers, 1, !disclosed) }
     }
 
@@ -819,8 +849,8 @@ class TimelineModel(
         report { timeline.endPoll(eventId) }
     }
 
-    suspend fun sendLocation(latitude: Double, longitude: Double, description: String?, replyTo: String?) {
-        val timeline = timeline ?: return
+    suspend fun sendLocation(latitude: Double, longitude: Double, description: String?, replyTo: String?) = sending {
+        val timeline = opened() ?: return@sending
         val geoUri = "geo:$latitude,$longitude"
         val body = description?.let { "$it ($geoUri)" } ?: geoUri
         report { timeline.sendLocation(body, geoUri, description) }
@@ -832,7 +862,7 @@ class TimelineModel(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            sendError = e.message ?: e.toString()
+            if (closed) CopyToast.show(L10n.format("timeline.sendFailedGeneric")) else sendError = e.message ?: e.toString()
         }
     }
 
@@ -845,7 +875,7 @@ class TimelineModel(
         val timeline = timeline ?: return
         if (typing == isTyping) return
         isTyping = typing
-        scope.launch { runCatching { timeline.setTyping(typing) } }
+        keepSending { runCatching { timeline.setTyping(typing) } }
     }
 
     suspend fun members(): List<Member> =

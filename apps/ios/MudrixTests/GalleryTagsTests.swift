@@ -45,6 +45,24 @@ final class GalleryTagsTests: XCTestCase {
         XCTAssertTrue(GalleryTags.batches(mimeTypes: ["image/jpeg", "text/plain"]).isEmpty)
     }
 
+    func testTheFilesOfAGalleryUploadAsOneGridAndOthersAsRows() {
+        let gallery = UUID()
+        func upload(_ name: String, _ gallery: UUID? = nil) -> PendingUpload {
+            var upload = PendingUpload(preview: nil, isVideo: false, filename: name)
+            upload.gallery = gallery
+            return upload
+        }
+        let items = UploadItem.grouping([upload("a", gallery), upload("b", gallery), upload("c"), upload("d")])
+        let names = items.map { item in
+            switch item {
+            case .single(let upload): return [upload.filename]
+            case .gallery(_, let uploads): return uploads.map(\.filename)
+            }
+        }
+        XCTAssertEqual(names, [["a", "b"], ["c"], ["d"]])
+        XCTAssertEqual(items.first?.id, gallery)
+    }
+
     func testALongSetIsSplitAndASingleOneLeftOverIsAnOrdinaryPhoto() {
         XCTAssertEqual(GalleryTags.batches(mimeTypes: Array(repeating: "image/png", count: 12)).map(\.count), [10, 2])
         XCTAssertEqual(GalleryTags.batches(mimeTypes: Array(repeating: "image/png", count: 11)).map(\.count), [10])

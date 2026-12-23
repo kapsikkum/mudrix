@@ -1067,6 +1067,7 @@
     "compressing": "Comprimeren {{percent}}%",
     "compressFailed": "De video kon niet worden gecomprimeerd, het origineel wordt verzonden",
     "photoPrepareFailed": "De gegevens konden niet uit de foto worden verwijderd, dus is hij niet verzonden",
+    "attachFailed": "Kan dat bestand niet openen",
     "poweredBy": "Mogelijk gemaakt door {{provider}}",
     "loadMore": "Meer laden",
     "gifRateLimited": "Limiet bereikt. Wacht even en probeer het opnieuw.",

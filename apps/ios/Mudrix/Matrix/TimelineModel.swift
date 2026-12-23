@@ -15,6 +15,35 @@ struct PendingUpload: Identifiable {
     /// The media this was sent as: the row stays until the message with it is in the timeline, so
     /// nothing is missing or there twice in between
     var sentKey: String?
+    /// The files sent as one gallery message, which are shown as one grid while they upload
+    var gallery: UUID?
+}
+
+/// What the uploads look like in the timeline: a row each, but one grid for a gallery
+enum UploadItem: Identifiable {
+    case single(PendingUpload)
+    case gallery(UUID, [PendingUpload])
+
+    var id: UUID {
+        switch self {
+        case .single(let upload): return upload.id
+        case .gallery(let id, _): return id
+        }
+    }
+
+    static func grouping(_ uploads: [PendingUpload]) -> [UploadItem] {
+        var items: [UploadItem] = []
+        for upload in uploads {
+            if let id = upload.gallery, case .gallery(id, let others)? = items.last {
+                items[items.count - 1] = .gallery(id, others + [upload])
+            } else if let id = upload.gallery {
+                items.append(.gallery(id, [upload]))
+            } else {
+                items.append(.single(upload))
+            }
+        }
+        return items
+    }
 }
 
 /// One file a send will post; `id` is the composer attachment whose background upload may be reused
@@ -266,6 +295,7 @@ final class TimelineModel: ObservableObject {
     var isThread: Bool { if case .thread = kind { true } else { false } }
     private let onlyTypes: Set<ChatEntry.ContentType>?
     private var timeline: RoomTimeline?
+    private var opening: Task<Void, Never>?
     private var items: [TimelineEntry] = []
     private var converted: [ChatEntry?] = []
     private var subscriptions: [Subscription] = []
@@ -314,7 +344,22 @@ final class TimelineModel: ObservableObject {
 
     func start() async {
         guard timeline == nil else { return }
-        await loadPinned()
+        // Its own task: leaving the chat must not stop the opening a message is waiting for
+        let opening = self.opening ?? Task { await open() }
+        self.opening = opening
+        await opening.value
+    }
+
+    /// The timeline to send with. A message written while the chat is still loading waits for it.
+    private func opened() async -> RoomTimeline? {
+        await start()
+        return timeline
+    }
+
+    private func open() async {
+        defer { opening = nil }
+        // Beside the opening, not before it: only the message menu needs them
+        Task { await loadPinned() }
         do {
             let timeline = kind == .main
                 ? try await client.timeline(roomId: roomId)
@@ -429,19 +474,19 @@ final class TimelineModel: ObservableObject {
 
     func send(_ text: String, html: String? = nil, emote: Bool = false, replyTo: String? = nil, mentions: Mentions? = nil) async {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let timeline, !trimmed.isEmpty else { return }
+        guard !trimmed.isEmpty, let timeline = await opened() else { return }
         await report {
             try await timeline.sendMessage(kind: emote ? .emote : .text, body: trimmed, html: html, replyTo: replyTo, mentions: mentions)
         }
     }
 
     func sendNotice(_ text: String, replyTo: String? = nil) async {
-        guard let timeline else { return }
+        guard let timeline = await opened() else { return }
         await report { try await timeline.sendMessage(kind: .notice, body: text, replyTo: replyTo) }
     }
 
     func sendPlain(_ text: String, replyTo: String? = nil) async {
-        guard let timeline else { return }
+        guard let timeline = await opened() else { return }
         let escaped = text.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;")
         await report { try await timeline.sendHtml(body: text, html: escaped, replyTo: replyTo) }
     }
@@ -559,17 +604,24 @@ final class TimelineModel: ObservableObject {
     /// Sends files that may already be uploading in the background: those are waited for and reused
     func sendFiles(_ files: [OutgoingUpload], caption: String? = nil, replyTo: String? = nil,
                    spoiler: Bool = false, prep: UploadPrep? = nil, asGallery: Bool = false) async {
-        guard let timeline else { return }
         // Two or more pictures sent together are tagged so every client of ours shows them as one set
         let mimeTypes = files.map { Self.mimetype(of: $0.url) }
         let tags = GalleryTags.plan(mimeTypes: mimeTypes, id: UUID().uuidString.lowercased())
         let galleries = asGallery ? GalleryTags.batches(mimeTypes: mimeTypes) : []
-        let pending = files.map { file in
+        var pending = files.map { file in
             let type = UTType(filenameExtension: file.url.pathExtension) ?? .data
             return PendingUpload(preview: file.preview ?? (type.conforms(to: .image) ? UIImage(contentsOfFile: file.url.path) : nil),
                                  isVideo: type.conforms(to: .movie), filename: file.url.lastPathComponent)
         }
+        for batch in galleries {
+            let id = UUID()
+            for index in batch { pending[index].gallery = id }
+        }
         uploads.append(contentsOf: pending)
+        guard let timeline = await opened() else {
+            finishUploads(pending.map(\.id))
+            return
+        }
         for (number, batch) in galleries.enumerated() {
             var ready: [UploadedFile] = []
             for index in batch {
@@ -785,7 +837,7 @@ final class TimelineModel: ObservableObject {
     }
 
     func sendVoiceMessage(at url: URL, duration: TimeInterval, waveform: [Float], replyTo: String?) async {
-        guard let timeline else { return }
+        guard let timeline = await opened() else { return }
         let options = AttachmentOptions(
             filename: url.lastPathComponent,
             mimetype: "audio/mp4",
@@ -820,7 +872,7 @@ final class TimelineModel: ObservableObject {
     }
 
     private func sendSticker(source: [String: JSONValue], body: String, info: JSONValue, replyTo: String?) async {
-        guard let timeline else { return }
+        guard let timeline = await opened() else { return }
         var content: [String: JSONValue] = ["body": .string(body), "info": info]
         content.merge(source) { _, new in new }
         if let replyTo {
@@ -830,7 +882,7 @@ final class TimelineModel: ObservableObject {
     }
 
     func createPoll(question: String, answers: [String], disclosed: Bool) async {
-        guard let timeline else { return }
+        guard let timeline = await opened() else { return }
         await report {
             try await timeline.sendPoll(question: question, answers: answers, maxSelections: 1, undisclosed: !disclosed)
         }
@@ -847,7 +899,7 @@ final class TimelineModel: ObservableObject {
     }
 
     func sendLocation(latitude: Double, longitude: Double, description: String?, replyTo: String?) async {
-        guard let timeline else { return }
+        guard let timeline = await opened() else { return }
         let geoUri = "geo:\(latitude),\(longitude)"
         let body = description.map { "\($0) (\(geoUri))" } ?? geoUri
         await report { try await timeline.sendLocation(body: body, geoUri: geoUri, description: description) }

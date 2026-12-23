@@ -139,6 +139,12 @@ struct RoomView: View {
                         guard stickToBottomForKeyboard else { return }
                         withAnimation(.easeOut(duration: WZ.MotionDuration.normal)) { scrollToNewest(proxy) }
                     }
+                    // The composer grew or shrank (more lines, a reply, attachments): the newest
+                    // message stays right above it
+                    .onChange(of: visualBottomMargin) { _, _ in
+                        guard !userScrolledAway, !isUserScrolling else { return }
+                        scrollToNewest(proxy)
+                    }
                     .onChange(of: notifier.threadToOpen?.rootId, initial: true) { _, _ in
                         guard threadRoot == nil, let target = notifier.threadToOpen, target.roomId == room.id else { return }
                         notifier.threadToOpen = nil
@@ -489,8 +495,13 @@ struct RoomView: View {
                 Color.clear
                     .frame(height: WZ.Space.space0)
                     .id(Self.bottomId)
-                ForEach(timeline.uploads.reversed()) { upload in
-                    UploadingRow(upload: upload, layout: prefs.messageLayout).flippedVertically()
+                ForEach(UploadItem.grouping(timeline.uploads).reversed()) { item in
+                    switch item {
+                    case .single(let upload):
+                        UploadingRow(upload: upload, layout: prefs.messageLayout).flippedVertically()
+                    case .gallery(_, let uploads):
+                        UploadingGallery(uploads: uploads, layout: prefs.messageLayout).flippedVertically()
+                    }
                 }
                 ForEach(TimelineItem.folding(timeline.entries, expanded: undecryptableExpanded).reversed()) { item in
                     switch item {
@@ -684,6 +695,45 @@ private struct UploadingRow: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(L10n.format("timeline.uploading", upload.filename))
         .accessibilityValue(upload.progress.map { "\(Int($0 * 100))%" } ?? "")
+    }
+}
+
+/// A gallery on its way, arranged like the message it becomes
+private struct UploadingGallery: View {
+    let uploads: [PendingUpload]
+    let layout: MessageLayout
+    @Environment(\.theme) private var theme
+
+    private var isBubble: Bool { layout == .classic }
+
+    var body: some View {
+        HStack(alignment: .top, spacing: WZ.Space.space5) {
+            if isBubble {
+                Spacer(minLength: 0)
+            } else if layout != .compact {
+                Color.clear.frame(width: WZ.SizeAvatar.md, height: WZ.Space.space0)
+            }
+            // Nine tiles at most, as many as the message has with its "+N"
+            GalleryLayout(ids: uploads.prefix(9).map(\.id.uuidString), gap: isBubble ? WZ.Space.space1 : WZ.Space.space2) { index in
+                let upload = uploads[index]
+                ZStack {
+                    theme.fill.overlay {
+                        if let preview = upload.preview { Image(uiImage: preview).resizable().scaledToFill() }
+                    }
+                    UploadProgressRing(progress: upload.progress)
+                    if upload.compressing { CompressingOverlay(upload: upload) }
+                }
+                .clipShape(RoundedRectangle(cornerRadius: isBubble ? 0 : WZ.Radius.md, style: .continuous))
+            }
+            .padding(isBubble ? 0 : WZ.Space.space1)
+            .frame(maxWidth: GalleryGridView.maxWidth)
+            .clipShape(RoundedRectangle(cornerRadius: isBubble ? WZ.Radius.xl : WZ.Radius.lg, style: .continuous))
+            if !isBubble { Spacer(minLength: 0) }
+        }
+        .padding(.horizontal, WZ.Space.space6)
+        .padding(.vertical, WZ.Space.space1)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(L10n.format("timeline.uploading", uploads.map(\.filename).joined(separator: ", ")))
     }
 }
 

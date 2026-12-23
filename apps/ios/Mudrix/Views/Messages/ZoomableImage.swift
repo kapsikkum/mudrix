@@ -30,8 +30,6 @@ struct ZoomableImage: View {
     @State private var offset: CGSize = .zero
     @State private var pan: CGSize = .zero
     @State private var dismissY: CGFloat = 0
-    /// Whether the drag in progress at 1x is vertical (decided by its first movement)
-    @State private var verticalDrag: Bool?
 
     private var liveScale: CGFloat { min(max(scale * pinch, 1), Self.maxScale) }
 
@@ -49,7 +47,7 @@ struct ZoomableImage: View {
                 .onTapGesture { onTap() }
                 .onLongPressGesture(minimumDuration: 0.5) { onLongPress() }
                 .simultaneousGesture(magnify(viewport))
-                .simultaneousGesture(drag(viewport))
+                .gesture(drag(viewport))
         }
         .clipped()
     }
@@ -106,40 +104,75 @@ struct ZoomableImage: View {
             }
     }
 
-    private func drag(_ viewport: CGSize) -> some Gesture {
-        DragGesture(minimumDistance: 8)
-            .onChanged { value in
-                if scale > 1.01 {
-                    let proposed = CGSize(width: offset.width + value.translation.width,
-                                          height: offset.height + value.translation.height)
-                    let limited = clamped(proposed, scale: liveScale, viewport: viewport)
-                    pan = CGSize(width: limited.width - offset.width, height: limited.height - offset.height)
-                } else {
-                    if verticalDrag == nil {
-                        verticalDrag = abs(value.translation.height) > abs(value.translation.width)
-                    }
-                    guard verticalDrag == true else { return }
-                    dismissY = value.translation.height
-                    progress.value = min(abs(dismissY) / max(viewport.height * 0.5, 1), 1)
+    private func drag(_ viewport: CGSize) -> ViewerPanGesture {
+        ViewerPanGesture(isZoomed: { scale > 1.01 }, onChange: { translation in
+            if scale > 1.01 {
+                let proposed = CGSize(width: offset.width + translation.width, height: offset.height + translation.height)
+                let limited = clamped(proposed, scale: liveScale, viewport: viewport)
+                pan = CGSize(width: limited.width - offset.width, height: limited.height - offset.height)
+            } else {
+                dismissY = translation.height
+                progress.value = min(abs(dismissY) / max(viewport.height * 0.5, 1), 1)
+            }
+        }, onEnd: { velocity in
+            if scale > 1.01 {
+                offset = CGSize(width: offset.width + pan.width, height: offset.height + pan.height)
+                pan = .zero
+                return
+            }
+            let far = abs(dismissY) > viewport.height * 0.2
+            let flick = abs(velocity) > 900 && velocity * dismissY > 0
+            if far || flick {
+                onDismiss()
+            } else {
+                withAnimation(.spring(duration: 0.3)) {
+                    dismissY = 0
+                    progress.value = 0
                 }
             }
-            .onEnded { value in
-                defer { verticalDrag = nil }
-                if scale > 1.01 {
-                    offset = CGSize(width: offset.width + pan.width, height: offset.height + pan.height)
-                    pan = .zero
-                } else if verticalDrag == true {
-                    let far = abs(dismissY) > viewport.height * 0.2
-                    let flick = abs(value.velocity.height) > 900 && value.velocity.height * dismissY > 0
-                    if far || flick {
-                        onDismiss()
-                    } else {
-                        withAnimation(.spring(duration: 0.3)) {
-                            dismissY = 0
-                            progress.value = 0
-                        }
-                    }
-                }
-            }
+        })
+    }
+}
+
+/// One finger moving the picture: up or down at 1x, anywhere while zoomed. A SwiftUI drag would keep the
+/// pager around it from scrolling, even when it ignores sideways movement.
+private struct ViewerPanGesture: UIGestureRecognizerRepresentable {
+    let isZoomed: () -> Bool
+    let onChange: (CGSize) -> Void
+    /// The vertical speed when the finger lifts
+    let onEnd: (CGFloat) -> Void
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
+
+    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
+        let pan = UIPanGestureRecognizer()
+        pan.maximumNumberOfTouches = 1
+        pan.delegate = context.coordinator
+        context.coordinator.isZoomed = isZoomed
+        return pan
+    }
+
+    func updateUIGestureRecognizer(_ recognizer: UIPanGestureRecognizer, context: Context) {
+        context.coordinator.isZoomed = isZoomed
+    }
+
+    func handleUIGestureRecognizerAction(_ recognizer: UIPanGestureRecognizer, context: Context) {
+        let translation = recognizer.translation(in: recognizer.view)
+        switch recognizer.state {
+        case .changed: onChange(CGSize(width: translation.x, height: translation.y))
+        case .ended: onEnd(recognizer.velocity(in: recognizer.view).y)
+        case .cancelled, .failed: onEnd(0)
+        default: break
+        }
+    }
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        var isZoomed: () -> Bool = { false }
+
+        func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
+            guard let pan = recognizer as? UIPanGestureRecognizer else { return false }
+            let velocity = pan.velocity(in: pan.view)
+            return isZoomed() || abs(velocity.y) > abs(velocity.x)
+        }
     }
 }
