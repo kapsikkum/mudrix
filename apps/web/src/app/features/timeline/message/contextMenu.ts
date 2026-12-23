@@ -55,6 +55,7 @@ export function openMessageContextMenu(
   event: MatrixEvent,
   {
     roomId,
+    isOwn,
     canEdit,
     canRedact,
     canPin,
@@ -75,6 +76,7 @@ export function openMessageContextMenu(
     callbacks,
   }: {
     roomId: string;
+    isOwn: boolean;
     canEdit: boolean;
     canRedact: boolean;
     canPin: boolean;
@@ -227,11 +229,15 @@ export function openMessageContextMenu(
           },
         ]
       : []),
-    {
-      label: t('timeline.report'),
-      icon: createElement(FlagIcon, { size: 14 }),
-      onClick: () => callbacks.onReport(event),
-    },
+    ...(!isOwn
+      ? [
+          {
+            label: t('timeline.report'),
+            icon: createElement(FlagIcon, { size: 14 }),
+            onClick: () => callbacks.onReport(event),
+          },
+        ]
+      : []),
     ...(devModeEnabled
       ? [
           {

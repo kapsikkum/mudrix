@@ -695,6 +695,7 @@ export const Message = memo(function Message({
     openMessageContextMenu(e, event, {
       roomId,
       linkHref: clickedLinkHref(e.target, e.currentTarget),
+      isOwn,
       canEdit: canEdit && canEditMessageType,
       canRedact,
       canPin,
