@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAtom } from 'jotai';
 import type { ThreadInfo, MudrixClient } from '@mudrix/core';
+import { prefetchThreadOnHover } from '@/app/features/timeline/prefetchThread';
 import {
   ChatDotsIcon,
   XIcon,
@@ -254,6 +255,7 @@ export function ThreadListPanel({
                 role="button"
                 tabIndex={0}
                 onClick={() => onSelectThread(rootId)}
+                {...prefetchThreadOnHover(client, roomId, rootId)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault();
