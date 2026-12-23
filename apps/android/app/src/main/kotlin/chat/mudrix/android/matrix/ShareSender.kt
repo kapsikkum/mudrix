@@ -83,10 +83,11 @@ object ShareSender {
                         height = h.toLong()
                     }
                 }
+                val blurhash = if (mimetype.startsWith("image/")) MediaMetadata.blurhash(bytes) else null
                 runCatching {
                     timeline.sendFile(
                         bytes,
-                        AttachmentOptions(filename = name, mimetype = mimetype, width = width, height = height),
+                        AttachmentOptions(filename = name, mimetype = mimetype, width = width, height = height, blurhash = blurhash),
                     )
                 }.onFailure { failed = true }
                 withContext(Dispatchers.IO) { shared.file.delete() }

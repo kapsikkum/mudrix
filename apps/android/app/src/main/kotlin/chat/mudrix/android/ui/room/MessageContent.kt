@@ -67,6 +67,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -121,6 +122,7 @@ import chat.mudrix.android.LocalMedia
 import chat.mudrix.android.LocalPrefs
 import chat.mudrix.android.LocalSession
 import chat.mudrix.android.matrix.ChatEntry
+import chat.mudrix.android.matrix.MediaMetadata
 import chat.mudrix.android.matrix.MediaVisibility
 import chat.mudrix.android.matrix.memberProfile
 import chat.mudrix.android.media.FilePreview
@@ -374,7 +376,7 @@ fun ImageMessageView(
             )
             failed && !hidden -> FailedPicture()
             else -> {
-                Box(Modifier.fillMaxSize().background(theme.fill))
+                BlurhashPlaceholder(media.blurhash.takeIf { !hidden })
                 if (!hidden) Spinner(color = theme.textMuted)
             }
         }
@@ -405,6 +407,15 @@ fun ImageMessageView(
         ImageViewer(image, animated.takeIf { canAnimate }, media.caption ?: media.filename, media.source, media.filename, media.mimetype) {
             showViewer = false
         }
+    }
+}
+
+/** The sender's BlurHash, or a plain tile without one, while a picture or video loads */
+@Composable
+private fun BlurhashPlaceholder(hash: String?) {
+    val image by produceState<Bitmap?>(null, hash) { value = hash?.let { MediaMetadata.blurhashImage(it) } }
+    Box(Modifier.fillMaxSize().background(theme.fill)) {
+        image?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds) }
     }
 }
 
@@ -554,6 +565,7 @@ fun VideoMessageView(
         contentAlignment = Alignment.Center,
     ) {
         val covered = (forceHidden || spoiler != null) && !revealed
+        if (thumbnail == null) BlurhashPlaceholder(media.blurhash.takeIf { !covered })
         thumbnail?.let {
             Image(
                 it.asImageBitmap(),

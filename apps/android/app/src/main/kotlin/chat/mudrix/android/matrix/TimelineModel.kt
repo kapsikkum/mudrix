@@ -191,6 +191,8 @@ data class ChatEntry(
         val duration: Double?,
         val thumbnail: MediaSource?,
         val isAnimated: Boolean,
+        /** The colours to show while the picture or video loads */
+        val blurhash: String? = null,
     ) {
         constructor(media: MediaInfo, body: String? = null) : this(
             source = media.source,
@@ -204,6 +206,7 @@ data class ChatEntry(
             duration = media.durationMs?.let { it / 1000.0 },
             thumbnail = media.thumbnailSource,
             isAnimated = media.isAnimated || media.mimetype == "image/gif",
+            blurhash = media.blurhash,
         )
     }
 
@@ -807,8 +810,11 @@ class TimelineModel(
             isAnimated = mimetype == "image/gif",
         )
         when {
-            mimetype.startsWith("image/") -> (size ?: MediaMetadata.imageSize(uri))?.let { (w, h) ->
-                file = file.copy(width = w.toLong(), height = h.toLong())
+            mimetype.startsWith("image/") -> {
+                (size ?: MediaMetadata.imageSize(uri))?.let { (w, h) ->
+                    file = file.copy(width = w.toLong(), height = h.toLong())
+                }
+                file = file.copy(blurhash = MediaMetadata.blurhash(bytes))
             }
             mimetype.startsWith("video/") -> {
                 val video = MediaMetadata.video(uri)
@@ -816,6 +822,7 @@ class TimelineModel(
                     width = video.size?.first?.toLong(),
                     height = video.size?.second?.toLong(),
                     durationMs = video.duration?.let { (it * 1000).toLong() },
+                    blurhash = MediaMetadata.videoFrame(uri, 64)?.let { MediaMetadata.blurhash(it.data) },
                 )
             }
             mimetype.startsWith("audio/") ->
