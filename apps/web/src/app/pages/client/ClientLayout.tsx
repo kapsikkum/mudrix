@@ -100,7 +100,10 @@ import { MobileHeader } from './MobileHeader';
 import { GlobalModals } from './GlobalModals';
 import { SpaceOverview } from './SpaceOverview';
 import { ActiveNowPanel } from './ActiveNowPanel';
+import { InviteScreen } from '@/app/features/inbox/InviteScreen';
 import { HomeWelcome } from './HomeWelcome';
+import { NotJoinedScreen } from './NotJoinedScreen';
+import { useNotJoined } from './hooks/useNotJoined';
 import * as css from './ClientLayout.css';
 
 function HomePage() {
@@ -119,9 +122,11 @@ const RoomPage = memo(function RoomPage() {
   const room = useRoom(roomId ? decodeURIComponent(roomId) : null);
   // A text room can be dedicated as a voice channel; the flag loads here for the room being opened.
   useVoiceChannelFlag(roomId ? decodeURIComponent(roomId) : null);
+  const notJoined = useNotJoined(roomId ? decodeURIComponent(roomId) : null);
   if (!client || !roomId) return null;
   const decodedRoomId = decodeURIComponent(roomId);
-  if (room?.isInvite) return null;
+  if (room?.isInvite) return <InviteScreen client={client} room={room} />;
+  if (notJoined) return <NotJoinedScreen client={client} roomId={decodedRoomId} />;
   if (room && isVoiceRoom(room)) {
     return <VoiceRoomStage key={decodedRoomId} client={client} roomId={decodedRoomId} />;
   }

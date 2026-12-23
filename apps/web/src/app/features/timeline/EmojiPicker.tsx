@@ -289,6 +289,19 @@ export function EmojiPicker({
     [ctx, close, saveRecentEmoji, stayOpen]
   );
 
+  /** Enter picks the first match, the one the preview bar shows */
+  const handleSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key !== 'Enter' || e.nativeEvent.isComposing || !searchQuery.trim()) return;
+    const match = filteredCategories.find((cat) => cat.emojis.length > 0);
+    if (!match) return;
+    e.preventDefault();
+    if (match.type === 'pack') {
+      handleCustomPick((match as CustomPackCategory).emojis[0], e.shiftKey);
+    } else {
+      handleEmojiClick((match as EmojiCategory).emojis[0], e.shiftKey);
+    }
+  };
+
   const sectionRefCb = useCallback(
     (catId: string) => (el: HTMLDivElement | null) => {
       if (el) sectionRefs.current.set(catId, el);
@@ -524,6 +537,7 @@ export function EmojiPicker({
                     placeholder={t('composer.searchEmoji')}
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
+                    onKeyDown={handleSearchKeyDown}
                   />
                   <button
                     type="button"
@@ -560,6 +574,7 @@ export function EmojiPicker({
                   placeholder={t('composer.searchEmoji')}
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
+                  onKeyDown={handleSearchKeyDown}
                 />
                 <button
                   type="button"

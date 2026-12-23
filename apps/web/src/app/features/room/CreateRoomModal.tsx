@@ -1,7 +1,13 @@
 import { useState } from 'react';
-import { useAtom } from 'jotai';
+import { useAtom, useAtomValue, useSetAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
-import { createRoomOpenAtom, currentRoomIdAtom } from '@/app/store/atoms';
+import { useNavigate } from 'react-router-dom';
+import {
+  createRoomOpenAtom,
+  currentRoomIdAtom,
+  currentSpaceIdAtom,
+  sidebarViewAtom,
+} from '@/app/store/atoms';
 import { getMatrixClient, getMatrixClientOrNull } from '@/client/initMatrix';
 import { canSendState, useRoomSettings } from '@/app/data';
 import { useToast } from '@/app/hooks/useToast';
@@ -28,7 +34,10 @@ type AccessOption = 'space' | 'invite' | 'public';
 export function CreateRoomModal() {
   const { t } = useTranslation();
   const [state, setState] = useAtom(createRoomOpenAtom);
-  const [, setCurrentRoomId] = useAtom(currentRoomIdAtom);
+  const setCurrentRoomId = useSetAtom(currentRoomIdAtom);
+  const sidebarView = useAtomValue(sidebarViewAtom);
+  const currentSpaceId = useAtomValue(currentSpaceIdAtom);
+  const navigate = useNavigate();
   const toast = useToast();
 
   const open = state.open;
@@ -42,8 +51,8 @@ export function CreateRoomModal() {
   const [roomAlias, setRoomAlias] = useState('');
   const [founders, setFounders] = useState<Founder[]>([]);
   const [loading, setLoading] = useState(false);
-  // Default to 'space' when opened from inside a space, otherwise 'invite'
-  const [access, setAccess] = useState<AccessOption>(spaceId ? 'space' : 'invite');
+  const [chosenAccess, setAccess] = useState<AccessOption | null>(null);
+  const access = chosenAccess ?? (spaceId ? 'space' : 'invite');
 
   const close = () => {
     setState({ open: false });
@@ -53,7 +62,7 @@ export function CreateRoomModal() {
     setFederated(true);
     setVoiceRoom(false);
     setRoomAlias('');
-    setAccess('invite');
+    setAccess(null);
     setFounders([]);
   };
 
@@ -137,6 +146,11 @@ export function CreateRoomModal() {
 
       if (roomId) {
         setCurrentRoomId(roomId);
+        // A new room isn't in the space's list yet, so the sidebar is told to stay on the space
+        navigate(
+          `/r/${encodeURIComponent(roomId)}`,
+          spaceId ? { state: { sidebarView, currentSpaceId } } : undefined
+        );
       }
       close();
     } catch (err) {

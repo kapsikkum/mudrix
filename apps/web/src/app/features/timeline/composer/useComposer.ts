@@ -94,6 +94,8 @@ interface UseComposerOptions {
   onDroppedFileConsumed?: () => void;
 }
 
+const QUEUED_SEND_TIMEOUT_MS = 10_000;
+
 export interface ComposerState {
   editor: CustomEditor;
   editorValue: Descendant[];
@@ -406,10 +408,13 @@ export function useComposer({
     [attachments, onClearReply, defaultQuality, videoPrefs, maxUploadBytes]
   );
 
+  /** Sent before the room was loaded, so before it was known whether to encrypt it */
+  const [queuedSend, setQueuedSend] = useState<{ roomId: string; text: string } | null>(null);
+
   const sendMessage = useCallback(async () => {
     if (sendingRef.current) return;
     if (!encryptionKnown) {
-      toast.error(t('common.somethingWentWrong'));
+      setQueuedSend({ roomId, text: toMarkdown(editorValue).markdown });
       return;
     }
     sendingRef.current = true;
@@ -596,6 +601,25 @@ export function useComposer({
     editor,
     restoreEditorValue,
   ]);
+
+  useEffect(() => {
+    if (!queuedSend) return undefined;
+    if (queuedSend.roomId !== roomId) {
+      setQueuedSend(null);
+      return undefined;
+    }
+    if (encryptionKnown) {
+      setQueuedSend(null);
+      // Edited since: it is a draft again
+      if (toMarkdown(editorValue).markdown === queuedSend.text) void sendMessage();
+      return undefined;
+    }
+    const timer = setTimeout(() => {
+      setQueuedSend(null);
+      toast.error(t('common.somethingWentWrong'));
+    }, QUEUED_SEND_TIMEOUT_MS);
+    return () => clearTimeout(timer);
+  }, [queuedSend, roomId, encryptionKnown, editorValue, sendMessage, toast, t]);
 
   const scheduleSend = useCallback(
     async (delayMs: number) => {

@@ -12,7 +12,8 @@ import {
   roomSearchAtom,
   sidebarViewAtom,
 } from '@/app/store/atoms';
-import { useRoomDetails } from '@/app/data';
+import { useRoom, useRoomDetails } from '@/app/data';
+import { useNotJoined } from './hooks/useNotJoined';
 import { useMobileListOpen } from './hooks/useMobileListOpen';
 import { useMediaQuery } from '@/app/hooks/useMediaQuery';
 import { Inbox } from '@/app/features/inbox';
@@ -40,8 +41,11 @@ export function MobileHeader() {
   const isMobile = useMediaQuery('(max-width: 768px)');
   const searchingRoom = isMobile && !!roomSearch && roomSearch.roomId === currentRoomId;
 
-  // In a room the room header carries the menu button, the name and the actions.
-  if (inRoomView && !searchingRoom) return null;
+  const invited = useRoom(currentRoomId)?.isInvite === true;
+  const notJoined = useNotJoined(currentRoomId);
+
+  // In a room the room header carries the menu button, the name and the actions. An invite, or a room that was left, has none.
+  if (inRoomView && !invited && !notJoined && !searchingRoom) return null;
 
   const listTitle = youOpen
     ? t('settings.title')
