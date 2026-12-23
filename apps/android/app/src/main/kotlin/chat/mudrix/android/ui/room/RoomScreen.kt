@@ -161,6 +161,8 @@ import chat.mudrix.android.ui.PhWeight
 import chat.mudrix.android.ui.Spinner
 import chat.mudrix.android.ui.UnreadBadge
 import chat.mudrix.android.ui.WizardTextField
+import chat.mudrix.android.ui.composer.ComposerOverlay
+import chat.mudrix.android.ui.composer.ComposerSuggestions
 import chat.mudrix.android.ui.composer.ComposerView
 import chat.mudrix.android.ui.composer.MediaPicker
 import chat.mudrix.android.ui.composer.MediaPickerTab
@@ -518,6 +520,7 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
         }
     }
 
+    val composerOverlay = remember { ComposerOverlay() }
     Column(Modifier.fillMaxSize().background(theme.bgSecondary)) {
         RoomTopBar(room, onBack, onShowInfo = { showInfo = true }, onCall = ::startCall,
             inCall = room.inCall || calls.isInCall(room.id),
@@ -580,6 +583,11 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
                     scope.launch { scrollToNewest() }
                 }
             }
+            ComposerSuggestions(
+                composerOverlay,
+                room,
+                Modifier.align(Alignment.BottomCenter).padding(horizontal = WZ.Space.space4, vertical = WZ.Space.space2),
+            )
         }
         Column(
             Modifier.fillMaxWidth().padding(bottom = LocalBottomBarInset.current),
@@ -611,6 +619,7 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
                     onEditingChange = { editing = it },
                     onTyping = { typing -> if (prefs.typingIndicators) timeline.setTyping(typing) },
                     threadRoot = threadRoot,
+                    overlay = composerOverlay,
                 )
             } else {
                 Text(
