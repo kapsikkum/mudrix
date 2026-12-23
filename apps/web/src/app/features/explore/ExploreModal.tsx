@@ -139,10 +139,8 @@ function EmptyState({ title, body }: { title: string; body: string }) {
 }
 
 // How many rooms to request per page.
-const PAGE_SIZE = 15;
+const PAGE_SIZE = 30;
 const PAGE_SIZE_FILTERED = 60; // fetch more when filtering client-side
-const PAGE_SIZE_FEATURED = 60; // featured tab pulls a larger directory slice
-const FEATURED_LIMIT = 30; // ...but only renders the first N in server order
 
 export function ExploreModal() {
   const { t } = useTranslation();
@@ -219,21 +217,17 @@ export function ExploreModal() {
     queryFn: async () => {
       if (!client || !queryServer)
         return { chunk: [] as PublicRoom[], nextBatch: undefined as string | undefined };
-      const limit = isFeatured
-        ? PAGE_SIZE_FEATURED
-        : filter !== 'all'
-          ? PAGE_SIZE_FILTERED
-          : PAGE_SIZE;
+      // The featured tab is the featured server's whole directory, rooms and spaces, in its order
       const res = await client.publicRoomsPage(
-        debouncedQuery.trim(),
+        isFeatured ? '' : debouncedQuery.trim(),
         queryServer,
-        isFeatured ? 'spaces' : null,
-        limit,
-        isFeatured ? null : (pageHistory[currentPage] ?? null)
+        null,
+        !isFeatured && filter !== 'all' ? PAGE_SIZE_FILTERED : PAGE_SIZE,
+        pageHistory[currentPage] ?? null
       );
       let chunk = res.rooms ?? [];
-      if (isFeatured) chunk = chunk.filter((r) => r.isSpace);
-      else if (filter === 'spaces') chunk = chunk.filter((r) => r.isSpace);
+      if (isFeatured) return { chunk, nextBatch: res.next ?? undefined };
+      if (filter === 'spaces') chunk = chunk.filter((r) => r.isSpace);
       else if (filter === 'rooms') chunk = chunk.filter((r) => !r.isSpace);
       return { chunk, nextBatch: res.next ?? undefined };
     },
@@ -269,7 +263,6 @@ export function ExploreModal() {
   const curatedLoading = previews.some((q) => q.isPending && q.fetchStatus !== 'idle');
 
   const rooms = showCurated ? [] : (roomsQuery.data?.chunk ?? []);
-  const featuredRooms = !showCurated && isFeatured ? rooms.slice(0, FEATURED_LIMIT) : rooms;
   const nextBatch = showCurated ? undefined : roomsQuery.data?.nextBatch;
   const loading = showCurated ? curatedLoading : roomsQuery.isFetching;
   const error = !showCurated && roomsQuery.error ? getErrorMessage(roomsQuery.error) : null;
@@ -550,24 +543,8 @@ export function ExploreModal() {
           </>
         )}
 
-        {/* Featured tab: a server's public spaces */}
-        {activeTab === 'featured' &&
-          !showCurated &&
-          (loading && !featuredRooms.length ? (
-            <SkeletonGrid />
-          ) : error ? (
-            <div className={css.errorBanner}>{t('explore.fetchError', { error })}</div>
-          ) : featuredRooms.length === 0 ? (
-            <EmptyState title={t('explore.noResults')} body={t('explore.noResultsBody')} />
-          ) : (
-            <>
-              <p className={css.sectionTitle}>{t('explore.featuredSpaces')}</p>
-              <div className={css.roomGrid}>{featuredRooms.map(renderCard)}</div>
-            </>
-          ))}
-
-        {/* Server / Other tabs */}
-        {(activeTab === 'server' || activeTab === 'other') && (
+        {/* Featured server's directory, Server and Other tabs */}
+        {!showCurated && (
           <>
             {/* Waiting for server input */}
             {activeTab === 'other' && !otherServer && !loading && (
@@ -578,12 +555,14 @@ export function ExploreModal() {
 
             {loading && !rooms.length && <SkeletonGrid />}
 
-            {rooms.length > 0 && (activeTab === 'server' || otherServer) && (
+            {rooms.length > 0 && (activeTab !== 'other' || otherServer) && (
               <>
                 <p className={css.sectionTitle}>
-                  {t('explore.publicRoomsOn', {
-                    server: activeTab === 'server' ? pickedServer : otherServer,
-                  })}
+                  {isFeatured
+                    ? t('explore.featuredSpaces')
+                    : t('explore.publicRoomsOn', {
+                        server: activeTab === 'server' ? pickedServer : otherServer,
+                      })}
                 </p>
                 <div className={css.roomGrid}>{rooms.map(renderCard)}</div>
                 {(currentPage > 0 || nextBatch) && (
@@ -614,12 +593,9 @@ export function ExploreModal() {
               </>
             )}
 
-            {!loading &&
-              !error &&
-              rooms.length === 0 &&
-              (activeTab === 'server' || otherServer) && (
-                <EmptyState title={t('explore.noResults')} body={t('explore.noResultsBody')} />
-              )}
+            {!loading && !error && rooms.length === 0 && (activeTab !== 'other' || otherServer) && (
+              <EmptyState title={t('explore.noResults')} body={t('explore.noResultsBody')} />
+            )}
           </>
         )}
       </div>
