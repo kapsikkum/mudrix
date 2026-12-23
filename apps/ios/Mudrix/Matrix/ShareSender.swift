@@ -1,5 +1,7 @@
 import Foundation
+import Intents
 import MudrixCore
+import UIKit
 
 @MainActor
 enum ShareSender {
@@ -24,9 +26,26 @@ enum ShareSender {
                 await timeline.sendFile(at: url, prep: prep)
             }
             if let text = item.text { await timeline.send(text) }
+            let avatar = room.avatarUrl.flatMap(ShareInbox.avatarFile).flatMap { UIImage(contentsOfFile: $0.path) }
+            donate(room, avatar: avatar)
             ShareInbox.remove(item)
             CopyToast.shared.show(L10n.format("share.sentTo", room.displayName))
         }
+    }
+
+    /// Tells iOS a message went to this room, so the share sheet suggests it as a direct share target
+    static func donate(_ room: RoomSummary, avatar: UIImage?) {
+        let image = avatar?.pngData().map(INImage.init(imageData:))
+        let recipient = INPerson(personHandle: INPersonHandle(value: room.id, type: .unknown), nameComponents: nil,
+                                 displayName: room.displayName, image: room.isDirect ? image : nil,
+                                 contactIdentifier: nil, customIdentifier: room.id)
+        let intent = INSendMessageIntent(recipients: [recipient], outgoingMessageType: .outgoingMessageText, content: nil,
+                                         speakableGroupName: room.isDirect ? nil : INSpeakableString(spokenPhrase: room.displayName),
+                                         conversationIdentifier: room.id, serviceName: nil, sender: nil, attachments: nil)
+        if !room.isDirect, let image { intent.setImage(image, forParameterNamed: \.speakableGroupName) }
+        let interaction = INInteraction(intent: intent, response: nil)
+        interaction.direction = .outgoing
+        interaction.donate(completion: nil)
     }
 
     private static var avatarTask: Task<Void, Never>?

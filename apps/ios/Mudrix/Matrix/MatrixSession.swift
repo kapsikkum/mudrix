@@ -1,4 +1,5 @@
 import Foundation
+import Intents
 import Network
 import UIKit
 import MudrixCore
@@ -469,11 +470,12 @@ final class MatrixSession: ObservableObject {
     }
 
     /// What the device kept for an account that signs out, is switched away from or is thrown out:
-    /// drafts, decrypted media and shares still waiting to be sent.
+    /// drafts, decrypted media, shares still waiting to be sent and the rooms iOS suggests as share targets.
     private static func discardAccountData(_ userId: String) {
         DraftStore.shared.clear(account: userId)
         MediaLoader.purge(account: userId)
         ShareInbox.clear()
+        INInteraction.deleteAll(completion: nil)
     }
 }
 

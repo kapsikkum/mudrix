@@ -906,6 +906,7 @@ struct ComposerView: View {
         let text = trimmed
         let reply = replyTo?.eventId
         sent += 1
+        if editing == nil { ShareSender.donate(room, avatar: room.avatarUrl.flatMap { session.media?.cachedThumbnail($0) }) }
         // The keyboard stays up so you can keep typing.
 
         if let editing {
