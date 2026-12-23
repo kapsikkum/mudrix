@@ -61,6 +61,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -102,6 +103,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -1051,6 +1053,7 @@ private fun InputField(state: TextFieldState, placeholder: String, modifier: Mod
             .padding(vertical = WZ.Space.space5, horizontal = WZ.Space.space6),
         textStyle = wizardFont(WZ.FontSize.lg).copy(color = theme.textPrimary),
         lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 6),
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
         cursorBrush = SolidColor(theme.accent),
         decorator = { inner ->
             Box {
