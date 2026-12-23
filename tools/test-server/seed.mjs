@@ -129,8 +129,10 @@ async function register(username) {
       username,
       password: PASSWORD,
       auth: {
-        type: 'm.login.registration_token',
-        token: env.registrationToken,
+        // Synapse (synapse.mjs) registers without a token
+        ...(env.registrationToken
+          ? { type: 'm.login.registration_token', token: env.registrationToken }
+          : { type: 'm.login.dummy' }),
         session: first.session,
       },
     });
