@@ -152,7 +152,7 @@ final class PastingTextView: UITextView {
         let providers = UIPasteboard.general.itemProviders
         if UIPasteboard.general.hasImages || hasMedia(providers) {
             onPasteItems?(providers)
-        } else {
+        } else if !linkSelection(with: UIPasteboard.general.string ?? UIPasteboard.general.url?.absoluteString ?? "") {
             super.paste(sender)
         }
     }
@@ -160,8 +160,47 @@ final class PastingTextView: UITextView {
     override func paste(itemProviders: [NSItemProvider]) {
         if hasMedia(itemProviders) {
             onPasteItems?(itemProviders)
+        } else if selectedRange.length > 0, itemProviders.count == 1,
+                  itemProviders[0].canLoadObject(ofClass: NSString.self) {
+            let range = selectedRange
+            _ = itemProviders[0].loadObject(ofClass: NSString.self) { [weak self] pasted, _ in
+                let text = (pasted as? NSString).map { $0 as String } ?? ""
+                DispatchQueue.main.async {
+                    guard let self else { return }
+                    if self.selectedRange != range || !self.linkSelection(with: text) {
+                        self.pasteAsText(itemProviders)
+                    }
+                }
+            }
         } else {
             super.paste(itemProviders: itemProviders)
         }
+    }
+
+    private func pasteAsText(_ itemProviders: [NSItemProvider]) {
+        super.paste(itemProviders: itemProviders)
+    }
+
+    /// A link pasted over selected text makes a Markdown link; false (nothing changed) when that doesn't apply
+    private func linkSelection(with pasted: String) -> Bool {
+        guard selectedRange.length > 0, let range = selectedTextRange,
+              let link = Self.markdownLink(label: (text as NSString).substring(with: selectedRange), url: pasted)
+        else { return false }
+        replace(range, withText: link)
+        return true
+    }
+
+    /// `[label](url)` when `url` is a web link and `label` is plain text on one line (not a link itself)
+    static func markdownLink(label: String, url: String) -> String? {
+        let url = url.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard isLinkURL(url), !label.trimmingCharacters(in: .whitespaces).isEmpty,
+              !isLinkURL(label.trimmingCharacters(in: .whitespaces)),
+              !label.contains(where: { $0 == "[" || $0 == "]" || $0.isNewline })
+        else { return nil }
+        return "[\(label)](\(url))"
+    }
+
+    private static func isLinkURL(_ text: String) -> Bool {
+        text.range(of: #"^https?://[^\s<>"()]+$"#, options: [.regularExpression, .caseInsensitive]) != nil
     }
 }
