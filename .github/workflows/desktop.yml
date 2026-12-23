@@ -326,11 +326,12 @@ jobs:
   # (assemble-release.mjs ships it), so that job stays blocking; the Arch and Nix packages are not
   # release assets, so on a release-profile run they are continue-on-error and cannot block
   # publishing, while on normal runs a failure still fails the run.
+  # They only need the Linux tarball, so they also run when the Windows or macOS build failed.
   arch:
     name: Arch package
-    needs: build
+    needs: [validate, build]
     if: >-
-      needs.build.result == 'success' && inputs.bundles != 'false' &&
+      !cancelled() && needs.validate.result == 'success' && inputs.bundles != 'false' &&
       contains(fromJSON(inputs.platforms || '["windows-latest","ubuntu-latest","macos-latest"]'), 'ubuntu-latest')
     continue-on-error: ${{ inputs.profile == 'release' }}
     runs-on: ubuntu-latest
@@ -363,9 +364,9 @@ jobs:
 
   fedora:
     name: Fedora package
-    needs: build
+    needs: [validate, build]
     if: >-
-      needs.build.result == 'success' && inputs.bundles != 'false' &&
+      !cancelled() && needs.validate.result == 'success' && inputs.bundles != 'false' &&
       contains(fromJSON(inputs.platforms || '["windows-latest","ubuntu-latest","macos-latest"]'), 'ubuntu-latest')
     runs-on: ubuntu-latest
     container: fedora:latest
@@ -400,9 +401,9 @@ jobs:
 
   nix:
     name: Nix package + module
-    needs: build
+    needs: [validate, build]
     if: >-
-      needs.build.result == 'success' && inputs.bundles != 'false' &&
+      !cancelled() && needs.validate.result == 'success' && inputs.bundles != 'false' &&
       contains(fromJSON(inputs.platforms || '["windows-latest","ubuntu-latest","macos-latest"]'), 'ubuntu-latest')
     continue-on-error: ${{ inputs.profile == 'release' }}
     # Not the nixos/nix container: that image has no FHS loader, so the runner's Node binary, which

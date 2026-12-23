@@ -86,6 +86,8 @@ env:
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: '0'
   XCODE_VERSION: ${{ inputs.xcode-version || '26' }}
+  # Through format(): a push has no inputs, and an empty input equals `false` in an expression
+  SIMULATOR: ${{ format('{0}', inputs.simulator) != 'false' }}
   RUN_TESTS: ${{ github.event_name == 'workflow_dispatch' && !inputs.run-tests && 'false' || 'true' }}
   # The project and its scheme are named after `name:` in apps/ios/project.yml. Leave the repository
   # variables IOS_XCODEPROJ / IOS_SCHEME unset and the "Resolve names" step reads them from the project
@@ -177,7 +179,7 @@ jobs:
           key: spm-${{ runner.os }}-${{ hashFiles('apps/ios/project.yml') }}
 
       - name: Pick an iOS 18+ simulator
-        if: inputs.simulator != false
+        if: env.SIMULATOR == 'true'
         run: |
           xcrun simctl list devices available --json > ci-logs/simulators.json
           python3 - <<'PY' | tee sim.env
@@ -203,7 +205,7 @@ jobs:
           cat sim.env >> "$GITHUB_ENV"
 
       - name: xcodebuild build
-        if: inputs.simulator != false
+        if: env.SIMULATOR == 'true'
         working-directory: apps/ios
         run: |
           set -o pipefail
@@ -221,7 +223,7 @@ jobs:
             | { if command -v xcbeautify > /dev/null; then xcbeautify; else cat; fi; }
 
       - name: xcodebuild test
-        if: inputs.simulator != false && env.RUN_TESTS == 'true'
+        if: env.SIMULATOR == 'true' && env.RUN_TESTS == 'true'
         working-directory: apps/ios
         run: |
           set -o pipefail
@@ -252,7 +254,7 @@ jobs:
       # Unzip and drop into a booted Simulator: the app on disk is named after the target, not "Mudrix".
       - name: Package the Simulator app
         id: simulator-app
-        if: inputs.simulator != false && always() && hashFiles('apps/ios/build/Build/Products/Debug-iphonesimulator/*.app/Info.plist') != ''
+        if: env.SIMULATOR == 'true' && always() && hashFiles('apps/ios/build/Build/Products/Debug-iphonesimulator/*.app/Info.plist') != ''
         run: |
           set -euo pipefail
           mkdir -p ci-logs/simulator
@@ -269,7 +271,7 @@ jobs:
       # (light and dark) so a run shows the UI instead of only a log. Anything the app needs a
       # homeserver for is not covered: this is the first screen after launch.
       - name: Screenshots in the Simulator
-        if: inputs.simulator != false && always() && steps.simulator-app.outputs.bundle-id != ''
+        if: env.SIMULATOR == 'true' && always() && steps.simulator-app.outputs.bundle-id != ''
         run: |
           set -euo pipefail
           mkdir -p screenshots
@@ -343,7 +345,7 @@ jobs:
           retention-days: 14
 
       - name: Upload the Simulator app
-        if: inputs.simulator != false
+        if: env.SIMULATOR == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ios-simulator-app
@@ -352,7 +354,7 @@ jobs:
           retention-days: 14
 
       - name: Upload the screenshots
-        if: inputs.simulator != false
+        if: env.SIMULATOR == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ios-screenshots
