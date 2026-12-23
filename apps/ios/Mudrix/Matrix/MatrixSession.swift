@@ -328,8 +328,15 @@ final class MatrixSession: ObservableObject {
         try? await client?.setPresence(presence: presence, statusMsg: customStatus?.text)
     }
 
-    func setCustomStatus(_ text: String, expiresAt: Date?) async throws {
-        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+    /// Sets or clears the custom status. `emoji` goes into the status field's own `emoji` key, as the web and
+    /// Android write it; nil leaves a stored emoji as it is. An emoji without text becomes the text.
+    func setCustomStatus(_ text: String, emoji: String? = nil, expiresAt: Date?) async throws {
+        var trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        var emoji = emoji?.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty, let only = emoji, !only.isEmpty {
+            trimmed = only
+            emoji = ""
+        }
         if trimmed.isEmpty {
             try await requireClient.clearCustomStatus(presence: presence)
             showCustomStatus(nil)
@@ -337,6 +344,7 @@ final class MatrixSession: ObservableObject {
             let millis = expiresAt.map { ($0.timeIntervalSince1970 * 1000).rounded() }
             try await requireClient.setCustomStatus(text: trimmed, expiresAt: millis, presence: presence)
             showCustomStatus(CustomStatus(text: trimmed, expiresAt: millis.map { Int($0) }))
+            if let emoji { try await StatusFields.write(client: requireClient, emoji: emoji) }
         }
     }
 

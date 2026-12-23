@@ -85,6 +85,72 @@ enum StatusFields {
         await MainActor.run { StatusModeStore.shared.set(mode) }
     }
 
+    /// Longest emoji kept, like Android's `ProfileFields.sanitizeStatusEmoji`
+    private static let maxEmojiChars = 32
+
+    /// The emoji a stored status field carries, or "" when it has none or an implausibly long one
+    static func emoji(of value: JSONValue?) -> String {
+        let emoji = value?.object?["emoji"]?.string?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return emoji.utf16.count <= maxEmojiChars ? emoji : ""
+    }
+
+    /// The field with `emoji` replaced (or removed when empty) and every other key left as it was; nil
+    /// when nothing would be left to store
+    static func value(emoji: String, in current: JSONValue?) -> JSONValue? {
+        var fields = current?.object ?? [:]
+        let emoji = emoji.trimmingCharacters(in: .whitespacesAndNewlines)
+        if emoji.isEmpty {
+            fields.removeValue(forKey: "emoji")
+        } else {
+            fields["emoji"] = .string(emoji)
+        }
+        let hasText = fields["text"]?.string?.isEmpty == false
+        return hasText || !emoji.isEmpty || fields["mode"] != nil ? .object(fields) : nil
+    }
+
+    /// The emoji someone's status field has; "" when it has none or cannot be read
+    static func readEmoji(client: MudrixClient, userId: String) async -> String {
+        for key in keys {
+            let stored = (try? await client.profileField(userId: userId, field: key)) ?? nil
+            if let stored { return emoji(of: stored) }
+        }
+        return ""
+    }
+
+    /// Writes the emoji into the account's own status field under both names, keeping the text, expiry and
+    /// mode stored there; succeeds when at least one write lands
+    static func write(client: MudrixClient, emoji: String) async throws {
+        guard let userId = client.userId else { return }
+        var current: JSONValue?
+        for key in keys {
+            let stored = (try? await client.profileField(userId: userId, field: key)) ?? nil
+            if let stored {
+                current = stored
+                break
+            }
+        }
+        let wanted = emoji.trimmingCharacters(in: .whitespacesAndNewlines)
+        // Nothing changes (the usual case of saving a status without an emoji): skip the writes, which
+        // would otherwise copy the whole status into the older field name on every save
+        let stored = current?.object?["emoji"]?.string?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if stored == wanted { return }
+        guard let next = value(emoji: emoji, in: current) else {
+            for key in keys { try? await client.deleteProfileField(field: key) }
+            return
+        }
+        var landed = 0
+        var failure: Error?
+        for key in keys {
+            do {
+                try await client.setProfileField(field: key, value: next)
+                landed += 1
+            } catch {
+                failure = error
+            }
+        }
+        if landed == 0, let failure { throw failure }
+    }
+
     /// The colour a presence dot takes once the status mode is applied, like the web's
     /// `dotPresenceFor` and Android's `DotPresence`: being offline wins, then busy, then idle
     static func dot(_ presence: Presence?, mode: StatusMode?) -> DotPresence? {
@@ -129,5 +195,32 @@ final class StatusModeStore: ObservableObject {
     /// Reads the account's mode once for a session
     func load(client: MudrixClient) async {
         own = await StatusFields.read(client: client)
+    }
+}
+
+/// A status whose emoji is part of its text (written by clients without a separate emoji): the first
+/// character is split off when it is an emoji
+enum StatusEmoji {
+    static func split(_ text: String) -> (emoji: String, rest: String) {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let first = trimmed.first, isEmoji(first) else { return ("", trimmed) }
+        return (String(first), String(trimmed.dropFirst()).trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+
+    static func join(_ emoji: String, _ rest: String) -> String {
+        [emoji, rest.trimmingCharacters(in: .whitespacesAndNewlines)].filter { !$0.isEmpty }.joined(separator: " ")
+    }
+
+    /// Whether the text is a single emoji and nothing else, shown larger
+    static func isEmojiOnly(_ text: String?) -> Bool {
+        guard let text else { return false }
+        let parts = split(text)
+        return !parts.emoji.isEmpty && parts.rest.isEmpty
+    }
+
+    private static func isEmoji(_ character: Character) -> Bool {
+        guard let scalar = character.unicodeScalars.first else { return false }
+        return scalar.properties.isEmojiPresentation
+            || (scalar.properties.isEmoji && character.unicodeScalars.count > 1)
     }
 }

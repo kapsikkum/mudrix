@@ -14,11 +14,13 @@ struct ProfileSettings: View {
     @State private var confirmRemoveAvatar = false
     @State private var status: (String, Bool)?
     @State private var editingStatus = false
+    @State private var statusEmoji = ""
 
     var body: some View {
         SettingsPage(title: "settings.profile.title") {
             Section {
                 ProfileCard(
+                    statusEmoji: statusEmoji,
                     onAvatar: { pickingAvatar = true },
                     onRemoveAvatar: session.avatarUrl == nil ? nil : { confirmRemoveAvatar = true },
                     onStatus: { editingStatus = true }
@@ -51,7 +53,8 @@ struct ProfileSettings: View {
 
             if let status { StatusText(text: status.0, isError: status.1) }
         }
-        .sheet(isPresented: $editingStatus) { CustomStatusSheet() }
+        .sheet(isPresented: $editingStatus, onDismiss: { Task { await loadStatusEmoji() } }) { CustomStatusSheet() }
+        .task { await loadStatusEmoji() }
         .photosPicker(isPresented: $pickingAvatar, selection: $avatarPhoto, matching: .images)
         .confirmationDialog(String(localized: "common.removeAvatarConfirm"), isPresented: $confirmRemoveAvatar, titleVisibility: .visible) {
             Button(String(localized: "common.removeAvatar"), role: .destructive) {
@@ -73,6 +76,11 @@ struct ProfileSettings: View {
         }
     }
 
+    private func loadStatusEmoji() async {
+        guard let client = session.client, let userId = session.userId else { return }
+        statusEmoji = await StatusFields.readEmoji(client: client, userId: userId)
+    }
+
     private func run(_ work: () async throws -> Void) async {
         status = nil
         do {
@@ -85,6 +93,7 @@ struct ProfileSettings: View {
 
 /// The avatar with its edit menu, the status bubble, the name and the Matrix ID
 private struct ProfileCard: View {
+    let statusEmoji: String
     let onAvatar: () -> Void
     let onRemoveAvatar: (() -> Void)?
     let onStatus: () -> Void
@@ -147,11 +156,13 @@ private struct ProfileCard: View {
     }
 
     private var statusBubble: some View {
-        Button(action: onStatus) {
+        let text = session.customStatus.map { StatusEmoji.join(statusEmoji, $0.text) }
+        let emojiOnly = StatusEmoji.isEmojiOnly(text)
+        return Button(action: onStatus) {
             Group {
-                if let text = session.customStatus?.text {
+                if let text {
                     Text(text)
-                        .font(.wizard(WZ.FontSize.sm))
+                        .font(emojiOnly ? .system(size: 26) : .wizard(WZ.FontSize.sm))
                         .foregroundStyle(theme.textPrimary)
                         .lineLimit(2)
                         .multilineTextAlignment(.leading)
@@ -166,7 +177,7 @@ private struct ProfileCard: View {
             }
             .padding(.leading, StatusBubble.tail + WZ.Space.space4)
             .padding(.trailing, WZ.Space.space5)
-            .padding(.vertical, WZ.Space.space3)
+            .padding(.vertical, emojiOnly ? WZ.Space.space1 : WZ.Space.space3)
             .background {
                 StatusBubble().fill(theme.bgSecondary)
                 StatusBubble().stroke(theme.border, lineWidth: 1)
