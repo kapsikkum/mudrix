@@ -3,9 +3,6 @@ package chat.mudrix.android.ui.settings
 import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -18,6 +15,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -28,10 +26,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -45,14 +44,10 @@ import chat.mudrix.android.matrix.changePassword
 import chat.mudrix.android.matrix.deactivateAccount
 import chat.mudrix.android.matrix.emailAddresses
 import chat.mudrix.android.matrix.isOAuthAccount
-import chat.mudrix.android.matrix.removeAvatar
 import chat.mudrix.android.matrix.removeEmail
 import chat.mudrix.android.matrix.requestEmailToken
-import chat.mudrix.android.matrix.setAvatar
-import chat.mudrix.android.matrix.setDisplayName
 import chat.mudrix.android.matrix.ProfileFields
 import chat.mudrix.android.matrix.writeStatusMode
-import chat.mudrix.android.ui.Avatar
 import chat.mudrix.android.ui.Chip
 import chat.mudrix.android.ui.BarTextButton
 import chat.mudrix.android.ui.L10n
@@ -84,33 +79,10 @@ internal suspend fun reencode(data: ByteArray, format: Bitmap.CompressFormat, qu
 @Composable
 internal fun AccountSettings(onBack: () -> Unit) {
     val session = LocalSession.current
-    val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
     val scope = rememberCoroutineScope()
-
-    var displayName by remember { mutableStateOf(session.displayName ?: "") }
-    var savingName by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
     var showDeactivate by remember { mutableStateOf(false) }
-    var editingStatus by remember { mutableStateOf(false) }
-
-    fun run(work: suspend () -> Unit) = scope.launch {
-        status = null
-        try {
-            work()
-        } catch (error: Exception) {
-            status = error.text to true
-        }
-    }
-
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        run {
-            val data = readBytes(context, uri) ?: return@run
-            val jpeg = reencode(data, Bitmap.CompressFormat.JPEG, 85) ?: return@run
-            session.setAvatar(jpeg, "image/jpeg")
-        }
-    }
 
     fun open() = scope.launch {
         val url = session.accountManagementUrl()
@@ -122,88 +94,6 @@ internal fun AccountSettings(onBack: () -> Unit) {
     }
 
     SettingsPage(tr("settings.account.title"), onBack) {
-        SettingsSection {
-            SettingsItem {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(WZ.Space.space5)) {
-                    val name = session.displayName ?: session.userId ?: ""
-                    Avatar(name, session.avatarUrl, size = WZ.SizeAvatar.lg)
-                    Column(verticalArrangement = Arrangement.spacedBy(WZ.Space.space4)) {
-                        Text(
-                            tr("settings.emojisStickers.upload"),
-                            Modifier.clickable {
-                                picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                            },
-                            style = wizardFont(WZ.FontSize.md, FontWeight.SemiBold),
-                            color = theme.accent,
-                        )
-                        if (session.avatarUrl != null) {
-                            Text(
-                                tr("common.remove"),
-                                Modifier.clickable { run { session.removeAvatar() } },
-                                style = wizardFont(WZ.FontSize.md, FontWeight.SemiBold),
-                                color = theme.error,
-                            )
-                        }
-                    }
-                }
-            }
-            SettingsDivider()
-            BannerSettingsItem { status = it to true }
-            SettingsDivider()
-            SettingsItem {
-                Text(tr("settings.account.displayName"), style = wizardFont(WZ.FontSize.sm, FontWeight.SemiBold), color = theme.textMuted)
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4)) {
-                    WizardTextField(displayName, { displayName = it }, tr("settings.account.displayNamePlaceholder"), Modifier.weight(1f))
-                    val trimmed = displayName.trim()
-                    PrimaryButton(
-                        if (savingName) "..." else tr("common.save"),
-                        {
-                            scope.launch {
-                                savingName = true
-                                status = null
-                                try {
-                                    session.setDisplayName(trimmed)
-                                } catch (error: Exception) {
-                                    status = error.text to true
-                                }
-                                savingName = false
-                            }
-                        },
-                        Modifier.width(WZ.SizeAvatar.xl),
-                        enabled = !savingName && trimmed.isNotEmpty() && displayName != session.displayName,
-                    )
-                }
-            }
-            SettingsDivider()
-            CopyRow(tr("auth.username"), session.userId ?: "", sensitive = true)
-        }
-        AboutMeSection()
-        CosmeticsSection()
-
-        SettingsSection(title = tr("status.title")) {
-            SettingsItem {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(WZ.Space.space1)) {
-                        Text(tr("status.customStatus"), style = wizardFont(WZ.FontSize.md), color = theme.textPrimary)
-                        Text(session.customStatus?.text ?: tr("status.none"), style = wizardFont(WZ.FontSize.sm), color = theme.textMuted)
-                    }
-                    Text(
-                        tr(if (session.customStatus == null) "status.setCustomStatus" else "status.editCustomStatus"),
-                        Modifier.clickable { editingStatus = true },
-                        style = wizardFont(WZ.FontSize.md, FontWeight.SemiBold),
-                        color = theme.accent,
-                    )
-                }
-            }
-            if (session.customStatus != null) {
-                SettingsDivider()
-                ActionRow(tr("status.clearStatus"), "x", destructive = true) { run { session.setCustomStatus("", null) } }
-            }
-        }
-        if (editingStatus) CustomStatusSheet(onDismiss = { editingStatus = false })
-
-        status?.let { StatusText(it.first, it.second) }
-
         if (session.isOAuthAccount) {
             SettingsSection(note = tr("settings.account.externalManagement")) {
                 ActionRow(tr("settings.account.manageAccount"), "arrow-square-out") { open() }
@@ -217,6 +107,7 @@ internal fun AccountSettings(onBack: () -> Unit) {
                 ActionRow(tr("settings.account.deactivateAccount"), "user-minus", destructive = true) { showDeactivate = true }
             }
         }
+        status?.let { StatusText(it.first, it.second) }
     }
 
     if (showDeactivate) DeactivateSheet { showDeactivate = false }
@@ -444,7 +335,7 @@ private suspend fun deactivate(session: MatrixSession, password: String, erase: 
 private enum class ClearAfter { Today, FourHours, OneHour, ThirtyMinutes, Never }
 
 @Composable
-private fun CustomStatusSheet(onDismiss: () -> Unit) {
+internal fun CustomStatusSheet(onDismiss: () -> Unit) {
     val session = LocalSession.current
     val scope = rememberCoroutineScope()
     var text by remember { mutableStateOf(session.customStatus?.text ?: "") }
@@ -534,6 +425,30 @@ private fun CustomStatusSheet(onDismiss: () -> Unit) {
                     saving = false
                 }
             }, enabled = !saving)
+            if (session.customStatus != null) {
+                Text(
+                    tr("status.clearStatus"),
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(WZ.Radius.md))
+                        .clickable(enabled = !saving) {
+                            saving = true
+                            scope.launch {
+                                try {
+                                    session.setCustomStatus("", null)
+                                    onDismiss()
+                                } catch (e: Exception) {
+                                    error = e.text
+                                }
+                                saving = false
+                            }
+                        }
+                        .padding(vertical = WZ.Space.space4),
+                    style = wizardFont(WZ.FontSize.md, FontWeight.SemiBold),
+                    color = theme.error,
+                    textAlign = TextAlign.Center,
+                )
+            }
         }
     }
 }

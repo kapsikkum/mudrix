@@ -12,7 +12,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import chat.mudrix.android.ui.PhIcon
 import chat.mudrix.android.ui.WizardSheet
-import chat.mudrix.android.ui.settings.AccountSettings
+import chat.mudrix.android.ui.settings.ProfileSettings
 import chat.mudrix.android.ui.settings.SessionsSheet
 import chat.mudrix.android.ui.settings.WhatsNew
 import chat.mudrix.android.ui.settings.WhatsNewSheet
@@ -126,7 +126,7 @@ fun HomeWelcome(
     when (sheet) {
         SetupSheet.sessions -> SessionsSheet { sheet = null }
         SetupSheet.account -> WizardSheet({ sheet = null }) {
-            Box(Modifier.fillMaxWidth().fillMaxHeight(0.92f)) { AccountSettings { sheet = null } }
+            Box(Modifier.fillMaxWidth().fillMaxHeight(0.92f)) { ProfileSettings { sheet = null } }
         }
         null -> Unit
     }
