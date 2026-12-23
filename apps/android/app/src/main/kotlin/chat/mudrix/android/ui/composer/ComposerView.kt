@@ -445,7 +445,7 @@ fun ComposerView(
             is Suggestion.EmojiItem -> setDraft("$base${suggestion.emoji.e} ")
             is Suggestion.Custom -> {
                 usedEmotes[suggestion.image.shortcode] = suggestion.image
-                setDraft("$base:${suggestion.image.shortcode}: ")
+                setDraft("$base${markedEmote(suggestion.image.shortcode)} ")
             }
             is Suggestion.Command -> Unit
         }
@@ -496,7 +496,7 @@ fun ComposerView(
         usedEmotes.clear()
         mentions.clear()
         roomLinks.clear()
-        timeline.send(body, html = html, replyTo = reply)
+        timeline.send(body.withoutEmoteMarks(), html = html, replyTo = reply)
     }
 
     /** Has the homeserver send the draft after [delayMs] (send later); throws when it can't, leaving the draft alone */
@@ -508,9 +508,9 @@ fun ComposerView(
         val links = roomLinks.filterKeys { prepared.contains(it) }.entries.sortedByDescending { it.key.length }
         val body = links.fold(prepared) { text, (label, link) -> text.replace(label, RoomLinks.target(link) ?: link) }
         val html = richHtml(body, usedEmotes, mentions, timeline.client, links.associate { (_, link) -> (RoomLinks.target(link) ?: link) to link })
-            ?: runCatching { timeline.client.markdownToHtml(body) }.getOrNull()
+            ?: runCatching { timeline.client.markdownToHtml(body.withoutEmoteMarks()) }.getOrNull()
         val mentioned = mentions.filterKeys { body.contains(it) }.values.toList()
-        val content = ScheduledMessages.content(body, html, mentioned, replyTo?.eventId, threadRoot)
+        val content = ScheduledMessages.content(body.withoutEmoteMarks(), html, mentioned, replyTo?.eventId, threadRoot)
         timeline.client.sendDelayedEvent(room.id, "m.room.message", content, delayMs, null)
         usedEmotes.clear()
         mentions.clear()
@@ -581,7 +581,7 @@ fun ComposerView(
         editing?.let { entry ->
             onEditingChange(null)
             setDraft("")
-            timeline.edit(entry, message)
+            timeline.edit(entry, message.withoutEmoteMarks())
             return
         }
 
@@ -599,7 +599,7 @@ fun ComposerView(
             val image = ImagePrep.Options(prefs.photoStripMetadata, prefs.photoUploadSize.maxSide).takeIf { it.stripMetadata || it.maxSide != null }
             timeline.sendFiles(
                 pending.map { OutgoingFile(Uri.fromFile(it.file), it.thumbnail, it.id) },
-                caption = message.ifEmpty { null },
+                caption = message.withoutEmoteMarks().ifEmpty { null },
                 replyTo = reply,
                 prep = TimelineModel.SendPrep(image, videoTargets, session.knownUploadLimit),
                 asGallery = prefs.sendAsGallery,
@@ -610,8 +610,9 @@ fun ComposerView(
         setDraft("")
         onReplyToChange(null)
         if (message.startsWith("/") && !message.startsWith("//")) {
-            val typed = message.drop(1).takeWhile { !it.isWhitespace() }.lowercase()
-            val args = message.drop(1 + typed.length).trim(' ', '\t')
+            val command = message.withoutEmoteMarks()
+            val typed = command.drop(1).takeWhile { !it.isWhitespace() }.lowercase()
+            val args = command.drop(1 + typed.length).trim(' ', '\t')
             val custom = integrationCommands.firstOrNull { it.name.lowercase() == typed }
             if (custom != null) {
                 if (custom.api != null) {
@@ -622,7 +623,7 @@ fun ComposerView(
                 }
                 return
             }
-            val result = SlashCommand.run(message, timeline, session, reply)
+            val result = SlashCommand.run(command, timeline, session, reply)
             if (result != null) {
                 if (result == SlashCommand.Result.unknown) send(message, reply)
                 return
@@ -643,7 +644,7 @@ fun ComposerView(
 
     fun insertEmoji(emoji: String, image: PackImage?) {
         if (image != null) usedEmotes[image.shortcode] = image
-        setDraft(draft.text.toString() + emoji)
+        setDraft(draft.text.toString() + if (image != null) markedEmote(image.shortcode) else emoji)
     }
 
     LaunchedEffect(room.id) { packStore.load(session, room.id) }
@@ -922,7 +923,7 @@ internal suspend fun richHtml(
     client: MudrixClient,
     roomLinks: Map<String, String> = emptyMap(),
 ): String? {
-    val usedEmotes = emotes.filter { text.contains(":${it.key}:") }
+    val usedEmotes = emotes.filter { text.contains(markedEmote(it.key)) }
     val usedMentions = mentions.filter { text.contains(it.key) }
     val usedRooms = roomLinks.filter { text.contains(it.key) }
     if (usedEmotes.isEmpty() && usedMentions.isEmpty() && usedRooms.isEmpty()) return null
@@ -936,12 +937,19 @@ internal suspend fun richHtml(
     }
     for ((code, image) in usedEmotes) {
         html = html.replace(
-            ":$code:",
+            markedEmote(code),
             "<img data-mx-emoticon height=\"32\" src=\"${image.url}\" alt=\":$code:\" title=\":$code:\">",
         )
     }
-    return html
+    return html.withoutEmoteMarks()
 }
+
+/** Picked custom emoji are prefixed with a word joiner, so shortcodes typed by hand stay text */
+private const val EMOTE_MARK = "\u2060"
+
+internal fun markedEmote(code: String) = "$EMOTE_MARK:$code:"
+
+internal fun String.withoutEmoteMarks() = replace(EMOTE_MARK, "")
 
 private fun ByteArray.startsWith(vararg bytes: Int) = size >= bytes.size && bytes.indices.all { this[it] == bytes[it].toByte() }
 
