@@ -2233,7 +2233,8 @@
       "themedAppIconNoteNoArt": "Het huidige thema heeft geen eigen pictogram; dit werkt bij thema’s die er wel een hebben (Parrot, Hallow).",
       "systemAccent": "Systeemaccentkleur gebruiken",
       "systemAccentNote": "Neemt de accentkleur over van Windows, macOS of je Linux-desktop. Alleen in de desktop-app en met het Carbon-thema.",
-      "showLastMessage": "Berichtvoorbeelden tonen"
+      "showLastMessage": "Berichtvoorbeelden tonen",
+      "mergeHomeAndDms": "Directe berichten in Home tonen"
     },
     "accessibility": {
       "title": "Toegankelijkheid",

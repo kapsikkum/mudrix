@@ -2297,7 +2297,8 @@
       "themedAppIconNoteNoArt": "Bieżący motyw nie ma własnej ikony; ustawienie działa w motywach, które ją mają (Parrot, Hallow).",
       "systemAccent": "Używaj koloru akcentu systemu",
       "systemAccentNote": "Pobiera kolor akcentu z Windows, macOS lub pulpitu Linux. Tylko w aplikacji desktopowej i z motywem Carbon.",
-      "showLastMessage": "Pokazuj podglądy wiadomości"
+      "showLastMessage": "Pokazuj podglądy wiadomości",
+      "mergeHomeAndDms": "Pokazuj wiadomości bezpośrednie na Stronie głównej"
     },
     "accessibility": {
       "title": "Dostępność",
