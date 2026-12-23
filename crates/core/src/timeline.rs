@@ -60,6 +60,8 @@ pub enum TimelineEntry {
         /// Set on messages that started a thread
         thread: Option<ThreadSummaryView>,
         edited: bool,
+        /// Sent with "Forward"
+        forwarded: bool,
         reactions: Vec<Reaction>,
         send_state: Option<SendState>,
         /// Who has read up to here (their latest receipt is on this message)
@@ -287,6 +289,10 @@ fn event_entry(
                 }
             }),
         edited,
+        forwarded: event
+            .original_json()
+            .and_then(|raw| raw.get_field::<serde_json::Value>("content").ok().flatten())
+            .is_some_and(|content| crate::room_admin::is_forwarded(&content)),
         reactions,
         send_state,
         read_by,
