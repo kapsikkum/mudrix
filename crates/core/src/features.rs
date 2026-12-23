@@ -131,6 +131,8 @@ pub struct Notification {
     pub ts: u64,
     /// A plain message, a file, a sticker, a poll or an invite
     pub kind: NotificationKind,
+    /// The thread's root event when the message is a thread reply, so a tap opens the thread
+    pub thread_id: Option<String>,
 }
 
 /// A notification the server keeps for the user, read or not
@@ -763,6 +765,12 @@ pub(crate) async fn notification_for(
         is_direct: room.direct_targets_length() > 0,
         ts: sent_at(&event),
         kind,
+        thread_id: content
+            .get("m.relates_to")
+            .filter(|r| r.get("rel_type").and_then(Value::as_str) == Some("m.thread"))
+            .and_then(|r| r.get("event_id"))
+            .and_then(Value::as_str)
+            .map(ToOwned::to_owned),
     })
 }
 

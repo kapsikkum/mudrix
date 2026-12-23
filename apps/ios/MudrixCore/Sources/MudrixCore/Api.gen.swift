@@ -1456,8 +1456,10 @@ public struct Notification: Codable, Hashable, Sendable {
     public var ts: Int
     /// A plain message, a file, a sticker, a poll or an invite
     public var kind: NotificationKind
+    /// The thread's root event when the message is a thread reply, so a tap opens the thread
+    public var threadId: String?
 
-    public init(roomId: String, roomName: String? = nil, roomAvatarUrl: String? = nil, eventId: String, sender: String, senderName: String? = nil, body: String, spoiler: Bool, encrypted: Bool, highlight: Bool, sound: Bool, isDirect: Bool, ts: Int, kind: NotificationKind) {
+    public init(roomId: String, roomName: String? = nil, roomAvatarUrl: String? = nil, eventId: String, sender: String, senderName: String? = nil, body: String, spoiler: Bool, encrypted: Bool, highlight: Bool, sound: Bool, isDirect: Bool, ts: Int, kind: NotificationKind, threadId: String? = nil) {
         self.roomId = roomId
         self.roomName = roomName
         self.roomAvatarUrl = roomAvatarUrl
@@ -1472,6 +1474,7 @@ public struct Notification: Codable, Hashable, Sendable {
         self.isDirect = isDirect
         self.ts = ts
         self.kind = kind
+        self.threadId = threadId
     }
 }
 
