@@ -93,6 +93,7 @@ import chat.mudrix.android.ui.A11y
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.Placeholder
@@ -108,6 +109,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -1498,7 +1500,7 @@ private fun BubbleMedia(
     }
     BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = if (own) Alignment.CenterEnd else Alignment.CenterStart) {
         val shape = RoundedCornerShape(WZ.Radius.xl)
-        Column(
+        MediaStack(
             Modifier
                 .widthIn(max = minOf(maxWidth * 0.9f, 620.dp))
                 .clip(shape)
@@ -1537,6 +1539,32 @@ private fun mediaCaption(caption: String?, bubble: Boolean, own: Boolean): (@Com
         )
     }
 }
+
+/**
+ * A picture or video with its caption under it. The caption wraps at the media's width (or at
+ * [MIN_CAPTION_WIDTH] when the media is narrower and the caption is long), so a captioned bubble
+ * is as wide as its picture instead of stretching to the caption's length.
+ */
+@Composable
+private fun MediaStack(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Layout(content, modifier) { measurables, constraints ->
+        if (measurables.isEmpty()) return@Layout layout(0, 0) {}
+        val media = measurables.first().measure(constraints.copy(minWidth = 0))
+        val below = measurables.drop(1)
+        val captionWidth = below.maxOfOrNull { it.maxIntrinsicWidth(Constraints.Infinity) } ?: 0
+        val width = maxOf(media.width, minOf(captionWidth, MIN_CAPTION_WIDTH.roundToPx())).coerceAtMost(constraints.maxWidth)
+        val placeables = listOf(media) + below.map { it.measure(Constraints(maxWidth = width)) }
+        layout(width, placeables.sumOf { it.height }) {
+            var y = 0
+            placeables.forEach {
+                it.place(0, y)
+                y += it.height
+            }
+        }
+    }
+}
+
+private val MIN_CAPTION_WIDTH = 200.dp
 
 /**
  * What the bubble layout draws in a bubble by its time: a real warning only (an unverified/insecure
