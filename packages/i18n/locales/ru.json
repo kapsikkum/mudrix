@@ -2590,7 +2590,7 @@
       "creditRoboto": "— © Google, используется на условиях лицензии Apache, версия 2.0.",
       "updates": "Обновления",
       "elementCall": "<elementCallLink>Element Call</elementCallLink> © New Vector Ltd (Element), используется на условиях GNU Affero General Public License v3.0.",
-      "forkOf": "Mudrix — форк <wizardLink>WizardChat</wizardLink> (AGPL-3.0)."
+      "forkOf": "Mudrix — форк <wizardLink>{{upstream}}</wizardLink> (AGPL-3.0)."
     },
     "encryption": {
       "title": "Шифрование",

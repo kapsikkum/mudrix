@@ -185,6 +185,7 @@ export function About() {
         <p className={heroCss.credit}>
           <Trans
             i18nKey="settings.about.forkOf"
+            values={{ upstream: 'WizardChat' }}
             components={{
               wizardLink: (
                 // eslint-disable-next-line jsx-a11y/anchor-has-content

@@ -2524,7 +2524,7 @@
       "creditRoboto": "is © Google en wordt gebruikt onder de voorwaarden van de Apache License, versie 2.0.",
       "updates": "Updates",
       "elementCall": "De <elementCallLink>Element Call</elementCallLink> is © New Vector Ltd (Element) en wordt gebruikt onder de voorwaarden van de GNU Affero General Public License v3.0.",
-      "forkOf": "Mudrix is een fork van <wizardLink>WizardChat</wizardLink> (AGPL-3.0)."
+      "forkOf": "Mudrix is een fork van <wizardLink>{{upstream}}</wizardLink> (AGPL-3.0)."
     },
     "encryption": {
       "title": "Versleuteling",
