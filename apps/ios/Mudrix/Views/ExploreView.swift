@@ -3,7 +3,7 @@ import SwiftUI
 
 struct ExploreView: View {
     @ObservedObject var roomList: RoomListModel
-    let onOpen: (String) -> Void
+    let onOpen: (String, Bool) -> Void
 
     @EnvironmentObject private var session: MatrixSession
     @Environment(\.theme) private var theme
@@ -18,6 +18,7 @@ struct ExploreView: View {
     @State private var joining: Set<String> = []
     @State private var knocked: Set<String> = []
     @State private var errorMessage: String?
+    @State private var preview: RoomPreviewRequest?
 
     private var homeServer: String {
         session.userId?.split(separator: ":", maxSplits: 1).last.map(String.init) ?? "your server"
@@ -56,6 +57,10 @@ struct ExploreView: View {
                 }
             }
             .tint(theme.control)
+        }
+        .roomPreviewHost($preview, roomList: roomList) { id, isSpace in
+            onOpen(id, isSpace)
+            dismiss()
         }
         .task {
             guard model == nil, let client = session.client else { return }
@@ -119,12 +124,15 @@ struct ExploreView: View {
                 isKnocked: isKnocked,
                 joining: joining,
                 errorMessage: errorMessage,
-                onJoin: join
+                onJoin: join,
+                onPreview: { preview = RoomPreviewRequest($0.id, via: via, initial: $0) }
             )
         } else {
             Spacer()
         }
     }
+
+    private var via: [String] { [currentServer ?? homeServer] }
 
     private var currentServer: String? {
         switch tab {
@@ -151,7 +159,7 @@ struct ExploreView: View {
     private func join(_ room: PublicRoom) {
         if isKnocked(room) { return }
         if roomList.isJoined(room.id) {
-            onOpen(room.id)
+            onOpen(room.id, room.isSpace)
             dismiss()
             return
         }
@@ -161,13 +169,12 @@ struct ExploreView: View {
             defer { joining.remove(room.id) }
             do {
                 if RoomAccess.requiresKnock(room.joinRule) {
-                    _ = try await session.requireClient.knock(roomIdOrAlias: room.id, reason: nil,
-                                                              via: [currentServer ?? homeServer])
+                    _ = try await session.requireClient.knock(roomIdOrAlias: room.id, reason: nil, via: via)
                     knocked.insert(room.id)
                     return
                 }
-                let roomId = try await session.join(room.id, via: [currentServer ?? homeServer])
-                onOpen(roomId)
+                let roomId = try await session.join(room.id, via: via)
+                onOpen(roomId, room.isSpace)
                 dismiss()
             } catch {
                 errorMessage = L10n.format(RoomAccess.requiresKnock(room.joinRule) ? "explore.knockFailed" : "common.joinFailed",
@@ -185,6 +192,7 @@ private struct ResultsList: View {
     let joining: Set<String>
     let errorMessage: String?
     let onJoin: (PublicRoom) -> Void
+    let onPreview: (PublicRoom) -> Void
     @Environment(\.theme) private var theme
 
     var body: some View {
@@ -213,7 +221,7 @@ private struct ResultsList: View {
                 }
                 ForEach(model.rooms, id: \.id) { room in
                     RoomCard(room: room, isJoined: isJoined(room), isKnocked: isKnocked(room),
-                             isJoining: joining.contains(room.id)) { onJoin(room) }
+                             isJoining: joining.contains(room.id), onJoin: { onJoin(room) }) { onPreview(room) }
                         .onAppear {
                             if room.id == model.rooms.last?.id { model.loadNextPage() }
                         }
@@ -234,6 +242,7 @@ private struct RoomCard: View {
     let isKnocked: Bool
     let isJoining: Bool
     let onJoin: () -> Void
+    let onPreview: () -> Void
     @Environment(\.theme) private var theme
 
     private var name: String { room.name ?? room.alias ?? room.id }
@@ -263,7 +272,7 @@ private struct RoomCard: View {
                     .lineLimit(3)
             }
             HStack {
-                Label(Self.memberCountText(room.memberCount), image: "ph-users-regular")
+                Label(ExploreView.memberCountText(room.memberCount), image: "ph-users-regular")
                     .font(.wizard(WZ.FontSize.sm))
                     .foregroundStyle(theme.textMuted)
                 Spacer()
@@ -287,9 +296,13 @@ private struct RoomCard: View {
         .padding(WZ.Space.space5)
         .background(theme.bgPrimary, in: RoundedRectangle(cornerRadius: MudrixTheme.radiusMd))
         .overlay(RoundedRectangle(cornerRadius: MudrixTheme.radiusMd).stroke(theme.border))
+        .contentShape(RoundedRectangle(cornerRadius: MudrixTheme.radiusMd))
+        .onTapGesture(perform: onPreview)
     }
+}
 
-    private static func memberCountText(_ count: Int) -> String {
+extension ExploreView {
+    static func memberCountText(_ count: Int) -> String {
         if count < 1000 { return L10n.format("explore.memberCount", count) }
         let marker = 987654321
         let short = String(format: "%.1fk", locale: .current, Double(count) / 1000)

@@ -78,6 +78,7 @@ struct RoomView: View {
     @State private var linkPreviews: LinkPreviewLoader?
     @EnvironmentObject private var session: MatrixSession
     @Environment(\.roomOpener) private var roomOpener
+    @Environment(\.roomPreview) private var roomPreview
     @Environment(\.railRoom) private var railRoom
     @EnvironmentObject private var calls: CallManager
     @State private var profileUserId: String?
@@ -497,7 +498,7 @@ struct RoomView: View {
             endPoll: { entry in Task { await timeline.endPoll(entry) } },
             roomId: room.id,
             openProfile: { profileUserId = $0 },
-            openRoomLink: { link in Task { await RoomLinks.open(link, session: session, opener: roomOpener) } },
+            openRoomLink: { link in Task { @MainActor in RoomLinks.open(link, roomList: session.roomList, opener: roomOpener, preview: roomPreview) } },
             roomName: { [roomList = session.roomList] link in
                 MainActor.assumeIsolated { RoomLinks.knownName(link, roomList: roomList) }
             },

@@ -14,6 +14,7 @@ struct InboxView: View {
     @State private var tab = Tab.invites
     @State private var busyId: String?
     @State private var errorMessage: String?
+    @State private var preview: RoomPreviewRequest?
     @State private var inviters: [String: String] = [:]
     @State private var inviterIds: [String: String] = [:]
     @State private var blocking: RoomSummary?
@@ -86,6 +87,10 @@ struct InboxView: View {
                 }
             }
             .tint(theme.control)
+        }
+        .roomPreviewHost($preview, roomList: roomList) { id, isSpace in
+            if isSpace { onOpenSpace(id) } else { onOpenRoom(id) }
+            dismiss()
         }
         .presentationDetents([.medium, .large])
         .task { await roomList.refreshNotifications() }
@@ -208,6 +213,8 @@ struct InboxView: View {
             roundButton("ph-check-bold", label: String(localized: "common.accept"), background: theme.accent,
                         foreground: theme.textOnAccent) { Task { await accept(invite) } }
         }
+        .contentShape(Rectangle())
+        .onTapGesture { preview = RoomPreviewRequest(invite.id) }
         .task(id: invite.id) {
             if let info = try? await session.client?.inviteInfo(roomId: invite.id) {
                 inviters[invite.id] = info.inviterName ?? info.inviterId

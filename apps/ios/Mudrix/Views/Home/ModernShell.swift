@@ -36,6 +36,7 @@ struct ModernShell: View {
     @EnvironmentObject private var prefs: AppPreferences
     @EnvironmentObject private var calls: CallManager
     @Environment(\.theme) private var theme
+    @Environment(\.roomPreview) private var roomPreview
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @State private var dockHeight: CGFloat = 0
     @State private var showOwnProfile = false
@@ -150,6 +151,18 @@ struct ModernShell: View {
         nav.open(.room(roomId))
     }
 
+    /// A room that never turns up in the list (one this account isn't in) goes back and shows its preview instead
+    private func previewIfUnknown(_ id: String, route: Route) async {
+        try? await Task.sleep(for: .seconds(8))
+        guard !Task.isCancelled, roomList.isLoaded, roomList.room(id: id) == nil, nav.topRoute == route else { return }
+        if let index = nav.path.lastIndex(of: route) {
+            nav.path.removeSubrange(index...)
+        } else {
+            closeRoom()
+        }
+        roomPreview(RoomPreviewRequest(id))
+    }
+
     private func closeRoom() {
         dismissKeyboard()
         nav.showList()
@@ -173,6 +186,7 @@ struct ModernShell: View {
                 ProgressView().tint(theme.accent)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(theme.bgSecondary.ignoresSafeArea())
+                    .task { await previewIfUnknown(id, route: route) }
             }
         case .space(let id):
             RoomListScreen(roomList: roomList, selection: .space(id), onOpenRoom: openRoom)
