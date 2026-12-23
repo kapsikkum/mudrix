@@ -70,10 +70,13 @@ struct RoomListScreen: View {
     /// The rail can select either home or the DMs entry; both are the same pane there.
     private var dmPane: Bool { modernHeader && (selection == .home || selection == .dms) }
 
+    /// The Classic Home tab with direct messages shown in Home lists them with its rooms
+    private var mergedHome: Bool { !modernHeader && selection == .home && prefs.mergeHomeAndDms }
+
     /// The list's groups; the Modern Home pane includes the DMs, the Classic tabs keep them apart
     private var groups: [RoomGroup] {
         guard roomList.isLoaded else { return [] }
-        let groups = roomList.groups(for: selection, includeDms: dmPane)
+        let groups = roomList.groups(for: selection, includeDms: dmPane || mergedHome)
         guard !search.isEmpty else { return groups }
         return groups.map { RoomGroup(kind: $0.kind, rooms: $0.rooms.filter { $0.displayName.localizedCaseInsensitiveContains(search) }) }
     }
@@ -251,7 +254,7 @@ struct RoomListScreen: View {
     @ViewBuilder
     private var newMenuItems: some View {
         Button { showNewMessage = true } label: { Label(menu: String(localized: "common.newDm"), icon: "ph-chat-circle-regular") }
-        if dmPane {
+        if dmPane || mergedHome {
             Button { showSort = true } label: { Label(menu: String(localized: "roomList.sort"), icon: "ph-sliders-regular") }
         }
         if selection != .dms {

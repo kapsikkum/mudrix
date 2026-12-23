@@ -133,6 +133,8 @@ final class AppPreferences: ObservableObject {
     @Published var hideProfileEvents: Bool { didSet { save("hideProfileEvents", hideProfileEvents); syncIfNeeded() } }
     @Published var themedAppIcon: Bool { didSet { save("themedAppIcon", themedAppIcon); syncIfNeeded() } }
     @Published var showRoomAvatars: Bool { didSet { save("showRoomAvatars", showRoomAvatars); syncIfNeeded() } }
+    /// List direct chats in Home instead of a DMs tab (Classic navigation; the Modern Home pane always has them)
+    @Published var mergeHomeAndDms: Bool { didSet { save("mergeHomeAndDms", mergeHomeAndDms); syncIfNeeded() } }
     @Published var reducedMotion: ReducedMotion { didSet { save("reducedMotion", reducedMotion.rawValue); syncIfNeeded() } }
     @Published var autoplayGifs: Bool { didSet { save("autoplayGifs", autoplayGifs); syncIfNeeded() } }
     @Published var typingIndicators: Bool { didSet { save("typingIndicators", typingIndicators); syncIfNeeded() } }
@@ -272,6 +274,7 @@ final class AppPreferences: ObservableObject {
         colorUsernames = d.object(forKey: "colorUsernames") as? Bool ?? true
         themedAppIcon = d.bool(forKey: "themedAppIcon")
         showRoomAvatars = d.object(forKey: "showRoomAvatars") as? Bool ?? true
+        mergeHomeAndDms = d.bool(forKey: "mergeHomeAndDms")
         reducedMotion = Self.stored(d, "reducedMotion", .system)
         autoplayGifs = d.object(forKey: "autoplayGifs") as? Bool ?? true
         typingIndicators = d.object(forKey: "typingIndicators") as? Bool ?? true
@@ -449,6 +452,7 @@ final class AppPreferences: ObservableObject {
             boolKey("hideProfileEvents", \.hideProfileEvents),
             boolKey("themedAppIcon", \.themedAppIcon),
             boolKey("showRoomAvatars", \.showRoomAvatars),
+            boolKey("mergeHomeAndDms", \.mergeHomeAndDms),
             enumKey("reducedMotion", \.reducedMotion),
             boolKey("autoplayGifs", \.autoplayGifs),
             boolKey("typingIndicators", \.typingIndicators),
