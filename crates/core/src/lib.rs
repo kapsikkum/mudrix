@@ -27,6 +27,7 @@ mod event_history;
 mod extras;
 mod features;
 mod homeserver;
+mod joining;
 mod key_export;
 mod key_recovery;
 mod link_embed;
