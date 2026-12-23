@@ -75,15 +75,18 @@ struct MainTabView: View {
                 ConnectionBanner()
             }
         }
-        .animation(.spring(duration: WZ.MotionDuration.slow), value: session.connectionLost)
         .overlay(alignment: .top) {
-            if let call = calls.incoming, calls.incomingCallId == nil {
-                IncomingCallBanner(call: call)
-                    .padding(.top, WZ.Space.space2)
-                    .transition(.move(edge: .top).combined(with: .opacity))
+            // Only the banner springs: animated on the whole shell, everything that changes in the
+            // same update (rooms moving, messages arriving) would spring along
+            ZStack {
+                if let call = calls.incoming, calls.incomingCallId == nil {
+                    IncomingCallBanner(call: call)
+                        .padding(.top, WZ.Space.space2)
+                        .transition(.move(edge: .top).combined(with: .opacity))
+                }
             }
+            .animation(.spring(duration: WZ.MotionDuration.slow), value: calls.incoming)
         }
-        .animation(.spring(duration: WZ.MotionDuration.slow), value: calls.incoming)
         .fullScreenCover(isPresented: $calls.showCallScreen) { DMCallScreen() }
         .alert(calls.alert ?? "", isPresented: callsAlertPresented) {
             Button(String(localized: "common.ok"), role: .cancel) {}

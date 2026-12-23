@@ -87,18 +87,13 @@ struct ComposerView: View {
                         inputField
                     }
                     .floatingGlass(in: RoundedRectangle(cornerRadius: WZ.Radius.xl, style: .continuous))
-                    if canSend || editing != nil {
-                        sendBubble
-                    } else {
-                        stickerBubble
-                    }
+                    trailingBubble
                 }
             }
         }
         .padding(.horizontal, WZ.Space.space4)
         .padding(.bottom, WZ.Space.space4)
         .padding(.top, WZ.Space.space2)
-        .animation(.spring(duration: WZ.MotionDuration.slow), value: canSend)
         .animation(.easeOut(duration: WZ.MotionDuration.fast), value: formatting || (focused && hasSelection))
         .animation(.spring(duration: WZ.MotionDuration.slow), value: isRecording)
         .sensoryFeedback(.impact(weight: .light), trigger: sent)
@@ -187,33 +182,38 @@ struct ComposerView: View {
         }
     }
 
-    private func bubble(_ image: String, label: LocalizedStringKey, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(image)
-                .font(.system(size: WZ.SizeIcon.md, weight: .medium))
-                .foregroundStyle(theme.textPrimary)
-                .frame(width: WZ.Space.space10, height: WZ.Space.space10)
-                .floatingGlass(in: Circle())
-                .minTouchTarget()
+    /// Stickers while the box is empty, sending once there is something to send. One button that
+    /// changes its face: glass scaled and faded in and out flickers, and animating the swap on the
+    /// whole composer would drag the text field along.
+    private var trailingBubble: some View {
+        let sends = canSend || editing != nil
+        return Button {
+            if sends { Task { await submit() } } else { pickerTab = .stickers }
+        } label: {
+            ZStack {
+                Image("Sticker")
+                    .resizable()
+                    .frame(width: WZ.Space.space7, height: WZ.Space.space7)
+                    .foregroundStyle(theme.textPrimary)
+                    .opacity(sends ? 0 : 1)
+                    .scaleEffect(sends ? 0.6 : 1)
+                Image(editing == nil ? "ph-paper-plane-right-fill" : "ph-check-bold")
+                    .font(.system(size: WZ.SizeIcon.md, weight: .bold))
+                    .foregroundStyle(theme.textOnAccent)
+                    .opacity(sends ? (canSend ? 1 : 0.5) : 0)
+                    .scaleEffect(sends ? 1 : 0.6)
+            }
+            .frame(width: WZ.Space.space10, height: WZ.Space.space10)
+            .background(theme.accent.opacity(sends ? (canSend ? 1 : 0.5) : 0), in: Circle())
+            .floatingGlass(in: Circle())
+            .minTouchTarget()
+            .animation(.easeOut(duration: WZ.MotionDuration.fast), value: sends)
+            .animation(.easeOut(duration: WZ.MotionDuration.fast), value: canSend)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(label)
-        .transition(.scale.combined(with: .opacity))
-    }
-
-    private var stickerBubble: some View {
-        Button { pickerTab = .stickers } label: {
-            Image("Sticker")
-                .resizable()
-                .frame(width: WZ.Space.space7, height: WZ.Space.space7)
-                .foregroundStyle(theme.textPrimary)
-                .frame(width: WZ.Space.space10, height: WZ.Space.space10)
-                .floatingGlass(in: Circle())
-                .minTouchTarget()
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(String(localized: "room.settings.widgets.stickers"))
-        .transition(.scale.combined(with: .opacity))
+        .disabled(sends && !canSend)
+        .accessibilityLabel(!sends ? String(localized: "room.settings.widgets.stickers")
+                            : editing == nil ? String(localized: "composer.send") : String(localized: "composer.saveEdit"))
     }
 
     private var plusBubble: some View {
@@ -325,24 +325,6 @@ struct ComposerView: View {
             return true
         }
         return false
-    }
-
-    private var sendBubble: some View {
-        Button {
-            Task { await submit() }
-        } label: {
-            Image(editing == nil ? "ph-paper-plane-right-fill" : "ph-check-bold")
-                .font(.system(size: WZ.SizeIcon.md, weight: .bold))
-                .foregroundStyle(theme.textOnAccent)
-                .frame(width: WZ.Space.space10, height: WZ.Space.space10)
-                .background(theme.accent, in: Circle())
-                .minTouchTarget()
-        }
-        .buttonStyle(.plain)
-        .disabled(!canSend)
-        .opacity(canSend ? 1 : 0.5)
-        .accessibilityLabel(editing == nil ? String(localized: "composer.send") : String(localized: "composer.saveEdit"))
-        .transition(.scale.combined(with: .opacity))
     }
 
     private var inputField: some View {

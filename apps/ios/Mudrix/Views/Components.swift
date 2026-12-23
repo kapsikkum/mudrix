@@ -334,19 +334,22 @@ struct ConnectionBanner: View {
     @Environment(\.theme) private var theme
 
     var body: some View {
-        if session.connectionLost {
-            HStack(spacing: WZ.Space.space4) {
-                ProgressView().controlSize(.small).tint(theme.textOnAccent)
-                Text(String(localized: "banner.offline"))
-                    .font(.wizard(WZ.FontSize.md, .semibold))
+        ZStack {
+            if session.connectionLost {
+                HStack(spacing: WZ.Space.space4) {
+                    ProgressView().controlSize(.small).tint(theme.textOnAccent)
+                    Text(String(localized: "banner.offline"))
+                        .font(.wizard(WZ.FontSize.md, .semibold))
+                }
+                .foregroundStyle(theme.textOnAccent)
+                .padding(.horizontal, WZ.Space.space6)
+                .frame(minHeight: WZ.Size.touchTarget)
+                .background(theme.warningColor, in: Capsule())
+                .accessibilityElement(children: .combine)
+                .transition(.move(edge: .top).combined(with: .opacity))
             }
-            .foregroundStyle(theme.textOnAccent)
-            .padding(.horizontal, WZ.Space.space6)
-            .frame(minHeight: WZ.Size.touchTarget)
-            .background(theme.warningColor, in: Capsule())
-            .accessibilityElement(children: .combine)
-            .transition(.move(edge: .top).combined(with: .opacity))
         }
+        .animation(.spring(duration: WZ.MotionDuration.slow), value: session.connectionLost)
     }
 }
 
