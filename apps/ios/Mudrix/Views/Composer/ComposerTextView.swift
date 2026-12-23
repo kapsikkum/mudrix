@@ -45,13 +45,24 @@ struct ComposerTextView: UIViewRepresentable {
         if view.text != text {
             // Text set from outside: keep a cursor the parent set with it (formatting), otherwise
             // (a picked suggestion, an emoji) keep typing at the end, not where the cursor was
-            let cursorMoved = selection != view.selectedRange
+            // A cursor this view set itself that the parent hasn't caught up with yet wins over
+            // the parent's older one, so two quick picks don't jump the cursor back
+            let wanted = context.coordinator.pendingSelection ?? selection
+            let cursorMoved = wanted != view.selectedRange
             view.text = text
-            let range = cursorMoved && selection.location + selection.length <= length
-                ? selection : NSRange(location: length, length: 0)
+            let range = cursorMoved && wanted.location + wanted.length <= length
+                ? wanted : NSRange(location: length, length: 0)
             view.selectedRange = range
-            if range != selection { DispatchQueue.main.async { context.coordinator.parent.selection = range } }
-        } else if view.selectedRange != selection, selection.location + selection.length <= length {
+            if range != selection {
+                context.coordinator.pendingSelection = range
+                DispatchQueue.main.async {
+                    guard context.coordinator.pendingSelection == range else { return }
+                    context.coordinator.pendingSelection = nil
+                    context.coordinator.parent.selection = range
+                }
+            }
+        } else if context.coordinator.pendingSelection == nil,
+                  view.selectedRange != selection, selection.location + selection.length <= length {
             view.selectedRange = selection
         }
         view.placeholderLabel.isHidden = !text.isEmpty
@@ -82,6 +93,7 @@ struct ComposerTextView: UIViewRepresentable {
     final class Coordinator: NSObject, UITextViewDelegate {
         var parent: ComposerTextView
         var requestedFocus = false
+        var pendingSelection: NSRange?
         init(_ parent: ComposerTextView) { self.parent = parent }
 
         func textViewDidChange(_ view: UITextView) {
@@ -90,6 +102,7 @@ struct ComposerTextView: UIViewRepresentable {
         }
 
         func textViewDidChangeSelection(_ view: UITextView) {
+            if pendingSelection != nil, pendingSelection != view.selectedRange { pendingSelection = nil }
             if parent.selection != view.selectedRange { parent.selection = view.selectedRange }
         }
 

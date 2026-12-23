@@ -83,6 +83,16 @@ struct Emoji: Identifiable, Decodable {
 
     private static let language = Locale.current.language.languageCode?.identifier ?? "en"
 
+    private static let searchKeys: [String: [String]] = Dictionary(all.map { emoji in
+        let keys = emoji.s + (emoji.k["en"] ?? []) + (emoji.k[language] ?? []) + [emoji.n["en"] ?? "", emoji.l]
+        return (emoji.e, Array(Set(keys.map { $0.lowercased() }.filter { !$0.isEmpty })))
+    }, uniquingKeysWith: { first, _ in first })
+
+    /// Whether a shortcode, keyword or name (English or the app language) starts with `query`
+    func hasKey(startingWith query: String) -> Bool {
+        (Self.searchKeys[e] ?? s).contains { $0.hasPrefix(query) }
+    }
+
     private static let icons = [
         "smileys-emotion": "smiley", "people-body": "user", "animals-nature": "paw-print",
         "food-drink": "fork-knife", "travel-places": "airplane", "activities": "soccer-ball",
