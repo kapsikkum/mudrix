@@ -29,6 +29,7 @@ struct MessageMenuOverlay: View {
     @ObservedObject private var saved = SavedMessages.shared
     @ObservedObject private var hiddenMedia = HiddenMedia.shared
     @Environment(\.theme) private var theme
+    @Environment(\.mediaLoader) private var mediaLoader
     @State private var shown = false
     @State private var capsuleHeight: CGFloat = 0
     @State private var contentHeight: CGFloat = 0
@@ -162,6 +163,14 @@ struct MessageMenuOverlay: View {
             middle.append(.init(title: String(localized: "timeline.copyText"), icon: "ph-copy-regular") { copyToClipboard(text) })
             middle.append(.init(title: String(localized: "timeline.selectText"), icon: "ph-text-aa-regular") { actions.selectText(entry) })
         }
+        if let media = entry.attachment, let mediaLoader {
+            middle.append(.init(title: String(localized: "desktopPicker.share"), icon: "ph-export-regular") {
+                Task {
+                    guard let file = try? await mediaLoader.file(for: media.source, filename: media.filename, mimetype: media.mimetype) else { return }
+                    ShareSheet.present(items: [file])
+                }
+            })
+        }
         // Hides every picture of the message (or the whole gallery); tapping the cover shows it again
         let mediaEventIds = entry.mediaEventIds
         if entry.hasMedia, !mediaEventIds.isEmpty, !hiddenMedia.isHidden(all: mediaEventIds) {
@@ -217,5 +226,19 @@ struct MessageMenuOverlay: View {
     private func close(then action: (() -> Void)? = nil) {
         withAnimation(.easeOut(duration: WZ.MotionDuration.fast)) { shown = false }
         DispatchQueue.main.asyncAfter(deadline: .now() + WZ.MotionDuration.fast) { onDismiss(action) }
+    }
+}
+
+/// The system share sheet over whatever is on top, for actions that run after a menu has closed
+@MainActor
+private enum ShareSheet {
+    static func present(items: [Any]) {
+        guard let scene = UIApplication.shared.connectedScenes
+            .compactMap({ $0 as? UIWindowScene }).first(where: { $0.activationState == .foregroundActive }),
+              var top = scene.keyWindow?.rootViewController else { return }
+        while let presented = top.presentedViewController { top = presented }
+        let controller = UIActivityViewController(activityItems: items, applicationActivities: nil)
+        controller.popoverPresentationController?.sourceView = top.view
+        top.present(controller, animated: true)
     }
 }

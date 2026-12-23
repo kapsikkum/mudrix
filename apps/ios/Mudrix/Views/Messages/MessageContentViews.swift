@@ -366,7 +366,7 @@ struct FileMessageView: View {
     }
 }
 
-/// A file that is opened with Quick Look: an icon, its name and size, and a download arrow
+/// A file that is opened with Quick Look: an icon, its name and size
 private struct FileRow: View {
     let media: ChatEntry.MediaContent
     @Environment(\.mediaLoader) private var mediaLoader
@@ -375,38 +375,32 @@ private struct FileRow: View {
     @State private var loading = false
 
     var body: some View {
-        Button {
-            Task { await open() }
-        } label: {
-            HStack(spacing: WZ.Space.space5) {
-                Image("ph-file-regular")
-                    .font(.system(size: WZ.SizeIcon.lg))
-                    .foregroundStyle(theme.accent)
-                    .frame(width: WZ.Space.space10, height: WZ.Space.space10)
-                    .background(theme.accent.opacity(0.14), in: RoundedRectangle(cornerRadius: WZ.Radius.lg, style: .continuous))
-                VStack(alignment: .leading, spacing: WZ.Space.space1) {
-                    Text(media.filename)
-                        .font(.wizard(WZ.FontSize.md, .semibold))
-                        .foregroundStyle(theme.textPrimary)
-                        .lineLimit(1)
-                    if let size = media.size {
-                        Text(ByteCountFormatter.string(fromByteCount: Int64(size), countStyle: .file))
-                            .font(.wizard(WZ.FontSize.sm))
-                            .foregroundStyle(theme.textMuted)
-                    }
-                }
-                Spacer(minLength: 0)
-                if loading { ProgressView() } else {
-                    Image("ph-download-simple-regular")
-                        .font(.system(size: WZ.SizeIcon.md))
+        // A plain tap gesture rather than a Button, so a long-press reaches the message menu
+        HStack(spacing: WZ.Space.space5) {
+            Image("ph-file-regular")
+                .font(.system(size: WZ.SizeIcon.lg))
+                .foregroundStyle(theme.accent)
+                .frame(width: WZ.Space.space10, height: WZ.Space.space10)
+                .background(theme.accent.opacity(0.14), in: RoundedRectangle(cornerRadius: WZ.Radius.lg, style: .continuous))
+            VStack(alignment: .leading, spacing: WZ.Space.space1) {
+                Text(media.filename)
+                    .font(.wizard(WZ.FontSize.md, .semibold))
+                    .foregroundStyle(theme.textPrimary)
+                    .lineLimit(1)
+                if let size = media.size {
+                    Text(ByteCountFormatter.string(fromByteCount: Int64(size), countStyle: .file))
+                        .font(.wizard(WZ.FontSize.sm))
                         .foregroundStyle(theme.textMuted)
                 }
             }
-            .padding(WZ.Space.space4)
-            .frame(maxWidth: WZ.Size.sidebar)
-            .background(theme.fill, in: RoundedRectangle(cornerRadius: WZ.Radius.lg, style: .continuous))
+            Spacer(minLength: 0)
+            if loading { ProgressView() }
         }
-        .buttonStyle(.plain)
+        .padding(WZ.Space.space4)
+        .frame(maxWidth: WZ.Size.sidebar)
+        .background(theme.fill, in: RoundedRectangle(cornerRadius: WZ.Radius.lg, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: WZ.Radius.lg, style: .continuous))
+        .onTapGesture { Task { await open() } }
         .quickLookPreview($previewURL)
     }
 
