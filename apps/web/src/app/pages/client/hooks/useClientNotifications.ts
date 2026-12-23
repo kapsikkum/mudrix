@@ -1,9 +1,9 @@
 import { useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { useAtom, useAtomValue } from 'jotai';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { useAtom, useAtomValue, useSetAtom } from 'jotai';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
-import { currentRoomIdAtom } from '@/app/store/atoms';
+import { currentRoomIdAtom, openRoomThreadAtom } from '@/app/store/atoms';
 import {
   notificationSoundsWhenFocusedAtom,
   notificationBannersAtom,
@@ -119,9 +119,12 @@ export function useClientNotifications() {
     const body = notificationBody(notification, senderName, tRef.current);
 
     if (!isWindowVisible && notificationBannersRef.current) {
-      const roomUrl = notification.isDirect
-        ? `/dm/${encodeURIComponent(notification.roomId)}`
-        : `/r/${encodeURIComponent(notification.roomId)}`;
+      // A thread reply opens its thread over the room (see the `thread` parameter below)
+      const roomUrl =
+        (notification.isDirect
+          ? `/dm/${encodeURIComponent(notification.roomId)}`
+          : `/r/${encodeURIComponent(notification.roomId)}`) +
+        (notification.threadId ? `?thread=${encodeURIComponent(notification.threadId)}` : '');
       const title = notification.isDirect
         ? (notification.roomName ?? senderName)
         : tRef.current('common.notificationTitle', {
@@ -155,6 +158,29 @@ export function useClientNotifications() {
       playNotificationSound(notification.isDirect || notification.highlight);
     }
   });
+
+  // A tapped thread reply's notification lands on its room with `?thread=<root>`: open that thread,
+  // then drop the parameter so a reload or a back step doesn't open it again.
+  const location = useLocation();
+  const openRoomThread = useSetAtom(openRoomThreadAtom);
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const thread = params.get('thread');
+    if (!thread) return;
+    const roomId = /^\/(?:r|dm)\/([^/]+)/.exec(location.pathname)?.[1];
+    if (roomId) {
+      try {
+        openRoomThread({ roomId: decodeURIComponent(roomId), rootEventId: thread });
+      } catch {
+        // A malformed address names no room
+      }
+    }
+    params.delete('thread');
+    const search = params.toString();
+    navigateRef.current(location.pathname + (search ? `?${search}` : '') + location.hash, {
+      replace: true,
+    });
+  }, [location, openRoomThread]);
 
   useEffect(() => {
     if (!('serviceWorker' in navigator)) return;
