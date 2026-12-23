@@ -2885,14 +2885,20 @@ public struct StoreConfig: Codable, Hashable, Sendable {
     /// For the notification extension: load only this room and keep memory use and request
     /// times low, so a push is handled within the extension's time and memory limits
     public var pushRoom: String?
+    /// Where the media and event caches go, on native platforms; omitted, they sit in
+    /// `location` with the rest of the store. Caches can be rebuilt, so they belong somewhere
+    /// the system may clear and that isn't shared with other processes (on iOS, the app's own
+    /// Caches folder rather than the app group). Ignored on the web.
+    public var cacheLocation: String?
 
-    public init(location: String, passphrase: String? = nil, excludeInsecureDevices: Bool? = nil, manualEncryptionSetup: Bool? = nil, processName: String? = nil, pushRoom: String? = nil) {
+    public init(location: String, passphrase: String? = nil, excludeInsecureDevices: Bool? = nil, manualEncryptionSetup: Bool? = nil, processName: String? = nil, pushRoom: String? = nil, cacheLocation: String? = nil) {
         self.location = location
         self.passphrase = passphrase
         self.excludeInsecureDevices = excludeInsecureDevices
         self.manualEncryptionSetup = manualEncryptionSetup
         self.processName = processName
         self.pushRoom = pushRoom
+        self.cacheLocation = cacheLocation
     }
 }
 

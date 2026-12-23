@@ -186,6 +186,7 @@ mod tests {
             manual_encryption_setup: false,
             process_name: None,
             push_room: None,
+            cache_location: None,
         }
     }
 
@@ -333,6 +334,7 @@ mod live {
             manual_encryption_setup: true,
             process_name: None,
             push_room: None,
+            cache_location: None,
         }
     }
 

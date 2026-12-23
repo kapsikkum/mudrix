@@ -56,4 +56,11 @@ pub struct StoreConfig {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "typegen", specta(optional))]
     pub push_room: Option<String>,
+    /// Where the media and event caches go, on native platforms; omitted, they sit in
+    /// `location` with the rest of the store. Caches can be rebuilt, so they belong somewhere
+    /// the system may clear and that isn't shared with other processes (on iOS, the app's own
+    /// Caches folder rather than the app group). Ignored on the web.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typegen", specta(optional))]
+    pub cache_location: Option<String>,
 }

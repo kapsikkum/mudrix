@@ -1678,6 +1678,13 @@ export type StoreConfig = {
    * times low, so a push is handled within the extension's time and memory limits
    */
   pushRoom?: string | null;
+  /**
+   * Where the media and event caches go, on native platforms; omitted, they sit in
+   * `location` with the rest of the store. Caches can be rebuilt, so they belong somewhere
+   * the system may clear and that isn't shared with other processes (on iOS, the app's own
+   * Caches folder rather than the app group). Ignored on the web.
+   */
+  cacheLocation?: string | null;
 };
 
 /**
