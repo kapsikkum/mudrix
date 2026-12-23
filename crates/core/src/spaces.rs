@@ -683,7 +683,7 @@ async fn space_order(room: &Room) -> Option<String> {
 }
 
 /// 1 to 50 printable ASCII characters, as the specification asks
-fn is_valid_space_order(order: &str) -> bool {
+pub(crate) fn is_valid_space_order(order: &str) -> bool {
     (1..=50).contains(&order.len()) && order.bytes().all(|b| (0x20..=0x7e).contains(&b))
 }
 
@@ -697,7 +697,7 @@ fn compare_space_order(a: (Option<&str>, &str), b: (Option<&str>, &str)) -> std:
 
 /// A space's `m.space.child` links that name servers (an empty one removes the child), in the
 /// space's order
-async fn child_links(room: &Room) -> Vec<SpaceLink> {
+pub(crate) async fn child_links(room: &Room) -> Vec<SpaceLink> {
     let mut children: Vec<SpaceLink> = state_events_json(room, StateEventType::SpaceChild)
         .await
         .into_iter()

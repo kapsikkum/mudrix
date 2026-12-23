@@ -7,7 +7,7 @@ use crate::{
     CallMember, CallSession, IncomingCallEvent, MudrixClient, Notification, PusherConfig,
     QrLoginControl, QrLoginStatus, ResolvedAlias, RoomSection, RoomSoundPacks, RoomTag,
     ServerFeatures, ServerNotification, SfuConfig, SoundCredit, SoundPack, SoundboardSound,
-    SpaceNode, StateChange,
+    SpaceNode, SpaceSections, StateChange,
 };
 
 rpc_methods! {
@@ -27,6 +27,11 @@ rpc_methods! {
         /// Every joined space with its children (local state; call again on changes).
         call fn spaceGraph() -> Vec<SpaceNode> {
             this.space_graph().await
+        }
+
+        /// Each space's room list split into one section per (sub)space, the space itself first.
+        call fn spaceSections(space_ids: Vec<String>) -> Vec<SpaceSections> {
+            this.space_sections(space_ids).await
         }
 
         /// Calls `listener` with an account data event's content now and on every change.
