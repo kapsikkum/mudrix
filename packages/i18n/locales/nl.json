@@ -1700,6 +1700,10 @@
     "daysAgo_one": "{{count}} d geleden",
     "daysAgo_other": "{{count}} d geleden"
   },
+  "calendar": {
+    "previousMonth": "Vorige maand",
+    "nextMonth": "Volgende maand"
+  },
   "inbox": {
     "title": "Postvak",
     "tabInvites": "Uitnodigingen",

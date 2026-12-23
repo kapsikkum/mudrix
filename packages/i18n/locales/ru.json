@@ -1752,6 +1752,10 @@
     "daysAgo_few": "{{count}} дн назад",
     "daysAgo_many": "{{count}} дн назад"
   },
+  "calendar": {
+    "previousMonth": "Предыдущий месяц",
+    "nextMonth": "Следующий месяц"
+  },
   "inbox": {
     "title": "Входящие",
     "tabInvites": "Приглашения",

@@ -1700,6 +1700,10 @@
     "daysAgo_one": "{{count}} g fa",
     "daysAgo_other": "{{count}} g fa"
   },
+  "calendar": {
+    "previousMonth": "Mese precedente",
+    "nextMonth": "Mese successivo"
+  },
   "inbox": {
     "title": "Posta in arrivo",
     "tabInvites": "Inviti",

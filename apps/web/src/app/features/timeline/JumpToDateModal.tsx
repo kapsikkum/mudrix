@@ -1,12 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { MudrixClient as MatrixClient } from '@mudrix/core';
 import { useTranslation } from 'react-i18next';
 import { Modal } from '@/app/components/Modal/Modal';
 import { Button } from '@/app/components/Button/Button';
-import { Input } from '@/app/components/Input/Input';
+import { Calendar } from '@/app/components/Calendar';
 import { useToast } from '@/app/hooks/useToast';
 import * as dialogCss from '@/app/components/Dialog/Dialog.css';
-import { eventNearDate, jumpToDateErrorKey, startOfLocalDay, toDateInputValue } from './jumpToDate';
+import { eventNearDate, jumpToDateErrorKey } from './jumpToDate';
 
 interface Props {
   open: boolean;
@@ -16,21 +16,32 @@ interface Props {
   onJump: (eventId: string) => void;
 }
 
+const startOfToday = () => {
+  const now = new Date();
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+};
+
 export function JumpToDateModal({ open, onClose, client, roomId, onJump }: Props) {
   const { t } = useTranslation();
   const toast = useToast();
-  const [value, setValue] = useState(() => toDateInputValue(new Date()));
+  const [date, setDate] = useState(startOfToday);
+  const [openedAt, setOpenedAt] = useState(0);
   const [busy, setBusy] = useState(false);
-  const today = toDateInputValue(new Date());
+
+  // Start from today every time the dialog opens, with the calendar on the current month.
+  useEffect(() => {
+    if (!open) return;
+    setDate(startOfToday());
+    setOpenedAt(Date.now());
+  }, [open]);
 
   const submit = async () => {
-    const ts = startOfLocalDay(value);
-    if (ts === null || busy) return;
+    if (busy) return;
     setBusy(true);
     try {
       const eventId = await eventNearDate(
         (at, direction) => client.timestampToEvent(roomId, at, direction),
-        ts
+        date.getTime()
       );
       if (!eventId) {
         toast.info(t('room.jumpToDate.notFound'));
@@ -56,20 +67,20 @@ export function JumpToDateModal({ open, onClose, client, roomId, onJump }: Props
           <Button variant="secondary" size="md" onClick={onClose}>
             {t('common.cancel')}
           </Button>
-          <Button variant="primary" size="md" onClick={submit} disabled={busy || !value}>
+          <Button variant="primary" size="md" onClick={() => void submit()} disabled={busy}>
             {t('room.jumpToDate.jump')}
           </Button>
         </>
       }
     >
       <p className={dialogCss.dialogMessage}>{t('room.jumpToDate.description')}</p>
-      <Input
-        type="date"
-        value={value}
-        max={today}
-        onChange={(e) => setValue(e.target.value)}
-        onKeyDown={(e) => e.key === 'Enter' && void submit()}
-        data-dialog-autofocus
+      <Calendar
+        key={openedAt}
+        value={date}
+        max={new Date()}
+        autoFocus
+        onChange={setDate}
+        onSubmit={() => void submit()}
       />
     </Modal>
   );

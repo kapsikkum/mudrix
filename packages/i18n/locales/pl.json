@@ -1752,6 +1752,10 @@
     "daysAgo_few": "{{count}} dni temu",
     "daysAgo_many": "{{count}} dni temu"
   },
+  "calendar": {
+    "previousMonth": "Poprzedni miesiąc",
+    "nextMonth": "Następny miesiąc"
+  },
   "inbox": {
     "title": "Skrzynka",
     "tabInvites": "Zaproszenia",
