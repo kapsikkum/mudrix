@@ -727,12 +727,13 @@ private fun SwipeableRoomRow(
     pinned: Boolean = false,
     onTogglePin: (() -> Unit)? = null,
 ) {
-    val unread = room.unreadCount > 0 || mentionCount > 0
+    val unread = room.unreadCount > 0 || mentionCount > 0 || room.unreadMessages > 0
     val session = chat.mudrix.android.LocalSession.current
     var menuOpen by remember { mutableStateOf(false) }
     var notificationsOpen by remember { mutableStateOf(false) }
     var canFlagVoice by remember(room.id) { mutableStateOf(false) }
-    val actions = RoomMenu.actions(room.unreadCount, mentionCount)
+    // A quiet room's new messages count too, so the menu offers Mark read like the swipe does
+    val actions = RoomMenu.actions(if (unread) maxOf(room.unreadCount, 1) else 0, mentionCount)
     val cosmetics = room.dmUserId?.let { chat.mudrix.android.ui.cosmetics.rememberCosmetics(it) }
     LaunchedEffect(menuOpen, modern, room.isVoice) {
         if (menuOpen && modern && !room.isVoice) canFlagVoice = session.canSendState(MudrixTypes.VOICE_CHANNEL, room.id)
@@ -912,6 +913,8 @@ fun RoomRow(
     val avatarSize = prefs.roomAvatarSize
     val inCall = voiceChannel && room.callParticipants.isNotEmpty()
     val hasUnread = room.unreadCount > 0 || mentionCount > 0
+    // New messages that don't notify (a quiet room) still bold the name and show a plain dot
+    val hasActivity = !muted && !hasUnread && room.unreadMessages > 0
     val preview = if (prefs.uiDensity == Density.compact) null else room.lastMessage?.let {
         RoomPreview.line(it, room.isDirect, previewLabels())
     }
@@ -978,7 +981,7 @@ fun RoomRow(
                 Text(
                     room.displayName,
                     Modifier.weight(1f, fill = false),
-                    style = wizardFont(WZ.FontSize.md, if (nameplate || hasUnread) FontWeight.SemiBold else FontWeight.Normal)
+                    style = wizardFont(WZ.FontSize.md, if (nameplate || hasUnread || hasActivity) FontWeight.SemiBold else FontWeight.Normal)
                         // Over the banner's art a local halo keeps the name crisp on a bright patch
                         .copy(
                             shadow = if (nameplate) {
@@ -987,7 +990,7 @@ fun RoomRow(
                                 null
                             },
                         ),
-                    color = if (nameplate || hasUnread) theme.textPrimary else theme.textSecondary,
+                    color = if (nameplate || hasUnread || hasActivity) theme.textPrimary else theme.textSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -1019,6 +1022,7 @@ fun RoomRow(
         when {
             mentionCount > 0 -> UnreadBadge(maxOf(room.unreadCount, mentionCount), isMention = true)
             room.unreadCount > 0 -> UnreadBadge(room.unreadCount, isMention = false)
+            hasActivity -> Box(Modifier.size(WZ.Space.space4).clip(CircleShape).background(theme.textPrimary))
         }
     }
 }
