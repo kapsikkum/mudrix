@@ -145,8 +145,10 @@ import chat.mudrix.android.matrix.UploadStatus
 import chat.mudrix.android.matrix.canPreupload
 import chat.mudrix.android.matrix.displayName
 import chat.mudrix.android.matrix.imageWillProcess
+import chat.mudrix.android.matrix.readableError
 import chat.mudrix.android.matrix.text
 import chat.mudrix.android.ui.Avatar
+import chat.mudrix.android.ui.ConfirmDialog
 import chat.mudrix.android.ui.L10n
 import chat.mudrix.android.integrations.IntegrationMatching
 import chat.mudrix.android.integrations.IntegrationStore
@@ -234,6 +236,7 @@ fun ComposerView(
     var showPoll by remember { mutableStateOf(false) }
     var showLocation by remember { mutableStateOf(false) }
     var showSchedule by remember { mutableStateOf(false) }
+    var confirmingLeave by remember { mutableStateOf(false) }
     val recorder = remember { VoiceRecorder(context.applicationContext, scope) }
     var focused by remember { mutableStateOf(false) }
     // The formatting bar stays open, picked from the + menu (it also shows while text is selected)
@@ -659,7 +662,11 @@ fun ComposerView(
             }
             val result = SlashCommand.run(command, timeline, session, reply)
             if (result != null) {
-                if (result == SlashCommand.Result.unknown) send(message, reply)
+                when (result) {
+                    SlashCommand.Result.unknown -> send(message, reply)
+                    SlashCommand.Result.confirmLeave -> confirmingLeave = true
+                    SlashCommand.Result.handled -> {}
+                }
                 return
             }
         }
@@ -947,6 +954,20 @@ fun ComposerView(
                 onReplyToChange(null)
             },
             onDismiss = { showLocation = false },
+        )
+    }
+    if (confirmingLeave) {
+        ConfirmDialog(
+            title = L10n.format("room.info.leaveConfirm", room.displayName),
+            confirmLabel = tr("common.leave"),
+            onConfirm = {
+                confirmingLeave = false
+                scope.launch {
+                    runCatching { timeline.client.leave(room.id) }
+                        .onFailure { timeline.sendError = readableError(it) }
+                }
+            },
+            onDismiss = { confirmingLeave = false },
         )
     }
 }
