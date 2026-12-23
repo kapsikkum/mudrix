@@ -1302,7 +1302,8 @@ struct MessageRow: View {
                                 .accessibilityLabel(String(localized: "timeline.pinned"))
                         }
                     }
-                    .padding(.bottom, WZ.Space.space0)
+                    // A small gap between the name and the text below it (the bubble frames its own)
+                    .padding(.bottom, isClassic ? WZ.Space.space0 : WZ.Space.space2)
                 }
                 if let quote = entry.replyTo {
                     ReplyQuoteView(quote: quote)
@@ -1842,7 +1843,10 @@ private struct MenuPressGesture: UIGestureRecognizerRepresentable {
 
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
         func gestureRecognizer(_ recognizer: UIGestureRecognizer,
-                               shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
+                               shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
+            // Scrolling and swipe-to-reply may run alongside the press; taps on links and buttons may not
+            other is UIPanGestureRecognizer
+        }
     }
 }
 
@@ -1888,6 +1892,9 @@ private struct MessageContextMenu: ViewModifier {
     func body(content: Content) -> some View {
         if entry.isContent && entry.allowsActions {
             content
+                // The whole row width answers a long press, not only the drawn text
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { [frame] in frame.value = $0 }
                 .gesture(MenuPressGesture { [frame] in actions.openMenu(entry, frame.value) })
         } else {
