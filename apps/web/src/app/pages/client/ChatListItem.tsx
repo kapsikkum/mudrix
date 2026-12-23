@@ -62,6 +62,8 @@ interface ChatListItemProps {
   isActive: boolean;
   unread?: number;
   hasNotif?: boolean;
+  /** Unread messages that don't notify; shown as a dot when there is no badge */
+  hasActivity?: boolean;
   hasVoiceRoom?: boolean;
   hasActiveCall?: boolean;
   isInCall?: boolean;
@@ -99,6 +101,7 @@ export function ChatListItem({
   isActive,
   unread,
   hasNotif,
+  hasActivity,
   hasVoiceRoom,
   hasActiveCall,
   isInCall,
@@ -138,6 +141,7 @@ export function ChatListItem({
   );
 
   const badgeCount = Math.max(unread ?? 0, hasNotif ? 1 : 0);
+  const showActivity = !isMuted && badgeCount === 0 && !!hasActivity;
   // A nameplate row carries its call state as a pill beside the name, the reference's badge slot;
   // a plain row keeps the small phone badge on the right.
   const nameBadge =
@@ -172,7 +176,9 @@ export function ChatListItem({
         className={itemClass}
         data-active={isActive}
         data-nameplate={nameplate ? 'true' : undefined}
-        data-has-notif={!isMuted && (hasNotif || (unread ?? 0) > 0) ? 'true' : undefined}
+        data-has-notif={
+          (!isMuted && (hasNotif || (unread ?? 0) > 0)) || showActivity ? 'true' : undefined
+        }
         data-in-call={isInCall ? 'true' : undefined}
         data-fixed-height={fixedHeight ? 'true' : undefined}
         onClick={onClick}
@@ -304,6 +310,8 @@ export function ChatListItem({
             >
               {badgeCount > 99 ? '99+' : badgeCount}
             </span>
+          ) : showActivity ? (
+            <span className={css.activityDot} />
           ) : null}
         </span>
 
