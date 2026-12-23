@@ -15,4 +15,5 @@ codegen-units = 1
 
 # See crates/vendor/README.md
 [patch.crates-io]
+matrix-sdk-common = { path = "crates/vendor/matrix-sdk-common" }
 matrix-sdk-indexeddb = { path = "crates/vendor/matrix-sdk-indexeddb" }

@@ -39,8 +39,8 @@ pub struct StoreConfig {
     #[cfg_attr(feature = "typegen", specta(optional))]
     pub manual_encryption_setup: bool,
     /// Which process this client is, for the store locks two processes share (the SDK's
-    /// cross-process lock holder name). Omitted, the SDK's own name (`main`) is used, so the app
-    /// itself keeps the current behaviour.
+    /// cross-process lock holder name). Omitted, it is `main` on iOS; elsewhere the store is
+    /// taken to have a single user and is not locked.
     ///
     /// A second process that restores the same store while the app runs — the iOS
     /// `NotificationService` extension — must pass a different, stable name, e.g.

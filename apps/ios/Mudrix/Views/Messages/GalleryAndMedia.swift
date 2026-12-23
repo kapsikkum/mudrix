@@ -95,6 +95,8 @@ struct GalleryGridView: View {
         .fullScreenCover(item: Binding(get: { openIndex.map(IdentifiedInt.init) }, set: { openIndex = $0?.id })) { start in
             MediaPagerView(items: all.map(\.media), startIndex: start.id, isVideo: all.map(\.isVideo))
         }
+        // The group has the count; without this every tile would read it out instead of its own label
+        .accessibilityElement(children: .contain)
         .accessibilityLabel(L10n.format("timeline.photos", all.count))
     }
 

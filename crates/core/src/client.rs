@@ -11,6 +11,7 @@ use matrix_sdk::{
         oauth::{ClientId, OAuthSession, UserSession},
         SessionTokens,
     },
+    cross_process_lock::CrossProcessLockConfig,
     encryption::{BackupDownloadStrategy, EncryptionSettings},
     media::{MediaFormat, MediaRequestParameters, MediaThumbnailSettings},
     ruma::{
@@ -221,14 +222,16 @@ impl MudrixClient {
             .with_threading_support(ThreadingSupport::Enabled {
                 with_subscriptions: false,
             });
-        // Another process on this store (the iOS notification extension) must not share our lock
-        // holder name, or the SDK's locks would let both write at once
-        let builder = match store.process_name.as_deref() {
-            Some(name) => builder.cross_process_store_config(
-                matrix_sdk::cross_process_lock::CrossProcessLockConfig::multi_process(name),
-            ),
-            None => builder,
+        // On iOS the notification extension opens the same store: each process needs a lock holder
+        // name of its own, or the SDK's locks would let both write at once. Everywhere else the
+        // store has one user, and holding the lock would write to the database many times a second
+        // for as long as the app runs.
+        let lock = match store.process_name.as_deref() {
+            Some(name) => CrossProcessLockConfig::multi_process(name),
+            None if cfg!(target_os = "ios") => CrossProcessLockConfig::multi_process("main"),
+            None => CrossProcessLockConfig::SingleProcess,
         };
+        let builder = builder.cross_process_store_config(lock);
         let builder = if store.exclude_insecure_devices {
             builder
                 .with_decryption_settings(matrix_sdk_crypto::DecryptionSettings {
