@@ -2521,6 +2521,7 @@
       "mouseButton": "Mysz {{n}}",
       "alsoUsedFor": "Używany też do: {{name}}.",
       "mouseOnlyFocused": "Przyciski myszy działają tu tylko, gdy Mudrix jest aktywny. Aby używać tego przycisku także w innych aplikacjach, przypisz mu klawisz w ustawieniach lub aplikacji myszy i ustaw zamiast niego ten klawisz.",
+      "keyOnlyFocused": "Działa tylko, gdy Mudrix jest aktywny, bo twój pulpit nie pozwala na ten skrót w innych aplikacjach.",
       "needsPermission": "Działa tylko, gdy Mudrix jest aktywny, dopóki nie zezwolisz na monitorowanie klawiatury i myszy.",
       "toggleVideo": "Przełącz wideo",
       "disconnect": "Rozłącz"

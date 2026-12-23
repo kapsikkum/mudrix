@@ -2453,6 +2453,7 @@
       "mouseButton": "マウス{{n}}",
       "alsoUsedFor": "{{name}}にも使われています。",
       "mouseOnlyFocused": "マウスボタンはMudrixがアクティブな間のみ動作します。他のアプリでも使うには、マウスの設定やアプリでボタンをキーに割り当て、代わりにそのキーを設定してください。",
+      "keyOnlyFocused": "デスクトップが他のアプリでこのショートカットを許可していないため、Mudrixがアクティブな間のみ動作します。",
       "needsPermission": "キーボードとマウスの入力の監視を許可するまでは、Mudrixがアクティブな間のみ動作します。",
       "toggleVideo": "ビデオを切り替え",
       "disconnect": "切断"

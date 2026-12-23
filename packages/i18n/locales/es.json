@@ -2453,6 +2453,7 @@
       "mouseButton": "Ratón {{n}}",
       "alsoUsedFor": "También se usa para {{name}}.",
       "mouseOnlyFocused": "Los botones del ratón solo funcionan aquí mientras Mudrix tiene el foco. Para usar este también en otras apps, asigna el botón a una tecla en los ajustes o la app de tu ratón y vincula esa tecla en su lugar.",
+      "keyOnlyFocused": "Solo funciona mientras Mudrix tiene el foco, porque tu escritorio no permite este atajo en otras apps.",
       "needsPermission": "Solo funciona mientras Mudrix tiene el foco hasta que le permitas supervisar la entrada del teclado y del ratón.",
       "toggleVideo": "Activar/desactivar vídeo",
       "disconnect": "Desconectar"
