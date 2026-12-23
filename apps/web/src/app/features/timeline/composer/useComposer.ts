@@ -4,6 +4,7 @@ import {
   useCallback,
   useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
   type KeyboardEvent,
   type ClipboardEvent,
@@ -80,9 +81,17 @@ import { GALLERY_CONTENT_KEY, type GalleryTag } from '../message/gallery';
 import { splitGalleries, type GalleryBatch } from './galleryBatch';
 import { hasGifConsent, parseGifLink, resolveGifLink } from './gifProviders';
 import { scheduleMessage } from './delayedEvents';
-import type { CustomEditor, MentionElement } from './editor/types';
+import { emptyDocument, type CustomEditor, type MentionElement } from './editor/types';
 
 const EMPTY_ATTACHMENTS: ComposerAttachment[] = [];
+/** Unsent composer text per room and thread, kept while switching between them this session. */
+const drafts = new Map<string, Descendant[]>();
+
+/** Forgets a draft that was sent from a composer that has since moved to another room or thread. */
+function forgetSentDraft(key: string, sentText: string) {
+  const saved = drafts.get(key);
+  if (saved && toMarkdown(saved).markdown.trim() === sentText) drafts.delete(key);
+}
 
 interface UseComposerOptions {
   client: MudrixClient;
@@ -235,7 +244,7 @@ export function useComposer({
     handleKeyDown: handleRichKeyDown,
     handleAutocompleteSelect,
     handleAutocompleteHover,
-    clearValue: clearEditor,
+    clearValue: clearEditorValue,
     setValue: setEditorValue,
     isEmpty,
   } = useRichEditor({
@@ -254,14 +263,34 @@ export function useComposer({
     },
     [editor]
   );
+  const draftKey = composerDraftKey(roomId, threadId);
+  const draftKeyRef = useRef(draftKey);
+  draftKeyRef.current = draftKey;
+
+  // Switching room or thread swaps in that conversation's unsent draft (or an empty box).
+  useLayoutEffect(() => {
+    const doc = drafts.get(draftKey) ?? emptyDocument();
+    editor.selection = null;
+    editor.history = { undos: [], redos: [] };
+    editor.children = doc;
+    editor.onChange();
+    setEditorValue(doc);
+  }, [draftKey, editor, setEditorValue]);
+
+  const clearEditor = useCallback(() => {
+    clearEditorValue();
+    drafts.delete(draftKey);
+  }, [clearEditorValue, draftKey]);
+
   /** Puts a draft that was cleared for sending back into the editor, formatting and all. */
   const restoreEditorValue = useCallback(
     (value: Descendant[]) => {
       editor.children = value;
       setEditorValue([...value]);
+      drafts.set(draftKey, value);
       Transforms.select(editor, Editor.end(editor, []));
     },
-    [editor, setEditorValue]
+    [editor, setEditorValue, draftKey]
   );
   const draftText = useMemo(
     () => (isEmpty ? '' : toMarkdown(editorValue).markdown.trim()),
@@ -272,9 +301,6 @@ export function useComposer({
   const typingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isTypingRef = useRef(false);
 
-  const draftKey = composerDraftKey(roomId, threadId);
-  const roomIdRef = useRef(roomId);
-  roomIdRef.current = roomId;
   const [allAttachments, setAllAttachments] = useAtom(composerAttachmentsAtom);
   const attachments = allAttachments[draftKey] ?? EMPTY_ATTACHMENTS;
   const setAttachments = useCallback(
@@ -361,11 +387,12 @@ export function useComposer({
   const handleEditorChange = useCallback(
     (value: Descendant[]) => {
       handleRichChange(value);
+      drafts.set(draftKey, value);
       sendTyping(true);
       if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
       typingTimerRef.current = setTimeout(() => sendTyping(false), 4000);
     },
-    [handleRichChange, sendTyping]
+    [handleRichChange, sendTyping, draftKey]
   );
 
   const sendingRef = useRef(false);
@@ -475,6 +502,7 @@ export function useComposer({
     // Kept so a command that fails can put the draft back; ordinary sends leave the box alone
     // until the timeline has accepted them.
     const draftValue = editorValue;
+    const sentDraftKey = draftKey;
     let editorCleared = false;
     const clearDraft = () => {
       if (editorCleared) return;
@@ -488,14 +516,21 @@ export function useComposer({
     };
     // The user may have started typing a new message while this one was still in flight: leave
     // that text alone instead of wiping it when the send resolves. A composer that has since
-    // moved to another room is left alone too.
+    // moved to another room or thread is left alone too, but the draft kept for the one it was
+    // sent from is forgotten so the sent text does not come back.
     const clearDraftIfUnchanged = (sentText: string) => {
-      if (roomIdRef.current !== roomId) return;
+      if (draftKeyRef.current !== sentDraftKey) {
+        forgetSentDraft(sentDraftKey, sentText);
+        return;
+      }
       if (toMarkdown(editor.children).markdown.trim() !== sentText) return;
       clearDraft();
     };
     const restoreDraft = () => {
-      if (roomIdRef.current !== roomId) return;
+      if (draftKeyRef.current !== sentDraftKey) {
+        if (!drafts.has(sentDraftKey)) drafts.set(sentDraftKey, draftValue);
+        return;
+      }
       restoreEditorValue(draftValue);
       editorCleared = false;
     };
@@ -659,6 +694,7 @@ export function useComposer({
     setComposerText,
     editor,
     restoreEditorValue,
+    draftKey,
   ]);
 
   useEffect(() => {
@@ -700,9 +736,13 @@ export function useComposer({
         mentionedUserIds: built.mentionedUserIds,
       });
       if (threadId) applyThreadRelation(built.content, threadId, replyTo);
+      const scheduledDraftKey = draftKey;
       await scheduleMessage(client, roomId, built.content, delayMs);
       // The user may have typed a new draft meanwhile: only clear the text that was scheduled.
-      if (roomIdRef.current !== roomId) return;
+      if (draftKeyRef.current !== scheduledDraftKey) {
+        forgetSentDraft(scheduledDraftKey, text);
+        return;
+      }
       if (toMarkdown(editor.children).markdown.trim() !== text) return;
       clearEditor();
       if (replyTo) onClearReply();
@@ -722,6 +762,7 @@ export function useComposer({
       encryptionKnown,
       t,
       integrationCommands,
+      draftKey,
     ]
   );
 
