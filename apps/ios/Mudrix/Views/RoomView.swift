@@ -1004,12 +1004,6 @@ private struct RoomChatTitle: View {
                            size: WZ.SizeAvatar.sm, presence: partner?.presence?.state, presenceRingColor: theme.bgSecondary)
         } else if prefs.showRoomAvatars || room.isDirect {
             AvatarView(name: room.displayName, url: room.avatarUrl ?? room.dmUserAvatar, size: WZ.SizeAvatar.sm)
-        } else {
-            Image(room.isVoice ? "ph-speaker-high-regular" : "ph-hash-straight-regular")
-                .font(.system(size: WZ.SizeIcon.sm, weight: .semibold))
-                .foregroundStyle(theme.textMuted)
-                .frame(width: WZ.SizeAvatar.sm, height: WZ.SizeAvatar.sm)
-                .background(theme.fill, in: Circle())
         }
     }
 }
@@ -1040,13 +1034,10 @@ struct RoomTitle: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: WZ.Space.space0) {
-            HStack(spacing: prefs.showRoomAvatars ? WZ.Space.space3 : WZ.Space.space1) {
-                if prefs.showRoomAvatars {
-                    AvatarView(name: room.displayName, url: room.avatarUrl, size: WZ.SizeAvatar.xs)
-                } else if !room.isDirect {
-                    Image(room.isVoice ? "ph-speaker-high-regular" : "ph-hash-straight-regular")
-                        .font(.system(size: WZ.SizeIcon.xs, weight: .semibold))
-                        .foregroundStyle(theme.textMuted)
+            HStack(spacing: WZ.Space.space3) {
+                // A DM always shows the other person's picture
+                if prefs.showRoomAvatars || room.isDirect {
+                    AvatarView(name: room.displayName, url: room.avatarUrl ?? room.dmUserAvatar, size: WZ.SizeAvatar.xs)
                 }
                 Text(room.displayName)
                     .font(.wizard(WZ.FontSize.lg, .semibold))
