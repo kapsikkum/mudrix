@@ -225,6 +225,7 @@ data class ChatEntry(
         val id: String get() = key
     }
 
+    /** `emotes` maps the custom emoji shortcodes in [text] (":code:") to their images */
     data class ReplyQuote(
         val eventId: String,
         val senderName: String,
@@ -236,6 +237,7 @@ data class ChatEntry(
         val spoiler: Boolean = false,
         /** The quoted message couldn't be decrypted */
         val undecryptable: Boolean = false,
+        val emotes: Map<String, String> = emptyMap(),
     ) {
         enum class MediaKind { image, sticker, video, audio, file }
     }
@@ -496,12 +498,13 @@ class TimelineModel(
         report { timeline.sendHtml(text, escaped, replyTo) }
     }
 
-    suspend fun edit(entry: ChatEntry, newText: String) = sending {
+    /** [html] carries what the plain text can't (custom emoji, mention links); without it the core formats the Markdown */
+    suspend fun edit(entry: ChatEntry, newText: String, html: String? = null, mentions: Mentions? = null) = sending {
         val timeline = timeline ?: return@sending
         val itemKey = entry.itemKey ?: return@sending
         report {
-            if (entry.hasEditableCaption) timeline.editCaption(itemKey, newText)
-            else timeline.editText(itemKey, newText)
+            if (entry.hasEditableCaption) timeline.editCaption(itemKey, newText, html, mentions)
+            else timeline.editText(itemKey, newText, html, mentions)
         }
     }
 
@@ -1260,7 +1263,13 @@ class TimelineModel(
 
         private fun quote(reply: ReplyPreview): ChatEntry.ReplyQuote = when (reply) {
             is ReplyPreview.Ready -> {
-                val quote = ChatEntry.ReplyQuote(reply.eventId, reply.senderName ?: reply.sender, reply.summary, reply.sender)
+                val rich = when (val content = reply.content) {
+                    is EntryContent.Text -> content.rich
+                    is EntryContent.Notice -> content.rich
+                    is EntryContent.Emote -> content.rich
+                    else -> null
+                }
+                val quote = ChatEntry.ReplyQuote(reply.eventId, reply.senderName ?: reply.sender, reply.summary, reply.sender, emotes = rich?.emoticons().orEmpty())
                 when (val content = reply.content) {
                     is EntryContent.Image -> quote.copy(media = ChatEntry.MediaContent(content.media), mediaKind = ChatEntry.ReplyQuote.MediaKind.image, spoiler = content.media.spoiler)
                     is EntryContent.Sticker -> quote.copy(media = ChatEntry.MediaContent(content.media, content.body), mediaKind = ChatEntry.ReplyQuote.MediaKind.sticker)
@@ -1313,4 +1322,19 @@ fun readableError(error: Throwable): String {
         message.isNotBlank() -> message
         else -> L10n.format("common.somethingWentWrong")
     }
+}
+
+/** The custom emoji in formatted text: each ":shortcode:" with its image, first one wins */
+fun List<RichBlock>.emoticons(): Map<String, String> {
+    val found = LinkedHashMap<String, String>()
+    for (block in this) {
+        when (block) {
+            is RichBlock.Paragraph -> block.spans.forEach { span -> span.emoticon?.let { found.putIfAbsent(span.text, it) } }
+            is RichBlock.Heading -> block.spans.forEach { span -> span.emoticon?.let { found.putIfAbsent(span.text, it) } }
+            is RichBlock.Quote -> block.blocks.emoticons().forEach { (k, v) -> found.putIfAbsent(k, v) }
+            is RichBlock.ItemList -> block.items.forEach { item -> item.emoticons().forEach { (k, v) -> found.putIfAbsent(k, v) } }
+            else -> {}
+        }
+    }
+    return found
 }

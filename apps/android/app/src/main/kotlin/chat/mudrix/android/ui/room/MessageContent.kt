@@ -1227,7 +1227,7 @@ fun ReplyQuoteView(
                 if (quote.undecryptable) {
                     withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append(text) }
                 } else {
-                    append(text.ifEmpty { tr("timeline.originalMessage") })
+                    appendWithEmotes(text.ifEmpty { tr("timeline.originalMessage") }, quote.emotes)
                 }
             },
             style = wizardFont((if (bubble) WZ.FontSize.sm else WZ.FontSize.md) * scale),
@@ -1235,6 +1235,7 @@ fun ReplyQuoteView(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             textAlign = if (end) TextAlign.End else TextAlign.Start,
+            inlineContent = emojiContent(quote.emotes.values),
         )
         if (end) Box(Modifier.width(bar).fillMaxHeight().background(theme.accent, RoundedCornerShape(2.dp)))
     }

@@ -432,7 +432,7 @@ private fun StickerGrid(packs: List<ImagePack>, loading: Boolean, onPick: (PackI
 
 /** An emoji/sticker image from a pack */
 @Composable
-fun PackThumb(url: String, modifier: Modifier = Modifier, animated: Boolean = false) {
+fun PackThumb(url: String, modifier: Modifier = Modifier, animated: Boolean = false, rounded: Boolean = true) {
     val media = LocalMedia.current
     // Starts from the cached copy, so a thumbnail scrolled back into view doesn't blink empty
     var image by remember(url) { mutableStateOf(media?.cachedThumbnail(url)) }
@@ -441,7 +441,7 @@ fun PackThumb(url: String, modifier: Modifier = Modifier, animated: Boolean = fa
         image = media?.thumbnail(url, 160)
         if (animated) playing = media?.animated(JsonObject(mapOf("url" to JsonPrimitive(url))), 320)
     }
-    Box(modifier.clip(RoundedCornerShape(WZ.Radius.md))) {
+    Box(if (rounded) modifier.clip(RoundedCornerShape(WZ.Radius.md)) else modifier) {
         val bitmap = image
         val drawable = playing
         if (drawable != null) {
