@@ -38,6 +38,7 @@ import chat.mudrix.android.ui.L10n
 import chat.mudrix.android.ui.PhIcons
 import chat.mudrix.android.ui.PhWeight
 import chat.mudrix.core.Notification
+import chat.mudrix.core.NotificationKind
 import chat.mudrix.core.NotificationMode
 import chat.mudrix.core.RoomSummary
 import chat.mudrix.core.Subscription
@@ -58,6 +59,7 @@ class MessageNotifier {
     private var prefs: AppPreferences? = null
     private var roomList: RoomListModel? = null
     private var subscription: Subscription? = null
+    private var redactions: Subscription? = null
     private var badge = 0
     private val scope = MainScope()
     private val context: Context get() = MudrixApplication.instance
@@ -69,6 +71,10 @@ class MessageNotifier {
         createChannels()
         subscription?.cancel()
         subscription = roomList.client.watchNotifications { notify(it) }
+        redactions?.cancel()
+        redactions = roomList.client.userId?.let { userId ->
+            roomList.client.watchRedactions { removeMessage(userId, it.roomId, it.eventId) }
+        }
         if (prefs.notificationBanners || prefs.notificationSounds) requestPermission()
     }
 
@@ -76,6 +82,8 @@ class MessageNotifier {
         badge = 0
         subscription?.cancel()
         subscription = null
+        redactions?.cancel()
+        redactions = null
         roomList = null
     }
 
@@ -123,6 +131,11 @@ class MessageNotifier {
         }
     }
 
+    /** Takes down the notification for a message that was deleted */
+    private fun removeMessage(userId: String, roomId: String, eventId: String) = cancel {
+        it.tag == "$userId|$roomId" && it.notification.extras.getString(EXTRA_EVENT_ID) == eventId
+    }
+
     private fun cancel(matches: (StatusBarNotification) -> Boolean) {
         val system = context.getSystemService(NotificationManager::class.java) ?: return
         system.activeNotifications.filter(matches).forEach { manager.cancel(it.tag, it.id) }
@@ -142,10 +155,8 @@ class MessageNotifier {
         if (notification.roomId == activeRoomId && inForeground) return
         if (!canPost()) return
         createChannels()
-        val sender = notification.senderName ?: notification.sender
-        val title = notification.roomName ?: sender
-        val text = notification.body.ifEmpty { L10n.format("common.newMessage") }
-        var body = if (notification.isDirect || notification.roomName == null) text else "$sender: $text"
+        val title = notification.roomName ?: notification.senderName ?: notification.sender
+        var body = bodyOf(notification)
         // Streamer mode: the notification says who, not what
         if (prefs.streamerModeActive(StreamerSignals.sharing)) body = L10n.format("settings.privacy.streamer.notificationBody")
         val sound = prefs.notificationSounds && notification.sound
@@ -195,6 +206,33 @@ class MessageNotifier {
             manager.notify(tag, id, builder.build())
         } catch (_: SecurityException) {
         }
+    }
+
+    /** What a message says, or what it is when it has no text to show ("Sent an image") */
+    private fun textOf(notification: Notification): String {
+        val sender = notification.senderName ?: notification.sender
+        return when (notification.kind) {
+            NotificationKind.invite -> L10n.format("common.inviteNotification", sender)
+            NotificationKind.poll -> L10n.format("common.pollNotification", notification.body)
+            NotificationKind.image -> L10n.format("common.imageNotification")
+            NotificationKind.video -> L10n.format("common.videoNotification")
+            NotificationKind.audio -> L10n.format("common.audioNotification")
+            NotificationKind.voice -> L10n.format("common.voiceNotification")
+            NotificationKind.file -> L10n.format("common.fileNotification")
+            NotificationKind.location -> L10n.format("common.locationNotification")
+            NotificationKind.sticker -> L10n.format("common.stickerNotification")
+            NotificationKind.message -> when {
+                notification.spoiler -> L10n.format("common.spoilerNotification")
+                else -> notification.body.ifEmpty { L10n.format("common.newMessage") }
+            }
+        }
+    }
+
+    /** The notification's text: the message, after its sender's name in group rooms */
+    private fun bodyOf(notification: Notification): String {
+        val text = textOf(notification)
+        if (notification.kind == NotificationKind.invite || notification.isDirect || notification.roomName == null) return text
+        return "${notification.senderName ?: notification.sender}: $text"
     }
 
     /** A message notification for a push whose event couldn't be fetched; [receivedAt] is when the push came */
