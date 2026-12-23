@@ -66,6 +66,7 @@ import livekit.org.webrtc.RTCStatsCollectorCallback
 import livekit.org.webrtc.RtpParameters
 import chat.mudrix.android.MudrixApplication
 import chat.mudrix.android.matrix.rtc.CallActivityState
+import chat.mudrix.android.matrix.rtc.CallAudioRoutes
 import chat.mudrix.android.matrix.rtc.CallNotificationController
 import chat.mudrix.android.matrix.rtc.CallSounds
 import chat.mudrix.android.matrix.rtc.ConnectionStats
@@ -431,6 +432,7 @@ class CallManager {
         showCallScreen = false
         alone.update(isDirect = false, joined = false, others = 0, ring = null, now = 0)
         aloneEndsAt = null
+        CallAudioRoutes.reset()
         knownOthers = emptySet()
         watch?.close()
         watch = null
