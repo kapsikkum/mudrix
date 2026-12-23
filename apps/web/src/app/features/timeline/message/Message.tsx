@@ -1000,17 +1000,19 @@ export const Message = memo(function Message({
               </Tooltip>
             );
           })}
-        <button
-          type="button"
-          className={css.reactionQuickAdd}
-          onClick={handleQuickReact}
-          aria-label={t('timeline.react')}
-        >
-          <span className={css.reactionQuickAddIconWrap}>
-            <SmileyIcon size={14} />
-            <span className={css.reactionQuickAddPlus}>+</span>
-          </span>
-        </button>
+        {canReact && (
+          <button
+            type="button"
+            className={css.reactionQuickAdd}
+            onClick={handleQuickReact}
+            aria-label={t('timeline.react')}
+          >
+            <span className={css.reactionQuickAddIconWrap}>
+              <SmileyIcon size={14} />
+              <span className={css.reactionQuickAddPlus}>+</span>
+            </span>
+          </button>
+        )}
         {reactors && (
           <ReactorsSheet
             anchorRef={reactorsAnchorRef}
