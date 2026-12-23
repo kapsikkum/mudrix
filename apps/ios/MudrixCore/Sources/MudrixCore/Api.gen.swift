@@ -2144,8 +2144,8 @@ public struct RoomSummary: Codable, Hashable, Sendable {
     public var inCall: Bool
     /// The user is in the room's call on another device, not on this one
     public var inCallElsewhere: Bool
-    /// Milliseconds since the Unix epoch of the latest event of any kind, for sorting and
-    /// "5 min ago"
+    /// Milliseconds since the Unix epoch of the latest message, sticker, poll or call (not a
+    /// reaction, an edit or a state change), for sorting and "5 min ago"
     public var lastActivity: Int?
     /// Milliseconds since the Unix epoch of the room's `m.room.create` event, for sorting the
     /// room list by age; `null` for an invite whose stripped state carries no timestamp

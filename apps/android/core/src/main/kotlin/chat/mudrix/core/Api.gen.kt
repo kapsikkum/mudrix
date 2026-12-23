@@ -1401,8 +1401,8 @@ data class RoomSummary(
     /** The user is in the room's call on another device, not on this one */
     val inCallElsewhere: Boolean,
     /**
-     * Milliseconds since the Unix epoch of the latest event of any kind, for sorting and
-     * "5 min ago"
+     * Milliseconds since the Unix epoch of the latest message, sticker, poll or call (not a
+     * reaction, an edit or a state change), for sorting and "5 min ago"
      */
     val lastActivity: Long? = null,
     /**

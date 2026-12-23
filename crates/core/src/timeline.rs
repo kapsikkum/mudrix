@@ -542,6 +542,9 @@ impl MudrixClient {
 
 /// The SDK timeline for one view of a room; `watch` builds the same one again when it must
 async fn build_timeline(room: &matrix_sdk::Room, kind: &TimelineKind) -> Result<Timeline> {
+    if let TimelineKind::Thread { root_event_id } = kind {
+        seed_thread_info(room, &parse_event_id(root_event_id)?).await;
+    }
     let focus = match kind {
         TimelineKind::Main => TimelineFocus::Live {
             hide_threaded_events: true,
@@ -567,6 +570,50 @@ async fn build_timeline(room: &matrix_sdk::Room, kind: &TimelineKind) -> Result<
         .event_filter(|event, rules| default_event_filter(event, rules) || shown_too(event))
         .build()
         .await?)
+}
+
+/// Opening a thread replaces what the event cache knows about it; without a count to start from,
+/// the summary under the first message would drop to the replies that happen to be loaded
+async fn seed_thread_info(room: &matrix_sdk::Room, root: &EventId) {
+    use matrix_sdk::cross_process_lock::MappedCrossProcessLockState::{Clean, Dirty};
+    let client = room.client();
+    let store = client.event_cache_store();
+    let Ok(Clean(guard) | Dirty(guard)) = store.lock().await else {
+        return;
+    };
+    let has_replies = guard
+        .load_thread_info(room.room_id(), root, false)
+        .await
+        .ok()
+        .flatten()
+        .is_some_and(|info| info.number_of_replies > 0);
+    drop(guard);
+    if has_replies {
+        return;
+    }
+    let Some(summary) = room
+        .event(root, None)
+        .await
+        .ok()
+        .and_then(|event| event.thread_summary())
+        .filter(|summary| summary.num_replies > 0)
+    else {
+        return;
+    };
+    let Ok(Clean(guard) | Dirty(guard)) = store.lock().await else {
+        return;
+    };
+    let Ok(Some(mut info)) = guard.load_thread_info(room.room_id(), root, true).await else {
+        return;
+    };
+    if info.number_of_replies > 0 {
+        return;
+    }
+    info.number_of_replies = summary.num_replies;
+    info.latest_event = summary.latest_reply;
+    if let Err(error) = guard.update_thread_info(room.room_id(), root, &info).await {
+        tracing::warn!("couldn't seed the thread summary: {error}");
+    }
 }
 
 /// What the SDK hides by default but should be shown: custom msgtypes and stable polls
@@ -1769,8 +1816,12 @@ impl RoomTimeline {
         Ok(())
     }
 
-    /// Tells the room the user is (or stopped) typing.
+    /// Tells the room the user is (or stopped) typing. Does nothing in a thread: typing notices
+    /// can't name one, so the whole room would see it.
     pub async fn set_typing(&self, typing: bool) -> Result<()> {
+        if self.thread_root.is_some() {
+            return Ok(());
+        }
         self.timeline().room().typing_notice(typing).await?;
         Ok(())
     }

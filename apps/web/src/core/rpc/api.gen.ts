@@ -1166,8 +1166,8 @@ export type RoomSummary = {
    */
   inCallElsewhere: boolean;
   /**
-   * Milliseconds since the Unix epoch of the latest event of any kind, for sorting and
-   * "5 min ago"
+   * Milliseconds since the Unix epoch of the latest message, sticker, poll or call (not a
+   * reaction, an edit or a state change), for sorting and "5 min ago"
    */
   lastActivity: number | null;
   /**
