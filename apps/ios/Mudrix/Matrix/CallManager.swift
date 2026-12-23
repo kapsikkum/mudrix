@@ -300,6 +300,8 @@ final class CallManager: NSObject, ObservableObject {
     private func tearDown() async {
         micTask = nil
         AudioManager.shared.isMicrophoneMuted = false
+        // An output picked during the call lasts for that call only
+        AudioManager.shared.isSpeakerOutputPreferred = true
         aloneTask?.cancel()
         aloneTask = nil
         aloneCounting = false
