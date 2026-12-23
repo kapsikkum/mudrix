@@ -254,6 +254,33 @@ internal suspend fun saveToPhotos(context: Context, file: File, mimetype: String
     CopyToast.show(L10n.format(if (saved) "common.savedToPhotos" else "common.somethingWentWrong"))
 }
 
+/** Saving to the shared Downloads folder needs MediaStore.Downloads (Android 10+) */
+val canSaveToDownloads get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+
+internal suspend fun saveToDownloads(context: Context, file: File, mimetype: String?) {
+    val saved = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && withContext(Dispatchers.IO) {
+        runCatching {
+            val values = ContentValues().apply {
+                put(MediaStore.Downloads.DISPLAY_NAME, file.name)
+                put(MediaStore.Downloads.MIME_TYPE, mimetype ?: "application/octet-stream")
+                put(MediaStore.Downloads.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/Mudrix")
+                put(MediaStore.Downloads.IS_PENDING, 1)
+            }
+            val resolver = context.contentResolver
+            val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: error("insert failed")
+            resolver.openOutputStream(uri)?.use { out -> file.inputStream().use { it.copyTo(out) } }
+            resolver.update(uri, ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }, null, null)
+        }.isSuccess
+    }
+    if (!saved) CopyToast.show(L10n.format("common.somethingWentWrong"))
+}
+
+/** Pictures go to Photos, everything else to Downloads */
+internal suspend fun downloadMedia(context: Context, media: ChatEntry.MediaContent, file: File) {
+    val type = media.mimetype.orEmpty()
+    if (type.startsWith("image/")) saveToPhotos(context, file, type) else saveToDownloads(context, file, media.mimetype)
+}
+
 /** Shows a playing GIF/WebP drawable */
 @Composable
 internal fun AnimatedDrawable(drawable: Drawable, fit: Boolean, modifier: Modifier = Modifier) {
@@ -699,7 +726,7 @@ private fun FileRow(media: ChatEntry.MediaContent, bubble: Boolean, ownBubble: B
             }
         }
         Spacer(Modifier.weight(0.001f))
-        if (loading) Spinner(size = WZ.SizeIcon.md) else PhIcon("download-simple", tint = theme.textMuted)
+        if (loading) Spinner(size = WZ.SizeIcon.md)
     }
 }
 

@@ -88,6 +88,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import chat.mudrix.android.ui.A11y
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -112,8 +113,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import chat.mudrix.android.LocalMedia
 import chat.mudrix.android.LocalPrefs
 import chat.mudrix.android.LocalSession
 import chat.mudrix.android.matrix.ChatEntry
@@ -1376,7 +1379,8 @@ fun MessageRow(entry: ChatEntry, actions: MessageActions? = null, isPrivateRoom:
                 }
             }
             if (showMenu) {
-                MessageMenu(entry, actions, onDismiss = { showMenu = false }, onRemind = { showRemind = true })
+                // The row's scope: the menu's own would be cancelled when it closes, stopping a download midway
+                MessageMenu(entry, actions, scope, onDismiss = { showMenu = false }, onRemind = { showRemind = true })
             }
             if (showRemind && actions != null && entry.eventId != null) {
                 RemindDialog(actions.roomId, entry.eventId) { showRemind = false }
@@ -2038,10 +2042,9 @@ private fun UploadProgressRing(progress: Float?, compressing: Boolean = false) {
 
 /** The long-press menu of a message, with quick reactions on top */
 @Composable
-private fun MessageMenu(entry: ChatEntry, actions: MessageActions?, onDismiss: () -> Unit, onRemind: () -> Unit) {
+private fun MessageMenu(entry: ChatEntry, actions: MessageActions?, scope: CoroutineScope, onDismiss: () -> Unit, onRemind: () -> Unit) {
     val eventId = entry.eventId
     val session = LocalSession.current
-    val scope = rememberCoroutineScope()
     // A bottom sheet like the web's message sheet: the six quick reactions on top (yours lit), rows of at least 48 dp
     WizardSheet(onDismiss) {
       Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = WZ.Space.space4)) {
@@ -2108,6 +2111,17 @@ private fun MessageMenu(entry: ChatEntry, actions: MessageActions?, onDismiss: (
         if (copyableText != null) {
             item(tr("timeline.copyText"), "copy") { copyToClipboard(copyableText) }
             if (actions != null) item(tr("timeline.selectText"), "text-aa") { actions.selectText(copyableText) }
+        }
+        val attachment = entry.attachment
+        val loader = LocalMedia.current
+        if (attachment != null && loader != null && (canSaveToDownloads || entry.kind is ChatEntry.Kind.Image)) {
+            val context = LocalContext.current
+            item(tr("common.download"), "download-simple") {
+                scope.launch {
+                    val file = runCatching { loader.file(attachment.source, attachment.filename) }.getOrNull()
+                    if (file == null) CopyToast.show(L10n.format("common.somethingWentWrong")) else downloadMedia(context, attachment, file)
+                }
+            }
         }
         if (actions != null && eventId != null) {
             item(tr("common.copyLink"), "link-simple") {
