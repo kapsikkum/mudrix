@@ -89,5 +89,6 @@ enum SessionStore {
 
     static func removeStore(_ folder: String) {
         try? FileManager.default.removeItem(at: storePath(for: folder))
+        try? FileManager.default.removeItem(at: StoreLocation.cachePath(for: folder))
     }
 }

@@ -14,7 +14,8 @@ struct StoredSession: Codable {
 
     var store: StoreConfig {
         StoreConfig(location: StoreLocation.path(for: storeFolder).path, passphrase: passphrase,
-                    excludeInsecureDevices: excludeInsecureDevices, manualEncryptionSetup: true)
+                    excludeInsecureDevices: excludeInsecureDevices, manualEncryptionSetup: true,
+                    cacheLocation: StoreLocation.cachePath(for: storeFolder).path)
     }
 
     static func newStore() -> (folder: String, config: StoreConfig) {
@@ -25,7 +26,8 @@ struct StoredSession: Codable {
         try? FileManager.default.createDirectory(at: path, withIntermediateDirectories: true)
         StoreLocation.protect(path)
         return (folder, StoreConfig(location: path.path, passphrase: Data(bytes).base64EncodedString(),
-                                    manualEncryptionSetup: true))
+                                    manualEncryptionSetup: true,
+                                    cacheLocation: StoreLocation.cachePath(for: folder).path))
     }
 }
 
@@ -52,6 +54,20 @@ enum StoreLocation {
     /// Where a new account's store goes
     static var root: URL { groupRoot ?? legacyRoot }
 
+    /// The SDK's media and event caches: rebuildable, so in this process's own Caches folder, which
+    /// the system may clear, rather than in the app group next to the store
+    private static var cachesRoot: URL {
+        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent(folder, isDirectory: true)
+    }
+
+    static func cachePath(for folder: String) -> URL {
+        cachesRoot.appendingPathComponent(folder, isDirectory: true)
+    }
+
+    /// The cache files the SDK kept in the store folder before it had a cache location of its own
+    private static let cacheFiles = ["matrix-sdk-media.sqlite3", "matrix-sdk-event-cache.sqlite3"]
+
     enum Plan: Equatable {
         case useOld
         case useNew
@@ -77,6 +93,7 @@ enum StoreLocation {
     /// Moves every account folder into the app group once: same volume, so the move is atomic; a
     /// folder whose move fails stays where it is and is used from there, and nothing is deleted.
     static func prepare() {
+        defer { moveCachesOut() }
         guard let newRoot = groupRoot else { return }
         try? FileManager.default.createDirectory(at: newRoot, withIntermediateDirectories: true)
         protect(newRoot)
@@ -95,6 +112,26 @@ enum StoreLocation {
             } catch {
                 // Left in place: `path(for:)` keeps using it, so the account stays signed in
             }
+        }
+    }
+
+    /// Deletes the caches left in the store folders (the SDK rebuilds them in the cache location) and
+    /// the cache folders of accounts that are gone. App process only: `prepare` runs before any restore.
+    private static func moveCachesOut() {
+        let files = FileManager.default
+        let roots = [groupRoot, legacyRoot].compactMap { $0 }
+        let stores = roots.flatMap { (try? files.contentsOfDirectory(at: $0, includingPropertiesForKeys: nil)) ?? [] }
+        for store in stores {
+            for name in cacheFiles {
+                for suffix in ["", "-wal", "-shm"] {
+                    try? files.removeItem(at: store.appendingPathComponent(name + suffix))
+                }
+            }
+        }
+        let folders = Set(stores.map(\.lastPathComponent))
+        let caches = (try? files.contentsOfDirectory(at: cachesRoot, includingPropertiesForKeys: nil)) ?? []
+        for cache in caches where !folders.contains(cache.lastPathComponent) {
+            try? files.removeItem(at: cache)
         }
     }
 
