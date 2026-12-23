@@ -323,6 +323,15 @@ globalStyle(`${richEditor} .mention-pill.room-mention-pill`, {
   color: vars.color.mention,
 });
 
+// Pills are void elements, so the browser's selection highlight skips them; paint them as
+// selected while an expanded selection covers them. Declared last so it wins over every pill tint.
+globalStyle(`${richEditor} .mention-pill.mention-pill-selected`, {
+  backgroundColor: vars.color.accent,
+  color: vars.color.onAccent,
+  borderRadius: 0,
+  boxShadow: `0 -0.045em 0 0.06em ${vars.color.accent}`,
+});
+
 // The send button slides in from the right, where the other buttons leave to.
 const sendPop = keyframes({
   from: { transform: 'translateX(40px)' },
