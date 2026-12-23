@@ -1423,6 +1423,9 @@
     "userRemovedName": "<name>{{name}}</name> a supprimé son nom d'affichage.",
     "userChangedAvatar": "<name>{{name}}</name> a changé d'avatar",
     "userRemovedAvatar": "<name>{{name}}</name> a supprimé son avatar",
+    "reactionCount_one": "{{count}} réaction",
+    "reactionCount_other": "{{count}} réactions",
+    "reactionTapToRemove": "Touchez pour retirer",
     "mediaRetry": "Échec du chargement. Réessayer",
     "stickerPack": {
       "stickerCount_one": "{{count}} sticker",

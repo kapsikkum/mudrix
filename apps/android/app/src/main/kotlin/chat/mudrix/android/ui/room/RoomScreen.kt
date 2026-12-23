@@ -199,6 +199,8 @@ class MessageActions(
     val reply: (ChatEntry) -> Unit,
     val react: (String, ChatEntry) -> Unit,
     val moreReactions: (ChatEntry) -> Unit,
+    /** Opens the reaction details of a message (a tap on one of its reactions) */
+    val showReactions: ((ChatEntry) -> Unit)? = null,
     val edit: (ChatEntry) -> Unit,
     val delete: (ChatEntry) -> Unit,
     val vote: (String, ChatEntry) -> Unit,
@@ -250,6 +252,7 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
     var replyTo by remember { mutableStateOf<ChatEntry?>(null) }
     var editing by remember { mutableStateOf<ChatEntry?>(null) }
     var reactingTo by remember { mutableStateOf<ChatEntry?>(null) }
+    var reactionDetailsId by remember { mutableStateOf<String?>(null) }
     val reactionPacks = remember { PacksStore() }
     var showInfo by remember { mutableStateOf(false) }
     var showJumpToDate by remember { mutableStateOf(false) }
@@ -479,6 +482,7 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
         },
         react = { key, entry -> scope.launch { timeline.toggleReaction(key, entry) } },
         moreReactions = { reactingTo = it },
+        showReactions = { reactionDetailsId = it.id },
         edit = {
             editing = it
             replyTo = null
@@ -705,6 +709,25 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
         )
     }
     profileUserId?.let { UserProfileSheet(it, room.id, onDismiss = { profileUserId = null }) }
+    reactionDetailsId?.let { id ->
+        // Follows the live entry, so the sheet updates as reactions come and go
+        val entry = timeline.entries.firstOrNull { it.id == id }
+        if (entry == null || entry.reactions.isEmpty()) {
+            LaunchedEffect(id) { reactionDetailsId = null }
+        } else {
+            ReactionDetailsSheet(
+                reactions = entry.reactions,
+                roomId = room.id,
+                canReact = canReact,
+                onToggle = { key -> scope.launch { timeline.toggleReaction(key, entry) } },
+                onAdd = {
+                    reactionDetailsId = null
+                    reactingTo = entry
+                },
+                onDismiss = { reactionDetailsId = null },
+            )
+        }
+    }
     reactingTo?.let { entry ->
         LaunchedEffect(entry.id) { reactionPacks.load(session, room.id) }
         MediaPicker(
@@ -1368,7 +1391,13 @@ fun MessageRow(entry: ChatEntry, actions: MessageActions? = null, isPrivateRoom:
                     }
                     IntegrationCards(body, actions?.isEncrypted ?: true)
                     if (entry.reactions.isNotEmpty() && entry.allowsActions) {
-                        ReactionsBar(entry.reactions, actions?.roomId, bubble = isBubble, own = ownBubble) { key ->
+                        ReactionsBar(
+                            entry.reactions,
+                            actions?.roomId,
+                            bubble = isBubble,
+                            own = ownBubble,
+                            onDetails = actions?.showReactions?.let { show -> { show(entry) } },
+                        ) { key ->
                             if (actions?.canReact == true) actions.react(key, entry)
                         }
                     }

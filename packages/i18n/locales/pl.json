@@ -1461,6 +1461,11 @@
     "userRemovedName": "<name>{{name}}</name> usunął(ęła) nazwę wyświetlaną.",
     "userChangedAvatar": "<name>{{name}}</name> zmienił(a) awatar",
     "userRemovedAvatar": "<name>{{name}}</name> usunął(ęła) awatar",
+    "reactionCount_one": "{{count}} reakcja",
+    "reactionCount_other": "{{count}} reakcji",
+    "reactionCount_few": "{{count}} reakcje",
+    "reactionCount_many": "{{count}} reakcji",
+    "reactionTapToRemove": "Dotknij, aby usunąć",
     "mediaRetry": "Nie udało się załadować. Spróbuj ponownie",
     "stickerPack": {
       "stickerCount_one": "{{count}} naklejka",

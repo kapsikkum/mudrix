@@ -28,6 +28,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -39,6 +40,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -59,8 +61,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -88,6 +92,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
@@ -1233,9 +1238,30 @@ private fun ReplyMediaTile(kind: ChatEntry.ReplyQuote.MediaKind, media: ChatEntr
     }
 }
 
+/** A reaction's emoji, or its custom image */
+@Composable
+fun ReactionGlyph(key: String, size: Dp = WZ.SizeIcon.sm) {
+    if (key.startsWith("mxc://")) {
+        PackThumb(key, Modifier.size(size * 1.2f))
+    } else {
+        Text(key, fontSize = size.value.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/**
+ * The reaction chips under a message. A tap opens the reaction details ([onDetails]) when given, otherwise it adds or
+ * removes your reaction ([onToggle]); a long press lists who reacted with that one.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ReactionsBar(reactions: List<ChatEntry.ReactionGroup>, roomId: String? = null, bubble: Boolean = false, own: Boolean = false, onToggle: (String) -> Unit) {
+fun ReactionsBar(
+    reactions: List<ChatEntry.ReactionGroup>,
+    roomId: String? = null,
+    bubble: Boolean = false,
+    own: Boolean = false,
+    onDetails: (() -> Unit)? = null,
+    onToggle: (String) -> Unit,
+) {
     var reactors by remember { mutableStateOf<ChatEntry.ReactionGroup?>(null) }
     val chipShape = if (bubble) RoundedCornerShape(WZ.Radius.lg) else CircleShape
     FlowRow(
@@ -1262,7 +1288,7 @@ fun ReactionsBar(reactions: List<ChatEntry.ReactionGroup>, roomId: String? = nul
                         indication = null,
                         // A long press lists who reacted; a chip without known senders keeps opening the message menu
                         onLongClick = if (roomId != null && reaction.senders.isNotEmpty()) ({ reactors = reaction }) else messageLongPress,
-                        onClick = { onToggle(reaction.key) },
+                        onClick = { if (onDetails != null) onDetails() else onToggle(reaction.key) },
                     )
                     .semantics { contentDescription = "${reaction.key} ${reaction.count}" },
                 contentAlignment = Alignment.Center,
@@ -1277,11 +1303,7 @@ fun ReactionsBar(reactions: List<ChatEntry.ReactionGroup>, roomId: String? = nul
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(WZ.Space.space2),
                 ) {
-                    if (reaction.key.startsWith("mxc://")) {
-                        PackThumb(reaction.key, Modifier.size(WZ.Space.space6))
-                    } else {
-                        Text(reaction.key, fontSize = WZ.SizeIcon.sm.value.sp)
-                    }
+                    ReactionGlyph(reaction.key)
                     // A lone reaction needs no count; the chip's description still says it
                     if (reaction.count > 1) Text(
                         "${reaction.count}",
@@ -1327,6 +1349,123 @@ private fun ReactorsSheet(roomId: String, group: ChatEntry.ReactionGroup, onDism
                 }
             }
         }
+    }
+}
+
+/**
+ * Every reaction on a message: a row of pills (tap one to add or remove your reaction, "+" to pick another) and
+ * everyone who reacted, you first; tapping your own row removes that reaction.
+ */
+@Composable
+fun ReactionDetailsSheet(
+    reactions: List<ChatEntry.ReactionGroup>,
+    roomId: String,
+    canReact: Boolean = true,
+    onToggle: (String) -> Unit,
+    onAdd: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val me = LocalSession.current.userId
+    val total = reactions.sumOf { it.count }
+    val reactors = reactions
+        .flatMap { group -> group.senders.map { it to group.key } }
+        .sortedBy { (userId, _) -> if (userId == me) 0 else 1 }
+    WizardSheet(onDismiss) {
+        Text(
+            trPlural("timeline.reactionCount", total, total),
+            Modifier.padding(horizontal = WZ.Space.space6).padding(bottom = WZ.Space.space5),
+            style = wizardFont(WZ.FontSize.xl, FontWeight.Bold),
+            color = theme.textPrimary,
+        )
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = WZ.Space.space6),
+            horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3),
+        ) {
+            if (canReact) {
+                ReactionPill(false, tr("timeline.addReaction"), true, onAdd) {
+                    Box {
+                        PhIcon("smiley", tint = theme.textMuted, size = WZ.SizeIcon.md)
+                        PhIcon(
+                            "plus",
+                            PhWeight.bold,
+                            size = WZ.SizeIcon.xs * 0.7f,
+                            tint = theme.textMuted,
+                            modifier = Modifier.align(Alignment.TopEnd).offset(x = WZ.Space.space2, y = -WZ.Space.space1),
+                        )
+                    }
+                }
+            }
+            reactions.forEach { group ->
+                ReactionPill(group.reactedByMe, "${group.key} ${group.count}", canReact, { onToggle(group.key) }) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(WZ.Space.space2)) {
+                        ReactionGlyph(group.key, WZ.SizeIcon.md)
+                        Text("${group.count}", style = wizardFont(WZ.FontSize.md, FontWeight.SemiBold))
+                    }
+                }
+            }
+        }
+        LazyColumn(
+            Modifier.fillMaxWidth().heightIn(max = 560.dp).navigationBarsPadding().padding(top = WZ.Space.space4),
+        ) {
+            items(reactors, key = { (userId, key) -> "$userId\u0000$key" }) { (userId, key) ->
+                ReactorRow(roomId, userId, key, isMe = userId == me) { if (canReact) onToggle(key) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReactionPill(selected: Boolean, label: String, enabled: Boolean, onClick: () -> Unit, content: @Composable () -> Unit) {
+    Box(
+        Modifier
+            .defaultMinSize(minWidth = WZ.Space.space12, minHeight = WZ.Space.space10)
+            .clip(CircleShape)
+            .background(if (selected) theme.accent.copy(alpha = 0.18f) else theme.fill)
+            .border(WZ.BorderWidth.thin, if (selected) theme.accent else theme.border, CircleShape)
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = WZ.Space.space5)
+            .semantics {
+                contentDescription = label
+                this.selected = selected
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        CompositionLocalProvider(LocalContentColor provides if (selected) theme.accent else theme.textPrimary) {
+            content()
+        }
+    }
+}
+
+@Composable
+private fun ReactorRow(roomId: String, userId: String, key: String, isMe: Boolean, onRemove: () -> Unit) {
+    val session = LocalSession.current
+    var name by remember(userId) { mutableStateOf<String?>(null) }
+    LaunchedEffect(userId) { if (!isMe) name = session.memberProfile(userId, roomId).name }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(enabled = isMe, onClick = onRemove)
+            .padding(horizontal = WZ.Space.space6, vertical = WZ.Space.space3),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(WZ.Space.space5),
+    ) {
+        ReceiptAvatar(roomId, userId, WZ.SizeAvatar.md)
+        Column(Modifier.weight(1f)) {
+            Text(
+                if (isMe) tr("nav.you") else name ?: userId,
+                style = wizardFont(WZ.FontSize.lg, FontWeight.Medium),
+                color = theme.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (isMe) {
+                Text(tr("timeline.reactionTapToRemove"), style = wizardFont(WZ.FontSize.sm), color = theme.textMuted, maxLines = 1)
+            }
+        }
+        ReactionGlyph(key, WZ.SizeIcon.lg)
     }
 }
 

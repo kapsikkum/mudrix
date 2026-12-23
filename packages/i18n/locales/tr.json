@@ -1423,6 +1423,9 @@
     "userRemovedName": "<name>{{name}}</name> görünen adını kaldırdı.",
     "userChangedAvatar": "<name>{{name}}</name> avatarını değiştirdi",
     "userRemovedAvatar": "<name>{{name}}</name> avatarını kaldırdı",
+    "reactionCount_one": "{{count}} tepki",
+    "reactionCount_other": "{{count}} tepki",
+    "reactionTapToRemove": "Kaldırmak için dokunun",
     "mediaRetry": "Yüklenemedi. Yeniden dene",
     "stickerPack": {
       "stickerCount_one": "{{count}} çıkartma",

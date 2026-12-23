@@ -1461,6 +1461,11 @@
     "userRemovedName": "<name>{{name}}</name> удалил(-а) отображаемое имя.",
     "userChangedAvatar": "<name>{{name}}</name> изменил(-а) аватар",
     "userRemovedAvatar": "<name>{{name}}</name> удалил(-а) аватар",
+    "reactionCount_one": "{{count}} реакция",
+    "reactionCount_other": "{{count}} реакции",
+    "reactionCount_few": "{{count}} реакции",
+    "reactionCount_many": "{{count}} реакций",
+    "reactionTapToRemove": "Нажмите, чтобы убрать",
     "mediaRetry": "Не удалось загрузить. Повторить",
     "stickerPack": {
       "stickerCount_one": "{{count}} стикер",
