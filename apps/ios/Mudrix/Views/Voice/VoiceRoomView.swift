@@ -159,7 +159,7 @@ struct CallControls: View {
                     label: calls.cameraOn ? "call.turnCameraOff" : "call.turnCameraOn") { calls.toggleCamera() }
             Menu {
                 ControlGroup {
-                    ForEach(CallReaction.all.prefix(6)) { reaction in
+                    ForEach(CallReaction.all) { reaction in
                         Button(reaction.emoji) { calls.sendReaction(reaction) }
                     }
                 }
