@@ -1531,7 +1531,10 @@
       "consentBody": "O vídeo é reproduzido pelo YouTube. Ao assistir, ele é carregado dos servidores do YouTube, o que envia seu endereço IP, os detalhes do dispositivo e do navegador e o que você assiste ao YouTube (Google).",
       "playerUnavailable": "Não foi possível carregar o player. Tente novamente mais tarde ou abra o vídeo no YouTube.",
       "focus": "Destacar vídeo",
-      "waitingFor": "Aguardando {{name}}…"
+      "waitingFor": "Aguardando {{name}}…",
+      "name": "Assistir juntos",
+      "restart": "Reproduzir do início",
+      "stopMessage": "O vídeo termina para todos na chamada."
     },
     "volumeHint": "Toque para alterar o volume da pessoa",
     "userScreen": "Tela de {{name}}",

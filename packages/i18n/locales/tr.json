@@ -1531,7 +1531,10 @@
       "consentBody": "Videoyu YouTube oynatır. İzlemek, videoyu YouTube sunucularından yükler; bu da IP adresini, cihaz ve tarayıcı bilgilerini ve ne izlediğini YouTube'a (Google) gönderir.",
       "playerUnavailable": "Oynatıcı yüklenemedi. Daha sonra tekrar dene veya videoyu YouTube'da aç.",
       "focus": "Videoyu öne çıkar",
-      "waitingFor": "{{name}} bekleniyor…"
+      "waitingFor": "{{name}} bekleniyor…",
+      "name": "Birlikte izle",
+      "restart": "Baştan oynat",
+      "stopMessage": "Video, görüşmedeki herkes için sona erer."
     },
     "volumeHint": "Ses düzeyini değiştirmek için dokun",
     "userScreen": "{{name}} ekranı",

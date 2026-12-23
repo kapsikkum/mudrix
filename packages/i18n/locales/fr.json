@@ -1531,7 +1531,10 @@
       "consentBody": "La vidéo est lue par YouTube. La regarder la charge depuis les serveurs de YouTube, ce qui envoie votre adresse IP, les détails de votre appareil et de votre navigateur, et ce que vous regardez à YouTube (Google).",
       "playerUnavailable": "Le lecteur n'a pas pu être chargé. Réessayez plus tard ou ouvrez la vidéo sur YouTube.",
       "focus": "Mettre la vidéo en avant",
-      "waitingFor": "En attente de {{name}}…"
+      "waitingFor": "En attente de {{name}}…",
+      "name": "Regarder ensemble",
+      "restart": "Lire depuis le début",
+      "stopMessage": "La vidéo s'arrêtera pour tout le monde dans l'appel."
     },
     "volumeHint": "Appuyez pour changer son volume",
     "userScreen": "Écran de {{name}}",

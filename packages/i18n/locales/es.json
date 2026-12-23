@@ -1531,7 +1531,10 @@
       "consentBody": "El vídeo lo reproduce YouTube. Al verlo se carga desde los servidores de YouTube, lo que envía tu dirección IP, los datos de tu dispositivo y navegador, y lo que ves a YouTube (Google).",
       "playerUnavailable": "No se pudo cargar el reproductor. Inténtalo de nuevo más tarde o abre el vídeo en YouTube.",
       "focus": "Destacar vídeo",
-      "waitingFor": "Esperando a {{name}}…"
+      "waitingFor": "Esperando a {{name}}…",
+      "name": "Ver juntos",
+      "restart": "Reproducir desde el principio",
+      "stopMessage": "El vídeo terminará para todos en la llamada."
     },
     "volumeHint": "Toca para cambiar su volumen",
     "userScreen": "Pantalla de {{name}}",

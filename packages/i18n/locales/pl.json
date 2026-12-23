@@ -1573,7 +1573,10 @@
       "consentBody": "Film odtwarza YouTube. Oglądanie wczytuje go z serwerów YouTube, co wysyła do YouTube (Google) twój adres IP, dane urządzenia i przeglądarki oraz to, co oglądasz.",
       "playerUnavailable": "Nie udało się załadować odtwarzacza. Spróbuj ponownie później lub otwórz film w YouTube.",
       "focus": "Wyróżnij wideo",
-      "waitingFor": "Oczekiwanie na {{name}}…"
+      "waitingFor": "Oczekiwanie na {{name}}…",
+      "name": "Oglądajcie razem",
+      "restart": "Odtwórz od początku",
+      "stopMessage": "Film zakończy się dla wszystkich uczestników rozmowy."
     },
     "volumeHint": "Dotknij, aby zmienić głośność tej osoby",
     "userScreen": "Ekran użytkownika {{name}}",

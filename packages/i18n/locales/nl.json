@@ -1531,7 +1531,10 @@
       "consentBody": "De video wordt afgespeeld door YouTube. Bij het kijken wordt hij geladen van de servers van YouTube, waardoor je IP-adres, apparaat- en browsergegevens en wat je bekijkt naar YouTube (Google) worden gestuurd.",
       "playerUnavailable": "De speler kon niet worden geladen. Probeer het later opnieuw of open de video op YouTube.",
       "focus": "Video uitlichten",
-      "waitingFor": "Wachten op {{name}}…"
+      "waitingFor": "Wachten op {{name}}…",
+      "name": "Samen kijken",
+      "restart": "Vanaf het begin afspelen",
+      "stopMessage": "De video stopt dan voor iedereen in het gesprek."
     },
     "volumeHint": "Tik om het volume te wijzigen",
     "userScreen": "Scherm van {{name}}",
