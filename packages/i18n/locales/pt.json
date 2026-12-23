@@ -1102,6 +1102,8 @@
   },
   "timeline": {
     "copyText": "Copiar texto",
+    "copyLinkAddress": "Copiar endereço do link",
+    "copyMessageLink": "Copiar link da mensagem",
     "startDm": "Nova mensagem direta",
     "startOfConversation": "Este é o início desta sala",
     "startOfDm": "Este é o início da sua conversa com {{name}}.",
@@ -2417,6 +2419,7 @@
       "createJoinSpace": "Criar ou entrar em um espaço ou sala",
       "navigateRooms": "Sala anterior / próxima",
       "navigateSpaces": "Espaço anterior / próximo",
+      "navigateHistory": "Voltar e avançar no histórico de páginas",
       "editMessage": "Editar sua mensagem anterior / próxima",
       "pushToTalk": "Pressionar para falar",
       "pushToTalkPermission": "Pressionar para falar em todo o sistema precisa de permissão para monitorar o teclado. Até lá, só funciona enquanto o Mudrix está em foco.",

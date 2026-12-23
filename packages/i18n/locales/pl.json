@@ -1126,6 +1126,8 @@
   },
   "timeline": {
     "copyText": "Kopiuj tekst",
+    "copyLinkAddress": "Kopiuj adres linku",
+    "copyMessageLink": "Kopiuj link do wiadomości",
     "startDm": "Nowa wiadomość bezpośrednia",
     "startOfConversation": "To początek tego pokoju",
     "startOfDm": "To początek Twojej rozmowy z {{name}}.",
@@ -2483,6 +2485,7 @@
       "createJoinSpace": "Utwórz lub dołącz do przestrzeni albo pokoju",
       "navigateRooms": "Poprzedni / następny pokój",
       "navigateSpaces": "Poprzednia / następna przestrzeń",
+      "navigateHistory": "Przechodź wstecz i dalej w historii stron",
       "editMessage": "Edytuj swoją poprzednią / następną wiadomość",
       "pushToTalk": "Naciśnij, aby mówić",
       "pushToTalkPermission": "Naciśnij, aby mówić, w całym systemie wymaga zgody na monitorowanie klawiatury. Do tego czasu działa tylko, gdy Mudrix jest aktywny.",

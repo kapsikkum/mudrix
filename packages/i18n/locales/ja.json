@@ -1102,6 +1102,8 @@
   },
   "timeline": {
     "copyText": "テキストをコピー",
+    "copyLinkAddress": "リンクのアドレスをコピー",
+    "copyMessageLink": "メッセージのリンクをコピー",
     "startDm": "新しいダイレクトメッセージ",
     "startOfConversation": "これはこのルームの始まりです",
     "startOfDm": "これは {{name}} さんとの会話の始まりです。",
@@ -2417,6 +2419,7 @@
       "createJoinSpace": "スペースまたはルームを作成または参加",
       "navigateRooms": "前・次のルーム",
       "navigateSpaces": "前・次のスペース",
+      "navigateHistory": "ページ履歴を前後に移動",
       "editMessage": "自分の前・次のメッセージを編集",
       "pushToTalk": "プッシュトゥトーク",
       "pushToTalkPermission": "システム全体のプッシュトゥトークには、キーボード入力を監視する許可が必要です。許可するまでは、Mudrixがアクティブな間のみ動作します。",

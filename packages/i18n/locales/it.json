@@ -1102,6 +1102,8 @@
   },
   "timeline": {
     "copyText": "Copia testo",
+    "copyLinkAddress": "Copia indirizzo del link",
+    "copyMessageLink": "Copia link del messaggio",
     "startDm": "Nuovo messaggio diretto",
     "startOfConversation": "Questo è l'inizio di questa stanza",
     "startOfDm": "Questo è l'inizio della tua conversazione con {{name}}.",
@@ -2417,6 +2419,7 @@
       "createJoinSpace": "Crea o unisciti a uno spazio o una stanza",
       "navigateRooms": "Stanza precedente / successiva",
       "navigateSpaces": "Spazio precedente / successivo",
+      "navigateHistory": "Vai indietro e avanti nella cronologia delle pagine",
       "editMessage": "Modifica il tuo messaggio precedente / successivo",
       "pushToTalk": "Premi per parlare",
       "pushToTalkPermission": "Premi per parlare in tutto il sistema richiede il permesso di monitorare l'input da tastiera. Fino ad allora funziona solo mentre Mudrix è in primo piano.",

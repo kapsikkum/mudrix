@@ -1102,6 +1102,8 @@
   },
   "timeline": {
     "copyText": "Metni kopyala",
+    "copyLinkAddress": "Bağlantı adresini kopyala",
+    "copyMessageLink": "Mesaj bağlantısını kopyala",
     "startDm": "Yeni doğrudan mesaj",
     "startOfConversation": "Bu odanın başlangıcı",
     "startOfDm": "{{name}} ile sohbetinizin başlangıcı.",
@@ -2417,6 +2419,7 @@
       "createJoinSpace": "Alan veya oda oluştur ya da katıl",
       "navigateRooms": "Önceki / sonraki oda",
       "navigateSpaces": "Önceki / sonraki alan",
+      "navigateHistory": "Sayfa geçmişinde geri ve ileri git",
       "editMessage": "Önceki / sonraki mesajınızı düzenleyin",
       "pushToTalk": "Bas-konuş",
       "pushToTalkPermission": "Sistem genelinde bas-konuş için klavye girişini izleme izni gerekir. O zamana kadar yalnızca Mudrix odaktayken çalışır.",

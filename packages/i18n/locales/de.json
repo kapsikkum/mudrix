@@ -1102,6 +1102,8 @@
   },
   "timeline": {
     "copyText": "Text kopieren",
+    "copyLinkAddress": "Linkadresse kopieren",
+    "copyMessageLink": "Nachrichtenlink kopieren",
     "startDm": "Neue Direktnachricht beginnen",
     "startOfConversation": "Das ist der Anfang dieses Raums",
     "startOfDm": "Das ist der Beginn deiner Unterhaltung mit {{name}}.",
@@ -2417,6 +2419,7 @@
       "createJoinSpace": "Space oder Raum erstellen oder beitreten",
       "navigateRooms": "Vorheriger / nächster Raum",
       "navigateSpaces": "Vorheriger / nächster Space",
+      "navigateHistory": "Im Seitenverlauf vor- und zurückgehen",
       "editMessage": "Deine vorherige / nächste Nachricht bearbeiten",
       "pushToTalk": "Push-to-Talk",
       "pushToTalkPermission": "Systemweites Push-to-Talk braucht die Berechtigung, Tastatureingaben zu überwachen. Bis dahin funktioniert es nur, solange Mudrix im Fokus ist.",

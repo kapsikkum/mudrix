@@ -1102,6 +1102,8 @@
   },
   "timeline": {
     "copyText": "Tekst kopiëren",
+    "copyLinkAddress": "Linkadres kopiëren",
+    "copyMessageLink": "Link naar bericht kopiëren",
     "startDm": "Nieuw direct bericht",
     "startOfConversation": "Dit is het begin van deze kamer",
     "startOfDm": "Dit is het begin van je gesprek met {{name}}.",
@@ -2417,6 +2419,7 @@
       "createJoinSpace": "Een space of kamer aanmaken of deelnemen",
       "navigateRooms": "Vorige / volgende kamer",
       "navigateSpaces": "Vorige / volgende space",
+      "navigateHistory": "Vooruit en terug in de paginageschiedenis",
       "editMessage": "Je vorige / volgende bericht bewerken",
       "pushToTalk": "Push-to-talk",
       "pushToTalkPermission": "Push-to-talk op het hele systeem heeft toestemming nodig om toetsenbordinvoer te volgen. Tot die tijd werkt het alleen terwijl Mudrix actief is.",

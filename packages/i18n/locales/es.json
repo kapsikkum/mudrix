@@ -1102,6 +1102,8 @@
   },
   "timeline": {
     "copyText": "Copiar texto",
+    "copyLinkAddress": "Copiar la dirección del enlace",
+    "copyMessageLink": "Copiar enlace del mensaje",
     "startDm": "Nuevo mensaje directo",
     "startOfConversation": "Este es el inicio de esta sala",
     "startOfDm": "Este es el inicio de tu conversación con {{name}}.",
@@ -2417,6 +2419,7 @@
       "createJoinSpace": "Crear o unirse a un espacio o sala",
       "navigateRooms": "Sala anterior / siguiente",
       "navigateSpaces": "Espacio anterior / siguiente",
+      "navigateHistory": "Ir atrás y adelante en el historial de páginas",
       "editMessage": "Editar tu mensaje anterior / siguiente",
       "pushToTalk": "Pulsar para hablar",
       "pushToTalkPermission": "Pulsar para hablar en todo el sistema necesita permiso para supervisar la entrada del teclado. Hasta entonces solo funciona mientras Mudrix tiene el foco.",

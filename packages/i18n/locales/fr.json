@@ -1102,6 +1102,8 @@
   },
   "timeline": {
     "copyText": "Copier le texte",
+    "copyLinkAddress": "Copier l'adresse du lien",
+    "copyMessageLink": "Copier le lien du message",
     "startDm": "Nouveau message privé",
     "startOfConversation": "Ceci est le début de ce salon",
     "startOfDm": "Ceci est le début de votre conversation avec {{name}}.",
@@ -2417,6 +2419,7 @@
       "createJoinSpace": "Créer ou rejoindre un espace ou un salon",
       "navigateRooms": "Salon précédent / suivant",
       "navigateSpaces": "Espace précédent / suivant",
+      "navigateHistory": "Reculer et avancer dans l'historique des pages",
       "editMessage": "Modifier votre message précédent / suivant",
       "pushToTalk": "Appuyer pour parler",
       "pushToTalkPermission": "Appuyer pour parler dans tout le système nécessite l'autorisation de surveiller la saisie au clavier. En attendant, cela ne fonctionne que lorsque Mudrix est actif.",
