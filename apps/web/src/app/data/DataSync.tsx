@@ -83,10 +83,15 @@ export function DataSync({ client }: { client: MudrixClient }) {
       if (STOPPED_STATES.has(state)) restartTimer = setTimeout(restartSync, SYNC_RESTART_DELAY_MS);
     };
     window.addEventListener('online', restartSync);
+    // The list counts as loaded once the cached state is in and the first rooms have arrived
+    let loaded = false;
+    let roomsReceived = false;
     const subscriptions = [
       client.watchSyncState(onSyncState),
       client.watchLoadState((state) => {
-        if (state !== 'loading') setReady(true);
+        if (state === 'loading') return;
+        loaded = true;
+        if (roomsReceived) setReady(true);
       }),
       client.watchSpaces((diffs) => {
         setSpaces((spaces) => applyDiffs(spaces, diffs));
@@ -94,6 +99,8 @@ export function DataSync({ client }: { client: MudrixClient }) {
       }),
       client.watchRooms(5000, (diffs) => {
         setRooms((rooms) => applyDiffs(rooms, diffs));
+        roomsReceived = true;
+        if (loaded) setReady(true);
         refreshGraph();
       }),
       client.watchRoomSections(setSections),
