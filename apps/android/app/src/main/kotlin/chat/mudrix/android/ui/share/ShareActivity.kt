@@ -72,6 +72,7 @@ import chat.mudrix.android.ui.PhWeight
 import chat.mudrix.android.ui.RowDivider
 import chat.mudrix.android.ui.Spinner
 import chat.mudrix.android.ui.WizardTextField
+import chat.mudrix.android.ui.followReducedMotion
 import chat.mudrix.android.ui.theme.MudrixThemeRoot
 import chat.mudrix.android.ui.theme.rememberAppTheme
 import chat.mudrix.android.ui.theme.theme
@@ -101,6 +102,7 @@ class ShareActivity : ComponentActivity() {
         enableEdgeToEdge()
         lifecycleScope.launch { app.session.restore() }
         lifecycleScope.launch { load(intent) }
+        followReducedMotion()
         setContent {
             CompositionLocalProvider(LocalSession provides app.session, LocalPrefs provides app.prefs) {
                 MudrixThemeRoot(rememberAppTheme(app.prefs)) {

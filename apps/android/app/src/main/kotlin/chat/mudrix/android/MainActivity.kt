@@ -49,6 +49,7 @@ import chat.mudrix.android.ui.settings.EncryptionSetupScreen
 import chat.mudrix.android.ui.settings.EncryptionSetupState
 import chat.mudrix.android.ui.PrimaryButton
 import chat.mudrix.android.ui.WizardLogo
+import chat.mudrix.android.ui.followReducedMotion
 import chat.mudrix.android.ui.home.MainScreen
 import chat.mudrix.android.ui.login.LoginScreen
 import chat.mudrix.android.ui.theme.MudrixThemeRoot
@@ -65,6 +66,7 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         handle(intent)
+        followReducedMotion()
         setContent {
             // Status and navigation bar icons follow the app's theme, not the system's
             val resolved = rememberAppTheme(app.prefs)
