@@ -4764,6 +4764,12 @@ public final class MudrixClient: Remote, @unchecked Sendable {
         _ = try await call("MudrixClient.renameDevice", [.value(deviceId), .value(name)]) as Empty
     }
 
+    /// Names this device `name` unless it already has one of its own (not empty and not a
+    /// server's "Unknown Device" fallback), for after signing in.
+    public func ensureDeviceName(name: String) async throws {
+        _ = try await call("MudrixClient.ensureDeviceName", [.value(name)]) as Empty
+    }
+
     /// Signs in with a password. `server` may be a server name or a homeserver URL;
     /// `identifier` is a username (or full Matrix ID), or an email address or phone number
     /// bound to the account.

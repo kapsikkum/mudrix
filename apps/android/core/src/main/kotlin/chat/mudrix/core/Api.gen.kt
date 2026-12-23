@@ -3529,6 +3529,14 @@ class MudrixClient(handle: Long, props: JsonObject) : Remote(handle, props) {
     }
 
     /**
+     * Names this device `name` unless it already has one of its own (not empty and not a
+     * server's "Unknown Device" fallback), for after signing in.
+     */
+    suspend fun ensureDeviceName(name: String) {
+        Runtime.callUnit("MudrixClient.ensureDeviceName", handle, listOf(Arg.value<String>(name)))
+    }
+
+    /**
      * "Mark as read": moves the unthreaded read receipt and the fully-read marker to
      * the room's latest message. Private receipts aren't shown to others.
      */
