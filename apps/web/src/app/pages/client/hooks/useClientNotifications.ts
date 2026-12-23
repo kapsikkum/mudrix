@@ -258,7 +258,8 @@ export function useClientNotifications() {
         .catch(() => null)
         .then((info) => {
           // The invite may have been accepted or withdrawn while its details loaded.
-          if (!roomsRef.current.some((r) => r.id === roomId && r.isInvite)) return;
+          const invite = roomsRef.current.find((r) => r.id === roomId && r.isInvite);
+          if (!invite) return;
           const inviterName =
             info?.inviterName ??
             (info?.inviterId ? formatUserId(info.inviterId) : null) ??
@@ -268,7 +269,9 @@ export function useClientNotifications() {
 
           const isWindowVisible = isAppVisible();
           if (!isWindowVisible && notificationBannersRef.current) {
-            showBrowserNotification(t('invite.newInvite'), msg);
+            // A tap opens the invite's preview, where it can be accepted or declined
+            const inviteUrl = `${invite.isDirect ? '/dm/' : '/r/'}${encodeURIComponent(roomId)}`;
+            showBrowserNotification(t('invite.newInvite'), msg, inviteUrl);
           }
           // Same gate as a message: quiet while the window is being looked at, unless asked.
           const isWindowActive = isWindowVisible && isAppFocused();
