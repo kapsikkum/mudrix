@@ -50,6 +50,7 @@ import { useUserProfile } from '@/app/hooks/useUserProfile';
 import { AccountSwitcher } from '@/app/features/settings/AccountSwitcher';
 import { useSyncReady } from '@/app/hooks/useSync';
 import { useConfirm } from '@/app/hooks/useConfirm';
+import { useCropImage } from '@/app/hooks/useCropImage';
 import { useUserBanner, useUserBannerBlob } from '@/app/hooks/useUserBanner';
 import { useProfile } from '@/app/hooks/useProfile';
 import { useBannerGradient } from '@/app/hooks/useBannerGradient';
@@ -173,6 +174,7 @@ export function UserProfilePopup() {
   const ownPresence = useAtomValue(ownPresenceAtom);
   const syncReady = useSyncReady();
   const confirmDialog = useConfirm();
+  const cropImage = useCropImage();
 
   const presence: PresenceState | undefined = (() => {
     if (!showPresence || !syncReady) return undefined;
@@ -432,16 +434,18 @@ export function UserProfilePopup() {
 
   const handleAvatarFileChange = useCallback(
     async (e: React.ChangeEvent<HTMLInputElement>) => {
-      const file = e.target.files?.[0];
-      if (!file || !client) return;
+      const picked = e.target.files?.[0];
       e.target.value = '';
+      if (!picked || !client) return;
+      const file = await cropImage(picked, 'circle');
+      if (!file) return;
       try {
         await saveProfile({ avatarFile: file });
       } catch (err) {
         toast.error(t('common.saveFailed', { error: getErrorMessage(err) }));
       }
     },
-    [client, saveProfile, toast, t]
+    [client, cropImage, saveProfile, toast, t]
   );
 
   const handleRemoveOwnAvatar = useCallback(async () => {

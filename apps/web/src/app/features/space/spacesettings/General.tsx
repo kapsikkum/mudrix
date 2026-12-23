@@ -22,7 +22,11 @@ interface GeneralPanelProps {
 export function GeneralPanel({ spaceId }: GeneralPanelProps) {
   const { t } = useTranslation();
   const [devModeEnabled] = useAtom(developerModeAtom);
-  const identity = useIdentityForm({ roomId: spaceId, restrictedAllowRoomId: null });
+  const identity = useIdentityForm({
+    roomId: spaceId,
+    restrictedAllowRoomId: null,
+    avatarShape: 'rounded',
+  });
   const aliases = useRoomAliases(spaceId);
 
   return (

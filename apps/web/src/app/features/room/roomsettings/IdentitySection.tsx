@@ -127,7 +127,7 @@ export function IdentitySection({ form, nameLabel, namePlaceholder }: Props) {
               type="file"
               accept="image/*"
               className={css.hiddenInput}
-              onChange={handleAvatarSelect}
+              onChange={(e) => void handleAvatarSelect(e)}
             />
           </div>
         </div>

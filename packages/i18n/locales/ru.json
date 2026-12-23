@@ -1675,6 +1675,11 @@
     "qualitySmart": "Умный",
     "shrinkTo": "{{from}} → ~{{to}}"
   },
+  "imageCrop": {
+    "title": "Изменить изображение",
+    "zoom": "Масштаб",
+    "hint": "Перетащите, чтобы изменить положение"
+  },
   "mediaLightbox": {
     "zoomOut": "Уменьшить",
     "zoomIn": "Увеличить",

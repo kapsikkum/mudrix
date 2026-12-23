@@ -1631,6 +1631,11 @@
     "qualitySmart": "Intelligente",
     "shrinkTo": "{{from}} → ~{{to}}"
   },
+  "imageCrop": {
+    "title": "Modifica immagine",
+    "zoom": "Zoom",
+    "hint": "Trascina per riposizionare"
+  },
   "mediaLightbox": {
     "zoomOut": "Riduci",
     "zoomIn": "Ingrandisci",

@@ -9,6 +9,7 @@ import { useProfile } from '@/app/hooks/useProfile';
 import { getErrorMessage } from '@/util/error';
 import { getMatrixClientOrNull } from '@/client/initMatrix';
 import { useConfirm } from '@/app/hooks/useConfirm';
+import { useCropImage } from '@/app/hooks/useCropImage';
 
 export function Avatar() {
   const { t } = useTranslation();
@@ -16,6 +17,7 @@ export function Avatar() {
   const toast = useToast();
   const { profile, saveProfile, removeAvatar } = useProfile();
   const confirmDialog = useConfirm();
+  const cropImage = useCropImage();
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [lightboxSrc, setLightboxSrc] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -23,7 +25,10 @@ export function Avatar() {
   if (!client || !profile) return null;
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+    const picked = e.target.files?.[0];
+    e.target.value = '';
+    if (!picked) return;
+    const file = await cropImage(picked, 'circle');
     if (!file) return;
     setPreviewUrl(URL.createObjectURL(file));
     try {
