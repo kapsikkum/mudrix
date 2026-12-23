@@ -103,7 +103,10 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
@@ -162,7 +165,6 @@ import chat.mudrix.android.ui.Spinner
 import chat.mudrix.android.ui.WizardMenu
 import chat.mudrix.android.ui.theme.nameColor
 import chat.mudrix.android.ui.theme.theme
-import chat.mudrix.android.ui.theme.withNameColors
 import chat.mudrix.android.ui.theme.wizardFont
 import chat.mudrix.android.ui.room.MentionColors
 import chat.mudrix.android.ui.room.RoomLinks
@@ -816,7 +818,7 @@ fun ComposerView(
                 }
                 Column(Modifier.weight(1f).floatingGlass(RoundedCornerShape(WZ.Radius.xl), theme.bgTertiary)) {
                     replyTo?.let { entry ->
-                        ContextBar("arrow-bend-up-left", L10n.format("composer.replyingToName", entry.senderName), entry.summary, entry.senderName to nameColor(entry.sender)) {
+                        ContextBar("arrow-bend-up-left", entry.senderName, entry.summary, entry.senderName to nameColor(entry.sender)) {
                             onReplyToChange(null)
                         }
                     }
@@ -1174,21 +1176,30 @@ private fun ContextBar(icon: String, title: String, text: String, name: Pair<Str
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4),
     ) {
-        PhIcon(icon, tint = theme.accent)
-        Column(Modifier.weight(1f)) {
+        PhIcon(icon, tint = theme.textMuted)
+        // One line: who (or what) it is about, then the message itself
+        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3)) {
             Text(
-                withNameColors(title, listOfNotNull(name)),
-                style = wizardFont(WZ.FontSize.sm, FontWeight.SemiBold),
-                color = theme.accent,
+                contextTitle(title, name),
+                style = wizardFont(WZ.FontSize.sm),
+                color = theme.textMuted,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Text(text, style = wizardFont(WZ.FontSize.sm), color = theme.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(text, Modifier.weight(1f), style = wizardFont(WZ.FontSize.sm), color = theme.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Box(Modifier.clip(CircleShape).clickable(onClick = onClose)) {
             PhIcon("x-circle", size = WZ.SizeIcon.md, tint = theme.textMuted, contentDescription = tr("common.cancel"))
         }
     }
+}
+
+/** The context bar's title with the person's name in their colour */
+private fun contextTitle(title: String, name: Pair<String, Color>?): AnnotatedString = buildAnnotatedString {
+    append(title)
+    val (text, color) = name ?: return@buildAnnotatedString
+    val start = title.indexOf(text).takeIf { text.isNotEmpty() && it >= 0 } ?: return@buildAnnotatedString
+    addStyle(SpanStyle(color = color, fontWeight = FontWeight.SemiBold), start, start + text.length)
 }
 
 @Composable
