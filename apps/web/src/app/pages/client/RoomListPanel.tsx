@@ -74,10 +74,18 @@ import {
   saveFavouriteOrder,
   saveHomeOrder,
   saveSpaceChildOrders,
+  saveRoomSortMode,
   sortFavourites,
   applyPendingOrder,
   useFavouriteOrders,
+  useRoomSortMode,
 } from '@/app/features/room/roomOrder';
+import {
+  isTimeSorted,
+  sortByMode,
+  sortRunsByMode,
+  type RoomSortMode,
+} from '@/app/features/room/roomSort';
 import { isValidSpaceOrder } from '@/app/features/room/roomOrder';
 import {
   canSendState,
@@ -362,6 +370,18 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
   const [voicePreviewId, setVoicePreviewId] = useState<string | null>(null);
 
   const handleNewSectionRef = useRef<() => Promise<void>>(async () => {});
+  // Recent, newest and oldest show Home as one list and can't be reordered by hand
+  const sortMode = useRoomSortMode();
+  const timeSorted = isTimeSorted(sortMode);
+  const setSortMode = useCallback(
+    (mode: RoomSortMode) => {
+      if (!client) return;
+      saveRoomSortMode(client, mode).catch((err) =>
+        toast.error(t('common.saveFailed', { error: getErrorMessage(err) }))
+      );
+    },
+    [client, toast, t]
+  );
   const currentSpaceEntry = useMemo(
     () => spaces.find((s) => s.roomId === currentSpaceId) ?? null,
     [spaces, currentSpaceId]
@@ -417,6 +437,8 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
       setSpaceSettings,
       markSpaceAsRead: handleMarkSpaceAsRead,
       setNickname,
+      sortMode,
+      onSetSortMode: setSortMode,
       onCreateSection: () => void handleNewSectionRef.current(),
       onCreateCategory:
         modernList && canOrderCurrentSpace && currentSpaceId
@@ -425,6 +447,8 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
     });
   }, [
     setNickname,
+    sortMode,
+    setSortMode,
     modernList,
     canOrderCurrentSpace,
     currentSpaceId,
@@ -451,9 +475,21 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
         graph: spaceGraph,
         sendReadReceipts,
         onCreateRoom,
-        onCreateSection: () => void handleNewSectionRef.current(),
+        sortMode,
+        onSetSortMode: setSortMode,
+        onCreateSection: timeSorted ? undefined : () => void handleNewSectionRef.current(),
       }),
-    [t, client, allRooms, spaceGraph, sendReadReceipts, onCreateRoom]
+    [
+      t,
+      client,
+      allRooms,
+      spaceGraph,
+      sendReadReceipts,
+      onCreateRoom,
+      sortMode,
+      setSortMode,
+      timeSorted,
+    ]
   );
 
   const buildDmsMenuItems = useCallback(
@@ -675,7 +711,7 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
   );
 
   const renderSectionHeader = (item: SectionListItem) => (
-    <SortableHeaderRow id={`sec:${item.section.tag}`} draggable>
+    <SortableHeaderRow id={`sec:${item.section.tag}`} draggable={!timeSorted}>
       <HomeCategoryHeader
         label={item.section.name}
         isClosed={isCollapsed(item.key)}
@@ -733,7 +769,17 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
     const favRooms: HierarchyRoomItem[] = [];
     const lowRooms: HierarchyRoomItem[] = [];
     const nonFav: HierarchyItem[] = [];
-    for (const item of hierarchyItems) {
+    const ordered = sortRunsByMode(
+      hierarchyItems,
+      sortMode,
+      (i) => (i.kind === 'room' ? i.depth : null),
+      {
+        activityOf: (i) => (i.kind === 'room' ? i.entry.room.lastActivity : null),
+        createdOf: (i) => (i.kind === 'room' ? i.entry.room.createdAt : null),
+        nameOf: (i) => (i.kind === 'room' ? i.entry.name : i.name),
+      }
+    );
+    for (const item of ordered) {
       if (item.kind === 'room' && favSet.has(item.roomId)) favRooms.push(item);
       else if (item.kind === 'room' && lowPriorityRooms.has(item.roomId)) lowRooms.push(item);
       else nonFav.push(item);
@@ -787,11 +833,18 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
           depth: 0,
         },
       });
-      for (const room of sortFavourites(
-        favRooms,
-        (r) => r.roomId,
-        (r) => r.entry.name
-      )) {
+      const favOrdered = timeSorted
+        ? sortByMode(favRooms, sortMode, {
+            activityOf: (r) => r.entry.room.lastActivity,
+            createdOf: (r) => r.entry.room.createdAt,
+            nameOf: (r) => r.entry.name,
+          })
+        : sortFavourites(
+            favRooms,
+            (r) => r.roomId,
+            (r) => r.entry.name
+          );
+      for (const room of favOrdered) {
         if (favClosed && !keepVisible(room.roomId)) continue;
         items.push({ kind: 'room', item: room, compact: favClosed });
       }
@@ -918,6 +971,8 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
     keepVisible,
     spaceFavKey,
     favouriteOrdersVersion,
+    sortMode,
+    timeSorted,
     t,
   ]);
 
@@ -1071,16 +1126,29 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
     if (favEntries.length > 0) {
       pushSection(
         HOME_FAVOURITES_CATEGORY,
-        sortFavourites(
-          favEntries,
-          (e) => e.roomId,
-          (e) => e.name
-        )
+        // Home rooms arrive in the sort mode's order already
+        timeSorted
+          ? favEntries
+          : sortFavourites(
+              favEntries,
+              (e) => e.roomId,
+              (e) => e.name
+            )
       );
     }
-    pushSections(true);
-    pushSection(HOME_ROOMS_CATEGORY, otherEntries);
-    pushSections(false);
+    if (timeSorted) {
+      // One list: the user's sections only order rooms by hand
+      pushSection(
+        HOME_ROOMS_CATEGORY,
+        homeMainRooms.filter(
+          (entry) => !favSet.has(entry.roomId) && !lowPriorityRooms.has(entry.roomId)
+        )
+      );
+    } else {
+      pushSections(true);
+      pushSection(HOME_ROOMS_CATEGORY, otherEntries);
+      pushSections(false);
+    }
     if (lowEntries.length > 0) pushSection(HOME_LOW_PRIORITY_CATEGORY, lowEntries);
     if (archivedHomeRooms.length > 0) {
       items.push({ kind: 'archived', count: archivedHomeRooms.length });
@@ -1104,6 +1172,7 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
     archivedOpen,
     keepVisible,
     favouriteOrdersVersion,
+    timeSorted,
     t,
   ]);
 
@@ -1361,8 +1430,14 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
   );
   const reorderRows = useMemo(
     () =>
-      isSpaceView ? spaceReorderRows(spaceItems) : !isDmView ? homeReorderRows(homeItems) : [],
-    [isSpaceView, isDmView, spaceItems, homeItems, spaceReorderRows, homeReorderRows]
+      timeSorted
+        ? []
+        : isSpaceView
+          ? spaceReorderRows(spaceItems)
+          : !isDmView
+            ? homeReorderRows(homeItems)
+            : [],
+    [timeSorted, isSpaceView, isDmView, spaceItems, homeItems, spaceReorderRows, homeReorderRows]
   );
   // The categories the user may move (Modern), by space id
   const categoryRowOf = useMemo(
@@ -1909,8 +1984,9 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
                     <SortableHeaderRow
                       id={`hdr:${item.item.categoryKey}`}
                       draggable={
-                        item.item.isRoot ||
-                        (modernList && categoryRowOf.get(item.item.roomId) !== undefined)
+                        !timeSorted &&
+                        (item.item.isRoot ||
+                          (modernList && categoryRowOf.get(item.item.roomId) !== undefined))
                       }
                       droppable={modernList && canEditSpace.has(item.item.roomId)}
                     >
@@ -1943,7 +2019,7 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
                   ) : (
                     <SortableRoomRow
                       roomId={item.item.roomId}
-                      disabled={item.item.entry.room.isArchived}
+                      disabled={timeSorted || item.item.entry.room.isArchived}
                     >
                       <RoomListItem
                         entry={item.item.entry}
@@ -2041,7 +2117,7 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
                   ) : item.kind === 'header' ? (
                     <SortableHeaderRow
                       id={`hdr:${item.itemKey}`}
-                      draggable={item.itemKey === HOME_ROOMS_CATEGORY}
+                      draggable={!timeSorted && item.itemKey === HOME_ROOMS_CATEGORY}
                     >
                       <HomeCategoryHeader
                         label={item.label}
@@ -2051,13 +2127,17 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
                         hasMention={item.hasMention}
                         showAdd={item.showAdd}
                         onAdd={handleHomeAdd}
-                        onMenu={item.itemKey === HOME_ROOMS_CATEGORY ? openRoomsMenu : undefined}
+                        onMenu={
+                          !timeSorted && item.itemKey === HOME_ROOMS_CATEGORY
+                            ? openRoomsMenu
+                            : undefined
+                        }
                       />
                     </SortableHeaderRow>
                   ) : (
                     <SortableRoomRow
                       roomId={item.entry.roomId}
-                      disabled={item.entry.room.isArchived}
+                      disabled={timeSorted || item.entry.room.isArchived}
                     >
                       <RoomListItem
                         entry={item.entry}
