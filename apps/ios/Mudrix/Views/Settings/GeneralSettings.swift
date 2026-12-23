@@ -387,7 +387,7 @@ struct LanguageSettings: View {
     @State private var changed = false
 
     /// The languages in `AppPreferences.languages` order, each under its own name
-    private static let options: [(String, LocalizedStringKey)] = [
+    static let options: [(String, LocalizedStringKey)] = [
         ("", "settings.language.languageSystem"),
         ("en", "settings.language.languageEn"),
         ("de", "settings.language.languageDe"),
@@ -584,7 +584,7 @@ struct AboutSettings: View {
     @State private var showWhatsNew = false
     @StateObject private var updates = AppUpdateModel()
 
-    private var version: String {
+    static var version: String {
         let info = Bundle.main.infoDictionary
         return "v\(info?["CFBundleShortVersionString"] as? String ?? "?") (\(info?["CFBundleVersion"] as? String ?? "?"))"
     }
@@ -599,7 +599,7 @@ struct AboutSettings: View {
                 Text(String(localized: "auth.tagline"))
                     .font(.wizard(WZ.FontSize.md))
                     .foregroundStyle(theme.textMuted)
-                Text(version)
+                Text(Self.version)
                     .font(.wizard(WZ.FontSize.sm))
                     .foregroundStyle(theme.textMuted)
             }

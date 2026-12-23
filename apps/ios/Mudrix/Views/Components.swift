@@ -221,6 +221,22 @@ struct ThemedList<Content: View>: View {
     }
 }
 
+/// A short message or step in the middle of the page; it only scrolls when it does not fit
+struct CenteredPage<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+    @State private var height: CGFloat = 0
+
+    var body: some View {
+        ScrollView {
+            content()
+                .frame(maxWidth: .infinity, minHeight: height)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .hidingScrollEdgeEffects()
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+    }
+}
+
 struct LineDivider: View {
     let text: String
     @Environment(\.theme) private var theme
@@ -234,7 +250,7 @@ struct LineDivider: View {
     }
 
     private var line: some View {
-        Rectangle().fill(theme.border).frame(height: WZ.Space.space0)
+        Rectangle().fill(theme.border).frame(height: WZ.BorderWidth.thin)
     }
 }
 

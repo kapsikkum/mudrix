@@ -119,7 +119,7 @@ struct EncryptionSettings: View {
         .modifier(EncryptionSetupPrompts(model: setup))
         .sheet(item: Binding(get: { setup.recoveryKey.map { IdentifiedString(id: $0) } },
                              set: { if $0 == nil { setup.recoveryKey = nil } })) { item in
-            ScrollView {
+            CenteredPage {
                 RecoveryKeyView(recoveryKey: item.id, replaced: keyReplaced) {
                     setup.recoveryKey = nil
                     keyReplaced = false

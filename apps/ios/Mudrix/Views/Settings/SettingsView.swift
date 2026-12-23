@@ -266,7 +266,7 @@ struct AddAccountSheet: View {
 
     var body: some View {
         NavigationStack {
-            LoginView()
+            LoginView(isAddingAccount: true)
                 .navigationTitle(String(localized: "auth.addAccountTitle"))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {

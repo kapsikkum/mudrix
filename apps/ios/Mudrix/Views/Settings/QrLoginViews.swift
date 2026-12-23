@@ -313,7 +313,7 @@ private struct QrFlowView: View {
     @Environment(\.openURL) private var openURL
 
     var body: some View {
-        ScrollView {
+        CenteredPage {
             VStack(spacing: WZ.Space.space6) {
                 switch flow.step {
                 case .starting, .finishing:

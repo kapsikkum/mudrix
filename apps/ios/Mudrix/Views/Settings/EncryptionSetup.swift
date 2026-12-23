@@ -74,11 +74,10 @@ struct EncryptionSetupPrompts: ViewModifier {
                 }
                 .buttonStyle(PrimaryButtonStyle())
                 ProgressView().tint(theme.accent)
-                Spacer()
             }
             .font(.wizard(WZ.FontSize.md))
             .padding(WZ.Space.space7)
-            .frame(maxWidth: .infinity)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(theme.bgSecondary)
             .navigationTitle(String(localized: "settings.keyBackup.uiaResetTitle"))
             .navigationBarTitleDisplayMode(.inline)
@@ -108,6 +107,7 @@ struct RecoveryKeyView: View {
                 .foregroundStyle(theme.accent)
             Text(String(localized: replaced ? "settings.keyBackup.newRecoveryKeyGenerated" : "settings.keyBackup.yourRecoveryKey"))
                 .font(.wizard(WZ.FontSize.xl, .bold))
+                .foregroundStyle(theme.textPrimary)
                 .multilineTextAlignment(.center)
             Text(String(localized: replaced ? "settings.keyBackup.oldKeyWarningBody" : "settings.keyBackup.storeKeyWarning"))
                 .font(.wizard(WZ.FontSize.md))
@@ -160,9 +160,8 @@ struct EncryptionSetupScreen: View {
     }
 
     var body: some View {
-        ScrollView {
+        CenteredPage {
             VStack(spacing: WZ.Space.space6) {
-                Spacer(minLength: WZ.Space.space10)
                 if let key = model.recoveryKey {
                     RecoveryKeyView(recoveryKey: key) { model.recoveryKey = nil }
                 } else if session.needsEncryptionSetup {
@@ -176,7 +175,6 @@ struct EncryptionSetupScreen: View {
             }
             .padding(WZ.Space.space7)
             .frame(maxWidth: 480)
-            .frame(maxWidth: .infinity)
         }
         .background(theme.bgPrimary.ignoresSafeArea())
         .modifier(EncryptionSetupPrompts(model: model))
@@ -246,12 +244,14 @@ struct EncryptionSetupScreen: View {
                 .foregroundStyle(theme.accent)
             Text(String(localized: String.LocalizationValue(title)))
                 .font(.wizard(WZ.FontSize.xl, .bold))
+                .foregroundStyle(theme.textPrimary)
                 .multilineTextAlignment(.center)
             Text(String(localized: String.LocalizationValue(body)))
                 .font(.wizard(WZ.FontSize.md))
                 .foregroundStyle(theme.textMuted)
                 .multilineTextAlignment(.center)
         }
+        .padding(.bottom, WZ.Space.space5)
     }
 
     private func primaryButton(_ title: String, icon: String? = nil, action: @escaping () -> Void) -> some View {
