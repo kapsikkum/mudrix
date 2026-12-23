@@ -10,6 +10,7 @@ nginx configuration so an edit is picked up on the next load.
 {
   "homeserverList": ["matrix.org", "example.org"],
   "defaultHomeserver": 1,
+  "allowCustomHomeservers": true,
   "featuredCommunities": {
     "spaces": ["#community:example.org"],
     "rooms": ["#general:example.org"],
@@ -24,6 +25,12 @@ nginx configuration so an edit is picked up on the next load.
   list keeps the built-in presets.
 - `defaultHomeserver`: which entry of that list is preselected, as a zero-based index. `null`
   starts with the address box empty so people type their own server.
+- `allowCustomHomeservers`: whether people may type a server that is not in `homeserverList`
+  (default `true`). With `false` the sign-in screens only offer the listed servers, a server
+  from the link or the last session that is not listed is replaced by the default one, and
+  `defaultHomeserver` cannot be `null`. It is always on when `homeserverList` is empty. For
+  example, `{ "homeserverList": ["example.org"], "allowCustomHomeservers": false }` offers
+  only your own server.
 - `featuredCommunities`
   - `spaces` and `rooms`: space or room IDs/aliases pinned at the top of Explore.
   - `servers`: which servers the Explore tabs offer. `null` keeps the built-in list, and an
