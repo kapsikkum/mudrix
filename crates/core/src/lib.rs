@@ -80,7 +80,8 @@ pub use error::{Error, Result};
 pub use event_history::{EventVersion, SearchDirection, TimestampEvent};
 pub use extras::{ThreadInfo, ThreadPage, UrlPreview};
 pub use features::{
-    EmojiPack, Notification, PackImage, SearchHit, SearchResults, ServerNotification,
+    EmojiPack, Notification, NotificationKind, PackImage, RedactedEvent, SearchHit, SearchResults,
+    ServerNotification,
 };
 pub use homeserver::HomeserverSoftware;
 pub use key_export::KeyImportResult;
