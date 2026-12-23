@@ -745,12 +745,12 @@ private struct NewMessagesDivider: View {
 
     var body: some View {
         HStack(spacing: WZ.Space.space4) {
-            Rectangle().fill(theme.danger).frame(height: WZ.Space.space0)
+            Rectangle().fill(theme.danger).frame(height: WZ.BorderWidth.thin)
             Text(String(localized: "timeline.unreadMessages"))
                 .font(.wizard(WZ.FontSize.sm, .semibold))
                 .foregroundStyle(theme.danger)
                 .fixedSize()
-            Rectangle().fill(theme.danger).frame(height: WZ.Space.space0)
+            Rectangle().fill(theme.danger).frame(height: WZ.BorderWidth.thin)
         }
         .padding(.horizontal, WZ.Space.space6)
         .padding(.vertical, WZ.Space.space4)
@@ -979,8 +979,9 @@ struct RoomTitle: View {
         return min(WZ.Size.sidebar, max(WZ.Size.touchTarget * 2, width - taken))
     }
 
-    /// iOS 26 spaces bar buttons wider than their touch target
+    /// iOS 26 spaces bar buttons wider than their touch target, and iOS 27 wider still
     static var barButtonWidth: CGFloat {
+        if #available(iOS 27, *) { return 56 }
         if #available(iOS 26, *) { return 52 }
         return WZ.Size.touchTarget
     }
@@ -1345,6 +1346,8 @@ struct MessageRow: View {
         case .image(let media), .video(let media):
             guard let caption = media.caption, !caption.isEmpty else { return nil }
             return caption
+        case .gallery(let caption, _):
+            return caption
         default:
             return nil
         }
@@ -1357,6 +1360,8 @@ struct MessageRow: View {
         switch entry.kind {
         case .image, .video:
             return mediaCaption == nil
+        case .gallery(let caption, let items):
+            return caption == nil && items.allSatisfy(\.hasMedia)
         default:
             return false
         }
@@ -1368,6 +1373,7 @@ struct MessageRow: View {
         guard isClassic else { return false }
         switch entry.kind {
         case .message, .redacted, .undecryptable, .image, .video: return true
+        case .gallery(let caption, _): return showsMediaOnlyBubbleTime || (caption != nil && entry.hasMedia)
         default: return false
         }
     }
@@ -1566,6 +1572,55 @@ struct MessageRow: View {
         }
     }
 
+    /// The pictures and videos of a gallery message: a grid, or a single one as it always looks
+    @ViewBuilder
+    private func galleryMedia(_ visual: [ChatEntry]) -> some View {
+        let radius = isClassic ? WZ.Radius.xl : WZ.Radius.lg
+        if visual.count == 1, case .image(let media) = visual[0].kind {
+            ImageMessageView(media: media, isPrivateRoom: isPrivateRoom, spoiler: visual[0].mediaSpoiler,
+                             eventIds: entry.mediaEventIds, roomId: actions?.roomId,
+                             cornerRadius: isClassic ? WZ.Radius.xl : 14)
+        } else if visual.count == 1, case .video(let media) = visual[0].kind {
+            VideoMessageView(media: media, spoiler: visual[0].mediaSpoiler, eventIds: entry.mediaEventIds,
+                             cornerRadius: radius, durationAtLeading: showsMediaOnlyBubbleTime)
+        } else {
+            GalleryGridView(items: visual, isPrivateRoom: isPrivateRoom, cornerRadius: radius, isBubble: isClassic)
+        }
+    }
+
+    /// A gallery's caption is a message of its own: formatting, mentions, links and spoilers work in it
+    private func galleryCaption(_ caption: String) -> some View {
+        let inBubble = isClassic && !entry.galleryVisual.isEmpty
+        let color = inBubble && entry.isOwn ? theme.textOnAccent : theme.textPrimary
+        return Group {
+            if let rich = entry.rich {
+                RichBlocksView(blocks: rich, style: RichStyle(
+                    mentions: entry.mentions, revealSpoilers: spoilersRevealed || entry.spoilers.isEmpty,
+                    prettifyLinks: prefs.prettifyLinks, scale: scale, theme: theme,
+                    roomName: actions?.roomName ?? { _ in nil }))
+            } else {
+                Text(MessageText.withMentions(MessageText.attributed(caption, prettifyLinks: prefs.prettifyLinks),
+                                              entry.mentions, theme: theme))
+            }
+        }
+        .font(.wizard((isClassic ? WZ.FontSize.lg : Self.bodySize) * scale))
+        .foregroundStyle(color)
+        .tint(inBubble && entry.isOwn ? theme.textOnAccent : theme.linkColor)
+        .multilineTextAlignment(.leading)
+        .environment(\.openURL, OpenURLAction { url in
+            if RoomLinks.target(url.absoluteString) != nil, let actions {
+                actions.openRoomLink(url.absoluteString)
+                return .handled
+            }
+            guard let userId = MessageText.mentionedUser(url) else { return .systemAction }
+            actions?.openProfile(userId)
+            return .handled
+        })
+        .onTapGesture { if !entry.spoilers.isEmpty { withAnimation { spoilersRevealed.toggle() } } }
+        .padding(.horizontal, inBubble ? Self.bubblePaddingH : 0)
+        .padding(.vertical, inBubble ? Self.bubblePaddingV : 0)
+    }
+
     @ViewBuilder
     private var mediaContent: some View {
         switch entry.kind {
@@ -1602,6 +1657,25 @@ struct MessageRow: View {
         case .poll(let poll):
             PollMessageView(poll: poll, isOwn: entry.isOwn,
                             onVote: { actions?.vote($0, entry) }, onEnd: { actions?.endPoll(entry) })
+        case .gallery(let caption, let items):
+            VStack(alignment: .leading, spacing: WZ.Space.space2) {
+                let visual = entry.galleryVisual
+                if !visual.isEmpty {
+                    mediaBubble(hasCaption: caption != nil) {
+                        galleryMedia(visual)
+                        if let caption { galleryCaption(caption) }
+                    }
+                }
+                ForEach(items) { item in
+                    switch item.kind {
+                    case .audio(let media, let isVoice, let waveform):
+                        AudioMessageView(media: media, isVoice: isVoice, waveform: waveform)
+                    case .file(let media): FileMessageView(media: media)
+                    default: EmptyView()
+                    }
+                }
+                if visual.isEmpty, let caption { galleryCaption(caption) }
+            }
         default:
             EmptyView()
         }

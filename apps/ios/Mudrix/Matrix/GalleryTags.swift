@@ -1,11 +1,13 @@
 import Foundation
 import MudrixCore
 
-/// The gallery tag Mudrix puts on each image of a multi-image send so other clients show them as one
+/// Which files of a send go together, and the gallery tag Mudrix puts on each image of a multi-image send so other clients show them as one
 /// set: the web's `features/timeline/message/gallery.ts` and Android's `matrix/GalleryTags.kt`.
 enum GalleryTags {
     static let key = Namespace.mudrixKey("gallery")
     private static let maxIdLength = 64
+    /// More than this is sent as several galleries: the whole list has to fit in one event
+    private static let maxItems = 10
 
     /// Shared by every image sent together
     struct Tag: Equatable {
@@ -18,6 +20,19 @@ enum GalleryTags {
     static func isGalleryImage(_ mimetype: String?) -> Bool {
         guard let mimetype else { return false }
         return mimetype.hasPrefix("image/") && mimetype != "image/svg+xml"
+    }
+
+    /// Whether a file can be drawn in a gallery message: a picture or a video
+    static func isGalleryMedia(_ mimetype: String?) -> Bool {
+        isGalleryImage(mimetype) || mimetype?.hasPrefix("video/") == true
+    }
+
+    /// The positions of the files each gallery message of a send holds; the other files are sent on their own
+    static func batches(mimeTypes: [String?]) -> [[Int]] {
+        let media = mimeTypes.indices.filter { isGalleryMedia(mimeTypes[$0]) }
+        return stride(from: 0, to: media.count, by: maxItems)
+            .map { Array(media[$0..<min($0 + maxItems, media.count)]) }
+            .filter { $0.count >= 2 }
     }
 
     /// One tag per file, in order: the images of a send with two or more of them, nil for the rest

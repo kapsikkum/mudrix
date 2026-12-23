@@ -39,4 +39,14 @@ final class GalleryTagsTests: XCTestCase {
         XCTAssertEqual(tag["index"]?.number, 1)
         XCTAssertEqual(tag["count"]?.number, 2)
     }
+
+    func testPicturesAndVideosShareAGalleryMessageAndOtherFilesAreLeftOut() {
+        XCTAssertEqual(GalleryTags.batches(mimeTypes: ["image/jpeg", "application/pdf", "video/mp4", "image/svg+xml"]), [[0, 2]])
+        XCTAssertTrue(GalleryTags.batches(mimeTypes: ["image/jpeg", "text/plain"]).isEmpty)
+    }
+
+    func testALongSetIsSplitAndASingleOneLeftOverIsAnOrdinaryPhoto() {
+        XCTAssertEqual(GalleryTags.batches(mimeTypes: Array(repeating: "image/png", count: 12)).map(\.count), [10, 2])
+        XCTAssertEqual(GalleryTags.batches(mimeTypes: Array(repeating: "image/png", count: 11)).map(\.count), [10])
+    }
 }

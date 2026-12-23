@@ -48,6 +48,26 @@ struct ChatEntry: Identifiable, Equatable {
         case system(String)
         case call(CallHistoryView)
         case dateDivider(Date)
+        /// Several files in one message (MSC4274); `items` are entries of their own, to draw like single ones
+        case gallery(caption: String?, items: [ChatEntry])
+    }
+
+    /// What the media and file lists show: the items of a gallery message, otherwise the entry itself
+    var parts: [ChatEntry] {
+        if case .gallery(_, let items) = kind { return items }
+        return [self]
+    }
+
+    /// The pictures and videos of a gallery message, which share a grid
+    var galleryVisual: [ChatEntry] {
+        guard case .gallery(_, let items) = kind else { return [] }
+        return items.filter(\.hasMedia)
+    }
+
+    /// Editing this message changes its caption, which may also be empty
+    var hasEditableCaption: Bool {
+        if case .gallery = kind { return true }
+        return editableMedia != nil
     }
 
     var editableMedia: MediaContent? {
@@ -68,6 +88,7 @@ struct ChatEntry: Identifiable, Equatable {
 
     var editableText: String? {
         if case .message(let body, _, _) = kind { return body }
+        if case .gallery(let caption, _) = kind { return caption ?? "" }
         guard let media = editableMedia else { return nil }
         guard let caption = media.caption, !caption.trimmingCharacters(in: .whitespaces).isEmpty,
               caption != media.filename else { return "" }
@@ -181,6 +202,7 @@ struct ChatEntry: Identifiable, Equatable {
         case .file(let media): return media.filename
         case .location: return String(localized: "timeline.locationShared")
         case .poll(let poll): return poll.question
+        case .gallery(let caption, _): return caption ?? String(localized: "timeline.summary.image")
         default: return ""
         }
     }
@@ -212,11 +234,12 @@ struct ChatEntry: Identifiable, Equatable {
     var hasMedia: Bool {
         switch kind {
         case .image, .video: return true
+        case .gallery: return !galleryVisual.isEmpty
         default: return false
         }
     }
 
-    /// The event ids "Hide media" covers: the whole gallery's when this row is one, else this message's
+    /// The event ids "Hide media" covers: those of all pictures sent in a row, else this message's
     var mediaEventIds: [String] {
         let group = galleryItems.count >= 2 ? galleryItems : [self]
         return group.compactMap(\.eventId)
@@ -425,7 +448,7 @@ final class TimelineModel: ObservableObject {
 
     func edit(_ entry: ChatEntry, newText: String) async {
         guard let timeline, let itemKey = entry.itemKey else { return }
-        if entry.editableMedia != nil {
+        if entry.hasEditableCaption {
             await report { try await timeline.editCaption(itemKey: itemKey, caption: newText) }
         } else {
             await report { try await timeline.editText(itemKey: itemKey, body: newText) }
@@ -535,45 +558,79 @@ final class TimelineModel: ObservableObject {
 
     /// Sends files that may already be uploading in the background: those are waited for and reused
     func sendFiles(_ files: [OutgoingUpload], caption: String? = nil, replyTo: String? = nil,
-                   spoiler: Bool = false, prep: UploadPrep? = nil) async {
-        guard timeline != nil else { return }
+                   spoiler: Bool = false, prep: UploadPrep? = nil, asGallery: Bool = false) async {
+        guard let timeline else { return }
         // Two or more pictures sent together are tagged so every client of ours shows them as one set
         let mimeTypes = files.map { Self.mimetype(of: $0.url) }
         let tags = GalleryTags.plan(mimeTypes: mimeTypes, id: UUID().uuidString.lowercased())
+        let galleries = asGallery ? GalleryTags.batches(mimeTypes: mimeTypes) : []
         let pending = files.map { file in
             let type = UTType(filenameExtension: file.url.pathExtension) ?? .data
             return PendingUpload(preview: file.preview ?? (type.conforms(to: .image) ? UIImage(contentsOfFile: file.url.path) : nil),
                                  isVideo: type.conforms(to: .movie), filename: file.url.lastPathComponent)
         }
         uploads.append(contentsOf: pending)
-        for (index, (file, item)) in zip(files, pending).enumerated() {
-            await upload(file.url, as: item.id, caption: index == 0 ? caption : nil,
-                         replyTo: index == 0 ? replyTo : nil, spoiler: spoiler, prep: prep,
-                         preuploadId: file.id, gallery: tags.indices.contains(index) ? tags[index] : nil)
-            guard let row = uploads.firstIndex(where: { $0.id == item.id }) else { continue }
-            if uploads[row].sentKey == nil {
-                uploads.remove(at: row)
-            } else {
-                dropShownUploads()
-                // Whatever the timeline does, a row never outstays its upload for long
-                Task { [weak self] in
-                    try? await Task.sleep(for: .seconds(2))
-                    self?.uploads.removeAll { $0.id == item.id }
+        for (number, batch) in galleries.enumerated() {
+            var ready: [UploadedFile] = []
+            for index in batch {
+                await upload(files[index].url, as: pending[index].id, prep: prep, preuploadId: files[index].id) { file in
+                    var file = file
+                    file.spoiler = spoiler
+                    ready.append(file)
                 }
             }
+            let text = number == 0 ? caption : nil
+            let reply = number == 0 ? replyTo : nil
+            // A file that failed is left out; what remains is still sent together
+            if ready.count == 1 {
+                ready[0].caption = text
+                ready[0].replyTo = reply
+                let file = ready[0]
+                await report { try await timeline.sendUploaded(file: file) }
+            } else if !ready.isEmpty {
+                let gallery = GalleryFiles(items: ready, caption: text, replyTo: reply)
+                await report { try await timeline.sendGallery(gallery: gallery) }
+            }
+            finishUploads(batch.map { pending[$0].id })
+        }
+        let inGallery = Set(galleries.joined())
+        for (index, (file, item)) in zip(files, pending).enumerated() where !inGallery.contains(index) {
+            let isFirst = index == 0 && galleries.isEmpty
+            let tag = galleries.isEmpty && tags.indices.contains(index) ? tags[index] : nil
+            await upload(file.url, as: item.id, prep: prep, preuploadId: file.id) { uploaded in
+                var uploaded = uploaded
+                uploaded.caption = isFirst ? caption : nil
+                uploaded.replyTo = isFirst ? replyTo : nil
+                uploaded.spoiler = spoiler
+                uploaded.extraContent = tag.map { GalleryTags.content($0) }
+                try await timeline.sendUploaded(file: uploaded)
+            }
+            finishUploads([item.id])
+        }
+    }
+
+    /// Takes away the rows of files that were sent, once their message shows, and of files that weren't
+    private func finishUploads(_ ids: [UUID]) {
+        uploads.removeAll { ids.contains($0.id) && $0.sentKey == nil }
+        dropShownUploads()
+        guard uploads.contains(where: { ids.contains($0.id) }) else { return }
+        // Whatever the timeline does, a row never outstays its upload for long
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(2))
+            self?.uploads.removeAll { ids.contains($0.id) }
         }
     }
 
     /// Removes the upload rows whose message has arrived in the timeline
     private func dropShownUploads() {
         guard uploads.contains(where: { $0.sentKey != nil }) else { return }
-        let shown = Set(converted.compactMap { $0?.attachment.map { MediaLoader.key($0.source) } })
+        let shown = Set(converted.flatMap { $0?.parts ?? [] }.compactMap { $0.attachment.map { MediaLoader.key($0.source) } })
         guard uploads.contains(where: { $0.sentKey.map(shown.contains) == true }) else { return }
         uploads.removeAll { $0.sentKey.map(shown.contains) == true }
     }
 
-    private func upload(_ original: URL, as id: UUID, caption: String?, replyTo: String?, spoiler: Bool,
-                        prep: UploadPrep?, preuploadId: UUID? = nil, gallery: GalleryTags.Tag? = nil) async {
+    private func upload(_ original: URL, as id: UUID, prep: UploadPrep?, preuploadId: UUID? = nil,
+                        send: (UploadedFile) async throws -> Void) async {
         guard let timeline else { return }
         // The attachment's background upload is done with once this file is sent, or dropped
         defer { if let preuploadId { cancelPreupload(preuploadId) } }
@@ -600,9 +657,7 @@ final class TimelineModel: ObservableObject {
         let type = UTType(filenameExtension: url.pathExtension) ?? .data
         let mimetype = type.preferredMIMEType ?? "application/octet-stream"
         var file = UploadedFile(source: .null, size: Int(MediaMetadata.fileSize(at: url)), filename: url.lastPathComponent,
-                                mimetype: mimetype, caption: caption, spoiler: spoiler,
-                                isAnimated: type.conforms(to: .gif), replyTo: replyTo,
-                                extraContent: gallery.map { GalleryTags.content($0) })
+                                mimetype: mimetype, spoiler: false, isAnimated: type.conforms(to: .gif))
         if type.conforms(to: .image), let size = MediaMetadata.imageSize(at: url) {
             file.width = Int(size.width)
             file.height = Int(size.height)
@@ -640,7 +695,7 @@ final class TimelineModel: ObservableObject {
             if let index = uploads.firstIndex(where: { $0.id == id }) {
                 uploads[index].sentKey = MediaLoader.key(file.source)
             }
-            try await timeline.sendUploaded(file: file)
+            try await send(file)
         }
     }
 
@@ -853,7 +908,9 @@ final class TimelineModel: ObservableObject {
         }
         if let onlyTypes {
             entries = entries.filter { entry in
-                guard case .dateDivider = entry.kind else { return entry.contentType.map(onlyTypes.contains) == true }
+                guard case .dateDivider = entry.kind else {
+                    return entry.parts.contains { $0.contentType.map(onlyTypes.contains) == true }
+                }
                 return true
             }
         }
@@ -962,6 +1019,14 @@ final class TimelineModel: ObservableObject {
                 hasEnded: poll.ended,
                 totalVotes: poll.totalVotes
             ))
+        case .gallery(let gallery):
+            let mentioned = Self.mentionText(gallery.html, ownUserId: ownUserId)
+            let caption = mentioned?.text ?? gallery.body
+            kind = .gallery(caption: caption.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : caption,
+                            items: Self.galleryItems(gallery.items, of: event))
+            mentions = mentioned?.mentions ?? []
+            rich = gallery.rich
+            spoilers = Self.spoilers(in: gallery.html)
         case .redacted:
             kind = .redacted
         case .unableToDecrypt(let utd):
@@ -1013,7 +1078,7 @@ final class TimelineModel: ObservableObject {
         Date(timeIntervalSince1970: TimeInterval(timestamp) / 1000)
     }
 
-    static func localpart(_ userId: String) -> String {
+    nonisolated static func localpart(_ userId: String) -> String {
         String(userId.dropFirst().prefix { $0 != ":" })
     }
 
@@ -1106,6 +1171,31 @@ final class TimelineModel: ObservableObject {
             index = group.count >= 2 ? next : index + 1
         }
         return result
+    }
+
+    private static func galleryItems(_ items: [GalleryItem], of event: TimelineEntry.Event) -> [ChatEntry] {
+        items.enumerated().map { index, item in
+            let media = ChatEntry.MediaContent(item.media)
+            let kind: ChatEntry.Kind
+            let contentType: ChatEntry.ContentType
+            switch item.kind {
+            case .image: (kind, contentType) = (.image(media), .image)
+            case .video: (kind, contentType) = (.video(media), .video)
+            case .audio:
+                let waveform = (item.media.waveform ?? []).map { Float($0) / 1024 }
+                (kind, contentType) = (.audio(media, isVoice: item.media.voice, waveform: waveform), .audio)
+            case .file: (kind, contentType) = (.file(media), .file)
+            }
+            var entry = ChatEntry(id: "\(event.id)#\(index)", kind: kind, sender: event.sender,
+                                  senderName: event.senderName ?? event.sender, senderAvatarUrl: event.senderAvatar,
+                                  isOwn: event.isOwn, timestamp: date(event.timestamp),
+                                  isSending: event.sendState == .sending, isEdited: event.edited)
+            entry.itemKey = event.itemKey
+            entry.eventId = event.eventId
+            entry.contentType = contentType
+            entry.mediaSpoiler = item.media.spoiler ? item.media.spoilerReason ?? "" : nil
+            return entry
+        }
     }
 
     private static func quote(_ reply: ReplyPreview) -> ChatEntry.ReplyQuote {

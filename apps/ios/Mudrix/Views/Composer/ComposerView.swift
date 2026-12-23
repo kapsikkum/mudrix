@@ -45,7 +45,7 @@ struct ComposerView: View {
     @State private var apiRequest: PendingApiRequest?
 
     private var trimmed: String { draft.trimmingCharacters(in: .whitespacesAndNewlines) }
-    private var canSend: Bool { (!trimmed.isEmpty || !attachments.isEmpty || editing?.editableMedia != nil) && preparing == 0 }
+    private var canSend: Bool { (!trimmed.isEmpty || !attachments.isEmpty || editing?.hasEditableCaption == true) && preparing == 0 }
     @State private var preparing = 0
     private var isRecording: Bool { [.recording, .paused].contains(recorder.state) }
 
@@ -78,6 +78,7 @@ struct ComposerView: View {
                             draft = ""
                         } }
                         if !attachments.isEmpty || preparing > 0 { attachmentTray }
+                        sendAsGalleryRow
                         if formatting || (focused && hasSelection) {
                             formatBar
                                 .padding(.horizontal, WZ.Space.space4)
@@ -520,6 +521,26 @@ struct ComposerView: View {
         }
     }
 
+    /// Whether the pictures and videos in the tray go out as one gallery message
+    @ViewBuilder
+    private var sendAsGalleryRow: some View {
+        if attachments.filter({ GalleryTags.isGalleryMedia(TimelineModel.mimetype(of: $0.url)) }).count >= 2 {
+            Toggle(isOn: $prefs.sendAsGallery) {
+                VStack(alignment: .leading, spacing: WZ.Space.space1) {
+                    Text(String(localized: "attachment.sendAsGallery"))
+                        .font(.wizard(WZ.FontSize.md, .semibold))
+                        .foregroundStyle(theme.textPrimary)
+                    Text(String(localized: "attachment.sendAsGalleryNote"))
+                        .font(.wizard(WZ.FontSize.xs))
+                        .foregroundStyle(theme.textMuted)
+                }
+            }
+            .tint(theme.accent)
+            .padding(.horizontal, WZ.Space.space5)
+            .padding(.top, WZ.Space.space4)
+        }
+    }
+
     /// Gives every video in the tray what it is sent as by default (the settings, or the server's limit) and reads its details
     private func registerVideos(_ ids: [UUID]) {
         videoInfo = videoInfo.filter { ids.contains($0.key) }
@@ -886,7 +907,8 @@ struct ComposerView: View {
             videoInfo = [:]
             let prep = UploadPrep(prefs: prefs, maxUploadBytes: session.uploadLimit, videoQualities: qualities)
             await timeline.sendFiles(pending.map { OutgoingUpload(url: $0.url, preview: $0.thumbnail, id: $0.id) },
-                                     caption: text.isEmpty ? nil : text, replyTo: reply, prep: prep)
+                                     caption: text.isEmpty ? nil : text, replyTo: reply, prep: prep,
+                                     asGallery: prefs.sendAsGallery)
             return
         }
 

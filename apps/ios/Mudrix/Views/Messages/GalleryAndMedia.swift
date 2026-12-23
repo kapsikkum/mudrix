@@ -46,7 +46,7 @@ extension MessageText {
     }
 }
 
-/// A message sent as several pictures, laid out as the web's `MessageGallery`: square tiles in two
+/// Several pictures (and videos) sent together, laid out as the web's `MessageGallery`: square tiles in two
 /// columns, three columns from five pictures, one tall tile with two squares beside it for three,
 /// and at most eight tiles with a "+N" tile for the rest.
 struct GalleryGridView: View {
@@ -62,7 +62,7 @@ struct GalleryGridView: View {
     /// The web's gallery is at most 400 wide
     private static let maxWidth: CGFloat = 400
 
-    private typealias Item = (entry: ChatEntry, media: ChatEntry.MediaContent)
+    private typealias Item = (entry: ChatEntry, media: ChatEntry.MediaContent, isVideo: Bool)
 
     private var gap: CGFloat { isBubble ? WZ.Space.space1 : WZ.Space.space2 }
     private var tileRadius: CGFloat { isBubble ? 0 : WZ.Radius.md }
@@ -70,8 +70,11 @@ struct GalleryGridView: View {
 
     private var media: [Item] {
         items.compactMap { entry in
-            if case .image(let media) = entry.kind { return (entry, media) }
-            return nil
+            switch entry.kind {
+            case .image(let media): return (entry, media, false)
+            case .video(let media): return (entry, media, true)
+            default: return nil
+            }
         }
     }
 
@@ -90,7 +93,7 @@ struct GalleryGridView: View {
         .frame(maxWidth: Self.maxWidth, alignment: .leading)
         .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
         .fullScreenCover(item: Binding(get: { openIndex.map(IdentifiedInt.init) }, set: { openIndex = $0?.id })) { start in
-            MediaPagerView(items: all.map(\.media), startIndex: start.id)
+            MediaPagerView(items: all.map(\.media), startIndex: start.id, isVideo: all.map(\.isVideo))
         }
         .accessibilityLabel(L10n.format("timeline.photos", all.count))
     }
@@ -132,7 +135,7 @@ struct GalleryGridView: View {
     }
 
     private func tile(_ item: Item, index: Int) -> some View {
-        GalleryTile(media: item.media, eventId: item.entry.eventId, spoiler: item.entry.mediaSpoiler,
+        GalleryTile(media: item.media, isVideo: item.isVideo, eventId: item.entry.eventId, spoiler: item.entry.mediaSpoiler,
                     isPrivateRoom: isPrivateRoom, cornerRadius: tileRadius) {
             openIndex = index
         }
@@ -164,6 +167,7 @@ struct IdentifiedInt: Identifiable { let id: Int }
 
 private struct GalleryTile: View {
     let media: ChatEntry.MediaContent
+    var isVideo = false
     /// The tile's own event, for "Hide media" (each picture of a hidden gallery is revealed on its own)
     var eventId: String?
     let spoiler: String?
@@ -198,8 +202,11 @@ private struct GalleryTile: View {
     private var shown: UIImage? {
         if let image { return image }
         guard !hidden else { return nil }
-        return mediaLoader?.cachedImage(for: media.thumbnail ?? media.source, thumbnailSize: 400, animated: false)
+        return source.flatMap { mediaLoader?.cachedImage(for: $0, thumbnailSize: 400, animated: false) }
     }
+
+    /// A video is only downloaded to be played
+    private var source: MediaSource? { isVideo ? media.thumbnail : media.thumbnail ?? media.source }
 
     private var hidden: Bool {
         guard !revealed else { return false }
@@ -229,6 +236,23 @@ private struct GalleryTile: View {
                 Image(spoiler != nil ? "ph-eye-slash-regular" : "ph-eye-regular")
                     .font(.system(size: WZ.SizeIcon.md, weight: .semibold))
                     .foregroundStyle(theme.textPrimary)
+            } else if isVideo {
+                Image("ph-play-fill")
+                    .font(.system(size: WZ.SizeIcon.md))
+                    .foregroundStyle(theme.textOnAccent)
+                    .frame(width: WZ.Space.space10, height: WZ.Space.space10)
+                    .background(theme.overlay, in: Circle())
+                    .accessibilityLabel(String(localized: "timeline.summary.video"))
+            }
+        }
+        .overlay(alignment: .bottomLeading) {
+            if isVideo, !hidden, let duration = media.duration {
+                Text(Duration.seconds(duration).formatted(.time(pattern: .minuteSecond)))
+                    .font(.wizard(WZ.FontSize.xs, .semibold))
+                    .foregroundStyle(theme.textOnAccent)
+                    .padding(.horizontal, WZ.Space.space3).padding(.vertical, WZ.Space.space1)
+                    .background(theme.overlay, in: Capsule())
+                    .padding(WZ.Space.space2)
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
@@ -245,8 +269,8 @@ private struct GalleryTile: View {
             }
         }
         .task(id: "\(hidden)-\(attempt)") {
-            guard !hidden, let mediaLoader else { return }
-            let loaded = await mediaLoader.image(for: media.thumbnail ?? media.source, thumbnailSize: 400, animated: false)
+            guard !hidden, let mediaLoader, let source else { return }
+            let loaded = await mediaLoader.image(for: source, thumbnailSize: 400, animated: false)
             guard !Task.isCancelled else { return }
             if let loaded { fadeIn(loaded) }
             failed = loaded == nil && image == nil
@@ -619,7 +643,7 @@ private struct MediaGrid: View {
     @State private var openIndex: Int?
 
     private var items: [(entry: ChatEntry, media: ChatEntry.MediaContent, isVideo: Bool)] {
-        model.entries.reversed().compactMap { entry in
+        model.entries.reversed().flatMap(\.parts).compactMap { entry in
             switch entry.kind {
             case .image(let media): return (entry, media, false)
             case .video(let media): return (entry, media, true)
@@ -727,7 +751,7 @@ private struct DocsList: View {
     @Environment(\.theme) private var theme
 
     private var items: [(entry: ChatEntry, media: ChatEntry.MediaContent)] {
-        model.entries.reversed().compactMap { entry in
+        model.entries.reversed().flatMap(\.parts).compactMap { entry in
             switch entry.kind {
             case .file(let media): return (entry, media)
             case .audio(let media, let isVoice, _) where !isVoice: return (entry, media)

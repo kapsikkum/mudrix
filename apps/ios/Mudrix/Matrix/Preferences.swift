@@ -125,6 +125,8 @@ final class AppPreferences: ObservableObject {
     @Published var colorUsernames: Bool { didSet { save("colorUsernames", colorUsernames); syncIfNeeded() } }
     /// Show images sent together as one gallery; off shows every image as its own message
     @Published var groupImages: Bool { didSet { save("groupImages", groupImages); syncIfNeeded() } }
+    /// Send pictures and videos picked together as one gallery message; the last choice, kept on this device
+    @Published var sendAsGallery: Bool { didSet { save("sendAsGallery", sendAsGallery) } }
     /// Leave join, leave, kick and ban notices out of timelines
     @Published var hideMembershipEvents: Bool { didSet { save("hideMembershipEvents", hideMembershipEvents); syncIfNeeded() } }
     /// Leave display name and picture changes out of timelines
@@ -264,6 +266,7 @@ final class AppPreferences: ObservableObject {
         uiDensity = Self.stored(d, "uiDensity", .default)
         prettifyLinks = d.object(forKey: "prettifyLinks") as? Bool ?? true
         groupImages = d.object(forKey: "groupImages") as? Bool ?? true
+        sendAsGallery = d.bool(forKey: "sendAsGallery")
         hideMembershipEvents = d.object(forKey: "hideMembershipEvents") as? Bool ?? false
         hideProfileEvents = d.object(forKey: "hideProfileEvents") as? Bool ?? true
         colorUsernames = d.object(forKey: "colorUsernames") as? Bool ?? true
