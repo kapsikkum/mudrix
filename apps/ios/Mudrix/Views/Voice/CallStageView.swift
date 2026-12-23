@@ -240,6 +240,24 @@ private struct ScreenShareTile: View {
                     .background(.regularMaterial, in: Capsule())
                     .padding(WZ.Space.space4)
             }
+            // On your own share: how many people are watching it
+            .overlay(alignment: .topLeading) {
+                if participant.isLocal, !participant.screenWatchers.isEmpty {
+                    let count = participant.screenWatchers.count
+                    HStack(spacing: WZ.Space.space2) {
+                        Image("ph-eye-regular").font(.system(size: WZ.SizeIcon.xs, weight: .bold))
+                        Text(verbatim: "\(count)")
+                    }
+                    .font(.wizard(WZ.FontSize.sm, .semibold))
+                    .foregroundStyle(theme.textPrimary)
+                    .padding(.horizontal, WZ.Space.space4)
+                    .padding(.vertical, WZ.Space.space2)
+                    .background(.regularMaterial, in: Capsule())
+                    .padding(WZ.Space.space4)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(L10n.plural("call.streamViewers", count: count, count))
+                }
+            }
             .task(id: participant.userId) {
                 name = await session.memberProfile(participant.userId, in: roomId).name
             }
