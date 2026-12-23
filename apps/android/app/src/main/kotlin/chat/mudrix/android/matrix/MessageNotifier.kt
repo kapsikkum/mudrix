@@ -99,7 +99,7 @@ class MessageNotifier {
     fun clearRead(rooms: List<RoomSummary>) {
         val userId = roomList?.client?.userId ?: return
         val seen = rooms.filter { it.unreadCount == 0 && it.mentionCount == 0 }
-            .associate { it.id to (it.lastActivity ?: 0L) }
+            .associate { it.id to (it.latestEventTs ?: it.lastActivity ?: 0L) }
         if (seen.isEmpty()) return
         cancel { delivered ->
             val tag = delivered.tag ?: return@cancel false
