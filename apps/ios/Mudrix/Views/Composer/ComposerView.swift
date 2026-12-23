@@ -17,6 +17,8 @@ struct ComposerView: View {
     @EnvironmentObject private var recentEmoji: RecentEmoji
     @Environment(\.theme) private var theme
     @Environment(\.roomRoles) private var roomRoles
+    @Environment(\.mediaLoader) private var mediaLoader
+    @Environment(\.displayScale) private var displayScale
 
     @State private var draft = ""
     @State private var selection = NSRange(location: 0, length: 0)
@@ -27,6 +29,8 @@ struct ComposerView: View {
     @StateObject private var packStore = PacksStore()
     private var packs: [ImagePack] { packStore.packs }
     @State private var usedEmotes: [String: PackImage] = [:]
+    /// The picked custom emoji's images, drawn in the text field
+    @State private var emoteImages: [String: UIImage] = [:]
     @State private var mentions: [String: String] = [:]
     @State private var roomLinks: [String: String] = [:]
     @State private var members: [Member] = []
@@ -72,11 +76,13 @@ struct ComposerView: View {
                     VStack(spacing: WZ.Space.space0) {
                         if let replyTo { contextBar(icon: "ph-arrow-bend-up-left-regular",
                                                     title: L10n.format("composer.replyingToName", "\(replyTo.senderName)"), text: replyTo.summary,
+                                                    emotes: replyTo.rich?.emoticons ?? [:],
                                                     name: (replyTo.senderName, roomRoles.color(of: replyTo.sender)
                                                            ?? theme.nameColor(replyTo.sender, colored: prefs.colorUsernames))) {
                             self.replyTo = nil
                         } }
-                        if let editing { contextBar(icon: "ph-pencil-simple-regular", title: String(localized: "timeline.editing"), text: editing.summary) {
+                        if let editing { contextBar(icon: "ph-pencil-simple-regular", title: String(localized: "timeline.editing"), text: editing.summary,
+                                                    emotes: editing.rich?.emoticons ?? [:]) {
                             self.editing = nil
                             draft = ""
                         } }
@@ -131,8 +137,14 @@ struct ComposerView: View {
             DraftStore.shared.flush()
         }
         .onChange(of: editing?.id) { _, _ in
-            if let text = editing?.editableText {
-                draft = text
+            if let editing, let text = editing.editableText {
+                // The message's custom emoji and mentions stay what they were, not plain text
+                let emotes = Self.emotes(in: editing.rich ?? [])
+                usedEmotes = emotes
+                mentions = Dictionary(editing.mentions.map { ($0.label, $0.userId) }, uniquingKeysWith: { first, _ in first })
+                draft = emotes.keys.reduce(text) { draft, code in
+                    draft.replacingOccurrences(of: ":\(code):", with: Self.markedEmote(code))
+                }
                 focused = true
             }
         }
@@ -363,8 +375,10 @@ struct ComposerView: View {
             tintColor: UIColor(theme.accent),
             mentionColors: mentions.mapValues { UIColor($0 == session.userId ? theme.mention : theme.accent) },
             roomMentionColor: UIColor(theme.mention),
+            emotes: emoteImages,
             onPaste: addPasted)
             .onChange(of: draft) { _, text in onTyping(!text.isEmpty) }
+            .task(id: usedEmotes.keys.sorted()) { await loadEmoteImages() }
             .padding(.vertical, WZ.Space.space5)
             .padding(.horizontal, WZ.Space.space6)
             .frame(minHeight: WZ.Space.space10)
@@ -448,13 +462,14 @@ struct ComposerView: View {
         setCursor(draft.index(draft.startIndex, offsetBy: startOffset + replaced.count))
     }
 
-    private func contextBar(icon: String, title: String, text: String, name: (String, Color)? = nil,
-                            onClose: @escaping () -> Void) -> some View {
+    private func contextBar(icon: String, title: String, text: String, emotes: [String: String] = [:],
+                            name: (String, Color)? = nil, onClose: @escaping () -> Void) -> some View {
         HStack(spacing: WZ.Space.space4) {
             Image(icon).foregroundStyle(theme.accent)
             VStack(alignment: .leading, spacing: WZ.Space.space0) {
                 Text(withNameColors(title, name.map { [$0] } ?? [])).font(.wizard(WZ.FontSize.sm, .semibold)).foregroundStyle(theme.accent)
-                Text(text).font(.wizard(WZ.FontSize.sm)).foregroundStyle(theme.textMuted)
+                EmojiText(text: text, emotes: emotes, size: WZ.FontSize.sm * 1.2)
+                    .font(.wizard(WZ.FontSize.sm)).foregroundStyle(theme.textMuted)
             }
             .lineLimit(1)
             Spacer()
@@ -1000,7 +1015,14 @@ struct ComposerView: View {
         if let editing {
             self.editing = nil
             draft = ""
-            await timeline.edit(editing, newText: Self.withoutEmoteMarks(text))
+            // Sent as HTML too, so custom emoji and mention links survive the edit
+            let html = await Self.richHtml(text, emotes: usedEmotes, mentions: mentions, client: session.client)
+            let userIds = mentions.filter { text.contains($0.key) && $0.value != session.userId }.map(\.value)
+            let room = RoomMention.isIn(text)
+            usedEmotes = [:]
+            mentions = [:]
+            await timeline.edit(editing, newText: Self.withoutEmoteMarks(text), html: html,
+                                mentions: Mentions(userIds: Array(Set(userIds)).sorted(), room: room ? true : nil))
             return
         }
 
@@ -1084,6 +1106,28 @@ struct ComposerView: View {
                 with: "<img data-mx-emoticon height=\"32\" src=\"\(image.url)\" alt=\":\(code):\" title=\":\(code):\">")
         }
         return withoutEmoteMarks(html)
+    }
+
+    /// Loads the picked custom emoji's images for the text field, as tall as its text
+    private func loadEmoteImages() async {
+        guard let mediaLoader else { return }
+        let height = ceil(Font.wizardUIFont(17).lineHeight)
+        for (code, image) in usedEmotes where emoteImages[code] == nil {
+            let source: MediaSource = .object(["url": .string(image.url)])
+            guard let loaded = await mediaLoader.image(for: source, thumbnailSize: 96, animated: prefs.autoplayGifs)
+            else { continue }
+            emoteImages[code] = InlineEmoji.scaled(loaded, height: height, scale: displayScale)
+        }
+    }
+
+    /// A message's custom emoji as pack images, by shortcode, to send again when it is edited
+    static func emotes(in blocks: [RichBlock]) -> [String: PackImage] {
+        var found: [String: PackImage] = [:]
+        for (text, url) in blocks.emoticons {
+            let code = text.trimmingCharacters(in: CharacterSet(charactersIn: ":"))
+            found[code] = PackImage(shortcode: code, url: url, emoticon: true, sticker: false)
+        }
+        return found
     }
 
     /// Picked custom emoji are prefixed with a word joiner, so shortcodes typed by hand stay text
