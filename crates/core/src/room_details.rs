@@ -150,6 +150,22 @@ impl MudrixClient {
         Ok(details_of(&self.room(room_id)?).await)
     }
 
+    /// Whether the user may send a state event of `event_type` in the room.
+    pub async fn can_send_state(&self, room_id: &str, event_type: &str) -> Result<bool> {
+        let room = self.room(room_id)?;
+        Ok(room.power_levels().await.ok().is_some_and(|pl| {
+            pl.user_can_send_state(room.own_user_id(), StateEventType::from(event_type))
+        }))
+    }
+
+    /// Whether the user may send a message-like event of `event_type` in the room.
+    pub async fn can_send_event(&self, room_id: &str, event_type: &str) -> Result<bool> {
+        let room = self.room(room_id)?;
+        Ok(room.power_levels().await.ok().is_some_and(|pl| {
+            pl.user_can_send_message(room.own_user_id(), MessageLikeEventType::from(event_type))
+        }))
+    }
+
     /// Reports the room's details now and whenever its state changes.
     pub async fn watch_room_details(
         &self,
