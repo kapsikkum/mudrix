@@ -8,10 +8,14 @@ import android.util.LruCache
 import java.io.File
 import java.net.URLEncoder
 import java.util.UUID
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -26,7 +30,11 @@ class MediaLoader(val client: MudrixClient) {
         override fun sizeOf(key: String, value: Bitmap) = value.byteCount
     }
     private val animatedCache = LruCache<String, Drawable>(24)
-    private val inFlight = HashMap<String, CompletableDeferred<Bitmap?>>()
+    // Downloads run in the loader's own scope, so one that the first caller stops waiting for still finishes for the others
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private val inFlight = HashMap<String, Deferred<Bitmap?>>()
+    /** Media found not to be animated, so it isn't downloaded and decoded again only to learn that */
+    private val stillImages = HashSet<String>()
     private val files = File(MudrixApplication.instance.cacheDir, "media")
 
     fun cachedThumbnail(key: String): Bitmap? = cache.get(key)
@@ -43,6 +51,8 @@ class MediaLoader(val client: MudrixClient) {
         if (cached != null && (thumbnailSizes[url] ?: 0) >= pixels) return cached
         val image = load("$url|$pixels", maxSide = pixels * 2) { it.thumbnail(url, pixels.toLong(), pixels.toLong(), if (pixels == 96) true else null) }
         if (image != null && (thumbnailSizes[url] ?: 0) < pixels) {
+            // The bigger copy replaces the smaller one under the plain URL; no need to keep it twice
+            cache.remove("$url|$pixels")
             store(image, url)
             thumbnailSizes[url] = pixels
         }
@@ -54,17 +64,22 @@ class MediaLoader(val client: MudrixClient) {
             it.media(source, thumbnailSize?.toLong(), thumbnailSize?.toLong())
         }
 
-    /** A playing GIF/WebP (Android 9+); null if the image isn't animated */
-    suspend fun animated(source: MediaSource): Drawable? {
+    /** A playing GIF/WebP (Android 9+), its frames at most [size] on the longer side; null if the image isn't animated */
+    suspend fun animated(source: MediaSource, size: Int? = null): Drawable? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return null
         val key = key(source)
-        animatedCache.get(key)?.let { return it }
+        if (key in stillImages) return null
+        val cacheKey = "$key|${size ?: 0}"
+        animatedCache.get(cacheKey)?.let { return it }
         val data = runCatching { client.media(source) }.getOrNull() ?: return null
         val drawable = withContext(Dispatchers.Default) {
-            MediaMetadata.decodeDrawable(data)
+            MediaMetadata.decodeDrawable(data, size)
         } ?: return null
-        if (drawable !is AnimatedImageDrawable) return null
-        animatedCache.put(key, drawable)
+        if (drawable !is AnimatedImageDrawable) {
+            stillImages.add(key)
+            return null
+        }
+        animatedCache.put(cacheKey, drawable)
         return drawable
     }
 
@@ -94,16 +109,18 @@ class MediaLoader(val client: MudrixClient) {
 
     private suspend fun load(key: String, maxSide: Int = MAX_FULL_SIDE, fetch: suspend (MudrixClient) -> ByteArray): Bitmap? {
         cache.get(key)?.let { return it }
-        inFlight[key]?.let { return it.await() }
-        val deferred = CompletableDeferred<Bitmap?>()
-        inFlight[key] = deferred
-        val image = runCatching { fetch(client) }.getOrNull()?.let { data ->
-            withContext(Dispatchers.Default) { decodeSampled(data, maxSide) }
+        val pending = inFlight.getOrPut(key) {
+            scope.async(start = CoroutineStart.LAZY) {
+                try {
+                    runCatching { fetch(client) }.getOrNull()
+                        ?.let { data -> withContext(Dispatchers.Default) { decodeSampled(data, maxSide) } }
+                        ?.also { store(it, key) }
+                } finally {
+                    inFlight.remove(key)
+                }
+            }
         }
-        inFlight.remove(key)
-        if (image != null) store(image, key)
-        deferred.complete(image)
-        return image
+        return pending.await()
     }
 
     companion object {

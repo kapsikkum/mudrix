@@ -58,7 +58,15 @@ object MediaMetadata {
         if (Build.VERSION.SDK_INT >= 28) {
             ImageDecoder.decodeBitmap(ImageDecoder.createSource(ByteBuffer.wrap(data))) { decoder, info, _ ->
                 decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-                decoder.setTargetSampleSize(sampleSize(maxOf(info.size.width, info.size.height), size))
+                val longest = maxOf(info.size.width, info.size.height)
+                val target = minOf(size ?: MAX_DECODED_SIZE, MAX_DECODED_SIZE)
+                if (longest > target) {
+                    // Decoded straight to the size it is shown at, instead of the next power of two above it
+                    val scale = target.toFloat() / longest
+                    decoder.setTargetSize(maxOf(1, (info.size.width * scale).toInt()), maxOf(1, (info.size.height * scale).toInt()))
+                } else {
+                    decoder.setTargetSampleSize(sampleSize(longest, size))
+                }
             }
         } else {
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -68,11 +76,11 @@ object MediaMetadata {
         }
     }.getOrNull()
 
-    /** A GIF or animated WebP, decoded with every frame's longer side at most [MAX_DECODED_SIZE] */
+    /** A GIF or animated WebP, decoded with every frame's longer side near [size] and at most [MAX_DECODED_SIZE] */
     @RequiresApi(Build.VERSION_CODES.P)
-    fun decodeDrawable(data: ByteArray): Drawable? = runCatching {
+    fun decodeDrawable(data: ByteArray, size: Int? = null): Drawable? = runCatching {
         ImageDecoder.decodeDrawable(ImageDecoder.createSource(ByteBuffer.wrap(data))) { decoder, info, _ ->
-            decoder.setTargetSampleSize(sampleSize(maxOf(info.size.width, info.size.height), null))
+            decoder.setTargetSampleSize(sampleSize(maxOf(info.size.width, info.size.height), size))
         }
     }.getOrNull()
 
