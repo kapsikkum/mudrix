@@ -1446,7 +1446,8 @@
       "moreMedia": "+{{count}}",
       "consentCard": "¿Cargar este contenido incrustado de {{service}}? Mudrix pide a embeds.now que lo obtenga, así que embeds.now ve el enlace y tu dirección IP, no {{service}}.",
       "openImage": "Ver imagen"
-    }
+    },
+    "cannotPost": "No puedes enviar mensajes en esta sala"
   },
   "call": {
     "event": {

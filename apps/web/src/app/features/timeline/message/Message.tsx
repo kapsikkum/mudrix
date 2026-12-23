@@ -150,6 +150,8 @@ export interface MessageProps {
   canEdit: boolean;
   canRedact: boolean;
   canPin: boolean;
+  canReact: boolean;
+  canReply: boolean;
   isDecrypting: boolean;
   isUndecryptable: boolean;
   isSending?: boolean;
@@ -197,6 +199,8 @@ export const Message = memo(function Message({
   canEdit,
   canRedact,
   canPin,
+  canReact,
+  canReply,
   isDecrypting,
   isUndecryptable,
   isSending = false,
@@ -583,6 +587,7 @@ export const Message = memo(function Message({
 
   const handleReactionDelegate = useCallback(
     (e: React.MouseEvent<HTMLDivElement>) => {
+      if (!canReact) return;
       const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-reaction-key]');
       if (!btn) return;
       const key = btn.dataset.reactionKey;
@@ -590,7 +595,7 @@ export const Message = memo(function Message({
       const reaction = reactionMap.get(key);
       if (reaction) handleReactionClick(reaction);
     },
-    [reactionMap, handleReactionClick]
+    [canReact, reactionMap, handleReactionClick]
   );
 
   // Touch: a long press on a reaction chip lists who reacted instead of opening the message menu.
@@ -681,6 +686,8 @@ export const Message = memo(function Message({
       canEdit: canEdit && canEditMessageType,
       canRedact,
       canPin,
+      canReact,
+      canReply,
       canEndPoll,
       canHideMedia: hasMedia && !isMediaHidden,
       isDecrypting,
@@ -691,14 +698,16 @@ export const Message = memo(function Message({
       devModeEnabled,
       t,
       openContextMenu,
-      quickReactions: {
-        keys: QUICK_REACTION_KEYS,
-        active: QUICK_REACTION_KEYS.filter((k) => reactionMap.get(k)?.isOwn),
-        onPick: (key) =>
-          handleReactionClick(
-            reactionMap.get(key) ?? { key, count: 0, isOwn: false, ownEventIds: [] }
-          ),
-      },
+      quickReactions: canReact
+        ? {
+            keys: QUICK_REACTION_KEYS,
+            active: QUICK_REACTION_KEYS.filter((k) => reactionMap.get(k)?.isOwn),
+            onPick: (key) =>
+              handleReactionClick(
+                reactionMap.get(key) ?? { key, count: 0, isOwn: false, ownEventIds: [] }
+              ),
+          }
+        : undefined,
       callbacks: {
         onReply,
         onThreadClick,
@@ -813,7 +822,13 @@ export const Message = memo(function Message({
 
   const touchFirst = useMediaQuery(TOUCH_FIRST_QUERY);
   const canSwipeReply =
-    touchFirst && !isRedacted && !isDecrypting && !isUndecryptable && !isFailed && !isSending;
+    touchFirst &&
+    canReply &&
+    !isRedacted &&
+    !isDecrypting &&
+    !isUndecryptable &&
+    !isFailed &&
+    !isSending;
   useSwipeToReply(msgRowRef, swipeContentRef, swipeIconRef, () => onReply(event), canSwipeReply);
 
   if (event.content.type === 'call') {
@@ -888,6 +903,8 @@ export const Message = memo(function Message({
       event={event}
       canEdit={canEdit && canEditMessageType}
       canPin={canPin}
+      canReact={canReact}
+      canReply={canReply}
       canEndPoll={canEndPoll}
       isPinned={isPinned}
       canHideMedia={hasMedia && !isMediaHidden}

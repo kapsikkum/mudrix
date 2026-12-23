@@ -1039,6 +1039,12 @@ export type RoomMemberProfile = {
  * What the user may do in a room, for showing or hiding actions
  */
 export type RoomPermissions = {
+  /**
+   * Post messages. True while the room's power levels are unknown, like `react` and `redact_own`
+   */
+  sendMessages: boolean;
+  react: boolean;
+  redactOwn: boolean;
   invite: boolean;
   kick: boolean;
   ban: boolean;

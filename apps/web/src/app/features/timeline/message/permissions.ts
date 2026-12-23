@@ -1,52 +1,44 @@
-import type { RoomDetails, RoomSettings } from '@mudrix/core';
-import { canSendEvent } from '@/app/data';
+import type { RoomDetails } from '@mudrix/core';
 import type { EventEntry } from './entry';
 
 export interface MessagePermissions {
   canEdit: boolean;
   canRedact: boolean;
   canPin: boolean;
+  canReact: boolean;
+  canReply: boolean;
 }
 
 export interface RoomPermissions {
   canPin: boolean;
   canSendMessage: boolean;
+  canReact: boolean;
+  canRedactOwn: boolean;
   canRedactOthers: boolean;
 }
 
-export function computeRoomPermissions(
-  details: RoomDetails | null,
-  settings: RoomSettings | undefined,
-  myId: string
-): RoomPermissions {
-  if (!details) {
-    return { canPin: false, canSendMessage: false, canRedactOthers: false };
-  }
+export function computeRoomPermissions(details: RoomDetails | null): RoomPermissions {
+  const permissions = details?.permissions;
   return {
-    canPin: details.permissions.pin,
-    canSendMessage: settings ? canSendEvent(settings, myId, 'm.room.message') : true,
-    canRedactOthers: details.permissions.redactOthers,
+    canPin: permissions?.pin ?? false,
+    canSendMessage: permissions?.sendMessages ?? false,
+    canReact: permissions?.react ?? false,
+    canRedactOwn: permissions?.redactOwn ?? false,
+    canRedactOthers: permissions?.redactOthers ?? false,
   };
-}
-
-function getCanRedact(event: EventEntry, perms: RoomPermissions): boolean {
-  return event.isOwn || perms.canRedactOthers;
 }
 
 export function computeMessagePermissions(
   event: EventEntry,
   perms: RoomPermissions
 ): MessagePermissions {
-  if (!perms.canPin && !perms.canSendMessage) {
-    return {
-      canEdit: false,
-      canRedact: getCanRedact(event, perms),
-      canPin: false,
-    };
-  }
   return {
     canEdit: event.isOwn && perms.canSendMessage,
-    canRedact: getCanRedact(event, perms),
+    // A message that hasn't reached the server can always be discarded
+    canRedact:
+      (event.isOwn && (perms.canRedactOwn || event.eventId === null)) || perms.canRedactOthers,
     canPin: perms.canPin && event.eventId !== null,
+    canReact: perms.canReact,
+    canReply: perms.canSendMessage,
   };
 }

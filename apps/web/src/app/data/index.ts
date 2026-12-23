@@ -314,18 +314,3 @@ export function canSendState(
     50;
   return powerLevelOf(levels, userId, settings.creators) >= needed;
 }
-
-/** Whether a user may send a message-like event of `type` */
-export function canSendEvent(
-  settings: RoomSettings | undefined,
-  userId: string,
-  type: string
-): boolean {
-  if (!settings) return false;
-  const levels = settings.powerLevels;
-  const needed =
-    (levels?.events?.[type] as number | undefined) ??
-    (levels?.events_default as number | undefined) ??
-    0;
-  return powerLevelOf(levels, userId, settings.creators) >= needed;
-}

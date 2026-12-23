@@ -1248,7 +1248,7 @@
         "description": "Verstuur een bericht zonder markdown-opmaak. Voorbeeld: /plain *niet cursief*"
       }
     },
-    "roomUpgraded": "Deze kamer is ge-upgraded",
+    "roomUpgraded": "Deze kamer is geüpgraded",
     "viewNewRoom": "Nieuwe kamer bekijken",
     "roomUpgradedFrom": "Deze kamer is een vervolg op een eerdere kamer",
     "viewOldRoom": "Vorige kamer bekijken",
@@ -1446,7 +1446,8 @@
       "moreMedia": "+{{count}}",
       "consentCard": "Deze {{service}}-insluiting laden? Mudrix vraagt embeds.now om hem op te halen, dus embeds.now ziet de link en je IP-adres, niet {{service}}.",
       "openImage": "Afbeelding bekijken"
-    }
+    },
+    "cannotPost": "Je kunt geen berichten sturen in deze kamer"
   },
   "call": {
     "event": {

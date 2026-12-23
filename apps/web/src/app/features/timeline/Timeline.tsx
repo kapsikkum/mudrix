@@ -15,7 +15,12 @@ import { useTranslation } from 'react-i18next';
 import { formatUserId, isDmRoom } from '@/util/matrix';
 import { scrollToBottom } from '@/util/dom';
 import { droppedFiles, hasDraggedFiles } from '@/util/fileDrop';
-import { useRoom, useRoomSettings, useTimeline as useLiveTimeline } from '@/app/data';
+import {
+  useRoom,
+  useRoomDetails,
+  useRoomSettings,
+  useTimeline as useLiveTimeline,
+} from '@/app/data';
 import {
   editMessageAtom,
   emojiPickerAtom,
@@ -693,6 +698,7 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
     return () => window.removeEventListener('keydown', handler);
   }, [roomId, setRoomSearch, setGlobalSearchOpen]);
 
+  const canPost = useRoomDetails(roomId)?.permissions.sendMessages !== false;
   const [isDragging, setIsDragging] = useState(false);
   const dragDepthRef = useRef(0);
   const handleDragEnter = useCallback((e: React.DragEvent) => {
@@ -715,14 +721,17 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
     e.dataTransfer.dropEffect = 'copy';
   }, []);
   const [droppedFile, setDroppedFile] = useState<File[] | null>(null);
-  const handleDrop = useCallback((e: React.DragEvent) => {
-    if (!hasDraggedFiles(e.dataTransfer)) return;
-    e.preventDefault();
-    dragDepthRef.current = 0;
-    setIsDragging(false);
-    const files = droppedFiles(e.dataTransfer);
-    if (files.length > 0) setDroppedFile(files);
-  }, []);
+  const handleDrop = useCallback(
+    (e: React.DragEvent) => {
+      if (!hasDraggedFiles(e.dataTransfer)) return;
+      e.preventDefault();
+      dragDepthRef.current = 0;
+      setIsDragging(false);
+      const files = droppedFiles(e.dataTransfer);
+      if (files.length > 0 && canPost) setDroppedFile(files);
+    },
+    [canPost]
+  );
   const clearDroppedFile = useCallback(() => setDroppedFile(null), []);
 
   // Linux: WebKitGTK never hands the page a dropped File, so the shell reads the paths GTK gives
@@ -744,7 +753,7 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
           } else if (payload.type === 'drop') {
             dragDepthRef.current = 0;
             setIsDragging(false);
-            if (payload.paths.length === 0) return;
+            if (payload.paths.length === 0 || !canPost) return;
             void readPaths(payload.paths)
               .then((files) => {
                 if (!cancelled && files.length > 0) setDroppedFile(files);
@@ -768,7 +777,7 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
       cancelled = true;
       stop?.();
     };
-  }, [toast]);
+  }, [toast, canPost]);
 
   // A drag that is dropped outside the message area, or ends outside the window, never sends the
   // `dragleave` that would take the hint away: clear it on the window's own end of the drag.
@@ -1062,6 +1071,8 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
       canEdit: timelineItem.canEdit,
       canRedact: timelineItem.canRedact,
       canPin: timelineItem.canPin,
+      canReact: timelineItem.canReact,
+      canReply: timelineItem.canReply,
       isDecrypting: timelineItem.isDecrypting,
       isUndecryptable: timelineItem.isUndecryptable,
       isSending: timelineItem.isSending,
@@ -1189,7 +1200,7 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
             onDragOver={handleDragOver}
             onDrop={handleDrop}
           >
-            {isDragging && (
+            {isDragging && canPost && (
               <div className={css.chatDropZone}>
                 <UploadIcon size={32} />
                 <span>{t('timeline.dropToAttach')}</span>

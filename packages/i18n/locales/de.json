@@ -1446,7 +1446,8 @@
       "moreMedia": "+{{count}}",
       "consentCard": "Diese {{service}}-Einbettung laden? Mudrix lässt sie von embeds.now abrufen, daher sieht embeds.now den Link und deine IP-Adresse – nicht {{service}}.",
       "openImage": "Bild ansehen"
-    }
+    },
+    "cannotPost": "Du kannst in diesem Raum keine Nachrichten senden"
   },
   "call": {
     "event": {

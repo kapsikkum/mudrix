@@ -7,12 +7,7 @@ import {
   hideProfileEventsAtom,
 } from '@/app/store/atoms/settings';
 import type { RoomTimeline, TimelineEntry, TimelineKind, MudrixClient } from '@mudrix/core';
-import {
-  useMembers,
-  useRoomDetails,
-  useRoomSettings,
-  useTimeline as useCoreTimeline,
-} from '@/app/data';
+import { useMembers, useRoomDetails, useTimeline as useCoreTimeline } from '@/app/data';
 import { useIgnoredUsers } from '@/app/hooks/useIgnoredUsers';
 import { useAutoKeyBackupRestore } from '@/app/hooks/useAutoKeyBackupRestore';
 import { formatUserId } from '@/util/matrix';
@@ -67,6 +62,8 @@ export interface TimelineItem {
   canEdit: boolean;
   canRedact: boolean;
   canPin: boolean;
+  canReact: boolean;
+  canReply: boolean;
   isDecrypting: boolean;
   isUndecryptable: boolean;
   isSending: boolean;
@@ -279,6 +276,8 @@ function itemsRenderEq(a: TimelineItem, b: TimelineItem): boolean {
     a.canEdit === b.canEdit &&
     a.canRedact === b.canRedact &&
     a.canPin === b.canPin &&
+    a.canReact === b.canReact &&
+    a.canReply === b.canReply &&
     a.senderName === b.senderName &&
     a.senderAvatar === b.senderAvatar &&
     a.isGrouped === b.isGrouped &&
@@ -338,7 +337,6 @@ function useDecryptingIds(events: EventEntry[]): ReadonlySet<string> {
 export function useBuildContext(client: MudrixClient, roomId: string | null): BuildContext {
   const myId = client.userId() ?? '';
   const details = useRoomDetails(roomId);
-  const { data: settings } = useRoomSettings(roomId);
   const { data: members } = useMembers(roomId);
   const ignored = useIgnoredUsers();
   const groupImages = useAtomValue(groupImagesAtom);
@@ -347,10 +345,7 @@ export function useBuildContext(client: MudrixClient, roomId: string | null): Bu
   const hide = useMemo(() => ({ hideMembership, hideProfile }), [hideMembership, hideProfile]);
 
   const ignoredUsers = useMemo(() => new Set(ignored), [ignored]);
-  const roomPerms = useMemo(
-    () => computeRoomPermissions(details, settings, myId),
-    [details, settings, myId]
-  );
+  const roomPerms = useMemo(() => computeRoomPermissions(details), [details]);
   const pinnedIds = details?.pinnedEventIds;
   const lookupMember = useMemo<MemberLookup | undefined>(() => {
     if (!members) return undefined;

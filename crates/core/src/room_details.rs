@@ -1,5 +1,5 @@
 use matrix_sdk::{
-    ruma::events::{room::power_levels::UserPowerLevel, StateEventType},
+    ruma::events::{room::power_levels::UserPowerLevel, MessageLikeEventType, StateEventType},
     EncryptionState, Room, RoomMemberships,
 };
 use serde::Serialize;
@@ -7,10 +7,14 @@ use serde::Serialize;
 use crate::{MudrixClient, Result};
 
 /// What the user may do in a room, for showing or hiding actions
-#[derive(Clone, Debug, Default, Serialize)]
+#[derive(Clone, Debug, Serialize)]
 #[cfg_attr(feature = "typegen", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct RoomPermissions {
+    /// Post messages. True while the room's power levels are unknown, like `react` and `redact_own`
+    pub send_messages: bool,
+    pub react: bool,
+    pub redact_own: bool,
     pub invite: bool,
     pub kick: bool,
     pub ban: bool,
@@ -22,6 +26,27 @@ pub struct RoomPermissions {
     pub pin: bool,
     pub manage_widgets: bool,
     pub enable_encryption: bool,
+}
+
+impl Default for RoomPermissions {
+    fn default() -> Self {
+        Self {
+            send_messages: true,
+            react: true,
+            redact_own: true,
+            invite: false,
+            kick: false,
+            ban: false,
+            redact_others: false,
+            change_name: false,
+            change_topic: false,
+            change_avatar: false,
+            change_permissions: false,
+            pin: false,
+            manage_widgets: false,
+            enable_encryption: false,
+        }
+    }
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -69,9 +94,18 @@ fn level(level: UserPowerLevel) -> Option<i64> {
 async fn details_of(room: &Room) -> RoomDetails {
     let own_id = room.own_user_id().to_owned();
     let power_levels = room.power_levels().await.ok();
+    let is_encrypted = matches!(
+        room.latest_encryption_state().await,
+        Ok(EncryptionState::Encrypted)
+    );
     let permissions = power_levels
         .as_ref()
         .map(|pl| RoomPermissions {
+            send_messages: pl.user_can_send_message(&own_id, MessageLikeEventType::RoomMessage)
+                && (!is_encrypted
+                    || pl.user_can_send_message(&own_id, MessageLikeEventType::RoomEncrypted)),
+            react: pl.user_can_send_message(&own_id, MessageLikeEventType::Reaction),
+            redact_own: pl.user_can_redact_own_event(&own_id),
             invite: pl.user_can_invite(&own_id),
             kick: pl.user_can_kick(&own_id),
             ban: pl.user_can_ban(&own_id),
@@ -86,10 +120,6 @@ async fn details_of(room: &Room) -> RoomDetails {
             enable_encryption: pl.user_can_send_state(&own_id, StateEventType::RoomEncryption),
         })
         .unwrap_or_default();
-    let is_encrypted = matches!(
-        room.latest_encryption_state().await,
-        Ok(EncryptionState::Encrypted)
-    );
     RoomDetails {
         id: room.room_id().to_string(),
         name: crate::rooms::room_display_name(room).await,
@@ -126,7 +156,7 @@ impl MudrixClient {
         room_id: &str,
         mut on_change: impl FnMut(RoomDetails),
     ) -> Result<()> {
-        let room = self.room(room_id)?;
+        let room = self.awaited_room(room_id).await?;
         let mut info = room.subscribe_info();
         on_change(details_of(&room).await);
         while info.next().await.is_some() {

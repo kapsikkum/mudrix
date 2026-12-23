@@ -172,6 +172,20 @@ export const composerBox = style({
   },
 });
 
+export const readOnlyNote = style({
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  gap: '8px',
+  minHeight: '48px',
+  padding: '8px 14px',
+  color: vars.color.textMuted,
+  fontSize: fontSize.rem85,
+  textAlign: 'center',
+  border: `1px solid ${vars.color.border}`,
+  borderRadius: vars.radius.md,
+});
+
 const caretBlink = keyframes({
   '0%, 50%': { opacity: 1 },
   '50.01%, 100%': { opacity: 0 },

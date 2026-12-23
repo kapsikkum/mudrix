@@ -204,6 +204,9 @@ class MessageActions(
     val pinnedIds: Set<String> = emptySet(),
     val canPin: Boolean = false,
     val canRedactOthers: Boolean = false,
+    val canPost: Boolean = true,
+    val canReact: Boolean = true,
+    val canRedactOwn: Boolean = true,
     val togglePin: (ChatEntry) -> Unit = {},
     val report: (ChatEntry) -> Unit = {},
     val forward: (ChatEntry) -> Unit = {},
@@ -248,6 +251,9 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
     var editHistoryFor by remember { mutableStateOf<ChatEntry?>(null) }
     var canPin by remember { mutableStateOf(false) }
     var canRedactOthers by remember { mutableStateOf(false) }
+    var canPost by remember { mutableStateOf(true) }
+    var canReact by remember { mutableStateOf(true) }
+    var canRedactOwn by remember { mutableStateOf(true) }
     var reporting by remember { mutableStateOf<ChatEntry?>(null) }
     var forwarding by remember { mutableStateOf<ChatEntry?>(null) }
     // Deleting asks first, like the web's confirm dialog: a stray tap on Delete must not redact a message
@@ -386,6 +392,9 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
         details?.permissions?.let {
             canPin = it.pin
             canRedactOthers = it.redactOthers
+            canPost = it.sendMessages
+            canReact = it.react
+            canRedactOwn = it.redactOwn
         }
     }
     LaunchedEffect(notifier.eventToFocus) {
@@ -455,7 +464,7 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
             }
         }
     }
-    val actions = remember(timeline, room.id, threadRoot, pinnedIds, canPin, canRedactOthers, linkPreviews, room.isEncrypted, navigator) {
+    val actions = remember(timeline, room.id, threadRoot, pinnedIds, canPin, canRedactOthers, canPost, canReact, canRedactOwn, linkPreviews, room.isEncrypted, navigator) {
         MessageActions(
         reply = {
             replyTo = it
@@ -476,6 +485,9 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
         pinnedIds = pinnedIds,
         canPin = canPin,
         canRedactOthers = canRedactOthers,
+        canPost = canPost,
+        canReact = canReact,
+        canRedactOwn = canRedactOwn,
         togglePin = { entry -> scope.launch { timeline.togglePin(entry) } },
         report = { reporting = it },
         forward = { forwarding = it },
@@ -589,16 +601,26 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
             } else if (prefs.typingIndicators && timeline.typingNames.isNotEmpty()) {
                 TypingIndicator(timeline.typingNames, timeline.typingIds)
             }
-            ComposerView(
-                timeline = timeline,
-                room = room,
-                replyTo = replyTo,
-                onReplyToChange = { replyTo = it },
-                editing = editing,
-                onEditingChange = { editing = it },
-                onTyping = { typing -> if (prefs.typingIndicators) timeline.setTyping(typing) },
-                threadRoot = threadRoot,
-            )
+            if (canPost) {
+                ComposerView(
+                    timeline = timeline,
+                    room = room,
+                    replyTo = replyTo,
+                    onReplyToChange = { replyTo = it },
+                    editing = editing,
+                    onEditingChange = { editing = it },
+                    onTyping = { typing -> if (prefs.typingIndicators) timeline.setTyping(typing) },
+                    threadRoot = threadRoot,
+                )
+            } else {
+                Text(
+                    tr("timeline.cannotPost"),
+                    Modifier.fillMaxWidth().padding(horizontal = WZ.Space.space6, vertical = WZ.Space.space4),
+                    style = wizardFont(WZ.FontSize.sm),
+                    color = theme.textMuted,
+                    textAlign = TextAlign.Center,
+                )
+            }
         }
     }
 
@@ -1168,7 +1190,7 @@ fun MessageRow(entry: ChatEntry, actions: MessageActions? = null, isPrivateRoom:
     } else {
         null
     }
-    val canSwipe = actions != null && entry.canBeRepliedTo && entry.itemKey != null
+    val canSwipe = actions?.canPost == true && entry.canBeRepliedTo && entry.itemKey != null
     var crossed by remember { mutableStateOf(false) }
 
     CompositionLocalProvider(LocalMessageLongPress provides longPress) {
@@ -1336,7 +1358,9 @@ fun MessageRow(entry: ChatEntry, actions: MessageActions? = null, isPrivateRoom:
                     }
                     IntegrationCards(body, actions?.isEncrypted ?: true)
                     if (entry.reactions.isNotEmpty() && entry.allowsActions) {
-                        ReactionsBar(entry.reactions, actions?.roomId, bubble = isBubble, own = ownBubble) { key -> actions?.react?.invoke(key, entry) }
+                        ReactionsBar(entry.reactions, actions?.roomId, bubble = isBubble, own = ownBubble) { key ->
+                            if (actions?.canReact == true) actions.react(key, entry)
+                        }
                     }
                     val thread = entry.thread
                     val openThread = actions?.openThread
@@ -1981,7 +2005,7 @@ private fun MessageMenu(entry: ChatEntry, actions: MessageActions?, onDismiss: (
                 Text(label, style = wizardFont(WZ.FontSize.lg), color = color)
             }
         }
-        if (actions != null && entry.itemKey != null) {
+        if (actions != null && actions.canReact && entry.itemKey != null) {
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = WZ.Space.space5, vertical = WZ.Space.space2),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -2008,6 +2032,8 @@ private fun MessageMenu(entry: ChatEntry, actions: MessageActions?, onDismiss: (
             }
             HorizontalDivider(color = theme.border)
             item(tr("timeline.addReaction"), "smiley") { actions.moreReactions(entry) }
+        }
+        if (actions != null && actions.canPost && entry.itemKey != null) {
             if (entry.canBeRepliedTo) item(tr("timeline.reply"), "arrow-bend-up-left") { actions.reply(entry) }
             val openThread = actions.openThread
             if (entry.canBeRepliedTo && openThread != null) item(tr("timeline.replyInThread"), "chat-dots") { openThread(entry) }
@@ -2052,7 +2078,7 @@ private fun MessageMenu(entry: ChatEntry, actions: MessageActions?, onDismiss: (
             item(tr("timeline.viewSource"), "code") { actions.viewSource(entry) }
             HorizontalDivider(color = theme.border)
             if (!entry.isOwn) item(tr("timeline.reportShort"), "flag", destructive = true) { actions.report(entry) }
-            if (entry.isOwn || actions.canRedactOthers) item(tr("common.delete"), "trash", destructive = true) { actions.delete(entry) }
+            if ((entry.isOwn && actions.canRedactOwn) || actions.canRedactOthers) item(tr("common.delete"), "trash", destructive = true) { actions.delete(entry) }
         }
       }
     }

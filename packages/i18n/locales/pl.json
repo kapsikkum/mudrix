@@ -1486,7 +1486,8 @@
       "moreMedia": "+{{count}}",
       "consentCard": "Wczytać to osadzenie z {{service}}? Mudrix prosi embeds.now o jego pobranie, więc embeds.now widzi link i twój adres IP, a nie {{service}}.",
       "openImage": "Zobacz obraz"
-    }
+    },
+    "cannotPost": "Nie możesz wysyłać wiadomości w tym pokoju"
   },
   "call": {
     "event": {

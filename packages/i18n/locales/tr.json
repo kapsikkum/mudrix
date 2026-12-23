@@ -1446,7 +1446,8 @@
       "moreMedia": "+{{count}}",
       "consentCard": "Bu {{service}} gömülü içeriği yüklensin mi? Mudrix bunu embeds.now'dan ister; bağlantıyı ve IP adresinizi {{service}} değil, embeds.now görür.",
       "openImage": "Görseli görüntüle"
-    }
+    },
+    "cannotPost": "Bu odada mesaj gönderemezsin"
   },
   "call": {
     "event": {

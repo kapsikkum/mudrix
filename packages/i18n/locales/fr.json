@@ -1446,7 +1446,8 @@
       "moreMedia": "+{{count}}",
       "consentCard": "Charger cette intégration {{service}} ? Mudrix demande à embeds.now de la récupérer, donc embeds.now voit le lien et votre adresse IP, pas {{service}}.",
       "openImage": "Voir l'image"
-    }
+    },
+    "cannotPost": "Vous ne pouvez pas envoyer de messages dans ce salon"
   },
   "call": {
     "event": {

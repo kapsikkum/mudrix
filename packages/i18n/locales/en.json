@@ -1446,7 +1446,8 @@
       "moreMedia": "+{{count}}",
       "consentCard": "Load this {{service}} embed? Mudrix asks embeds.now to fetch it, so embeds.now sees the link and your IP address, not {{service}}.",
       "openImage": "View image"
-    }
+    },
+    "cannotPost": "You can't send messages in this room"
   },
   "call": {
     "event": {

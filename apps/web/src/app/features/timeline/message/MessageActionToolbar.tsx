@@ -19,6 +19,8 @@ interface MessageActionToolbarProps {
   event: MatrixEvent;
   canEdit: boolean;
   canPin: boolean;
+  canReact: boolean;
+  canReply: boolean;
   canEndPoll: boolean;
   isPinned: boolean;
   canHideMedia: boolean;
@@ -36,6 +38,8 @@ export const MessageActionToolbar = memo(function MessageActionToolbar({
   event,
   canEdit,
   canPin,
+  canReact,
+  canReply,
   canEndPoll,
   isPinned,
   canHideMedia,
@@ -61,17 +65,19 @@ export const MessageActionToolbar = memo(function MessageActionToolbar({
 
   return (
     <div className={`${css.msgActions} ${css.actionsVisible}`}>
-      <Tooltip content={t('timeline.reply')} placement="top">
-        <button
-          type="button"
-          className={css.msgActionBtn}
-          aria-label={t('timeline.reply')}
-          onClick={handleReply}
-        >
-          <ArrowBendUpLeftIcon size={16} />
-        </button>
-      </Tooltip>
-      {onThreadClick && (
+      {canReply && (
+        <Tooltip content={t('timeline.reply')} placement="top">
+          <button
+            type="button"
+            className={css.msgActionBtn}
+            aria-label={t('timeline.reply')}
+            onClick={handleReply}
+          >
+            <ArrowBendUpLeftIcon size={16} />
+          </button>
+        </Tooltip>
+      )}
+      {canReply && onThreadClick && (
         <Tooltip content={t('timeline.replyInThread')} placement="top">
           <button
             type="button"
@@ -83,16 +89,18 @@ export const MessageActionToolbar = memo(function MessageActionToolbar({
           </button>
         </Tooltip>
       )}
-      <Tooltip content={t('timeline.react')} placement="top">
-        <button
-          type="button"
-          className={css.msgActionBtn}
-          aria-label={t('timeline.react')}
-          onClick={handleReact}
-        >
-          <SmileyIcon size={16} />
-        </button>
-      </Tooltip>
+      {canReact && (
+        <Tooltip content={t('timeline.react')} placement="top">
+          <button
+            type="button"
+            className={css.msgActionBtn}
+            aria-label={t('timeline.react')}
+            onClick={handleReact}
+          >
+            <SmileyIcon size={16} />
+          </button>
+        </Tooltip>
+      )}
       {canPin && (
         <Tooltip content={isPinned ? t('timeline.unpin') : t('timeline.pin')} placement="top">
           <button

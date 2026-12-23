@@ -1446,7 +1446,8 @@
       "moreMedia": "+{{count}}",
       "consentCard": "この{{service}}の埋め込みを読み込みますか？Mudrix が embeds.now に取得を依頼するため、リンクとIPアドレスは{{service}}ではなく embeds.now に見えます。",
       "openImage": "画像を表示"
-    }
+    },
+    "cannotPost": "このルームではメッセージを送信できません"
   },
   "call": {
     "event": {

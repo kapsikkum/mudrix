@@ -2004,6 +2004,10 @@ public struct RoomMemberProfile: Codable, Hashable, Sendable {
 
 /// What the user may do in a room, for showing or hiding actions
 public struct RoomPermissions: Codable, Hashable, Sendable {
+    /// Post messages. True while the room's power levels are unknown, like `react` and `redact_own`
+    public var sendMessages: Bool
+    public var react: Bool
+    public var redactOwn: Bool
     public var invite: Bool
     public var kick: Bool
     public var ban: Bool
@@ -2016,7 +2020,10 @@ public struct RoomPermissions: Codable, Hashable, Sendable {
     public var manageWidgets: Bool
     public var enableEncryption: Bool
 
-    public init(invite: Bool, kick: Bool, ban: Bool, redactOthers: Bool, changeName: Bool, changeTopic: Bool, changeAvatar: Bool, changePermissions: Bool, pin: Bool, manageWidgets: Bool, enableEncryption: Bool) {
+    public init(sendMessages: Bool, react: Bool, redactOwn: Bool, invite: Bool, kick: Bool, ban: Bool, redactOthers: Bool, changeName: Bool, changeTopic: Bool, changeAvatar: Bool, changePermissions: Bool, pin: Bool, manageWidgets: Bool, enableEncryption: Bool) {
+        self.sendMessages = sendMessages
+        self.react = react
+        self.redactOwn = redactOwn
         self.invite = invite
         self.kick = kick
         self.ban = ban

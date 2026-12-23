@@ -14,6 +14,7 @@ import {
   MicrophoneIcon,
   ClockIcon,
   SpinnerGapIcon,
+  ProhibitIcon,
 } from '@phosphor-icons/react';
 import { formatFileSize } from '@/util/format';
 import { useAtom, useAtomValue, useSetAtom } from 'jotai';
@@ -49,7 +50,7 @@ import { AttachmentTray } from './AttachmentTray';
 import { RichComposer } from './editor/RichComposer';
 import { insertEmoji } from './editor/insertEmoji';
 import { useComposerIntegrationItems } from '@/app/features/integrations/ui/useComposerIntegrationItems';
-import { useRoom } from '@/app/data';
+import { useRoom, useRoomDetails } from '@/app/data';
 import { IntegrationDialogs } from '@/app/features/integrations/ui/IntegrationDialogs';
 import { isMod } from './editor/keyboard';
 import { ReactEditor } from 'slate-react';
@@ -90,7 +91,28 @@ function typeToFocusBlocked(): boolean {
   );
 }
 
-export function Composer({
+/** The message box, or a note in its place where the user may not post */
+export function Composer(props: Props) {
+  const { t } = useTranslation();
+  const details = useRoomDetails(props.roomId);
+  if (details?.permissions.sendMessages !== false) return <ComposerForm {...props} />;
+  return (
+    <div className={`${css.composerWrap}${props.className ? ` ${props.className}` : ''}`}>
+      <ComposerStatus
+        client={props.client}
+        roomId={props.roomId}
+        timeline={props.timeline ?? null}
+        showTyping={!props.threadId}
+      />
+      <div className={css.readOnlyNote} role="note">
+        <ProhibitIcon size={16} aria-hidden />
+        {t('timeline.cannotPost')}
+      </div>
+    </div>
+  );
+}
+
+function ComposerForm({
   client,
   roomId,
   threadId,

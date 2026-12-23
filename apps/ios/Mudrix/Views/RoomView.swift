@@ -64,6 +64,9 @@ struct RoomView: View {
     @State private var barWidth: CGFloat = 0
     @State private var canPin = false
     @State private var canRedactOthers = false
+    @State private var canPost = true
+    @State private var canReact = true
+    @State private var canRedactOwn = true
     @State private var reporting: ChatEntry?
     @State private var reportReason = ""
     @State private var forwarding: ChatEntry?
@@ -194,12 +197,22 @@ struct RoomView: View {
                 } else if prefs.typingIndicators && !timeline.typingNames.isEmpty {
                     TypingIndicator(names: timeline.typingNames, ids: timeline.typingIds)
                 }
-                ComposerView(timeline: timeline, room: room, replyTo: $replyTo, editing: $editing, threadRoot: threadRoot) { typing in
-                    if prefs.typingIndicators { timeline.setTyping(typing) }
+                if canPost {
+                    ComposerView(timeline: timeline, room: room, replyTo: $replyTo, editing: $editing, threadRoot: threadRoot) { typing in
+                        if prefs.typingIndicators { timeline.setTyping(typing) }
+                    }
+                    // The composer's own 8pt inset plus this 8 gives it the same 16pt gutter as the
+                    // message rows and the call/typing bars above it.
+                    .padding(.horizontal, WZ.Space.space4)
+                } else {
+                    Text(String(localized: "timeline.cannotPost"))
+                        .font(.wizard(WZ.FontSize.sm))
+                        .foregroundStyle(theme.textMuted)
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: .infinity)
+                        .padding(.horizontal, WZ.Space.space6)
+                        .padding(.vertical, WZ.Space.space4)
                 }
-                // The composer's own 8pt inset plus this 8 gives it the same 16pt gutter as the
-                // message rows and the call/typing bars above it.
-                .padding(.horizontal, WZ.Space.space4)
             }
             .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { composerTop = $0 }
         }
@@ -351,6 +364,9 @@ struct RoomView: View {
             if let permissions = details?.permissions {
                 canPin = permissions.pin
                 canRedactOthers = permissions.redactOthers
+                canPost = permissions.sendMessages
+                canReact = permissions.react
+                canRedactOwn = permissions.redactOwn
             }
         }
         .sheet(item: Binding(get: { profileUserId.map(IdentifiedString.init) }, set: { profileUserId = $0?.id })) { item in
@@ -431,6 +447,9 @@ struct RoomView: View {
             pinnedIds: timeline.pinnedIds,
             canPin: canPin,
             canRedactOthers: canRedactOthers,
+            canPost: canPost,
+            canReact: canReact,
+            canRedactOwn: canRedactOwn,
             togglePin: { entry in Task { await timeline.togglePin(entry) } },
             report: { reporting = $0 },
             viewSource: { entry in Task { sourceText = await timeline.source(of: entry).map(IdentifiedString.init) } },
@@ -1028,6 +1047,9 @@ private struct TimelineRow: View, Equatable {
             && a.roomId == b.roomId
             && a.canPin == b.canPin
             && a.canRedactOthers == b.canRedactOthers
+            && a.canPost == b.canPost
+            && a.canReact == b.canReact
+            && a.canRedactOwn == b.canRedactOwn
             && a.linkPreviews === b.linkPreviews
             && (a.openThread == nil) == (b.openThread == nil)
     }
@@ -1239,7 +1261,9 @@ struct MessageRow: View {
                 }
                 if !entry.reactions.isEmpty && entry.allowsActions {
                     ReactionsBar(reactions: entry.reactions, roomId: actions?.roomId, bubble: isClassic,
-                                 own: entry.isOwn) { key in actions?.react(key, entry) }
+                                 own: entry.isOwn) { key in
+                                     if actions?.canReact == true { actions?.react(key, entry) }
+                                 }
                 }
                 if let thread = entry.thread, thread.replies > 0, let actions, let openThread = actions.openThread {
                     ThreadSummaryBadge(thread: thread, roomId: actions.roomId) { openThread(entry) }
@@ -1441,7 +1465,7 @@ struct MessageRow: View {
 
     private var swipeToReply: SwipeToReplyGesture {
         SwipeToReplyGesture { dx in
-            guard actions != nil, entry.canBeRepliedTo, entry.allowsActions, entry.itemKey != nil else { return }
+            guard actions?.canPost == true, entry.canBeRepliedTo, entry.allowsActions, entry.itemKey != nil else { return }
             swipe = max(min(dx, 0) * 0.6, -(Self.replyThreshold + 20))
         } onEnd: {
             if swipe <= -Self.replyThreshold { actions?.reply(entry) }
@@ -1720,6 +1744,9 @@ struct MessageActions {
     var pinnedIds: Set<String> = []
     var canPin = false
     var canRedactOthers = false
+    var canPost = true
+    var canReact = true
+    var canRedactOwn = true
     var togglePin: (ChatEntry) -> Void = { _ in }
     var report: (ChatEntry) -> Void = { _ in }
     var viewSource: (ChatEntry) -> Void = { _ in }

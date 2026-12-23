@@ -1486,7 +1486,8 @@
       "moreMedia": "+{{count}}",
       "consentCard": "Загрузить встроенный контент {{service}}? Mudrix просит embeds.now получить его, поэтому embeds.now видит ссылку и ваш IP-адрес, а {{service}} — нет.",
       "openImage": "Открыть изображение"
-    }
+    },
+    "cannotPost": "Вы не можете отправлять сообщения в этой комнате"
   },
   "call": {
     "event": {

@@ -1305,6 +1305,10 @@ data class RoomMemberProfile(
 /** What the user may do in a room, for showing or hiding actions */
 @Serializable
 data class RoomPermissions(
+    /** Post messages. True while the room's power levels are unknown, like `react` and `redact_own` */
+    val sendMessages: Boolean,
+    val react: Boolean,
+    val redactOwn: Boolean,
     val invite: Boolean,
     val kick: Boolean,
     val ban: Boolean,

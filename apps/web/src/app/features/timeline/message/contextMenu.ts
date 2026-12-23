@@ -58,6 +58,8 @@ export function openMessageContextMenu(
     canEdit,
     canRedact,
     canPin,
+    canReact,
+    canReply,
     canEndPoll,
     canHideMedia,
     isDecrypting,
@@ -76,6 +78,8 @@ export function openMessageContextMenu(
     canEdit: boolean;
     canRedact: boolean;
     canPin: boolean;
+    canReact: boolean;
+    canReply: boolean;
     canEndPoll: boolean;
     canHideMedia: boolean;
     isDecrypting: boolean;
@@ -95,12 +99,16 @@ export function openMessageContextMenu(
   if (isDecrypting || isUndecryptable || isRedacted) return;
 
   const baseItems = [
-    {
-      label: t('timeline.reply'),
-      icon: createElement(ArrowBendUpLeftIcon, { size: 14 }),
-      onClick: () => callbacks.onReply(event),
-    },
-    ...(callbacks.onThreadClick
+    ...(canReply
+      ? [
+          {
+            label: t('timeline.reply'),
+            icon: createElement(ArrowBendUpLeftIcon, { size: 14 }),
+            onClick: () => callbacks.onReply(event),
+          },
+        ]
+      : []),
+    ...(canReply && callbacks.onThreadClick
       ? [
           {
             label: t('timeline.replyInThread'),
@@ -109,12 +117,16 @@ export function openMessageContextMenu(
           },
         ]
       : []),
-    {
-      label: t('timeline.react'),
-      icon: createElement(SmileyIcon, { size: 14 }),
-      keepOpen: true,
-      onClick: (menuEl?: HTMLElement | null) => callbacks.onReact(event, menuEl ?? undefined),
-    },
+    ...(canReact
+      ? [
+          {
+            label: t('timeline.react'),
+            icon: createElement(SmileyIcon, { size: 14 }),
+            keepOpen: true,
+            onClick: (menuEl?: HTMLElement | null) => callbacks.onReact(event, menuEl ?? undefined),
+          },
+        ]
+      : []),
     ...(canPin
       ? [
           {

@@ -34,7 +34,8 @@ struct MessageMenuOverlay: View {
     @State private var previewHeight: CGFloat = 0
 
     private var entry: ChatEntry { target.entry }
-    private var canReact: Bool { entry.itemKey != nil }
+    private var canReact: Bool { entry.itemKey != nil && actions.canReact }
+    private var canPost: Bool { entry.itemKey != nil && actions.canPost }
 
     var body: some View {
         GeometryReader { geo in
@@ -140,13 +141,13 @@ struct MessageMenuOverlay: View {
 
     private var sections: [[MessageMenuItem]] {
         var main: [MessageMenuItem] = []
-        if canReact, entry.canBeRepliedTo {
+        if canPost, entry.canBeRepliedTo {
             main.append(.init(title: String(localized: "timeline.reply"), icon: "ph-arrow-bend-up-left-regular") { actions.reply(entry) })
         }
-        if canReact, entry.canBeRepliedTo, let openThread = actions.openThread {
+        if canPost, entry.canBeRepliedTo, let openThread = actions.openThread {
             main.append(.init(title: String(localized: "timeline.replyInThread"), icon: "ph-chat-dots-regular") { openThread(entry) })
         }
-        if canReact, entry.isOwn, entry.isEditable, entry.editableText != nil {
+        if canPost, entry.isOwn, entry.isEditable, entry.editableText != nil {
             main.append(.init(title: String(localized: "common.edit"), icon: "ph-pencil-simple-regular") { actions.edit(entry) })
         }
         if !entry.summary.isEmpty, case .message = entry.kind {
@@ -184,7 +185,7 @@ struct MessageMenuOverlay: View {
             if !entry.isOwn {
                 danger.append(.init(title: String(localized: "timeline.reportShort"), icon: "ph-flag-regular", destructive: true) { actions.report(entry) })
             }
-            if entry.isOwn || actions.canRedactOthers {
+            if (entry.isOwn && actions.canRedactOwn) || actions.canRedactOthers {
                 danger.append(.init(title: String(localized: "common.delete"), icon: "ph-trash-regular", destructive: true) { actions.delete(entry) })
             }
         }

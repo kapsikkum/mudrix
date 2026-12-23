@@ -440,6 +440,8 @@ export function ThreadPanel({
                     canEdit={item.canEdit}
                     canRedact={item.canRedact}
                     canPin={item.canPin}
+                    canReact={item.canReact}
+                    canReply={item.canReply}
                     isDecrypting={item.isDecrypting}
                     isUndecryptable={item.isUndecryptable}
                     isSending={item.isSending}
