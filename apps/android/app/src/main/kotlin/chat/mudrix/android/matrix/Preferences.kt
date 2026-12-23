@@ -175,7 +175,8 @@ class AppPreferences(context: Context) {
     var themedAppIcon by pref(defaults.getBoolean("themedAppIcon", false), boolCodec("themedAppIcon")) { putBoolean("themedAppIcon", it) }
     var showRoomAvatars by pref(defaults.getBoolean("showRoomAvatars", true), boolCodec("showRoomAvatars")) { putBoolean("showRoomAvatars", it) }
     var reducedMotion by pref(enumPref("reducedMotion", ReducedMotion.system), enumCodec<ReducedMotion>("reducedMotion")) { putString("reducedMotion", it.name) }
-    var autoplayGifs by pref(defaults.getBoolean("autoplayGifs", true), boolCodec("autoplayGifs")) { putBoolean("autoplayGifs", it) }
+    /** Kept on this device only: animations cost battery and data, which matters on a phone and not on a desktop */
+    var autoplayGifs by pref(defaults.getBoolean("autoplayGifs", true)) { putBoolean("autoplayGifs", it) }
     var typingIndicators by pref(defaults.getBoolean("typingIndicators", true), boolCodec("typingIndicators")) { putBoolean("typingIndicators", it) }
     var sendReadReceipts by pref(defaults.getBoolean("sendReadReceipts", true), boolCodec("sendReadReceipts")) { putBoolean("sendReadReceipts", it) }
     var mediaVisibility by pref(enumPref("mediaVisibility", MediaVisibility.always), enumCodec<MediaVisibility>("mediaVisibility")) {
