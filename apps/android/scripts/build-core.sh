@@ -40,16 +40,11 @@ CARGO_PROFILE_DEV_DEBUG=line-tables-only cargo ndk "${ABIS[@]}" -P 26 -o "$CORE/
 # Debug info makes the library hundreds of MB
 "$(ls "$ANDROID_NDK_HOME"/toolchains/llvm/prebuilt/*/bin/llvm-strip | head -1)" --strip-unneeded "$CORE"/src/main/jniLibs/*/*.so
 
-# The bindings come from the library's metadata, read from a host build
-case "$(uname -s)" in
-  Darwin) HOST_LIB=libmudrix_core_ffi.dylib ;;
-  MINGW*|MSYS*|CYGWIN*) HOST_LIB=mudrix_core_ffi.dll ;;
-  *) HOST_LIB=libmudrix_core_ffi.so ;;
-esac
-cargo build -p mudrix-core-ffi --lib
+# The bindings come from the metadata in the arm64 library that was just built (cargo's copy in
+# target/, not the stripped one in jniLibs), so the core isn't built a second time for the host
 rm -rf "$CORE/build/generated/uniffi"
-cargo run -q -p mudrix-core-ffi --features bindgen --bin uniffi-bindgen -- \
-  generate --library "$ROOT/target/debug/$HOST_LIB" --language kotlin \
+cargo run -q -p uniffi-bindgen -- \
+  generate --library "${CARGO_TARGET_DIR:-$ROOT/target}/aarch64-linux-android/$PROFILE/libmudrix_core_ffi.so" --language kotlin \
   --out-dir "$CORE/build/generated/uniffi" --no-format
 
 echo "Mudrix core for Android is ready ($PROFILE)"
