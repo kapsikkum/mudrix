@@ -134,7 +134,8 @@ final class AppPreferences: ObservableObject {
     @Published var themedAppIcon: Bool { didSet { save("themedAppIcon", themedAppIcon); syncIfNeeded() } }
     @Published var showRoomAvatars: Bool { didSet { save("showRoomAvatars", showRoomAvatars); syncIfNeeded() } }
     @Published var reducedMotion: ReducedMotion { didSet { save("reducedMotion", reducedMotion.rawValue); syncIfNeeded() } }
-    @Published var autoplayGifs: Bool { didSet { save("autoplayGifs", autoplayGifs); syncIfNeeded() } }
+    /// Kept on this device only: animations cost battery and data, which matters on a phone and not on a desktop
+    @Published var autoplayGifs: Bool { didSet { save("autoplayGifs", autoplayGifs) } }
     @Published var typingIndicators: Bool { didSet { save("typingIndicators", typingIndicators); syncIfNeeded() } }
     @Published var sendReadReceipts: Bool { didSet { save("sendReadReceipts", sendReadReceipts); syncIfNeeded() } }
     @Published var mediaVisibility: MediaVisibility { didSet { save("mediaVisibility", mediaVisibility.rawValue); syncIfNeeded() } }
@@ -450,7 +451,6 @@ final class AppPreferences: ObservableObject {
             boolKey("themedAppIcon", \.themedAppIcon),
             boolKey("showRoomAvatars", \.showRoomAvatars),
             enumKey("reducedMotion", \.reducedMotion),
-            boolKey("autoplayGifs", \.autoplayGifs),
             boolKey("typingIndicators", \.typingIndicators),
             boolKey("sendReadReceipts", \.sendReadReceipts),
             enumKey("mediaVisibility", \.mediaVisibility),
