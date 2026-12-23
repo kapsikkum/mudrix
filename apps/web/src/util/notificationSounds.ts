@@ -329,7 +329,8 @@ function playAudio(
   attempt(url, true);
 }
 
-function playUrl(url: string, volume: number): void {
+/** Play a sound file once at `volume`, with the blob URL retry for the Linux desktop app. */
+export function playUrl(url: string, volume: number): void {
   playAudio(url, volume);
 }
 
