@@ -549,13 +549,13 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
                 items(reversedItems, key = { it.key }, contentType = { item -> (item as? TimelineItem.Single)?.entry?.kind?.let { it::class } ?: "fold" }) { item ->
                     when (item) {
                         is TimelineItem.Fold -> {
-                            if (item.entries.any { it.id == unreadDividerId }) NewMessagesDivider()
+                            if (item.entries.any { it.id == unreadDividerId }) NewMessagesDivider { unreadDividerId = null }
                             UndecryptableFoldRow(item.entries, room.id)
                         }
                         is TimelineItem.Single -> {
                             val entry = item.entry
                             Column(Modifier.fillMaxWidth()) {
-                                if (entry.id == unreadDividerId) NewMessagesDivider()
+                                if (entry.id == unreadDividerId) NewMessagesDivider { unreadDividerId = null }
                                 HighlightBox(highlightedId == entry.id) {
                                     TimelineRow(entry, actions, room.isDirect, joinCall, seen = seenByLast?.takeIf { it.id == entry.id })
                                 }
@@ -939,15 +939,31 @@ internal fun RoomTitle(room: RoomSummary) {
 }
 
 @Composable
-private fun NewMessagesDivider() {
+private fun NewMessagesDivider(onDismiss: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = WZ.Space.space6, vertical = WZ.Space.space4),
+        Modifier.fillMaxWidth().padding(horizontal = WZ.Space.space6, vertical = WZ.Space.space3),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4),
     ) {
-        HorizontalDivider(Modifier.weight(1f), thickness = 1.dp, color = theme.danger)
-        Text(tr("timeline.unreadMessages"), style = wizardFont(WZ.FontSize.sm, FontWeight.SemiBold), color = theme.danger, maxLines = 1)
-        HorizontalDivider(Modifier.weight(1f), thickness = 1.dp, color = theme.danger)
+        HorizontalDivider(Modifier.weight(1f), thickness = 1.dp, color = theme.accent)
+        Text(
+            tr("timeline.unreadMessages").uppercase(),
+            style = wizardFont(WZ.FontSize.xs, FontWeight.Bold).copy(letterSpacing = 0.4.sp),
+            color = theme.accent,
+            maxLines = 1,
+        )
+        HorizontalDivider(Modifier.weight(1f), thickness = 1.dp, color = theme.accent)
+        Box(
+            Modifier
+                .size(16.dp)
+                .clip(CircleShape)
+                .background(theme.accent.copy(alpha = 0.8f))
+                .clickable(onClick = onDismiss)
+                .semantics { contentDescription = L10n.format("common.dismiss") },
+            contentAlignment = Alignment.Center,
+        ) {
+            PhIcon("x", PhWeight.bold, size = 9.dp, tint = theme.textOnAccent)
+        }
     }
 }
 
