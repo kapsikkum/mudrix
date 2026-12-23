@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Notification icon: the outline of the Mudrix mound, its highlight cut out. White on transparent, the system tints it -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="400"
+    android:viewportHeight="400">
+    <group android:translateX="-2.5" android:translateY="-20">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M40,290 L60,200 L130,120 L210,55 L280,100 L340,180 L365,270 L330,330 L180,340 L90,385 L95,320 Z M185,92 L212,68 L208,108 Z" />
+    </group>
+</vector>

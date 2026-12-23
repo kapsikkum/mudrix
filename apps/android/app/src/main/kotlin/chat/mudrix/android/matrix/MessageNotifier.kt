@@ -22,6 +22,7 @@ import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.toArgb
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.Person
@@ -36,10 +37,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import chat.mudrix.android.MainActivity
 import chat.mudrix.android.MudrixApplication
+import chat.mudrix.android.R
 import chat.mudrix.android.matrix.rtc.Sounds
 import chat.mudrix.android.ui.L10n
 import chat.mudrix.android.ui.PhIcons
-import chat.mudrix.android.ui.PhWeight
+import chat.mudrix.android.ui.theme.MudrixTheme
 import chat.mudrix.core.Notification
 import chat.mudrix.core.NotificationKind
 import chat.mudrix.core.NotificationMode
@@ -197,6 +199,7 @@ class MessageNotifier {
         }
         val summary = NotificationCompat.Builder(context, CHANNEL_SILENT)
             .setSmallIcon(smallIcon())
+            .setColor(brandColor)
             .setSubText(userId)
             .setGroup(group(userId))
             .setGroupSummary(true)
@@ -313,6 +316,7 @@ class MessageNotifier {
         ).setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_MARK_AS_READ).build()
         val builder = NotificationCompat.Builder(context, CHANNEL_SILENT)
             .setSmallIcon(smallIcon())
+            .setColor(brandColor)
             .setContentTitle(title)
             .setContentText(text)
             .setStyle(style)
@@ -379,6 +383,7 @@ class MessageNotifier {
         val sound = prefs.notificationSounds
         val builder = NotificationCompat.Builder(context, if (sound) CHANNEL_MESSAGES else CHANNEL_SILENT)
             .setSmallIcon(smallIcon())
+            .setColor(brandColor)
             .setContentTitle(L10n.format("common.newMessage"))
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
             .setSilent(!sound)
@@ -411,6 +416,7 @@ class MessageNotifier {
         val title = L10n.format("call.missedFrom", callerName)
         val builder = NotificationCompat.Builder(context, if (sound) CHANNEL_MESSAGES else CHANNEL_SILENT)
             .setSmallIcon(smallIcon())
+            .setColor(brandColor)
             .setContentTitle(title)
             .setCategory(NotificationCompat.CATEGORY_MISSED_CALL)
             .setSilent(!sound)
@@ -472,6 +478,7 @@ class MessageNotifier {
         )
         val notification = NotificationCompat.Builder(context, CHANNEL_REMINDERS)
             .setSmallIcon(smallIcon())
+            .setColor(brandColor)
             .setContentTitle(title)
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
@@ -501,8 +508,11 @@ class MessageNotifier {
         )
     }
 
-    private fun smallIcon(): Int =
-        PhIcons.id("chat-circle", PhWeight.fill).takeIf { it != 0 } ?: context.applicationInfo.icon
+    /** The Mudrix mark, white on transparent: the system tints it */
+    private fun smallIcon(): Int = R.drawable.ic_notification
+
+    /** The logo's colour, for the icon's circle and the app name in the notification header */
+    private val brandColor: Int get() = MudrixTheme.baseLogo[1].toArgb()
 
     private fun openIntent(roomId: String, userId: String, threadId: String? = null, invite: Boolean = false): PendingIntent =
         PendingIntent.getActivity(
@@ -588,6 +598,7 @@ class MessageNotifier {
         createChannels()
         val notification = NotificationCompat.Builder(context, CHANNEL_SILENT)
             .setSmallIcon(smallIcon())
+            .setColor(brandColor)
             .setContentTitle(L10n.format("timeline.sendFailedGeneric"))
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
