@@ -6,6 +6,15 @@ pub const LOG_FILTER: &str = "info,matrix_sdk_base::room::display_name=error,mat
 #[cfg(not(target_arch = "wasm32"))]
 pub use file::{start_log_file, start_log_file_with};
 
+/// A line from the app's own code (Swift, Kotlin) in the app's logs, under `mudrix::app`
+pub fn app_line(category: &str, warning: bool, message: &str) {
+    if warning {
+        tracing::warn!(target: "mudrix::app", "{category}: {message}");
+    } else {
+        tracing::info!(target: "mudrix::app", "{category}: {message}");
+    }
+}
+
 #[cfg(not(target_arch = "wasm32"))]
 mod file {
     use std::{

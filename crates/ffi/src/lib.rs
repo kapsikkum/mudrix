@@ -33,6 +33,12 @@ pub fn start_logging(dir: String, name: String) {
     }
 }
 
+/// Writes a line from the app's own code into the app's logs
+#[uniffi::export]
+pub fn log_line(category: String, warning: bool, message: String) {
+    mudrix_core::logging::app_line(&category, warning, &message);
+}
+
 /// Without a log file, Android sends the core's logs to logcat, under the tag `MudrixCore`
 #[cfg(target_os = "android")]
 fn init_logging() {
