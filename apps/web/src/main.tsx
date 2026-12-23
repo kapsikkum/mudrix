@@ -16,6 +16,7 @@ import { installContextMenuGuard } from '@/util/contextMenuGuard';
 import { printConsoleWelcome } from '@/util/consoleWelcome';
 import { installDesktopHooks } from '@/bridge/desktop';
 import { ROUTER_BASENAME } from '@/util/publicUrl';
+import { installLogCapture } from '@/util/appLog';
 
 // Fonts (must be in .tsx, not in .css.ts - VE esbuild can't handle woff2)
 import '@fontsource/roboto/400.css';
@@ -50,6 +51,8 @@ window.addEventListener('vite:preloadError', () => {
 
 // The sign-in popup only hands its URL back and closes
 if (!handleAuthCallbackPopup()) {
+  // First, so the core's start and the lazy translations are in the logs
+  installLogCapture();
   void loadCore();
   void registerNotificationServiceWorker();
   installNativeAppHooks();
