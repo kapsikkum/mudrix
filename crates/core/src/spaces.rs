@@ -235,9 +235,10 @@ impl MudrixClient {
     }
 
     /// Joined spaces as the space rail shows them; with `top_level_only`, those that no other
-    /// joined space lists as a child.
+    /// joined space lists as a child, in the order the user put them in
+    /// (`org.matrix.msc3230.space_order`, spaces without one after the rest).
     async fn space_summaries(&self, top_level_only: bool) -> Vec<SpaceSummary> {
-        let spaces = self.joined_spaces().await;
+        let mut spaces = self.joined_spaces().await;
         let joined: HashSet<String> = spaces
             .iter()
             .map(|(r, _)| r.room_id().to_string())
@@ -248,11 +249,22 @@ impl MudrixClient {
             .filter(|id| joined.contains(*id))
             .cloned()
             .collect();
+        if top_level_only {
+            spaces.retain(|(room, _)| !nested.contains(&room.room_id().to_string()));
+            let mut orders = HashMap::new();
+            for (room, _) in &spaces {
+                if let Some(order) = space_order(room).await {
+                    orders.insert(room.room_id().to_owned(), order);
+                }
+            }
+            // A stable sort keeps the spaces without an order in the order they came in
+            spaces.sort_by_key(|(room, _)| match orders.get(room.room_id()) {
+                Some(order) => (false, order.clone()),
+                None => (true, String::new()),
+            });
+        }
         let mut summaries = Vec::with_capacity(spaces.len());
         for (room, children) in spaces {
-            if top_level_only && nested.contains(&room.room_id().to_string()) {
-                continue;
-            }
             summaries.push(SpaceSummary {
                 id: room.room_id().to_string(),
                 name: room_display_name(&room)
@@ -298,6 +310,35 @@ impl MudrixClient {
                 }]);
             }
         }
+    }
+
+    /// Moves a top-level space to `index` in the space rail and saves the new order as
+    /// `space_order` room account data, the same way dragging it on the web does.
+    pub async fn move_space(&self, space_id: &str, index: usize) -> Result<()> {
+        let mut ids: Vec<String> = self
+            .space_summaries(true)
+            .await
+            .into_iter()
+            .map(|space| space.id)
+            .collect();
+        let Some(from) = ids.iter().position(|id| id == space_id) else {
+            return Err(Error::UnknownRoom(space_id.to_owned()));
+        };
+        let moved = ids.remove(from);
+        ids.insert(index.min(ids.len()), moved);
+        let mut current = HashMap::new();
+        for id in &ids {
+            current.insert(id.clone(), space_order(&self.room(id)?).await);
+        }
+        for (id, order) in plan_space_reorder(&ids, &current, space_id) {
+            self.set_room_account_data(
+                &id,
+                SPACE_ORDER_EVENT,
+                serde_json::json!({ "order": order }),
+            )
+            .await?;
+        }
+        Ok(())
     }
 
     /// Streams the top-level joined spaces (those no other joined space lists as a child) as
@@ -666,6 +707,112 @@ impl MudrixClient {
     }
 }
 
+const SPACE_ORDER_EVENT: &str = "org.matrix.msc3230.space_order";
+
+const ORDER_MIN: u8 = 0x20;
+const ORDER_BASE: u32 = 0x7e - 0x20 + 1;
+const ORDER_MAX_LENGTH: usize = 50;
+
+/// Whether `order` is a usable `space_order` or `m.space.child` order: 1 to 50 printable ASCII
+/// characters
+fn valid_order(order: &str) -> bool {
+    (1..=ORDER_MAX_LENGTH).contains(&order.len())
+        && order
+            .bytes()
+            .all(|b| (ORDER_MIN..=0x7e).contains(&b))
+}
+
+/// The space's `space_order`, if it is valid
+async fn space_order(room: &Room) -> Option<String> {
+    use matrix_sdk::ruma::events::RoomAccountDataEventType;
+    let raw = room
+        .account_data(RoomAccountDataEventType::from(SPACE_ORDER_EVENT))
+        .await
+        .ok()??;
+    let event = raw.deserialize_as_unchecked::<serde_json::Value>().ok()?;
+    let order = event.get("content")?.get("order")?.as_str()?;
+    valid_order(order).then(|| order.to_owned())
+}
+
+/// An order string sorting between `a` and `b` (either end open), if one fits in 50 characters
+fn order_between(a: Option<&str>, b: Option<&str>) -> Option<String> {
+    let digits = |s: &str| {
+        s.bytes()
+            .map(|c| u32::from(c - ORDER_MIN))
+            .collect::<Vec<_>>()
+    };
+    let low = a.map(digits).unwrap_or_default();
+    let mut high = b.map(digits);
+    let mut result = Vec::new();
+    for i in 0..ORDER_MAX_LENGTH {
+        let lo = low.get(i).copied().unwrap_or(0);
+        let hi = match &high {
+            Some(high) => high.get(i).copied().unwrap_or(0),
+            None => ORDER_BASE,
+        };
+        if hi > lo + 1 {
+            result.push((lo + hi) / 2);
+            return Some(
+                result
+                    .iter()
+                    .map(|d| char::from(*d as u8 + ORDER_MIN))
+                    .collect(),
+            );
+        }
+        result.push(lo);
+        if hi > lo {
+            high = None;
+        }
+    }
+    None
+}
+
+/// The order writes that put `ordered` in that order after `moved` changed place: one key
+/// between its neighbours when they have orders, otherwise `fresh(index, previous key)` for
+/// every item whose order isn't already that.
+fn plan_reorder(
+    ordered: &[String],
+    current: &HashMap<String, Option<String>>,
+    moved: &str,
+    fresh: impl Fn(usize, Option<&str>) -> String,
+) -> Vec<(String, String)> {
+    let order_of = |i: usize| current.get(&ordered[i]).cloned().flatten();
+    let Some(index) = ordered.iter().position(|id| id == moved) else {
+        return Vec::new();
+    };
+    let prev = (index > 0).then(|| order_of(index - 1));
+    let next = (index + 1 < ordered.len()).then(|| order_of(index + 1));
+    if !matches!(prev, Some(None)) && !matches!(next, Some(None)) {
+        if let Some(between) = order_between(prev.flatten().as_deref(), next.flatten().as_deref())
+        {
+            return vec![(moved.to_owned(), between)];
+        }
+    }
+    let mut previous: Option<String> = None;
+    let mut updates = Vec::new();
+    for (i, id) in ordered.iter().enumerate() {
+        let key = fresh(i, previous.as_deref());
+        if order_of(i).as_deref() != Some(key.as_str()) {
+            updates.push((id.clone(), key.clone()));
+        }
+        previous = Some(key);
+    }
+    updates
+}
+
+/// The `space_order` writes that put the top-level spaces `ordered` in that order after `moved`
+/// changed place, the way the web's space rail does it.
+fn plan_space_reorder(
+    ordered: &[String],
+    current: &HashMap<String, Option<String>>,
+    moved: &str,
+) -> Vec<(String, String)> {
+    plan_reorder(ordered, current, moved, |_, previous| {
+        order_between(previous, None)
+            .unwrap_or_else(|| format!("{}~", previous.unwrap_or_default()))
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -754,5 +901,48 @@ mod tests {
         ] {
             assert_ne!(link_fingerprint(&before), link_fingerprint(&changed));
         }
+    }
+}
+
+#[cfg(test)]
+mod order_tests {
+    use super::*;
+
+    fn ids(list: &[&str]) -> Vec<String> {
+        list.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn order_between_sorts_between_neighbours() {
+        let mid = order_between(Some("a"), Some("c")).unwrap();
+        assert!("a" < mid.as_str() && mid.as_str() < "c");
+        let first = order_between(None, Some("a")).unwrap();
+        assert!(first.as_str() < "a");
+        let last = order_between(Some("~"), None).unwrap();
+        assert!(last.as_str() > "~");
+        assert!(valid_order(&mid) && valid_order(&first) && valid_order(&last));
+    }
+
+    #[test]
+    fn moving_between_ordered_spaces_writes_one_key() {
+        let ordered = ids(&["a", "c", "b"]);
+        let current = HashMap::from([
+            ("a".into(), Some("A".into())),
+            ("b".into(), Some("C".into())),
+            ("c".into(), Some("E".into())),
+        ]);
+        let updates = plan_space_reorder(&ordered, &current, "c");
+        assert_eq!(updates.len(), 1);
+        assert!(updates[0].1.as_str() > "A" && updates[0].1.as_str() < "C");
+    }
+
+    #[test]
+    fn unordered_neighbours_get_fresh_keys_in_order() {
+        let ordered = ids(&["b", "a", "c"]);
+        let current = HashMap::from([("a".into(), None), ("b".into(), None), ("c".into(), None)]);
+        let updates = plan_space_reorder(&ordered, &current, "b");
+        let keys: Vec<_> = updates.iter().map(|(id, _)| id.as_str()).collect();
+        assert_eq!(keys, ["b", "a", "c"]);
+        assert!(updates.windows(2).all(|w| w[0].1 < w[1].1));
     }
 }
