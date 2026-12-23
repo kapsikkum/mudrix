@@ -46,6 +46,8 @@ export function entryBody(entry: EventEntry): string {
     case 'sticker':
     case 'location':
       return content.body;
+    case 'gallery':
+      return content.body || (content.items[0]?.media.filename ?? '');
     case 'image':
     case 'video':
     case 'audio':
@@ -56,6 +58,17 @@ export function entryBody(entry: EventEntry): string {
     default:
       return '';
   }
+}
+
+/** One entry per item of a gallery message (MSC4274), to show like a message of its own. */
+export function galleryItemEntries(entry: EventEntry): EventEntry[] {
+  const { content } = entry;
+  if (content.type !== 'gallery') return [];
+  return content.items.map((item, i) => ({
+    ...entry,
+    id: `${entry.id}#${i}`,
+    content: { type: item.kind, media: item.media },
+  }));
 }
 
 export function entryHtml(entry: EventEntry): string | null {
@@ -72,6 +85,7 @@ export function entryMsgtype(entry: EventEntry): string | null {
     case 'audio':
     case 'file':
     case 'location':
+    case 'gallery':
       return `m.${entry.content.type}`;
     case 'verificationRequest':
       return 'm.key.verification.request';

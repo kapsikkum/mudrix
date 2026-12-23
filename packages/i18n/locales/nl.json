@@ -1622,6 +1622,8 @@
     "removeOversized": "Verwijder bestanden boven de uploadlimiet van {{limit}} om te verzenden",
     "captionPlaceholder": "Voeg een bijschrift toe... (optioneel)",
     "captionLabel": "Bijschrift",
+    "sendAsGallery": "Als één galerij versturen",
+    "sendAsGalleryNote": "Alle foto's en video's gaan in één bericht, met je tekst als bijschrift. Apps zonder ondersteuning voor galerijen tonen alleen het bijschrift.",
     "fileTooLarge": "Overschrijdt de serverlimiet (max. {{limit}})",
     "videoQuality": "Videogrootte",
     "qualityOriginal": "Origineel",
@@ -1634,11 +1636,11 @@
     "zoomIn": "Inzoomen",
     "fit": "Passend",
     "replace": "Vervangen",
-    "previous": "Vorige afbeelding",
-    "next": "Volgende afbeelding",
+    "previous": "Vorige",
+    "next": "Volgende",
     "saveAll": "Alles opslaan ({{count}})",
     "savingAll": "Opslaan…",
-    "saveAllFailed": "{{failed}} van {{total}} afbeeldingen konden niet worden opgeslagen"
+    "saveAllFailed": "{{failed}} van {{total}} bestanden konden niet worden opgeslagen"
   },
   "voiceMessagePlayer": {
     "play": "Afspelen",

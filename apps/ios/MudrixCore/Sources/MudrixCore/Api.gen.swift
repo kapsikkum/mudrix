@@ -522,6 +522,20 @@ public enum EntryContent: Codable, Hashable, Sendable {
             self.poll = poll
         }
     }
+    public struct Gallery: Codable, Hashable, Sendable {
+        public var body: String
+        public var html: String?
+        /// The formatting in `html` as blocks to draw; `None` when it has none
+        public var rich: [RichBlock]?
+        public var items: [GalleryItem]
+
+        public init(body: String, html: String? = nil, rich: [RichBlock]? = nil, items: [GalleryItem]) {
+            self.body = body
+            self.html = html
+            self.rich = rich
+            self.items = items
+        }
+    }
     public struct Location: Codable, Hashable, Sendable {
         public var body: String
         /// `geo:lat,long`
@@ -610,6 +624,8 @@ public enum EntryContent: Codable, Hashable, Sendable {
     case file(File)
     case sticker(Sticker)
     case poll(Poll)
+    /// Several media items in one message (MSC4274), with `body` as the caption
+    case gallery(Gallery)
     case location(Location)
     /// An in-room request to verify, from the sender to `to`
     case verificationRequest(VerificationRequest)
@@ -641,6 +657,7 @@ public enum EntryContent: Codable, Hashable, Sendable {
         case "file": self = .file(try File(from: decoder))
         case "sticker": self = .sticker(try Sticker(from: decoder))
         case "poll": self = .poll(try Poll(from: decoder))
+        case "gallery": self = .gallery(try Gallery(from: decoder))
         case "location": self = .location(try Location(from: decoder))
         case "verificationRequest": self = .verificationRequest(try VerificationRequest(from: decoder))
         case "redacted": self = .redacted(try Redacted(from: decoder))
@@ -684,6 +701,9 @@ public enum EntryContent: Codable, Hashable, Sendable {
             try value.encode(to: encoder)
         case .poll(let value):
             try container.encode("poll", forKey: AnyKey("type"))
+            try value.encode(to: encoder)
+        case .gallery(let value):
+            try container.encode("gallery", forKey: AnyKey("type"))
             try value.encode(to: encoder)
         case .location(let value):
             try container.encode("location", forKey: AnyKey("type"))
@@ -758,6 +778,43 @@ public struct EventVersion: Codable, Hashable, Sendable {
         self.format = format
         self.formattedBody = formattedBody
     }
+}
+
+/// Files uploaded with `uploadFile`, to send as one message with `sendGallery`
+public struct GalleryFiles: Codable, Hashable, Sendable {
+    /// Their own `caption`, `mentions` and `replyTo` aren't used
+    public var items: [UploadedFile]
+    public var caption: String?
+    /// The caption as HTML (otherwise Markdown)
+    public var captionHtml: String?
+    public var mentions: Mentions?
+    public var replyTo: String?
+
+    public init(items: [UploadedFile], caption: String? = nil, captionHtml: String? = nil, mentions: Mentions? = nil, replyTo: String? = nil) {
+        self.items = items
+        self.caption = caption
+        self.captionHtml = captionHtml
+        self.mentions = mentions
+        self.replyTo = replyTo
+    }
+}
+
+/// One item of a gallery message (MSC4274)
+public struct GalleryItem: Codable, Hashable, Sendable {
+    public var kind: GalleryItemKind
+    public var media: MediaInfo
+
+    public init(kind: GalleryItemKind, media: MediaInfo) {
+        self.kind = kind
+        self.media = media
+    }
+}
+
+public enum GalleryItemKind: String, Codable, Hashable, Sendable, CaseIterable {
+    case image = "image"
+    case video = "video"
+    case audio = "audio"
+    case file = "file"
 }
 
 /// Who may read a room's history
@@ -4655,6 +4712,12 @@ public final class RoomTimeline: Remote, @unchecked Sendable {
     /// Sends a file uploaded with `uploadFile` (images, video, audio, voice messages, files).
     public func sendUploaded(file: UploadedFile) async throws {
         _ = try await call("RoomTimeline.sendUploaded", [.value(file)]) as Empty
+    }
+
+    /// Sends several files uploaded with `uploadFile` as one gallery message (MSC4274) under
+    /// one caption. Apps without gallery support show only the caption.
+    public func sendGallery(gallery: GalleryFiles) async throws {
+        _ = try await call("RoomTimeline.sendGallery", [.value(gallery)]) as Empty
     }
 
     /// Starts a poll; `maxSelections` 1 makes it single-choice.

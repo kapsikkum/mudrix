@@ -1622,6 +1622,8 @@
     "removeOversized": "Retirez les fichiers dépassant la limite d'envoi de {{limit}} pour envoyer",
     "captionPlaceholder": "Ajouter une légende... (facultatif)",
     "captionLabel": "Légende",
+    "sendAsGallery": "Envoyer en une seule galerie",
+    "sendAsGalleryNote": "Toutes les photos et vidéos partent dans un seul message, avec votre texte en légende. Les applications qui ne gèrent pas les galeries n'affichent que la légende.",
     "fileTooLarge": "Dépasse la limite du serveur (maximum {{limit}})",
     "videoQuality": "Taille de la vidéo",
     "qualityOriginal": "Original",
@@ -1634,11 +1636,11 @@
     "zoomIn": "Zoom avant",
     "fit": "Ajuster",
     "replace": "Remplacer",
-    "previous": "Image précédente",
-    "next": "Image suivante",
+    "previous": "Précédent",
+    "next": "Suivant",
     "saveAll": "Tout enregistrer ({{count}})",
     "savingAll": "Enregistrement…",
-    "saveAllFailed": "{{failed}} images sur {{total}} n'ont pas pu être enregistrées"
+    "saveAllFailed": "{{failed}} fichiers sur {{total}} n'ont pas pu être enregistrés"
   },
   "voiceMessagePlayer": {
     "play": "Lire",

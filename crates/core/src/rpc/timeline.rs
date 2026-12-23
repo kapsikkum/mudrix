@@ -6,7 +6,7 @@ use serde_json::Value;
 
 use super::{Bytes, Listener, Subscription};
 use crate::{
-    timeline::{UploadProgress, UploadedAttachment},
+    timeline::{UploadProgress, UploadedAttachment, UploadedGallery},
     Attachment, ListDiff, MentionsInput, MessageKind, TimelineEntry, TypingUser,
 };
 
@@ -124,6 +124,55 @@ pub struct UploadedFile {
     #[serde(default)]
     #[cfg_attr(feature = "typegen", specta(optional))]
     extra_content: Option<Value>,
+}
+
+impl From<UploadedFile> for UploadedAttachment {
+    fn from(f: UploadedFile) -> Self {
+        UploadedAttachment {
+            source: f.source,
+            size: f.size,
+            filename: f.filename,
+            mimetype: f.mimetype,
+            caption: f.caption,
+            caption_html: f.caption_html,
+            width: f.width,
+            height: f.height,
+            duration_ms: f.duration_ms,
+            spoiler: f.spoiler,
+            spoiler_reason: f.spoiler_reason,
+            voice: f.voice,
+            waveform: f.waveform,
+            is_animated: f.is_animated,
+            thumbnail: f
+                .thumbnail
+                .map(|t| (t.source, t.mimetype, t.width, t.height, t.size)),
+            blurhash: f.blurhash,
+            mentions: f.mentions,
+            extra_content: f.extra_content,
+        }
+    }
+}
+
+/// Files uploaded with `uploadFile`, to send as one message with `sendGallery`
+#[derive(Deserialize)]
+#[cfg_attr(feature = "typegen", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub struct GalleryFiles {
+    /// Their own `caption`, `mentions` and `replyTo` aren't used
+    items: Vec<UploadedFile>,
+    #[serde(default)]
+    #[cfg_attr(feature = "typegen", specta(optional))]
+    caption: Option<String>,
+    /// The caption as HTML (otherwise Markdown)
+    #[serde(default)]
+    #[cfg_attr(feature = "typegen", specta(optional))]
+    caption_html: Option<String>,
+    #[serde(default)]
+    #[cfg_attr(feature = "typegen", specta(optional))]
+    mentions: Option<MentionsInput>,
+    #[serde(default)]
+    #[cfg_attr(feature = "typegen", specta(optional))]
+    reply_to: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -252,28 +301,21 @@ rpc_methods! {
 
         /// Sends a file uploaded with `uploadFile` (images, video, audio, voice messages, files).
         call fn sendUploaded(file: UploadedFile) -> () {
-            let f = file;
-            let attachment = UploadedAttachment {
-                source: f.source,
-                size: f.size,
-                filename: f.filename,
-                mimetype: f.mimetype,
-                caption: f.caption,
-                caption_html: f.caption_html,
-                width: f.width,
-                height: f.height,
-                duration_ms: f.duration_ms,
-                spoiler: f.spoiler,
-                spoiler_reason: f.spoiler_reason,
-                voice: f.voice,
-                waveform: f.waveform,
-                is_animated: f.is_animated,
-                thumbnail: f.thumbnail.map(|t| (t.source, t.mimetype, t.width, t.height, t.size)),
-                blurhash: f.blurhash,
-                mentions: f.mentions,
-                extra_content: f.extra_content,
+            let reply_to = file.reply_to.clone();
+            this.send_uploaded(file.into(), reply_to.as_deref()).await
+        }
+
+        /// Sends several files uploaded with `uploadFile` as one gallery message (MSC4274) under
+        /// one caption. Apps without gallery support show only the caption.
+        call fn sendGallery(gallery: GalleryFiles) -> () {
+            let g = gallery;
+            let content = UploadedGallery {
+                items: g.items.into_iter().map(Into::into).collect(),
+                caption: g.caption,
+                caption_html: g.caption_html,
+                mentions: g.mentions,
             };
-            this.send_uploaded(attachment, f.reply_to.as_deref()).await
+            this.send_gallery(content, g.reply_to.as_deref()).await
         }
 
         /// Starts a poll; `maxSelections` 1 makes it single-choice.

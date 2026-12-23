@@ -1622,6 +1622,8 @@
     "removeOversized": "Göndermek için {{limit}} yükleme sınırını aşan dosyaları kaldırın",
     "captionPlaceholder": "Bir açıklama ekleyin... (isteğe bağlı)",
     "captionLabel": "Açıklama",
+    "sendAsGallery": "Tek galeri olarak gönder",
+    "sendAsGalleryNote": "Tüm fotoğraf ve videolar tek mesajda gider, metniniz açıklama olur. Galeri desteği olmayan uygulamalar yalnızca açıklamayı gösterir.",
     "fileTooLarge": "Sunucu sınırını aşıyor (en fazla {{limit}})",
     "videoQuality": "Video boyutu",
     "qualityOriginal": "Orijinal",
@@ -1634,11 +1636,11 @@
     "zoomIn": "Yakınlaştır",
     "fit": "Sığdır",
     "replace": "Değiştir",
-    "previous": "Önceki görsel",
-    "next": "Sonraki görsel",
+    "previous": "Önceki",
+    "next": "Sonraki",
     "saveAll": "Tümünü kaydet ({{count}})",
     "savingAll": "Kaydediliyor…",
-    "saveAllFailed": "{{total}} görselden {{failed}} tanesi kaydedilemedi"
+    "saveAllFailed": "{{total}} dosyadan {{failed}} tanesi kaydedilemedi"
   },
   "voiceMessagePlayer": {
     "play": "Oynat",

@@ -1622,6 +1622,8 @@
     "removeOversized": "Rimuovi i file oltre il limite di caricamento di {{limit}} per inviare",
     "captionPlaceholder": "Aggiungi una didascalia... (facoltativa)",
     "captionLabel": "Didascalia",
+    "sendAsGallery": "Invia come un'unica galleria",
+    "sendAsGalleryNote": "Tutte le foto e i video vanno in un solo messaggio, con il tuo testo come didascalia. Le app che non supportano le gallerie mostrano solo la didascalia.",
     "fileTooLarge": "Supera il limite del server (massimo {{limit}})",
     "videoQuality": "Dimensione del video",
     "qualityOriginal": "Originale",
@@ -1634,11 +1636,11 @@
     "zoomIn": "Ingrandisci",
     "fit": "Adatta",
     "replace": "Sostituisci",
-    "previous": "Immagine precedente",
-    "next": "Immagine successiva",
+    "previous": "Precedente",
+    "next": "Successivo",
     "saveAll": "Salva tutto ({{count}})",
     "savingAll": "Salvataggio…",
-    "saveAllFailed": "Impossibile salvare {{failed}} immagini su {{total}}"
+    "saveAllFailed": "Impossibile salvare {{failed}} file su {{total}}"
   },
   "voiceMessagePlayer": {
     "play": "Riproduci",

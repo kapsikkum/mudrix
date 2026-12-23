@@ -144,6 +144,9 @@ export const msgContentShieldBody = style({
   minWidth: 0,
 });
 
+/** Stands in for the two above while there is no shield, so that one appearing rebuilds nothing */
+export const msgContentNoShield = style({ display: 'contents' });
+
 export const msgRow = style({
   display: 'flex',
   alignItems: 'flex-start',
@@ -806,6 +809,9 @@ export const mediaSpoilerOverlay = style({
   padding: '12px',
   cursor: 'pointer',
   backgroundColor: 'rgba(0, 0, 0, 0.55)',
+  // Its edge would be lost on a dark theme
+  boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${vars.color.textMuted} 40%, transparent)`,
+  borderRadius: 'inherit',
   backdropFilter: 'blur(6px)',
   WebkitBackdropFilter: 'blur(6px)',
   transition: 'background-color 0.2s ease',
@@ -869,16 +875,9 @@ export const animatedImageBadge = style({
 export const gallery = style({
   display: 'grid',
   gap: '4px',
-  maxWidth: '400px',
-  width: '100%',
-  borderRadius: '12px',
-  padding: '2px',
-  selectors: {
-    [`${msgContentClassic} &, ${msgContentClassicOwn} &, ${msgContentClassicGrouped} &, ${msgContentClassicGroupedOwn} &`]:
-      {
-        width: '400px',
-      },
-  },
+  // A width of its own: beside a shield or in a bubble, 100% is nothing until the pictures load
+  width: '400px',
+  maxWidth: '100%',
 });
 
 export const galleryTile = style({
@@ -915,6 +914,21 @@ export const galleryTileSkeleton = style({
   animation: `${pulse} 1.5s ease-in-out infinite`,
 });
 
+export const galleryPlayBadge = style({
+  position: 'absolute',
+  top: '50%',
+  left: '50%',
+  transform: 'translate(-50%, -50%)',
+  display: 'inline-flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  width: '40px',
+  height: '40px',
+  borderRadius: '999px',
+  backgroundColor: 'rgba(0,0,0,0.6)',
+  color: '#fff',
+  pointerEvents: 'none',
+});
 export const galleryMore = style([
   galleryTile,
   {

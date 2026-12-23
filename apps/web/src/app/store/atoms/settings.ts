@@ -103,6 +103,8 @@ export interface Preferences {
   autoplayGifs: boolean;
   /** Show images sent together as one gallery instead of one message each. */
   groupImages: boolean;
+  /** Send pictures and videos picked together as one gallery message (MSC4274). */
+  sendAsGallery: boolean;
   mediaVisibility: MediaVisibility;
   videoUploadMode: VideoUploadMode;
   videoUploadHeight: VideoUploadHeight;
@@ -231,6 +233,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   colorUsernames: true,
   autoplayGifs: false,
   groupImages: true,
+  sendAsGallery: false,
   mediaVisibility: 'always',
   videoUploadMode: 'original',
   videoUploadHeight: '720',
@@ -344,6 +347,7 @@ export const showPresenceDotsAtom = preferenceFieldAtom('showPresenceDots');
 export const colorUsernamesAtom = preferenceFieldAtom('colorUsernames');
 export const autoplayGifsAtom = preferenceFieldAtom('autoplayGifs');
 export const groupImagesAtom = preferenceFieldAtom('groupImages');
+export const sendAsGalleryAtom = preferenceFieldAtom('sendAsGallery');
 export const mediaVisibilityAtom = preferenceFieldAtom('mediaVisibility');
 export const videoUploadModeAtom = preferenceFieldAtom('videoUploadMode');
 export const videoUploadHeightAtom = preferenceFieldAtom('videoUploadHeight');

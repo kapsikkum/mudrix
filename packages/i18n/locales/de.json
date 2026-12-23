@@ -1622,6 +1622,8 @@
     "removeOversized": "Entferne Dateien über dem Upload-Limit von {{limit}}, um zu senden",
     "captionPlaceholder": "Beschriftung hinzufügen... (optional)",
     "captionLabel": "Beschriftung",
+    "sendAsGallery": "Als eine Galerie senden",
+    "sendAsGalleryNote": "Alle Fotos und Videos kommen in eine Nachricht, dein Text wird zur Beschriftung. Apps ohne Galerie-Unterstützung zeigen nur die Beschriftung.",
     "fileTooLarge": "Serverlimit überschritten (max. {{limit}})",
     "videoQuality": "Videogröße",
     "qualityOriginal": "Original",
@@ -1634,11 +1636,11 @@
     "zoomIn": "Vergrößern",
     "fit": "Einpassen",
     "replace": "Ersetzen",
-    "previous": "Vorheriges Bild",
-    "next": "Nächstes Bild",
+    "previous": "Zurück",
+    "next": "Weiter",
     "saveAll": "Alle speichern ({{count}})",
     "savingAll": "Speichern…",
-    "saveAllFailed": "{{failed}} von {{total}} Bildern konnten nicht gespeichert werden"
+    "saveAllFailed": "{{failed}} von {{total}} Dateien konnten nicht gespeichert werden"
   },
   "voiceMessagePlayer": {
     "play": "Abspielen",

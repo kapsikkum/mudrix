@@ -6,13 +6,15 @@ export interface SaveAllResult {
   failed: number;
 }
 
-/** File name for the `index`-th image of a gallery. */
+/** File name for the `index`-th picture or video of a gallery. */
 export function galleryFileName(media: MediaInfo | null, index: number): string {
   const name = media?.filename;
   // A name that does not look like a file name (a caption, say) is not trusted.
   if (name && /\.[a-z0-9]{2,5}$/i.test(name)) return name;
-  const ext = media?.mimetype?.split('/')[1]?.replace('jpeg', 'jpg').replace(/\+.*$/, '') || 'png';
-  return `image-${index + 1}.${ext}`;
+  const [type, subtype] = media?.mimetype?.split('/') ?? [];
+  const ext =
+    subtype?.replace('jpeg', 'jpg').replace('quicktime', 'mov').replace(/\+.*$/, '') || 'png';
+  return `${type === 'video' ? 'video' : 'image'}-${index + 1}.${ext}`;
 }
 
 export interface GalleryFile {

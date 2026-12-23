@@ -1558,6 +1558,15 @@ fn preview_of_content(event_type: &str, content: &Value) -> Option<(LastMessageK
             "m.video" => (LastMessageKind::Video, String::new()),
             "m.audio" => (LastMessageKind::Audio, String::new()),
             "m.file" => (LastMessageKind::File, String::new()),
+            // The caption when there is one
+            gallery if crate::content::GALLERY_MSGTYPES.contains(&gallery) => {
+                let caption = text();
+                if caption.trim().is_empty() {
+                    (LastMessageKind::Image, String::new())
+                } else {
+                    (LastMessageKind::Text, caption)
+                }
+            }
             // A location, a verification request, ...: nothing the row can say
             _ => (LastMessageKind::Other, String::new()),
         },
@@ -1961,6 +1970,7 @@ fn is_activity(event: &Value, is_direct: bool) -> bool {
                 "m.text" | "m.emote" | "m.notice" | "m.image" | "m.video" | "m.audio" | "m.file"
                 | "m.location",
             ) => true,
+            Some(gallery) if crate::content::GALLERY_MSGTYPES.contains(&gallery) => true,
             Some(_) => str_at(content, "/body").is_some_and(|b| !b.trim().is_empty()),
         },
         "m.sticker"
@@ -2123,6 +2133,8 @@ mod tests {
             "m.audio",
             "m.file",
             "m.location",
+            "m.gallery",
+            "dm.filament.gallery",
         ] {
             assert!(counts(&message(
                 serde_json::json!({ "msgtype": msgtype, "body": "" })
@@ -2342,6 +2354,20 @@ mod tests {
             preview_of_content("m.call.invite", &json!({})),
             Some((LastMessageKind::Call, String::new()))
         );
+        // A gallery reads as its caption, or as a picture without one
+        for msgtype in crate::content::GALLERY_MSGTYPES {
+            let gallery = |body: &str| {
+                preview_of_content(
+                    "m.room.message",
+                    &json!({ "msgtype": msgtype, "body": body, "itemtypes": [] }),
+                )
+            };
+            assert_eq!(
+                gallery("Trip"),
+                Some((LastMessageKind::Text, "Trip".to_owned()))
+            );
+            assert_eq!(gallery(""), Some((LastMessageKind::Image, String::new())));
+        }
         // A reaction or a redaction never becomes a preview
         assert_eq!(preview_of_content("m.reaction", &json!({})), None);
     }

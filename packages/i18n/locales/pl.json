@@ -1666,6 +1666,8 @@
     "removeOversized": "Usuń pliki przekraczające limit przesyłania {{limit}}, aby wysłać",
     "captionPlaceholder": "Dodaj podpis... (opcjonalnie)",
     "captionLabel": "Podpis",
+    "sendAsGallery": "Wyślij jako jedną galerię",
+    "sendAsGalleryNote": "Wszystkie zdjęcia i filmy trafią do jednej wiadomości, a Twój tekst będzie podpisem. Aplikacje bez obsługi galerii pokazują tylko podpis.",
     "fileTooLarge": "Przekracza limit serwera (maks. {{limit}})",
     "videoQuality": "Rozmiar wideo",
     "qualityOriginal": "Oryginał",
@@ -1678,11 +1680,11 @@
     "zoomIn": "Powiększ",
     "fit": "Dopasuj",
     "replace": "Zamień",
-    "previous": "Poprzedni obraz",
-    "next": "Następny obraz",
+    "previous": "Poprzedni",
+    "next": "Następny",
     "saveAll": "Zapisz wszystkie ({{count}})",
     "savingAll": "Zapisywanie…",
-    "saveAllFailed": "Nie udało się zapisać {{failed}} z {{total}} obrazów"
+    "saveAllFailed": "Nie udało się zapisać {{failed}} z {{total}} plików"
   },
   "voiceMessagePlayer": {
     "play": "Odtwórz",

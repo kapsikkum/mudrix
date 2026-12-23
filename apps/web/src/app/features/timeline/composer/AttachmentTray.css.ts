@@ -15,6 +15,11 @@ export const tray = style({
   borderBottom: `1px solid ${vars.color.border}`,
 });
 
+export const galleryRow = style({
+  padding: '0 12px',
+  borderBottom: `1px solid ${vars.color.border}`,
+});
+
 export const tile = style({
   position: 'relative',
   flexShrink: 0,

@@ -1622,6 +1622,8 @@
     "removeOversized": "Quita los archivos que superan el límite de subida de {{limit}} para enviar",
     "captionPlaceholder": "Añade un pie de foto... (opcional)",
     "captionLabel": "Pie de foto",
+    "sendAsGallery": "Enviar como una galería",
+    "sendAsGalleryNote": "Todas las fotos y vídeos van en un solo mensaje, con tu texto como pie. Las aplicaciones sin soporte de galerías solo muestran el pie.",
     "fileTooLarge": "Supera el límite del servidor (máximo {{limit}})",
     "videoQuality": "Tamaño del vídeo",
     "qualityOriginal": "Original",
@@ -1634,11 +1636,11 @@
     "zoomIn": "Acercar",
     "fit": "Ajustar",
     "replace": "Reemplazar",
-    "previous": "Imagen anterior",
-    "next": "Imagen siguiente",
+    "previous": "Anterior",
+    "next": "Siguiente",
     "saveAll": "Guardar todo ({{count}})",
     "savingAll": "Guardando…",
-    "saveAllFailed": "No se pudieron guardar {{failed}} de {{total}} imágenes"
+    "saveAllFailed": "No se pudieron guardar {{failed}} de {{total}} archivos"
   },
   "voiceMessagePlayer": {
     "play": "Reproducir",

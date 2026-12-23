@@ -1622,6 +1622,8 @@
     "removeOversized": "送信するには、アップロード上限{{limit}}を超えるファイルを削除してください",
     "captionPlaceholder": "キャプションを追加...（任意）",
     "captionLabel": "キャプション",
+    "sendAsGallery": "1つのギャラリーとして送信",
+    "sendAsGalleryNote": "すべての写真と動画を1つのメッセージにまとめ、入力した文章をキャプションにします。ギャラリーに対応していないアプリではキャプションだけが表示されます。",
     "fileTooLarge": "サーバーの上限を超えています（最大 {{limit}}）",
     "videoQuality": "動画サイズ",
     "qualityOriginal": "オリジナル",
@@ -1634,11 +1636,11 @@
     "zoomIn": "拡大",
     "fit": "フィット",
     "replace": "置き換え",
-    "previous": "前の画像",
-    "next": "次の画像",
+    "previous": "前へ",
+    "next": "次へ",
     "saveAll": "すべて保存 ({{count}})",
     "savingAll": "保存中…",
-    "saveAllFailed": "{{total}}枚中{{failed}}枚の画像を保存できませんでした"
+    "saveAllFailed": "{{total}}件中{{failed}}件のファイルを保存できませんでした"
   },
   "voiceMessagePlayer": {
     "play": "再生",

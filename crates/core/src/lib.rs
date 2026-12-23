@@ -120,6 +120,6 @@ pub use timeline::{
     SendState, ShieldCode, ShieldColor, ShieldView, ThreadSummaryView, TimelineEntry, TimelineKind,
     TypingUser,
 };
-pub use timeline::{UploadProgress, UploadedAttachment};
+pub use timeline::{UploadProgress, UploadedAttachment, UploadedGallery};
 pub use trust::{IdentityChange, UserTrust};
 pub use widgets::Widget;

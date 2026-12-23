@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useAtomValue } from 'jotai';
+import { useAtom, useAtomValue } from 'jotai';
 import {
   EyeIcon,
   EyeSlashIcon,
@@ -10,7 +10,11 @@ import {
   TrashIcon,
   WarningIcon,
 } from '@phosphor-icons/react';
-import { serverUploadLimitAtom, type ComposerAttachment } from '@/app/store/atoms';
+import {
+  sendAsGalleryAtom,
+  serverUploadLimitAtom,
+  type ComposerAttachment,
+} from '@/app/store/atoms';
 import { Tooltip } from '@/app/components/Tooltip';
 import { Select } from '@/app/components/Select';
 import { Dialog } from '@/app/components/Dialog/Dialog';
@@ -28,6 +32,7 @@ import {
 import type { ComposerState } from './useComposer';
 import { useAttachmentUpload } from './attachmentUploads';
 import { useAttachmentQuality } from './attachmentQuality';
+import { isGalleryMedia } from './galleryBatch';
 import { useEffectiveVideoQuality, useVideoUploadPrefs, videoChoices } from './videoUpload';
 import * as css from './AttachmentTray.css';
 
@@ -61,6 +66,12 @@ export function AttachmentTray({
   onUpdate,
   onQualityChange,
 }: AttachmentTrayProps) {
+  const { t } = useTranslation();
+  const [sendAsGallery, setSendAsGallery] = useAtom(sendAsGalleryAtom);
+  const canBeGallery = attachments.filter((a) => isGalleryMedia(a.file)).length >= 2;
+  /** Items of a gallery have no caption of their own */
+  const inGallery = ({ file }: ComposerAttachment) =>
+    sendAsGallery && canBeGallery && isGalleryMedia(file);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [lightbox, setLightbox] = useState<ComposerAttachment | null>(null);
   const editing = attachments.find((a) => a.id === editingId) ?? null;
@@ -74,6 +85,7 @@ export function AttachmentTray({
           <AttachmentTile
             key={attachment.id}
             attachment={attachment}
+            showCaption={!inGallery(attachment)}
             onToggleSpoiler={() => onUpdate(attachment.id, { spoiler: !attachment.spoiler })}
             onEdit={() => setEditingId(attachment.id)}
             onRemove={() => onRemove(attachment.id)}
@@ -82,10 +94,22 @@ export function AttachmentTray({
           />
         ))}
       </div>
+      {canBeGallery && (
+        <div className={css.galleryRow}>
+          <ToggleRow
+            size="sm"
+            label={t('attachment.sendAsGallery')}
+            description={t('attachment.sendAsGalleryNote')}
+            checked={sendAsGallery}
+            onChange={setSendAsGallery}
+          />
+        </div>
+      )}
 
       {editing && (
         <AttachmentEditModal
           attachment={editing}
+          showCaption={!inGallery(editing)}
           onClose={() => setEditingId(null)}
           onSave={(patch) => {
             onUpdate(editing.id, patch);
@@ -145,6 +169,7 @@ function AttachmentMedia({
 
 interface AttachmentTileProps {
   attachment: ComposerAttachment;
+  showCaption: boolean;
   onToggleSpoiler: () => void;
   onEdit: () => void;
   onRemove: () => void;
@@ -224,6 +249,7 @@ function VideoQualityPicker({
 
 function AttachmentTile({
   attachment,
+  showCaption,
   onToggleSpoiler,
   onEdit,
   onRemove,
@@ -309,7 +335,7 @@ function AttachmentTile({
         {canCompress && (
           <VideoQualityPicker choices={choices} quality={quality} onChange={onQualityChange} />
         )}
-        {caption && (
+        {showCaption && caption && (
           <Tooltip content={caption} multiline>
             <span className={css.caption}>{caption}</span>
           </Tooltip>
@@ -357,11 +383,17 @@ function AttachmentTile({
 
 interface AttachmentEditModalProps {
   attachment: ComposerAttachment;
+  showCaption: boolean;
   onClose: () => void;
   onSave: (patch: { name: string; caption: string; spoiler: boolean }) => void;
 }
 
-function AttachmentEditModal({ attachment, onClose, onSave }: AttachmentEditModalProps) {
+function AttachmentEditModal({
+  attachment,
+  showCaption,
+  onClose,
+  onSave,
+}: AttachmentEditModalProps) {
   const { t } = useTranslation();
   const [name, setName] = useState(attachment.file.name);
   const [caption, setCaption] = useState(attachment.caption);
@@ -409,13 +441,15 @@ function AttachmentEditModal({ attachment, onClose, onSave }: AttachmentEditModa
           }}
           autoFocus
         />
-        <Textarea
-          label={t('attachment.captionLabel')}
-          placeholder={t('attachment.captionPlaceholder')}
-          value={caption}
-          onChange={(e) => setCaption(e.target.value)}
-          rows={3}
-        />
+        {showCaption && (
+          <Textarea
+            label={t('attachment.captionLabel')}
+            placeholder={t('attachment.captionPlaceholder')}
+            value={caption}
+            onChange={(e) => setCaption(e.target.value)}
+            rows={3}
+          />
+        )}
         {isSpoilable(attachment.file) && (
           <ToggleRow label={t('attachment.markSpoiler')} checked={spoiler} onChange={setSpoiler} />
         )}

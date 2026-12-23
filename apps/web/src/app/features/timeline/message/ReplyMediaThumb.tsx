@@ -1,7 +1,8 @@
+import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAtomValue } from 'jotai';
 import type { ReactNode } from 'react';
-import type { MudrixClient as MatrixClient } from '@mudrix/core';
+import type { EntryContent, MudrixClient as MatrixClient } from '@mudrix/core';
 import {
   EyeSlashIcon,
   FileTextIcon,
@@ -16,11 +17,17 @@ import { getMediaBlobUrl, getMediaAnimates, plainMediaUrl } from './media';
 import { AnimatedImage } from './AnimatedImage';
 import { getMediaInfoSpoiler } from './spoiler';
 import { useMediaCoveredByPreference } from './privacy';
-import { entryEventId, entryMedia, type EventEntry as MatrixEvent } from './entry';
+import {
+  entryEventId,
+  entryMedia,
+  galleryItemEntries,
+  type EventEntry as MatrixEvent,
+} from './entry';
 import { getMediaCaption } from './textContent';
 import * as css from '../Timeline.css';
 
 export function isReplyMediaEvent(event: MatrixEvent): boolean {
+  if (event.content.type === 'gallery') return event.content.items.length > 0;
   return entryMedia(event) !== null;
 }
 
@@ -35,8 +42,21 @@ interface Props {
   animate?: boolean;
 }
 
+/** A gallery is shown by its first item, with the gallery's own caption. */
+function previewedEvent(event: MatrixEvent): MatrixEvent {
+  const { content } = event;
+  if (content.type !== 'gallery') return event;
+  const first = galleryItemEntries(event)[0];
+  const media = first && entryMedia(first);
+  if (!media) return event;
+  return {
+    ...first,
+    content: { ...first.content, media: { ...media, caption: content.body } } as EntryContent,
+  };
+}
+
 export function ReplyMediaThumb({
-  event,
+  event: message,
   client,
   roomId,
   body,
@@ -46,6 +66,7 @@ export function ReplyMediaThumb({
   animate = false,
 }: Props) {
   const { t } = useTranslation();
+  const event = useMemo(() => previewedEvent(message), [message]);
   const media = entryMedia(event);
   const type = event.content.type;
   const isImage = type === 'image';

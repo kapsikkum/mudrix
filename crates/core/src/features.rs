@@ -630,9 +630,15 @@ pub(crate) async fn notification_for(
         body: if spoiler {
             String::new()
         } else {
-            content
-                .get("body")
-                .and_then(Value::as_str)
+            let text = |pointer: &str| {
+                content
+                    .pointer(pointer)
+                    .and_then(Value::as_str)
+                    .filter(|text| !text.is_empty())
+            };
+            // A gallery without a caption reads like a single photo does: as its file name
+            text("/body")
+                .or_else(|| text("/itemtypes/0/body"))
                 .unwrap_or_default()
                 .to_owned()
         },

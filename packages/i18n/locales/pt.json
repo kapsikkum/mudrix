@@ -1622,6 +1622,8 @@
     "removeOversized": "Remova os arquivos acima do limite de envio de {{limit}} para enviar",
     "captionPlaceholder": "Adicione uma legenda... (opcional)",
     "captionLabel": "Legenda",
+    "sendAsGallery": "Enviar como uma só galeria",
+    "sendAsGalleryNote": "Todas as fotos e vídeos vão em uma única mensagem, com seu texto como legenda. Apps sem suporte a galerias mostram só a legenda.",
     "fileTooLarge": "Excede o limite do servidor (máximo {{limit}})",
     "videoQuality": "Tamanho do vídeo",
     "qualityOriginal": "Original",
@@ -1634,11 +1636,11 @@
     "zoomIn": "Ampliar",
     "fit": "Ajustar",
     "replace": "Substituir",
-    "previous": "Imagem anterior",
-    "next": "Próxima imagem",
+    "previous": "Anterior",
+    "next": "Próximo",
     "saveAll": "Salvar tudo ({{count}})",
     "savingAll": "Salvando…",
-    "saveAllFailed": "Não foi possível salvar {{failed}} de {{total}} imagens"
+    "saveAllFailed": "Não foi possível salvar {{failed}} de {{total}} arquivos"
   },
   "voiceMessagePlayer": {
     "play": "Reproduzir",

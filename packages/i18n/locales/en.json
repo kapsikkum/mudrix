@@ -1622,6 +1622,8 @@
     "removeOversized": "Remove files over the {{limit}} upload limit to send",
     "captionPlaceholder": "Add a caption... (optional)",
     "captionLabel": "Caption",
+    "sendAsGallery": "Send as one gallery",
+    "sendAsGalleryNote": "All photos and videos go in one message, with your text as the caption. Apps without gallery support show only the caption.",
     "fileTooLarge": "Exceeds server limit (max {{limit}})",
     "videoQuality": "Video size",
     "qualityOriginal": "Original",
@@ -1634,11 +1636,11 @@
     "zoomIn": "Zoom in",
     "fit": "Fit",
     "replace": "Replace",
-    "previous": "Previous image",
-    "next": "Next image",
+    "previous": "Previous",
+    "next": "Next",
     "saveAll": "Save all ({{count}})",
     "savingAll": "Saving…",
-    "saveAllFailed": "{{failed}} of {{total}} images couldn't be saved"
+    "saveAllFailed": "{{failed}} of {{total}} files couldn't be saved"
   },
   "voiceMessagePlayer": {
     "play": "Play",

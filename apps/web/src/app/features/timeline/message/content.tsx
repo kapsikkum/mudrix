@@ -46,6 +46,7 @@ import {
 import type { ManualVideoLoad } from './encryption';
 import type { MediaCover } from './MediaSpoiler';
 import { AnimatedImage } from './AnimatedImage';
+import { GalleryItems } from './GalleryGrid';
 import { StickerPackPreviewModal, useStickerPackPreview } from './StickerPackPreviewModal';
 import { prettifyLinksAtom, sessionVerificationAtom } from '@/app/store/atoms';
 import { AudioFilePlayer } from '@/app/components/AudioFilePlayer/AudioFilePlayer';
@@ -1024,6 +1025,54 @@ export function MessageContent({
           </a>
         )}
       </span>
+    );
+  }
+
+  if (content.type === 'gallery') {
+    const captionHtml =
+      !hideCaption && content.body.trim() !== ''
+        ? renderRichTextHtml(textRenderContent(content.body, content.html), myId, prettifyLinks)
+        : undefined;
+    return (
+      <div className={css.mediaWrap}>
+        <GalleryItems
+          event={event}
+          client={client}
+          senderName={senderName}
+          mediaCover={mediaCover}
+          onRevealMedia={onRevealMedia}
+          renderItem={(entry, media) => (
+            <MessageContent
+              event={entry}
+              client={client}
+              timeline={timeline}
+              mediaSrc={media.mediaSrc}
+              isDecrypting={media.isDecrypting}
+              mediaFailed={media.hasFailed}
+              onMediaLoad={media.setMediaSrc}
+              requestFullRes={media.requestFullRes}
+              isRedacted={false}
+              isEventDecrypting={false}
+              isUndecryptable={false}
+              searchQuery={searchQuery}
+              myId={myId}
+              senderName={senderName}
+              roomId={roomId}
+            />
+          )}
+        />
+        {captionHtml && (
+          <RichHtml
+            html={captionHtml}
+            client={client}
+            className={css.mediaCaption}
+            onClick={handleContentClick}
+            onKeyDown={handleContentKeyDown}
+            revealedSpoilers={revealedSpoilers}
+            onRevealSpoiler={handleRevealSpoiler}
+          />
+        )}
+      </div>
     );
   }
 

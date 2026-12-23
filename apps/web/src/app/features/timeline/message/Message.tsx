@@ -366,15 +366,27 @@ export const Message = memo(function Message({
 
   // Decrypted media (encrypted attachments)
   const mediaSpoiler = getMediaInfoSpoiler(media);
-  const isMediaType = contentType === 'image' || contentType === 'video';
+  const messageGallery = event.content.type === 'gallery' ? event.content : null;
+  const galleryKinds = new Set(messageGallery?.items.map((item) => item.kind));
+  const isMediaType =
+    contentType === 'image' ||
+    contentType === 'video' ||
+    galleryKinds.has('image') ||
+    galleryKinds.has('video');
   const isGallery = galleryEvents != null && galleryEvents.length >= 2;
   const hasMedia = isMediaType || isGallery;
 
   // Bubble layout only: media fills the bubble, and a media-only bubble is the picture itself.
   const isBubble = variant === 'classic';
-  const mediaCaption = !isGallery && media ? getMediaCaption(media) : undefined;
+  const mediaCaption = messageGallery
+    ? messageGallery.body.trim()
+    : !isGallery && media
+      ? getMediaCaption(media)
+      : undefined;
   const bubbleMedia = isBubble && hasMedia;
-  const bubbleMediaOnly = bubbleMedia && (isGallery || !mediaCaption);
+  const bubbleMediaOnly =
+    bubbleMedia &&
+    (isGallery || (!mediaCaption && !galleryKinds.has('audio') && !galleryKinds.has('file')));
   const bubbleSticker = isBubble && contentType === 'sticker';
 
   const hiddenMedia = useAtomValue(hiddenMediaAtom);
@@ -1287,20 +1299,14 @@ export const Message = memo(function Message({
             </button>
           )}
 
-          {isEditing && !isPollEvent ? (
-            editState ? (
-              <>
-                {isCaptionEvent && <div className={contentClass}>{messageContent}</div>}
-                <EditMessageComposer client={client} editState={editState} onClose={cancelEdit} />
-              </>
-            ) : null
-          ) : !isEditing ? (
-            <div className={bubbleContentClass}>
+          {/* Kept mounted while its caption is edited: rebuilding a picture makes the list jump */}
+          {(!isEditing || (isCaptionEvent && !isPollEvent)) && (
+            <div className={isEditing ? contentClass : bubbleContentClass}>
               {isBubble ? (
                 <>
                   {messageContent}
                   {/* A media-only bubble overlays its time (and any warning) on the picture. */}
-                  {bubbleMediaOnly && (
+                  {!isEditing && bubbleMediaOnly && (
                     <div
                       className={[
                         css.bubbleMediaOverlay,
@@ -1317,13 +1323,13 @@ export const Message = memo(function Message({
                       <span className={css.bubbleTimePill}>{formatTime(ts, i18n.language)}</span>
                     </div>
                   )}
-                  {!bubbleMediaOnly && (
+                  {!isEditing && !bubbleMediaOnly && (
                     <div className={css.bubbleMetaRow}>
                       <span className={css.bubbleGroupedTime}>{formatTime(ts, i18n.language)}</span>
                       {showShield && <EventShield shield={event.shield} />}
                     </div>
                   )}
-                  {isGrouped && isEdited && (
+                  {!isEditing && isGrouped && isEdited && (
                     <button
                       type="button"
                       className={css.editedMarkerGroupedClassic}
@@ -1336,15 +1342,13 @@ export const Message = memo(function Message({
                 </>
               ) : (
                 <>
-                  {showShield ? (
-                    <div className={css.msgContentShieldRow}>
-                      <div className={css.msgContentShieldBody}>{messageContent}</div>
-                      <EventShield shield={event.shield} />
+                  <div className={showShield ? css.msgContentShieldRow : css.msgContentNoShield}>
+                    <div className={showShield ? css.msgContentShieldBody : css.msgContentNoShield}>
+                      {messageContent}
                     </div>
-                  ) : (
-                    messageContent
-                  )}
-                  {isGrouped && isEdited && (
+                    {showShield && <EventShield shield={event.shield} />}
+                  </div>
+                  {!isEditing && isGrouped && isEdited && (
                     <button
                       type="button"
                       className={css.editedMarkerGrouped}
@@ -1357,7 +1361,10 @@ export const Message = memo(function Message({
                 </>
               )}
             </div>
-          ) : null}
+          )}
+          {isEditing && !isPollEvent && editState && (
+            <EditMessageComposer client={client} editState={editState} onClose={cancelEdit} />
+          )}
 
           {failedUI}
 

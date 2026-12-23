@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
+import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { MudrixClient as MatrixClient } from '@mudrix/core';
 import {
@@ -26,6 +27,10 @@ import { useLightboxTouch } from './useLightboxTouch';
 
 interface LightboxMedia {
   src: string | null;
+  type?: 'image' | 'video';
+  /** Shown while there is no `src`, in place of the loading box */
+  placeholder?: ReactNode;
+  onError?: () => void;
   filename?: string;
   isSpoiler?: boolean;
   spoilerReason?: string;
@@ -87,7 +92,7 @@ export function MediaLightbox({
   filename,
   client,
   avatarMxc,
-  type = 'image',
+  type: singleType = 'image',
   initialTime = 0,
   onClose,
   onReplace,
@@ -133,6 +138,7 @@ export function MediaLightbox({
     : 0;
   const current = isCarousel ? (items as LightboxMedia[])[curIndex] : null;
   const curSrc = isCarousel ? (current?.src ?? '') : src;
+  const type = isCarousel ? (current?.type ?? 'image') : singleType;
   const curFilename = isCarousel ? (current?.filename ?? '') : (filename ?? '');
 
   useEffect(() => {
@@ -615,6 +621,7 @@ export function MediaLightbox({
           ) : curSrc && type === 'video' ? (
             <>
               <video
+                key={curSrc}
                 ref={videoRef}
                 src={curSrc}
                 className={css.video}
@@ -630,6 +637,7 @@ export function MediaLightbox({
                     el.currentTime = initialTime;
                   }
                 }}
+                onError={current?.onError}
                 onContextMenu={handleContextMenu}
               />
               {isLinuxDesktop && (
@@ -653,6 +661,8 @@ export function MediaLightbox({
               onLostPointerCapture={handleImagePointerUp}
               draggable={false}
             />
+          ) : current?.placeholder ? (
+            <div className={css.placeholder}>{current.placeholder}</div>
           ) : (
             <div className={css.loading} />
           )}

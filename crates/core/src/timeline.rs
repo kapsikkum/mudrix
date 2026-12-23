@@ -236,6 +236,7 @@ fn event_entry(
         Some(EventSendState::SendingFailed { error, .. }) => Some(send_error_text(error)),
         _ => None,
     };
+    let content = content_of(event.content(), own_user.map(|u| u.as_ref()), raw.as_ref());
     TimelineEntry::Event {
         id,
         item_key: item_key(&event.identifier()),
@@ -245,8 +246,12 @@ fn event_entry(
         sender_avatar,
         timestamp: u64::from(event.timestamp().0),
         is_own: event.is_own(),
-        is_editable: event.is_editable(),
-        content: content_of(event.content(), own_user.map(|u| u.as_ref()), raw.as_ref()),
+        // The SDK doesn't know galleries; `edit_caption` can change theirs once they are sent
+        is_editable: event.is_editable()
+            || (event.is_own()
+                && event.event_id().is_some()
+                && matches!(content, EntryContent::Gallery { .. })),
+        content,
         in_reply_to: msg_like
             .and_then(|m| m.in_reply_to.as_ref())
             .map(reply_preview),
@@ -371,6 +376,14 @@ fn custom_content(content: &serde_json::Value) -> Option<serde_json::Value> {
         .map(|(key, value)| (key.clone(), value.clone()))
         .collect();
     (!custom.is_empty()).then_some(serde_json::Value::Object(custom))
+}
+
+/// Whether message content is a gallery (MSC4274)
+fn is_gallery(content: &serde_json::Value) -> bool {
+    content
+        .get("msgtype")
+        .and_then(serde_json::Value::as_str)
+        .is_some_and(|msgtype| crate::content::GALLERY_MSGTYPES.contains(&msgtype))
 }
 
 /// Adds `extra` (an object) to message content under keys it doesn't have yet, so what a
@@ -1048,18 +1061,138 @@ impl UploadedAttachment {
             content.insert("org.matrix.msc3245.voice".into(), json!({}));
         }
         if let Some(mentions) = self.mentions {
-            let mut m = Map::new();
-            if !mentions.user_ids.is_empty() {
-                m.insert("user_ids".into(), json!(mentions.user_ids));
-            }
-            if mentions.room {
-                m.insert("room".into(), json!(true));
-            }
-            content.insert("m.mentions".into(), Value::Object(m));
+            content.insert("m.mentions".into(), mentions_json(&mentions));
         }
         merge_extra(&mut content, self.extra_content);
         Value::Object(content)
     }
+}
+
+/// Several uploaded files to send as one message (MSC4274), under one caption
+#[derive(Default)]
+pub struct UploadedGallery {
+    /// Their own captions and mentions aren't sent: the gallery has one of each
+    pub items: Vec<UploadedAttachment>,
+    pub caption: Option<String>,
+    /// The caption as HTML (Markdown otherwise)
+    pub caption_html: Option<String>,
+    pub mentions: Option<MentionsInput>,
+}
+
+impl UploadedGallery {
+    fn content(self) -> serde_json::Value {
+        use serde_json::{json, Map, Value};
+        let items: Vec<Value> = self
+            .items
+            .into_iter()
+            .map(|item| {
+                let mut content = UploadedAttachment {
+                    caption: None,
+                    caption_html: None,
+                    mentions: None,
+                    ..item
+                }
+                .content();
+                if let Value::Object(content) = &mut content {
+                    if let Some(msgtype) = content.remove("msgtype") {
+                        content.insert("itemtype".into(), msgtype);
+                    }
+                }
+                content
+            })
+            .collect();
+        let mut content = Map::new();
+        content.insert("msgtype".into(), json!(crate::content::GALLERY_MSGTYPES[1]));
+        set_caption(
+            &mut content,
+            self.caption.as_deref(),
+            self.caption_html.as_deref(),
+        );
+        content.insert("itemtypes".into(), Value::Array(items));
+        if let Some(mentions) = self.mentions {
+            content.insert("m.mentions".into(), mentions_json(&mentions));
+        }
+        Value::Object(content)
+    }
+}
+
+/// Writes a gallery's caption over the one it has; an empty body stands for none.
+fn set_caption(
+    content: &mut serde_json::Map<String, serde_json::Value>,
+    caption: Option<&str>,
+    html: Option<&str>,
+) {
+    use matrix_sdk::ruma::events::room::message::FormattedBody;
+    let caption = caption.map(str::trim).unwrap_or_default();
+    content.insert("body".into(), caption.into());
+    content.remove("format");
+    content.remove("formatted_body");
+    let html = html
+        .filter(|h| !h.trim().is_empty())
+        .map(ToOwned::to_owned)
+        .or_else(|| FormattedBody::markdown(caption).map(|f| f.body))
+        .filter(|_| !caption.is_empty());
+    if let Some(html) = html {
+        content.insert("format".into(), "org.matrix.custom.html".into());
+        content.insert("formatted_body".into(), html.into());
+    }
+}
+
+/// The content of an event that changes the caption of the gallery `event_id`. `current` is its
+/// content as it stands; everything but the caption is kept as sent, spoilers included.
+fn gallery_caption_edit(
+    current: &serde_json::Value,
+    event_id: &str,
+    caption: Option<&str>,
+    html: Option<&str>,
+    mentions: Option<&MentionsInput>,
+) -> Option<serde_json::Value> {
+    use serde_json::{json, Map, Value};
+    let mut new_content: Map<String, Value> = current.as_object()?.clone();
+    new_content.remove("m.relates_to");
+    new_content.remove("m.new_content");
+    let mentioned_before: Vec<String> = current
+        .pointer("/m.mentions/user_ids")
+        .and_then(|ids| serde_json::from_value(ids.clone()).ok())
+        .unwrap_or_default();
+    let room_before = current.pointer("/m.mentions/room") == Some(&Value::Bool(true));
+    set_caption(&mut new_content, caption, html);
+    let mentions = mentions.cloned().unwrap_or_default();
+    new_content.insert("m.mentions".into(), mentions_json(&mentions));
+
+    let mut content = new_content.clone();
+    for key in ["body", "formatted_body"] {
+        if let Some(Value::String(text)) = content.get_mut(key) {
+            text.insert_str(0, "* ");
+        }
+    }
+    // Only who the edit adds is notified about it
+    let added = MentionsInput {
+        room: mentions.room && !room_before,
+        user_ids: mentions
+            .user_ids
+            .into_iter()
+            .filter(|id| !mentioned_before.contains(id))
+            .collect(),
+    };
+    content.insert("m.mentions".into(), mentions_json(&added));
+    content.insert("m.new_content".into(), Value::Object(new_content));
+    content.insert(
+        "m.relates_to".into(),
+        json!({ "rel_type": "m.replace", "event_id": event_id }),
+    );
+    Some(Value::Object(content))
+}
+
+fn mentions_json(mentions: &MentionsInput) -> serde_json::Value {
+    let mut json = serde_json::Map::new();
+    if !mentions.user_ids.is_empty() {
+        json.insert("user_ids".into(), serde_json::json!(mentions.user_ids));
+    }
+    if mentions.room {
+        json.insert("room".into(), serde_json::json!(true));
+    }
+    json.into()
 }
 
 /// How far an upload got, in bytes
@@ -1477,6 +1610,30 @@ impl RoomTimeline {
         Ok(())
     }
 
+    /// The ID and current content of the gallery message `item_key`; none for other messages and
+    /// for one that isn't sent yet.
+    async fn gallery(&self, item_key: &str) -> Result<Option<(String, serde_json::Value)>> {
+        let id = parse_item_key(item_key)?;
+        let items = self.timeline().items().await;
+        let Some(event) = items
+            .iter()
+            .find_map(|item| item.as_event().filter(|e| e.identifier() == id))
+        else {
+            return Ok(None);
+        };
+        let content = event
+            .latest_json()
+            .or_else(|| event.original_json())
+            .and_then(|raw| raw.get_field::<serde_json::Value>("content").ok().flatten())
+            .map(|content| content.get("m.new_content").cloned().unwrap_or(content));
+        Ok(match (event.event_id(), content) {
+            (Some(event_id), Some(content)) if is_gallery(&content) => {
+                Some((event_id.to_string(), content))
+            }
+            _ => None,
+        })
+    }
+
     pub async fn edit_caption(
         &self,
         item_key: &str,
@@ -1486,6 +1643,11 @@ impl RoomTimeline {
     ) -> Result<()> {
         use matrix_sdk::ruma::events::room::message::FormattedBody;
         let caption = Some(caption.trim()).filter(|c| !c.is_empty());
+        if let Some((event_id, current)) = self.gallery(item_key).await? {
+            let edit = gallery_caption_edit(&current, &event_id, caption, html, mentions.as_ref())
+                .ok_or_else(|| Error::Sdk("this gallery can't be edited".into()))?;
+            return self.send_event("m.room.message", edit).await;
+        }
         let formatted_caption = caption.and_then(|c| match html.filter(|h| !h.trim().is_empty()) {
             Some(html) => Some(FormattedBody::html(html)),
             None => FormattedBody::markdown(c),
@@ -1670,13 +1832,43 @@ impl RoomTimeline {
         attachment: UploadedAttachment,
         reply_to: Option<&str>,
     ) -> Result<()> {
+        self.send_content(attachment.content(), reply_to).await
+    }
+
+    /// Sends files uploaded with `upload_file` as one gallery message (MSC4274), optionally as a
+    /// reply. It is queued, sent and retried as a single message.
+    pub async fn send_gallery(
+        &self,
+        gallery: UploadedGallery,
+        reply_to: Option<&str>,
+    ) -> Result<()> {
+        if gallery.items.is_empty() {
+            return Err(Error::Sdk("a gallery needs at least one item".into()));
+        }
+        self.send_content(gallery.content(), reply_to).await
+    }
+
+    /// Sends message content with a local echo, optionally as a reply (threads are kept).
+    async fn send_content(
+        &self,
+        mut json: serde_json::Value,
+        reply_to: Option<&str>,
+    ) -> Result<()> {
         use matrix_sdk::{
             room::reply::{EnforceThread, Reply},
             ruma::events::room::message::{AddMentions, ReplyWithinThread},
         };
-        let json = attachment.content();
-        let typed: RoomMessageEventContentWithoutRelation =
+        // Types the SDK doesn't know keep every key they were given, so mentions left in there
+        // would be written twice
+        let mentions = json
+            .as_object_mut()
+            .and_then(|content| content.remove("m.mentions"));
+        let mut typed: RoomMessageEventContentWithoutRelation =
             serde_json::from_value(json.clone()).map_err(|e| Error::Sdk(e.to_string()))?;
+        typed.mentions = mentions
+            .map(serde_json::from_value)
+            .transpose()
+            .map_err(|e| Error::Sdk(e.to_string()))?;
         let extra = match json {
             serde_json::Value::Object(map) => Some(map),
             _ => None,
@@ -2103,5 +2295,91 @@ mod tests {
         }
         .content();
         assert!(file["info"].get("xyz.amorgan.blurhash").is_none());
+    }
+
+    fn sample_gallery() -> UploadedGallery {
+        UploadedGallery {
+            items: vec![
+                UploadedAttachment {
+                    source: json!({ "url": "mxc://example.org/a" }),
+                    size: 3,
+                    filename: "a.png".into(),
+                    mimetype: "image/png".into(),
+                    caption: Some("dropped".into()),
+                    spoiler: true,
+                    spoiler_reason: Some("ending".into()),
+                    ..Default::default()
+                },
+                UploadedAttachment {
+                    source: json!({ "url": "mxc://example.org/b" }),
+                    size: 4,
+                    filename: "b.mp4".into(),
+                    mimetype: "video/mp4".into(),
+                    duration_ms: Some(1500),
+                    ..Default::default()
+                },
+            ],
+            caption: Some("Trip **photos**".into()),
+            mentions: Some(MentionsInput {
+                user_ids: vec!["@bob:example.org".into()],
+                room: false,
+            }),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn a_gallery_is_one_message_with_one_caption() {
+        let content = sample_gallery().content();
+        assert_eq!(content["msgtype"], "dm.filament.gallery");
+        assert_eq!(content["body"], "Trip **photos**");
+        assert_eq!(content["formatted_body"], "Trip <strong>photos</strong>");
+        assert_eq!(content["m.mentions"]["user_ids"][0], "@bob:example.org");
+        let items = content["itemtypes"].as_array().unwrap();
+        assert_eq!(items.len(), 2);
+        assert_eq!(items[0]["itemtype"], "m.image");
+        assert_eq!(items[0]["body"], "a.png");
+        assert_eq!(items[0]["url"], "mxc://example.org/a");
+        assert_eq!(items[0]["m.spoiler"], true);
+        assert_eq!(items[0]["m.spoiler.reason"], "ending");
+        assert!(items[0].get("msgtype").is_none());
+        assert_eq!(items[1]["itemtype"], "m.video");
+        assert_eq!(items[1]["info"]["duration"], 1500);
+
+        let bare = UploadedGallery {
+            caption: Some("  ".into()),
+            mentions: None,
+            ..sample_gallery()
+        }
+        .content();
+        assert_eq!(bare["body"], "");
+        assert!(bare.get("formatted_body").is_none());
+        assert!(bare.get("m.mentions").is_none());
+    }
+
+    #[test]
+    fn a_new_gallery_caption_keeps_the_items_as_sent() {
+        let current = sample_gallery().content();
+        let mentions = MentionsInput {
+            user_ids: vec!["@bob:example.org".into(), "@eve:example.org".into()],
+            room: false,
+        };
+        let edit =
+            gallery_caption_edit(&current, "$g", Some("Day two"), None, Some(&mentions)).unwrap();
+        assert_eq!(edit["m.relates_to"]["rel_type"], "m.replace");
+        assert_eq!(edit["m.relates_to"]["event_id"], "$g");
+        assert_eq!(edit["body"], "* Day two");
+        assert_eq!(edit["m.mentions"]["user_ids"], json!(["@eve:example.org"]));
+        let new = &edit["m.new_content"];
+        assert_eq!(new["body"], "Day two");
+        assert_eq!(new["msgtype"], "dm.filament.gallery");
+        assert_eq!(new["itemtypes"], current["itemtypes"]);
+        assert_eq!(new["m.mentions"]["user_ids"].as_array().unwrap().len(), 2);
+
+        // The next edit starts from this one, and can take the caption away
+        let again = gallery_caption_edit(new, "$g", None, None, None).unwrap();
+        assert_eq!(again["m.new_content"]["body"], "");
+        assert!(again["m.new_content"].get("formatted_body").is_none());
+        assert_eq!(again["m.new_content"]["itemtypes"], current["itemtypes"]);
     }
 }

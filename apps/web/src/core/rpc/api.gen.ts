@@ -334,6 +334,16 @@ export type EntryContent =
   | { type: 'sticker'; body: string; media: MediaInfo }
   | { type: 'poll'; poll: PollView }
   | {
+      type: 'gallery';
+      body: string;
+      html: string | null;
+      /**
+       * The formatting in `html` as blocks to draw; `None` when it has none
+       */
+      rich: Array<RichBlock> | null;
+      items: Array<GalleryItem>;
+    }
+  | {
       type: 'location';
       body: string;
       /**
@@ -413,6 +423,30 @@ export type EventVersion = {
   format: string | null;
   formattedBody: string | null;
 };
+
+/**
+ * Files uploaded with `uploadFile`, to send as one message with `sendGallery`
+ */
+export type GalleryFiles = {
+  /**
+   * Their own `caption`, `mentions` and `replyTo` aren't used
+   */
+  items: Array<UploadedFile>;
+  caption?: string | null;
+  /**
+   * The caption as HTML (otherwise Markdown)
+   */
+  captionHtml?: string | null;
+  mentions?: Mentions | null;
+  replyTo?: string | null;
+};
+
+/**
+ * One item of a gallery message (MSC4274)
+ */
+export type GalleryItem = { kind: GalleryItemKind; media: MediaInfo };
+
+export type GalleryItemKind = 'image' | 'video' | 'audio' | 'file';
 
 /**
  * Who may read a room's history
@@ -3733,6 +3767,14 @@ export class RoomTimeline extends Remote {
   /** Sends a file uploaded with `uploadFile` (images, video, audio, voice messages, files). */
   sendUploaded(file: UploadedFile): Promise<void> {
     return runtime.call('RoomTimeline.sendUploaded', this, [file]) as Promise<void>;
+  }
+
+  /**
+   * Sends several files uploaded with `uploadFile` as one gallery message (MSC4274) under
+   * one caption. Apps without gallery support show only the caption.
+   */
+  sendGallery(gallery: GalleryFiles): Promise<void> {
+    return runtime.call('RoomTimeline.sendGallery', this, [gallery]) as Promise<void>;
   }
 
   /** Starts a poll; `maxSelections` 1 makes it single-choice. */

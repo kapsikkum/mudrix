@@ -1,15 +1,25 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { CSSProperties } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { PlayIcon } from '@phosphor-icons/react';
 import type { MudrixClient as MatrixClient } from '@mudrix/core';
-import { useDecryptedMedia } from './encryption';
+import { useDecryptedMedia, type ManualVideoLoad } from './encryption';
 import { getMediaBlobUrl, getMediaAnimates, plainMediaUrl } from './media';
 import { getMediaInfoSpoiler } from './spoiler';
-import { entryEventId, entryMedia, type EventEntry as MatrixEvent } from './entry';
-import { MediaSpoiler } from './MediaSpoiler';
+import {
+  entryEventId,
+  entryMedia,
+  galleryItemEntries,
+  type EventEntry as MatrixEvent,
+} from './entry';
+import { MediaSpoiler, type MediaCover } from './MediaSpoiler';
+import { VideoPlaceholder } from './VideoPlaceholder';
 import { AnimatedImage } from './AnimatedImage';
 import { MediaLightbox } from '@/app/components/MediaLightbox/MediaLightbox';
 import { useToast } from '@/app/hooks/useToast';
+import { isLinuxDesktop } from '@/bridge/desktop';
+import { blurhashDataUrl } from '@/util/blurhash';
+import { formatDuration } from '@/util/format';
 import { galleryFileName, saveGalleryImages } from './galleryDownload';
 import * as css from '../Timeline.css';
 
@@ -18,6 +28,10 @@ const MAX_VISIBLE = 8;
 interface GalleryReady {
   src: string | null;
   requestFullRes: (force?: boolean) => Promise<string | null>;
+  /** Videos only */
+  poster: string | null;
+  videoLoad: ManualVideoLoad | null;
+  onMediaError: () => void;
 }
 
 interface GalleryImageProps {
@@ -55,16 +69,35 @@ function GalleryImage({
   const media = entryMedia(event);
   const mediaSpoiler = getMediaInfoSpoiler(media);
   const isCovered = hidden || (!revealed && (forceCovered || mediaSpoiler.isSpoiler));
-  const { mediaSrc, setMediaSrc, requestFullRes } = useDecryptedMedia(event, client, !isCovered);
+  const { mediaSrc, thumbnailSrc, setMediaSrc, requestFullRes, videoLoad, onMediaError } =
+    useDecryptedMedia(event, client, !isCovered);
 
   const mxcUrl = plainMediaUrl(media?.source);
+  // A video that waits for a click, or that the desktop shell streams, has no blob to fetch here
+  const ownSource = videoLoad?.needsClick === true || videoLoad?.streaming === true;
   const src =
-    mediaSrc ?? (!isCovered && mxcUrl ? getMediaBlobUrl(mxcUrl, client, setMediaSrc) : null);
+    mediaSrc ??
+    (!isCovered && !ownSource && mxcUrl ? getMediaBlobUrl(mxcUrl, client, setMediaSrc) : null);
+  const poster = videoLoad ? (thumbnailSrc ?? blurhashDataUrl(media?.blurhash ?? null)) : null;
   const body = media?.caption ?? media?.filename ?? 'image';
 
+  const loadRef = useRef(videoLoad);
+  loadRef.current = videoLoad;
+  const { needsClick, checking, loading, progress } = videoLoad ?? {};
   useEffect(() => {
-    onReady?.(index, { src: mediaSrc, requestFullRes });
-  }, [index, onReady, mediaSrc, requestFullRes]);
+    onReady?.(index, { src, requestFullRes, poster, videoLoad: loadRef.current, onMediaError });
+  }, [
+    index,
+    onReady,
+    src,
+    requestFullRes,
+    poster,
+    onMediaError,
+    needsClick,
+    checking,
+    loading,
+    progress,
+  ]);
 
   const handleClick = useCallback(() => {
     if (isCovered) {
@@ -93,6 +126,20 @@ function GalleryImage({
     >
       {isCovered ? (
         <MediaSpoiler label={chipLabel} reason={mediaSpoiler.reason} interactive={false} />
+      ) : videoLoad ? (
+        <>
+          {poster ? (
+            <img className={css.galleryTileImg} src={poster} alt="" draggable={false} />
+          ) : src && !isLinuxDesktop ? (
+            <video className={css.galleryTileImg} src={src} preload="metadata" muted playsInline />
+          ) : null}
+          <span className={css.galleryPlayBadge}>
+            <PlayIcon size={18} weight="fill" />
+          </span>
+          {media?.durationMs ? (
+            <span className={css.videoMetaChip}>{formatDuration(media.durationMs)}</span>
+          ) : null}
+        </>
       ) : src ? (
         <AnimatedImage
           src={src}
@@ -136,7 +183,7 @@ export function MessageGallery({
   const count = events.length;
   const visibleCount = Math.min(count, MAX_VISIBLE);
   const extras = count > MAX_VISIBLE ? count - MAX_VISIBLE : 0;
-  const cols = count >= 5 ? 3 : 2;
+  const cols = count === 1 ? 1 : count >= 5 ? 3 : 2;
 
   const srcsRef = useRef<Array<GalleryReady | undefined>>([]);
   const [tick, setTick] = useState(0);
@@ -181,8 +228,21 @@ export function MessageGallery({
         const spoiler = getMediaInfoSpoiler(media);
         const coveredByFlag = hiddenEventIds?.has(entryEventId(e)) === true;
         const covered = isTileCovered(i);
+        const ready = srcsRef.current[i];
+        const isVideo = e.content.type === 'video';
         return {
-          src: covered ? null : (srcsRef.current[i]?.src ?? null),
+          src: covered ? null : (ready?.src ?? null),
+          type: isVideo ? ('video' as const) : ('image' as const),
+          onError: ready?.onMediaError,
+          placeholder:
+            isVideo && !covered && ready?.videoLoad?.needsClick ? (
+              <VideoPlaceholder
+                poster={ready.poster}
+                sizeBytes={media?.size ?? undefined}
+                durationMs={media?.durationMs ?? undefined}
+                load={ready.videoLoad}
+              />
+            ) : undefined,
           filename: (media?.caption ?? media?.filename ?? 'image') || 'image',
           isSpoiler: covered,
           spoilerReason: spoiler.reason,
@@ -202,7 +262,15 @@ export function MessageGallery({
   const openLightbox = useCallback((index: number) => {
     setRevealedIndices((prev) => (prev.has(index) ? prev : new Set(prev).add(index)));
     setLightboxIndex(index);
+    srcsRef.current[index]?.videoLoad?.start();
   }, []);
+
+  // Moving on from a video that is still downloading stops the download
+  useEffect(() => {
+    if (lightboxIndex === null) return undefined;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    return () => srcsRef.current[lightboxIndex]?.videoLoad?.cancel();
+  }, [lightboxIndex]);
 
   // Mount hidden decrypters for every out-of-view image once the lightbox opens,
   // so each slide resolves to the correct source.
@@ -214,7 +282,7 @@ export function MessageGallery({
   useEffect(() => {
     if (lightboxIndex === null) return undefined;
     const ready = srcsRef.current[lightboxIndex];
-    if (!ready?.src) return undefined;
+    if (!ready?.src || ready.videoLoad) return undefined;
     let current = true;
     setLoadingFullIndex(lightboxIndex);
     void (async () => {
@@ -356,6 +424,65 @@ export function MessageGallery({
               />
             </span>
           ))}
+    </>
+  );
+}
+
+type ItemMedia = ReturnType<typeof useDecryptedMedia>;
+
+function GalleryFileItem({
+  entry,
+  client,
+  render,
+}: {
+  entry: MatrixEvent;
+  client: MatrixClient;
+  render: (entry: MatrixEvent, media: ItemMedia) => ReactNode;
+}) {
+  return render(entry, useDecryptedMedia(entry, client));
+}
+
+interface GalleryItemsProps {
+  event: MatrixEvent;
+  client: MatrixClient;
+  senderName: string;
+  mediaCover: MediaCover | null;
+  onRevealMedia?: () => void;
+  /** Draws an audio or file item */
+  renderItem: (entry: MatrixEvent, media: ItemMedia) => ReactNode;
+}
+
+/** The items of a gallery message (MSC4274): pictures and videos in a grid, anything else below. */
+export function GalleryItems({
+  event,
+  client,
+  senderName,
+  mediaCover,
+  onRevealMedia,
+  renderItem,
+}: GalleryItemsProps) {
+  const [visual, others] = useMemo(() => {
+    const entries = galleryItemEntries(event);
+    const isVisual = ({ content }: MatrixEvent) =>
+      content.type === 'image' || content.type === 'video';
+    return [entries.filter(isVisual), entries.filter((entry) => !isVisual(entry))];
+  }, [event]);
+  return (
+    <>
+      {visual.length > 0 && (
+        <MessageGallery
+          events={visual}
+          client={client}
+          senderName={senderName}
+          senderAvatar={event.senderAvatar}
+          forceCovered={mediaCover != null}
+          coverLabel={mediaCover?.label}
+          onRevealTile={onRevealMedia}
+        />
+      )}
+      {others.map((entry) => (
+        <GalleryFileItem key={entry.id} entry={entry} client={client} render={renderItem} />
+      ))}
     </>
   );
 }

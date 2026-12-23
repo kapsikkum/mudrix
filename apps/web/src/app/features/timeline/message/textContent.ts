@@ -33,7 +33,7 @@ export function extractReplyMxcUrl(event: EventEntry): string | undefined {
   return undefined;
 }
 
-const CAPTION_MSGTYPES = new Set(['m.image', 'm.video', 'm.audio', 'm.file']);
+const CAPTION_MSGTYPES = new Set(['m.image', 'm.video', 'm.audio', 'm.file', 'm.gallery']);
 
 export function isCaptionMsgtype(msgtype: string): boolean {
   return CAPTION_MSGTYPES.has(msgtype);
@@ -41,6 +41,7 @@ export function isCaptionMsgtype(msgtype: string): boolean {
 
 export function isCaptionEditable(event: EventEntry): boolean {
   const { type } = event.content;
+  if (type === 'gallery') return true;
   if (type !== 'image' && type !== 'video' && type !== 'audio' && type !== 'file') return false;
   return !event.content.media.voice;
 }
@@ -52,6 +53,7 @@ export function isEditableEvent(event: EventEntry): boolean {
 export function editableBody(event: EventEntry): string {
   const text = entryText(event);
   if (text) return text.body;
+  if (event.content.type === 'gallery') return event.content.body;
   const media = entryMedia(event);
   return media ? (getMediaCaption(media) ?? '') : '';
 }
