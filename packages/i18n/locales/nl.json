@@ -2277,18 +2277,7 @@
     "language": {
       "title": "Taal",
       "languageDisplay": "Weergavetaal",
-      "languageEn": "English",
-      "languageDe": "Deutsch",
       "languageSystem": "Systeem",
-      "languageEs": "Español",
-      "languageFr": "Français",
-      "languageIt": "Italiano",
-      "languagePt": "Português",
-      "languageRu": "Русский",
-      "languageJa": "日本語",
-      "languageTr": "Türkçe",
-      "languageNl": "Nederlands",
-      "languagePl": "Polski",
       "restartHint": "Sluit en heropen Mudrix om de taal te wijzigen"
     },
     "notifications": {
