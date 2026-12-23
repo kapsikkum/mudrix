@@ -122,6 +122,7 @@ import chat.mudrix.android.LocalMedia
 import chat.mudrix.android.LocalPrefs
 import chat.mudrix.android.LocalSession
 import chat.mudrix.android.matrix.ChatEntry
+import chat.mudrix.android.matrix.MediaFailure
 import chat.mudrix.android.matrix.MediaMetadata
 import chat.mudrix.android.matrix.MediaVisibility
 import chat.mudrix.android.matrix.memberProfile
@@ -321,14 +322,20 @@ fun ImageMessageView(
 
     var image by remember(media.source) { mutableStateOf<Bitmap?>(null) }
     var animated by remember(media.source) { mutableStateOf<Drawable?>(null) }
-    var failed by remember(media.source) { mutableStateOf(false) }
+    var failure by remember(media.source) { mutableStateOf<MediaFailure?>(null) }
     var attempt by remember(media.source) { mutableIntStateOf(0) }
     LaunchedEffect(animate, showViewer, hidden, loader, attempt) {
         if (hidden || loader == null) return@LaunchedEffect
         // The full-screen viewer plays a GIF even when the timeline shows it still
         if ((animate || showViewer && canAnimate) && animated == null) animated = loader.animated(media.source)
-        if (image == null) image = loader.image(media.source, if (animate) null else 800)
-        failed = image == null && animated == null
+        if (image == null) {
+            loader.loadImage(media.source, if (animate) null else 800)
+                .onSuccess {
+                    image = it
+                    failure = null
+                }
+                .onFailure { if (animated == null) failure = MediaFailure.of(it) }
+        }
     }
 
     val maxWidth = if (isSticker) 160f else 260f
@@ -348,8 +355,8 @@ fun ImageMessageView(
                         revealed = true
                         onReveal?.invoke()
                     }
-                    failed -> {
-                        failed = false
+                    failure != null -> {
+                        failure = null
                         attempt += 1
                     }
                     isSticker && onStickerTap != null -> onStickerTap()
@@ -361,6 +368,7 @@ fun ImageMessageView(
     ) {
         val bitmap = image
         val drawable = animated
+        val failed = failure
         val blur = if (hidden) Modifier.blur(24.dp) else Modifier
         when {
             animate && drawable != null && !hidden -> AnimatedDrawable(
@@ -374,7 +382,7 @@ fun ImageMessageView(
                 Modifier.fillMaxSize().then(blur).imageFadeIn(),
                 contentScale = if (isSticker) ContentScale.Fit else ContentScale.Crop,
             )
-            failed && !hidden -> FailedPicture()
+            failed != null && !hidden -> FailedPicture(failed)
             else -> {
                 BlurhashPlaceholder(media.blurhash.takeIf { !hidden })
                 if (!hidden) Spinner(color = theme.textMuted)
@@ -419,16 +427,32 @@ private fun BlurhashPlaceholder(hash: String?) {
     }
 }
 
-/** A picture that could not be loaded: a warning tile; tapping it tries again */
+/**
+ * A picture that could not be loaded: a warning tile (a lock when it couldn't be decrypted) that says why; tapping it tries again.
+ * [compact] leaves only the icon, for small tiles.
+ */
 @Composable
-internal fun FailedPicture(modifier: Modifier = Modifier) {
+internal fun FailedPicture(failure: MediaFailure, modifier: Modifier = Modifier, compact: Boolean = false) {
+    val decrypt = failure == MediaFailure.Decrypt
     Column(
         modifier.fillMaxSize().background(theme.fill).padding(WZ.Space.space4),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(WZ.Space.space2, Alignment.CenterVertically),
     ) {
-        PhIcon("warning-circle", size = WZ.SizeIcon.xl, tint = theme.warningColor)
-        Text(tr("mobile.imageFailed"), style = wizardFont(WZ.FontSize.sm), color = theme.textMuted, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        PhIcon(
+            if (decrypt) "lock" else "warning-circle",
+            size = if (compact) WZ.SizeIcon.md else WZ.SizeIcon.xl,
+            tint = if (decrypt) theme.textMuted else theme.warningColor,
+        )
+        if (!compact) {
+            Text(
+                tr(if (decrypt) "timeline.mediaDecryptFailed" else "timeline.mediaLoadFailed"),
+                style = wizardFont(WZ.FontSize.sm),
+                color = theme.textMuted,
+                textAlign = TextAlign.Center,
+            )
+            Text(tr("common.retry"), style = wizardFont(WZ.FontSize.sm, FontWeight.SemiBold), color = theme.accent)
+        }
     }
 }
 

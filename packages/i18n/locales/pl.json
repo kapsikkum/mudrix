@@ -1462,6 +1462,8 @@
     "userChangedAvatar": "<name>{{name}}</name> zmienił(a) awatar",
     "userRemovedAvatar": "<name>{{name}}</name> usunął(ęła) awatar",
     "mediaRetry": "Nie udało się załadować. Spróbuj ponownie",
+    "mediaLoadFailed": "Nie udało się wczytać tego pliku",
+    "mediaDecryptFailed": "Nie udało się odszyfrować tego pliku",
     "stickerPack": {
       "stickerCount_one": "{{count}} naklejka",
       "stickerCount_other": "{{count}} naklejek",

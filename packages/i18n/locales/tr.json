@@ -1424,6 +1424,8 @@
     "userChangedAvatar": "<name>{{name}}</name> avatarını değiştirdi",
     "userRemovedAvatar": "<name>{{name}}</name> avatarını kaldırdı",
     "mediaRetry": "Yüklenemedi. Yeniden dene",
+    "mediaLoadFailed": "Bu dosya yüklenemedi",
+    "mediaDecryptFailed": "Bu dosyanın şifresi çözülemedi",
     "stickerPack": {
       "stickerCount_one": "{{count}} çıkartma",
       "stickerCount_other": "{{count}} çıkartma",
