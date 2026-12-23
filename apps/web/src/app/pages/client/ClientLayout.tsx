@@ -18,6 +18,8 @@ import {
   roomChatPanelOpenAtom,
   roomChatRoomIdAtom,
   closeRoomChatAtom,
+  openRoomChatAtom,
+  setSidePanelContextAtom,
   isInCallAtom,
   callActionsAtom,
   callRoomIdAtom,
@@ -445,6 +447,7 @@ export function ClientLayout() {
   const roomChatOpen = useAtomValue(roomChatPanelOpenAtom);
   const roomChatRoomId = useAtomValue(roomChatRoomIdAtom);
   const closeRoomChat = useSetAtom(closeRoomChatAtom);
+  const openRoomChat = useSetAtom(openRoomChatAtom);
   const callRoomId = useAtomValue(callRoomIdAtom);
   const callView = useAtomValue(callEffectiveViewAtom);
   const [roomChatClosing, setRoomChatClosing] = useState(false);
@@ -485,7 +488,9 @@ export function ClientLayout() {
     const voiceRoomChat = !!room && isVoiceRoom(room);
     // Normal rooms keep their own timeline visible except while a fullscreen call covers it.
     const callCoversTimeline = callRoomId === roomChatRoomId && callView === 'fullscreen';
-    if (!sameRoom || (!voiceRoomChat && !callCoversTimeline)) closeRoomChatPanel();
+    // Moving between voice rooms keeps the chat open, now for the new room
+    if (room && voiceRoomChat && !room.isInvite && !sameRoom) openRoomChat(room.id);
+    else if (!sameRoom || (!voiceRoomChat && !callCoversTimeline)) closeRoomChatPanel();
   }, [
     roomChatOpen,
     roomChatRoomId,
@@ -494,6 +499,7 @@ export function ClientLayout() {
     callRoomId,
     callView,
     closeRoomChatPanel,
+    openRoomChat,
   ]);
 
   const setPanelRoomId = useSetAtom(panelRoomIdAtom);
@@ -588,6 +594,15 @@ export function ClientLayout() {
   useBackToClose(backCloses && membersPanelVisible, () => setMembersVisible(false));
   useBackToClose(backCloses && !!threadsPanelView, closeThreads);
   useBackToClose(backCloses && roomChatOpen, closeRoomChatPanel);
+  // Normal rooms and voice rooms keep separate side panels. Invites and rooms you are not in
+  // show a normal room screen, so they count as normal rooms.
+  const setSidePanelContext = useSetAtom(setSidePanelContextAtom);
+  const selectedRoom = selectedRoomId ? roomsById.get(selectedRoomId) : undefined;
+  const inVoiceRoom = !!selectedRoom && !selectedRoom.isInvite && isVoiceRoom(selectedRoom);
+  useLayoutEffect(() => {
+    setSidePanelContext({ context: inVoiceRoom ? 'voice' : 'room', roomId: selectedRoomId });
+  }, [inVoiceRoom, selectedRoomId, setSidePanelContext]);
+
   // Over the chat they are layers like any other, so Escape closes them too
   useEscape(panelsOverlay && membersPanelVisible, () => setMembersVisible(false));
   useEscape(panelsOverlay && !!threadsPanelView && !threadsClosing, closeThreads);
