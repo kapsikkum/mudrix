@@ -93,6 +93,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -1141,10 +1142,28 @@ internal fun bubbleFill(own: Boolean): Color =
 
 /** A quoted message on one line: the sender's colour, then the text. Tapping it jumps to the original. */
 @Composable
-fun ReplyQuoteView(quote: ChatEntry.ReplyQuote, end: Boolean = false, bubble: Boolean = false, onJump: (() -> Unit)? = null) {
+fun ReplyQuoteView(
+    quote: ChatEntry.ReplyQuote,
+    end: Boolean = false,
+    bubble: Boolean = false,
+    isPrivateRoom: Boolean = true,
+    onJump: (() -> Unit)? = null,
+) {
     val scale = LocalPrefs.current.chatScale
     val roles = LocalRoomRoles.current
     val bar = if (bubble) 2.dp else 3.dp
+    val kind = quote.mediaKind
+    val media = quote.media
+    // A quoted picture or video stays covered the same way it would be in the timeline
+    val visual = kind == ChatEntry.ReplyQuote.MediaKind.image || kind == ChatEntry.ReplyQuote.MediaKind.sticker || kind == ChatEntry.ReplyQuote.MediaKind.video
+    val hidden = visual && mediaHidden(false, if (quote.spoiler) "" else null, isPrivateRoom)
+    val text = when {
+        quote.undecryptable -> tr("timeline.couldNotDecrypt")
+        media != null && (kind == ChatEntry.ReplyQuote.MediaKind.image || kind == ChatEntry.ReplyQuote.MediaKind.video) -> media.caption ?: quote.text
+        media != null && kind == ChatEntry.ReplyQuote.MediaKind.sticker -> media.body
+        media != null && kind != null -> media.filename
+        else -> quote.text
+    }
     Row(
         Modifier
             .then(if (end) Modifier else Modifier.fillMaxWidth())
@@ -1152,8 +1171,10 @@ fun ReplyQuoteView(quote: ChatEntry.ReplyQuote, end: Boolean = false, bubble: Bo
             .padding(bottom = WZ.Space.space2)
             .then(if (onJump != null) Modifier.clickable(onClick = onJump) else Modifier),
         horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         if (!end) Box(Modifier.width(bar).fillMaxHeight().background(theme.accent, RoundedCornerShape(2.dp)))
+        if (kind != null && media != null) ReplyMediaTile(kind, media, hidden)
         Text(
             buildAnnotatedString {
                 if (quote.senderName.isNotEmpty()) {
@@ -1162,7 +1183,11 @@ fun ReplyQuoteView(quote: ChatEntry.ReplyQuote, end: Boolean = false, bubble: Bo
                     }
                     append(": ")
                 }
-                append(quote.text.ifEmpty { tr("timeline.originalMessage") })
+                if (quote.undecryptable) {
+                    withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append(text) }
+                } else {
+                    append(text.ifEmpty { tr("timeline.originalMessage") })
+                }
             },
             style = wizardFont((if (bubble) WZ.FontSize.sm else WZ.FontSize.md) * scale),
             color = theme.textMuted,
@@ -1171,6 +1196,40 @@ fun ReplyQuoteView(quote: ChatEntry.ReplyQuote, end: Boolean = false, bubble: Bo
             textAlign = if (end) TextAlign.End else TextAlign.Start,
         )
         if (end) Box(Modifier.width(bar).fillMaxHeight().background(theme.accent, RoundedCornerShape(2.dp)))
+    }
+}
+
+/** The quoted message's picture (or video thumbnail) as a small tile; an icon for audio, files and covered media */
+@Composable
+private fun ReplyMediaTile(kind: ChatEntry.ReplyQuote.MediaKind, media: ChatEntry.MediaContent, hidden: Boolean) {
+    val loader = LocalMedia.current
+    val sticker = kind == ChatEntry.ReplyQuote.MediaKind.sticker
+    val source = when {
+        hidden -> null
+        kind == ChatEntry.ReplyQuote.MediaKind.image || sticker -> media.source
+        kind == ChatEntry.ReplyQuote.MediaKind.video -> media.thumbnail
+        else -> null
+    }
+    var thumb by remember(source) { mutableStateOf<Bitmap?>(null) }
+    LaunchedEffect(source, loader) {
+        if (source != null && loader != null) thumb = loader.image(source, 96)
+    }
+    val shape = RoundedCornerShape(if (sticker) 0.dp else 4.dp)
+    Box(Modifier.size(36.dp).clip(shape), contentAlignment = Alignment.Center) {
+        val bitmap = thumb
+        if (bitmap != null) {
+            Image(bitmap.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = if (sticker) ContentScale.Fit else ContentScale.Crop)
+        } else {
+            Box(Modifier.fillMaxSize().background(theme.fill, shape))
+            val icon = when {
+                hidden -> "eye-slash"
+                kind == ChatEntry.ReplyQuote.MediaKind.video -> "video-camera"
+                kind == ChatEntry.ReplyQuote.MediaKind.audio -> "waveform"
+                kind == ChatEntry.ReplyQuote.MediaKind.file -> "file"
+                else -> "image"
+            }
+            PhIcon(icon, tint = theme.textMuted, size = WZ.SizeIcon.sm)
+        }
     }
 }
 

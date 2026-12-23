@@ -1306,7 +1306,7 @@ fun MessageRow(entry: ChatEntry, actions: MessageActions? = null, isPrivateRoom:
                         }
                     }
                     entry.replyTo?.let { quote ->
-                        ReplyQuoteView(quote, end = ownBubble, bubble = isBubble, onJump = actions?.jumpTo?.let { jumpTo -> { jumpTo(quote.eventId) } })
+                        ReplyQuoteView(quote, end = ownBubble, bubble = isBubble, isPrivateRoom = isPrivateRoom, onJump = actions?.jumpTo?.let { jumpTo -> { jumpTo(quote.eventId) } })
                     }
                     Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3)) {
                         val sending = entry.isSending && !entry.sendFailed

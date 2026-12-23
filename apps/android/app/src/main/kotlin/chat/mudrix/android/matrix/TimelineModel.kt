@@ -222,7 +222,20 @@ data class ChatEntry(
         val id: String get() = key
     }
 
-    data class ReplyQuote(val eventId: String, val senderName: String, val text: String, val sender: String = "")
+    data class ReplyQuote(
+        val eventId: String,
+        val senderName: String,
+        val text: String,
+        val sender: String = "",
+        /** The quoted message's picture, video or file, shown as a small tile */
+        val media: MediaContent? = null,
+        val mediaKind: MediaKind? = null,
+        val spoiler: Boolean = false,
+        /** The quoted message couldn't be decrypted */
+        val undecryptable: Boolean = false,
+    ) {
+        enum class MediaKind { image, sticker, video, audio, file }
+    }
 
     val allowsActions: Boolean get() = kind !is Kind.Redacted && kind !is Kind.Undecryptable
     val canBeRepliedTo: Boolean get() = eventId != null && allowsActions
@@ -1222,7 +1235,18 @@ class TimelineModel(
         }
 
         private fun quote(reply: ReplyPreview): ChatEntry.ReplyQuote = when (reply) {
-            is ReplyPreview.Ready -> ChatEntry.ReplyQuote(reply.eventId, reply.senderName ?: reply.sender, reply.summary, reply.sender)
+            is ReplyPreview.Ready -> {
+                val quote = ChatEntry.ReplyQuote(reply.eventId, reply.senderName ?: reply.sender, reply.summary, reply.sender)
+                when (val content = reply.content) {
+                    is EntryContent.Image -> quote.copy(media = ChatEntry.MediaContent(content.media), mediaKind = ChatEntry.ReplyQuote.MediaKind.image, spoiler = content.media.spoiler)
+                    is EntryContent.Sticker -> quote.copy(media = ChatEntry.MediaContent(content.media, content.body), mediaKind = ChatEntry.ReplyQuote.MediaKind.sticker)
+                    is EntryContent.Video -> quote.copy(media = ChatEntry.MediaContent(content.media), mediaKind = ChatEntry.ReplyQuote.MediaKind.video, spoiler = content.media.spoiler)
+                    is EntryContent.Audio -> quote.copy(media = ChatEntry.MediaContent(content.media), mediaKind = ChatEntry.ReplyQuote.MediaKind.audio)
+                    is EntryContent.File -> quote.copy(media = ChatEntry.MediaContent(content.media), mediaKind = ChatEntry.ReplyQuote.MediaKind.file)
+                    is EntryContent.UnableToDecrypt -> quote.copy(undecryptable = true)
+                    else -> quote
+                }
+            }
             is ReplyPreview.Unavailable -> ChatEntry.ReplyQuote(reply.eventId, "", "")
             is ReplyPreview.Pending -> ChatEntry.ReplyQuote(reply.eventId, "", "")
         }
