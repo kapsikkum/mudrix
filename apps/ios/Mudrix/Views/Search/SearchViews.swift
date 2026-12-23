@@ -147,6 +147,7 @@ struct GlobalSearchResults: View {
     @EnvironmentObject private var session: MatrixSession
     @EnvironmentObject private var notifier: MessageNotifier
     @EnvironmentObject private var prefs: AppPreferences
+    @Environment(\.roomOpener) private var roomOpener
     @Environment(\.theme) private var theme
     @State private var messages: [ServerSearchHit] = []
     @State private var searchingMessages = false
@@ -196,8 +197,12 @@ struct GlobalSearchResults: View {
             if !spaces.isEmpty {
                 Section(String(localized: "room.settings.permissions.groups.spaces")) {
                     ForEach(spaces) { space in
-                        NavigationLink(value: Route.space(space.id)) {
-                            row(name: space.name, avatarUrl: space.avatarUrl, isSpace: true, icon: "ph-squares-four-regular")
+                        let label = row(name: space.name, avatarUrl: space.avatarUrl, isSpace: true, icon: "ph-squares-four-regular")
+                        if prefs.navigationStyle == .rail {
+                            Button { roomOpener.open(space.id, true) } label: { label }
+                                .buttonStyle(.plain)
+                        } else {
+                            NavigationLink(value: Route.space(space.id)) { label }
                         }
                     }
                 }

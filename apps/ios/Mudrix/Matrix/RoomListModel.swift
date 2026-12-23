@@ -108,6 +108,8 @@ final class RoomListModel: ObservableObject {
     private var roomsCache: [SidebarSelection: [RoomSummary]] = [:]
     private var subscriptions: [Subscription] = []
     private var graphTask: Task<Void, Never>?
+    /// Room updates kept back while a room slides in or out
+    private var heldDiffs: [ListDiff<RoomSummary>]?
     private var notificationsTask: Task<Void, Never>?
     private var roomsReceived = false
     private var spacesReceived = false
@@ -549,7 +551,20 @@ final class RoomListModel: ObservableObject {
         favouriteOrder = orders
     }
 
+    func holdUpdates(_ hold: Bool) {
+        if hold {
+            heldDiffs = heldDiffs ?? []
+        } else if let diffs = heldDiffs {
+            heldDiffs = nil
+            if !diffs.isEmpty { apply(diffs) }
+        }
+    }
+
     private func apply(_ diffs: [ListDiff<RoomSummary>]) {
+        guard heldDiffs == nil else {
+            heldDiffs?.append(contentsOf: diffs)
+            return
+        }
         diffs.forEach { $0.apply(to: &rooms) }
         joinedRooms = rooms.filter { !$0.isInvite && !$0.isKnocked }
         knockedIds = Set(rooms.filter { $0.isKnocked && !$0.isInvite }.map(\.id))
@@ -569,7 +584,7 @@ final class RoomListModel: ObservableObject {
         graphTask = Task { [weak self] in
             try? await Task.sleep(for: delay)
             guard let self, !Task.isCancelled else { return }
-            defer { if self.roomsReceived && self.spacesReceived { self.isLoaded = true } }
+            defer { if !self.isLoaded && self.roomsReceived && self.spacesReceived { self.isLoaded = true } }
             guard let graph = try? await self.client.spaceGraph() else { return }
             let children = Dictionary(graph.map { ($0.spaceId, $0.children.map(\.roomId)) }, uniquingKeysWith: { a, _ in a })
             func descendants(of id: String, seen: inout Set<String>) {
@@ -577,12 +592,13 @@ final class RoomListModel: ObservableObject {
                     descendants(of: child, seen: &seen)
                 }
             }
-            self.graph = graph
-            self.spaceRooms = Dictionary(uniqueKeysWithValues: self.spaces.map { space in
+            if graph != self.graph { self.graph = graph }
+            let spaceRooms = Dictionary(uniqueKeysWithValues: self.spaces.map { space in
                 var seen = Set<String>()
                 descendants(of: space.id, seen: &seen)
                 return (space.id, seen)
             })
+            if spaceRooms != self.spaceRooms { self.spaceRooms = spaceRooms }
         }
     }
 }

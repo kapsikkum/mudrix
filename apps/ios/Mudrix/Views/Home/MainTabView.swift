@@ -21,8 +21,7 @@ struct MainTabView: View {
     @State private var showExplore = false
     @State private var showSettings = false
     @State private var settingsInitialPage: SettingsView.Page?
-    @State private var railSelection: SidebarSelection = .home
-    @State private var railPath: [Route] = []
+    @State private var rail = RailNavigator()
     @State private var whatsNew: WhatsNew.Entry?
     /// Set on coming back to the foreground, until the room list has updated
     @State private var clearReadOnUpdate = false
@@ -38,7 +37,7 @@ struct MainTabView: View {
     private var shell: some View {
         Group {
             if prefs.navigationStyle == .rail {
-                ModernShell(roomList: roomList, selection: $railSelection, path: $railPath,
+                ModernShell(roomList: roomList, nav: rail,
                             onOpenInbox: { showInbox = true }, onCreateSpace: { showCreateSpace = true },
                             onExplore: { showExplore = true }, onOpenCall: openCall,
                             onOpenSettings: { showSettings = true },
@@ -325,7 +324,9 @@ struct MainTabView: View {
 
     /// Inside chats the offline status sits above the composer instead (RoomScreen)
     private var showsConnectionBanner: Bool {
-        let route: Route? = prefs.navigationStyle == .rail ? railPath.last : paths[tab]?.last
+        let route: Route? = prefs.navigationStyle == .rail
+            ? (rail.settledPanel == .chat ? rail.topRoute : nil)
+            : paths[tab]?.last
         switch route {
         case .chat?: return false
         case .room(let id)?: return roomList.room(id: id)?.isVoice ?? true
@@ -347,11 +348,11 @@ struct MainTabView: View {
         let room = roomList.room(id: roomId)
         if prefs.navigationStyle == .rail {
             if room?.isDirect != true, let space = roomList.space(containing: roomId) {
-                railSelection = .space(space.id)
+                rail.selection = .space(space.id)
             } else {
-                railSelection = .home
+                rail.selection = .home
             }
-            railPath = [.room(roomId)]
+            rail.open(.room(roomId))
             return
         }
         if room?.isDirect == true {
@@ -368,8 +369,8 @@ struct MainTabView: View {
 
     private func showSpace(_ spaceId: String) {
         if prefs.navigationStyle == .rail {
-            railSelection = .space(spaceId)
-            railPath = []
+            rail.selection = .space(spaceId)
+            rail.showList()
             return
         }
         tab = .spaces

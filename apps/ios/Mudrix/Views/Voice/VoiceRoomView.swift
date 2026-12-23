@@ -10,6 +10,7 @@ struct VoiceRoomView: View {
     @EnvironmentObject private var session: MatrixSession
     @EnvironmentObject private var notifier: MessageNotifier
     @Environment(\.theme) private var theme
+    @Environment(\.railRoom) private var railRoom
     @State private var showInfo = false
     @State private var barWidth: CGFloat = 0
 
@@ -33,7 +34,12 @@ struct VoiceRoomView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(theme.bgSecondary, for: .navigationBar)
         .toolbarBackgroundVisibility(.visible, for: .navigationBar)
+        .onAppear { railRoom?.ready() }
         .toolbar {
+            if railRoom != nil {
+                ToolbarItem(placement: .topBarLeading) { RoomBackButton(roomId: room.id) }
+                    .glassBackgroundHidden()
+            }
             ToolbarItem(placement: .topBarLeading) {
                 Button { showInfo = true } label: {
                     HStack(spacing: WZ.Space.space3) {

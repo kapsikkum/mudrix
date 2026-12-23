@@ -52,9 +52,7 @@ struct RoomView: View {
 
     /// Space above the oldest message: the list starts at the top of the window, so it's
     /// where the navigation bar ends.
-    private func visualTopMargin(_ outer: GeometryProxy) -> CGFloat {
-        max(outer.frame(in: .global).minY, 0)
-    }
+    @State private var visualTopMargin: CGFloat = 0
     @State private var replyTo: ChatEntry?
     @State private var editing: ChatEntry?
     @State private var reactingTo: ChatEntry?
@@ -75,6 +73,7 @@ struct RoomView: View {
     @State private var linkPreviews: LinkPreviewLoader?
     @EnvironmentObject private var session: MatrixSession
     @Environment(\.roomOpener) private var roomOpener
+    @Environment(\.railRoom) private var railRoom
     @EnvironmentObject private var calls: CallManager
     @State private var profileUserId: String?
     @State private var highlightedId: String?
@@ -94,9 +93,9 @@ struct RoomView: View {
                     // navigation bar at the visual top.
                     // Measured on screen (the keyboard moves the composer, not the list).
                     .contentMargins(.top, visualBottomMargin + 8, for: .scrollContent)
-                    .contentMargins(.bottom, visualTopMargin(outer) + 8, for: .scrollContent)
+                    .contentMargins(.bottom, visualTopMargin + 8, for: .scrollContent)
                     .contentMargins(.top, visualBottomMargin, for: .scrollIndicators)
-                    .contentMargins(.bottom, visualTopMargin(outer), for: .scrollIndicators)
+                    .contentMargins(.bottom, visualTopMargin, for: .scrollIndicators)
                     .hidingScrollEdgeEffects()
                     .flippedVertically()
                     .ignoresSafeArea(.container, edges: .vertical)
@@ -156,6 +155,7 @@ struct RoomView: View {
                             if threadRoot == nil, room.unreadCount > 0 || room.mentionCount > 0 {
                                 await openAtFirstUnread(proxy)
                             }
+                            railRoom?.ready()
                             await timeline.markAsRead(sendReceipts: prefs.sendReadReceipts)
                         }
                     }
@@ -175,6 +175,7 @@ struct RoomView: View {
                     }
             }
         }
+        .onGeometryChange(for: CGFloat.self) { max($0.frame(in: .global).minY, 0) } action: { visualTopMargin = $0 }
         .safeAreaInset(edge: .bottom, spacing: WZ.Space.space0) {
             VStack(spacing: WZ.Space.space2) {
                 if threadRoot != nil, timeline.reachedStart, timeline.entries.filter(\.isContent).count <= 1 {
@@ -804,14 +805,15 @@ private struct ThreadTitle: View {
 }
 
 /// Back in the chat header, with the mentions waiting in other rooms as a badge
-private struct RoomBackButton: View {
+struct RoomBackButton: View {
     let roomId: String
     @EnvironmentObject private var session: MatrixSession
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.railRoom) private var railRoom
     @Environment(\.theme) private var theme
 
     var body: some View {
-        Button { dismiss() } label: {
+        Button { if let railRoom { railRoom.showList() } else { dismiss() } } label: {
             Image("ph-caret-left-bold")
                 .font(.system(size: WZ.SizeIcon.md, weight: .bold))
                 .foregroundStyle(theme.textPrimary)

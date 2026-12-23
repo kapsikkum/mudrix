@@ -18,11 +18,11 @@ enum RailSelectionStore {
     }
 }
 
-/// The Modern shell: a rail of Direct messages and the spaces beside one content pane, with your card floating over the bottom
+/// The Modern shell: a rail of Direct messages and the spaces beside the room list, with your card floating over the bottom.
+/// An open room is a card over all of it, which slides in from the right and can be dragged back.
 struct ModernShell: View {
     @ObservedObject var roomList: RoomListModel
-    @Binding var selection: SidebarSelection
-    @Binding var path: [Route]
+    let nav: RailNavigator
     let onOpenInbox: () -> Void
     let onCreateSpace: () -> Void
     let onExplore: () -> Void
@@ -45,13 +45,6 @@ struct ModernShell: View {
 
     private var reduceMotion: Bool { prefs.reducesMotion(systemSetting: systemReduceMotion) }
 
-    private var chatOpen: Bool {
-        switch path.last {
-        case .room?, .chat?: return true
-        default: return false
-        }
-    }
-
     private var railSpaces: [RailSpace] {
         roomList.spaces.map { RailSpace(id: $0.id, name: $0.name, avatarUrl: $0.avatarUrl) }
     }
@@ -65,26 +58,21 @@ struct ModernShell: View {
     }
 
     var body: some View {
-        ZStack(alignment: .leading) {
-            // The pane's inset snaps. Animating it re-laid the whole stack, list and push included, on
-            // every frame of the rail's slide, so the rest of the motion waited on the rail.
-            pane
-                .padding(.leading, chatOpen ? 0 : 72)
-                .animation(nil, value: chatOpen)
-            // The rail slides over the pane on its own animation, which nothing else shares
-            ModernRail(spaces: roomList.spaces, slots: railSlots, selection: selection, bottomInset: dockHeight,
-                       onSelect: choose, onCreateSpace: onCreateSpace, onExplore: onExplore)
-                .overlay(alignment: .trailing) {
-                    Rectangle().fill(theme.border).frame(width: WZ.BorderWidth.thin).ignoresSafeArea()
+        GeometryReader { geo in
+            ZStack(alignment: .leading) {
+                navigationPane
+                    .accessibilityHidden(nav.settledPanel == .chat)
+                if let room = nav.room {
+                    roomPane(room)
+                        .modifier(RailCard(nav: nav, width: geo.size.width))
                 }
-                .offset(x: chatOpen ? -72 : 0)
-                .animation(reduceMotion ? nil : .spring(duration: 0.34, bounce: 0), value: chatOpen)
-        }
-        .overlay(alignment: .bottom) {
-            ZStack {
-                if !chatOpen { dock.transition(.opacity) }
             }
-            .animation(reduceMotion ? nil : .spring(duration: 0.34, bounce: 0), value: chatOpen)
+            .gesture(RailPanGesture(
+                canBegin: { nav.panel == .chat && nav.path.isEmpty },
+                onBegin: dismissKeyboard,
+                onChange: { nav.dragged(to: $0) },
+                onEnd: { nav.endDrag(velocity: $0, width: geo.size.width) }
+            ))
         }
         .background(theme.bgPrimary.ignoresSafeArea())
         .fullScreenCover(isPresented: $showOwnProfile, onDismiss: {
@@ -99,7 +87,13 @@ struct ModernShell: View {
                 })
             }
         }
-        .onChange(of: selection) { _, next in RailSelectionStore.save(next) }
+        // Rows changing under a moving card drop frames, so the list catches up when it stops
+        .onAppear { nav.onSliding = { [weak roomList] in roomList?.holdUpdates($0) } }
+        .onDisappear {
+            nav.onSliding = nil
+            roomList.holdUpdates(false)
+        }
+        .onChange(of: nav.selection) { _, next in RailSelectionStore.save(next) }
         .onChange(of: roomList.isLoaded, initial: true) { _, _ in syncRailWithSpaces() }
         .onChange(of: roomList.spaces.map(\.id)) { _, _ in syncRailWithSpaces() }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
@@ -110,34 +104,59 @@ struct ModernShell: View {
         }
     }
 
-    private var pane: some View {
-        ZStack {
-            NavigationStack(path: $path) {
-                paneRoot
-                    .navigationDestination(for: Route.self) { route in
-                        destination(for: route)
-                    }
+    private var navigationPane: some View {
+        HStack(spacing: WZ.Space.space0) {
+            ModernRail(spaces: roomList.spaces, slots: railSlots, selection: nav.selection, bottomInset: dockHeight,
+                       onSelect: choose, onCreateSpace: onCreateSpace, onExplore: onExplore)
+                .overlay(alignment: .trailing) {
+                    Rectangle().fill(theme.border).frame(width: WZ.BorderWidth.thin).ignoresSafeArea()
+                }
+                .zIndex(1)
+            ZStack {
+                NavigationStack { paneRoot }
+                    .id(nav.selection)
+                    .transition(.opacity)
             }
-            .id(selection)
-            .transition(.opacity)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .overlay(alignment: .bottom) { dock }
+    }
+
+    private func roomPane(_ room: Route) -> some View {
+        NavigationStack(path: Binding(get: { nav.path }, set: { nav.path = $0 })) {
+            destination(for: room)
+                .navigationDestination(for: Route.self) { route in
+                    destination(for: route).environment(\.railRoom, nil)
+                }
+        }
+        .id(room)
+        .environment(\.railRoom, RailRoomActions(showList: closeRoom, ready: { nav.roomReady() }))
+        .accessibilityAction(.escape, closeRoom)
     }
 
     @ViewBuilder
     private var paneRoot: some View {
-        if case .space(let id) = selection {
+        if case .space(let id) = nav.selection {
             RoomListScreen(roomList: roomList, selection: .space(id), onOpenRoom: openRoom)
                 .contentMargins(.bottom, dockHeight, for: .scrollContent)
         } else {
-            RoomListScreen(roomList: roomList, selection: selection, onOpenInbox: onOpenInbox,
+            RoomListScreen(roomList: roomList, selection: nav.selection, onOpenInbox: onOpenInbox,
                            onOpenRoom: openRoom, modernHeader: true)
                 .contentMargins(.bottom, dockHeight, for: .scrollContent)
         }
     }
 
     private func openRoom(_ roomId: String) {
-        path.append(.room(roomId))
+        nav.open(.room(roomId))
+    }
+
+    private func closeRoom() {
+        dismissKeyboard()
+        nav.showList()
+    }
+
+    private func dismissKeyboard() {
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
     }
 
     @ViewBuilder
@@ -146,12 +165,14 @@ struct ModernShell: View {
         case .room(let id), .chat(let id):
             if let room = roomList.room(id: id) {
                 if room.isVoice, case .room = route {
-                    VoiceRoomView(room: room, client: roomList.client) { path.append(.chat(id)) }
+                    VoiceRoomView(room: room, client: roomList.client) { nav.path.append(.chat(id)) }
                 } else {
                     RoomView(room: room, client: roomList.client).roomRoles(for: room.id).id(room.id)
                 }
             } else {
                 ProgressView().tint(theme.accent)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(theme.bgSecondary.ignoresSafeArea())
             }
         case .space(let id):
             RoomListScreen(roomList: roomList, selection: .space(id), onOpenRoom: openRoom)
@@ -178,22 +199,21 @@ struct ModernShell: View {
 
     private func choose(_ next: SidebarSelection) {
         withAnimation(reduceMotion ? nil : .easeInOut(duration: WZ.MotionDuration.fast)) {
-            selection = next
-            path = []
+            nav.selection = next
         }
     }
 
     private func syncRailWithSpaces() {
         guard roomList.isLoaded else { return }
         let ids = roomList.spaces.map(\.id)
-        if case .space(let id) = selection, !ids.contains(id) {
-            selection = .home
+        if case .space(let id) = nav.selection, !ids.contains(id) {
+            nav.selection = .home
         }
         guard !restored, !ids.isEmpty else { return }
         restored = true
-        guard selection == .home, path.isEmpty,
+        guard nav.selection == .home, nav.room == nil,
               let saved = SpaceRail.selected(RailSelectionStore.load(), in: railSpaces) else { return }
-        selection = .space(saved.id)
+        nav.selection = .space(saved.id)
     }
 }
 
