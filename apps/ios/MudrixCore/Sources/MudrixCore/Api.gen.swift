@@ -2508,6 +2508,21 @@ public struct ShieldView: Codable, Hashable, Sendable {
     }
 }
 
+/// What `watch_shown` streams: the diffs of whichever timeline is shown
+public struct ShownUpdate: Codable, Hashable, Sendable {
+    public var diffs: [ListDiff<TimelineEntry>]
+    /// False while it shows the messages around the read marker
+    public var live: Bool
+    /// In the first update: the first unread entry to open at; without it, open at the bottom
+    public var openAt: String?
+
+    public init(diffs: [ListDiff<TimelineEntry>], live: Bool, openAt: String? = nil) {
+        self.diffs = diffs
+        self.live = live
+        self.openAt = openAt
+    }
+}
+
 public struct SoundCredit: Codable, Hashable, Sendable {
     public var title: String
     public var author: String
@@ -2853,6 +2868,8 @@ public enum TimelineEntry: Codable, Hashable, Sendable {
         /// Set on messages that started a thread
         public var thread: ThreadSummaryView?
         public var edited: Bool
+        /// Sent with "Forward"
+        public var forwarded: Bool
         public var reactions: [Reaction]
         public var sendState: SendState?
         /// Who has read up to here (their latest receipt is on this message)
@@ -2868,7 +2885,7 @@ public enum TimelineEntry: Codable, Hashable, Sendable {
         /// the room isn't encrypted
         public var shield: ShieldView?
 
-        public init(id: String, itemKey: String, eventId: String? = nil, sender: String, senderName: String? = nil, senderAvatar: String? = nil, timestamp: Int, isOwn: Bool, isEditable: Bool, content: EntryContent, inReplyTo: ReplyPreview? = nil, threadRoot: String? = nil, thread: ThreadSummaryView? = nil, edited: Bool, reactions: [Reaction], sendState: SendState? = nil, readBy: [ReadReceiptView], mentions: MentionsView? = nil, sendError: String? = nil, customContent: JSONValue? = nil, shield: ShieldView? = nil) {
+        public init(id: String, itemKey: String, eventId: String? = nil, sender: String, senderName: String? = nil, senderAvatar: String? = nil, timestamp: Int, isOwn: Bool, isEditable: Bool, content: EntryContent, inReplyTo: ReplyPreview? = nil, threadRoot: String? = nil, thread: ThreadSummaryView? = nil, edited: Bool, forwarded: Bool, reactions: [Reaction], sendState: SendState? = nil, readBy: [ReadReceiptView], mentions: MentionsView? = nil, sendError: String? = nil, customContent: JSONValue? = nil, shield: ShieldView? = nil) {
             self.id = id
             self.itemKey = itemKey
             self.eventId = eventId
@@ -2883,6 +2900,7 @@ public enum TimelineEntry: Codable, Hashable, Sendable {
             self.threadRoot = threadRoot
             self.thread = thread
             self.edited = edited
+            self.forwarded = forwarded
             self.reactions = reactions
             self.sendState = sendState
             self.readBy = readBy
@@ -2971,6 +2989,8 @@ public enum TimelineKind: Codable, Hashable, Sendable {
     case pinned
     /// Around one event (jump to a message)
     case event(Event)
+    /// The main timeline, opened at the first unread message (see `watchShown`)
+    case unread
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: AnyKey.self)
@@ -2979,6 +2999,7 @@ public enum TimelineKind: Codable, Hashable, Sendable {
         case "thread": self = .thread(try Thread(from: decoder))
         case "pinned": self = .pinned
         case "event": self = .event(try Event(from: decoder))
+        case "unread": self = .unread
         case let other: throw DecodingError.dataCorruptedError(forKey: AnyKey("type"), in: container, debugDescription: "Unknown TimelineKind \(other)")
         }
     }
@@ -2996,6 +3017,8 @@ public enum TimelineKind: Codable, Hashable, Sendable {
         case .event(let value):
             try container.encode("event", forKey: AnyKey("type"))
             try value.encode(to: encoder)
+        case .unread:
+            try container.encode("unread", forKey: AnyKey("type"))
         }
     }
 }
@@ -3986,8 +4009,9 @@ public final class MudrixClient: Remote, @unchecked Sendable {
         try await call("MudrixClient.eventSource", [.value(roomId), .value(eventId)])
     }
 
-    public func forwardEvent(fromRoomId: String, eventId: String, toRoomId: String) async throws {
-        _ = try await call("MudrixClient.forwardEvent", [.value(fromRoomId), .value(eventId), .value(toRoomId)]) as Empty
+    /// Forwards a message (as last edited), then sends `message` after it when given.
+    public func forwardEvent(fromRoomId: String, eventId: String, toRoomId: String, message: String? = nil) async throws {
+        _ = try await call("MudrixClient.forwardEvent", [.value(fromRoomId), .value(eventId), .value(toRoomId), .value(message)]) as Empty
     }
 
     public func emailAddresses() async throws -> [ThirdPartyId] {
@@ -4643,10 +4667,21 @@ public final class RoomTimeline: Remote, @unchecked Sendable {
         watch("RoomTimeline.watch", [.listener([ListDiff<TimelineEntry>].self, listener)])
     }
 
-    /// Loads older events; resolves `true` once the start of the room is reached.
-    /// Loads newer messages in a timeline opened at an event; true once at the latest.
+    /// Like `watch`, and says which timeline shows and where to open it.
+    @discardableResult
+    public func watchShown(listener: @escaping @Sendable (ShownUpdate) -> Void) -> Subscription {
+        watch("RoomTimeline.watchShown", [.listener(ShownUpdate.self, listener)])
+    }
+
+    /// Loads newer messages in a timeline opened at an event or at the first unread one;
+    /// resolves `true` once at the latest (the unread one then shows the live timeline).
     public func paginateForward(events: Int) async throws -> Bool {
         try await call("RoomTimeline.paginateForward", [.value(events)])
+    }
+
+    /// Shows the live timeline instead of the messages around the read marker.
+    public func goLive() async throws {
+        _ = try await call("RoomTimeline.goLive", []) as Empty
     }
 
     /// Loads older events until a few more items show (or the start); `events` is the page size.
