@@ -318,6 +318,11 @@ globalStyle(`${richEditor} .mention-pill`, {
   cursor: 'default',
 });
 
+globalStyle(`${richEditor} .mention-pill.mention-pill-self`, {
+  backgroundColor: `color-mix(in srgb, ${vars.color.mention} 18%, transparent)`,
+  color: vars.color.mention,
+});
+
 globalStyle(`${richEditor} .mention-pill.room-mention-pill`, {
   backgroundColor: `color-mix(in srgb, ${vars.color.mention} 22%, transparent)`,
   color: vars.color.mention,
