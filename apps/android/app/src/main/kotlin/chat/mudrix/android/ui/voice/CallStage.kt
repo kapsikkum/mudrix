@@ -13,6 +13,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -183,6 +184,7 @@ fun CallStageView(room: RoomSummary, modifier: Modifier = Modifier) {
 @Composable
 private fun ParticipantTile(roomId: String, participant: CallParticipantInfo, onTap: () -> Unit, onLongPress: () -> Unit) {
     val prefs = LocalPrefs.current
+    val calls = CallManager.shared
     val profile = rememberMemberProfile(participant.userId, roomId)
     val name = participant.displayName ?: profile.name ?: participant.userId
     val avatarUrl = participant.avatarUrl ?: profile.avatarUrl
@@ -211,12 +213,14 @@ private fun ParticipantTile(roomId: String, participant: CallParticipantInfo, on
         contentAlignment = Alignment.Center,
     ) {
         val camera = participant.cameraTrack
+        // Your own live camera gets a button to switch between the front and back camera
+        val canFlip = participant.isLocal && camera != null && !participant.cameraMuted
         if (camera != null) {
             CallVideoView(
                 camera,
                 participant.connection,
                 fill = true,
-                mirror = participant.isLocal,
+                mirror = participant.isLocal && !calls.cameraBack,
                 Modifier.fillMaxSize().alpha(if (participant.cameraMuted) 0.55f else 1f),
             )
             if (participant.cameraMuted) {
@@ -269,12 +273,30 @@ private fun ParticipantTile(roomId: String, participant: CallParticipantInfo, on
                 }
             }
         }
+        if (canFlip) {
+            val switchLabel = tr("call.switchCamera")
+            Box(
+                Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(WZ.Space.space4)
+                    .size(WZ.Space.space9)
+                    .clip(CircleShape)
+                    .background(theme.bgTertiary.copy(alpha = 0.85f))
+                    .clickable(onClickLabel = switchLabel) { calls.flipCamera() }
+                    .semantics { contentDescription = switchLabel },
+                contentAlignment = Alignment.Center,
+            ) {
+                PhIcon("camera-rotate", size = WZ.SizeIcon.md, tint = theme.textPrimary)
+            }
+        }
         if (participant.keyMissing) {
             val keyHint = tr(if (participant.isLocal) "call.keyMissingSelfHint" else "call.keyMissingHint")
             Row(
                 Modifier
                     .align(Alignment.BottomEnd)
                     .padding(WZ.Space.space4)
+                    // Sits above the camera switch when both show
+                    .padding(bottom = if (canFlip) WZ.Space.space9 + WZ.Space.space2 else 0.dp)
                     .clip(CircleShape)
                     .background(theme.warningColor.copy(alpha = 0.9f))
                     .semantics { contentDescription = keyHint }

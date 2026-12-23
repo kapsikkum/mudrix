@@ -30,6 +30,7 @@ import io.livekit.android.room.participant.VideoTrackPublishDefaults
 import io.livekit.android.room.track.CameraPosition
 import io.livekit.android.room.track.DataPublishReliability
 import io.livekit.android.room.track.LocalAudioTrackOptions
+import io.livekit.android.room.track.LocalVideoTrack
 import io.livekit.android.room.track.LocalVideoTrackOptions
 import io.livekit.android.room.track.RemoteAudioTrack
 import io.livekit.android.room.track.Track
@@ -187,9 +188,12 @@ class CallManager {
     private val micPublished: Boolean
         get() = if (pushToTalk) !micTesting && !deafened else micEnabled
     private val outputVolume: Double get() = defaults.getFloat("voice.outputVolume", 1f).toDouble()
+    /** The camera in use is the back one (starts from the camera chosen in settings) */
+    var cameraBack by mutableStateOf(defaults.getString("voice.cameraPosition", "front") == "back")
+        private set
     private val cameraOptions: LocalVideoTrackOptions
         get() = LocalVideoTrackOptions(
-            position = if (defaults.getString("voice.cameraPosition", "front") == "back") CameraPosition.BACK else CameraPosition.FRONT,
+            position = if (cameraBack) CameraPosition.BACK else CameraPosition.FRONT,
             captureParams = VideoPreset169.H720.capture,
         )
     private var deafenedState by mutableStateOf(defaults.getBoolean("voice.deafened", false))
@@ -714,7 +718,21 @@ class CallManager {
         refresh()
     }
 
+    /** Switches between the front and back camera while it's on, and remembers the choice */
+    fun flipCamera() {
+        val back = !cameraBack
+        val track = publisher?.localParticipant?.getTrackPublication(Track.Source.CAMERA)?.track as? LocalVideoTrack ?: return
+        try {
+            track.switchCamera(position = if (back) CameraPosition.BACK else CameraPosition.FRONT)
+            cameraBack = back
+            defaults.edit().putString("voice.cameraPosition", if (back) "back" else "front").apply()
+        } catch (error: Exception) {
+            Log.w(TAG, "switching camera: $error")
+        }
+    }
+
     fun toggleCamera() {
+        cameraBack = defaults.getString("voice.cameraPosition", "front") == "back"
         val enabled = !cameraOn
         scope.launch {
             if (enabled) {
