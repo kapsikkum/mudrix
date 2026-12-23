@@ -2068,8 +2068,8 @@ private fun MessageMenu(entry: ChatEntry, actions: MessageActions?, onDismiss: (
                 Text(label, style = wizardFont(WZ.FontSize.lg), color = color)
             }
         }
-        if (actions != null && actions.canReact && entry.itemKey != null) {
-            Row(
+        if (actions != null && entry.itemKey != null) {
+            if (actions.canReact) Row(
                 Modifier.fillMaxWidth().padding(horizontal = WZ.Space.space5, vertical = WZ.Space.space2),
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
@@ -2093,16 +2093,22 @@ private fun MessageMenu(entry: ChatEntry, actions: MessageActions?, onDismiss: (
                     }
                 }
             }
-            HorizontalDivider(color = theme.border)
-            item(tr("timeline.addReaction"), "smiley") { actions.moreReactions(entry) }
-        }
-        if (actions != null && actions.canPost && entry.itemKey != null) {
-            if (entry.canBeRepliedTo) item(tr("timeline.reply"), "arrow-bend-up-left") { actions.reply(entry) }
+            if (actions.canReact) HorizontalDivider(color = theme.border)
+            if (actions.canPost && entry.canBeRepliedTo) item(tr("timeline.reply"), "arrow-bend-up-left") { actions.reply(entry) }
             val openThread = actions.openThread
-            if (entry.canBeRepliedTo && openThread != null) item(tr("timeline.replyInThread"), "chat-dots") { openThread(entry) }
-            if (entry.isOwn && entry.isEditable && entry.editableText != null) {
+            if (actions.canPost && entry.canBeRepliedTo && openThread != null) item(tr("timeline.replyInThread"), "chat-dots") { openThread(entry) }
+            if (actions.canReact) item(tr("timeline.addReaction"), "smiley") { actions.moreReactions(entry) }
+            if (eventId != null && actions.canPin) {
+                val pinned = eventId in actions.pinnedIds
+                item(if (pinned) tr("timeline.unpin") else tr("timeline.pin"), if (pinned) "push-pin-slash" else "push-pin") {
+                    actions.togglePin(entry)
+                }
+            }
+            if (actions.canPost && entry.isOwn && entry.isEditable && entry.editableText != null) {
                 item(tr("common.edit"), "pencil-simple") { actions.edit(entry) }
             }
+            // No divider under an empty top group, e.g. in a read-only room
+            if (actions.canReact || actions.canPost || (eventId != null && actions.canPin)) HorizontalDivider(color = theme.border)
         }
         if (entry.summary.isNotEmpty() && entry.kind is ChatEntry.Kind.Message) {
             item(tr("common.copy"), "copy") { copyToClipboard(entry.summary) }
@@ -2110,12 +2116,6 @@ private fun MessageMenu(entry: ChatEntry, actions: MessageActions?, onDismiss: (
         if (actions != null && eventId != null) {
             item(tr("common.copyLink"), "link-simple") {
                 copyToClipboard("https://matrix.to/#/${actions.roomId}/$eventId", L10n.format("timeline.linkCopied"))
-            }
-            if (actions.canPin) {
-                val pinned = eventId in actions.pinnedIds
-                item(if (pinned) tr("timeline.unpin") else tr("timeline.pin"), if (pinned) "push-pin-slash" else "push-pin") {
-                    actions.togglePin(entry)
-                }
             }
             val isSaved = eventId in SavedMessages.shared.ids
             item(if (isSaved) tr("timeline.unsaveMessage") else tr("timeline.saveMessage"), "bookmark-simple") {
@@ -2138,10 +2138,12 @@ private fun MessageMenu(entry: ChatEntry, actions: MessageActions?, onDismiss: (
             }
             item(tr("timeline.remind.title"), "alarm", action = onRemind)
             if (entry.isEdited) item(tr("timeline.editHistory.open"), "clock-counter-clockwise") { actions.onEditHistory(entry) }
+            if (!entry.isOwn) item(tr("timeline.reportShort"), "flag") { actions.report(entry) }
             item(tr("timeline.viewSource"), "code") { actions.viewSource(entry) }
-            HorizontalDivider(color = theme.border)
-            if (!entry.isOwn) item(tr("timeline.reportShort"), "flag", destructive = true) { actions.report(entry) }
-            if ((entry.isOwn && actions.canRedactOwn) || actions.canRedactOthers) item(tr("common.delete"), "trash", destructive = true) { actions.delete(entry) }
+            if ((entry.isOwn && actions.canRedactOwn) || actions.canRedactOthers) {
+                HorizontalDivider(color = theme.border)
+                item(tr("common.delete"), "trash", destructive = true) { actions.delete(entry) }
+            }
         }
       }
     }
