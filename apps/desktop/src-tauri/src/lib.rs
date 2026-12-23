@@ -22,6 +22,7 @@ mod screen_share;
 mod screenshare;
 mod settings;
 mod shell;
+mod time_format;
 mod toast;
 mod tray;
 mod update;
@@ -459,6 +460,7 @@ pub fn run() {
             global_keys::global_key_set,
             global_keys::global_keys_permission,
             keep_awake::keep_awake,
+            time_format::system_uses_12_hour,
             popout::hide_call_popout,
             restart_app,
             update::update_ready,
