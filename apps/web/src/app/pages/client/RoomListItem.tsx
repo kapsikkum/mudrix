@@ -103,6 +103,102 @@ function notifMenuItem(
   };
 }
 
+/** The favourite, low priority and section items of a room's menu (rooms, and direct chats in Home) */
+function useOrganizeMenu(roomId: string) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const favourite = useAtomValue(favouriteRoomsAtom).has(roomId);
+  const lowPriority = useAtomValue(lowPriorityRoomsAtom).has(roomId);
+  const sidebarView = useAtomValue(sidebarViewAtom);
+  const currentSpaceId = useAtomValue(currentSpaceIdAtom);
+  const prompt = usePrompt();
+  const store = useStore();
+  const client = getMatrixClientOrNull();
+
+  const favouriteItem = useCallback(
+    (): ContextMenuItem => ({
+      label: favourite ? t('room.removeFavourite') : t('room.addFavourite'),
+      icon: <StarIcon size={14} weight={favourite ? 'fill' : 'regular'} />,
+      onClick: async () => {
+        if (!client) return;
+        try {
+          if (!favourite) await client.setRoomSection(roomId, null);
+          await client.setFavourite(roomId, !favourite);
+        } catch (err) {
+          toast.error(t('room.toggleFavouriteFailed', { error: getErrorMessage(err) }));
+        }
+      },
+    }),
+    [client, roomId, favourite, toast, t]
+  );
+
+  const lowPriorityItem = useCallback(
+    (): ContextMenuItem => ({
+      label: lowPriority ? t('room.removeLowPriority') : t('room.addLowPriority'),
+      icon: <ArrowLineDownIcon size={14} weight={lowPriority ? 'fill' : 'regular'} />,
+      onClick: async () => {
+        if (!client) return;
+        try {
+          await client.setLowPriority(roomId, !lowPriority);
+        } catch (err) {
+          toast.error(t('room.toggleLowPriorityFailed', { error: getErrorMessage(err) }));
+        }
+      },
+    }),
+    [client, roomId, lowPriority, toast, t]
+  );
+
+  const sectionItem = useCallback((): ContextMenuItem => {
+    const sections = store.get(roomSectionsAtom);
+    const current = getRoomSectionTag(store.get(roomTagNamesAtom).get(roomId), sections);
+    const fail = (err: unknown) =>
+      toast.error(t('room.sections.failed', { error: getErrorMessage(err) }));
+    const move = (tag: string | null) => {
+      if (!client) return;
+      // A section is a place in the normal list, so the room leaves low priority for it
+      const leaveLow = lowPriority ? client.setLowPriority(roomId, false) : Promise.resolve();
+      leaveLow.then(() => client.setRoomSection(roomId, tag)).catch(fail);
+    };
+    const context = sidebarView === 'space' && currentSpaceId ? currentSpaceId : HOME_SPACE;
+    return {
+      label: t('room.sections.moveTo'),
+      icon: <FolderSimpleIcon size={14} />,
+      onClick: () => {},
+      submenu: [
+        ...sections.map((sec) => ({
+          label: sec.name,
+          checked: sec.tag === current,
+          onClick: () => move(sec.tag === current ? null : sec.tag),
+        })),
+        ...(sections.length > 0 ? [{ divider: true, label: '', onClick: () => {} }] : []),
+        {
+          label: t('room.sections.new'),
+          icon: <FolderSimplePlusIcon size={14} />,
+          onClick: async () => {
+            const name = (await prompt({ title: t('room.sections.newTitle') }))?.trim();
+            if (!name || !client) return;
+            client
+              .createRoomSection(name, context)
+              .then((tag) => client.setRoomSection(roomId, tag))
+              .catch(fail);
+          },
+        },
+        ...(current
+          ? [
+              {
+                label: t('room.sections.remove'),
+                icon: <FolderSimpleMinusIcon size={14} />,
+                onClick: () => move(null),
+              },
+            ]
+          : []),
+      ],
+    };
+  }, [client, store, roomId, lowPriority, sidebarView, currentSpaceId, prompt, toast, t]);
+
+  return { favouriteItem, lowPriorityItem, sectionItem };
+}
+
 interface RoomListItemProps {
   entry: RoomEntry;
   isActive: boolean;
@@ -152,68 +248,15 @@ export const RoomListItem = memo(function RoomListItem({
   const modernStyle = useAtomValue(activeRoomListStyleAtom) === 'modern';
   const showRoomAvatars = avatarsOn && !modernStyle;
   const { level, setLevel } = useRoomNotifLevel(entry.roomId);
-  const favourite = useAtomValue(favouriteRoomsAtom).has(entry.roomId);
-  const lowPriority = useAtomValue(lowPriorityRoomsAtom).has(entry.roomId);
   // Modern spaces can turn a text room into a voice channel (and back); real voice rooms are fixed.
   // Only Modern lists look up whether the person may.
   const modernMenu = useAtomValue(activeRoomListStyleAtom) === 'modern';
   const isFlaggedVoice = useVoiceChannelFlag(entry.roomId);
   const canFlagVoice = useCanSendState(modernMenu ? entry.roomId : null)(VOICE_CHANNEL_STATE_TYPE);
   const offerVoiceFlag = modernMenu && canFlagVoice && !entry.room.isVoice;
-  const sidebarView = useAtomValue(sidebarViewAtom);
-  const currentSpaceId = useAtomValue(currentSpaceIdAtom);
-  const prompt = usePrompt();
-  const store = useStore();
   const client = getMatrixClientOrNull();
   const room = useRoom(entry.roomId);
-
-  const sectionMenu = useCallback((): ContextMenuItem => {
-    const sections = store.get(roomSectionsAtom);
-    const current = getRoomSectionTag(store.get(roomTagNamesAtom).get(entry.roomId), sections);
-    const fail = (err: unknown) =>
-      toast.error(t('room.sections.failed', { error: getErrorMessage(err) }));
-    const move = (tag: string | null) => {
-      if (!client) return;
-      // A section is a place in the normal list, so the room leaves low priority for it
-      const leaveLow = lowPriority ? client.setLowPriority(entry.roomId, false) : Promise.resolve();
-      leaveLow.then(() => client.setRoomSection(entry.roomId, tag)).catch(fail);
-    };
-    const context = sidebarView === 'space' && currentSpaceId ? currentSpaceId : HOME_SPACE;
-    return {
-      label: t('room.sections.moveTo'),
-      icon: <FolderSimpleIcon size={14} />,
-      onClick: () => {},
-      submenu: [
-        ...sections.map((sec) => ({
-          label: sec.name,
-          checked: sec.tag === current,
-          onClick: () => move(sec.tag === current ? null : sec.tag),
-        })),
-        ...(sections.length > 0 ? [{ divider: true, label: '', onClick: () => {} }] : []),
-        {
-          label: t('room.sections.new'),
-          icon: <FolderSimplePlusIcon size={14} />,
-          onClick: async () => {
-            const name = (await prompt({ title: t('room.sections.newTitle') }))?.trim();
-            if (!name || !client) return;
-            client
-              .createRoomSection(name, context)
-              .then((tag) => client.setRoomSection(entry.roomId, tag))
-              .catch(fail);
-          },
-        },
-        ...(current
-          ? [
-              {
-                label: t('room.sections.remove'),
-                icon: <FolderSimpleMinusIcon size={14} />,
-                onClick: () => move(null),
-              },
-            ]
-          : []),
-      ],
-    };
-  }, [client, store, entry.roomId, lowPriority, sidebarView, currentSpaceId, prompt, toast, t]);
+  const { favouriteItem, lowPriorityItem, sectionItem } = useOrganizeMenu(entry.roomId);
 
   const handleClick = useCallback(() => {
     onSelect(entry.roomId);
@@ -234,15 +277,6 @@ export const RoomListItem = memo(function RoomListItem({
       .setMarkedUnread(entry.roomId, true)
       .catch((err) => toast.error(t('room.markUnreadFailed', { error: getErrorMessage(err) })));
   }, [client, entry.roomId, toast, t]);
-
-  const handleToggleLowPriority = useCallback(async () => {
-    if (!client) return;
-    try {
-      await client.setLowPriority(entry.roomId, !lowPriority);
-    } catch (err) {
-      toast.error(t('room.toggleLowPriorityFailed', { error: getErrorMessage(err) }));
-    }
-  }, [client, entry.roomId, lowPriority, toast, t]);
 
   const handleToggleArchive = useCallback(() => {
     if (!client) return;
@@ -267,16 +301,6 @@ export const RoomListItem = memo(function RoomListItem({
     if (!room) return;
     navigator.clipboard.writeText(makeRoomPermalink(room)).catch(() => {});
   }, [room]);
-
-  const handleToggleFavourite = useCallback(async () => {
-    if (!client) return;
-    try {
-      if (!favourite) await client.setRoomSection(entry.roomId, null);
-      await client.setFavourite(entry.roomId, !favourite);
-    } catch (err) {
-      toast.error(t('room.toggleFavouriteFailed', { error: getErrorMessage(err) }));
-    }
-  }, [client, entry.roomId, favourite, toast, t]);
 
   const handleContextMenu = useCallback(
     (e: React.MouseEvent) => {
@@ -343,17 +367,9 @@ export const RoomListItem = memo(function RoomListItem({
           label: '',
           onClick: () => {},
         },
-        {
-          label: favourite ? t('room.removeFavourite') : t('room.addFavourite'),
-          icon: <StarIcon size={14} weight={favourite ? 'fill' : 'regular'} />,
-          onClick: handleToggleFavourite,
-        },
-        {
-          label: lowPriority ? t('room.removeLowPriority') : t('room.addLowPriority'),
-          icon: <ArrowLineDownIcon size={14} weight={lowPriority ? 'fill' : 'regular'} />,
-          onClick: handleToggleLowPriority,
-        },
-        sectionMenu(),
+        favouriteItem(),
+        lowPriorityItem(),
+        sectionItem(),
         {
           divider: true,
           label: '',
@@ -408,26 +424,24 @@ export const RoomListItem = memo(function RoomListItem({
       entry.name,
       handleMarkAsRead,
       handleCopyLink,
-      handleToggleFavourite,
+      favouriteItem,
+      lowPriorityItem,
+      sectionItem,
       canMoveUp,
       canMoveDown,
       onMove,
       categoryTargets,
       onMoveToCategory,
       handleMarkAsUnread,
-      handleToggleLowPriority,
       handleToggleArchive,
       handleToggleVoiceChannel,
       offerVoiceFlag,
       isFlaggedVoice,
-      lowPriority,
-      sectionMenu,
       onOpenChatOnly,
       entry.hasVoiceRoom,
       entry.unreadCount,
       entry.hasNotif,
       entry.room.unreadMessages,
-      favourite,
       t,
       level,
       setLevel,
@@ -466,6 +480,8 @@ interface DmListItemProps {
   isActive: boolean;
   hasActiveCall?: boolean;
   isInCall?: boolean;
+  /** Listed in Home: offer favourite, low priority and sections like a room */
+  organize?: boolean;
   onSelect: (roomId: string, isDm: boolean) => void;
 }
 
@@ -474,6 +490,7 @@ export const DmListItem = memo(function DmListItem({
   isActive,
   hasActiveCall,
   isInCall,
+  organize,
   onSelect,
 }: DmListItemProps) {
   const { t } = useTranslation();
@@ -485,6 +502,7 @@ export const DmListItem = memo(function DmListItem({
   const sendReadReceipts = useAtomValue(sendReadReceiptsAtom);
   const showLastMessage = useAtomValue(showLastMessageAtom);
   const [, setRoomSettings] = useAtom(roomSettingsRoomIdAtom);
+  const { favouriteItem, lowPriorityItem, sectionItem } = useOrganizeMenu(entry.roomId);
 
   // DM rows only: the partner's decoration, custom status and presence. The profile request
   // waits until the row has been on screen once; the query is shared and cached per user.
@@ -548,6 +566,14 @@ export const DmListItem = memo(function DmListItem({
           label: '',
           onClick: () => {},
         },
+        ...(organize
+          ? [
+              favouriteItem(),
+              lowPriorityItem(),
+              sectionItem(),
+              { divider: true, label: '', onClick: () => {} },
+            ]
+          : []),
         {
           label: t('common.settings'),
           icon: <GearIcon size={14} />,
@@ -590,6 +616,10 @@ export const DmListItem = memo(function DmListItem({
       handleMarkAsRead,
       handleMarkAsUnread,
       handleToggleArchive,
+      organize,
+      favouriteItem,
+      lowPriorityItem,
+      sectionItem,
       t,
       level,
       setLevel,

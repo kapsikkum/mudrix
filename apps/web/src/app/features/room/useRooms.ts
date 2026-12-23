@@ -5,6 +5,7 @@ import { useHomeOrder, useRoomSortMode, sortByHomeOrder } from './roomOrder';
 import { isTimeSorted, sortByMode } from './roomSort';
 import { selectHomeRooms } from './homeRooms';
 import { pinnedSubSpacesAtom } from '@/app/store/atoms/rooms';
+import { mergeHomeAndDmsAtom } from '@/app/store/atoms/settings';
 import { callRoomIdAtom } from '@/app/store/atoms/call';
 import {
   childrenOf,
@@ -112,6 +113,7 @@ export function useSpaces() {
   const topLevel = useJoinedSpaces();
   const pinnedSubSpacesArr = useAtomValue(pinnedSubSpacesAtom);
   const callRoomId = useAtomValue(callRoomIdAtom);
+  const mergeHomeAndDms = useAtomValue(mergeHomeAndDmsAtom);
 
   const pinnedJoined = useMemo(() => {
     const top = new Set(topLevel.map((s) => s.id));
@@ -194,12 +196,13 @@ export function useSpaces() {
 
     return {
       spaces,
-      homeHasNotif,
-      homeHasMention,
+      // With direct chats shown in Home, Home's dot and call badge cover them too
+      homeHasNotif: homeHasNotif || (mergeHomeAndDms && dmsHasNotif),
+      homeHasMention: homeHasMention || (mergeHomeAndDms && dmsHasMention),
       dmsHasNotif,
       dmsHasMention,
-      homeHasCall,
+      homeHasCall: homeHasCall || (mergeHomeAndDms && dmsHasCall),
       dmsHasCall,
     };
-  }, [allRooms, graph, topLevel, pinnedJoined, spaceInfo, callRoomId]);
+  }, [allRooms, graph, topLevel, pinnedJoined, spaceInfo, callRoomId, mergeHomeAndDms]);
 }

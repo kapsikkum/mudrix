@@ -11,6 +11,7 @@ import {
   groupImagesAtom,
   showRoomAvatarsAtom,
   showLastMessageAtom,
+  mergeHomeAndDmsAtom,
   themedAppIconAtom,
   customThemesAtom,
   useSystemAccentAtom,
@@ -199,6 +200,7 @@ export function Appearance() {
   const [groupImages, setGroupImages] = useAtom(groupImagesAtom);
   const [showRoomAvatars, setShowRoomAvatars] = useAtom(showRoomAvatarsAtom);
   const [showLastMessage, setShowLastMessage] = useAtom(showLastMessageAtom);
+  const [mergeHomeAndDms, setMergeHomeAndDms] = useAtom(mergeHomeAndDmsAtom);
   const [themedAppIcon, setThemedAppIcon] = useAtom(themedAppIconAtom);
   const [followSystem, setFollowSystem] = useAtom(followSystemThemeAtom);
   const [darkTheme, setDarkTheme] = useAtom(systemDarkThemeAtom);
@@ -494,6 +496,11 @@ export function Appearance() {
           label={t('settings.appearance.showLastMessage')}
           checked={showLastMessage}
           onChange={setShowLastMessage}
+        />
+        <ToggleRow
+          label={t('settings.appearance.mergeHomeAndDms')}
+          checked={mergeHomeAndDms}
+          onChange={setMergeHomeAndDms}
         />
       </div>
 
