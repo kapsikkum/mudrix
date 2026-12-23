@@ -84,9 +84,14 @@ object WhatsNew {
         return Note(meta, text.substring(match.range.last + 1).trim())
     }
 
+    /** Nothing is new to somebody who just installed the app: the first start only remembers the version */
     fun unseen(context: Context): Entry? {
         val entry = latest(context) ?: return null
         val seen = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(SEEN, null)
+        if (seen == null) {
+            markSeen(context, entry)
+            return null
+        }
         return entry.takeIf { seen != it.version }
     }
 

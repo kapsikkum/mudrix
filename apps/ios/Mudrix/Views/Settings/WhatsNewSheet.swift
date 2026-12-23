@@ -53,9 +53,14 @@ enum WhatsNew {
         return Note(meta: meta, markdown: markdown)
     }
 
+    /// Nothing is new to somebody who just installed the app: the first start only remembers the version
     static var unseen: Entry? {
-        guard let entry = latest(), UserDefaults.standard.string(forKey: seenKey) != entry.version else { return nil }
-        return entry
+        guard let entry = latest() else { return nil }
+        guard let seen = UserDefaults.standard.string(forKey: seenKey) else {
+            markSeen(entry)
+            return nil
+        }
+        return seen == entry.version ? nil : entry
     }
 
     static func markSeen(_ entry: Entry) {

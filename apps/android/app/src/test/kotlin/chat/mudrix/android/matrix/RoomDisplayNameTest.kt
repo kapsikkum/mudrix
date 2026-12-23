@@ -16,6 +16,11 @@ class RoomDisplayNameTest {
     }
 
     @Test
+    fun `a DM with no name at all shows the partner's username`() {
+        assertEquals("sable", roomDisplayName(true, null, null, null, "!dm:example.org", "@sable:example.org"))
+    }
+
+    @Test
     fun `a room keeps its own name`() {
         assertEquals("general", roomDisplayName(false, null, "general", "#general:example.org", "!room:example.org"))
     }

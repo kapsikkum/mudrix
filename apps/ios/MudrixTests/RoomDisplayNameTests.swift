@@ -14,6 +14,11 @@ final class RoomDisplayNameTests: XCTestCase {
                                        canonicalAlias: nil, id: "!dm:example.org"), "Sable")
     }
 
+    func testADMWithNoNameAtAllShowsThePartnersUsername() {
+        XCTAssertEqual(roomDisplayName(isDirect: true, dmUserName: nil, dmUserId: "@sable:example.org", name: nil,
+                                       canonicalAlias: nil, id: "!dm:example.org"), "sable")
+    }
+
     func testARoomKeepsItsOwnName() {
         XCTAssertEqual(roomDisplayName(isDirect: false, dmUserName: nil, name: "general",
                                        canonicalAlias: "#general:example.org", id: "!room:example.org"), "general")

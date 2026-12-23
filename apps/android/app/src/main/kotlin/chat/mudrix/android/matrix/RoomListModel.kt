@@ -24,13 +24,25 @@ import chat.mudrix.core.SpaceSummary
 import chat.mudrix.core.Subscription
 import chat.mudrix.core.MudrixClient
 
-val RoomSummary.displayName: String get() = roomDisplayName(isDirect, dmUserName, name, canonicalAlias, id)
+val RoomSummary.displayName: String get() = roomDisplayName(isDirect, dmUserName, name, canonicalAlias, id, dmUserId)
 
 /**
  * A DM is named after the other person: the SDK's own name reads "Empty Room (was X)" once they have left.
+ * When their profile isn't known either, their username still says more than the room's id.
  */
-internal fun roomDisplayName(isDirect: Boolean, dmUserName: String?, name: String?, canonicalAlias: String?, id: String): String =
-    (if (isDirect) dmUserName?.takeIf { it.isNotBlank() } else null) ?: name ?: canonicalAlias ?: id
+internal fun roomDisplayName(
+    isDirect: Boolean,
+    dmUserName: String?,
+    name: String?,
+    canonicalAlias: String?,
+    id: String,
+    dmUserId: String? = null,
+): String =
+    (if (isDirect) dmUserName?.takeIf { it.isNotBlank() } else null)
+        ?: name
+        ?: canonicalAlias
+        ?: (if (isDirect) dmUserId?.let(TimelineModel::localpart) else null)
+        ?: id
 
 /** Messages that notify under the room's notification setting (as on the web), or 1 when marked unread */
 val RoomSummary.unreadCount: Int get() = if (unreadNotifications > 0) unreadNotifications.toInt() else if (markedUnread) 1 else 0

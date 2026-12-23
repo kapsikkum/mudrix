@@ -21,7 +21,8 @@ export function isDmRoom(room: RoomSummary | null | undefined): boolean {
  */
 export function getRoomDisplayName(room: RoomSummary | null | undefined): string | null {
   if (room?.isDirect && room.dmUserName) return room.dmUserName;
-  return room?.name ?? null;
+  if (room?.name) return room.name;
+  return (room?.isDirect && formatUserId(room.dmUserId)) || null;
 }
 
 export function isVoiceRoom(room: RoomSummary | null | undefined): boolean {
