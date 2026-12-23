@@ -857,7 +857,8 @@ struct RoomRow: View {
             }
             VStack(alignment: .leading, spacing: WZ.Space.space2) {
                 HStack(spacing: WZ.Space.space2) {
-                    Text(room.displayName)
+                    Text(room.title)
+                        .italic(room.isEmpty)
                         .font(.wizard(WZ.FontSize.md, dmRow || hasUnread ? .semibold : .regular))
                         .foregroundStyle(dmRow || hasUnread ? theme.textPrimary : theme.textSecondary)
                         .lineLimit(1)

@@ -963,7 +963,8 @@ private struct RoomChatTitle: View {
                 avatar
                 VStack(alignment: .leading, spacing: WZ.Space.space0) {
                     HStack(spacing: WZ.Space.space2) {
-                        Text(room.displayName)
+                        Text(room.title)
+                            .italic(room.isEmpty)
                             .font(.wizard(WZ.FontSize.md, .bold))
                             .foregroundStyle(theme.textPrimary)
                             .lineLimit(1)
@@ -1039,7 +1040,8 @@ struct RoomTitle: View {
                 if prefs.showRoomAvatars || room.isDirect {
                     AvatarView(name: room.displayName, url: room.avatarUrl ?? room.dmUserAvatar, size: WZ.SizeAvatar.xs)
                 }
-                Text(room.displayName)
+                Text(room.title)
+                    .italic(room.isEmpty)
                     .font(.wizard(WZ.FontSize.lg, .semibold))
                     .foregroundStyle(theme.textPrimary)
             }
@@ -1063,7 +1065,8 @@ private struct TimelineStart: View {
         VStack(spacing: WZ.Space.space4) {
             AvatarView(name: room.displayName, url: room.avatarUrl, size: WZ.SizeAvatar.xl)
                 .padding(.bottom, WZ.Space.space2)
-            Text(room.displayName)
+            Text(room.title)
+                .italic(room.isEmpty)
                 .font(.wizard(WZ.FontSize.xxl, .bold))
                 .foregroundStyle(theme.textPrimary)
             Text(String(localized: "timeline.thisIsTheStart"))

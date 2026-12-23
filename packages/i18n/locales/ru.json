@@ -383,6 +383,7 @@
     },
     "joinVoice": "Войти в голосовую комнату",
     "openChat": "Открыть чат",
+    "emptyWas": "(ранее {{name}})",
     "name": "Название комнаты",
     "namePlaceholder": "Общая",
     "topic": "Тема",
