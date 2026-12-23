@@ -28,6 +28,7 @@ import { getRoomUnreadCount } from '@/util/mentions';
 import { markRoomsAsRead } from '@/app/pages/client/markAsRead';
 import { savedMessagesAtom, toggleSavedMessage } from '@/util/savedMessages';
 import { useAllRooms } from '@/app/data';
+import { useOpenRoomPreview } from '@/app/features/roomPreview/roomPreviewAtom';
 import { useInvites, type Invite } from './useInvites';
 import { useMentions, useHasUnreadMentions } from './useMentions';
 import { useInboxCounts } from './useInboxCounts';
@@ -63,6 +64,7 @@ function InboxContent({ mobile = false }: { mobile?: boolean }) {
   const saved = useAtomValue(savedMessagesAtom);
   const setPendingJump = useSetAtom(pendingEventJumpAtom);
   const openRoomThread = useSetAtom(openRoomThreadAtom);
+  const openRoomPreview = useOpenRoomPreview();
   const allRooms = useAllRooms();
   const unreadList = useMemo(() => unreadRooms(allRooms), [allRooms]);
   // Opens on the first tab with something in it until a tab is picked
@@ -108,6 +110,11 @@ function InboxContent({ mobile = false }: { mobile?: boolean }) {
   const closeForRoom = () => {
     setOpen(false);
     if (mobile) setDrawerOpen(false);
+  };
+
+  const previewInvite = (invite: Invite) => {
+    closeForRoom();
+    openRoomPreview({ idOrAlias: invite.roomId });
   };
 
   const handleOpenSaved = (entry: { roomId: string; eventId: string }, kind: RowKind) => {
@@ -289,7 +296,20 @@ function InboxContent({ mobile = false }: { mobile?: boolean }) {
             const KindIcon = invite.kind === 'space' ? StackIcon : HashStraightIcon;
             const when = invite.ts != null ? formatRelativeTime(invite.ts, t, i18n.language) : '';
             return (
-              <div key={invite.roomId} className={css.inviteItem}>
+              <div
+                key={invite.roomId}
+                className={css.item}
+                role="button"
+                tabIndex={0}
+                onClick={() => previewInvite(invite)}
+                onKeyDown={(e) => {
+                  if (e.target !== e.currentTarget) return;
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    previewInvite(invite);
+                  }
+                }}
+              >
                 <Avatar
                   name={invite.name}
                   mxcUrl={invite.avatarMxc}

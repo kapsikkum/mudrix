@@ -3326,5 +3326,20 @@
     "quit": "Salir de {{name}}",
     "unread": "{{number}} sin leer",
     "mentions": "{{number}} con menciones"
+  },
+  "roomPreview": {
+    "declineInvite": "Rechazar invitación",
+    "declineIgnore": "Ignorar usuario",
+    "declineIgnoreDesc": "No verás mensajes ni invitaciones de {{name}}.",
+    "inviteMessage": "Mensaje de {{name}}",
+    "spaceRooms": "Salas de este espacio",
+    "noRooms": "Aún no hay salas que puedas ver",
+    "noPreview": "No hay vista previa de esta sala. Aun así puedes intentar unirte.",
+    "directMessage": "Mensaje directo",
+    "alreadyJoined": "Eres miembro",
+    "declined": "Invitación rechazada",
+    "noMutualRooms": "No compartes ninguna sala con esta persona",
+    "reportsFailed": "No se pudo denunciar al usuario y la sala: {{error}}",
+    "knockBody": "Un administrador tiene que aprobar tu solicitud antes de que puedas unirte."
   }
 }

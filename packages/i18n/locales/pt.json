@@ -3326,5 +3326,20 @@
     "quit": "Encerrar {{name}}",
     "unread": "{{number}} não lidas",
     "mentions": "{{number}} com menções"
+  },
+  "roomPreview": {
+    "declineInvite": "Recusar convite",
+    "declineIgnore": "Ignorar usuário",
+    "declineIgnoreDesc": "Você não verá mensagens nem convites de {{name}}.",
+    "inviteMessage": "Mensagem de {{name}}",
+    "spaceRooms": "Salas neste espaço",
+    "noRooms": "Ainda não há salas que você possa ver",
+    "noPreview": "Não há prévia desta sala. Você ainda pode tentar entrar.",
+    "directMessage": "Mensagem direta",
+    "alreadyJoined": "Você é membro",
+    "declined": "Convite recusado",
+    "noMutualRooms": "Você não compartilha nenhuma sala com esta pessoa",
+    "reportsFailed": "Não foi possível denunciar o usuário e a sala: {{error}}",
+    "knockBody": "Um administrador precisa aprovar sua solicitação antes que você possa entrar."
   }
 }

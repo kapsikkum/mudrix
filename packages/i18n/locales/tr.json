@@ -3326,5 +3326,20 @@
     "quit": "{{name}} uygulamasından çık",
     "unread": "{{number}} okunmamış",
     "mentions": "{{number}} bahsetme içeren"
+  },
+  "roomPreview": {
+    "declineInvite": "Daveti reddet",
+    "declineIgnore": "Kullanıcıyı yok say",
+    "declineIgnoreDesc": "{{name}} kullanıcısından gelen mesajları ve davetleri görmeyeceksiniz.",
+    "inviteMessage": "{{name}} kullanıcısından mesaj",
+    "spaceRooms": "Bu alandaki odalar",
+    "noRooms": "Henüz görebileceğiniz oda yok",
+    "noPreview": "Bu oda için önizleme yok. Yine de katılmayı deneyebilirsiniz.",
+    "directMessage": "Doğrudan mesaj",
+    "alreadyJoined": "Üyesiniz",
+    "declined": "Davet reddedildi",
+    "noMutualRooms": "Bu kişiyle ortak odanız yok",
+    "reportsFailed": "Kullanıcı ve oda bildirilemedi: {{error}}",
+    "knockBody": "Katılabilmeniz için bir yöneticinin isteğinizi onaylaması gerekiyor."
   }
 }

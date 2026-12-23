@@ -3326,5 +3326,20 @@
     "quit": "Quitter {{name}}",
     "unread": "{{number}} non lus",
     "mentions": "{{number}} avec mentions"
+  },
+  "roomPreview": {
+    "declineInvite": "Refuser l'invitation",
+    "declineIgnore": "Ignorer l'utilisateur",
+    "declineIgnoreDesc": "Vous ne verrez plus les messages ni les invitations de {{name}}.",
+    "inviteMessage": "Message de {{name}}",
+    "spaceRooms": "Salons de cet espace",
+    "noRooms": "Aucun salon visible pour le moment",
+    "noPreview": "Il n'y a pas d'aperçu pour ce salon. Vous pouvez quand même essayer de le rejoindre.",
+    "directMessage": "Message direct",
+    "alreadyJoined": "Vous êtes membre",
+    "declined": "Invitation refusée",
+    "noMutualRooms": "Vous n'avez aucun salon en commun avec cette personne",
+    "reportsFailed": "Impossible de signaler l'utilisateur et le salon : {{error}}",
+    "knockBody": "Un administrateur doit approuver votre demande avant que vous puissiez rejoindre."
   }
 }

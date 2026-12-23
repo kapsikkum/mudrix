@@ -128,8 +128,8 @@ const RoomPage = memo(function RoomPage() {
   const notJoined = useNotJoined(roomId ? decodeURIComponent(roomId) : null);
   if (!client || !roomId) return null;
   const decodedRoomId = decodeURIComponent(roomId);
-  if (room?.isInvite) return <InviteScreen client={client} room={room} />;
-  if (notJoined) return <NotJoinedScreen client={client} roomId={decodedRoomId} />;
+  if (room?.isInvite) return <InviteScreen roomId={decodedRoomId} />;
+  if (notJoined) return <NotJoinedScreen roomId={decodedRoomId} />;
   if (room && isVoiceRoom(room)) {
     return <VoiceRoomStage key={decodedRoomId} client={client} roomId={decodedRoomId} />;
   }
