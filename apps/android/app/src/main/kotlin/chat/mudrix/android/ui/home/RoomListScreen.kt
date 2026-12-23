@@ -766,7 +766,7 @@ private fun SwipeableRoomRow(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     PhIcon(
-                        if (!leading) "sign-out" else if (unread) "envelope-open" else "envelope-simple",
+                        if (!leading) "sign-out" else if (unread) "envelope-simple-open" else "envelope-simple",
                         tint = if (leading) theme.bgPrimary else theme.textOnAccent,
                         size = WZ.SizeIcon.lg,
                     )
@@ -823,7 +823,7 @@ private fun SwipeableRoomRow(
                             ) { onSetVoiceChannel(!voiceFlagged) },
                         )
                     }
-                    if (actions.markRead) add(MenuItem(tr("common.markRead"), "envelope-open") { onToggleRead(true) })
+                    if (actions.markRead) add(MenuItem(tr("common.markRead"), "envelope-simple-open") { onToggleRead(true) })
                     if (actions.markUnread) add(MenuItem(tr("room.markUnread"), "envelope-simple") { onMarkUnread() })
                     add(MenuItem(tr("room.notifications.title"), "bell") { notificationsOpen = true })
                     onTogglePin?.let {

@@ -152,7 +152,7 @@ class MessageNotifier {
             actionIntent(ACTION_REPLY, notification.roomId, userId, tag, id, mutable = true),
         ).addRemoteInput(replyInput).setAllowGeneratedReplies(false).build()
         val markRead = NotificationCompat.Action.Builder(
-            PhIcons.id("envelope-open"),
+            PhIcons.id("envelope-simple-open"),
             L10n.format("common.markRead"),
             actionIntent(ACTION_MARK_READ, notification.roomId, userId, tag, id, mutable = false),
         ).build()

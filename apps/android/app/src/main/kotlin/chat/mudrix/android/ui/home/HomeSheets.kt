@@ -129,7 +129,7 @@ internal fun SpaceMenu(expanded: Boolean, spaceId: String, unread: UnreadState, 
         expanded,
         onDismiss,
         listOfNotNull(
-            if (unread.unread) MenuItem(tr("common.markRead"), "envelope-open") { onMarkRead() } else null,
+            if (unread.unread) MenuItem(tr("common.markRead"), "envelope-simple-open") { onMarkRead() } else null,
             MenuItem(tr("common.copyLink"), "link-simple") {
                 copyToClipboard("https://matrix.to/#/$spaceId", L10n.format("timeline.linkCopied"))
             },
