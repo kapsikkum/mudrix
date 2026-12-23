@@ -136,9 +136,10 @@ mod file {
         }));
         tracing::info!(
             target: "mudrix",
-            "started on {} {}",
+            "started on {} {}, version {}",
             std::env::consts::OS,
-            std::env::consts::ARCH
+            std::env::consts::ARCH,
+            env!("MUDRIX_APP_VERSION")
         );
         Ok(())
     }
