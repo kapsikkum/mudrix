@@ -57,6 +57,8 @@ class MessageNotifier {
     var roomToOpen by mutableStateOf<String?>(null)
     /** The thread to open in `roomToOpen`, for a tapped thread reply */
     var threadToOpen: String? = null
+    /** `roomToOpen` is an invite: open the inbox, where it can be answered */
+    var inviteToOpen = false
     /** A message to scroll to once its room is open (room ID, event ID) */
     var eventToFocus by mutableStateOf<Pair<String, String>?>(null)
     var accountToOpen by mutableStateOf<String?>(null)
@@ -159,6 +161,7 @@ class MessageNotifier {
             userId = userId,
             roomId = roomId,
             threadId = extras.getString(EXTRA_THREAD_ID),
+            invite = extras.getBoolean(EXTRA_INVITE_FLAG),
             style = rebuilt,
             eventIds = remainingIds,
             title = extras.getCharSequence(android.app.Notification.EXTRA_TITLE),
@@ -236,7 +239,9 @@ class MessageNotifier {
         if (notification.eventId in previousIds) return
         val senderName = notification.senderName ?: notification.sender
         val senderAvatar = runCatching { MemberDirectory.profile(notification.sender, notification.roomId, client).avatarUrl }.getOrNull()
-        val senderIcon = avatarBitmap(senderAvatar, client)
+        // An invite isn't a message in a room yet: no faces for it
+        val invite = notification.kind == NotificationKind.invite
+        val senderIcon = if (invite) null else avatarBitmap(senderAvatar, client)
         val sender = Person.Builder()
             .setName(senderName)
             .setKey(notification.sender)
@@ -257,11 +262,16 @@ class MessageNotifier {
         val sound = prefs.notificationSounds && notification.sound
         // The sound is the chosen pack's, played by the app (a channel can only carry one fixed tone)
         if (sound) Sounds.playMessage(notification.highlight || notification.isDirect)
-        val largeIcon = if (notification.isDirect) avatarBitmap(roomAvatar, client) ?: senderIcon else avatarBitmap(roomAvatar, client)
+        val largeIcon = when {
+            invite -> null
+            notification.isDirect -> avatarBitmap(roomAvatar, client) ?: senderIcon
+            else -> avatarBitmap(roomAvatar, client)
+        }
         post(
             userId = userId,
             roomId = notification.roomId,
             threadId = notification.threadId,
+            invite = invite,
             style = style,
             eventIds = previousIds + notification.eventId,
             title = notification.roomName ?: senderName,
@@ -279,6 +289,7 @@ class MessageNotifier {
         userId: String,
         roomId: String,
         threadId: String?,
+        invite: Boolean,
         style: NotificationCompat.MessagingStyle,
         eventIds: List<String>,
         title: CharSequence?,
@@ -320,8 +331,9 @@ class MessageNotifier {
                 putString(EXTRA_EVENT_ID, eventIds.lastOrNull())
                 putStringArrayList(EXTRA_EVENT_IDS, ArrayList(eventIds.takeLast(style.messages.size)))
                 putString(EXTRA_THREAD_ID, threadId)
+                putBoolean(EXTRA_INVITE_FLAG, invite)
             })
-            .setContentIntent(openIntent(roomId, userId, threadId))
+            .setContentIntent(openIntent(roomId, userId, threadId, invite))
             .addAction(reply)
             .addAction(markRead)
         largeIcon?.let(builder::setLargeIcon)
@@ -492,12 +504,12 @@ class MessageNotifier {
     private fun smallIcon(): Int =
         PhIcons.id("chat-circle", PhWeight.fill).takeIf { it != 0 } ?: context.applicationInfo.icon
 
-    private fun openIntent(roomId: String, userId: String, threadId: String? = null): PendingIntent =
+    private fun openIntent(roomId: String, userId: String, threadId: String? = null, invite: Boolean = false): PendingIntent =
         PendingIntent.getActivity(
             context,
             "$userId|$roomId".hashCode(),
             Intent(context, NotifierActivity::class.java).putExtra(EXTRA_ROOM, roomId).putExtra(EXTRA_USER, userId)
-                .putExtra(EXTRA_THREAD, threadId),
+                .putExtra(EXTRA_THREAD, threadId).putExtra(EXTRA_INVITE, invite),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
@@ -606,6 +618,7 @@ class MessageNotifier {
         internal const val EXTRA_TAG = "tag"
         internal const val EXTRA_PERMISSION = "requestPermission"
         internal const val EXTRA_THREAD = "threadId"
+        internal const val EXTRA_INVITE = "invite"
         private const val EXTRA_TS = "chat.mudrix.ts"
         /** When a placeholder's push came; only placeholders carry it */
         private const val EXTRA_RECEIVED_AT = "chat.mudrix.receivedAt"
@@ -613,6 +626,7 @@ class MessageNotifier {
         /** The events of a room conversation's messages, oldest first */
         private const val EXTRA_EVENT_IDS = "chat.mudrix.eventIds"
         private const val EXTRA_THREAD_ID = "chat.mudrix.threadId"
+        private const val EXTRA_INVITE_FLAG = "chat.mudrix.invite"
         /** A room's conversation notification; placeholders and missed calls use their own IDs under the same tag */
         private const val ROOM_ID = 1
         private const val SUMMARY_ID = 0
@@ -660,6 +674,7 @@ class NotifierActivity : Activity() {
         val room = intent.getStringExtra(MessageNotifier.EXTRA_ROOM)
         room?.let {
             notifier.threadToOpen = intent.getStringExtra(MessageNotifier.EXTRA_THREAD)
+            notifier.inviteToOpen = intent.getBooleanExtra(MessageNotifier.EXTRA_INVITE, false)
             notifier.roomToOpen = it
         }
         val event = intent.getStringExtra(MessageNotifier.EXTRA_EVENT)
