@@ -299,12 +299,14 @@ fun MainScreen(roomList: RoomListModel) {
         notifier.threadToOpen = null
         val invite = notifier.inviteToOpen
         notifier.inviteToOpen = false
-        // An invite opens the inbox, on its invites, where it can be accepted or declined
+        // An invite opens the inbox, on its invites, with its preview to accept or decline it from
         if (invite || roomList.invites.any { it.id == roomId }) {
             showInbox = true
+            preview = RoomPreviewRequest(roomId)
             return@LaunchedEffect
         }
         showInbox = false
+        preview = null
         show(roomId)
         // A thread reply's notification opens its thread, over the room
         if (thread != null) paths[tab] = paths[tab].orEmpty() + Route.Thread(roomId, thread)
