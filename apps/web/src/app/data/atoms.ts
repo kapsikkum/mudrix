@@ -67,6 +67,8 @@ export const knockedRoomIdsAtom = atom(
 export const syncStateAtom = atom<SyncState>('idle');
 /** The room list sections in list order */
 export const roomSectionsAtom = atom<RoomSection[]>([]);
+/** The whole room list order: section tags plus `chats` and `im.vector.fake.direct` */
+export const roomSectionOrderAtom = atom<string[]>([]);
 /** Each room's tag names (`m.tag`) */
 export const roomTagNamesAtom = atom<ReadonlyMap<string, string[]>>(new Map());
 /** Set once the first sync finished */

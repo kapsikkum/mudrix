@@ -5,6 +5,7 @@ import type { MudrixClient, SyncState } from '@mudrix/core';
 import { applyDiffs } from '@/core/listDiff';
 import { invalidateImagePacks } from '@/app/hooks/useUserPacks';
 import {
+  roomSectionOrderAtom,
   roomSectionsAtom,
   roomsAtom,
   roomTagNamesAtom,
@@ -42,6 +43,7 @@ export function DataSync({ client }: { client: MudrixClient }) {
   const setSyncState = useSetAtom(syncStateAtom);
   const setReady = useSetAtom(syncReadyAtom);
   const setSections = useSetAtom(roomSectionsAtom);
+  const setSectionOrder = useSetAtom(roomSectionOrderAtom);
   const setTagNames = useSetAtom(roomTagNamesAtom);
   const queryClient = useQueryClient();
 
@@ -104,6 +106,7 @@ export function DataSync({ client }: { client: MudrixClient }) {
         refreshGraph();
       }),
       client.watchRoomSections(setSections),
+      client.watchRoomSectionOrder(setSectionOrder),
       client.watchRoomAccountData('m.tag', (pairs) =>
         setTagNames(
           new Map(
@@ -137,6 +140,7 @@ export function DataSync({ client }: { client: MudrixClient }) {
     setSyncState,
     setReady,
     setSections,
+    setSectionOrder,
     setTagNames,
     queryClient,
   ]);
