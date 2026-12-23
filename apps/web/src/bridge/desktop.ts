@@ -3,6 +3,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import i18n from '@/i18n';
+import { parseMatrixToUrl } from '@/util/matrixTo';
 import { desktopApi, onDesktopEvent } from './desktopApi';
 import { startWindowControls } from './windowControls';
 
@@ -142,6 +143,10 @@ export function interceptExternalLinks(doc: Document): void {
       const link = (event.target as Element | null)?.closest?.('a[href]');
       if (!(link instanceof HTMLAnchorElement) || link.hasAttribute('download')) return;
       if (isAppUrl(link.href)) return;
+      // A plain click on a Matrix link in the app's window opens it in the app (useMatrixToLinks)
+      const modified = event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
+      if (doc === document && event.button === 0 && !modified && parseMatrixToUrl(link.href))
+        return;
       // Only schemes the system may open are handed over; tel:, custom schemes and
       // protocol-relative targets are dropped instead of followed by the webview.
       event.preventDefault();

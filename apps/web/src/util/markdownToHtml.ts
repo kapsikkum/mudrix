@@ -1,5 +1,6 @@
 import { marked, Renderer } from 'marked';
 import DOMPurify from 'dompurify';
+import i18n from '@/i18n';
 import { findUrls } from './findUrls';
 import { parseMatrixToUrl } from './matrixTo';
 
@@ -179,9 +180,14 @@ function roomPillLabel(href: string, text: string): string | null {
   return label.startsWith('#') || label.startsWith('!') ? label : `#${label}`;
 }
 
-function isPillLink(href: string): boolean {
+function eventPillLabel(href: string, text: string): string | null {
   const target = parseMatrixToUrl(href);
-  return target?.kind === 'user' || (target?.kind === 'room' && !target.eventId);
+  if (target?.kind !== 'room' || !target.eventId) return null;
+  const label = text.trim();
+  if (label && label !== href && !/^https?:\/\//.test(label)) return null;
+  return target.roomIdOrAlias.startsWith('#')
+    ? i18n.t('link.messageIn', { room: target.roomIdOrAlias })
+    : i18n.t('link.message');
 }
 
 function applyMentionPills(html: string, myUserId?: string): string {
@@ -195,9 +201,11 @@ function applyMentionPills(html: string, myUserId?: string): string {
     const target = parseMatrixToUrl(href);
     if (target?.kind !== 'user') {
       const label = roomPillLabel(href, a.textContent ?? '');
-      if (label) {
+      const eventLabel = label ? null : eventPillLabel(href, a.textContent ?? '');
+      if (label || eventLabel) {
         a.className = 'mention-pill room-pill';
-        a.textContent = label;
+        a.textContent = label ?? eventLabel;
+        if (eventLabel) a.dataset.event = 'true';
       }
       return;
     }
@@ -225,8 +233,8 @@ function prettifyAnchors(html: string): string {
 
   tmp.querySelectorAll<HTMLAnchorElement>('a[href]').forEach((a) => {
     const href = a.getAttribute('href') ?? '';
-    // Skip mention-pill links (already handled by applyMentionPills)
-    if (isPillLink(href)) return;
+    // Matrix links become pills (applyMentionPills) or open in the app, so they keep their text
+    if (parseMatrixToUrl(href)) return;
 
     // Links with their own text (Markdown `[text](url)`) keep it
     if (bareLink(a.textContent ?? '') !== bareLink(href)) return;
@@ -401,6 +409,8 @@ function cacheKey(
     (renderPills ? '1' : '0') +
     (prettifyLinks ? '1' : '0') +
     (alreadyHtml ? '1' : '0') +
+    '|' +
+    i18n.language +
     '|' +
     originsKey +
     '|' +

@@ -129,7 +129,11 @@ export function makeUserPermalink(userId: string): string {
   return `https://matrix.to/#/${userId}`;
 }
 
-export function makeEventPermalink(roomId: string, eventId: string): string {
-  const server = roomId.startsWith('!') ? roomId.split(':').slice(1).join(':') : '';
-  return `https://matrix.to/#/${roomId}/${eventId}${server ? `?via=${server}` : ''}`;
+/** A link to a message, routed through the room's server and the sender's so others can open it */
+export function makeEventPermalink(roomId: string, eventId: string, sender?: string): string {
+  const servers = [roomId, sender ?? '']
+    .map((id) => id.split(':').slice(1).join(':'))
+    .filter((server, i, all) => server && all.indexOf(server) === i);
+  const query = servers.map((server) => `via=${server}`).join('&');
+  return `https://matrix.to/#/${roomId}/${eventId}${query ? `?${query}` : ''}`;
 }
