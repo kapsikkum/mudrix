@@ -26,7 +26,6 @@ struct ImageMessageView: View {
     @ObservedObject private var hiddenMedia = HiddenMedia.shared
     @State private var image: UIImage?
     @State private var revealed = false
-    @State private var playing = false
     @State private var holding = false
     @State private var showViewer = false
     @State private var failed = false
@@ -34,7 +33,6 @@ struct ImageMessageView: View {
     @State private var attempt = 0
     @State private var stickerLookup = false
     @State private var stickerPack: ImagePack?
-    private static let tapPlays = 2
 
     /// Whether "Hide media" covers this picture (every event of the group must be hidden)
     private var hiddenByAction: Bool { hiddenMedia.isHidden(all: eventIds) }
@@ -54,8 +52,7 @@ struct ImageMessageView: View {
         media.isAnimated || isSticker || ["image/gif", "image/webp", "image/apng"].contains(media.mimetype ?? "")
     }
 
-    private var animate: Bool { canAnimate && (prefs.autoplayGifs || playing || holding || animatesMedia) }
-    private var playsFromTap: Bool { playing && !(prefs.autoplayGifs || holding || animatesMedia) }
+    private var animate: Bool { canAnimate && (prefs.autoplayGifs || holding || animatesMedia) }
     private var reducedMotion: Bool { prefs.reducesMotion(systemSetting: systemReduceMotion) }
 
     /// A picture fades in the first time it lands, unless motion is reduced
@@ -87,8 +84,7 @@ struct ImageMessageView: View {
             if let image = shown {
                 Group {
                     if image.images != nil {
-                        AnimatedImageView(image: image, contentMode: isSticker ? .scaleAspectFit : .scaleAspectFill,
-                                          loops: playsFromTap ? Self.tapPlays : 0)
+                        AnimatedImageView(image: image, contentMode: isSticker ? .scaleAspectFit : .scaleAspectFill)
                     } else {
                         Image(uiImage: image)
                             .resizable()
@@ -134,8 +130,6 @@ struct ImageMessageView: View {
                 attempt += 1
             } else if isSticker {
                 openStickerPack()
-            } else if canAnimate && !animate {
-                playing = true
             } else {
                 showViewer = true
             }
@@ -146,18 +140,16 @@ struct ImageMessageView: View {
                 GifFavouriteStar(url: gifUrl)
             }
         }
-        .task(id: "\(animate)-\(hidden)-\(playing)-\(attempt)") {
+        .task(id: "\(animate)-\(hidden)-\(attempt)") {
             guard !hidden, let mediaLoader else { return }
             let loaded = await mediaLoader.image(for: media.source, thumbnailSize: animate ? nil : 800, animated: animate)
             guard !Task.isCancelled else { return }
             if let loaded { fadeIn(loaded) }
             failed = loaded == nil && image == nil
-            guard playing, !prefs.autoplayGifs, !animatesMedia, let loaded, loaded.images != nil else { return }
-            try? await Task.sleep(for: .seconds(loaded.duration * Double(Self.tapPlays)))
-            if !Task.isCancelled { playing = false }
         }
         .fullScreenCover(isPresented: $showViewer) {
-            ImageViewer(image: shown, title: media.caption ?? media.filename)
+            ImageViewer(image: shown, title: media.caption ?? media.filename,
+                        animatedSource: canAnimate ? media.source : nil, loader: mediaLoader)
         }
         .sheet(item: $stickerPack) { pack in
             StickerPackSheet(pack: pack)
@@ -208,20 +200,36 @@ struct FailedPictureTile: View {
 struct ImageViewer: View {
     let image: UIImage?
     let title: String
+    /// A GIF's full source, played here even when the timeline shows it still
+    var animatedSource: MediaSource?
+    var loader: MediaLoader?
     @Environment(\.dismiss) private var dismiss
     @State private var scale: CGFloat = 1
+    @State private var animated: UIImage?
 
     var body: some View {
         NavigationStack {
             ZStack {
                 Color.black.ignoresSafeArea()
-                if let image {
+                if let animated {
+                    AnimatedImageView(image: animated, contentMode: .scaleAspectFit)
+                        .scaleEffect(scale)
+                        .gesture(MagnifyGesture().onChanged { scale = max(1, $0.magnification) }
+                            .onEnded { _ in withAnimation { scale = 1 } })
+                } else if let image {
                     Image(uiImage: image)
                         .resizable()
                         .scaledToFit()
                         .scaleEffect(scale)
                         .gesture(MagnifyGesture().onChanged { scale = max(1, $0.magnification) }
                             .onEnded { _ in withAnimation { scale = 1 } })
+                }
+            }
+            .task {
+                guard let animatedSource, let loader else { return }
+                if let full = await loader.image(for: animatedSource, thumbnailSize: nil, animated: true),
+                   full.images != nil {
+                    animated = full
                 }
             }
             .navigationTitle(title)
