@@ -181,6 +181,13 @@ class MessageNotifier {
         return ids.takeLast(style.messages.size)
     }
 
+    /** The events a room's conversation notification shows */
+    private fun shownEvents(tag: String): List<String> {
+        val delivered = active(tag) ?: return emptyList()
+        val style = NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(delivered.notification) ?: return emptyList()
+        return eventIds(delivered, style)
+    }
+
     /** A room's conversation notification, if one is up */
     private fun active(tag: String): StatusBarNotification? =
         context.getSystemService(NotificationManager::class.java)?.activeNotifications
@@ -236,15 +243,27 @@ class MessageNotifier {
         createChannels()
         val userId = client.userId ?: return
         val tag = "$userId|${notification.roomId}"
+        if (notification.eventId in shownEvents(tag)) return
+        val senderName = notification.senderName ?: notification.sender
+        // An invite isn't a message in a room yet: no faces for it
+        val invite = notification.kind == NotificationKind.invite
+        val senderIcon = if (invite) {
+            null
+        } else {
+            val senderAvatar = runCatching { MemberDirectory.profile(notification.sender, notification.roomId, client).avatarUrl }.getOrNull()
+            avatarBitmap(senderAvatar, client)
+        }
+        val largeIcon = when {
+            invite -> null
+            notification.isDirect -> avatarBitmap(roomAvatar, client) ?: senderIcon
+            else -> avatarBitmap(roomAvatar, client)
+        }
+        // From here on nothing suspends: the conversation is read and reposted in one go, so a message that came
+        // in while the avatars loaded isn't overwritten
         val delivered = active(tag)
         val previous = delivered?.let { NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(it.notification) }
         val previousIds = if (delivered != null && previous != null) eventIds(delivered, previous) else emptyList()
         if (notification.eventId in previousIds) return
-        val senderName = notification.senderName ?: notification.sender
-        val senderAvatar = runCatching { MemberDirectory.profile(notification.sender, notification.roomId, client).avatarUrl }.getOrNull()
-        // An invite isn't a message in a room yet: no faces for it
-        val invite = notification.kind == NotificationKind.invite
-        val senderIcon = if (invite) null else avatarBitmap(senderAvatar, client)
         val sender = Person.Builder()
             .setName(senderName)
             .setKey(notification.sender)
@@ -265,11 +284,6 @@ class MessageNotifier {
         val sound = prefs.notificationSounds && notification.sound
         // The sound is the chosen pack's, played by the app (a channel can only carry one fixed tone)
         if (sound) Sounds.playMessage(notification.highlight || notification.isDirect)
-        val largeIcon = when {
-            invite -> null
-            notification.isDirect -> avatarBitmap(roomAvatar, client) ?: senderIcon
-            else -> avatarBitmap(roomAvatar, client)
-        }
         post(
             userId = userId,
             roomId = notification.roomId,
@@ -390,7 +404,7 @@ class MessageNotifier {
             .setOnlyAlertOnce(true)
             .setAutoCancel(true)
             // The push carries no event time: the read check waits for the room to sync past its arrival.
-            // The full notification for the same event replaces this one (same tag and ID) when it comes.
+            // The full notification for the same event takes this one down when it comes (it carries the event ID).
             .addExtras(Bundle().apply {
                 putLong(EXTRA_RECEIVED_AT, receivedAt)
                 putString(EXTRA_EVENT_ID, eventId)
