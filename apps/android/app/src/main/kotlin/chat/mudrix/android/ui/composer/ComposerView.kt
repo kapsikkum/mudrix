@@ -62,6 +62,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.OutputTransformation
+import androidx.compose.foundation.text.input.TextFieldBuffer
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -161,6 +163,7 @@ import chat.mudrix.android.ui.theme.nameColor
 import chat.mudrix.android.ui.theme.theme
 import chat.mudrix.android.ui.theme.withNameColors
 import chat.mudrix.android.ui.theme.wizardFont
+import chat.mudrix.android.ui.room.MentionColors
 import chat.mudrix.android.ui.room.RoomLinks
 import chat.mudrix.android.ui.room.ScheduleSheet
 import chat.mudrix.android.ui.tr
@@ -851,6 +854,8 @@ fun ComposerView(
                     }
                     InputField(
                         draft,
+                        mentions = mentions,
+                        ownUserId = session.userId,
                         placeholder = when {
                             editing != null -> tr("composer.editMessage")
                             threadRoot != null -> tr("timeline.threadComposerPlaceholder")
@@ -1061,8 +1066,42 @@ private fun Bubble(icon: String, label: String, iconSize: Dp = WZ.SizeIcon.md, o
     }
 }
 
+/** Shows picked mentions and @room, @everyone or @all as pills while typing, like sent messages */
+private class MentionOutput(
+    private val mentions: Map<String, String>,
+    private val ownUserId: String?,
+    private val colors: MentionColors,
+) : OutputTransformation {
+    override fun TextFieldBuffer.transformOutput() {
+        val text = asCharSequence().toString()
+        val taken = BooleanArray(text.length)
+        fun pill(range: IntRange, isOwn: Boolean) {
+            if (range.any { taken[it] }) return
+            range.forEach { taken[it] = true }
+            addStyle(colors.pill(isOwn), range.first, range.last + 1)
+        }
+        for ((label, userId) in mentions.entries.sortedByDescending { it.key.length }) {
+            if (label.isEmpty()) continue
+            var start = text.indexOf(label)
+            while (start >= 0) {
+                pill(start until start + label.length, userId == ownUserId)
+                start = text.indexOf(label, start + label.length)
+            }
+        }
+        for (range in RoomMention.ranges(text)) pill(range, isOwn = true)
+    }
+}
+
 @Composable
-private fun InputField(state: TextFieldState, placeholder: String, modifier: Modifier = Modifier) {
+private fun InputField(
+    state: TextFieldState,
+    mentions: Map<String, String>,
+    ownUserId: String?,
+    placeholder: String,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MentionColors(theme.mention, theme.accent)
+    val output = remember(mentions, ownUserId, colors) { MentionOutput(mentions, ownUserId, colors) }
     BasicTextField(
         state,
         modifier
@@ -1072,6 +1111,7 @@ private fun InputField(state: TextFieldState, placeholder: String, modifier: Mod
         textStyle = wizardFont(WZ.FontSize.lg).copy(color = theme.textPrimary),
         lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 6),
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+        outputTransformation = output,
         cursorBrush = SolidColor(theme.accent),
         decorator = { inner ->
             Box {
