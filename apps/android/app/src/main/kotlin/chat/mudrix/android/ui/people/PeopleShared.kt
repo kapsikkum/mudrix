@@ -58,6 +58,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -234,6 +237,8 @@ internal fun FormField(
     horizontalPadding: Dp = WZ.Space.space5,
     verticalPadding: Dp = WZ.Space.space5,
     onSubmit: (() -> Unit)? = null,
+    password: Boolean = false,
+    keyboardType: KeyboardType = KeyboardType.Text,
 ) {
     BasicTextField(
         value,
@@ -246,9 +251,11 @@ internal fun FormField(
         singleLine = maxLines == 1,
         maxLines = maxLines,
         cursorBrush = SolidColor(theme.accent),
+        visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
         keyboardOptions = KeyboardOptions(
-            capitalization = if (plain) KeyboardCapitalization.None else KeyboardCapitalization.Sentences,
-            autoCorrectEnabled = !plain,
+            capitalization = if (plain || password) KeyboardCapitalization.None else KeyboardCapitalization.Sentences,
+            autoCorrectEnabled = !plain && !password,
+            keyboardType = if (password) KeyboardType.Password else keyboardType,
             imeAction = if (maxLines == 1) ImeAction.Done else ImeAction.Default,
         ),
         keyboardActions = KeyboardActions(onDone = { onSubmit?.invoke() }),
@@ -357,6 +364,10 @@ internal fun TextFieldDialog(
     destructive: Boolean = false,
     showField: Boolean = true,
     plain: Boolean = false,
+    confirmEnabled: Boolean = true,
+    message: String? = null,
+    password: Boolean = false,
+    keyboardType: KeyboardType = KeyboardType.Text,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -364,19 +375,26 @@ internal fun TextFieldDialog(
         title = { Text(title, style = wizardFont(WZ.FontSize.xl, FontWeight.SemiBold), color = theme.textPrimary) },
         text = if (showField) {
             {
-                Box(Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(WZ.Radius.md)).background(theme.fill)) {
-                    FormField(value, onValueChange, placeholder, plain = plain)
+                Column(verticalArrangement = Arrangement.spacedBy(WZ.Space.space4)) {
+                    if (message != null) Text(message, style = wizardFont(WZ.FontSize.md), color = theme.textSecondary)
+                    Box(Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(WZ.Radius.md)).background(theme.fill)) {
+                        FormField(value, onValueChange, placeholder, plain = plain, password = password, keyboardType = keyboardType)
+                    }
                 }
             }
         } else {
             null
         },
         confirmButton = {
-            TextButton(onClick = {
+            TextButton(enabled = confirmEnabled, onClick = {
                 onDismiss()
                 onConfirm()
             }) {
-                Text(confirmLabel, color = if (destructive) theme.danger else theme.accent, style = wizardFont(WZ.FontSize.lg, FontWeight.SemiBold))
+                Text(
+                    confirmLabel,
+                    color = if (!confirmEnabled) theme.textMuted else if (destructive) theme.danger else theme.accent,
+                    style = wizardFont(WZ.FontSize.lg, FontWeight.SemiBold),
+                )
             }
         },
         dismissButton = {
