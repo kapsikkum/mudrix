@@ -27,7 +27,7 @@ jobs:
   tour:
     name: Tour on the iOS 27 Simulator
     runs-on: xcode-27
-    timeout-minutes: 90
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -100,6 +100,19 @@ jobs:
           path: apps/ios/build/SourcePackages
           key: spm-preview-${{ hashFiles('apps/ios/project.yml') }}
 
+      # Before the Simulator boots: together they need more than the runner has
+      - name: Build the app
+        timeout-minutes: 40
+        working-directory: apps/ios
+        run: |
+          xcodegen generate
+          xcodebuild build-for-testing -showBuildTimingSummary \
+            -project Mudrix.xcodeproj -scheme MudrixPreview -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
+            CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO ARCHS=arm64 ONLY_ACTIVE_ARCH=YES \
+            > ../../logs/xcodebuild-build.log 2>&1 \
+            || { grep -E "error:|FAILED" ../../logs/xcodebuild-build.log | sort -u | head -40; exit 1; }
+
       - name: Boot a Simulator
         run: |
           SDK="$(xcrun --sdk iphonesimulator --show-sdk-version)"
@@ -124,17 +137,6 @@ jobs:
           xcrun simctl status_bar "$SIM_ID" override --time 9:41 --batteryState charged --batteryLevel 100 || true
           # The on-screen keyboard, like on a phone
           defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
-
-      - name: Build the app
-        working-directory: apps/ios
-        run: |
-          xcodegen generate
-          xcodebuild build-for-testing \
-            -project Mudrix.xcodeproj -scheme MudrixPreview -configuration Debug \
-            -destination "platform=iOS Simulator,id=$SIM_ID" -derivedDataPath build \
-            CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO ARCHS=arm64 ONLY_ACTIVE_ARCH=YES \
-            > ../../logs/xcodebuild-build.log 2>&1 \
-            || { grep -E "error:|FAILED" ../../logs/xcodebuild-build.log | sort -u | head -40; exit 1; }
 
       - name: Tour
         working-directory: apps/ios
