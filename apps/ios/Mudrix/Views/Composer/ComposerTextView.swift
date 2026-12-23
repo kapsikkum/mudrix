@@ -55,10 +55,14 @@ struct ComposerTextView: UIViewRepresentable {
             view.selectedRange = selection
         }
         view.placeholderLabel.isHidden = !text.isEmpty
-        if isFocused != view.isFirstResponder {
-            let wantsFocus = isFocused
+        // Only when the parent changed its mind: right after a tap the view already has the
+        // cursor while `isFocused` is still false, and acting on that would close the keyboard
+        if isFocused != context.coordinator.requestedFocus {
+            context.coordinator.requestedFocus = isFocused
+            guard isFocused != view.isFirstResponder else { return }
+            let coordinator = context.coordinator
             DispatchQueue.main.async {
-                if wantsFocus { view.becomeFirstResponder() } else { view.resignFirstResponder() }
+                if coordinator.requestedFocus { view.becomeFirstResponder() } else { view.resignFirstResponder() }
             }
         }
     }
@@ -77,6 +81,7 @@ struct ComposerTextView: UIViewRepresentable {
 
     final class Coordinator: NSObject, UITextViewDelegate {
         var parent: ComposerTextView
+        var requestedFocus = false
         init(_ parent: ComposerTextView) { self.parent = parent }
 
         func textViewDidChange(_ view: UITextView) {

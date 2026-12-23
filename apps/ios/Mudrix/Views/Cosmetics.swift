@@ -177,7 +177,7 @@ struct CosmeticAvatar: View {
 
     var body: some View {
         AvatarView(name: name, url: url, size: size, cornerRadius: cornerRadius,
-                   decoration: CosmeticPacks.resolve(profile?.avatarDecoration, showPacks: prefs.showCosmeticPacks))
+                   decoration: CosmeticPacks.resolve((profile ?? CosmeticCache.shared.lastKnown(userId))?.avatarDecoration, showPacks: prefs.showCosmeticPacks))
             .overlay(alignment: .bottomTrailing) {
                 if dot != nil || presence != nil {
                     PresenceDot(presence: presence, dot: dot, size: size, ringColor: presenceRingColor)
@@ -185,11 +185,7 @@ struct CosmeticAvatar: View {
             }
             .task(id: "\(userId)|\(prefs.showCosmeticPacks)") {
                 guard prefs.showCosmeticPacks, !userId.isEmpty, let client = session.client else { return }
-                if let cached = CosmeticCache.shared.cached(userId) {
-                    profile = cached
-                } else {
-                    profile = await CosmeticCache.shared.profile(userId, client: client)
-                }
+                profile = await CosmeticCache.shared.profile(userId, client: client)
             }
     }
 }
@@ -265,18 +261,14 @@ struct CosmeticName<Content: View>: View {
 
     @EnvironmentObject private var session: MatrixSession
     @EnvironmentObject private var prefs: AppPreferences
-    @State private var nameplate: CosmeticValue?
+    @State private var profile: ExtendedProfile?
 
     var body: some View {
-        CosmeticNameplate(value: CosmeticPacks.resolve(nameplate, showPacks: prefs.showCosmeticPacks),
+        CosmeticNameplate(value: CosmeticPacks.resolve((profile ?? CosmeticCache.shared.lastKnown(userId))?.nameplate, showPacks: prefs.showCosmeticPacks),
                           fullBleed: fullBleed, content: content)
             .task(id: "\(userId)|\(prefs.showCosmeticPacks)") {
                 guard prefs.showCosmeticPacks, !userId.isEmpty, let client = session.client else { return }
-                if let cached = CosmeticCache.shared.cached(userId) {
-                    nameplate = cached.nameplate
-                } else {
-                    nameplate = await CosmeticCache.shared.profile(userId, client: client)?.nameplate
-                }
+                profile = await CosmeticCache.shared.profile(userId, client: client)
             }
     }
 }

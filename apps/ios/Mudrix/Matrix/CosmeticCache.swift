@@ -20,6 +20,11 @@ final class CosmeticCache {
         return entry.profile
     }
 
+    /// What was last seen, however old: for drawing a row at once while a fresh copy loads
+    func lastKnown(_ userId: String) -> ExtendedProfile? {
+        entries[userId]?.profile
+    }
+
     func forget(_ userId: String) {
         entries[userId] = nil
     }
