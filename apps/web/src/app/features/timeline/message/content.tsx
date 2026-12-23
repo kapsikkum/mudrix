@@ -580,6 +580,8 @@ export function MessageContent({
   );
 
   const videoRef = useRef<HTMLVideoElement>(null);
+  // Play was pressed on a poster-only video: it starts once the file has loaded.
+  const [playWhenLoaded, setPlayWhenLoaded] = useState(false);
   const [revealedSpoilers, setRevealedSpoilers] = useState<ReadonlySet<number>>(() => new Set());
   const handleRevealSpoiler = useCallback((index: number) => {
     setRevealedSpoilers((prev) => new Set(prev).add(index));
@@ -868,13 +870,16 @@ export function MessageContent({
     ) : src || thumbnailSrc ? (
       <div className={css.mediaBox} style={blurStyle}>
         <video
+          key={src ? 'loaded' : 'loading'}
           ref={videoRef}
           src={src ?? undefined}
           poster={thumbnailSrc ?? undefined}
           controls={!useCustomControls}
           playsInline
           preload={isLinuxDesktop ? 'none' : undefined}
-          autoPlay={videoLoad?.autoPlay}
+          autoPlay={(!!src && playWhenLoaded) || videoLoad?.autoPlay}
+          onPlay={src ? undefined : () => setPlayWhenLoaded(true)}
+          onPause={src ? undefined : () => setPlayWhenLoaded(false)}
           className={css.mediaFill}
           onError={(e) => {
             // A poster-only video has no `src` to fail: the error is the poster's, not the player's
