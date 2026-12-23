@@ -72,6 +72,11 @@ export function youtubeWatchUrl(videoId: string, seconds = 0): string {
   return `https://www.youtube.com/watch?v=${videoId}${t > 0 ? `&t=${t}s` : ''}`;
 }
 
+/** A small still of the video, from YouTube (only shown to someone already watching it). */
+export function youtubeThumbnail(videoId: string): string {
+  return `https://i.ytimg.com/vi/${videoId}/mqdefault.jpg`;
+}
+
 const TOPIC_SUFFIX = / - Topic$/;
 const TITLE_NOISE =
   /\s*[([](?:[^)\]]*\b(?:official|video|audio|lyrics?|visuali[sz]er|mv|hd|4k|remaster(?:ed)?)\b[^)\]]*)[)\]]/gi;
