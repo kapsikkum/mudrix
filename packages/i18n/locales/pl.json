@@ -1591,6 +1591,7 @@
     "callAgain": "Zadzwoń ponownie",
     "inProgress": "Trwa połączenie",
     "noSfu": "Ten homeserver nie ma skonfigurowanego serwera połączeń (LiveKit), więc wbudowane połączenia nie mogą się połączyć.",
+    "noSfuBackup": "Ten serwer domowy nie ma skonfigurowanego serwera połączeń (LiveKit). Poproś administratora serwera domowego o dodanie go albo ustaw zapasowy serwer połączeń.",
     "handRaised": "Ręka podniesiona",
     "raiseHand": "Podnieś rękę",
     "lowerHand": "Opuść rękę",
@@ -1603,8 +1604,8 @@
     "showOwnScreen": "Pokaż moje udostępnianie ekranu",
     "screenShareOf": "Udostępnianie ekranu przez {{name}}",
     "ownScreenHidden": "Podgląd twojego udostępniania ekranu jest ukryty",
-    "homeserverUnsupported": "Twój homeserver nie obsługuje połączeń MatrixRTC. Poproś administratora homeservera o ich włączenie.",
-    "tryAnyway": "Spróbuj mimo to",
+    "homeserverUnsupported": "Twój serwer domowy nie obsługuje połączeń MatrixRTC. Poproś administratora serwera domowego o ich włączenie albo ustaw zapasowy serwer połączeń.",
+    "setCallServer": "Ustaw serwer połączeń",
     "startFailed": "Nie udało się rozpocząć połączenia: {{error}}",
     "errorAuth": "serwer połączeń nie wpuścił Cię",
     "errorConnection": "nie można połączyć się z serwerem połączeń",
@@ -2446,7 +2447,16 @@
         "reaction": "Reakcja",
         "watchTogether": "Początek wspólnego oglądania"
       },
-      "pushToTalkNote": "Podczas połączeń przytrzymaj przycisk mikrofonu, aby mówić. Przez resztę czasu nikt Cię nie słyszy."
+      "pushToTalkNote": "Podczas połączeń przytrzymaj przycisk mikrofonu, aby mówić. Przez resztę czasu nikt Cię nie słyszy.",
+      "callServer": {
+        "title": "Serwer połączeń",
+        "noHomeserver": "Twój serwer domowy nie udostępnia serwera połączeń, więc połączenia nie mogą się nawiązać. Wybierz matrix.org lub własny.",
+        "homeserverOption": "Twój serwer domowy ({{host}})",
+        "homeserverNone": "Twój serwer domowy (brak)",
+        "custom": "Własny",
+        "customLabel": "Adres serwera połączeń",
+        "invalid": "Wpisz adres internetowy zaczynający się od https://"
+      }
     },
     "emojisStickers": {
       "title": "Emoji i naklejki",

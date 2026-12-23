@@ -1549,6 +1549,7 @@
     "callAgain": "Opnieuw bellen",
     "inProgress": "Gesprek bezig",
     "noSfu": "Deze homeserver heeft geen oproepserver (LiveKit) ingesteld, dus ingebouwde gesprekken kunnen geen verbinding maken.",
+    "noSfuBackup": "Deze homeserver heeft geen gesprekserver (LiveKit) ingesteld. Vraag de beheerder van je homeserver er een toe te voegen, of stel een reserve-gesprekserver in.",
     "handRaised": "Hand opgestoken",
     "raiseHand": "Hand opsteken",
     "lowerHand": "Hand laten zakken",
@@ -1561,8 +1562,8 @@
     "showOwnScreen": "Mijn schermdeling tonen",
     "screenShareOf": "Schermdeling van {{name}}",
     "ownScreenHidden": "Het voorbeeld van je schermdeling is verborgen",
-    "homeserverUnsupported": "Je homeserver ondersteunt geen MatrixRTC-gesprekken. Vraag je homeserverbeheerder om dit in te schakelen.",
-    "tryAnyway": "Toch proberen",
+    "homeserverUnsupported": "Je homeserver ondersteunt geen MatrixRTC-gesprekken. Vraag de beheerder van je homeserver ze in te schakelen, of stel een reserve-gesprekserver in.",
+    "setCallServer": "Gesprekserver instellen",
     "startFailed": "Kon het gesprek niet starten: {{error}}",
     "errorAuth": "de oproepserver weigerde je toegang",
     "errorConnection": "de oproepserver is niet bereikbaar",
@@ -2380,7 +2381,16 @@
         "reaction": "Reactie",
         "watchTogether": "Samen kijken gestart"
       },
-      "pushToTalkNote": "Houd in gesprekken de microfoonknop ingedrukt om te praten. De rest van de tijd ben je stil."
+      "pushToTalkNote": "Houd in gesprekken de microfoonknop ingedrukt om te praten. De rest van de tijd ben je stil.",
+      "callServer": {
+        "title": "Gesprekserver",
+        "noHomeserver": "Je homeserver biedt geen gesprekserver aan, dus gesprekken kunnen niet verbinden. Kies matrix.org of je eigen server.",
+        "homeserverOption": "Je homeserver ({{host}})",
+        "homeserverNone": "Je homeserver (geen)",
+        "custom": "Aangepast",
+        "customLabel": "Adres van de gesprekserver",
+        "invalid": "Voer een webadres in dat met https:// begint"
+      }
     },
     "emojisStickers": {
       "title": "Emoji's en stickers",

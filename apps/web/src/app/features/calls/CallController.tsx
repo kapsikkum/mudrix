@@ -3,7 +3,7 @@ import { useAtomValue, useSetAtom, useStore } from 'jotai';
 import { useTranslation } from 'react-i18next';
 import type { CallMedia, CallSnapshot, LeaveReason } from '@/call/media';
 import {
-  callRtcOverrideDomainAtom,
+  callServerOverrideAtom,
   callDevicesAtom,
   callVolumesAtom,
   callUserAudioAtom,
@@ -19,6 +19,7 @@ import {
   type CallPresentation,
 } from '@/app/store/atoms/call';
 import { currentRoomIdAtom } from '@/app/store/atoms/rooms';
+import { settingsHighlightAtom, settingsOpenAtom, settingsPageAtom } from '@/app/store/atoms/ui';
 import {
   deafenedAtom,
   micMutedAtom,
@@ -140,7 +141,14 @@ export function CallController() {
   const setSession = useSetAtom(callSessionAtom);
   const setUi = useSetAtom(callUiAtom);
   const setActions = useSetAtom(callActionsAtom);
-  const setOverrideDomain = useSetAtom(callRtcOverrideDomainAtom);
+  const openSettings = useSetAtom(settingsOpenAtom);
+  const setSettingsPage = useSetAtom(settingsPageAtom);
+  const setSettingsHighlight = useSetAtom(settingsHighlightAtom);
+  const openCallServerSettings = useCallback(() => {
+    setSettingsPage('voice-video');
+    setSettingsHighlight(t('settings.voiceVideo.callServer.title'));
+    openSettings(true);
+  }, [setSettingsPage, setSettingsHighlight, openSettings, t]);
   const currentRoomId = useAtomValue(currentRoomIdAtom);
   const sessionRef = useRef(session);
   useEffect(() => {
@@ -248,6 +256,7 @@ export function CallController() {
             pushToTalk: store.get(pushToTalkModeAtom),
             outputVolume: store.get(callVolumesAtom).output,
             ring: !!opts.ring,
+            serviceUrl: store.get(callServerOverrideAtom) ?? undefined,
           });
         } catch {
           // Reported through the session snapshot (phase 'error')
@@ -261,11 +270,9 @@ export function CallController() {
 
       const runCheckedStart = async () => {
         if (!isCurrent()) return;
-        const domain = client.userId()?.split(':').slice(1).join(':') || null;
-        const overrideDomain = store.get(callRtcOverrideDomainAtom);
         store.set(pendingCallRoomIdAtom, roomId);
         const supported =
-          overrideDomain === domain || (await client.rtcSupported().catch(() => false));
+          !!store.get(callServerOverrideAtom) || (await client.rtcSupported().catch(() => false));
         if (!isCurrent()) {
           store.set(pendingCallRoomIdAtom, null);
           return;
@@ -274,12 +281,8 @@ export function CallController() {
           store.set(pendingCallRoomIdAtom, null);
           toast.error(t('call.homeserverUnsupported'), {
             duration: 10000,
-            actionLabel: t('call.tryAnyway'),
-            onClick: () => {
-              if (domain) setOverrideDomain(domain);
-              const gen = ++startGenerationRef.current;
-              void enqueueStart(() => runStart(gen));
-            },
+            actionLabel: t('call.setCallServer'),
+            onClick: openCallServerSettings,
           });
           return;
         }
@@ -287,7 +290,7 @@ export function CallController() {
       };
       await enqueueStart(runCheckedStart);
     },
-    [store, setSession, setUi, setOverrideDomain, toast, t, enqueueStart]
+    [store, setSession, setUi, openCallServerSettings, toast, t, enqueueStart]
   );
 
   const pushToTalkMode = useAtomValue(pushToTalkModeAtom);
@@ -326,7 +329,7 @@ export function CallController() {
           })();
           const message =
             snap.errorKind === 'noSfu'
-              ? t('call.noSfu')
+              ? t('call.noSfuBackup')
               : snap.errorKind === 'timeout'
                 ? t('call.joinTimeout')
                 : snap.errorKind === 'disconnected'
@@ -338,7 +341,16 @@ export function CallController() {
                       : wasJoined
                         ? t('call.failed', { error: reason })
                         : t('call.startFailed', { error: reason });
-          toast.error(message, { duration: 10000 });
+          // No call server, or the one picked in settings can't be reached: offer to change it
+          const offerCallServer =
+            snap.errorKind === 'noSfu' ||
+            (snap.errorKind === 'connection' && !!store.get(callServerOverrideAtom));
+          toast.error(message, {
+            duration: 10000,
+            ...(offerCallServer
+              ? { actionLabel: t('call.setCallServer'), onClick: openCallServerSettings }
+              : {}),
+          });
         }
         if (sessionRef.current === session) {
           sessionRef.current = null;
@@ -383,7 +395,7 @@ export function CallController() {
       unsubscribe();
       stopRingback?.();
     };
-  }, [session, setSession, setUi, resetUi, toast, t]);
+  }, [session, setSession, setUi, resetUi, toast, t, store, openCallServerSettings]);
 
   const endCall = useCallback(
     (reason: LeaveReason) => {

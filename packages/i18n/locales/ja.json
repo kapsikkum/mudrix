@@ -1549,6 +1549,7 @@
     "callAgain": "かけ直す",
     "inProgress": "通話中",
     "noSfu": "このホームサーバーには通話サーバー（LiveKit）が設定されていないため、内蔵通話に接続できません。",
+    "noSfuBackup": "このホームサーバーには通話サーバー（LiveKit）が設定されていません。ホームサーバーの管理者に追加を依頼するか、予備の通話サーバーを設定してください。",
     "handRaised": "手を挙げています",
     "raiseHand": "手を挙げる",
     "lowerHand": "手を下ろす",
@@ -1561,8 +1562,8 @@
     "showOwnScreen": "自分の画面共有を表示",
     "screenShareOf": "{{name}}の画面共有",
     "ownScreenHidden": "あなたの画面共有のプレビューは非表示です",
-    "homeserverUnsupported": "お使いのホームサーバーは MatrixRTC 通話に対応していません。ホームサーバーの管理者に有効化を依頼してください。",
-    "tryAnyway": "それでも試す",
+    "homeserverUnsupported": "お使いのホームサーバーは MatrixRTC 通話に対応していません。ホームサーバーの管理者に有効化を依頼するか、予備の通話サーバーを設定してください。",
+    "setCallServer": "通話サーバーを設定",
     "startFailed": "通話を開始できませんでした：{{error}}",
     "errorAuth": "通話サーバーが参加を拒否しました",
     "errorConnection": "通話サーバーに接続できません",
@@ -2380,7 +2381,16 @@
         "reaction": "リアクション",
         "watchTogether": "同時視聴の開始"
       },
-      "pushToTalkNote": "通話中はマイクボタンを押している間だけ話せます。それ以外のときは音声が送信されません。"
+      "pushToTalkNote": "通話中はマイクボタンを押している間だけ話せます。それ以外のときは音声が送信されません。",
+      "callServer": {
+        "title": "通話サーバー",
+        "noHomeserver": "お使いのホームサーバーは通話サーバーを提供していないため、通話に接続できません。matrix.org か独自のサーバーを選んでください。",
+        "homeserverOption": "お使いのホームサーバー（{{host}}）",
+        "homeserverNone": "お使いのホームサーバー（なし）",
+        "custom": "カスタム",
+        "customLabel": "通話サーバーのアドレス",
+        "invalid": "https:// で始まるウェブアドレスを入力してください"
+      }
     },
     "emojisStickers": {
       "title": "絵文字とスタンプ",
