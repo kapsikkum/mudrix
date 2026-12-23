@@ -1123,6 +1123,7 @@
     "userLeft": "<name>{{name}}</name> odadan ayrıldı",
     "userKicked": "<user>{{user}}</user>, <kicker>{{kicker}}</kicker> tarafından odadan atıldı.",
     "userBanned": "<name>{{name}}</name> yasaklandı",
+    "stateEventChanged": "<name>{{name}}</name> {{type}} öğesini değiştirdi",
     "profileChanged": "{{name}} profilini güncelledi",
     "deleteMessage": "Mesajı sil",
     "deleteMessageConfirm": "Bu mesaj kalıcı olarak silinsin mi? Bu işlem geri alınamaz.",

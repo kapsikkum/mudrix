@@ -1123,6 +1123,7 @@
     "userLeft": "<name>{{name}}</name> hat den Raum verlassen",
     "userKicked": "<user>{{user}}</user> wurde von <kicker>{{kicker}}</kicker> gekickt.",
     "userBanned": "<name>{{name}}</name> wurde gesperrt",
+    "stateEventChanged": "<name>{{name}}</name> hat {{type}} geändert",
     "profileChanged": "{{name}} hat das Profil aktualisiert",
     "deleteMessage": "Nachricht löschen",
     "deleteMessageConfirm": "Diese Nachricht dauerhaft löschen? Dies kann nicht rückgängig gemacht werden.",

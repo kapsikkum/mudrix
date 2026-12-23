@@ -1123,6 +1123,7 @@
     "userLeft": "<name>{{name}}</name> a quitté le salon",
     "userKicked": "<user>{{user}}</user> a été expulsé par <kicker>{{kicker}}</kicker>.",
     "userBanned": "<name>{{name}}</name> a été banni",
+    "stateEventChanged": "<name>{{name}}</name> a modifié {{type}}",
     "profileChanged": "{{name}} a mis à jour son profil",
     "deleteMessage": "Supprimer le message",
     "deleteMessageConfirm": "Supprimer définitivement ce message ? Cette action est irréversible.",

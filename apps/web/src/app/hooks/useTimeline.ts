@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAtomValue } from 'jotai';
 import {
+  developerModeAtom,
   groupImagesAtom,
   hideMembershipEventsAtom,
   hideProfileEventsAtom,
@@ -342,7 +343,11 @@ export function useBuildContext(client: MudrixClient, roomId: string | null): Bu
   const groupImages = useAtomValue(groupImagesAtom);
   const hideMembership = useAtomValue(hideMembershipEventsAtom);
   const hideProfile = useAtomValue(hideProfileEventsAtom);
-  const hide = useMemo(() => ({ hideMembership, hideProfile }), [hideMembership, hideProfile]);
+  const showState = useAtomValue(developerModeAtom);
+  const hide = useMemo(
+    () => ({ hideMembership, hideProfile, showState }),
+    [hideMembership, hideProfile, showState]
+  );
 
   const ignoredUsers = useMemo(() => new Set(ignored), [ignored]);
   const roomPerms = useMemo(() => computeRoomPermissions(details), [details]);

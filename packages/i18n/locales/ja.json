@@ -1123,6 +1123,7 @@
     "userLeft": "<name>{{name}}</name> がルームを退出しました",
     "userKicked": "<user>{{user}}</user> は <kicker>{{kicker}}</kicker> によってキックされました。",
     "userBanned": "<name>{{name}}</name> はBANされました",
+    "stateEventChanged": "<name>{{name}}</name> が {{type}} を変更しました",
     "profileChanged": "{{name}} さんがプロフィールを更新しました",
     "deleteMessage": "メッセージを削除",
     "deleteMessageConfirm": "このメッセージを完全に削除しますか？この操作は元に戻せません。",

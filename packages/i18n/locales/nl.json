@@ -1123,6 +1123,7 @@
     "userLeft": "<name>{{name}}</name> heeft de kamer verlaten",
     "userKicked": "<user>{{user}}</user> is verwijderd door <kicker>{{kicker}}</kicker>.",
     "userBanned": "<name>{{name}}</name> is verbannen",
+    "stateEventChanged": "<name>{{name}}</name> heeft {{type}} gewijzigd",
     "profileChanged": "{{name}} heeft het profiel bijgewerkt",
     "deleteMessage": "Bericht verwijderen",
     "deleteMessageConfirm": "Dit bericht permanent verwijderen? Dit kan niet ongedaan worden gemaakt.",
