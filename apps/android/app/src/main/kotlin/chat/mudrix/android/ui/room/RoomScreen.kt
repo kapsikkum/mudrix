@@ -896,16 +896,6 @@ internal fun RoomTitle(room: RoomSummary) {
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        if (prefs.developerMode) {
-            Text(
-                room.id,
-                Modifier.clickable { copyToClipboard(room.id) },
-                style = wizardFont(WZ.SizeIcon.xs.value.sp).copy(fontFamily = FontFamily.Monospace),
-                color = theme.textSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
     }
 }
 
@@ -2139,7 +2129,7 @@ private fun MessageMenu(entry: ChatEntry, actions: MessageActions?, onDismiss: (
             item(tr("timeline.remind.title"), "alarm", action = onRemind)
             if (entry.isEdited) item(tr("timeline.editHistory.open"), "clock-counter-clockwise") { actions.onEditHistory(entry) }
             if (!entry.isOwn) item(tr("timeline.reportShort"), "flag") { actions.report(entry) }
-            item(tr("timeline.viewSource"), "code") { actions.viewSource(entry) }
+            if (LocalPrefs.current.developerMode) item(tr("timeline.viewSource"), "code") { actions.viewSource(entry) }
             if ((entry.isOwn && actions.canRedactOwn) || actions.canRedactOthers) {
                 HorizontalDivider(color = theme.border)
                 item(tr("common.delete"), "trash", destructive = true) { actions.delete(entry) }
