@@ -36,9 +36,11 @@ renderer.link = ({ href, title, tokens }) => {
   const text = tokens.map((t) => ('text' in t ? t.text : '')).join('');
   const safeHref = href ?? '';
 
-  if (safeHref.startsWith('https://matrix.to/#/@')) {
-    const userId = safeHref.slice('https://matrix.to/#/'.length);
-    const displayName = text.startsWith('@') ? text : `@${text}`;
+  const user = parseMatrixToUrl(safeHref);
+  if (user?.kind === 'user') {
+    const userId = user.userId;
+    const name = isBareLabel(safeHref, text) ? userId : text;
+    const displayName = name.startsWith('@') ? name : `@${name}`;
     const isSelf = currentMyUserId && userId === currentMyUserId;
     const span = document.createElement('span');
     span.className = isSelf ? 'mention-pill mention-pill-self' : 'mention-pill';
@@ -170,11 +172,17 @@ DOMPurify.addHook('afterSanitizeAttributes', (node) => {
   }
 });
 
+/** Whether a link's text is just its address (or empty), so it is better shown by name */
+function isBareLabel(href: string, text: string): boolean {
+  const label = text.trim();
+  return !label || label === href || /^(https?:\/\/|matrix:)/i.test(label);
+}
+
 function roomPillLabel(href: string, text: string): string | null {
   const target = parseMatrixToUrl(href);
   if (target?.kind !== 'room' || target.eventId) return null;
   const label = text.trim();
-  if (!label || label === href || /^(https?:\/\/|matrix:)/i.test(label)) {
+  if (isBareLabel(href, label)) {
     return target.roomIdOrAlias.startsWith('#') ? target.roomIdOrAlias : null;
   }
   return label.startsWith('#') || label.startsWith('!') ? label : `#${label}`;
@@ -183,8 +191,7 @@ function roomPillLabel(href: string, text: string): string | null {
 function eventPillLabel(href: string, text: string): string | null {
   const target = parseMatrixToUrl(href);
   if (target?.kind !== 'room' || !target.eventId) return null;
-  const label = text.trim();
-  if (label && label !== href && !/^(https?:\/\/|matrix:)/i.test(label)) return null;
+  if (!isBareLabel(href, text)) return null;
   return target.roomIdOrAlias.startsWith('#')
     ? i18n.t('link.messageIn', { room: target.roomIdOrAlias })
     : i18n.t('link.message');
@@ -206,13 +213,20 @@ function applyMentionPills(html: string, myUserId?: string): string {
         a.className = 'mention-pill room-pill';
         a.textContent = label ?? eventLabel;
         if (eventLabel) a.dataset.event = 'true';
+      } else if (
+        target?.kind === 'room' &&
+        !target.eventId &&
+        isBareLabel(href, a.textContent ?? '')
+      ) {
+        // A bare room ID link: named once the room is known (roomPills)
+        a.className = 'room-pill';
       }
       return;
     }
 
     const { userId } = target;
     const text = a.textContent ?? '';
-    const displayName = text && !/^matrix:/i.test(text) ? text : userId;
+    const displayName = isBareLabel(href, text) ? userId : text.trim();
     const label = displayName.startsWith('@') ? displayName : `@${displayName}`;
     const isSelf = myUserId && userId === myUserId;
 
