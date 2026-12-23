@@ -141,55 +141,56 @@ struct MessageMenuOverlay: View {
 
     private var sections: [[MessageMenuItem]] {
         var main: [MessageMenuItem] = []
+        var middle: [MessageMenuItem] = []
+        var danger: [MessageMenuItem] = []
         if canPost, entry.canBeRepliedTo {
             main.append(.init(title: String(localized: "timeline.reply"), icon: "ph-arrow-bend-up-left-regular") { actions.reply(entry) })
         }
         if canPost, entry.canBeRepliedTo, let openThread = actions.openThread {
             main.append(.init(title: String(localized: "timeline.replyInThread"), icon: "ph-chat-dots-regular") { openThread(entry) })
         }
+        if let eventId = entry.eventId, actions.canPin {
+            let pinned = actions.pinnedIds.contains(eventId)
+            main.append(.init(title: pinned ? String(localized: "timeline.unpin") : String(localized: "timeline.pin"),
+                              icon: pinned ? "ph-push-pin-slash-regular" : "ph-push-pin-regular") { actions.togglePin(entry) })
+        }
         if canPost, entry.isOwn, entry.isEditable, entry.editableText != nil {
             main.append(.init(title: String(localized: "common.edit"), icon: "ph-pencil-simple-regular") { actions.edit(entry) })
         }
         if !entry.summary.isEmpty, case .message = entry.kind {
             let text = entry.summary
-            main.append(.init(title: String(localized: "common.copy"), icon: "ph-copy-regular") { copyToClipboard(text) })
-            main.append(.init(title: String(localized: "timeline.selectText"), icon: "ph-text-aa-regular") { actions.selectText(entry) })
+            middle.append(.init(title: String(localized: "common.copy"), icon: "ph-copy-regular") { copyToClipboard(text) })
+            middle.append(.init(title: String(localized: "timeline.selectText"), icon: "ph-text-aa-regular") { actions.selectText(entry) })
         }
         // Hides every picture of the message (or the whole gallery); tapping the cover shows it again
         let mediaEventIds = entry.mediaEventIds
         if entry.hasMedia, !mediaEventIds.isEmpty, !hiddenMedia.isHidden(all: mediaEventIds) {
-            main.append(.init(title: String(localized: "timeline.hideMedia"), icon: "ph-eye-slash-regular") {
+            middle.append(.init(title: String(localized: "timeline.hideMedia"), icon: "ph-eye-slash-regular") {
                 hiddenMedia.hide(mediaEventIds)
             })
         }
-        var danger: [MessageMenuItem] = []
         if let eventId = entry.eventId {
             let link = "https://matrix.to/#/\(actions.roomId)/\(eventId)"
-            main.append(.init(title: String(localized: "common.copyLink"), icon: "ph-link-simple-regular") {
+            middle.append(.init(title: String(localized: "common.copyLink"), icon: "ph-link-simple-regular") {
                 copyToClipboard(link, message: String(localized: "timeline.linkCopied"))
             })
-            if actions.canPin {
-                let pinned = actions.pinnedIds.contains(eventId)
-                main.append(.init(title: pinned ? String(localized: "timeline.unpin") : String(localized: "timeline.pin"),
-                                  icon: pinned ? "ph-push-pin-slash-regular" : "ph-push-pin-regular") { actions.togglePin(entry) })
-            }
-            main.append(.init(title: String(localized: "timeline.forward"), icon: "ph-arrow-circle-right-regular") { actions.forward(entry) })
+            middle.append(.init(title: String(localized: "timeline.forward"), icon: "ph-arrow-circle-right-regular") { actions.forward(entry) })
             let isSaved = saved.ids.contains(eventId)
-            main.append(.init(title: isSaved ? String(localized: "timeline.unsaveMessage") : String(localized: "timeline.saveMessage"),
-                              icon: isSaved ? "ph-bookmark-simple-fill" : "ph-bookmark-simple-regular") { toggleSaved(eventId) })
-            main.append(.init(title: String(localized: "timeline.remind.title"), icon: "ph-alarm-regular") { actions.remind(entry) })
+            middle.append(.init(title: isSaved ? String(localized: "timeline.unsaveMessage") : String(localized: "timeline.saveMessage"),
+                                icon: isSaved ? "ph-bookmark-simple-fill" : "ph-bookmark-simple-regular") { toggleSaved(eventId) })
+            middle.append(.init(title: String(localized: "timeline.remind.title"), icon: "ph-alarm-regular") { actions.remind(entry) })
             if entry.isEdited {
-                main.append(.init(title: String(localized: "timeline.editHistory.open"), icon: "ph-clock-counter-clockwise-regular") { actions.editHistory(entry) })
+                middle.append(.init(title: String(localized: "timeline.editHistory.open"), icon: "ph-clock-counter-clockwise-regular") { actions.editHistory(entry) })
             }
-            main.append(.init(title: String(localized: "timeline.viewSource"), icon: "ph-code-regular") { actions.viewSource(entry) })
             if !entry.isOwn {
-                danger.append(.init(title: String(localized: "timeline.reportShort"), icon: "ph-flag-regular", destructive: true) { actions.report(entry) })
+                middle.append(.init(title: String(localized: "timeline.reportShort"), icon: "ph-flag-regular") { actions.report(entry) })
             }
+            middle.append(.init(title: String(localized: "timeline.viewSource"), icon: "ph-code-regular") { actions.viewSource(entry) })
             if (entry.isOwn && actions.canRedactOwn) || actions.canRedactOthers {
                 danger.append(.init(title: String(localized: "common.delete"), icon: "ph-trash-regular", destructive: true) { actions.delete(entry) })
             }
         }
-        return [main, danger].filter { !$0.isEmpty }
+        return [main, middle, danger].filter { !$0.isEmpty }
     }
 
     private func toggleSaved(_ eventId: String) {
