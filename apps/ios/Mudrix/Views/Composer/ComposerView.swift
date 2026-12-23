@@ -68,7 +68,7 @@ struct ComposerView: View {
                     if editing == nil { plusBubble }
                     VStack(spacing: WZ.Space.space0) {
                         if let replyTo { contextBar(icon: "ph-arrow-bend-up-left-regular",
-                                                    title: L10n.format("composer.replyingToName", "\(replyTo.senderName)"), text: replyTo.summary,
+                                                    title: replyTo.senderName, text: replyTo.summary,
                                                     name: (replyTo.senderName, roomRoles.color(of: replyTo.sender)
                                                            ?? theme.nameColor(replyTo.sender, colored: prefs.colorUsernames))) {
                             self.replyTo = nil
@@ -423,16 +423,29 @@ struct ComposerView: View {
         setCursor(draft.index(draft.startIndex, offsetBy: startOffset + replaced.count))
     }
 
+    /// The context bar's title with the person's name in their colour
+    private func contextTitle(_ title: String, _ name: (String, Color)?) -> AttributedString {
+        var result = AttributedString(title)
+        guard let (name, color) = name, !name.isEmpty, let range = result.range(of: name) else { return result }
+        result[range].foregroundColor = color
+        result[range].font = .wizard(WZ.FontSize.sm, .semibold)
+        return result
+    }
+
     private func contextBar(icon: String, title: String, text: String, name: (String, Color)? = nil,
                             onClose: @escaping () -> Void) -> some View {
         HStack(spacing: WZ.Space.space4) {
-            Image(icon).foregroundStyle(theme.accent)
-            VStack(alignment: .leading, spacing: WZ.Space.space0) {
-                Text(withNameColors(title, name.map { [$0] } ?? [])).font(.wizard(WZ.FontSize.sm, .semibold)).foregroundStyle(theme.accent)
-                Text(text).font(.wizard(WZ.FontSize.sm)).foregroundStyle(theme.textMuted)
+            Image(icon).foregroundStyle(theme.textMuted)
+            // One line: who (or what) it is about, then the message itself
+            HStack(spacing: WZ.Space.space3) {
+                Text(contextTitle(title, name))
+                    .layoutPriority(1)
+                Text(text)
             }
+            .font(.wizard(WZ.FontSize.sm))
+            .foregroundStyle(theme.textMuted)
             .lineLimit(1)
-            Spacer()
+            Spacer(minLength: WZ.Space.space0)
             Button(action: onClose) {
                 Image("ph-x-circle-regular").font(.system(size: WZ.SizeIcon.md))
             }
