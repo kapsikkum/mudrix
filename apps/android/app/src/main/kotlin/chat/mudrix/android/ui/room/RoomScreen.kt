@@ -1325,7 +1325,12 @@ fun MessageRow(entry: ChatEntry, actions: MessageActions? = null, isPrivateRoom:
                             }
                         }
                     } else if (!entry.isGrouped) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4)) {
+                        Row(
+                            // A small gap between the name and the text below it (the bubble frames its own)
+                            Modifier.padding(bottom = if (isBubble) 0.dp else WZ.Space.space1),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4),
+                        ) {
                             Text(
                                 entry.senderName,
                                 Modifier.weight(1f, fill = false).clickable(enabled = actions != null) { actions?.openProfile?.invoke(entry.sender) },
