@@ -1431,7 +1431,9 @@ export type Session = {
  * Something that changed about the signed-in session
  */
 export type SessionEvent =
-  { type: 'refreshed'; session: Session } | { type: 'invalid'; softLogout: boolean };
+  | { type: 'refreshed'; session: Session }
+  | { type: 'invalid'; softLogout: boolean }
+  | { type: 'superseded' };
 
 /**
  * What a platform needs to connect to a LiveKit SFU

@@ -119,6 +119,14 @@ impl TokenFile {
         Some(stored.tokens())
     }
 
+    /// Like [`Self::read`], without counting as having seen the file: a refresh in flight must
+    /// still be refused if it would overwrite tokens another process stored meanwhile.
+    pub(crate) fn peek(&self) -> Option<SessionTokens> {
+        self.read_stored()
+            .filter(|stored| stored.matches_owner(self.owner.as_ref()))
+            .map(|stored| stored.tokens())
+    }
+
     /// Stores `tokens` for the next reader, stamped with the next generation. Returns
     /// `false` (writing nothing) when the file holds another session's tokens, or tokens
     /// another process refreshed to after this instance last read or wrote: writing ours
@@ -267,6 +275,9 @@ mod tests {
         // The stale instance never saw generation 2, so its older tokens are refused.
         assert!(!stale.write(&tokens("first")).unwrap());
         assert_eq!(fresh.read().unwrap().access_token, "second");
+        // Only peeking at the file (to tell a superseded session) doesn't count as seeing it.
+        assert_eq!(stale.peek().unwrap().access_token, "second");
+        assert!(!stale.write(&tokens("first")).unwrap());
         // Once it has re-read the file, writing the successor tokens works again.
         stale.read().unwrap();
         assert!(stale.write(&tokens("third")).unwrap());

@@ -176,8 +176,10 @@ async function restore(credentials: MatrixCredentials): Promise<MudrixClient> {
   subscriptions.push(
     restored.watchSession((event) => {
       if (event.type === 'refreshed') updateSession(event.session);
-      // The server rejected tokens another tab already replaced: start over with the new ones
-      else if (storedSessionIsNewer(restored)) window.location.reload();
+      // The server rejected tokens another tab or process already replaced: start over with the
+      // new ones
+      else if (event.type === 'superseded' || storedSessionIsNewer(restored))
+        window.location.reload();
       else invalidHandlers.forEach((handler) => handler(event.softLogout));
     })
   );

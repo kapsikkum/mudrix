@@ -1,6 +1,5 @@
 use std::{
     collections::HashMap,
-    path::PathBuf,
     sync::{atomic::AtomicU64, Arc, Mutex},
     time::Duration,
 };
@@ -162,10 +161,11 @@ pub struct MudrixClient {
     restored: bool,
     /// The newest tokens another instance on the same store refreshed (another browser tab)
     shared_tokens: Arc<Mutex<Option<SessionTokens>>>,
-    /// Where those shared tokens live on disk, when this client was restored with a token
-    /// file; the file is deleted on logout so the ended session's tokens can't be adopted
-    /// by a later restore on the same store. Always `None` on wasm (no token file there).
-    token_file_path: Option<PathBuf>,
+    /// Where those shared tokens live on disk, for clients restored or signed in with a
+    /// passphrase-protected store; the file is deleted on logout so the ended session's tokens
+    /// can't be adopted by a later restore on the same store. There is no token file on wasm.
+    #[cfg(not(target_arch = "wasm32"))]
+    token_file: Option<Arc<crate::token_file::TokenFile>>,
     sync: Mutex<Option<Arc<SyncService>>>,
     /// The connection that brings Mudrix's own room state (see `custom_state`)
     pub(crate) state_sync: Mutex<Option<matrix_sdk::executor::JoinHandle<()>>>,
@@ -276,7 +276,8 @@ impl MudrixClient {
             client,
             restored: false,
             shared_tokens: Arc::new(Mutex::new(None)),
-            token_file_path: None,
+            #[cfg(not(target_arch = "wasm32"))]
+            token_file: None,
             sync: Mutex::new(None),
             state_sync: Mutex::new(None),
             identity_reset_cancel: Mutex::new(None),
@@ -374,11 +375,11 @@ impl MudrixClient {
             }
             tokens = newer;
         }
-        let (shared_tokens, token_file_path) = Self::share_tokens(
+        let shared_tokens = Self::share_tokens(
             &client,
             &tokens,
             #[cfg(not(target_arch = "wasm32"))]
-            token_file,
+            token_file.clone(),
         )?;
         match session.oauth_client_id {
             Some(client_id) => {
@@ -402,7 +403,8 @@ impl MudrixClient {
         Ok(Self {
             restored: true,
             shared_tokens,
-            token_file_path,
+            #[cfg(not(target_arch = "wasm32"))]
+            token_file,
             ..Self::from_sdk(client)
         })
     }
@@ -427,19 +429,26 @@ impl MudrixClient {
             .map(Arc::new);
         #[cfg(not(target_arch = "wasm32"))]
         if let Some(file) = &token_file {
-            file.write(&tokens).map_err(|e| Error::Sdk(e.to_string()))?;
+            // A brand-new device has no earlier tokens of its own, so a refused write means a
+            // file left by another session on this store (one that ended without logging out):
+            // it is of no use to anyone now, and keeping it would stop this session's sharing
+            if !file.write(&tokens).map_err(|e| Error::Sdk(e.to_string()))? {
+                let _ = std::fs::remove_file(file.path());
+                file.write(&tokens).map_err(|e| Error::Sdk(e.to_string()))?;
+            }
         }
         #[cfg(target_arch = "wasm32")]
         let _ = store;
-        let (shared_tokens, token_file_path) = Self::share_tokens(
+        let shared_tokens = Self::share_tokens(
             &client,
             &tokens,
             #[cfg(not(target_arch = "wasm32"))]
-            token_file,
+            token_file.clone(),
         )?;
         Ok(Self {
             shared_tokens,
-            token_file_path,
+            #[cfg(not(target_arch = "wasm32"))]
+            token_file,
             ..Self::from_sdk(client)
         })
     }
@@ -456,16 +465,11 @@ impl MudrixClient {
 
     /// Hands refreshed tokens to whoever else is on the store, through the token file and the
     /// returned slot, and takes theirs when they refreshed first
-    #[allow(clippy::type_complexity)]
     fn share_tokens(
         client: &Client,
         tokens: &SessionTokens,
         #[cfg(not(target_arch = "wasm32"))] token_file: Option<Arc<crate::token_file::TokenFile>>,
-    ) -> Result<(Arc<Mutex<Option<SessionTokens>>>, Option<PathBuf>)> {
-        #[cfg(not(target_arch = "wasm32"))]
-        let token_file_path = token_file.as_ref().map(|file| file.path().clone());
-        #[cfg(target_arch = "wasm32")]
-        let token_file_path: Option<PathBuf> = None;
+    ) -> Result<Arc<Mutex<Option<SessionTokens>>>> {
         let shared_tokens = Arc::new(Mutex::new(Some(tokens.clone())));
         let newest = shared_tokens.clone();
         #[cfg(not(target_arch = "wasm32"))]
@@ -486,13 +490,33 @@ impl MudrixClient {
         let save = Box::new(move |_client: Client| {
             #[cfg(not(target_arch = "wasm32"))]
             if let (Some(file), Some(tokens)) = (writer.as_ref(), _client.session_tokens()) {
-                // A refused write (stale or another session's tokens on disk) is `Ok(false)`
-                let _ = file.write(&tokens)?;
+                // The write is refused when another process stored newer tokens since this one
+                // last read or wrote the file: iOS can suspend a process mid-refresh until its
+                // lock lapses, and the server then revokes what this refresh got in favour of
+                // the other process's tokens, which must be the ones kept
+                if !file.write(&tokens)? {
+                    tracing::warn!(
+                        "another process refreshed during this refresh; keeping its tokens"
+                    );
+                }
             }
             Ok(())
         });
         client.set_session_callbacks(reload, save)?;
-        Ok((shared_tokens, token_file_path))
+        Ok(shared_tokens)
+    }
+
+    /// Whether the token file holds other tokens than the ones this client is using, which
+    /// another process stored after refreshing
+    pub(crate) fn stored_tokens_differ(&self) -> bool {
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(stored) = self.token_file.as_ref().and_then(|file| file.peek()) {
+            return self
+                .client
+                .session_tokens()
+                .is_some_and(|current| current.access_token != stored.access_token);
+        }
+        false
     }
 
     /// Takes over a session another instance on the same store stored after refreshing its
@@ -520,7 +544,7 @@ impl MudrixClient {
         // tokens before refreshing
         #[cfg(not(target_arch = "wasm32"))]
         if stale
-            && self.restored
+            && (self.restored || self.token_file.is_some())
             && matches!(
                 self.client.auth_api(),
                 Some(matrix_sdk::authentication::AuthApi::OAuth(_))
@@ -655,8 +679,9 @@ impl MudrixClient {
         self.client.logout().await?;
         // The shared token file must not survive logout: a later restore on this store
         // would adopt tokens for the session the server just ended.
-        if let Some(path) = &self.token_file_path {
-            let _ = std::fs::remove_file(path);
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(file) = &self.token_file {
+            let _ = std::fs::remove_file(file.path());
         }
         Ok(())
     }

@@ -1670,17 +1670,24 @@ sealed interface SessionEvent {
     data class Invalid(
         val softLogout: Boolean,
     ) : SessionEvent
+    /**
+     * The server rejected tokens another process (the app or its notification extension) already
+     * replaced: restore the session again instead of signing out
+     */
+    data object Superseded : SessionEvent
 
     object Serializer : JsonUnionSerializer<SessionEvent>("SessionEvent") {
         override fun read(json: JsonElement): SessionEvent = when (val tag = json.jsonObject["type"]?.jsonPrimitive?.content) {
             "refreshed" -> CoreJson.decodeFromJsonElement(Refreshed.serializer(), json)
             "invalid" -> CoreJson.decodeFromJsonElement(Invalid.serializer(), json)
+            "superseded" -> Superseded
             else -> throw SerializationException("Unknown SessionEvent $tag")
         }
 
         override fun write(value: SessionEvent): JsonElement = when (value) {
             is Refreshed -> tagged(CoreJson.encodeToJsonElement(Refreshed.serializer(), value), "type", "refreshed")
             is Invalid -> tagged(CoreJson.encodeToJsonElement(Invalid.serializer(), value), "type", "invalid")
+            Superseded -> tagged(JsonObject(emptyMap()), "type", "superseded")
         }
     }
 }

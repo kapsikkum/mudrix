@@ -2532,12 +2532,16 @@ public enum SessionEvent: Codable, Hashable, Sendable {
     case refreshed(Refreshed)
     /// The server no longer accepts the session (signed out elsewhere)
     case invalid(Invalid)
+    /// The server rejected tokens another process (the app or its notification extension) already
+    /// replaced: restore the session again instead of signing out
+    case superseded
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: AnyKey.self)
         switch try container.decode(String.self, forKey: AnyKey("type")) {
         case "refreshed": self = .refreshed(try Refreshed(from: decoder))
         case "invalid": self = .invalid(try Invalid(from: decoder))
+        case "superseded": self = .superseded
         case let other: throw DecodingError.dataCorruptedError(forKey: AnyKey("type"), in: container, debugDescription: "Unknown SessionEvent \(other)")
         }
     }
@@ -2551,6 +2555,8 @@ public enum SessionEvent: Codable, Hashable, Sendable {
         case .invalid(let value):
             try container.encode("invalid", forKey: AnyKey("type"))
             try value.encode(to: encoder)
+        case .superseded:
+            try container.encode("superseded", forKey: AnyKey("type"))
         }
     }
 }
