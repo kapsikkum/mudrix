@@ -462,6 +462,9 @@ pub struct RoomTimeline {
     /// Held while paginating, so two loads of older history don't race (shared with the cached
     /// thread timeline the view reuses)
     paginating: Arc<tokio::sync::Mutex<()>>,
+    /// The messages around the read marker while those are shown instead of the live timeline
+    /// (a room opened at its first unread message)
+    focused: tokio::sync::watch::Sender<Option<Arc<Timeline>>>,
     room: matrix_sdk::Room,
     kind: TimelineKind,
     own_user: Option<OwnedUserId>,
@@ -469,6 +472,23 @@ pub struct RoomTimeline {
     /// Wakes the room's row in the room list after it was marked read here
     row_changed: tokio::sync::broadcast::Sender<matrix_sdk::ruma::OwnedRoomId>,
 }
+
+/// What `watch_shown` streams: the diffs of whichever timeline is shown
+#[derive(Clone, Debug, Serialize)]
+#[cfg_attr(feature = "typegen", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub struct ShownUpdate {
+    pub diffs: Vec<ListDiff<TimelineEntry>>,
+    /// False while it shows the messages around the read marker
+    pub live: bool,
+    /// In the first update: the first unread entry to open at; without it, open at the bottom
+    pub open_at: Option<String>,
+}
+
+/// With fewer unread messages than this the room opens at the bottom, where they all show
+const STAY_AT_BOTTOM_UNREAD: usize = 6;
+/// Events loaded around the read marker when a room opens there
+const UNREAD_CONTEXT: u16 = 60;
 
 /// Each `paginate_back` loads until at least this many more items show, or the start
 const MIN_NEW_ITEMS: usize = 10;
@@ -556,6 +576,8 @@ pub enum TimelineKind {
     Event {
         event_id: String,
     },
+    /// The main timeline, opened at the first unread message
+    Unread,
 }
 
 impl MudrixClient {
@@ -566,7 +588,7 @@ impl MudrixClient {
     pub async fn timeline_of(&self, room_id: &str, kind: TimelineKind) -> Result<RoomTimeline> {
         let room = self.room(room_id)?;
         // An open room gets its full state (pinned events, ...) instead of the room list's subset
-        if matches!(kind, TimelineKind::Main) {
+        if matches!(kind, TimelineKind::Main | TimelineKind::Unread) {
             if let Ok(sync) = self.sync_service() {
                 sync.room_list_service()
                     .set_room_subscriptions(&[room.room_id()])
@@ -593,9 +615,14 @@ impl MudrixClient {
                 None,
             ),
         };
+        let focused = match kind {
+            TimelineKind::Unread => focus_at_read_marker(&room, &timeline).await,
+            _ => None,
+        };
         Ok(RoomTimeline {
             current: Mutex::new(timeline),
             paginating,
+            focused: tokio::sync::watch::Sender::new(focused),
             room,
             kind,
             own_user: self.sdk().user_id().map(ToOwned::to_owned),
@@ -668,30 +695,155 @@ async fn build_timeline(room: &matrix_sdk::Room, kind: &TimelineKind) -> Result<
         seed_thread_info(room, &parse_event_id(root_event_id)?).await;
     }
     let focus = match kind {
-        TimelineKind::Main => TimelineFocus::Live {
+        // An unread timeline is live; the messages around the read marker are a second one
+        TimelineKind::Main | TimelineKind::Unread => TimelineFocus::Live {
             hide_threaded_events: true,
         },
         TimelineKind::Thread { root_event_id } => TimelineFocus::Thread {
             thread_id: parse_event_id(root_event_id)?,
         },
         TimelineKind::Pinned => TimelineFocus::PinnedEvents,
-        TimelineKind::Event { event_id } => TimelineFocus::Event {
-            target: parse_event_id(event_id)?,
-            num_context_events: 40,
-            thread_mode: matrix_sdk_ui::timeline::TimelineEventFocusThreadMode::Automatic {
-                hide_threaded_events: true,
-            },
-        },
+        TimelineKind::Event { event_id } => event_focus(parse_event_id(event_id)?, 40),
     };
-    Ok(room
-        .timeline_builder()
-        .with_focus(focus)
+    build_focused(room, focus).await
+}
+
+fn event_focus(target: OwnedEventId, num_context_events: u16) -> TimelineFocus {
+    TimelineFocus::Event {
+        target,
+        num_context_events,
+        thread_mode: matrix_sdk_ui::timeline::TimelineEventFocusThreadMode::Automatic {
+            hide_threaded_events: true,
+        },
+    }
+}
+
+async fn build_focused(room: &matrix_sdk::Room, focus: TimelineFocus) -> Result<Timeline> {
+    // Items of a timeline opened at an event get IDs of their own, so they never clash with the
+    // live timeline's when the app switches from one to the other
+    let prefix = matches!(focus, TimelineFocus::Event { .. }).then(|| "focused-".to_owned());
+    let builder = room.timeline_builder().with_focus(focus);
+    let builder = match prefix {
+        Some(prefix) => builder.with_internal_id_prefix(prefix),
+        None => builder,
+    };
+    Ok(builder
         .track_read_marker_and_receipts(
             matrix_sdk_ui::timeline::TimelineReadReceiptTracking::AllEvents,
         )
         .event_filter(|event, rules| default_event_filter(event, rules) || shown_too(event))
         .build()
         .await?)
+}
+
+/// The messages around the read marker, when the room has unread messages from others and the
+/// live timeline doesn't reach back to the marker
+async fn focus_at_read_marker(room: &matrix_sdk::Room, live: &Timeline) -> Option<Arc<Timeline>> {
+    let marker = read_up_to(room).await.ok().flatten()?;
+    if has_event(live, &marker).await || !unread_after(room, &marker).await {
+        return None;
+    }
+    build_focused(room, event_focus(marker, UNREAD_CONTEXT))
+        .await
+        .ok()
+        .map(Arc::new)
+}
+
+/// Where the user has read up to: the fully-read marker, else their newest read receipt
+async fn read_up_to(room: &matrix_sdk::Room) -> Result<Option<OwnedEventId>> {
+    use matrix_sdk::ruma::events::{
+        fully_read::FullyReadEventContent,
+        receipt::{ReceiptThread, ReceiptType as StoredReceiptType},
+    };
+    let fully_read = room
+        .account_data_static::<FullyReadEventContent>()
+        .await?
+        .and_then(|raw| raw.deserialize().ok())
+        .map(|event| event.content.event_id);
+    if fully_read.is_some() {
+        return Ok(fully_read);
+    }
+    let mut latest: Option<(OwnedEventId, u64)> = None;
+    for receipt_type in [StoredReceiptType::Read, StoredReceiptType::ReadPrivate] {
+        for thread in [ReceiptThread::Main, ReceiptThread::Unthreaded] {
+            let Some((event_id, receipt)) = room
+                .load_user_receipt(receipt_type.clone(), &thread, room.own_user_id())
+                .await?
+            else {
+                continue;
+            };
+            let ts = receipt.ts.map_or(0, |ts| u64::from(ts.0));
+            if latest.as_ref().is_none_or(|(_, newest)| ts > *newest) {
+                latest = Some((event_id, ts));
+            }
+        }
+    }
+    Ok(latest.map(|(event_id, _)| event_id))
+}
+
+async fn has_event(timeline: &Timeline, event_id: &EventId) -> bool {
+    timeline
+        .items()
+        .await
+        .iter()
+        .any(|item| item.as_event().and_then(EventTimelineItem::event_id) == Some(event_id))
+}
+
+/// The first unread entry, after the read marker, when enough unread messages follow it
+fn open_at(items: &Vector<Arc<TimelineItem>>) -> Option<String> {
+    let marker = items.iter().position(|item| {
+        matches!(
+            item.kind(),
+            TimelineItemKind::Virtual(VirtualTimelineItem::ReadMarker)
+        )
+    })?;
+    let mut unread = items
+        .iter()
+        .skip(marker + 1)
+        .filter(|item| item.as_event().is_some());
+    let first = unread.next()?;
+    (unread.count() >= STAY_AT_BOTTOM_UNREAD).then(|| item_id(first).to_owned())
+}
+
+/// Whether someone else sent a message in the main timeline after `marker`; true when the
+/// cache can't tell
+async fn unread_after(room: &matrix_sdk::Room, marker: &EventId) -> bool {
+    let Ok((cache, _drop)) = crate::rooms::event_cache_of(room).await else {
+        return true;
+    };
+    let own = room.own_user_id().to_owned();
+    cache
+        .rfind_map_event_in_memory_by(|event| {
+            if event.event_id() == Some(marker) {
+                return Some(false);
+            }
+            let from_other = event
+                .raw()
+                .get_field::<OwnedUserId>("sender")
+                .ok()
+                .flatten()
+                .is_some_and(|sender| sender != own);
+            (from_other && unread_in_main(event.raw())).then_some(true)
+        })
+        .await
+        .ok()
+        .flatten()
+        .unwrap_or(true)
+}
+
+/// A message (not an edit or a thread reply) that leaves the main timeline unread
+fn unread_in_main(raw: &Raw<AnySyncTimelineEvent>) -> bool {
+    let rel_type = raw
+        .get_field::<serde_json::Value>("content")
+        .ok()
+        .flatten()
+        .and_then(|content| {
+            content
+                .pointer("/m.relates_to/rel_type")
+                .and_then(serde_json::Value::as_str)
+                .map(ToOwned::to_owned)
+        });
+    receiptable(raw).is_some() && !matches!(rel_type.as_deref(), Some("m.replace" | "m.thread"))
 }
 
 /// Opening a thread replaces what the event cache knows about it; without a count to start from,
@@ -1416,12 +1568,73 @@ impl RoomTimeline {
     /// Streams the timeline as diffs, starting with a `Reset` of the current items. A timeline with
     /// no message yet loads a page of history first, and a fresh one replaces it when the SDK ends
     /// its updates while the watch still runs.
-    pub async fn watch(&self, mut on_update: impl FnMut(Vec<ListDiff<TimelineEntry>>)) {
+    pub async fn watch(&self, on_update: impl FnMut(Vec<ListDiff<TimelineEntry>>)) {
+        self.stream(None, on_update).await;
+    }
+
+    /// Like `watch`, but streams whichever timeline is shown: the messages around the read marker
+    /// first when the room opened there, then the live timeline once `go_live` switches to it.
+    pub async fn watch_shown(&self, mut on_update: impl FnMut(ShownUpdate)) {
+        use futures_util::future::{select, Either};
+        let mut changes = self.focused.subscribe();
+        let mut first = true;
+        loop {
+            let focused = changes.borrow_and_update().clone();
+            let live = focused.is_none();
+            let mut open = if first {
+                let timeline = focused.clone().unwrap_or_else(|| self.timeline());
+                open_at(&timeline.items().await)
+            } else {
+                None
+            };
+            first = false;
+            // `Some(switched)` when the shown timeline changed (or can't anymore), `None` when
+            // the stream ended
+            let changed = {
+                let streaming = std::pin::pin!(self.stream(focused, |diffs| {
+                    on_update(ShownUpdate {
+                        diffs,
+                        live,
+                        open_at: open.take(),
+                    })
+                }));
+                let changed = std::pin::pin!(changes.changed());
+                match select(streaming, changed).await {
+                    Either::Left(_) => None,
+                    Either::Right((result, _)) => Some(result.is_ok()),
+                }
+            };
+            match changed {
+                Some(true) => {}
+                None if changes.has_changed().unwrap_or(false) => {}
+                _ => return,
+            }
+        }
+    }
+
+    /// The timeline shown now: the messages around the read marker, or the live one
+    fn shown(&self) -> Arc<Timeline> {
+        let focused = self.focused.borrow().clone();
+        focused.unwrap_or_else(|| self.timeline())
+    }
+
+    /// Shows the live timeline instead of the messages around the read marker.
+    pub fn go_live(&self) {
+        self.focused
+            .send_if_modified(|focused| focused.take().is_some());
+    }
+
+    /// Streams `focused` or, without it, the live timeline (built again whenever its updates end)
+    async fn stream(
+        &self,
+        focused: Option<Arc<Timeline>>,
+        mut on_update: impl FnMut(Vec<ListDiff<TimelineEntry>>),
+    ) {
         let own = self.own_user.as_ref();
         let mut ends_without_updates = 0;
         let mut rebuild_failures = 0;
         loop {
-            let timeline = self.timeline();
+            let timeline = focused.clone().unwrap_or_else(|| self.timeline());
             // A thread paints after a small batch; the rest of the page follows once its first
             // rows are out, instead of holding the panel on "Loading" for the whole batch
             let first = match self.kind {
@@ -1495,6 +1708,11 @@ impl RoomTimeline {
                 }
                 calls = fresh;
             }
+            if focused.is_some() {
+                // The messages around the read marker stopped updating: show the live ones
+                self.go_live();
+                return;
+            }
             ends_without_updates = if delivered {
                 0
             } else {
@@ -1552,7 +1770,7 @@ impl RoomTimeline {
     /// reached.
     pub async fn paginate_back(&self, events: u16) -> Result<bool> {
         let _paginating = self.paginating.lock().await;
-        let timeline = self.timeline();
+        let timeline = self.shown();
         let wanted = shown_count(&timeline).await + MIN_NEW_ITEMS;
         let (rounds, max_batch) = if self.thread_root.is_some() {
             (THREAD_ROUNDS, events.max(1))
@@ -1574,12 +1792,29 @@ impl RoomTimeline {
 
     /// How many events the timeline holds now
     async fn shown_count(&self) -> usize {
-        shown_count(&self.timeline()).await
+        shown_count(&self.shown()).await
     }
 
-    /// Loads newer messages in a timeline opened at an event; true once it reached the latest.
+    /// Loads newer messages in a timeline opened at an event or at the read marker; true once it
+    /// reached the latest (and, from the read marker, shows the live timeline).
     pub async fn paginate_forward(&self, events: u16) -> Result<bool> {
-        Ok(self.timeline().paginate_forwards(events).await?)
+        let focused = self.focused.borrow().clone();
+        let Some(focused) = focused else {
+            return Ok(self.timeline().paginate_forwards(events).await?);
+        };
+        let _paginating = self.paginating.lock().await;
+        let before = shown_count(&focused).await;
+        for _ in 0..MAIN_ROUNDS {
+            let at_end = focused.paginate_forwards(events.max(1)).await?;
+            if shown_count(&focused).await > before {
+                return Ok(false);
+            }
+            if at_end {
+                self.go_live();
+                return Ok(true);
+            }
+        }
+        Ok(false)
     }
 
     /// Sends a text message (Markdown is rendered to HTML), optionally as a reply.
@@ -1593,6 +1828,7 @@ impl RoomTimeline {
         mentions: Option<MentionsInput>,
     ) -> Result<()> {
         use matrix_sdk::ruma::events::room::message::MessageType;
+        self.go_live();
         let msgtype = match (kind, html) {
             (MessageKind::Text, Some(html)) => MessageType::text_html(body, html),
             (MessageKind::Text, None) => MessageType::text_markdown(body),
@@ -1640,6 +1876,7 @@ impl RoomTimeline {
                 .map_err(|e| Error::Sdk(e.to_string()))?;
             return Ok(());
         }
+        self.go_live();
         let typed = AnyMessageLikeEventContent::from_parts(event_type, &raw)
             .map_err(|e| Error::Sdk(e.to_string()))?;
         let extra = match content {
@@ -1654,6 +1891,7 @@ impl RoomTimeline {
 
     /// Tries a failed message again.
     pub async fn retry_send(&self, item_key: &str) -> Result<()> {
+        self.go_live();
         let id = parse_item_key(item_key)?;
         let item = self
             .timeline()
@@ -1681,6 +1919,7 @@ impl RoomTimeline {
         geo_uri: &str,
         description: Option<&str>,
     ) -> Result<()> {
+        self.go_live();
         use matrix_sdk::ruma::events::{
             location::LocationContent,
             room::message::{LocationMessageEventContent, MessageType},
@@ -1698,6 +1937,7 @@ impl RoomTimeline {
     }
 
     pub async fn send_text(&self, body: &str, reply_to: Option<&str>) -> Result<()> {
+        self.go_live();
         match reply_to {
             Some(event_id) => {
                 let content = RoomMessageEventContentWithoutRelation::text_markdown(body);
@@ -1716,6 +1956,7 @@ impl RoomTimeline {
 
     /// Sends a message with ready-made HTML (custom emoji). The HTML is sanitised by receivers.
     pub async fn send_html(&self, body: &str, html: &str, reply_to: Option<&str>) -> Result<()> {
+        self.go_live();
         match reply_to {
             Some(event_id) => {
                 let content = RoomMessageEventContentWithoutRelation::text_html(body, html);
@@ -1734,6 +1975,7 @@ impl RoomTimeline {
 
     /// Sends a sticker from a pack.
     pub async fn send_sticker(&self, body: &str, url: &str) -> Result<()> {
+        self.go_live();
         use matrix_sdk::ruma::events::{room::ImageInfo, sticker::StickerEventContent};
         let content = StickerEventContent::new(body.to_owned(), ImageInfo::new(), url.into());
         self.timeline().send(content.into()).await?;
@@ -1755,7 +1997,7 @@ impl RoomTimeline {
         if let Some(mentions) = mentions {
             content = content.add_mentions(mentions_of(mentions));
         }
-        self.timeline()
+        self.shown()
             .edit(
                 &parse_item_key(item_key)?,
                 EditedContent::RoomMessage(content),
@@ -1806,7 +2048,7 @@ impl RoomTimeline {
             Some(html) => Some(FormattedBody::html(html)),
             None => FormattedBody::markdown(c),
         });
-        self.timeline()
+        self.shown()
             .edit(
                 &parse_item_key(item_key)?,
                 EditedContent::MediaCaption {
@@ -1821,7 +2063,7 @@ impl RoomTimeline {
 
     /// Deletes (redacts) a message.
     pub async fn redact(&self, item_key: &str, reason: Option<&str>) -> Result<()> {
-        self.timeline()
+        self.shown()
             .redact(&parse_item_key(item_key)?, reason)
             .await?;
         Ok(())
@@ -1829,7 +2071,7 @@ impl RoomTimeline {
 
     /// Adds the reaction, or removes it if the user already reacted with it.
     pub async fn toggle_reaction(&self, item_key: &str, key: &str) -> Result<()> {
-        self.timeline()
+        self.shown()
             .toggle_reaction(&parse_item_key(item_key)?, key)
             .await?;
         Ok(())
@@ -1837,7 +2079,7 @@ impl RoomTimeline {
 
     /// Fetches the message a reply points at when its preview is `unavailable`.
     pub async fn load_reply_details(&self, event_id: &str) -> Result<()> {
-        self.timeline()
+        self.shown()
             .fetch_details_for_event(&parse_event_id(event_id)?)
             .await?;
         Ok(())
@@ -1851,6 +2093,7 @@ impl RoomTimeline {
         mut attachment: Attachment,
         reply_to: Option<&str>,
     ) -> Result<()> {
+        self.go_live();
         let mimetype: mime::Mime = attachment
             .mimetype
             .parse()
@@ -2036,6 +2279,7 @@ impl RoomTimeline {
         mut json: serde_json::Value,
         reply_to: Option<&str>,
     ) -> Result<()> {
+        self.go_live();
         use matrix_sdk::{
             room::reply::{EnforceThread, Reply},
             ruma::events::room::message::{AddMentions, ReplyWithinThread},
@@ -2090,6 +2334,7 @@ impl RoomTimeline {
         max_selections: u64,
         undisclosed: bool,
     ) -> Result<()> {
+        self.go_live();
         use matrix_sdk::ruma::events::poll::{
             start::PollKind,
             unstable_start::{
@@ -2156,6 +2401,10 @@ impl RoomTimeline {
     /// Marks the room read up to its latest message (receipt and fully-read marker); in a
     /// thread, sends a threaded and an unthreaded receipt on its latest message.
     pub async fn mark_as_read(&self, private: bool) -> Result<()> {
+        // Opened at the read marker, the user hasn't seen the latest messages yet
+        if self.focused.borrow().is_some() {
+            return Ok(());
+        }
         let timeline = self.timeline();
         let room = timeline.room();
         let Some(root) = &self.thread_root else {

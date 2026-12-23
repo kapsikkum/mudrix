@@ -117,8 +117,8 @@ pub use spaces::SpaceHierarchy;
 pub use spaces::{SpaceChild, SpaceLink, SpaceNode, SpaceSummary};
 pub use timeline::{
     Attachment, MentionsInput, MentionsView, MessageKind, Reaction, ReadReceiptView, RoomTimeline,
-    SendState, ShieldCode, ShieldColor, ShieldView, ThreadSummaryView, TimelineEntry, TimelineKind,
-    TypingUser,
+    SendState, ShieldCode, ShieldColor, ShieldView, ShownUpdate, ThreadSummaryView, TimelineEntry,
+    TimelineKind, TypingUser,
 };
 pub use timeline::{UploadProgress, UploadedAttachment, UploadedGallery};
 pub use trust::{IdentityChange, UserTrust};
