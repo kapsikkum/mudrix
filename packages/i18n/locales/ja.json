@@ -1146,6 +1146,8 @@
     "audioFile": "音声ファイル",
     "openInOpenStreetMap": "OpenStreetMapで表示",
     "couldNotDecrypt": "このデバイスではこのメッセージを復号できませんでした",
+    "mediaLoadFailed": "このファイルを読み込めませんでした",
+    "mediaDecryptFailed": "このファイルを復号できませんでした",
     "decrypting": "復号中…",
     "decryptFailed": "復号に失敗しました: {{error}}",
     "spoilerMedia": "ネタバレ",

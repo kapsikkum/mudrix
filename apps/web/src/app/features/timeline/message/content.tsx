@@ -20,6 +20,7 @@ import {
   ArrowsOutSimpleIcon,
   StickerIcon,
   EyeIcon,
+  WarningIcon,
 } from '@phosphor-icons/react';
 import { CopyButton } from '@/app/components/Button';
 import { Tooltip } from '@/app/components/Tooltip';
@@ -43,7 +44,7 @@ import {
   getFilePreviewKind,
   isTextCardFile,
 } from './FilePreviewModal';
-import type { ManualVideoLoad } from './encryption';
+import type { ManualVideoLoad, MediaFailure } from './encryption';
 import type { MediaCover } from './MediaSpoiler';
 import { AnimatedImage } from './AnimatedImage';
 import { GalleryItems } from './GalleryGrid';
@@ -347,12 +348,28 @@ function decryptionFailureKey(reason: UtdReason | null, sessionVerified: boolean
   }
 }
 
-function MediaError() {
+/** Why a message's media is missing, with a retry; `inBox` fills the box reserved for it. */
+function MediaError({
+  failure,
+  onRetry,
+  inBox = false,
+}: {
+  failure: MediaFailure;
+  onRetry?: () => void;
+  inBox?: boolean;
+}) {
   const { t } = useTranslation();
   return (
-    <span className={css.mediaError}>
-      <LockIcon size={14} />
-      <span>{t('timeline.couldNotDecrypt')}</span>
+    <span className={inBox ? css.mediaBoxError : css.mediaError}>
+      {failure === 'decrypt' ? <LockIcon size={14} /> : <WarningIcon size={14} />}
+      <span>
+        {failure === 'decrypt' ? t('timeline.mediaDecryptFailed') : t('timeline.mediaLoadFailed')}
+      </span>
+      {onRetry && (
+        <button type="button" className={css.sendRetryBtn} onClick={onRetry}>
+          {t('common.retry')}
+        </button>
+      )}
     </span>
   );
 }
@@ -362,7 +379,8 @@ interface StickerBoxProps {
   alt: string;
   mimeType?: string;
   isAnimated: boolean;
-  mediaFailed: boolean;
+  mediaFailure: MediaFailure | null;
+  onRetryMedia?: () => void;
   width?: number | null;
   height?: number | null;
   requestFullRes?: (force?: boolean) => Promise<string | null>;
@@ -376,7 +394,8 @@ function StickerBox({
   alt,
   mimeType,
   isAnimated,
-  mediaFailed,
+  mediaFailure,
+  onRetryMedia,
   width,
   height,
   requestFullRes,
@@ -413,8 +432,8 @@ function StickerBox({
                 }
           }
         />
-      ) : mediaFailed ? (
-        <MediaError />
+      ) : mediaFailure ? (
+        <MediaError failure={mediaFailure} onRetry={onRetryMedia} inBox />
       ) : (
         <div className={css.mediaBoxPulse}>
           <StickerIcon size={32} className={css.stickerPulseGlyph} />
@@ -450,7 +469,8 @@ interface MessageContentProps {
   mediaSrc: string | null;
   thumbnailSrc?: string | null;
   isDecrypting: boolean;
-  mediaFailed: boolean;
+  mediaFailure: MediaFailure | null;
+  onRetryMedia?: () => void;
   isRedacted: boolean;
   isEventDecrypting: boolean;
   isUndecryptable: boolean;
@@ -515,7 +535,8 @@ export function MessageContent({
   mediaSrc,
   thumbnailSrc = null,
   isDecrypting,
-  mediaFailed,
+  mediaFailure,
+  onRetryMedia,
   isRedacted,
   isEventDecrypting,
   isUndecryptable,
@@ -657,7 +678,8 @@ export function MessageContent({
         src={src}
         alt={content.body || 'sticker'}
         mimeType={media.mimetype ?? undefined}
-        mediaFailed={mediaFailed}
+        mediaFailure={mediaFailure}
+        onRetryMedia={onRetryMedia}
         isAnimated={getMediaAnimates(media)}
         width={media.width}
         height={media.height}
@@ -735,8 +757,10 @@ export function MessageContent({
         />
         {gif && <GifFavouriteButton client={client} url={gif.url} file={gif.file} />}
       </div>
-    ) : mediaFailed ? (
-      <MediaError />
+    ) : mediaFailure ? (
+      <div className={css.mediaBox} style={boxStyle}>
+        <MediaError failure={mediaFailure} onRetry={onRetryMedia} inBox />
+      </div>
     ) : (
       <div className={css.mediaBox} style={blurStyle}>
         {!blur && <div className={css.mediaBoxPulse} />}
@@ -784,8 +808,8 @@ export function MessageContent({
       const size = typeof media.size === 'number' && media.size >= 0 ? media.size : undefined;
       return <AudioFilePlayer src={src} fileName={fileName} size={size} durationMs={durationMs} />;
     }
-    return mediaFailed ? (
-      <MediaError />
+    return mediaFailure ? (
+      <MediaError failure={mediaFailure} onRetry={onRetryMedia} />
     ) : isVoiceMessage ? (
       <MediaSkeleton className={css.msgAudioSkeleton} />
     ) : (
@@ -906,8 +930,10 @@ export function MessageContent({
           </button>
         )}
       </div>
-    ) : mediaFailed ? (
-      <MediaError />
+    ) : mediaFailure ? (
+      <div className={css.mediaBox} style={boxStyle}>
+        <MediaError failure={mediaFailure} onRetry={onRetryMedia} inBox />
+      </div>
     ) : (
       <div className={css.mediaBox} style={blurStyle}>
         {!blur && <div className={css.mediaBoxPulse} />}
@@ -982,8 +1008,8 @@ export function MessageContent({
           </DownloadLink>
         </Tooltip>
       </div>
-    ) : mediaFailed ? (
-      <MediaError />
+    ) : mediaFailure ? (
+      <MediaError failure={mediaFailure} onRetry={onRetryMedia} />
     ) : (
       <MediaSkeleton className={css.fileSkeleton}>
         <FileTextIcon size={20} />
@@ -1048,7 +1074,8 @@ export function MessageContent({
               timeline={timeline}
               mediaSrc={media.mediaSrc}
               isDecrypting={media.isDecrypting}
-              mediaFailed={media.hasFailed}
+              mediaFailure={media.failure}
+              onRetryMedia={media.retry}
               onMediaLoad={media.setMediaSrc}
               requestFullRes={media.requestFullRes}
               isRedacted={false}

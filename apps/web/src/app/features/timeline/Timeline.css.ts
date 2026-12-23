@@ -795,6 +795,22 @@ export const mediaError = style({
   color: vars.color.textMuted,
 });
 
+/** A media failure shown in the box reserved for the picture or video, so nothing shifts. */
+export const mediaBoxError = style({
+  position: 'absolute',
+  inset: 0,
+  display: 'flex',
+  flexDirection: 'column',
+  alignItems: 'center',
+  justifyContent: 'center',
+  gap: '8px',
+  padding: '12px',
+  textAlign: 'center',
+  fontSize: chatSize(0.85),
+  color: vars.color.textMuted,
+  backgroundColor: vars.color.bgTertiary,
+});
+
 export const mediaSpoilerOverlay = style({
   position: 'absolute',
   inset: 0,

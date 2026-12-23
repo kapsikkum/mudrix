@@ -1146,6 +1146,8 @@
     "audioFile": "Arquivo de áudio",
     "openInOpenStreetMap": "Ver no OpenStreetMap",
     "couldNotDecrypt": "Não foi possível descriptografar esta mensagem neste dispositivo",
+    "mediaLoadFailed": "Não foi possível carregar este arquivo",
+    "mediaDecryptFailed": "Não foi possível descriptografar este arquivo",
     "decrypting": "Descriptografando…",
     "decryptFailed": "Falha na descriptografia: {{error}}",
     "spoilerMedia": "Spoiler",

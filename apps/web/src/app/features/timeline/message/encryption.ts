@@ -61,6 +61,18 @@ function encryptedTarget(source: MediaSource | null, mimeType?: string): MediaTa
   };
 }
 
+/** Why a message's media could not be shown: the download itself, or decrypting it. */
+export type MediaFailure = 'load' | 'decrypt';
+
+/**
+ * Attachment decryption errors from matrix-sdk (a hash mismatch, a missing hash, an unknown
+ * attachment version or undecodable key material); anything else is the download failing.
+ */
+export function isDecryptError(err: unknown): boolean {
+  const message = err instanceof Error ? err.message : String(err);
+  return /decrypt|missing a hash|encrypted attachment|encryption info|base64/i.test(message);
+}
+
 /** A stalled download is slow, not broken: it must not block a later retry the way a real failure does. */
 function isMediaDownloadTimeout(err: unknown): boolean {
   return err instanceof DownloadStalledError;
@@ -185,7 +197,10 @@ export function useDecryptedMedia(
   mediaSrc: string | null;
   thumbnailSrc: string | null;
   isDecrypting: boolean;
-  hasFailed: boolean;
+  /** Why the media failed, or null while it loads or once it has. */
+  failure: MediaFailure | null;
+  /** Tries a failed download again. */
+  retry: () => void;
   setMediaSrc: (url: string) => void;
   /** Click-to-download state for videos; null for everything else. */
   videoLoad: ManualVideoLoad | null;
@@ -200,7 +215,7 @@ export function useDecryptedMedia(
   const [mediaSrc, setMediaSrc_] = useState<string | null>(null);
   const [thumbnailSrc, setThumbnailSrc_] = useState<string | null>(null);
   const [isDecrypting, setIsDecrypting] = useState(false);
-  const [hasFailed, setHasFailed] = useState(false);
+  const [failure, setFailure] = useState<MediaFailure | null>(null);
   const [reconnectTick, setReconnectTick] = useState(0);
   const [manualRequested, setManualRequested] = useState(false);
   const [videoProgress, setVideoProgress] = useState<DownloadProgress | null>(null);
@@ -349,7 +364,7 @@ export function useDecryptedMedia(
     (async () => {
       try {
         setIsDecrypting(true);
-        setHasFailed(false);
+        setFailure(null);
         primaryTimeoutRef.current = false;
         const url = await resolveEncrypted(client, target);
         if (cancelled) return;
@@ -359,8 +374,10 @@ export function useDecryptedMedia(
         if (cancelled) return;
         if (isMediaDownloadTimeout(err)) primaryTimeoutRef.current = true;
         else failedRef.current = true;
-        setHasFailed(true);
-        if (showErrors) {
+        const kind = isDecryptError(err) ? 'decrypt' : 'load';
+        setFailure(kind);
+        // A failed download says so inline with a retry; a broken file is worth a toast.
+        if (showErrors && kind === 'decrypt') {
           toast.error(t('timeline.decryptFailed', { error: getErrorMessage(err) }));
         }
       } finally {
@@ -484,7 +501,7 @@ export function useDecryptedMedia(
     (async () => {
       try {
         setIsDecrypting(true);
-        setHasFailed(false);
+        setFailure(null);
         thumbTimeoutRef.current = false;
         const url = await resolveEncrypted(client, target);
         if (cancelled) return;
@@ -494,8 +511,9 @@ export function useDecryptedMedia(
         if (cancelled) return;
         if (isMediaDownloadTimeout(err)) thumbTimeoutRef.current = true;
         else thumbFailedRef.current = true;
-        setHasFailed(true);
-        if (showErrors) {
+        const kind = isDecryptError(err) ? 'decrypt' : 'load';
+        setFailure(kind);
+        if (showErrors && kind === 'decrypt') {
           toast.error(t('timeline.decryptFailed', { error: getErrorMessage(err) }));
         }
       } finally {
@@ -534,9 +552,18 @@ export function useDecryptedMedia(
     thumbFailedRef.current = false;
     primaryTimeoutRef.current = false;
     thumbTimeoutRef.current = false;
-    setHasFailed(false);
+    setFailure(null);
     setReconnectTick((n) => n + 1);
   }, [syncState]);
+
+  const retry = useCallback(() => {
+    failedRef.current = false;
+    thumbFailedRef.current = false;
+    primaryTimeoutRef.current = false;
+    thumbTimeoutRef.current = false;
+    setFailure(null);
+    setReconnectTick((n) => n + 1);
+  }, []);
 
   // Full-resolution file on demand (lightbox / download), for encrypted and
   // unencrypted media alike.
@@ -594,7 +621,8 @@ export function useDecryptedMedia(
     mediaSrc: streaming ? streamUrl : mediaSrc,
     thumbnailSrc,
     isDecrypting,
-    hasFailed,
+    failure,
+    retry,
     setMediaSrc,
     videoLoad,
     requestFullRes,

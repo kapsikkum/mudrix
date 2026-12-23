@@ -1146,6 +1146,8 @@
     "audioFile": "Audio file",
     "openInOpenStreetMap": "View in OpenStreetMap",
     "couldNotDecrypt": "Couldn't decrypt this message on this device",
+    "mediaLoadFailed": "Couldn't load this file",
+    "mediaDecryptFailed": "Couldn't decrypt this file",
     "decrypting": "Decrypting…",
     "decryptFailed": "Decryption failed: {{error}}",
     "spoilerMedia": "Spoiler",

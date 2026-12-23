@@ -1170,6 +1170,8 @@
     "audioFile": "Аудиофайл",
     "openInOpenStreetMap": "Открыть в OpenStreetMap",
     "couldNotDecrypt": "Не удалось расшифровать это сообщение на этом устройстве",
+    "mediaLoadFailed": "Не удалось загрузить этот файл",
+    "mediaDecryptFailed": "Не удалось расшифровать этот файл",
     "decrypting": "Расшифровка…",
     "decryptFailed": "Не удалось расшифровать: {{error}}",
     "spoilerMedia": "Спойлер",

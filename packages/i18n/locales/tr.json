@@ -1146,6 +1146,8 @@
     "audioFile": "Ses dosyası",
     "openInOpenStreetMap": "OpenStreetMap'te görüntüle",
     "couldNotDecrypt": "Bu mesajın şifresi bu cihazda çözülemedi",
+    "mediaLoadFailed": "Bu dosya yüklenemedi",
+    "mediaDecryptFailed": "Bu dosyanın şifresi çözülemedi",
     "decrypting": "Şifre çözülüyor…",
     "decryptFailed": "Şifre çözme başarısız: {{error}}",
     "spoilerMedia": "Spoiler",
