@@ -404,6 +404,23 @@ impl MudrixClient {
             .ok_or_else(|| Error::UnknownRoom(room_id.to_owned()))
     }
 
+    /// The room, waiting for a sync to bring it when it isn't known yet: one just joined, or opened
+    /// from a link while signing in
+    pub(crate) async fn awaited_room(&self, room_id: &str) -> Result<Room> {
+        use tokio::sync::broadcast::error::RecvError;
+        parse_room_id(room_id)?;
+        let mut updates = self.sdk().subscribe_to_all_room_updates();
+        loop {
+            match self.room(room_id) {
+                Err(Error::UnknownRoom(_)) => {}
+                found => return found,
+            }
+            if let Err(RecvError::Closed) = updates.recv().await {
+                return Err(Error::UnknownRoom(room_id.to_owned()));
+            }
+        }
+    }
+
     async fn build_filter(&self, filter: &RoomFilter) -> BoxedFilterFn {
         let mut filters: Vec<BoxedFilterFn> = vec![
             Box::new(new_filter_non_left()),

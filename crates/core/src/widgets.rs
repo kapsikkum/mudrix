@@ -125,7 +125,7 @@ impl MudrixClient {
         room_id: &str,
         mut on_widgets: impl FnMut(Vec<Widget>),
     ) -> Result<()> {
-        let room = self.room(room_id)?;
+        let room = self.awaited_room(room_id).await?;
         let (sender, mut receiver) = futures_channel::mpsc::unbounded::<()>();
         let handle = self.sdk().add_room_event_handler(
             room.room_id(),

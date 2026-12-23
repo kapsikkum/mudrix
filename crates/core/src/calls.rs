@@ -917,7 +917,7 @@ impl MudrixClient {
         room_id: &str,
         mut on_members: impl FnMut(Vec<CallMember>),
     ) -> Result<()> {
-        let room = self.room(room_id)?;
+        let room = self.awaited_room(room_id).await?;
         let own = self.own_device();
         let mut info = room.subscribe_info();
         let mut last = None;

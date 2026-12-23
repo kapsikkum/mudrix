@@ -155,7 +155,7 @@ impl MudrixClient {
         room_id: &str,
         mut on_change: impl FnMut(Vec<IdentityChange>),
     ) -> Result<()> {
-        let room = self.room(room_id)?;
+        let room = self.awaited_room(room_id).await?;
         let stream = room
             .subscribe_to_identity_status_changes()
             .await
