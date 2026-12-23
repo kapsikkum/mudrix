@@ -91,6 +91,12 @@ globalStyle(
   { transition: 'none !important' }
 );
 
+// A loading spinner keeps turning: frozen, it would look like the app hung.
+globalStyle('html.reduce-motion .icon-spin', {
+  animationDuration: '1s !important',
+  animationIterationCount: 'infinite !important',
+});
+
 globalStyle('html.reduce-motion', {
   scrollBehavior: 'auto',
 });
