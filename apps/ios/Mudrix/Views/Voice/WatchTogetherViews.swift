@@ -267,6 +267,7 @@ struct WatchTogetherStage: View {
                     .font(.wizard(WZ.FontSize.sm, .semibold))
                     .foregroundStyle(theme.textMuted)
                     .lineLimit(1)
+                WatchViewersChip(viewers: watch.viewers, roomId: room.id)
                 Spacer()
                 smallButton("ph-arrow-square-out-regular", label: "call.watchTogether.openOnYouTube") {
                     openURL(WatchTogether.watchURL(state.videoId, seconds: state.expectedPosition()))
@@ -283,10 +284,14 @@ struct WatchTogetherStage: View {
 
     private func invite(_ state: WatchState) -> some View {
         VStack(alignment: .leading, spacing: WZ.Space.space4) {
-            Label(L10n.format("call.watchTogether.isWatching", "\(starterName ?? state.startedBy)"),
-                  image: "ph-youtube-logo-fill")
-                .font(.wizard(WZ.FontSize.md, .semibold))
-                .foregroundStyle(theme.textPrimary)
+            HStack(spacing: WZ.Space.space3) {
+                Label(L10n.format("call.watchTogether.isWatching", "\(starterName ?? state.startedBy)"),
+                      image: "ph-youtube-logo-fill")
+                    .font(.wizard(WZ.FontSize.md, .semibold))
+                    .foregroundStyle(theme.textPrimary)
+                Spacer(minLength: 0)
+                WatchViewersChip(viewers: watch.viewers, roomId: room.id)
+            }
             if !watch.consent {
                 Text(String(localized: "call.watchTogether.consentNote"))
                     .font(.wizard(WZ.FontSize.sm))
@@ -315,6 +320,43 @@ struct WatchTogetherStage: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
+    }
+}
+
+/// How many in the call watch the video; tap for their names
+private struct WatchViewersChip: View {
+    let viewers: [String]
+    let roomId: String
+
+    @EnvironmentObject private var session: MatrixSession
+    @Environment(\.theme) private var theme
+    @State private var names: [String: String] = [:]
+
+    var body: some View {
+        if !viewers.isEmpty {
+            Menu {
+                ForEach(viewers, id: \.self) { userId in
+                    Label(names[userId] ?? userId, image: "ph-eye-regular")
+                }
+            } label: {
+                HStack(spacing: 4) {
+                    Image("ph-eye-regular").font(.system(size: 14, weight: .bold))
+                    Text(verbatim: "\(viewers.count)")
+                }
+                .font(.wizard(WZ.FontSize.sm, .bold))
+                .foregroundStyle(theme.textPrimary)
+                .padding(.horizontal, WZ.Space.space4)
+                .frame(height: 28)
+                .background(theme.fill, in: Capsule())
+            }
+            .id(viewers.map { names[$0] ?? $0 })
+            .accessibilityLabel(L10n.plural("call.streamViewers", count: viewers.count, viewers.count))
+            .task(id: viewers) {
+                for userId in viewers where names[userId] == nil {
+                    names[userId] = await session.memberProfile(userId, in: roomId).name
+                }
+            }
+        }
     }
 }
 
