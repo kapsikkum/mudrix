@@ -57,6 +57,10 @@ on:
         options:
           - debug
           - release
+      pkgrel:
+        description: 'pkgrel of the PKGBUILD next to the Linux tarball; raise it to repackage a version already released'
+        default: '1'
+        type: string
   # Called by release.yml on a version tag; the same inputs keep that path identical to a dispatch.
   workflow_call:
     inputs:
@@ -71,6 +75,10 @@ on:
       profile:
         description: 'Build profile: debug or release (release only runs from the version tag)'
         default: 'debug'
+        type: string
+      pkgrel:
+        description: 'pkgrel of the PKGBUILD next to the Linux tarball'
+        default: '1'
         type: string
     secrets:
       TAURI_SIGNING_PRIVATE_KEY:
@@ -323,6 +331,8 @@ jobs:
         if: runner.os == 'Linux' && inputs.bundles != 'false'
         env:
           MUDRIX_BUNDLE_DIR: target/${{ steps.profile.outputs.dir }}/bundle
+          # make-linux-tarball.mjs refuses anything but a positive number
+          PKGREL: ${{ inputs.pkgrel || '1' }}
         run: node packaging/ci/make-linux-tarball.mjs
 
       - name: Upload the Linux tarball

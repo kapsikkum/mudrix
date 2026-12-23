@@ -102,7 +102,7 @@ branch pushes and pull requests stay unsigned. The updater bundles are uploaded 
 `upload-artifact` loses a bundle's symlinks and file modes) and `mudrix-desktop-<label>-<OS>` (the raw
 `target/<dir>/mudrix-desktop[.exe]`, plus `.pdb` on Windows), where `<label>` is `debug` or `release` and `<dir>` is the
 matching profile directory. The Linux leg also uploads `mudrix-linux-tarball` (the tarball with its filled `PKGBUILD` and
-`mudrix.spec`, which the Arch, Fedora and Nix jobs install). The installers themselves are not code-signed, so
+`mudrix.spec`, which the Arch, Fedora and Nix jobs install); the `pkgrel` input (default 1) sets the PKGBUILD's `pkgrel`. The installers themselves are not code-signed, so
 SmartScreen and Gatekeeper complain.
 Ubuntu installs `libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev
 librsvg2-dev libx11-dev libxi-dev libxtst-dev libxdo-dev libssl-dev patchelf`.
