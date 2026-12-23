@@ -51,6 +51,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -77,6 +78,7 @@ import chat.mudrix.android.ui.space.rememberRoomRoles
 import chat.mudrix.android.ui.theme.theme
 import chat.mudrix.android.ui.theme.wizardFont
 import chat.mudrix.android.ui.tr
+import chat.mudrix.android.ui.trPlural
 import chat.mudrix.core.RoomSummary
 import chat.mudrix.tokens.WZ
 import io.livekit.android.room.Room as LiveKitRoom
@@ -365,6 +367,25 @@ private fun ScreenShareTile(roomId: String, participant: CallParticipantInfo, tr
                 .background(theme.bgTertiary.copy(alpha = 0.85f))
                 .padding(horizontal = WZ.Space.space4, vertical = WZ.Space.space2),
         )
+        // On your own share: how many people are watching it
+        val watchers = participant.screenWatchers.size
+        if (participant.isLocal && watchers > 0) {
+            val watchersLabel = trPlural("call.streamViewers", watchers, watchers)
+            Row(
+                Modifier
+                    .align(Alignment.TopStart)
+                    .padding(WZ.Space.space4)
+                    .clip(CircleShape)
+                    .background(theme.bgTertiary.copy(alpha = 0.85f))
+                    .clearAndSetSemantics { contentDescription = watchersLabel }
+                    .padding(horizontal = WZ.Space.space4, vertical = WZ.Space.space2),
+                horizontalArrangement = Arrangement.spacedBy(WZ.Space.space2),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                PhIcon("eye", size = WZ.SizeIcon.xs, tint = theme.textPrimary)
+                Text("$watchers", style = wizardFont(WZ.FontSize.sm, FontWeight.SemiBold), color = theme.textPrimary)
+            }
+        }
     }
 }
 

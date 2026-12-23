@@ -53,7 +53,14 @@ import kotlinx.coroutines.plus
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
 import livekit.org.webrtc.FrameCryptorKeyDerivationAlgorithm
 import livekit.org.webrtc.RTCStatsCollectorCallback
 import livekit.org.webrtc.RtpParameters
@@ -102,6 +109,8 @@ data class CallParticipantInfo(
     val reaction: String? = null,
     val volume: Double = 1.0,
     val locallyMuted: Boolean = false,
+    /** Who is watching your screen share (user IDs), on your own entry only */
+    val screenWatchers: List<String> = emptyList(),
 ) {
     val id: String get() = identity
 }
@@ -243,6 +252,10 @@ class CallManager {
     private val appliedVolumes = mutableMapOf<String, Double>()
     private val reactions = mutableMapOf<String, String>()
     private val raisedHands = mutableSetOf<String>()
+    /** Screen shares on your screen, announced so their owners know who watches */
+    private var watchedScreens = setOf<String>()
+    /** Who told you they watch your screen share */
+    private val streamWatchers = mutableSetOf<String>()
     /** People whose media cannot be decrypted yet (the web's `keyIssues`) */
     private val keyIssues = mutableSetOf<String>()
 
@@ -434,6 +447,8 @@ class CallManager {
         participants = emptyList()
         reactions.clear()
         raisedHands.clear()
+        watchedScreens = emptySet()
+        streamWatchers.clear()
         keyIssues.clear()
         handRaised = false
         cameraOn = false
@@ -850,6 +865,23 @@ class CallManager {
         }
     }
 
+    /** Tells each screen sharer when their share appears on or leaves your screen (the web's stream-watch) */
+    private fun announceWatchedScreens(list: List<CallParticipantInfo>) {
+        val shown = list.filter { !it.isLocal && it.screenTrack != null }.map { it.identity }.toSet()
+        if (shown == watchedScreens) return
+        for (owner in shown - watchedScreens) sendData(buildJsonObject { put("owner", owner); put("watching", true) }, STREAM_WATCH_TOPIC)
+        for (owner in watchedScreens - shown) sendData(buildJsonObject { put("owner", owner); put("watching", false) }, STREAM_WATCH_TOPIC)
+        watchedScreens = shown
+    }
+
+    private fun receiveStreamWatch(data: ByteArray, from: String) {
+        val message = runCatching { Json.parseToJsonElement(data.decodeToString()).jsonObject }.getOrNull() ?: return
+        val own = publisher?.localParticipant?.identity?.value
+        if (from.isEmpty() || own == null || message["owner"]?.jsonPrimitive?.contentOrNull != own) return
+        if (message["watching"]?.jsonPrimitive?.booleanOrNull == true) streamWatchers.add(from) else streamWatchers.remove(from)
+        refresh()
+    }
+
     private fun refresh() {
         if (session == null) {
             if (participants.isNotEmpty()) participants = emptyList()
@@ -862,6 +894,7 @@ class CallManager {
         val publisher = publisher
         val local = publisher?.localParticipant
         if (local != null && screenSharing && !local.isScreenShareEnabled) screenSharing = false
+        if (screenSharing) streamWatchers.retainAll(remotes.keys) else streamWatchers.clear()
         val list = mutableListOf<CallParticipantInfo>()
         val seen = mutableSetOf<String>()
         for (member in members) {
@@ -901,6 +934,7 @@ class CallManager {
                 volume = userVolumes[member.userId] ?: 1.0,
                 locallyMuted = member.userId in mutedUsers,
             )
+            if (isLocal) info = info.copy(screenWatchers = members.filter { it.identity in streamWatchers }.map { it.userId }.distinct())
             list.add(info)
 
             // Deafen and per-person volume, applied only when they change
@@ -917,6 +951,7 @@ class CallManager {
             }
         }
         if (list != participants) participants = list
+        announceWatchedScreens(list)
         notification.update(activityState)
     }
 
@@ -927,6 +962,7 @@ class CallManager {
             is RoomEvent.DataReceived -> {
                 val identity = event.participant?.identity?.value ?: ""
                 if (event.topic in WatchTogether.TOPICS) watch?.receive(event.data, identity)
+                if (event.topic in STREAM_WATCH_TOPICS) receiveStreamWatch(event.data, identity)
                 val topic = event.topic
                 if (topic != null && (topic == Soundboard.TOPIC || topic in Soundboard.PLAY_TYPES)) {
                     receiveSoundboard(identity, topic, event.data)
@@ -1077,6 +1113,9 @@ class CallManager {
 
     companion object {
         private const val TAG = "WZCALL"
+        /** Sent under Mudrix's name; the upstream name is still accepted from older clients */
+        private val STREAM_WATCH_TOPIC = Namespace.mudrixKey("stream-watch")
+        private val STREAM_WATCH_TOPICS = setOf(STREAM_WATCH_TOPIC, Namespace.upstreamKey("stream-watch"))
         private const val REACTION_VISIBLE_MILLIS = 3000L
         private const val CONNECT_TIMEOUT_MILLIS = 30_000L
         private const val RECONNECT_GIVE_UP_MILLIS = 120_000L
