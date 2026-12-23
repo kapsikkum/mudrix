@@ -20,13 +20,14 @@ struct SettingsView: View {
     }
 
     enum Page: Hashable, CaseIterable {
-        case account, privacy, emojis, cosmetics, soundboard, media, integrations, activity, notifications, voiceVideo, appearance, accessibility, language, sessions, encryption, developer, about
+        case profile, account, privacy, emojis, cosmetics, soundboard, media, integrations, activity, notifications, voiceVideo, appearance, accessibility, language, sessions, encryption, developer, about
 
         var title: LocalizedStringKey { LocalizedStringKey(titleKey) }
         var name: String { NSLocalizedString(titleKey, comment: "") }
 
         var titleKey: String {
             switch self {
+            case .profile: return "settings.profile.title"
             case .account: return "settings.account.title"
             case .privacy: return "settings.privacy.title"
             case .media: return "settings.media.title"
@@ -49,6 +50,7 @@ struct SettingsView: View {
 
         var icon: String {
             switch self {
+            case .profile: return "ph-user-circle-regular"
             case .account: return "ph-user-regular"
             case .privacy: return "ph-shield-regular"
             case .media: return "ph-film-strip-regular"
@@ -84,7 +86,7 @@ struct SettingsView: View {
                     .listRowBackground(theme.groupedRow)
                 } else {
                 Section {
-                    NavigationLink(value: Page.account) {
+                    NavigationLink(value: Page.profile) {
                         HStack(spacing: WZ.Space.space5) {
                             let name = session.displayName ?? session.userId ?? ""
                             AvatarView(name: name, url: session.avatarUrl, size: WZ.SizeAvatar.lg)
@@ -107,7 +109,7 @@ struct SettingsView: View {
                 .listRowBackground(theme.groupedRow)
 
                 Section {
-                    ForEach([Page.privacy, .notifications, .emojis, .cosmetics, .soundboard, .media, .activity, .integrations]) { pageRow($0) }
+                    ForEach([Page.account, .privacy, .notifications, .emojis, .cosmetics, .soundboard, .media, .activity, .integrations]) { pageRow($0) }
                 }
                 Section {
                     ForEach([Page.voiceVideo, .appearance, .accessibility, .language]) { pageRow($0) }
@@ -127,6 +129,7 @@ struct SettingsView: View {
                         prompt: Text(String(localized: "settings.search")))
             .navigationDestination(for: Page.self) { page in
                 switch page {
+                case .profile: ProfileSettings()
                 case .account: AccountSettings()
                 case .privacy: PrivacySettings()
                 case .media: MediaSettings()

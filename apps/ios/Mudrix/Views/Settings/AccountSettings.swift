@@ -1,5 +1,4 @@
 import MudrixCore
-import PhotosUI
 import SwiftUI
 
 struct AccountSettings: View {
@@ -7,93 +6,17 @@ struct AccountSettings: View {
     @Environment(\.theme) private var theme
     @Environment(\.openURL) private var openURL
 
-    @State private var displayName = ""
-    @State private var savingName = false
-    @State private var photo: PhotosPickerItem?
     @State private var status: (String, Bool)?
     @State private var showDeactivate = false
-    @State private var editingStatus = false
 
     var body: some View {
         SettingsPage(title: "settings.account.title") {
-            SettingsSection {
-                HStack(spacing: WZ.Space.space5) {
-                    let name = session.displayName ?? session.userId ?? ""
-                    AvatarView(name: name, url: session.avatarUrl, size: WZ.SizeAvatar.lg)
-                    VStack(alignment: .leading, spacing: WZ.Space.space4) {
-                        PhotosPicker(selection: $photo, matching: .images) {
-                            Text(String(localized: "settings.emojisStickers.upload")).font(.wizard(WZ.FontSize.md, .semibold))
-                        }
-                        if session.avatarUrl != nil {
-                            Button(String(localized: "common.remove"), role: .destructive) {
-                                Task { await run { try await session.removeAvatar() } }
-                            }
-                            .font(.wizard(WZ.FontSize.md, .semibold))
-                            .foregroundStyle(theme.error)
-                        }
-                    }
-                    Spacer()
-                }
-                SettingsDivider()
-                BannerSection { status = ($0, true) }
-                SettingsDivider()
-                VStack(alignment: .leading, spacing: WZ.Space.space3) {
-                    Text(String(localized: "settings.account.displayName"))
-                        .font(.wizard(WZ.FontSize.sm, .semibold))
-                        .foregroundStyle(theme.textMuted)
-                    TextField("", text: $displayName,
-                              prompt: Text(String(localized: "settings.account.displayNamePlaceholder")).foregroundColor(theme.textMuted))
-                        .wizardField()
-                    Button(savingName ? "..." : String(localized: "common.save")) {
-                        Task {
-                            savingName = true
-                            await run { try await session.setDisplayName(displayName.trimmingCharacters(in: .whitespaces)) }
-                            savingName = false
-                        }
-                    }
-                    .buttonStyle(PrimaryButtonStyle())
-                    .disabled(savingName || displayName.trimmingCharacters(in: .whitespaces).isEmpty
-                              || displayName == session.displayName)
-                }
-                SettingsDivider()
-                CopyRow(label: "auth.username", value: session.userId ?? "")
-                    .sensitive()
-            }
-
-            AboutMeSection()
-
-            SettingsSection(title: "status.title") {
-                HStack(spacing: WZ.Space.space4) {
-                    VStack(alignment: .leading, spacing: WZ.Space.space1) {
-                        Text(String(localized: "status.customStatus")).font(.wizard(WZ.FontSize.md))
-                        Text(session.customStatus?.text ?? String(localized: "status.none"))
-                            .font(.wizard(WZ.FontSize.sm))
-                            .foregroundStyle(theme.textMuted)
-                    }
-                    Spacer()
-                    Button(String(localized: session.customStatus == nil ? "status.setCustomStatus" : "status.editCustomStatus")) {
-                        editingStatus = true
-                    }
-                    .font(.wizard(WZ.FontSize.md, .semibold))
-                }
-                if session.customStatus != nil {
-                    SettingsDivider()
-                    actionRow("status.clearStatus", icon: "ph-x-regular", destructive: true) {
-                        await run { try await session.setCustomStatus("", expiresAt: nil) }
-                    }
-                }
-            }
-            .sheet(isPresented: $editingStatus) { CustomStatusSheet() }
-
-            if let status { StatusText(text: status.0, isError: status.1) }
-
             if session.isOAuthAccount {
                 SettingsSection(note: "settings.account.externalManagement") {
-                    actionRow("settings.account.manageAccount", icon: "ph-arrow-square-out-regular") {
+                    AccountActionRow(title: "settings.account.manageAccount", icon: "ph-arrow-square-out-regular") {
                         await open()
                     }
-                    SettingsDivider()
-                    actionRow("settings.account.deactivateAccount", icon: "ph-user-minus-regular", destructive: true) {
+                    AccountActionRow(title: "settings.account.deactivateAccount", icon: "ph-user-minus-regular", destructive: true) {
                         await open()
                     }
                 }
@@ -101,43 +24,15 @@ struct AccountSettings: View {
                 PasswordSection()
                 EmailSection()
                 SettingsSection {
-                    actionRow("settings.account.deactivateAccount", icon: "ph-user-minus-regular", destructive: true) {
+                    AccountActionRow(title: "settings.account.deactivateAccount", icon: "ph-user-minus-regular", destructive: true) {
                         showDeactivate = true
                     }
                 }
             }
-        }
-        .onAppear { displayName = session.displayName ?? "" }
-        .onChange(of: photo) { _, item in
-            guard let item else { return }
-            Task {
-                await run {
-                    guard let data = try await item.loadTransferable(type: Data.self),
-                          let jpeg = AnimatedImage.image(from: data, animated: false)?
-                            .jpegData(compressionQuality: 0.85) else { return }
-                    try await session.setAvatar(jpeg, mimeType: "image/jpeg")
-                }
-                photo = nil
-            }
+
+            if let status { StatusText(text: status.0, isError: status.1) }
         }
         .sheet(isPresented: $showDeactivate) { DeactivateSheet() }
-    }
-
-    private func actionRow(_ title: LocalizedStringKey, icon: String, destructive: Bool = false,
-                           action: @escaping () async -> Void) -> some View {
-        Button {
-            Task { await action() }
-        } label: {
-            HStack {
-                Text(title).font(.wizard(WZ.FontSize.md))
-                Spacer()
-                Image(icon).font(.system(size: WZ.SizeIcon.sm))
-            }
-            .foregroundStyle(destructive ? theme.error : theme.textPrimary)
-            .frame(minHeight: WZ.Space.space11)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
     }
 
     private func open() async {
@@ -147,14 +42,30 @@ struct AccountSettings: View {
             status = (String(localized: "settings.account.authMethodUnsupported"), true)
         }
     }
+}
 
-    private func run(_ work: () async throws -> Void) async {
-        status = nil
-        do {
-            try await work()
-        } catch {
-            status = ("\(error.localizedDescription)", true)
+/// A full-width row that runs an action, with an optional icon at the end
+private struct AccountActionRow: View {
+    let title: LocalizedStringKey
+    var icon: String?
+    var destructive = false
+    let action: () async -> Void
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        Button {
+            Task { await action() }
+        } label: {
+            HStack {
+                Text(title).font(.wizard(WZ.FontSize.md))
+                Spacer()
+                if let icon { Image(icon).font(.system(size: WZ.SizeIcon.sm)) }
+            }
+            .foregroundStyle(destructive ? theme.error : theme.textPrimary)
+            .frame(minHeight: WZ.Space.space11)
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
     }
 }
 
@@ -391,6 +302,15 @@ struct CustomStatusSheet: View {
                     .tint(theme.textMuted)
                 }
                 .listRowBackground(theme.groupedRow)
+                if session.customStatus != nil {
+                    Section {
+                        Button(String(localized: "status.clearStatus"), role: .destructive) { clear() }
+                            .foregroundStyle(theme.error)
+                            .frame(maxWidth: .infinity)
+                            .disabled(saving)
+                    }
+                    .listRowBackground(theme.groupedRow)
+                }
                 if let error {
                     StatusText(text: error).listRowBackground(Color.clear)
                 }
@@ -415,6 +335,19 @@ struct CustomStatusSheet: View {
         .onAppear {
             text = session.customStatus?.text ?? ""
             clearAfter = session.customStatus == nil || session.customStatus?.expiresAt != nil ? .today : .never
+        }
+    }
+
+    private func clear() {
+        saving = true
+        Task {
+            defer { saving = false }
+            do {
+                try await session.setCustomStatus("", expiresAt: nil)
+                dismiss()
+            } catch {
+                self.error = error.localizedDescription
+            }
         }
     }
 
