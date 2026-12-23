@@ -1502,13 +1502,16 @@ public struct PackImage: Codable, Hashable, Sendable {
     public var body: String?
     public var emoticon: Bool
     public var sticker: Bool
+    /// The image's `info` (size, type, dimensions), for sending it as a sticker or GIF
+    public var info: JSONValue?
 
-    public init(shortcode: String, url: String, body: String? = nil, emoticon: Bool, sticker: Bool) {
+    public init(shortcode: String, url: String, body: String? = nil, emoticon: Bool, sticker: Bool, info: JSONValue? = nil) {
         self.shortcode = shortcode
         self.url = url
         self.body = body
         self.emoticon = emoticon
         self.sticker = sticker
+        self.info = info
     }
 }
 
@@ -1928,8 +1931,9 @@ public struct RichSpan: Codable, Hashable, Sendable {
     /// A mentioned user's ID; `text` is "@name", as the plain body shows mentions
     public var mention: String?
     public var spoiler: Bool
+    public var emoticon: String?
 
-    public init(text: String, bold: Bool, italic: Bool, strike: Bool, underline: Bool, code: Bool, link: String? = nil, mention: String? = nil, spoiler: Bool) {
+    public init(text: String, bold: Bool, italic: Bool, strike: Bool, underline: Bool, code: Bool, link: String? = nil, mention: String? = nil, spoiler: Bool, emoticon: String? = nil) {
         self.text = text
         self.bold = bold
         self.italic = italic
@@ -1939,6 +1943,7 @@ public struct RichSpan: Codable, Hashable, Sendable {
         self.link = link
         self.mention = mention
         self.spoiler = spoiler
+        self.emoticon = emoticon
     }
 }
 
@@ -3551,6 +3556,11 @@ public final class MudrixClient: Remote, @unchecked Sendable {
         try await call("MudrixClient.timelineOf", [.value(roomId), .value(kind)])
     }
 
+    /// Loads a thread's newest replies ahead of opening it (when its summary is hovered).
+    public func prefetchThread(roomId: String, rootEventId: String) async throws {
+        _ = try await call("MudrixClient.prefetchThread", [.value(roomId), .value(rootEventId)]) as Empty
+    }
+
     public func timeline(roomId: String) async throws -> RoomTimeline {
         try await call("MudrixClient.timeline", [.value(roomId)])
     }
@@ -4639,6 +4649,7 @@ public final class RoomTimeline: Remote, @unchecked Sendable {
         try await call("RoomTimeline.paginateForward", [.value(events)])
     }
 
+    /// Loads older events until a few more items show (or the start); `events` is the page size.
     public func paginateBack(events: Int) async throws -> Bool {
         try await call("RoomTimeline.paginateBack", [.value(events)])
     }
@@ -4657,8 +4668,8 @@ public final class RoomTimeline: Remote, @unchecked Sendable {
         _ = try await call("RoomTimeline.sendSticker", [.value(body), .value(url)]) as Empty
     }
 
-    public func editText(itemKey: String, body: String) async throws {
-        _ = try await call("RoomTimeline.editText", [.value(itemKey), .value(body)]) as Empty
+    public func editText(itemKey: String, body: String, html: String? = nil, mentions: Mentions? = nil) async throws {
+        _ = try await call("RoomTimeline.editText", [.value(itemKey), .value(body), .value(html), .value(mentions)]) as Empty
     }
 
     public func editCaption(itemKey: String, caption: String, html: String? = nil, mentions: Mentions? = nil) async throws {
