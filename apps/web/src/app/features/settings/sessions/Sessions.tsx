@@ -110,7 +110,7 @@ export function Sessions() {
 
   const confirm = useCallback(
     (title: string, message: string, danger = false): Promise<boolean> =>
-      confirmDialog({ title, message, danger }),
+      confirmDialog({ title, message, danger, confirmLabel: title }),
     [confirmDialog]
   );
 

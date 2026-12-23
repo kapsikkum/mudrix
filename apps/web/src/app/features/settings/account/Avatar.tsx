@@ -37,6 +37,7 @@ export function Avatar() {
   const handleRemoveAvatar = async () => {
     const ok = await confirmDialog({
       title: t('common.removeAvatar'),
+      confirmLabel: t('common.remove'),
       message: t('common.removeAvatarConfirm'),
       danger: true,
     });

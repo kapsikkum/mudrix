@@ -139,6 +139,7 @@ export function EmailSettings() {
   const handleRemoveEmail = async (address: string) => {
     const ok = await confirm({
       title: t('settings.account.removeEmail'),
+      confirmLabel: t('common.remove'),
       message: t('settings.account.removeEmailConfirm', { email: address }),
       danger: true,
     });

@@ -95,6 +95,7 @@ function BannerEditor({ disabled }: { disabled: boolean }) {
   const handleRemove = async () => {
     const ok = await confirmDialog({
       title: t('profile.removeBanner'),
+      confirmLabel: t('common.remove'),
       message: t('profile.removeBannerConfirm'),
       danger: true,
     });

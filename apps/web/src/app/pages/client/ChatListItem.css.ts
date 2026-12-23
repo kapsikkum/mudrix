@@ -135,11 +135,6 @@ export const itemBadges = style({
   overflow: 'hidden',
   transition: `opacity ${fast}, max-width ${fast}, margin-left ${fast}`,
   selectors: {
-    [`${roomItem}:hover &`]: {
-      opacity: 0,
-      maxWidth: '0px',
-      marginLeft: '0px',
-    },
     '&:not(:has(*))': {
       marginLeft: 0,
     },
@@ -299,7 +294,7 @@ export const itemMenuButton = style({
   pointerEvents: 'none',
   transition: `width ${fast}, margin-left ${fast}, opacity ${fast}, color ${fast}`,
   selectors: {
-    [`${roomItem}:hover &`]: {
+    [`${roomItem}:hover &, ${roomItem}[data-active="true"] &`]: {
       width: '18px',
       marginLeft: '8px',
       opacity: '1',

@@ -24,6 +24,7 @@ export function useUnignoreUser() {
       const ok = await confirmDialog({
         title: t('profile.unignoreUserConfirmTitle', { name: displayName }),
         message: t('profile.unignoreUserConfirmBody', { name: displayName }),
+        confirmLabel: t('profile.unignoreUser'),
         danger: false,
       });
       if (!ok) return;

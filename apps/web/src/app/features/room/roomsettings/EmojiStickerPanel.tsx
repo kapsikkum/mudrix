@@ -478,6 +478,7 @@ export function EmojiStickerPanel({ client, roomId, scope = 'emoji' }: Props) {
     async (pack: PackData) => {
       const ok = await confirmDialog({
         title: t('room.settings.emojis.deletePack'),
+        confirmLabel: t('common.delete'),
         message: t('room.settings.emojis.deletePackConfirm', { name: pack.displayName }),
         danger: true,
       });

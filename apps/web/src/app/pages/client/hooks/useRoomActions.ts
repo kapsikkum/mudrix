@@ -24,7 +24,7 @@ export function useRoomActions() {
 
   const confirm = useCallback(
     (title: string, message: string, danger = false): Promise<boolean> =>
-      confirmDialog({ title, message, danger }),
+      confirmDialog({ title, message, danger, confirmLabel: title }),
     [confirmDialog]
   );
 
@@ -35,13 +35,15 @@ export function useRoomActions() {
         t('room.leaveRoomConfirm', { name: roomName }),
         true
       );
-      if (!ok || !client) return;
+      if (!ok || !client) return false;
       try {
         await client.leave(roomId);
         markRoomLeft(roomId);
         if (currentRoomId === roomId) navigate('/');
+        return true;
       } catch (err) {
         toast.error(t('room.leaveFailed', { error: getErrorMessage(err) }));
+        return false;
       }
     },
     [client, confirm, toast, t, currentRoomId, navigate, markRoomLeft]
@@ -54,13 +56,15 @@ export function useRoomActions() {
         t('space.leaveConfirm', { name: spaceName }),
         true
       );
-      if (!ok || !client) return;
+      if (!ok || !client) return false;
       try {
         await client.leave(spaceId);
         markRoomLeft(spaceId);
         if (currentSpaceId === spaceId) navigate('/');
+        return true;
       } catch (err) {
         toast.error(t('room.leaveFailed', { error: getErrorMessage(err) }));
+        return false;
       }
     },
     [client, confirm, toast, t, currentSpaceId, navigate, markRoomLeft]

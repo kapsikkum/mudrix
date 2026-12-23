@@ -67,8 +67,8 @@ export function useRecoveryKeyActions(client: MatrixClient | null) {
 
   const confirm = useCallback(
     (title: string, message: string, danger = false): Promise<boolean> =>
-      confirmDialog({ title, message, danger }),
-    [confirmDialog]
+      confirmDialog({ title, message, danger, confirmLabel: t('common.continue') }),
+    [confirmDialog, t]
   );
 
   const handleSetup = useCallback(async () => {

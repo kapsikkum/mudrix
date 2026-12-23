@@ -122,7 +122,9 @@ export function RolesPanel({ spaceId }: { spaceId: string }) {
     }
     const confirmed = await confirmDialog({
       title: t('room.settings.roles.deleteTitle', { name: role.name }),
+      confirmLabel: t('common.delete'),
       message: t('room.settings.roles.deleteMessage'),
+      danger: true,
     });
     if (!confirmed) return;
     try {

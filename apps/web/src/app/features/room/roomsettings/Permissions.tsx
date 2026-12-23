@@ -195,6 +195,7 @@ export function PermissionsPanel({ roomId }: PermissionsPanelProps) {
     async (member: MemberEntry) => {
       const confirmed = await confirmDialog({
         title: t('room.members.unbanConfirm', { name: member.displayName }),
+        confirmLabel: t('room.members.unban'),
         message: t('room.members.unbanConfirmMessage', { name: member.displayName }),
       });
       if (!confirmed) return;

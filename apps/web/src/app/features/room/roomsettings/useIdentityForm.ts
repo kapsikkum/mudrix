@@ -102,12 +102,14 @@ export function useIdentityForm({ roomId, restrictedAllowRoomId }: Options) {
       isDm
         ? {
             title: t('room.settings.general.resetAvatar'),
+            confirmLabel: t('room.settings.general.resetAvatar'),
             message: t('room.dm.resetAvatarConfirm', {
               name: summary?.dmUserName ?? summary?.dmUserId ?? currentName,
             }),
           }
         : {
             title: t('common.removeAvatar'),
+            confirmLabel: t('common.remove'),
             message: t('common.removeAvatarConfirm'),
             danger: true,
           }

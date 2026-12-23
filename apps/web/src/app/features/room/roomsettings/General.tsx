@@ -4,7 +4,7 @@ import type { HistoryVisibility } from '@mudrix/core';
 import { useAtom, useSetAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import { ArrowUpIcon, FlagIcon } from '@phosphor-icons/react';
+import { ArrowUpIcon, FlagIcon, SignOutIcon } from '@phosphor-icons/react';
 import { developerModeAtom, reportMessageAtom } from '@/app/store/atoms';
 import { useConfirm } from '@/app/hooks/useConfirm';
 import {
@@ -20,6 +20,7 @@ import {
 import { Button, CopyButton } from '@/app/components/Button';
 import { Select } from '@/app/components/Select';
 import { useToast } from '@/app/hooks/useToast';
+import { useRoomActions } from '@/app/pages/client/hooks/useRoomActions';
 import { useCanSendState } from '@/app/hooks/useCanSendState';
 import { getErrorMessage } from '@/util/error';
 import { joinRuleToAccess } from '@/util/matrix';
@@ -47,6 +48,7 @@ export function GeneralPanel({ roomId, onClose }: GeneralPanelProps) {
   const myUserId = useUserId();
   const confirmDialog = useConfirm();
   const toast = useToast();
+  const roomActions = useRoomActions();
   const [devModeEnabled] = useAtom(developerModeAtom);
   const setReport = useSetAtom(reportMessageAtom);
 
@@ -90,6 +92,7 @@ export function GeneralPanel({ roomId, onClose }: GeneralPanelProps) {
   const handleUpgrade = async () => {
     const confirmed = await confirmDialog({
       title: t('room.upgrade.title'),
+      confirmLabel: t('room.upgrade.title'),
       message: t('room.upgrade.confirm'),
       danger: true,
     });
@@ -137,6 +140,7 @@ export function GeneralPanel({ roomId, onClose }: GeneralPanelProps) {
     const ok = await confirmDialog({
       title: t('room.settings.general.e2ee'),
       message,
+      confirmLabel: t('room.settings.permissions.rows.change_encryption'),
       danger: true,
     });
     if (!ok) return;
@@ -167,6 +171,20 @@ export function GeneralPanel({ roomId, onClose }: GeneralPanelProps) {
     } finally {
       setHistorySaving(false);
     }
+  };
+
+  const leaveLabel = details?.isSpace
+    ? t('space.leave')
+    : details?.isDirect
+      ? t('room.dm.leaveDm')
+      : t('room.leaveRoom');
+
+  const handleLeave = async () => {
+    const name = details?.name || room?.name || roomId;
+    const left = details?.isSpace
+      ? await roomActions.leaveSpace(roomId, name)
+      : await roomActions.leaveRoom(roomId, name);
+    if (left) onClose();
   };
 
   const handleReportRoom = async () => {
@@ -309,7 +327,11 @@ export function GeneralPanel({ roomId, onClose }: GeneralPanelProps) {
 
       <div className={css.divider} />
 
-      <div className={css.section}>
+      <div className={`${css.section} ${css.actionStack}`}>
+        <Button variant="danger" onClick={() => void handleLeave()}>
+          <SignOutIcon size={14} />
+          {leaveLabel}
+        </Button>
         <Button variant="danger" onClick={handleReportRoom}>
           <FlagIcon size={14} />
           {t('room.reportRoom')}

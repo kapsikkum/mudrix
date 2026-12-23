@@ -489,7 +489,7 @@ export function useComposer({
               t,
               toast,
               confirm: (title: string, message: string, danger?: boolean) =>
-                confirmDialog({ title, message, danger }),
+                confirmDialog({ title, message, danger, confirmLabel: title }),
               placeCall: commandActions?.placeCall,
               joinVoice: commandActions?.joinVoice,
               hangup: commandActions?.hangup,

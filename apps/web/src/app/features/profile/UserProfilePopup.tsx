@@ -369,6 +369,7 @@ export function UserProfilePopup() {
     const ok = await confirmDialog({
       title: t('profile.ignoreUserConfirmTitle', { name: profile.displayName }),
       message: t('profile.ignoreUserConfirmBody', { name: profile.displayName }),
+      confirmLabel: t('profile.ignoreUser'),
       danger: true,
     });
     if (!ok) return;
@@ -446,6 +447,7 @@ export function UserProfilePopup() {
   const handleRemoveOwnAvatar = useCallback(async () => {
     const ok = await confirmDialog({
       title: t('common.removeAvatar'),
+      confirmLabel: t('common.remove'),
       message: t('common.removeAvatarConfirm'),
       danger: true,
     });
@@ -495,6 +497,7 @@ export function UserProfilePopup() {
     if (!profileState) return;
     const ok = await confirmDialog({
       title: t('profile.removeBanner'),
+      confirmLabel: t('common.remove'),
       message: t('profile.removeBannerConfirm'),
       danger: true,
     });

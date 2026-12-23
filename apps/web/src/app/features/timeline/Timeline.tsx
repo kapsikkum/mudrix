@@ -805,6 +805,7 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
       const eventId = entryEventId(event);
       confirmDialog({
         title: t('timeline.deleteMessage'),
+        confirmLabel: t('common.delete'),
         message: t('timeline.deleteMessageConfirm'),
         danger: true,
       }).then((ok) => {

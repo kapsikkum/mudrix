@@ -81,7 +81,6 @@ interface SubspaceNode {
 interface BuiltSubtree {
   rooms: HierarchyRoomItem[];
   spaces: SubspaceNode[];
-  claimed: Set<string>;
   activeChain: boolean;
 }
 
@@ -128,6 +127,7 @@ export function useSpaceHierarchy(
       depth,
     });
 
+    const claimed = new Set<string>();
     const buildTree = (
       nodeId: string,
       depth: number,
@@ -138,11 +138,9 @@ export function useSpaceHierarchy(
       const activeChain = ancestorsJoined && joinedSpaces.has(nodeId);
 
       const childSubtrees: Array<{ id: string; catKey: string; sub: BuiltSubtree }> = [];
-      const claimed = new Set<string>();
       for (const childId of children) {
         if (!isSpace(childId)) continue;
         const sub = buildTree(childId, depth + 1, `${catPrefix}::${childId}`, activeChain);
-        for (const id of sub.claimed) claimed.add(id);
         childSubtrees.push({ id: childId, catKey: `${catPrefix}::${childId}`, sub });
       }
 
@@ -184,7 +182,7 @@ export function useSpaceHierarchy(
         rooms.push(makeRoom(local, nodeId, catPrefix, depth + 1));
       }
 
-      return { rooms, spaces, claimed, activeChain };
+      return { rooms, spaces, activeChain };
     };
 
     const rootCategoryKey = `${spaceId}::${spaceId}`;

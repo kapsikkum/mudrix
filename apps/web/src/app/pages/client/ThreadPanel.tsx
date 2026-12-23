@@ -242,6 +242,7 @@ export function ThreadPanel({
     (event: EventEntry) => {
       confirmDialog({
         title: t('timeline.deleteMessage'),
+        confirmLabel: t('common.delete'),
         message: t('timeline.deleteMessageConfirm'),
         danger: true,
       }).then(async (ok) => {

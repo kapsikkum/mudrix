@@ -95,6 +95,7 @@ export function Widgets({ roomId, client }: Props) {
       const displayName = widget.name || widget.type;
       const ok = await confirmDialog({
         title: t('room.settings.widgets.removeWidgetTitle'),
+        confirmLabel: t('common.remove'),
         message: t('room.settings.widgets.removeWidgetConfirm', { name: displayName }),
         danger: true,
       });

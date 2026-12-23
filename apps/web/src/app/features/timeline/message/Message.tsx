@@ -40,7 +40,7 @@ import { emojiToShortcode } from '@/app/features/timeline/emojiData';
 import { togglePin } from './pinning';
 import { addReminder, formatReminderTime } from '@/util/reminders';
 import { savedEventIdsAtom, toggleSavedMessage } from '@/util/savedMessages';
-import { openMessageContextMenu } from './contextMenu';
+import { clickedLinkHref, openMessageContextMenu } from './contextMenu';
 import { useSwipeToReply } from '@/app/hooks/useTouchGestures';
 import { useMediaQuery } from '@/app/hooks/useMediaQuery';
 import { TOUCH_FIRST_QUERY } from '@/theme/uiDensity';
@@ -346,6 +346,7 @@ export const Message = memo(function Message({
       const question = extractPollData(ev).questionText;
       const ok = await confirmDialog({
         title: `${t('timeline.poll.end')}?`,
+        confirmLabel: t('timeline.poll.end'),
         message: t('timeline.poll.endConfirmMessage', { question }),
         danger: true,
       });
@@ -676,6 +677,7 @@ export const Message = memo(function Message({
   const handleContextMenu = (e: React.MouseEvent) => {
     openMessageContextMenu(e, event, {
       roomId,
+      linkHref: clickedLinkHref(e.target, e.currentTarget),
       canEdit: canEdit && canEditMessageType,
       canRedact,
       canPin,
