@@ -8,6 +8,7 @@ import {
   StackIcon,
   ChecksIcon,
   ProhibitIcon,
+  SpinnerGapIcon,
 } from '@phosphor-icons/react';
 import { Tooltip } from '@/app/components/Tooltip';
 import { Avatar } from '@/app/components/Avatar';
@@ -56,6 +57,7 @@ function InboxContent({ mobile = false }: { mobile?: boolean }) {
   const setDrawerOpen = useSetAtom(mobileDrawerOpenAtom);
   const [pickedTab, setTab] = useState<Tab | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [acceptingId, setAcceptingId] = useState<string | null>(null);
   const sendReadReceipts = useAtomValue(sendReadReceiptsAtom);
 
   const invites = useInvites();
@@ -139,6 +141,7 @@ function InboxContent({ mobile = false }: { mobile?: boolean }) {
   const handleAccept = async (invite: Invite) => {
     if (!client || busyId) return;
     setBusyId(invite.roomId);
+    setAcceptingId(invite.roomId);
     try {
       await client.acceptInvite(invite.roomId);
       openRoom(invite.kind, invite.roomId);
@@ -146,6 +149,7 @@ function InboxContent({ mobile = false }: { mobile?: boolean }) {
       toast.error(t('common.joinFailed', { error: getErrorMessage(err) }));
     } finally {
       setBusyId(null);
+      setAcceptingId(null);
     }
   };
 
@@ -333,11 +337,15 @@ function InboxContent({ mobile = false }: { mobile?: boolean }) {
                     type="button"
                     className={css.acceptButton}
                     disabled={busyId === invite.roomId}
+                    aria-busy={acceptingId === invite.roomId || undefined}
                     onClick={(e) => {
                       e.stopPropagation();
                       void handleAccept(invite);
                     }}
                   >
+                    {acceptingId === invite.roomId && (
+                      <SpinnerGapIcon size={12} className="icon-spin" aria-hidden />
+                    )}
                     {t('common.accept')}
                   </button>
                   <button
