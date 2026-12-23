@@ -1503,6 +1503,30 @@ export type SpaceNode = {
   canonicalParent: string | null;
 };
 
+export type SpaceSection = {
+  spaceId: string;
+  /**
+   * The space this one is nested in (`None` for the root)
+   */
+  parentId: string | null;
+  name: string;
+  avatarUrl: string | null;
+  /**
+   * How deep the space is nested below the root (0 for the root)
+   */
+  depth: number;
+  /**
+   * The joined rooms (not spaces, direct chats or upgraded rooms) the space lists, in the
+   * space's order, each in the first subspace that claims it
+   */
+  roomIds: Array<string>;
+};
+
+/**
+ * A space's room list split into one section per (sub)space; the first is the space itself
+ */
+export type SpaceSections = { spaceId: string; sections: Array<SpaceSection> };
+
 /**
  * A space the user has joined, for the space rail
  */
@@ -2768,6 +2792,13 @@ export class MudrixClient extends Remote {
   /** Every joined space with its children (local state; call again on changes). */
   spaceGraph(): Promise<Array<SpaceNode>> {
     return runtime.call('MudrixClient.spaceGraph', this, []) as Promise<Array<SpaceNode>>;
+  }
+
+  /** Each space's room list split into one section per (sub)space, the space itself first. */
+  spaceSections(spaceIds: Array<string>): Promise<Array<SpaceSections>> {
+    return runtime.call('MudrixClient.spaceSections', this, [spaceIds]) as Promise<
+      Array<SpaceSections>
+    >;
   }
 
   /** Calls `listener` with an account data event's content now and on every change. */

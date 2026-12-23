@@ -1736,6 +1736,29 @@ data class SpaceNode(
     val canonicalParent: String? = null,
 )
 
+@Serializable
+data class SpaceSection(
+    val spaceId: String,
+    /** The space this one is nested in (`None` for the root) */
+    val parentId: String? = null,
+    val name: String,
+    val avatarUrl: String? = null,
+    /** How deep the space is nested below the root (0 for the root) */
+    val depth: Long,
+    /**
+     * The joined rooms (not spaces, direct chats or upgraded rooms) the space lists, in the
+     * space's order, each in the first subspace that claims it
+     */
+    val roomIds: List<String>,
+)
+
+/** A space's room list split into one section per (sub)space; the first is the space itself */
+@Serializable
+data class SpaceSections(
+    val spaceId: String,
+    val sections: List<SpaceSection>,
+)
+
 /** A space the user has joined, for the space rail */
 @Serializable
 data class SpaceSummary(
@@ -2876,6 +2899,10 @@ class MudrixClient(handle: Long, props: JsonObject) : Remote(handle, props) {
     /** Every joined space with its children (local state; call again on changes). */
     suspend fun spaceGraph(): List<SpaceNode> =
         Runtime.call("MudrixClient.spaceGraph", handle, listOf())
+
+    /** Each space's room list split into one section per (sub)space, the space itself first. */
+    suspend fun spaceSections(spaceIds: List<String>): List<SpaceSections> =
+        Runtime.call("MudrixClient.spaceSections", handle, listOf(Arg.value<List<String>>(spaceIds)))
 
     /** Calls `listener` with an account data event's content now and on every change. */
     fun watchAccountData(eventType: String, listener: (JsonElement?) -> Unit): Subscription =
