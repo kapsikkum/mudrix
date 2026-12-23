@@ -55,6 +55,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -77,6 +78,7 @@ import chat.mudrix.android.matrix.SpaceModern
 import chat.mudrix.android.matrix.SidebarSelection
 import chat.mudrix.android.matrix.canSendState
 import chat.mudrix.android.matrix.displayName
+import chat.mudrix.android.matrix.title
 import chat.mudrix.android.matrix.mentionCount
 import chat.mudrix.android.matrix.unreadCount
 import chat.mudrix.android.ui.Avatar
@@ -1009,8 +1011,9 @@ fun RoomRow(
                 horizontalArrangement = Arrangement.spacedBy(WZ.Space.space2),
             ) {
                 Text(
-                    room.displayName,
+                    room.title,
                     Modifier.weight(1f, fill = false),
+                    fontStyle = if (room.isEmpty) FontStyle.Italic else null,
                     style = wizardFont(WZ.FontSize.md, if (nameplate || hasUnread || hasActivity) FontWeight.SemiBold else FontWeight.Normal)
                         // Over the banner's art a local halo keeps the name crisp on a bright patch
                         .copy(

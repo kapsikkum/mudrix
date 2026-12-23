@@ -379,6 +379,7 @@
     },
     "joinVoice": "Deelnemen aan spraakkamer",
     "openChat": "Chat openen",
+    "emptyWas": "(voorheen {{name}})",
     "name": "Kamernaam",
     "namePlaceholder": "Algemeen",
     "topic": "Onderwerp",

@@ -144,6 +144,7 @@ import chat.mudrix.android.matrix.TimelineModel
 import chat.mudrix.android.matrix.displayName
 import chat.mudrix.android.matrix.mentionCount
 import chat.mudrix.android.matrix.profile
+import chat.mudrix.android.matrix.title
 import chat.mudrix.android.matrix.unreadCount
 import chat.mudrix.android.ui.Avatar
 import chat.mudrix.android.ui.BarButton
@@ -768,7 +769,7 @@ private fun RoomTopBar(
     val partnerId = room.dmUserId?.takeIf { room.isDirect && !inThread }
     var partner by remember(partnerId) { mutableStateOf<UserProfile?>(null) }
     LaunchedEffect(partnerId) { partner = partnerId?.let { session.profile(it) } }
-    val name = if (inThread) tr("timeline.threadPanel") else room.displayName
+    val name = if (inThread) tr("timeline.threadPanel") else room.title
     val status = partner?.customStatus?.takeIf { (it.expiresAt ?: Long.MAX_VALUE) > System.currentTimeMillis() }?.text
     val presence = if (!prefs.showPresenceDots) null else when (partner?.presence?.state) {
         Presence.online -> tr("presence.online")
@@ -822,6 +823,7 @@ private fun RoomTopBar(
                     Text(
                         name,
                         Modifier.weight(1f, fill = false),
+                        fontStyle = if (room.isEmpty && !inThread) FontStyle.Italic else null,
                         style = wizardFont(WZ.FontSize.lg, FontWeight.Bold),
                         color = theme.textPrimary,
                         maxLines = 1,
@@ -921,8 +923,9 @@ internal fun RoomTitle(room: RoomSummary) {
                 Avatar(room.displayName, room.avatarUrl ?: room.dmUserAvatar, WZ.SizeAvatar.xs)
             }
             Text(
-                room.displayName,
+                room.title,
                 style = wizardFont(WZ.FontSize.lg, FontWeight.SemiBold),
+                fontStyle = if (room.isEmpty) FontStyle.Italic else null,
                 color = theme.textPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -1015,7 +1018,13 @@ private fun TimelineStart(room: RoomSummary) {
         verticalArrangement = Arrangement.spacedBy(WZ.Space.space4),
     ) {
         Avatar(room.displayName, room.avatarUrl, WZ.SizeAvatar.xl, modifier = Modifier.padding(bottom = WZ.Space.space2))
-        Text(room.displayName, style = wizardFont(WZ.FontSize.xxl, FontWeight.Bold), color = theme.textPrimary, textAlign = TextAlign.Center)
+        Text(
+            room.title,
+            style = wizardFont(WZ.FontSize.xxl, FontWeight.Bold),
+            fontStyle = if (room.isEmpty) FontStyle.Italic else null,
+            color = theme.textPrimary,
+            textAlign = TextAlign.Center,
+        )
         Text(tr("timeline.thisIsTheStart"), style = wizardFont(WZ.FontSize.md), color = theme.textMuted, textAlign = TextAlign.Center)
     }
 }
