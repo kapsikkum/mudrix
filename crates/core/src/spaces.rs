@@ -675,7 +675,7 @@ async fn state_events_json(room: &Room, event_type: StateEventType) -> Vec<serde
 
 /// A space's `m.space.child` links that name servers (an empty one removes the child), in the
 /// space's order
-async fn child_links(room: &Room) -> Vec<SpaceLink> {
+pub(crate) async fn child_links(room: &Room) -> Vec<SpaceLink> {
     let mut children: Vec<SpaceLink> = state_events_json(room, StateEventType::SpaceChild)
         .await
         .into_iter()
@@ -751,7 +751,7 @@ const ORDER_MAX_LENGTH: usize = 50;
 
 /// Whether `order` is a usable `space_order` or `m.space.child` order: 1 to 50 printable ASCII
 /// characters
-fn valid_order(order: &str) -> bool {
+pub(crate) fn valid_order(order: &str) -> bool {
     (1..=ORDER_MAX_LENGTH).contains(&order.len())
         && order.bytes().all(|b| (ORDER_MIN..=0x7e).contains(&b))
 }
