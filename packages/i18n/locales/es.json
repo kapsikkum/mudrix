@@ -383,6 +383,7 @@
     "namePlaceholder": "General",
     "topic": "Tema",
     "topicPlaceholder": "¿Qué está pasando aquí?",
+    "topicPreview": "Vista previa",
     "leaveRoom": "Salir de la sala",
     "leaveRoomConfirm": "¿Salir de \"{{name}}\"? Si es una sala privada, necesitarás una invitación para volver a entrar.",
     "leaveSuccess": "Has salido de \"{{name}}\"",

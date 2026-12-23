@@ -383,6 +383,7 @@
     "namePlaceholder": "Genel",
     "topic": "Konu",
     "topicPlaceholder": "Burada neler oluyor?",
+    "topicPreview": "Önizleme",
     "leaveRoom": "Odadan ayrıl",
     "leaveRoomConfirm": "“{{name}}” odasından ayrılmak istiyor musunuz? Bu özel bir oda ise yeniden katılmak için davet gerekir.",
     "leaveSuccess": "“{{name}}” odasından ayrıldınız",

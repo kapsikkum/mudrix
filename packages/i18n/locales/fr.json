@@ -383,6 +383,7 @@
     "namePlaceholder": "Général",
     "topic": "Sujet",
     "topicPlaceholder": "Que se passe-t-il ici ?",
+    "topicPreview": "Aperçu",
     "leaveRoom": "Quitter le salon",
     "leaveRoomConfirm": "Quitter « {{name}} » ? Si ce salon est privé, vous aurez besoin d'une invitation pour le rejoindre à nouveau.",
     "leaveSuccess": "Vous avez quitté « {{name}} »",

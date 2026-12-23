@@ -383,6 +383,7 @@
     "namePlaceholder": "Algemeen",
     "topic": "Onderwerp",
     "topicPlaceholder": "Wat speelt er?",
+    "topicPreview": "Voorbeeld",
     "leaveRoom": "Kamer verlaten",
     "leaveRoomConfirm": "“{{name}}” verlaten? Je hebt een uitnodiging nodig om opnieuw lid te worden als dit een privékamer is.",
     "leaveSuccess": "“{{name}}” verlaten",

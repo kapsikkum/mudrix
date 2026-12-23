@@ -383,6 +383,7 @@
     "namePlaceholder": "一般",
     "topic": "トピック",
     "topicPlaceholder": "ここでは何が起きていますか？",
+    "topicPreview": "プレビュー",
     "leaveRoom": "ルームを退出",
     "leaveRoomConfirm": "「{{name}}」を退出しますか？非公開ルームの場合、再参加には招待が必要です。",
     "leaveSuccess": "「{{name}}」を退出しました",

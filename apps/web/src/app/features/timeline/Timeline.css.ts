@@ -1104,6 +1104,12 @@ export const noticeMsg = style({
   fontSize: chatSize(0.85),
 });
 
+/** A room topic drawn as rich text (header panel, settings preview); gets message text styles. */
+export const formattedTopic = style({
+  overflowWrap: 'break-word',
+  wordBreak: 'break-word',
+});
+
 const markdownContentClasses = [
   msgContent,
   msgContentGrouped,
@@ -1113,6 +1119,7 @@ const markdownContentClasses = [
   msgContentClassicGroupedOwn,
   emoteMsg,
   noticeMsg,
+  formattedTopic,
 ];
 
 const scopedContentSelectors = (children: string): string =>
