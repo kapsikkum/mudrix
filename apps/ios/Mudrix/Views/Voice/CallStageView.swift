@@ -85,6 +85,7 @@ private struct ParticipantTile: View {
     let roomId: String
     @EnvironmentObject private var session: MatrixSession
     @EnvironmentObject private var prefs: AppPreferences
+    @EnvironmentObject private var calls: CallManager
     let participant: CallParticipantInfo
     @Environment(\.theme) private var theme
     @Environment(\.roomRoles) private var roomRoles
@@ -193,6 +194,21 @@ private struct ParticipantTile: View {
         .onAppear { if participant.cameraTrack != nil { hadCamera = true } }
         .accessibilityElement(children: .combine)
         .accessibilityHint(participant.isLocal ? "" : String(localized: "call.volumeHint"))
+        // Your own live camera gets a button to switch between the front and back camera
+        .overlay(alignment: .bottomTrailing) {
+            if participant.isLocal && participant.cameraTrack != nil {
+                Button { calls.flipCamera() } label: {
+                    Image("ph-camera-rotate-regular")
+                        .font(.system(size: WZ.SizeIcon.md))
+                        .foregroundStyle(theme.textPrimary)
+                        .frame(width: WZ.Space.space9, height: WZ.Space.space9)
+                        .background(.regularMaterial, in: Circle())
+                }
+                .buttonStyle(.plain)
+                .padding(WZ.Space.space4)
+                .accessibilityLabel(String(localized: "call.switchCamera"))
+            }
+        }
         .task(id: participant.userId) {
             let profile = await session.memberProfile(participant.userId, in: roomId)
             name = profile.name
