@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ArrowsOutSimpleIcon,
@@ -11,6 +11,7 @@ import { Button } from '@/app/components/Button';
 import { Tooltip } from '@/app/components/Tooltip';
 import { Modal } from '@/app/components/Modal';
 import { formatFileSize } from '@/util/format';
+import { markdownToHtml } from '@/util/markdownToHtml';
 import { saveBlob } from '@/util/download';
 import * as css from '../Timeline.css';
 
@@ -27,6 +28,14 @@ function hasPdfMagic(bytes: Uint8Array): boolean {
   return PDF_MAGIC.every((byte, i) => bytes[i] === byte);
 }
 
+/** Whether a text file is Markdown, so its preview can show it rendered. */
+export function isMarkdownFile(filename: string, mimetype?: string): boolean {
+  const type = mimetype?.split(';')[0].trim().toLowerCase();
+  return (
+    type === 'text/markdown' || type === 'text/x-markdown' || /\.(md|markdown)$/i.test(filename)
+  );
+}
+
 /** Which in-app preview, if any, suits an attachment. */
 export function getFilePreviewKind(filename: string, mimetype?: string): FilePreviewKind | null {
   if (mimetype === 'application/pdf' || /\.pdf$/i.test(filename)) return 'pdf';
@@ -38,6 +47,8 @@ interface Props {
   src: string;
   filename: string;
   kind: FilePreviewKind;
+  /** The attachment's declared type, used to spot Markdown sent without a .md name. */
+  mimetype?: string;
   onClose: () => void;
 }
 
@@ -46,12 +57,17 @@ type Preview =
   | { status: 'failed' }
   | { status: 'unsupported'; blob: Blob }
   | { status: 'pdf'; url: string }
-  | { status: 'text'; text: string };
+  | { status: 'text'; text: string; markdown: boolean };
 
-/** Previews a PDF (browser viewer) or a text/Markdown file without downloading it. */
-export function FilePreviewModal({ src, filename, kind, onClose }: Props) {
+/**
+ * Previews a PDF (browser viewer) or a text file without downloading it. Markdown is shown
+ * rendered, with a button to switch to the raw text.
+ */
+export function FilePreviewModal({ src, filename, kind, mimetype, onClose }: Props) {
   const { t } = useTranslation();
   const [preview, setPreview] = useState<Preview>({ status: 'loading' });
+  const [showRaw, setShowRaw] = useState(false);
+  const markdown = kind === 'text' && isMarkdownFile(filename, mimetype);
 
   // The blob's MIME type comes from the uploader (server Content-Type), so a "PDF" served as
   // text/html would run script in the app origin. Check the actual bytes, then re-wrap them as
@@ -63,7 +79,8 @@ export function FilePreviewModal({ src, filename, kind, onClose }: Props) {
     const load = async (): Promise<Preview> => {
       const blob = await (await fetch(src)).blob();
       if (kind === 'text') {
-        return { status: 'text', text: await blob.slice(0, MAX_TEXT_BYTES).text() };
+        const text = await blob.slice(0, MAX_TEXT_BYTES).text();
+        return { status: 'text', text, markdown };
       }
       const head = new Uint8Array(await blob.slice(0, PDF_MAGIC.length).arrayBuffer());
       if (!hasPdfMagic(head)) return { status: 'unsupported', blob };
@@ -84,14 +101,43 @@ export function FilePreviewModal({ src, filename, kind, onClose }: Props) {
       cancelled = true;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [src, kind]);
+  }, [src, kind, markdown]);
+
+  // Rendered with the timeline's sanitiser and no allowed image origins, so the file's raw HTML
+  // is cut down to the safe message subset and remote images are never fetched.
+  const markdownHtml = useMemo(
+    () =>
+      preview.status === 'text' && preview.markdown
+        ? markdownToHtml(preview.text, undefined, false)
+        : '',
+    [preview]
+  );
+
+  const footer =
+    preview.status === 'text' && preview.markdown ? (
+      <Button variant="secondary" size="md" onClick={() => setShowRaw((raw) => !raw)}>
+        {showRaw ? t('timeline.filePreview.showFormatted') : t('timeline.filePreview.showRaw')}
+      </Button>
+    ) : undefined;
 
   return (
-    <Modal open onClose={onClose} title={filename} size="lg" zIndex={PREVIEW_Z_INDEX}>
+    <Modal
+      open
+      onClose={onClose}
+      title={filename}
+      size="lg"
+      zIndex={PREVIEW_Z_INDEX}
+      footer={footer}
+    >
       {preview.status === 'pdf' ? (
         // No sandbox attribute: browsers refuse to start their PDF viewer in a sandboxed frame. The
         // type set above keeps the browser from ever reading the file as a page.
         <iframe src={preview.url} title={filename} className={css.filePreviewFrame} />
+      ) : preview.status === 'text' && preview.markdown && !showRaw ? (
+        <div
+          className={css.filePreviewMarkdown}
+          dangerouslySetInnerHTML={{ __html: markdownHtml }}
+        />
       ) : preview.status === 'text' ? (
         <pre className={css.filePreviewText}>{preview.text}</pre>
       ) : preview.status === 'loading' ? (

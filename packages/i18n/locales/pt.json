@@ -1327,7 +1327,9 @@
     "filePreview": {
       "open": "Pré-visualizar",
       "zoom": "Zoom",
-      "failed": "Não é possível pré-visualizar este arquivo."
+      "failed": "Não é possível pré-visualizar este arquivo.",
+      "showRaw": "Mostrar texto simples",
+      "showFormatted": "Mostrar formatado"
     },
     "youtube": {
       "video": "Vídeo do YouTube",

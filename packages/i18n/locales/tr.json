@@ -1327,7 +1327,9 @@
     "filePreview": {
       "open": "Önizleme",
       "zoom": "Yakınlaştır",
-      "failed": "Bu dosya önizlenemiyor."
+      "failed": "Bu dosya önizlenemiyor.",
+      "showRaw": "Ham metni göster",
+      "showFormatted": "Biçimlendirilmiş göster"
     },
     "youtube": {
       "video": "YouTube videosu",
