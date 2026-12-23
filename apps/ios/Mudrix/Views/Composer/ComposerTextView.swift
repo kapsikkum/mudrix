@@ -40,6 +40,7 @@ struct ComposerTextView: UIViewRepresentable {
         view.placeholderLabel.font = font
         view.placeholderLabel.textColor = placeholderColor
         view.placeholderLabel.text = placeholder
+        view.accessibilityLabel = placeholder
         let length = (text as NSString).length
         if view.text != text {
             // Text set from outside: keep a cursor the parent set with it (formatting), otherwise

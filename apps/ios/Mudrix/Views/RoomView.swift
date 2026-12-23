@@ -36,18 +36,13 @@ struct RoomView: View {
     @State private var positioned = false
     @State private var stickToBottomForKeyboard = false
     @State private var composerTop: CGFloat = .infinity
-    @State private var keyboardTop: CGFloat = .infinity
-    /// Space under the newest message. The list runs under the composer down to the bottom of
-    /// the window, or to the top of the keyboard while it's open, so it's the distance from the
-    /// composer's top to there.
+    @State private var listBottom: CGFloat = 0
+    /// Space under the newest message: the list runs under the composer, down to the bottom of
+    /// the window or the top of the keyboard. Both ends are measured, because dragging the
+    /// keyboard away moves them without sending any keyboard notification.
     private var visualBottomMargin: CGFloat {
         guard composerTop.isFinite, composerTop > 0 else { return 0 }
-        return max(min(Self.windowHeight, keyboardTop) - composerTop, 0)
-    }
-
-    private static var windowHeight: CGFloat {
-        let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
-        return scene?.keyWindow?.bounds.height ?? scene?.screen.bounds.height ?? 0
+        return max(listBottom - composerTop, 0)
     }
 
     /// Space above the oldest message: the list starts at the top of the window, so it's
@@ -86,6 +81,10 @@ struct RoomView: View {
 
     private static let bottomId = "timeline-bottom"
 
+    private var showsJumpButton: Bool {
+        userScrolledAway && !isAtBottom && (farFromBottom || newWhileAway > 0)
+    }
+
     var body: some View {
         GeometryReader { outer in
             ScrollViewReader { proxy in
@@ -101,6 +100,7 @@ struct RoomView: View {
                     .contentMargins(.bottom, visualTopMargin, for: .scrollIndicators)
                     .hidingScrollEdgeEffects()
                     .flippedVertically()
+                    .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { listBottom = $0 }
                     .ignoresSafeArea(.container, edges: .vertical)
                     .ignoresSafeArea(.keyboard)
                     .overlay(alignment: .top) {
@@ -111,15 +111,18 @@ struct RoomView: View {
                     }
 
                     .overlay(alignment: .bottomTrailing) {
-                        if userScrolledAway && !isAtBottom && (farFromBottom || newWhileAway > 0) {
-                            JumpToNewestButton(newCount: newWhileAway) {
-                                newWhileAway = 0
-                                withAnimation(.easeOut(duration: WZ.MotionDuration.slow)) { scrollToNewest(proxy) }
+                        ZStack {
+                            if showsJumpButton {
+                                JumpToNewestButton(newCount: newWhileAway) {
+                                    newWhileAway = 0
+                                    withAnimation(.easeOut(duration: WZ.MotionDuration.slow)) { scrollToNewest(proxy) }
+                                }
+                                .transition(.scale(scale: 0.6).combined(with: .opacity))
                             }
-                            .padding(.trailing, WZ.Space.space5)
-                            .padding(.bottom, WZ.Space.space4)
-                            .transition(.scale(scale: 0.6).combined(with: .opacity))
                         }
+                        .animation(.spring(duration: WZ.MotionDuration.slow), value: showsJumpButton)
+                        .padding(.trailing, WZ.Space.space5)
+                        .padding(.bottom, WZ.Space.space4)
                     }
                     .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
                         keyboardMoving = true
@@ -127,11 +130,6 @@ struct RoomView: View {
                     }
                     .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
                         keyboardMoving = true
-                        keyboardTop = .infinity
-                    }
-                    .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
-                        guard let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
-                        keyboardTop = frame.minY >= Self.windowHeight - 1 ? .infinity : frame.minY
                     }
                     .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidHideNotification)) { _ in
                         keyboardMoving = false
@@ -215,6 +213,16 @@ struct RoomView: View {
                 }
             }
             .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { composerTop = $0 }
+            // Messages scroll on behind the composer; without the fade their text shows around it
+            .background {
+                LinearGradient(stops: [
+                    .init(color: theme.bgSecondary.opacity(0), location: 0),
+                    .init(color: theme.bgSecondary.opacity(0.9), location: 0.5),
+                    .init(color: theme.bgSecondary, location: 1),
+                ], startPoint: .top, endPoint: .bottom)
+                .ignoresSafeArea(edges: .bottom)
+                .allowsHitTesting(false)
+            }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { barWidth = $0 }
         .background(theme.bgSecondary.ignoresSafeArea())
@@ -532,7 +540,7 @@ struct RoomView: View {
         } action: { _, edges in
             isAtBottom = edges.atBottom
             if edges.farFromBottom != farFromBottom {
-                withAnimation(.spring(duration: WZ.MotionDuration.slow)) { farFromBottom = edges.farFromBottom }
+                farFromBottom = edges.farFromBottom
             }
             if edges.atBottom || (!isUserScrolling && edges.bottomGap < 150) {
                 newWhileAway = 0
@@ -768,7 +776,7 @@ private struct JumpToNewestButton: View {
             Image("ph-caret-down-regular")
                 .font(.system(size: WZ.SizeIcon.sm, weight: .semibold))
                 .foregroundStyle(theme.textPrimary)
-                .frame(width: WZ.Space.space10, height: WZ.Space.space10)
+                .frame(width: WZ.Size.touchTarget, height: WZ.Size.touchTarget)
                 .floatingGlass(in: Circle())
                 .overlay(alignment: .top) {
                     if newCount > 0 {
