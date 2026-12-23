@@ -18,6 +18,8 @@ struct MainTabView: View {
     @State private var settingsPopToRoot = 0
     @State private var showCreateSpace = false
     @State private var showInbox = false
+    /// The invite whose notification opened the inbox
+    @State private var inboxInvite: String?
     @State private var showExplore = false
     @State private var showSettings = false
     @State private var showCallServer = false
@@ -140,8 +142,8 @@ struct MainTabView: View {
             .onChange(of: roomList.isLoaded, initial: true) { _, loaded in
                 if loaded, whatsNew == nil { whatsNew = WhatsNew.unseen }
             }
-            .sheet(isPresented: $showInbox) {
-                InboxView(roomList: roomList, onOpenRoom: show, onOpenSpace: showSpace)
+            .sheet(isPresented: $showInbox, onDismiss: { inboxInvite = nil }) {
+                InboxView(roomList: roomList, onOpenRoom: show, onOpenSpace: showSpace, invite: inboxInvite)
             }
             .sheet(isPresented: $showCreateSpace, onDismiss: {
                 guard let pendingPreview else { return }
@@ -432,10 +434,11 @@ struct MainTabView: View {
         showCreateSpace = false; showExplore = false; preview = nil
         let invite = notifier.inviteToOpen
         notifier.inviteToOpen = false
-        // An invite opens the inbox, on its invites, where it can be accepted or declined
+        // An invite opens the inbox, on its invites, with its preview, where it can be accepted or declined
         if invite || roomList.invites.contains(where: { $0.id == roomId }) {
             notifier.threadToOpen = nil
             notifier.eventToFocus = nil
+            inboxInvite = roomId
             showInbox = true
             return
         }

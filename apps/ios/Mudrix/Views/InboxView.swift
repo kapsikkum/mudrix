@@ -5,6 +5,8 @@ struct InboxView: View {
     @ObservedObject var roomList: RoomListModel
     let onOpenRoom: (String) -> Void
     let onOpenSpace: (String) -> Void
+    /// An invite to show the preview of, on the invites tab, when the inbox opens from its notification
+    var invite: String?
 
     @Environment(\.theme) private var theme
     @Environment(\.dismiss) private var dismiss
@@ -88,6 +90,11 @@ struct InboxView: View {
                 }
             }
             .tint(theme.control)
+        }
+        .onChange(of: invite, initial: true) { _, invite in
+            guard let invite else { return }
+            tab = .invites
+            preview = RoomPreviewRequest(invite)
         }
         .roomPreviewHost($preview, roomList: roomList) { id, isSpace in
             if isSpace { onOpenSpace(id) } else { onOpenRoom(id) }
