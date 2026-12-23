@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
+import { useState, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { useAtom, useAtomValue, useSetAtom } from 'jotai';
 import type { TimelineEntry, MudrixClient } from '@mudrix/core';
@@ -18,9 +18,10 @@ import { getErrorMessage } from '@/util/error';
 import { useMembers, useRoomDetails, useTimeline } from '@/app/data';
 import { Composer } from '@/app/features/timeline';
 import { Message } from '@/app/features/timeline/message/Message';
-import { MessageSkeletonList } from '@/app/features/timeline/MessageSkeleton';
+import { MessageSkeleton, MessageSkeletonList } from '@/app/features/timeline/MessageSkeleton';
 import { useFileDrop } from '@/app/features/timeline/useFileDrop';
 import { chatDropZone } from '@/app/features/timeline/Timeline.css';
+import { entryEventId } from '@/app/features/timeline/message/entry';
 import {
   threadLastSeenAtom,
   editMessageAtom,
@@ -48,6 +49,7 @@ import { decideReadReceipt, isServerEventId } from '@/app/features/timeline/read
 import { isAppFocused, isAppVisible, onAppActivityChange } from '@/bridge/windowActivity';
 import {
   editStateFor,
+  findPublishedEntry,
   publishTimelineEntries,
 } from '@/app/features/timeline/message/editNavigation';
 import { ImagePacksProvider } from '@/app/hooks/useImagePacks';
@@ -55,11 +57,19 @@ import * as css from './ThreadPanel.css';
 import { useUsernameColor } from '@/app/hooks/useUsernameColor';
 import { useRoleNameColor } from '@/app/features/space/spaceRoles';
 
-const MAX_PAGES = 10;
+/** Replies rendered at a time; scrolling up shows the next ones */
+const WINDOW = 40;
+/** How close to the top of the replies older ones show (and load) */
+const LOAD_OLDER_MARGIN = 400;
+/** Pages in a row that may load without adding a reply before the panel stops refilling */
+const MAX_EMPTY_REFILLS = 5;
+const OLDER_SKELETON_LINES = [45, 65];
 /** How close to the bottom counts as reading the newest reply; matches the room timeline. */
 const AT_BOTTOM_PX = 4;
 
 type EventEntry = Extract<TimelineEntry, { kind: 'event' }>;
+
+const itemKeyOf = (item: TimelineItem) => item.event.eventId ?? item.event.itemKey;
 
 interface ThreadPanelProps {
   client: MudrixClient;
@@ -119,39 +129,58 @@ export function ThreadPanel({
     rootEventId,
   });
   useEffect(() => publishTimelineEntries(roomId, rootId, entries), [roomId, rootId, entries]);
-  const [loaded, setLoaded] = useState(false);
-  const pagesRef = useRef(0);
-  const lastCountRef = useRef(-1);
   const { data: members } = useMembers(roomId);
   const layout = useMessageLayout();
+  // The oldest reply shown, so replies loading above it don't move the window
+  const [firstShown, setFirstShown] = useState<string | null>(null);
 
   useEffect(() => {
-    setLoaded(false);
     setReplyTo(null);
-    pagesRef.current = 0;
-    lastCountRef.current = -1;
+    setFirstShown(null);
   }, [roomId, rootEventId]);
 
-  useEffect(() => {
-    if (!timeline || loading) return;
-    if (!atStart && pagesRef.current < MAX_PAGES && entries.length !== lastCountRef.current) {
-      lastCountRef.current = entries.length;
-      pagesRef.current += 1;
-      void loadOlder();
-      return;
-    }
-    setLoaded(true);
-  }, [timeline, entries.length, loading, atStart, loadOlder]);
+  // The newest replies show as soon as they are there; older ones load while scrolling up
+  const loaded = entries.length > 0 || atStart || (timeline !== null && !loading);
+
+  // Until the thread reaches back to its root, show the root the room timeline already has
+  const borrowedRoot = useMemo(() => {
+    if (
+      atStart ||
+      entries.some((entry) => entry.kind === 'event' && entryEventId(entry) === rootId)
+    )
+      return null;
+    return findPublishedEntry(roomId, rootId);
+  }, [atStart, entries, roomId, rootId]);
 
   const buildContext = useBuildContext(client, roomId);
-  const items = useMemo<TimelineItem[]>(
-    () => buildItems(entries, buildContext, t, i18n.language),
-    [entries, buildContext, t, i18n.language]
+  const allItems = useMemo<TimelineItem[]>(
+    () =>
+      buildItems(
+        borrowedRoot ? [borrowedRoot, ...entries] : entries,
+        buildContext,
+        t,
+        i18n.language
+      ),
+    [borrowedRoot, entries, buildContext, t, i18n.language]
   );
-  const replyCount = useMemo(
-    () => items.filter((item) => item.event.eventId !== rootId).length,
-    [items, rootId]
+  const rootFirst = allItems[0]?.event.eventId === rootId;
+  const minStart = rootFirst ? 1 : 0;
+  const pinnedStart = firstShown
+    ? allItems.findIndex((item) => itemKeyOf(item) === firstShown)
+    : -1;
+  const start = pinnedStart >= 0 ? pinnedStart : Math.max(allItems.length - WINDOW, minStart);
+  const hiddenOlder = start - minStart;
+  const items = useMemo(
+    () => (rootFirst ? [allItems[0], ...allItems.slice(start)] : allItems.slice(start)),
+    [allItems, rootFirst, start]
   );
+  useEffect(() => {
+    if (firstShown === null && allItems[start]) setFirstShown(itemKeyOf(allItems[start]));
+  }, [firstShown, allItems, start]);
+  const rootItem = allItems.find((item) => item.event.eventId === rootId);
+  const loadedReplies = allItems.length - (rootItem ? 1 : 0);
+  const replyCount = Math.max(loadedReplies, rootItem?.event.thread?.replies ?? 0);
+  const olderMissing = hiddenOlder > 0 || !atStart;
 
   const { stickerWidget } = useWidgets(client, roomId);
 
@@ -216,7 +245,7 @@ export function ThreadPanel({
   const memberById = useMemo(() => new Map((members ?? []).map((m) => [m.userId, m])), [members]);
 
   const starter =
-    items[0]?.event.eventId === rootId
+    !olderMissing && items[0]?.event.eventId === rootId
       ? items.find((item) => item.event.eventId !== rootId)
       : undefined;
   const starterName = starter
@@ -339,11 +368,59 @@ export function ThreadPanel({
     [client, roomId, timeline, setEmojiPicker, toast, t]
   );
 
-  useEffect(() => {
+  const stickToBottomRef = useRef(true);
+  const keepFromBottomRef = useRef<number | null>(null);
+  const emptyRefillsRef = useRef({ length: 0, count: 0 });
+
+  const showOlder = useCallback(() => {
     const el = replyListRef.current;
     if (!el) return;
-    el.scrollTop = el.scrollHeight;
-  }, [items.length]);
+    if (hiddenOlder === 0 && (atStart || loading)) return;
+    if (hiddenOlder > 0) {
+      keepFromBottomRef.current = el.scrollHeight - el.scrollTop;
+      setFirstShown(itemKeyOf(allItems[Math.max(start - WINDOW, minStart)]));
+    }
+    if (hiddenOlder < WINDOW && !atStart && !loading) void loadOlder();
+  }, [hiddenOlder, atStart, loading, loadOlder, allItems, start, minStart]);
+
+  useEffect(() => {
+    stickToBottomRef.current = true;
+    keepFromBottomRef.current = null;
+    emptyRefillsRef.current = { length: 0, count: 0 };
+  }, [roomId, rootEventId]);
+
+  // Stays at the newest reply, and keeps what is being read in place as older replies show
+  useLayoutEffect(() => {
+    const el = replyListRef.current;
+    if (!el) return;
+    if (keepFromBottomRef.current !== null) {
+      el.scrollTop = el.scrollHeight - keepFromBottomRef.current;
+      keepFromBottomRef.current = null;
+    } else if (stickToBottomRef.current) {
+      el.scrollTop = el.scrollHeight;
+    }
+  }, [items, loaded]);
+
+  // A short thread view can't scroll, so older replies keep loading until it fills
+  useEffect(() => {
+    const el = replyListRef.current;
+    if (!el || !loaded || loading || !olderMissing) return;
+    const refills = emptyRefillsRef.current;
+    refills.count = allItems.length > refills.length ? 0 : refills.count + 1;
+    refills.length = allItems.length;
+    if (refills.count > MAX_EMPTY_REFILLS) return;
+    if (el.scrollTop < LOAD_OLDER_MARGIN) showOlder();
+  }, [loaded, loading, olderMissing, allItems.length, showOlder]);
+
+  const onReplyListScroll = useCallback(() => {
+    const el = replyListRef.current;
+    if (!el) return;
+    stickToBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+    if (el.scrollTop < LOAD_OLDER_MARGIN) {
+      emptyRefillsRef.current.count = 0;
+      showOlder();
+    }
+  }, [showOlder]);
 
   return (
     <aside
@@ -418,7 +495,7 @@ export function ThreadPanel({
         </div>
       ) : (
         <ImagePacksProvider client={client} roomId={roomId}>
-          <div ref={replyListRef} className={css.threadReplyList}>
+          <div ref={replyListRef} className={css.threadReplyList} onScroll={onReplyListScroll}>
             {starter && starterName && (
               <div className={css.threadStartedBy}>
                 <ChatDotsIcon size={14} />
@@ -453,11 +530,15 @@ export function ThreadPanel({
                 </span>
               </div>
             )}
+            {olderMissing && !rootFirst && <MessageSkeleton lines={OLDER_SKELETON_LINES} />}
             {items.map((item) => {
               const eventId = item.event.eventId ?? item.event.itemKey;
               return (
                 <div key={eventId}>
                   {item.showDateSep && <div className={css.dateSeparator}>{item.dateSepLabel}</div>}
+                  {olderMissing && rootFirst && item === items[1] && (
+                    <MessageSkeleton lines={OLDER_SKELETON_LINES} />
+                  )}
                   <Message
                     roomId={roomId}
                     timeline={timeline}

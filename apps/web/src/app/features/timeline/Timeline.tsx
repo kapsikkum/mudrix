@@ -94,6 +94,8 @@ interface Props {
 
 const EMPTY_RECEIPTS: ReceiptUser[] = [];
 const PAGINATION_LIMIT = 80;
+/** Pages in a row that may load without adding a message before the timeline stops refilling */
+const MAX_EMPTY_REFILLS = 5;
 /** How close to the bottom of older messages scrolling loads newer ones */
 const AT_SCROLL_END_PX = 16;
 const INITIAL_SKELETON_ROWS = 14;
@@ -363,25 +365,43 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
     smooth: false,
   });
 
-  const { getItems, scrollToItem, observeBackAnchor, observeFrontAnchor } = useVirtualPaginator({
-    count: eventsLength,
-    limit: PAGINATION_LIMIT,
-    range,
-    onRangeChange: setRange,
-    getScrollElement: useCallback(() => scrollRef.current, []),
-    getItemElement: useCallback(
-      (index: number) =>
-        (scrollRef.current?.querySelector(`[data-message-item="${index}"]`) as HTMLElement) ??
-        undefined,
-      []
-    ),
-    onEnd: useCallback(
-      (back: boolean) => {
-        handlePaginate(back);
-      },
-      [handlePaginate]
-    ),
-  });
+  const { getItems, scrollToItem, observeBackAnchor, observeFrontAnchor, checkAnchors } =
+    useVirtualPaginator({
+      count: eventsLength,
+      limit: PAGINATION_LIMIT,
+      range,
+      onRangeChange: setRange,
+      getScrollElement: useCallback(() => scrollRef.current, []),
+      getItemElement: useCallback(
+        (index: number) =>
+          (scrollRef.current?.querySelector(`[data-message-item="${index}"]`) as HTMLElement) ??
+          undefined,
+        []
+      ),
+      onEnd: useCallback(
+        (back: boolean) => {
+          handlePaginate(back);
+        },
+        [handlePaginate]
+      ),
+    });
+
+  // A page of thread replies or hidden events can add nothing to the screen, leaving the end
+  // anchor in view without a scroll to notice it: keep loading until messages show, a few times
+  const refillRef = useRef({ roomId, length: 0, empty: 0 });
+  useEffect(() => {
+    const refill = refillRef.current;
+    if (refill.roomId !== roomId) Object.assign(refill, { roomId, length: 0, empty: 0 });
+    if (isPaginating) {
+      refill.length = eventsLength;
+      return undefined;
+    }
+    refill.empty = eventsLength > refill.length ? 0 : refill.empty + 1;
+    refill.length = eventsLength;
+    if (refill.empty > MAX_EMPTY_REFILLS) return undefined;
+    const frame = requestAnimationFrame(checkAnchors);
+    return () => cancelAnimationFrame(frame);
+  }, [roomId, isPaginating, eventsLength, checkAnchors]);
 
   const latestEventId = useMemo(() => {
     for (let i = events.length - 1; i >= 0; i--) {

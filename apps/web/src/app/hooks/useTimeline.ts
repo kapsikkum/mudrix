@@ -37,6 +37,8 @@ import {
 export type { EventEntry };
 
 const PAGINATION_LIMIT = 80;
+/** Events per history request; the core keeps paging until a few new items show */
+const PAGE_EVENTS = 30;
 const PAGINATION_TIMEOUT_MS = 25000;
 
 const EMPTY_REDACTED = new Set<string>();
@@ -738,7 +740,7 @@ export function useTimeline(
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
       const reachedStart = await Promise.race([
-        tl.paginateBack(PAGINATION_LIMIT),
+        tl.paginateBack(PAGE_EVENTS),
         new Promise<never>((_, reject) => {
           timer = setTimeout(
             () => reject(new Error('Scrollback request timed out')),
