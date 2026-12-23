@@ -291,7 +291,11 @@ fun MainScreen(roomList: RoomListModel) {
         showCreateSpace = false
         showExplore = false
         ownProfile = false
+        val thread = notifier.threadToOpen
+        notifier.threadToOpen = null
         show(roomId)
+        // A thread reply's notification opens its thread, over the room
+        if (thread != null) paths[tab] = paths[tab].orEmpty() + Route.Thread(roomId, thread)
     }
     val totalUnread = roomList.joinedRooms.sumOf { it.unreadCount }
     LaunchedEffect(totalUnread) { notifier.updateBadge(totalUnread) }
