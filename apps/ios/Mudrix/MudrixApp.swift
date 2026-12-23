@@ -141,6 +141,11 @@ struct MudrixApp: App {
         syncer = nil
         guard session.state == .loggedIn, session.client != nil else { return }
         if openNotificationAccount() { return }
+        // Notifications first: the settings and presence below wait on the server
+        if let roomList = session.roomList {
+            roomList.prefs = prefs
+            notifier.start(roomList: roomList, prefs: prefs)
+        }
         if let client = session.client {
             let next = SettingsSyncer(client: client, prefs: prefs)
             syncer = next
@@ -148,10 +153,6 @@ struct MudrixApp: App {
         }
         await session.applyPresence(prefs.showPresence, choice: prefs.presenceChoice)
         await session.ensureMudrixUserFlag()
-        if let roomList = session.roomList {
-            roomList.prefs = prefs
-            notifier.start(roomList: roomList, prefs: prefs)
-        }
         Push.client = { [weak session] in session?.client }
         Push.resume = { [weak session] in await session?.resumeSync() }
         Push.pause = { [weak session] in await session?.pauseSync(keepRunning: false) }
