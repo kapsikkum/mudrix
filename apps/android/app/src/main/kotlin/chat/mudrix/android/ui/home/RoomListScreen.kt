@@ -395,7 +395,7 @@ fun RoomListScreen(
         Box(Modifier.weight(1f)) {
             LazyColumn(
                 Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = LocalBottomBarInset.current + WZ.Space.space6),
+                contentPadding = PaddingValues(bottom = LocalBottomBarInset.current + WZ.Space.space2),
                 // A hair of air between rows: nameplates fill a whole row, so without it the list reads as one block
                 verticalArrangement = Arrangement.spacedBy(WZ.Space.space1),
             ) {
