@@ -1223,7 +1223,8 @@ fun ReactionsBar(reactions: List<ChatEntry.ReactionGroup>, roomId: String? = nul
                     } else {
                         Text(reaction.key, fontSize = WZ.SizeIcon.sm.value.sp)
                     }
-                    if (!bubble || reaction.count != 1) Text(
+                    // A lone reaction needs no count; the chip's description still says it
+                    if (reaction.count > 1) Text(
                         "${reaction.count}",
                         style = wizardFont(WZ.FontSize.sm, FontWeight.SemiBold),
                         color = if (mine) theme.accent else theme.textMuted,
