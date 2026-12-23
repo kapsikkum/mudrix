@@ -231,7 +231,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   showLastMessage: false,
   showPresenceDots: true,
   colorUsernames: true,
-  autoplayGifs: false,
+  autoplayGifs: true,
   groupImages: true,
   sendAsGallery: false,
   mediaVisibility: 'always',
