@@ -63,6 +63,8 @@ struct RoomView: View {
     @State private var canReact = true
     @State private var canRedactOwn = true
     @State private var reporting: ChatEntry?
+    /// The room that replaced this one, once it has been upgraded
+    @State private var replacementRoom: String?
     @State private var reportReason = ""
     @State private var forwarding: ChatEntry?
     @State private var sourceText: IdentifiedString?
@@ -194,6 +196,9 @@ struct RoomView: View {
                 if threadRoot == nil, calls.isInCall, calls.room?.id != room.id || room.isDirect {
                     CallBar { calls.showCallScreen = true }
                         .padding(.horizontal, WZ.Space.space6)
+                }
+                if threadRoot == nil, let replacementRoom {
+                    TombstoneBanner(roomId: room.id, replacementRoomId: replacementRoom)
                 }
                 IdentityWarning(roomId: room.id, client: timeline.client, encrypted: room.isEncrypted)
                 if session.connectionLost {
@@ -384,6 +389,10 @@ struct RoomView: View {
         .task {
             timeline.media = session.media
             await timeline.start()
+        }
+        .task(id: "\(room.id)|\(room.isTombstoned)") {
+            guard room.isTombstoned else { replacementRoom = nil; return }
+            replacementRoom = (try? await timeline.client.localRoomSettings(roomId: room.id))?.tombstone?.replacementRoom
         }
         .fullScreenCover(item: $menuTarget, onDismiss: {
             afterMenu?()
