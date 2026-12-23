@@ -492,10 +492,10 @@ function ComposerForm({
                   <span className={css.statusMeta}>
                     {uploadFileInfo.total > 1 &&
                       `${uploadFileInfo.current}/${uploadFileInfo.total} · `}
-                    {formatFileSize(uploadFileInfo.size)} ·{' '}
+                    {formatFileSize(uploadFileInfo.size)}
                     {compressing
-                      ? t('composer.compressing', { percent: Math.round(uploadProgress * 100) })
-                      : `${Math.round(uploadProgress * 100)}%`}
+                      ? ` · ${t('composer.compressing', { percent: Math.round(uploadProgress * 100) })}`
+                      : uploadProgress > 0 && ` · ${Math.round(uploadProgress * 100)}%`}
                   </span>
                 </span>
                 <Tooltip content={t('composer.cancelUpload')}>
@@ -509,10 +509,14 @@ function ComposerForm({
                   </button>
                 </Tooltip>
                 <div className={css.uploadProgressTrack}>
-                  <div
-                    className={css.uploadProgressFill}
-                    style={{ width: `${Math.round(uploadProgress * 100)}%` }}
-                  />
+                  {compressing || uploadProgress > 0 ? (
+                    <div
+                      className={css.uploadProgressFill}
+                      style={{ width: `${Math.round(uploadProgress * 100)}%` }}
+                    />
+                  ) : (
+                    <div className={css.uploadProgressIndeterminate} />
+                  )}
                 </div>
               </div>
             )}
