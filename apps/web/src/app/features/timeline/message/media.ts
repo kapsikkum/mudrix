@@ -1,11 +1,26 @@
 import type { MediaInfo, MudrixClient } from '@mudrix/core';
 import { fetchMediaBlobUrl } from '@/app/components/Avatar';
-import { getCachedBlobUrl } from './mediaCache';
+import { captureMediaCacheScope, getCachedBlobUrl, onMediaCacheCleared } from './mediaCache';
+import { clearMediaQueue, queueMediaLoad, type MediaPriority } from './mediaQueue';
 
+let queueClearRegistered = false;
+
+/** Drops queued media loads whenever the media cache is cleared (sign-out, account switch). */
+export function registerMediaQueueClear(): void {
+  if (queueClearRegistered) return;
+  queueClearRegistered = true;
+  onMediaCacheCleared(clearMediaQueue);
+}
+
+/**
+ * The cached blob URL of unencrypted timeline media, or null while it loads through the media
+ * queue; `setState` gets the URL once it is there.
+ */
 export function getMediaBlobUrl(
   mxcUrl: string,
   client: MudrixClient,
-  setState: (url: string) => void
+  setState: (url: string) => void,
+  priority: MediaPriority = 'low'
 ): string | null {
   if (!mxcUrl) return null;
 
@@ -13,9 +28,15 @@ export function getMediaBlobUrl(
   const cached = getCachedBlobUrl(cacheKey);
   if (cached) return cached;
 
-  fetchMediaBlobUrl(mxcUrl, client, 1).then((url) => {
-    if (url) setState(url);
-  });
+  registerMediaQueueClear();
+  const scope = captureMediaCacheScope();
+  const flightKey = `plain\0${scope.userId ?? ''}\0${scope.generation}\0${mxcUrl}`;
+  queueMediaLoad(flightKey, () => fetchMediaBlobUrl(mxcUrl, client, 1), { priority }).then(
+    (url) => {
+      if (url) setState(url);
+    },
+    () => {}
+  );
   return null;
 }
 

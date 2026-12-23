@@ -15,10 +15,10 @@ import {
   setCachedBlobUrl,
   deleteCachedBlobUrl,
   isMediaCacheScopeCurrent,
-  onMediaCacheCleared,
   type MediaCacheScope,
 } from './mediaCache';
-import { getMediaBlobUrl, plainMediaUrl } from './media';
+import { getMediaBlobUrl, plainMediaUrl, registerMediaQueueClear } from './media';
+import { isMediaLoadAborted, queueMediaLoad, type MediaLoadOptions } from './mediaQueue';
 import { fetchMediaBlobUrl, mediaBlobCacheKey } from '@/app/components/Avatar';
 import { entryMedia, type EventEntry } from './entry';
 import { DownloadStalledError, downloadMedia, isCancelled } from './mediaDownload';
@@ -99,41 +99,35 @@ async function storeDecrypted(
   return blobUrl;
 }
 
-// Downloads in flight, by cache key and session. The same media is often mounted twice at once
-// (the message itself and a reply quote or gallery tile of it); without sharing, each mount
-// downloaded and decrypted the whole file separately.
-const inFlightEncrypted = new Map<string, Promise<string>>();
-let inFlightEncryptedClearRegistered = false;
-
-function registerInFlightEncryptedClear(): void {
-  if (inFlightEncryptedClearRegistered) return;
-  inFlightEncryptedClearRegistered = true;
-  onMediaCacheCleared(() => inFlightEncrypted.clear());
-}
-
-async function resolveEncrypted(client: MudrixClient, target: MediaTarget): Promise<string> {
-  registerInFlightEncryptedClear();
+// Downloads go through the media queue, by cache key and session: the same media is often
+// mounted twice at once (the message itself and a reply quote or gallery tile of it), and both
+// mounts share one download and decryption. The queue also caps how many run at once, so a
+// room full of media loads what is on screen first.
+async function resolveEncrypted(
+  client: MudrixClient,
+  target: MediaTarget,
+  options: MediaLoadOptions = {}
+): Promise<string> {
+  registerMediaQueueClear();
   const scope = captureMediaCacheScope();
   const cachedUrl = await resolveCached(target.key, scope);
   if (cachedUrl) return cachedUrl;
 
-  const flightKey = `${scope.userId ?? ''}\0${scope.generation}\0${target.key}`;
-  const pending = inFlightEncrypted.get(flightKey);
-  if (pending) return pending;
-
+  const flightKey = `enc\0${scope.userId ?? ''}\0${scope.generation}\0${target.key}`;
   // downloadMedia (not client.media) so a stall actually cancels the core download: a timer
-  // that only rejects this promise would leave the transfer running and a retry would start a
+  // that only rejects the promise would leave the transfer running and a retry would start a
   // second one beside it.
-  const request = (async () => {
-    const bytes = await downloadMedia(client, target.source, {});
-    return storeDecrypted(target, bytes, scope);
-  })();
-  inFlightEncrypted.set(flightKey, request);
-  try {
-    return await request;
-  } finally {
-    if (inFlightEncrypted.get(flightKey) === request) inFlightEncrypted.delete(flightKey);
-  }
+  return queueMediaLoad(
+    flightKey,
+    async () => {
+      // Another mount may have loaded it while this one waited in the queue.
+      const loaded = isMediaCacheScopeCurrent(scope) ? getCachedBlobUrl(target.key) : null;
+      if (loaded) return loaded;
+      const bytes = await downloadMedia(client, target.source, {});
+      return storeDecrypted(target, bytes, scope);
+    },
+    options
+  );
 }
 
 interface ProgressOptions {
@@ -346,17 +340,18 @@ export function useDecryptedMedia(
     if (failedRef.current) return;
 
     let cancelled = false;
+    const controller = new AbortController();
     (async () => {
       try {
         setIsDecrypting(true);
         setHasFailed(false);
         primaryTimeoutRef.current = false;
-        const url = await resolveEncrypted(client, target);
+        const url = await resolveEncrypted(client, target, { signal: controller.signal });
         if (cancelled) return;
         primaryTimeoutRef.current = false;
         setMediaSrc(url);
       } catch (err) {
-        if (cancelled) return;
+        if (cancelled || isMediaLoadAborted(err)) return;
         if (isMediaDownloadTimeout(err)) primaryTimeoutRef.current = true;
         else failedRef.current = true;
         setHasFailed(true);
@@ -370,6 +365,7 @@ export function useDecryptedMedia(
 
     return () => {
       cancelled = true;
+      controller.abort();
     };
   }, [
     eventId,
@@ -481,17 +477,18 @@ export function useDecryptedMedia(
     if (thumbFailedRef.current) return;
 
     let cancelled = false;
+    const controller = new AbortController();
     (async () => {
       try {
         setIsDecrypting(true);
         setHasFailed(false);
         thumbTimeoutRef.current = false;
-        const url = await resolveEncrypted(client, target);
+        const url = await resolveEncrypted(client, target, { signal: controller.signal });
         if (cancelled) return;
         thumbTimeoutRef.current = false;
         setThumbnailSrc(url);
       } catch (err) {
-        if (cancelled) return;
+        if (cancelled || isMediaLoadAborted(err)) return;
         if (isMediaDownloadTimeout(err)) thumbTimeoutRef.current = true;
         else thumbFailedRef.current = true;
         setHasFailed(true);
@@ -505,6 +502,7 @@ export function useDecryptedMedia(
 
     return () => {
       cancelled = true;
+      controller.abort();
     };
   }, [
     eventId,
@@ -549,7 +547,7 @@ export function useDecryptedMedia(
       if (target && fullCacheKey) {
         if (force) deleteCachedBlobUrl(fullCacheKey);
         try {
-          return await resolveEncrypted(client, target);
+          return await resolveEncrypted(client, target, { priority: 'high' });
         } catch {
           return null;
         }
