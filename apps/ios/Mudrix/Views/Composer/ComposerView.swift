@@ -165,7 +165,7 @@ struct ComposerView: View {
             ApiConfirmSheet(request: request) { link in insertAtCursor(link) }
         }
         .sheet(isPresented: $showSchedule) {
-            ScheduleSheet(client: timeline.client, roomId: room.id, roomEncrypted: room.isEncrypted, draft: draft, html: nil,
+            ScheduleSheet(client: timeline.client, roomId: room.id, roomEncrypted: room.isEncrypted, draft: Self.withoutEmoteMarks(draft), html: nil,
                           replyTo: replyTo?.eventId, threadRoot: threadRoot, mentionedUserIds: []) {
                 draft = ""
                 replyTo = nil
@@ -916,14 +916,14 @@ struct ComposerView: View {
             draft += emoji.u + " "
         case .custom(let image):
             usedEmotes[image.shortcode] = image
-            draft += ":\(image.shortcode): "
+            draft += Self.markedEmote(image.shortcode) + " "
         case .command, .integration: break
         }
     }
 
     private func insertEmoji(_ text: String, _ image: PackImage?) {
         if let image { usedEmotes[image.shortcode] = image }
-        draft += text
+        draft += image.map { Self.markedEmote($0.shortcode) } ?? text
     }
 
     private func submit() async {
@@ -935,7 +935,7 @@ struct ComposerView: View {
         if let editing {
             self.editing = nil
             draft = ""
-            await timeline.edit(editing, newText: text)
+            await timeline.edit(editing, newText: Self.withoutEmoteMarks(text))
             return
         }
 
@@ -951,16 +951,16 @@ struct ComposerView: View {
             videoInfo = [:]
             let prep = UploadPrep(prefs: prefs, maxUploadBytes: session.uploadLimit, videoQualities: qualities)
             await timeline.sendFiles(pending.map { OutgoingUpload(url: $0.url, preview: $0.thumbnail, id: $0.id) },
-                                     caption: text.isEmpty ? nil : text, replyTo: reply, prep: prep,
+                                     caption: text.isEmpty ? nil : Self.withoutEmoteMarks(text), replyTo: reply, prep: prep,
                                      asGallery: prefs.sendAsGallery)
             return
         }
 
-        if text.hasPrefix("/"), !text.hasPrefix("//"), runIntegrationCommand(text) { return }
+        if text.hasPrefix("/"), !text.hasPrefix("//"), runIntegrationCommand(Self.withoutEmoteMarks(text)) { return }
         draft = ""
         replyTo = nil
         if text.hasPrefix("/"), !text.hasPrefix("//"),
-           let result = await SlashCommand.run(text, timeline: timeline, session: session, replyTo: reply) {
+           let result = await SlashCommand.run(Self.withoutEmoteMarks(text), timeline: timeline, session: session, replyTo: reply) {
             if case .unknown = result { await send(text, replyTo: reply) }
             return
         }
@@ -982,7 +982,7 @@ struct ComposerView: View {
         usedEmotes = [:]
         mentions = [:]
         roomLinks = [:]
-        await timeline.send(text, html: html, replyTo: replyTo,
+        await timeline.send(Self.withoutEmoteMarks(text), html: html, replyTo: replyTo,
                             mentions: Mentions(userIds: Array(Set(userIds)).sorted(), room: room ? true : nil))
     }
 
@@ -990,7 +990,7 @@ struct ComposerView: View {
     /// the Markdown into HTML); its Markdown is rendered first so formatting isn't lost.
     static func richHtml(_ text: String, emotes: [String: PackImage], mentions: [String: String],
                          client: MudrixClient?, roomLinks: [String: String] = [:]) async -> String? {
-        let usedEmotes = emotes.filter { text.contains(":\($0.key):") }
+        let usedEmotes = emotes.filter { text.contains(markedEmote($0.key)) }
         let usedMentions = mentions.filter { text.contains($0.key) }
         let usedRooms = roomLinks.filter { text.contains($0.key) }
         guard !usedEmotes.isEmpty || !usedMentions.isEmpty || !usedRooms.isEmpty else { return nil }
@@ -1011,11 +1011,18 @@ struct ComposerView: View {
         }
         for (code, image) in usedEmotes {
             html = html.replacingOccurrences(
-                of: ":\(code):",
+                of: markedEmote(code),
                 with: "<img data-mx-emoticon height=\"32\" src=\"\(image.url)\" alt=\":\(code):\" title=\":\(code):\">")
         }
-        return html
+        return withoutEmoteMarks(html)
     }
+
+    /// Picked custom emoji are prefixed with a word joiner, so shortcodes typed by hand stay text
+    static let emoteMark = "\u{2060}"
+
+    static func markedEmote(_ code: String) -> String { emoteMark + ":\(code):" }
+
+    static func withoutEmoteMarks(_ text: String) -> String { text.replacingOccurrences(of: emoteMark, with: "") }
 
     private func sendSticker(_ sticker: PackImage) async {
         var info: [String: JSONValue] = [:]
