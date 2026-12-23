@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { MudrixClient, type MediaSource } from '@mudrix/core';
+import type { MediaSource, MudrixClient } from '@mudrix/core';
 import { saveBlob } from '@/util/download';
 import { getSafeMimeType } from '@/util/safeMimeType';
+import { sniffMimeType } from '@/util/sniffMimeType';
 
 const MAX_CACHE_ENTRIES = 200;
 
@@ -42,10 +43,7 @@ function load(key: string, fetchBytes: () => Promise<Uint8Array>, mimetype?: str
   const request = (async () => {
     try {
       const bytes = await fetchBytes();
-      const type =
-        mimetype ||
-        (await MudrixClient.sniffMimeType(bytes.subarray(0, 32)).catch(() => null)) ||
-        '';
+      const type = mimetype || sniffMimeType(bytes) || '';
       const url = URL.createObjectURL(
         new Blob([bytes as BlobPart], { type: getSafeMimeType(type) })
       );

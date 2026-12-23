@@ -1,11 +1,11 @@
 import { useState, useEffect, useRef, useCallback, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
-import { MudrixClient } from '@mudrix/core';
-import type { DownloadProgress, MediaInfo, MediaSource } from '@mudrix/core';
+import type { DownloadProgress, MediaInfo, MediaSource, MudrixClient } from '@mudrix/core';
 import { useSyncState } from '@/app/data';
 import { useToast } from '@/app/hooks/useToast';
 import { getErrorMessage } from '@/util/error';
 import { getSafeMimeType } from '@/util/safeMimeType';
+import { sniffMimeType } from '@/util/sniffMimeType';
 import {
   captureMediaCacheScope,
   getMediaCacheKey,
@@ -167,8 +167,7 @@ async function resolvePlainWithProgress(
   if (cached) return cached;
   const bytes = await downloadMedia(client, { url: mxcUrl }, options);
   if (!isMediaCacheScopeCurrent(scope)) throw new Error('Media cache session changed');
-  const sniffed = await MudrixClient.sniffMimeType(bytes.subarray(0, 32)).catch(() => null);
-  if (!isMediaCacheScopeCurrent(scope)) throw new Error('Media cache session changed');
+  const sniffed = sniffMimeType(bytes);
   // Never trust a declared type: only known-safe ones reach the blob
   const type = getSafeMimeType(sniffed ?? mimeType ?? '');
   const blobUrl = URL.createObjectURL(new Blob([bytes as BlobPart], { type }));
