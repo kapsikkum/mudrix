@@ -94,7 +94,8 @@ final class NotificationService: UNNotificationServiceExtension {
             roomId: message.roomId, eventId: message.eventId, userId: userId,
             sender: message.sender, senderName: message.senderName, roomName: message.roomName,
             body: NotificationText.text(of: message), isDirect: message.isDirect, highlight: message.highlight,
-            ts: message.ts, isInvite: message.kind == .invite, hideContent: ShareInbox.hideContent)
+            ts: message.ts, threadId: message.threadId, isInvite: message.kind == .invite,
+            hideContent: ShareInbox.hideContent)
         content.title = preview.title
         content.body = preview.body
         content.threadIdentifier = preview.threadIdentifier ?? ""

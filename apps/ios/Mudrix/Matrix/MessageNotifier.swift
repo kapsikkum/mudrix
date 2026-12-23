@@ -10,7 +10,7 @@ final class MessageNotifier: NSObject, ObservableObject, UNUserNotificationCente
     /// A space to open once the main tab view can show it (from a profile's mutual spaces)
     @Published var spaceToOpen: String?
     @Published var eventToFocus: (roomId: String, eventId: String)?
-    /// A thread to open once its room is on screen (from the inbox)
+    /// A thread to open once its room is on screen (from the inbox or a thread reply's notification)
     @Published var threadToOpen: (roomId: String, rootId: String)?
     @Published var accountToOpen: String?
     private weak var prefs: AppPreferences?
@@ -89,6 +89,7 @@ final class MessageNotifier: NSObject, ObservableObject, UNUserNotificationCente
         var info = ["roomId": notification.roomId, "eventId": notification.eventId,
                     "priority": priority ? "1" : "0", "ts": String(notification.ts)]
         if let userId = roomList?.client.userId { info["userId"] = userId }
+        if let threadId = notification.threadId { info["threadId"] = threadId }
         content.userInfo = info
         if prefs.notificationSounds && notification.sound { content.sound = Sounds.notificationSound(priority: priority) }
         if notification.highlight { content.interruptionLevel = .timeSensitive }
@@ -170,7 +171,12 @@ final class MessageNotifier: NSObject, ObservableObject, UNUserNotificationCente
                     center.removeDeliveredNotifications(withIdentifiers: [identifier])
                 }
             default:
-                if let eventId = info["eventId"] as? String { eventToFocus = (roomId, eventId) }
+                // A thread reply opens its thread, which the room picks up once it is on screen
+                if let threadId = info["threadId"] as? String {
+                    threadToOpen = (roomId, threadId)
+                } else if let eventId = info["eventId"] as? String {
+                    eventToFocus = (roomId, eventId)
+                }
                 roomToOpen = roomId
             }
         }

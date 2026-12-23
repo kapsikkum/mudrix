@@ -112,6 +112,15 @@ final class NotificationPreviewTests: XCTestCase {
         XCTAssertEqual(preview.title, "@alice:x")
     }
 
+    func testThreadReplyCarriesItsThreadForTheTap() {
+        let preview = NotificationPreviewBuilder.message(
+            roomId: "!r:x", eventId: "$e", userId: nil, sender: "@alice:x", senderName: "Alice",
+            roomName: "Design", body: "Hello", isDirect: false, highlight: false, threadId: "$root",
+            strings: strings)
+        XCTAssertEqual(preview.userInfo["threadId"], "$root")
+        XCTAssertEqual(preview.threadIdentifier, "!r:x")
+    }
+
     func testMessageCarriesItsSendTimeForClearingOnceRead() {
         let preview = NotificationPreviewBuilder.message(
             roomId: "!r:x", eventId: "$e", userId: "@me:x", sender: "@alice:x", senderName: "Alice",

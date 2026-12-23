@@ -43,6 +43,8 @@ struct NotificationPreview: Equatable {
     /// When the message was sent (ms since the epoch), so the app can drop the notification once
     /// the room is read past it; a push that only carries ids doesn't know it
     var ts: Int? = nil
+    /// The thread's root event when the message is a thread reply, so a tap opens the thread
+    var threadId: String? = nil
 
     /// The keys the app's tap handling reads (`MessageNotifier`), plus the ones the gateway sent,
     /// so a tap still opens the room even if only one of the two is looked at.
@@ -59,6 +61,7 @@ struct NotificationPreview: Equatable {
         if let userId { info["userId"] = userId }
         info["priority"] = priority ? "1" : "0"
         if let ts { info["ts"] = String(ts) }
+        if let threadId { info["threadId"] = threadId }
         return info
     }
 }
@@ -106,7 +109,8 @@ enum NotificationPreviewBuilder {
     /// An invite's text already names who sent it, so it goes without the sender's name.
     static func message(roomId: String, eventId: String, userId: String?, sender: String,
                         senderName: String?, roomName: String?, body: String, isDirect: Bool,
-                        highlight: Bool, ts: Int? = nil, isInvite: Bool = false, hideContent: Bool = false,
+                        highlight: Bool, ts: Int? = nil, threadId: String? = nil, isInvite: Bool = false,
+                        hideContent: Bool = false,
                         strings: NotificationPreview.Strings = .localized) -> NotificationPreview {
         let name = (senderName?.isEmpty == false ? senderName : nil) ?? sender
         let title = (roomName?.isEmpty == false ? roomName : nil) ?? name
@@ -128,7 +132,8 @@ enum NotificationPreviewBuilder {
             threadIdentifier: roomId,
             categoryIdentifier: messageCategory,
             priority: highlight || isDirect,
-            ts: ts)
+            ts: ts,
+            threadId: threadId)
     }
 
     private static func clean(_ text: String?) -> String? {
