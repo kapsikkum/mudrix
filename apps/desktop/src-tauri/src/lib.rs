@@ -13,6 +13,7 @@ mod global_keys;
 mod keep_awake;
 mod keyfile;
 mod links;
+mod logs;
 mod loopback;
 mod media_server;
 mod media_stream;
@@ -356,6 +357,7 @@ pub fn run() {
             }
         })
         .setup(|app| {
+            logs::setup(app.handle());
             // Account stores (`StoreConfig.location`) are relative paths: keep them in app data
             let data = store_dir(app.handle())?;
             std::fs::create_dir_all(&data)?;
@@ -437,6 +439,8 @@ pub fn run() {
             rpc::rpc_release,
             rpc::rpc_cancel,
             core_delete_store,
+            logs::open_log_dir,
+            logs::write_web_log,
             media_stream::media_stream_open,
             media_stream::media_stream_close,
             clipboard::clipboard_files,
