@@ -4265,6 +4265,12 @@ public final class MudrixClient: Remote, @unchecked Sendable {
         try await call("MudrixClient.pushedNotificationFromExtension", [.value(roomId), .value(eventId)])
     }
 
+    /// Which of these rooms have no unread notifications left (read on another device), so
+    /// their notifications can be cleared. One short `/sync` for just those rooms.
+    public func readRooms(roomIds: [String]) async throws -> [String] {
+        try await call("MudrixClient.readRooms", [.value(roomIds)])
+    }
+
     public func logout() async throws {
         _ = try await call("MudrixClient.logout", []) as Empty
     }
