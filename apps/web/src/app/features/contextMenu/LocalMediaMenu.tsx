@@ -4,6 +4,7 @@ import { CopyIcon, DownloadSimpleIcon } from '@phosphor-icons/react';
 import { useContextMenu, syntheticMouseEvent } from '@/app/hooks/useContextMenu';
 import { useToast } from '@/app/hooks/useToast';
 import { saveBlob } from '@/util/download';
+import { toPng } from '@/util/pngBlob';
 
 /** True for an address that only means something inside this app: a blob, or a page of its own origin. */
 function isLocalAddress(src: string): boolean {
@@ -26,20 +27,6 @@ const EXTENSIONS: Record<string, string> = {
   'video/webm': 'webm',
   'video/quicktime': 'mov',
 };
-
-/** The clipboard only takes PNG images reliably, so anything else is redrawn as one. */
-async function toPng(blob: Blob): Promise<Blob> {
-  if (blob.type === 'image/png') return blob;
-  const bitmap = await createImageBitmap(blob);
-  const canvas = document.createElement('canvas');
-  canvas.width = bitmap.width;
-  canvas.height = bitmap.height;
-  canvas.getContext('2d')?.drawImage(bitmap, 0, 0);
-  bitmap.close();
-  return new Promise((resolve, reject) => {
-    canvas.toBlob((png) => (png ? resolve(png) : reject(new Error('png'))), 'image/png');
-  });
-}
 
 /**
  * The webview's own right-click menu on a picture or video offers "Copy image address", which for anything

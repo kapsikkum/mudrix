@@ -14,6 +14,7 @@ import {
   LinkSimpleIcon,
   ArrowBendUpRightIcon,
   CopyIcon,
+  DownloadSimpleIcon,
   BookmarkSimpleIcon,
   AlarmIcon,
 } from '@phosphor-icons/react';
@@ -42,6 +43,10 @@ export interface ContextMenuCallbacks {
   onHideMedia: () => void;
   onViewSource: (event: MatrixEvent) => void;
   onForward?: (event: MatrixEvent) => void;
+  /** Saves the message's file; only set for a single attachment. */
+  onSaveMedia?: () => void;
+  /** Copies the message's picture to the clipboard; only set for a single image or sticker. */
+  onCopyImage?: () => void;
 }
 
 export function clickedLinkHref(target: EventTarget | null, container: Node | null): string | null {
@@ -208,6 +213,24 @@ export function openMessageContextMenu(
             onClick: () => {
               navigator.clipboard.writeText(copyableText).catch(() => {});
             },
+          },
+        ]
+      : []),
+    ...(callbacks.onCopyImage
+      ? [
+          {
+            label: t('common.copyImage'),
+            icon: createElement(CopyIcon, { size: 14 }),
+            onClick: callbacks.onCopyImage,
+          },
+        ]
+      : []),
+    ...(callbacks.onSaveMedia
+      ? [
+          {
+            label: t('common.download'),
+            icon: createElement(DownloadSimpleIcon, { size: 14 }),
+            onClick: callbacks.onSaveMedia,
           },
         ]
       : []),
