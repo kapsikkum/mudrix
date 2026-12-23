@@ -16,7 +16,7 @@ struct AccountSettings: View {
                     AccountActionRow(title: "settings.account.manageAccount", icon: "ph-arrow-square-out-regular") {
                         await open()
                     }
-                    AccountActionRow(title: "settings.account.deactivateAccount", icon: "ph-user-minus-regular", destructive: true) {
+                    AccountActionRow(title: "settings.account.deactivateAccount", icon: "ph-trash-regular", destructive: true) {
                         await open()
                     }
                 }
@@ -24,7 +24,7 @@ struct AccountSettings: View {
                 PasswordSection()
                 EmailSection()
                 SettingsSection {
-                    AccountActionRow(title: "settings.account.deactivateAccount", icon: "ph-user-minus-regular", destructive: true) {
+                    AccountActionRow(title: "settings.account.deactivateAccount", icon: "ph-trash-regular", destructive: true) {
                         showDeactivate = true
                     }
                 }
@@ -70,46 +70,94 @@ private struct AccountActionRow: View {
 }
 
 private struct PasswordSection: View {
-    @EnvironmentObject private var session: MatrixSession
-    @Environment(\.theme) private var theme
-    @State private var current = ""
-    @State private var new = ""
-    @State private var confirm = ""
-    @State private var busy = false
+    @State private var changing = false
     @State private var status: (String, Bool)?
 
     var body: some View {
         SettingsSection(title: "auth.password") {
-            VStack(spacing: WZ.Space.space3) {
-                SecureField("", text: $current, prompt: Text(String(localized: "auth.password")).foregroundColor(theme.textMuted))
-                    .textContentType(.password).wizardField()
-                SecureField("", text: $new, prompt: Text(String(localized: "settings.account.newPassword")).foregroundColor(theme.textMuted))
-                    .textContentType(.newPassword).wizardField()
-                SecureField("", text: $confirm, prompt: Text(String(localized: "settings.account.confirmNewPassword")).foregroundColor(theme.textMuted))
-                    .textContentType(.newPassword).wizardField()
-                Button(String(localized: "settings.account.changePassword")) { Task { await change() } }
-                    .buttonStyle(PrimaryButtonStyle())
-                    .disabled(busy || current.isEmpty || new.isEmpty || confirm.isEmpty)
-                if let status { StatusText(text: status.0, isError: status.1) }
+            AccountActionRow(title: "settings.account.changePassword") {
+                status = nil
+                changing = true
             }
+            if let status { StatusText(text: status.0, isError: status.1) }
         }
+        .sheet(isPresented: $changing) {
+            ChangePasswordSheet { status = (String(localized: "settings.account.passwordChanged"), false) }
+        }
+    }
+}
+
+private struct ChangePasswordSheet: View {
+    let onChanged: () -> Void
+    @EnvironmentObject private var session: MatrixSession
+    @Environment(\.theme) private var theme
+    @Environment(\.dismiss) private var dismiss
+    @State private var current = ""
+    @State private var new = ""
+    @State private var confirm = ""
+    @State private var busy = false
+    @State private var error: String?
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    SecureField("", text: $current, prompt: Text(String(localized: "auth.password")).foregroundColor(theme.textMuted))
+                        .textContentType(.password)
+                }
+                .listRowBackground(theme.groupedRow)
+                Section {
+                    SecureField("", text: $new, prompt: Text(String(localized: "settings.account.newPassword")).foregroundColor(theme.textMuted))
+                        .textContentType(.newPassword)
+                    SecureField("", text: $confirm, prompt: Text(String(localized: "settings.account.confirmNewPassword")).foregroundColor(theme.textMuted))
+                        .textContentType(.newPassword)
+                } footer: {
+                    if let error { StatusText(text: error) }
+                }
+                .listRowBackground(theme.groupedRow)
+            }
+            .scrollContentBackground(.hidden)
+            .scrollDismissesKeyboard(.interactively)
+            .background(theme.groupedBackground.ignoresSafeArea())
+            .font(.wizard(WZ.FontSize.lg))
+            .foregroundStyle(theme.textPrimary)
+            .navigationTitle(String(localized: "settings.account.changePassword"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(String(localized: "common.cancel")) { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    if busy {
+                        ProgressView()
+                    } else {
+                        Button(String(localized: "common.save")) { Task { await change() } }
+                            .fontWeight(.semibold)
+                            .disabled(current.isEmpty || new.isEmpty || confirm.isEmpty)
+                    }
+                }
+            }
+            .tint(theme.control)
+        }
+        .interactiveDismissDisabled(busy)
     }
 
     private func change() async {
         guard new.count >= 8 else {
-            status = (String(localized: "settings.account.passwordTooShort"), true); return
+            error = String(localized: "settings.account.passwordTooShort"); return
         }
         guard new == confirm else {
-            status = (String(localized: "common.passwordMismatch"), true); return
+            error = String(localized: "common.passwordMismatch"); return
         }
         busy = true
         defer { busy = false }
+        error = nil
         do {
             try await session.changePassword(current: current, new: new)
-            current = ""; new = ""; confirm = ""
-            status = (String(localized: "settings.account.passwordChanged"), false)
-        } catch {
-            status = (error.localizedDescription, true)
+            onChanged()
+            dismiss()
+        } catch let failure {
+            error = failure.localizedDescription
         }
     }
 }
@@ -123,62 +171,84 @@ private struct EmailSection: View {
     @State private var password = ""
     @State private var busy = false
     @State private var status: (String, Bool)?
+    @State private var adding = false
+    @State private var verifying = false
+    @State private var removing: String?
 
     var body: some View {
-        SettingsSection(title: "settings.account.emailTitle") {
-            VStack(alignment: .leading, spacing: WZ.Space.space3) {
-                if emails.isEmpty {
-                    Text(String(localized: "settings.account.noEmails"))
-                        .font(.wizard(WZ.FontSize.sm))
-                        .foregroundStyle(theme.textMuted)
-                }
-                ForEach(emails, id: \.self) { email in
-                    HStack {
-                        Text(email).font(.wizard(WZ.FontSize.md)).foregroundStyle(theme.textPrimary)
-                            .sensitive()
-                        Spacer()
-                        Button(String(localized: "settings.account.removeEmail"), role: .destructive) {
-                            Task { await remove(email) }
-                        }
-                        .font(.wizard(WZ.FontSize.sm, .semibold))
-                        .foregroundStyle(theme.error)
-                    }
-                }
-                if pending == nil {
-                    HStack(spacing: WZ.Space.space4) {
-                        TextField("", text: $newEmail, prompt: Text(String(localized: "settings.account.emailPlaceholder")).foregroundColor(theme.textMuted))
-                            .keyboardType(.emailAddress)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                            .wizardField()
-                        Button(String(localized: "settings.account.addEmail")) { Task { await requestToken() } }
-                            .buttonStyle(PrimaryButtonStyle())
-                            .frame(width: WZ.SizeAvatar.xxl)
-                            .disabled(busy || !newEmail.contains("@"))
-                    }
-                } else {
-                    Text(String(localized: "settings.account.checkEmail"))
-                        .font(.wizard(WZ.FontSize.sm))
-                        .foregroundStyle(theme.textMuted)
-                    Text(String(localized: "settings.account.emailLinkHint"))
-                        .font(.wizard(WZ.FontSize.sm))
-                        .foregroundStyle(theme.textMuted)
-                    SecureField("", text: $password, prompt: Text(String(localized: "auth.password")).foregroundColor(theme.textMuted))
-                        .wizardField()
-                    Button(String(localized: "settings.account.verify")) { Task { await finish() } }
-                        .buttonStyle(PrimaryButtonStyle())
-                        .disabled(busy)
-                }
-                if let status { StatusText(text: status.0, isError: status.1) }
+        SettingsSection(title: "settings.account.emailTitle", note: pending != nil ? LocalizedStringKey("settings.account.checkEmail") : nil) {
+            if emails.isEmpty {
+                Text(String(localized: "settings.account.noEmails"))
+                    .font(.wizard(WZ.FontSize.md))
+                    .foregroundStyle(theme.textMuted)
             }
+            ForEach(emails, id: \.self) { email in
+                HStack {
+                    Text(email).font(.wizard(WZ.FontSize.md)).foregroundStyle(theme.textPrimary)
+                        .sensitive()
+                    Spacer()
+                    Button(String(localized: "settings.account.removeEmail"), role: .destructive) {
+                        removing = email
+                    }
+                    .buttonStyle(.borderless)
+                    .font(.wizard(WZ.FontSize.sm, .semibold))
+                    .foregroundStyle(theme.error)
+                }
+            }
+            if pending == nil {
+                AccountActionRow(title: "settings.account.addEmail", icon: "ph-plus-regular") {
+                    newEmail = ""
+                    status = nil
+                    adding = true
+                }
+                .disabled(busy)
+            } else {
+                AccountActionRow(title: "settings.account.verify") {
+                    password = ""
+                    verifying = true
+                }
+                .disabled(busy)
+                AccountActionRow(title: "common.cancel") {
+                    pending = nil
+                    newEmail = ""
+                }
+                .disabled(busy)
+            }
+            if let status { StatusText(text: status.0, isError: status.1) }
         }
         .task { emails = (try? await session.emailAddresses()) ?? [] }
+        .alert(String(localized: "settings.account.addEmail"), isPresented: $adding) {
+            TextField(String(localized: "settings.account.emailPlaceholder"), text: $newEmail)
+                .keyboardType(.emailAddress)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+            Button(String(localized: "settings.account.addEmail")) { Task { await requestToken() } }
+                .disabled(!newEmail.contains("@"))
+            Button(String(localized: "common.cancel"), role: .cancel) {}
+        }
+        .alert(String(localized: "settings.account.verify"), isPresented: $verifying) {
+            SecureField(String(localized: "auth.password"), text: $password)
+            Button(String(localized: "settings.account.verify")) { Task { await finish() } }
+                .disabled(password.isEmpty)
+            Button(String(localized: "common.cancel"), role: .cancel) {}
+        } message: {
+            Text(String(localized: "settings.account.emailLinkHint"))
+        }
+        .alert(String(localized: "settings.account.removeEmail"), isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } })) {
+            Button(String(localized: "common.remove"), role: .destructive) {
+                guard let email = removing else { return }
+                Task { await remove(email) }
+            }
+            Button(String(localized: "common.cancel"), role: .cancel) {}
+        } message: {
+            Text(L10n.format("settings.account.removeEmailConfirm", removing ?? ""))
+        }
     }
 
     private func requestToken() async {
         busy = true; defer { busy = false }
         do {
-            pending = try await session.requestEmailToken(newEmail)
+            pending = try await session.requestEmailToken(newEmail.trimmingCharacters(in: .whitespacesAndNewlines))
             status = nil
         } catch { status = (error.localizedDescription, true) }
     }
