@@ -36,6 +36,46 @@ object MediaMetadata {
         }.getOrNull()
     }
 
+    /** The bytes to upload for a picture, with the type and file name that match them, and its pixel size when it was drawn again */
+    class ShareableImage(val data: ByteArray, val mimetype: String, val filename: String, val size: Pair<Int, Int>?)
+
+    /** The type and file extension of JPEG, PNG, GIF and WebP bytes, the formats every Matrix client can show */
+    fun webImageType(data: ByteArray): Pair<String, String>? {
+        fun at(index: Int, vararg bytes: Int) = data.size >= index + bytes.size && bytes.indices.all { data[index + it] == bytes[it].toByte() }
+        return when {
+            at(0, 0xFF, 0xD8, 0xFF) -> "image/jpeg" to "jpg"
+            at(0, 0x89, 0x50, 0x4E, 0x47) -> "image/png" to "png"
+            at(0, 0x47, 0x49, 0x46) -> "image/gif" to "gif"
+            at(0, 0x52, 0x49, 0x46, 0x46) && at(8, 0x57, 0x45, 0x42, 0x50) -> "image/webp" to "webp"
+            else -> null
+        }
+    }
+
+    /**
+     * A picture in a format every client can show: JPEG, PNG, GIF and WebP go as they are (typed as what their bytes are),
+     * anything else (HEIC, AVIF, BMP...) is drawn again as a JPEG. Null when [mimetype] isn't such a picture (SVG stays as
+     * it is) or it can't be read; the file then goes unchanged.
+     */
+    suspend fun shareableImage(data: ByteArray, mimetype: String, filename: String): ShareableImage? {
+        if (!mimetype.startsWith("image/") || mimetype == "image/svg+xml") return null
+        fun renamed(type: String, ext: String) = if (type == mimetype) filename else filename.substringBeforeLast('.', filename) + "." + ext
+        webImageType(data)?.let { (type, ext) -> return ShareableImage(data, type, renamed(type, ext), null) }
+        return withContext(Dispatchers.Default) {
+            runCatching {
+                val bitmap = if (Build.VERSION.SDK_INT >= 28) {
+                    ImageDecoder.decodeBitmap(ImageDecoder.createSource(ByteBuffer.wrap(data))) { decoder, _, _ ->
+                        decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                    }
+                } else {
+                    BitmapFactory.decodeByteArray(data, 0, data.size)
+                } ?: return@runCatching null
+                val out = ByteArrayOutputStream()
+                check(bitmap.compress(Bitmap.CompressFormat.JPEG, 90, out)) { "Could not encode the picture" }
+                ShareableImage(out.toByteArray(), "image/jpeg", renamed("image/jpeg", "jpg"), bitmap.width to bitmap.height)
+            }.getOrNull()
+        }
+    }
+
     fun isRotated(stream: InputStream): Boolean = runCatching {
         ExifInterface(stream).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL) in 5..8
     }.getOrDefault(false)

@@ -563,9 +563,18 @@ class TimelineModel(
     private suspend fun uploadInBackground(id: Long, uri: Uri, token: Long) {
         val timeline = opened() ?: return
         try {
-            val bytes = readBytes(uri)
-            val mimetype = mimeTypeOf(uri)
-            val file = metadata(uri, bytes, mimetype, filenameOf(uri))
+            var bytes = readBytes(uri)
+            var mimetype = mimeTypeOf(uri)
+            var filename = filenameOf(uri)
+            var size: Pair<Int, Int>? = null
+            // HEIC and other pictures not every client can show go as JPEG
+            MediaMetadata.shareableImage(bytes, mimetype, filename)?.let { image ->
+                bytes = image.data
+                mimetype = image.mimetype
+                filename = image.filename
+                size = image.size
+            }
+            val file = metadata(uri, bytes, mimetype, filename, size)
             val uploaded = timeline.uploadFile(bytes, mimetype) { progress ->
                 if (progress.total <= 0) return@uploadFile
                 val fraction = progress.current.toFloat() / progress.total
@@ -742,13 +751,21 @@ class TimelineModel(
                     }
                     data = prepared
                 }
-                val bytes = data ?: readBytes(source)
+                var bytes = data ?: readBytes(source)
+                var size: Pair<Int, Int>? = null
+                // HEIC and other pictures not every client can show go as JPEG, whatever the photo settings
+                MediaMetadata.shareableImage(bytes, mimetype, filename)?.let { converted ->
+                    bytes = converted.data
+                    mimetype = converted.mimetype
+                    filename = converted.filename
+                    size = converted.size
+                }
                 val limit = prep?.maxUploadBytes
                 if (limit != null && bytes.size > limit) {
                     throw IllegalStateException(L10n.format("attachment.fileTooLarge", FileSize.format(limit)))
                 }
 
-                val details = metadata(source, bytes, mimetype, filename)
+                val details = metadata(source, bytes, mimetype, filename, size)
                 val uploaded = timeline.uploadFile(bytes, mimetype) { progress ->
                     if (progress.total <= 0) return@uploadFile
                     val fraction = progress.current.toFloat() / progress.total
@@ -780,8 +797,8 @@ class TimelineModel(
         return UploadedThumbnail(source, "image/jpeg", frame.width.toLong(), frame.height.toLong(), frame.data.size.toLong())
     }
 
-    /** What the message needs to know about a file, before it is uploaded */
-    private suspend fun metadata(uri: Uri, bytes: ByteArray, mimetype: String, filename: String): UploadedFile {
+    /** What the message needs to know about a file, before it is uploaded; [size] is a picture's size when it was drawn again */
+    private suspend fun metadata(uri: Uri, bytes: ByteArray, mimetype: String, filename: String, size: Pair<Int, Int>? = null): UploadedFile {
         var file = UploadedFile(
             source = JsonPrimitive(""),
             size = bytes.size.toLong(),
@@ -790,7 +807,7 @@ class TimelineModel(
             isAnimated = mimetype == "image/gif",
         )
         when {
-            mimetype.startsWith("image/") -> MediaMetadata.imageSize(uri)?.let { (w, h) ->
+            mimetype.startsWith("image/") -> (size ?: MediaMetadata.imageSize(uri))?.let { (w, h) ->
                 file = file.copy(width = w.toLong(), height = h.toLong())
             }
             mimetype.startsWith("video/") -> {
