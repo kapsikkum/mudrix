@@ -693,7 +693,7 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
             }
         }
     }
-    forwarding?.let { entry -> entry.eventId?.let { ForwardSheet(room.id, it) { forwarding = null } } }
+    forwarding?.let { entry -> entry.eventId?.let { ForwardSheet(room.id, it, entry.summary) { forwarding = null } } }
     sourceText?.let { SourceSheet(it) { sourceText = null } }
     selectingText?.let { SelectTextSheet(it) { selectingText = null } }
     stickerPack?.let { found ->
@@ -1341,15 +1341,17 @@ fun MessageRow(entry: ChatEntry, actions: MessageActions? = null, isPrivateRoom:
                             Modifier.weight(1f, fill = !ownTextBubble && rowWarning == null).alpha(if (sending && isText) 0.5f else 1f),
                             contentAlignment = if (ownBubble) Alignment.CenterEnd else Alignment.CenterStart,
                         ) {
-                            MessageContent(
-                                entry,
-                                actions,
-                                isPrivateRoom,
-                                isText,
-                                hiddenMedia,
-                                onRevealMedia = { HiddenMedia.reveal(mediaEventIds) },
-                                warning = if (isBubble) bubbleWarning(entry) else null,
-                            )
+                            ForwardedFrame(entry.isForwarded && entry.allowsActions, scale) {
+                                MessageContent(
+                                    entry,
+                                    actions,
+                                    isPrivateRoom,
+                                    isText,
+                                    hiddenMedia,
+                                    onRevealMedia = { HiddenMedia.reveal(mediaEventIds) },
+                                    warning = if (isBubble) bubbleWarning(entry) else null,
+                                )
+                            }
                             if (sending && !isText) UploadProgressRing(null)
                         }
                         // Modern and compact: like the web, only a real warning (unverified sender, sent in clear),
