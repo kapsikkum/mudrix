@@ -1567,6 +1567,8 @@
     "errorAuth": "o servidor de chamadas recusou sua entrada",
     "errorConnection": "não é possível contactar o servidor de chamadas",
     "errorMembership": "seu servidor não aceitou a entrada na chamada",
+    "replaced": "Você entrou nesta chamada em outra janela, então ela terminou aqui.",
+    "removed": "Você foi removido da chamada.",
     "inputDevice": "Dispositivo de entrada",
     "outputDevice": "Dispositivo de saída",
     "noDevices": "Nenhum dispositivo encontrado",

@@ -1609,6 +1609,8 @@
     "errorAuth": "serwer połączeń nie wpuścił Cię",
     "errorConnection": "nie można połączyć się z serwerem połączeń",
     "errorMembership": "Twój serwer domowy nie zaakceptował dołączenia do połączenia",
+    "replaced": "Dołączono do tej rozmowy w innym oknie, więc tutaj się zakończyła.",
+    "removed": "Usunięto cię z rozmowy.",
     "inputDevice": "Urządzenie wejściowe",
     "outputDevice": "Urządzenie wyjściowe",
     "noDevices": "Nie znaleziono urządzeń",

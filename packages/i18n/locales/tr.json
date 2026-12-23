@@ -1567,6 +1567,8 @@
     "errorAuth": "arama sunucusu girmene izin vermedi",
     "errorConnection": "arama sunucusuna ulaşılamıyor",
     "errorMembership": "ana sunucun aramaya katılmayı kabul etmedi",
+    "replaced": "Bu aramaya başka bir pencerede katıldın, bu yüzden burada sona erdi.",
+    "removed": "Aramadan çıkarıldın.",
     "inputDevice": "Giriş aygıtı",
     "outputDevice": "Çıkış aygıtı",
     "noDevices": "Aygıt bulunamadı",

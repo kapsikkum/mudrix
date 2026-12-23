@@ -296,6 +296,15 @@ struct CallBar: View {
     @EnvironmentObject private var prefs: AppPreferences
     @Environment(\.theme) private var theme
 
+    private var statusText: String {
+        switch calls.status {
+        case .reconnecting: String(localized: "call.statusReconnecting")
+        case .joiningSlow: String(localized: "call.joiningSlow")
+        case .connected: String(localized: "call.statusConnected")
+        case .joiningMedia, .joiningMembership: String(localized: "call.statusConnecting")
+        }
+    }
+
     var body: some View {
         if let room = calls.room, calls.isInCall {
             HStack(spacing: style == .inline ? WZ.Space.space3 : WZ.Space.space4) {
@@ -311,14 +320,15 @@ struct CallBar: View {
                             Text(room.displayName).font(.wizard(WZ.FontSize.md, .semibold)).foregroundStyle(theme.textPrimary)
                             if style != .inline {
                                 HStack(spacing: WZ.Space.space2) {
-                                    Text(calls.state == .joined ? String(localized: "call.statusConnected") : String(localized: "call.statusConnecting"))
-                                    if calls.state == .joined, let started = calls.callStartedAt {
+                                    Text(statusText)
+                                    if calls.state == .joined, !calls.reconnecting, let started = calls.callStartedAt {
                                         Text("\u{00B7}")
                                         CallTimerText(startedAt: started)
                                     }
                                 }
                                 .font(.wizard(WZ.FontSize.sm))
-                                .foregroundStyle(calls.state == .joined ? theme.success : theme.textMuted)
+                                .foregroundStyle(calls.reconnecting ? theme.warningColor
+                                    : calls.status == .connected ? theme.success : theme.textMuted)
                             }
                         }
                         .lineLimit(1)
