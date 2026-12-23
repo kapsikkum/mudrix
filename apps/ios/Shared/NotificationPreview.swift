@@ -103,9 +103,10 @@ enum NotificationPreviewBuilder {
 
     /// A message the core could decrypt: the room or the sender as the title, the text as the body,
     /// the same way the app's own local notifications read.
+    /// An invite's text already names who sent it, so it goes without the sender's name.
     static func message(roomId: String, eventId: String, userId: String?, sender: String,
                         senderName: String?, roomName: String?, body: String, isDirect: Bool,
-                        highlight: Bool, ts: Int? = nil, hideContent: Bool = false,
+                        highlight: Bool, ts: Int? = nil, isInvite: Bool = false, hideContent: Bool = false,
                         strings: NotificationPreview.Strings = .localized) -> NotificationPreview {
         let name = (senderName?.isEmpty == false ? senderName : nil) ?? sender
         let title = (roomName?.isEmpty == false ? roomName : nil) ?? name
@@ -115,7 +116,7 @@ enum NotificationPreviewBuilder {
         } else if text.isEmpty {
             // Spoilers and messages whose keys are missing arrive without text
             text = strings.newMessage
-        } else if !isDirect, roomName?.isEmpty == false {
+        } else if !isDirect, !isInvite, roomName?.isEmpty == false {
             text = "\(name): \(text)"
         }
         return NotificationPreview(

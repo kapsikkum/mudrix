@@ -117,10 +117,11 @@ targets:
     platform: iOS
     sources:
       - MudrixWidgets
-      # The account store helper needs the core package, which the widgets don't link
+      # The account store helper and the notification text need the core package, which the widgets don't link
       - path: Shared
         excludes:
           - StoredSession.swift
+          - NotificationText.swift
       - ../../packages/design-tokens/dist/swift/MudrixTokens.swift
       - ../../packages/icons/dist/apple/Icons.xcassets
       - ../../packages/i18n/dist/apple/Localizable.xcstrings
@@ -192,6 +193,8 @@ targets:
       - path: Shared/PushPayload.swift
       - path: Shared/NotificationPreview.swift
       - path: Shared/StoredSession.swift
+      - path: Shared/NotificationText.swift
+      - path: Shared/L10n.swift
       - ../../packages/design-tokens/dist/swift/MudrixTokens.swift
       - ../../packages/i18n/dist/apple/Localizable.xcstrings
     info:

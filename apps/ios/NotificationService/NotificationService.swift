@@ -87,14 +87,14 @@ final class NotificationService: UNNotificationServiceExtension {
     private static func message(client: MudrixClient, userId: String, roomId: String, eventId: String,
                                 request: UNNotificationRequest) async throws -> UNNotificationContent? {
         guard let message = try await client.pushedNotificationFromExtension(roomId: roomId, eventId: eventId),
-              !message.encrypted, !message.body.isEmpty,
+              !message.encrypted,
               let content = request.content.mutableCopy() as? UNMutableNotificationContent
         else { return nil }
         let preview = NotificationPreviewBuilder.message(
             roomId: message.roomId, eventId: message.eventId, userId: userId,
             sender: message.sender, senderName: message.senderName, roomName: message.roomName,
-            body: message.body, isDirect: message.isDirect, highlight: message.highlight,
-            ts: message.ts, hideContent: ShareInbox.hideContent)
+            body: NotificationText.text(of: message), isDirect: message.isDirect, highlight: message.highlight,
+            ts: message.ts, isInvite: message.kind == .invite, hideContent: ShareInbox.hideContent)
         content.title = preview.title
         content.body = preview.body
         content.threadIdentifier = preview.threadIdentifier ?? ""
