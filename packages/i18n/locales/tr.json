@@ -80,6 +80,7 @@
     "exitFullscreen": "Tam ekrandan çık",
     "verified": "Doğrulandı",
     "name": "Ad",
+    "connectionFailed": "Sunucuya ulaşılamadı. Bağlantınızı kontrol edip tekrar deneyin.",
     "loadPartFailed": "Uygulamanın bu bölümü yüklenemedi. Bağlantını kontrol edip tekrar dene."
   },
   "auth": {

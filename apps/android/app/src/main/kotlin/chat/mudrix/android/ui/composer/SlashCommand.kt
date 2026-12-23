@@ -2,6 +2,7 @@ package chat.mudrix.android.ui.composer
 
 import chat.mudrix.android.matrix.MatrixSession
 import chat.mudrix.android.matrix.TimelineModel
+import chat.mudrix.android.matrix.readableError
 import chat.mudrix.android.ui.L10n
 
 /** A `/command` the composer understands */
@@ -76,7 +77,7 @@ data class SlashCommand(val name: String, val description: String) {
                     else -> return Result.unknown
                 }
             } catch (e: Exception) {
-                timeline.sendError = e.message
+                timeline.sendError = readableError(e)
             }
             return Result.handled
         }

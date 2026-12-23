@@ -80,6 +80,7 @@
     "exitFullscreen": "全画面を終了",
     "verified": "認証済み",
     "name": "名前",
+    "connectionFailed": "サーバーに接続できませんでした。接続を確認して、もう一度お試しください。",
     "loadPartFailed": "アプリのこの部分を読み込めませんでした。接続を確認して、もう一度お試しください。"
   },
   "auth": {

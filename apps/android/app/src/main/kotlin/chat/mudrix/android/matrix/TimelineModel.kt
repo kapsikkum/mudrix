@@ -25,6 +25,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -254,6 +255,8 @@ class TimelineModel(
         private set
     var reachedStart by mutableStateOf(false)
         private set
+    /** The last page of older messages failed or timed out; the composer offers a retry */
+    var loadFailed by mutableStateOf(false)
     var typingNames by mutableStateOf<List<String>>(emptyList())
         private set
     var typingIds by mutableStateOf<List<String>>(emptyList())
@@ -310,7 +313,7 @@ class TimelineModel(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            sendError = e.message
+            sendError = readableError(e)
         } finally {
             starting = false
         }
@@ -340,7 +343,7 @@ class TimelineModel(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            sendError = e.message
+            sendError = readableError(e)
             false
         }
     }
@@ -396,7 +399,13 @@ class TimelineModel(
         isPaginating = true
         try {
             val known = entries.mapTo(HashSet()) { it.id }
-            reachedStart = timeline.paginateBack(80)
+            val atStart = withTimeoutOrNull(25_000) { timeline.paginateBack(80) }
+            if (atStart == null) {
+                loadFailed = true
+                return
+            }
+            reachedStart = atStart
+            loadFailed = false
             // Entries arrive through the timeline subscription, a moment after the page is loaded
             delay(150)
             val added = entries.filter { it.id !in known && it.isContent }
@@ -405,7 +414,7 @@ class TimelineModel(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            sendError = e.message
+            loadFailed = true
         } finally {
             isPaginating = false
         }
@@ -832,7 +841,7 @@ class TimelineModel(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            sendError = e.message ?: e.toString()
+            sendError = readableError(e)
         }
     }
 
@@ -1198,5 +1207,18 @@ class TimelineModel(
         /** The text without its rich-text tags (`<name>...</name>`) */
         private fun plain(key: String, vararg args: Any): String =
             L10n.format(key, *args).replace(Regex("</?(name|user|kicker)>"), "")
+    }
+}
+
+/** A short message for [error]: network failures become a "can't reach the server" notice */
+fun readableError(error: Throwable): String {
+    val message = error.message.orEmpty()
+    val network = message.contains("error sending request", ignoreCase = true) ||
+        message.contains("timed out", ignoreCase = true) ||
+        error is java.io.IOException
+    return when {
+        network -> L10n.format("common.connectionFailed")
+        message.isNotBlank() -> message
+        else -> L10n.format("common.somethingWentWrong")
     }
 }

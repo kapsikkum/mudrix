@@ -80,6 +80,7 @@
     "exitFullscreen": "Sair da tela cheia",
     "verified": "Verificado",
     "name": "Nome",
+    "connectionFailed": "Não foi possível conectar ao servidor. Verifique sua conexão e tente novamente.",
     "loadPartFailed": "Não foi possível carregar esta parte do aplicativo. Verifique sua conexão e tente novamente."
   },
   "auth": {

@@ -80,6 +80,7 @@
     "exitFullscreen": "Exit fullscreen",
     "verified": "Verified",
     "name": "Name",
+    "connectionFailed": "Couldn't reach the server. Check your connection and try again.",
     "loadPartFailed": "Couldn't load this part of the app. Check your connection and try again."
   },
   "auth": {
