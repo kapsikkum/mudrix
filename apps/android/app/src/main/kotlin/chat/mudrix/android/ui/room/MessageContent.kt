@@ -1344,6 +1344,7 @@ fun ThreadSummaryBadge(thread: ThreadSummaryView, roomId: String, bubble: Boolea
     val hint = tr("timeline.openThread")
     Row(
         Modifier
+            .padding(top = WZ.Space.space2)
             .then(if (bubble) Modifier.fillMaxWidth() else Modifier.widthIn(max = WZ.Size.panel))
             .clip(RoundedCornerShape(if (bubble) WZ.Radius.xl else WZ.Radius.lg))
             .background(theme.fill)
