@@ -1518,7 +1518,11 @@ struct MessageRow: View {
     /// (and a warning shield) gets padding. Media-only bubbles keep no coloured frame.
     private func mediaBubble<Content: View>(hasCaption: Bool,
                                             @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: isClassic && hasCaption ? 0 : WZ.Space.space2) {
+        // A captioned bubble is as wide as its media; the caption wraps to fit instead of stretching it
+        let layout = isClassic && hasCaption
+            ? AnyLayout(MediaWidthStack(spacing: 0))
+            : AnyLayout(VStackLayout(alignment: .leading, spacing: WZ.Space.space2))
+        return layout {
             content()
             // A captioned bubble carries its time (and any warning) under the caption, inside the
             // bubble; a media-only one shows both in the pill over the media instead.
@@ -1822,6 +1826,36 @@ private struct BubbleTimePill: View {
             .padding(.horizontal, WZ.Space.space3)
             .padding(.vertical, WZ.Space.space1)
             .background(theme.overlay, in: Capsule())
+    }
+}
+
+/// Media with a caption under it: everything is as wide as the media (or 200 pt when the media is narrower and the
+/// caption longer), so a captioned bubble fits its picture
+private struct MediaWidthStack: Layout {
+    let spacing: CGFloat
+    private let minCaptionWidth: CGFloat = 200
+
+    private func width(_ proposal: ProposedViewSize, _ subviews: Subviews) -> CGFloat {
+        guard let first = subviews.first else { return 0 }
+        let media = first.sizeThatFits(proposal).width
+        let caption = subviews.dropFirst().map { $0.sizeThatFits(.unspecified).width }.max() ?? 0
+        return min(max(media, min(caption, minCaptionWidth)), proposal.width ?? .infinity)
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) -> CGSize {
+        guard !subviews.isEmpty else { return .zero }
+        let width = width(proposal, subviews)
+        let heights = subviews.map { $0.sizeThatFits(ProposedViewSize(width: width, height: nil)).height }
+        return CGSize(width: width, height: heights.reduce(0, +) + spacing * CGFloat(subviews.count - 1))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) {
+        var y = bounds.minY
+        for subview in subviews {
+            let size = ProposedViewSize(width: bounds.width, height: nil)
+            subview.place(at: CGPoint(x: bounds.minX, y: y), proposal: size)
+            y += subview.sizeThatFits(size).height + spacing
+        }
     }
 }
 
