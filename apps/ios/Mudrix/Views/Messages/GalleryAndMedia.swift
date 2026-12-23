@@ -197,7 +197,7 @@ private struct GalleryTile: View {
     @ObservedObject private var hiddenMedia = HiddenMedia.shared
     @State private var image: UIImage?
     @State private var revealed = false
-    @State private var failed = false
+    @State private var failure: MediaFailure?
     /// Bumped by a tap on a failed tile, to load it again
     @State private var attempt = 0
 
@@ -243,10 +243,8 @@ private struct GalleryTile: View {
                         .transition(.opacity)
                 }
             }
-            if shown == nil, failed, !hidden {
-                Image("ph-warning-circle-regular")
-                    .font(.system(size: WZ.SizeIcon.md))
-                    .foregroundStyle(theme.warningColor)
+            if shown == nil, let failure, !hidden {
+                FailedPictureTile(failure: failure, compact: true)
             }
             if hidden {
                 Rectangle().fill(.thinMaterial)
@@ -277,8 +275,8 @@ private struct GalleryTile: View {
             if hidden {
                 withAnimation { revealed = true }
                 if hiddenMedia.isHidden(eventId) { hiddenMedia.reveal(eventId.map { [$0] } ?? []) }
-            } else if failed {
-                failed = false
+            } else if failure != nil {
+                failure = nil
                 attempt += 1
             } else {
                 onOpen()
@@ -286,10 +284,14 @@ private struct GalleryTile: View {
         }
         .task(id: "\(hidden)-\(attempt)") {
             guard !hidden, let mediaLoader, let source else { return }
-            let loaded = await mediaLoader.image(for: source, thumbnailSize: 400, animated: false)
-            guard !Task.isCancelled else { return }
-            if let loaded { fadeIn(loaded) }
-            failed = loaded == nil && image == nil
+            do {
+                let loaded = try await mediaLoader.loadImage(for: source, thumbnailSize: 400, animated: false)
+                guard !Task.isCancelled else { return }
+                fadeIn(loaded)
+                failure = nil
+            } catch {
+                if !Task.isCancelled, image == nil { failure = MediaFailure(error) }
+            }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(spokenLabel)
@@ -298,7 +300,9 @@ private struct GalleryTile: View {
 
     private var spokenLabel: String {
         if hidden { return String(localized: "timeline.showMedia") }
-        if failed, shown == nil { return String(localized: "timeline.mediaRetry") }
+        if let failure, shown == nil {
+            return String(localized: failure == .decrypt ? "timeline.mediaDecryptFailed" : "timeline.mediaLoadFailed")
+        }
         return isVideo ? String(localized: "timeline.summary.video") : String(localized: "timeline.photo")
     }
 }
@@ -516,7 +520,7 @@ private struct MediaPage: View {
     @Environment(\.theme) private var theme
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @State private var image: UIImage?
-    @State private var failed = false
+    @State private var failure: MediaFailure?
     /// Bumped by a tap on the failed tile, to load the picture again
     @State private var attempt = 0
     @StateObject private var download = VideoDownloader()
@@ -529,10 +533,10 @@ private struct MediaPage: View {
                 ZoomableImage(image: image, isZoomed: $isZoomed, progress: progress,
                               onTap: onTap, onLongPress: onLongPress, onDismiss: onDismiss)
                     .transition(.opacity)
-            } else if failed && !isVideo {
-                FailedPictureTile()
+            } else if let failure, !isVideo {
+                FailedPictureTile(failure: failure)
                     .onTapGesture {
-                        failed = false
+                        self.failure = nil
                         attempt += 1
                     }
             } else {
@@ -559,10 +563,15 @@ private struct MediaPage: View {
                     if let loaded { fadeIn(loaded) }
                 }
             } else {
-                let loaded = await mediaLoader.image(for: media.source, thumbnailSize: nil, animated: media.isAnimated)
-                guard !Task.isCancelled else { return }
-                if let loaded { fadeIn(loaded) }
-                failed = loaded == nil && image == nil
+                do {
+                    let loaded = try await mediaLoader.loadImage(for: media.source, thumbnailSize: nil,
+                                                                 animated: media.isAnimated)
+                    guard !Task.isCancelled else { return }
+                    fadeIn(loaded)
+                    failure = nil
+                } catch {
+                    if !Task.isCancelled, image == nil { failure = MediaFailure(error) }
+                }
             }
         }
     }

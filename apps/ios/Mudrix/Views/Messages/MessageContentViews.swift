@@ -28,7 +28,7 @@ struct ImageMessageView: View {
     @State private var revealed = false
     @State private var holding = false
     @State private var showViewer = false
-    @State private var failed = false
+    @State private var failure: MediaFailure?
     /// Bumped by a tap on a failed picture, to load it again
     @State private var attempt = 0
     @State private var stickerLookup = false
@@ -92,8 +92,8 @@ struct ImageMessageView: View {
                     }
                 }
                 .transition(.opacity)
-            } else if failed && !hidden {
-                FailedPictureTile()
+            } else if let failure, !hidden {
+                FailedPictureTile(failure: failure)
             } else {
                 theme.fill
                 ProgressView().tint(theme.textMuted)
@@ -125,8 +125,8 @@ struct ImageMessageView: View {
             if hidden {
                 revealed = true
                 if hiddenByAction { hiddenMedia.reveal(eventIds) }
-            } else if failed {
-                failed = false
+            } else if failure != nil {
+                failure = nil
                 attempt += 1
             } else if isSticker {
                 openStickerPack()
@@ -142,10 +142,15 @@ struct ImageMessageView: View {
         }
         .task(id: "\(animate)-\(hidden)-\(attempt)") {
             guard !hidden, let mediaLoader else { return }
-            let loaded = await mediaLoader.image(for: media.source, thumbnailSize: animate ? nil : 800, animated: animate)
-            guard !Task.isCancelled else { return }
-            if let loaded { fadeIn(loaded) }
-            failed = loaded == nil && image == nil
+            do {
+                let loaded = try await mediaLoader.loadImage(for: media.source, thumbnailSize: animate ? nil : 800,
+                                                             animated: animate)
+                guard !Task.isCancelled else { return }
+                fadeIn(loaded)
+                failure = nil
+            } catch {
+                if !Task.isCancelled, image == nil { failure = MediaFailure(error) }
+            }
         }
         .fullScreenCover(isPresented: $showViewer) {
             ImageViewer(image: shown, title: media.caption ?? media.filename,
@@ -175,19 +180,29 @@ struct ImageMessageView: View {
     }
 }
 
-/// A picture that could not be loaded: a warning tile; tapping it tries again (Android's `FailedPicture`)
+/// A picture that could not be loaded: a warning tile (a lock when it couldn't be decrypted) that says why;
+/// tapping it tries again (Android's `FailedPicture`). `compact` leaves only the icon, for small tiles.
 struct FailedPictureTile: View {
+    var failure: MediaFailure = .load
+    var compact = false
     @Environment(\.theme) private var theme
+
+    private var decrypt: Bool { failure == .decrypt }
 
     var body: some View {
         VStack(spacing: WZ.Space.space2) {
-            Image("ph-warning-circle-regular")
-                .font(.system(size: WZ.SizeIcon.xl))
-                .foregroundStyle(theme.warningColor)
-            Text(String(localized: "timeline.mediaRetry"))
-                .font(.wizard(WZ.FontSize.sm))
-                .foregroundStyle(theme.textMuted)
-                .multilineTextAlignment(.center)
+            Image(decrypt ? "ph-lock-regular" : "ph-warning-circle-regular")
+                .font(.system(size: compact ? WZ.SizeIcon.md : WZ.SizeIcon.xl))
+                .foregroundStyle(decrypt ? theme.textMuted : theme.warningColor)
+            if !compact {
+                Text(String(localized: decrypt ? "timeline.mediaDecryptFailed" : "timeline.mediaLoadFailed"))
+                    .font(.wizard(WZ.FontSize.sm))
+                    .foregroundStyle(theme.textMuted)
+                    .multilineTextAlignment(.center)
+                Text(String(localized: "common.retry"))
+                    .font(.wizard(WZ.FontSize.sm, .semibold))
+                    .foregroundStyle(theme.accent)
+            }
         }
         .padding(WZ.Space.space4)
         .frame(maxWidth: .infinity, maxHeight: .infinity)

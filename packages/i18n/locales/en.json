@@ -1424,6 +1424,8 @@
     "userChangedAvatar": "<name>{{name}}</name> changed their avatar",
     "userRemovedAvatar": "<name>{{name}}</name> removed their avatar",
     "mediaRetry": "Failed to load. Try again",
+    "mediaLoadFailed": "Couldn't load this file",
+    "mediaDecryptFailed": "Couldn't decrypt this file",
     "stickerPack": {
       "stickerCount_one": "{{count}} sticker",
       "stickerCount_other": "{{count}} stickers",

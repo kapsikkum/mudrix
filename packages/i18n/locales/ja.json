@@ -1424,6 +1424,8 @@
     "userChangedAvatar": "<name>{{name}}</name> がアバターを変更しました",
     "userRemovedAvatar": "<name>{{name}}</name> がアバターを削除しました",
     "mediaRetry": "読み込めませんでした。再試行",
+    "mediaLoadFailed": "このファイルを読み込めませんでした",
+    "mediaDecryptFailed": "このファイルを復号できませんでした",
     "stickerPack": {
       "stickerCount_one": "{{count}} 個のスタンプ",
       "stickerCount_other": "{{count}} 個のスタンプ",
