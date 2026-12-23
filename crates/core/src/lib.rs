@@ -12,6 +12,7 @@
 
 mod account;
 mod auth;
+mod avatar_color;
 mod call_history;
 mod calls;
 mod client;

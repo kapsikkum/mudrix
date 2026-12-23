@@ -2472,6 +2472,13 @@ class MudrixClient(handle: Long, props: JsonObject) : Remote(handle, props) {
     suspend fun thumbnail(mxc: String, width: Long, height: Long, crop: Boolean? = null): Bytes =
         Runtime.call("MudrixClient.thumbnail", handle, listOf(Arg.value<String>(mxc), Arg.value<Long>(width), Arg.value<Long>(height), Arg.value<Boolean?>(crop)))
 
+    /**
+     * A representative colour (`#rrggbb`) of an `mxc://` avatar, computed from its small
+     * cropped thumbnail; null for greyscale or undecodable images.
+     */
+    suspend fun avatarColor(mxc: String): String? =
+        Runtime.call("MudrixClient.avatarColor", handle, listOf(Arg.value<String>(mxc)))
+
     suspend fun userProfile(userId: String): UserProfile =
         Runtime.call("MudrixClient.userProfile", handle, listOf(Arg.value<String>(userId)))
 
