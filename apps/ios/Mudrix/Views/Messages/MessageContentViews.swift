@@ -667,26 +667,97 @@ struct PollMessageView: View {
 
 struct ReplyQuoteView: View {
     let quote: ChatEntry.ReplyQuote
+    var isPrivateRoom = true
     @EnvironmentObject private var prefs: AppPreferences
     @Environment(\.theme) private var theme
     @Environment(\.roomRoles) private var roomRoles
+    @Environment(\.mediaLoader) private var mediaLoader
+    @ObservedObject private var hiddenMedia = HiddenMedia.shared
+    @State private var thumb: UIImage?
+
+    /// A spoiler, "Hide media" or the media visibility setting covers the quoted picture too
+    private var mediaHidden: Bool {
+        if quote.spoiler || hiddenMedia.isHidden(quote.eventId) { return true }
+        switch prefs.mediaVisibility {
+        case .always: return false
+        case .private: return !isPrivateRoom
+        case .never: return true
+        }
+    }
+
+    private var text: String {
+        if quote.undecryptable { return String(localized: "timeline.couldNotDecrypt") }
+        if let media = quote.media, let kind = quote.mediaKind {
+            switch kind {
+            case .image, .video: return media.caption ?? quote.text
+            case .sticker: return media.body
+            case .audio, .file: return media.filename
+            }
+        }
+        return quote.text.isEmpty ? String(localized: "timeline.originalMessage") : quote.text
+    }
+
+    private var thumbSource: MediaSource? {
+        guard let media = quote.media, !mediaHidden else { return nil }
+        switch quote.mediaKind {
+        case .image, .sticker: return media.source
+        case .video: return media.thumbnail
+        default: return nil
+        }
+    }
 
     var body: some View {
         HStack(spacing: WZ.Space.space4) {
             Capsule().fill(theme.accent).frame(width: WZ.Space.space1)
+            if quote.mediaKind != nil { mediaTile }
             VStack(alignment: .leading, spacing: WZ.Space.space0) {
                 Text(quote.senderName)
                     .font(.wizard(WZ.FontSize.sm, .semibold))
                     .foregroundStyle(roomRoles.color(of: quote.sender)
                                      ?? theme.nameColor(quote.sender, colored: prefs.colorUsernames))
-                Text(quote.text.isEmpty ? String(localized: "timeline.originalMessage") : quote.text)
+                Text(text)
                     .font(.wizard(WZ.FontSize.sm))
                     .foregroundStyle(theme.textMuted)
+                    .italic(quote.undecryptable)
             }
             .lineLimit(1)
         }
         .fixedSize(horizontal: false, vertical: true)
         .padding(.bottom, WZ.Space.space2)
+        .task(id: "\(quote.eventId)-\(mediaHidden)") {
+            guard let thumbSource, let mediaLoader else {
+                thumb = nil
+                return
+            }
+            thumb = await mediaLoader.image(for: thumbSource, thumbnailSize: 96, animated: false)
+        }
+    }
+
+    private var mediaTile: some View {
+        ZStack {
+            if let thumb, !mediaHidden {
+                Image(uiImage: thumb)
+                    .resizable()
+                    .aspectRatio(contentMode: quote.mediaKind == .sticker ? .fit : .fill)
+            } else {
+                RoundedRectangle(cornerRadius: WZ.Radius.sm, style: .continuous).fill(theme.fill)
+                Image(mediaHidden ? "ph-eye-slash-regular" : icon)
+                    .font(.system(size: WZ.SizeIcon.sm))
+                    .foregroundStyle(theme.textMuted)
+            }
+        }
+        .frame(width: 36, height: 36)
+        .clipShape(RoundedRectangle(cornerRadius: quote.mediaKind == .sticker ? 0 : WZ.Radius.sm, style: .continuous))
+        .accessibilityHidden(true)
+    }
+
+    private var icon: String {
+        switch quote.mediaKind {
+        case .video: return "ph-video-camera-regular"
+        case .audio: return "ph-waveform-regular"
+        case .file: return "ph-file-regular"
+        default: return "ph-image-regular"
+        }
     }
 }
 

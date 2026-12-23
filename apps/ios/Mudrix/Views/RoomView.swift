@@ -1159,6 +1159,7 @@ struct MessageRow: View {
     /// The room's width, used to cap a bubble at the web's share of the message column
     var availableWidth: CGFloat = 0
     @EnvironmentObject private var prefs: AppPreferences
+    @EnvironmentObject private var notifier: MessageNotifier
     @Environment(\.theme) private var theme
     @Environment(\.mediaLoader) private var mediaLoader
     @Environment(\.roomRoles) private var roomRoles
@@ -1276,7 +1277,12 @@ struct MessageRow: View {
                     .padding(.bottom, WZ.Space.space0)
                 }
                 if let quote = entry.replyTo {
-                    ReplyQuoteView(quote: quote)
+                    ReplyQuoteView(quote: quote, isPrivateRoom: isPrivateRoom)
+                        .contentShape(Rectangle())
+                        .onTapGesture {
+                            guard let actions, !quote.eventId.isEmpty else { return }
+                            notifier.eventToFocus = (actions.roomId, quote.eventId)
+                        }
                 }
                 HStack(alignment: isClassic ? .bottom : .lastTextBaseline, spacing: WZ.Space.space3) {
                     messageContent

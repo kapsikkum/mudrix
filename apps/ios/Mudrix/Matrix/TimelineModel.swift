@@ -180,10 +180,17 @@ struct ChatEntry: Identifiable, Equatable {
     }
 
     struct ReplyQuote: Equatable {
+        enum MediaKind { case image, sticker, video, audio, file }
+
         let eventId: String
         let senderName: String
         let text: String
         var sender = ""
+        /// The replied-to picture, sticker, video, audio or file, for the quote's thumbnail and text
+        var media: MediaContent?
+        var mediaKind: MediaKind?
+        var spoiler = false
+        var undecryptable = false
     }
 
     let id: String
@@ -1253,8 +1260,32 @@ final class TimelineModel: ObservableObject {
     private static func quote(_ reply: ReplyPreview) -> ChatEntry.ReplyQuote {
         switch reply {
         case .ready(let ready):
-            return .init(eventId: ready.eventId, senderName: ready.senderName ?? ready.sender, text: ready.summary,
-                         sender: ready.sender)
+            var quote = ChatEntry.ReplyQuote(eventId: ready.eventId, senderName: ready.senderName ?? ready.sender,
+                                             text: ready.summary, sender: ready.sender)
+            switch ready.content {
+            case .image(let image):
+                quote.media = .init(image.media)
+                quote.mediaKind = .image
+                quote.spoiler = image.media.spoiler
+            case .sticker(let sticker):
+                quote.media = .init(sticker.media, body: sticker.body)
+                quote.mediaKind = .sticker
+            case .video(let video):
+                quote.media = .init(video.media)
+                quote.mediaKind = .video
+                quote.spoiler = video.media.spoiler
+            case .audio(let audio):
+                quote.media = .init(audio.media)
+                quote.mediaKind = .audio
+            case .file(let file):
+                quote.media = .init(file.media)
+                quote.mediaKind = .file
+            case .unableToDecrypt:
+                quote.undecryptable = true
+            default:
+                break
+            }
+            return quote
         case .unavailable(let reply):
             return .init(eventId: reply.eventId, senderName: "", text: "")
         case .pending(let reply):
