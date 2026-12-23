@@ -458,6 +458,7 @@ pub fn run() {
             links::take_deep_link,
             global_keys::global_key_set,
             global_keys::global_keys_permission,
+            global_keys::system_shortcuts,
             keep_awake::keep_awake,
             popout::hide_call_popout,
             restart_app,

@@ -70,10 +70,16 @@
         "bundleMediaFramework": true
       },
       "deb": {
-        "depends": ["gstreamer1.0-libav"]
+        "depends": ["gstreamer1.0-libav"],
+        "files": {
+          "/usr/share/applications/chat.mudrix.desktop.desktop": "linux/chat.mudrix.desktop.desktop"
+        }
       },
       "rpm": {
-        "depends": ["gstreamer1-libav"]
+        "depends": ["gstreamer1-libav"],
+        "files": {
+          "/usr/share/applications/chat.mudrix.desktop.desktop": "linux/chat.mudrix.desktop.desktop"
+        }
       }
     }
   },
