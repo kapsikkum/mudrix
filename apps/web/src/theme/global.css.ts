@@ -77,6 +77,17 @@ globalStyle('html.light ::-webkit-scrollbar-thumb:hover', {
   backgroundColor: 'rgba(0, 0, 0, 0.25)',
 });
 
+// A keyboard focus ring in the accent colour on anything that does not style its own. `:where`
+// keeps it at zero specificity, so a component's own focus style still wins. Text fields are left
+// out: their caret and border already show focus.
+globalStyle(
+  ':where(:focus-visible:not([tabindex="-1"], textarea, [contenteditable], input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"])))',
+  {
+    outline: `2px solid ${vars.color.accent}`,
+    outlineOffset: '2px',
+  }
+);
+
 /* Respect user's motion preferences across the entire app */
 globalStyle('html.reduce-motion *, html.reduce-motion *::before, html.reduce-motion *::after', {
   animationDuration: '0.01ms !important',
