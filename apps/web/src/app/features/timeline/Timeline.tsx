@@ -670,6 +670,13 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
 
   useLayoutEffect(() => {
     if (!liveArrival) return;
+    // What you send is always shown, also when you had scrolled up
+    const justSent = liveArrival.isOwn && liveArrival.eventId === null;
+    if (justSent && !atLiveEndRef.current) {
+      handleJumpToLatest();
+      return;
+    }
+    if (justSent) markPinned();
     if (isPinned() && atLiveEndRef.current) {
       if (isAppVisible()) {
         requestAnimationFrame(() => sendReadReceiptIfDue());
@@ -677,7 +684,7 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
       const scrollEl = scrollRef.current;
       if (scrollEl) scrollToBottom(scrollEl, 'instant');
     }
-  }, [liveArrival, sendReadReceiptIfDue, isPinned]);
+  }, [liveArrival, sendReadReceiptIfDue, isPinned, markPinned, handleJumpToLatest]);
 
   // Regaining focus and becoming visible again are handled by useTimelineReadReceipts, so a
   // receipt is sent even when the message arrived while the tab was in the background.

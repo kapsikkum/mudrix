@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import * as css from './Toggle.css';
 
 export type ToggleSize = 'sm' | 'md';
@@ -67,18 +68,20 @@ export function ToggleRow({
   disabled,
   id,
 }: ToggleRowProps) {
+  const ownId = useId();
+  const toggleId = id ?? ownId;
   return (
     <div className={css.row}>
-      <div className={css.rowInfo}>
+      <label className={disabled ? css.rowInfoDisabled : css.rowInfo} htmlFor={toggleId}>
         <span className={css.rowLabel}>{label}</span>
         {description && <span className={css.rowDescription}>{description}</span>}
-      </div>
+      </label>
       <Toggle
         checked={checked}
         onChange={onChange}
         size={size}
         disabled={disabled}
-        id={id}
+        id={toggleId}
         ariaLabel={label}
       />
     </div>

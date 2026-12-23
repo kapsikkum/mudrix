@@ -76,7 +76,10 @@ export const rowInfo = style({
   flexDirection: 'column',
   gap: '2px',
   flex: 1,
+  cursor: 'pointer',
 });
+
+export const rowInfoDisabled = style([rowInfo, { cursor: 'default' }]);
 
 export {
   settingLabel as rowLabel,

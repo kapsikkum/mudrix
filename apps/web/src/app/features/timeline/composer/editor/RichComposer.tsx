@@ -142,7 +142,8 @@ export function RichComposer({
       if (editor.selection || !ReactEditor.isFocused(editor)) return;
       const domSelection = window.getSelection();
       const fromDom =
-        domSelection &&
+        // An empty selection throws, even with suppressThrow
+        domSelection?.anchorNode &&
         ReactEditor.toSlateRange(editor, domSelection, { exactMatch: false, suppressThrow: true });
       Transforms.select(editor, fromDom ?? Editor.end(editor, []));
     });
