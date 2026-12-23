@@ -1121,6 +1121,7 @@
     "dateYesterday": "Hier",
     "edited": "(modifié)",
     "unreadMessages": "Nouveaux messages",
+    "jumpToLatest": "Aller aux plus récents",
     "userJoined": "<name>{{name}}</name> a rejoint le salon",
     "userLeft": "<name>{{name}}</name> a quitté le salon",
     "userKicked": "<user>{{user}}</user> a été expulsé par <kicker>{{kicker}}</kicker>.",

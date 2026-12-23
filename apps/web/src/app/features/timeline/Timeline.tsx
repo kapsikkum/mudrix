@@ -81,6 +81,7 @@ import { Composer } from './composer';
 import { RoomHeader } from './RoomHeader';
 import { getErrorMessage } from '@/util/error';
 import { ImagePacksProvider } from '@/app/hooks/useImagePacks';
+import { Tooltip } from '@/app/components/Tooltip';
 import * as css from './Timeline.css';
 import { useFileDrop } from './useFileDrop';
 import { scrollBehavior } from '@/app/hooks/useReducedMotion';
@@ -1317,13 +1318,16 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
 
             <div className={css.scrollToBottomAnchor}>
               {showScrollBtn && (
-                <button
-                  type="button"
-                  className={css.scrollToBottomBtn}
-                  onClick={handleJumpToLatest}
-                >
-                  <CaretDownIcon size={18} />
-                </button>
+                <Tooltip content={t('timeline.jumpToLatest')} placement="left">
+                  <button
+                    type="button"
+                    className={css.scrollToBottomBtn}
+                    onClick={handleJumpToLatest}
+                    aria-label={t('timeline.jumpToLatest')}
+                  >
+                    <CaretDownIcon size={18} />
+                  </button>
+                </Tooltip>
               )}
             </div>
 

@@ -1121,6 +1121,7 @@
     "dateYesterday": "Dün",
     "edited": "(düzenlendi)",
     "unreadMessages": "Yeni mesajlar",
+    "jumpToLatest": "En yeniye git",
     "userJoined": "<name>{{name}}</name> odaya katıldı",
     "userLeft": "<name>{{name}}</name> odadan ayrıldı",
     "userKicked": "<user>{{user}}</user>, <kicker>{{kicker}}</kicker> tarafından odadan atıldı.",

@@ -1121,6 +1121,7 @@
     "dateYesterday": "Ontem",
     "edited": "(editada)",
     "unreadMessages": "Novas mensagens",
+    "jumpToLatest": "Ir para as mais recentes",
     "userJoined": "<name>{{name}}</name> entrou na sala",
     "userLeft": "<name>{{name}}</name> saiu da sala",
     "userKicked": "<user>{{user}}</user> foi expulso por <kicker>{{kicker}}</kicker>.",

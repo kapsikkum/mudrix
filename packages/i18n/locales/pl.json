@@ -1145,6 +1145,7 @@
     "dateYesterday": "Wczoraj",
     "edited": "(edytowano)",
     "unreadMessages": "Nowe wiadomości",
+    "jumpToLatest": "Przejdź do najnowszych",
     "userJoined": "<name>{{name}}</name> dołączył(a) do pokoju",
     "userLeft": "<name>{{name}}</name> opuścił(a) pokój",
     "userKicked": "<user>{{user}}</user> został(a) wyrzucony(a) przez <kicker>{{kicker}}</kicker>.",

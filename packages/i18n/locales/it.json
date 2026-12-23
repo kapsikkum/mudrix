@@ -1121,6 +1121,7 @@
     "dateYesterday": "Ieri",
     "edited": "(modificato)",
     "unreadMessages": "Nuovi messaggi",
+    "jumpToLatest": "Vai ai più recenti",
     "userJoined": "<name>{{name}}</name> è entrato nella stanza",
     "userLeft": "<name>{{name}}</name> ha lasciato la stanza",
     "userKicked": "<user>{{user}}</user> è stato espulso da <kicker>{{kicker}}</kicker>.",

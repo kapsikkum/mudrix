@@ -1121,6 +1121,7 @@
     "dateYesterday": "Gisteren",
     "edited": "(bewerkt)",
     "unreadMessages": "Nieuwe berichten",
+    "jumpToLatest": "Naar nieuwste springen",
     "userJoined": "<name>{{name}}</name> is tot de kamer toegetreden",
     "userLeft": "<name>{{name}}</name> heeft de kamer verlaten",
     "userKicked": "<user>{{user}}</user> is verwijderd door <kicker>{{kicker}}</kicker>.",

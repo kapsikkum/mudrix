@@ -1121,6 +1121,7 @@
     "dateYesterday": "Yesterday",
     "edited": "(edited)",
     "unreadMessages": "New messages",
+    "jumpToLatest": "Jump to latest",
     "userJoined": "<name>{{name}}</name> joined the room",
     "userLeft": "<name>{{name}}</name> left the room",
     "userKicked": "<user>{{user}}</user> was kicked by <kicker>{{kicker}}</kicker>.",

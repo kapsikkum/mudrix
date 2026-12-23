@@ -1145,6 +1145,7 @@
     "dateYesterday": "Вчера",
     "edited": "(изменено)",
     "unreadMessages": "Новые сообщения",
+    "jumpToLatest": "К последним сообщениям",
     "userJoined": "<name>{{name}}</name> вошёл(-ла) в комнату",
     "userLeft": "<name>{{name}}</name> покинул(-а) комнату",
     "userKicked": "<user>{{user}}</user> был(а) исключён(-а) пользователем <kicker>{{kicker}}</kicker>.",
