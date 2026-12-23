@@ -175,6 +175,10 @@ class CallManager {
     var incoming by mutableStateOf<RingingCall?>(null)
         private set
     var showCallScreen by mutableStateOf(false)
+    /** When the "you're the only one here" countdown ends the call, while it is counting */
+    var aloneEndsAt by mutableStateOf<Long?>(null)
+        private set
+    private val alone = AloneTracker()
 
     private val context: Context get() = MudrixApplication.instance
     private val defaults = MudrixApplication.instance.getSharedPreferences("calls", Context.MODE_PRIVATE)
@@ -425,6 +429,8 @@ class CallManager {
         stopRinging()
         ring = null
         showCallScreen = false
+        alone.update(isDirect = false, joined = false, others = 0, ring = null, now = 0)
+        aloneEndsAt = null
         knownOthers = emptySet()
         watch?.close()
         watch = null
@@ -861,6 +867,7 @@ class CallManager {
             while (isActive) {
                 delay(250)
                 refresh()
+                updateAlone()
             }
         }
     }
@@ -991,6 +998,35 @@ class CallManager {
             }
             else -> {}
         }
+    }
+
+    /**
+     * The alone notice's clock: runs with the call (not the screen), so a direct call you were left
+     * alone in ends on time even when the app is in the background
+     */
+    private fun updateAlone() {
+        val now = System.currentTimeMillis()
+        alone.update(
+            isDirect = room?.isDirect == true,
+            joined = state == State.Joined,
+            others = participants.count { !it.isLocal && it.connected },
+            ring = ring,
+            now = now,
+            reconnecting = reconnecting,
+        )
+        if (alone.tick(now)) {
+            aloneEndsAt = null
+            leave()
+            return
+        }
+        val endsAt = (alone.phase as? AloneTracker.Phase.Counting)?.endsAt
+        if (aloneEndsAt != endsAt) aloneEndsAt = endsAt
+    }
+
+    /** "Stay" on the alone notice: no more notices until someone else joins */
+    fun stayAlone() {
+        alone.stay()
+        aloneEndsAt = null
     }
 
     /** What the ongoing-call notification shows */

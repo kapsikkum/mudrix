@@ -60,6 +60,20 @@ class AloneTrackerTest {
     }
 
     @Test
+    fun reconnectingStopsTheCountdownAndStartsOverOnceBack() {
+        val t = AloneTracker(graceMs = 10, countdownMs = 60)
+        t.update(true, true, 1, null, 0)
+        t.update(true, true, 0, null, 1)
+        t.tick(11)
+        assertTrue(t.phase is AloneTracker.Phase.Counting)
+        t.update(true, true, 0, null, 20, reconnecting = true)
+        assertEquals(AloneTracker.Phase.Idle, t.phase)
+        assertFalse(t.tick(100))
+        t.update(true, true, 0, null, 100)
+        assertEquals(AloneTracker.Phase.Waiting(110), t.phase)
+    }
+
+    @Test
     fun groupCallsAndUnjoinedCallsNeverNotify() {
         val t = AloneTracker()
         t.update(false, true, 0, null, 0)
