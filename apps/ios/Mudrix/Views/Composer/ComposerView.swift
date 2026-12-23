@@ -361,6 +361,8 @@ struct ComposerView: View {
             textColor: UIColor(theme.textPrimary),
             placeholderColor: UIColor(theme.textMuted),
             tintColor: UIColor(theme.accent),
+            mentionColors: mentions.mapValues { UIColor($0 == session.userId ? theme.mention : theme.accent) },
+            roomMentionColor: UIColor(theme.mention),
             onPaste: addPasted)
             .onChange(of: draft) { _, text in onTyping(!text.isEmpty) }
             .padding(.vertical, WZ.Space.space5)

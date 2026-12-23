@@ -15,6 +15,10 @@ struct ComposerTextView: UIViewRepresentable {
     let placeholderColor: UIColor
     let tintColor: UIColor
     var maxLines = 6
+    /// Picked mentions by their label, with each pill's colour
+    var mentionColors: [String: UIColor] = [:]
+    /// The pill colour for @room, @everyone and @all (none: not styled)
+    var roomMentionColor: UIColor?
     let onPaste: ([NSItemProvider]) -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
@@ -34,8 +38,14 @@ struct ComposerTextView: UIViewRepresentable {
 
     func updateUIView(_ view: PastingTextView, context: Context) {
         context.coordinator.parent = self
-        view.font = font
-        view.textColor = textColor
+        // Setting these restyles the whole text, so only when they change (the pills are redone below)
+        let styleChanged = view.font != font || view.textColor != textColor
+        if styleChanged {
+            view.font = font
+            view.textColor = textColor
+        }
+        let pillsChanged = context.coordinator.shownMentionColors != mentionColors
+            || context.coordinator.shownRoomMentionColor != roomMentionColor
         view.tintColor = tintColor
         view.placeholderLabel.font = font
         view.placeholderLabel.textColor = placeholderColor
@@ -50,6 +60,7 @@ struct ComposerTextView: UIViewRepresentable {
             let wanted = context.coordinator.pendingSelection ?? selection
             let cursorMoved = wanted != view.selectedRange
             view.text = text
+            stylePills(view)
             let range = cursorMoved && wanted.location + wanted.length <= length
                 ? wanted : NSRange(location: length, length: 0)
             view.selectedRange = range
@@ -61,10 +72,15 @@ struct ComposerTextView: UIViewRepresentable {
                     context.coordinator.parent.selection = range
                 }
             }
-        } else if context.coordinator.pendingSelection == nil,
-                  view.selectedRange != selection, selection.location + selection.length <= length {
-            view.selectedRange = selection
+        } else {
+            if styleChanged || pillsChanged { stylePills(view) }
+            if context.coordinator.pendingSelection == nil,
+               view.selectedRange != selection, selection.location + selection.length <= length {
+                view.selectedRange = selection
+            }
         }
+        context.coordinator.shownMentionColors = mentionColors
+        context.coordinator.shownRoomMentionColor = roomMentionColor
         view.placeholderLabel.isHidden = !text.isEmpty
         // Only when the parent changed its mind: right after a tap the view already has the
         // cursor while `isFocused` is still false, and acting on that would close the keyboard
@@ -76,6 +92,16 @@ struct ComposerTextView: UIViewRepresentable {
                 if coordinator.requestedFocus { view.becomeFirstResponder() } else { view.resignFirstResponder() }
             }
         }
+    }
+
+    /// Styles mentions as pills, like in sent messages (not while the keyboard is composing text)
+    func stylePills(_ view: UITextView) {
+        guard view.markedTextRange == nil else { return }
+        let selected = view.selectedRange
+        Self.stylePills(view.textStorage, mentionColors: mentionColors, roomMentionColor: roomMentionColor,
+                        font: font, color: textColor)
+        view.selectedRange = selected
+        view.typingAttributes = [.font: font, .foregroundColor: textColor]
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, uiView view: PastingTextView, context: Context) -> CGSize? {
@@ -94,10 +120,13 @@ struct ComposerTextView: UIViewRepresentable {
         var parent: ComposerTextView
         var requestedFocus = false
         var pendingSelection: NSRange?
+        var shownMentionColors: [String: UIColor] = [:]
+        var shownRoomMentionColor: UIColor?
         init(_ parent: ComposerTextView) { self.parent = parent }
 
         func textViewDidChange(_ view: UITextView) {
             parent.text = view.text
+            parent.stylePills(view)
             (view as? PastingTextView)?.placeholderLabel.isHidden = !view.text.isEmpty
         }
 
@@ -112,6 +141,43 @@ struct ComposerTextView: UIViewRepresentable {
 
         func textViewDidEndEditing(_ view: UITextView) {
             if parent.isFocused { parent.isFocused = false }
+        }
+    }
+}
+
+extension ComposerTextView {
+    static func stylePills(_ storage: NSMutableAttributedString, mentionColors: [String: UIColor],
+                           roomMentionColor: UIColor?, font: UIFont, color: UIColor) {
+        let string = storage.string
+        let ns = string as NSString
+        let all = NSRange(location: 0, length: ns.length)
+        storage.beginEditing()
+        defer { storage.endEditing() }
+        storage.removeAttribute(.backgroundColor, range: all)
+        storage.addAttributes([.font: font, .foregroundColor: color], range: all)
+        guard !mentionColors.isEmpty || roomMentionColor != nil else { return }
+        let bold = font.fontDescriptor.withSymbolicTraits(.traitBold).map { UIFont(descriptor: $0, size: font.pointSize) } ?? font
+        var taken = IndexSet()
+        func pill(_ range: NSRange, _ pillColor: UIColor, alpha: CGFloat) {
+            guard !taken.intersects(integersIn: range.location..<(range.location + range.length)) else { return }
+            taken.insert(integersIn: range.location..<(range.location + range.length))
+            storage.addAttributes([.font: bold, .foregroundColor: pillColor,
+                                   .backgroundColor: pillColor.withAlphaComponent(alpha)], range: range)
+        }
+        // Longest first, so "@Ann" doesn't match inside "@Anna"
+        for (label, pillColor) in mentionColors.sorted(by: { $0.key.count > $1.key.count }) where !label.isEmpty {
+            var search = all
+            while true {
+                let found = ns.range(of: label, range: search)
+                guard found.location != NSNotFound else { break }
+                pill(found, pillColor, alpha: 0.18)
+                search = NSRange(location: found.upperBound, length: ns.length - found.upperBound)
+            }
+        }
+        if let roomMentionColor {
+            for match in string.matches(of: RoomMention.pattern) {
+                pill(NSRange(match.output.1.startIndex..<match.output.1.endIndex, in: string), roomMentionColor, alpha: 0.16)
+            }
         }
     }
 }
