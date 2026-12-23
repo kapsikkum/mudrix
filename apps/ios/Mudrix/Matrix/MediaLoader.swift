@@ -67,9 +67,31 @@ final class MediaLoader {
         return image ?? cachedThumbnail(url)
     }
 
+    private static func imageKey(_ source: MediaSource, _ size: Int?, _ animated: Bool) -> String {
+        "\(key(source))|\(size ?? 0)|\(animated)"
+    }
+
+    /// What `image(for:)` would give, if it's in memory: a row that comes back on screen draws it at
+    /// once instead of showing a spinner and fading it in again
+    func cachedImage(for source: MediaSource, thumbnailSize: Int?, animated: Bool) -> UIImage? {
+        cachedThumbnail(Self.imageKey(source, animated ? nil : thumbnailSize, animated))
+    }
+
+    /// The sizes messages ask for: a gallery tile, a video's preview and a picture on its own
+    private static let messageSizes = [400, 600, 800]
+
+    /// Keeps a picture this device is sending, so its message shows it without downloading it back
+    func keepSent(_ data: Data, as source: MediaSource) async {
+        let image = await Task.detached(priority: .userInitiated) {
+            AnimatedImage.thumbnail(from: data, maxPixelSize: 800)
+        }.value
+        guard let image else { return }
+        for size in Self.messageSizes { store(image, for: Self.imageKey(source, size, false)) }
+    }
+
     func image(for source: MediaSource, thumbnailSize: Int?, animated: Bool) async -> UIImage? {
         let size = animated ? nil : thumbnailSize
-        return await load("\(Self.key(source))|\(size ?? 0)|\(animated)", animated: animated) { client in
+        return await load(Self.imageKey(source, size, animated), animated: animated) { client in
             try await client.media(source: source, width: size, height: size)
         }
     }

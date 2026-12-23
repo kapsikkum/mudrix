@@ -67,6 +67,13 @@ struct ImageMessageView: View {
         withAnimation(reducedMotion ? nil : .easeOut(duration: WZ.MotionDuration.normal)) { image = loaded }
     }
 
+    /// The loaded picture, or the one still in memory from an earlier time on screen
+    private var shown: UIImage? {
+        if let image { return image }
+        guard !hidden else { return nil }
+        return mediaLoader?.cachedImage(for: media.source, thumbnailSize: 800, animated: animate)
+    }
+
     private var displaySize: CGSize {
         let maxWidth: CGFloat = isSticker ? 160 : 260
         let maxHeight: CGFloat = isSticker ? 160 : 320
@@ -77,7 +84,7 @@ struct ImageMessageView: View {
 
     var body: some View {
         ZStack {
-            if let image {
+            if let image = shown {
                 Group {
                     if image.images != nil {
                         AnimatedImageView(image: image, contentMode: isSticker ? .scaleAspectFit : .scaleAspectFill,
@@ -150,7 +157,7 @@ struct ImageMessageView: View {
             if !Task.isCancelled { playing = false }
         }
         .fullScreenCover(isPresented: $showViewer) {
-            ImageViewer(image: image, title: media.caption ?? media.filename)
+            ImageViewer(image: shown, title: media.caption ?? media.filename)
         }
         .sheet(item: $stickerPack) { pack in
             StickerPackSheet(pack: pack)
@@ -252,6 +259,11 @@ struct VideoMessageView: View {
 
     private var hiddenByAction: Bool { hiddenMedia.isHidden(all: eventIds) }
 
+    /// The preview still in memory from an earlier time on screen
+    private var cachedPreview: UIImage? {
+        media.thumbnail.flatMap { mediaLoader?.cachedImage(for: $0, thumbnailSize: 600, animated: false) }
+    }
+
     private var hidden: Bool {
         guard !revealed else { return false }
         return spoiler != nil || hiddenByAction
@@ -261,7 +273,7 @@ struct VideoMessageView: View {
         let width: CGFloat = 260
         let ratio = (media.height ?? 9) / max(media.width ?? 16, 1)
         ZStack {
-            if let thumbnail {
+            if let thumbnail = thumbnail ?? cachedPreview {
                 Image(uiImage: thumbnail).resizable().scaledToFill()
             } else {
                 theme.fill

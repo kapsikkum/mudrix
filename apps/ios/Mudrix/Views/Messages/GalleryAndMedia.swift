@@ -194,6 +194,13 @@ private struct GalleryTile: View {
         withAnimation(reducedMotion ? nil : .easeOut(duration: WZ.MotionDuration.normal)) { image = loaded }
     }
 
+    /// The loaded picture, or the one still in memory from an earlier time on screen
+    private var shown: UIImage? {
+        if let image { return image }
+        guard !hidden else { return nil }
+        return mediaLoader?.cachedImage(for: media.thumbnail ?? media.source, thumbnailSize: 400, animated: false)
+    }
+
     private var hidden: Bool {
         guard !revealed else { return false }
         if spoiler != nil { return true }
@@ -208,7 +215,7 @@ private struct GalleryTile: View {
     var body: some View {
         ZStack {
             theme.fill
-            if let image {
+            if let image = shown {
                 Image(uiImage: image).resizable().scaledToFill()
                     .transition(.opacity)
             } else if failed && !hidden {

@@ -12,6 +12,9 @@ struct PendingUpload: Identifiable {
     /// True while a video is being shrunk before it is uploaded; `progress` is then that work's
     var compressing = false
     var cancel: (() -> Void)?
+    /// The media this was sent as: the row stays until the message with it is in the timeline, so
+    /// nothing is missing or there twice in between
+    var sentKey: String?
 }
 
 /// One file a send will post; `id` is the composer attachment whose background upload may be reused
@@ -51,6 +54,14 @@ struct ChatEntry: Identifiable, Equatable {
         switch kind {
         case .image(let media), .video(let media), .file(let media): return media
         case .audio(let media, let isVoice, _): return isVoice ? nil : media
+        default: return nil
+        }
+    }
+
+    /// The file this message carries, whatever its kind
+    var attachment: MediaContent? {
+        switch kind {
+        case .image(let media), .sticker(let media), .video(let media), .file(let media), .audio(let media, _, _): return media
         default: return nil
         }
     }
@@ -237,6 +248,8 @@ final class TimelineModel: ObservableObject {
     private var subscriptions: [Subscription] = []
     private var isTyping = false
     private var ownUserId: String { client.userId ?? "" }
+    /// Where pictures being sent are kept, so their messages don't download them again
+    weak var media: MediaLoader?
 
     /// Background uploads of composer attachments, by attachment id (see `ComposerUploads`)
     private let preuploads = ComposerUploads()
@@ -537,8 +550,26 @@ final class TimelineModel: ObservableObject {
             await upload(file.url, as: item.id, caption: index == 0 ? caption : nil,
                          replyTo: index == 0 ? replyTo : nil, spoiler: spoiler, prep: prep,
                          preuploadId: file.id, gallery: tags.indices.contains(index) ? tags[index] : nil)
-            uploads.removeAll { $0.id == item.id }
+            guard let row = uploads.firstIndex(where: { $0.id == item.id }) else { continue }
+            if uploads[row].sentKey == nil {
+                uploads.remove(at: row)
+            } else {
+                dropShownUploads()
+                // Whatever the timeline does, a row never outstays its upload for long
+                Task { [weak self] in
+                    try? await Task.sleep(for: .seconds(2))
+                    self?.uploads.removeAll { $0.id == item.id }
+                }
+            }
         }
+    }
+
+    /// Removes the upload rows whose message has arrived in the timeline
+    private func dropShownUploads() {
+        guard uploads.contains(where: { $0.sentKey != nil }) else { return }
+        let shown = Set(converted.compactMap { $0?.attachment.map { MediaLoader.key($0.source) } })
+        guard uploads.contains(where: { $0.sentKey.map(shown.contains) == true }) else { return }
+        uploads.removeAll { $0.sentKey.map(shown.contains) == true }
     }
 
     private func upload(_ original: URL, as id: UUID, caption: String?, replyTo: String?, spoiler: Bool,
@@ -602,6 +633,12 @@ final class TimelineModel: ObservableObject {
                let source = try? await timeline.uploadFile(data: frame.data, mimetype: "image/jpeg", listener: { _ in }) {
                 file.thumbnail = UploadedThumbnail(source: source, mimetype: "image/jpeg", width: frame.width,
                                                    height: frame.height, size: frame.data.count)
+                await media?.keepSent(frame.data, as: source)
+            } else if type.conforms(to: .image), let data = try? Data(contentsOf: url) {
+                await media?.keepSent(data, as: file.source)
+            }
+            if let index = uploads.firstIndex(where: { $0.id == id }) {
+                uploads[index].sentKey = MediaLoader.key(file.source)
             }
             try await timeline.sendUploaded(file: file)
         }
@@ -834,6 +871,7 @@ final class TimelineModel: ObservableObject {
                 && current.timestamp.timeIntervalSince(previous.timestamp) < Self.groupingInterval
         }
         self.entries = kind == .main && onlyTypes == nil && groupImages ? Self.collapseGalleries(entries) : entries
+        dropShownUploads()
     }
 
     /// The membership and state changes in the timeline, whatever the timeline hides (the audit log shows all)

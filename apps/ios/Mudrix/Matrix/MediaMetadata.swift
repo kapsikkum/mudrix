@@ -78,12 +78,23 @@ enum AnimatedImage {
         return UIImage.animatedImage(with: frames, duration: duration)
     }
 
-    private static let thumbnailOptions: CFDictionary = [
-        kCGImageSourceCreateThumbnailFromImageAlways: true,
-        kCGImageSourceCreateThumbnailWithTransform: true,
-        kCGImageSourceShouldCacheImmediately: true,
-        kCGImageSourceThumbnailMaxPixelSize: maxPixelSize,
-    ] as CFDictionary
+    /// The first frame, scaled down to fit `maxPixelSize`
+    static func thumbnail(from data: Data, maxPixelSize: CGFloat) -> UIImage? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+              let image = CGImageSourceCreateThumbnailAtIndex(source, 0, fitting(maxPixelSize)) else { return nil }
+        return UIImage(cgImage: image)
+    }
+
+    private static let thumbnailOptions = fitting(maxPixelSize)
+
+    private static func fitting(_ maxPixelSize: CGFloat) -> CFDictionary {
+        [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceShouldCacheImmediately: true,
+            kCGImageSourceThumbnailMaxPixelSize: maxPixelSize,
+        ] as CFDictionary
+    }
 
     private static func longestSide(_ source: CGImageSource) -> CGFloat? {
         guard let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],

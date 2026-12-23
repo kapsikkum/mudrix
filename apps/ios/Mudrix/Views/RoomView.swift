@@ -375,7 +375,10 @@ struct RoomView: View {
         .onChange(of: prefs.groupImages, initial: true) { _, group in timeline.groupImages = group }
         .onChange(of: prefs.hideMembershipEvents, initial: true) { _, hide in timeline.hideMembershipEvents = hide }
         .onChange(of: prefs.hideProfileEvents, initial: true) { _, hide in timeline.hideProfileEvents = hide }
-        .task { await timeline.start() }
+        .task {
+            timeline.media = session.media
+            await timeline.start()
+        }
         .fullScreenCover(item: $menuTarget, onDismiss: {
             afterMenu?()
             afterMenu = nil
@@ -479,7 +482,7 @@ struct RoomView: View {
                     .frame(height: WZ.Space.space0)
                     .id(Self.bottomId)
                 ForEach(timeline.uploads.reversed()) { upload in
-                    UploadingRow(upload: upload).flippedVertically()
+                    UploadingRow(upload: upload, layout: prefs.messageLayout).flippedVertically()
                 }
                 ForEach(TimelineItem.folding(timeline.entries, expanded: undecryptableExpanded).reversed()) { item in
                     switch item {
@@ -635,7 +638,11 @@ private struct ScrollEdges: Equatable {
 
 private struct UploadingRow: View {
     let upload: PendingUpload
+    /// Where the message will be: on the right in the bubble layout, else past the avatars
+    let layout: MessageLayout
     @Environment(\.theme) private var theme
+
+    private var isBubble: Bool { layout == .classic }
 
     private var size: CGSize {
         guard let preview = upload.preview else { return CGSize(width: 260, height: 72) }
@@ -645,7 +652,11 @@ private struct UploadingRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: WZ.Space.space5) {
-            Color.clear.frame(width: WZ.SizeAvatar.md, height: WZ.Space.space0)
+            if isBubble {
+                Spacer(minLength: 0)
+            } else if layout != .compact {
+                Color.clear.frame(width: WZ.SizeAvatar.md, height: WZ.Space.space0)
+            }
             ZStack {
                 if let preview = upload.preview {
                     Image(uiImage: preview).resizable().aspectRatio(contentMode: .fill)
@@ -656,9 +667,10 @@ private struct UploadingRow: View {
                 if upload.compressing { CompressingOverlay(upload: upload) }
             }
             .frame(width: size.width, height: size.height)
-            .clipShape(RoundedRectangle(cornerRadius: WZ.Radius.lg, style: .continuous))
-            Spacer(minLength: 0)
+            .clipShape(RoundedRectangle(cornerRadius: isBubble ? WZ.Radius.xl : WZ.Radius.lg, style: .continuous))
+            if !isBubble { Spacer(minLength: 0) }
         }
+        .padding(.trailing, isBubble ? WZ.Space.space6 : 0)
         .padding(.horizontal, WZ.Space.space6)
         .padding(.vertical, WZ.Space.space1)
         .accessibilityElement(children: .ignore)
