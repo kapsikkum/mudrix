@@ -264,7 +264,7 @@ final class AppPreferences: ObservableObject {
         chatFontSize = d.object(forKey: "chatFontSize") as? Double ?? Self.defaultChatFontSize
         chatDensity = Self.stored(d, "chatDensity", .default)
         uiDensity = Self.stored(d, "uiDensity", .default)
-        prettifyLinks = d.object(forKey: "prettifyLinks") as? Bool ?? true
+        prettifyLinks = d.object(forKey: "prettifyLinks") as? Bool ?? false
         groupImages = d.object(forKey: "groupImages") as? Bool ?? true
         sendAsGallery = d.bool(forKey: "sendAsGallery")
         hideMembershipEvents = d.object(forKey: "hideMembershipEvents") as? Bool ?? false
