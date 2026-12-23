@@ -3135,6 +3135,8 @@
   },
   "share": {
     "sentTo": "{{room}} odasına gönderildi",
+    "sentToRooms_one": "{{count}} odaya gönderildi",
+    "sentToRooms_other": "{{count}} odaya gönderildi",
     "fileCount": "{{count}} dosya",
     "messagePlaceholder": "Mesaj ekle",
     "sendTo": "Şuraya gönder",

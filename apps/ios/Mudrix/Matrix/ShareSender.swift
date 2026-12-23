@@ -17,19 +17,25 @@ enum ShareSender {
         // Shares from an account that never came back are dropped rather than sent by this one
         ShareInbox.expireStale()
         for item in ShareInbox.pending() {
-            guard let room = roomList.room(id: item.roomId) else { continue }
-            let timeline = TimelineModel(client: roomList.client, roomId: room.id)
-            await timeline.start()
-            openRoom(item.roomId, notifier: notifier)
-            for name in item.files {
-                guard let url = ShareInbox.fileURL(name, in: item) else { continue }
-                await timeline.sendFile(at: url, prep: prep)
+            let rooms = item.targets.compactMap { roomList.room(id: $0) }
+            guard !rooms.isEmpty else { continue }
+            // Only a share to a single room opens it
+            if rooms.count == 1 { openRoom(rooms[0].id, notifier: notifier) }
+            for room in rooms {
+                let timeline = TimelineModel(client: roomList.client, roomId: room.id)
+                await timeline.start()
+                for name in item.files {
+                    guard let url = ShareInbox.fileURL(name, in: item) else { continue }
+                    await timeline.sendFile(at: url, prep: prep)
+                }
+                if let text = item.text { await timeline.send(text) }
+                let avatar = room.avatarUrl.flatMap(ShareInbox.avatarFile).flatMap { UIImage(contentsOfFile: $0.path) }
+                donate(room, avatar: avatar)
             }
-            if let text = item.text { await timeline.send(text) }
-            let avatar = room.avatarUrl.flatMap(ShareInbox.avatarFile).flatMap { UIImage(contentsOfFile: $0.path) }
-            donate(room, avatar: avatar)
             ShareInbox.remove(item)
-            CopyToast.shared.show(L10n.format("share.sentTo", room.displayName))
+            CopyToast.shared.show(rooms.count == 1
+                ? L10n.format("share.sentTo", rooms[0].displayName)
+                : L10n.plural("share.sentToRooms", count: rooms.count, rooms.count))
         }
     }
 
