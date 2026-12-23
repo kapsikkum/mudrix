@@ -928,6 +928,7 @@ export const Message = memo(function Message({
       onEndPoll={handleEndPoll}
       onPin={handlePin}
       onMore={handleToolbarContextMenu}
+      beside={isBubble}
     />
   );
 
@@ -1167,6 +1168,69 @@ export const Message = memo(function Message({
     ? `${contentClass} ${bubbleExtraClass}`
     : contentClass;
 
+  const messageBubble = (
+    <div className={isEditing ? contentClass : bubbleContentClass}>
+      {isBubble ? (
+        <>
+          {messageContent}
+          {/* A media-only bubble overlays its time (and any warning) on the picture. */}
+          {!isEditing && bubbleMediaOnly && (
+            <div
+              className={[
+                css.bubbleMediaOverlay,
+                contentType === 'video' ? css.bubbleMediaOverlayVideo : null,
+              ]
+                .filter(Boolean)
+                .join(' ')}
+            >
+              {showShield && (
+                <span className={css.bubbleOverlayShield}>
+                  <EventShield shield={event.shield} />
+                </span>
+              )}
+              <span className={css.bubbleTimePill}>{formatTime(ts, i18n.language)}</span>
+            </div>
+          )}
+          {!isEditing && !bubbleMediaOnly && (
+            <div className={css.bubbleMetaRow}>
+              <span className={css.bubbleGroupedTime}>{formatTime(ts, i18n.language)}</span>
+              {showShield && <EventShield shield={event.shield} />}
+            </div>
+          )}
+          {!isEditing && isGrouped && isEdited && (
+            <button
+              type="button"
+              className={css.editedMarkerGroupedClassic}
+              onClick={() => setEditHistoryId(event.eventId)}
+              title={t('timeline.editHistory.open')}
+            >
+              {t('timeline.edited')}
+            </button>
+          )}
+        </>
+      ) : (
+        <>
+          <div className={showShield ? css.msgContentShieldRow : css.msgContentNoShield}>
+            <div className={showShield ? css.msgContentShieldBody : css.msgContentNoShield}>
+              {messageContent}
+            </div>
+            {showShield && <EventShield shield={event.shield} />}
+          </div>
+          {!isEditing && isGrouped && isEdited && (
+            <button
+              type="button"
+              className={css.editedMarkerGrouped}
+              onClick={() => setEditHistoryId(event.eventId)}
+              title={t('timeline.editHistory.open')}
+            >
+              {t('timeline.edited')}
+            </button>
+          )}
+        </>
+      )}
+    </div>
+  );
+
   return (
     <div
       ref={msgRowRef}
@@ -1300,68 +1364,15 @@ export const Message = memo(function Message({
           )}
 
           {/* Kept mounted while its caption is edited: rebuilding a picture makes the list jump */}
-          {(!isEditing || (isCaptionEvent && !isPollEvent)) && (
-            <div className={isEditing ? contentClass : bubbleContentClass}>
-              {isBubble ? (
-                <>
-                  {messageContent}
-                  {/* A media-only bubble overlays its time (and any warning) on the picture. */}
-                  {!isEditing && bubbleMediaOnly && (
-                    <div
-                      className={[
-                        css.bubbleMediaOverlay,
-                        contentType === 'video' ? css.bubbleMediaOverlayVideo : null,
-                      ]
-                        .filter(Boolean)
-                        .join(' ')}
-                    >
-                      {showShield && (
-                        <span className={css.bubbleOverlayShield}>
-                          <EventShield shield={event.shield} />
-                        </span>
-                      )}
-                      <span className={css.bubbleTimePill}>{formatTime(ts, i18n.language)}</span>
-                    </div>
-                  )}
-                  {!isEditing && !bubbleMediaOnly && (
-                    <div className={css.bubbleMetaRow}>
-                      <span className={css.bubbleGroupedTime}>{formatTime(ts, i18n.language)}</span>
-                      {showShield && <EventShield shield={event.shield} />}
-                    </div>
-                  )}
-                  {!isEditing && isGrouped && isEdited && (
-                    <button
-                      type="button"
-                      className={css.editedMarkerGroupedClassic}
-                      onClick={() => setEditHistoryId(event.eventId)}
-                      title={t('timeline.editHistory.open')}
-                    >
-                      {t('timeline.edited')}
-                    </button>
-                  )}
-                </>
-              ) : (
-                <>
-                  <div className={showShield ? css.msgContentShieldRow : css.msgContentNoShield}>
-                    <div className={showShield ? css.msgContentShieldBody : css.msgContentNoShield}>
-                      {messageContent}
-                    </div>
-                    {showShield && <EventShield shield={event.shield} />}
-                  </div>
-                  {!isEditing && isGrouped && isEdited && (
-                    <button
-                      type="button"
-                      className={css.editedMarkerGrouped}
-                      onClick={() => setEditHistoryId(event.eventId)}
-                      title={t('timeline.editHistory.open')}
-                    >
-                      {t('timeline.edited')}
-                    </button>
-                  )}
-                </>
-              )}
-            </div>
-          )}
+          {(!isEditing || (isCaptionEvent && !isPollEvent)) &&
+            (isBubble ? (
+              <div className={isOwn ? css.msgBubbleRowOwn : css.msgBubbleRow}>
+                {messageBubble}
+                {!isEditing && <div className={css.msgActionsSlot}>{actionToolbar}</div>}
+              </div>
+            ) : (
+              messageBubble
+            ))}
           {isEditing && !isPollEvent && editState && (
             <EditMessageComposer client={client} editState={editState} onClose={cancelEdit} />
           )}
@@ -1418,7 +1429,7 @@ export const Message = memo(function Message({
 
           {!isEditing && bubbleStatus}
         </div>
-        {!isEditing && actionToolbar}
+        {!isEditing && !isBubble && actionToolbar}
       </div>
 
       {variant !== 'classic' && readReceiptBar}

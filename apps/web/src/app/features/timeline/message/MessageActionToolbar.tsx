@@ -32,6 +32,8 @@ interface MessageActionToolbarProps {
   onPin: () => void;
   onThreadClick?: (event: MatrixEvent) => void;
   onMore?: (e: React.MouseEvent) => void;
+  /** Bubble layout: the toolbar sits beside the bubble instead of at the row's far edge. */
+  beside?: boolean;
 }
 
 export const MessageActionToolbar = memo(function MessageActionToolbar({
@@ -51,6 +53,7 @@ export const MessageActionToolbar = memo(function MessageActionToolbar({
   onPin,
   onThreadClick,
   onMore,
+  beside,
 }: MessageActionToolbarProps) {
   const { t } = useTranslation();
 
@@ -64,7 +67,9 @@ export const MessageActionToolbar = memo(function MessageActionToolbar({
   const handleEndPoll = useCallback(() => onEndPoll(event), [onEndPoll, event]);
 
   return (
-    <div className={`${css.msgActions} ${css.actionsVisible}`}>
+    <div
+      className={`${css.msgActions} ${css.actionsVisible}${beside ? ` ${css.msgActionsBeside}` : ''}`}
+    >
       {canReply && (
         <Tooltip content={t('timeline.reply')} placement="top">
           <button
