@@ -170,6 +170,7 @@ export const avatarRow = style({
 export const avatarClickable = style({
   cursor: 'pointer',
   position: 'relative',
+  display: 'flex',
   borderRadius: '50%',
   flexShrink: 0,
 });
