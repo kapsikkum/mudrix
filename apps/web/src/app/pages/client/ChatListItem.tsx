@@ -55,6 +55,8 @@ const PRESENCE_CLASS: Record<DotPresence, string> = {
 
 interface ChatListItemProps {
   name: string;
+  /** Everyone else left; `name` is what the room was called before */
+  formerName?: boolean;
   roomId: string;
   avatarMxc?: string | null;
   avatarUrl?: string | null;
@@ -92,6 +94,7 @@ interface ChatListItemProps {
 
 export function ChatListItem({
   name,
+  formerName,
   roomId,
   avatarMxc,
   avatarUrl,
@@ -122,6 +125,7 @@ export function ChatListItem({
   onMenuClick,
 }: ChatListItemProps) {
   const { t } = useTranslation();
+  const label = formerName ? <em>{t('room.emptyWas', { name })}</em> : name;
   const client = getMatrixClientOrNull();
   const touchUi = useTouchUi();
   const itemClass = css.roomItem;
@@ -263,7 +267,7 @@ export function ChatListItem({
             .join(' ')}
         >
           <span className={css.nameLine}>
-            <span className={css.chatTextContent}>{name}</span>
+            <span className={css.chatTextContent}>{label}</span>
             {nameBadge}
           </span>
           {(statusEmoji || statusText) && (

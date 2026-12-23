@@ -383,6 +383,7 @@
     },
     "joinVoice": "Dołącz do pokoju głosowego",
     "openChat": "Otwórz czat",
+    "emptyWas": "(dawniej {{name}})",
     "name": "Nazwa pokoju",
     "namePlaceholder": "Ogólny",
     "topic": "Temat",

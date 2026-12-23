@@ -379,6 +379,7 @@
     },
     "joinVoice": "Entra nella stanza vocale",
     "openChat": "Apri chat",
+    "emptyWas": "(era {{name}})",
     "name": "Nome della stanza",
     "namePlaceholder": "Generale",
     "topic": "Argomento",
