@@ -2233,7 +2233,8 @@
       "themedAppIconNoteNoArt": "Das aktuelle Design hat kein eigenes Symbol; die Einstellung gilt für Designs mit eigenem Symbol (Parrot, Hallow).",
       "systemAccent": "Systemakzentfarbe verwenden",
       "systemAccentNote": "Übernimmt die Akzentfarbe von Windows, macOS oder deinem Linux-Desktop. Nur in der Desktop-App und im Carbon-Design.",
-      "showLastMessage": "Nachrichtenvorschau anzeigen"
+      "showLastMessage": "Nachrichtenvorschau anzeigen",
+      "mergeHomeAndDms": "Direktnachrichten in Home anzeigen"
     },
     "accessibility": {
       "title": "Barrierefreiheit",
