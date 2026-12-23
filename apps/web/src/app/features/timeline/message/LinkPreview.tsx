@@ -64,9 +64,7 @@ function PlainLinkPreview({ url, client, isEncrypted }: LinkPreviewProps) {
 
   let siteName: string | null = null;
   try {
-    const hostname = new URL(ogUrl).hostname.replace(/^www\./, '');
-    const parts = hostname.split('.');
-    siteName = parts.length >= 2 ? parts[parts.length - 2] : parts[0];
+    siteName = new URL(ogUrl).hostname.replace(/^www\./, '') || null;
   } catch {
     // ignore
   }

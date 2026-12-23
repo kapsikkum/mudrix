@@ -20,11 +20,24 @@ import type { CustomEditor } from './types';
 import { Element, Leaf, MatrixClientContext } from './Elements';
 import { handleEditorKeyDown } from './keyboard';
 import { findUrls } from '@/util/findUrls';
+import { withoutCode } from '@/util/withoutCode';
+import { isFenceLineParagraph } from './toMarkdown';
 import { isMobileDevice } from '@/util/desktop';
 import { useSpellcheck } from './useSpellcheck';
 import { useComposerMenu } from './useComposerMenu';
 
 const TEXT_ASSIST = isMobileDevice();
+
+/** Whether a top-level block is a typed ``` line, or lies between two of them */
+function insideTypedFence(editor: CustomEditor, block: number): boolean {
+  let open = false;
+  for (const node of editor.children.slice(0, block + 1)) {
+    if (!SlateElement.isElement(node) || !isFenceLineParagraph(node)) continue;
+    if (node === editor.children[block]) return true;
+    open = !open;
+  }
+  return open;
+}
 
 export interface RichComposerProps {
   editor: CustomEditor;
@@ -110,8 +123,9 @@ export function RichComposer({
         (parent.type === 'code-block' || parent.type === 'link')
       )
         return spellDecorate(entry);
+      if (insideTypedFence(editor, path[0])) return spellDecorate(entry);
       return [
-        ...findUrls(node.text).map(({ start, end }) => ({
+        ...findUrls(withoutCode(node.text)).map(({ start, end }) => ({
           anchor: { path, offset: start },
           focus: { path, offset: end },
           url: true,

@@ -19,6 +19,7 @@ export const card = style({
 
 export const image = style({
   width: '100%',
+  aspectRatio: '1.91 / 1',
   maxHeight: '180px',
   objectFit: 'cover',
   display: 'block',
