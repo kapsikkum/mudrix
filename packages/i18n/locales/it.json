@@ -1567,6 +1567,8 @@
     "errorAuth": "il server delle chiamate ha rifiutato di farti entrare",
     "errorConnection": "il server delle chiamate non è raggiungibile",
     "errorMembership": "il tuo homeserver non ha accettato l'ingresso nella chiamata",
+    "replaced": "Sei entrato in questa chiamata in un'altra finestra, quindi qui è terminata.",
+    "removed": "Sei stato rimosso dalla chiamata.",
     "inputDevice": "Dispositivo di ingresso",
     "outputDevice": "Dispositivo di uscita",
     "noDevices": "Nessun dispositivo trovato",

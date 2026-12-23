@@ -88,6 +88,7 @@ import chat.mudrix.android.ui.room.RoomHeader
 import chat.mudrix.android.ui.theme.theme
 import chat.mudrix.android.ui.theme.wizardFont
 import chat.mudrix.android.ui.tr
+import chat.mudrix.core.CallStatus
 import chat.mudrix.core.RoomSummary
 import chat.mudrix.tokens.WZ
 
@@ -427,12 +428,19 @@ fun CallBar(onClick: () -> Unit, modifier: Modifier = Modifier) {
                     tr(
                         when {
                             calls.reconnecting -> "call.statusReconnecting"
-                            joined -> "call.statusConnected"
+                            calls.status == CallStatus.joiningSlow -> "call.joiningSlow"
+                            calls.status == CallStatus.connected -> "call.statusConnected"
                             else -> "call.statusConnecting"
                         },
                     ) + if (joined && !calls.reconnecting && started != null) " \u00b7 ${CallTimer.format(elapsed)}" else "",
                     style = wizardFont(WZ.FontSize.sm),
-                    color = if (calls.reconnecting) theme.warningColor else if (joined) theme.success else theme.textMuted,
+                    color = if (calls.reconnecting) {
+                        theme.warningColor
+                    } else if (calls.status == CallStatus.connected) {
+                        theme.success
+                    } else {
+                        theme.textMuted
+                    },
                     maxLines = 1,
                 )
             }

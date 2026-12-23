@@ -1567,6 +1567,8 @@
     "errorAuth": "le serveur d'appel a refusé de te laisser entrer",
     "errorConnection": "le serveur d'appel est injoignable",
     "errorMembership": "votre serveur n'a pas accepté l'entrée dans l'appel",
+    "replaced": "Vous avez rejoint cet appel dans une autre fenêtre, il s'est donc terminé ici.",
+    "removed": "Vous avez été retiré de l'appel.",
     "inputDevice": "Périphérique d'entrée",
     "outputDevice": "Périphérique de sortie",
     "noDevices": "Aucun périphérique trouvé",

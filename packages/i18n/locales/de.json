@@ -1567,6 +1567,8 @@
     "errorAuth": "Der Anrufserver hat den Zutritt verweigert",
     "errorConnection": "Der Anrufserver ist nicht erreichbar",
     "errorMembership": "Dein Homeserver hat den Beitritt zum Anruf nicht angenommen",
+    "replaced": "Du bist diesem Anruf in einem anderen Fenster beigetreten, daher wurde er hier beendet.",
+    "removed": "Du wurdest aus dem Anruf entfernt.",
     "inputDevice": "Eingabegerät",
     "outputDevice": "Ausgabegerät",
     "noDevices": "Keine Geräte gefunden",

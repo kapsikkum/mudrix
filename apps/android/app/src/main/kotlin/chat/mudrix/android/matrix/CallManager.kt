@@ -53,6 +53,7 @@ import kotlinx.coroutines.plus
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.booleanOrNull
@@ -75,11 +76,14 @@ import chat.mudrix.android.matrix.rtc.Sounds
 import chat.mudrix.android.matrix.rtc.WatchParticipant
 import chat.mudrix.android.matrix.rtc.WatchTogether
 import chat.mudrix.android.ui.L10n
+import chat.mudrix.core.CallErrorKind
 import chat.mudrix.core.CallEvent
 import chat.mudrix.core.CallMember
 import chat.mudrix.core.CallSession
+import chat.mudrix.core.CallStatus
 import chat.mudrix.core.IncomingCall
 import chat.mudrix.core.IncomingCallEvent
+import chat.mudrix.core.MediaState
 import chat.mudrix.core.RingEnd
 import chat.mudrix.core.RoomSummary
 import chat.mudrix.core.Subscription
@@ -167,8 +171,10 @@ class CallManager {
         private set
     var handRaised by mutableStateOf(false)
         private set
-    var reconnecting by mutableStateOf(false)
+    /** The connection status the core reports while the call is up */
+    var status by mutableStateOf(CallStatus.joiningMedia)
         private set
+    val reconnecting: Boolean get() = status == CallStatus.reconnecting
     var watch by mutableStateOf<WatchTogether?>(null)
         private set
     var ring by mutableStateOf<RingState?>(null)
@@ -248,7 +254,13 @@ class CallManager {
     private val connectionJobs = mutableMapOf<LiveKitRoom, Job>()
     private val pendingServices = mutableSetOf<String>()
     private var refreshTimer: Job? = null
-    private var reconnectJob: Job? = null
+    /** Connecting the publishing connection (joining or reconnecting), retried until the core gives up */
+    private var publisherJob: Job? = null
+    private var joinInFlight = false
+    /** Leaving a call that failed, so joining again doesn't race the old membership */
+    private var pendingLeave: Job? = null
+    /** Since when members have had no media connection while ours is up */
+    private val unconnectedSince = mutableMapOf<String, Long>()
     private var subscribeRetry: Job? = null
     /** Bumped on every join and leave, so a join that was left halfway stops */
     private var attempt = 0
@@ -273,9 +285,19 @@ class CallManager {
     fun isInCall(roomId: String): Boolean = isInCall && room?.id == roomId
 
     suspend fun join(room: RoomSummary, session: MatrixSession, intent: String? = null, ring: Boolean = false) {
-        if (isInCall(room.id)) return
+        if (isInCall(room.id) || joinInFlight) return
+        joinInFlight = true
+        try {
+            joinNow(room, session, intent, ring)
+        } finally {
+            joinInFlight = false
+        }
+    }
+
+    private suspend fun joinNow(room: RoomSummary, session: MatrixSession, intent: String?, ring: Boolean) {
         if (incoming?.roomId == room.id) dismissIncoming()
         if (isInCall) leaveAndWait()
+        pendingLeave?.let { leaving -> withTimeoutOrNull(LEAVE_WAIT_MILLIS) { leaving.join() } }
         val wanted = buildList {
             add(Manifest.permission.RECORD_AUDIO)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) add(Manifest.permission.POST_NOTIFICATIONS)
@@ -289,6 +311,7 @@ class CallManager {
         val current = ++attempt
         this.room = room
         this.client = client
+        status = CallStatus.joiningMedia
         state = State.Joining
         var call: CallSession? = null
         try {
@@ -310,7 +333,8 @@ class CallManager {
                 )
             }
             run = joined.run { handle(it) }
-            val publisher = withTimeout(CONNECT_TIMEOUT_MILLIS) { connect(joined.serviceUrl, publisher = true) }
+            connectPublisher() ?: return
+            if (attempt != current) return
             state = State.Joined
             applyAudioDevice()
             watch = WatchTogether(
@@ -321,8 +345,6 @@ class CallManager {
                 },
             )
             if (pushToTalk) micMuted = false
-            runCatching { publisher.localParticipant.setMicrophoneEnabled(micPublished) }
-            silenceMic(publisher, pushToTalk && !micEnabled)
             startSoundboard(client, room.id)
             Sounds.play(SoundKind.Join)
             notification.start(room.displayName, room.isDirect, activityState)
@@ -331,8 +353,6 @@ class CallManager {
             if (joined.rang && knownOthers.isEmpty()) startRinging()
             syncRemoteConnections()
             startRefreshing()
-        } catch (error: TimeoutCancellationException) {
-            failJoin(current, call, L10n.format("call.joinTimeout"))
         } catch (error: CancellationException) {
             // Left while joining: leaving already cleaned up
             if (attempt == current && this.session === call) failJoin(current, call, null)
@@ -349,6 +369,53 @@ class CallManager {
         runCatching { call?.leave() }
         room = null
         state = if (message == null) State.Idle else State.Failed(message, roomId)
+    }
+
+    /**
+     * Connects the publishing connection, retrying with backoff. The core ends the call when the
+     * media doesn't come (back) in time, so this doesn't give up by itself.
+     */
+    private suspend fun connectPublisher(): LiveKitRoom? {
+        val session = session ?: return null
+        publisherJob?.let { running ->
+            running.join()
+            return publisher
+        }
+        var result: LiveKitRoom? = null
+        val job = scope.launch {
+            runCatching { session.reportMedia(MediaState.connecting) }
+            var backoff = 1000L
+            var tries = 0
+            while (isActive && this@CallManager.session === session) {
+                tries += 1
+                try {
+                    val publisher = withTimeout(CONNECT_TIMEOUT_MILLIS) { connect(session.serviceUrl, publisher = true) }
+                    runCatching { session.reportMedia(MediaState.connected) }
+                    runCatching { publisher.localParticipant.setMicrophoneEnabled(micPublished) }
+                        .onFailure { Log.w(TAG, "mic: $it") }
+                    silenceMic(publisher, pushToTalk && !micEnabled)
+                    if (cameraOn) runCatching { publisher.localParticipant.setCameraEnabled(true) }
+                    screenSharing = false
+                    result = publisher
+                    return@launch
+                } catch (error: CancellationException) {
+                    if (error !is TimeoutCancellationException) throw error
+                    Log.w(TAG, "connecting timed out (attempt $tries), retrying in ${backoff}ms")
+                } catch (error: Exception) {
+                    Log.w(TAG, "connecting failed (attempt $tries), retrying in ${backoff}ms: $error")
+                }
+                runCatching { session.reportMedia(MediaState.reconnecting) }
+                delay(backoff)
+                backoff = (backoff * 2).coerceAtMost(10_000L)
+            }
+        }
+        publisherJob = job
+        try {
+            job.join()
+        } finally {
+            if (publisherJob === job) publisherJob = null
+        }
+        return result
     }
 
     /** [join] in the background, so it goes on when the screen that started it goes away */
@@ -374,7 +441,7 @@ class CallManager {
         val call = session ?: return
         val roomId = room?.id
         tearDown()
-        if (leave) scope.launch { runCatching { call.leave() } }
+        if (leave) pendingLeave = scope.launch { runCatching { call.leave() } }
         room = null
         state = State.Failed(message, roomId)
     }
@@ -438,8 +505,9 @@ class CallManager {
         watch = null
         refreshTimer?.cancel()
         refreshTimer = null
-        reconnectJob?.cancel()
-        reconnectJob = null
+        publisherJob?.cancel()
+        publisherJob = null
+        unconnectedSince.clear()
         subscribeRetry?.cancel()
         subscribeRetry = null
         run?.cancel()
@@ -461,7 +529,7 @@ class CallManager {
         handRaised = false
         cameraOn = false
         screenSharing = false
-        reconnecting = false
+        status = CallStatus.joiningMedia
         appliedVolumes.clear()
     }
 
@@ -493,10 +561,17 @@ class CallManager {
                 if (event.raised) raisedHands.add(event.identity) else raisedHands.remove(event.identity)
                 refresh()
             }
-            is CallEvent.Error -> if (event.fatal) fail(event.message, leave = false) else Log.w(TAG, event.message)
-            // Only sent once the call reports its media to the core
-            is CallEvent.Status -> {}
+            is CallEvent.Error -> if (event.fatal) fail(errorMessage(event), leave = false) else Log.w(TAG, event.message)
+            is CallEvent.Status -> status = event.status
         }
+    }
+
+    private fun errorMessage(error: CallEvent.Error): String = when (error.kind) {
+        CallErrorKind.timeout -> L10n.format("call.joinTimeout")
+        CallErrorKind.disconnected -> L10n.format("call.disconnected")
+        CallErrorKind.replaced -> L10n.format("call.replaced")
+        CallErrorKind.removed -> L10n.format("call.removed")
+        CallErrorKind.membership -> L10n.format("call.failed", error.message)
     }
 
     private fun membersChanged(members: List<CallMember>) {
@@ -579,7 +654,7 @@ class CallManager {
 
     private fun syncRemoteConnections() {
         val session = session ?: return
-        if (state != State.Joined || reconnectJob != null) return
+        if (state != State.Joined || publisherJob != null) return
         val own = session.serviceUrl
         val wanted = members.mapNotNull { it.serviceUrl }.filter { it != own }.toSet()
         for (service in wanted) {
@@ -617,40 +692,13 @@ class CallManager {
         }
     }
 
-    /** The publishing connection dropped: connect again with backoff, then give up */
+    /** The publishing connection dropped: connect again (the core decides when to give up) */
     private fun reconnect() {
-        val session = session ?: return
-        if (reconnectJob != null) return
-        reconnecting = true
-        reconnectJob = scope.launch {
-            val giveUpAt = System.currentTimeMillis() + RECONNECT_GIVE_UP_MILLIS
-            var backoff = 1000L
-            while (isActive && this@CallManager.session === session) {
-                try {
-                    val publisher = withTimeout(CONNECT_TIMEOUT_MILLIS) { connect(session.serviceUrl, publisher = true) }
-                    runCatching { publisher.localParticipant.setMicrophoneEnabled(micPublished) }
-                    silenceMic(publisher, pushToTalk && !micEnabled)
-                    if (cameraOn) runCatching { publisher.localParticipant.setCameraEnabled(true) }
-                    screenSharing = false
-                    reconnecting = false
-                    reconnectJob = null
-                    syncRemoteConnections()
-                    refresh()
-                    return@launch
-                } catch (error: TimeoutCancellationException) {
-                    Log.w(TAG, "reconnecting timed out, retrying")
-                } catch (error: CancellationException) {
-                    throw error
-                } catch (error: Exception) {
-                    Log.w(TAG, "reconnecting failed, retrying: $error")
-                }
-                if (System.currentTimeMillis() + backoff > giveUpAt) {
-                    reconnectJob = null
-                    fail(L10n.format("call.disconnected"), leave = true)
-                    return@launch
-                }
-                delay(backoff)
-                backoff = (backoff * 2).coerceAtMost(10_000L)
+        if (publisherJob != null || state != State.Joined) return
+        scope.launch {
+            if (connectPublisher() != null) {
+                syncRemoteConnections()
+                refresh()
             }
         }
     }
@@ -908,11 +956,21 @@ class CallManager {
         if (screenSharing) streamWatchers.retainAll(remotes.keys) else streamWatchers.clear()
         val list = mutableListOf<CallParticipantInfo>()
         val seen = mutableSetOf<String>()
+        val mediaUp = publisher?.state == LiveKitRoom.State.CONNECTED
+        val before = participants.associateBy { it.identity }
+        val now = System.currentTimeMillis()
         for (member in members) {
             if (!seen.add(member.identity)) continue
             val isLocal = member.isOwnDevice
             val remote = if (isLocal) null else remotes[member.identity]
             val participant: Participant? = if (isLocal) local else remote?.first
+            // A member whose media never shows up while ours is up has likely gone: hide them
+            if (isLocal || participant != null || !mediaUp) {
+                if (participant != null) unconnectedSince.remove(member.identity)
+            } else {
+                val since = unconnectedSince.getOrPut(member.identity) { now }
+                if (now - since >= STALE_MEMBER_MILLIS) continue
+            }
             var info = CallParticipantInfo(
                 member.identity,
                 member.userId,
@@ -939,6 +997,9 @@ class CallManager {
                 )
             }
             if (isLocal) info = info.copy(micMuted = !micPublished, connected = state == State.Joined)
+            if (info.micMuted || (isLocal && !micEnabled)) info = info.copy(speaking = false)
+            // While our own media is down, keep showing who was connected instead of flickering
+            if (!isLocal && participant == null && !mediaUp) info = info.copy(connected = before[member.identity]?.connected == true)
             info = info.copy(
                 handRaised = member.identity in raisedHands,
                 reaction = reactions[member.identity],
@@ -961,6 +1022,7 @@ class CallManager {
                 }
             }
         }
+        unconnectedSince.keys.retainAll(seen)
         if (list != participants) participants = list
         announceWatchedScreens(list)
         notification.update(activityState)
@@ -968,8 +1030,8 @@ class CallManager {
 
     private fun roomEvent(livekit: LiveKitRoom, event: RoomEvent) {
         when (event) {
-            is RoomEvent.Reconnecting -> if (livekit === publisher) reconnecting = true
-            is RoomEvent.Reconnected -> if (livekit === publisher) reconnecting = false
+            is RoomEvent.Reconnecting -> if (livekit === publisher) reportMedia(MediaState.reconnecting)
+            is RoomEvent.Reconnected -> if (livekit === publisher) reportMedia(MediaState.connected)
             is RoomEvent.DataReceived -> {
                 val identity = event.participant?.identity?.value ?: ""
                 if (event.topic in WatchTogether.TOPICS) watch?.receive(event.data, identity)
@@ -990,11 +1052,17 @@ class CallManager {
                 if ((identity in keyIssues) != before) refresh()
             }
             is RoomEvent.Disconnected -> {
-                if (livekit !in connections.values || state != State.Joined) return
+                if (livekit !in connections.values) return
                 val wasPublisher = livekit === publisher
                 drop(livekit)
                 if (wasPublisher) {
-                    reconnect()
+                    // The core tells from the disconnect reason whether to connect again
+                    val session = session ?: return
+                    val reason = event.reason.name
+                    scope.launch {
+                        val again = runCatching { session.reportMedia(MediaState.disconnected, reason) }.getOrDefault(true)
+                        if (again && this@CallManager.session === session) reconnect()
+                    }
                 } else {
                     syncRemoteConnections()
                 }
@@ -1002,6 +1070,11 @@ class CallManager {
             }
             else -> {}
         }
+    }
+
+    private fun reportMedia(media: MediaState) {
+        val session = session ?: return
+        scope.launch { runCatching { session.reportMedia(media) } }
     }
 
     /**
@@ -1158,7 +1231,8 @@ class CallManager {
         private val STREAM_WATCH_TOPICS = setOf(STREAM_WATCH_TOPIC, Namespace.upstreamKey("stream-watch"))
         private const val REACTION_VISIBLE_MILLIS = 3000L
         private const val CONNECT_TIMEOUT_MILLIS = 30_000L
-        private const val RECONNECT_GIVE_UP_MILLIS = 120_000L
+        private const val LEAVE_WAIT_MILLIS = 5000L
+        private const val STALE_MEMBER_MILLIS = 20_000L
         private const val SUBSCRIBE_RETRY_MILLIS = 5000L
         private const val STATS_TIMEOUT_MILLIS = 3_000L
 

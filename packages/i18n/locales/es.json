@@ -1567,6 +1567,8 @@
     "errorAuth": "el servidor de llamadas no te dejó entrar",
     "errorConnection": "no se puede conectar con el servidor de llamadas",
     "errorMembership": "tu servidor no aceptó unirse a la llamada",
+    "replaced": "Te uniste a esta llamada en otra ventana, así que terminó aquí.",
+    "removed": "Te quitaron de la llamada.",
     "inputDevice": "Dispositivo de entrada",
     "outputDevice": "Dispositivo de salida",
     "noDevices": "No se encontraron dispositivos",
