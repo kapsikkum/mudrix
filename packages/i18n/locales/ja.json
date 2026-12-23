@@ -3327,5 +3327,20 @@
     "quit": "{{name}} を終了",
     "unread": "未読 {{number}} 件",
     "mentions": "メンション {{number}} 件"
+  },
+  "roomPreview": {
+    "declineInvite": "招待を辞退",
+    "declineIgnore": "ユーザーを無視",
+    "declineIgnoreDesc": "{{name}} からのメッセージや招待が表示されなくなります。",
+    "inviteMessage": "{{name}} からのメッセージ",
+    "spaceRooms": "このスペースのルーム",
+    "noRooms": "表示できるルームはまだありません",
+    "noPreview": "このルームのプレビューはありません。参加を試すことはできます。",
+    "directMessage": "ダイレクトメッセージ",
+    "alreadyJoined": "メンバーです",
+    "declined": "招待を辞退しました",
+    "noMutualRooms": "この人と共通のルームはありません",
+    "reportsFailed": "ユーザーとルームを報告できませんでした: {{error}}",
+    "knockBody": "参加するには管理者がリクエストを承認する必要があります。"
   }
 }

@@ -27,7 +27,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,8 +36,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.launch
-import chat.mudrix.android.LocalSession
 import chat.mudrix.android.matrix.RoomListModel
 import chat.mudrix.android.matrix.SidebarSelection
 import chat.mudrix.android.matrix.UnreadState
@@ -173,33 +170,20 @@ private enum class CreateSpaceMode { choose, create, join }
 
 /** Create a new space or join one by address */
 @Composable
-fun CreateSpaceSheet(onDismiss: () -> Unit, onCreated: (String) -> Unit) {
-    val session = LocalSession.current
-    val scope = rememberCoroutineScope()
+fun CreateSpaceSheet(onDismiss: () -> Unit, onCreated: (String) -> Unit, onPreview: (RoomPreviewRequest) -> Unit) {
     var mode by remember { mutableStateOf(CreateSpaceMode.choose) }
     var joinTarget by remember { mutableStateOf("") }
-    var isWorking by remember { mutableStateOf(false) }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
 
     if (mode == CreateSpaceMode.create) {
         CreateRoomSheet(null, onDismiss, onSpaceCreated = onCreated, onBack = { mode = CreateSpaceMode.choose })
         return
     }
 
+    // Shows the space first, to join (or ask to) from its preview
     fun join() {
-        scope.launch {
-            isWorking = true
-            errorMessage = null
-            try {
-                val spaceId = session.joinTarget(joinTarget)
-                onCreated(spaceId)
-                onDismiss()
-            } catch (e: Exception) {
-                errorMessage = L10n.format("common.joinFailed", e.message ?: e.toString())
-            } finally {
-                isWorking = false
-            }
-        }
+        if (joinTarget.isBlank()) return
+        onPreview(RoomPreviewRequest.parse(joinTarget))
+        onDismiss()
     }
 
     WizardSheet(onDismiss) {
@@ -209,10 +193,7 @@ fun CreateSpaceSheet(onDismiss: () -> Unit, onCreated: (String) -> Unit) {
                 if (mode == CreateSpaceMode.choose) {
                     BarTextButton(tr("common.cancel"), onDismiss)
                 } else {
-                    BarTextButton(tr("common.back"), {
-                        errorMessage = null
-                        mode = CreateSpaceMode.choose
-                    })
+                    BarTextButton(tr("common.back"), { mode = CreateSpaceMode.choose })
                 }
             },
         )
@@ -240,18 +221,11 @@ fun CreateSpaceSheet(onDismiss: () -> Unit, onCreated: (String) -> Unit) {
                             { joinTarget = it },
                             "#spacename:server.org",
                             keyboardType = KeyboardType.Uri,
-                            onSubmit = { if (!isWorking && joinTarget.isNotBlank()) join() },
+                            onSubmit = ::join,
                         )
                     }
-                    PrimaryButton(
-                        if (isWorking) tr("explore.joining") else tr("common.join"),
-                        ::join,
-                        enabled = !isWorking && joinTarget.isNotBlank(),
-                    )
+                    PrimaryButton(tr("common.join"), ::join, enabled = joinTarget.isNotBlank())
                 }
-            }
-            errorMessage?.let {
-                Text(it, Modifier.padding(horizontal = WZ.Space.space6), style = wizardFont(WZ.FontSize.sm), color = theme.error)
             }
         }
     }

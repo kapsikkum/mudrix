@@ -492,7 +492,7 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
         endPoll = { entry -> scope.launch { timeline.endPoll(entry) } },
         roomId = room.id,
         openProfile = { profileUserId = it },
-        openRoomLink = { url -> scope.launch { RoomLinks.open(url, session, session.roomList, navigator) } },
+        openRoomLink = { url -> RoomLinks.open(url, session.roomList, navigator) },
         pinnedIds = pinnedIds,
         canPin = canPin,
         canRedactOthers = canRedactOthers,
@@ -1809,8 +1809,8 @@ private fun TextContent(
             val mutedColor = theme.textMuted
             // Link detection and spoiler search are regex work: once per message, not on every recomposition
             val mentionColors = MentionColors(theme.mention, if (linkOnAccent) theme.textOnAccent else theme.accent)
-            val text = remember(body, prefs.prettifyLinks, linkColor, spoilers, mutedColor, entry.mentions, mentionColors, onMention) {
-                MessageText.attributed(body, prefs.prettifyLinks, linkColor, spoilers, mutedColor, entry.mentions, mentionColors, onMention)
+            val text = remember(body, prefs.prettifyLinks, linkColor, spoilers, mutedColor, entry.mentions, mentionColors, onMention, onRoomLink) {
+                MessageText.attributed(body, prefs.prettifyLinks, linkColor, spoilers, mutedColor, entry.mentions, mentionColors, onMention, onRoomLink)
             }
             val edited = tr("timeline.edited")
             val hint = if (entry.spoilers.isEmpty() || spoilersRevealed) null else tr("timeline.containsASpoilerTap")
@@ -1980,7 +1980,7 @@ private fun richText(spans: List<RichSpan>, style: RichStyle): AnnotatedString =
                 pop()
             }
             span.code -> withStyle(spanStyle) { append(span.text) }
-            else -> withStyle(spanStyle) { append(MessageText.attributed(span.text, style.prettifyLinks, style.linkColor)) }
+            else -> withStyle(spanStyle) { append(MessageText.attributed(span.text, style.prettifyLinks, style.linkColor, onRoomLink = style.onRoomLink)) }
         }
     }
 }

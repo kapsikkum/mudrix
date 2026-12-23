@@ -63,7 +63,13 @@ private enum class InboxTab { invites, mentions, threads, saved }
 
 /** Invites and rooms that mention you */
 @Composable
-fun InboxSheet(roomList: RoomListModel, onDismiss: () -> Unit, onOpenRoom: (String) -> Unit, onOpenSpace: (String) -> Unit) {
+fun InboxSheet(
+    roomList: RoomListModel,
+    onDismiss: () -> Unit,
+    onOpenRoom: (String) -> Unit,
+    onOpenSpace: (String) -> Unit,
+    onPreview: (RoomPreviewRequest) -> Unit,
+) {
     val session = LocalSession.current
     val scope = rememberCoroutineScope()
     var tab by remember { mutableStateOf(InboxTab.invites) }
@@ -165,7 +171,7 @@ fun InboxSheet(roomList: RoomListModel, onDismiss: () -> Unit, onOpenRoom: (Stri
                                         { accept(invite) },
                                         { decline(invite) },
                                         if (invite.id in inviterIds) ({ blocking = invite }) else null,
-                                    )
+                                    ) { onPreview(RoomPreviewRequest(invite.id)) }
                                 }
                             }
                         }
@@ -324,9 +330,14 @@ private fun InviteRow(
     onAccept: () -> Unit,
     onDecline: () -> Unit,
     onBlock: (() -> Unit)?,
+    onClick: () -> Unit,
 ) {
     Column(
-        Modifier.fillMaxWidth().alpha(if (busy) 0.5f else 1f).padding(horizontal = WZ.Space.space5, vertical = WZ.Space.space4),
+        Modifier
+            .fillMaxWidth()
+            .alpha(if (busy) 0.5f else 1f)
+            .clickable(enabled = !busy, onClick = onClick)
+            .padding(horizontal = WZ.Space.space5, vertical = WZ.Space.space4),
         verticalArrangement = Arrangement.spacedBy(WZ.Space.space3),
     ) {
         Row(

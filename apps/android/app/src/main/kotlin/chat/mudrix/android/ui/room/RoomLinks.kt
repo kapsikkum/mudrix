@@ -1,12 +1,9 @@
 package chat.mudrix.android.ui.room
 
 import android.net.Uri
-import chat.mudrix.android.matrix.MatrixSession
 import chat.mudrix.android.matrix.RoomListModel
-import chat.mudrix.android.ui.CopyToast
-import chat.mudrix.android.ui.L10n
 import chat.mudrix.android.ui.home.Navigator
-import chat.mudrix.android.ui.home.joinTarget
+import chat.mudrix.android.ui.home.RoomPreviewRequest
 import chat.mudrix.core.RoomSummary
 import chat.mudrix.core.SpaceSummary
 
@@ -38,15 +35,15 @@ object RoomLinks {
 
     private fun via(id: String): String = id.substringAfter(':', "").takeIf { it.isNotEmpty() }?.let { "?via=$it" } ?: ""
 
-    suspend fun open(url: String, session: MatrixSession, roomList: RoomListModel?, navigator: Navigator) {
+    /** Opens a joined room or space, or the preview of one the user isn't in */
+    fun open(url: String, roomList: RoomListModel?, navigator: Navigator) {
         val target = target(url) ?: return
-        val known = roomList?.joinedRooms?.firstOrNull { it.id == target || it.canonicalAlias == target }
-        val roomId = known?.id
+        val roomId = roomList?.joinedRooms?.firstOrNull { it.id == target || it.canonicalAlias == target }?.id
             ?: roomList?.allSpaces?.firstOrNull { it.id == target }?.id
-            ?: runCatching { session.joinTarget(url) }.getOrElse { error ->
-                CopyToast.show(L10n.format("common.joinFailed", error.message ?: error.toString()))
-                return
-            }
+        if (roomId == null) {
+            navigator.preview(RoomPreviewRequest.parse(url))
+            return
+        }
         val isSpace = roomList?.allSpaces?.any { it.id == roomId } == true || roomList?.room(roomId)?.isSpace == true
         if (isSpace) navigator.openSpace(roomId) else navigator.openRoom(roomId)
     }

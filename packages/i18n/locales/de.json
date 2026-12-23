@@ -3327,5 +3327,20 @@
     "quit": "{{name}} beenden",
     "unread": "{{number}} ungelesen",
     "mentions": "{{number}} mit Erwähnungen"
+  },
+  "roomPreview": {
+    "declineInvite": "Einladung ablehnen",
+    "declineIgnore": "Benutzer ignorieren",
+    "declineIgnoreDesc": "Du siehst keine Nachrichten oder Einladungen mehr von {{name}}.",
+    "inviteMessage": "Nachricht von {{name}}",
+    "spaceRooms": "Räume in diesem Space",
+    "noRooms": "Noch keine Räume, die du sehen kannst",
+    "noPreview": "Für diesen Raum gibt es keine Vorschau. Du kannst trotzdem versuchen beizutreten.",
+    "directMessage": "Direktnachricht",
+    "alreadyJoined": "Du bist Mitglied",
+    "declined": "Einladung abgelehnt",
+    "noMutualRooms": "Ihr habt keine gemeinsamen Räume",
+    "reportsFailed": "Benutzer und Raum konnten nicht gemeldet werden: {{error}}",
+    "knockBody": "Ein Admin muss deine Anfrage bestätigen, bevor du beitreten kannst."
   }
 }

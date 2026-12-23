@@ -3327,5 +3327,20 @@
     "quit": "Esci da {{name}}",
     "unread": "{{number}} non letti",
     "mentions": "{{number}} con menzioni"
+  },
+  "roomPreview": {
+    "declineInvite": "Rifiuta invito",
+    "declineIgnore": "Ignora utente",
+    "declineIgnoreDesc": "Non vedrai messaggi né inviti da {{name}}.",
+    "inviteMessage": "Messaggio da {{name}}",
+    "spaceRooms": "Stanze in questo spazio",
+    "noRooms": "Ancora nessuna stanza che puoi vedere",
+    "noPreview": "Non c'è un'anteprima per questa stanza. Puoi comunque provare a entrare.",
+    "directMessage": "Messaggio diretto",
+    "alreadyJoined": "Sei un membro",
+    "declined": "Invito rifiutato",
+    "noMutualRooms": "Non condividi nessuna stanza con questa persona",
+    "reportsFailed": "Impossibile segnalare l'utente e la stanza: {{error}}",
+    "knockBody": "Un amministratore deve approvare la tua richiesta prima che tu possa entrare."
   }
 }
