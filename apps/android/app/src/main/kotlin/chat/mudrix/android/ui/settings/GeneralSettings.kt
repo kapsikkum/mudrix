@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.pm.PackageInfoCompat
 import java.util.Date
+import java.util.Locale
 import kotlinx.coroutines.launch
 import chat.mudrix.android.LocalPrefs
 import chat.mudrix.android.LocalSession
@@ -594,7 +595,7 @@ internal fun LanguageSettings(onBack: () -> Unit) {
                 tr("settings.language.languageDisplay"),
                 prefs.language,
                 listOf("" to tr("settings.language.languageSystem")) +
-                    AppPreferences.LANGUAGES.map { code -> code to tr("settings.language.language${code.replaceFirstChar { it.uppercase() }}") },
+                    prefs.languages.map { code -> code to languageLabel(code) },
                 { prefs.language = it },
             )
         }
@@ -817,4 +818,10 @@ private fun Credit(name: String, url: String, text: String) {
         },
         style = wizardFont(WZ.FontSize.sm),
     )
+}
+
+/** A language's name in that language ("Deutsch", "日本語"), from the system */
+private fun languageLabel(code: String): String {
+    val locale = Locale.forLanguageTag(code)
+    return locale.getDisplayName(locale).replaceFirstChar { it.titlecase(locale) }
 }
