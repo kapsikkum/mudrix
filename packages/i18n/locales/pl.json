@@ -1682,7 +1682,8 @@
     "frontCamera": "Przedni aparat",
     "backCamera": "Tylny aparat",
     "systemDefault": "Domyślne ustawienie systemu",
-    "noWebrtc": "Połączenia wymagają WebRTC, którego ta wersja desktopowa nie ma. Otwórz Mudrix w przeglądarce, aby dzwonić."
+    "noWebrtc": "Połączenia wymagają WebRTC, którego ta wersja desktopowa nie ma. Otwórz Mudrix w przeglądarce, aby dzwonić.",
+    "unsupportedEncryption": "Szyfrowane połączenia nie są tu obsługiwane. Otwórz Mudrix w innej przeglądarce, aby dołączyć."
   },
   "attachment": {
     "uploading": "Przesyłanie",

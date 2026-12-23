@@ -1636,7 +1636,8 @@
     "frontCamera": "Frontkamera",
     "backCamera": "Rückkamera",
     "systemDefault": "Systemstandard",
-    "noWebrtc": "Anrufe brauchen WebRTC, das dieser Desktop-Build nicht hat. Öffne Mudrix im Browser, um Anrufe zu führen."
+    "noWebrtc": "Anrufe brauchen WebRTC, das dieser Desktop-Build nicht hat. Öffne Mudrix im Browser, um Anrufe zu führen.",
+    "unsupportedEncryption": "Verschlüsselte Anrufe werden hier nicht unterstützt. Öffne Mudrix in einem anderen Browser, um beizutreten."
   },
   "attachment": {
     "uploading": "Wird hochgeladen",

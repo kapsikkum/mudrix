@@ -1636,7 +1636,8 @@
     "frontCamera": "前面カメラ",
     "backCamera": "背面カメラ",
     "systemDefault": "システムのデフォルト",
-    "noWebrtc": "通話には WebRTC が必要ですが、このデスクトップ版にはありません。ブラウザで Mudrix を開いて通話してください。"
+    "noWebrtc": "通話には WebRTC が必要ですが、このデスクトップ版にはありません。ブラウザで Mudrix を開いて通話してください。",
+    "unsupportedEncryption": "ここでは暗号化された通話に対応していません。参加するには別のブラウザーで Mudrix を開いてください。"
   },
   "attachment": {
     "uploading": "アップロード中",

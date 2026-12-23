@@ -1636,7 +1636,8 @@
     "frontCamera": "Cámara frontal",
     "backCamera": "Cámara trasera",
     "systemDefault": "Predeterminado del sistema",
-    "noWebrtc": "Las llamadas necesitan WebRTC, que esta versión de escritorio no tiene. Abre Mudrix en el navegador para llamar."
+    "noWebrtc": "Las llamadas necesitan WebRTC, que esta versión de escritorio no tiene. Abre Mudrix en el navegador para llamar.",
+    "unsupportedEncryption": "Las llamadas cifradas no son compatibles aquí. Abre Mudrix en otro navegador para unirte."
   },
   "attachment": {
     "uploading": "Subiendo",

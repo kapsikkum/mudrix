@@ -1636,7 +1636,8 @@
     "frontCamera": "Camera voorkant",
     "backCamera": "Camera achterkant",
     "systemDefault": "Systeemstandaard",
-    "noWebrtc": "Bellen vereist WebRTC, dat deze desktopversie niet heeft. Open Mudrix in je browser om te bellen."
+    "noWebrtc": "Bellen vereist WebRTC, dat deze desktopversie niet heeft. Open Mudrix in je browser om te bellen.",
+    "unsupportedEncryption": "Versleutelde gesprekken worden hier niet ondersteund. Open Mudrix in een andere browser om deel te nemen."
   },
   "attachment": {
     "uploading": "Uploaden",

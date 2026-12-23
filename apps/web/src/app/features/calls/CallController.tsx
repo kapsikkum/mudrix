@@ -330,17 +330,19 @@ export function CallController() {
           const message =
             snap.errorKind === 'noSfu'
               ? t('call.noSfuBackup')
-              : snap.errorKind === 'timeout'
-                ? t('call.joinTimeout')
-                : snap.errorKind === 'disconnected'
-                  ? t('call.disconnected')
-                  : snap.errorKind === 'replaced'
-                    ? t('call.replaced')
-                    : snap.errorKind === 'removed'
-                      ? t('call.removed')
-                      : wasJoined
-                        ? t('call.failed', { error: reason })
-                        : t('call.startFailed', { error: reason });
+              : snap.errorKind === 'unsupportedEncryption'
+                ? t('call.unsupportedEncryption')
+                : snap.errorKind === 'timeout'
+                  ? t('call.joinTimeout')
+                  : snap.errorKind === 'disconnected'
+                    ? t('call.disconnected')
+                    : snap.errorKind === 'replaced'
+                      ? t('call.replaced')
+                      : snap.errorKind === 'removed'
+                        ? t('call.removed')
+                        : wasJoined
+                          ? t('call.failed', { error: reason })
+                          : t('call.startFailed', { error: reason });
           // No call server, or the one picked in settings can't be reached: offer to change it
           const offerCallServer =
             snap.errorKind === 'noSfu' ||

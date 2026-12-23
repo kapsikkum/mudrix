@@ -1636,7 +1636,8 @@
     "frontCamera": "Ön kamera",
     "backCamera": "Arka kamera",
     "systemDefault": "Sistem varsayılanı",
-    "noWebrtc": "Aramalar bu masaüstü sürümünde olmayan WebRTC gerektirir. Aramak için Mudrix’i tarayıcında aç."
+    "noWebrtc": "Aramalar bu masaüstü sürümünde olmayan WebRTC gerektirir. Aramak için Mudrix’i tarayıcında aç.",
+    "unsupportedEncryption": "Şifreli aramalar burada desteklenmiyor. Katılmak için Mudrix’i başka bir tarayıcıda aç."
   },
   "attachment": {
     "uploading": "Yükleniyor",

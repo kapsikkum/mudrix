@@ -1636,7 +1636,8 @@
     "frontCamera": "Front camera",
     "backCamera": "Back camera",
     "systemDefault": "System default",
-    "noWebrtc": "Calls need WebRTC, which this desktop build does not have. Open Mudrix in your browser to make calls."
+    "noWebrtc": "Calls need WebRTC, which this desktop build does not have. Open Mudrix in your browser to make calls.",
+    "unsupportedEncryption": "Encrypted calls aren't supported here. Open Mudrix in another browser to join."
   },
   "attachment": {
     "uploading": "Uploading",
