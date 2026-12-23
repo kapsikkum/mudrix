@@ -691,6 +691,8 @@ impl MudrixClient {
             .into_iter()
             .collect();
         let joined = self.sdk().join_room_by_id_or_alias(&target, &via).await?;
+        self.remember_join(joined.room_id(), Default::default())
+            .await;
         Ok(joined.room_id().to_string())
     }
 }
