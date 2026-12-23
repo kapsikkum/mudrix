@@ -63,6 +63,8 @@ export type AttachmentThumbnail = {
  */
 export type AvatarChange = 'changed' | 'removed';
 
+export type CallErrorKind = 'membership' | 'timeout' | 'disconnected' | 'replaced' | 'removed';
+
 export type CallEvent =
   | { type: 'members'; members: Array<CallMember> }
   | {
@@ -78,7 +80,8 @@ export type CallEvent =
   | { type: 'unanswered' }
   | { type: 'reaction'; identity: string; emoji: string }
   | { type: 'handRaised'; identity: string; raised: boolean }
-  | { type: 'error'; message: string; fatal: boolean };
+  | { type: 'error'; message: string; fatal: boolean; kind: CallErrorKind }
+  | { type: 'status'; status: CallStatus };
 
 export type CallHistoryView = {
   outcome: CallOutcome;
@@ -142,6 +145,9 @@ export type CallParticipantView = {
   displayName: string | null;
   avatarUrl: string | null;
 };
+
+export type CallStatus =
+  'joiningMedia' | 'joiningMembership' | 'joiningSlow' | 'connected' | 'reconnecting';
 
 /**
  * Options for a new room or space
@@ -720,6 +726,11 @@ export type MediaInfo = {
  * Where media lives: a plain `mxc://` URL, or an encrypted file
  */
 export type MediaSource = { url: string } | { file: unknown };
+
+/**
+ * The platform's media connection, as reported with `CallSession::report_media`
+ */
+export type MediaState = 'connecting' | 'connected' | 'reconnecting' | 'disconnected';
 
 export type Member = {
   userId: string;
@@ -3909,6 +3920,15 @@ export class CallSession extends Remote {
   /** Keeps the membership and media keys going, reporting to `listener` until left. */
   run(listener: (value: CallEvent) => void): Subscription {
     return runtime.watch('CallSession.run', this, [listener], Subscription);
+  }
+
+  /**
+   * The media connection changed (`reason`: the call server's disconnect reason). Returns
+   * whether to reconnect. Once reported, `run` sends `status` events and ends a call whose
+   * media doesn't come (back) in time.
+   */
+  reportMedia(state: MediaState, reason?: string | null): Promise<boolean> {
+    return runtime.call('CallSession.reportMedia', this, [state, reason]) as Promise<boolean>;
   }
 
   leave(): Promise<void> {

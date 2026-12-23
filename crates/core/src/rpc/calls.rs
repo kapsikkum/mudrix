@@ -1,7 +1,7 @@
 //! `CallSession`: this device's membership in a room's call
 
 use super::{Listener, Subscription};
-use crate::{CallEvent, CallSession, SfuConfig};
+use crate::{CallEvent, CallSession, MediaState, SfuConfig};
 
 rpc_methods! {
     CallSession(this: CallSession) {
@@ -36,6 +36,13 @@ rpc_methods! {
         /// Keeps the membership and media keys going, reporting to `listener` until left.
         watch fn run(listener: Listener<CallEvent>) -> Subscription {
             Ok(listener.clone().watch(async move { this.run(|event| listener.emit(&event)).await }))
+        }
+
+        /// The media connection changed (`reason`: the call server's disconnect reason). Returns
+        /// whether to reconnect. Once reported, `run` sends `status` events and ends a call whose
+        /// media doesn't come (back) in time.
+        call fn reportMedia(state: MediaState, reason: Option<String>) -> bool {
+            Ok(this.report_media(state, reason))
         }
 
         call fn leave() -> () {

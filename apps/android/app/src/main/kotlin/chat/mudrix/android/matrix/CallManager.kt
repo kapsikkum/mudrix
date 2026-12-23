@@ -467,6 +467,8 @@ class CallManager {
                 refresh()
             }
             is CallEvent.Error -> if (event.fatal) fail(event.message, leave = false) else Log.w(TAG, event.message)
+            // Only sent once the call reports its media to the core
+            is CallEvent.Status -> {}
         }
     }
 
