@@ -2250,7 +2250,9 @@
       "readReceipts": "Leesbevestigingen versturen",
       "readReceiptsNote": "Laat anderen weten wanneer je hun berichten hebt gelezen.",
       "ignoredUsersNote": "Hun berichten, uitnodigingen en DM’s zijn voor jou verborgen.",
-      "ignoredUsersEmpty": "Je negeert niemand"
+      "ignoredUsersEmpty": "Je negeert niemand",
+      "ignoredUsersHidden_one": "{{count}} genegeerde gebruiker, verborgen in streamermodus",
+      "ignoredUsersHidden_other": "{{count}} genegeerde gebruikers, verborgen in streamermodus"
     },
     "language": {
       "title": "Taal",

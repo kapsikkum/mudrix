@@ -2250,7 +2250,9 @@
       "readReceipts": "Okundu bilgisi gönder",
       "readReceiptsNote": "Mesajlarını okuduğunda diğer kullanıcılar bunu görsün.",
       "ignoredUsersNote": "Mesajları, davetleri ve DM’leri sizden gizlenir.",
-      "ignoredUsersEmpty": "Kimseyi yok saymıyorsunuz"
+      "ignoredUsersEmpty": "Kimseyi yok saymıyorsunuz",
+      "ignoredUsersHidden_one": "{{count}} yok sayılan kullanıcı, yayıncı modunda gizli",
+      "ignoredUsersHidden_other": "{{count}} yok sayılan kullanıcı, yayıncı modunda gizli"
     },
     "language": {
       "title": "Dil",

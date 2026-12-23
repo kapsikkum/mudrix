@@ -2250,7 +2250,9 @@
       "readReceipts": "Invia conferme di lettura",
       "readReceiptsNote": "Fai sapere agli altri quando hai letto i loro messaggi.",
       "ignoredUsersNote": "I loro messaggi, inviti e DM ti vengono nascosti.",
-      "ignoredUsersEmpty": "Non stai ignorando nessuno"
+      "ignoredUsersEmpty": "Non stai ignorando nessuno",
+      "ignoredUsersHidden_one": "{{count}} utente ignorato, nascosto in modalità streamer",
+      "ignoredUsersHidden_other": "{{count}} utenti ignorati, nascosti in modalità streamer"
     },
     "language": {
       "title": "Lingua",

@@ -2312,7 +2312,11 @@
       "readReceipts": "Wysyłaj potwierdzenia odczytu",
       "readReceiptsNote": "Inni zobaczą, że ich wiadomości zostały przeczytane.",
       "ignoredUsersNote": "Ich wiadomości, zaproszenia i wiadomości prywatne są przed tobą ukryte.",
-      "ignoredUsersEmpty": "Nikogo nie ignorujesz"
+      "ignoredUsersEmpty": "Nikogo nie ignorujesz",
+      "ignoredUsersHidden_one": "{{count}} ignorowany użytkownik, ukryty w trybie streamera",
+      "ignoredUsersHidden_few": "{{count}} ignorowani użytkownicy, ukryci w trybie streamera",
+      "ignoredUsersHidden_many": "{{count}} ignorowanych użytkowników, ukrytych w trybie streamera",
+      "ignoredUsersHidden_other": "{{count}} ignorowanego użytkownika, ukrytego w trybie streamera"
     },
     "language": {
       "title": "Język",
