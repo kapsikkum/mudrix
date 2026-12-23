@@ -326,19 +326,30 @@ impl MudrixClient {
         };
         let moved = ids.remove(from);
         ids.insert(index.min(ids.len()), moved);
+        self.reorder_spaces(&ids, space_id).await.map(|_| ())
+    }
+
+    /// Saves the `space_order` values that put `ordered` (top-level spaces, in their new order)
+    /// in that order after `moved` changed place; returns the `(space, order)` pairs it wrote.
+    pub async fn reorder_spaces(
+        &self,
+        ordered: &[String],
+        moved: &str,
+    ) -> Result<Vec<(String, String)>> {
         let mut current = HashMap::new();
-        for id in &ids {
+        for id in ordered {
             current.insert(id.clone(), space_order(&self.room(id)?).await);
         }
-        for (id, order) in plan_space_reorder(&ids, &current, space_id) {
+        let updates = plan_space_reorder(ordered, &current, moved);
+        for (id, order) in &updates {
             self.set_room_account_data(
-                &id,
+                id,
                 SPACE_ORDER_EVENT,
                 serde_json::json!({ "order": order }),
             )
             .await?;
         }
-        Ok(())
+        Ok(updates)
     }
 
     /// Streams the top-level joined spaces (those no other joined space lists as a child) as
@@ -598,6 +609,31 @@ impl MudrixClient {
         self.set_state_event(space_id, "m.space.child", child_id, content)
             .await
     }
+
+    /// Saves the `order` fields that put `ordered` (some of the space's children, in their new
+    /// order) in that order after `moved` changed place. Fresh orders are the zero-padded
+    /// numbers the Android channel list writes, so both keep sorting the same.
+    pub async fn reorder_space_children(
+        &self,
+        space_id: &str,
+        ordered: &[String],
+        moved: &str,
+    ) -> Result<()> {
+        let mut current = HashMap::new();
+        for id in ordered {
+            let order = self
+                .state_event(space_id, "m.space.child", id)
+                .await?
+                .and_then(|content| content.get("order")?.as_str().map(str::to_owned))
+                .filter(|order| valid_order(order));
+            current.insert(id.clone(), order);
+        }
+        for (id, order) in plan_child_reorder(ordered, &current, moved) {
+            self.update_space_child(space_id, &id, None, Some(Some(order)))
+                .await?;
+        }
+        Ok(())
+    }
 }
 
 /// A joined space and the rooms and spaces it links to (from local state)
@@ -717,9 +753,7 @@ const ORDER_MAX_LENGTH: usize = 50;
 /// characters
 fn valid_order(order: &str) -> bool {
     (1..=ORDER_MAX_LENGTH).contains(&order.len())
-        && order
-            .bytes()
-            .all(|b| (ORDER_MIN..=0x7e).contains(&b))
+        && order.bytes().all(|b| (ORDER_MIN..=0x7e).contains(&b))
 }
 
 /// The space's `space_order`, if it is valid
@@ -783,8 +817,7 @@ fn plan_reorder(
     let prev = (index > 0).then(|| order_of(index - 1));
     let next = (index + 1 < ordered.len()).then(|| order_of(index + 1));
     if !matches!(prev, Some(None)) && !matches!(next, Some(None)) {
-        if let Some(between) = order_between(prev.flatten().as_deref(), next.flatten().as_deref())
-        {
+        if let Some(between) = order_between(prev.flatten().as_deref(), next.flatten().as_deref()) {
             return vec![(moved.to_owned(), between)];
         }
     }
@@ -810,6 +843,20 @@ fn plan_space_reorder(
     plan_reorder(ordered, current, moved, |_, previous| {
         order_between(previous, None)
             .unwrap_or_else(|| format!("{}~", previous.unwrap_or_default()))
+    })
+}
+
+/// The `m.space.child` `order` writes that put a space's children `ordered` in that order after
+/// `moved` changed place. Fresh orders are `0010`, `0020`, ... (as wide as the list needs), the
+/// same keys the Android channel list saves.
+fn plan_child_reorder(
+    ordered: &[String],
+    current: &HashMap<String, Option<String>>,
+    moved: &str,
+) -> Vec<(String, String)> {
+    let width = (ordered.len() * 10).to_string().len().max(4);
+    plan_reorder(ordered, current, moved, |i, _| {
+        format!("{:0width$}", (i + 1) * 10)
     })
 }
 
@@ -944,5 +991,33 @@ mod order_tests {
         let keys: Vec<_> = updates.iter().map(|(id, _)| id.as_str()).collect();
         assert_eq!(keys, ["b", "a", "c"]);
         assert!(updates.windows(2).all(|w| w[0].1 < w[1].1));
+    }
+
+    #[test]
+    fn child_reorder_writes_padded_numbers_like_android() {
+        let ordered = ids(&["b", "a", "c"]);
+        let current = HashMap::from([
+            ("a".into(), None),
+            ("b".into(), Some("0020".into())),
+            ("c".into(), Some("0030".into())),
+        ]);
+        let updates = plan_child_reorder(&ordered, &current, "b");
+        assert_eq!(
+            updates,
+            vec![("b".into(), "0010".into()), ("a".into(), "0020".into())]
+        );
+    }
+
+    #[test]
+    fn child_reorder_between_ordered_neighbours_writes_one_key() {
+        let ordered = ids(&["a", "c", "b"]);
+        let current = HashMap::from([
+            ("a".into(), Some("0010".into())),
+            ("b".into(), Some("0020".into())),
+            ("c".into(), Some("0030".into())),
+        ]);
+        let updates = plan_child_reorder(&ordered, &current, "c");
+        assert_eq!(updates.len(), 1);
+        assert!("0010" < updates[0].1.as_str() && updates[0].1.as_str() < "0020");
     }
 }
