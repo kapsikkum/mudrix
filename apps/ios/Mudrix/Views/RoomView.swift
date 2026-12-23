@@ -341,7 +341,7 @@ struct RoomView: View {
         .sheet(item: $sourceText) { source in SourceView(json: source.id) }
         .sheet(item: $forwarding) { entry in
             if let eventId = entry.eventId {
-                ForwardSheet(client: timeline.client, fromRoomId: room.id, eventId: eventId)
+                ForwardSheet(client: timeline.client, fromRoomId: room.id, eventId: eventId, preview: entry.summary)
             }
         }
         .sheet(item: $editHistoryFor) { target in EditHistorySheet(client: timeline.client, roomId: room.id, eventId: target.id) }
@@ -1292,7 +1292,7 @@ struct MessageRow: View {
                     ReplyQuoteView(quote: quote)
                 }
                 HStack(alignment: isClassic ? .bottom : .lastTextBaseline, spacing: WZ.Space.space3) {
-                    messageContent
+                    forwardedFrame
                         .opacity(entry.isSending && !entry.sendFailed && isText ? 0.5 : 1)
                         .overlay {
                             if entry.isSending && !entry.sendFailed && !isText {
@@ -1445,6 +1445,23 @@ struct MessageRow: View {
         case .message, .redacted, .undecryptable, .image, .video: return true
         case .gallery(let caption, _): return showsMediaOnlyBubbleTime || (caption != nil && entry.hasMedia)
         default: return false
+        }
+    }
+
+    /// A forwarded message: a bar down the side and "Forwarded" above it
+    @ViewBuilder
+    private var forwardedFrame: some View {
+        if entry.isForwarded && entry.allowsActions {
+            HStack(spacing: WZ.Space.space4) {
+                Capsule().fill(theme.accent).frame(width: WZ.Space.space1)
+                VStack(alignment: .leading, spacing: WZ.Space.space1) {
+                    ForwardedLabel(scale: scale)
+                    messageContent
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        } else {
+            messageContent
         }
     }
 
