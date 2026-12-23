@@ -11,6 +11,7 @@ enum ShareInbox {
         let id: String
         let name: String
         let isDirect: Bool
+        var avatar: String? = nil
     }
 
     struct Item: Codable, Identifiable {
@@ -62,6 +63,28 @@ enum ShareInbox {
               let data = try? JSONEncoder().encode(rooms) else { return }
         try? data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
         excludeFromBackup(url)
+    }
+
+    private static var avatars: URL? { container?.appendingPathComponent("Avatars", isDirectory: true) }
+
+    /// Where a room avatar (its mxc URL) is kept for the share sheet's room list
+    static func avatarFile(_ mxc: String) -> URL? {
+        avatars?.appendingPathComponent(String(mxc.map { $0.isLetter || $0.isNumber ? $0 : "_" }))
+    }
+
+    /// Room avatars are like the room names: read before the app has run, so after-first-unlock only
+    static func saveAvatar(_ data: Data, for mxc: String) {
+        guard let avatars, let file = avatarFile(mxc) else { return }
+        try? FileManager.default.createDirectory(at: avatars, withIntermediateDirectories: true)
+        excludeFromBackup(avatars)
+        try? data.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    }
+
+    /// Deletes the avatars of rooms no longer listed
+    static func keepAvatars(_ mxcs: Set<String>) {
+        guard let avatars, let files = try? FileManager.default.contentsOfDirectory(at: avatars, includingPropertiesForKeys: nil) else { return }
+        let kept = Set(mxcs.compactMap { avatarFile($0)?.lastPathComponent })
+        for file in files where !kept.contains(file.lastPathComponent) { try? FileManager.default.removeItem(at: file) }
     }
 
     static func loadRooms() -> [RoomEntry] {
@@ -126,9 +149,10 @@ enum ShareInbox {
     }
 
     /// Forgets what the share sheet keeps for an account that signs out: the items waiting to be
-    /// sent and the room names, so the next account does not see either.
+    /// sent and the room names and avatars, so the next account does not see either.
     static func clear() {
         if let outbox { try? FileManager.default.removeItem(at: outbox) }
+        if let avatars { try? FileManager.default.removeItem(at: avatars) }
         if let rooms = container?.appendingPathComponent("rooms.json") {
             try? FileManager.default.removeItem(at: rooms)
         }

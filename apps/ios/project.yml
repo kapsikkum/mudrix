@@ -152,6 +152,7 @@ targets:
       - path: Shared/ShareInbox.swift
       - path: Shared/L10n.swift
       - ../../packages/design-tokens/dist/swift/MudrixTokens.swift
+      - ../../packages/icons/dist/apple/Icons.xcassets
       - ../../packages/i18n/dist/apple/Localizable.xcstrings
     info:
       path: MudrixShare/Info.plist
