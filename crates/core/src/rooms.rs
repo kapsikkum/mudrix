@@ -108,6 +108,8 @@ pub struct RoomSummary {
     /// The latest message, for a one-line preview in the room list; `null` for a room with
     /// nothing to show yet (an invite, or a latest event that isn't a message)
     pub last_message: Option<LastMessage>,
+    /// Everyone else left; `name` is what the room was called before
+    pub is_empty: bool,
 }
 
 /// What the latest message of a room is, so the app can show a localized label when [`body`] is
@@ -274,6 +276,10 @@ impl RoomSummary {
             dm_user_name: extras.and_then(|e| e.dm_user_name.clone()),
             dm_user_avatar: extras.and_then(|e| e.dm_user_avatar.clone()),
             last_message: extras.and_then(|e| e.last_message.clone()),
+            is_empty: matches!(
+                room.cached_display_name(),
+                Some(RoomDisplayName::EmptyWas(_))
+            ),
         }
     }
 }
