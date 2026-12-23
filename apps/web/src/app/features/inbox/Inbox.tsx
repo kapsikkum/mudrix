@@ -6,7 +6,7 @@ import {
   TrayIcon,
   HashStraightIcon,
   StackIcon,
-  ChecksIcon,
+  EnvelopeSimpleOpenIcon,
   ProhibitIcon,
 } from '@phosphor-icons/react';
 import { Tooltip } from '@/app/components/Tooltip';
@@ -184,7 +184,7 @@ function InboxContent({ mobile = false }: { mobile?: boolean }) {
         onClick={handleMarkAllRead}
         aria-label={t('common.markAllRead')}
       >
-        <ChecksIcon size={16} />
+        <EnvelopeSimpleOpenIcon size={16} />
       </button>
     </Tooltip>
   );
@@ -402,7 +402,7 @@ function InboxContent({ mobile = false }: { mobile?: boolean }) {
                         handleMarkRead(room.id);
                       }}
                     >
-                      <ChecksIcon size={14} />
+                      <EnvelopeSimpleOpenIcon size={14} />
                     </button>
                   </Tooltip>
                 </span>
@@ -473,7 +473,7 @@ function InboxContent({ mobile = false }: { mobile?: boolean }) {
                       handleMarkRead(mention.roomId);
                     }}
                   >
-                    <ChecksIcon size={14} />
+                    <EnvelopeSimpleOpenIcon size={14} />
                   </button>
                 </Tooltip>
               </span>

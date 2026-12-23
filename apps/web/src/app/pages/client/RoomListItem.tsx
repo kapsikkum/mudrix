@@ -6,7 +6,7 @@ import {
   GearIcon,
   UserPlusIcon,
   SignOutIcon,
-  ChecksIcon,
+  EnvelopeSimpleOpenIcon,
   ChatTextIcon,
   BellIcon,
   BellSimpleIcon,
@@ -328,7 +328,7 @@ export const RoomListItem = memo(function RoomListItem({
           : []),
         {
           label: t('common.markRead'),
-          icon: <ChecksIcon size={14} />,
+          icon: <EnvelopeSimpleOpenIcon size={14} />,
           disabled: entry.unreadCount === 0 && !entry.hasNotif,
           onClick: handleMarkAsRead,
         },
@@ -531,7 +531,7 @@ export const DmListItem = memo(function DmListItem({
       openContextMenu(e, [
         {
           label: t('common.markRead'),
-          icon: <ChecksIcon size={14} />,
+          icon: <EnvelopeSimpleOpenIcon size={14} />,
           disabled: entry.unreadCount === 0 && !entry.hasNotif,
           onClick: handleMarkAsRead,
         },
