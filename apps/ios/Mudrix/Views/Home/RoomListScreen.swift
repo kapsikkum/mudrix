@@ -806,31 +806,16 @@ struct RoomRow: View {
     var body: some View {
         if room.isDirect, let partner = room.dmUserId, !partner.isEmpty {
             CosmeticName(userId: partner, fullBleed: true) { rowContent }
+                // Air between two cards, unclipped by the list's zero row insets
+                .padding(.vertical, WZ.Space.space1)
         } else {
             rowContent
+                .padding(.vertical, dmRow ? WZ.Space.space1 : 0)
         }
     }
 
     /// A direct message's row is a card: the art fills it, so the name and the scrim follow it
     private var dmRow: Bool { room.isDirect }
-
-    /// The nameplate is the row's whole background, so this scrim keeps the name and preview readable
-    /// on the left and lets the artwork show on the right. It is a surface wash over the banner, not a
-    /// lower opacity on the banner itself. The quiet dim under it carries a long name over bright art.
-    private var nameplateScrim: some View {
-        ZStack {
-            LinearGradient(stops: [
-                .init(color: .black.opacity(0.30), location: 0),
-                .init(color: .black.opacity(0.30), location: 0.66),
-                .init(color: .black.opacity(0), location: 1),
-            ], startPoint: .leading, endPoint: .trailing)
-            LinearGradient(stops: [
-                .init(color: theme.bgPrimary, location: 0),
-                .init(color: theme.bgPrimary, location: 0.40),
-                .init(color: theme.bgPrimary.opacity(0), location: 0.74),
-            ], startPoint: .leading, endPoint: .trailing)
-        }
-    }
 
     /// Optional pill right after a name: a tiny icon and 2-4 uppercase letters, on translucent dark
     private var nameBadge: some View {
@@ -859,12 +844,7 @@ struct RoomRow: View {
                 CosmeticAvatar(userId: room.dmUserId ?? "", name: room.displayName, url: room.avatarUrl, size: avatarSize,
                                presence: (!room.isDirect || inCall) ? nil : partnerPresence,
                                dot: (!room.isDirect || inCall) ? nil : StatusFields.dot(partnerPresence, mode: partnerStatusMode))
-                    .overlay {
-                        // Inside the banner the avatar keeps a thin dark ring so it separates from the art
-                        if dmRow {
-                            Circle().strokeBorder(theme.overlay, lineWidth: WZ.BorderWidth.thin)
-                        }
-                    }
+                    .overlay { NameplateAvatarRing() }
                     .overlay(alignment: .bottomTrailing) {
                         if !room.isDirect || inCall {
                             typeIcon(size: WZ.SizeIcon.xs)
@@ -881,8 +861,7 @@ struct RoomRow: View {
                         .font(.wizard(WZ.FontSize.md, dmRow || hasUnread ? .semibold : .regular))
                         .foregroundStyle(dmRow || hasUnread ? theme.textPrimary : theme.textSecondary)
                         .lineLimit(1)
-                        // Over the banner's art a local halo keeps the name crisp on a bright patch
-                        .shadow(color: dmRow ? .black.opacity(0.55) : .clear, radius: 1, x: 0, y: 1)
+                        .modifier(NameplateTextHalo())
                     if dmRow && !room.callParticipants.isEmpty {
                         nameBadge
                     }
@@ -918,9 +897,6 @@ struct RoomRow: View {
         .padding(.vertical, dmRow ? 0 : prefs.roomRowPadding)
         // Every DM row is one card height, with or without a nameplate, so the list never jumps
         .frame(minHeight: dmRow ? 64 : 0)
-        .background { nameplateScrim }
-        // Air between two cards, unclipped by the list's zero row insets
-        .padding(.vertical, dmRow ? WZ.Space.space1 : 0)
         .contentShape(Rectangle())
         .task(id: "\(room.isDirect)|\(room.dmUserId ?? "")|\(prefs.showPresenceDots)") {
             guard prefs.showPresenceDots, room.isDirect, let partnerId = room.dmUserId, !partnerId.isEmpty,
@@ -936,6 +912,28 @@ struct RoomRow: View {
             }
             partnerStatusMode = await StatusFields.read(client: client, userId: partnerId)
         }
+    }
+}
+
+/// Inside the banner the avatar keeps a thin dark ring so it separates from the art
+private struct NameplateAvatarRing: View {
+    @Environment(\.onNameplate) private var onNameplate
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        if onNameplate {
+            Circle().strokeBorder(theme.overlay, lineWidth: WZ.BorderWidth.thin)
+        }
+    }
+}
+
+/// Over the banner's art a local halo keeps the name crisp on a bright patch
+private struct NameplateTextHalo: ViewModifier {
+    @Environment(\.onNameplate) private var onNameplate
+    @Environment(\.theme) private var theme
+
+    func body(content: Content) -> some View {
+        content.shadow(color: onNameplate ? theme.bgPrimary.opacity(0.55) : .clear, radius: 1, x: 0, y: 1)
     }
 }
 

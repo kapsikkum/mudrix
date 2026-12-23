@@ -881,7 +881,7 @@ private struct RoomChatTitle: View {
                 VStack(alignment: .leading, spacing: WZ.Space.space0) {
                     HStack(spacing: WZ.Space.space2) {
                         Text(room.displayName)
-                            .font(.wizard(WZ.FontSize.lg, .bold))
+                            .font(.wizard(WZ.FontSize.md, .bold))
                             .foregroundStyle(theme.textPrimary)
                             .lineLimit(1)
                             .truncationMode(.tail)
@@ -901,7 +901,8 @@ private struct RoomChatTitle: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .frame(maxWidth: maxWidth, alignment: .leading)
+            // A fixed width: iOS 27 shrinks a flexible bar item until the name is gone
+            .frame(width: maxWidth, alignment: .leading)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -935,14 +936,20 @@ struct RoomTitle: View {
     var maxWidth: CGFloat = WZ.Size.sidebar
 
     /// Shrinks the title (it truncates) so the bar's buttons never fold into an overflow menu.
-    /// Each bar button takes its touch target; what is left, minus the bar's own margins and a
-    /// gap, belongs to the title. This used to subtract seven 16pt gaps as well, which left the
-    /// name a few characters wide ("8…").
-    static func maxWidth(barWidth: CGFloat, buttons: Int) -> CGFloat {
-        guard barWidth > 0 else { return WZ.Size.sidebar }
-        let taken = WZ.Size.touchTarget * CGFloat(buttons + 1)
+    /// The back button takes its touch target and each other button `buttonWidth`; what is left,
+    /// minus the bar's own margins and a gap, belongs to the title.
+    static func maxWidth(barWidth: CGFloat, buttons: Int, buttonWidth: CGFloat = RoomTitle.barButtonWidth) -> CGFloat {
+        // Not measured yet: a guess from the screen, so the title doesn't start too wide and jump
+        let width = barWidth > 0 ? barWidth : UIScreen.main.bounds.width
+        let taken = WZ.Size.touchTarget + buttonWidth * CGFloat(buttons)
             + WZ.Space.space6 * 2 + WZ.Space.space5
-        return min(WZ.Size.sidebar, max(WZ.Size.touchTarget * 2, barWidth - taken))
+        return min(WZ.Size.sidebar, max(WZ.Size.touchTarget * 2, width - taken))
+    }
+
+    /// iOS 26 spaces bar buttons wider than their touch target
+    static var barButtonWidth: CGFloat {
+        if #available(iOS 26, *) { return 52 }
+        return WZ.Size.touchTarget
     }
     @EnvironmentObject private var prefs: AppPreferences
     @Environment(\.theme) private var theme

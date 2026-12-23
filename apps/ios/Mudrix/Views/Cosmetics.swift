@@ -9,6 +9,18 @@ extension CosmeticPacks {
     }
 }
 
+private struct OnNameplateKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    /// The view sits on a list row's nameplate art
+    var onNameplate: Bool {
+        get { self[OnNameplateKey.self] }
+        set { self[OnNameplateKey.self] = newValue }
+    }
+}
+
 /// A pack cosmetic's image, fetched with the session's own login
 struct CosmeticImage: View {
     let url: String
@@ -190,6 +202,7 @@ struct CosmeticNameplate<Content: View>: View {
     @ViewBuilder let content: () -> Content
 
     @EnvironmentObject private var session: MatrixSession
+    @Environment(\.theme) private var theme
     @State private var packPalette: String?
 
     var body: some View {
@@ -207,9 +220,14 @@ struct CosmeticNameplate<Content: View>: View {
                         } else if let image = builtinArt(value) {
                             Image(image).resizable().scaledToFill()
                         }
+                        if fullBleed { scrim }
                     }
+                    // Only the art is clipped: an avatar's frame or decoration may reach past the card
+                    .clipShape(RoundedRectangle(cornerRadius: fullBleed ? WZ.Radius.md : WZ.Radius.sm, style: .continuous))
+                    // The card reaches into the list's margins, so its avatar lines up with the plain rows
+                    .padding(.horizontal, fullBleed ? -WZ.Space.space4 : 0)
                 }
-                .clipShape(RoundedRectangle(cornerRadius: fullBleed ? WZ.Radius.md : WZ.Radius.sm, style: .continuous))
+                .environment(\.onNameplate, fullBleed)
                 .task(id: "\(value.url)|\(CosmeticPacks.nameplatePalette(value) ?? "")") {
                     packPalette = nil
                     guard CosmeticPacks.nameplatePalette(value) == nil,
@@ -219,6 +237,17 @@ struct CosmeticNameplate<Content: View>: View {
         } else {
             content()
         }
+    }
+
+    /// Keeps the name and preview readable on the left and lets the artwork show on the right. It is a
+    /// surface wash over the art, not a lower opacity on the art itself.
+    private var scrim: some View {
+        LinearGradient(stops: [
+            .init(color: theme.bgPrimary, location: 0),
+            .init(color: theme.bgPrimary.opacity(0.92), location: 0.40),
+            .init(color: theme.bgPrimary.opacity(0.35), location: 0.74),
+            .init(color: theme.bgPrimary.opacity(0), location: 1),
+        ], startPoint: .leading, endPoint: .trailing)
     }
 
     private func builtinArt(_ value: CosmeticValue) -> String? {

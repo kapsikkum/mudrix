@@ -37,7 +37,8 @@ struct VoiceRoomView: View {
             ToolbarItem(placement: .topBarLeading) {
                 Button { showInfo = true } label: {
                     HStack(spacing: WZ.Space.space3) {
-                        RoomTitle(room: room, maxWidth: RoomTitle.maxWidth(barWidth: barWidth, buttons: callStartedAt == nil ? 1 : 2))
+                        RoomTitle(room: room, maxWidth: RoomTitle.maxWidth(barWidth: max(0, barWidth - WZ.Space.space6 * 2),
+                                                                      buttons: callStartedAt == nil ? 1 : 2))
                         if let started = callStartedAt {
                             CallTimerText(startedAt: started)
                                 .font(.wizard(WZ.FontSize.sm))
