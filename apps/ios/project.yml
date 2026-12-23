@@ -231,3 +231,20 @@ targets:
       base:
         GENERATE_INFOPLIST_FILE: YES
         PRODUCT_BUNDLE_IDENTIFIER: $(WZ_BUNDLE_PREFIX).mobile.tests
+
+  # Not part of the Mudrix scheme's tests: a tour of the app for .github/workflows/ios-preview.yml
+  MudrixPreview:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - MudrixPreview
+    dependencies:
+      - target: Mudrix
+    scheme:
+      testTargets:
+        - MudrixPreview
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: $(WZ_BUNDLE_PREFIX).mobile.preview
+        TEST_TARGET_NAME: Mudrix

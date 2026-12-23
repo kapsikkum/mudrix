@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Builds mudrix-core for iOS: the XCFramework, UniFFI's Swift bindings and the generated
-# API (Api.gen.swift). `--debug` builds faster, unoptimised libraries for development.
+# API (Api.gen.swift). `--debug` builds faster, unoptimised libraries for development;
+# `--simulator` leaves out the device slice.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
@@ -8,11 +9,22 @@ PKG="$ROOT/apps/ios/MudrixCore"
 OUT="$PKG/build"
 PROFILE=release
 PROFILE_DIR=release
-if [[ "${1:-}" == "--debug" ]]; then
-  PROFILE=dev
-  PROFILE_DIR=debug
-fi
-TARGETS=(aarch64-apple-ios aarch64-apple-ios-sim)
+DEVICE=1
+for arg in "$@"; do
+  case "$arg" in
+    --debug)
+      PROFILE=dev
+      PROFILE_DIR=debug
+      ;;
+    --simulator) DEVICE= ;;
+    *)
+      echo "unknown option: $arg" >&2
+      exit 2
+      ;;
+  esac
+done
+TARGETS=(aarch64-apple-ios-sim)
+[[ -z "$DEVICE" ]] || TARGETS+=(aarch64-apple-ios)
 # An Intel Mac's simulator is x86_64, and the XCFramework needs a slice for it or the app links
 # for arm64 and dies on that simulator. Apple's runners are arm64, so only Intel adds this.
 if [[ "$(uname -m)" == "x86_64" ]]; then
@@ -42,10 +54,12 @@ if [[ "${TARGETS[*]}" == *x86_64-apple-ios* ]]; then
   SIM_LIBS=("$OUT/libmudrix_core_ffi_sim.a")
 fi
 
+SLICES=(-library "${SIM_LIBS[0]}" -headers "$OUT/headers")
+if [[ -n "$DEVICE" ]]; then
+  SLICES+=(-library "$ROOT/target/aarch64-apple-ios/$PROFILE_DIR/libmudrix_core_ffi.a" -headers "$OUT/headers")
+fi
 rm -rf "$PKG/MudrixCoreFFI.xcframework"
-xcodebuild -create-xcframework \
-  -library "$ROOT/target/aarch64-apple-ios/$PROFILE_DIR/libmudrix_core_ffi.a" -headers "$OUT/headers" \
-  -library "${SIM_LIBS[0]}" -headers "$OUT/headers" \
+xcodebuild -create-xcframework "${SLICES[@]}" \
   -output "$PKG/MudrixCoreFFI.xcframework" >/dev/null
 
 echo "MudrixCore is ready ($PROFILE_DIR)"

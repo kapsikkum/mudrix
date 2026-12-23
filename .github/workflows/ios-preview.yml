@@ -1,0 +1,153 @@
+name: iOS preview
+
+# Shows what the iOS app looks like: signs in to a test homeserver with sample rooms on an iOS 27
+# Simulator, walks through the app (apps/ios/MudrixPreview) and uploads screenshots and a video.
+# Runs only when asked: push a commit to `ios-preview` (`git push -f origin HEAD:ios-preview`).
+on:
+  push:
+    branches: [ios-preview]
+  workflow_dispatch:
+
+concurrency:
+  group: ios-preview
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: '0'
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  tour:
+    name: Tour on the iOS 27 Simulator
+    runs-on: xcode-27
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: ./.github/actions/setup-rust
+        with:
+          targets: aarch64-apple-ios-sim
+          cache-key: ios-preview
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: tools/test-server/requirements.txt
+
+      - name: Tools
+        run: |
+          mkdir -p preview logs
+          brew list xcodegen > /dev/null 2>&1 || brew install xcodegen
+          xcodebuild -version | tee logs/versions.log
+          xcrun simctl list devices available >> logs/versions.log
+
+      # Synapse publishes no macOS wheels, so pip builds its Rust part (cached afterwards)
+      - name: Install Synapse
+        run: python -m pip install -r tools/test-server/requirements.txt 2>&1 | tail -3
+
+      - name: Homeserver with sample rooms
+        run: |
+          node tools/test-server/synapse.mjs
+          nohup synapse_homeserver -c tools/test-server/.generated/synapse/homeserver.yaml > logs/synapse.log 2>&1 &
+          curl -sf --retry 60 --retry-delay 1 --retry-all-errors http://127.0.0.1:6167/_matrix/client/versions > /dev/null
+          node tools/test-server/seed.mjs 2>&1 | tee logs/seed.log | tail -15
+
+      - run: npm ci --ignore-scripts
+
+      - name: Shared assets
+        run: npm run assets
+
+      - name: Build the core
+        run: apps/ios/scripts/build-core.sh --debug --simulator 2>&1 | tee logs/build-core.log | tail -20
+
+      - name: Cache Swift packages (LiveKit)
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: apps/ios/build/SourcePackages
+          key: spm-preview-${{ hashFiles('apps/ios/project.yml') }}
+
+      - name: Boot a Simulator
+        run: |
+          SIM_ID="$(xcrun simctl list devices available --json | python3 -c '
+          import json, sys
+          found = []
+          for runtime, devices in json.load(sys.stdin)["devices"].items():
+              if "iOS-" not in runtime:
+                  continue
+              version = tuple(int(p) for p in runtime.rsplit("iOS-", 1)[1].split("-"))
+              found += [(version, "Pro" in d["name"] and "Max" not in d["name"], d["name"], d["udid"])
+                        for d in devices if d["name"].startswith("iPhone") and "Duo" not in d["name"]]
+          best = max(found)
+          print(best[2], best[0], file=sys.stderr)
+          print(best[3])')"
+          echo "SIM_ID=$SIM_ID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$SIM_ID"
+          xcrun simctl bootstatus "$SIM_ID" -b > /dev/null
+          xcrun simctl status_bar "$SIM_ID" override --time 9:41 --batteryState charged --batteryLevel 100 || true
+          # The on-screen keyboard, like on a phone
+          defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
+
+      - name: Build the app
+        working-directory: apps/ios
+        run: |
+          xcodegen generate
+          xcodebuild build-for-testing \
+            -project Mudrix.xcodeproj -scheme MudrixPreview -configuration Debug \
+            -destination "platform=iOS Simulator,id=$SIM_ID" -derivedDataPath build \
+            CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO ARCHS=arm64 ONLY_ACTIVE_ARCH=YES \
+            > ../../logs/xcodebuild-build.log 2>&1 \
+            || { grep -E "error:|FAILED" ../../logs/xcodebuild-build.log | sort -u | head -40; exit 1; }
+
+      - name: Tour
+        working-directory: apps/ios
+        env:
+          TEST_RUNNER_PREVIEW_DIR: ${{ github.workspace }}/preview
+          TEST_RUNNER_PREVIEW_DISMISS: Skip anyway|Skip for now|Close
+        run: |
+          xcrun simctl io "$SIM_ID" recordVideo --codec h264 --force ../../preview/tour.mp4 &
+          RECORDER=$!
+          status=0
+          xcodebuild test-without-building \
+            -project Mudrix.xcodeproj -scheme MudrixPreview -configuration Debug \
+            -destination "platform=iOS Simulator,id=$SIM_ID" -derivedDataPath build \
+            > ../../logs/xcodebuild-tour.log 2>&1 || status=$?
+          kill -INT "$RECORDER"
+          wait "$RECORDER" || true
+          grep -E "PREVIEW|error:|Test Case|TEST" ../../logs/xcodebuild-tour.log || true
+          ls -lh ../../preview
+          exit "$status"
+
+      - name: App log
+        if: always() && env.SIM_ID != ''
+        run: |
+          xcrun simctl spawn "$SIM_ID" log show --last 15m --style compact --predicate 'process == "Mudrix"' \
+            > logs/app.log 2>&1 || true
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: ios-preview
+          path: preview/
+          if-no-files-found: warn
+          retention-days: 14
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: ios-preview-logs
+          path: logs/
+          if-no-files-found: warn
+          retention-days: 14
