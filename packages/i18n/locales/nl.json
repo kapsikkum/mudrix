@@ -3135,6 +3135,8 @@
   },
   "share": {
     "sentTo": "Verzonden naar {{room}}",
+    "sentToRooms_one": "Verzonden naar {{count}} kamer",
+    "sentToRooms_other": "Verzonden naar {{count}} kamers",
     "fileCount": "{{count}} bestand(en)",
     "messagePlaceholder": "Bericht toevoegen",
     "sendTo": "Versturen naar",

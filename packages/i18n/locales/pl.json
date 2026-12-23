@@ -3219,6 +3219,10 @@
   },
   "share": {
     "sentTo": "Wysłano do {{room}}",
+    "sentToRooms_one": "Wysłano do {{count}} pokoju",
+    "sentToRooms_other": "Wysłano do {{count}} pokoju",
+    "sentToRooms_few": "Wysłano do {{count}} pokoi",
+    "sentToRooms_many": "Wysłano do {{count}} pokoi",
     "fileCount": "Pliki: {{count}}",
     "messagePlaceholder": "Dodaj wiadomość",
     "sendTo": "Wyślij do",

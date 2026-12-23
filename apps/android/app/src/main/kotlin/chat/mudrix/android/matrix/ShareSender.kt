@@ -26,62 +26,68 @@ data class SharedFile(
 object ShareSender {
     private val scope = MainScope()
 
-    fun send(roomId: String, text: String?, files: List<SharedFile>) {
+    fun send(roomIds: List<String>, text: String?, files: List<SharedFile>) {
         scope.launch {
             val session = MudrixApplication.instance.session
             runCatching { session.restore() }
-            var room = session.roomList?.room(roomId)
             repeat(40) {
-                if (room != null) return@repeat
+                if (roomIds.all { session.roomList?.room(it) != null }) return@repeat
                 delay(250)
-                room = session.roomList?.room(roomId)
             }
-            val summary = room ?: return@launch showFailed()
-            val client = session.roomList?.client ?: return@launch showFailed()
-            val timeline = runCatching { client.timeline(roomId) }.getOrNull() ?: return@launch showFailed()
             var failed = false
-            for (shared in files) {
-                val read = withContext(Dispatchers.IO) { runCatching { shared.file.readBytes() }.getOrNull() }
-                if (read == null) {
+            // Each file is read and prepared once, then sent to every room
+            val uploads = files.mapNotNull { shared ->
+                prepare(shared).also { if (it == null) failed = true }
+            }
+            withContext(Dispatchers.IO) { files.forEach { it.file.delete() } }
+            val client = session.roomList?.client ?: return@launch showFailed()
+            val sent = mutableListOf<String>()
+            for (roomId in roomIds) {
+                val summary = session.roomList?.room(roomId)
+                val timeline = runCatching { client.timeline(roomId) }.getOrNull()
+                if (summary == null || timeline == null) {
                     failed = true
                     continue
                 }
-                // Photos lose their details and shrink as in the composer; a photo that cannot be cleaned is not sent
-                val prefs = MudrixApplication.instance.prefs
-                val options = ImagePrep.Options(prefs.photoStripMetadata, prefs.photoUploadSize.maxSide)
-                var width = shared.width
-                var height = shared.height
-                val bytes = if (shared.mimetype.startsWith("image/")) {
-                    val prepared = withContext(Dispatchers.Default) { runCatching { ImagePrep.prepare(read, options) } }
-                    if (prepared.isFailure && options.stripMetadata) {
-                        withContext(Dispatchers.IO) { shared.file.delete() }
-                        failed = true
-                        continue
-                    }
-                    (prepared.getOrNull() ?: read).also {
-                        if (it !== read) {
-                            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                            BitmapFactory.decodeByteArray(it, 0, it.size, bounds)
-                            if (bounds.outWidth > 0) {
-                                width = bounds.outWidth.toLong()
-                                height = bounds.outHeight.toLong()
-                            }
-                        }
-                    }
-                } else {
-                    read
+                for ((bytes, options) in uploads) {
+                    runCatching { timeline.sendFile(bytes, options) }.onFailure { failed = true }
                 }
-                runCatching {
-                    timeline.sendFile(
-                        bytes,
-                        AttachmentOptions(filename = shared.name, mimetype = shared.mimetype, width = width, height = height),
-                    )
-                }.onFailure { failed = true }
-                withContext(Dispatchers.IO) { shared.file.delete() }
+                if (text != null) runCatching { timeline.sendText(text) }.onFailure { failed = true }
+                sent += summary.displayName
             }
-            if (text != null) runCatching { timeline.sendText(text) }.onFailure { failed = true }
-            if (failed) showFailed() else CopyToast.show(L10n.format("share.sentTo", summary.displayName))
+            when {
+                failed || sent.isEmpty() -> showFailed()
+                sent.size == 1 -> CopyToast.show(L10n.format("share.sentTo", sent[0]))
+                else -> CopyToast.show(L10n.plural("share.sentToRooms", sent.size, sent.size))
+            }
         }
+    }
+
+    /** The file's bytes and attachment details, or null when it can't be read or (stripping on) cleaned */
+    private suspend fun prepare(shared: SharedFile): Pair<ByteArray, AttachmentOptions>? {
+        val read = withContext(Dispatchers.IO) { runCatching { shared.file.readBytes() }.getOrNull() } ?: return null
+        // Photos lose their details and shrink as in the composer; a photo that cannot be cleaned is not sent
+        val prefs = MudrixApplication.instance.prefs
+        val options = ImagePrep.Options(prefs.photoStripMetadata, prefs.photoUploadSize.maxSide)
+        var width = shared.width
+        var height = shared.height
+        val bytes = if (shared.mimetype.startsWith("image/")) {
+            val prepared = withContext(Dispatchers.Default) { runCatching { ImagePrep.prepare(read, options) } }
+            if (prepared.isFailure && options.stripMetadata) return null
+            (prepared.getOrNull() ?: read).also {
+                if (it !== read) {
+                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    BitmapFactory.decodeByteArray(it, 0, it.size, bounds)
+                    if (bounds.outWidth > 0) {
+                        width = bounds.outWidth.toLong()
+                        height = bounds.outHeight.toLong()
+                    }
+                }
+            }
+        } else {
+            read
+        }
+        return bytes to AttachmentOptions(filename = shared.name, mimetype = shared.mimetype, width = width, height = height)
     }
 
     private fun showFailed() = CopyToast.show(L10n.format("timeline.sendFailedGeneric"))
