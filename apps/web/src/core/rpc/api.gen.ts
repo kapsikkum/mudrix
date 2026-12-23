@@ -543,6 +543,10 @@ export type InviteInfo = {
    * When the invite was sent, or else the room's latest event
    */
   timestamp: number | null;
+  /**
+   * The message the inviter added to the invite
+   */
+  reason: string | null;
 };
 
 /**
@@ -2309,6 +2313,11 @@ export class MudrixClient extends Remote {
     return runtime.call('MudrixClient.userProfile', this, [userId]) as Promise<UserProfile>;
   }
 
+  /** Whether the user shares a joined room with `user_id`; `null` when that can't be told. */
+  sharesRoomWith(userId: string): Promise<boolean | null> {
+    return runtime.call('MudrixClient.sharesRoomWith', this, [userId]) as Promise<boolean | null>;
+  }
+
   ownProfile(): Promise<UserProfile> {
     return runtime.call('MudrixClient.ownProfile', this, []) as Promise<UserProfile>;
   }
@@ -3650,6 +3659,14 @@ export class MudrixClient extends Remote {
   /** What a room or space looks like before joining, from its ID or address. */
   roomPreview(idOrAlias: string, via?: Array<string> | null): Promise<PublicRoom> {
     return runtime.call('MudrixClient.roomPreview', this, [idOrAlias, via]) as Promise<PublicRoom>;
+  }
+
+  /**
+   * The name to show for a link to a room or space the user isn't in, `null` when unknown.
+   * Cached for the session, including misses.
+   */
+  roomLinkName(roomId: string, via?: Array<string> | null): Promise<string | null> {
+    return runtime.call('MudrixClient.roomLinkName', this, [roomId, via]) as Promise<string | null>;
   }
 
   /** Calls `listener` with a `VerificationFlow` for every incoming verification request. */
