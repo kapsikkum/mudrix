@@ -25,6 +25,8 @@ type Choice = {
   cursor?: boolean;
 } | null;
 
+const CAPTURE_ENDED_EVENT = 'screen-capture-ended';
+
 const pickerListeners = new Set<() => void>();
 let pendingChoice: ((choice: Choice) => void) | null = null;
 
@@ -190,6 +192,11 @@ export async function startScreenShare(settings: {
     audioOut: audioChunks,
   });
   let stopped = false;
+  // The desktop app ends the capture itself when the shared window is closed
+  const unlisten = listen(CAPTURE_ENDED_EVENT, () => {
+    if (stopped) return;
+    video.dispatchEvent(new Event('ended'));
+  });
   return {
     video,
     audio: audio?.track ?? null,
@@ -200,6 +207,7 @@ export async function startScreenShare(settings: {
     stop() {
       if (stopped) return;
       stopped = true;
+      void unlisten.then((stop) => stop());
       void invoke('stop_screen_capture');
       video.stop();
       audio?.track.stop();
