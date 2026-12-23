@@ -53,12 +53,17 @@ impl DroppedPaths {
     }
 }
 
-/// Files dropped from the desktop on Linux, which reach the page only as `file://` paths
+/// Files dropped from the desktop on Linux, which reach the page only as `file://` paths.
+/// Files are only dropped on the main window, so other windows (like the share picker) can't read them.
 #[tauri::command]
 pub async fn read_file_paths(
+    window: tauri::Window,
     dropped: tauri::State<'_, DroppedPaths>,
     paths: Vec<String>,
 ) -> Result<Vec<ClipboardFile>, String> {
+    if window.label() != crate::MAIN_WINDOW {
+        return Err("only the main window can read dropped files".into());
+    }
     #[cfg(target_os = "linux")]
     {
         let paths = dropped.only_dropped(paths);

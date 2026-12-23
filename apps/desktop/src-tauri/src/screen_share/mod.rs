@@ -13,7 +13,7 @@ use base64::Engine;
 use serde::Serialize;
 use tauri::{
     ipc::{Channel, InvokeResponseBody},
-    State,
+    AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder, WindowEvent,
 };
 
 #[cfg(target_os = "macos")]
@@ -265,5 +265,52 @@ pub fn set_screen_capture_fps(capture: State<'_, Capture>, fps: u32) {
 pub async fn stop_screen_capture(capture: State<'_, Capture>) -> Result<(), String> {
     let slot = capture.0.clone();
     let _ = tauri::async_runtime::spawn_blocking(move || Capture::stop_slot(&slot)).await;
+    Ok(())
+}
+
+/// Label of the share picker window. Also on the window-state denylist (see `lib.rs`).
+pub const PICKER_WINDOW: &str = "share-picker";
+const PICKER_SIZE: (f64, f64) = (760.0, 520.0);
+
+/// Opens the picker in a small window of its own, over the app in front (the shortcut can start
+/// a share while Mudrix is in the background). Closing it without a choice sends `null`.
+#[tauri::command]
+pub async fn open_share_picker(app: AppHandle, title: String) -> Result<(), String> {
+    if let Some(window) = app.get_webview_window(PICKER_WINDOW) {
+        let _ = window.set_focus();
+        return Ok(());
+    }
+    let url = WebviewUrl::App("index.html?window=share-picker".into());
+    let (width, height) = PICKER_SIZE;
+    let builder = WebviewWindowBuilder::new(&app, PICKER_WINDOW, url)
+        .title(title)
+        .inner_size(width, height)
+        .min_inner_size(480.0, 360.0)
+        .always_on_top(true)
+        .focused(true);
+    let monitor = app
+        .cursor_position()
+        .ok()
+        .and_then(|p| app.monitor_from_point(p.x, p.y).ok().flatten());
+    let builder = match monitor {
+        Some(monitor) => {
+            let scale = monitor.scale_factor();
+            let origin = monitor.position().to_logical::<f64>(scale);
+            let size = monitor.size().to_logical::<f64>(scale);
+            builder.position(
+                origin.x + (size.width - width) / 2.0,
+                origin.y + (size.height - height) / 2.0,
+            )
+        }
+        None => builder.center(),
+    };
+    let window = builder.build().map_err(|e| e.to_string())?;
+    let handle = app.clone();
+    window.on_window_event(move |event| {
+        if let WindowEvent::Destroyed = event {
+            let _ = handle.emit("share-picker-choice", None::<()>);
+        }
+    });
+    let _ = window.set_focus();
     Ok(())
 }

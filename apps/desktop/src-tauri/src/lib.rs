@@ -284,7 +284,11 @@ pub fn run() {
             tauri_plugin_window_state::Builder::default()
                 .with_filename(WINDOW_STATE_FILE)
                 .with_state_flags(shell::window_state_flags())
-                .with_denylist(&[screenshare::BAR_WINDOW, popout::POPOUT_WINDOW])
+                .with_denylist(&[
+                    screenshare::BAR_WINDOW,
+                    popout::POPOUT_WINDOW,
+                    screen_share::PICKER_WINDOW,
+                ])
                 .build(),
         )
         .plugin(tauri_plugin_autostart::init(
@@ -473,6 +477,7 @@ pub fn run() {
             screen_share::start_screen_capture,
             screen_share::set_screen_capture_fps,
             screen_share::stop_screen_capture,
+            screen_share::open_share_picker,
             screenshare::show_screen_share_bar,
             screenshare::hide_screen_share_bar,
             screenshare::screen_share_bar_stop,
