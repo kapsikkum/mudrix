@@ -11,6 +11,7 @@ struct EmojisSettings: View {
     @State private var pack: [String: Any] = [:]
     @State private var favorites: [(roomId: String, stateKey: String, name: String?)] = []
     @State private var photo: PhotosPickerItem?
+    @State private var pickingPhoto = false
     @State private var pendingImage: (url: String, mime: String)?
     @State private var shortcode = ""
     @State private var showSelectPacks = false
@@ -44,7 +45,7 @@ struct EmojisSettings: View {
                                 } label: { Label(menu: String(localized: "common.remove"), icon: "ph-trash-regular", destructive: true) }
                             }
                         }
-                        PhotosPicker(selection: $photo, matching: .images) {
+                        Button { pickingPhoto = true } label: {
                             VStack(spacing: WZ.Space.space2) {
                                 Image("ph-plus-regular")
                                     .font(.system(size: WZ.SizeIcon.md))
@@ -116,6 +117,7 @@ struct EmojisSettings: View {
             if let error { StatusText(text: error) }
         }
         .task { await reload() }
+        .photosPicker(isPresented: $pickingPhoto, selection: $photo, matching: .images)
         .onChange(of: photo) { _, item in
             guard let item else { return }
             Task { await upload(item) }

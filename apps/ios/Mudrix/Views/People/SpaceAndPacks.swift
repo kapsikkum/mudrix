@@ -18,6 +18,7 @@ struct SpaceSettingsView: View {
     @State private var childIds: [String] = []
     @State private var hierarchy: [String: (name: String, avatar: String?)] = [:]
     @State private var photo: PhotosPickerItem?
+    @State private var pickingPhoto = false
     @State private var showAddRooms = false
     @State private var showCreateRoom = false
     @State private var confirmLeave = false
@@ -29,7 +30,7 @@ struct SpaceSettingsView: View {
             ThemedForm {
                 Section {
                     VStack(spacing: WZ.Space.space4) {
-                        PhotosPicker(selection: $photo, matching: .images) {
+                        Button { pickingPhoto = true } label: {
                             AvatarView(name: space.name, url: avatarUrl, size: WZ.SizeAvatar.xl, cornerRadius: WZ.Radius.xl)
                                 .overlay(alignment: .bottomTrailing) {
                                     if canEdit {
@@ -117,6 +118,7 @@ struct SpaceSettingsView: View {
             .sheet(isPresented: $showCreateRoom, onDismiss: { Task { await load() } }) {
                 CreateRoomView(spaceId: space.id)
             }
+            .photosPicker(isPresented: $pickingPhoto, selection: $photo, matching: .images)
             .onChange(of: photo) { _, item in
                 guard let item else { return }
                 Task { await setAvatar(item) }

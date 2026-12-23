@@ -10,6 +10,7 @@ struct BannerSection: View {
     @Environment(\.theme) private var theme
     @Environment(\.mediaLoader) private var mediaLoader
     @State private var photo: PhotosPickerItem?
+    @State private var pickingPhoto = false
     @State private var pending: UIImage?
     @State private var cropping = false
     @State private var focus = 0.5
@@ -45,11 +46,12 @@ struct BannerSection: View {
                 .font(.wizard(WZ.FontSize.sm))
                 .foregroundStyle(theme.textMuted)
             HStack(spacing: WZ.Space.space5) {
-                PhotosPicker(selection: $photo, matching: .images) {
+                Button { pickingPhoto = true } label: {
                     Text(String(localized: hasBanner == true ? "settings.account.changeBanner" : "settings.account.uploadBanner"))
                         .font(.wizard(WZ.FontSize.md, .semibold))
                         .foregroundStyle(theme.control)
                 }
+                .buttonStyle(.borderless)
                 .disabled(busy)
                 if hasBanner == true {
                     Button(String(localized: "profile.removeBanner"), role: .destructive) {
@@ -64,6 +66,7 @@ struct BannerSection: View {
         }
         .padding(.vertical, WZ.Space.space3)
         .task(id: reload) { await load() }
+        .photosPicker(isPresented: $pickingPhoto, selection: $photo, matching: .images)
         .onChange(of: photo) { _, item in
             guard let item else { return }
             Task {

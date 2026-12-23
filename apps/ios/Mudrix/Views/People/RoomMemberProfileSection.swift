@@ -28,6 +28,7 @@ struct RoomMemberProfileSection: View {
     @State private var name = ""
     @State private var busy = false
     @State private var photo: PhotosPickerItem?
+    @State private var pickingPhoto = false
 
     var body: some View {
         Section {
@@ -43,7 +44,7 @@ struct RoomMemberProfileSection: View {
                 }
             }
             .disabled(busy)
-            PhotosPicker(selection: $photo, matching: .images) {
+            Button { pickingPhoto = true } label: {
                 Text(String(localized: "room.settings.permissions.changePicture")).foregroundStyle(theme.textPrimary)
             }
             .disabled(busy)
@@ -60,6 +61,7 @@ struct RoomMemberProfileSection: View {
             Text(String(localized: "room.settings.general.myProfile.note")).font(.wizard(WZ.FontSize.sm))
         }
         .task(id: roomId) { await load() }
+        .photosPicker(isPresented: $pickingPhoto, selection: $photo, matching: .images)
         .onChange(of: photo) { _, item in
             guard let item else { return }
             Task { await setPhoto(item) }
