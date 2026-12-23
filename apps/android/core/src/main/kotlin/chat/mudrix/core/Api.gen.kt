@@ -389,6 +389,8 @@ sealed interface EntryContent {
         val displayName: String? = null,
         val change: String? = null,
         val reason: String? = null,
+        /** The member's picture */
+        val avatarUrl: String? = null,
     ) : EntryContent
     @Serializable
     data class ProfileChange(
@@ -397,6 +399,10 @@ sealed interface EntryContent {
         val displayName: DisplayNameChange? = null,
         /** Set when the picture changed */
         val avatar: AvatarChange? = null,
+        /** The member's display name after the change */
+        val currentDisplayName: String? = null,
+        /** The member's picture after the change */
+        val avatarUrl: String? = null,
     ) : EntryContent
     /** Any other state change, with its content as sent */
     @Serializable

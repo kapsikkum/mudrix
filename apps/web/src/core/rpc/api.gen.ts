@@ -361,6 +361,10 @@ export type EntryContent =
       displayName: string | null;
       change: string | null;
       reason: string | null;
+      /**
+       * The member's picture
+       */
+      avatarUrl: string | null;
     }
   | {
       type: 'profileChange';
@@ -373,6 +377,14 @@ export type EntryContent =
        * Set when the picture changed
        */
       avatar: AvatarChange | null;
+      /**
+       * The member's display name after the change
+       */
+      currentDisplayName: string | null;
+      /**
+       * The member's picture after the change
+       */
+      avatarUrl: string | null;
     }
   | {
       type: 'state';
