@@ -963,6 +963,8 @@ data class Notification(
     val ts: Long,
     /** A plain message, a file, a sticker, a poll or an invite */
     val kind: NotificationKind,
+    /** The thread's root event when the message is a thread reply, so a tap opens the thread */
+    val threadId: String? = null,
 )
 
 /** What a notification is about, so the apps can word it ("sent a photo") when there is no text */

@@ -792,6 +792,10 @@ export type Notification = {
    * A plain message, a file, a sticker, a poll or an invite
    */
   kind: NotificationKind;
+  /**
+   * The thread's root event when the message is a thread reply, so a tap opens the thread
+   */
+  threadId: string | null;
 };
 
 /**
