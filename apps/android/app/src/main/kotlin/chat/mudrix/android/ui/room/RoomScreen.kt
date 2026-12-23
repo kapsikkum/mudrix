@@ -816,12 +816,6 @@ private fun RoomTopBar(
                     presence = partner?.presence?.state?.name,
                 )
                 prefs.showRoomAvatars || room.isDirect -> Avatar(room.displayName, room.avatarUrl ?: room.dmUserAvatar, WZ.SizeAvatar.sm)
-                else -> Box(
-                    Modifier.size(WZ.SizeAvatar.sm).clip(CircleShape).background(theme.fill),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    PhIcon(if (room.isVoice) "speaker-high" else "hash-straight", size = WZ.SizeIcon.sm, tint = theme.textMuted)
-                }
             }
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(WZ.Space.space2)) {
@@ -920,12 +914,11 @@ internal fun RoomTitle(room: RoomSummary) {
     Column(Modifier.widthIn(max = WZ.Size.sidebar), horizontalAlignment = Alignment.Start) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(if (prefs.showRoomAvatars) WZ.Space.space3 else WZ.Space.space1),
+            horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3),
         ) {
-            if (prefs.showRoomAvatars) {
-                Avatar(room.displayName, room.avatarUrl, WZ.SizeAvatar.xs)
-            } else if (!room.isDirect) {
-                PhIcon(if (room.isVoice) "speaker-high" else "hash-straight", size = WZ.SizeIcon.xs, tint = theme.textMuted)
+            // A DM always shows the other person's picture
+            if (prefs.showRoomAvatars || room.isDirect) {
+                Avatar(room.displayName, room.avatarUrl ?: room.dmUserAvatar, WZ.SizeAvatar.xs)
             }
             Text(
                 room.displayName,
