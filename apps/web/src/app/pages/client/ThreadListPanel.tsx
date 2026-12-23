@@ -11,6 +11,8 @@ import {
 } from '@phosphor-icons/react';
 import { Avatar } from '@/app/components/Avatar';
 import { Tooltip } from '@/app/components/Tooltip';
+import { Button } from '@/app/components/Button';
+import { MessageSkeletonList } from '@/app/features/timeline/MessageSkeleton';
 import { formatUserId } from '@/util/matrix';
 import { useMembers, useRoom } from '@/app/data';
 import {
@@ -73,6 +75,8 @@ export function ThreadListPanel({
   const sheetRef = useRef<HTMLElement>(null);
   useSwipeDownDismiss({ enabled: overlay, sheetRef, onClose });
   const [allThreads, setAllThreads] = useState<ThreadInfo[]>([]);
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [retryTick, setRetryTick] = useState(0);
   const nextRef = useRef<string | null>(null);
   const paginatingRef = useRef(false);
   const { data: members } = useMembers(roomId);
@@ -82,6 +86,7 @@ export function ThreadListPanel({
 
   useEffect(() => {
     setAllThreads([]);
+    setStatus('loading');
     nextRef.current = null;
     paginatingRef.current = false;
   }, [roomId]);
@@ -100,15 +105,18 @@ export function ThreadListPanel({
           const fresh = new Set(page.threads.map((th) => th.rootEventId));
           return [...page.threads, ...prev.filter((th) => !fresh.has(th.rootEventId))];
         });
+        setStatus('ready');
       } catch (err) {
         console.error('[ThreadListPanel] failed to fetch thread list', err);
+        // A refresh that fails keeps the list already shown.
+        if (!cancelled) setStatus((prev) => (prev === 'ready' ? prev : 'error'));
       }
     };
     load();
     return () => {
       cancelled = true;
     };
-  }, [client, roomId, lastActivity]);
+  }, [client, roomId, lastActivity, retryTick]);
 
   const loadMore = useCallback(async () => {
     const from = nextRef.current;
@@ -208,7 +216,23 @@ export function ThreadListPanel({
           }
         }}
       >
-        {threads.length === 0 ? (
+        {threads.length === 0 && status === 'loading' ? (
+          <MessageSkeletonList count={3} label={t('common.loading')} initial />
+        ) : threads.length === 0 && status === 'error' ? (
+          <div className={css.threadListError}>
+            {t('timeline.threadListLoadFailed')}
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                setStatus('loading');
+                setRetryTick((n) => n + 1);
+              }}
+            >
+              {t('common.retry')}
+            </Button>
+          </div>
+        ) : threads.length === 0 ? (
           <div className={css.threadListEmpty}>
             {filter === 'my' ? t('timeline.threadListEmptyMy') : t('timeline.threadListEmpty')}
           </div>

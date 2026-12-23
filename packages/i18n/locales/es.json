@@ -1182,6 +1182,7 @@
     "threadsMy": "Mis hilos",
     "threadListEmpty": "Aún no hay hilos",
     "threadListEmptyMy": "Todavía no has participado en ningún hilo",
+    "threadListLoadFailed": "No se pudieron cargar los hilos",
     "threadPanel": "Hilo",
     "threadStartedBy": "<name>{{name}}</name> inició este hilo",
     "threadEmpty": "Aún no hay respuestas. Sé el primero en responder.",

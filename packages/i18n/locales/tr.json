@@ -1182,6 +1182,7 @@
     "threadsMy": "Benim konu zincirlerim",
     "threadListEmpty": "Henüz konu zinciri yok",
     "threadListEmptyMy": "Henüz hiçbir konu zincirine katılmadınız",
+    "threadListLoadFailed": "Konu zincirleri yüklenemedi",
     "threadPanel": "Konu zinciri",
     "threadStartedBy": "<name>{{name}}</name> bu konu zincirini başlattı",
     "threadEmpty": "Henüz yanıt yok. İlk yanıtı siz verin.",

@@ -1182,6 +1182,7 @@
     "threadsMy": "Mijn threads",
     "threadListEmpty": "Nog geen threads",
     "threadListEmptyMy": "Je hebt nog niet aan threads deelgenomen",
+    "threadListLoadFailed": "Kan threads niet laden",
     "threadPanel": "Thread",
     "threadStartedBy": "<name>{{name}}</name> begon deze thread",
     "threadEmpty": "Nog geen antwoorden. Reageer als eerste.",

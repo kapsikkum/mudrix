@@ -1182,6 +1182,7 @@
     "threadsMy": "Mes fils",
     "threadListEmpty": "Aucun fil de discussion pour le moment",
     "threadListEmptyMy": "Vous n'avez encore participé à aucun fil de discussion",
+    "threadListLoadFailed": "Impossible de charger les fils de discussion",
     "threadPanel": "Fil de discussion",
     "threadStartedBy": "<name>{{name}}</name> a lancé ce fil",
     "threadEmpty": "Aucune réponse pour le moment. Soyez le premier à répondre.",
