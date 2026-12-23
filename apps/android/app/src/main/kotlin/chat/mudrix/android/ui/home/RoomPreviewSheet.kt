@@ -133,6 +133,7 @@ fun RoomPreviewSheet(
     var noMutualRooms by remember { mutableStateOf(false) }
     var knocked by remember(request) { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
+    var accepting by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(request) {
@@ -204,8 +205,13 @@ fun RoomPreviewSheet(
     }
 
     fun accept(id: String) = perform("inbox.failedToAcceptInvite") {
-        session.requireClient.acceptInvite(id)
-        open(id, isSpace)
+        accepting = true
+        try {
+            session.requireClient.acceptInvite(id)
+            open(id, isSpace)
+        } finally {
+            accepting = false
+        }
     }
 
     fun decline(id: String) = perform("inbox.failedToDeclineInvite") {
@@ -291,7 +297,7 @@ fun RoomPreviewSheet(
                             PrimaryButton(tr("common.open"), { open(roomId, isSpace) })
                         }
                         membership == "invited" && roomId != null -> {
-                            PrimaryButton(tr("common.accept"), { accept(roomId) }, enabled = !busy)
+                            PrimaryButton(tr("common.accept"), { accept(roomId) }, enabled = !busy, loading = accepting)
                             SecondaryButton(tr("common.decline"), { decline(roomId) }, enabled = !busy)
                             if (inviteInfo != null) {
                                 SecondaryButton(tr("invite.declineAndBlock"), { declining = true }, enabled = !busy, color = theme.danger)
@@ -305,7 +311,7 @@ fun RoomPreviewSheet(
                             Hint(tr("roomPreview.knockBody"))
                             PrimaryButton(tr("explore.knock"), ::knock, enabled = !busy)
                         }
-                        else -> PrimaryButton(if (busy) tr("explore.joining") else tr("common.join"), ::join, enabled = !busy)
+                        else -> PrimaryButton(if (busy) tr("explore.joining") else tr("common.join"), ::join, enabled = !busy, loading = busy)
                     }
                 }
             }

@@ -234,6 +234,8 @@ fun PrimaryButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     color: Color = theme.accent,
+    /** Busy (joining, accepting): a spinner, at full strength though it can't be tapped */
+    loading: Boolean = false,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
@@ -242,13 +244,16 @@ fun PrimaryButton(
             .fillMaxWidth()
             .heightIn(min = WZ.Space.space11)
             .scale(if (pressed) 0.98f else 1f)
-            .alpha(if (enabled) 1f else 0.4f)
+            .alpha(if (enabled || loading) 1f else 0.4f)
             .clip(CircleShape)
             .background(if (pressed) theme.accentHover else color)
             .clickable(interaction, null, enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, style = wizardFont(WZ.FontSize.lg, FontWeight.SemiBold), color = theme.textOnAccent)
+        Row(horizontalArrangement = Arrangement.spacedBy(WZ.Space.space2), verticalAlignment = Alignment.CenterVertically) {
+            if (loading) Spinner(size = WZ.SizeIcon.sm, color = theme.textOnAccent)
+            Text(text, style = wizardFont(WZ.FontSize.lg, FontWeight.SemiBold), color = theme.textOnAccent)
+        }
     }
 }
 
