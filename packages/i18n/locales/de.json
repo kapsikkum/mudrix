@@ -1534,7 +1534,8 @@
       "waitingFor": "Warte auf {{name}}…",
       "name": "Gemeinsam ansehen",
       "restart": "Von vorne abspielen",
-      "stopMessage": "Damit endet das Video für alle im Anruf."
+      "stopMessage": "Damit endet das Video für alle im Anruf.",
+      "hide": "Ausblenden"
     },
     "volumeHint": "Tippe, um die Lautstärke zu ändern",
     "userScreen": "Bildschirm von {{name}}",

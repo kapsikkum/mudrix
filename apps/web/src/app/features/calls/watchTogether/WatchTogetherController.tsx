@@ -9,6 +9,7 @@ import {
   expectedPosition,
   parseWatchMessage,
   watchActionsAtom,
+  watchInviteHiddenAtom,
   watchStateAtom,
   watchViewersAtom,
   watchingVideoIdAtom,
@@ -227,6 +228,12 @@ export function WatchTogetherController() {
     }, LATE_JOIN_REQUEST_DELAY_MS);
     return () => clearTimeout(timer);
   }, [session, phase]);
+
+  // A put-away invitation comes back for the next video
+  const setInviteHidden = useSetAtom(watchInviteHiddenAtom);
+  useEffect(() => {
+    if (!state) setInviteHidden(false);
+  }, [state, setInviteHidden]);
 
   return <WatchTogetherDialog />;
 }

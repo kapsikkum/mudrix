@@ -1,10 +1,12 @@
-import { atom, useAtomValue, useSetAtom } from 'jotai';
+import { atom, useAtom, useAtomValue, useSetAtom } from 'jotai';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ArrowSquareOutIcon,
+  ArrowsOutSimpleIcon,
   DotsThreeVerticalIcon,
   EyeSlashIcon,
+  MinusIcon,
   StopIcon,
   YoutubeLogoIcon,
 } from '@phosphor-icons/react';
@@ -16,12 +18,13 @@ import { useMemberLookup } from '../useMemberLookup';
 import { WatchTogetherInvite } from './WatchTogetherInvite';
 import { WatchTogetherPlayer } from './WatchTogetherPlayer';
 import { WatchViewers } from './WatchViewers';
-import { WatchControls } from './WatchControls';
+import { PlayPauseButton, WatchControls } from './WatchControls';
 import { Marquee } from './NowPlayingPill';
 import { useVideoInfo } from './useVideoInfo';
 import {
   expectedPosition,
   watchActionsAtom,
+  watchInviteHiddenAtom,
   watchStateAtom,
   watchingVideoIdAtom,
   youtubeWatchUrl,
@@ -33,15 +36,26 @@ import * as menuCss from '../CallControlBar.css';
 
 export const WATCH_TILE_KEY = 'watch-together';
 
+/**
+ * Where the player is shown: the focused tile (controls under the video), the floating box in a
+ * corner of the stage, or a small picture (grid, strip, docked, floating call).
+ */
+export type WatchSlotVariant = 'main' | 'mini' | 'compact';
+
 interface Slot {
   el: HTMLElement;
   clip: HTMLElement | null;
-  /** The big tile, with the controls under the video; elsewhere the player is a small picture */
-  main: boolean;
+  variant: WatchSlotVariant;
   onSelect?: () => void;
 }
 
 const slotAtom = atom<Slot | null>(null);
+
+type Corner = 'tl' | 'tr' | 'bl' | 'br';
+
+const miniCornerAtom = atom<Corner>('bl');
+const DRAG_THRESHOLD_PX = 4;
+const SNAP_MS = 220;
 
 function scrollParent(el: HTMLElement, stop: HTMLElement | null): HTMLElement | null {
   for (let node = el.parentElement; node && node !== stop; node = node.parentElement) {
@@ -55,13 +69,13 @@ function artwork(videoId: string): string {
   return `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
 }
 
-function useSlotRef(active: boolean, main: boolean, onSelect?: () => void) {
+function useSlotRef(variant: WatchSlotVariant, active: boolean, onSelect?: () => void) {
   const setSlot = useSetAtom(slotAtom);
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!active || !el) return;
-    setSlot({ el, clip: scrollParent(el, null), main, onSelect });
+    setSlot({ el, clip: variant === 'mini' ? null : scrollParent(el, null), variant, onSelect });
     return () => setSlot((prev) => (prev?.el === el ? null : prev));
   });
   return ref;
@@ -167,7 +181,7 @@ function TileMenu({ state }: { state: WatchState }) {
 function WatchTile({ state }: { state: WatchState }) {
   const { t } = useTranslation();
   const actions = useAtomValue(watchActionsAtom);
-  const ref = useSlotRef(true, true);
+  const ref = useSlotRef('main', true);
 
   return (
     <div className={tileCss.root}>
@@ -199,34 +213,206 @@ function WatchTile({ state }: { state: WatchState }) {
   );
 }
 
-interface SlotProps {
+// The floating box can be dragged to any corner of the stage
+function useCornerDrag() {
+  const [corner, setCorner] = useAtom(miniCornerAtom);
+  const boxRef = useRef<HTMLDivElement>(null);
+  const dragRef = useRef<{ x: number; y: number; moved: boolean } | null>(null);
+  const fromRef = useRef<DOMRect | null>(null);
+  const suppressClickRef = useRef(false);
+
+  // After a move to another corner, slide there from where it was let go
+  useLayoutEffect(() => {
+    const box = boxRef.current;
+    const from = fromRef.current;
+    fromRef.current = null;
+    if (!box) return;
+    box.style.transition = 'none';
+    box.style.transform = '';
+    if (!from) return;
+    const to = box.getBoundingClientRect();
+    box.style.transform = `translate(${from.left - to.left}px, ${from.top - to.top}px)`;
+    void box.offsetWidth;
+    box.style.transition = `transform ${SNAP_MS}ms cubic-bezier(0.2, 0, 0, 1)`;
+    box.style.transform = '';
+  }, [corner]);
+
+  const onPointerDown = (e: React.PointerEvent) => {
+    if (e.button !== 0) return;
+    dragRef.current = { x: e.clientX, y: e.clientY, moved: false };
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+
+  const onPointerMove = (e: React.PointerEvent) => {
+    const drag = dragRef.current;
+    const box = boxRef.current;
+    if (!drag || !box) return;
+    const dx = e.clientX - drag.x;
+    const dy = e.clientY - drag.y;
+    if (!drag.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD_PX) return;
+    drag.moved = true;
+    box.style.transition = 'none';
+    box.style.transform = `translate(${dx}px, ${dy}px)`;
+  };
+
+  const onPointerUp = () => {
+    const drag = dragRef.current;
+    const box = boxRef.current;
+    dragRef.current = null;
+    if (!drag?.moved || !box) return;
+    suppressClickRef.current = true;
+    const rect = box.getBoundingClientRect();
+    const area = (box.offsetParent ?? box.parentElement)?.getBoundingClientRect();
+    if (!area) return;
+    const top = rect.top + rect.height / 2 < area.top + area.height / 2;
+    const left = rect.left + rect.width / 2 < area.left + area.width / 2;
+    const next: Corner = `${top ? 't' : 'b'}${left ? 'l' : 'r'}`;
+    fromRef.current = rect;
+    if (next === corner) {
+      box.style.transition = `transform ${SNAP_MS}ms cubic-bezier(0.2, 0, 0, 1)`;
+      box.style.transform = '';
+      fromRef.current = null;
+    } else {
+      setCorner(next);
+    }
+  };
+
+  // A drag ends with a click on the header, which must not focus the video
+  const consumeClick = () => {
+    const suppressed = suppressClickRef.current;
+    suppressClickRef.current = false;
+    return suppressed;
+  };
+
+  return {
+    corner,
+    boxRef,
+    handlers: { onPointerDown, onPointerMove, onPointerUp, onPointerCancel: onPointerUp },
+    consumeClick,
+  };
+}
+
+interface MiniProps {
+  state: WatchState;
+  watching: boolean;
   startedByName: string;
-  focused?: boolean;
-  compact?: boolean;
   onSelect?: () => void;
 }
 
-export function WatchSlot({
-  startedByName,
-  focused = false,
-  compact = false,
-  onSelect,
-}: SlotProps) {
+/** The shared video floating in a corner while something else has the stage. */
+function WatchMini({ state, watching, startedByName, onSelect }: MiniProps) {
+  const { t } = useTranslation();
+  const ref = useSlotRef('mini', watching);
+  const focusLabel = t('call.watchTogether.focus');
+  const { corner, boxRef, handlers, consumeClick } = useCornerDrag();
+  const actions = useAtomValue(watchActionsAtom);
+  const setInviteHidden = useSetAtom(watchInviteHiddenAtom);
+  return (
+    <div ref={boxRef} className={tileCss.mini[corner]}>
+      <div
+        role="button"
+        tabIndex={0}
+        className={tileCss.miniHeader}
+        {...handlers}
+        onClick={() => {
+          if (!consumeClick()) onSelect?.();
+        }}
+        onKeyDown={(e) => {
+          if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return;
+          e.preventDefault();
+          onSelect?.();
+        }}
+        aria-label={focusLabel}
+      >
+        <YoutubeLogoIcon size={14} weight="fill" className={tileCss.miniIcon} />
+        <span className={tileCss.headerTitle}>
+          <TitleText videoId={state.videoId} />
+        </span>
+        {watching && actions && (
+          <PlayPauseButton
+            state={state}
+            actions={actions}
+            className={tileCss.miniButton}
+            size={12}
+          />
+        )}
+        {!watching && (
+          <Tooltip content={t('call.watchTogether.hide')}>
+            <button
+              type="button"
+              className={tileCss.miniButton}
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation();
+                setInviteHidden(true);
+              }}
+              aria-label={t('call.watchTogether.hide')}
+            >
+              <MinusIcon size={12} weight="bold" />
+            </button>
+          </Tooltip>
+        )}
+        <Tooltip content={focusLabel}>
+          <button
+            type="button"
+            className={tileCss.miniButton}
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={(e) => {
+              e.stopPropagation();
+              onSelect?.();
+            }}
+            aria-label={focusLabel}
+          >
+            <ArrowsOutSimpleIcon size={12} weight="bold" />
+          </button>
+        </Tooltip>
+      </div>
+      {watching ? (
+        <div ref={ref} className={tileCss.miniSlot} />
+      ) : (
+        <div className={tileCss.miniSlot}>
+          <WatchTogetherInvite state={state} startedByName={startedByName} compact />
+        </div>
+      )}
+    </div>
+  );
+}
+
+interface SlotProps {
+  startedByName: string;
+  variant: WatchSlotVariant;
+  onSelect?: () => void;
+}
+
+export function WatchSlot({ startedByName, variant, onSelect }: SlotProps) {
   const state = useAtomValue(watchStateAtom);
   const watchingVideoId = useAtomValue(watchingVideoIdAtom);
   const watching = !!state && watchingVideoId === state.videoId;
-  const main = focused && !compact;
-  const ref = useSlotRef(watching && !main, false, onSelect);
+  const ref = useSlotRef('compact', watching && variant === 'compact', onSelect);
 
   if (!state) return null;
+  if (variant === 'mini') {
+    return (
+      <WatchMini
+        state={state}
+        watching={watching}
+        startedByName={startedByName}
+        onSelect={onSelect}
+      />
+    );
+  }
   if (!watching) {
     return (
       <div className={css.slot} onClick={onSelect}>
-        <WatchTogetherInvite state={state} startedByName={startedByName} compact={compact} />
+        <WatchTogetherInvite
+          state={state}
+          startedByName={startedByName}
+          compact={variant === 'compact'}
+        />
       </div>
     );
   }
-  if (main) return <WatchTile state={state} />;
+  if (variant === 'main') return <WatchTile state={state} />;
   return <div ref={ref} className={css.slot} />;
 }
 
@@ -320,11 +506,15 @@ function WatchPlayerLayer({ rootRef, startedByName }: LayerProps) {
   }, [rootRef]);
 
   if (!state || !actions || watchingVideoId !== state.videoId) return null;
-  const small = !slot?.main;
+  const small = slot?.variant !== 'main';
   return (
-    <div ref={layerRef} className={css.layer} style={{ visibility: 'hidden' }}>
+    <div
+      ref={layerRef}
+      className={slot?.variant === 'mini' ? css.layerMini : css.layer}
+      style={{ visibility: 'hidden' }}
+    >
       <WatchTogetherPlayer state={state} compact={small} onUpdate={actions.update} />
-      {small && slot?.onSelect && (
+      {slot?.variant === 'compact' && slot.onSelect && (
         <button
           type="button"
           className={css.layerSelect}

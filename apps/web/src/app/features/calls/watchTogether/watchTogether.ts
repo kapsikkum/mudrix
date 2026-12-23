@@ -48,6 +48,12 @@ export const watchingVideoIdAtom = atom<string | null>(null);
 export const watchViewersAtom = atom<string[]>([]);
 /** The playing video's length, reported by whoever is watching through this app. */
 export const watchDurationAtom = atom(0);
+/** The invitation to watch has been put away by this person (until the next video). */
+export const watchInviteHiddenAtom = atom(false);
+/** Counts up whenever something asks the stage to focus the shared video. */
+export const watchFocusRequestAtom = atom(0);
+/** Whether the stage is showing the shared video as its focus. */
+export const watchFocusedAtom = atom(false);
 
 export interface WatchVolume {
   volume: number;

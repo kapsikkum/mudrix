@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useAtom, useAtomValue } from 'jotai';
+import { useAtom, useAtomValue, useSetAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import {
@@ -41,6 +41,9 @@ import { useStreamStats } from './useStreamStats';
 import { useMemberLookup, type MemberInfo } from '../useMemberLookup';
 import {
   watchActionsAtom,
+  watchFocusRequestAtom,
+  watchFocusedAtom,
+  watchInviteHiddenAtom,
   watchStateAtom,
   watchingVideoIdAtom,
 } from '../watchTogether/watchTogether';
@@ -528,8 +531,10 @@ export function CallStage() {
   const watch = useAtomValue(watchStateAtom);
   const watchActions = useAtomValue(watchActionsAtom);
   const watchingVideoId = useAtomValue(watchingVideoIdAtom);
-  const watchActive = !!watch && !!watchActions;
-  const watchingNow = watchActive && watchingVideoId === watch.videoId;
+  const inviteHidden = useAtomValue(watchInviteHiddenAtom);
+  const watchingNow = !!watch && !!watchActions && watchingVideoId === watch.videoId;
+  // A put-away invitation takes the shared video off the stage until this person watches it
+  const watchActive = !!watch && !!watchActions && (watchingNow || !inviteHidden);
   const [showNonVideo, setShowNonVideo] = useAtom(showNonVideoParticipantsAtom);
   const hasVideo = watchActive || !!snapshot?.participants.some((p) => p.camera || p.screenShared);
   useEffect(() => {
@@ -562,18 +567,39 @@ export function CallStage() {
     setUi((prev) => (prev.isSpotlight ? prev : { ...prev, isSpotlight: true }));
   }, [watchingNow, watchingVideoId, setUi]);
 
+  // Only a request made while this stage is shown counts, not one left over from before it was
+  // mounted (the call view hidden and shown again, popped out, or an earlier call)
+  const focusRequest = useAtomValue(watchFocusRequestAtom);
+  const seenFocusRequestRef = useRef(focusRequest);
+  useEffect(() => {
+    if (focusRequest === seenFocusRequestRef.current) return;
+    seenFocusRequestRef.current = focusRequest;
+    setFocusedKey(WATCH_TILE_KEY);
+    setUi((prev) => (prev.isSpotlight ? prev : { ...prev, isSpotlight: true }));
+  }, [focusRequest, setUi]);
+
   const compact = view === 'tile';
   const docked = view === 'docked';
-  const stageView = compact || ui.isSpotlight;
-  const grid = useGridLayout(tiles.length);
+  // The shared video is never a grid tile: unfocused, it floats in a corner of the stage
+  const gridTiles = tiles.filter((tile) => tile.kind !== 'watch');
+  const stageView = compact || ui.isSpotlight || (watchActive && gridTiles.length === 0);
+  const grid = useGridLayout(gridTiles.length);
 
   const people = tiles.filter((tile): tile is ParticipantTile => tile.kind === 'participant');
+  const watchTile = tiles.find((tile) => tile.kind === 'watch');
   const focused =
+    (compact && watchingNow ? watchTile : undefined) ??
     tiles.find((tile) => tile.key === focusedKey) ??
     people.find((tile) => tile.screen) ??
     people.find((tile) => tile.participant.speaking && !tile.participant.isLocal) ??
     people.find((tile) => !tile.participant.isLocal) ??
     tiles[0];
+  const watchFocused = stageView && focused?.kind === 'watch';
+  const setWatchFocused = useSetAtom(watchFocusedAtom);
+  useEffect(() => {
+    setWatchFocused(watchFocused);
+    return () => setWatchFocused(false);
+  }, [watchFocused, setWatchFocused]);
 
   if (!session || !snapshot || !roomId) return null;
   const style = { backgroundColor: background.base, backgroundImage: background.glow };
@@ -612,6 +638,11 @@ export function CallStage() {
   const watchStartedBy = watch
     ? (lookup(watch.startedBy).member?.displayName ?? watch.startedBy)
     : '';
+  const showMini = watchActive && !compact && !docked && !watchFocused;
+  const focusWatch = () => {
+    setFocusedKey(WATCH_TILE_KEY);
+    setUi((prev) => ({ ...prev, isSpotlight: true }));
+  };
 
   const renderTile = (
     tile: StageTile,
@@ -620,8 +651,7 @@ export function CallStage() {
     tile.kind === 'watch' ? (
       <WatchSlot
         startedByName={watchStartedBy}
-        focused={opts.focused}
-        compact={opts.compact}
+        variant={opts.compact || !opts.focused ? 'compact' : 'main'}
         onSelect={opts.onSelect}
       />
     ) : (
@@ -682,7 +712,7 @@ export function CallStage() {
       </div>
     );
   } else if (stageView) {
-    const others = tiles.filter((tile) => tile.key !== focused.key);
+    const others = tiles.filter((tile) => tile.key !== focused.key && tile.kind !== 'watch');
     // The shared video's tile has its title and controls around the video, so it takes all the room
     const fill = focused.kind === 'watch' && !compact;
     content = (
@@ -725,7 +755,7 @@ export function CallStage() {
           maxWidth: grid.columns * grid.tileWidth + GRID_GAP * (grid.columns - 1),
         }}
       >
-        {tiles.map((tile) => (
+        {gridTiles.map((tile) => (
           <div key={tile.key} className={css.gridItem} style={{ width: grid.tileWidth }}>
             {renderTile(tile, { onSelect: () => select(tile.key) })}
           </div>
@@ -739,6 +769,9 @@ export function CallStage() {
       <div ref={grid.ref} className={css.area}>
         {content}
       </div>
+      {showMini && (
+        <WatchSlot startedByName={watchStartedBy} variant="mini" onSelect={focusWatch} />
+      )}
       {userMenu?.screen && (
         <StreamCallMenu
           anchor={userMenu}
