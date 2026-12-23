@@ -3090,6 +3090,13 @@ class MudrixClient(handle: Long, props: JsonObject) : Remote(handle, props) {
         Runtime.call("MudrixClient.pushedNotification", handle, listOf(Arg.value<String>(roomId), Arg.value<String>(eventId)))
 
     /**
+     * A pushed ring: `watchIncomingCalls` rings it right away instead of waiting for the
+     * sync. Returns the call, or nothing when the event isn't one for this device.
+     */
+    suspend fun expectRing(roomId: String, eventId: String): IncomingCall? =
+        Runtime.call("MudrixClient.expectRing", handle, listOf(Arg.value<String>(roomId), Arg.value<String>(eventId)))
+
+    /**
      * The server's notifications, newest first, read or not; `highlights` keeps only the
      * mentions and keywords. Unlike the room counts, these don't need the messages loaded.
      */

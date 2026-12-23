@@ -4291,6 +4291,12 @@ public final class MudrixClient: Remote, @unchecked Sendable {
         try await call("MudrixClient.pushedNotification", [.value(roomId), .value(eventId)])
     }
 
+    /// A pushed ring: `watchIncomingCalls` rings it right away instead of waiting for the
+    /// sync. Returns the call, or nothing when the event isn't one for this device.
+    public func expectRing(roomId: String, eventId: String) async throws -> IncomingCall? {
+        try await call("MudrixClient.expectRing", [.value(roomId), .value(eventId)])
+    }
+
     /// The server's notifications, newest first, read or not; `highlights` keeps only the
     /// mentions and keywords. Unlike the room counts, these don't need the messages loaded.
     public func serverNotifications(highlights: Bool, limit: Int) async throws -> [ServerNotification] {

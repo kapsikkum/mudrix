@@ -53,6 +53,9 @@ impl MudrixClient {
         if let Err(error) = self.add_reference_push_rule().await {
             tracing::warn!("couldn't add the push rule for poll answers: {error}");
         }
+        if let Err(error) = self.add_ring_push_rule().await {
+            tracing::warn!("couldn't add the push rule for calls: {error}");
+        }
         Ok(())
     }
 
