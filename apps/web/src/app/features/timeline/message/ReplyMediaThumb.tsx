@@ -1,7 +1,6 @@
-import { useMemo } from 'react';
+import { useMemo, useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAtomValue } from 'jotai';
-import type { ReactNode } from 'react';
 import type { EntryContent, MudrixClient as MatrixClient } from '@mudrix/core';
 import {
   EyeSlashIcon,
@@ -13,7 +12,7 @@ import {
 } from '@phosphor-icons/react';
 import { hiddenMediaAtom } from '@/app/store/atoms';
 import { useDecryptedMedia } from './encryption';
-import { getMediaBlobUrl, getMediaAnimates, plainMediaUrl } from './media';
+import { getMediaAnimates, plainMediaUrl } from './media';
 import { AnimatedImage } from './AnimatedImage';
 import { getMediaInfoSpoiler } from './spoiler';
 import { useMediaCoveredByPreference } from './privacy';
@@ -81,7 +80,13 @@ export function ReplyMediaThumb({
   const isHidden = hiddenMedia[entryEventId(event)] === true;
   const covered = spoiler.isSpoiler || coveredByPreference || isHidden;
 
-  const { mediaSrc, thumbnailSrc, setMediaSrc } = useDecryptedMedia(event, client, !covered, false);
+  const rowRef = useRef<HTMLSpanElement>(null);
+  const { mediaSrc, thumbnailSrc, loadPlainMedia } = useDecryptedMedia(event, client, {
+    enabled: !covered,
+    showErrors: false,
+    targetRef: rowRef,
+    previewOnly: true,
+  });
 
   if (covered) {
     return (
@@ -93,9 +98,12 @@ export function ReplyMediaThumb({
   }
 
   const mxcUrl = plainMediaUrl(media?.source);
+  // Only pictures show their file here; a video shows its poster, and other files an icon.
   const src =
     mediaSrc ??
-    (mxcUrl && mxcUrl.startsWith('mxc://') ? getMediaBlobUrl(mxcUrl, client, setMediaSrc) : null);
+    ((isImage || isSticker) && mxcUrl && mxcUrl.startsWith('mxc://')
+      ? loadPlainMedia(mxcUrl)
+      : null);
 
   const text = isVoice
     ? t('room.preview.voice')
@@ -144,7 +152,7 @@ export function ReplyMediaThumb({
   }
 
   return (
-    <span className={rowClassName}>
+    <span ref={rowRef} className={rowClassName}>
       {visual}
       {text && <span className={css.replyMediaText}>{text}</span>}
     </span>
