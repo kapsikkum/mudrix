@@ -851,7 +851,12 @@ fun ComposerView(
                             .focusRequester(focusRequester)
                             .onFocusChanged { focused = it.isFocused }
                             .contentReceiver { content ->
-                                if (content.hasMediaType(MediaType.Text) && !content.hasMediaType(MediaType.Image)) return@contentReceiver content
+                                if (content.hasMediaType(MediaType.Text) && !content.hasMediaType(MediaType.Image)) {
+                                    // A link pasted over selected text makes a Markdown link
+                                    val clip = content.clipEntry.clipData
+                                    val pasted = clip.takeIf { it.itemCount == 1 }?.getItemAt(0)?.text?.toString()
+                                    return@contentReceiver if (pasted != null && linkSelection(draft, pasted)) null else content
+                                }
                                 content.consume { item ->
                                     val uri = item.uri ?: return@consume false
                                     addUri(uri, keepName = false)
@@ -982,6 +987,28 @@ private const val EMOTE_MARK = "\u2060"
 internal fun markedEmote(code: String) = "$EMOTE_MARK:$code:"
 
 internal fun String.withoutEmoteMarks() = replace(EMOTE_MARK, "")
+
+private val linkUrlPattern = Regex("^https?://[^\\s<>\"()]+$", RegexOption.IGNORE_CASE)
+
+/** `[label](url)` when [url] is a web link and [label] is plain text on one line (not a link itself) */
+internal fun markdownLink(label: String, url: String): String? {
+    val link = url.trim()
+    if (!linkUrlPattern.matches(link) || label.isBlank() || linkUrlPattern.matches(label.trim())) return null
+    if (label.any { it == '[' || it == ']' || it == '\n' || it == '\r' }) return null
+    return "[$label]($link)"
+}
+
+/** Turns the selected text into a link to [pasted]; false (nothing changed) when that doesn't apply */
+private fun linkSelection(state: TextFieldState, pasted: String): Boolean {
+    val selection = state.selection
+    if (selection.collapsed) return false
+    val link = markdownLink(state.text.substring(selection.min, selection.max), pasted) ?: return false
+    state.edit {
+        replace(selection.min, selection.max, link)
+        this.selection = TextRange(selection.min + link.length)
+    }
+    return true
+}
 
 private fun ByteArray.startsWith(vararg bytes: Int) = size >= bytes.size && bytes.indices.all { this[it] == bytes[it].toByte() }
 
