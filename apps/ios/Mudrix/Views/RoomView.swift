@@ -51,6 +51,10 @@ struct RoomView: View {
     @State private var replyTo: ChatEntry?
     @State private var editing: ChatEntry?
     @State private var reactingTo: ChatEntry?
+    /// The message whose reaction details are open (a tap on one of its reactions)
+    @State private var reactionDetails: IdentifiedString?
+    /// The details sheet's "add reaction" opens the emoji picker once that sheet is gone
+    @State private var addAfterReactionDetails: ChatEntry?
     @State private var menuTarget: MessageMenuTarget?
     @State private var remindTarget: ChatEntry?
     @State private var afterMenu: (() -> Void)?
@@ -397,6 +401,28 @@ struct RoomView: View {
             }
             .presentationBackground(.clear)
         }
+        .sheet(item: $reactionDetails, onDismiss: {
+            if let entry = addAfterReactionDetails {
+                addAfterReactionDetails = nil
+                reactingTo = entry
+            }
+        }) { item in
+            // Follows the live entry, so the sheet updates as reactions come and go
+            if let entry = timeline.entries.first(where: { $0.id == item.id }), !entry.reactions.isEmpty {
+                ReactionDetailsSheet(
+                    reactions: entry.reactions,
+                    roomId: room.id,
+                    canReact: canReact && entry.itemKey != nil,
+                    onToggle: { key in Task { await timeline.toggleReaction(key, on: entry) } },
+                    onAdd: {
+                        addAfterReactionDetails = entry
+                        reactionDetails = nil
+                    }
+                )
+            } else {
+                Color.clear.onAppear { reactionDetails = nil }
+            }
+        }
         .sheet(item: $reactingTo) { entry in
             MediaPicker(tab: .emoji, store: reactionPacks, onEmoji: { emoji, image in
                 Task { await timeline.toggleReaction(image?.url ?? emoji, on: entry) }
@@ -443,6 +469,7 @@ struct RoomView: View {
             reply: { replyTo = $0; editing = nil },
             react: { key, entry in Task { await timeline.toggleReaction(key, on: entry) } },
             moreReactions: { reactingTo = $0 },
+            showReactions: { reactionDetails = IdentifiedString(id: $0.id) },
             edit: { editing = $0; replyTo = nil },
             delete: { entry in Task { await timeline.redact(entry) } },
             vote: { answer, entry in Task { await timeline.vote(answer, in: entry) } },
@@ -1330,9 +1357,10 @@ struct MessageRow: View {
                 }
                 if !entry.reactions.isEmpty && entry.allowsActions {
                     ReactionsBar(reactions: entry.reactions, roomId: actions?.roomId, bubble: isClassic,
-                                 own: entry.isOwn) { key in
-                                     if actions?.canReact == true { actions?.react(key, entry) }
-                                 }
+                                 own: entry.isOwn,
+                                 onDetails: actions?.showReactions == nil ? nil : { actions?.showReactions?(entry) }) { key in
+                        if actions?.canReact == true { actions?.react(key, entry) }
+                    }
                 }
                 if let thread = entry.thread, thread.replies > 0, let actions, let openThread = actions.openThread {
                     ThreadSummaryBadge(thread: thread, roomId: actions.roomId) { openThread(entry) }
@@ -1875,6 +1903,8 @@ struct MessageActions {
     let reply: (ChatEntry) -> Void
     let react: (String, ChatEntry) -> Void
     let moreReactions: (ChatEntry) -> Void
+    /// Opens the reaction details of a message (a tap on one of its reactions)
+    var showReactions: ((ChatEntry) -> Void)?
     let edit: (ChatEntry) -> Void
     let delete: (ChatEntry) -> Void
     let vote: (String, ChatEntry) -> Void

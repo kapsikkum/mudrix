@@ -1423,6 +1423,9 @@
     "userRemovedName": "<name>{{name}}</name> eliminó su nombre visible.",
     "userChangedAvatar": "<name>{{name}}</name> cambió su avatar",
     "userRemovedAvatar": "<name>{{name}}</name> eliminó su avatar",
+    "reactionCount_one": "{{count}} reacción",
+    "reactionCount_other": "{{count}} reacciones",
+    "reactionTapToRemove": "Toca para quitar",
     "mediaRetry": "No se pudo cargar. Reintentar",
     "stickerPack": {
       "stickerCount_one": "{{count}} pegatina",

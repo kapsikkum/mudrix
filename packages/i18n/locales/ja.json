@@ -1423,6 +1423,9 @@
     "userRemovedName": "<name>{{name}}</name> が表示名を削除しました。",
     "userChangedAvatar": "<name>{{name}}</name> がアバターを変更しました",
     "userRemovedAvatar": "<name>{{name}}</name> がアバターを削除しました",
+    "reactionCount_one": "{{count}} 件のリアクション",
+    "reactionCount_other": "{{count}} 件のリアクション",
+    "reactionTapToRemove": "タップして削除",
     "mediaRetry": "読み込めませんでした。再試行",
     "stickerPack": {
       "stickerCount_one": "{{count}} 個のスタンプ",
