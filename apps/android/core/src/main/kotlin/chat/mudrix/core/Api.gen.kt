@@ -988,6 +988,8 @@ data class PackImage(
     val body: String? = null,
     val emoticon: Boolean,
     val sticker: Boolean,
+    /** The image's `info` (size, type, dimensions), for sending it as a sticker or GIF */
+    val info: JsonElement? = null,
 )
 
 @Serializable
@@ -1255,6 +1257,7 @@ data class RichSpan(
     /** A mentioned user's ID; `text` is "@name", as the plain body shows mentions */
     val mention: String? = null,
     val spoiler: Boolean,
+    val emoticon: String? = null,
 )
 
 /** Why a ring stopped */
@@ -2434,6 +2437,11 @@ class MudrixClient(handle: Long, props: JsonObject) : Remote(handle, props) {
     suspend fun timelineOf(roomId: String, kind: TimelineKind): RoomTimeline =
         Runtime.call("MudrixClient.timelineOf", handle, listOf(Arg.value<String>(roomId), Arg.value<TimelineKind>(kind)))
 
+    /** Loads a thread's newest replies ahead of opening it (when its summary is hovered). */
+    suspend fun prefetchThread(roomId: String, rootEventId: String) {
+        Runtime.callUnit("MudrixClient.prefetchThread", handle, listOf(Arg.value<String>(roomId), Arg.value<String>(rootEventId)))
+    }
+
     suspend fun timeline(roomId: String): RoomTimeline =
         Runtime.call("MudrixClient.timeline", handle, listOf(Arg.value<String>(roomId)))
 
@@ -3370,6 +3378,7 @@ class RoomTimeline(handle: Long, props: JsonObject) : Remote(handle, props) {
     suspend fun paginateForward(events: Long): Boolean =
         Runtime.call("RoomTimeline.paginateForward", handle, listOf(Arg.value<Long>(events)))
 
+    /** Loads older events until a few more items show (or the start); `events` is the page size. */
     suspend fun paginateBack(events: Long): Boolean =
         Runtime.call("RoomTimeline.paginateBack", handle, listOf(Arg.value<Long>(events)))
 
@@ -3387,8 +3396,8 @@ class RoomTimeline(handle: Long, props: JsonObject) : Remote(handle, props) {
         Runtime.callUnit("RoomTimeline.sendSticker", handle, listOf(Arg.value<String>(body), Arg.value<String>(url)))
     }
 
-    suspend fun editText(itemKey: String, body: String) {
-        Runtime.callUnit("RoomTimeline.editText", handle, listOf(Arg.value<String>(itemKey), Arg.value<String>(body)))
+    suspend fun editText(itemKey: String, body: String, html: String? = null, mentions: Mentions? = null) {
+        Runtime.callUnit("RoomTimeline.editText", handle, listOf(Arg.value<String>(itemKey), Arg.value<String>(body), Arg.value<String?>(html), Arg.value<Mentions?>(mentions)))
     }
 
     suspend fun editCaption(itemKey: String, caption: String, html: String? = null, mentions: Mentions? = null) {

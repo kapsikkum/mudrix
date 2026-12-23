@@ -812,6 +812,10 @@ export type PackImage = {
   body: string | null;
   emoticon: boolean;
   sticker: boolean;
+  /**
+   * The image's `info` (size, type, dimensions), for sending it as a sticker or GIF
+   */
+  info: JsonValue | null;
 };
 
 export type PollAnswerView = { id: string; text: string; votes: number };
@@ -977,6 +981,7 @@ export type RichSpan = {
    */
   mention: string | null;
   spoiler: boolean;
+  emoticon: string | null;
 };
 
 /**
@@ -2052,6 +2057,14 @@ export class MudrixClient extends Remote {
   /** A thread's or the pinned messages' timeline (or the main one). */
   timelineOf(roomId: string, kind: TimelineKind): Promise<RoomTimeline> {
     return runtime.call('MudrixClient.timelineOf', this, [roomId, kind]) as Promise<RoomTimeline>;
+  }
+
+  /** Loads a thread's newest replies ahead of opening it (when its summary is hovered). */
+  prefetchThread(roomId: string, rootEventId: string): Promise<void> {
+    return runtime.call('MudrixClient.prefetchThread', this, [
+      roomId,
+      rootEventId,
+    ]) as Promise<void>;
   }
 
   timeline(roomId: string): Promise<RoomTimeline> {
@@ -3658,6 +3671,7 @@ export class RoomTimeline extends Remote {
     return runtime.call('RoomTimeline.paginateForward', this, [events]) as Promise<boolean>;
   }
 
+  /** Loads older events until a few more items show (or the start); `events` is the page size. */
   paginateBack(events: number): Promise<boolean> {
     return runtime.call('RoomTimeline.paginateBack', this, [events]) as Promise<boolean>;
   }
@@ -3676,8 +3690,18 @@ export class RoomTimeline extends Remote {
     return runtime.call('RoomTimeline.sendSticker', this, [body, url]) as Promise<void>;
   }
 
-  editText(itemKey: string, body: string): Promise<void> {
-    return runtime.call('RoomTimeline.editText', this, [itemKey, body]) as Promise<void>;
+  editText(
+    itemKey: string,
+    body: string,
+    html?: string | null,
+    mentions?: Mentions | null
+  ): Promise<void> {
+    return runtime.call('RoomTimeline.editText', this, [
+      itemKey,
+      body,
+      html,
+      mentions,
+    ]) as Promise<void>;
   }
 
   editCaption(
