@@ -1527,6 +1527,7 @@
     "inVoice": "{{count}} im Sprachkanal",
     "turnCameraOff": "Kamera ausschalten",
     "turnCameraOn": "Kamera einschalten",
+    "switchCamera": "Kamera wechseln",
     "stopSharingScreen": "Bildschirmfreigabe beenden",
     "moreActionsHint": "Mehr: Reaktionen, Hand heben, Bildschirm teilen, gemeinsam schauen",
     "incomingFrom": "Eingehender Anruf von {{name}}",
@@ -1558,6 +1559,13 @@
     "outputDevice": "Ausgabegerät",
     "noDevices": "Keine Geräte gefunden",
     "audioSettings": "Audioeinstellungen",
+    "audioRoute": {
+      "title": "Audioausgabe",
+      "earpiece": "Telefon",
+      "speaker": "Lautsprecher",
+      "headphones": "Kopfhörer",
+      "bluetooth": "Bluetooth"
+    },
     "cameraSettings": "Kameraeinstellungen",
     "inputVolume": "Eingangslautstärke",
     "outputVolume": "Ausgangslautstärke",

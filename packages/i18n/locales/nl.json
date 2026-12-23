@@ -1527,6 +1527,7 @@
     "inVoice": "{{count}} in spraak",
     "turnCameraOff": "Camera uitzetten",
     "turnCameraOn": "Camera aanzetten",
+    "switchCamera": "Camera wisselen",
     "stopSharingScreen": "Stoppen met scherm delen",
     "moreActionsHint": "Meer: reacties, hand opsteken, scherm delen, samen kijken",
     "incomingFrom": "Inkomende oproep van {{name}}",
@@ -1558,6 +1559,13 @@
     "outputDevice": "Uitvoerapparaat",
     "noDevices": "Geen apparaten gevonden",
     "audioSettings": "Audio-instellingen",
+    "audioRoute": {
+      "title": "Audio-uitvoer",
+      "earpiece": "Telefoon",
+      "speaker": "Luidspreker",
+      "headphones": "Koptelefoon",
+      "bluetooth": "Bluetooth"
+    },
     "cameraSettings": "Camera-instellingen",
     "inputVolume": "Invoervolume",
     "outputVolume": "Uitvoervolume",
