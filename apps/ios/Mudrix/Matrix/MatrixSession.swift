@@ -444,6 +444,8 @@ final class MatrixSession: ObservableObject {
             await refreshProfile()
         }
         Task { [weak self] in await self?.refreshProfile() }
+        // OAuth sign-ins often leave the session unnamed; a name the user chose is kept
+        Task { try? await client.ensureDeviceName(name: Self.deviceName) }
         state = .loggedIn
     }
 
