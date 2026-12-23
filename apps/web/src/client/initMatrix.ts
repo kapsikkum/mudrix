@@ -183,6 +183,8 @@ async function restore(credentials: MatrixCredentials): Promise<MudrixClient> {
       else invalidHandlers.forEach((handler) => handler(event.softLogout));
     })
   );
+  // OAuth sign-ins often leave the session unnamed; a name the user chose is kept
+  void restored.ensureDeviceName(DEVICE_NAME).catch(() => {});
   await restored.startSync();
   return restored;
 }
