@@ -2049,6 +2049,10 @@
       "switch": "Konto wechseln",
       "add": "Konto hinzufügen"
     },
+    "profile": {
+      "title": "Profil",
+      "changeAvatar": "Avatar ändern"
+    },
     "account": {
       "title": "Konto",
       "username": "Nutzername",
@@ -3111,6 +3115,7 @@
     "setCustomStatus": "Eigenen Status festlegen",
     "editCustomStatus": "Eigenen Status bearbeiten",
     "clearStatus": "Status entfernen",
+    "addStatus": "Status hinzufügen",
     "whatsUp": "Was gibt's?",
     "placeholder": "Mittagspause, voll im Flow, …",
     "clearAfter": "Entfernen nach",

@@ -2111,6 +2111,10 @@
       "switch": "Zmień konto",
       "add": "Dodaj konto"
     },
+    "profile": {
+      "title": "Profil",
+      "changeAvatar": "Zmień awatar"
+    },
     "account": {
       "title": "Konto",
       "username": "Nazwa użytkownika",
@@ -3191,6 +3195,7 @@
     "setCustomStatus": "Ustaw własny status",
     "editCustomStatus": "Edytuj własny status",
     "clearStatus": "Wyczyść status",
+    "addStatus": "Dodaj status",
     "whatsUp": "Co słychać?",
     "placeholder": "Na obiedzie, w skupieniu, …",
     "clearAfter": "Wyczyść po",
