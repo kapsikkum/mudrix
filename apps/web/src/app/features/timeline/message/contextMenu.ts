@@ -21,7 +21,8 @@ import type { useContextMenu, MenuOpenEvent } from '@/app/hooks/useContextMenu';
 import type { QuickReactions } from '@/app/features/contextMenu/contextMenuAtom';
 import { createElement } from 'react';
 import { makeEventPermalink } from '@/util/matrix';
-import { entryText, type EventEntry as MatrixEvent } from './entry';
+import { entryMedia, entryText, type EventEntry as MatrixEvent } from './entry';
+import { getMediaCaption } from './textContent';
 import { REMINDER_PRESETS, reminderTime, type ReminderPreset } from '@/util/reminders';
 
 type ContextMenuController = ReturnType<typeof useContextMenu>;
@@ -183,7 +184,8 @@ export function openMessageContextMenu(
       : []),
   ];
 
-  const copyableText = entryText(event)?.body ?? null;
+  const media = entryMedia(event);
+  const copyableText = entryText(event)?.body || (media && getMediaCaption(media)) || null;
   const eventId = event.eventId;
 
   const middleItems = [
