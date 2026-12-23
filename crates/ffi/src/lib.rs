@@ -20,13 +20,27 @@ static RUNTIME: LazyLock<tokio::runtime::Runtime> = LazyLock::new(|| {
 #[cfg(target_os = "android")]
 mod logcat;
 
-/// Android sends the core's logs to logcat, under the tag `MudrixCore`
+/// Starts the app's log file `{name}.log` in `dir` (on Android, logcat keeps getting the logs
+/// too); call once before the first `Core`
+#[uniffi::export]
+pub fn start_logging(dir: String, name: String) {
+    #[cfg(target_os = "android")]
+    let started = mudrix_core::logging::start_log_file_with(dir.as_ref(), &name, logcat::layer());
+    #[cfg(not(target_os = "android"))]
+    let started = mudrix_core::logging::start_log_file(dir.as_ref(), &name);
+    if let Err(error) = started {
+        eprintln!("couldn't start the log file: {error}");
+    }
+}
+
+/// Without a log file, Android sends the core's logs to logcat, under the tag `MudrixCore`
 #[cfg(target_os = "android")]
 fn init_logging() {
     logcat::init();
 }
 
-/// Debug builds log the SDK to stderr (the Xcode console); `MUDRIX_LOG` takes a tracing filter
+/// Without a log file, debug builds log the SDK to stderr (the Xcode console); `MUDRIX_LOG` takes
+/// a tracing filter
 #[cfg(not(target_os = "android"))]
 fn init_logging() {
     if cfg!(debug_assertions) {
