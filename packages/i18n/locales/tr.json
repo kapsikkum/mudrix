@@ -119,6 +119,7 @@
     "continueWithIdp": "{{name}} ile devam et",
     "noLoginMethod": "Bu sunucu bu istemcide parola veya SSO ile girişi desteklemiyor.",
     "customServer": "Özel sunucu...",
+    "whichServer": "Hangi sunucuyu seçeceğinizden emin değil misiniz?",
     "serverUrl": "your.server.org",
     "loggingIn": "Giriş yapılıyor...",
     "registering": "Hesap oluşturuluyor...",

@@ -119,6 +119,7 @@
     "continueWithIdp": "Continuar com {{name}}",
     "noLoginMethod": "Este servidor não oferece login por senha ou SSO neste cliente.",
     "customServer": "Servidor personalizado...",
+    "whichServer": "Não sabe qual servidor escolher?",
     "serverUrl": "your.server.org",
     "loggingIn": "Entrando...",
     "registering": "Criando conta...",

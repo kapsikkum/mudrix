@@ -119,6 +119,7 @@
     "continueWithIdp": "{{name}} で続行",
     "noLoginMethod": "このサーバーは、このクライアントでのパスワードまたはSSOログインに対応していません。",
     "customServer": "カスタムサーバー...",
+    "whichServer": "どのサーバーを選べばよいかわかりませんか？",
     "serverUrl": "your.server.org",
     "loggingIn": "ログイン中...",
     "registering": "アカウントを作成中...",
