@@ -188,7 +188,7 @@ export function MembersList({ roomId: propRoomId }: MembersListProps = {}) {
   const syncReady = useSyncReady();
   const ownPresenceGated: PresenceState | undefined =
     showPresence && syncReady ? ownPresence : undefined;
-  const { members, loading } = useMembers(client, roomId);
+  const { members, invited, loading } = useMembers(client, roomId);
 
   const { data: settings } = useRoomSettings(roomId);
   const creators = useMemo(() => getRoomCreators(settings), [settings]);
@@ -231,8 +231,19 @@ export function MembersList({ roomId: propRoomId }: MembersListProps = {}) {
         ? { ...item, label: spaceRoles.builtin[item.roleKey as BuiltinRoleKey]!.name! }
         : item
     );
-    return [...hoisted, ...base];
-  }, [sortedMembers, creators, t, spaceRoles]);
+    if (invited.length === 0) return [...hoisted, ...base];
+    return [
+      ...hoisted,
+      ...base,
+      {
+        kind: 'role' as const,
+        roleKey: 'invited',
+        label: t('room.members.invited'),
+        count: invited.length,
+      },
+      ...invited.map((member) => ({ kind: 'member' as const, member })),
+    ];
+  }, [sortedMembers, invited, creators, t, spaceRoles]);
 
   const scrollRef = useRef<HTMLDivElement>(null);
 
@@ -279,7 +290,7 @@ export function MembersList({ roomId: propRoomId }: MembersListProps = {}) {
             </div>
           ))}
         </div>
-      ) : sortedMembers.length === 0 ? (
+      ) : roleSections.length === 0 ? (
         <div className={css.emptyState}>{t('room.noMembers')}</div>
       ) : (
         <div ref={scrollRef} className={css.membersScrollArea}>
