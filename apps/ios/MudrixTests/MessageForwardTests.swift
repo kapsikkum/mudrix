@@ -39,6 +39,6 @@ final class MessageForwardTests: XCTestCase {
                     isVoice: false, isLowPriority: false, isArchived: false, isTombstoned: isTombstoned,
                     isEncrypted: false, canonicalAlias: alias, memberCount: 1, callParticipants: [],
                     inCall: false, inCallElsewhere: false, lastActivity: lastActivity, isSpace: isSpace,
-                    isKnocked: false)
+                    isKnocked: false, isEmpty: false)
     }
 }

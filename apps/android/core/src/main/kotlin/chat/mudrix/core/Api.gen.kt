@@ -1448,6 +1448,11 @@ data class RoomSummary(
      */
     val lastActivity: Long? = null,
     /**
+     * The `origin_server_ts` of the latest loaded event, as the server sent it (not clamped to
+     * this device's clock), for comparing against read receipts
+     */
+    val latestEventTs: Long? = null,
+    /**
      * Milliseconds since the Unix epoch of the room's `m.room.create` event, for sorting the
      * room list by age; `null` for an invite whose stripped state carries no timestamp
      */
@@ -1463,6 +1468,8 @@ data class RoomSummary(
      * nothing to show yet (an invite, or a latest event that isn't a message)
      */
     val lastMessage: LastMessage? = null,
+    /** Everyone else left; `name` is what the room was called before */
+    val isEmpty: Boolean,
 )
 
 /** A room tag with its sort order (favourites, low priority, custom `u.*` tags) */

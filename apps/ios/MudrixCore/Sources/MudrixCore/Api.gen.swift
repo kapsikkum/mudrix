@@ -2211,6 +2211,9 @@ public struct RoomSummary: Codable, Hashable, Sendable {
     /// Milliseconds since the Unix epoch of the latest message, sticker, poll or call (not a
     /// reaction, an edit or a state change), for sorting and "5 min ago"
     public var lastActivity: Int?
+    /// The `origin_server_ts` of the latest loaded event, as the server sent it (not clamped to
+    /// this device's clock), for comparing against read receipts
+    public var latestEventTs: Int?
     /// Milliseconds since the Unix epoch of the room's `m.room.create` event, for sorting the
     /// room list by age; `null` for an invite whose stripped state carries no timestamp
     public var createdAt: Int?
@@ -2223,8 +2226,10 @@ public struct RoomSummary: Codable, Hashable, Sendable {
     /// The latest message, for a one-line preview in the room list; `null` for a room with
     /// nothing to show yet (an invite, or a latest event that isn't a message)
     public var lastMessage: LastMessage?
+    /// Everyone else left; `name` is what the room was called before
+    public var isEmpty: Bool
 
-    public init(id: String, name: String? = nil, avatarUrl: String? = nil, isDirect: Bool, isInvite: Bool, isFavourite: Bool, unreadMessages: Int, unreadMentions: Int, unreadNotifications: Int, markedUnread: Bool, isVoice: Bool, isLowPriority: Bool, isArchived: Bool, isTombstoned: Bool, isEncrypted: Bool, dmUserId: String? = nil, topic: String? = nil, canonicalAlias: String? = nil, memberCount: Int, notificationMode: NotificationMode? = nil, callParticipants: [String], inCall: Bool, inCallElsewhere: Bool, lastActivity: Int? = nil, createdAt: Int? = nil, isSpace: Bool, isKnocked: Bool, dmUserName: String? = nil, dmUserAvatar: String? = nil, lastMessage: LastMessage? = nil) {
+    public init(id: String, name: String? = nil, avatarUrl: String? = nil, isDirect: Bool, isInvite: Bool, isFavourite: Bool, unreadMessages: Int, unreadMentions: Int, unreadNotifications: Int, markedUnread: Bool, isVoice: Bool, isLowPriority: Bool, isArchived: Bool, isTombstoned: Bool, isEncrypted: Bool, dmUserId: String? = nil, topic: String? = nil, canonicalAlias: String? = nil, memberCount: Int, notificationMode: NotificationMode? = nil, callParticipants: [String], inCall: Bool, inCallElsewhere: Bool, lastActivity: Int? = nil, latestEventTs: Int? = nil, createdAt: Int? = nil, isSpace: Bool, isKnocked: Bool, dmUserName: String? = nil, dmUserAvatar: String? = nil, lastMessage: LastMessage? = nil, isEmpty: Bool) {
         self.id = id
         self.name = name
         self.avatarUrl = avatarUrl
@@ -2249,12 +2254,14 @@ public struct RoomSummary: Codable, Hashable, Sendable {
         self.inCall = inCall
         self.inCallElsewhere = inCallElsewhere
         self.lastActivity = lastActivity
+        self.latestEventTs = latestEventTs
         self.createdAt = createdAt
         self.isSpace = isSpace
         self.isKnocked = isKnocked
         self.dmUserName = dmUserName
         self.dmUserAvatar = dmUserAvatar
         self.lastMessage = lastMessage
+        self.isEmpty = isEmpty
     }
 }
 

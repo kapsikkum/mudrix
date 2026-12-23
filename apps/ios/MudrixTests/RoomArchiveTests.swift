@@ -30,6 +30,6 @@ final class RoomArchiveTests: XCTestCase {
                     unreadMessages: 0, unreadMentions: 0, unreadNotifications: 0, markedUnread: false,
                     isVoice: false, isLowPriority: false, isArchived: archived, isTombstoned: false,
                     isEncrypted: false, memberCount: 1, callParticipants: [], inCall: false,
-                    inCallElsewhere: false, isSpace: false, isKnocked: false)
+                    inCallElsewhere: false, isSpace: false, isKnocked: false, isEmpty: false)
     }
 }

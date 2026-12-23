@@ -1211,6 +1211,11 @@ export type RoomSummary = {
    */
   lastActivity: number | null;
   /**
+   * The `origin_server_ts` of the latest loaded event, as the server sent it (not clamped to
+   * this device's clock), for comparing against read receipts
+   */
+  latestEventTs: number | null;
+  /**
    * Milliseconds since the Unix epoch of the room's `m.room.create` event, for sorting the
    * room list by age; `null` for an invite whose stripped state carries no timestamp
    */
@@ -1230,6 +1235,10 @@ export type RoomSummary = {
    * nothing to show yet (an invite, or a latest event that isn't a message)
    */
   lastMessage: LastMessage | null;
+  /**
+   * Everyone else left; `name` is what the room was called before
+   */
+  isEmpty: boolean;
 };
 
 /**
