@@ -38,4 +38,17 @@ class GalleryTagsTest {
         assertEquals("io.github.kapsikkum.mudrix.gallery", GalleryTags.KEY)
         assertEquals("""{"id":"g1","index":1,"count":2}""", tag.toString())
     }
+
+    @Test
+    fun `pictures and videos share a gallery message, other files are left out`() {
+        val types = listOf("image/jpeg", "application/pdf", "video/mp4", "image/svg+xml")
+        assertEquals(listOf(listOf(0, 2)), GalleryTags.batches(types))
+        assertTrue(GalleryTags.batches(listOf("image/jpeg", "text/plain")).isEmpty())
+    }
+
+    @Test
+    fun `a long set is split, and a single one left over is an ordinary photo`() {
+        assertEquals(listOf(10, 2), GalleryTags.batches(List(12) { "image/png" }).map { it.size })
+        assertEquals(listOf(10), GalleryTags.batches(List(11) { "image/png" }).map { it.size })
+    }
 }

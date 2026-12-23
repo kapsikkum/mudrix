@@ -129,7 +129,7 @@ fun SpoilerCover(reason: String) {
     }
 }
 
-/** Several pictures sent in a row, as one grid */
+/** Several pictures (and videos) sent together, as one grid */
 @Composable
 fun GalleryGridView(
     items: List<ChatEntry>,
@@ -139,7 +139,13 @@ fun GalleryGridView(
     onReveal: (() -> Unit)? = null,
 ) {
     var openIndex by remember { mutableStateOf<Int?>(null) }
-    val all = items.mapNotNull { entry -> (entry.kind as? ChatEntry.Kind.Image)?.let { entry to it.media } }
+    val all = items.mapNotNull { entry ->
+        when (val kind = entry.kind) {
+            is ChatEntry.Kind.Image -> Triple(entry, kind.media, false)
+            is ChatEntry.Kind.Video -> Triple(entry, kind.media, true)
+            else -> null
+        }
+    }
     val visible = all.take(MAX_VISIBLE)
     val extra = all.size - visible.size
     val columns = if (visible.size <= 2) visible.size else if (visible.size == 4) 2 else 3
@@ -155,11 +161,12 @@ fun GalleryGridView(
     ) {
         visible.chunked(maxOf(columns, 1)).forEachIndexed { row, chunk ->
             Row(horizontalArrangement = Arrangement.spacedBy(spacing)) {
-                chunk.forEachIndexed { column, (entry, media) ->
+                chunk.forEachIndexed { column, (entry, media, isVideo) ->
                     val index = row * columns + column
                     Box(Modifier.size(tile)) {
                         GalleryTile(
                             media,
+                            isVideo,
                             entry.mediaSpoiler,
                             isPrivateRoom,
                             moreCount = if (index == visible.size - 1 && extra > 0) extra else 0,
@@ -172,7 +179,7 @@ fun GalleryGridView(
         }
     }
     openIndex?.let { start ->
-        MediaPagerView(all.map { it.second }, start, saveAll = all.size > 1) { openIndex = null }
+        MediaPagerView(all.map { it.second }, start, all.map { it.third }, saveAll = all.size > 1) { openIndex = null }
     }
 }
 
@@ -181,6 +188,7 @@ private const val MAX_VISIBLE = 8
 @Composable
 private fun GalleryTile(
     media: ChatEntry.MediaContent,
+    isVideo: Boolean,
     spoiler: String?,
     isPrivateRoom: Boolean,
     moreCount: Int,
@@ -194,7 +202,9 @@ private fun GalleryTile(
     val hidden = forceHidden || mediaHidden(revealed, spoiler, isPrivateRoom)
     LaunchedEffect(hidden, loader) {
         if (hidden || loader == null) return@LaunchedEffect
-        image = loader.image(media.thumbnail ?: media.source, 400)
+        // A video is only downloaded to be played
+        val source = if (isVideo) media.thumbnail else media.thumbnail ?: media.source
+        if (source != null) image = loader.image(source, 400)
     }
     Box(
         Modifier.fillMaxSize().background(theme.fill).clipToBounds().messageTap {
@@ -214,6 +224,26 @@ private fun GalleryTile(
         } else if (moreCount > 0) {
             Box(Modifier.matchParentSize().background(theme.overlay))
             Text("+$moreCount", style = wizardFont(WZ.FontSize.xxl, FontWeight.Bold), color = theme.textOnAccent)
+        } else if (isVideo) {
+            val play = tr("timeline.video.play")
+            Box(
+                Modifier.size(WZ.Space.space10).background(theme.overlay, CircleShape).semantics { contentDescription = play },
+                contentAlignment = Alignment.Center,
+            ) {
+                PhIcon("play", PhWeight.fill, size = WZ.SizeIcon.md, tint = theme.textOnAccent)
+            }
+            media.duration?.takeIf { it > 0 }?.let {
+                Text(
+                    Formats.duration(it),
+                    Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(WZ.Space.space2)
+                        .background(theme.overlay, CircleShape)
+                        .padding(horizontal = WZ.Space.space3, vertical = WZ.Space.space1),
+                    style = wizardFont(WZ.FontSize.xs, FontWeight.SemiBold),
+                    color = theme.textOnAccent,
+                )
+            }
         }
     }
 }
@@ -462,7 +492,7 @@ internal fun EmptyState(title: String, icon: String, modifier: Modifier = Modifi
 @Composable
 private fun MediaGrid(model: TimelineModel) {
     var openIndex by remember { mutableStateOf<Int?>(null) }
-    val items = model.entries.asReversed().mapNotNull { entry ->
+    val items = model.entries.asReversed().flatMap { it.parts }.mapNotNull { entry ->
         when (val kind = entry.kind) {
             is ChatEntry.Kind.Image -> Triple(entry, kind.media, false)
             is ChatEntry.Kind.Video -> Triple(entry, kind.media, true)
@@ -516,7 +546,7 @@ private fun MediaThumb(media: ChatEntry.MediaContent, isVideo: Boolean) {
 
 @Composable
 private fun DocsList(model: TimelineModel) {
-    val items = model.entries.asReversed().mapNotNull { entry ->
+    val items = model.entries.asReversed().flatMap { it.parts }.mapNotNull { entry ->
         when (val kind = entry.kind) {
             is ChatEntry.Kind.File -> entry to kind.media
             is ChatEntry.Kind.Audio -> if (!kind.isVoice) entry to kind.media else null

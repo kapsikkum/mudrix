@@ -348,6 +348,15 @@ sealed interface EntryContent {
     data class Poll(
         val poll: PollView,
     ) : EntryContent
+    /** Several media items in one message (MSC4274), with `body` as the caption */
+    @Serializable
+    data class Gallery(
+        val body: String,
+        val html: String? = null,
+        /** The formatting in `html` as blocks to draw; `None` when it has none */
+        val rich: List<RichBlock>? = null,
+        val items: List<GalleryItem>,
+    ) : EntryContent
     @Serializable
     data class Location(
         val body: String,
@@ -417,6 +426,7 @@ sealed interface EntryContent {
             "file" -> CoreJson.decodeFromJsonElement(File.serializer(), json)
             "sticker" -> CoreJson.decodeFromJsonElement(Sticker.serializer(), json)
             "poll" -> CoreJson.decodeFromJsonElement(Poll.serializer(), json)
+            "gallery" -> CoreJson.decodeFromJsonElement(Gallery.serializer(), json)
             "location" -> CoreJson.decodeFromJsonElement(Location.serializer(), json)
             "verificationRequest" -> CoreJson.decodeFromJsonElement(VerificationRequest.serializer(), json)
             "redacted" -> CoreJson.decodeFromJsonElement(Redacted.serializer(), json)
@@ -440,6 +450,7 @@ sealed interface EntryContent {
             is File -> tagged(CoreJson.encodeToJsonElement(File.serializer(), value), "type", "file")
             is Sticker -> tagged(CoreJson.encodeToJsonElement(Sticker.serializer(), value), "type", "sticker")
             is Poll -> tagged(CoreJson.encodeToJsonElement(Poll.serializer(), value), "type", "poll")
+            is Gallery -> tagged(CoreJson.encodeToJsonElement(Gallery.serializer(), value), "type", "gallery")
             is Location -> tagged(CoreJson.encodeToJsonElement(Location.serializer(), value), "type", "location")
             is VerificationRequest -> tagged(CoreJson.encodeToJsonElement(VerificationRequest.serializer(), value), "type", "verificationRequest")
             is Redacted -> tagged(CoreJson.encodeToJsonElement(Redacted.serializer(), value), "type", "redacted")
@@ -480,6 +491,33 @@ data class EventVersion(
     val format: String? = null,
     val formattedBody: String? = null,
 )
+
+/** Files uploaded with `uploadFile`, to send as one message with `sendGallery` */
+@Serializable
+data class GalleryFiles(
+    /** Their own `caption`, `mentions` and `replyTo` aren't used */
+    val items: List<UploadedFile>,
+    val caption: String? = null,
+    /** The caption as HTML (otherwise Markdown) */
+    val captionHtml: String? = null,
+    val mentions: Mentions? = null,
+    val replyTo: String? = null,
+)
+
+/** One item of a gallery message (MSC4274) */
+@Serializable
+data class GalleryItem(
+    val kind: GalleryItemKind,
+    val media: MediaInfo,
+)
+
+@Serializable
+enum class GalleryItemKind {
+    @SerialName("image") image,
+    @SerialName("video") video,
+    @SerialName("audio") audio,
+    @SerialName("file") file,
+}
 
 /** Who may read a room's history */
 typealias HistoryVisibility = String
@@ -3405,6 +3443,14 @@ class RoomTimeline(handle: Long, props: JsonObject) : Remote(handle, props) {
     /** Sends a file uploaded with `uploadFile` (images, video, audio, voice messages, files). */
     suspend fun sendUploaded(file: UploadedFile) {
         Runtime.callUnit("RoomTimeline.sendUploaded", handle, listOf(Arg.value<UploadedFile>(file)))
+    }
+
+    /**
+     * Sends several files uploaded with `uploadFile` as one gallery message (MSC4274) under
+     * one caption. Apps without gallery support show only the caption.
+     */
+    suspend fun sendGallery(gallery: GalleryFiles) {
+        Runtime.callUnit("RoomTimeline.sendGallery", handle, listOf(Arg.value<GalleryFiles>(gallery)))
     }
 
     /** Starts a poll; `maxSelections` 1 makes it single-choice. */

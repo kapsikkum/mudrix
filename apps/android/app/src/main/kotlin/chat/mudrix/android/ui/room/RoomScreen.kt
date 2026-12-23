@@ -1180,7 +1180,11 @@ fun MessageRow(entry: ChatEntry, actions: MessageActions? = null, isPrivateRoom:
     val ownBubble = isBubble && entry.isOwn
     val ownTextBubble = ownBubble && isText
     // Bubble layout: a picture's time sits in the pill on the image, so the header does not repeat it
-    val mediaBubble = isBubble && (entry.kind is ChatEntry.Kind.Image || entry.kind is ChatEntry.Kind.Video)
+    val mediaBubble = isBubble && when (val kind = entry.kind) {
+        is ChatEntry.Kind.Image, is ChatEntry.Kind.Video -> true
+        is ChatEntry.Kind.Gallery -> kind.visual.isNotEmpty()
+        else -> false
+    }
     // Only timeline rows have the menu
     val longPress: (() -> Unit)? = if (actions != null && entry.isContent && entry.allowsActions) {
         {
@@ -1418,14 +1422,14 @@ private fun BubbleMedia(
     own: Boolean,
     timestamp: java.time.Instant,
     warning: BubbleWarning?,
-    caption: String?,
+    caption: (@Composable () -> Unit)?,
     content: @Composable () -> Unit,
 ) {
     val scale = LocalPrefs.current.chatScale
     if (!enabled) {
         Column(verticalArrangement = Arrangement.spacedBy(WZ.Space.space2)) {
             content()
-            caption?.let { Text(it, style = wizardFont(MODERN_BODY_SIZE * scale), color = theme.textPrimary) }
+            caption?.invoke()
         }
         return
     }
@@ -1453,15 +1457,21 @@ private fun BubbleMedia(
                     Text(Formats.time(timestamp), style = wizardFont(WZ.FontSize.xs * scale), color = Color.White)
                 }
             }
-            caption?.let {
-                Text(
-                    it,
-                    Modifier.padding(horizontal = 14.dp, vertical = WZ.Space.space3),
-                    style = wizardFont(WZ.FontSize.lg * scale),
-                    color = if (own) theme.textOnAccent else theme.textPrimary,
-                )
-            }
+            caption?.let { Box(Modifier.padding(horizontal = 14.dp, vertical = WZ.Space.space3)) { it() } }
         }
+    }
+}
+
+/** A picture's or video's own caption, as [BubbleMedia] draws it */
+@Composable
+private fun mediaCaption(caption: String?, bubble: Boolean, own: Boolean): (@Composable () -> Unit)? = caption?.let {
+    {
+        val scale = LocalPrefs.current.chatScale
+        Text(
+            it,
+            style = wizardFont((if (bubble) WZ.FontSize.lg else MODERN_BODY_SIZE) * scale),
+            color = if (bubble && own) theme.textOnAccent else theme.textPrimary,
+        )
     }
 }
 
@@ -1576,7 +1586,7 @@ private fun MessageContent(
         return
     }
     when (val kind = entry.kind) {
-        is ChatEntry.Kind.Image -> BubbleMedia(isClassic, entry.isOwn, entry.timestamp, warning, kind.media.caption) {
+        is ChatEntry.Kind.Image -> BubbleMedia(isClassic, entry.isOwn, entry.timestamp, warning, mediaCaption(kind.media.caption, isClassic, entry.isOwn)) {
             if (entry.galleryItems.size >= 2) {
                 GalleryGridView(entry.galleryItems, isPrivateRoom, hiddenMedia, onRevealMedia)
             } else {
@@ -1596,7 +1606,7 @@ private fun MessageContent(
             isPrivateRoom = isPrivateRoom,
             onStickerTap = actions?.let { messageActions -> ({ messageActions.stickerPack(entry) }) },
         )
-        is ChatEntry.Kind.Video -> BubbleMedia(isClassic, entry.isOwn, entry.timestamp, warning, kind.media.caption) {
+        is ChatEntry.Kind.Video -> BubbleMedia(isClassic, entry.isOwn, entry.timestamp, warning, mediaCaption(kind.media.caption, isClassic, entry.isOwn)) {
             VideoMessageView(
                 kind.media,
                 entry.mediaSpoiler,
@@ -1614,6 +1624,59 @@ private fun MessageContent(
             onVote = { actions?.vote?.invoke(it, entry) },
             onEnd = { actions?.endPoll?.invoke(entry) },
         )
+        is ChatEntry.Kind.Gallery -> {
+            val visual = kind.visual
+            val caption: (@Composable () -> Unit)? = kind.caption?.let {
+                {
+                    val onAccent = isClassic && entry.isOwn && visual.isNotEmpty()
+                    TextContent(
+                        entry.copy(kind = ChatEntry.Kind.Message(it, isEmote = false, isNotice = false), isEdited = false),
+                        linkOnAccent = onAccent,
+                        bubble = isClassic,
+                        ownBubble = onAccent,
+                        onMention = actions?.openProfile,
+                        onRoomLink = actions?.openRoomLink,
+                        roomId = actions?.roomId,
+                    )
+                }
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(WZ.Space.space2)) {
+                if (visual.isNotEmpty()) {
+                    BubbleMedia(isClassic, entry.isOwn, entry.timestamp, warning, caption) {
+                        val single = visual.singleOrNull()
+                        val media = single?.kind
+                        when {
+                            media is ChatEntry.Kind.Image -> ImageMessageView(
+                                media.media,
+                                isPrivateRoom = isPrivateRoom,
+                                spoiler = single.mediaSpoiler,
+                                radius = if (isClassic) WZ.Radius.xl else 14.dp,
+                                forceHidden = hiddenMedia,
+                                onReveal = onRevealMedia,
+                            )
+                            media is ChatEntry.Kind.Video -> VideoMessageView(
+                                media.media,
+                                single.mediaSpoiler,
+                                radius = if (isClassic) WZ.Radius.xl else WZ.Radius.lg,
+                                forceHidden = hiddenMedia,
+                                onReveal = onRevealMedia,
+                            )
+                            else -> GalleryGridView(visual, isPrivateRoom, hiddenMedia, onRevealMedia)
+                        }
+                    }
+                }
+                kind.items.forEach { item ->
+                    when (val file = item.kind) {
+                        is ChatEntry.Kind.Audio -> AudioMessageView(file.media, file.isVoice, file.waveform)
+                        is ChatEntry.Kind.File -> BubbleFrame(isClassic, entry.isOwn) {
+                            FileMessageView(file.media, bubble = isClassic, ownBubble = isClassic && entry.isOwn)
+                        }
+                        else -> {}
+                    }
+                }
+                if (visual.isEmpty()) caption?.invoke()
+            }
+        }
         else -> {}
     }
 }

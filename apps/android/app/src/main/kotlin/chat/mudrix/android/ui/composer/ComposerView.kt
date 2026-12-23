@@ -1,5 +1,10 @@
 package chat.mudrix.android.ui.composer
 
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.ui.semantics.Role
+import chat.mudrix.android.matrix.GalleryTags
 import chat.mudrix.android.ui.touchTarget
 import android.Manifest
 import android.content.ClipboardManager
@@ -248,7 +253,7 @@ fun ComposerView(
     }
     var apiRequest by remember { mutableStateOf<ApiRequest?>(null) }
     val uploadPrefs = prefs.videoUploadPrefs()
-    val canSend = (trimmed.isNotEmpty() || attachments.isNotEmpty() || editing?.editableMedia != null) && preparing == 0
+    val canSend = (trimmed.isNotEmpty() || attachments.isNotEmpty() || editing?.hasEditableCaption == true) && preparing == 0
     val isRecording = recorder.state == VoiceRecorder.State.recording || recorder.state == VoiceRecorder.State.paused
     val hasSelection = !draft.selection.collapsed
     val draftKey = threadRoot?.let { "draft.${room.id}.$it" } ?: "draft.${room.id}"
@@ -597,6 +602,7 @@ fun ComposerView(
                 caption = message.ifEmpty { null },
                 replyTo = reply,
                 prep = TimelineModel.SendPrep(image, videoTargets, session.knownUploadLimit),
+                asGallery = prefs.sendAsGallery,
             )
             return
         }
@@ -790,6 +796,9 @@ fun ComposerView(
                             onRetry = { attachment -> timeline.retryPreupload(attachment.id) },
                             onQualityChange = ::startPreupload,
                         )
+                        if (attachments.count { GalleryTags.isGalleryMedia(it.mime) } >= 2) {
+                            SendAsGalleryRow(prefs.sendAsGallery) { prefs.sendAsGallery = it }
+                        }
                     }
                     if (formatting || (focused && hasSelection)) {
                         FormatBar(
@@ -1127,6 +1136,27 @@ private fun AttachmentTray(
                 Spinner(color = theme.textMuted)
             }
         }
+    }
+}
+
+/** Whether the pictures and videos in the tray go out as one gallery message */
+@Composable
+private fun SendAsGalleryRow(checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .toggleable(checked, role = Role.Switch, onValueChange = onChange)
+            .padding(horizontal = WZ.Space.space5)
+            .padding(top = WZ.Space.space4),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(tr("attachment.sendAsGallery"), style = wizardFont(WZ.FontSize.md, FontWeight.SemiBold), color = theme.textPrimary)
+            Text(tr("attachment.sendAsGalleryNote"), style = wizardFont(WZ.FontSize.xs), color = theme.textMuted)
+        }
+        // The whole row is the switch
+        Switch(checked, onCheckedChange = null, colors = SwitchDefaults.colors(checkedTrackColor = theme.accent))
     }
 }
 

@@ -166,6 +166,8 @@ class AppPreferences(context: Context) {
     var prettifyLinks by pref(defaults.getBoolean("prettifyLinks", true), boolCodec("prettifyLinks")) { putBoolean("prettifyLinks", it) }
     /** Show images sent together as one gallery; off shows every image as its own message */
     var groupImages by pref(defaults.getBoolean("groupImages", true), boolCodec("groupImages")) { putBoolean("groupImages", it) }
+    /** Send pictures and videos picked together as one gallery message; the last choice, kept on this device */
+    var sendAsGallery by pref(defaults.getBoolean("sendAsGallery", false)) { putBoolean("sendAsGallery", it) }
     var themedAppIcon by pref(defaults.getBoolean("themedAppIcon", false), boolCodec("themedAppIcon")) { putBoolean("themedAppIcon", it) }
     var showRoomAvatars by pref(defaults.getBoolean("showRoomAvatars", true), boolCodec("showRoomAvatars")) { putBoolean("showRoomAvatars", it) }
     var reducedMotion by pref(enumPref("reducedMotion", ReducedMotion.system), enumCodec<ReducedMotion>("reducedMotion")) { putString("reducedMotion", it.name) }

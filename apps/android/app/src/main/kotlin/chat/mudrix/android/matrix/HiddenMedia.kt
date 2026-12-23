@@ -69,14 +69,15 @@ object HiddenMedia {
     }
 }
 
-/** The event ids "Hide media" covers: a gallery's pictures, otherwise the message itself */
+/** The event ids "Hide media" covers: several pictures sent in a row, otherwise the message itself */
 fun ChatEntry.mediaEventIds(): List<String> {
     val gallery = galleryItems.mapNotNull { it.eventId }
     return if (gallery.isNotEmpty()) gallery else listOfNotNull(eventId)
 }
 
 /** Whether this message has media that can be hidden (the web's `hasMedia`: an image, a video or a gallery) */
-fun ChatEntry.hasHideableMedia(): Boolean = when (kind) {
+fun ChatEntry.hasHideableMedia(): Boolean = when (val kind = kind) {
     is ChatEntry.Kind.Image, is ChatEntry.Kind.Video -> mediaEventIds().isNotEmpty()
+    is ChatEntry.Kind.Gallery -> kind.visual.isNotEmpty() && mediaEventIds().isNotEmpty()
     else -> false
 }

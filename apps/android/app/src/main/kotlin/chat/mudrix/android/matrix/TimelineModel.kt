@@ -41,6 +41,9 @@ import chat.mudrix.android.ui.L10n
 import chat.mudrix.core.AttachmentOptions
 import chat.mudrix.core.CallHistoryView
 import chat.mudrix.core.EntryContent
+import chat.mudrix.core.GalleryFiles
+import chat.mudrix.core.GalleryItem
+import chat.mudrix.core.GalleryItemKind
 import chat.mudrix.core.ListDiff
 import chat.mudrix.core.MediaInfo
 import chat.mudrix.core.MediaSource
@@ -123,6 +126,11 @@ data class ChatEntry(
         data class File(val media: MediaContent) : Kind
         data class Location(val body: String, val geoUri: String, val description: String?) : Kind
         data class Poll(val poll: PollContent) : Kind
+        /** Several files in one message (MSC4274); `items` are entries of their own, to draw like single ones */
+        data class Gallery(val caption: String?, val items: List<ChatEntry>) : Kind {
+            /** The pictures and videos, which share a grid */
+            val visual: List<ChatEntry> get() = items.filter { it.kind is Image || it.kind is Video }
+        }
         data object Redacted : Kind
         data class Undecryptable(val text: String, val reason: String) : Kind
         data class System(val text: String) : Kind
@@ -141,8 +149,15 @@ data class ChatEntry(
             else -> null
         }
 
+    /** What the media and file lists show: the items of a gallery message, otherwise the entry itself */
+    val parts: List<ChatEntry> get() = (kind as? Kind.Gallery)?.items ?: listOf(this)
+
+    /** Editing this message changes its caption, which may also be empty */
+    val hasEditableCaption: Boolean get() = editableMedia != null || kind is Kind.Gallery
+
     val editableText: String?
         get() = (kind as? Kind.Message)?.body
+            ?: (kind as? Kind.Gallery)?.let { it.caption ?: "" }
             ?: editableMedia?.let { media -> media.caption?.takeIf { it.isNotBlank() && it != media.filename } ?: "" }
 
     /** `duration` is in seconds */
@@ -204,6 +219,7 @@ data class ChatEntry(
             is Kind.File -> kind.media.filename
             is Kind.Location -> L10n.format("timeline.locationShared")
             is Kind.Poll -> kind.poll.question
+            is Kind.Gallery -> kind.caption ?: L10n.format("timeline.summary.image")
             else -> ""
         }
 
@@ -419,7 +435,7 @@ class TimelineModel(
         val timeline = timeline ?: return
         val itemKey = entry.itemKey ?: return
         report {
-            if (entry.editableMedia != null) timeline.editCaption(itemKey, newText)
+            if (entry.hasEditableCaption) timeline.editCaption(itemKey, newText)
             else timeline.editText(itemKey, newText)
         }
     }
@@ -510,7 +526,9 @@ class TimelineModel(
                 }
             }
             if (!uploadTracker.isCurrent(id, token)) return
-            uploadedFiles[id] = file.copy(source = uploaded)
+            val poster = uploadPoster(timeline, uri, mimetype)
+            if (!uploadTracker.isCurrent(id, token)) return
+            uploadedFiles[id] = file.copy(source = uploaded, thumbnail = poster)
             uploadTracker.finish(id, token)
         } catch (e: CancellationException) {
             throw e
@@ -534,9 +552,11 @@ class TimelineModel(
         replyTo: String? = null,
         spoiler: Boolean = false,
         prep: SendPrep? = null,
+        asGallery: Boolean = false,
     ) {
-        if (timeline == null) return
+        val timeline = timeline ?: return
         val mimeTypes = files.map { mimeTypeOf(it.uri) }
+        val galleries = if (asGallery) GalleryTags.batches(mimeTypes) else emptyList()
         // Two or more pictures sent together are tagged so every client of ours shows them as one set
         val tags = GalleryTags.plan(mimeTypes, java.util.UUID.randomUUID().toString())
         val pending = files.map { file ->
@@ -548,17 +568,36 @@ class TimelineModel(
             )
         }
         uploads = uploads + pending
-        files.zip(pending).forEachIndexed { index, (file, item) ->
-            upload(
-                file,
-                item.id,
-                caption = if (index == 0) caption else null,
-                replyTo = if (index == 0) replyTo else null,
-                spoiler = spoiler,
-                prep = prep,
-                gallery = tags.getOrNull(index),
-            )
-            uploads = uploads.filter { it.id != item.id }
+        galleries.forEachIndexed { number, batch ->
+            val ready = mutableListOf<UploadedFile>()
+            for (index in batch) upload(files[index], pending[index].id, prep) { ready += it.copy(spoiler = spoiler) }
+            val text = if (number == 0) caption else null
+            val reply = if (number == 0) replyTo else null
+            // A file that failed or was cancelled is left out; what remains is still sent together
+            report {
+                when (ready.size) {
+                    0 -> Unit
+                    1 -> timeline.sendUploaded(ready[0].copy(caption = text, replyTo = reply))
+                    else -> timeline.sendGallery(GalleryFiles(ready, caption = text, replyTo = reply))
+                }
+            }
+            val sent = batch.map { pending[it].id }.toSet()
+            uploads = uploads.filter { it.id !in sent }
+        }
+        val rest = files.indices - galleries.flatten().toSet()
+        for (index in rest) {
+            val first = index == 0 && galleries.isEmpty()
+            upload(files[index], pending[index].id, prep) { file ->
+                timeline.sendUploaded(
+                    file.copy(
+                        caption = if (first) caption else null,
+                        spoiler = spoiler,
+                        replyTo = if (first) replyTo else null,
+                        extraContent = tags[index]?.takeIf { galleries.isEmpty() }?.let { GalleryTags.content(it) },
+                    ),
+                )
+            }
+            uploads = uploads.filter { it.id != pending[index].id }
         }
     }
 
@@ -603,11 +642,8 @@ class TimelineModel(
     private suspend fun upload(
         file: OutgoingFile,
         id: Long,
-        caption: String?,
-        replyTo: String?,
-        spoiler: Boolean,
         prep: SendPrep?,
-        gallery: GalleryTags.Tag? = null,
+        send: suspend (UploadedFile) -> Unit,
     ) {
         val timeline = timeline ?: return
         val temporary = mutableListOf<File>()
@@ -625,14 +661,7 @@ class TimelineModel(
                 val ready = if (uploadId != null && target == null && image == null) awaitUpload(uploadId) else null
                 if (uploadId != null) cancelPreupload(uploadId)
                 if (ready != null) {
-                    timeline.sendUploaded(
-                        ready.copy(
-                            caption = caption,
-                            spoiler = spoiler,
-                            replyTo = replyTo,
-                            extraContent = gallery?.let { GalleryTags.content(it) },
-                        ),
-                    )
+                    send(ready)
                     return@report
                 }
 
@@ -666,19 +695,13 @@ class TimelineModel(
                     throw IllegalStateException(L10n.format("attachment.fileTooLarge", FileSize.format(limit)))
                 }
 
-                var uploaded = metadata(source, bytes, mimetype, filename)
-                uploaded = uploaded.copy(
-                    caption = caption,
-                    spoiler = spoiler,
-                    replyTo = replyTo,
-                    extraContent = gallery?.let { GalleryTags.content(it) },
-                )
-                val source0 = timeline.uploadFile(bytes, mimetype) { progress ->
+                val details = metadata(source, bytes, mimetype, filename)
+                val uploaded = timeline.uploadFile(bytes, mimetype) { progress ->
                     if (progress.total <= 0) return@uploadFile
                     val fraction = progress.current.toFloat() / progress.total
                     scope.launch { updateUpload(id) { it.copy(progress = fraction) } }
                 }
-                timeline.sendUploaded(uploaded.copy(source = source0))
+                send(details.copy(source = uploaded, thumbnail = uploadPoster(timeline, source, mimetype)))
             } catch (_: UploadCancelled) {
                 // The user stopped it: nothing to send, nothing to report
             } finally {
@@ -687,6 +710,21 @@ class TimelineModel(
                 }
             }
         }
+    }
+
+    /** Uploads a video's first frame, shown until the video is played; null for other files */
+    private suspend fun uploadPoster(timeline: RoomTimeline, uri: Uri, mimetype: String): UploadedThumbnail? {
+        if (!mimetype.startsWith("video/")) return null
+        val frame = MediaMetadata.videoFrame(uri) ?: return null
+        val source = try {
+            timeline.uploadFile(frame.data, "image/jpeg") {}
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // The video is worth sending without it
+            return null
+        }
+        return UploadedThumbnail(source, "image/jpeg", frame.width.toLong(), frame.height.toLong(), frame.data.size.toLong())
     }
 
     /** What the message needs to know about a file, before it is uploaded */
@@ -965,6 +1003,14 @@ class TimelineModel(
                         ),
                     )
                 }
+                is EntryContent.Gallery -> {
+                    rich = content.rich
+                    spoilers = spoilers(content.html)
+                    val mentioned = mentionText(content.html, ownUserId)
+                    mentions = mentioned?.second ?: emptyList()
+                    val caption = (mentioned?.first ?: content.body).takeIf { it.isNotBlank() }
+                    ChatEntry.Kind.Gallery(caption, galleryItems(content.items, event))
+                }
                 is EntryContent.Redacted -> ChatEntry.Kind.Redacted
                 is EntryContent.UnableToDecrypt -> ChatEntry.Kind.Undecryptable(decryptionMessage(content.reason), content.reason)
                 is EntryContent.Membership -> {
@@ -1007,6 +1053,31 @@ class TimelineModel(
                 },
             ).addReceipts(event.readBy, ownUserId)
         }
+
+        private fun galleryItems(items: List<GalleryItem>, event: TimelineEntry.Event): List<ChatEntry> =
+            items.mapIndexed { index, item ->
+                val media = ChatEntry.MediaContent(item.media)
+                val kind = when (item.kind) {
+                    GalleryItemKind.image -> ChatEntry.Kind.Image(media)
+                    GalleryItemKind.video -> ChatEntry.Kind.Video(media)
+                    GalleryItemKind.audio -> ChatEntry.Kind.Audio(media, item.media.voice, (item.media.waveform ?: emptyList()).map { it / 1024f })
+                    GalleryItemKind.file -> ChatEntry.Kind.File(media)
+                }
+                ChatEntry(
+                    id = "${event.id}#$index",
+                    kind = kind,
+                    sender = event.sender,
+                    senderName = event.senderName ?: event.sender,
+                    senderAvatarUrl = event.senderAvatar,
+                    isOwn = event.isOwn,
+                    timestamp = Instant.ofEpochMilli(event.timestamp),
+                    isSending = event.sendState == SendState.sending,
+                    isEdited = event.edited,
+                    itemKey = event.itemKey,
+                    eventId = event.eventId,
+                    mediaSpoiler = if (item.media.spoiler) item.media.spoilerReason ?: "" else null,
+                )
+            }
 
         private val spoilerPattern = Regex(
             "<span[^>]*data-mx-spoiler[^>]*>(.*?)</span>",
