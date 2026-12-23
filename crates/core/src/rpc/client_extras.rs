@@ -38,6 +38,11 @@ rpc_methods! {
             }))
         }
 
+        /// Moves a top-level space to `index` in the space rail (saved as `space_order`).
+        call fn moveSpace(space_id: String, index: u32) -> () {
+            this.move_space(&space_id, index as usize).await
+        }
+
         call fn roomTags(room_id: String) -> Vec<RoomTag> {
             this.room_tags(&room_id).await
         }
