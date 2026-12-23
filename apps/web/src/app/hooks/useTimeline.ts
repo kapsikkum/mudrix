@@ -112,6 +112,8 @@ function isGalleryCandidate(e: EventEntry, redacted: ReadonlySet<string>): boole
   if (e.content.type !== 'image') return false;
   if (redacted.has(entryEventId(e))) return false;
   if (e.threadRoot) return false;
+  // A failed send keeps its own row, so its retry and cancel buttons stay reachable.
+  if (e.sendState === 'failed') return false;
   // A captioned photo shows its caption under itself; a gallery would hide it.
   if (getMediaCaption(e.content.media) !== undefined) return false;
   return e.content.media.mimetype !== 'image/svg+xml';
@@ -226,7 +228,7 @@ export function buildItems(
       ...computeMessagePermissions(event, roomPerms),
       isDecrypting: event.content.type === 'unableToDecrypt' && !!decryptingIds?.has(eventId),
       isUndecryptable: event.content.type === 'unableToDecrypt' && !decryptingIds?.has(eventId),
-      isSending: event.sendState === 'sending',
+      isSending: (galleryEvents ?? [event]).some((e) => e.sendState === 'sending'),
       isFailed: event.sendState === 'failed',
       sendError: event.sendState === 'failed' ? event.sendError : null,
       optimisticBody,
