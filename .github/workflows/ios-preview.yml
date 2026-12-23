@@ -70,7 +70,18 @@ jobs:
       - name: Shared assets
         run: npm run assets
 
+      # Most visual changes leave the core alone, and building it is the slowest step by far
+      - name: Cache the core
+        id: core
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            apps/ios/MudrixCore/MudrixCoreFFI.xcframework
+            apps/ios/MudrixCore/Sources/MudrixCore/Bridge.gen.swift
+          key: ios-preview-core-${{ hashFiles('crates/**', 'Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml', 'apps/ios/scripts/build-core.sh') }}
+
       - name: Build the core
+        if: steps.core.outputs.cache-hit != 'true'
         run: apps/ios/scripts/build-core.sh --debug --simulator 2>&1 | tee logs/build-core.log | tail -20
 
       - name: Cache Swift packages (LiveKit)
