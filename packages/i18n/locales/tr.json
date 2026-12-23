@@ -2566,7 +2566,11 @@
       "creditRoboto": "© Google olup Apache License 2.0 sürümü koşulları altında kullanılmaktadır.",
       "updates": "Güncellemeler",
       "elementCall": "<elementCallLink>Element Call</elementCallLink> © New Vector Ltd (Element) tarafından olup GNU Affero Genel Kamu Lisansı v3.0 koşullarına göre kullanılmaktadır.",
-      "forkOf": "Mudrix, <wizardLink>{{upstream}}</wizardLink> projesinin bir çatalıdır (AGPL-3.0)."
+      "forkOf": "Mudrix, <wizardLink>{{upstream}}</wizardLink> projesinin bir çatalıdır (AGPL-3.0).",
+      "openLogs": "Günlükleri aç",
+      "downloadLogs": "Günlükleri indir",
+      "logsOpenFailed": "Günlükler açılamadı: {{error}}",
+      "shareLogs": "Günlükleri paylaş"
     },
     "encryption": {
       "title": "Şifreleme",

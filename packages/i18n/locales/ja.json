@@ -2566,7 +2566,11 @@
       "creditRoboto": "は © Google が著作権を有し、Apache License 2.0 の条件に基づいて使用されています。",
       "updates": "アップデート",
       "elementCall": "<elementCallLink>Element Call</elementCallLink> は © New Vector Ltd (Element) によるもので、GNU Affero General Public License v3.0 の条件に基づいて使用されています。",
-      "forkOf": "Mudrix は <wizardLink>{{upstream}}</wizardLink>（AGPL-3.0）のフォークです。"
+      "forkOf": "Mudrix は <wizardLink>{{upstream}}</wizardLink>（AGPL-3.0）のフォークです。",
+      "openLogs": "ログを開く",
+      "downloadLogs": "ログをダウンロード",
+      "logsOpenFailed": "ログを開けませんでした: {{error}}",
+      "shareLogs": "ログを共有"
     },
     "encryption": {
       "title": "暗号化",
