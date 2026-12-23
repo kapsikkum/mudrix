@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import type { SpaceNode, MudrixClient } from '@mudrix/core';
 import { useAccountData, useClient } from '@/app/data';
+import { getRoomSortMode, withRoomSortMode, type RoomSortMode } from './roomSort';
 import { mudrixKey, upstreamKey } from '@/util/namespace';
 
 const ORDER_MIN = 0x20;
@@ -127,6 +128,26 @@ export function useHomeOrder(): string[] {
 
 export async function saveHomeOrder(client: MudrixClient, roomIds: string[]): Promise<void> {
   await client.setAccountData(HOME_ORDER_EVENT, { rooms: roomIds });
+}
+
+/** The room list preferences shared with the mobile apps (sort mode, pins, sections) */
+export const ROOM_LIST_EVENT = mudrixKey('room_list');
+
+/** The room list's sort mode, live */
+export function useRoomSortMode(): RoomSortMode {
+  const content = useAccountData(ROOM_LIST_EVENT);
+  return useMemo(() => getRoomSortMode(content), [content]);
+}
+
+/** Saves the sort mode, keeping the fields the mobile apps keep in the same event */
+export async function saveRoomSortMode(client: MudrixClient, mode: RoomSortMode): Promise<void> {
+  // Read fresh, so pins and options set on a phone a moment ago aren't dropped
+  const content = await client.accountData(ROOM_LIST_EVENT);
+  const fields =
+    content && typeof content === 'object' && !Array.isArray(content)
+      ? (content as Record<string, unknown>)
+      : null;
+  await client.setAccountData(ROOM_LIST_EVENT, withRoomSortMode(fields, mode));
 }
 
 export function sortByHomeOrder<T>(

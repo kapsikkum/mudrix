@@ -1,7 +1,8 @@
 import { useMemo } from 'react';
 import { useAtomValue } from 'jotai';
 import type { InviteInfo, RoomSummary, SpaceNode } from '@mudrix/core';
-import { useHomeOrder, sortByHomeOrder } from './roomOrder';
+import { useHomeOrder, useRoomSortMode, sortByHomeOrder } from './roomOrder';
+import { isTimeSorted, sortByMode } from './roomSort';
 import { selectHomeRooms } from './homeRooms';
 import { pinnedSubSpacesAtom } from '@/app/store/atoms/rooms';
 import { callRoomIdAtom } from '@/app/store/atoms/call';
@@ -56,19 +57,27 @@ export function useRooms() {
   const allRooms = useAllRooms();
   const graph = useSpaceGraph();
   const homeOrder = useHomeOrder();
+  const sortMode = useRoomSortMode();
   const loading = !useSyncReady();
 
   const rooms = useMemo((): RoomEntry[] => {
     const entries = selectHomeRooms(allRooms, (roomId) => isInAnySpace(graph, roomId)).map((room) =>
       buildRoomEntry(room)
     );
+    if (isTimeSorted(sortMode)) {
+      return sortByMode(entries, sortMode, {
+        activityOf: (e) => e.room.lastActivity,
+        createdOf: (e) => e.room.createdAt,
+        nameOf: (e) => e.name,
+      });
+    }
     return sortByHomeOrder(
       entries,
       homeOrder,
       (e) => e.roomId,
       (e) => e.name
     );
-  }, [allRooms, graph, homeOrder]);
+  }, [allRooms, graph, homeOrder, sortMode]);
 
   return { rooms, loading };
 }
