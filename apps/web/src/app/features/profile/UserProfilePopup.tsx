@@ -99,7 +99,7 @@ import { ActivityCards } from './ActivityCards';
 import { ProfileFrame } from './ProfileFrame';
 
 import { makeUserPermalink } from '@/util/matrix';
-import { powerLevelOf, queryKeys, useAllRooms, useMembersIn, useRoomSettings } from '@/app/data';
+import { powerLevelOf, queryKeys, useMembersIn, useRoomSettings } from '@/app/data';
 import { getRoleKey, getRoleLabel, getRoomCreators } from '@/app/features/room/memberRoles';
 
 export function UserProfilePopup() {
@@ -115,7 +115,6 @@ export function UserProfilePopup() {
   const profile = useUserProfile(profileState?.userId ?? null, profileState?.roomId);
   const myId = client?.userId();
   const queryClient = useQueryClient();
-  const rooms = useAllRooms();
   const { data: roomSettings } = useRoomSettings(profileState?.roomId);
   const { data: knocking } = useMembersIn(profileState?.roomId, 'knock');
   const isOwn = profileState?.userId === myId;
@@ -376,19 +375,23 @@ export function UserProfilePopup() {
     });
     if (!ok) return;
     try {
+      // Ignoring also declines their pending invites
       await client.ignoreUser(targetUserId);
-
-      for (const room of rooms) {
-        if (!room.isInvite) continue;
-        const info = await client.inviteInfo(room.id).catch(() => null);
-        if (info?.inviterId === targetUserId) {
-          await client.declineInvite(room.id).catch(() => {});
-        }
-      }
+      handleClose();
     } catch (err) {
       toast.error(t('profile.ignoreFailed', { error: getErrorMessage(err) }));
     }
-  }, [client, profileState, profile, toast, t, confirmDialog, isIgnored, unignoreUser, rooms]);
+  }, [
+    client,
+    profileState,
+    profile,
+    toast,
+    t,
+    confirmDialog,
+    isIgnored,
+    unignoreUser,
+    handleClose,
+  ]);
 
   const setReport = useSetAtom(reportMessageAtom);
   const handleReport = useCallback(async () => {
