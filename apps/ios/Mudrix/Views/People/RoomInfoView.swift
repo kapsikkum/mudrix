@@ -10,6 +10,7 @@ struct RoomInfoView: View {
     var onJump: ((String) -> Void)?
 
     @EnvironmentObject private var session: MatrixSession
+    @EnvironmentObject private var prefs: AppPreferences
     @Environment(\.dismiss) private var dismiss
     @Environment(\.theme) private var theme
     @State private var name = ""
@@ -65,7 +66,7 @@ struct RoomInfoView: View {
                     .listRowBackground(Color.clear)
                 }
 
-                if canEditName || canEditTopic {
+                if canEditName || canEditTopic || prefs.developerMode {
                     Section(String(localized: "settings.about.title")) {
                         if canEditName {
                             labeledField(String(localized: "common.name")) {
@@ -76,6 +77,9 @@ struct RoomInfoView: View {
                             labeledField(String(localized: "room.topic")) {
                                 TextField(String(localized: "room.topicPlaceholder"), text: $topic, axis: .vertical).lineLimit(1...4)
                             }
+                        }
+                        if prefs.developerMode {
+                            CopyRow(label: "room.settings.general.id", value: room.id)
                         }
                     }
                     if hasChanges {
@@ -93,7 +97,8 @@ struct RoomInfoView: View {
                             .listRowInsets(EdgeInsets())
                         }
                     }
-                } else if !topic.isEmpty {
+                }
+                if !canEditName && !canEditTopic && !topic.isEmpty {
                     Section(String(localized: "room.topic")) { Text(topic).foregroundStyle(theme.textPrimary) }
                 }
 

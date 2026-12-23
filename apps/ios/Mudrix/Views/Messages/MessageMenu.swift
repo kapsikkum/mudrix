@@ -25,6 +25,7 @@ struct MessageMenuOverlay: View {
 
     @EnvironmentObject private var recentEmoji: RecentEmoji
     @EnvironmentObject private var session: MatrixSession
+    @EnvironmentObject private var prefs: AppPreferences
     @ObservedObject private var saved = SavedMessages.shared
     @ObservedObject private var hiddenMedia = HiddenMedia.shared
     @Environment(\.theme) private var theme
@@ -185,7 +186,9 @@ struct MessageMenuOverlay: View {
             if !entry.isOwn {
                 middle.append(.init(title: String(localized: "timeline.reportShort"), icon: "ph-flag-regular") { actions.report(entry) })
             }
-            middle.append(.init(title: String(localized: "timeline.viewSource"), icon: "ph-code-regular") { actions.viewSource(entry) })
+            if prefs.developerMode {
+                middle.append(.init(title: String(localized: "timeline.viewSource"), icon: "ph-code-regular") { actions.viewSource(entry) })
+            }
             if (entry.isOwn && actions.canRedactOwn) || actions.canRedactOthers {
                 danger.append(.init(title: String(localized: "common.delete"), icon: "ph-trash-regular", destructive: true) { actions.delete(entry) })
             }
