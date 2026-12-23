@@ -637,7 +637,8 @@ final class CallManager: NSObject, ObservableObject {
                 guard let self else { return }
                 let now = Self.nowMillis
                 self.alone.update(isDirect: self.room?.isDirect == true, joined: self.state == .joined,
-                                  others: self.othersConnected, ring: self.ring, now: now)
+                                  others: self.othersConnected, ring: self.ring, now: now,
+                                  reconnecting: self.reconnecting)
                 if self.aloneCounting != self.alone.isCounting { self.aloneCounting = self.alone.isCounting }
                 if self.alone.tick(now: now) {
                     self.leave()

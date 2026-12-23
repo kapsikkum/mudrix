@@ -28,12 +28,18 @@ final class AloneTracker {
         return false
     }
 
-    /// Feeds what the call looks like now; call it whenever it changes
-    func update(isDirect: Bool, joined: Bool, others: Int, ring: CallManager.RingState?, now: Int64) {
+    /// Feeds what the call looks like now; call it whenever it changes. While the connection is coming back
+    /// (`reconnecting`) nobody looks connected, so nothing counts down until it's back.
+    func update(isDirect: Bool, joined: Bool, others: Int, ring: CallManager.RingState?, now: Int64,
+                reconnecting: Bool = false) {
         guard isDirect, joined else {
             phase = .idle
             hadOthers = false
             dismissed = false
+            return
+        }
+        if reconnecting {
+            phase = .idle
             return
         }
         if others > 0 {
