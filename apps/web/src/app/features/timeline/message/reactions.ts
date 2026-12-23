@@ -53,14 +53,6 @@ export function getReactionSenders(
   });
 }
 
-export function getReactionSenderNames(
-  events: EventEntry[],
-  key: string,
-  nameOf: (userId: string) => string | null | undefined
-): string[] {
-  return getReactionSenderIds(events, key).map((id) => nameOf(id) ?? formatUserId(id));
-}
-
 export function buildReactionMap(event: EventEntry): Map<string, Reaction> {
   const reactionMap = new Map<string, Reaction>();
   for (const reaction of event.reactions) {

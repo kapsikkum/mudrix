@@ -33,6 +33,10 @@ export const tooltipMultiline = style({
   maxWidth: '260px',
 });
 
+export const tooltipInteractive = style({
+  pointerEvents: 'auto',
+});
+
 export const arrow = style({
   position: 'absolute',
   width: 0,

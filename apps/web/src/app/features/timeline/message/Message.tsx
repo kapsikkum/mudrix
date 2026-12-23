@@ -32,7 +32,6 @@ import {
   buildGalleryReactionMap,
   useReactionHandler,
   useGalleryReactionHandler,
-  getReactionSenderNames,
   getReactionSenders,
 } from './reactions';
 import { useImagePacksContext } from '@/app/hooks/useImagePacks';
@@ -104,6 +103,8 @@ import {
 import { ReceiptAvatar } from './receiptAvatar';
 import { ReadReceiptsPopover, useReadReceiptsPopover } from './readReceiptsPopover';
 import { ReactorsSheet } from './ReactorsSheet';
+import { ReactionDetails } from './ReactionDetails';
+import * as reactionDetailsCss from './ReactionDetails.css';
 import {
   editMessageAtom,
   toggleUserProfileAtom,
@@ -951,40 +952,54 @@ export const Message = memo(function Message({
       >
         {Array.from(reactionMap.values())
           .sort((a, b) => b.count - a.count)
-          .map((r) => (
-            <Tooltip
-              key={r.key}
-              content={(() => {
-                const shortcode =
-                  wrapShortcode(r.shortcode) ??
-                  emojiToShortcode(r.key) ??
-                  wrapShortcode(
-                    r.key.startsWith('mxc://') ? findMxcShortcode(imagePacks, r.key) : null
-                  ) ??
-                  r.key;
-                const targetEvents = isGallery ? (galleryEvents ?? []) : [event];
-                const reactorNames = getReactionSenderNames(
-                  targetEvents,
-                  r.key,
-                  (userId) => members.get(userId)?.displayName
-                );
-                return t('timeline.reactedWith', {
-                  emoji: shortcode,
-                  names: formatReactors(reactorNames),
-                  count: reactorNames.length,
-                });
-              })()}
-            >
-              <button
-                type="button"
-                data-reaction-key={r.key}
-                className={r.isOwn ? css.reactionChipOwn : css.reactionChip}
+          .map((r) => {
+            const shortcode =
+              wrapShortcode(r.shortcode) ??
+              emojiToShortcode(r.key) ??
+              wrapShortcode(
+                r.key.startsWith('mxc://') ? findMxcShortcode(imagePacks, r.key) : null
+              ) ??
+              r.key;
+            const senders = getReactionSenders(
+              isGallery ? (galleryEvents ?? []) : [event],
+              r.key,
+              (userId) => members.get(userId)
+            );
+            return (
+              <Tooltip
+                key={r.key}
+                interactive
+                placement="top"
+                className={reactionDetailsCss.tooltip}
+                content={
+                  <ReactionDetails
+                    client={client}
+                    emoji={
+                      shortcode === r.key && !r.key.startsWith('mxc://')
+                        ? null
+                        : renderReactionKey(r.key)
+                    }
+                    shortcode={shortcode}
+                    senders={senders}
+                  />
+                }
               >
-                {renderReactionKey(r.key)}
-                {r.count > 1 ? ` ${r.count}` : ''}
-              </button>
-            </Tooltip>
-          ))}
+                <button
+                  type="button"
+                  data-reaction-key={r.key}
+                  className={r.isOwn ? css.reactionChipOwn : css.reactionChip}
+                  aria-label={t('timeline.reactedWith', {
+                    emoji: shortcode,
+                    names: formatReactors(senders.map((s) => s.name)),
+                    count: senders.length,
+                  })}
+                >
+                  {renderReactionKey(r.key)}
+                  {r.count > 1 ? ` ${r.count}` : ''}
+                </button>
+              </Tooltip>
+            );
+          })}
         <button
           type="button"
           className={css.reactionQuickAdd}
