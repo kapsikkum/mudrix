@@ -310,21 +310,21 @@ fun ImageMessageView(
     val loader = LocalMedia.current
     val animatesMedia = LocalAnimatesMedia.current
     var revealed by remember { mutableStateOf(false) }
-    var playing by remember { mutableStateOf(false) }
     var showViewer by remember { mutableStateOf(false) }
     val interaction = remember { MutableInteractionSource() }
     val holding by interaction.collectIsPressedAsState()
     val hidden = forceHidden || mediaHidden(revealed, spoiler, isPrivateRoom)
     val canAnimate = media.isAnimated || isSticker || media.mimetype in listOf("image/gif", "image/webp", "image/apng")
-    val animate = canAnimate && (prefs.autoplayGifs || playing || holding || animatesMedia)
+    val animate = canAnimate && (prefs.autoplayGifs || holding || animatesMedia)
 
     var image by remember(media.source) { mutableStateOf<Bitmap?>(null) }
     var animated by remember(media.source) { mutableStateOf<Drawable?>(null) }
     var failed by remember(media.source) { mutableStateOf(false) }
     var attempt by remember(media.source) { mutableIntStateOf(0) }
-    LaunchedEffect(animate, hidden, loader, attempt) {
+    LaunchedEffect(animate, showViewer, hidden, loader, attempt) {
         if (hidden || loader == null) return@LaunchedEffect
-        if (animate) animated = loader.animated(media.source)
+        // The full-screen viewer plays a GIF even when the timeline shows it still
+        if ((animate || showViewer && canAnimate) && animated == null) animated = loader.animated(media.source)
         if (image == null) image = loader.image(media.source, if (animate) null else 800)
         failed = image == null && animated == null
     }
@@ -350,9 +350,8 @@ fun ImageMessageView(
                         failed = false
                         attempt += 1
                     }
-                    canAnimate && !animate && !isSticker -> playing = true
-                    isSticker -> onStickerTap?.invoke()
-                    !isSticker -> showViewer = true
+                    isSticker && onStickerTap != null -> onStickerTap()
+                    else -> showViewer = true
                 }
             }
             .semantics { contentDescription = media.body },
