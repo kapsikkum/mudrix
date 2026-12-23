@@ -3144,7 +3144,9 @@
     "joinTitle": "¿Unirte a la sala?",
     "joinSpaceTitle": "¿Unirse al espacio?",
     "joinMessage": "¿Unirte a {{room}}?",
-    "failed": "No se pudo abrir el enlace: {{error}}"
+    "failed": "No se pudo abrir el enlace: {{error}}",
+    "messageIn": "Mensaje en {{room}}",
+    "message": "Mensaje"
   },
   "app": {
     "name": "Mudrix"

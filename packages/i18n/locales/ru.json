@@ -3230,7 +3230,9 @@
     "joinTitle": "Войти в комнату?",
     "joinSpaceTitle": "Войти в пространство?",
     "joinMessage": "Войти в {{room}}?",
-    "failed": "Не удалось открыть ссылку: {{error}}"
+    "failed": "Не удалось открыть ссылку: {{error}}",
+    "messageIn": "Сообщение в {{room}}",
+    "message": "Сообщение"
   },
   "app": {
     "name": "Mudrix"
