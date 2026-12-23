@@ -229,7 +229,7 @@ struct ChatEntry: Identifiable, Equatable {
         case .image(let media): return media.caption ?? String(localized: "timeline.summary.image")
         case .sticker(let media): return media.body
         case .video: return String(localized: "timeline.summary.video")
-        case .audio(_, let isVoice, _): return isVoice ? String(localized: "composer.voice.record") : String(localized: "timeline.audioFile")
+        case .audio(_, let isVoice, _): return isVoice ? String(localized: "room.preview.voice") : String(localized: "timeline.audioFile")
         case .file(let media): return media.filename
         case .location: return String(localized: "timeline.locationShared")
         case .poll(let poll): return poll.question
@@ -1274,12 +1274,23 @@ final class TimelineModel: ObservableObject {
             case .emote(let emote): emote.rich
             default: nil
             }
-            return .init(eventId: ready.eventId, senderName: ready.senderName ?? ready.sender, text: ready.summary,
+            return .init(eventId: ready.eventId, senderName: ready.senderName ?? ready.sender,
+                         text: quoteText(ready.content) ?? ready.summary,
                          sender: ready.sender, emotes: rich?.emoticons ?? [:])
         case .unavailable(let reply):
             return .init(eventId: reply.eventId, senderName: "", text: "")
         case .pending(let reply):
             return .init(eventId: reply.eventId, senderName: "", text: "")
+        }
+    }
+
+    /// What a reply quotes when the core's summary (a file name) isn't what the message shows
+    private static func quoteText(_ content: EntryContent) -> String? {
+        switch content {
+        case .image(let image): image.media.caption ?? String(localized: "timeline.summary.image")
+        case .video(let video): video.media.caption ?? String(localized: "timeline.summary.video")
+        case .audio(let audio) where audio.media.voice: String(localized: "room.preview.voice")
+        default: nil
         }
     }
 
