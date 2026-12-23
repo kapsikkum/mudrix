@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { useSetAtom } from 'jotai';
 import { useQueryClient } from '@tanstack/react-query';
-import type { MudrixClient } from '@mudrix/core';
+import type { MudrixClient, SyncState } from '@mudrix/core';
 import { applyDiffs } from '@/core/listDiff';
 import { invalidateImagePacks } from '@/app/hooks/useUserPacks';
 import {
@@ -15,6 +15,8 @@ import {
 } from './atoms';
 
 const STALE_DELAY_MS = 200;
+const SYNC_RESTART_DELAY_MS = 3000;
+const STOPPED_STATES = new Set<SyncState>(['error', 'offline']);
 /** People coming, going and calling; none of it is a room setting */
 const NOT_A_SETTING = /^m\.room\.member$|\bcall\.member$|\brtc\.member$/;
 
@@ -69,8 +71,20 @@ export function DataSync({ client }: { client: MudrixClient }) {
         stale.clear();
       }, STALE_DELAY_MS);
     };
+    let syncState: SyncState | null = null;
+    let restartTimer: ReturnType<typeof setTimeout> | undefined;
+    const restartSync = () => {
+      if (syncState && STOPPED_STATES.has(syncState)) void client.startSync().catch(() => {});
+    };
+    const onSyncState = (state: SyncState) => {
+      syncState = state;
+      setSyncState(state);
+      clearTimeout(restartTimer);
+      if (STOPPED_STATES.has(state)) restartTimer = setTimeout(restartSync, SYNC_RESTART_DELAY_MS);
+    };
+    window.addEventListener('online', restartSync);
     const subscriptions = [
-      client.watchSyncState(setSyncState),
+      client.watchSyncState(onSyncState),
       client.watchLoadState((state) => {
         if (state !== 'loading') setReady(true);
       }),
@@ -104,6 +118,8 @@ export function DataSync({ client }: { client: MudrixClient }) {
     return () => {
       clearTimeout(graphTimer);
       clearTimeout(staleTimer);
+      clearTimeout(restartTimer);
+      window.removeEventListener('online', restartSync);
       subscriptions.forEach((s) => s.cancel());
     };
   }, [
