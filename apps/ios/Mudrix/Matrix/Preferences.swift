@@ -86,8 +86,11 @@ final class AppPreferences: ObservableObject {
     static let chatFontSizes: [Double] = [12, 14, 15, 16, 18, 20, 24]
     static let defaultChatFontSize: Double = 15
 
-    /// The display languages, in the order of the picker (`packages/i18n/locales`)
-    static let languages = ["en", "de", "es", "fr", "it", "pt", "ru", "ja", "tr", "nl", "pl"]
+    /// The display languages, in the order of the picker: the ones the app is localised into, which are
+    /// the files in `packages/i18n/locales` (the string catalog npm run i18n builds), English first
+    static let languages: [String] = Bundle.main.localizations
+        .filter { $0 != "Base" }
+        .sorted { $0 != $1 && ($0 == "en" || ($1 != "en" && $0 < $1)) }
 
     private static let layouts: Set<String> = ["classic", "modern", "compact"]
     private static let navigationStyles: Set<String> = ["rail", "classic"]
