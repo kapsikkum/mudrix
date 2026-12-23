@@ -12,6 +12,7 @@ import {
   subscribeMudrixRoomState,
 } from '@/app/features/space/mudrixRoomState';
 import type { MudrixRoomState } from '@/app/features/space/mudrixStateEntries';
+import { upstreamKey } from '@/util/namespace';
 import { normalizeMimetype } from './builtIn';
 import {
   DEFAULT_SOUNDBOARD_ROOM_SETTINGS,
@@ -125,11 +126,35 @@ function sanitizeSettings(raw: unknown): SoundboardRoomSettings | null {
   };
 }
 
+/**
+ * Rooms set up in the upstream base's apps switch the soundboard off with its own state event
+ * (`enabled: false`, empty state key). It is only read, as a fallback when the room has no Mudrix
+ * setting, and once per room unless a fresh read is asked for; a Mudrix setting always wins.
+ */
+const UPSTREAM_SOUNDBOARD_TYPE = upstreamKey('soundboard');
+const upstreamOff = new Map<string, boolean>();
+const upstreamListeners = new Set<() => void>();
+
+async function loadUpstreamSwitch(client: MudrixClient, roomId: string, force: boolean) {
+  if (!force && upstreamOff.has(roomId)) return;
+  const content = await client.stateEvent(roomId, UPSTREAM_SOUNDBOARD_TYPE, '').catch(() => null);
+  const off = (content as { enabled?: unknown } | null)?.enabled === false;
+  const changed = off !== !!upstreamOff.get(roomId);
+  upstreamOff.set(roomId, off);
+  if (changed) upstreamListeners.forEach((fn) => fn());
+}
+
+function settingsOf(roomId: string, state: MudrixRoomState | null): SoundboardRoomSettings | null {
+  const own = sanitizeSettings(state?.get(SOUNDBOARD_SETTINGS_TYPE));
+  if (own || !upstreamOff.get(roomId)) return own;
+  return { ...DEFAULT_SOUNDBOARD_ROOM_SETTINGS, enabled: false };
+}
+
 function dataFrom(roomId: string, state: MudrixRoomState | null): RoomSoundboardData | undefined {
   const perms = permissions.get(roomId);
   if (!state && !perms) return undefined;
   return {
-    settings: sanitizeSettings(state?.get(SOUNDBOARD_SETTINGS_TYPE)),
+    settings: settingsOf(roomId, state),
     powerLevels: perms?.powerLevels,
     creators: perms?.creators ?? [],
   };
@@ -137,18 +162,20 @@ function dataFrom(roomId: string, state: MudrixRoomState | null): RoomSoundboard
 
 /**
  * The room's settings and power levels. The state comes from the Mudrix state store, which the
- * core's events keep current, so there is nothing to refresh; `force` is accepted for callers that
- * used to ask for a fresh read.
+ * core's events keep current; `force` only reads the upstream switch above again.
  */
 export async function loadRoomSoundboardData(
   client: MudrixClient,
   roomId: string,
-  _force = false
+  force = false
 ): Promise<RoomSoundboardData> {
   const [state, room] = await Promise.all([
     loadMudrixRoomState(roomId),
     client.localRoomSettings(roomId).catch(() => null),
   ]);
+  if (!sanitizeSettings(state?.get(SOUNDBOARD_SETTINGS_TYPE))) {
+    await loadUpstreamSwitch(client, roomId, force);
+  }
   if (room) {
     permissions.set(roomId, {
       powerLevels: room.powerLevels as Record<string, unknown> | undefined,
@@ -165,7 +192,12 @@ export function getCachedRoomSoundboardData(roomId: string): RoomSoundboardData 
 
 /** Calls `listener` whenever any room's Mudrix state changed; returns the unsubscribe. */
 export function subscribeRoomSoundboardData(listener: () => void): () => void {
-  return subscribeMudrixRoomState(listener);
+  const unsubscribe = subscribeMudrixRoomState(listener);
+  upstreamListeners.add(listener);
+  return () => {
+    unsubscribe();
+    upstreamListeners.delete(listener);
+  };
 }
 
 /** Whether `userId` may send a state event of `type` in the room (its board packs or its settings). */
