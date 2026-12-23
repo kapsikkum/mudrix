@@ -51,13 +51,13 @@ export function GeneralPanel({ spaceId }: GeneralPanelProps) {
           <Select
             aria-label={t('room.settings.security.access')}
             value={identity.access}
-            disabled={!identity.canSetJoinRules}
+            disabled={!identity.canSetJoinRules || identity.accessSaving}
             options={[
               { value: 'invite', label: t('room.settings.security.accessInviteSpace') },
               { value: 'knock', label: t('room.settings.security.accessKnock') },
               { value: 'public', label: t('room.settings.security.accessPublic') },
             ]}
-            onChange={(v) => identity.setAccess(v as AccessOption)}
+            onChange={(v) => void identity.handleAccessChange(v as AccessOption)}
           />
         </div>
       </div>

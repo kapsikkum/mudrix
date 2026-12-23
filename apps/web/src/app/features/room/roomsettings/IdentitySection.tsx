@@ -36,7 +36,6 @@ export function IdentitySection({ form, nameLabel, namePlaceholder }: Props) {
     canSetName,
     canSetTopic,
     canSetAvatar,
-    canSetJoinRules,
     handleAvatarSelect,
     handleRemoveAvatar,
     handleSave,
@@ -133,7 +132,7 @@ export function IdentitySection({ form, nameLabel, namePlaceholder }: Props) {
         </div>
       </div>
 
-      {canEditIdentity || canSetJoinRules ? (
+      {canEditIdentity ? (
         <div className={css.actions}>
           <Button
             variant="primary"

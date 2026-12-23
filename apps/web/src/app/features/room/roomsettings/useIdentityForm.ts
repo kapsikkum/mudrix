@@ -70,20 +70,21 @@ export function useIdentityForm({ roomId, restrictedAllowRoomId }: Options) {
     joinRuleToAccess(currentJoinRule) as AccessOption
   );
   const [saving, setSaving] = useState(false);
+  const [accessSaving, setAccessSaving] = useState(false);
 
-  const isDirty =
-    name !== currentName ||
-    topic !== currentTopic ||
-    avatarFile !== null ||
-    access !== joinRuleToAccess(currentJoinRule);
+  // The join rule applies as soon as it is picked, so it is not part of the Save button's form
+  const isDirty = name !== currentName || topic !== currentTopic || avatarFile !== null;
 
   useEffect(() => {
     setName(currentName);
     setTopic(currentTopic);
-    setAccess(joinRuleToAccess(currentJoinRule) as AccessOption);
     setAvatarFile(null);
     setAvatarPreview(null);
-  }, [roomId, currentName, currentTopic, currentJoinRule]);
+  }, [roomId, currentName, currentTopic]);
+
+  useEffect(() => {
+    setAccess(joinRuleToAccess(currentJoinRule) as AccessOption);
+  }, [roomId, currentJoinRule]);
 
   useEffect(() => {
     if (!avatarPreview) return undefined;
@@ -125,6 +126,25 @@ export function useIdentityForm({ roomId, restrictedAllowRoomId }: Options) {
     }
   };
 
+  const handleAccessChange = async (value: AccessOption) => {
+    if (!settings || value === access || accessSaving) return;
+    setAccess(value);
+    setAccessSaving(true);
+    try {
+      await client.setJoinRule(
+        roomId,
+        JOIN_RULE_OF[value],
+        value === 'restricted' && restrictedAllowRoomId ? [restrictedAllowRoomId] : []
+      );
+      await refresh();
+    } catch (err) {
+      setAccess(joinRuleToAccess(currentJoinRule) as AccessOption);
+      toast.error(t('common.saveFailed', { error: getErrorMessage(err) }));
+    } finally {
+      setAccessSaving(false);
+    }
+  };
+
   const handleSave = async () => {
     if (!settings) return;
     setSaving(true);
@@ -136,17 +156,6 @@ export function useIdentityForm({ roomId, restrictedAllowRoomId }: Options) {
       }
       if (name.trim() !== currentName) ops.push(client.setRoomName(roomId, name.trim()));
       if (topic !== currentTopic) ops.push(client.setRoomTopic(roomId, topic));
-
-      const targetJoinRule = JOIN_RULE_OF[access];
-      if (targetJoinRule !== currentJoinRule) {
-        ops.push(
-          client.setJoinRule(
-            roomId,
-            targetJoinRule,
-            access === 'restricted' && restrictedAllowRoomId ? [restrictedAllowRoomId] : []
-          )
-        );
-      }
 
       await Promise.all(ops);
       void refresh();
@@ -173,7 +182,8 @@ export function useIdentityForm({ roomId, restrictedAllowRoomId }: Options) {
     lightboxSrc,
     setLightboxSrc,
     access,
-    setAccess,
+    accessSaving,
+    handleAccessChange,
     saving,
     isDirty,
     canSetName,
