@@ -95,7 +95,7 @@ struct ImageMessageView: View {
             } else if let failure, !hidden {
                 FailedPictureTile(failure: failure)
             } else {
-                theme.fill
+                BlurhashPlaceholder(hash: hidden ? nil : media.blurhash)
                 ProgressView().tint(theme.textMuted)
             }
             if hidden {
@@ -298,7 +298,7 @@ struct VideoMessageView: View {
             if let thumbnail = thumbnail ?? cachedPreview {
                 Image(uiImage: thumbnail).resizable().scaledToFill()
             } else {
-                theme.fill
+                BlurhashPlaceholder(hash: hidden ? nil : media.blurhash)
             }
             if hidden {
                 Rectangle().fill(.thinMaterial)
