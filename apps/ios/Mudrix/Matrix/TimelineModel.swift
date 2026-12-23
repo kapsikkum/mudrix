@@ -766,9 +766,9 @@ final class TimelineModel: ObservableObject {
         return url
     }
 
-    /// A photo that must lose its details and cannot is not sent; one that cannot be scaled goes as it is
+    /// A photo that must lose its details and cannot is not sent; one that cannot be scaled goes as it is.
+    /// A picture in a format many clients can't show (HEIC, AVIF, ...) is sent as a JPEG whatever the options.
     private func prepareImage(_ url: URL, _ options: ImagePrep.Options) async -> URL? {
-        guard options.stripMetadata || options.maxSide != nil else { return url }
         do {
             let data = try Data(contentsOf: url)
             let prepared = try await Task.detached(priority: .userInitiated) {
