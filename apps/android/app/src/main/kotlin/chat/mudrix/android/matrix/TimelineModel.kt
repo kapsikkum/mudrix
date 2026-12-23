@@ -251,7 +251,7 @@ data class ChatEntry(
             is Kind.Image -> kind.media.caption ?: L10n.format("timeline.summary.image")
             is Kind.Sticker -> kind.media.body
             is Kind.Video -> L10n.format("timeline.summary.video")
-            is Kind.Audio -> if (kind.isVoice) L10n.format("composer.voice.record") else L10n.format("timeline.audioFile")
+            is Kind.Audio -> if (kind.isVoice) L10n.format("room.preview.voice") else L10n.format("timeline.audioFile")
             is Kind.File -> kind.media.filename
             is Kind.Location -> L10n.format("timeline.locationShared")
             is Kind.Poll -> kind.poll.question
@@ -1269,7 +1269,8 @@ class TimelineModel(
                     is EntryContent.Emote -> content.rich
                     else -> null
                 }
-                val quote = ChatEntry.ReplyQuote(reply.eventId, reply.senderName ?: reply.sender, reply.summary, reply.sender, emotes = rich?.emoticons().orEmpty())
+                val text = quoteText(reply.content) ?: reply.summary
+                val quote = ChatEntry.ReplyQuote(reply.eventId, reply.senderName ?: reply.sender, text, reply.sender, emotes = rich?.emoticons().orEmpty())
                 when (val content = reply.content) {
                     is EntryContent.Image -> quote.copy(media = ChatEntry.MediaContent(content.media), mediaKind = ChatEntry.ReplyQuote.MediaKind.image, spoiler = content.media.spoiler)
                     is EntryContent.Sticker -> quote.copy(media = ChatEntry.MediaContent(content.media, content.body), mediaKind = ChatEntry.ReplyQuote.MediaKind.sticker)
@@ -1282,6 +1283,14 @@ class TimelineModel(
             }
             is ReplyPreview.Unavailable -> ChatEntry.ReplyQuote(reply.eventId, "", "")
             is ReplyPreview.Pending -> ChatEntry.ReplyQuote(reply.eventId, "", "")
+        }
+
+        /** What a reply quotes when the core's summary (a file name) isn't what the message shows */
+        private fun quoteText(content: EntryContent): String? = when (content) {
+            is EntryContent.Image -> content.media.caption ?: L10n.format("timeline.summary.image")
+            is EntryContent.Video -> content.media.caption ?: L10n.format("timeline.summary.video")
+            is EntryContent.Audio -> if (content.media.voice) L10n.format("room.preview.voice") else null
+            else -> null
         }
 
         private fun decryptionMessage(reason: String): String = when (reason) {

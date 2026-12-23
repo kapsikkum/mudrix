@@ -1202,6 +1202,8 @@ fun ReplyQuoteView(
         quote.undecryptable -> tr("timeline.couldNotDecrypt")
         media != null && (kind == ChatEntry.ReplyQuote.MediaKind.image || kind == ChatEntry.ReplyQuote.MediaKind.video) -> media.caption ?: quote.text
         media != null && kind == ChatEntry.ReplyQuote.MediaKind.sticker -> media.body
+        // Voice messages read "Voice message" rather than their file name
+        kind == ChatEntry.ReplyQuote.MediaKind.audio -> quote.text
         media != null && kind != null -> media.filename
         else -> quote.text
     }
