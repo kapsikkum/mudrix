@@ -371,6 +371,8 @@ pub struct InviteInfo {
     pub inviter_avatar: Option<String>,
     /// When the invite was sent, or else the room's latest event
     pub timestamp: Option<u64>,
+    /// The message the inviter added to the invite
+    pub reason: Option<String>,
 }
 
 const VOICE_ROOM_CALL_STATE: &str = "org.matrix.msc3401.call";
@@ -978,8 +980,16 @@ impl MudrixClient {
         let room = self.room(room_id)?;
         let invite = room.invite_details().await?;
         let inviter = invite.inviter;
-        let mut timestamp = own_invite(&room)
-            .await
+        let own = own_invite(&room).await;
+        let reason = own
+            .as_ref()
+            .and_then(|e| e.pointer("/content/reason"))
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|r| !r.is_empty())
+            .map(ToOwned::to_owned);
+        let mut timestamp = own
+            .as_ref()
             .and_then(|e| e.get("origin_server_ts").and_then(Value::as_u64));
         if timestamp.is_none() {
             if let Ok((cache, _handles)) = event_cache_of(&room).await {
@@ -1000,6 +1010,7 @@ impl MudrixClient {
                 .as_ref()
                 .and_then(|m| m.avatar_url().map(ToString::to_string)),
             timestamp,
+            reason,
         })
     }
 

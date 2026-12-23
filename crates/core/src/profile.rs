@@ -1,5 +1,12 @@
 use matrix_sdk::ruma::{
-    api::client::presence::get_presence::v3::Request as GetPresenceRequest,
+    api::{
+        client::{
+            membership::get_mutual_rooms::v1::Request as MutualRoomsRequest,
+            presence::get_presence::v3::Request as GetPresenceRequest,
+        },
+        Metadata,
+    },
+    events::room::member::MembershipState,
     presence::PresenceState,
     profile::{ProfileFieldName, ProfileFieldValue},
     Int, MilliSecondsSinceUnixEpoch, OwnedMxcUri,
@@ -147,6 +154,10 @@ fn presence_of(state: &PresenceState) -> Presence {
         _ => Presence::Offline,
     }
 }
+
+/// Up to this many joined members, a room's member list is fetched to answer whether a user is
+/// in it; bigger rooms only check the members already known
+const MUTUAL_ROOM_MEMBER_FETCH_LIMIT: u64 = 1000;
 
 impl MudrixClient {
     pub async fn presence(&self, user_id: &str) -> Option<PresenceInfo> {
@@ -301,12 +312,49 @@ impl MudrixClient {
             .is_some_and(|p| p.state == Presence::Online)
     }
 
+    /// Whether the user shares a joined room with `user_id`: the server's answer (MSC2666) when
+    /// it has one, else the rooms this device knows. `None` when that can't be told for sure.
+    pub async fn shares_room_with(&self, user_id: &str) -> Result<Option<bool>> {
+        let id = parse_user_id(user_id)?.to_owned();
+        let versions = self.sdk().supported_versions().await?;
+        if MutualRoomsRequest::PATH_BUILDER.is_supported(&versions) {
+            match self.sdk().send(MutualRoomsRequest::new(id.clone())).await {
+                Ok(response) => return Ok(Some(!response.joined.is_empty())),
+                Err(e) => tracing::warn!("Couldn't ask the server for mutual rooms: {e}"),
+            }
+        }
+        let mut complete = true;
+        for room in self.sdk().joined_rooms() {
+            let member = if room.joined_members_count() <= MUTUAL_ROOM_MEMBER_FETCH_LIMIT {
+                room.get_member(&id).await
+            } else {
+                room.get_member_no_sync(&id).await
+            };
+            match member {
+                Ok(Some(m)) if *m.membership() == MembershipState::Join => return Ok(Some(true)),
+                Ok(_) => complete &= room.are_members_synced(),
+                Err(_) => complete = false,
+            }
+        }
+        Ok(complete.then_some(false))
+    }
+
+    /// Ignores a user and declines their pending invites
     pub async fn ignore_user(&self, user_id: &str) -> Result<()> {
-        Ok(self
-            .sdk()
-            .account()
-            .ignore_user(parse_user_id(user_id)?)
-            .await?)
+        let user_id = parse_user_id(user_id)?;
+        self.sdk().account().ignore_user(user_id).await?;
+        for room in self.sdk().invited_rooms() {
+            let Ok(invite) = room.invite_details().await else {
+                continue;
+            };
+            if invite.inviter_id != user_id {
+                continue;
+            }
+            if let Err(e) = room.leave().await {
+                tracing::warn!("Couldn't decline an invite from an ignored user: {e}");
+            }
+        }
+        Ok(())
     }
 
     pub async fn unignore_user(&self, user_id: &str) -> Result<()> {
