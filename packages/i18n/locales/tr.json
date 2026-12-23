@@ -2233,7 +2233,8 @@
       "themedAppIconNoteNoArt": "Geçerli temanın kendi simgesi yok; simgesi olan temalarda (Parrot, Hallow) etkili olur.",
       "systemAccent": "Sistem vurgu rengini kullan",
       "systemAccentNote": "Vurgu rengini Windows, macOS veya Linux masaüstünden alır. Yalnızca masaüstü uygulamasında ve Carbon temasında.",
-      "showLastMessage": "Mesaj önizlemelerini göster"
+      "showLastMessage": "Mesaj önizlemelerini göster",
+      "mergeHomeAndDms": "Doğrudan mesajları Ana sayfa'da göster"
     },
     "accessibility": {
       "title": "Erişilebilirlik",
