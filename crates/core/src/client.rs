@@ -177,6 +177,8 @@ pub struct MudrixClient {
     pub(crate) notifications:
         Mutex<Option<matrix_sdk::notification_settings::NotificationSettings>>,
     pub(crate) sound_states: crate::sound_packs::PackStates,
+    /// Pushed rings for `watch_incoming_calls`
+    pub(crate) expected_rings: Mutex<crate::calls::ExpectedRings>,
     /// Room archive times from global account data, keyed by room ID, ms since the epoch.
     /// `None` means explicitly unarchived this session (suppresses the legacy tag fallback).
     /// Room tags are not delivered by sliding sync, so account data is the source of truth.
@@ -264,6 +266,7 @@ impl MudrixClient {
             hierarchies: Mutex::default(),
             notifications: Mutex::new(None),
             sound_states: Default::default(),
+            expected_rings: Mutex::default(),
             archived: Default::default(),
             archived_loaded: Default::default(),
             archived_op: tokio::sync::Mutex::new(()),
