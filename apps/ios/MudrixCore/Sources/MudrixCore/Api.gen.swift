@@ -1442,6 +1442,7 @@ public struct Notification: Codable, Hashable, Sendable {
     public var eventId: String
     public var sender: String
     public var senderName: String?
+    public var senderAvatarUrl: String?
     /// Empty for messages with a spoiler
     public var body: String
     /// The message hides a spoiler: show a placeholder instead of its text
@@ -1459,13 +1460,14 @@ public struct Notification: Codable, Hashable, Sendable {
     /// The thread's root event when the message is a thread reply, so a tap opens the thread
     public var threadId: String?
 
-    public init(roomId: String, roomName: String? = nil, roomAvatarUrl: String? = nil, eventId: String, sender: String, senderName: String? = nil, body: String, spoiler: Bool, encrypted: Bool, highlight: Bool, sound: Bool, isDirect: Bool, ts: Int, kind: NotificationKind, threadId: String? = nil) {
+    public init(roomId: String, roomName: String? = nil, roomAvatarUrl: String? = nil, eventId: String, sender: String, senderName: String? = nil, senderAvatarUrl: String? = nil, body: String, spoiler: Bool, encrypted: Bool, highlight: Bool, sound: Bool, isDirect: Bool, ts: Int, kind: NotificationKind, threadId: String? = nil) {
         self.roomId = roomId
         self.roomName = roomName
         self.roomAvatarUrl = roomAvatarUrl
         self.eventId = eventId
         self.sender = sender
         self.senderName = senderName
+        self.senderAvatarUrl = senderAvatarUrl
         self.body = body
         self.spoiler = spoiler
         self.encrypted = encrypted
@@ -2767,13 +2769,17 @@ public struct StoreConfig: Codable, Hashable, Sendable {
     /// the lock. The value must not be `notifications`, which the SDK's notification client uses
     /// for its own store access.
     public var processName: String?
+    /// For the notification extension: load only this room and keep memory use and request
+    /// times low, so a push is handled within the extension's time and memory limits
+    public var pushRoom: String?
 
-    public init(location: String, passphrase: String? = nil, excludeInsecureDevices: Bool? = nil, manualEncryptionSetup: Bool? = nil, processName: String? = nil) {
+    public init(location: String, passphrase: String? = nil, excludeInsecureDevices: Bool? = nil, manualEncryptionSetup: Bool? = nil, processName: String? = nil, pushRoom: String? = nil) {
         self.location = location
         self.passphrase = passphrase
         self.excludeInsecureDevices = excludeInsecureDevices
         self.manualEncryptionSetup = manualEncryptionSetup
         self.processName = processName
+        self.pushRoom = pushRoom
     }
 }
 

@@ -949,6 +949,7 @@ data class Notification(
     val eventId: String,
     val sender: String,
     val senderName: String? = null,
+    val senderAvatarUrl: String? = null,
     /** Empty for messages with a spoiler */
     val body: String,
     /** The message hides a spoiler: show a placeholder instead of its text */
@@ -1821,6 +1822,11 @@ data class StoreConfig(
      * for its own store access.
      */
     val processName: String? = null,
+    /**
+     * For the notification extension: load only this room and keep memory use and request
+     * times low, so a push is handled within the extension's time and memory limits
+     */
+    val pushRoom: String? = null,
 )
 
 /** The state of the background sync, as shown to the user. */
