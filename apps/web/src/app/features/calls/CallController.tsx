@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { useAtomValue, useSetAtom, useStore } from 'jotai';
 import { useTranslation } from 'react-i18next';
-import type { CallMedia, CallSnapshot } from '@/call/media';
+import type { CallMedia, CallSnapshot, LeaveReason } from '@/call/media';
 import {
   callRtcOverrideDomainAtom,
   callDevicesAtom,
@@ -143,7 +143,9 @@ export function CallController() {
   const setOverrideDomain = useSetAtom(callRtcOverrideDomainAtom);
   const currentRoomId = useAtomValue(currentRoomIdAtom);
   const sessionRef = useRef(session);
-  sessionRef.current = session;
+  useEffect(() => {
+    sessionRef.current = session;
+  }, [session]);
 
   const resetUi = useCallback(() => {
     setUi((prev) => ({ ...prev, ...IDLE_UI }));
@@ -166,6 +168,8 @@ export function CallController() {
     ) => {
       const client = getMatrixClientOrNull();
       if (!client) return;
+      // Already in (or joining) this room's call: a second click must not leave and rejoin it
+      if (sessionRef.current?.roomId === roomId) return;
       const generation = ++startGenerationRef.current;
       const isCurrent = () => generation === startGenerationRef.current;
       const runStart = async (gen: number) => {
@@ -180,7 +184,6 @@ export function CallController() {
           toast.error(t('common.loadPartFailed'));
           return;
         }
-        playSoundKind('join');
         const presentation = opts.presentation ?? 'room';
         const previous = sessionRef.current;
         const previousRoomId = store.get(callUiAtom).roomId;
@@ -189,9 +192,10 @@ export function CallController() {
           previous && previousRoomId !== roomId ? previousRoomId : null
         );
         if (previous) {
+          sessionRef.current = null;
           setSession(null);
           setUi((prev) => ({ ...prev, roomId: null, phase: 'idle', incoming: null, presentation }));
-          await previous.leave();
+          await previous.leave('switch');
         } else {
           setUi((prev) => ({ ...prev, incoming: null, presentation }));
         }
@@ -201,6 +205,11 @@ export function CallController() {
         const deafened = store.get(deafenedAtom);
         const voiceOnly = !!opts.voiceOnly;
         const next = new media.CallMedia(client, roomId);
+        next.onNotice = (kind, message) =>
+          toast.error(
+            t(kind === 'microphone' ? 'call.micFailed' : 'call.cameraFailed', { error: message })
+          );
+        sessionRef.current = next;
         for (const [userId, audio] of Object.entries(store.get(callUserAudioAtom))) {
           next.setUserVolume(userId, audio.volume);
           next.setUserMuted(userId, audio.muted);
@@ -225,7 +234,7 @@ export function CallController() {
         store.set(pendingCallRoomIdAtom, null);
 
         if (!isCurrentRun()) {
-          await next.leave();
+          await next.leave('switch');
           return;
         }
         try {
@@ -245,7 +254,7 @@ export function CallController() {
         }
         if (!isCurrentRun()) {
           // Superseded while joining: leave this session instead of orphaning it publishing.
-          await next.leave();
+          await next.leave('switch');
           if (sessionRef.current === next) setSession(null);
         }
       };
@@ -300,28 +309,46 @@ export function CallController() {
       }
       if (snap.phase === 'error' || snap.phase === 'left') {
         if (snap.phase === 'error' && snap.error) {
-          toast.error(
+          const wasJoined = previous?.phase === 'joined';
+          const reason = (() => {
+            switch (snap.errorKind) {
+              case 'unsupported':
+                return t('call.noWebrtc');
+              case 'auth':
+                return t('call.errorAuth');
+              case 'membership':
+                return t('call.errorMembership');
+              case 'connection':
+                return t('call.errorConnection');
+              default:
+                return snap.error;
+            }
+          })();
+          const message =
             snap.errorKind === 'noSfu'
               ? t('call.noSfu')
-              : t('call.startFailed', {
-                  error:
-                    snap.errorKind === 'unsupported'
-                      ? t('call.noWebrtc')
-                      : snap.errorKind === 'auth'
-                        ? t('call.errorAuth')
-                        : snap.errorKind === 'membership'
-                          ? t('call.errorMembership')
-                          : snap.errorKind === 'connection'
-                            ? t('call.errorConnection')
-                            : snap.error,
-                })
-          );
+              : snap.errorKind === 'timeout'
+                ? t('call.joinTimeout')
+                : snap.errorKind === 'disconnected'
+                  ? t('call.disconnected')
+                  : snap.errorKind === 'replaced'
+                    ? t('call.replaced')
+                    : snap.errorKind === 'removed'
+                      ? t('call.removed')
+                      : wasJoined
+                        ? t('call.failed', { error: reason })
+                        : t('call.startFailed', { error: reason });
+          toast.error(message, { duration: 10000 });
         }
         if (sessionRef.current === session) {
+          sessionRef.current = null;
           setSession(null);
           resetUi();
         }
         return;
+      }
+      if (previous && previous.phase !== 'joined' && snap.phase === 'joined') {
+        playSoundKind('join');
       }
       if (previous?.phase === 'joined' && snap.phase === 'joined') {
         playParticipantSounds(previous, snap);
@@ -358,17 +385,22 @@ export function CallController() {
     };
   }, [session, setSession, setUi, resetUi, toast, t]);
 
-  const hangup = useCallback(() => {
-    // A start still joining must not publish into the call the user just hung up.
-    startGenerationRef.current++;
-    const current = sessionRef.current;
-    // A voice channel says you left it; a call between people says it ended
-    if (current) playSoundKind(store.get(callIsVoiceRoomAtom) ? 'leave' : 'callend');
-    store.set(leavingCallRoomIdAtom, current ? store.get(callUiAtom).roomId : null);
-    setSession(null);
-    resetUi();
-    void current?.leave();
-  }, [setSession, resetUi, store]);
+  const endCall = useCallback(
+    (reason: LeaveReason) => {
+      // A start still joining must not publish into the call the user just hung up.
+      startGenerationRef.current++;
+      const current = sessionRef.current;
+      // A voice channel says you left it; a call between people says it ended
+      if (current) playSoundKind(store.get(callIsVoiceRoomAtom) ? 'leave' : 'callend');
+      store.set(leavingCallRoomIdAtom, current ? store.get(callUiAtom).roomId : null);
+      sessionRef.current = null;
+      setSession(null);
+      resetUi();
+      void current?.leave(reason);
+    },
+    [setSession, resetUi, store]
+  );
+  const hangup = useCallback(() => endCall('hangup'), [endCall]);
 
   const leavingRoomId = useAtomValue(leavingCallRoomIdAtom);
   useEffect(() => {
@@ -516,18 +548,19 @@ export function CallController() {
         startGenerationRef.current++;
         const current = sessionRef.current;
         if (!current) return;
+        sessionRef.current = null;
         setSession(null);
         resetUi();
-        await current.leave();
+        await current.leave('signedOut');
       }),
     [setSession, resetUi]
   );
 
   useEffect(() => {
-    const onUnload = () => void sessionRef.current?.leave();
+    const onUnload = () => void sessionRef.current?.leave('unload');
     window.addEventListener('beforeunload', onUnload);
     return () => window.removeEventListener('beforeunload', onUnload);
   }, []);
 
-  return <AloneNotice session={session} onLeave={hangup} />;
+  return <AloneNotice session={session} onLeave={() => endCall('alone')} />;
 }
