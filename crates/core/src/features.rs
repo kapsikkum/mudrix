@@ -72,6 +72,8 @@ pub struct PackImage {
     pub body: Option<String>,
     pub emoticon: bool,
     pub sticker: bool,
+    /// The image's `info` (size, type, dimensions), for sending it as a sticker or GIF
+    pub info: Option<Value>,
 }
 
 /// Something that should notify the user, decided by their push rules
@@ -147,6 +149,7 @@ fn parse_pack(id: String, room_id: Option<String>, content: &Value) -> Option<Em
                     .map(ToOwned::to_owned),
                 emoticon: has("emoticon"),
                 sticker: has("sticker"),
+                info: image.get("info").filter(|info| info.is_object()).cloned(),
             })
         })
         .collect();
