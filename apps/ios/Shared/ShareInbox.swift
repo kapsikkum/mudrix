@@ -109,7 +109,12 @@ enum ShareInbox {
         protect(folder)
         var names: [String] = []
         for (index, file) in files.enumerated() {
-            let name = "\(index)-\(file.lastPathComponent)"
+            // A folder per file keeps the original name, which is the name the file is sent with
+            let subfolder = folder.appendingPathComponent("\(index)", isDirectory: true)
+            try FileManager.default.createDirectory(at: subfolder, withIntermediateDirectories: true,
+                                                    attributes: [.protectionKey: FileProtectionType.complete])
+            protect(subfolder)
+            let name = "\(index)/\(file.lastPathComponent)"
             let copy = folder.appendingPathComponent(name)
             try FileManager.default.copyItem(at: file, to: copy)
             protect(copy)
