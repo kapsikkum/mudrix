@@ -1211,7 +1211,8 @@ struct MessageRow: View {
     private var spacing: CGFloat { prefs.chatSpacing }
     private var isClassic: Bool { prefs.messageLayout == .classic }
     private var isCompact: Bool { prefs.messageLayout == .compact }
-    private var isOwnBubble: Bool { isClassic && entry.isOwn }
+    /// Bubble layout: your rows sit on the right without an avatar, unless "Show my messages on the right" is off
+    private var isOwnBubble: Bool { isClassic && entry.isOwn && prefs.alignOwnRight }
     private var senderColor: Color { theme.nameColor(entry.sender, colored: prefs.colorUsernames) }
 
     /// The web caps a text bubble at 78% of its column and a media bubble at 90% (both at most
@@ -1248,7 +1249,7 @@ struct MessageRow: View {
             } else if isClassic {
                 // Bubble layout: no avatar column for your own rows; others get the web's 20pt
                 // avatar in a 24pt column.
-                if !entry.isOwn {
+                if !isOwnBubble {
                     if entry.isGrouped {
                         Color.clear.frame(width: bubbleAvatarColumn, height: WZ.Space.space0)
                     } else {

@@ -73,6 +73,10 @@ struct AppearanceSettings: View {
                           options: [(.modern, "settings.appearance.modern"), (.classic, "settings.appearance.classic"),
                                     (.compact, "settings.appearance.compact")])
                 SettingsDivider()
+                if prefs.messageLayout == .classic {
+                    ToggleRow(label: "settings.appearance.alignOwnRight", isOn: $prefs.alignOwnRight)
+                    SettingsDivider()
+                }
                 PickerRow(label: "settings.appearance.navigation.title", selection: $prefs.navigationStyle,
                           options: [(.rail, "settings.appearance.navigation.modern"), (.classic, "settings.appearance.navigation.classic")])
                 SettingsDivider()

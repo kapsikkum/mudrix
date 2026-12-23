@@ -118,6 +118,8 @@ final class AppPreferences: ObservableObject {
     @Published private(set) var phoneMessageLayout: String?
     @Published private(set) var phoneNavigationStyle: String?
 
+    /// Bubble layout: your own messages sit on the right; off puts them on the left like everyone else's
+    @Published var alignOwnRight: Bool { didSet { save("alignOwnRight", alignOwnRight); syncIfNeeded() } }
     @Published var chatFontSize: Double { didSet { save("chatFontSize", chatFontSize); syncIfNeeded() } }
     @Published var chatDensity: Density { didSet { save("chatDensity", chatDensity.rawValue); syncIfNeeded() } }
     @Published var uiDensity: Density { didSet { save("uiDensity", uiDensity.rawValue); syncIfNeeded() } }
@@ -261,6 +263,7 @@ final class AppPreferences: ObservableObject {
         let navigation = d.string(forKey: "navigationStyle")
         phoneNavigationStyle = Self.navigationStyles.contains(navigation ?? "") ? navigation : nil
 
+        alignOwnRight = d.object(forKey: "alignOwnRight") as? Bool ?? true
         chatFontSize = d.object(forKey: "chatFontSize") as? Double ?? Self.defaultChatFontSize
         chatDensity = Self.stored(d, "chatDensity", .default)
         uiDensity = Self.stored(d, "uiDensity", .default)
@@ -439,6 +442,7 @@ final class AppPreferences: ObservableObject {
             layoutKey("messageLayoutMobile", mobile: true),
             navigationKey(),
             languageKey(),
+            boolKey("alignOwnRight", \.alignOwnRight),
             numberKey("chatFontSize", \.chatFontSize, range: 8...40),
             enumKey("chatDensity", \.chatDensity),
             enumKey("uiDensity", \.uiDensity),
