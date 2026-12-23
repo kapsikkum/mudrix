@@ -977,12 +977,15 @@ public struct InviteInfo: Codable, Hashable, Sendable {
     public var inviterAvatar: String?
     /// When the invite was sent, or else the room's latest event
     public var timestamp: Int?
+    /// The message the inviter added to the invite
+    public var reason: String?
 
-    public init(inviterId: String, inviterName: String? = nil, inviterAvatar: String? = nil, timestamp: Int? = nil) {
+    public init(inviterId: String, inviterName: String? = nil, inviterAvatar: String? = nil, timestamp: Int? = nil, reason: String? = nil) {
         self.inviterId = inviterId
         self.inviterName = inviterName
         self.inviterAvatar = inviterAvatar
         self.timestamp = timestamp
+        self.reason = reason
     }
 }
 
@@ -3801,6 +3804,11 @@ public final class MudrixClient: Remote, @unchecked Sendable {
         try await call("MudrixClient.userProfile", [.value(userId)])
     }
 
+    /// Whether the user shares a joined room with `user_id`; `null` when that can't be told.
+    public func sharesRoomWith(userId: String) async throws -> Bool? {
+        try await call("MudrixClient.sharesRoomWith", [.value(userId)])
+    }
+
     public func ownProfile() async throws -> UserProfile {
         try await call("MudrixClient.ownProfile", [])
     }
@@ -4742,6 +4750,12 @@ public final class MudrixClient: Remote, @unchecked Sendable {
     /// What a room or space looks like before joining, from its ID or address.
     public func roomPreview(idOrAlias: String, via: [String]? = nil) async throws -> PublicRoom {
         try await call("MudrixClient.roomPreview", [.value(idOrAlias), .value(via)])
+    }
+
+    /// The name to show for a link to a room or space the user isn't in, `null` when unknown.
+    /// Cached for the session, including misses.
+    public func roomLinkName(roomId: String, via: [String]? = nil) async throws -> String? {
+        try await call("MudrixClient.roomLinkName", [.value(roomId), .value(via)])
     }
 
     /// Calls `listener` with a `VerificationFlow` for every incoming verification request.
