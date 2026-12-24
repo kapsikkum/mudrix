@@ -1,8 +1,9 @@
 import { useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { useAtom, useAtomValue } from 'jotai';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { useAtom, useAtomValue, useSetAtom } from 'jotai';
+import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
-import { currentRoomIdAtom } from '@/app/store/atoms';
+import { currentRoomIdAtom, openRoomThreadAtom } from '@/app/store/atoms';
 import {
   notificationSoundsWhenFocusedAtom,
   notificationBannersAtom,
@@ -42,6 +43,37 @@ function notificationRoute(raw: string): string | null {
     );
   if (!known) return null;
   return path + url.search + url.hash;
+}
+
+/** What a notification says: the message's text, or what was sent when it has none ("Sent an image"). */
+function notificationBody(
+  notification: CoreNotification,
+  senderName: string,
+  t: TFunction
+): string {
+  switch (notification.kind) {
+    case 'invite':
+      return t('common.inviteNotification', { name: senderName });
+    case 'poll':
+      return t('common.pollNotification', { question: notification.body });
+    case 'image':
+      return t('common.imageNotification');
+    case 'video':
+      return t('common.videoNotification');
+    case 'audio':
+      return t('common.audioNotification');
+    case 'voice':
+      return t('common.voiceNotification');
+    case 'file':
+      return t('common.fileNotification');
+    case 'location':
+      return t('common.locationNotification');
+    case 'sticker':
+      return t('common.stickerNotification');
+    case 'message':
+      if (notification.spoiler) return t('common.spoilerNotification');
+      return notification.body || t('common.newMessage');
+  }
 }
 
 export function useClientNotifications() {
@@ -84,14 +116,15 @@ export function useClientNotifications() {
     if (isWindowVisible && isCurrentRoom) return;
 
     const senderName = notification.senderName ?? notification.sender;
-    const body = notification.spoiler
-      ? tRef.current('common.spoilerNotification')
-      : notification.body || tRef.current('common.newMessage');
+    const body = notificationBody(notification, senderName, tRef.current);
 
     if (!isWindowVisible && notificationBannersRef.current) {
-      const roomUrl = notification.isDirect
-        ? `/dm/${encodeURIComponent(notification.roomId)}`
-        : `/r/${encodeURIComponent(notification.roomId)}`;
+      // A thread reply opens its thread over the room (see the `thread` parameter below)
+      const roomUrl =
+        (notification.isDirect
+          ? `/dm/${encodeURIComponent(notification.roomId)}`
+          : `/r/${encodeURIComponent(notification.roomId)}`) +
+        (notification.threadId ? `?thread=${encodeURIComponent(notification.threadId)}` : '');
       const title = notification.isDirect
         ? (notification.roomName ?? senderName)
         : tRef.current('common.notificationTitle', {
@@ -125,6 +158,29 @@ export function useClientNotifications() {
       playNotificationSound(notification.isDirect || notification.highlight);
     }
   });
+
+  // A tapped thread reply's notification lands on its room with `?thread=<root>`: open that thread,
+  // then drop the parameter so a reload or a back step doesn't open it again.
+  const location = useLocation();
+  const openRoomThread = useSetAtom(openRoomThreadAtom);
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const thread = params.get('thread');
+    if (!thread) return;
+    const roomId = /^\/(?:r|dm)\/([^/]+)/.exec(location.pathname)?.[1];
+    if (roomId) {
+      try {
+        openRoomThread({ roomId: decodeURIComponent(roomId), rootEventId: thread });
+      } catch {
+        // A malformed address names no room
+      }
+    }
+    params.delete('thread');
+    const search = params.toString();
+    navigateRef.current(location.pathname + (search ? `?${search}` : '') + location.hash, {
+      replace: true,
+    });
+  }, [location, openRoomThread]);
 
   useEffect(() => {
     if (!('serviceWorker' in navigator)) return;
