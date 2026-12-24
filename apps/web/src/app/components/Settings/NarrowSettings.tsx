@@ -9,6 +9,8 @@ export interface NarrowSettingsItem<K extends string> {
   label: string;
   Icon: PhosphorIcon;
   dividerBefore?: boolean;
+  /** Marks a page whose feature is still settling */
+  beta?: boolean;
 }
 
 function CloseButton({ onClose }: { onClose: () => void }) {
@@ -42,6 +44,7 @@ export function NarrowSettingsList<K extends string>({
   search?: ReactNode;
   results?: ReactNode;
 }) {
+  const { t } = useTranslation();
   return (
     <nav className={css.navList}>
       {title && (
@@ -60,6 +63,7 @@ export function NarrowSettingsList<K extends string>({
                 <item.Icon size={22} />
               </span>
               <span className={css.navRowLabel}>{item.label}</span>
+              {item.beta && <span className={css.navBadge}>{t('common.beta')}</span>}
               <CaretRightIcon size={18} className={css.navRowCaret} />
             </button>
           </Fragment>

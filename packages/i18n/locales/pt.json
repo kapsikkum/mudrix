@@ -91,7 +91,10 @@
     "verified": "Verificado",
     "name": "Nome",
     "connectionFailed": "Não foi possível conectar ao servidor. Verifique sua conexão e tente novamente.",
-    "loadPartFailed": "Não foi possível carregar esta parte do aplicativo. Verifique sua conexão e tente novamente."
+    "loadPartFailed": "Não foi possível carregar esta parte do aplicativo. Verifique sua conexão e tente novamente.",
+    "moveUp": "Mover para cima",
+    "moveDown": "Mover para baixo",
+    "beta": "Beta"
   },
   "auth": {
     "sessionLoadFailed": "Não foi possível restaurar sua sessão",
@@ -1211,6 +1214,14 @@
       "cancel": "Cancelar",
       "sendNowFailed": "Não foi possível enviar a mensagem: {{error}}",
       "cancelFailed": "Não foi possível cancelar a mensagem: {{error}}"
+    },
+    "persona": {
+      "sendingAs": "Enviando como <name>{{name}}</name>",
+      "sendingAsYourself": "Enviando como você",
+      "byTrigger": "por gatilho",
+      "choose": "Escolha como quem enviar nesta sala",
+      "followDefault": "Padrão ({{name}})",
+      "yourself": "Você"
     }
   },
   "timeline": {
@@ -1554,8 +1565,6 @@
     "reactionCount_other": "{{count}} reações",
     "reactionTapToRemove": "Toque para remover",
     "mediaRetry": "Falha ao carregar. Tentar novamente",
-    "mediaLoadFailed": "Não foi possível carregar este arquivo",
-    "mediaDecryptFailed": "Não foi possível descriptografar este arquivo",
     "stickerPack": {
       "stickerCount_one": "{{count}} selo",
       "stickerCount_other": "{{count}} selos",
@@ -2938,7 +2947,26 @@
         "profile_frame": "Molduras de perfil"
       }
     },
-    "userSettings": "Configurações do usuário"
+    "userSettings": "Configurações do usuário",
+    "personas": {
+      "title": "Personas",
+      "note": "As personas permitem enviar mensagens avulsas com outro nome e avatar. Elas são sincronizadas com seus outros dispositivos. Os gatilhos são privados: digite um no início ou no fim de uma mensagem para enviá-la como essa persona.",
+      "yours": "Suas personas",
+      "new": "Nova persona",
+      "edit": "Editar persona",
+      "empty": "Você ainda não criou nenhuma persona.",
+      "triggers": "Gatilhos",
+      "triggersNote": "Uma mensagem que começa com o prefixo e termina com o sufixo é enviada como esta persona. Vence a primeira persona com um gatilho correspondente.",
+      "prefix": "Prefixo",
+      "suffix": "Sufixo",
+      "keepTrigger": "Manter na mensagem",
+      "keepTriggerNote": "O prefixo e o sufixo ficam na mensagem enviada.",
+      "addTrigger": "Adicionar gatilho",
+      "deleteTitle": "Excluir persona?",
+      "deleteMessage": "{{name}} será removida de todos os seus dispositivos. As mensagens já enviadas a mantêm.",
+      "default": "Persona padrão",
+      "defaultNote": "Mensagens sem gatilho são enviadas como esta persona, a menos que uma sala escolha outra."
+    }
   },
   "verification": {
     "otherDeviceHint": "Abra o Mudrix (ou outro aplicativo Matrix) em um dispositivo já verificado e aceite o pedido.",

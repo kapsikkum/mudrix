@@ -44,6 +44,7 @@ import { Sessions } from './sessions';
 import { Encryption } from './encryption';
 import { About } from './about';
 import { SoundboardSettings } from './soundboard/SoundboardSettings';
+import { Personas } from './personas';
 import { DesktopSettings } from './desktop/DesktopSettings';
 import { useKeyboardHints } from '@/app/hooks/useKeyboardHints';
 import { NarrowSettingsList, NarrowSettingsPage } from '@/app/components/Settings/NarrowSettings';
@@ -175,6 +176,8 @@ function PageContent({ page }: { page: SettingsPage }) {
       return <VoiceVideo />;
     case 'soundboard':
       return <SoundboardSettings />;
+    case 'personas':
+      return <Personas />;
     case 'emojis-stickers':
       return <EmojisStickers />;
     case 'cosmetics':
@@ -358,6 +361,7 @@ export function Settings() {
                   >
                     <item.Icon size={16} weight={isActive ? 'fill' : 'regular'} />
                     <span>{item.label}</span>
+                    {item.beta && <span className={css.navBadge}>{t('common.beta')}</span>}
                   </button>
                   {isActive && subs.sections.length > 1 && (
                     <NavSubList

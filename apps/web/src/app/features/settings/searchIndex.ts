@@ -99,6 +99,8 @@ export const SETTINGS_INDEX: SettingsIndexEntry[] = [
   ['soundboard', 'settings.soundboard.defaultPack', 'settings.soundboard.defaultPackNote'],
   ['soundboard', 'settings.soundboard.favoritePacks', 'settings.soundboard.favoritePacksNote'],
   ['soundboard', 'settings.soundboard.packName', 'settings.soundboard.sounds'],
+  ['personas', 'settings.personas.yours', 'settings.personas.note'],
+  ['personas', 'settings.personas.default', 'settings.personas.defaultNote'],
 
   ['appearance', 'settings.appearance.theme'],
   ['appearance', 'settings.appearance.customTheme.title', 'settings.appearance.customTheme.note'],

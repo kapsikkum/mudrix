@@ -91,7 +91,10 @@
     "verified": "Doğrulandı",
     "name": "Ad",
     "connectionFailed": "Sunucuya ulaşılamadı. Bağlantınızı kontrol edip tekrar deneyin.",
-    "loadPartFailed": "Uygulamanın bu bölümü yüklenemedi. Bağlantını kontrol edip tekrar dene."
+    "loadPartFailed": "Uygulamanın bu bölümü yüklenemedi. Bağlantını kontrol edip tekrar dene.",
+    "moveUp": "Yukarı taşı",
+    "moveDown": "Aşağı taşı",
+    "beta": "Beta"
   },
   "auth": {
     "sessionLoadFailed": "Oturumunuz geri yüklenemedi",
@@ -1211,6 +1214,14 @@
       "cancel": "İptal",
       "sendNowFailed": "Mesaj gönderilemedi: {{error}}",
       "cancelFailed": "Mesaj iptal edilemedi: {{error}}"
+    },
+    "persona": {
+      "sendingAs": "<name>{{name}}</name> olarak gönderiliyor",
+      "sendingAsYourself": "Kendin olarak gönderiliyor",
+      "byTrigger": "tetikleyiciyle",
+      "choose": "Bu odada kim olarak göndereceğini seç",
+      "followDefault": "Varsayılan ({{name}})",
+      "yourself": "Kendin"
     }
   },
   "timeline": {
@@ -1554,8 +1565,6 @@
     "reactionCount_other": "{{count}} tepki",
     "reactionTapToRemove": "Kaldırmak için dokunun",
     "mediaRetry": "Yüklenemedi. Yeniden dene",
-    "mediaLoadFailed": "Bu dosya yüklenemedi",
-    "mediaDecryptFailed": "Bu dosyanın şifresi çözülemedi",
     "stickerPack": {
       "stickerCount_one": "{{count}} çıkartma",
       "stickerCount_other": "{{count}} çıkartma",
@@ -2938,7 +2947,26 @@
         "profile_frame": "Profil çerçeveleri"
       }
     },
-    "userSettings": "Kullanıcı ayarları"
+    "userSettings": "Kullanıcı ayarları",
+    "personas": {
+      "title": "Personalar",
+      "note": "Personalar, tek tek mesajları farklı bir ad ve avatarla göndermeni sağlar. Diğer cihazlarınla eşitlenirler. Tetikleyiciler gizli kalır: bir mesajı o persona olarak göndermek için başına veya sonuna bir tetikleyici yaz.",
+      "yours": "Personaların",
+      "new": "Yeni persona",
+      "edit": "Personayı düzenle",
+      "empty": "Henüz hiç persona oluşturmadın.",
+      "triggers": "Tetikleyiciler",
+      "triggersNote": "Önekle başlayan ve sonekle biten bir mesaj bu persona olarak gönderilir. Eşleşen tetikleyicisi olan ilk persona kazanır.",
+      "prefix": "Önek",
+      "suffix": "Sonek",
+      "keepTrigger": "Mesajda tut",
+      "keepTriggerNote": "Önek ve sonek gönderilen mesajda kalır.",
+      "addTrigger": "Tetikleyici ekle",
+      "deleteTitle": "Persona silinsin mi?",
+      "deleteMessage": "{{name}} tüm cihazlarından kaldırılacak. Daha önce gönderdiğin mesajlar onu korur.",
+      "default": "Varsayılan persona",
+      "defaultNote": "Tetikleyicisi olmayan mesajlar, bir oda başkasını seçmedikçe bu persona olarak gönderilir."
+    }
   },
   "verification": {
     "otherDeviceHint": "Mudrix'i (veya başka bir Matrix uygulamasını) zaten doğrulanmış bir cihazda aç ve isteği kabul et.",

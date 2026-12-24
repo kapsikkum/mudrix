@@ -302,6 +302,7 @@ export type SettingsPage =
   | 'notifications'
   | 'voice-video'
   | 'soundboard'
+  | 'personas'
   | 'emojis-stickers'
   | 'cosmetics'
   | 'integrations'

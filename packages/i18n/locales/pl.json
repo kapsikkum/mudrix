@@ -91,7 +91,10 @@
     "verified": "Zweryfikowane",
     "name": "Nazwa",
     "connectionFailed": "Nie udało się połączyć z serwerem. Sprawdź połączenie i spróbuj ponownie.",
-    "loadPartFailed": "Nie udało się wczytać tej części aplikacji. Sprawdź połączenie i spróbuj ponownie."
+    "loadPartFailed": "Nie udało się wczytać tej części aplikacji. Sprawdź połączenie i spróbuj ponownie.",
+    "moveUp": "Przenieś w górę",
+    "moveDown": "Przenieś w dół",
+    "beta": "Beta"
   },
   "auth": {
     "sessionLoadFailed": "Nie udało się przywrócić sesji",
@@ -1237,6 +1240,14 @@
       "cancel": "Anuluj",
       "sendNowFailed": "Nie udało się wysłać wiadomości: {{error}}",
       "cancelFailed": "Nie udało się anulować wiadomości: {{error}}"
+    },
+    "persona": {
+      "sendingAs": "Wysyłanie jako <name>{{name}}</name>",
+      "sendingAsYourself": "Wysyłanie jako ty",
+      "byTrigger": "przez wyzwalacz",
+      "choose": "Wybierz, jako kto wysyłasz w tym pokoju",
+      "followDefault": "Domyślnie ({{name}})",
+      "yourself": "Ty"
     }
   },
   "timeline": {
@@ -1598,8 +1609,6 @@
     "reactionCount_many": "{{count}} reakcji",
     "reactionTapToRemove": "Dotknij, aby usunąć",
     "mediaRetry": "Nie udało się załadować. Spróbuj ponownie",
-    "mediaLoadFailed": "Nie udało się wczytać tego pliku",
-    "mediaDecryptFailed": "Nie udało się odszyfrować tego pliku",
     "stickerPack": {
       "stickerCount_one": "{{count}} naklejka",
       "stickerCount_other": "{{count}} naklejek",
@@ -3022,7 +3031,26 @@
         "profile_frame": "Ramki profilu"
       }
     },
-    "userSettings": "Ustawienia użytkownika"
+    "userSettings": "Ustawienia użytkownika",
+    "personas": {
+      "title": "Persony",
+      "note": "Persony pozwalają wysyłać pojedyncze wiadomości z inną nazwą i awatarem. Synchronizują się z innymi twoimi urządzeniami. Wyzwalacze pozostają prywatne: wpisz jeden na początku lub końcu wiadomości, aby wysłać ją jako tę personę.",
+      "yours": "Twoje persony",
+      "new": "Nowa persona",
+      "edit": "Edytuj personę",
+      "empty": "Nie masz jeszcze żadnych person.",
+      "triggers": "Wyzwalacze",
+      "triggersNote": "Wiadomość zaczynająca się od prefiksu i kończąca sufiksem zostanie wysłana jako ta persona. Wygrywa pierwsza persona z pasującym wyzwalaczem.",
+      "prefix": "Prefiks",
+      "suffix": "Sufiks",
+      "keepTrigger": "Zostaw w wiadomości",
+      "keepTriggerNote": "Prefiks i sufiks zostają w wysłanej wiadomości.",
+      "addTrigger": "Dodaj wyzwalacz",
+      "deleteTitle": "Usunąć personę?",
+      "deleteMessage": "{{name}} zostanie usunięta ze wszystkich twoich urządzeń. Wysłane już wiadomości ją zachowają.",
+      "default": "Domyślna persona",
+      "defaultNote": "Wiadomości bez wyzwalacza są wysyłane jako ta persona, chyba że pokój wybierze inną."
+    }
   },
   "verification": {
     "otherDeviceHint": "Otwórz Mudrix (lub inną aplikację Matrix) na zweryfikowanym już urządzeniu i zaakceptuj prośbę.",

@@ -91,7 +91,10 @@
     "verified": "Verificado",
     "name": "Nombre",
     "connectionFailed": "No se pudo conectar con el servidor. Comprueba tu conexión e inténtalo de nuevo.",
-    "loadPartFailed": "No se pudo cargar esta parte de la aplicación. Comprueba tu conexión e inténtalo de nuevo."
+    "loadPartFailed": "No se pudo cargar esta parte de la aplicación. Comprueba tu conexión e inténtalo de nuevo.",
+    "moveUp": "Subir",
+    "moveDown": "Bajar",
+    "beta": "Beta"
   },
   "auth": {
     "sessionLoadFailed": "No se pudo restaurar tu sesión",
@@ -1211,6 +1214,14 @@
       "cancel": "Cancelar",
       "sendNowFailed": "No se pudo enviar el mensaje: {{error}}",
       "cancelFailed": "No se pudo cancelar el mensaje: {{error}}"
+    },
+    "persona": {
+      "sendingAs": "Enviando como <name>{{name}}</name>",
+      "sendingAsYourself": "Enviando como tú",
+      "byTrigger": "por activador",
+      "choose": "Elige como quién envías en esta sala",
+      "followDefault": "Predeterminado ({{name}})",
+      "yourself": "Tú"
     }
   },
   "timeline": {
@@ -1554,8 +1565,6 @@
     "reactionCount_other": "{{count}} reacciones",
     "reactionTapToRemove": "Toca para quitar",
     "mediaRetry": "No se pudo cargar. Reintentar",
-    "mediaLoadFailed": "No se pudo cargar este archivo",
-    "mediaDecryptFailed": "No se pudo descifrar este archivo",
     "stickerPack": {
       "stickerCount_one": "{{count}} pegatina",
       "stickerCount_other": "{{count}} pegatinas",
@@ -2938,7 +2947,26 @@
         "profile_frame": "Marcos de perfil"
       }
     },
-    "userSettings": "Ajustes de usuario"
+    "userSettings": "Ajustes de usuario",
+    "personas": {
+      "title": "Personas",
+      "note": "Las personas te permiten enviar mensajes sueltos con otro nombre y avatar. Se sincronizan con tus otros dispositivos. Los activadores son privados: escribe uno al principio o al final de un mensaje para enviarlo como esa persona.",
+      "yours": "Tus personas",
+      "new": "Nueva persona",
+      "edit": "Editar persona",
+      "empty": "Aún no has creado ninguna persona.",
+      "triggers": "Activadores",
+      "triggersNote": "Un mensaje que empieza con el prefijo y termina con el sufijo se envía como esta persona. Gana la primera persona con un activador que coincida.",
+      "prefix": "Prefijo",
+      "suffix": "Sufijo",
+      "keepTrigger": "Mantener en el mensaje",
+      "keepTriggerNote": "El prefijo y el sufijo se quedan en el mensaje enviado.",
+      "addTrigger": "Añadir activador",
+      "deleteTitle": "¿Eliminar persona?",
+      "deleteMessage": "{{name}} se eliminará de todos tus dispositivos. Los mensajes que ya enviaste la conservan.",
+      "default": "Persona predeterminada",
+      "defaultNote": "Los mensajes sin activador se envían como esta persona, salvo que una sala elija otra."
+    }
   },
   "verification": {
     "otherDeviceHint": "Abre Mudrix (u otra aplicación de Matrix) en un dispositivo ya verificado y acepta la solicitud.",

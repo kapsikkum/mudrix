@@ -91,7 +91,10 @@
     "verified": "Geverifieerd",
     "name": "Naam",
     "connectionFailed": "Kan de server niet bereiken. Controleer je verbinding en probeer het opnieuw.",
-    "loadPartFailed": "Dit deel van de app kon niet worden geladen. Controleer je verbinding en probeer het opnieuw."
+    "loadPartFailed": "Dit deel van de app kon niet worden geladen. Controleer je verbinding en probeer het opnieuw.",
+    "moveUp": "Omhoog",
+    "moveDown": "Omlaag",
+    "beta": "Bèta"
   },
   "auth": {
     "sessionLoadFailed": "Je sessie kon niet worden hersteld",
@@ -1211,6 +1214,14 @@
       "cancel": "Annuleren",
       "sendNowFailed": "Het bericht kon niet worden verzonden: {{error}}",
       "cancelFailed": "Het bericht kon niet worden geannuleerd: {{error}}"
+    },
+    "persona": {
+      "sendingAs": "Verzenden als <name>{{name}}</name>",
+      "sendingAsYourself": "Verzenden als jezelf",
+      "byTrigger": "via trigger",
+      "choose": "Kies als wie je in deze kamer verzendt",
+      "followDefault": "Standaard ({{name}})",
+      "yourself": "Jezelf"
     }
   },
   "timeline": {
@@ -1554,8 +1565,6 @@
     "reactionCount_other": "{{count}} reacties",
     "reactionTapToRemove": "Tik om te verwijderen",
     "mediaRetry": "Laden mislukt. Opnieuw proberen",
-    "mediaLoadFailed": "Kan dit bestand niet laden",
-    "mediaDecryptFailed": "Kan dit bestand niet ontsleutelen",
     "stickerPack": {
       "stickerCount_one": "{{count}} sticker",
       "stickerCount_other": "{{count}} stickers",
@@ -2938,7 +2947,26 @@
         "profile_frame": "Profielframes"
       }
     },
-    "userSettings": "Gebruikersinstellingen"
+    "userSettings": "Gebruikersinstellingen",
+    "personas": {
+      "title": "Persona's",
+      "note": "Met persona's verstuur je losse berichten met een andere naam en avatar. Ze worden met je andere apparaten gesynchroniseerd. Triggers blijven privé: typ er een aan het begin of einde van een bericht om het als die persona te versturen.",
+      "yours": "Jouw persona's",
+      "new": "Nieuwe persona",
+      "edit": "Persona bewerken",
+      "empty": "Je hebt nog geen persona's gemaakt.",
+      "triggers": "Triggers",
+      "triggersNote": "Een bericht dat met het voorvoegsel begint en met het achtervoegsel eindigt, wordt als deze persona verstuurd. De eerste persona met een passende trigger wint.",
+      "prefix": "Voorvoegsel",
+      "suffix": "Achtervoegsel",
+      "keepTrigger": "In bericht houden",
+      "keepTriggerNote": "Het voorvoegsel en achtervoegsel blijven in het verzonden bericht.",
+      "addTrigger": "Trigger toevoegen",
+      "deleteTitle": "Persona verwijderen?",
+      "deleteMessage": "{{name}} wordt van al je apparaten verwijderd. Berichten die je al hebt verstuurd, houden haar.",
+      "default": "Standaardpersona",
+      "defaultNote": "Berichten zonder trigger worden als deze persona verstuurd, tenzij een kamer een andere kiest."
+    }
   },
   "verification": {
     "otherDeviceHint": "Open Mudrix (of een andere Matrix-app) op een apparaat dat al is geverifieerd en accepteer het verzoek.",

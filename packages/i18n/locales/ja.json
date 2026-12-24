@@ -91,7 +91,10 @@
     "verified": "認証済み",
     "name": "名前",
     "connectionFailed": "サーバーに接続できませんでした。接続を確認して、もう一度お試しください。",
-    "loadPartFailed": "アプリのこの部分を読み込めませんでした。接続を確認して、もう一度お試しください。"
+    "loadPartFailed": "アプリのこの部分を読み込めませんでした。接続を確認して、もう一度お試しください。",
+    "moveUp": "上へ移動",
+    "moveDown": "下へ移動",
+    "beta": "ベータ"
   },
   "auth": {
     "sessionLoadFailed": "セッションを復元できませんでした",
@@ -1211,6 +1214,14 @@
       "cancel": "キャンセル",
       "sendNowFailed": "メッセージを送信できませんでした: {{error}}",
       "cancelFailed": "メッセージをキャンセルできませんでした: {{error}}"
+    },
+    "persona": {
+      "sendingAs": "<name>{{name}}</name> として送信",
+      "sendingAsYourself": "自分として送信",
+      "byTrigger": "トリガーで選択",
+      "choose": "このルームで誰として送信するかを選択",
+      "followDefault": "デフォルト（{{name}}）",
+      "yourself": "自分"
     }
   },
   "timeline": {
@@ -1554,8 +1565,6 @@
     "reactionCount_other": "{{count}} 件のリアクション",
     "reactionTapToRemove": "タップして削除",
     "mediaRetry": "読み込めませんでした。再試行",
-    "mediaLoadFailed": "このファイルを読み込めませんでした",
-    "mediaDecryptFailed": "このファイルを復号できませんでした",
     "stickerPack": {
       "stickerCount_one": "{{count}} 個のスタンプ",
       "stickerCount_other": "{{count}} 個のスタンプ",
@@ -2938,7 +2947,26 @@
         "profile_frame": "プロフィールフレーム"
       }
     },
-    "userSettings": "ユーザー設定"
+    "userSettings": "ユーザー設定",
+    "personas": {
+      "title": "ペルソナ",
+      "note": "ペルソナを使うと、メッセージごとに別の名前とアバターで送信できます。ペルソナは他のデバイスと同期されます。トリガーは非公開です。メッセージの先頭か末尾に入力すると、そのペルソナとして送信されます。",
+      "yours": "あなたのペルソナ",
+      "new": "新しいペルソナ",
+      "edit": "ペルソナを編集",
+      "empty": "まだペルソナを作成していません。",
+      "triggers": "トリガー",
+      "triggersNote": "プレフィックスで始まりサフィックスで終わるメッセージは、このペルソナとして送信されます。最初に一致したペルソナが使われます。",
+      "prefix": "プレフィックス",
+      "suffix": "サフィックス",
+      "keepTrigger": "メッセージに残す",
+      "keepTriggerNote": "プレフィックスとサフィックスを送信するメッセージに残します。",
+      "addTrigger": "トリガーを追加",
+      "deleteTitle": "ペルソナを削除しますか？",
+      "deleteMessage": "{{name}} はすべてのデバイスから削除されます。送信済みのメッセージには残ります。",
+      "default": "デフォルトのペルソナ",
+      "defaultNote": "トリガーのないメッセージは、ルームで別のペルソナを選ばない限り、このペルソナとして送信されます。"
+    }
   },
   "verification": {
     "otherDeviceHint": "認証済みのデバイスでMudrix（または別のMatrixアプリ）を開き、リクエストを承認してください。",
