@@ -1,6 +1,6 @@
 import { style, keyframes, globalStyle } from '@vanilla-extract/css';
 import { vars } from '@/theme/vars.css';
-import { uiSize } from '@/theme/uiDensity';
+import { sidebarZoom, uiSize } from '@/theme/uiDensity';
 import { fast } from '@/theme/animations.css';
 import { zIndex } from '@/theme/zIndex';
 import { fontSize } from '@/theme/typeScale';
@@ -25,6 +25,7 @@ const dmRowCard = {
 const dmAvatar = `min(${uiSize('roomAvatar')}, calc(${uiSize('dmRow')} - 16px))`;
 
 export const roomItem = style({
+  zoom: sidebarZoom,
   position: 'relative',
   isolation: 'isolate',
   display: 'flex',

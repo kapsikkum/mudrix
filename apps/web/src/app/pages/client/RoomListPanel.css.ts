@@ -1,6 +1,7 @@
 import { style, keyframes } from '@vanilla-extract/css';
 import { vars } from '@/theme/vars.css';
 import { fast } from '@/theme/animations.css';
+import { sidebarZoom } from '@/theme/uiDensity';
 import { zIndex } from '@/theme/zIndex';
 import { fontSize } from '@/theme/typeScale';
 import { ROOM_LIST_WIDTH_DEFAULT, ROOM_LIST_WIDTH_MIN } from '@/const/panelWidths';
@@ -164,6 +165,7 @@ export const skeletonLineShort = style({
 });
 
 export const subspaceCategoryHeader = style({
+  zoom: sidebarZoom,
   display: 'flex',
   alignItems: 'center',
   padding: '1px 8px 1px 4px',

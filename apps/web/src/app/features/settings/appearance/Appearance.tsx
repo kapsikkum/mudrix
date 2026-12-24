@@ -28,15 +28,15 @@ import {
   dateFormatAtom,
   chatFontSizeAtom,
   chatDensityAtom,
-  uiDensityAtom,
+  sidebarZoomAtom,
   type ThemeName,
   type MessageLayout,
   type TimeFormatPreference,
   type DateFormatPreference,
   type ChatDensity,
-  type UiDensity,
 } from '@/app/store/atoms';
 import { CHAT_FONT_SIZES, DEFAULT_CHAT_FONT_SIZE } from '@/app/hooks/useChatDisplaySync';
+import { DEFAULT_SIDEBAR_ZOOM, SIDEBAR_ZOOM_LEVELS } from '@/theme/uiDensity';
 import { BUILTIN_THEME_NAMES } from '@/theme/themeTokens';
 import { customThemeName, resolveThemeTokens } from '@/theme/customThemes';
 import { CustomThemesSection } from './CustomThemes';
@@ -230,7 +230,7 @@ export function Appearance() {
   const themeHasIcon = hasThemedLogo(effectiveTheme);
   const [chatFontSize, setChatFontSize] = useAtom(chatFontSizeAtom);
   const [chatDensity, setChatDensity] = useAtom(chatDensityAtom);
-  const [uiDensity, setUiDensity] = useAtom(uiDensityAtom);
+  const [sidebarZoom, setSidebarZoom] = useAtom(sidebarZoomAtom);
 
   const handleSwatchKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     let nextIndex = -1;
@@ -486,18 +486,19 @@ export function Appearance() {
       <div className={layoutCss.section}>
         <div className={layoutCss.settingRow}>
           <div className={layoutCss.settingInfo}>
-            <span className={layoutCss.settingLabel}>{t('settings.appearance.uiDensity')}</span>
-            <span className={layoutCss.settingNote}>{t('settings.appearance.uiDensityNote')}</span>
+            <span className={layoutCss.settingLabel}>{t('settings.appearance.sidebarZoom')}</span>
+            <span className={layoutCss.settingNote}>
+              {t('settings.appearance.sidebarZoomNote')}
+            </span>
           </div>
-          <Select<UiDensity>
-            aria-label={t('settings.appearance.uiDensity')}
-            value={uiDensity}
-            options={[
-              { value: 'compact', label: t('settings.appearance.densityCompact') },
-              { value: 'default', label: t('settings.appearance.densityDefault') },
-              { value: 'spacious', label: t('settings.appearance.densitySpacious') },
-            ]}
-            onChange={setUiDensity}
+          <Slider
+            value={sidebarZoom}
+            stops={SIDEBAR_ZOOM_LEVELS}
+            defaultValue={DEFAULT_SIDEBAR_ZOOM}
+            format={(value) => `${value}%`}
+            onChange={setSidebarZoom}
+            onDoubleClick={() => setSidebarZoom(DEFAULT_SIDEBAR_ZOOM)}
+            aria-label={t('settings.appearance.sidebarZoom')}
           />
         </div>
 

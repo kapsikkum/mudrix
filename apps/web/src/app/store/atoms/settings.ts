@@ -5,7 +5,6 @@ import {
   type LinkEmbedMode,
   type LinkEmbedServiceId,
 } from '@/util/linkEmbeds';
-import type { UiDensity, UiScale } from '@/theme/uiDensity';
 import {
   DEFAULT_EMOJI_ONLY_SIZE,
   DEFAULT_EMOJI_STYLE,
@@ -57,7 +56,6 @@ export type ReducedMotion = 'system' | 'on' | 'off';
 export type ChatDensity = 'compact' | 'default' | 'spacious';
 export type ScreenShareQuality = '720' | '1080' | 'source';
 export type ScreenShareFps = 15 | 30 | 60;
-export type { UiDensity, UiScale } from '@/theme/uiDensity';
 
 export interface Keybinds {
   toggleMute: string;
@@ -133,8 +131,8 @@ export interface Preferences {
   reducedMotion: ReducedMotion;
   chatFontSize: number;
   chatDensity: ChatDensity;
-  uiDensity: UiDensity;
-  uiScale: UiScale;
+  /** Room list and member list zoom in percent (synced, unlike the page zoom below). */
+  sidebarZoom: number;
   reducedMotionApplied: boolean | null;
   themedAppIcon: boolean;
   excludeInsecureSessions: boolean;
@@ -263,8 +261,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   reducedMotion: 'system',
   chatFontSize: 15,
   chatDensity: 'default',
-  uiDensity: 'default',
-  uiScale: 'auto',
+  sidebarZoom: 100,
   reducedMotionApplied: null,
   themedAppIcon: false,
   excludeInsecureSessions: false,
@@ -308,6 +305,30 @@ export const DEFAULT_PREFERENCES: Preferences = {
   spellcheckLanguages: [],
   showCosmeticPacks: true,
 };
+
+/** The sidebar zoom that stands in for an interface density from before it existed. */
+export function legacySidebarZoom(uiDensity: unknown): number {
+  if (uiDensity === 'compact') return 90;
+  if (uiDensity === 'spacious') return 110;
+  return 100;
+}
+
+/** The interface density and size choices became the sidebar zoom. */
+function migrateUiDensity() {
+  try {
+    const prefs = JSON.parse(localStorage.getItem(STORAGE_KEY_PREFERENCES) ?? 'null');
+    if (!prefs || typeof prefs !== 'object' || !('uiDensity' in prefs || 'uiScale' in prefs)) {
+      return;
+    }
+    if (!('sidebarZoom' in prefs)) prefs.sidebarZoom = legacySidebarZoom(prefs.uiDensity);
+    delete prefs.uiDensity;
+    delete prefs.uiScale;
+    localStorage.setItem(STORAGE_KEY_PREFERENCES, JSON.stringify(prefs));
+  } catch {
+    // Unreadable preferences: start from the defaults
+  }
+}
+migrateUiDensity();
 
 export const preferencesAtom = atomWithStorage<Preferences>(
   STORAGE_KEY_PREFERENCES,
@@ -396,8 +417,7 @@ export const gifProviderAtom = preferenceFieldAtom('gifProvider');
 export const reducedMotionAtom = preferenceFieldAtom('reducedMotion');
 export const chatFontSizeAtom = preferenceFieldAtom('chatFontSize');
 export const chatDensityAtom = preferenceFieldAtom('chatDensity');
-export const uiDensityAtom = preferenceFieldAtom('uiDensity');
-export const uiScaleAtom = preferenceFieldAtom('uiScale');
+export const sidebarZoomAtom = preferenceFieldAtom('sidebarZoom');
 export const touchUiAtom = atom(false);
 export const themedAppIconAtom = preferenceFieldAtom('themedAppIcon');
 export const excludeInsecureSessionsAtom = preferenceFieldAtom('excludeInsecureSessions');
