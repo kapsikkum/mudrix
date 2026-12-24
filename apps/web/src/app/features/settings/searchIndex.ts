@@ -138,6 +138,7 @@ export const SETTINGS_INDEX: SettingsIndexEntry[] = [
   ),
 
   ['language', 'settings.language.languageDisplay'],
+  ['language', 'settings.language.mirrorRtl'],
   ['language', 'spellcheck.title'],
   ['language', 'spellcheck.enabled', 'spellcheck.enabledNote'],
   ['language', 'spellcheck.languages', 'spellcheck.languagesNote'],

@@ -28,6 +28,7 @@ import {
   STORAGE_KEY_PREFERENCES,
   STORAGE_KEY_KEYBINDS,
   STORAGE_KEY_LANGUAGE,
+  STORAGE_KEY_MIRROR_RTL,
   STORAGE_KEY_DEVELOPER_MODE,
   STORAGE_KEY_MIC_MUTED,
   STORAGE_KEY_DEAFENED,
@@ -533,6 +534,9 @@ const rawStringStorage = {
 };
 
 export const languageAtom = atomWithStorage<string>(STORAGE_KEY_LANGUAGE, 'en', rawStringStorage);
+
+/** Right-to-left languages mirror the layout unless this is off; read by i18n at startup too */
+export const mirrorRtlAtom = atomWithStorage<boolean>(STORAGE_KEY_MIRROR_RTL, true);
 
 export const spellcheckEnabledAtom = preferenceFieldAtom('spellcheckEnabled');
 export const showCosmeticPacksAtom = preferenceFieldAtom('showCosmeticPacks');

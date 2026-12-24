@@ -1,7 +1,7 @@
 import i18n, { type BackendModule } from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import en from '@mudrix/i18n/locales/en.json';
-import { STORAGE_KEY_LANGUAGE } from '@/const/storageKeys';
+import { STORAGE_KEY_LANGUAGE, STORAGE_KEY_MIRROR_RTL } from '@/const/storageKeys';
 import { LOCALE_LOADERS, detectBrowserLanguage } from '@/i18n/languages';
 import { isSharePickerWindow } from '@/bridge/sharePicker';
 
@@ -26,12 +26,14 @@ const localeFiles: BackendModule = {
   },
 };
 
-// i18n.dir() goes by the language code, so the page turns right-to-left before the strings load
-const setDocumentLanguage = (language: string) => {
+// i18n.dir() goes by the language code, so the page turns right-to-left before the strings load.
+// Someone who reads a right-to-left language can keep the left-to-right layout.
+export const applyDocumentDirection = (language: string = i18n.language) => {
+  const mirror = localStorage.getItem(STORAGE_KEY_MIRROR_RTL) !== 'false';
   document.documentElement.lang = language;
-  document.documentElement.dir = i18n.dir(language);
+  document.documentElement.dir = mirror ? i18n.dir(language) : 'ltr';
 };
-i18n.on('languageChanged', setDocumentLanguage);
+i18n.on('languageChanged', applyDocumentDirection);
 
 /**
  * The desktop app's tray speaks the same language; it fills in `{name}` and `{count}` itself. Only
