@@ -62,6 +62,20 @@ struct MessageMention: Hashable {
 /// Equatable is synthesized over every stored property (and the nested types below), so `==`
 /// compares everything a row can display; TimelineRow relies on that to skip unchanged rows.
 struct ChatEntry: Identifiable, Equatable {
+    /// A piece of a system row's text; one with a user ID is a name that opens their profile
+    struct SystemSpan: Equatable {
+        let text: String
+        let userId: String?
+    }
+
+    /// The person a membership, profile or state change is about, for its avatar and links
+    struct SystemSubject: Equatable {
+        let userId: String
+        let name: String
+        let avatarUrl: String?
+        let spans: [SystemSpan]
+    }
+
     enum Kind: Equatable {
         case message(body: String, isEmote: Bool, isNotice: Bool)
         case image(MediaContent)
@@ -74,7 +88,7 @@ struct ChatEntry: Identifiable, Equatable {
         case redacted
         /// The core's reason, for the explanation and for whether trying again can help
         case undecryptable(reason: String)
-        case system(String)
+        case system(String, subject: SystemSubject? = nil)
         case call(CallHistoryView)
         case dateDivider(Date)
         /// Several files in one message (MSC4274); `items` are entries of their own, to draw like single ones
@@ -150,10 +164,10 @@ struct ChatEntry: Identifiable, Equatable {
         /// The colours to show while the picture or video loads
         let blurhash: String?
 
-        init(_ media: MediaInfo, body: String? = nil) {
+        init(_ media: MediaInfo, body: String? = nil, caption: String? = nil) {
             source = media.source
             self.body = body ?? media.caption ?? media.filename
-            caption = media.caption
+            self.caption = caption ?? media.caption
             filename = media.filename
             mimetype = media.mimetype
             width = media.width.map { CGFloat($0) }
@@ -312,6 +326,10 @@ final class TimelineModel: ObservableObject {
     @Published var loadFailed = false
     @Published private(set) var firstUnreadId: String?
     @Published private(set) var pinnedIds: Set<String> = []
+    /// False while it shows the messages around the read marker instead of the latest ones
+    @Published private(set) var isLive = true
+    /// The first unread entry to open at, from the first update of a timeline opened at unread
+    @Published private(set) var openAt: String?
     @Published private(set) var uploads: [PendingUpload] = []
 
     let client: MudrixClient
@@ -356,11 +374,17 @@ final class TimelineModel: ObservableObject {
         didSet { if hideProfileEvents != oldValue { apply([]) } }
     }
 
+    /// Whether other state changes are shown, so their source can be read (developer mode)
+    var showStateEvents = false {
+        didSet { if showStateEvents != oldValue { apply([]) } }
+    }
+
     init(client: MudrixClient, roomId: String, threadRoot: String? = nil, pinnedOnly: Bool = false,
-         onlyTypes: Set<ChatEntry.ContentType>? = nil) {
+         onlyTypes: Set<ChatEntry.ContentType>? = nil, opensAtUnread: Bool = false) {
         self.client = client
         self.roomId = roomId
-        self.kind = threadRoot.map { .thread(.init(rootEventId: $0)) } ?? (pinnedOnly ? .pinned : .main)
+        self.kind = threadRoot.map { .thread(.init(rootEventId: $0)) }
+            ?? (pinnedOnly ? .pinned : opensAtUnread ? .unread : .main)
         self.onlyTypes = onlyTypes
     }
 
@@ -391,10 +415,24 @@ final class TimelineModel: ObservableObject {
                 ? try await client.timeline(roomId: roomId)
                 : try await client.timelineOf(roomId: roomId, kind: kind)
             self.timeline = timeline
-            subscriptions.append(timeline.watch { [weak self] diffs in
-                MainActor.assumeIsolated { self?.apply(diffs) }
-            })
-            if kind == .main {
+            if kind == .unread {
+                subscriptions.append(timeline.watchShown { [weak self] update in
+                    MainActor.assumeIsolated {
+                        guard let self else { return }
+                        if update.live != isLive {
+                            isLive = update.live
+                            reachedStart = false
+                        }
+                        if let openAt = update.openAt { self.openAt = openAt }
+                        apply(update.diffs)
+                    }
+                })
+            } else {
+                subscriptions.append(timeline.watch { [weak self] diffs in
+                    MainActor.assumeIsolated { self?.apply(diffs) }
+                })
+            }
+            if kind == .main || kind == .unread {
                 subscriptions.append(timeline.watchTyping { [weak self] users in
                     MainActor.assumeIsolated {
                         self?.typingNames = users.map { $0.displayName ?? Self.localpart($0.userId) }
@@ -405,6 +443,17 @@ final class TimelineModel: ObservableObject {
         } catch {
             sendError = readableError(error)
         }
+    }
+
+    /// Shows the latest messages instead of the ones around the read marker
+    func goLive() async {
+        try? await timeline?.goLive()
+    }
+
+    /// Loads newer messages while opened at the first unread one; true once it shows the latest
+    func paginateForwards() async -> Bool {
+        guard !isLive, let timeline else { return true }
+        return (try? await timeline.paginateForward(events: 30)) ?? false
     }
 
     func loadPinned() async {
@@ -453,16 +502,6 @@ final class TimelineModel: ObservableObject {
         }
     }
 
-    func loadUntilReadMarker(maxPages: Int = 6) async -> String? {
-        for _ in 0..<maxPages {
-            if let firstUnreadId { return firstUnreadId }
-            guard !reachedStart else { return nil }
-            await paginateBackwards()
-            try? await Task.sleep(for: .milliseconds(50))
-        }
-        return firstUnreadId
-    }
-
     func loadUntil(eventId: String, maxPages: Int = 15) async -> Bool {
         for _ in 0..<maxPages {
             if entries.contains(where: { $0.eventId == eventId || $0.galleryItems.contains { $0.eventId == eventId } }) {
@@ -488,7 +527,7 @@ final class TimelineModel: ObservableObject {
         let known = Set(entries.map(\.id))
         // A page that fails or takes longer than 25 seconds shows a retry instead of loading forever
         let result: Bool? = await withTaskGroup(of: Bool?.self) { group in
-            group.addTask { try? await timeline.paginateBack(events: 80) }
+            group.addTask { try? await timeline.paginateBack(events: 30) }
             group.addTask { try? await Task.sleep(for: .seconds(25)); return nil }
             let first = await group.next() ?? nil
             group.cancelAll()
@@ -975,10 +1014,11 @@ final class TimelineModel: ObservableObject {
         let me = ownUserId
         let hideMembership = hideMembershipEvents
         let hideProfile = hideProfileEvents
+        let showState = showStateEvents
         for diff in diffs {
             diff.apply(to: &items)
             converted.apply(diff.map { entry in
-                Self.makeEntry(entry, ownUserId: me, hideMembership: hideMembership, hideProfile: hideProfile)
+                Self.makeEntry(entry, ownUserId: me, hideMembership: hideMembership, hideProfile: hideProfile, showState: showState)
             })
         }
         loadMissingReplies()
@@ -1023,7 +1063,7 @@ final class TimelineModel: ObservableObject {
             entries[index].isGrouped = previous.sender == current.sender
                 && current.timestamp.timeIntervalSince(previous.timestamp) < Self.groupingInterval
         }
-        self.entries = kind == .main && onlyTypes == nil && groupImages ? Self.collapseGalleries(entries) : entries
+        self.entries = (kind == .main || kind == .unread) && onlyTypes == nil && groupImages ? Self.collapseGalleries(entries) : entries
         dropShownUploads()
     }
 
@@ -1055,7 +1095,7 @@ final class TimelineModel: ObservableObject {
     }
 
     private static func makeEntry(_ item: TimelineEntry, ownUserId: String,
-                                  hideMembership: Bool, hideProfile: Bool) -> ChatEntry? {
+                                  hideMembership: Bool, hideProfile: Bool, showState: Bool) -> ChatEntry? {
         let event: TimelineEntry.Event
         switch item {
         case .dateDivider(let divider):
@@ -1096,11 +1136,16 @@ final class TimelineModel: ObservableObject {
             spoilers = Self.spoilers(in: emote.html)
             mentions = mentioned?.mentions ?? []
         case .image(let image):
-            kind = .image(.init(image.media))
+            // Mentions in a formatted caption read as names, like in a text message
+            let mentioned = Self.mentionText(image.media.captionHtml, ownUserId: ownUserId)
+            kind = .image(.init(image.media, caption: mentioned?.text))
+            mentions = mentioned?.mentions ?? []
             contentType = .image
             mediaSpoiler = image.media.spoiler ? image.media.spoilerReason ?? "" : nil
         case .video(let video):
-            kind = .video(.init(video.media))
+            let mentioned = Self.mentionText(video.media.captionHtml, ownUserId: ownUserId)
+            kind = .video(.init(video.media, caption: mentioned?.text))
+            mentions = mentioned?.mentions ?? []
             contentType = .video
             mediaSpoiler = video.media.spoiler ? video.media.spoilerReason ?? "" : nil
         case .audio(let audio):
@@ -1108,7 +1153,9 @@ final class TimelineModel: ObservableObject {
             kind = .audio(.init(audio.media), isVoice: audio.media.voice, waveform: waveform)
             contentType = .audio
         case .file(let file):
-            kind = .file(.init(file.media))
+            let mentioned = Self.mentionText(file.media.captionHtml, ownUserId: ownUserId)
+            kind = .file(.init(file.media, caption: mentioned?.text))
+            mentions = mentioned?.mentions ?? []
             contentType = .file
         case .sticker(let sticker):
             kind = .sticker(.init(sticker.media, body: sticker.body))
@@ -1139,11 +1186,27 @@ final class TimelineModel: ObservableObject {
             kind = .undecryptable(reason: utd.reason)
         case .membership(let membership):
             guard !hideMembership else { return nil }
-            guard let text = describe(membership, sender: event.senderName ?? event.sender) else { return nil }
-            kind = .system(text)
-        case .profileChange:
+            guard let spans = describe(membership, sender: event.senderName ?? event.sender, senderId: event.sender) else { return nil }
+            let avatar = membership.avatarUrl ?? (event.sender == membership.userId ? event.senderAvatar : nil)
+            let subject = ChatEntry.SystemSubject(
+                userId: membership.userId, name: membership.displayName ?? membership.userId, avatarUrl: avatar, spans: spans
+            )
+            kind = .system(spans.map(\.text).joined(), subject: subject)
+        case .profileChange(let change):
             guard !hideProfile else { return nil }
-            kind = .system(L10n.plain("timeline.profileChanged", event.senderName ?? event.sender))
+            let name = change.currentDisplayName ?? event.senderName ?? change.userId
+            let spans = Self.named(L10n.plain("timeline.profileChanged", name), name: name, userId: change.userId)
+            let avatar = change.avatarUrl ?? (event.sender == change.userId && change.avatar == nil ? event.senderAvatar : nil)
+            let subject = ChatEntry.SystemSubject(userId: change.userId, name: name, avatarUrl: avatar, spans: spans)
+            kind = .system(spans.map(\.text).joined(), subject: subject)
+        case .state(let state):
+            // Only developer mode shows the other state changes, so their source can be read
+            guard showState else { return nil }
+            let type = state.stateKey.isEmpty ? state.eventType : "\(state.eventType) \(state.stateKey)"
+            let name = event.senderName ?? event.sender
+            let spans = Self.linked("timeline.stateEventChanged", ["name": event.sender], name, type)
+            let subject = ChatEntry.SystemSubject(userId: event.sender, name: name, avatarUrl: event.senderAvatar, spans: spans)
+            kind = .system(spans.map(\.text).joined(), subject: subject)
         case .call(let call):
             kind = .call(call.call)
         default:
@@ -1248,7 +1311,7 @@ final class TimelineModel: ObservableObject {
 
     private static func collapseGalleries(_ entries: [ChatEntry]) -> [ChatEntry] {
         func isCandidate(_ entry: ChatEntry) -> Bool {
-            guard entry.replyTo == nil, case .image(let media) = entry.kind else { return false }
+            guard entry.replyTo == nil, !entry.sendFailed, case .image(let media) = entry.kind else { return false }
             // GIFs and other animated images are usually reactions sent one at a time, not part of a set
             return media.mimetype != "image/svg+xml" && media.caption == nil
                 && media.mimetype != "image/gif" && !media.isAnimated
@@ -1369,16 +1432,41 @@ final class TimelineModel: ObservableObject {
         }
     }
 
-    private static func describe(_ membership: EntryContent.Membership, sender: String) -> String? {
+    private static func describe(_ membership: EntryContent.Membership, sender: String, senderId: String) -> [ChatEntry.SystemSpan]? {
         let name = membership.displayName ?? membership.userId
+        let subject = ["name": membership.userId]
         // The core passes the SDK's change names through
         switch membership.change {
-        case "Joined", "InvitationAccepted": return L10n.plain("timeline.userJoined", name)
-        case "Left": return L10n.plain("timeline.userLeft", name)
-        case "KickedAndBanned": return L10n.plain("timeline.userBanned", name)
-        case "Kicked": return L10n.plain("timeline.userKicked", name, sender)
+        case "Joined", "InvitationAccepted": return linked("timeline.userJoined", subject, name)
+        case "Left": return linked("timeline.userLeft", subject, name)
+        case "KickedAndBanned": return linked("timeline.userBanned", subject, name)
+        case "Kicked": return linked("timeline.userKicked", ["user": membership.userId, "kicker": senderId], name, sender)
         default: return nil
         }
+    }
+
+    /// The text split at its rich-text tags (`<name>...</name>`); `users` maps a tag to the user ID its name links to
+    private static func linked(_ key: String, _ users: [String: String], _ args: CVarArg...) -> [ChatEntry.SystemSpan] {
+        let raw = String(format: NSLocalizedString(key, comment: ""), locale: .current, arguments: args)
+        var spans: [ChatEntry.SystemSpan] = []
+        var last = raw.startIndex
+        for match in raw.matches(of: #/<(name|user|kicker)>(.*?)</\1>/#) {
+            if last < match.range.lowerBound { spans.append(.init(text: String(raw[last..<match.range.lowerBound]), userId: nil)) }
+            spans.append(.init(text: String(match.output.2), userId: users[String(match.output.1)]))
+            last = match.range.upperBound
+        }
+        if last < raw.endIndex { spans.append(.init(text: String(raw[last...]), userId: nil)) }
+        return spans
+    }
+
+    /// Plain text with the first `name` in it linked to `userId`
+    private static func named(_ text: String, name: String, userId: String) -> [ChatEntry.SystemSpan] {
+        guard let range = text.range(of: name) else { return [.init(text: text, userId: nil)] }
+        var spans: [ChatEntry.SystemSpan] = []
+        if range.lowerBound > text.startIndex { spans.append(.init(text: String(text[..<range.lowerBound]), userId: nil)) }
+        spans.append(.init(text: name, userId: userId))
+        if range.upperBound < text.endIndex { spans.append(.init(text: String(text[range.upperBound...]), userId: nil)) }
+        return spans
     }
 }
 

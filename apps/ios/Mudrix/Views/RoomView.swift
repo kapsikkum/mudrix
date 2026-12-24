@@ -12,7 +12,9 @@ struct RoomView: View {
     init(room: RoomSummary, client: MudrixClient, threadRoot: String? = nil) {
         self.room = room
         self.threadRoot = threadRoot
-        _timeline = StateObject(wrappedValue: TimelineModel(client: client, roomId: room.id, threadRoot: threadRoot))
+        _timeline = StateObject(wrappedValue: TimelineModel(
+            client: client, roomId: room.id, threadRoot: threadRoot, opensAtUnread: threadRoot == nil
+        ))
     }
 
     @State private var openThread: IdentifiedString?
@@ -26,6 +28,9 @@ struct RoomView: View {
     @State private var farFromBottom = false
     @State private var newWhileAway = 0
     @State private var userScrolledAway = false
+    /// Hidden until it has scrolled to the first unread message, so the bottom doesn't flash first
+    @State private var opening = true
+    @State private var loadingNewer = false
     @State private var isUserScrolling = false
     @State private var dragStartGap: CGFloat?
     @State private var keyboardMoving = false
@@ -90,7 +95,7 @@ struct RoomView: View {
     private static let bottomId = "timeline-bottom"
 
     private var showsJumpButton: Bool {
-        userScrolledAway && !isAtBottom && (farFromBottom || newWhileAway > 0)
+        !isAtBottom && (!timeline.isLive || (userScrolledAway && (farFromBottom || newWhileAway > 0)))
     }
 
     var body: some View {
@@ -111,6 +116,7 @@ struct RoomView: View {
                     .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { listBottom = $0 }
                     .ignoresSafeArea(.container, edges: .vertical)
                     .ignoresSafeArea(.keyboard)
+                    .opacity(positioned && opening ? 0 : 1)
                     .overlay(alignment: .top) {
                         Color.clear
                             .frame(height: WZ.Space.space0)
@@ -123,6 +129,8 @@ struct RoomView: View {
                             if showsJumpButton {
                                 JumpToNewestButton(newCount: newWhileAway) {
                                     newWhileAway = 0
+                                    userScrolledAway = false
+                                    Task { await timeline.goLive() }
                                     withAnimation(.easeOut(duration: WZ.MotionDuration.slow)) { scrollToNewest(proxy) }
                                 }
                                 .transition(.scale(scale: 0.6).combined(with: .opacity))
@@ -167,15 +175,18 @@ struct RoomView: View {
                         guard !isEmpty, !positioned else { return }
                         positioned = true
                         Task {
-                            if threadRoot == nil, room.unreadCount > 0 || room.mentionCount > 0 {
-                                await openAtFirstUnread(proxy)
-                            }
+                            await openAtFirstUnread(proxy)
                             railRoom?.ready()
                             await timeline.markAsRead(sendReceipts: prefs.sendReadReceipts)
                         }
                     }
-                    .onChange(of: timeline.entries.last?.id) { _, lastId in
+                    .onChange(of: timeline.entries.last?.id) { previousId, lastId in
                         guard lastId != nil, positioned else { return }
+                        // Newer pages load below while opened at the first unread: stay where you are
+                        if !timeline.isLive {
+                            if let previousId { proxy.scrollTo(previousId, anchor: .top) }
+                            return
+                        }
                         announceNewest()
                         // Unless you scrolled up to read, follow new messages (the list can keep
                         // the previous one in place, leaving the new one just below). Your own
@@ -403,6 +414,7 @@ struct RoomView: View {
         .onChange(of: prefs.groupImages, initial: true) { _, group in timeline.groupImages = group }
         .onChange(of: prefs.hideMembershipEvents, initial: true) { _, hide in timeline.hideMembershipEvents = hide }
         .onChange(of: prefs.hideProfileEvents, initial: true) { _, hide in timeline.hideProfileEvents = hide }
+        .onChange(of: prefs.developerMode, initial: true) { _, show in timeline.showStateEvents = show }
         .task {
             timeline.media = session.media
             await timeline.start()
@@ -603,6 +615,7 @@ struct RoomView: View {
             }
             backAnchorVisible = edges.nearTop
             fillsScreen = edges.fillsScreen
+            if edges.atBottom, !timeline.isLive { loadNewer() }
             // Load history only while you're scrolling up to it (or the chat is too short
             // to scroll), one page at a time, so it never runs away on its own.
             if edges.nearTop && (isUserScrolling || !edges.fillsScreen) { loadOlder() }
@@ -619,15 +632,25 @@ struct RoomView: View {
         }
     }
 
+    /// The core opens the room at the first unread message (or at the bottom when there is none)
     private func openAtFirstUnread(_ proxy: ScrollViewProxy) async {
-        guard let id = await timeline.loadUntilReadMarker(),
-              let index = timeline.entries.firstIndex(where: { $0.id == id }) else { return }
-        unreadDividerId = id
-        // A few new messages are visible from the bottom anyway; only jump for more.
-        guard timeline.entries.count - index > 6 else { return }
+        defer { opening = false }
+        guard threadRoot == nil else { return }
+        if let id = timeline.firstUnreadId { unreadDividerId = id }
+        guard let id = timeline.openAt, timeline.entries.contains(where: { $0.id == id }) else { return }
         userScrolledAway = true
         try? await Task.sleep(for: .milliseconds(80))
         proxy.scrollTo(id, anchor: .bottom)
+    }
+
+    /// Loads newer messages while the room shows the ones around the read marker
+    private func loadNewer() {
+        guard positioned, !opening, !loadingNewer else { return }
+        loadingNewer = true
+        Task {
+            _ = await timeline.paginateForwards()
+            loadingNewer = false
+        }
     }
 
     private func jump(to eventId: String, _ proxy: ScrollViewProxy) async {
@@ -660,7 +683,7 @@ struct RoomView: View {
         Announcer.say(Announcer.messageLine(sender: entry.senderName, text: body))
     }
 
-    /// Loads one page of older messages (80 events). They're added at the far
+    /// Loads older messages. They're added at the far
     /// end of the flipped list, so nothing on screen moves. Keeps going only while the chat
     /// is too short to fill the screen.
     private func loadOlder() {
@@ -1143,6 +1166,16 @@ private struct TimelineRow: View, Equatable {
     var availableWidth: CGFloat = 0
     @EnvironmentObject private var prefs: AppPreferences
     @Environment(\.theme) private var theme
+    private static let profileScheme = "mudrix-profile:"
+
+    /// A system row's text, its names as links (by span index) that open the person's profile
+    private func systemText(_ subject: ChatEntry.SystemSubject) -> AttributedString {
+        subject.spans.enumerated().reduce(into: AttributedString()) { text, item in
+            var part = AttributedString(item.element.text)
+            if item.element.userId != nil { part.link = URL(string: Self.profileScheme + String(item.offset)) }
+            text += part
+        }
+    }
 
     /// Compares everything the row displays: the whole entry (ChatEntry's synthesized `==` covers
     /// every stored property), the room kind and the inputs of `MessageActions` that can change.
@@ -1180,14 +1213,34 @@ private struct TimelineRow: View, Equatable {
             .padding(.horizontal, WZ.Space.space6)
             .padding(.top, WZ.Space.space6)
             .padding(.bottom, WZ.Space.space3)
-        case .system(let text):
-            Text(text)
-                .font(.wizard(WZ.FontSize.sm))
-                .foregroundStyle(theme.textMuted)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity)
-                .padding(.horizontal, WZ.Space.space9)
-                .padding(.vertical, WZ.Space.space1)
+        case .system(let text, let subject):
+            HStack(spacing: WZ.Space.space3) {
+                if let subject {
+                    AvatarView(name: subject.name, url: subject.avatarUrl, size: WZ.SizeAvatar.xs)
+                        .onTapGesture { actions.openProfile(subject.userId) }
+                        .accessibilityAddTraits(.isButton)
+                }
+                Text(subject.map(systemText) ?? AttributedString(text))
+                    .font(.wizard(WZ.FontSize.sm))
+                    .foregroundStyle(theme.textMuted)
+                    .tint(theme.textMuted)
+                    .multilineTextAlignment(.center)
+                    .environment(\.openURL, OpenURLAction { url in
+                        guard let spans = subject?.spans,
+                              let index = Int(url.absoluteString.dropFirst(Self.profileScheme.count)),
+                              spans.indices.contains(index), let userId = spans[index].userId else { return .discarded }
+                        actions.openProfile(userId)
+                        return .handled
+                    })
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, WZ.Space.space9)
+            .padding(.vertical, WZ.Space.space1)
+            .contentShape(Rectangle())
+            // Developer mode reads a state or member event's source with a long press
+            .onLongPressGesture(minimumDuration: 0.35) {
+                if prefs.developerMode && entry.eventId != nil { actions.viewSource(entry) }
+            }
         case .call(let call):
             CallTile(call: call, roomId: actions.roomId, openProfile: actions.openProfile)
                 .frame(maxWidth: .infinity)
