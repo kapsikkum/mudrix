@@ -119,12 +119,14 @@ struct SessionsSettings: View {
                     .buttonStyle(PrimaryButtonStyle())
                 }
                 if recoveryDisabled {
-                    Button {
-                        Task { await setUpRecovery(reset: false) }
-                    } label: {
-                        Label(String(localized: "settings.encryption.setUpRecoveryKey"), image: "ph-key-regular")
+                    if isVerified {
+                        Button {
+                            Task { await setUpRecovery(reset: false) }
+                        } label: {
+                            Label(String(localized: "settings.encryption.setUpRecoveryKey"), image: "ph-key-regular")
+                        }
+                        .buttonStyle(SecondaryButtonStyle())
                     }
-                    .buttonStyle(SecondaryButtonStyle())
                 } else {
                     Button {
                         showRecoveryKeyEntry = true
@@ -382,8 +384,11 @@ struct RecoveryKeyEntrySheet: View {
                     Task {
                         busy = true; defer { busy = false }
                         do {
-                            try await session.recover(with: key)
-                            dismiss()
+                            if try await session.recover(with: key) {
+                                dismiss()
+                            } else {
+                                self.error = String(localized: "verification.session.backupOnly")
+                            }
                         } catch {
                             self.error = String(localized: "settings.encryption.wrongKey")
                         }
