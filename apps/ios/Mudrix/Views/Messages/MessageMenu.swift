@@ -3,7 +3,18 @@ import SwiftUI
 struct MessageMenuTarget: Identifiable {
     let entry: ChatEntry
     let frame: CGRect
+    let drag: MessageMenuDrag
     var id: String { entry.id }
+}
+
+/// The finger of the long-press that opened the menu, so it can slide straight onto an option
+@Observable
+final class MessageMenuDrag {
+    let start: CGPoint
+    var location: CGPoint?
+    var released = false
+
+    init(start: CGPoint) { self.start = start }
 }
 
 private struct MessageMenuItem: Identifiable {
@@ -25,13 +36,19 @@ struct MessageMenuOverlay: View {
 
     @EnvironmentObject private var recentEmoji: RecentEmoji
     @EnvironmentObject private var session: MatrixSession
+    @EnvironmentObject private var prefs: AppPreferences
     @ObservedObject private var saved = SavedMessages.shared
     @ObservedObject private var hiddenMedia = HiddenMedia.shared
     @Environment(\.theme) private var theme
+    @Environment(\.mediaLoader) private var mediaLoader
     @State private var shown = false
     @State private var capsuleHeight: CGFloat = 0
     @State private var contentHeight: CGFloat = 0
     @State private var previewHeight: CGFloat = 0
+    @State private var rowFrames: [Int: CGRect] = [:]
+    @State private var hoveredRow: Int?
+    @State private var optionsOrigin: CGPoint = .zero
+    @State private var pressMoved = false
 
     private var entry: ChatEntry { target.entry }
     private var canReact: Bool { entry.itemKey != nil && actions.canReact }
@@ -76,6 +93,17 @@ struct MessageMenuOverlay: View {
                 .opacity(shown ? 1 : 0)
             }
         }
+        .onChange(of: target.drag.location) { _, location in
+            guard let location else { return }
+            // A finger that stays put lifts without choosing anything; only a slide selects
+            if !pressMoved, hypot(location.x - target.drag.start.x, location.y - target.drag.start.y) < WZ.Space.space5 { return }
+            pressMoved = true
+            hover(at: local(location))
+        }
+        .onChange(of: target.drag.released) { _, released in
+            guard released, pressMoved, let location = target.drag.location else { return }
+            choose(at: local(location))
+        }
         .onAppear {
             UIImpactFeedbackGenerator(style: .medium).impactOccurred()
             withAnimation(.spring(duration: WZ.MotionDuration.slow)) { shown = true }
@@ -113,10 +141,13 @@ struct MessageMenuOverlay: View {
     }
 
     private var options: some View {
-        VStack(spacing: WZ.Space.space0) {
+        let sections = sections
+        return VStack(spacing: WZ.Space.space0) {
             ForEach(Array(sections.enumerated()), id: \.offset) { index, section in
-                if index > 0 { Divider().padding(.vertical, WZ.Space.space2) }
-                ForEach(section) { item in
+                if index > 0 { Divider().padding(.vertical, WZ.Space.space2).padding(.horizontal, WZ.Space.space4) }
+                let offset = sections[..<index].reduce(0) { $0 + $1.count }
+                ForEach(Array(section.enumerated()), id: \.offset) { position, item in
+                    let row = offset + position
                     Button { close(then: item.action) } label: {
                         HStack(spacing: WZ.Space.space5) {
                             Image(item.icon)
@@ -126,70 +157,121 @@ struct MessageMenuOverlay: View {
                             Spacer(minLength: 0)
                         }
                         .foregroundStyle(item.destructive ? theme.danger : theme.textPrimary)
-                        .padding(.horizontal, WZ.Space.space6)
+                        .padding(.horizontal, WZ.Space.space4)
                         .frame(height: WZ.Size.touchTarget)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.optionsSpace)) } action: { rowFrames[row] = $0 }
                 }
             }
         }
-        .padding(.vertical, WZ.Space.space3)
+        .background(alignment: .topLeading) {
+            if let hoveredRow, let frame = rowFrames[hoveredRow] {
+                Capsule()
+                    .fill(theme.fill)
+                    .frame(width: frame.width, height: frame.height)
+                    .offset(x: frame.minX, y: frame.minY)
+            }
+        }
+        .animation(.spring(duration: WZ.MotionDuration.fast), value: hoveredRow)
+        .contentShape(Rectangle())
+        .highPriorityGesture(
+            DragGesture(minimumDistance: 0, coordinateSpace: .named(Self.optionsSpace))
+                .onChanged { hover(at: $0.location) }
+                .onEnded { choose(at: $0.location) }
+        )
+        .coordinateSpace(.named(Self.optionsSpace))
+        .onGeometryChange(for: CGPoint.self) { $0.frame(in: .global).origin } action: { optionsOrigin = $0 }
+        .padding(WZ.Space.space4)
         .frame(width: WZ.Size.sidebar)
-        .floatingGlass(in: RoundedRectangle(cornerRadius: WZ.Radius.xl, style: .continuous))
+        .floatingGlass(in: RoundedRectangle(cornerRadius: WZ.Size.touchTarget / 2 + WZ.Space.space4, style: .continuous))
+    }
+
+    private static let optionsSpace = "messageMenuOptions"
+
+    private func local(_ global: CGPoint) -> CGPoint {
+        CGPoint(x: global.x - optionsOrigin.x, y: global.y - optionsOrigin.y)
+    }
+
+    private func row(at point: CGPoint) -> Int? {
+        rowFrames.first { $0.value.contains(point) }?.key
+    }
+
+    private func hover(at point: CGPoint) {
+        let row = row(at: point)
+        guard row != hoveredRow else { return }
+        if row != nil { UISelectionFeedbackGenerator().selectionChanged() }
+        hoveredRow = row
+    }
+
+    private func choose(at point: CGPoint) {
+        let items = sections.flatMap { $0 }
+        hoveredRow = nil
+        if let row = row(at: point), items.indices.contains(row) { close(then: items[row].action) }
     }
 
     private var sections: [[MessageMenuItem]] {
         var main: [MessageMenuItem] = []
+        var middle: [MessageMenuItem] = []
+        var danger: [MessageMenuItem] = []
         if canPost, entry.canBeRepliedTo {
             main.append(.init(title: String(localized: "timeline.reply"), icon: "ph-arrow-bend-up-left-regular") { actions.reply(entry) })
         }
         if canPost, entry.canBeRepliedTo, let openThread = actions.openThread {
             main.append(.init(title: String(localized: "timeline.replyInThread"), icon: "ph-chat-dots-regular") { openThread(entry) })
         }
+        if let eventId = entry.eventId, actions.canPin {
+            let pinned = actions.pinnedIds.contains(eventId)
+            main.append(.init(title: pinned ? String(localized: "timeline.unpin") : String(localized: "timeline.pin"),
+                              icon: pinned ? "ph-push-pin-slash-regular" : "ph-push-pin-regular") { actions.togglePin(entry) })
+        }
         if canPost, entry.isOwn, entry.isEditable, entry.editableText != nil {
             main.append(.init(title: String(localized: "common.edit"), icon: "ph-pencil-simple-regular") { actions.edit(entry) })
         }
-        if !entry.summary.isEmpty, case .message = entry.kind {
-            let text = entry.summary
-            main.append(.init(title: String(localized: "common.copy"), icon: "ph-copy-regular") { copyToClipboard(text) })
-            main.append(.init(title: String(localized: "timeline.selectText"), icon: "ph-text-aa-regular") { actions.selectText(entry) })
+        if let text = entry.copyableText {
+            middle.append(.init(title: String(localized: "timeline.copyText"), icon: "ph-copy-regular") { copyToClipboard(text) })
+            middle.append(.init(title: String(localized: "timeline.selectText"), icon: "ph-text-aa-regular") { actions.selectText(entry) })
+        }
+        if let media = entry.attachment, let mediaLoader {
+            middle.append(.init(title: String(localized: "desktopPicker.share"), icon: "ph-export-regular") {
+                Task {
+                    guard let file = try? await mediaLoader.file(for: media.source, filename: media.filename, mimetype: media.mimetype) else { return }
+                    ShareSheet.present(items: [file])
+                }
+            })
         }
         // Hides every picture of the message (or the whole gallery); tapping the cover shows it again
         let mediaEventIds = entry.mediaEventIds
         if entry.hasMedia, !mediaEventIds.isEmpty, !hiddenMedia.isHidden(all: mediaEventIds) {
-            main.append(.init(title: String(localized: "timeline.hideMedia"), icon: "ph-eye-slash-regular") {
+            middle.append(.init(title: String(localized: "timeline.hideMedia"), icon: "ph-eye-slash-regular") {
                 hiddenMedia.hide(mediaEventIds)
             })
         }
-        var danger: [MessageMenuItem] = []
         if let eventId = entry.eventId {
             let link = "https://matrix.to/#/\(actions.roomId)/\(eventId)"
-            main.append(.init(title: String(localized: "common.copyLink"), icon: "ph-link-simple-regular") {
+            middle.append(.init(title: String(localized: "common.copyLink"), icon: "ph-link-simple-regular") {
                 copyToClipboard(link, message: String(localized: "timeline.linkCopied"))
             })
-            if actions.canPin {
-                let pinned = actions.pinnedIds.contains(eventId)
-                main.append(.init(title: pinned ? String(localized: "timeline.unpin") : String(localized: "timeline.pin"),
-                                  icon: pinned ? "ph-push-pin-slash-regular" : "ph-push-pin-regular") { actions.togglePin(entry) })
-            }
-            main.append(.init(title: String(localized: "timeline.forward"), icon: "ph-arrow-circle-right-regular") { actions.forward(entry) })
+            middle.append(.init(title: String(localized: "timeline.forward"), icon: "ph-arrow-circle-right-regular") { actions.forward(entry) })
             let isSaved = saved.ids.contains(eventId)
-            main.append(.init(title: isSaved ? String(localized: "timeline.unsaveMessage") : String(localized: "timeline.saveMessage"),
-                              icon: isSaved ? "ph-bookmark-simple-fill" : "ph-bookmark-simple-regular") { toggleSaved(eventId) })
-            main.append(.init(title: String(localized: "timeline.remind.title"), icon: "ph-alarm-regular") { actions.remind(entry) })
+            middle.append(.init(title: isSaved ? String(localized: "timeline.unsaveMessage") : String(localized: "timeline.saveMessage"),
+                                icon: isSaved ? "ph-bookmark-simple-fill" : "ph-bookmark-simple-regular") { toggleSaved(eventId) })
+            middle.append(.init(title: String(localized: "timeline.remind.title"), icon: "ph-alarm-regular") { actions.remind(entry) })
             if entry.isEdited {
-                main.append(.init(title: String(localized: "timeline.editHistory.open"), icon: "ph-clock-counter-clockwise-regular") { actions.editHistory(entry) })
+                middle.append(.init(title: String(localized: "timeline.editHistory.open"), icon: "ph-clock-counter-clockwise-regular") { actions.editHistory(entry) })
             }
-            main.append(.init(title: String(localized: "timeline.viewSource"), icon: "ph-code-regular") { actions.viewSource(entry) })
             if !entry.isOwn {
-                danger.append(.init(title: String(localized: "timeline.reportShort"), icon: "ph-flag-regular", destructive: true) { actions.report(entry) })
+                middle.append(.init(title: String(localized: "timeline.reportShort"), icon: "ph-flag-regular") { actions.report(entry) })
+            }
+            if prefs.developerMode {
+                middle.append(.init(title: String(localized: "timeline.viewSource"), icon: "ph-code-regular") { actions.viewSource(entry) })
             }
             if (entry.isOwn && actions.canRedactOwn) || actions.canRedactOthers {
                 danger.append(.init(title: String(localized: "common.delete"), icon: "ph-trash-regular", destructive: true) { actions.delete(entry) })
             }
         }
-        return [main, danger].filter { !$0.isEmpty }
+        return [main, middle, danger].filter { !$0.isEmpty }
     }
 
     private func toggleSaved(_ eventId: String) {
@@ -214,5 +296,19 @@ struct MessageMenuOverlay: View {
     private func close(then action: (() -> Void)? = nil) {
         withAnimation(.easeOut(duration: WZ.MotionDuration.fast)) { shown = false }
         DispatchQueue.main.asyncAfter(deadline: .now() + WZ.MotionDuration.fast) { onDismiss(action) }
+    }
+}
+
+/// The system share sheet over whatever is on top, for actions that run after a menu has closed
+@MainActor
+private enum ShareSheet {
+    static func present(items: [Any]) {
+        guard let scene = UIApplication.shared.connectedScenes
+            .compactMap({ $0 as? UIWindowScene }).first(where: { $0.activationState == .foregroundActive }),
+              var top = scene.keyWindow?.rootViewController else { return }
+        while let presented = top.presentedViewController { top = presented }
+        let controller = UIActivityViewController(activityItems: items, applicationActivities: nil)
+        controller.popoverPresentationController?.sourceView = top.view
+        top.present(controller, animated: true)
     }
 }
