@@ -111,12 +111,12 @@ fun VoiceRoomScreen(room: RoomSummary, onBack: () -> Unit, onOpenChat: () -> Uni
     var showInfo by remember { mutableStateOf(false) }
 
     Column(Modifier.fillMaxSize().background(theme.bgSecondary)) {
-        RoomHeader(live, onBack, onShowInfo = { showInfo = true }, buttons = 1) {
-            BarButton("chat-text", tr("room.openChat"), onOpenChat)
-        }
         if (inThisCall) {
-            InCallView(live, Modifier.weight(1f), onOpenChat = onOpenChat)
+            InCallView(live, Modifier.weight(1f), onBack = onBack, onOpenChat = onOpenChat, onShowInfo = { showInfo = true })
         } else {
+            RoomHeader(live, onBack, onShowInfo = { showInfo = true }, buttons = 1) {
+                BarButton("chat-text", tr("room.openChat"), onOpenChat)
+            }
             Lobby(live, onOpenChat, Modifier.weight(1f))
         }
     }
@@ -620,7 +620,7 @@ private fun IncomingCallCard(call: RingingCall) {
 
 /** The full-screen 1:1 call */
 @Composable
-fun DMCallScreen(onDismiss: () -> Unit) {
+fun DMCallScreen(onDismiss: () -> Unit, onOpenChat: (String) -> Unit) {
     val calls = CallManager.shared
     var wasInCall by remember { mutableStateOf(calls.isInCall) }
     LaunchedEffect(calls.isInCall) {
@@ -638,25 +638,38 @@ fun DMCallScreen(onDismiss: () -> Unit) {
             enter = (scaleIn(spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow), 0.4f, TransformOrigin(0.5f, 0.92f)) + fadeIn())
                 .unless(rememberReducedMotion()),
         ) {
-            DMCallContent(onDismiss)
+            DMCallContent(onDismiss, onOpenChat)
         }
     }
 }
 
 @Composable
-private fun DMCallContent(onDismiss: () -> Unit) {
+private fun DMCallContent(onDismiss: () -> Unit, onOpenChat: (String) -> Unit) {
     val calls = CallManager.shared
     val room = calls.room
-    val other = rememberMemberProfile(room?.dmUserId, room?.id)
+    var showInfo by remember { mutableStateOf(false) }
     if (room == null) {
         Box(Modifier.fillMaxSize().background(theme.bgSecondary))
         return
     }
     InCallView(
         room,
-        title = if (room.isDirect) other.name ?: room.dmUserId ?: room.displayName else room.displayName,
         onMinimize = onDismiss,
+        onOpenChat = {
+            onDismiss()
+            onOpenChat(room.id)
+        },
+        onShowInfo = { showInfo = true },
     )
+    val client = LocalSession.current.client
+    if (showInfo && client != null) {
+        RoomInfoSheet(room, client, onDismiss = { showInfo = false }) { eventId ->
+            showInfo = false
+            MessageNotifier.shared.eventToFocus = room.id to eventId
+            onDismiss()
+            onOpenChat(room.id)
+        }
+    }
 }
 
 /**

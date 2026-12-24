@@ -84,6 +84,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import chat.mudrix.android.ui.room.RoomTitle
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
@@ -176,9 +177,10 @@ private const val AUTO_HIDE_MILLIS = 5000L
 fun InCallView(
     room: RoomSummary,
     modifier: Modifier = Modifier,
-    title: String? = null,
+    onBack: (() -> Unit)? = null,
     onMinimize: (() -> Unit)? = null,
     onOpenChat: (() -> Unit)? = null,
+    onShowInfo: (() -> Unit)? = null,
 ) {
     val calls = CallManager.shared
     val density = LocalDensity.current
@@ -239,7 +241,7 @@ fun InCallView(
     val keys = tiles.map { it.key }
     LaunchedEffect(keys) { if (pinned != null && pinned !in keys) pinned = null }
 
-    val safe = (if (onMinimize != null) WindowInsets.safeDrawing else WindowInsets.navigationBars).asPaddingValues()
+    val safe = WindowInsets.safeDrawing.asPaddingValues()
     val insets = StageInsets(
         top = safe.calculateTopPadding() + if (chrome) headerHeight else 0.dp,
         bottom = safe.calculateBottomPadding() + if (chrome) controlsHeight else 0.dp,
@@ -357,8 +359,11 @@ fun InCallView(
             exit = (fadeOut() + slideOutVertically { -it / 3 }).unless(reducedMotion),
         ) {
             StageHeader(
-                title = title.takeIf { layout != StageLayout.Calling },
+                room = room,
+                onBack = onBack,
                 onMinimize = onMinimize,
+                onOpenChat = onOpenChat,
+                onShowInfo = onShowInfo,
                 toggle = if (showToggle) layout == StageLayout.Spotlight else null,
                 onToggle = {
                     if (layout == StageLayout.Spotlight) {
@@ -368,7 +373,6 @@ fun InCallView(
                         preferred = StageLayout.Spotlight
                     }
                 },
-                shadow = layout == StageLayout.OneOnOne,
                 modifier = Modifier
                     .padding(top = safe.calculateTopPadding(), start = insets.start, end = insets.end)
                     .onSizeChanged { headerHeight = with(density) { it.height.toDp() } },
@@ -413,62 +417,61 @@ private fun focusedTile(tiles: List<StageTile>, pinned: String?, watchingNow: Bo
 
 @Composable
 private fun StageHeader(
-    title: String?,
+    room: RoomSummary,
+    onBack: (() -> Unit)?,
     onMinimize: (() -> Unit)?,
+    onOpenChat: (() -> Unit)?,
+    onShowInfo: (() -> Unit)?,
     toggle: Boolean?,
     onToggle: () -> Unit,
-    shadow: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val calls = CallManager.shared
-    Box(modifier.fillMaxWidth().padding(horizontal = WZ.Space.space6, vertical = WZ.Space.space4)) {
-        if (onMinimize != null) {
+    val hint = tr("timeline.showsRoomInfoMembers")
+    Column(modifier.fillMaxWidth().padding(horizontal = WZ.Space.space6, vertical = WZ.Space.space4)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3)) {
+            when {
+                onMinimize != null -> HeaderButton("caret-down", tr("call.minimize"), onMinimize)
+                onBack != null -> HeaderButton("caret-left", tr("common.back"), onBack)
+            }
             Box(
                 Modifier
-                    .align(Alignment.CenterStart)
-                    .size(WZ.Space.space10)
-                    .floatingGlass()
-                    .clickable(onClick = onMinimize),
-                contentAlignment = Alignment.Center,
+                    .weight(1f)
+                    .clip(RoundedCornerShape(WZ.Radius.md))
+                    .clickable(enabled = onShowInfo != null, onClick = { onShowInfo?.invoke() })
+                    .semantics { contentDescription = "${room.displayName}. $hint" }
+                    .padding(end = WZ.Space.space2),
             ) {
-                PhIcon("caret-down", size = WZ.SizeIcon.sm, tint = theme.textPrimary, contentDescription = tr("call.minimize"))
+                RoomTitle(room, avatarSize = WZ.SizeAvatar.md)
             }
+            if (toggle != null) {
+                HeaderButton(if (toggle) "squares-four" else "presentation", tr(if (toggle) "call.switchToGrid" else "call.switchToSpotlight"), onToggle)
+            }
+            if (onOpenChat != null) HeaderButton("chat-text", tr("room.openChat"), onOpenChat)
         }
-        Column(
-            Modifier.align(Alignment.Center).padding(horizontal = WZ.Space.space11 + WZ.Space.space4),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            if (title != null) {
-                Text(
-                    title,
-                    style = wizardFont(WZ.FontSize.lg, FontWeight.SemiBold).let {
-                        if (shadow) it.copy(shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.4f), blurRadius = 12f)) else it
-                    },
-                    color = theme.textPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center,
-                )
-            }
-            if (calls.reconnecting) {
-                IconLabel(tr("call.statusReconnecting"), "wifi-slash", color = theme.warningColor, size = WZ.FontSize.sm, weight = FontWeight.SemiBold)
-            }
+        if (calls.reconnecting) {
+            IconLabel(
+                tr("call.statusReconnecting"),
+                "wifi-slash",
+                color = theme.warningColor,
+                size = WZ.FontSize.sm,
+                weight = FontWeight.SemiBold,
+                modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = WZ.Space.space2),
+            )
         }
-        if (toggle != null) {
-            val label = tr(if (toggle) "call.switchToGrid" else "call.switchToSpotlight")
-            Box(
-                Modifier
-                    .align(Alignment.CenterEnd)
-                    .size(WZ.Space.space10)
-                    .floatingGlass()
-                    .clickable(onClick = onToggle),
-                contentAlignment = Alignment.Center,
-            ) {
-                PhIcon(if (toggle) "squares-four" else "presentation", size = WZ.SizeIcon.sm, tint = theme.textPrimary, contentDescription = label)
-            }
-        } else if (onMinimize != null) {
-            Spacer(Modifier.size(WZ.Space.space10))
-        }
+    }
+}
+
+@Composable
+private fun HeaderButton(icon: String, label: String, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .size(WZ.Space.space10)
+            .floatingGlass()
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        PhIcon(icon, size = WZ.SizeIcon.sm, tint = theme.textPrimary, contentDescription = label)
     }
 }
 

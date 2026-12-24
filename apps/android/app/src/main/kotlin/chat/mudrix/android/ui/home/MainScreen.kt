@@ -472,7 +472,7 @@ fun MainScreen(roomList: RoomListModel) {
             }
         }
 
-        if (calls.showCallScreen) DMCallScreen(onDismiss = { calls.showCallScreen = false })
+        if (calls.showCallScreen) DMCallScreen(onDismiss = { calls.showCallScreen = false }, onOpenChat = { show(it) })
         whatsNew?.let { entry ->
             chat.mudrix.android.ui.settings.WhatsNewSheet(entry) {
                 chat.mudrix.android.ui.settings.WhatsNew.markSeen(context, entry)
