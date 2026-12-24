@@ -108,7 +108,8 @@ struct ModernShell: View {
     private var navigationPane: some View {
         HStack(spacing: WZ.Space.space0) {
             ModernRail(spaces: roomList.spaces, slots: railSlots, selection: nav.selection, bottomInset: dockHeight,
-                       onSelect: choose, onCreateSpace: onCreateSpace, onExplore: onExplore)
+                       onSelect: choose, onCreateSpace: onCreateSpace, onExplore: onExplore,
+                       onMove: { id, index in try await roomList.client.moveSpace(spaceId: id, index: index) })
                 .overlay(alignment: .trailing) {
                     Rectangle().fill(theme.border).frame(width: WZ.BorderWidth.thin).ignoresSafeArea()
                 }
@@ -249,8 +250,24 @@ private struct ModernRail: View {
     let onSelect: (SidebarSelection) -> Void
     let onCreateSpace: () -> Void
     let onExplore: () -> Void
+    /// Saves a dragged space's new place in the rail
+    let onMove: (String, Int) async throws -> Void
 
     @Environment(\.theme) private var theme
+    /// The order a drag asked for, shown until the saved order comes back (or the spaces change)
+    @State private var railOrder: [String]?
+    @State private var dragging: String?
+    @State private var dragStart = 0
+    @State private var dragTranslation: CGFloat = 0
+    @State private var suppressTap = false
+    @GestureState private var gestureActive = false
+    private let pitch: CGFloat = 56 + WZ.Space.space2
+
+    private var orderedSpaces: [SpaceSummary] {
+        guard let railOrder else { return spaces }
+        let byId = Dictionary(spaces.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        return railOrder.compactMap { byId[$0] }
+    }
 
     var body: some View {
         VStack(spacing: WZ.Space.space0) {
@@ -261,14 +278,30 @@ private struct ModernRail: View {
                 .padding(.horizontal, WZ.Space.space6)
             ScrollView {
                 LazyVStack(spacing: WZ.Space.space2) {
-                    ForEach(spaces) { space in
+                    ForEach(Array(orderedSpaces.enumerated()), id: \.element.id) { index, space in
+                        let lifted = dragging == space.id
                         spaceItem(space)
+                            .scaleEffect(lifted ? 1.08 : 1)
+                            .shadow(color: .black.opacity(lifted ? 0.35 : 0), radius: WZ.Space.space4, y: WZ.Space.space2)
+                            .offset(y: lifted ? dragTranslation - CGFloat(index - dragStart) * pitch : 0)
+                            .zIndex(lifted ? 1 : 0)
+                            .animation(.easeOut(duration: WZ.MotionDuration.fast), value: lifted)
+                            .simultaneousGesture(railDrag(space.id, index: index))
                     }
                     RailAddButton(onCreateSpace: onCreateSpace, onExplore: onExplore)
                 }
                 .padding(.vertical, WZ.Space.space2)
+                .coordinateSpace(.named("modernRail"))
             }
             .contentMargins(.bottom, bottomInset, for: .scrollContent)
+            .scrollDisabled(dragging != nil)
+            .onChange(of: spaces.map(\.id)) { _, ids in
+                guard dragging == nil, let order = railOrder else { return }
+                if order == ids || Set(order) != Set(ids) { railOrder = nil }
+            }
+            .onChange(of: gestureActive) { _, active in
+                if !active { endDrag() }
+            }
         }
         .frame(width: Self.width)
         .frame(maxHeight: .infinity)
@@ -296,8 +329,53 @@ private struct ModernRail: View {
         let unread = slot?.unread == true
         let mentions = slot?.mentions ?? 0
         return RailSlotView(label: railLabel(space.name, unread: unread, mentions: mentions), selected: selected,
-                            unread: unread, mentions: mentions, action: { onSelect(.space(space.id)) }) {
+                            unread: unread, mentions: mentions, action: { if !suppressTap { onSelect(.space(space.id)) } }) {
             AvatarView(name: space.name, url: space.avatarUrl, size: 44, cornerRadius: selected ? 8 : 16)
+        }
+    }
+
+    /// Hold a space, then drag it up or down the rail; letting go saves its new place
+    private func railDrag(_ id: String, index: Int) -> some Gesture {
+        LongPressGesture(minimumDuration: 0.3)
+            .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .named("modernRail")))
+            .updating($gestureActive) { value, active, _ in
+                if case .second(true, _) = value { active = true }
+            }
+            .onChanged { value in
+                guard case .second(true, let drag) = value else { return }
+                if dragging == nil {
+                    suppressTap = true
+                    railOrder = orderedSpaces.map(\.id)
+                    dragging = id
+                    dragStart = index
+                    dragTranslation = 0
+                }
+                guard dragging == id, let drag, var ids = railOrder, let current = ids.firstIndex(of: id) else { return }
+                dragTranslation = drag.translation.height
+                let target = min(max(dragStart + Int((dragTranslation / pitch).rounded()), 0), ids.count - 1)
+                if target != current {
+                    ids.move(fromOffsets: IndexSet(integer: current), toOffset: target > current ? target + 1 : target)
+                    withAnimation(.easeOut(duration: WZ.MotionDuration.fast)) { railOrder = ids }
+                }
+            }
+            .onEnded { _ in endDrag() }
+    }
+
+    private func endDrag() {
+        guard let id = dragging else { return }
+        dragging = nil
+        dragTranslation = 0
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { suppressTap = false }
+        guard let ids = railOrder, let to = ids.firstIndex(of: id), to != dragStart else {
+            railOrder = nil
+            return
+        }
+        Task {
+            do {
+                try await onMove(id, to)
+            } catch {
+                railOrder = nil
+            }
         }
     }
 
