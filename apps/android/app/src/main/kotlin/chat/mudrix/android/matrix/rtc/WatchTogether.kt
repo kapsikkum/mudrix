@@ -101,6 +101,9 @@ class WatchTogether(
 
     val ownId: String get() = ownUserId
 
+    /** You put the invitation away; it comes back when Watch Together stops and starts again */
+    var inviteHidden by mutableStateOf(false)
+
     private val defaults = MudrixApplication.instance.getSharedPreferences("calls", Context.MODE_PRIVATE)
     private var consentState by mutableStateOf(defaults.getBoolean("youtubeConsent", false))
     var consent: Boolean
@@ -178,6 +181,7 @@ class WatchTogether(
         val next = nextClock()
         clock = next
         state = null
+        inviteHidden = false
         watchingVideoId = null
         send(buildJsonObject {
             put("t", "stop")
@@ -197,6 +201,7 @@ class WatchTogether(
     private fun apply(next: WatchState?) {
         val previous = state
         state = next
+        if (next == null) inviteHidden = false
         if (next != null && next.videoId != previous?.videoId && next.expectedPosition() < START_SOUND_WINDOW) {
             Sounds.play(SoundKind.WatchTogetherStart)
         }
@@ -319,6 +324,8 @@ class WatchTogether(
             }
             return id?.takeIf(::isVideoId)
         }
+
+        fun thumbnailUrl(videoId: String) = "https://i.ytimg.com/vi/$videoId/mqdefault.jpg"
 
         fun watchUrl(videoId: String, seconds: Double = 0.0): String {
             val t = seconds.toInt()

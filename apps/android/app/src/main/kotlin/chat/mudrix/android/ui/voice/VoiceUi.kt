@@ -153,7 +153,13 @@ fun SwitchCallDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
 
 /** Mute, deafen, camera, more (reactions, hand, screen, Watch Together) and leave */
 @Composable
-fun CallControls(onOpenChat: (() -> Unit)? = null, onInteraction: () -> Unit = {}, modifier: Modifier = Modifier) {
+fun CallControls(
+    onOpenChat: (() -> Unit)? = null,
+    onInteraction: () -> Unit = {},
+    watchFocused: Boolean = false,
+    onFocusWatch: () -> Unit = {},
+    modifier: Modifier = Modifier,
+) {
     val calls = CallManager.shared
     val haptics = LocalHapticFeedback.current
     var showMenu by remember { mutableStateOf(false) }
@@ -162,6 +168,9 @@ fun CallControls(onOpenChat: (() -> Unit)? = null, onInteraction: () -> Unit = {
     var showStats by remember { mutableStateOf(false) }
     val prefs = LocalPrefs.current
     val moreHighlighted = calls.handRaised || calls.screenSharing
+    val watch = calls.watch
+    val watchState = watch?.state
+    val participating = watchState != null && watch.watchingVideoId == watchState.videoId
 
     fun light() = haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
 
@@ -220,6 +229,20 @@ fun CallControls(onOpenChat: (() -> Unit)? = null, onInteraction: () -> Unit = {
             weight = PhWeight.regular,
             label = tr(if (calls.cameraOn) "call.cameraOn" else "call.cameraOff"),
         ) { calls.toggleCamera() }
+        // Brings Watch Together back into focus, or the hidden invitation back on screen
+        if (watch != null && watchState != null && !watchFocused) {
+            RoundIconButton(
+                "youtube-logo",
+                tr(if (participating) "call.watchTogether.focus" else "call.watchTogether.name"),
+                background = theme.fill,
+                tint = YouTubeRed,
+                onClick = {
+                    if (!participating) watch.inviteHidden = false
+                    onFocusWatch()
+                },
+                weight = PhWeight.fill,
+            )
+        }
         Box {
             RoundIconButton(
                 if (calls.handRaised) "hand" else "dots-three",
@@ -273,18 +296,10 @@ fun CallControls(onOpenChat: (() -> Unit)? = null, onInteraction: () -> Unit = {
                     showMenu = false
                     showStats = true
                 }
-                val watch = calls.watch
-                if (watch != null) {
-                    if (watch.state != null) {
-                        MenuRow(tr("call.watchTogether.stopTogether"), "stop", PhWeight.fill, color = theme.danger) {
-                            showMenu = false
-                            watch.stop()
-                        }
-                    } else {
-                        MenuRow(tr("call.watchTogether.menuWatch"), "youtube-logo", PhWeight.fill) {
-                            showMenu = false
-                            showWatchSheet = true
-                        }
+                if (watch != null && watchState == null) {
+                    MenuRow(tr("call.watchTogether.menuWatch"), "youtube-logo", PhWeight.fill) {
+                        showMenu = false
+                        showWatchSheet = true
                     }
                 }
                 if (onOpenChat != null) {

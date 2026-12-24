@@ -80,9 +80,7 @@ fun CallPipContent(modifier: Modifier = Modifier) {
 
     Box(modifier.fillMaxSize().background(theme.bgPrimary), contentAlignment = Alignment.Center) {
         if (watch != null && watchState != null && pipWatching(calls)) {
-            val roomId = calls.room?.id ?: ""
-            val starterName = rememberMemberProfile(watchState.startedBy, roomId).name ?: watchState.startedBy
-            WatchPlayer(watch, watchState, starterName, roomId, compact = true, onFocus = {})
+            WatchVideo(watch, watchState, Modifier.fillMaxSize(), compact = true, inPip = true)
             return@Box
         }
         val participant = featured?.participant ?: return@Box
@@ -91,7 +89,7 @@ fun CallPipContent(modifier: Modifier = Modifier) {
         val avatarUrl = participant.avatarUrl ?: profile.avatarUrl
         val track = if (featured.screen) participant.screenTrack else participant.cameraTrack
 
-        Backdrop(name, avatarUrl)
+        Backdrop(name, avatarUrl, id = participant.userId)
         if (track != null) {
             CallVideoView(
                 track,
@@ -106,7 +104,7 @@ fun CallPipContent(modifier: Modifier = Modifier) {
                     .border(WZ.BorderWidth.thick, if (participant.speaking) theme.success else Color.Transparent, CircleShape)
                     .padding(WZ.Space.space2),
             ) {
-                Avatar(name, avatarUrl, WZ.SizeAvatar.lg)
+                Avatar(name, avatarUrl, WZ.SizeAvatar.lg, id = participant.userId)
             }
         }
         if (prefs.showCallReactions) {
