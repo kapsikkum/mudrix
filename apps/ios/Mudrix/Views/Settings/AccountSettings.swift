@@ -17,7 +17,7 @@ struct AccountSettings: View {
                 }
             }
             if session.isOAuthAccount {
-                SettingsSection(note: "settings.account.externalManagement") {
+                SettingsSection(note: "settings.account.externalManagement", status: status) {
                     AccountActionRow(title: "settings.account.manageAccount", icon: "ph-arrow-square-out-regular") {
                         await open()
                     }
@@ -34,8 +34,6 @@ struct AccountSettings: View {
                     }
                 }
             }
-
-            if let status { StatusText(text: status.0, isError: status.1) }
         }
         .sheet(isPresented: $showDeactivate) { DeactivateSheet() }
     }
@@ -66,8 +64,9 @@ private struct AccountActionRow: View {
                 Spacer()
                 if let icon { Image(icon).font(.system(size: WZ.SizeIcon.sm)) }
             }
-            .foregroundStyle(destructive ? theme.error : theme.textPrimary)
+            .contentShape(Rectangle())
         }
+        .foregroundStyle(destructive ? theme.danger : theme.control)
     }
 }
 
@@ -76,12 +75,11 @@ private struct PasswordSection: View {
     @State private var status: (String, Bool)?
 
     var body: some View {
-        SettingsSection(title: "auth.password") {
+        SettingsSection(title: "auth.password", status: status) {
             AccountActionRow(title: "settings.account.changePassword") {
                 status = nil
                 changing = true
             }
-            if let status { StatusText(text: status.0, isError: status.1) }
         }
         .sheet(isPresented: $changing) {
             ChangePasswordSheet { status = (String(localized: "settings.account.passwordChanged"), false) }
@@ -178,7 +176,7 @@ private struct EmailSection: View {
     @State private var removing: String?
 
     var body: some View {
-        SettingsSection(title: "settings.account.emailTitle", note: pending != nil ? LocalizedStringKey("settings.account.checkEmail") : nil) {
+        SettingsSection(title: "settings.account.emailTitle", note: pending != nil ? LocalizedStringKey("settings.account.checkEmail") : nil, status: status) {
             if emails.isEmpty {
                 Text(String(localized: "settings.account.noEmails"))
                     .font(.wizard(WZ.FontSize.lg))
@@ -192,9 +190,7 @@ private struct EmailSection: View {
                     Button(String(localized: "settings.account.removeEmail"), role: .destructive) {
                         removing = email
                     }
-                    .buttonStyle(.borderless)
-                    .font(.wizard(WZ.FontSize.sm, .semibold))
-                    .foregroundStyle(theme.error)
+                    .buttonStyle(InlineActionStyle())
                 }
             }
             if pending == nil {
@@ -216,7 +212,6 @@ private struct EmailSection: View {
                 }
                 .disabled(busy)
             }
-            if let status { StatusText(text: status.0, isError: status.1) }
         }
         .task { emails = (try? await session.emailAddresses()) ?? [] }
         .alert(String(localized: "settings.account.addEmail"), isPresented: $adding) {
