@@ -23,6 +23,11 @@ struct ExtendedProfile: Equatable {
     var nameplate: CosmeticValue?
     var profileFrame: CosmeticValue?
     var isMudrixUser = false
+    /// The custom status (`io.github.kapsikkum.mudrix.status`): its emoji and text, empty when unset
+    var statusEmoji = ""
+    var statusText = ""
+    /// Milliseconds since 1970 after which the status no longer shows, 0 when it never runs out
+    var statusExpiresAt: Int64 = 0
 }
 
 enum ProfileFields {
@@ -40,6 +45,8 @@ enum ProfileFields {
     static let maxPronounChars = 32
     static let maxActivities = 3
     private static let maxActivityChars = 80
+    private static let maxStatusTextChars = 80
+    private static let maxStatusEmojiChars = 32
 
     static let accentPresets = ["#5865f2", "#3b82f6", "#14b8a6", "#22c55e", "#eab308", "#f97316", "#ef4444", "#ec4899", "#a855f7", "#64748b"]
 
@@ -242,7 +249,20 @@ enum ProfileFields {
         profile.nameplate = CosmeticPacks.parseNameplate(first(object, nameplateKeys))
         profile.profileFrame = CosmeticPacks.parseFrame(first(object, frameKeys))
         profile.isMudrixUser = first(object, isUserKeys)?.bool == true
+        if let status = first(object, StatusFields.keys), status.object != nil {
+            let emoji = stripControl(status["emoji"]?.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            profile.statusEmoji = emoji.count <= maxStatusEmojiChars ? emoji : ""
+            profile.statusText = limit(collapseSpaces(stripControl(status["text"]?.string ?? "")), maxStatusTextChars)
+            profile.statusExpiresAt = positive(status["expires"])
+        }
         return profile
+    }
+
+    /// The status as one line ("emoji text"), or nil when there is none or it has run out
+    static func liveStatus(_ profile: ExtendedProfile, now: Date = Date()) -> String? {
+        if profile.statusExpiresAt > 0, profile.statusExpiresAt <= Int64(now.timeIntervalSince1970 * 1000) { return nil }
+        let line = [profile.statusEmoji, profile.statusText].filter { !$0.isEmpty }.joined(separator: " ")
+        return line.isEmpty ? nil : line
     }
 
     /// The clock in `tz` and how many hours it is ahead of (positive) or behind the viewer's zone

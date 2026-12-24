@@ -159,6 +159,15 @@ private struct MemberRow: View {
     @State private var presence: Presence?
     @State private var statusMode: StatusMode?
     @State private var activityLine: ProfileActivityText.MemberLine?
+    @State private var fetchedStatus: String?
+
+    /// Your own status from the session, anyone else's from their cached profile
+    private var status: String? {
+        guard member.userId == session.userId else { return fetchedStatus }
+        guard let own = session.customStatus, !own.text.isEmpty else { return nil }
+        if let expiresAt = own.expiresAt, Double(expiresAt) / 1000 <= Date.now.timeIntervalSince1970 { return nil }
+        return own.text
+    }
 
     var body: some View {
         HStack(spacing: WZ.Space.space5) {
@@ -182,6 +191,8 @@ private struct MemberRow: View {
                     .font(.wizard(WZ.FontSize.sm))
                     .foregroundStyle(theme.accent)
                     .accessibilityElement(children: .combine)
+                } else if let status {
+                    Text(verbatim: status).font(.wizard(WZ.FontSize.sm)).foregroundStyle(theme.textMuted)
                 } else if member.displayName != nil {
                     Text(member.userId).font(.wizard(WZ.FontSize.sm)).foregroundStyle(theme.textMuted)
                 }
@@ -208,6 +219,7 @@ private struct MemberRow: View {
             guard let client = session.client else { return }
             let profile = await CosmeticCache.shared.profile(member.userId, client: client)
             activityLine = ProfileActivityText.memberLine(ProfileFields.live(profile?.activities ?? []))
+            fetchedStatus = member.isInvite ? nil : profile.flatMap { ProfileFields.liveStatus($0) }
         }
     }
 }
