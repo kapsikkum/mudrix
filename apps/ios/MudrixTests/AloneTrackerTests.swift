@@ -54,6 +54,19 @@ final class AloneTrackerTests: XCTestCase {
         XCTAssertEqual(tracker.phase, .waiting(until: 60))
     }
 
+    func testReconnectingStopsTheCountdownAndStartsOverOnceBack() {
+        let tracker = AloneTracker(graceMs: 10, countdownMs: 60)
+        tracker.update(isDirect: true, joined: true, others: 1, ring: nil, now: 0)
+        tracker.update(isDirect: true, joined: true, others: 0, ring: nil, now: 1)
+        tracker.tick(now: 11)
+        XCTAssertTrue(tracker.isCounting)
+        tracker.update(isDirect: true, joined: true, others: 0, ring: nil, now: 20, reconnecting: true)
+        XCTAssertEqual(tracker.phase, .idle)
+        XCTAssertFalse(tracker.tick(now: 100))
+        tracker.update(isDirect: true, joined: true, others: 0, ring: nil, now: 100)
+        XCTAssertEqual(tracker.phase, .waiting(until: 110))
+    }
+
     func testGroupCallsAndUnjoinedCallsNeverNotify() {
         let tracker = AloneTracker()
         tracker.update(isDirect: false, joined: true, others: 0, ring: nil, now: 0)

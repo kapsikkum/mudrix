@@ -1,3 +1,4 @@
+import AVFoundation
 import MudrixCore
 import SwiftUI
 
@@ -144,6 +145,7 @@ struct CallControls: View {
     @EnvironmentObject private var calls: CallManager
     @EnvironmentObject private var prefs: AppPreferences
     @Environment(\.theme) private var theme
+    @State private var audioRoutes = CallAudioRoutes.snapshot()
 
     var body: some View {
         HStack(spacing: WZ.Space.space3) {
@@ -153,13 +155,12 @@ struct CallControls: View {
                 control(calls.micMuted ? "ph-microphone-slash-regular" : "ph-microphone-regular", active: calls.micMuted,
                         label: calls.micMuted ? "call.unmute" : "call.mute") { calls.toggleMic() }
             }
-            control(calls.deafened ? "ph-speaker-slash-regular" : "ph-speaker-high-regular", active: calls.deafened,
-                    label: calls.deafened ? "call.undeafen" : "call.deafen") { calls.toggleDeafen() }
+            deafenControl
             control(calls.cameraOn ? "ph-video-camera-regular" : "ph-video-camera-slash-regular", active: false, highlighted: calls.cameraOn,
                     label: calls.cameraOn ? "call.turnCameraOff" : "call.turnCameraOn") { calls.toggleCamera() }
             Menu {
                 ControlGroup {
-                    ForEach(CallReaction.all.prefix(6)) { reaction in
+                    ForEach(CallReaction.all) { reaction in
                         Button(reaction.emoji) { calls.sendReaction(reaction) }
                     }
                 }
@@ -220,6 +221,9 @@ struct CallControls: View {
             .buttonStyle(.plain)
             .accessibilityLabel(String(localized: "common.leave"))
         }
+        .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.routeChangeNotification).receive(on: RunLoop.main)) { _ in
+            audioRoutes = CallAudioRoutes.snapshot()
+        }
         .padding(WZ.Space.space4)
         .floatingGlass(in: Capsule())
         .sensoryFeedback(.impact(weight: .light), trigger: calls.micMuted)
@@ -245,17 +249,41 @@ struct CallControls: View {
 
     private var moreHighlighted: Bool { calls.handRaised || calls.screenSharing }
 
+    /// Deafen; when there is more than one output, a long press opens a menu to pick where the sound comes out
+    @ViewBuilder private var deafenControl: some View {
+        let icon = calls.deafened ? "ph-speaker-slash-regular" : "ph-speaker-high-regular"
+        let label: LocalizedStringKey = calls.deafened ? "call.undeafen" : "call.deafen"
+        if audioRoutes.routes.count > 1 {
+            Menu {
+                AudioRoutePicker(snapshot: audioRoutes) { audioRoutes = CallAudioRoutes.snapshot() }
+            } label: {
+                glyph(icon, active: calls.deafened)
+            } primaryAction: {
+                calls.toggleDeafen()
+            }
+            .menuOrder(.fixed)
+            .tint(theme.textPrimary)
+            .accessibilityLabel(label)
+        } else {
+            control(icon, active: calls.deafened, label: label) { calls.toggleDeafen() }
+        }
+    }
+
     private func control(_ icon: String, active: Bool, highlighted: Bool = false, label: LocalizedStringKey,
                          action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(icon)
-                .font(.system(size: WZ.SizeIcon.md, weight: .semibold))
-                .foregroundStyle(active || highlighted ? theme.textOnAccent : theme.textPrimary)
-                .frame(width: WZ.Space.space11, height: WZ.Space.space11)
-                .background(active ? theme.danger : highlighted ? theme.accent : theme.fill, in: Circle())
+            glyph(icon, active: active, highlighted: highlighted)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
+    }
+
+    private func glyph(_ icon: String, active: Bool, highlighted: Bool = false) -> some View {
+        Image(icon)
+            .font(.system(size: WZ.SizeIcon.md, weight: .semibold))
+            .foregroundStyle(active || highlighted ? theme.textOnAccent : theme.textPrimary)
+            .frame(width: WZ.Space.space11, height: WZ.Space.space11)
+            .background(active ? theme.danger : highlighted ? theme.accent : theme.fill, in: Circle())
     }
 }
 

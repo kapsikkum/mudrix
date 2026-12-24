@@ -85,6 +85,7 @@ private struct ParticipantTile: View {
     let roomId: String
     @EnvironmentObject private var session: MatrixSession
     @EnvironmentObject private var prefs: AppPreferences
+    @EnvironmentObject private var calls: CallManager
     let participant: CallParticipantInfo
     @Environment(\.theme) private var theme
     @Environment(\.roomRoles) private var roomRoles
@@ -193,6 +194,21 @@ private struct ParticipantTile: View {
         .onAppear { if participant.cameraTrack != nil { hadCamera = true } }
         .accessibilityElement(children: .combine)
         .accessibilityHint(participant.isLocal ? "" : String(localized: "call.volumeHint"))
+        // Your own live camera gets a button to switch between the front and back camera
+        .overlay(alignment: .bottomTrailing) {
+            if participant.isLocal && participant.cameraTrack != nil {
+                Button { calls.flipCamera() } label: {
+                    Image("ph-camera-rotate-regular")
+                        .font(.system(size: WZ.SizeIcon.md))
+                        .foregroundStyle(theme.textPrimary)
+                        .frame(width: WZ.Space.space9, height: WZ.Space.space9)
+                        .background(.regularMaterial, in: Circle())
+                }
+                .buttonStyle(.plain)
+                .padding(WZ.Space.space4)
+                .accessibilityLabel(String(localized: "call.switchCamera"))
+            }
+        }
         .task(id: participant.userId) {
             let profile = await session.memberProfile(participant.userId, in: roomId)
             name = profile.name
@@ -223,6 +239,24 @@ private struct ScreenShareTile: View {
                     .padding(.vertical, WZ.Space.space2)
                     .background(.regularMaterial, in: Capsule())
                     .padding(WZ.Space.space4)
+            }
+            // On your own share: how many people are watching it
+            .overlay(alignment: .topLeading) {
+                if participant.isLocal, !participant.screenWatchers.isEmpty {
+                    let count = participant.screenWatchers.count
+                    HStack(spacing: WZ.Space.space2) {
+                        Image("ph-eye-regular").font(.system(size: WZ.SizeIcon.xs, weight: .bold))
+                        Text(verbatim: "\(count)")
+                    }
+                    .font(.wizard(WZ.FontSize.sm, .semibold))
+                    .foregroundStyle(theme.textPrimary)
+                    .padding(.horizontal, WZ.Space.space4)
+                    .padding(.vertical, WZ.Space.space2)
+                    .background(.regularMaterial, in: Capsule())
+                    .padding(WZ.Space.space4)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(L10n.plural("call.streamViewers", count: count, count))
+                }
             }
             .task(id: participant.userId) {
                 name = await session.memberProfile(participant.userId, in: roomId).name
