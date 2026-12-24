@@ -87,6 +87,7 @@ import chat.mudrix.android.ui.L10n
 import chat.mudrix.android.ui.MenuItem
 import chat.mudrix.android.ui.PhIcon
 import chat.mudrix.android.ui.isStreamerModeActive
+import chat.mudrix.android.ui.settings.AccountSwitchSheet
 import chat.mudrix.android.ui.settings.SettingsPageId
 import chat.mudrix.android.ui.settings.SettingsRequest
 import chat.mudrix.android.ui.PhWeight
@@ -373,7 +374,10 @@ internal fun ModernDock(
     }
 }
 
-/** Your card in the dock: your avatar and status open your own profile (Settings is in there), the cog opens Settings */
+/**
+ * Your card in the dock: your avatar and status open your own profile (Settings is in there), a long press
+ * switches accounts, the cog opens Settings
+ */
 @Composable
 internal fun ModernUserPanel(onProfile: () -> Unit, onSettings: () -> Unit) {
     val session = LocalSession.current
@@ -389,6 +393,8 @@ internal fun ModernUserPanel(onProfile: () -> Unit, onSettings: () -> Unit) {
             },
         )
     val settingsLabel = tr("common.settings")
+    val switchLabel = tr("settings.accounts.switch")
+    var accountSheet by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(16.dp)
     Row(
         Modifier
@@ -402,7 +408,7 @@ internal fun ModernUserPanel(onProfile: () -> Unit, onSettings: () -> Unit) {
         Row(
             Modifier
                 .weight(1f)
-                .clickable(onClick = onProfile)
+                .combinedClickable(onClick = onProfile, onLongClick = { accountSheet = true }, onLongClickLabel = switchLabel)
                 .padding(horizontal = WZ.Space.space2, vertical = WZ.Space.space1),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3),
@@ -440,6 +446,7 @@ internal fun ModernUserPanel(onProfile: () -> Unit, onSettings: () -> Unit) {
             PhIcon("gear", size = WZ.SizeIcon.md, tint = theme.textMuted)
         }
     }
+    if (accountSheet) AccountSwitchSheet(onDismiss = { accountSheet = false })
 }
 
 /** Your own profile as a full-screen page over the shell: no rail or dock, and back or close returns to the shell */
