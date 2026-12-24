@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -50,10 +49,9 @@ import chat.mudrix.android.ui.L10n
 import chat.mudrix.android.ui.MenuItem
 import chat.mudrix.android.ui.PhIcon
 import chat.mudrix.android.ui.PhWeight
-import chat.mudrix.android.ui.PrimaryButton
 import chat.mudrix.android.ui.WizardMenu
-import chat.mudrix.android.ui.WizardTextField
 import chat.mudrix.android.ui.copyToClipboard
+import chat.mudrix.android.ui.people.TextFieldDialog
 import chat.mudrix.android.ui.sensitive
 import chat.mudrix.android.ui.theme.theme
 import chat.mudrix.android.ui.theme.wizardFont
@@ -69,6 +67,7 @@ internal fun ProfileSettings(onBack: () -> Unit) {
 
     var displayName by remember { mutableStateOf(session.displayName ?: "") }
     var savingName by remember { mutableStateOf(false) }
+    var editingName by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
     var editingStatus by remember { mutableStateOf(false) }
     var confirmRemoveAvatar by remember { mutableStateOf(false) }
@@ -101,29 +100,9 @@ internal fun ProfileSettings(onBack: () -> Unit) {
         }
 
         SettingsSection {
-            SettingsItem {
-                Text(tr("settings.account.displayName"), style = wizardFont(WZ.FontSize.sm, FontWeight.SemiBold), color = theme.textMuted)
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4)) {
-                    WizardTextField(displayName, { displayName = it }, tr("settings.account.displayNamePlaceholder"), Modifier.weight(1f))
-                    val trimmed = displayName.trim()
-                    PrimaryButton(
-                        if (savingName) "…" else tr("common.save"),
-                        {
-                            scope.launch {
-                                savingName = true
-                                status = null
-                                try {
-                                    session.setDisplayName(trimmed)
-                                } catch (error: Exception) {
-                                    status = error.text to true
-                                }
-                                savingName = false
-                            }
-                        },
-                        Modifier.width(WZ.SizeAvatar.xl),
-                        enabled = !savingName && trimmed.isNotEmpty() && displayName != session.displayName,
-                    )
-                }
+            EditRow(tr("settings.account.displayName"), session.displayName.orEmpty(), enabled = !savingName) {
+                displayName = session.displayName.orEmpty()
+                editingName = true
             }
             SettingsDivider()
             BannerSettingsItem { status = it to true }
@@ -135,6 +114,30 @@ internal fun ProfileSettings(onBack: () -> Unit) {
     }
 
     if (editingStatus) CustomStatusSheet(onDismiss = { editingStatus = false })
+    if (editingName) {
+        val trimmed = displayName.trim()
+        TextFieldDialog(
+            tr("settings.account.displayName"),
+            displayName,
+            { displayName = it },
+            tr("settings.account.displayNamePlaceholder"),
+            tr("common.save"),
+            onConfirm = {
+                scope.launch {
+                    savingName = true
+                    status = null
+                    try {
+                        session.setDisplayName(trimmed)
+                    } catch (error: Exception) {
+                        status = error.text to true
+                    }
+                    savingName = false
+                }
+            },
+            onDismiss = { editingName = false },
+            confirmEnabled = trimmed.isNotEmpty() && trimmed != session.displayName,
+        )
+    }
     if (confirmRemoveAvatar) {
         ConfirmDialog(
             tr("common.removeAvatar"),
