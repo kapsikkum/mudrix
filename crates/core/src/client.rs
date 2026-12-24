@@ -201,6 +201,8 @@ pub struct MudrixClient {
     /// Rooms joined on this device whose state hasn't synced yet
     pub(crate) joined_here: crate::joining::JoinedHereState,
     pub(crate) room_link_names: crate::room_links::RoomLinkNames,
+    /// `in.cinny.room.power_level_tags` contents by room, kept current by sync
+    pub(crate) role_tags: crate::role_tags::RoleTagsCache,
 }
 
 impl MudrixClient {
@@ -275,6 +277,8 @@ impl MudrixClient {
     }
 
     pub(crate) fn from_sdk(client: Client) -> Self {
+        let role_tags = crate::role_tags::RoleTagsCache::default();
+        crate::role_tags::watch_role_tags(&client, role_tags.clone());
         Self {
             client,
             restored: false,
@@ -299,6 +303,7 @@ impl MudrixClient {
             avatar_colors: Mutex::new(HashMap::new()),
             joined_here: Default::default(),
             room_link_names: Default::default(),
+            role_tags,
         }
     }
 

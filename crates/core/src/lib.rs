@@ -41,6 +41,7 @@ mod profile;
 mod push;
 mod qr_login;
 mod rich_text;
+mod role_tags;
 mod room_admin;
 mod room_details;
 mod room_events;
@@ -105,6 +106,10 @@ pub use profile::{
 pub use push::PusherConfig;
 pub use qr_login::{QrLoginControl, QrLoginStatus};
 pub use rich_text::{RichBlock, RichSpan};
+pub use role_tags::{
+    DefaultRole, MemberRole, RoleIcon, RoleTag, RoleTagChange, RoleTagCopy, RoleTagInput,
+    RoomRoles, UserRole,
+};
 pub use room_admin::{
     EventSource, MemberEntry, ResolvedAlias, RoomSettings, RoomTag, ServerCapabilities,
     StateChange, Tombstone,

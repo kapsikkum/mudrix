@@ -255,6 +255,14 @@ data class CustomStatus(
     val expiresAt: Long? = null,
 )
 
+@Serializable
+enum class DefaultRole {
+    @SerialName("founder") founder,
+    @SerialName("admin") admin,
+    @SerialName("moderator") moderator,
+    @SerialName("member") member,
+}
+
 /** A delayed event the homeserver holds for the user */
 @Serializable
 data class DelayedEvent(
@@ -960,6 +968,16 @@ data class MemberEntry(
 )
 
 @Serializable
+data class MemberRole(
+    val level: Long? = null,
+    val name: String? = null,
+    val defaultRole: DefaultRole? = null,
+    val exact: Boolean,
+    val color: String? = null,
+    val icon: RoleIcon? = null,
+)
+
+@Serializable
 enum class MentionRule {
     @SerialName("user") user,
     @SerialName("room") room,
@@ -1349,6 +1367,41 @@ enum class RingEnd {
 }
 
 @Serializable
+data class RoleIcon(
+    val key: String,
+    val isImage: Boolean,
+)
+
+@Serializable
+data class RoleTag(
+    val level: Long? = null,
+    val name: String? = null,
+    val defaultRole: DefaultRole? = null,
+    val color: String? = null,
+    val icon: RoleIcon? = null,
+)
+
+@Serializable
+data class RoleTagChange(
+    val level: Long? = null,
+    val tag: RoleTagInput? = null,
+)
+
+@Serializable
+data class RoleTagCopy(
+    val updated: List<String>,
+    val skipped: List<String>,
+    val failed: List<String>,
+)
+
+@Serializable
+data class RoleTagInput(
+    val name: String,
+    val color: String? = null,
+    val icon: String? = null,
+)
+
+@Serializable
 data class RoomDetails(
     val id: String,
     val name: String? = null,
@@ -1442,6 +1495,16 @@ data class RoomPermissions(
     val pin: Boolean,
     val manageWidgets: Boolean,
     val enableEncryption: Boolean,
+)
+
+@Serializable
+data class RoomRoles(
+    val tags: List<RoleTag>,
+    val hasEvent: Boolean,
+    val canEdit: Boolean,
+    val hasCreators: Boolean,
+    val users: List<UserRole>,
+    val defaultRole: MemberRole,
 )
 
 /** A user-made section of the room list */
@@ -2274,6 +2337,12 @@ data class UserResult(
     val avatarUrl: String? = null,
 )
 
+@Serializable
+data class UserRole(
+    val userId: String,
+    val role: MemberRole,
+)
+
 /** What is known about someone's cryptographic identity */
 @Serializable
 data class UserTrust(
@@ -2908,6 +2977,27 @@ class MudrixClient(handle: Long, props: JsonObject) : Remote(handle, props) {
     suspend fun setPowerLevels(roomId: String, content: JsonElement) {
         Runtime.callUnit("MudrixClient.setPowerLevels", handle, listOf(Arg.value<String>(roomId), Arg.value<JsonElement>(content)))
     }
+
+    /** The room's cosmetic roles (`in.cinny.room.power_level_tags`) and who holds which */
+    suspend fun roomRoles(roomId: String): RoomRoles =
+        Runtime.call("MudrixClient.roomRoles", handle, listOf(Arg.value<String>(roomId)))
+
+    /** Adds, changes or removes role tags, keeping what other clients stored */
+    suspend fun setRoleTags(roomId: String, changes: List<RoleTagChange>) {
+        Runtime.callUnit("MudrixClient.setRoleTags", handle, listOf(Arg.value<String>(roomId), Arg.value<List<RoleTagChange>>(changes)))
+    }
+
+    /** Copies one room's role tags into other rooms where they may be changed */
+    suspend fun copyRoleTags(fromRoomId: String, toRoomIds: List<String>): RoleTagCopy =
+        Runtime.call("MudrixClient.copyRoleTags", handle, listOf(Arg.value<String>(fromRoomId), Arg.value<List<String>>(toRoomIds)))
+
+    /** Copies a space's role tags into its joined child rooms */
+    suspend fun copyRoleTagsToChildren(spaceId: String): RoleTagCopy =
+        Runtime.call("MudrixClient.copyRoleTagsToChildren", handle, listOf(Arg.value<String>(spaceId)))
+
+    /** The joined spaces that list the room as a child */
+    suspend fun roleTagParentSpaces(roomId: String): List<String> =
+        Runtime.call("MudrixClient.roleTagParentSpaces", handle, listOf(Arg.value<String>(roomId)))
 
     /** Moves the room to a new version; returns the new room's id. */
     suspend fun upgradeRoom(roomId: String, version: String): String =

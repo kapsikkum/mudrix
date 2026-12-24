@@ -210,6 +210,8 @@ export type CustomStatus = {
   expiresAt?: number | null;
 };
 
+export type DefaultRole = 'founder' | 'admin' | 'moderator' | 'member';
+
 /**
  * A delayed event the homeserver holds for the user
  */
@@ -769,6 +771,15 @@ export type MemberEntry = {
   reason: string | null;
 };
 
+export type MemberRole = {
+  level: number | null;
+  name: string | null;
+  defaultRole: DefaultRole | null;
+  exact: boolean;
+  color: string | null;
+  icon: RoleIcon | null;
+};
+
 export type MentionRule = 'user' | 'room';
 
 /**
@@ -1051,6 +1062,22 @@ export type RichSpan = {
  */
 export type RingEnd = 'answered' | 'declined' | 'callerLeft' | 'expired';
 
+export type RoleIcon = { key: string; isImage: boolean };
+
+export type RoleTag = {
+  level: number | null;
+  name: string | null;
+  defaultRole: DefaultRole | null;
+  color: string | null;
+  icon: RoleIcon | null;
+};
+
+export type RoleTagChange = { level: number | null; tag?: RoleTagInput | null };
+
+export type RoleTagCopy = { updated: Array<string>; skipped: Array<string>; failed: Array<string> };
+
+export type RoleTagInput = { name: string; color?: string | null; icon?: string | null };
+
 export type RoomDetails = {
   id: string;
   name: string | null;
@@ -1159,6 +1186,15 @@ export type RoomPermissions = {
   pin: boolean;
   manageWidgets: boolean;
   enableEncryption: boolean;
+};
+
+export type RoomRoles = {
+  tags: Array<RoleTag>;
+  hasEvent: boolean;
+  canEdit: boolean;
+  hasCreators: boolean;
+  users: Array<UserRole>;
+  defaultRole: MemberRole;
 };
 
 /**
@@ -1959,6 +1995,8 @@ export type UserProfile = {
 
 export type UserResult = { userId: string; displayName: string | null; avatarUrl: string | null };
 
+export type UserRole = { userId: string; role: MemberRole };
+
 /**
  * What is known about someone's cryptographic identity
  */
@@ -2709,6 +2747,38 @@ export class MudrixClient extends Remote {
 
   setPowerLevels(roomId: string, content: JsonValue): Promise<void> {
     return runtime.call('MudrixClient.setPowerLevels', this, [roomId, content]) as Promise<void>;
+  }
+
+  /** The room's cosmetic roles (`in.cinny.room.power_level_tags`) and who holds which */
+  roomRoles(roomId: string): Promise<RoomRoles> {
+    return runtime.call('MudrixClient.roomRoles', this, [roomId]) as Promise<RoomRoles>;
+  }
+
+  /** Adds, changes or removes role tags, keeping what other clients stored */
+  setRoleTags(roomId: string, changes: Array<RoleTagChange>): Promise<void> {
+    return runtime.call('MudrixClient.setRoleTags', this, [roomId, changes]) as Promise<void>;
+  }
+
+  /** Copies one room's role tags into other rooms where they may be changed */
+  copyRoleTags(fromRoomId: string, toRoomIds: Array<string>): Promise<RoleTagCopy> {
+    return runtime.call('MudrixClient.copyRoleTags', this, [
+      fromRoomId,
+      toRoomIds,
+    ]) as Promise<RoleTagCopy>;
+  }
+
+  /** Copies a space's role tags into its joined child rooms */
+  copyRoleTagsToChildren(spaceId: string): Promise<RoleTagCopy> {
+    return runtime.call('MudrixClient.copyRoleTagsToChildren', this, [
+      spaceId,
+    ]) as Promise<RoleTagCopy>;
+  }
+
+  /** The joined spaces that list the room as a child */
+  roleTagParentSpaces(roomId: string): Promise<Array<string>> {
+    return runtime.call('MudrixClient.roleTagParentSpaces', this, [roomId]) as Promise<
+      Array<string>
+    >;
   }
 
   /** Moves the room to a new version; returns the new room's id. */

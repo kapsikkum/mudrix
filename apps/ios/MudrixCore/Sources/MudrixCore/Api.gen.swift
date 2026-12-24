@@ -364,6 +364,13 @@ public struct CustomStatus: Codable, Hashable, Sendable {
     }
 }
 
+public enum DefaultRole: String, Codable, Hashable, Sendable, CaseIterable {
+    case founder = "founder"
+    case admin = "admin"
+    case moderator = "moderator"
+    case member = "member"
+}
+
 /// A delayed event the homeserver holds for the user
 public struct DelayedEvent: Codable, Hashable, Sendable {
     /// What `cancelDelayedEvent` and `sendDelayedEventNow` take
@@ -1453,6 +1460,24 @@ public struct MemberEntry: Codable, Hashable, Sendable {
     }
 }
 
+public struct MemberRole: Codable, Hashable, Sendable {
+    public var level: Int?
+    public var name: String?
+    public var defaultRole: DefaultRole?
+    public var exact: Bool
+    public var color: String?
+    public var icon: RoleIcon?
+
+    public init(level: Int? = nil, name: String? = nil, defaultRole: DefaultRole? = nil, exact: Bool, color: String? = nil, icon: RoleIcon? = nil) {
+        self.level = level
+        self.name = name
+        self.defaultRole = defaultRole
+        self.exact = exact
+        self.color = color
+        self.icon = icon
+    }
+}
+
 public enum MentionRule: String, Codable, Hashable, Sendable, CaseIterable {
     case user = "user"
     case room = "room"
@@ -2046,6 +2071,66 @@ public enum RingEnd: String, Codable, Hashable, Sendable, CaseIterable {
     case expired = "expired"
 }
 
+public struct RoleIcon: Codable, Hashable, Sendable {
+    public var key: String
+    public var isImage: Bool
+
+    public init(key: String, isImage: Bool) {
+        self.key = key
+        self.isImage = isImage
+    }
+}
+
+public struct RoleTag: Codable, Hashable, Sendable {
+    public var level: Int?
+    public var name: String?
+    public var defaultRole: DefaultRole?
+    public var color: String?
+    public var icon: RoleIcon?
+
+    public init(level: Int? = nil, name: String? = nil, defaultRole: DefaultRole? = nil, color: String? = nil, icon: RoleIcon? = nil) {
+        self.level = level
+        self.name = name
+        self.defaultRole = defaultRole
+        self.color = color
+        self.icon = icon
+    }
+}
+
+public struct RoleTagChange: Codable, Hashable, Sendable {
+    public var level: Int?
+    public var tag: RoleTagInput?
+
+    public init(level: Int? = nil, tag: RoleTagInput? = nil) {
+        self.level = level
+        self.tag = tag
+    }
+}
+
+public struct RoleTagCopy: Codable, Hashable, Sendable {
+    public var updated: [String]
+    public var skipped: [String]
+    public var failed: [String]
+
+    public init(updated: [String], skipped: [String], failed: [String]) {
+        self.updated = updated
+        self.skipped = skipped
+        self.failed = failed
+    }
+}
+
+public struct RoleTagInput: Codable, Hashable, Sendable {
+    public var name: String
+    public var color: String?
+    public var icon: String?
+
+    public init(name: String, color: String? = nil, icon: String? = nil) {
+        self.name = name
+        self.color = color
+        self.icon = icon
+    }
+}
+
 public struct RoomDetails: Codable, Hashable, Sendable {
     public var id: String
     public var name: String?
@@ -2192,6 +2277,24 @@ public struct RoomPermissions: Codable, Hashable, Sendable {
         self.pin = pin
         self.manageWidgets = manageWidgets
         self.enableEncryption = enableEncryption
+    }
+}
+
+public struct RoomRoles: Codable, Hashable, Sendable {
+    public var tags: [RoleTag]
+    public var hasEvent: Bool
+    public var canEdit: Bool
+    public var hasCreators: Bool
+    public var users: [UserRole]
+    public var defaultRole: MemberRole
+
+    public init(tags: [RoleTag], hasEvent: Bool, canEdit: Bool, hasCreators: Bool, users: [UserRole], defaultRole: MemberRole) {
+        self.tags = tags
+        self.hasEvent = hasEvent
+        self.canEdit = canEdit
+        self.hasCreators = hasCreators
+        self.users = users
+        self.defaultRole = defaultRole
     }
 }
 
@@ -3439,6 +3542,16 @@ public struct UserResult: Codable, Hashable, Sendable {
     }
 }
 
+public struct UserRole: Codable, Hashable, Sendable {
+    public var userId: String
+    public var role: MemberRole
+
+    public init(userId: String, role: MemberRole) {
+        self.userId = userId
+        self.role = role
+    }
+}
+
 /// What is known about someone's cryptographic identity
 public struct UserTrust: Codable, Hashable, Sendable {
     public var hasIdentity: Bool
@@ -4101,6 +4214,31 @@ public final class MudrixClient: Remote, @unchecked Sendable {
 
     public func setPowerLevels(roomId: String, content: JSONValue) async throws {
         _ = try await call("MudrixClient.setPowerLevels", [.value(roomId), .value(content)]) as Empty
+    }
+
+    /// The room's cosmetic roles (`in.cinny.room.power_level_tags`) and who holds which
+    public func roomRoles(roomId: String) async throws -> RoomRoles {
+        try await call("MudrixClient.roomRoles", [.value(roomId)])
+    }
+
+    /// Adds, changes or removes role tags, keeping what other clients stored
+    public func setRoleTags(roomId: String, changes: [RoleTagChange]) async throws {
+        _ = try await call("MudrixClient.setRoleTags", [.value(roomId), .value(changes)]) as Empty
+    }
+
+    /// Copies one room's role tags into other rooms where they may be changed
+    public func copyRoleTags(fromRoomId: String, toRoomIds: [String]) async throws -> RoleTagCopy {
+        try await call("MudrixClient.copyRoleTags", [.value(fromRoomId), .value(toRoomIds)])
+    }
+
+    /// Copies a space's role tags into its joined child rooms
+    public func copyRoleTagsToChildren(spaceId: String) async throws -> RoleTagCopy {
+        try await call("MudrixClient.copyRoleTagsToChildren", [.value(spaceId)])
+    }
+
+    /// The joined spaces that list the room as a child
+    public func roleTagParentSpaces(roomId: String) async throws -> [String] {
+        try await call("MudrixClient.roleTagParentSpaces", [.value(roomId)])
     }
 
     /// Moves the room to a new version; returns the new room's id.
