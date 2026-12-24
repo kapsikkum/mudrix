@@ -163,6 +163,7 @@ struct RolesPermissionsView: View {
     @State private var pending: (row: PermissionRow, level: Int64)?
     @State private var customRow: PermissionRow?
     @State private var customText = ""
+    @StateObject private var roleTagsModel = RoleTagsModel()
 
     /// The groups after the roles one, with only the rows that apply to a room or to a space
     private var groups: [PermissionGroup] {
@@ -180,6 +181,7 @@ struct RolesPermissionsView: View {
 
     var body: some View {
         ThemedForm {
+            RoleTagsSections(roomId: roomId, isSpace: isSpace, model: roleTagsModel)
             Section {
                 if let levels {
                     permissionRow(PermissionRow.defaultRole, current: PermissionRow.defaultRole.effective(in: levels))
@@ -201,8 +203,6 @@ struct RolesPermissionsView: View {
                         }
                     }
                 }
-            } header: {
-                Text(String(localized: "room.settings.permissions.groups.roles"))
             } footer: {
                 Text(String(localized: "room.members.changeRoleHint")).font(.wizard(WZ.FontSize.sm))
             }
@@ -230,6 +230,7 @@ struct RolesPermissionsView: View {
         .navigationTitle(String(localized: "room.settings.permissions.title"))
         .navigationBarTitleDisplayMode(.inline)
         .task { await load() }
+        .modifier(RoleTagsDialogs(roomId: roomId, isSpace: isSpace, model: roleTagsModel))
         .alert(String(localized: "room.settings.permissions.confirmTitle"),
                isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } })) {
             Button(String(localized: "room.settings.permissions.confirmDanger"), role: .destructive) {
