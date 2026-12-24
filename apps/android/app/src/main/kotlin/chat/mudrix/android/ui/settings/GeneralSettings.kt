@@ -764,7 +764,7 @@ internal fun DeveloperSettings(onBack: () -> Unit) {
                 ) {
                     Text(tr("developer.accessToken"), Modifier.weight(1f), style = wizardFont(WZ.FontSize.md), color = theme.textPrimary)
                     Box(Modifier.rotate(rotation)) {
-                        PhIcon("caret-right", chat.mudrix.android.ui.PhWeight.bold, size = WZ.SizeIcon.xs, tint = theme.accent)
+                        PhIcon("caret-right", chat.mudrix.android.ui.PhWeight.bold, size = WZ.SizeIcon.xs, tint = theme.control)
                     }
                 }
                 AnimatedVisibility(tokenExpanded) {

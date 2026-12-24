@@ -821,7 +821,7 @@ private fun RoleMenu(roomId: String, userId: String, currentLevel: Long, rights:
     }
 
     Box {
-        GroupedRow(tr("room.members.role"), icon = "shield-check", iconTint = theme.accent, onClick = { expanded = true }) {
+        GroupedRow(tr("room.members.role"), icon = "shield-check", iconTint = theme.control, onClick = { expanded = true }) {
             Text(roleName(currentLevel), style = wizardFont(WZ.FontSize.lg), color = theme.textMuted)
         }
         PickMenu(

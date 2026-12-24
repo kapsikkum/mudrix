@@ -135,7 +135,7 @@ internal fun AccountsEditor(editing: Boolean, onSwitch: (String) -> Unit, onAdd:
                             tint = theme.danger,
                         )
                     } else if (current) {
-                        PhIcon("check", PhWeight.bold, tint = theme.accent)
+                        PhIcon("check", PhWeight.bold, tint = theme.control)
                     }
                 }
             }

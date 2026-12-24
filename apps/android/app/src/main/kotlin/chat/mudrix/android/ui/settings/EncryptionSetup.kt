@@ -52,6 +52,7 @@ import chat.mudrix.android.matrix.enableRecovery
 import chat.mudrix.android.matrix.resetIdentity
 import chat.mudrix.android.ui.BarButton
 import chat.mudrix.android.ui.BarTextButton
+import chat.mudrix.android.ui.ConfirmDialog
 import chat.mudrix.android.ui.L10n
 import chat.mudrix.android.ui.PhIcon
 import chat.mudrix.android.ui.PrimaryButton
@@ -271,18 +272,12 @@ fun EncryptionSetupScreen(state: EncryptionSetupState) {
         }
         EncryptionSetupPrompts(state)
         if (confirmSkip) {
-            AlertDialog(
-                onDismissRequest = { confirmSkip = false },
-                containerColor = theme.bgTertiary,
-                title = { Text(tr("verification.session.skipConfirmTitle"), style = wizardFont(WZ.FontSize.xl, FontWeight.SemiBold), color = theme.textPrimary) },
-                text = { Text(tr("verification.session.skipConfirmBody"), style = wizardFont(WZ.FontSize.md), color = theme.textMuted) },
-                confirmButton = {
-                    BarTextButton(tr("verification.session.skipConfirm"), {
-                        confirmSkip = false
-                        prefs.verifySkippedDevice = session.deviceId ?: ""
-                    }, bold = true)
-                },
-                dismissButton = { BarTextButton(tr("common.cancel"), { confirmSkip = false }) },
+            ConfirmDialog(
+                tr("verification.session.skipConfirmTitle"),
+                tr("verification.session.skipConfirm"),
+                { prefs.verifySkippedDevice = session.deviceId ?: "" },
+                { confirmSkip = false },
+                message = tr("verification.session.skipConfirmBody"),
             )
         }
     }
@@ -340,18 +335,12 @@ private fun ColumnScope.VerifyContent(state: EncryptionSetupState) {
     if (showRecoveryKeyEntry) RecoveryKeyEntrySheet { showRecoveryKeyEntry = false }
     verification?.let { model -> VerificationSheet(model) { verification = null } }
     if (confirmReset) {
-        AlertDialog(
-            onDismissRequest = { confirmReset = false },
-            containerColor = theme.bgTertiary,
-            title = { Text(tr("verification.setupOverwritesTitle"), style = wizardFont(WZ.FontSize.xl, FontWeight.SemiBold), color = theme.textPrimary) },
-            text = { Text(tr("verification.setupOverwritesConfirm"), style = wizardFont(WZ.FontSize.md), color = theme.textMuted) },
-            confirmButton = {
-                BarTextButton(tr("settings.encryption.resetButton"), {
-                    confirmReset = false
-                    state.run(session, scope)
-                }, bold = true)
-            },
-            dismissButton = { BarTextButton(tr("common.cancel"), { confirmReset = false }) },
+        ConfirmDialog(
+            tr("verification.setupOverwritesTitle"),
+            tr("settings.encryption.resetButton"),
+            { state.run(session, scope) },
+            { confirmReset = false },
+            message = tr("verification.setupOverwritesConfirm"),
         )
     }
 }

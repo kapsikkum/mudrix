@@ -202,11 +202,11 @@ internal fun SessionsSettings(onBack: (() -> Unit)?, onDone: (() -> Unit)? = nul
                 TextButton(onClick = {
                     copyToClipboard(key, sensitive = true)
                     newRecoveryKey = null
-                }) { Text(tr("common.copy"), color = theme.accent, style = wizardFont(WZ.FontSize.lg, FontWeight.SemiBold)) }
+                }) { Text(tr("common.copy"), color = theme.control, style = wizardFont(WZ.FontSize.lg, FontWeight.SemiBold)) }
             },
             dismissButton = {
                 TextButton(onClick = { newRecoveryKey = null }) {
-                    Text(tr("common.done"), color = theme.accent, style = wizardFont(WZ.FontSize.lg))
+                    Text(tr("common.done"), color = theme.control, style = wizardFont(WZ.FontSize.lg))
                 }
             },
         )
@@ -428,7 +428,7 @@ internal fun RecoveryKeyEntrySheet(onDismiss: () -> Unit) {
                 unfocusedContainerColor = theme.fill,
                 focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
                 unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
-                cursorColor = theme.accent,
+                cursorColor = theme.control,
             ),
         )
         PrimaryButton(

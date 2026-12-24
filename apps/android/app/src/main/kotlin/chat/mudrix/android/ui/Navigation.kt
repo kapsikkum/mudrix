@@ -80,7 +80,6 @@ fun WizardTopBar(
     title: String,
     modifier: Modifier = Modifier,
     large: Boolean = false,
-    titleInRow: Boolean = false,
     titleContent: (@Composable () -> Unit)? = null,
     onBack: (() -> Unit)? = null,
     backLabel: String? = null,
@@ -93,19 +92,10 @@ fun WizardTopBar(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (onBack != null) {
-                BarButton("caret-left", tr("common.back"), onBack, weight = PhWeight.bold)
+                BarButton("arrow-left", tr("common.back"), onBack, tint = theme.textPrimary)
             }
             if (titleContent != null) {
                 Box(Modifier.weight(1f)) { titleContent() }
-            } else if (large && titleInRow) {
-                Text(
-                    title,
-                    Modifier.weight(1f).padding(horizontal = WZ.Space.space3),
-                    style = wizardFont(WZ.FontSize.display, FontWeight.Bold),
-                    color = theme.textPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
             } else if (!large) {
                 Text(
                     title,
@@ -120,7 +110,7 @@ fun WizardTopBar(
             }
             Row(verticalAlignment = Alignment.CenterVertically, content = actions)
         }
-        if (large && !titleInRow && titleContent == null) {
+        if (large && titleContent == null) {
             Text(
                 title,
                 Modifier.padding(horizontal = WZ.Space.space6).padding(bottom = WZ.Space.space3),
@@ -301,7 +291,7 @@ fun WizardMenu(expanded: Boolean, onDismiss: () -> Unit, items: List<MenuItem>) 
             DropdownMenuItem(
                 text = { Text(item.label, style = wizardFont(WZ.FontSize.lg), color = color) },
                 leadingIcon = item.icon?.let { { PhIcon(it, tint = color) } },
-                trailingIcon = if (item.checked) ({ PhIcon("check", PhWeight.bold, tint = theme.accent) }) else null,
+                trailingIcon = if (item.checked) ({ PhIcon("check", PhWeight.bold, tint = theme.control) }) else null,
                 onClick = {
                     onDismiss()
                     item.onClick()
@@ -331,12 +321,12 @@ fun ConfirmDialog(
                 onDismiss()
                 onConfirm()
             }) {
-                Text(confirmLabel, color = if (destructive) theme.danger else theme.accent, style = wizardFont(WZ.FontSize.lg, FontWeight.SemiBold))
+                Text(confirmLabel, color = if (destructive) theme.danger else theme.control, style = wizardFont(WZ.FontSize.lg, FontWeight.SemiBold))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text(tr("common.cancel"), color = theme.accent, style = wizardFont(WZ.FontSize.lg))
+                Text(tr("common.cancel"), color = theme.control, style = wizardFont(WZ.FontSize.lg))
             }
         },
     )

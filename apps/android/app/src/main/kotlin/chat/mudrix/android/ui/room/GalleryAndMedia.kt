@@ -70,9 +70,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -88,11 +85,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -131,6 +126,7 @@ import chat.mudrix.android.ui.LocalBottomBarInset
 import chat.mudrix.android.ui.MenuItem
 import chat.mudrix.android.ui.PhIcon
 import chat.mudrix.android.ui.PhWeight
+import chat.mudrix.android.ui.SegmentedPicker
 import chat.mudrix.android.ui.Spinner
 import chat.mudrix.android.ui.WizardMenu
 import chat.mudrix.android.ui.WizardTopBar
@@ -875,32 +871,12 @@ fun RoomMediaScreen(
     )
     Column(Modifier.fillMaxSize().background(theme.bgSecondary)) {
         WizardTopBar(tr("timeline.mediaLinksAndDocs"), onBack = onBack)
-        SingleChoiceSegmentedButtonRow(
+        SegmentedPicker(
+            MediaSection.entries.map { it to tr(it.title) },
+            section,
+            { section = it },
             Modifier.fillMaxWidth().padding(horizontal = WZ.Space.space6, vertical = WZ.Space.space4),
-        ) {
-            MediaSection.entries.forEachIndexed { index, item ->
-                SegmentedButton(
-                    selected = section == item,
-                    onClick = { section = item },
-                    shape = SegmentedButtonDefaults.itemShape(index, MediaSection.entries.size),
-                    colors = SegmentedButtonDefaults.colors(
-                        activeContainerColor = theme.accent.copy(alpha = 0.16f),
-                        activeContentColor = theme.accent,
-                        inactiveContainerColor = theme.fill,
-                        inactiveContentColor = theme.textPrimary,
-                        activeBorderColor = theme.accent,
-                        inactiveBorderColor = theme.border,
-                    ),
-                    icon = {},
-                ) {
-                    Text(
-                        tr(item.title),
-                        style = wizardFont(WZ.FontSize.sm, if (section == item) FontWeight.SemiBold else FontWeight.Medium),
-                        maxLines = 1,
-                    )
-                }
-            }
-        }
+        )
         when (section) {
             MediaSection.media -> MediaGrid(mediaModel, actions(mediaModel))
             MediaSection.docs -> DocsList(docsModel, actions(docsModel))

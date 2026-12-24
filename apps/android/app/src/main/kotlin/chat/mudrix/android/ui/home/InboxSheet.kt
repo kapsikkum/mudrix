@@ -436,6 +436,6 @@ private fun MentionRow(room: RoomSummary, count: Int, onOpen: () -> Unit, onMark
             )
         }
         MentionBadge(count)
-        RoundButton("check", tr("common.markRead"), theme.fill, theme.textMuted, true, onMarkRead)
+        RoundButton("check", tr("common.markRead"), theme.fill, theme.textPrimary, true, onMarkRead)
     }
 }

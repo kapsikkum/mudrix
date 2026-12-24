@@ -1,12 +1,7 @@
 package chat.mudrix.android.ui.room
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animate
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -43,7 +38,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -59,8 +53,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -123,7 +115,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
@@ -913,7 +904,7 @@ private fun RoomTopBar(
             .padding(horizontal = WZ.Space.space3),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        BarButton("caret-left", tr("common.back"), onBack, weight = PhWeight.bold, badge = badge, badgeInset = WZ.Space.space0)
+        BarButton("arrow-left", tr("common.back"), onBack, tint = theme.textPrimary, badge = badge, badgeInset = WZ.Space.space0)
         Row(
             Modifier
                 .weight(1f)
@@ -995,15 +986,14 @@ private fun RoomTopBar(
 }
 
 /**
- * Back, the room title and `buttons` bar buttons on the right, flat on the header background (no capsule).
- * Shared with the voice room; the title is tappable when `onShowInfo` is set.
+ * Back, the room title (left-aligned, tappable when `onShowInfo` is set) and the actions on the right, flat on the
+ * header background. Shared with the voice room.
  */
 @Composable
 internal fun RoomHeader(
     room: RoomSummary,
     onBack: () -> Unit,
     onShowInfo: (() -> Unit)?,
-    buttons: Int,
     title: @Composable () -> Unit = { RoomTitle(room) },
     actions: @Composable RowScope.() -> Unit,
 ) {
@@ -1011,29 +1001,30 @@ internal fun RoomHeader(
     val session = LocalSession.current
     val mentions = session.roomList?.mentionRooms.orEmpty().filter { it.id != room.id }.sumOf { it.mentionCount }
     val badge: (@Composable () -> Unit)? = if (mentions > 0) ({ MentionBadge(mentions) }) else null
-    Box(Modifier.fillMaxWidth().background(theme.bgSecondary).statusBarsPadding().height(WZ.Space.space11).padding(horizontal = WZ.Space.space3)) {
-        Box(Modifier.align(Alignment.CenterStart)) {
-            BarButton("caret-left", tr("common.back"), onBack, weight = PhWeight.bold, badge = badge, badgeInset = WZ.Space.space0)
-        }
+    Row(
+        Modifier.fillMaxWidth().background(theme.bgSecondary).statusBarsPadding().height(WZ.Space.space12).padding(horizontal = WZ.Space.space2),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        BarButton("arrow-left", tr("common.back"), onBack, tint = theme.textPrimary, badge = badge, badgeInset = WZ.Space.space0)
         Box(
             Modifier
-                .align(Alignment.CenterStart)
-                .padding(start = WZ.Space.space11 + WZ.Space.space2, end = WZ.Space.space11 * buttons)
+                .weight(1f)
+                .fillMaxHeight()
                 .clickable(enabled = onShowInfo != null, onClick = { onShowInfo?.invoke() })
                 .semantics { contentDescription = "${room.displayName}. $hint" }
-                .padding(horizontal = WZ.Space.space2, vertical = WZ.Space.space1),
-            contentAlignment = Alignment.Center,
+                .padding(horizontal = WZ.Space.space4),
+            contentAlignment = Alignment.CenterStart,
         ) {
             title()
         }
-        Row(Modifier.align(Alignment.CenterEnd), verticalAlignment = Alignment.CenterVertically, content = actions)
+        Row(verticalAlignment = Alignment.CenterVertically, content = actions)
     }
 }
 
 @Composable
-internal fun RoomTitle(room: RoomSummary, avatarSize: Dp = WZ.SizeAvatar.xs) {
+internal fun RoomTitle(room: RoomSummary, avatarSize: Dp = WZ.SizeIcon.xl) {
     val prefs = LocalPrefs.current
-    Column(Modifier.widthIn(max = WZ.Size.sidebar), horizontalAlignment = Alignment.Start) {
+    Column(horizontalAlignment = Alignment.Start) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3),
@@ -2614,7 +2605,7 @@ private fun MenuDialog(title: String, onDismiss: () -> Unit, options: List<Pair<
                         onDismiss()
                         action()
                     }, Modifier.fillMaxWidth()) {
-                        Text(label, style = wizardFont(WZ.FontSize.lg), color = theme.accent)
+                        Text(label, style = wizardFont(WZ.FontSize.lg), color = theme.control)
                     }
                 }
                 destructive?.let { (label, action) ->
@@ -2629,7 +2620,7 @@ private fun MenuDialog(title: String, onDismiss: () -> Unit, options: List<Pair<
         },
         confirmButton = {},
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(tr("common.cancel"), style = wizardFont(WZ.FontSize.lg, FontWeight.SemiBold), color = theme.accent) }
+            TextButton(onClick = onDismiss) { Text(tr("common.cancel"), style = wizardFont(WZ.FontSize.lg, FontWeight.SemiBold), color = theme.control) }
         },
     )
 }
@@ -2657,7 +2648,7 @@ private fun ReportDialog(onDismiss: () -> Unit, onReport: (String?) -> Unit) {
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(tr("common.cancel"), style = wizardFont(WZ.FontSize.lg), color = theme.accent) }
+            TextButton(onClick = onDismiss) { Text(tr("common.cancel"), style = wizardFont(WZ.FontSize.lg), color = theme.control) }
         },
     )
 }

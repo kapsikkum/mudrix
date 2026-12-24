@@ -351,7 +351,7 @@ fun LoginScreen() {
                             password = ""
                         },
                         style = wizardFont(WZ.FontSize.sm, FontWeight.SemiBold),
-                        color = theme.accent,
+                        color = theme.control,
                     )
                 }
             }

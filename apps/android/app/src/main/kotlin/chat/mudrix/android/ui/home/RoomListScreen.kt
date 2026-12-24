@@ -305,7 +305,6 @@ fun RoomListScreen(
         WizardTopBar(
             title,
             large = !modernHeader,
-            titleInRow = modernHeader || spaceId == null,
             titleContent = if (modernHeader) {
                 {
                     Row(
@@ -393,7 +392,7 @@ fun RoomListScreen(
                             focusedIndicatorColor = Color.Transparent,
                             unfocusedIndicatorColor = Color.Transparent,
                             disabledIndicatorColor = Color.Transparent,
-                            cursorColor = theme.accent,
+                            cursorColor = theme.control,
                         ),
                     )
                     BarButton("x", tr("common.close"), { search = ""; searchOpen = false })
@@ -689,7 +688,7 @@ private fun RoomListSortSheet(
             }
             RowFrame(onClick = { onChange(options.copy(pickedSort = mode)) }) {
                 RowLabel(label, null, Modifier.weight(1f))
-                if (options.sort == mode) PhIcon("check", PhWeight.bold, WZ.SizeIcon.sm, tint = theme.accent)
+                if (options.sort == mode) PhIcon("check", PhWeight.bold, WZ.SizeIcon.sm, tint = theme.control)
             }
         }
         SettingsDivider()
@@ -813,13 +812,13 @@ private fun SwipeableRoomRow(
             if (direction != SwipeToDismissBoxValue.Settled) {
                 val leading = direction == SwipeToDismissBoxValue.StartToEnd
                 Row(
-                    Modifier.fillMaxSize().background(if (leading) theme.control else theme.danger).padding(horizontal = WZ.Space.space8),
+                    Modifier.fillMaxSize().background(if (leading) theme.accent else theme.danger).padding(horizontal = WZ.Space.space8),
                     horizontalArrangement = if (leading) Arrangement.Start else Arrangement.End,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     PhIcon(
                         if (!leading) "sign-out" else if (unread) "envelope-simple-open" else "envelope-simple",
-                        tint = if (leading) theme.bgPrimary else theme.textOnAccent,
+                        tint = theme.textOnAccent,
                         size = WZ.SizeIcon.lg,
                     )
                 }
@@ -1252,7 +1251,7 @@ private fun SectionPickerDialog(
             Column {
                 sections.forEach { section ->
                     GroupedRow(section.name, onClick = { onPick(section.tag) }) {
-                        if (section.tag == current) PhIcon("check", PhWeight.bold, WZ.SizeIcon.sm, tint = theme.accent)
+                        if (section.tag == current) PhIcon("check", PhWeight.bold, WZ.SizeIcon.sm, tint = theme.control)
                     }
                 }
                 GroupedRow(tr("room.sections.new"), icon = "plus", onClick = onNew)

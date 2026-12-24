@@ -41,9 +41,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -57,7 +54,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -91,6 +87,7 @@ import chat.mudrix.android.matrix.RecentEmoji
 import chat.mudrix.android.matrix.text
 import chat.mudrix.android.ui.BarTextButton
 import chat.mudrix.android.ui.PhIcon
+import chat.mudrix.android.ui.SegmentedPicker
 import chat.mudrix.android.ui.Spinner
 import chat.mudrix.android.ui.WizardSheet
 import chat.mudrix.android.ui.room.AnimatedDrawable
@@ -108,7 +105,7 @@ internal val composerDefaults
 
 /** The floating "liquid glass" background of the composer's bubbles */
 internal fun Modifier.floatingGlass(shape: Shape, color: androidx.compose.ui.graphics.Color) =
-    shadow(4.dp, shape).clip(shape).background(color)
+    clip(shape).background(color)
 
 /**
  * The emoji/sticker/GIF sheet. With [emojiOnly] (reactions) only the emoji tab is shown and picking
@@ -296,26 +293,13 @@ private fun ColumnScope.PickerBody(
                 MediaPickerTab.stickers to tr("room.settings.widgets.stickers"),
                 MediaPickerTab.gif to tr("composer.gif"),
             )
-            SingleChoiceSegmentedButtonRow(Modifier.width(WZ.Size.sidebar).align(Alignment.Center)) {
-                tabs.forEachIndexed { index, (value, label) ->
-                    SegmentedButton(
-                        selected = current == value,
-                        onClick = { onTab(value) },
-                        shape = SegmentedButtonDefaults.itemShape(index, tabs.size),
-                        icon = {},
-                        colors = SegmentedButtonDefaults.colors(
-                            activeContainerColor = theme.bgPrimary,
-                            activeContentColor = theme.textPrimary,
-                            inactiveContainerColor = theme.fill,
-                            inactiveContentColor = theme.textPrimary,
-                            activeBorderColor = theme.border,
-                            inactiveBorderColor = theme.border,
-                        ),
-                    ) {
-                        Text(label, style = wizardFont(WZ.FontSize.sm, FontWeight.Medium), maxLines = 1)
-                    }
-                }
-            }
+            SegmentedPicker(
+                tabs,
+                current,
+                onTab,
+                Modifier.width(WZ.Size.sidebar).align(Alignment.Center),
+                selectedColor = theme.bgPrimary,
+            )
         }
         Box(Modifier.align(Alignment.CenterEnd)) {
             BarTextButton(tr("common.done"), onDone, bold = true)
