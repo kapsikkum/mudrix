@@ -131,6 +131,7 @@ const ENUM_VALUES: Partial<Record<keyof Preferences, readonly string[]>> = {
   chatDensity: ['compact', 'default', 'spacious'],
   uiDensity: ['compact', 'default', 'spacious'],
   streamerMode: ['off', 'on', 'auto'],
+  noiseFilter: ['off', 'standard', 'enhanced'],
   timeFormat: ['auto', '12h', '24h'],
   dateFormat: ['long', 'dmy', 'mdy', 'ymd'],
   emojiStyle: EMOJI_STYLES,

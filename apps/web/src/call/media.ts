@@ -30,7 +30,8 @@ import type {
   Subscription,
   MudrixClient,
 } from '@mudrix/core';
-import { GainProcessor } from './gainProcessor';
+import { createMicAudioContext, DENOISE_SAMPLE_RATE } from './denoise/denoise';
+import { MicProcessor } from './micProcessor';
 import { MatrixKeyProvider } from './keyProvider';
 import {
   LEGACY_SOUNDBOARD_TOPIC,
@@ -136,18 +137,33 @@ export interface CallSnapshot {
   status: CallStatus;
 }
 
-/** What the browser does to the microphone before the call hears it */
+/**
+ * Background noise filtering: `standard` is the browser's own noise suppression, `enhanced` the
+ * RNNoise filter (crates/denoise) in an AudioWorklet instead
+ */
+export type NoiseFilter = 'off' | 'standard' | 'enhanced';
+
+/** What happens to the microphone before the call hears it */
 export interface AudioProcessing {
-  noiseSuppression: boolean;
+  noiseFilter: NoiseFilter;
   echoCancellation: boolean;
   autoGainControl: boolean;
 }
 
 const DEFAULT_AUDIO_PROCESSING: AudioProcessing = {
-  noiseSuppression: true,
+  noiseFilter: 'standard',
   echoCancellation: true,
   autoGainControl: true,
 };
+
+/** The capture constraints the browser applies for this processing */
+function captureProcessing(processing: AudioProcessing) {
+  return {
+    noiseSuppression: processing.noiseFilter === 'standard',
+    echoCancellation: processing.echoCancellation,
+    autoGainControl: processing.autoGainControl,
+  };
+}
 
 export interface JoinOptions {
   video: boolean;
@@ -279,7 +295,7 @@ function roomOptions(
       deviceId: devices.videoinput,
     },
     audioOutput: devices.audiooutput ? { deviceId: devices.audiooutput } : undefined,
-    audioCaptureDefaults: { deviceId: devices.audioinput, ...processing },
+    audioCaptureDefaults: { deviceId: devices.audioinput, ...captureProcessing(processing) },
     ...(e2ee ? { encryption: { keyProvider: e2ee.keyProvider, worker: e2ee.worker } } : {}),
   };
 }
@@ -345,7 +361,7 @@ export class CallMedia {
   private transmitting = false;
   private inputVolume = 1;
   private outputVolume = 1;
-  private gain?: GainProcessor;
+  private mic?: MicProcessor;
   private audioContext?: AudioContext;
   /** Raised hands: identity -> the membership they were raised on */
   private hands = new Map<string, string | null>();
@@ -547,7 +563,7 @@ export class CallMedia {
     if (this.micWanted && !this.deafened) {
       try {
         await local.setMicrophoneEnabled(true);
-        await this.applyInputVolume();
+        await this.applyMicProcessing();
         this.log('mic', `on device=${this.devices.audioinput ?? 'default'}`);
       } catch (error) {
         if (connection.room.state !== ConnectionState.Connected) throw error;
@@ -612,7 +628,7 @@ export class CallMedia {
     if (local) {
       try {
         await local.setMicrophoneEnabled(enabled);
-        if (enabled) await this.applyInputVolume();
+        if (enabled) await this.applyMicProcessing();
       } catch (error) {
         this.log('mic', `failed: ${errorText(error)}`);
         if (enabled) this.micWanted = false;
@@ -646,22 +662,33 @@ export class CallMedia {
 
   async setInputVolume(volume: number) {
     this.inputVolume = Math.min(Math.max(volume, 0), 2);
-    await this.applyInputVolume();
+    await this.applyMicProcessing();
   }
 
   /** Changes the microphone processing for the running call */
   async setAudioProcessing(processing: AudioProcessing) {
-    if (
-      processing.noiseSuppression === this.audioProcessing.noiseSuppression &&
-      processing.echoCancellation === this.audioProcessing.echoCancellation &&
-      processing.autoGainControl === this.audioProcessing.autoGainControl
-    )
-      return;
+    const before = captureProcessing(this.audioProcessing);
+    const capture = captureProcessing(processing);
+    const filterChanged = processing.noiseFilter !== this.audioProcessing.noiseFilter;
     this.audioProcessing = processing;
-    const track = this.localParticipant?.getTrackPublication(Track.Source.Microphone)
-      ?.audioTrack as LocalAudioTrack | undefined;
-    await track?.restartTrack({ ...processing, deviceId: this.devices.audioinput }).catch(() => {});
-    this.applyGate();
+    if (
+      capture.noiseSuppression !== before.noiseSuppression ||
+      capture.echoCancellation !== before.echoCancellation ||
+      capture.autoGainControl !== before.autoGainControl
+    ) {
+      // Later microphone tracks (after a device change or a mute that stops it) start with these
+      for (const { room } of this.connections.values()) {
+        room.options.audioCaptureDefaults = { ...room.options.audioCaptureDefaults, ...capture };
+      }
+      await this.micTrack
+        ?.restartTrack({ ...capture, deviceId: this.devices.audioinput })
+        .catch(() => {});
+      this.applyGate();
+    }
+    if (filterChanged) {
+      this.log('noise filter', processing.noiseFilter);
+      await this.applyMicProcessing();
+    }
   }
 
   setOutputVolume(volume: number) {
@@ -669,20 +696,31 @@ export class CallMedia {
     this.applyAudio();
   }
 
-  private async applyInputVolume() {
-    const track = this.localParticipant?.getTrackPublication(Track.Source.Microphone)
-      ?.audioTrack as LocalAudioTrack | undefined;
+  private get micTrack() {
+    return this.localParticipant?.getTrackPublication(Track.Source.Microphone)?.audioTrack as
+      LocalAudioTrack | undefined;
+  }
+
+  /** Puts the input volume and the enhanced noise filter between the microphone and the call */
+  private async applyMicProcessing() {
+    const track = this.micTrack;
     if (!track) return;
-    if (this.gain && track.getProcessor() === this.gain) {
-      this.gain.setGain(this.inputVolume);
+    const denoise = this.audioProcessing.noiseFilter === 'enhanced';
+    if (this.mic && track.getProcessor() === this.mic) {
+      this.mic.setGain(this.inputVolume);
+      await this.mic.setDenoise(denoise);
       return;
     }
-    if (this.inputVolume === 1) return;
-    this.audioContext ??= new AudioContext();
-    this.gain = new GainProcessor(this.inputVolume);
+    if (this.inputVolume === 1 && !denoise) return;
+    this.audioContext ??= createMicAudioContext();
+    if (denoise && this.audioContext.sampleRate !== DENOISE_SAMPLE_RATE)
+      this.log('noise filter', `unavailable at ${this.audioContext.sampleRate} Hz`);
+    this.mic = new MicProcessor(this.inputVolume, denoise, (error) =>
+      this.log('noise filter', `failed: ${errorText(error)}`)
+    );
     await track.setAudioContext(this.audioContext);
     if (this.disposed) return;
-    await track.setProcessor(this.gain);
+    await track.setProcessor(this.mic);
     this.applyGate();
   }
 
@@ -1509,7 +1547,7 @@ export class CallMedia {
     this.soundboardAllowed = null;
     void this.audioContext?.close();
     this.audioContext = undefined;
-    this.gain = undefined;
+    this.mic = undefined;
   }
 
   private patch(partial: Partial<CallSnapshot>) {

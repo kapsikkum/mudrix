@@ -15,6 +15,7 @@ import {
 import { atomWithStorage } from 'jotai/utils';
 import { DEFAULT_THEME } from '@/theme/themes.css';
 import type { CustomTheme } from '@/theme/customThemes';
+import type { NoiseFilter } from '@/call/media';
 import { DEFAULT_SOUND_PACK, type SoundKind } from '@/util/notificationSounds';
 import type { ThemeName } from '@/theme/themeTokens';
 import { isMobileDevice } from '@/util/desktop';
@@ -178,8 +179,10 @@ export interface Preferences {
   followSystemTheme: boolean;
   systemDarkTheme: ThemeName;
   systemLightTheme: ThemeName;
-  /** Microphone processing the browser applies before the call hears you */
+  /** Microphone processing before the call hears you. Filters background noise when on (older
+   * versions only know this one); `noiseFilter` picks which filter (see `noiseFilterOf`). */
   noiseSuppression: boolean;
+  noiseFilter: NoiseFilter;
   echoCancellation: boolean;
   autoGainControl: boolean;
   screenShareQuality: ScreenShareQuality;
@@ -298,6 +301,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   systemDarkTheme: 'Carbon',
   systemLightTheme: 'Ethereal',
   noiseSuppression: true,
+  noiseFilter: 'standard',
   echoCancellation: true,
   autoGainControl: true,
   screenShareQuality: '1080',
@@ -426,7 +430,21 @@ export const showHomeserverSoftwareAtom = preferenceFieldAtom('showHomeserverSof
 export const followSystemThemeAtom = preferenceFieldAtom('followSystemTheme');
 export const systemDarkThemeAtom = preferenceFieldAtom('systemDarkTheme');
 export const systemLightThemeAtom = preferenceFieldAtom('systemLightTheme');
-export const noiseSuppressionAtom = preferenceFieldAtom('noiseSuppression');
+/** The noise filter picked: off when `noiseSuppression` is off, so older versions stay in step. */
+export function noiseFilterOf(prefs: Partial<Preferences>): NoiseFilter {
+  if (prefs.noiseSuppression === false) return 'off';
+  return prefs.noiseFilter === 'enhanced' ? 'enhanced' : 'standard';
+}
+export const NOISE_FILTERS: readonly NoiseFilter[] = ['off', 'standard', 'enhanced'];
+export const noiseFilterAtom = atom(
+  (get) => noiseFilterOf(get(preferencesAtom)),
+  (_get, set, value: NoiseFilter) =>
+    set(preferencesAtom, (prev) => ({
+      ...prev,
+      noiseSuppression: value !== 'off',
+      noiseFilter: value,
+    }))
+);
 export const echoCancellationAtom = preferenceFieldAtom('echoCancellation');
 export const autoGainControlAtom = preferenceFieldAtom('autoGainControl');
 export const screenShareQualityAtom = preferenceFieldAtom('screenShareQuality');

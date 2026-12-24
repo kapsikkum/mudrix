@@ -253,6 +253,23 @@ export function About() {
         </p>
         <p className={heroCss.credit}>
           <Trans
+            i18nKey="settings.about.rnnoise"
+            values={{ name: 'RNNoise', port: 'nnnoiseless' }}
+            components={{
+              rnnoiseLink: (
+                // eslint-disable-next-line jsx-a11y/anchor-has-content
+                <a
+                  href="https://github.com/xiph/rnnoise"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={css.externalLink}
+                />
+              ),
+            }}
+          />
+        </p>
+        <p className={heroCss.credit}>
+          <Trans
             i18nKey="settings.about.elementCall"
             components={{
               elementCallLink: (
