@@ -86,6 +86,7 @@ import chat.mudrix.android.ui.Avatar
 import chat.mudrix.android.ui.ConfirmDialog
 import chat.mudrix.android.ui.Spinner
 import chat.mudrix.android.ui.CopyToast
+import chat.mudrix.android.ui.GroupedRow
 import chat.mudrix.android.ui.L10n
 import chat.mudrix.android.ui.PhIcon
 import chat.mudrix.android.ui.PhWeight
@@ -478,13 +479,9 @@ internal fun AccessibilitySettings(onBack: () -> Unit) {
                 { prefs.reducedMotion = it },
                 note = tr("settings.accessibility.reducedMotionNote"),
             )
-            SettingsDivider()
-            ToggleRow(
-                tr("settings.accessibility.autoplayGifs"),
-                prefs.autoplayGifs,
-                { prefs.autoplayGifs = it },
-                note = tr("settings.accessibility.autoplayGifsNoteTouch"),
-            )
+        }
+        SettingsSection(note = tr("settings.accessibility.autoplayGifsNoteTouch")) {
+            ToggleRow(tr("settings.accessibility.autoplayGifs"), prefs.autoplayGifs, { prefs.autoplayGifs = it })
         }
     }
 }
@@ -812,20 +809,25 @@ internal fun AboutSettings(onBack: () -> Unit) {
                 Text(tr("auth.tagline"), style = wizardFont(WZ.FontSize.md), color = theme.textMuted)
                 Text(version, style = wizardFont(WZ.FontSize.sm), color = theme.textMuted)
             }
-            SettingsItem {
-                LabelButton(
-                    tr("settings.downloadMudrixForDesktop"),
-                    "download-simple",
-                    { uriHandler.openUri("https://github.com/kapsikkum/mudrix/releases/latest") },
-                )
+        }
+        SettingsSection {
+            GroupedRow(tr("settings.downloadMudrixForDesktop"), icon = "download-simple", iconTint = theme.textPrimary, onClick = {
+                uriHandler.openUri("https://github.com/kapsikkum/mudrix/releases/latest")
+            })
+            SettingsDivider()
+            GroupedRow(tr("settings.about.viewSourceOnGitHub"), icon = "code", iconTint = theme.textPrimary, onClick = {
+                uriHandler.openUri("https://github.com/kapsikkum/mudrix")
+            })
+            if (whatsNew != null) {
+                SettingsDivider()
+                GroupedRow(tr("whatsNew.title"), icon = "sparkle", iconTint = theme.textPrimary, onClick = { showWhatsNew = true })
             }
-            SettingsItem {
-                LabelButton(
-                    tr("settings.about.viewSourceOnGitHub"),
-                    "code",
-                    { uriHandler.openUri("https://github.com/kapsikkum/mudrix") },
-                )
-            }
+            SettingsDivider()
+            GroupedRow(tr("settings.about.shareLogs"), icon = "file", iconTint = theme.textPrimary, onClick = { scope.launch { shareLogs(context) } })
+            SettingsDivider()
+            GroupedRow(tr("settings.about.privacyPolicy"), icon = "shield-check", iconTint = theme.textPrimary, onClick = {
+                uriHandler.openUri("https://github.com/kapsikkum/mudrix")
+            })
         }
 
         SettingsSection(tr("settings.about.updates")) {
@@ -867,20 +869,11 @@ internal fun AboutSettings(onBack: () -> Unit) {
         }
 
         SettingsSection(tr("settings.about.credits")) {
-            SettingsItem {
-                Credit("matrix-rust-sdk", "https://github.com/matrix-org/matrix-rust-sdk", tr("settings.about.creditMatrix"))
-                Credit("Roboto", "https://fonts.google.com/specimen/Roboto", tr("settings.about.creditRoboto"))
-                Credit("RNNoise", "https://github.com/xiph/rnnoise", tr("settings.about.creditRnnoise"))
-            }
-        }
-
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = WZ.Space.space6),
-            horizontalArrangement = Arrangement.spacedBy(WZ.Space.space7),
-        ) {
-            if (whatsNew != null) FooterLink(tr("whatsNew.title"), "sparkle") { showWhatsNew = true }
-            FooterLink(tr("settings.about.shareLogs"), "file") { scope.launch { shareLogs(context) } }
-            FooterLink(tr("settings.about.privacyPolicy"), "shield-check") { uriHandler.openUri("https://github.com/kapsikkum/mudrix") }
+            SettingsItem { Credit("matrix-rust-sdk", "https://github.com/matrix-org/matrix-rust-sdk", tr("settings.about.creditMatrix")) }
+            SettingsDivider()
+            SettingsItem { Credit("Roboto", "https://fonts.google.com/specimen/Roboto", tr("settings.about.creditRoboto")) }
+            SettingsDivider()
+            SettingsItem { Credit("RNNoise", "https://github.com/xiph/rnnoise", tr("settings.about.creditRnnoise")) }
         }
     }
     if (showWhatsNew && whatsNew != null) WhatsNewSheet(whatsNew) { showWhatsNew = false }
@@ -911,18 +904,6 @@ private fun NavigationOption(title: String, note: String, selected: Boolean, onS
             Text(note, style = wizardFont(WZ.FontSize.sm), color = theme.textMuted)
         }
         if (selected) PhIcon("check", PhWeight.bold, size = WZ.SizeIcon.sm, tint = theme.accent)
-    }
-}
-
-@Composable
-private fun FooterLink(text: String, icon: String, onClick: () -> Unit) {
-    Row(
-        Modifier.clickable(onClick = onClick).padding(vertical = WZ.Space.space3),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3),
-    ) {
-        PhIcon(icon, size = WZ.SizeIcon.sm, tint = theme.textMuted)
-        Text(text, style = wizardFont(WZ.FontSize.sm), color = theme.textMuted)
     }
 }
 

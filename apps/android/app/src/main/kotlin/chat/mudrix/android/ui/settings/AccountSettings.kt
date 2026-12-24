@@ -51,7 +51,6 @@ import chat.mudrix.android.ui.BarTextButton
 import chat.mudrix.android.ui.ConfirmDialog
 import chat.mudrix.android.ui.GroupedSection
 import chat.mudrix.android.ui.L10n
-import chat.mudrix.android.ui.PhIcon
 import chat.mudrix.android.ui.PrimaryButton
 import chat.mudrix.android.ui.RowDivider
 import chat.mudrix.android.ui.SheetTopBar
@@ -115,15 +114,6 @@ internal fun AccountSettings(onBack: () -> Unit) {
     }
 
     if (showDeactivate) DeactivateSheet { showDeactivate = false }
-}
-
-@Composable
-private fun ActionRow(title: String, icon: String? = null, destructive: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
-    val color = if (destructive) theme.error else theme.textPrimary
-    RowFrame(onClick = onClick, enabled = enabled) {
-        Text(title, Modifier.weight(1f), style = wizardFont(WZ.FontSize.md), color = color)
-        if (icon != null) PhIcon(icon, size = WZ.SizeIcon.sm, tint = color)
-    }
 }
 
 @Composable

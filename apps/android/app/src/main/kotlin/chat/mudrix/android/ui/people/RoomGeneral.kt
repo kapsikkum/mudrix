@@ -67,6 +67,7 @@ internal fun RoomGeneralScreen(roomId: String, onBack: () -> Unit) {
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var newAlias by remember { mutableStateOf("") }
+    var addingAlias by remember { mutableStateOf(false) }
     var confirmUpgrade by remember { mutableStateOf(false) }
     var reporting by remember { mutableStateOf(false) }
     var reportReason by remember { mutableStateOf("") }
@@ -115,6 +116,37 @@ internal fun RoomGeneralScreen(roomId: String, onBack: () -> Unit) {
                 navigator.openRoom(newRoom)
             } catch (e: Exception) {
                 error = L10n.format("room.upgrade.failed", errorText(e))
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    fun addAlias() {
+        val current = room ?: return
+        val canonical = current.canonicalAlias?.takeIf { it.isNotEmpty() }
+        val alias = newAlias.trim()
+        if (!RoomAddresses.isValid(alias)) {
+            error = tr0("room.settings.addresses.invalidFormat")
+            return
+        }
+        scope.launch {
+            busy = true
+            try {
+                val client = session.requireClient
+                client.addRoomAlias(roomId, alias)
+                if (alias != canonical && alias !in current.altAliases) {
+                    client.setCanonicalAlias(roomId, canonical, RoomAddresses.altAfterAdd(canonical, current.altAliases, alias))
+                }
+                newAlias = ""
+                error = null
+                reloads++
+            } catch (e: Exception) {
+                error = if (errorText(e).contains("already in use", ignoreCase = true)) {
+                    L10n.format("room.settings.addresses.aliasInUse")
+                } else {
+                    L10n.format("room.settings.addresses.invalidFormat")
+                }
             } finally {
                 busy = false
             }
@@ -242,36 +274,10 @@ internal fun RoomGeneralScreen(roomId: String, onBack: () -> Unit) {
                     }
                     if (canEdit) {
                         if (canonical != null || others.isNotEmpty()) RowDivider()
-                        FormField(newAlias, { newAlias = it }, tr("room.settings.addresses.addressPlaceholder"), plain = true, onSubmit = null)
-                        RowDivider()
                         ActionRow(tr("room.settings.addresses.addAddress"), "plus-circle", {
-                            val alias = newAlias.trim()
-                            if (!RoomAddresses.isValid(alias)) {
-                                error = tr0("room.settings.addresses.invalidFormat")
-                                return@ActionRow
-                            }
-                            scope.launch {
-                                busy = true
-                                try {
-                                    val client = session.requireClient
-                                    client.addRoomAlias(roomId, alias)
-                                    if (alias != canonical && alias !in room.altAliases) {
-                                        client.setCanonicalAlias(roomId, canonical, RoomAddresses.altAfterAdd(canonical, room.altAliases, alias))
-                                    }
-                                    newAlias = ""
-                                    error = null
-                                    reloads++
-                                } catch (e: Exception) {
-                                    error = if (errorText(e).contains("already in use", ignoreCase = true)) {
-                                        L10n.format("room.settings.addresses.aliasInUse")
-                                    } else {
-                                        L10n.format("room.settings.addresses.invalidFormat")
-                                    }
-                                } finally {
-                                    busy = false
-                                }
-                            }
-                        }, enabled = !busy && newAlias.isNotBlank())
+                            newAlias = ""
+                            addingAlias = true
+                        }, enabled = !busy)
                     }
                 }
             }
@@ -298,6 +304,19 @@ internal fun RoomGeneralScreen(roomId: String, onBack: () -> Unit) {
         }
     }
 
+    if (addingAlias) {
+        TextFieldDialog(
+            tr("room.settings.addresses.addAddress"),
+            newAlias,
+            { newAlias = it },
+            tr("room.settings.addresses.addressPlaceholder"),
+            tr("common.add"),
+            onConfirm = ::addAlias,
+            onDismiss = { addingAlias = false },
+            plain = true,
+            confirmEnabled = newAlias.isNotBlank(),
+        )
+    }
     if (confirmUpgrade) {
         ConfirmDialog(
             title = tr("room.upgrade.title"),

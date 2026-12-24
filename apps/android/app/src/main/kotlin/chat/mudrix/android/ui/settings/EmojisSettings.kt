@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -61,15 +60,14 @@ import chat.mudrix.android.ui.L10n
 import chat.mudrix.android.ui.MenuItem
 import chat.mudrix.android.ui.PhIcon
 import chat.mudrix.android.ui.PhWeight
-import chat.mudrix.android.ui.PrimaryButton
 import chat.mudrix.android.ui.SheetTopBar
 import chat.mudrix.android.ui.Spinner
 import chat.mudrix.android.ui.WizardMenu
 import chat.mudrix.android.ui.WizardSheet
-import chat.mudrix.android.ui.WizardTextField
 import chat.mudrix.android.ui.theme.theme
 import chat.mudrix.android.ui.theme.wizardFont
 import chat.mudrix.android.ui.tr
+import chat.mudrix.android.ui.people.TextFieldDialog
 import chat.mudrix.android.ui.trPlural
 import chat.mudrix.tokens.WZ
 
@@ -93,6 +91,7 @@ internal fun EmojisSettings(onBack: () -> Unit) {
     var favorites by remember { mutableStateOf(listOf<Favorite>()) }
     var pendingImage by remember { mutableStateOf<Pair<String, String>?>(null) }
     var shortcode by remember { mutableStateOf("") }
+    var namingImage by remember { mutableStateOf(false) }
     var showSelectPacks by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
@@ -174,6 +173,7 @@ internal fun EmojisSettings(onBack: () -> Unit) {
                 val url = session.uploadMedia(payload, mime)
                 pendingImage = url to mime
                 shortcode = ""
+                namingImage = true
             } catch (failure: Exception) {
                 error = failure.text
             }
@@ -195,7 +195,10 @@ internal fun EmojisSettings(onBack: () -> Unit) {
                 { prefs.gifProvider = it },
             )
         }
-        SettingsSection(tr("settings.emojisStickers.defaultPack"), tr("settings.emojisStickers.defaultPackNote")) {
+        SettingsSection(
+            tr("settings.emojisStickers.defaultPack"),
+            tr("settings.emojisStickers.defaultPackNote") + " " + tr("settings.emojisStickers.imageActionsHint"),
+        ) {
             SettingsItem(verticalArrangement = Arrangement.spacedBy(WZ.Space.space5)) {
                 Text(
                     trPlural("settings.emojisStickers.imageCount", images.size, images.size),
@@ -207,18 +210,6 @@ internal fun EmojisSettings(onBack: () -> Unit) {
                     onRemove = { removeImage(it) },
                     onUpload = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                 )
-                if (pendingImage != null) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4)) {
-                        WizardTextField(shortcode, { shortcode = it }, tr("room.settings.emojis.shortcodePlaceholder"), Modifier.weight(1f))
-                        PrimaryButton(
-                            tr("common.save"),
-                            { addImage() },
-                            Modifier.width(WZ.SizeAvatar.xl),
-                            enabled = shortcode.trim(':', ' ').isNotEmpty(),
-                        )
-                    }
-                }
-                Text(tr("settings.emojisStickers.imageActionsHint"), style = wizardFont(WZ.FontSize.sm), color = theme.textMuted)
             }
         }
 
@@ -272,6 +263,19 @@ internal fun EmojisSettings(onBack: () -> Unit) {
         error?.let { StatusText(it) }
     }
 
+    if (namingImage) {
+        TextFieldDialog(
+            tr("room.settings.emojis.shortcode"),
+            shortcode,
+            { shortcode = it },
+            tr("room.settings.emojis.shortcodePlaceholder"),
+            tr("common.add"),
+            onConfirm = { addImage() },
+            onDismiss = { namingImage = false },
+            plain = true,
+            confirmEnabled = shortcode.trim(':', ' ').isNotEmpty(),
+        )
+    }
     if (showSelectPacks) {
         SelectPacksSheet(
             isFavorite = { roomId, key -> favorites.any { it.roomId == roomId && it.stateKey == key } },

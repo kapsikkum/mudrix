@@ -9,19 +9,12 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -32,9 +25,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -48,12 +39,10 @@ import chat.mudrix.android.matrix.PushRules
 import chat.mudrix.android.matrix.rtc.IncomingCallNotifier
 import chat.mudrix.android.ui.L10n
 import chat.mudrix.android.ui.PhIcon
-import chat.mudrix.android.ui.PhWeight
-import chat.mudrix.android.ui.PrimaryButton
 import chat.mudrix.android.ui.Spinner
-import chat.mudrix.android.ui.WizardTextField
 import chat.mudrix.android.ui.theme.theme
 import chat.mudrix.android.ui.theme.wizardFont
+import chat.mudrix.android.ui.people.TextFieldDialog
 import chat.mudrix.android.ui.tr
 import chat.mudrix.tokens.WZ
 
@@ -74,6 +63,7 @@ internal fun NotificationSettingsPage(onBack: () -> Unit, openVoice: () -> Unit 
     var rules by remember { mutableStateOf<PushRules?>(null) }
     var busy by remember { mutableStateOf(false) }
     var keyword by remember { mutableStateOf("") }
+    var addingKeyword by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var bannersDenied by remember { mutableStateOf(false) }
     // Android 14+ can take away full-screen notifications, which ring calls over the lock screen
@@ -183,16 +173,19 @@ internal fun NotificationSettingsPage(onBack: () -> Unit, openVoice: () -> Unit 
         }
         PushDeliverySection()
         if (bannersDenied) {
-            StatusText(tr("settings.notifications.systemDisabledAndroid"))
             // The app's notification settings in Android
-            SystemSettingsLink {
-                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+            LinkRow(tr("common.settings"), tr("settings.notifications.systemDisabledAndroid")) {
+                val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                runCatching { context.startActivity(intent) }
             }
         }
         if (fullScreenDenied && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            StatusText(tr("settings.notifications.fullScreenCallsAndroid"))
-            SystemSettingsLink {
-                Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.fromParts("package", context.packageName, null))
+            LinkRow(tr("common.settings"), tr("settings.notifications.fullScreenCallsAndroid")) {
+                val intent = Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.fromParts("package", context.packageName, null))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                runCatching { context.startActivity(intent) }
             }
         }
 
@@ -212,28 +205,13 @@ internal fun NotificationSettingsPage(onBack: () -> Unit, openVoice: () -> Unit 
                 if (roomMention.isEmpty()) Unavailable() else LevelRow(tr("settings.notifications.roomMention"), roomMention, current)
             }
             SettingsSection(tr("settings.notifications.keywordsLabel"), tr("settings.notifications.keywordsNote")) {
-                SettingsItem {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4)) {
-                        WizardTextField(
-                            keyword,
-                            { keyword = it },
-                            tr("settings.notifications.keywordPlaceholder"),
-                            Modifier.weight(1f),
-                            onSubmit = ::addKeyword,
-                        )
-                        PrimaryButton(
-                            tr("common.add"),
-                            ::addKeyword,
-                            Modifier.width(WZ.SizeAvatar.xl),
-                            enabled = !busy && keyword.isNotBlank(),
-                        )
-                    }
-                    if (current.keywords.isEmpty()) {
-                        Text(tr("settings.notifications.noKeywords"), style = wizardFont(WZ.FontSize.sm), color = theme.textMuted)
-                    }
-                    FlowChips(current.keywords) { word ->
-                        scope.launch { run { session.requireClient.removeNotificationKeyword(word) } }
-                    }
+                current.keywords.forEach { word ->
+                    KeywordRow(word) { scope.launch { run { session.requireClient.removeNotificationKeyword(word) } } }
+                    SettingsDivider()
+                }
+                ActionRow(tr("settings.notifications.addKeyword"), "plus", enabled = !busy) {
+                    keyword = ""
+                    addingKeyword = true
                 }
             }
         } else {
@@ -241,49 +219,38 @@ internal fun NotificationSettingsPage(onBack: () -> Unit, openVoice: () -> Unit 
         }
         error?.let { StatusText(it) }
     }
-}
 
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun FlowChips(items: List<String>, onRemove: (String) -> Unit) {
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3),
-        verticalArrangement = Arrangement.spacedBy(WZ.Space.space3),
-    ) {
-        items.forEach { item ->
-            Row(
-                Modifier
-                    .height(WZ.Space.space8)
-                    .clip(CircleShape)
-                    .background(theme.bgTertiary)
-                    .padding(horizontal = WZ.Space.space4),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(WZ.Space.space2),
-            ) {
-                Text(item, style = wizardFont(WZ.FontSize.sm, FontWeight.Medium), color = theme.textPrimary)
-                Box(Modifier.clip(CircleShape).clickable { onRemove(item) }) {
-                    PhIcon("x", PhWeight.bold, size = WZ.SizeIcon.xs, tint = theme.textPrimary, contentDescription = tr("common.remove"))
-                }
-            }
-        }
+    if (addingKeyword) {
+        TextFieldDialog(
+            tr("settings.notifications.addKeyword"),
+            keyword,
+            { keyword = it },
+            tr("settings.notifications.keywordPlaceholder"),
+            tr("common.add"),
+            onConfirm = ::addKeyword,
+            onDismiss = { addingKeyword = false },
+            confirmEnabled = keyword.isNotBlank(),
+        )
     }
 }
 
-/** A row opening one of Android's settings pages for the app */
 @Composable
-private fun SystemSettingsLink(intent: () -> Intent) {
-    val context = LocalContext.current
-    SettingsSection {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .heightIn(min = WZ.Space.space11)
-                .clickable { runCatching { context.startActivity(intent().addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
-                .padding(horizontal = WZ.Space.space5, vertical = WZ.Space.space4),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(tr("common.settings"), Modifier.weight(1f), style = wizardFont(WZ.FontSize.md), color = theme.accent)
-            PhIcon("arrow-square-out", size = WZ.SizeIcon.sm, tint = theme.accent)
-        }
+private fun KeywordRow(word: String, onRemove: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = WZ.Space.space11)
+            .padding(start = WZ.Space.space5, end = WZ.Space.space3),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(word, Modifier.weight(1f), style = wizardFont(WZ.FontSize.lg), color = theme.textPrimary)
+        IconButton(onClick = onRemove) { PhIcon("x", size = WZ.SizeIcon.sm, tint = theme.textMuted, contentDescription = tr("common.remove")) }
+    }
+}
+
+@Composable
+private fun LinkRow(text: String, note: String, onClick: () -> Unit) {
+    SettingsSection(note = note) {
+        ActionRow(text, "arrow-square-out", onClick = onClick)
     }
 }

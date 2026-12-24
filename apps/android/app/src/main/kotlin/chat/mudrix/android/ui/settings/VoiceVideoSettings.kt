@@ -112,18 +112,12 @@ internal fun VoiceVideoSettings(onBack: () -> Unit) {
                     ),
                 )
             }
-            SettingsDivider()
-            MicTest()
         }
-        SettingsSection(tr("settings.voice.callTitle")) {
-            ToggleRow(
-                tr("settings.voice.showReactions"),
-                prefs.showCallReactions,
-                { prefs.showCallReactions = it },
-                note = tr("settings.voice.showReactionsNote"),
-            )
+        MicTest()
+        SettingsSection(tr("settings.voice.callTitle"), tr("settings.voice.showReactionsNote")) {
+            ToggleRow(tr("settings.voice.showReactions"), prefs.showCallReactions, { prefs.showCallReactions = it })
         }
-        SettingsSection(tr("settings.voiceVideo.inputMode")) {
+        SettingsSection(tr("settings.voiceVideo.inputMode"), tr("settings.voiceVideo.pushToTalkNote")) {
             ToggleRow(
                 tr("settings.keybinds.pushToTalk"),
                 prefs.pushToTalk,
@@ -131,7 +125,6 @@ internal fun VoiceVideoSettings(onBack: () -> Unit) {
                     prefs.pushToTalk = it
                     calls.applyMic()
                 },
-                note = tr("settings.voiceVideo.pushToTalkNote"),
             )
         }
         VoiceProcessingSection()
@@ -162,13 +155,13 @@ internal fun VoiceVideoSettings(onBack: () -> Unit) {
                 )
             }
             SettingsDivider()
-            LabelButton(tr(if (previewing) "settings.voiceVideo.stopPreview" else "settings.voiceVideo.previewCamera"), "video-camera", modifier = Modifier.padding(WZ.Space.space4), primary = !previewing, onClick = {
+            ActionRow(tr(if (previewing) "settings.voiceVideo.stopPreview" else "settings.voiceVideo.previewCamera"), "video-camera") {
                 when {
                     previewing -> previewing = false
                     ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED -> previewing = true
                     else -> cameraPermission.launch(Manifest.permission.CAMERA)
                 }
-            })
+            }
         }
         SettingsSection(tr("settings.voiceVideo.sounds")) {
             SOUND_TOGGLES.forEachIndexed { index, key ->
@@ -320,12 +313,15 @@ private fun MicTest() {
         }
     }
 
-    Column(Modifier.padding(horizontal = WZ.Space.space5, vertical = WZ.Space.space4)) {
-        Text(tr("settings.voiceVideo.inputLevel"), style = wizardFont(WZ.FontSize.lg), color = theme.textPrimary)
-        Box(Modifier.padding(vertical = WZ.Space.space3).fillMaxWidth().height(WZ.Space.space3).clip(CircleShape).background(theme.fill)) {
-            Box(Modifier.fillMaxWidth(level).height(WZ.Space.space3).clip(CircleShape).background(theme.success))
+    SettingsSection(note = if (failed) null else tr("settings.voiceVideo.testNote")) {
+        Column(Modifier.padding(horizontal = WZ.Space.space5, vertical = WZ.Space.space4)) {
+            Text(tr("settings.voiceVideo.inputLevel"), style = wizardFont(WZ.FontSize.lg), color = theme.textPrimary)
+            Box(Modifier.padding(vertical = WZ.Space.space3).fillMaxWidth().height(WZ.Space.space3).clip(CircleShape).background(theme.fill)) {
+                Box(Modifier.fillMaxWidth(level).height(WZ.Space.space3).clip(CircleShape).background(theme.success))
+            }
         }
-        LabelButton(tr(if (testing) "settings.voiceVideo.stopTest" else "settings.voiceVideo.startTest"), "microphone", primary = !testing, onClick = {
+        SettingsDivider()
+        ActionRow(tr(if (testing) "settings.voiceVideo.stopTest" else "settings.voiceVideo.startTest"), "microphone") {
             when {
                 testing -> testing = false
                 ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED -> {
@@ -334,13 +330,9 @@ private fun MicTest() {
                 }
                 else -> permission.launch(Manifest.permission.RECORD_AUDIO)
             }
-        })
-        Text(
-            tr(if (failed) "settings.voiceVideo.testFailed" else "settings.voiceVideo.testNote"),
-            style = wizardFont(WZ.FontSize.sm),
-            color = if (failed) theme.danger else theme.textMuted,
-        )
+        }
     }
+    if (failed) StatusText(tr("settings.voiceVideo.testFailed"))
 }
 
 @SuppressLint("MissingPermission")
