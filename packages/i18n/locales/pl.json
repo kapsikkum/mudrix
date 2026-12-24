@@ -3262,7 +3262,9 @@
     "joinTitle": "Dołączyć do pokoju?",
     "joinSpaceTitle": "Dołączyć do przestrzeni?",
     "joinMessage": "Dołączyć do {{room}}?",
-    "failed": "Nie udało się otworzyć linku: {{error}}"
+    "failed": "Nie udało się otworzyć linku: {{error}}",
+    "messageIn": "Wiadomość w {{room}}",
+    "message": "Wiadomość"
   },
   "app": {
     "name": "Mudrix"

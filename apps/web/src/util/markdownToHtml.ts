@@ -1,7 +1,8 @@
 import { marked, Renderer } from 'marked';
 import DOMPurify from 'dompurify';
+import i18n from '@/i18n';
 import { findUrls } from './findUrls';
-import { parseMatrixToUrl } from './matrixTo';
+import { MATRIX_URI_RE, matrixUriToMatrixTo, parseMatrixToUrl } from './matrixTo';
 
 // Set before each parse call to pass current user context into the renderer.
 let currentMyUserId: string | null = null;
@@ -21,6 +22,12 @@ function prettifyUrl(href: string): string | null {
   }
 }
 
+function bareLink(link: string): string {
+  const text = link.trim().toLowerCase();
+  const scheme = text.indexOf('://');
+  return (scheme >= 0 ? text.slice(scheme + 3) : text).replace(/\/+$/, '');
+}
+
 const renderer = new Renderer();
 
 // Detect matrix.to user mention links and render as pill spans.
@@ -29,9 +36,11 @@ renderer.link = ({ href, title, tokens }) => {
   const text = tokens.map((t) => ('text' in t ? t.text : '')).join('');
   const safeHref = href ?? '';
 
-  if (safeHref.startsWith('https://matrix.to/#/@')) {
-    const userId = safeHref.slice('https://matrix.to/#/'.length);
-    const displayName = text.startsWith('@') ? text : `@${text}`;
+  const user = parseMatrixToUrl(safeHref);
+  if (user?.kind === 'user') {
+    const userId = user.userId;
+    const name = isBareLabel(safeHref, text) ? userId : text;
+    const displayName = name.startsWith('@') ? name : `@${name}`;
     const isSelf = currentMyUserId && userId === currentMyUserId;
     const span = document.createElement('span');
     span.className = isSelf ? 'mention-pill mention-pill-self' : 'mention-pill';
@@ -163,23 +172,33 @@ DOMPurify.addHook('afterSanitizeAttributes', (node) => {
   }
 });
 
+/** Whether a link's text is just its address (or empty), so it is better shown by name */
+function isBareLabel(href: string, text: string): boolean {
+  const label = text.trim();
+  return !label || label === href || /^(https?:\/\/|matrix:)/i.test(label);
+}
+
 function roomPillLabel(href: string, text: string): string | null {
   const target = parseMatrixToUrl(href);
   if (target?.kind !== 'room' || target.eventId) return null;
   const label = text.trim();
-  if (!label || label === href || /^https?:\/\//.test(label)) {
+  if (isBareLabel(href, label)) {
     return target.roomIdOrAlias.startsWith('#') ? target.roomIdOrAlias : null;
   }
   return label.startsWith('#') || label.startsWith('!') ? label : `#${label}`;
 }
 
-function isPillLink(href: string): boolean {
+function eventPillLabel(href: string, text: string): string | null {
   const target = parseMatrixToUrl(href);
-  return target?.kind === 'user' || (target?.kind === 'room' && !target.eventId);
+  if (target?.kind !== 'room' || !target.eventId) return null;
+  if (!isBareLabel(href, text)) return null;
+  return target.roomIdOrAlias.startsWith('#')
+    ? i18n.t('link.messageIn', { room: target.roomIdOrAlias })
+    : i18n.t('link.message');
 }
 
 function applyMentionPills(html: string, myUserId?: string): string {
-  if (!html.includes('matrix.to/#/')) return html;
+  if (!html.includes('matrix.to/#/') && !html.includes('matrix:')) return html;
 
   const tmp = document.createElement('div');
   tmp.innerHTML = html;
@@ -189,15 +208,25 @@ function applyMentionPills(html: string, myUserId?: string): string {
     const target = parseMatrixToUrl(href);
     if (target?.kind !== 'user') {
       const label = roomPillLabel(href, a.textContent ?? '');
-      if (label) {
+      const eventLabel = label ? null : eventPillLabel(href, a.textContent ?? '');
+      if (label || eventLabel) {
         a.className = 'mention-pill room-pill';
-        a.textContent = label;
+        a.textContent = label ?? eventLabel;
+        if (eventLabel) a.dataset.event = 'true';
+      } else if (
+        target?.kind === 'room' &&
+        !target.eventId &&
+        isBareLabel(href, a.textContent ?? '')
+      ) {
+        // A bare room ID link: named once the room is known (roomPills)
+        a.className = 'room-pill';
       }
       return;
     }
 
     const { userId } = target;
-    const displayName = a.textContent || userId;
+    const text = a.textContent ?? '';
+    const displayName = isBareLabel(href, text) ? userId : text.trim();
     const label = displayName.startsWith('@') ? displayName : `@${displayName}`;
     const isSelf = myUserId && userId === myUserId;
 
@@ -219,9 +248,11 @@ function prettifyAnchors(html: string): string {
 
   tmp.querySelectorAll<HTMLAnchorElement>('a[href]').forEach((a) => {
     const href = a.getAttribute('href') ?? '';
-    // Skip mention-pill links (already handled by applyMentionPills)
-    if (isPillLink(href)) return;
+    // Matrix links become pills (applyMentionPills) or open in the app, so they keep their text
+    if (parseMatrixToUrl(href)) return;
 
+    // Links with their own text (Markdown `[text](url)`) keep it
+    if (bareLink(a.textContent ?? '') !== bareLink(href)) return;
     const pretty = prettifyUrl(href);
     if (!pretty || pretty === a.textContent) return;
 
@@ -292,8 +323,33 @@ function highlightRoomMentions(html: string): string {
   return tmp.innerHTML;
 }
 
+interface FoundLink {
+  start: number;
+  end: number;
+  text: string;
+  href: string;
+}
+
+/** The http(s) links and `matrix:` URIs in plain text, in order; a URI inside a link is dropped */
+function findLinks(text: string): FoundLink[] {
+  const urls = findUrls(text).map(({ start, end, url }) => ({ start, end, text: url, href: url }));
+  if (!/matrix:/i.test(text)) return urls;
+  const uris = Array.from(text.matchAll(MATRIX_URI_RE), (m) => ({
+    start: m.index,
+    end: m.index + m[0].length,
+    text: m[0],
+    href: matrixUriToMatrixTo(m[0]) ?? m[0],
+  }));
+  const links: FoundLink[] = [];
+  for (const link of [...urls, ...uris].sort((a, b) => a.start - b.start)) {
+    const previous = links[links.length - 1];
+    if (!previous || link.start >= previous.end) links.push(link);
+  }
+  return links;
+}
+
 function autoLinkUrls(html: string): string {
-  if (!html.includes('://')) return html;
+  if (!html.includes('://') && !html.includes('matrix:')) return html;
 
   const tmp = document.createElement('div');
   tmp.innerHTML = html;
@@ -309,13 +365,13 @@ function autoLinkUrls(html: string): string {
     if (!skip && textNode.data) {
       const parts: Array<string | Node> = [];
       let lastIndex = 0;
-      for (const { start, end, url } of findUrls(textNode.data)) {
+      for (const { start, end, text, href } of findLinks(textNode.data)) {
         if (start > lastIndex) parts.push(textNode.data.slice(lastIndex, start));
         const a = tmp.ownerDocument.createElement('a');
-        a.href = url;
+        a.href = href;
         a.target = '_blank';
         a.rel = 'noopener noreferrer';
-        a.textContent = url;
+        a.textContent = text;
         parts.push(a);
         lastIndex = end;
       }
@@ -393,6 +449,8 @@ function cacheKey(
     (renderPills ? '1' : '0') +
     (prettifyLinks ? '1' : '0') +
     (alreadyHtml ? '1' : '0') +
+    '|' +
+    i18n.language +
     '|' +
     originsKey +
     '|' +

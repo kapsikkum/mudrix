@@ -3172,7 +3172,9 @@
     "joinTitle": "Raum beitreten?",
     "joinSpaceTitle": "Space beitreten?",
     "joinMessage": "{{room}} beitreten?",
-    "failed": "Link konnte nicht geöffnet werden: {{error}}"
+    "failed": "Link konnte nicht geöffnet werden: {{error}}",
+    "messageIn": "Nachricht in {{room}}",
+    "message": "Nachricht"
   },
   "app": {
     "name": "Mudrix"

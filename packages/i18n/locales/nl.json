@@ -3172,7 +3172,9 @@
     "joinTitle": "Kamer binnengaan?",
     "joinSpaceTitle": "Deelnemen aan space?",
     "joinMessage": "{{room}} binnengaan?",
-    "failed": "De link kon niet worden geopend: {{error}}"
+    "failed": "De link kon niet worden geopend: {{error}}",
+    "messageIn": "Bericht in {{room}}",
+    "message": "Bericht"
   },
   "app": {
     "name": "Mudrix"

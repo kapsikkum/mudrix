@@ -3172,7 +3172,9 @@
     "joinTitle": "Rejoindre le salon ?",
     "joinSpaceTitle": "Rejoindre l'espace ?",
     "joinMessage": "Rejoindre {{room}} ?",
-    "failed": "Impossible d'ouvrir le lien : {{error}}"
+    "failed": "Impossible d'ouvrir le lien : {{error}}",
+    "messageIn": "Message dans {{room}}",
+    "message": "Message"
   },
   "app": {
     "name": "Mudrix"
