@@ -256,7 +256,9 @@ class MessageNotifier {
         val senderIcon = if (invite) {
             null
         } else {
-            val senderAvatar = runCatching { MemberDirectory.profile(notification.sender, notification.roomId, client).avatarUrl }.getOrNull()
+            // A message sent with a persona carries the persona's avatar
+            val senderAvatar = notification.senderAvatarUrl
+                ?: runCatching { MemberDirectory.profile(notification.sender, notification.roomId, client).avatarUrl }.getOrNull()
             avatarBitmap(senderAvatar, client)
                 ?: placeholderBitmap(placeholders, prefs.placeholderLogo(person = true), notification.sender, senderName, PLACEHOLDER_SIZE)
         }

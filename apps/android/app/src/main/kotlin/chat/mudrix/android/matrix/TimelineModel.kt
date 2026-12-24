@@ -45,6 +45,7 @@ import chat.mudrix.android.ui.L10n
 import chat.mudrix.core.AttachmentOptions
 import chat.mudrix.core.CallHistoryView
 import chat.mudrix.core.EntryContent
+import chat.mudrix.core.PersonaView
 import chat.mudrix.core.GalleryFiles
 import chat.mudrix.core.GalleryItem
 import chat.mudrix.core.GalleryItemKind
@@ -115,6 +116,12 @@ data class ChatEntry(
     val isForwarded: Boolean = false,
     val isEditable: Boolean = false,
     val isGrouped: Boolean = false,
+    /** The account's own name when the message shows a per-message profile's (MSC4144) */
+    val personaAccountName: String? = null,
+    /** What the name colour comes from: the persona's id, or the sender */
+    val colorId: String = sender,
+    /** Messages from one sender with another persona don't group */
+    val personaKey: String? = null,
     val spoilers: List<String> = emptyList(),
     val mentions: List<MessageMention> = emptyList(),
     /** The message's formatting (headings, lists, code...) to draw instead of the plain body */
@@ -247,6 +254,8 @@ data class ChatEntry(
         val senderName: String,
         val text: String,
         val sender: String = "",
+        /** What the name colour comes from: a persona's id, or the sender */
+        val colorId: String = sender,
         /** The quoted message's picture, video or file, shown as a small tile */
         val media: MediaContent? = null,
         val mediaKind: MediaKind? = null,
@@ -1054,6 +1063,7 @@ class TimelineModel(
             if (!current.isContent || !previous.isContent || current.replyTo != null) continue
             entries[index] = current.copy(
                 isGrouped = previous.sender == current.sender &&
+                    previous.personaKey == current.personaKey &&
                     current.timestamp.toEpochMilli() - previous.timestamp.toEpochMilli() < GROUPING_INTERVAL_MS,
             )
         }
@@ -1211,8 +1221,11 @@ class TimelineModel(
                 id = event.id,
                 kind = kind,
                 sender = event.sender,
-                senderName = event.senderName ?: event.sender,
-                senderAvatarUrl = event.senderAvatar,
+                senderName = displayName(event),
+                senderAvatarUrl = avatarUrl(event),
+                personaAccountName = personaAccountName(event),
+                colorId = event.persona.colorId(event.sender),
+                personaKey = event.persona?.key,
                 isOwn = event.isOwn,
                 timestamp = Instant.ofEpochMilli(event.timestamp),
                 isSending = event.sendState == SendState.sending,
@@ -1237,6 +1250,14 @@ class TimelineModel(
             ).addReceipts(event.readBy, ownUserId)
         }
 
+        private fun displayName(event: TimelineEntry.Event): String =
+            event.persona?.displayName ?: event.senderName ?: event.sender
+
+        private fun avatarUrl(event: TimelineEntry.Event): String? = event.persona.avatar(event.senderAvatar)
+
+        private fun personaAccountName(event: TimelineEntry.Event): String? =
+            event.persona?.displayName?.let { event.senderName ?: event.sender }
+
         private fun galleryItems(items: List<GalleryItem>, event: TimelineEntry.Event): List<ChatEntry> =
             items.mapIndexed { index, item ->
                 val media = ChatEntry.MediaContent(item.media)
@@ -1252,8 +1273,11 @@ class TimelineModel(
                     id = "${event.id}#$index",
                     kind = kind,
                     sender = event.sender,
-                    senderName = event.senderName ?: event.sender,
-                    senderAvatarUrl = event.senderAvatar,
+                    senderName = displayName(event),
+                    senderAvatarUrl = avatarUrl(event),
+                    personaAccountName = personaAccountName(event),
+                    colorId = event.persona.colorId(event.sender),
+                    personaKey = event.persona?.key,
                     isOwn = event.isOwn,
                     timestamp = Instant.ofEpochMilli(event.timestamp),
                     isSending = event.sendState == SendState.sending,
@@ -1337,6 +1361,7 @@ class TimelineModel(
                 var next = index + 1
                 while (next < entries.size && isCandidate(entries[next]) &&
                     entries[next].sender == entry.sender &&
+                    entries[next].personaKey == entry.personaKey &&
                     entries[next].timestamp.toEpochMilli() - group.last().timestamp.toEpochMilli() < GALLERY_INTERVAL_MS &&
                     day(entries[next].timestamp) == day(entry.timestamp)
                 ) {
@@ -1377,7 +1402,7 @@ class TimelineModel(
                     else -> null
                 }
                 val text = quoteText(reply.content) ?: reply.summary
-                val quote = ChatEntry.ReplyQuote(reply.eventId, reply.senderName ?: reply.sender, text, reply.sender, emotes = rich?.emoticons().orEmpty())
+                val quote = ChatEntry.ReplyQuote(reply.eventId, reply.persona?.displayName ?: reply.senderName ?: reply.sender, text, reply.sender, colorId = reply.persona.colorId(reply.sender), emotes = rich?.emoticons().orEmpty())
                 when (val content = reply.content) {
                     is EntryContent.Image -> quote.copy(media = ChatEntry.MediaContent(content.media), mediaKind = ChatEntry.ReplyQuote.MediaKind.image, spoiler = content.media.spoiler)
                     is EntryContent.Sticker -> quote.copy(media = ChatEntry.MediaContent(content.media, content.body), mediaKind = ChatEntry.ReplyQuote.MediaKind.sticker)
@@ -1468,3 +1493,13 @@ fun List<RichBlock>.emoticons(): Map<String, String> {
     }
     return found
 }
+
+/** A persona's avatar: its own, none when it clears the sender's, else the account's */
+fun PersonaView?.avatar(account: String?): String? = when {
+    this == null -> account
+    clearsAvatar -> null
+    else -> avatarUrl ?: account
+}
+
+/** The name colour of a message: a named persona gets its own */
+fun PersonaView?.colorId(sender: String): String = this?.id?.takeIf { displayName != null } ?: sender

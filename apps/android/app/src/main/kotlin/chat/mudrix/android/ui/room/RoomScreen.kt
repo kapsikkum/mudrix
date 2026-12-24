@@ -1056,6 +1056,27 @@ internal fun RoomTitle(room: RoomSummary, avatarSize: Dp = WZ.SizeAvatar.xs) {
     }
 }
 
+/** "via account" after the name of a message sent with a persona; opens the account's profile */
+@Composable
+private fun PersonaVia(entry: ChatEntry, scale: Float, onClick: () -> Unit) {
+    val account = entry.personaAccountName ?: return
+    val label = tr("timeline.personaViaLabel", entry.sender)
+    Text(
+        tr("timeline.personaVia", account),
+        style = wizardFont(WZ.FontSize.xs * scale),
+        color = theme.textMuted,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.clickable(onClick = onClick).semantics { contentDescription = label },
+    )
+}
+
+private fun AnnotatedString.Builder.appendPersonaVia(via: String?, scale: Float, color: Color) {
+    via ?: return
+    append(" ")
+    withStyle(SpanStyle(fontSize = WZ.FontSize.xs * scale, color = color)) { append(via) }
+}
+
 @Composable
 private fun NewMessagesDivider(onDismiss: () -> Unit) {
     Row(
@@ -1487,10 +1508,11 @@ fun MessageRow(entry: ChatEntry, actions: MessageActions? = null, isPrivateRoom:
                                     entry.senderName,
                                     Modifier.clickable(enabled = actions != null) { actions?.openProfile?.invoke(entry.sender) },
                                     style = wizardFont(WZ.FontSize.md * scale, FontWeight.SemiBold),
-                                    color = roleColor ?: nameColor(entry.sender),
+                                    color = roleColor ?: nameColor(entry.colorId),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
+                                PersonaVia(entry, scale) { actions?.openProfile?.invoke(entry.sender) }
                             }
                         }
                     } else if (!entry.isGrouped) {
@@ -1504,10 +1526,11 @@ fun MessageRow(entry: ChatEntry, actions: MessageActions? = null, isPrivateRoom:
                                 entry.senderName,
                                 Modifier.weight(1f, fill = false).clickable(enabled = actions != null) { actions?.openProfile?.invoke(entry.sender) },
                                 style = wizardFont((if (isBubble) WZ.FontSize.sm else WZ.FontSize.md) * scale, FontWeight.SemiBold),
-                                color = roleColor ?: nameColor(entry.sender),
+                                color = roleColor ?: nameColor(entry.colorId),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
+                            PersonaVia(entry, scale) { actions?.openProfile?.invoke(entry.sender) }
                             if (!mediaBubble && !(isBubble && isText)) Text(
                                 Formats.time(entry.timestamp),
                                 style = wizardFont((if (isBubble) WZ.FontSize.xs else WZ.FontSize.sm) * scale),
@@ -1998,11 +2021,13 @@ private fun TextContent(
             verticalArrangement = Arrangement.spacedBy(WZ.Space.space3),
         ) {
             if (prefs.messageLayout == MessageLayout.compact) {
+                val personaVia = entry.personaAccountName?.let { tr("timeline.personaVia", it) }
                 Text(
                     buildAnnotatedString {
                         withStyle(SpanStyle(fontSize = WZ.FontSize.xs * scale, color = theme.textMuted)) { append(Formats.time(entry.timestamp)) }
                         append("  ")
-                        withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, color = nameColor(entry.sender))) { append(entry.senderName) }
+                        withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, color = nameColor(entry.colorId))) { append(entry.senderName) }
+                        appendPersonaVia(personaVia, scale, theme.textMuted)
                     },
                     style = style,
                 )
@@ -2073,13 +2098,15 @@ private fun TextContent(
             // Compact layout: every line starts with its time and sender, like an IRC log
             val compactPrefix = prefs.messageLayout == MessageLayout.compact && !bubble
             val compactTime = if (compactPrefix) Formats.time(entry.timestamp) else ""
-            val compactNameColor = if (compactPrefix) nameColor(entry.sender) else Color.Unspecified
-            val full = remember(text, kind.isEmote, entry.isEdited, edited, scale, mutedColor, compactPrefix, compactTime, compactNameColor, entry.senderName) {
+            val compactNameColor = if (compactPrefix) nameColor(entry.colorId) else Color.Unspecified
+            val personaVia = entry.personaAccountName?.takeIf { compactPrefix }?.let { tr("timeline.personaVia", it) }
+            val full = remember(text, kind.isEmote, entry.isEdited, edited, scale, mutedColor, compactPrefix, compactTime, compactNameColor, entry.senderName, personaVia) {
                 buildAnnotatedString {
                     if (compactPrefix) {
                         withStyle(SpanStyle(fontSize = WZ.FontSize.xs * scale, color = mutedColor)) { append(compactTime) }
                         append(" ")
                         withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, color = compactNameColor)) { append(entry.senderName) }
+                        appendPersonaVia(personaVia, scale, mutedColor)
                         append(" ")
                     }
                     withStyle(SpanStyle(fontStyle = if (kind.isEmote) FontStyle.Italic else FontStyle.Normal)) { append(text) }

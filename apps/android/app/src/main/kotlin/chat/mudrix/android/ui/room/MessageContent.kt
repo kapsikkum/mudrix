@@ -130,6 +130,7 @@ import chat.mudrix.android.matrix.ChatEntry
 import chat.mudrix.android.matrix.MediaFailure
 import chat.mudrix.android.matrix.MediaMetadata
 import chat.mudrix.android.matrix.MediaVisibility
+import chat.mudrix.android.matrix.avatar
 import chat.mudrix.android.matrix.memberProfile
 import chat.mudrix.android.media.FilePreview
 import chat.mudrix.android.media.FilePreviewKind
@@ -149,6 +150,8 @@ import chat.mudrix.android.ui.theme.theme
 import chat.mudrix.android.ui.theme.wizardFont
 import chat.mudrix.android.ui.tr
 import chat.mudrix.android.ui.trPlural
+import chat.mudrix.core.MediaSource
+import chat.mudrix.core.PersonaView
 import chat.mudrix.core.ThreadSummaryView
 import chat.mudrix.core.ThreadUnread
 import chat.mudrix.android.ui.UnreadDot
@@ -1199,7 +1202,7 @@ fun ReplyQuoteView(
         Text(
             buildAnnotatedString {
                 if (quote.senderName.isNotEmpty()) {
-                    withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = if (bubble) theme.textMuted else (roles.colorOf(quote.sender) ?: nameColor(quote.sender)))) {
+                    withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = if (bubble) theme.textMuted else (roles.colorOf(quote.sender) ?: nameColor(quote.colorId)))) {
                         append(quote.senderName)
                     }
                     append(": ")
@@ -1538,7 +1541,7 @@ fun ThreadSummaryBadge(thread: ThreadSummaryView, roomId: String, rootId: String
     val latest = thread.latestSummary?.lineSequence()?.firstOrNull()?.trim()?.takeIf { it.isNotEmpty() }
     val preview = when {
         thread.latestRedacted -> tr("timeline.messageDeleted")
-        latest != null -> thread.latestSenderName?.let { "$it: $latest" } ?: latest
+        latest != null -> (thread.latestPersona?.displayName ?: thread.latestSenderName)?.let { "$it: $latest" } ?: latest
         thread.latestUndecryptable -> tr("timeline.couldNotDecrypt")
         else -> null
     }
@@ -1557,7 +1560,7 @@ fun ThreadSummaryBadge(thread: ThreadSummaryView, roomId: String, rootId: String
     ) {
         thread.latestSender?.let {
             Box {
-                ReceiptAvatar(roomId, it, WZ.SizeAvatar.xs)
+                ReceiptAvatar(roomId, it, WZ.SizeAvatar.xs, thread.latestPersona)
                 // Unread replies: an accent dot, red when one mentions the user
                 if (unread != null) {
                     UnreadDot(
@@ -1590,7 +1593,7 @@ fun ThreadSummaryBadge(thread: ThreadSummaryView, roomId: String, rootId: String
 }
 
 @Composable
-private fun ReceiptAvatar(roomId: String, userId: String, size: Dp) {
+private fun ReceiptAvatar(roomId: String, userId: String, size: Dp, persona: PersonaView? = null) {
     val session = LocalSession.current
     var name by remember(userId) { mutableStateOf<String?>(null) }
     var url by remember(userId) { mutableStateOf<String?>(null) }
@@ -1599,7 +1602,7 @@ private fun ReceiptAvatar(roomId: String, userId: String, size: Dp) {
         name = profile.name
         url = profile.avatarUrl
     }
-    Avatar(name ?: userId, url, size, id = userId)
+    Avatar(persona?.displayName ?: name ?: userId, persona.avatar(url), size, id = userId)
 }
 
 @Composable
