@@ -215,6 +215,16 @@ final class AppPreferences: ObservableObject {
     }
     /// Microphone processing applied when a call is joined
     @Published var noiseSuppression: Bool { didSet { save("noiseSuppression", noiseSuppression); syncIfNeeded() } }
+    /// Which noise filter runs while `noiseSuppression` is on; read it through `noiseFilter`
+    @Published var noiseFilterKind: NoiseFilterMode { didSet { save("noiseFilter", noiseFilterKind.rawValue); syncIfNeeded() } }
+    /// Off whenever `noiseSuppression` is, which older versions still read and write
+    var noiseFilter: NoiseFilterMode {
+        get { !noiseSuppression ? .off : (noiseFilterKind == .enhanced ? .enhanced : .standard) }
+        set {
+            noiseFilterKind = newValue
+            noiseSuppression = newValue != .off
+        }
+    }
     @Published var echoCancellation: Bool { didSet { save("echoCancellation", echoCancellation); syncIfNeeded() } }
     /// Let people who manage a space move you between its voice channels (`voice_move` requests)
     @Published var allowVoiceMoves: Bool { didSet { save("allowVoiceMoves", allowVoiceMoves); syncIfNeeded() } }
@@ -342,6 +352,7 @@ final class AppPreferences: ObservableObject {
         }
         soundOverrides = SoundPacks.sanitizeOverrides(storedOverrides) ?? [:]
         noiseSuppression = d.object(forKey: "noiseSuppression") as? Bool ?? true
+        noiseFilterKind = Self.stored(d, "noiseFilter", .standard)
         echoCancellation = d.object(forKey: "echoCancellation") as? Bool ?? true
         autoGainControl = d.object(forKey: "autoGainControl") as? Bool ?? true
         allowVoiceMoves = d.object(forKey: "allowVoiceMoves") as? Bool ?? true
@@ -505,6 +516,7 @@ final class AppPreferences: ObservableObject {
             numberKey("notificationSoundVolume", \.notificationSoundVolume, range: 0...100),
             soundOverridesKey(),
             boolKey("noiseSuppression", \.noiseSuppression),
+            enumKey("noiseFilter", \.noiseFilterKind),
             boolKey("echoCancellation", \.echoCancellation),
             boolKey("autoGainControl", \.autoGainControl),
             boolKey("allowVoiceMoves", \.allowVoiceMoves),
