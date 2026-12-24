@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { createEditor, Transforms, type Descendant, Node, Element } from 'slate';
 import { withReact } from 'slate-react';
 import { withHistory } from 'slate-history';
@@ -28,6 +28,12 @@ export function useRichEditor({ client, roomId, onEscape, disableCommands }: Use
   onEscapeRef.current = onEscape;
 
   const autocomplete = useAutocomplete(client, roomId, { disableCommands });
+  const { membersLoaded, onEditorChange } = autocomplete;
+  // An "@name" typed before the member list arrived gets its suggestions now
+  useEffect(() => {
+    if (membersLoaded) onEditorChange(editor);
+  }, [membersLoaded, onEditorChange, editor]);
+
   const { toolbar, updateToolbar, applyFormat, resetToolbar, linkPopover, submitLink, cancelLink } =
     useFormatToolbar({ editor });
 

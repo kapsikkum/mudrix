@@ -41,19 +41,27 @@ export function AutocompleteDropdown({
     if (!el || !dropdown) return;
     const cleanup = autoUpdate(el, dropdown, () => {
       if (!anchorRef.current || !dropdownRef.current) return;
-      computePosition(anchorRef.current, dropdownRef.current, {
+      // As wide as the message box, which sits inside the anchor's padding
+      const { paddingLeft, paddingRight } = getComputedStyle(anchorRef.current);
+      const box = anchorRef.current.getBoundingClientRect();
+      const left = box.left + parseFloat(paddingLeft);
+      const width = box.right - parseFloat(paddingRight) - left;
+      const reference = {
+        getBoundingClientRect: () => new DOMRect(left, box.top, width, box.height),
+        contextElement: anchorRef.current,
+      };
+      dropdownRef.current.style.width = `${width}px`;
+      computePosition(reference, dropdownRef.current, {
         placement: 'top-start',
         strategy: 'fixed',
         middleware: [offset(4), flip(), shift({ padding: 8 })],
       }).then(({ x, y }) => {
         const d = dropdownRef.current;
-        const a = anchorRef.current;
-        if (!d || !a) return;
+        if (!d) return;
         Object.assign(d.style, {
           position: 'fixed',
           left: `${x}px`,
           top: `${y}px`,
-          width: `${a.getBoundingClientRect().width}px`,
           visibility: 'visible',
         });
       });

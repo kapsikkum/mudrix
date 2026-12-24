@@ -3,6 +3,7 @@ import { vars } from '@/theme/vars.css';
 import { fast } from '@/theme/animations.css';
 
 export const dropdown = style({
+  boxSizing: 'border-box',
   display: 'flex',
   flexDirection: 'column',
   backgroundColor: vars.color.bgSecondary,
@@ -70,6 +71,11 @@ export const emojiName = style({
   fontSize: '0.88rem',
   color: 'inherit',
   fontFamily: 'monospace',
+  whiteSpace: 'nowrap',
+  flexShrink: 0,
+  maxWidth: '100%',
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
 });
 
 export const mentionName = style({
@@ -88,7 +94,7 @@ export const mentionId = style({
   textOverflow: 'ellipsis',
   whiteSpace: 'nowrap',
   marginInlineStart: 'auto',
-  flexShrink: 0,
+  minWidth: 0,
 });
 
 export const hint = style({

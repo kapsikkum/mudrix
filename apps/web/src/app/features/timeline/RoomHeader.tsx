@@ -183,8 +183,14 @@ export function RoomHeader({
               <h1 className={css.roomName}>
                 {room?.isEmpty ? (
                   <em>{t('room.emptyWas', { name: roomName })}</em>
-                ) : (
+                ) : room ? (
                   <bdi>{roomName}</bdi>
+                ) : (
+                  <span
+                    className={css.roomNameSkeleton}
+                    role="status"
+                    aria-label={t('common.loading')}
+                  />
                 )}
               </h1>
             </Tooltip>

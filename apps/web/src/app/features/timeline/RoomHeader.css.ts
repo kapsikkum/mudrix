@@ -66,6 +66,15 @@ export const roomName = style({
   flexShrink: 0,
 });
 
+export const roomNameSkeleton = style({
+  display: 'inline-block',
+  width: '9rem',
+  height: '0.8rem',
+  borderRadius: vars.radius.sm,
+  backgroundColor: vars.color.bgTertiary,
+  verticalAlign: 'middle',
+});
+
 const encryptionBtnBase = {
   display: 'inline-flex',
   alignItems: 'center',

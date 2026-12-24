@@ -510,5 +510,13 @@ export function useAutocomplete(
     [state, setFreq]
   );
 
-  return { state, onEditorChange, onArrow, select, confirm, close };
+  return {
+    state,
+    membersLoaded: roomMembers !== undefined,
+    onEditorChange,
+    onArrow,
+    select,
+    confirm,
+    close,
+  };
 }

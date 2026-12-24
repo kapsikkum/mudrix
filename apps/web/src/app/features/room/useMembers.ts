@@ -41,7 +41,8 @@ function fromEntry(
 
 export function useMembers(_client: MudrixClient | null, roomId: string | null) {
   const presenceMap = useAtomValue(presenceMapAtom);
-  const { data, isLoading } = useCoreMembers(roomId);
+  // Pending, not loading: before the first sync the query has not started yet
+  const { data, isPending } = useCoreMembers(roomId);
 
   const members = useMemo(
     () =>
@@ -61,7 +62,7 @@ export function useMembers(_client: MudrixClient | null, roomId: string | null) 
     [data, presenceMap]
   );
 
-  return { members, invited, loading: isLoading };
+  return { members, invited, loading: isPending };
 }
 
 export function useKnockRequests(_client: MudrixClient | null, roomId: string | null) {
