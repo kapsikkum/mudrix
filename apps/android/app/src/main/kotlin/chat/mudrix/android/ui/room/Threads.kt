@@ -143,7 +143,7 @@ private fun ThreadRow(thread: ThreadInfo, roomId: String, onClick: () -> Unit) {
             .padding(horizontal = WZ.Space.space6, vertical = WZ.Space.space4),
         horizontalArrangement = Arrangement.spacedBy(WZ.Space.space5),
     ) {
-        Avatar(name ?: thread.sender, avatarUrl, WZ.SizeAvatar.sm)
+        Avatar(name ?: thread.sender, avatarUrl, WZ.SizeAvatar.sm, id = thread.sender)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(WZ.Space.space1)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(

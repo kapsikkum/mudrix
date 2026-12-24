@@ -46,7 +46,7 @@ internal fun StickerPackSheet(pack: EmojiPack, onOpenRoom: (String) -> Unit, onD
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4)) {
                 if (pack.avatarUrl != null) {
-                    Avatar(pack.name, pack.avatarUrl, WZ.SizeAvatar.md)
+                    Avatar(pack.name, pack.avatarUrl, WZ.SizeAvatar.md, initial = true)
                 } else {
                     PhIcon("sticker", size = WZ.SizeAvatar.md, tint = theme.textMuted)
                 }

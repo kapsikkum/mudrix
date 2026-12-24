@@ -162,7 +162,7 @@ private fun ProfileCard(onAvatar: () -> Unit, onRemoveAvatar: (() -> Unit)?, onS
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3)) {
             Box {
                 Box(Modifier.clip(CircleShape).clickable { avatarMenu = true }) {
-                    Avatar(name, session.avatarUrl, size = avatarSize)
+                    Avatar(name, session.avatarUrl, size = avatarSize, id = session.userId)
                 }
                 EditBadge(Modifier.align(Alignment.BottomEnd))
                 WizardMenu(

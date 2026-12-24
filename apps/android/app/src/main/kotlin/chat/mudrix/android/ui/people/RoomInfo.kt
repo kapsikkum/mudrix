@@ -21,6 +21,7 @@ import chat.mudrix.android.matrix.displayName
 import chat.mudrix.android.matrix.memberProfile
 import chat.mudrix.android.ui.Avatar
 import chat.mudrix.android.ui.BarButton
+import chat.mudrix.android.ui.avatarId
 import chat.mudrix.android.ui.BarTextButton
 import chat.mudrix.android.ui.ConfirmDialog
 import chat.mudrix.android.ui.GroupedRow
@@ -165,6 +166,8 @@ fun RoomInfoSheet(room: RoomSummary, client: MudrixClient, onDismiss: () -> Unit
                     pop = pop,
                     resetAvatarConfirm = if (room.isDirect && hasCustomAvatar) tr("room.dm.resetAvatarConfirm", room.dmUserName ?: room.displayName) else null,
                     hasOwnAvatar = hasCustomAvatar,
+                    initial = !room.isDirect,
+                    avatarId = room.avatarId,
                 )
             } else if (page != null) {
                 if (!SharedPage(page, push, pop)) {
@@ -196,7 +199,7 @@ fun RoomInfoSheet(room: RoomSummary, client: MudrixClient, onDismiss: () -> Unit
                 FormList(Modifier.weight(1f)) {
                     item {
                         RoomInfoHeader(
-                            { Avatar(room.displayName, avatarUrl, WZ.SizeAvatar.xl) },
+                            { Avatar(room.displayName, avatarUrl, WZ.SizeAvatar.xl, initial = !room.isDirect, id = room.avatarId) },
                             name.ifEmpty { room.displayName },
                             alias,
                             topicBlocks,

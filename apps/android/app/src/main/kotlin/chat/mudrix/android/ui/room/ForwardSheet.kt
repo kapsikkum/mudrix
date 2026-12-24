@@ -29,6 +29,7 @@ import kotlinx.coroutines.launch
 import chat.mudrix.android.LocalSession
 import chat.mudrix.android.matrix.displayName
 import chat.mudrix.android.ui.Avatar
+import chat.mudrix.android.ui.avatarId
 import chat.mudrix.android.ui.BarTextButton
 import chat.mudrix.android.ui.CopyToast
 import chat.mudrix.android.ui.L10n
@@ -102,7 +103,7 @@ fun ForwardSheet(fromRoomId: String, eventId: String, preview: String, onDismiss
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(WZ.Space.space5),
                 ) {
-                    Avatar(room.displayName, room.avatarUrl, WZ.SizeAvatar.md)
+                    Avatar(room.displayName, room.avatarUrl, WZ.SizeAvatar.md, initial = !room.isDirect, id = room.avatarId)
                     Text(
                         room.displayName,
                         Modifier.weight(1f),

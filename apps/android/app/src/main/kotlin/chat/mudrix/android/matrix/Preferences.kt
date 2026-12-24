@@ -30,6 +30,8 @@ enum class MessageLayout { modern, classic, compact }
 enum class NavigationStyle { rail, classic }
 enum class Density { compact, default, spacious }
 enum class ReducedMotion { system, on, off }
+/** What avatars of people without a picture show: the Mudrix logo or the name's first letter (rooms always show a letter) */
+enum class AvatarPlaceholderStyle { logo, letter }
 
 /** Which online status to send when presence is shared: follow the app, or always online, away or invisible (offline) */
 enum class PresenceChoice {
@@ -176,6 +178,9 @@ class AppPreferences(context: Context) {
     var sendAsGallery by pref(defaults.getBoolean("sendAsGallery", false)) { putBoolean("sendAsGallery", it) }
     var themedAppIcon by pref(defaults.getBoolean("themedAppIcon", false), boolCodec("themedAppIcon")) { putBoolean("themedAppIcon", it) }
     var showRoomAvatars by pref(defaults.getBoolean("showRoomAvatars", true), boolCodec("showRoomAvatars")) { putBoolean("showRoomAvatars", it) }
+    var avatarPlaceholder by pref(enumPref("avatarPlaceholder", AvatarPlaceholderStyle.logo), avatarPlaceholderCodec()) {
+        putString("avatarPlaceholder", it.name)
+    }
     /** List direct chats in Home instead of a DMs tab (Classic navigation; the Modern Home pane always has them) */
     var mergeHomeAndDms by pref(defaults.getBoolean("mergeHomeAndDms", false), boolCodec("mergeHomeAndDms")) { putBoolean("mergeHomeAndDms", it) }
     var reducedMotion by pref(enumPref("reducedMotion", ReducedMotion.system), enumCodec<ReducedMotion>("reducedMotion")) { putString("reducedMotion", it.name) }
@@ -468,6 +473,19 @@ class AppPreferences(context: Context) {
         key,
         { JsonPrimitive(it.name) },
         { json -> (json as? JsonPrimitive)?.takeIf { it.isString }?.content?.let { raw -> enumValues<E>().firstOrNull { it.name == raw } } },
+    )
+
+    /** Like [enumCodec], also reading the upstream base's name for the logo (`hat`) */
+    private fun avatarPlaceholderCodec() = Codec<AvatarPlaceholderStyle>(
+        "avatarPlaceholder",
+        { JsonPrimitive(it.name) },
+        { json ->
+            when ((json as? JsonPrimitive)?.takeIf { it.isString }?.content) {
+                "logo", "hat" -> AvatarPlaceholderStyle.logo
+                "letter" -> AvatarPlaceholderStyle.letter
+                else -> null
+            }
+        },
     )
 
     /** A built-in theme's name, or a custom theme's (`custom:<id>`, which may not have arrived yet) */

@@ -83,6 +83,7 @@ import chat.mudrix.android.matrix.title
 import chat.mudrix.android.matrix.mentionCount
 import chat.mudrix.android.matrix.unreadCount
 import chat.mudrix.android.ui.Avatar
+import chat.mudrix.android.ui.avatarId
 import chat.mudrix.android.ui.BarButton
 import chat.mudrix.android.ui.BarTextButton
 import chat.mudrix.android.ui.ConfirmDialog
@@ -310,7 +311,7 @@ fun RoomListScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3),
                     ) {
-                        if (space != null) Avatar(space.name, space.avatarUrl, WZ.SizeAvatar.sm, cornerRadius = WZ.Radius.md)
+                        if (space != null) Avatar(space.name, space.avatarUrl, WZ.SizeAvatar.sm, cornerRadius = WZ.Radius.md, initial = true, id = space.id)
                         Text(
                             title,
                             Modifier.weight(1f, fill = false),
@@ -987,7 +988,7 @@ fun RoomRow(
                 if (nameplate) Modifier.border(WZ.BorderWidth.thin, theme.overlay, CircleShape) else Modifier,
             ) {
                 if (room.dmUserId != null) {
-                    Avatar(room.displayName, room.avatarUrl, avatarSize)
+                    Avatar(room.displayName, room.avatarUrl, avatarSize, id = room.avatarId)
                     chat.mudrix.android.ui.cosmetics.DecorationOverlay(cosmetics?.decoration, avatarSize)
                     chat.mudrix.android.ui.cosmetics.CosmeticStatusDot(
                         cosmetics?.status,
@@ -996,7 +997,7 @@ fun RoomRow(
                         presence = dmPresence,
                     )
                 } else {
-                    Avatar(room.displayName, room.avatarUrl, avatarSize)
+                    Avatar(room.displayName, room.avatarUrl, avatarSize, initial = !room.isDirect, id = room.avatarId)
                 }
                 if (!room.isDirect) {
                     Box(

@@ -113,7 +113,7 @@ private fun SpaceGridItem(space: SpaceSummary, unread: UnreadState, onMarkRead: 
     var menuOpen by remember { mutableStateOf(false) }
     Box {
         SpaceTile(space.name, unread, Modifier.combinedClickable(onClick = onOpen, onLongClick = { menuOpen = true })) {
-            Avatar(space.name, space.avatarUrl, WZ.SizeAvatar.xl, cornerRadius = WZ.Radius.xl)
+            Avatar(space.name, space.avatarUrl, WZ.SizeAvatar.xl, cornerRadius = WZ.Radius.xl, initial = true, id = space.id)
         }
         SpaceMenu(menuOpen, space.id, unread, onMarkRead) { menuOpen = false }
     }

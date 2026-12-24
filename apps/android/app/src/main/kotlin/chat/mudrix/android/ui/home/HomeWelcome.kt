@@ -12,6 +12,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import chat.mudrix.android.ui.PhIcon
 import chat.mudrix.android.ui.WizardSheet
+import chat.mudrix.android.ui.avatarId
 import chat.mudrix.android.ui.settings.ProfileSettings
 import chat.mudrix.android.ui.settings.SessionsSheet
 import chat.mudrix.android.ui.settings.WhatsNew
@@ -149,10 +150,10 @@ fun HomeWelcome(
         if ((invites.isNotEmpty() || mentions.isNotEmpty()) && onOpenInbox != null) {
             Heading(tr("timeline.home.catchUpHeading"), tr("timeline.home.inboxLink"), onOpenInbox)
             invites.take(3).forEach { invite ->
-                CardRow(invite.displayName, invite.avatarUrl, tr("timeline.home.invitation"), 0, false) { onOpenInbox() }
+                CardRow(invite.displayName, invite.avatarUrl, tr("timeline.home.invitation"), 0, false, initial = !invite.isDirect, avatarId = invite.avatarId) { onOpenInbox() }
             }
             mentions.take(3).forEach { room ->
-                CardRow(room.displayName, room.avatarUrl, tr("inbox.youWereMentioned"), room.mentionCount, true) { navigator.openRoom(room.id) }
+                CardRow(room.displayName, room.avatarUrl, tr("inbox.youWereMentioned"), room.mentionCount, true, initial = !room.isDirect, avatarId = room.avatarId) { navigator.openRoom(room.id) }
             }
         }
         if (recent.isNotEmpty()) {
@@ -164,7 +165,7 @@ fun HomeWelcome(
                     else -> tr("timeline.home.roomLabel")
                 }
                 val unread = if (room.mentionCount > 0) room.mentionCount else room.unreadCount
-                CardRow(room.displayName, room.avatarUrl, label, unread, room.mentionCount > 0) { navigator.openRoom(room.id) }
+                CardRow(room.displayName, room.avatarUrl, label, unread, room.mentionCount > 0, initial = !room.isDirect, avatarId = room.avatarId) { navigator.openRoom(room.id) }
             }
         }
         // "Get started": a new message, a new or joined space and the directory
@@ -190,7 +191,7 @@ fun HomeWelcome(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4),
                 ) {
-                    Avatar(friend.name, friend.avatarUrl, WZ.SizeAvatar.sm)
+                    Avatar(friend.name, friend.avatarUrl, WZ.SizeAvatar.sm, id = friend.userId)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(WZ.Space.space1)) {
                         Text(
                             friend.name,
@@ -266,7 +267,7 @@ private fun Heading(title: String, action: String?, onAction: (() -> Unit)?) {
 }
 
 @Composable
-private fun CardRow(title: String, avatarUrl: String?, subtitle: String, unread: Int, mention: Boolean, icon: String? = null, warning: Boolean = false, onClick: () -> Unit) {
+private fun CardRow(title: String, avatarUrl: String?, subtitle: String, unread: Int, mention: Boolean, icon: String? = null, warning: Boolean = false, initial: Boolean = false, avatarId: String? = null, onClick: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -280,7 +281,7 @@ private fun CardRow(title: String, avatarUrl: String?, subtitle: String, unread:
         if (icon != null) {
             PhIcon(icon, size = WZ.SizeIcon.lg, tint = if (warning) theme.warningColor else theme.accent)
         } else {
-            Avatar(title, avatarUrl, WZ.SizeAvatar.sm)
+            Avatar(title, avatarUrl, WZ.SizeAvatar.sm, initial = initial, id = avatarId)
         }
         Column(Modifier.weight(1f)) {
             Text(title, style = wizardFont(WZ.FontSize.md, FontWeight.SemiBold), color = theme.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)

@@ -152,6 +152,7 @@ import chat.mudrix.android.matrix.profile
 import chat.mudrix.android.matrix.title
 import chat.mudrix.android.matrix.unreadCount
 import chat.mudrix.android.ui.Avatar
+import chat.mudrix.android.ui.avatarId
 import chat.mudrix.android.ui.BarButton
 import chat.mudrix.android.ui.MenuItem
 import chat.mudrix.android.ui.WizardMenu
@@ -837,7 +838,7 @@ private fun RoomTopBar(
                     WZ.SizeAvatar.sm,
                     presence = partner?.presence?.state?.name,
                 )
-                prefs.showRoomAvatars || room.isDirect -> Avatar(room.displayName, room.avatarUrl ?: room.dmUserAvatar, WZ.SizeAvatar.sm)
+                prefs.showRoomAvatars || room.isDirect -> Avatar(room.displayName, room.avatarUrl ?: room.dmUserAvatar, WZ.SizeAvatar.sm, initial = !room.isDirect, id = room.avatarId)
             }
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(WZ.Space.space2)) {
@@ -941,7 +942,7 @@ internal fun RoomTitle(room: RoomSummary, avatarSize: Dp = WZ.SizeAvatar.xs) {
         ) {
             // A DM always shows the other person's picture
             if (prefs.showRoomAvatars || room.isDirect) {
-                Avatar(room.displayName, room.avatarUrl ?: room.dmUserAvatar, avatarSize)
+                Avatar(room.displayName, room.avatarUrl ?: room.dmUserAvatar, avatarSize, initial = !room.isDirect, id = room.avatarId)
             } else {
                 PhIcon(if (room.isVoice) "speaker-high" else "hash-straight", size = WZ.SizeIcon.xs, tint = theme.textMuted)
             }
@@ -1056,7 +1057,7 @@ private fun TimelineStart(room: RoomSummary) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(WZ.Space.space4),
     ) {
-        Avatar(room.displayName, room.avatarUrl, WZ.SizeAvatar.xl, modifier = Modifier.padding(bottom = WZ.Space.space2))
+        Avatar(room.displayName, room.avatarUrl, WZ.SizeAvatar.xl, modifier = Modifier.padding(bottom = WZ.Space.space2), initial = !room.isDirect, id = room.avatarId)
         Text(
             room.title,
             style = wizardFont(WZ.FontSize.xxl, FontWeight.Bold),

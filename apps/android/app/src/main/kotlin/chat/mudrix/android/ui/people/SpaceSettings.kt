@@ -36,6 +36,7 @@ import chat.mudrix.android.matrix.canSendState
 import chat.mudrix.android.matrix.displayName
 import chat.mudrix.android.ui.Avatar
 import chat.mudrix.android.ui.BarButton
+import chat.mudrix.android.ui.avatarId
 import chat.mudrix.android.ui.BarTextButton
 import chat.mudrix.android.ui.ConfirmDialog
 import chat.mudrix.android.ui.GroupedSection
@@ -145,7 +146,7 @@ fun SpaceSettingsSheet(space: SpaceSummary, roomList: RoomListModel, onDismiss: 
                     FormList(Modifier.weight(1f)) {
                         item {
                             RoomInfoHeader(
-                                { Avatar(space.name, avatarUrl, WZ.SizeAvatar.xl, WZ.Radius.xl) },
+                                { Avatar(space.name, avatarUrl, WZ.SizeAvatar.xl, WZ.Radius.xl, initial = true, id = space.id) },
                                 name.ifEmpty { space.name },
                                 alias,
                                 topicBlocks,
@@ -253,7 +254,7 @@ private fun ChildRow(roomId: String, roomList: RoomListModel, hierarchy: Map<Str
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(WZ.Space.space5),
     ) {
-        Avatar(name, room?.avatarUrl ?: hierarchy[roomId]?.second, WZ.SizeAvatar.sm)
+        Avatar(name, room?.avatarUrl ?: hierarchy[roomId]?.second, WZ.SizeAvatar.sm, initial = room?.isDirect != true, id = room?.avatarId ?: roomId)
         Text(name, Modifier.weight(1f), style = wizardFont(WZ.FontSize.lg), color = theme.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (room == null) Text(tr("space.notJoined"), style = wizardFont(WZ.FontSize.sm), color = theme.textMuted)
     }
@@ -335,7 +336,7 @@ private fun AddRoomsToSpaceSheet(space: SpaceSummary, roomList: RoomListModel, e
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(WZ.Space.space5),
                                     ) {
-                                        Avatar(room.displayName, room.avatarUrl, WZ.SizeAvatar.sm)
+                                        Avatar(room.displayName, room.avatarUrl, WZ.SizeAvatar.sm, initial = !room.isDirect, id = room.avatarId)
                                         Text(
                                             room.displayName,
                                             Modifier.weight(1f),

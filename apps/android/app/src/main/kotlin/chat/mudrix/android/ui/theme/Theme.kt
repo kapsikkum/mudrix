@@ -105,6 +105,12 @@ class MudrixTheme(val colors: WZ.ThemeColors, val isDark: Boolean) {
         return usernameColors[kotlin.math.abs(hash % usernameColors.size)]
     }
     val logo get() = listOf(colors.logoP0, colors.logoP1, colors.logoP2, colors.logoP3, colors.logoP4, colors.logoP5)
+    /** Placeholder colours of avatars without a picture */
+    val avatarColors
+        get() = listOf(
+            colors.avatarC0, colors.avatarC1, colors.avatarC2, colors.avatarC3,
+            colors.avatarC4, colors.avatarC5, colors.avatarC6, colors.avatarC7,
+        )
 
     val fill get() = bgHover
     val groupedBackground get() = if (isDark) bgPrimary else bgSecondary
@@ -191,13 +197,6 @@ fun MudrixThemeRoot(resolved: MudrixTheme, content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalTheme provides resolved, LocalUriHandler provides uriHandler) {
         MaterialTheme(colorScheme = scheme, content = content)
     }
-}
-
-/** A stable colour per name, like the web's username colours */
-fun hueColor(name: String): Color {
-    val code = (name.firstOrNull()?.code ?: 63).toDouble()
-    val hue = ((code * 137.508) % 360).toFloat()
-    return Color.hsv(hue, 0.75f, 0.672f)
 }
 
 /** The theme in use, following the system's light and dark mode when the settings say so */

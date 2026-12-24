@@ -146,7 +146,7 @@ private fun PersonRow(person: ActivePerson, roomId: String) {
     }
     val name = person.name ?: profile?.name ?: person.userId
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3)) {
-        Avatar(name, person.avatarUrl ?: profile?.avatarUrl, WZ.SizeAvatar.xs)
+        Avatar(name, person.avatarUrl ?: profile?.avatarUrl, WZ.SizeAvatar.xs, id = person.userId)
         Text(
             name,
             style = wizardFont(WZ.FontSize.sm, if (person.known) FontWeight.SemiBold else FontWeight.Normal),

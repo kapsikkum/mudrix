@@ -111,7 +111,7 @@ private fun MutualRow(entry: MutualEntry, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4),
     ) {
-        Avatar(entry.name, entry.avatarUrl, WZ.SizeAvatar.sm)
+        Avatar(entry.name, entry.avatarUrl, WZ.SizeAvatar.sm, initial = true, id = entry.id)
         Text(entry.name, style = wizardFont(WZ.FontSize.lg, FontWeight.Medium), color = theme.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

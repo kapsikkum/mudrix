@@ -48,6 +48,12 @@ class ThemeDeriveTest {
     }
 
     @Test
+    fun customThemesTakeTheAvatarColoursOfTheirScheme() {
+        assertEquals(web("#c2414b"), hex(ThemeDerive.build(dark).avatarC0))
+        assertEquals(web("#d1495b"), hex(ThemeDerive.build(light).avatarC0))
+    }
+
+    @Test
     fun anotherAccentRederivesWhatFollowsTheAccent() {
         val base = ThemeDerive.build(dark)
         val c = ThemeDerive.withAccent(base, "#ff0000", light = false)
