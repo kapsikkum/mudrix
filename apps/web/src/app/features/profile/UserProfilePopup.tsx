@@ -702,7 +702,7 @@ export function UserProfilePopup() {
       }
     >
       <span id={titleId} className={css.displayName}>
-        {profile.displayName}
+        <bdi>{profile.displayName}</bdi>
       </span>
 
       <div className={css.userIdRow}>

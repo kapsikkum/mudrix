@@ -96,7 +96,9 @@ export function FoundersField({ client, founders, onChange }: FoundersFieldProps
               placeholder="logo"
             />
             <div className={css.info}>
-              <span className={css.name}>{founder.displayName}</span>
+              <span className={css.name}>
+                <bdi>{founder.displayName}</bdi>
+              </span>
               <span className={css.userId}>{founder.userId}</span>
             </div>
             <IconButton

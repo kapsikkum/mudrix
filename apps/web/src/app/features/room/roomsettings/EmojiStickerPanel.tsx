@@ -600,7 +600,9 @@ export function EmojiStickerPanel({ client, roomId, scope = 'emoji' }: Props) {
                     )}
                   </div>
                   <div className={css.packCardInfo}>
-                    <span className={css.packCardName}>{pack.displayName}</span>
+                    <span className={css.packCardName}>
+                      <bdi>{pack.displayName}</bdi>
+                    </span>
                     {cosmetic && (
                       <span className={css.packCardMeta}>
                         {t('room.settings.cosmetics.items', {

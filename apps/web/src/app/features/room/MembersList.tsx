@@ -140,7 +140,7 @@ const MemberRow = memo(function MemberRow({
         </ListDecoratedAvatar>
         <span className={css.memberTextColumn}>
           <span className={css.memberName} style={nameColor ? { color: nameColor } : undefined}>
-            {member.displayName}
+            <bdi>{member.displayName}</bdi>
           </span>
           {first ? (
             <span className={css.memberStatus} title={subtitle}>

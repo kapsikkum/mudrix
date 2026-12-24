@@ -400,7 +400,7 @@ export function CallLayer({ client }: Props) {
           <div className={css.header}>
             <span className={css.headerTitle}>
               <SpeakerHighIcon size={14} className={css.headerIcon} />
-              {roomName}
+              <bdi>{roomName}</bdi>
             </span>
           </div>,
           containerEl
@@ -420,7 +420,7 @@ export function CallLayer({ client }: Props) {
             </button>
             <span className={css.headerTitle}>
               <SpeakerHighIcon size={14} className={css.headerIcon} />
-              {roomName}
+              <bdi>{roomName}</bdi>
             </span>
           </div>,
           containerEl
@@ -432,7 +432,7 @@ export function CallLayer({ client }: Props) {
           <div className={css.pipNav} onMouseDown={handlePipDragStart}>
             <span className={css.pipNavTitle}>
               <SpeakerHighIcon size={14} />
-              {roomName}
+              <bdi>{roomName}</bdi>
             </span>
             <Tooltip content={t('call.returnToCall')}>
               <button

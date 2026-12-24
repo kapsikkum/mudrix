@@ -222,7 +222,7 @@ function SubspaceCategoryHeader({
             size="xs"
           />
         )}
-        <span className={css.subspaceName}>{item.isRoot ? 'Rooms' : item.name}</span>
+        <span className={css.subspaceName}>{item.isRoot ? 'Rooms' : <bdi>{item.name}</bdi>}</span>
         <CaretDownIcon
           size={10}
           weight="bold"

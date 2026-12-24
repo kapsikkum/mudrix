@@ -286,7 +286,13 @@ function RichHtml({
   }, [html, revealedSpoilers, store]);
 
   return (
-    <span ref={wrapRef} className={className} onClick={onClick} onKeyDown={onKeyDown}>
+    <span
+      ref={wrapRef}
+      dir="auto"
+      className={className ? `${css.bidiText} ${className}` : css.bidiText}
+      onClick={onClick}
+      onKeyDown={onKeyDown}
+    >
       {segments.map((seg, i) => {
         if (seg.type === 'html') {
           return (
@@ -1149,7 +1155,7 @@ export function MessageContent({
   if (content.type === 'emote') {
     const html = renderRichTextHtml(textContent, myId, prettifyLinks);
     return (
-      <em className={css.emoteMsg}>
+      <em className={css.emoteMsg} dir="auto">
         * {senderName}{' '}
         <RichHtml
           html={html}
@@ -1182,7 +1188,7 @@ export function MessageContent({
   if (searchQuery && body) {
     const parts = highlightQuery(body, searchQuery);
     return (
-      <span>
+      <span dir="auto" className={css.bidiText}>
         {parts.map((p, i) =>
           p.highlighted ? (
             <mark key={i} className={headerCss.searchHighlight}>

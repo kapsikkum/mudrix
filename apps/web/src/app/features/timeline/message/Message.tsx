@@ -1171,6 +1171,7 @@ export const Message = memo(function Message({
       ) : (
         <span
           className={css.replyText}
+          dir="auto"
           dangerouslySetInnerHTML={{
             __html: displayReply.formattedBody
               ? markdownToHtml(displayReply.formattedBody, myId, true, false, true)
@@ -1357,7 +1358,7 @@ export const Message = memo(function Message({
                 placeholder="logo"
               />
               <strong style={replySenderColor ? { color: replySenderColor } : undefined}>
-                @{replyName}
+                @<bdi>{replyName}</bdi>
               </strong>{' '}
               {replyBody}
             </button>
@@ -1398,7 +1399,7 @@ export const Message = memo(function Message({
                 style={senderNameStyle}
                 onClick={handleOpenProfile}
               >
-                {senderName}
+                <bdi>{senderName}</bdi>
               </button>
               {/* A media-only bubble carries its time in the overlay pill instead; bubble layout
                   carries it at the bottom of every bubble, so the header has the name alone. */}
@@ -1433,10 +1434,7 @@ export const Message = memo(function Message({
               onClick={() => onJumpToEvent?.(displayReply.eventId)}
             >
               <strong style={replySenderColor ? { color: replySenderColor } : undefined}>
-                {members.get(displayReply.senderId)?.displayName ??
-                  displayReply.senderName ??
-                  formatUserId(displayReply.senderId)}
-                :{' '}
+                <bdi>{replyName}</bdi>:{' '}
               </strong>
               {replyBody}
             </button>
@@ -1507,11 +1505,13 @@ export const Message = memo(function Message({
                       }}
                     >
                       <span className={css.threadBadgeNameText}>
-                        {threadBadge.previewSenderName}
+                        <bdi>{threadBadge.previewSenderName}</bdi>
                       </span>
                       :
                     </span>
-                    <span className={css.threadBadgeBody}>{threadBadge.previewBody}</span>
+                    <span className={css.threadBadgeBody} dir="auto">
+                      <bdi>{threadBadge.previewBody}</bdi>
+                    </span>
                   </>
                 )}
               </button>

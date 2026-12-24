@@ -98,7 +98,11 @@ function RoomCard({
         </span>
       </div>
 
-      {topic && <p className={css.cardTopic}>{topic}</p>}
+      {topic && (
+        <p dir="auto" className={css.cardTopic}>
+          {topic}
+        </p>
+      )}
 
       <div className={css.cardFooter}>
         <span className={css.cardMembers}>

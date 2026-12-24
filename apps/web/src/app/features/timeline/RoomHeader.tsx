@@ -181,7 +181,11 @@ export function RoomHeader({
             )}
             <Tooltip content={roomId}>
               <h1 className={css.roomName}>
-                {room?.isEmpty ? <em>{t('room.emptyWas', { name: roomName })}</em> : roomName}
+                {room?.isEmpty ? (
+                  <em>{t('room.emptyWas', { name: roomName })}</em>
+                ) : (
+                  <bdi>{roomName}</bdi>
+                )}
               </h1>
             </Tooltip>
             {room && !room.isSpace && (
@@ -219,7 +223,7 @@ export function RoomHeader({
                   setShowPinned(false);
                 }}
               >
-                {topic}
+                <bdi>{topic}</bdi>
               </button>
             </>
           )}
