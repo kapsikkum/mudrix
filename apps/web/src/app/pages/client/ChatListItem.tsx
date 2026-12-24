@@ -128,7 +128,7 @@ export function ChatListItem({
   onMenuClick,
 }: ChatListItemProps) {
   const { t } = useTranslation();
-  const label = formerName ? <em>{t('room.emptyWas', { name })}</em> : name;
+  const label = formerName ? <em>{t('room.emptyWas', { name })}</em> : <bdi>{name}</bdi>;
   const client = getMatrixClientOrNull();
   const touchUi = useTouchUi();
   const itemClass = css.roomItem;
@@ -285,7 +285,7 @@ export function ChatListItem({
           {/* A custom status is the person's own line, so it wins the second line over a preview */}
           {preview && !statusEmoji && !statusText && (
             <span className={css.chatPreview} title={preview}>
-              {preview}
+              <bdi>{preview}</bdi>
             </span>
           )}
         </span>

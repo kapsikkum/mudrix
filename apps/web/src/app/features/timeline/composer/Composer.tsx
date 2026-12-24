@@ -491,7 +491,9 @@ function ComposerForm({
               <div className={css.uploadStrip} role="status">
                 <SpinnerGapIcon size={14} className={`icon-spin ${css.replyIcon}`} />
                 <span className={css.replyText}>
-                  <span className={css.statusName}>{uploadFileInfo.name}</span>
+                  <span className={css.statusName}>
+                    <bdi>{uploadFileInfo.name}</bdi>
+                  </span>
                   <span className={css.statusMeta}>
                     {uploadFileInfo.total > 1 &&
                       `${uploadFileInfo.current}/${uploadFileInfo.total} · `}

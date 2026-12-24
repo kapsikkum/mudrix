@@ -68,7 +68,9 @@ export function ActiveNowPanel({ client }: { client: MudrixClient }) {
                     <span className={css.roomName}>
                       <SpeakerHighIcon size={14} weight="fill" className={css.liveIcon} />
                       <Tooltip content={roomName} multiline>
-                        <span className={css.roomNameText}>{roomName}</span>
+                        <span className={css.roomNameText}>
+                          <bdi>{roomName}</bdi>
+                        </span>
                       </Tooltip>
                     </span>
                     {spaceName && <span className={css.spaceName}>{spaceName}</span>}

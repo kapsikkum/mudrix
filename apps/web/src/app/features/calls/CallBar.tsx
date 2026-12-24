@@ -89,7 +89,7 @@ export function CallBar() {
             anchorRef={statusRef}
           />
           <button type="button" className={css.callerName} onClick={returnToCall}>
-            {roomName}
+            <bdi>{roomName}</bdi>
           </button>
         </div>
 

@@ -266,7 +266,9 @@ export function PermissionsPanel({ roomId }: PermissionsPanelProps) {
           placeholder="logo"
         />
         <div className={css.permRowName}>
-          <div>{m.displayName}</div>
+          <div>
+            <bdi>{m.displayName}</bdi>
+          </div>
           <div className={css.permRowId}>{m.userId}</div>
         </div>
         {(spaceRoles.byUser.get(m.userId) ?? []).map((r) => (
@@ -334,7 +336,9 @@ export function PermissionsPanel({ roomId }: PermissionsPanelProps) {
         placeholder="logo"
       />
       <div className={css.permRowName}>
-        <div>{m.displayName}</div>
+        <div>
+          <bdi>{m.displayName}</bdi>
+        </div>
         <div className={css.permRowId}>{m.userId}</div>
       </div>
     </div>
@@ -355,7 +359,9 @@ export function PermissionsPanel({ roomId }: PermissionsPanelProps) {
         placeholder="logo"
       />
       <div className={css.permRowName}>
-        <div>{m.displayName}</div>
+        <div>
+          <bdi>{m.displayName}</bdi>
+        </div>
         <div className={css.permRowId}>{m.userId}</div>
       </div>
       <IconButton

@@ -2095,6 +2095,24 @@ globalStyle('pre code', {
   fontSize: '0.85em',
 });
 
+// Message text takes the direction of its own first strong letter, paragraph by paragraph, so a
+// Hebrew or Arabic message lines up right in an English app and the other way round
+export const bidiText = style({
+  display: 'block',
+  unicodeBidi: 'plaintext',
+  selectors: { [`${emoteMsg} &`]: { display: 'inline' } },
+});
+
+// Text running against the page direction gets the whole row, so it can line up on its side
+globalStyle(
+  `html[dir="ltr"] ${msgContentGrouped} > :has(${bidiText}:dir(rtl)), html[dir="rtl"] ${msgContentGrouped} > :has(${bidiText}:dir(ltr))`,
+  { flexGrow: 1 }
+);
+
+globalStyle(`${bidiText} :is(p, li, blockquote, h1, h2, h3, h4, h5, h6, td, th)`, {
+  unicodeBidi: 'plaintext',
+});
+
 export const richHtmlSegment = style({
   display: 'contents',
 });

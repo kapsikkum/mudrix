@@ -201,7 +201,7 @@ function PackPickerList({ client, kind, current, onSave }: PickerListProps) {
               if (row.type === 'header') {
                 return (
                   <div key={row.id} style={style} className={css.popRoomName}>
-                    {row.roomName}
+                    <bdi>{row.roomName}</bdi>
                   </div>
                 );
               }
@@ -231,7 +231,9 @@ function PackPickerList({ client, kind, current, onSave }: PickerListProps) {
                         <StickerIcon size={14} />
                       )}
                     </span>
-                    <span className={css.popPackName}>{pack.displayName}</span>
+                    <span className={css.popPackName}>
+                      <bdi>{pack.displayName}</bdi>
+                    </span>
                     <span
                       className={
                         isSelected

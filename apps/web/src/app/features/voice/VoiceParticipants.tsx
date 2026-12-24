@@ -99,7 +99,9 @@ function ParticipantRow({
           />
         </div>
 
-        <span className={css.name}>{p.name}</span>
+        <span className={css.name}>
+          <bdi>{p.name}</bdi>
+        </span>
         <SoundboardMutedBadge userId={p.userId} />
         <SoundboardPlayingChip userId={p.userId} />
 

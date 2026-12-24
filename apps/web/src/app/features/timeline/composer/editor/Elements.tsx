@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react';
 import { useStore } from 'jotai';
-import { Range } from 'slate';
+import { Node, Range } from 'slate';
 import { useFocused, useSelected, useSlateSelector } from 'slate-react';
 import type { RenderElementProps, RenderLeafProps } from 'slate-react';
 import type { MudrixClient as MatrixClient } from '@mudrix/core';
@@ -47,12 +47,16 @@ export function Element({ attributes, children, element }: RenderElementProps) {
 
   switch (el.type) {
     case 'block-quote':
-      return <blockquote {...attributes}>{children}</blockquote>;
+      return (
+        <blockquote {...attributes} dir="auto">
+          {children}
+        </blockquote>
+      );
 
     case 'heading': {
       const Tag = `h${el.level}` as const;
       return (
-        <Tag {...attributes} className={css.heading[el.level]}>
+        <Tag {...attributes} dir="auto" className={css.heading[el.level]}>
           {children}
         </Tag>
       );
@@ -60,14 +64,14 @@ export function Element({ attributes, children, element }: RenderElementProps) {
 
     case 'list-item':
       return (
-        <div {...attributes} className={css.listItem} data-list-item={el.listType}>
+        <div {...attributes} dir="auto" className={css.listItem} data-list-item={el.listType}>
           {children}
         </div>
       );
 
     case 'code-block':
       return (
-        <pre {...attributes}>
+        <pre {...attributes} dir="auto">
           <code>{children}</code>
         </pre>
       );
@@ -147,7 +151,12 @@ export function Element({ attributes, children, element }: RenderElementProps) {
     }
 
     default:
-      return <p {...attributes}>{children}</p>;
+      // An empty paragraph keeps the page direction, so the caret starts on the reading side
+      return (
+        <p {...attributes} dir={Node.string(el) ? 'auto' : undefined}>
+          {children}
+        </p>
+      );
   }
 }
 

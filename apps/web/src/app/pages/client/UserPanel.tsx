@@ -141,7 +141,7 @@ export function UserPanel() {
           </DecoratedAvatar>
         </span>
         <span className={css.userPanelId}>
-          {displayName}
+          <bdi>{displayName}</bdi>
           {ownStatus?.emoji ? ` ${ownStatus.emoji}` : ''}
         </span>
       </div>

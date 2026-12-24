@@ -220,7 +220,7 @@ function SubspaceCategoryHeader({
         {showAvatar && !item.isRoot && (
           <Avatar name={item.name} mxcUrl={item.avatarMxc} client={client ?? undefined} size="xs" />
         )}
-        <span className={css.subspaceName}>{item.isRoot ? 'Rooms' : item.name}</span>
+        <span className={css.subspaceName}>{item.isRoot ? 'Rooms' : <bdi>{item.name}</bdi>}</span>
         <CaretDownIcon
           size={10}
           weight="bold"
