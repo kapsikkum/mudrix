@@ -732,7 +732,7 @@ struct ReplyQuoteView: View {
                     .font(.wizard(WZ.FontSize.sm, .semibold))
                     .foregroundStyle(roomRoles.color(of: quote.sender)
                                      ?? theme.nameColor(quote.sender, colored: prefs.colorUsernames))
-                Text(text)
+                EmojiText(text: text, emotes: quote.emotes, size: WZ.FontSize.sm * 1.2)
                     .font(.wizard(WZ.FontSize.sm))
                     .foregroundStyle(theme.textMuted)
                     .italic(quote.undecryptable)

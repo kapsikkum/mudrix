@@ -68,6 +68,8 @@ struct RoomView: View {
     @State private var canRedactOwn = true
     @State private var reporting: ChatEntry?
     @State private var deleting: ChatEntry?
+    /// The room that replaced this one, once it has been upgraded
+    @State private var replacementRoom: String?
     @State private var reportReason = ""
     @State private var forwarding: ChatEntry?
     @State private var sourceText: IdentifiedString?
@@ -201,6 +203,9 @@ struct RoomView: View {
                         if let callRoom = calls.room, callRoom.isVoice { roomOpener.open(callRoom.id, false) } else { calls.showCallScreen = true }
                     }
                     .padding(.horizontal, WZ.Space.space4)
+                }
+                if threadRoot == nil, let replacementRoom {
+                    TombstoneBanner(roomId: room.id, replacementRoomId: replacementRoom)
                 }
                 IdentityWarning(roomId: room.id, client: timeline.client, encrypted: room.isEncrypted)
                 if session.connectionLost {
@@ -348,7 +353,7 @@ struct RoomView: View {
         .sheet(item: $sourceText) { source in SourceView(json: source.id) }
         .sheet(item: $forwarding) { entry in
             if let eventId = entry.eventId {
-                ForwardSheet(client: timeline.client, fromRoomId: room.id, eventId: eventId)
+                ForwardSheet(client: timeline.client, fromRoomId: room.id, eventId: eventId, preview: entry.summary)
             }
         }
         .sheet(item: $editHistoryFor) { target in EditHistorySheet(client: timeline.client, roomId: room.id, eventId: target.id) }
@@ -400,6 +405,10 @@ struct RoomView: View {
         .task {
             timeline.media = session.media
             await timeline.start()
+        }
+        .task(id: "\(room.id)|\(room.isTombstoned)") {
+            guard room.isTombstoned else { replacementRoom = nil; return }
+            replacementRoom = (try? await timeline.client.localRoomSettings(roomId: room.id))?.tombstone?.replacementRoom
         }
         .fullScreenCover(item: $menuTarget, onDismiss: {
             afterMenu?()
@@ -1344,7 +1353,7 @@ struct MessageRow: View {
                         }
                 }
                 HStack(alignment: isClassic ? .bottom : .lastTextBaseline, spacing: WZ.Space.space3) {
-                    messageContent
+                    forwardedFrame
                         .opacity(entry.isSending && !entry.sendFailed && isText ? 0.5 : 1)
                         .overlay {
                             if entry.isSending && !entry.sendFailed && !isText {
@@ -1443,10 +1452,15 @@ struct MessageRow: View {
         return "\(gifLink.cacheKey)|\(gifConsent)"
     }
 
-    /// Messages of only emoji are shown larger, like on the web
+    /// Messages of only emoji (custom ones too) are shown larger, like on the web
     private var isEmojiOnlyMessage: Bool {
         guard case .message(let body, let isEmote, _) = entry.kind, !isEmote else { return false }
-        return DisplayFormats.isOnlyEmoji(body)
+        guard let rich = entry.rich, rich.count == 1, case .paragraph(let paragraph) = rich[0],
+              paragraph.spans.contains(where: { $0.emoticon != nil })
+        else { return DisplayFormats.isOnlyEmoji(body) }
+        return paragraph.spans.allSatisfy {
+            $0.emoticon != nil || $0.text.allSatisfy(\.isWhitespace) || DisplayFormats.isOnlyEmoji($0.text)
+        }
     }
 
     private var emojiOnlyFontSize: CGFloat? {
@@ -1493,6 +1507,23 @@ struct MessageRow: View {
         case .message, .redacted, .undecryptable, .image, .video: return true
         case .gallery(let caption, _): return showsMediaOnlyBubbleTime || (caption != nil && entry.hasMedia)
         default: return false
+        }
+    }
+
+    /// A forwarded message: a bar down the side and "Forwarded" above it
+    @ViewBuilder
+    private var forwardedFrame: some View {
+        if entry.isForwarded && entry.allowsActions {
+            HStack(spacing: WZ.Space.space4) {
+                Capsule().fill(theme.accent).frame(width: WZ.Space.space1)
+                VStack(alignment: .leading, spacing: WZ.Space.space1) {
+                    ForwardedLabel(scale: scale)
+                    messageContent
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        } else {
+            messageContent
         }
     }
 
@@ -1634,7 +1665,8 @@ struct MessageRow: View {
                 RichBlocksView(blocks: entry.rich ?? [], style: RichStyle(
                     mentions: entry.mentions, revealSpoilers: spoilersRevealed || entry.spoilers.isEmpty,
                     prettifyLinks: prefs.prettifyLinks, scale: scale, theme: theme,
-                    roomName: actions?.roomName ?? { _ in nil }))
+                    roomName: actions?.roomName ?? { _ in nil },
+                    emojiSize: (emojiOnlyFontSize ?? (isClassic ? WZ.FontSize.lg : Self.bodySize)) * scale * 1.2))
                 if entry.isEdited {
                     Text(String(localized: "timeline.edited"))
                         .font(.wizard(WZ.FontSize.xs * scale))
@@ -2137,6 +2169,8 @@ struct RichStyle {
     let scale: CGFloat
     let theme: MudrixTheme
     var roomName: (String) -> String? = { _ in nil }
+    /// How tall custom emoji are drawn: a little taller than the text
+    var emojiSize: CGFloat = 20
 }
 
 /// A formatted message as the web shows it: paragraphs, headings, quotes, lists and code blocks
@@ -2162,10 +2196,10 @@ private struct RichBlockView: View {
     var body: some View {
         switch block {
         case .paragraph(let paragraph):
-            Text(MessageText.rich(paragraph.spans, style: style))
+            RichText(spans: paragraph.spans, style: style)
                 .fixedSize(horizontal: false, vertical: true)
         case .heading(let heading):
-            Text(MessageText.rich(heading.spans, style: style))
+            RichText(spans: heading.spans, style: style)
                 .font(.wizard((heading.level <= 1 ? WZ.FontSize.xxl : heading.level == 2 ? WZ.FontSize.xl : WZ.FontSize.lg)
                               * style.scale, .bold))
                 .fixedSize(horizontal: false, vertical: true)
@@ -2198,6 +2232,154 @@ private struct RichBlockView: View {
         case .rule:
             Rectangle().fill(theme.border).frame(height: WZ.BorderWidth.thin)
         }
+    }
+}
+
+/// One line of text with the custom emoji in `emotes` (":shortcode:" to image) drawn as their images
+struct EmojiText: View {
+    let text: String
+    let emotes: [String: String]
+    let size: CGFloat
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        if emotes.isEmpty {
+            Text(text)
+        } else {
+            RichText(spans: InlineEmoji.spans(text, emotes: emotes),
+                     style: RichStyle(mentions: [], revealSpoilers: true, prettifyLinks: false, scale: 1, theme: theme,
+                                      emojiSize: size))
+        }
+    }
+}
+
+/// Styled runs as one text, custom emoji drawn inline as their images (animated ones move when GIFs autoplay)
+struct RichText: View {
+    let spans: [RichSpan]
+    let style: RichStyle
+    @Environment(\.mediaLoader) private var mediaLoader
+    @Environment(\.displayScale) private var displayScale
+    @EnvironmentObject private var prefs: AppPreferences
+    @State private var images: [String: UIImage] = [:]
+
+    private var urls: [String] {
+        var seen = Set<String>()
+        return spans.compactMap(\.emoticon).filter { seen.insert($0).inserted }
+    }
+
+    var body: some View {
+        if urls.isEmpty {
+            Text(MessageText.rich(spans, style: style))
+        } else {
+            Group {
+                if prefs.autoplayGifs, images.values.contains(where: { $0.images != nil }) {
+                    TimelineView(.animation(minimumInterval: 1 / 20)) { context in
+                        text(at: context.date.timeIntervalSinceReferenceDate)
+                    }
+                } else {
+                    text(at: nil)
+                }
+            }
+            .task(id: "\(urls)|\(style.emojiSize)|\(prefs.autoplayGifs)") { await load() }
+        }
+    }
+
+    private func text(at time: TimeInterval?) -> Text {
+        var result = Text(verbatim: "")
+        var run: [RichSpan] = []
+        func flush() {
+            if !run.isEmpty { result = result + Text(MessageText.rich(run, style: style)) }
+            run = []
+        }
+        for span in spans {
+            guard let url = span.emoticon else { run.append(span); continue }
+            flush()
+            if span.spoiler && !style.revealSpoilers {
+                var hidden = AttributedString(span.text)
+                hidden.foregroundColor = style.theme.textMuted
+                hidden.backgroundColor = style.theme.textMuted
+                result = result + Text(hidden)
+            } else if let image = images[url] {
+                result = result + Text(Image(uiImage: frame(of: image, at: time)))
+                    .baselineOffset(-style.emojiSize * 0.2)
+                    .accessibilityLabel(span.text)
+            } else {
+                result = result + Text(span.text).foregroundColor(style.theme.textMuted)
+            }
+        }
+        flush()
+        return result
+    }
+
+    private func frame(of image: UIImage, at time: TimeInterval?) -> UIImage {
+        guard let frames = image.images, !frames.isEmpty else { return image }
+        guard let time, image.duration > 0 else { return frames[0] }
+        let index = Int(time.truncatingRemainder(dividingBy: image.duration) / image.duration * Double(frames.count))
+        return frames[min(index, frames.count - 1)]
+    }
+
+    private func load() async {
+        guard let mediaLoader else { return }
+        let size = style.emojiSize
+        let animated = prefs.autoplayGifs
+        for url in urls {
+            let key = "\(url)|\(size)|\(animated)|\(displayScale)"
+            if let cached = InlineEmoji.cache.object(forKey: key as NSString) {
+                images[url] = cached
+                continue
+            }
+            let source: MediaSource = .object(["url": .string(url)])
+            guard let loaded = await mediaLoader.image(for: source, thumbnailSize: 96, animated: animated) else { continue }
+            let scaled = InlineEmoji.scaled(loaded, height: size, scale: displayScale)
+            InlineEmoji.cache.setObject(scaled, forKey: key as NSString)
+            images[url] = scaled
+        }
+    }
+}
+
+@MainActor
+enum InlineEmoji {
+    /// `text` as runs, each ":shortcode:" in `emotes` its own run carrying the image
+    static func spans(_ text: String, emotes: [String: String]) -> [RichSpan] {
+        func span(_ text: Substring, _ emoticon: String? = nil) -> RichSpan {
+            RichSpan(text: String(text), bold: false, italic: false, strike: false, underline: false, code: false,
+                     spoiler: false, emoticon: emoticon)
+        }
+        var result: [RichSpan] = []
+        var plainStart = text.startIndex
+        var searchFrom = text.startIndex
+        while let match = text[searchFrom...].firstMatch(of: #/:[^\s:]+:/#) {
+            guard let url = emotes[String(match.output)] else {
+                // The closing colon may open the next shortcode
+                searchFrom = text.index(before: match.range.upperBound)
+                continue
+            }
+            if match.range.lowerBound > plainStart { result.append(span(text[plainStart..<match.range.lowerBound])) }
+            result.append(span(match.output, url))
+            plainStart = match.range.upperBound
+            searchFrom = plainStart
+        }
+        if plainStart < text.endIndex { result.append(span(text[plainStart...])) }
+        return result
+    }
+
+    static let cache = NSCache<NSString, UIImage>()
+
+    /// `image` (every frame of an animated one) drawn `height` points tall, at most three times as wide
+    static func scaled(_ image: UIImage, height: CGFloat, scale: CGFloat) -> UIImage {
+        let frames = image.images ?? [image]
+        guard let first = frames.first, first.size.height > 0 else { return image }
+        let size = CGSize(width: min(first.size.width / first.size.height * height, height * 3), height: height)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = scale
+        let renderer = UIGraphicsImageRenderer(size: size, format: format)
+        let drawn = frames.map { frame in
+            renderer.image { _ in frame.draw(in: CGRect(origin: .zero, size: size)) }
+        }
+        if image.images != nil {
+            return UIImage.animatedImage(with: drawn, duration: image.duration) ?? drawn[0]
+        }
+        return drawn[0]
     }
 }
 

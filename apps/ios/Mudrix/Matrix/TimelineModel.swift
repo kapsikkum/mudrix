@@ -201,6 +201,8 @@ struct ChatEntry: Identifiable, Equatable {
         var mediaKind: MediaKind?
         var spoiler = false
         var undecryptable = false
+        /// The custom emoji in `text`: each ":shortcode:" with its image
+        var emotes: [String: String] = [:]
     }
 
     let id: String
@@ -220,6 +222,8 @@ struct ChatEntry: Identifiable, Equatable {
     var readAt: [String: Date] = [:]
     var sendFailed = false
     var replyTo: ReplyQuote?
+    /// Sent with "Forward"
+    var isForwarded = false
     var isEditable = false
     var allowsActions: Bool {
         switch kind {
@@ -244,7 +248,7 @@ struct ChatEntry: Identifiable, Equatable {
         case .image(let media): return media.caption ?? String(localized: "timeline.summary.image")
         case .sticker(let media): return media.body
         case .video: return String(localized: "timeline.summary.video")
-        case .audio(_, let isVoice, _): return isVoice ? String(localized: "composer.voice.record") : String(localized: "timeline.audioFile")
+        case .audio(_, let isVoice, _): return isVoice ? String(localized: "room.preview.voice") : String(localized: "timeline.audioFile")
         case .file(let media): return media.filename
         case .location: return String(localized: "timeline.locationShared")
         case .poll(let poll): return poll.question
@@ -521,12 +525,13 @@ final class TimelineModel: ObservableObject {
         await report { try await timeline.sendHtml(body: text, html: escaped, replyTo: replyTo) }
     }
 
-    func edit(_ entry: ChatEntry, newText: String) async {
+    /// `html` carries what the plain text can't (custom emoji, mention links); without it the core formats the Markdown
+    func edit(_ entry: ChatEntry, newText: String, html: String? = nil, mentions: Mentions? = nil) async {
         guard let timeline, let itemKey = entry.itemKey else { return }
         if entry.hasEditableCaption {
-            await report { try await timeline.editCaption(itemKey: itemKey, caption: newText) }
+            await report { try await timeline.editCaption(itemKey: itemKey, caption: newText, html: html, mentions: mentions) }
         } else {
-            await report { try await timeline.editText(itemKey: itemKey, body: newText) }
+            await report { try await timeline.editText(itemKey: itemKey, body: newText, html: html, mentions: mentions) }
         }
     }
 
@@ -1164,6 +1169,7 @@ final class TimelineModel: ObservableObject {
         entry.thread = event.thread
         entry.shield = event.shield
         entry.replyTo = event.inReplyTo.map(Self.quote)
+        entry.isForwarded = event.forwarded
         entry.reactions = event.reactions.map {
             .init(key: $0.key, count: $0.count, reactedByMe: $0.mine, senders: $0.senders)
         }
@@ -1299,8 +1305,14 @@ final class TimelineModel: ObservableObject {
         switch reply {
         case .ready(let ready):
             var quote = ChatEntry.ReplyQuote(eventId: ready.eventId, senderName: ready.senderName ?? ready.sender,
-                                             text: ready.summary, sender: ready.sender)
+                                             text: quoteText(ready.content) ?? ready.summary, sender: ready.sender)
             switch ready.content {
+            case .text(let text):
+                quote.emotes = text.rich?.emoticons ?? [:]
+            case .notice(let notice):
+                quote.emotes = notice.rich?.emoticons ?? [:]
+            case .emote(let emote):
+                quote.emotes = emote.rich?.emoticons ?? [:]
             case .image(let image):
                 quote.media = .init(image.media)
                 quote.mediaKind = .image
@@ -1328,6 +1340,16 @@ final class TimelineModel: ObservableObject {
             return .init(eventId: reply.eventId, senderName: "", text: "")
         case .pending(let reply):
             return .init(eventId: reply.eventId, senderName: "", text: "")
+        }
+    }
+
+    /// What a reply quotes when the core's summary (a file name) isn't what the message shows
+    private static func quoteText(_ content: EntryContent) -> String? {
+        switch content {
+        case .image(let image): image.media.caption ?? String(localized: "timeline.summary.image")
+        case .video(let video): video.media.caption ?? String(localized: "timeline.summary.video")
+        case .audio(let audio) where audio.media.voice: String(localized: "room.preview.voice")
+        default: nil
         }
     }
 
@@ -1363,4 +1385,24 @@ func readableError(_ error: Error) -> String {
         return String(localized: "common.connectionFailed")
     }
     return message.isEmpty ? String(localized: "common.somethingWentWrong") : message
+}
+
+extension [RichBlock] {
+    /// The custom emoji in formatted text: each ":shortcode:" with its image, first one wins
+    var emoticons: [String: String] {
+        var found: [String: String] = [:]
+        func visit(_ spans: [RichSpan]) {
+            for span in spans { if let url = span.emoticon, found[span.text] == nil { found[span.text] = url } }
+        }
+        for block in self {
+            switch block {
+            case .paragraph(let paragraph): visit(paragraph.spans)
+            case .heading(let heading): visit(heading.spans)
+            case .quote(let quote): found.merge(quote.blocks.emoticons) { first, _ in first }
+            case .itemList(let list): for item in list.items { found.merge(item.emoticons) { first, _ in first } }
+            case .code, .rule: break
+            }
+        }
+        return found
+    }
 }
