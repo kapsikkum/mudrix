@@ -17,9 +17,12 @@ struct CallParticipantInfo: Identifiable, Equatable {
     /// The camera track even while it is muted: its last frame stands in for an idle tile
     var cameraStillTrack: VideoTrack?
     var screenTrack: VideoTrack?
+    /// Their screen share carries sound, which has its own volume
+    var screenAudio = false
     var handRaised = false
     var reaction: String?
     var volume: Double = 1
+    var streamVolume: Double = 1
     var locallyMuted = false
     /// A media key has not arrived (or does not fit), so this person's audio and video cannot be decrypted
     var keyMissing = false
@@ -30,7 +33,8 @@ struct CallParticipantInfo: Identifiable, Equatable {
         lhs.identity == rhs.identity && lhs.connected == rhs.connected && lhs.speaking == rhs.speaking
             && lhs.micMuted == rhs.micMuted && lhs.cameraTrack === rhs.cameraTrack
             && lhs.cameraStillTrack === rhs.cameraStillTrack
-            && lhs.screenTrack === rhs.screenTrack && lhs.handRaised == rhs.handRaised
+            && lhs.screenTrack === rhs.screenTrack && lhs.screenAudio == rhs.screenAudio
+            && lhs.streamVolume == rhs.streamVolume && lhs.handRaised == rhs.handRaised
             && lhs.reaction == rhs.reaction && lhs.volume == rhs.volume && lhs.locallyMuted == rhs.locallyMuted
             && lhs.keyMissing == rhs.keyMissing && lhs.screenWatchers == rhs.screenWatchers
     }
@@ -55,6 +59,8 @@ final class CallManager: NSObject, ObservableObject {
     @Published private(set) var participants: [CallParticipantInfo] = []
     @Published private(set) var cameraOn = false
     @Published private(set) var screenSharing = false
+    /// Your own screen share's preview on the stage; hidden by default so the share doesn't film itself
+    @Published var showOwnScreen = false
     @Published private(set) var handRaised = false
     /// The connection status the core reports while the call is up
     @Published private(set) var status = CallStatus.joiningMedia
@@ -140,6 +146,7 @@ final class CallManager: NSObject, ObservableObject {
     private var pendingServices: Set<String> = []
     private var refreshTimer: Timer?
     private var userVolumes: [String: Double] = [:]
+    private var streamVolumes: [String: Double] = [:]
     private var mutedUsers: Set<String> = []
     private var appliedVolumes: [String: Double] = [:]
     private var reactions: [String: String] = [:]
@@ -197,6 +204,7 @@ final class CallManager: NSObject, ObservableObject {
         }
         guard attempt == current, let client = app.client else { return }
         self.room = room
+        showOwnScreen = false
         self.client = client
         appSession = app
         status = .joiningMedia
@@ -691,6 +699,11 @@ final class CallManager: NSObject, ObservableObject {
         refresh()
     }
 
+    func setStreamVolume(_ volume: Double, for userId: String) {
+        streamVolumes[userId] = min(max(volume, 0), 1)
+        refresh()
+    }
+
     func toggleLocalMute(_ userId: String) {
         if mutedUsers.contains(userId) { mutedUsers.remove(userId) } else { mutedUsers.insert(userId) }
         refresh()
@@ -893,6 +906,7 @@ final class CallManager: NSObject, ObservableObject {
                     .first { $0.source == .camera }?.track as? VideoTrack
                 info.screenTrack = participant.videoTracks
                     .first { $0.source == .screenShareVideo && !$0.isMuted }?.track as? VideoTrack
+                info.screenAudio = participant.audioTracks.contains { $0.source == .screenShareAudio && !$0.isMuted }
             }
             if isLocal { info.micMuted = !micPublished; info.connected = state == .joined }
             if info.micMuted || (isLocal && !micEnabled) { info.speaking = false }
@@ -900,6 +914,7 @@ final class CallManager: NSObject, ObservableObject {
             info.handRaised = raisedHands.contains(member.identity)
             info.reaction = reactions[member.identity]
             info.volume = userVolumes[member.userId] ?? 1
+            info.streamVolume = streamVolumes[member.userId] ?? 1
             info.locallyMuted = mutedUsers.contains(member.userId)
             if isLocal {
                 var seenWatchers = Set<String>()
@@ -910,9 +925,17 @@ final class CallManager: NSObject, ObservableObject {
 
             // Deafen and per-person volume, applied only when they change
             if let remote = participant as? RemoteParticipant {
-                let target = deafened || info.locallyMuted ? 0 : info.volume * outputVolume
                 for publication in remote.audioTracks {
                     guard let track = publication.track as? RemoteAudioTrack else { continue }
+                    // A shared screen's sound follows its own volume, and muting the person for you leaves it alone
+                    let target: Double
+                    if deafened {
+                        target = 0
+                    } else if publication.source == .screenShareAudio {
+                        target = info.streamVolume * outputVolume
+                    } else {
+                        target = info.locallyMuted ? 0 : info.volume * outputVolume
+                    }
                     let key = "\(member.identity)|\(publication.sid)"
                     if appliedVolumes[key] != target {
                         appliedVolumes[key] = target
