@@ -11,9 +11,20 @@ struct WatchClock: Equatable {
     }
 }
 
+/// A video waiting in the queue (or one that has played), and who put it there
+struct WatchQueueItem: Equatable, Hashable, Identifiable {
+    var id: String
+    var videoId: String
+    var addedBy: String
+
+    var json: [String: Any] { ["id": id, "videoId": videoId, "addedBy": addedBy] }
+}
+
 struct WatchState: Equatable {
     var videoId: String
     var startedBy: String
+    /// Who queued the playing video (the person who started watching, for the first one)
+    var addedBy: String
     var playing: Bool
     var position: Double
     var at: Double
@@ -21,6 +32,8 @@ struct WatchState: Equatable {
     var version: Int = 0
     var by: String
     var waitingFor: String?
+    var queue: [WatchQueueItem] = []
+    var history: [WatchQueueItem] = []
 
     var clock: WatchClock { WatchClock(version: version, by: by) }
 
@@ -30,7 +43,8 @@ struct WatchState: Equatable {
 
     var json: [String: Any] {
         ["videoId": videoId, "startedBy": startedBy, "playing": playing, "position": position, "at": at,
-         "rate": rate, "version": version, "by": by, "waitingFor": waitingFor.map { $0 as Any } ?? NSNull()]
+         "rate": rate, "version": version, "by": by, "waitingFor": waitingFor.map { $0 as Any } ?? NSNull(),
+         "addedBy": addedBy, "queue": queue.map(\.json), "history": history.map(\.json)]
     }
 }
 
@@ -39,6 +53,10 @@ final class WatchTogether: ObservableObject {
     static let topic = Namespace.mudrixKey("watch")
     /// Both names are listened for, only the current one is sent
     static let topics: Set<String> = [topic, Namespace.upstreamKey("watch")]
+    /// The most videos that can wait in the queue, and how many played ones are remembered
+    static let queueLimit = 100
+    static let historyLimit = 20
+    private static let advanceGuard = 5000.0
     private static let heartbeatSeconds = 10.0
     private static let lateJoinRequestDelay = 1.5
     private static let offsetSamples = 10
@@ -64,6 +82,8 @@ final class WatchTogether: ObservableObject {
     @Published var consent: Bool { didSet { UserDefaults.standard.set(consent, forKey: "youtubeConsent") } }
     /// You put the invitation away; it comes back when Watch Together stops and starts again
     @Published var inviteHidden = false
+    /// Whether the queue sheet is open; the stage and the start sheet open it
+    @Published var queueOpen = false
     /// The player's volume on this device, from 0 to 1
     @Published var volume: Double { didSet { UserDefaults.standard.set(volume, forKey: "watch.volume") } }
     /// The current video's length in seconds, once the player knows it
@@ -105,12 +125,106 @@ final class WatchTogether: ObservableObject {
         WatchClock(version: (clock?.version ?? 0) + 1, by: ownUserId)
     }
 
-    func start(videoId: String) {
+    /// Plays the first video and queues the rest
+    func start(videoIds: [String]) {
+        guard let first = videoIds.first else { return }
         consent = true
-        watchingVideoId = videoId
+        watchingVideoId = first
         let next = nextClock()
-        publish(WatchState(videoId: videoId, startedBy: ownUserId, playing: true, position: 0, at: Self.now,
-                           version: next.version, by: next.by))
+        publish(WatchState(videoId: first, startedBy: ownUserId, addedBy: ownUserId, playing: true, position: 0,
+                           at: Self.now, version: next.version, by: next.by,
+                           queue: videoIds.dropFirst().prefix(Self.queueLimit).map(item)))
+    }
+
+    /// Adds videos to the end of the queue; returns how many did not fit
+    @discardableResult
+    func enqueue(_ videoIds: [String]) -> Int {
+        guard let current = state else { return videoIds.count }
+        let room = max(0, Self.queueLimit - current.queue.count)
+        if room > 0 { change { $0.queue += videoIds.prefix(room).map(self.item) } }
+        return max(0, videoIds.count - room)
+    }
+
+    func remove(_ id: String) {
+        change { $0.queue.removeAll { $0.id == id } }
+    }
+
+    func reorder(_ ids: [String]) {
+        change { state in
+            let ordered = ids.compactMap { id in state.queue.first { $0.id == id } }
+            state.queue = ordered + state.queue.filter { !ids.contains($0.id) }
+        }
+    }
+
+    func playNext(_ id: String) {
+        guard let entry = state?.queue.first(where: { $0.id == id }) else { return }
+        change { $0.queue = [entry] + $0.queue.filter { $0.id != id } }
+    }
+
+    func playNow(_ entry: WatchQueueItem) {
+        guard let current = state else { return }
+        play(entry, queue: current.queue.filter { $0.id != entry.id })
+    }
+
+    func shuffle() {
+        change { $0.queue.shuffle() }
+    }
+
+    func clear() {
+        change { $0.queue = [] }
+    }
+
+    func skip() {
+        guard let current = state else { return }
+        if let next = current.queue.first {
+            play(next, queue: Array(current.queue.dropFirst()))
+        } else {
+            change { $0.playing = false }
+        }
+    }
+
+    /// The video ended: plays the next one in the queue. Returns whether there was one.
+    func advance(fromVideoId: String) -> Bool {
+        guard let current = state, current.videoId == fromVideoId, let next = current.queue.first else { return false }
+        // Someone else's player may report the end of the last video just after the next one started
+        if current.playing && current.position < 1 && Self.now - current.at < Self.advanceGuard { return true }
+        play(next, queue: Array(current.queue.dropFirst()))
+        return true
+    }
+
+    private func item(_ videoId: String) -> WatchQueueItem {
+        WatchQueueItem(id: Self.newQueueId(), videoId: videoId, addedBy: ownUserId)
+    }
+
+    /// A change to the queue: the playing video carries on where it is
+    private func change(_ modify: (inout WatchState) -> Void) {
+        guard let current = state else { return }
+        var next = fresh(current)
+        modify(&next)
+        stamp(&next)
+        publish(next)
+    }
+
+    /// Plays a video from the queue or history; the one playing now goes to the top of the history
+    private func play(_ entry: WatchQueueItem, queue: [WatchQueueItem]) {
+        guard let current = state else { return }
+        var next = current
+        next.videoId = entry.videoId
+        next.addedBy = entry.addedBy
+        next.playing = true
+        next.position = 0
+        next.at = Self.now
+        next.waitingFor = nil
+        next.queue = queue
+        let played = WatchQueueItem(id: Self.newQueueId(), videoId: current.videoId, addedBy: current.addedBy)
+        next.history = Array(([played] + current.history).prefix(Self.historyLimit)).filter { $0.id != entry.id }
+        stamp(&next)
+        publish(next)
+    }
+
+    static func newQueueId() -> String {
+        let chars = Array("abcdefghijklmnopqrstuvwxyz0123456789")
+        return String((0..<8).map { _ in chars.randomElement()! })
     }
 
     /// Play or pause at a position; leaving waitingFor out clears any buffering hold
@@ -138,6 +252,7 @@ final class WatchTogether: ObservableObject {
         clock = next
         state = nil
         inviteHidden = false
+        queueOpen = false
         watchingVideoId = nil
         send(["t": "stop", "sentAt": Self.now, "version": next.version, "by": next.by])
     }
@@ -154,13 +269,20 @@ final class WatchTogether: ObservableObject {
         broadcast(next)
     }
 
-    /// Takes on a state; the start sound plays only when a new video begins, not when joining one midway
+    /// Takes on a state. If you were watching, the next video in the queue loads for you too. The start sound plays
+    /// only when Watch Together begins, not when joining it midway or when the queue moves on.
     private func apply(_ next: WatchState?) {
         let previous = state
         state = next
-        if next == nil { inviteHidden = false }
+        if next == nil {
+            inviteHidden = false
+            queueOpen = false
+        }
         if next?.videoId != previous?.videoId { duration = 0 }
-        if let next, next.videoId != previous?.videoId, next.expectedPosition() < Self.startSoundWindow {
+        if let next, let previous, next.videoId != previous.videoId, watchingVideoId == previous.videoId {
+            watchingVideoId = next.videoId
+        }
+        if let next, previous == nil, next.expectedPosition() < Self.startSoundWindow {
             Sounds.play(.watchTogetherStart)
         }
     }
@@ -232,12 +354,19 @@ final class WatchTogether: ObservableObject {
             samples = Array(samples.suffix(Self.offsetSamples))
             offsets[identity] = samples
             let rate = (raw["rate"] as? NSNumber)?.doubleValue ?? 1
-            var incoming = WatchState(videoId: videoId, startedBy: startedBy, playing: playing,
+            // Apps without the queue leave these out: keep what is known
+            let current = state
+            let addedBy = raw["addedBy"] as? String
+                ?? (current?.videoId == videoId ? current?.addedBy : nil) ?? startedBy
+            var incoming = WatchState(videoId: videoId, startedBy: startedBy, addedBy: addedBy, playing: playing,
                                       position: max(0, position), at: at + (samples.min() ?? 0),
                                       rate: Self.rates.contains(rate) ? rate : 1,
                                       version: (raw["version"] as? NSNumber)?.intValue ?? 0,
                                       by: raw["by"] as? String ?? startedBy,
-                                      waitingFor: raw["waitingFor"] as? String)
+                                      waitingFor: raw["waitingFor"] as? String,
+                                      queue: Self.parseQueue(raw["queue"], limit: Self.queueLimit) ?? current?.queue ?? [],
+                                      history: Self.parseQueue(raw["history"], limit: Self.historyLimit)
+                                          ?? current?.history ?? [])
             // Apps without the version clock send 0: take theirs as the next change
             if incoming.version == 0 {
                 incoming.version = nextClock().version
@@ -245,7 +374,9 @@ final class WatchTogether: ObservableObject {
                 return
             }
             clock = incoming.clock
-            if consent && state?.videoId != incoming.videoId { watchingVideoId = incoming.videoId }
+            // With consent given, a new Watch Together loads by itself; when the queue moves on, apply() follows only
+            // if you were watching
+            if consent && state == nil { watchingVideoId = incoming.videoId }
             apply(incoming)
         default:
             return
@@ -254,6 +385,33 @@ final class WatchTogether: ObservableObject {
 
     static func isVideoId(_ text: String) -> Bool {
         text.range(of: #"^[\w-]{11}$"#, options: .regularExpression) != nil
+    }
+
+    private static func parseQueue(_ value: Any?, limit: Int) -> [WatchQueueItem]? {
+        guard let list = value as? [Any] else { return nil }
+        return list.prefix(limit).compactMap { raw in
+            guard let entry = raw as? [String: Any], let id = entry["id"] as? String, id.count <= 64,
+                  let videoId = entry["videoId"] as? String, isVideoId(videoId),
+                  let addedBy = entry["addedBy"] as? String else { return nil }
+            return WatchQueueItem(id: id, videoId: videoId, addedBy: addedBy)
+        }
+    }
+
+    /// A video link, a playlist link, or a video in a playlist
+    static func parseLink(_ input: String) -> (videoId: String?, listId: String?)? {
+        let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        if isVideoId(text) { return (text, nil) }
+        guard let url = URL(string: text.hasPrefix("http") ? text : "https://\(text)"),
+              let rawHost = url.host?.lowercased() else { return nil }
+        let host = rawHost.replacingOccurrences(of: #"^(www\.|m\.|music\.)"#, with: "", options: .regularExpression)
+        var listId: String?
+        if ["youtu.be", "youtube.com", "youtube-nocookie.com"].contains(host),
+           let list = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "list" })?.value,
+           list.range(of: #"^[\w-]{10,64}$"#, options: .regularExpression) != nil {
+            listId = list
+        }
+        let videoId = parseVideoId(text)
+        return videoId != nil || listId != nil ? (videoId, listId) : nil
     }
 
     static func parseVideoId(_ input: String) -> String? {
@@ -274,6 +432,10 @@ final class WatchTogether: ObservableObject {
         }
         guard let id, isVideoId(id) else { return nil }
         return id
+    }
+
+    static func thumbnailURL(_ videoId: String) -> URL {
+        URL(string: "https://i.ytimg.com/vi/\(videoId)/mqdefault.jpg")!
     }
 
     static func artworkURL(_ videoId: String) -> URL {

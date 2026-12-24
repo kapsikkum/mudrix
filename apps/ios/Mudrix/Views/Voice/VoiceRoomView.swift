@@ -195,8 +195,12 @@ struct CallControls: View {
         .sensoryFeedback(.impact(weight: .light), trigger: calls.micMuted)
         .sensoryFeedback(.impact(weight: .light), trigger: calls.deafened)
         .sensoryFeedback(.impact(weight: .light), trigger: calls.handRaised)
-        .sheet(isPresented: $showWatchSheet) {
-            if let watch = calls.watch { WatchTogetherStartSheet(watch: watch) }
+        .sheet(isPresented: $showWatchSheet, onDismiss: {
+            // Once Watch Together has started, the queue opens so more can be added
+            if startedWatch, let watch = calls.watch, watch.state != nil { watch.queueOpen = true }
+            startedWatch = false
+        }) {
+            if let watch = calls.watch { WatchTogetherStartSheet(watch: watch) { startedWatch = true } }
         }
         .sheet(isPresented: $showSoundboard) {
             if let room = calls.room {
@@ -210,6 +214,7 @@ struct CallControls: View {
     }
 
     @State private var showWatchSheet = false
+    @State private var startedWatch = false
     @State private var showSoundboard = false
     @State private var showStats = false
 

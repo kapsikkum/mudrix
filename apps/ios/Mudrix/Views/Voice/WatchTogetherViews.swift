@@ -173,9 +173,12 @@ struct YouTubeSyncPlayer: UIViewRepresentable {
                 loaded = (message["loaded"] as? NSNumber)?.doubleValue ?? loaded
             case "state":
                 let newState = YT(rawValue: (message["state"] as? NSNumber)?.intValue ?? -1) ?? .unstarted
-                if let time = (message["time"] as? NSNumber)?.doubleValue { self.time = time }
+                // The last events of the previous video can arrive after the next one was asked for
+                let eventVideoId = message["videoId"] as? String
+                if eventVideoId == nil || eventVideoId == state?.videoId,
+                   let time = (message["time"] as? NSNumber)?.doubleValue { self.time = time }
                 playerState = newState
-                handle(newState)
+                handle(newState, videoId: eventVideoId)
             case "rate":
                 if let rate = (message["rate"] as? NSNumber)?.doubleValue { rateChanged(rate) }
             case "error":
@@ -187,10 +190,11 @@ struct YouTubeSyncPlayer: UIViewRepresentable {
 
         /// Your own play/pause in the player becomes the shared state (unless it's us
         /// applying someone else's change).
-        private func handle(_ newState: YT) {
+        private func handle(_ newState: YT, videoId eventVideoId: String?) {
             let previous = lastState
             lastState = newState
             guard let s = state else { return }
+            if let eventVideoId, eventVideoId != s.videoId { return }
             if newState == .buffering {
                 if bufferingSince == nil { bufferingSince = Date() }
                 return
@@ -212,6 +216,7 @@ struct YouTubeSyncPlayer: UIViewRepresentable {
                 if let pending, !pending.playing { command = nil }
                 if s.playing && pending == nil { watch.update(playing: false, position: time) }
             case .ended:
+                if watch.advance(fromVideoId: s.videoId) { return }
                 if s.playing { watch.update(playing: false, position: duration) }
             default:
                 break
@@ -320,7 +325,7 @@ struct YouTubeSyncPlayer: UIViewRepresentable {
                   playerVars:{autoplay:\(autoplay ? 1 : 0),start:\(Int(start)),playsinline:1,controls:0,disablekb:1,iv_load_policy:3,fs:0,rel:0,cc_load_policy:0},
                   events:{
                     onReady:function(){ ready=true; status(); post({type:'ready'}); },
-                    onStateChange:function(e){ if(e.data===1) captionsOff(); post({type:'state',state:e.data,time:player.getCurrentTime()}); status(); },
+                    onStateChange:function(e){ if(e.data===1) captionsOff(); var d=player.getVideoData?player.getVideoData():null; post({type:'state',state:e.data,time:player.getCurrentTime(),videoId:d&&d.video_id}); status(); },
                     onPlaybackRateChange:function(e){ status(); post({type:'rate',rate:e.data}); },
                     onError:function(e){ post({type:'error',code:e.data}); }
                   }});
@@ -551,14 +556,17 @@ struct WatchTogetherStage: View {
     private static let gap = WZ.Space.space4
 
     var body: some View {
-        if let state = watch.state {
-            if watch.watchingVideoId == state.videoId {
-                player(state)
-            } else if !watch.inviteHidden {
-                WatchInviteCard(watch: watch, state: state, room: room)
-                    .clipShape(RoundedRectangle(cornerRadius: WZ.Radius.xl, style: .continuous))
+        Group {
+            if let state = watch.state {
+                if watch.watchingVideoId == state.videoId {
+                    player(state)
+                } else if !watch.inviteHidden {
+                    WatchInviteCard(watch: watch, state: state, room: room)
+                        .clipShape(RoundedRectangle(cornerRadius: WZ.Radius.xl, style: .continuous))
+                }
             }
         }
+        .sheet(isPresented: $watch.queueOpen) { WatchQueueSheet(watch: watch, roomId: room.id) }
     }
 
     private func player(_ state: WatchState) -> some View {
@@ -604,6 +612,25 @@ struct WatchTogetherStage: View {
             WatchLabelPill()
             WatchViewersChip(viewers: watch.viewers, roomId: room.id)
             Spacer(minLength: 0)
+            Button { watch.queueOpen = true } label: {
+                WatchRoundIcon(icon: "ph-queue-regular")
+                    .overlay(alignment: .topTrailing) {
+                        if !state.queue.isEmpty {
+                            Text(verbatim: "\(state.queue.count)")
+                                .font(.wizard(10, .bold))
+                                .monospacedDigit()
+                                .foregroundStyle(theme.textOnAccent)
+                                .padding(.horizontal, WZ.Space.space2)
+                                .frame(minWidth: 16, minHeight: 16)
+                                .background(theme.accent, in: Capsule())
+                                .fixedSize()
+                                .offset(x: 6, y: -4)
+                        }
+                    }
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(String(localized: "call.watchTogether.queue.title"))
+            .accessibilityValue(state.queue.isEmpty ? "" : "\(state.queue.count)")
             Menu {
                 Button {
                     openURL(WatchTogether.watchURL(state.videoId, seconds: state.expectedPosition()))
@@ -637,6 +664,9 @@ private struct WatchControlStrip: View {
     @State private var waitingName: String?
     @State private var showVolume = false
 
+    /// Past this many seconds in, "previous" restarts the video instead of going back to the last one
+    private static let restartAfter = 3.0
+
     private var waitingFor: String? {
         guard let waitingFor = state.waitingFor, waitingFor != watch.ownUserId else { return nil }
         return waitingFor
@@ -644,8 +674,9 @@ private struct WatchControlStrip: View {
 
     var body: some View {
         HStack(spacing: WZ.Space.space3) {
-            restartButton
+            previousButton
             playButton
+            nextButton
             WatchSeek(watch: watch, state: state, showTime: waitingFor == nil)
                 .padding(.leading, WZ.Space.space3)
             if let waitingFor {
@@ -681,11 +712,22 @@ private struct WatchControlStrip: View {
             .truncationMode(.tail)
     }
 
-    private var restartButton: some View {
-        controlButton("ph-skip-back-fill", label: "call.watchTogether.restart") {
+    /// Restarts the video, or goes back to the last one when it has only just begun
+    private var previousButton: some View {
+        controlButton("ph-skip-back-fill", label: state.history.isEmpty ? "call.watchTogether.restart" : "call.watchTogether.previous") {
             guard let current = watch.state else { return }
-            watch.update(playing: current.playing, position: 0, waitingFor: current.waitingFor)
+            if current.expectedPosition() > Self.restartAfter || current.history.isEmpty {
+                watch.update(playing: current.playing, position: 0, waitingFor: current.waitingFor)
+            } else if let previous = current.history.first {
+                watch.playNow(previous)
+            }
         }
+    }
+
+    private var nextButton: some View {
+        controlButton("ph-skip-forward-fill", label: "call.watchTogether.next") { watch.skip() }
+            .disabled(state.queue.isEmpty)
+            .opacity(state.queue.isEmpty ? 0.35 : 1)
     }
 
     private var playButton: some View {
@@ -896,10 +938,13 @@ struct WatchObserving<Content: View>: View {
 
 struct WatchTogetherStartSheet: View {
     let watch: WatchTogether
+    /// Told once a video or playlist has started, before the sheet closes
+    var onStart: () -> Void = {}
     @Environment(\.dismiss) private var dismiss
     @Environment(\.theme) private var theme
     @State private var link = ""
-    @State private var invalid = false
+    @State private var error: String?
+    @State private var loading = false
 
     var body: some View {
         NavigationStack {
@@ -909,7 +954,8 @@ struct WatchTogetherStartSheet: View {
                         .keyboardType(.URL)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
-                        .onSubmit(start)
+                        .onSubmit { Task { await start() } }
+                        .onChange(of: link) { _, _ in error = nil }
                     if UIPasteboard.general.hasURLs || UIPasteboard.general.hasStrings {
                         Button { link = UIPasteboard.general.string ?? link } label: {
                             Label(String(localized: "call.watchTogether.pasteLink"), image: "ph-clipboard-text-regular")
@@ -918,8 +964,8 @@ struct WatchTogetherStartSheet: View {
                 } header: {
                     Text(String(localized: "call.watchTogether.linkLabel"))
                 } footer: {
-                    if invalid {
-                        Text(String(localized: "call.watchTogether.invalidLink")).font(.wizard(WZ.FontSize.sm)).foregroundStyle(theme.error)
+                    if let error {
+                        Text(error).font(.wizard(WZ.FontSize.sm)).foregroundStyle(theme.error)
                     } else {
                         Text(String(localized: "call.watchTogether.joinNote")).font(.wizard(WZ.FontSize.sm))
                     }
@@ -931,16 +977,46 @@ struct WatchTogetherStartSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(String(localized: "common.cancel")) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(String(localized: "call.watchTogether.start"), action: start).disabled(link.trimmingCharacters(in: .whitespaces).isEmpty)
+                    if loading {
+                        ProgressView()
+                    } else {
+                        Button(String(localized: "call.watchTogether.start")) { Task { await start() } }
+                            .disabled(link.trimmingCharacters(in: .whitespaces).isEmpty)
+                    }
                 }
             }
         }
         .presentationDetents([.medium])
     }
 
-    private func start() {
-        guard let id = WatchTogether.parseVideoId(link) else { invalid = true; return }
-        watch.start(videoId: id)
+    /// A video starts right away; a playlist is read first, and its first video plays with the rest queued
+    private func start() async {
+        guard !loading else { return }
+        guard let parsed = WatchTogether.parseLink(link) else {
+            error = String(localized: "call.watchTogether.invalidLink")
+            return
+        }
+        guard let listId = parsed.listId else {
+            if let videoId = parsed.videoId { begin([videoId]) }
+            return
+        }
+        loading = true
+        defer { loading = false }
+        do {
+            begin(try await YouTubePlaylistLoader.videoIds(listId: listId, startingAt: parsed.videoId))
+        } catch {
+            if let videoId = parsed.videoId {
+                begin([videoId])
+            } else {
+                self.error = String(localized: "call.watchTogether.queue.playlistFailed")
+            }
+        }
+    }
+
+    private func begin(_ videoIds: [String]) {
+        guard !videoIds.isEmpty else { return }
+        watch.start(videoIds: Array(videoIds.prefix(WatchTogether.queueLimit + 1)))
+        onStart()
         dismiss()
     }
 }
