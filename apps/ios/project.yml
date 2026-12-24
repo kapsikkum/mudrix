@@ -151,6 +151,7 @@ targets:
       - path: Shared/ShareInbox.swift
       - path: Shared/L10n.swift
       - ../../packages/design-tokens/dist/swift/MudrixTokens.swift
+      - ../../packages/icons/dist/apple/Icons.xcassets
       - ../../packages/i18n/dist/apple/Localizable.xcstrings
     info:
       path: MudrixShare/Info.plist
@@ -163,6 +164,7 @@ targets:
           NSExtensionPointIdentifier: com.apple.share-services
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareViewController
           NSExtensionAttributes:
+            IntentsSupported: [INSendMessageIntent]
             NSExtensionActivationRule:
               NSExtensionActivationSupportsImageWithMaxCount: 10
               NSExtensionActivationSupportsMovieWithMaxCount: 5

@@ -1,17 +1,20 @@
+import AVFoundation
+import Intents
 import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
 
 final class ShareViewController: UIViewController {
-    private var files: [URL] = []
     private var sharedText: [String] = []
+    private let model = ShareModel()
 
     override func viewDidLoad() {
         super.viewDidLoad()
         overrideUserInterfaceStyle = ShareInbox.theme.colorScheme == .dark ? .dark : .light
-        let model = ShareModel()
-        let host = UIHostingController(rootView: ShareView(model: model, send: { [weak self] room, message in
-            self?.send(to: room, message: message)
+        // Opened from a room iOS suggested (a donated INSendMessageIntent): that room comes first, selected
+        model.suggestedRoom = (extensionContext?.intent as? INSendMessageIntent)?.conversationIdentifier
+        let host = UIHostingController(rootView: ShareView(model: model, send: { [weak self] rooms, message in
+            self?.send(to: rooms, message: message)
         }, cancel: { [weak self] in
             self?.extensionContext?.cancelRequest(withError: CocoaError(.userCancelled))
         }))
@@ -20,10 +23,10 @@ final class ShareViewController: UIViewController {
         host.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         view.addSubview(host.view)
         host.didMove(toParent: self)
-        Task { await loadAttachments(into: model) }
+        Task { await loadAttachments() }
     }
 
-    private func loadAttachments(into model: ShareModel) async {
+    private func loadAttachments() async {
         let providers = (extensionContext?.inputItems as? [NSExtensionItem] ?? []).flatMap { $0.attachments ?? [] }
         for provider in providers {
             if provider.hasItemConformingToTypeIdentifier(UTType.url.identifier),
@@ -33,16 +36,26 @@ final class ShareViewController: UIViewController {
             } else if let type = [UTType.image, .movie, .data].first(where: { provider.hasItemConformingToTypeIdentifier($0.identifier) }),
                       type != .data || !provider.hasItemConformingToTypeIdentifier(UTType.plainText.identifier),
                       let file = await copy(provider, type: type) {
-                files.append(file)
-                if type == .image, let image = UIImage(contentsOfFile: file.path) { model.previews.append(image) }
+                let preview: UIImage? = switch type {
+                case .image: UIImage(contentsOfFile: file.path)?.preparingThumbnail(of: CGSize(width: 240, height: 240))
+                case .movie: await Self.videoFrame(file)
+                default: nil
+                }
+                model.items.append(SharedItem(file: file, preview: preview, isVideo: type == .movie))
             } else if provider.hasItemConformingToTypeIdentifier(UTType.plainText.identifier),
                       let text = try? await provider.loadItem(forTypeIdentifier: UTType.plainText.identifier) as? String {
                 sharedText.append(text)
             }
         }
-        model.fileCount = files.count
         model.message = sharedText.joined(separator: "\n")
         model.loading = false
+    }
+
+    private static func videoFrame(_ file: URL) async -> UIImage? {
+        let generator = AVAssetImageGenerator(asset: AVURLAsset(url: file))
+        generator.appliesPreferredTrackTransform = true
+        generator.maximumSize = CGSize(width: 240, height: 240)
+        return (try? await generator.image(at: .zero).image).map(UIImage.init(cgImage:))
     }
 
     private func copy(_ provider: NSItemProvider, type: UTType) async -> URL? {
@@ -50,22 +63,25 @@ final class ShareViewController: UIViewController {
             provider.loadFileRepresentation(forTypeIdentifier: type.identifier) { url, _ in
                 guard let url else { continuation.resume(returning: nil); return }
                 // The file is only valid inside this callback, so copy it out.
-                let copy = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + "-" + url.lastPathComponent)
+                let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+                let copy = folder.appendingPathComponent(url.lastPathComponent)
+                try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
                 try? FileManager.default.copyItem(at: url, to: copy)
                 continuation.resume(returning: copy)
             }
         }
     }
 
-    private func send(to room: ShareInbox.RoomEntry, message: String) {
+    private func send(to rooms: [ShareInbox.RoomEntry], message: String) {
         let text = message.trimmingCharacters(in: .whitespacesAndNewlines)
         do {
-            try ShareInbox.enqueue(roomId: room.id, text: text.isEmpty ? nil : text, files: files)
+            try ShareInbox.enqueue(roomIds: rooms.map(\.id), text: text.isEmpty ? nil : text, files: model.items.map(\.file))
         } catch {
             extensionContext?.cancelRequest(withError: error)
             return
         }
-        if let url = URL(string: "mudrix://share?room=\(room.id.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? "")") {
+        let query = rooms.count == 1 ? "?room=" + (rooms[0].id.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? "") : ""
+        if let url = URL(string: "mudrix://share" + query) {
             openApp(url)
         }
         extensionContext?.completeRequest(returningItems: nil)
@@ -84,44 +100,59 @@ final class ShareViewController: UIViewController {
     }
 }
 
+struct SharedItem: Identifiable {
+    let id = UUID()
+    let file: URL
+    let preview: UIImage?
+    let isVideo: Bool
+}
+
 @MainActor
 final class ShareModel: ObservableObject {
     @Published var rooms = ShareInbox.loadRooms()
-    @Published var previews: [UIImage] = []
-    @Published var fileCount = 0
+    var suggestedRoom: String?
+    @Published var items: [SharedItem] = []
     @Published var message = ""
     @Published var loading = true
+
+    func remove(_ item: SharedItem) {
+        items.removeAll { $0.id == item.id }
+        try? FileManager.default.removeItem(at: item.file)
+    }
 }
 
 private struct ShareView: View {
     @ObservedObject var model: ShareModel
     private let colors = ShareInbox.theme.colors
-    let send: (ShareInbox.RoomEntry, String) -> Void
+    let send: ([ShareInbox.RoomEntry], String) -> Void
     let cancel: () -> Void
     @State private var search = ""
-    @State private var selected: ShareInbox.RoomEntry?
+    @State private var selected: [ShareInbox.RoomEntry] = []
 
     private var rooms: [ShareInbox.RoomEntry] {
-        search.isEmpty ? model.rooms : model.rooms.filter { $0.name.localizedCaseInsensitiveContains(search) }
+        let ordered = model.rooms.filter { $0.id == model.suggestedRoom } + model.rooms.filter { $0.id != model.suggestedRoom }
+        return search.isEmpty ? ordered : ordered.filter { $0.name.localizedCaseInsensitiveContains(search) }
+    }
+
+    private var canSend: Bool {
+        !selected.isEmpty && !model.loading
+            && (!model.items.isEmpty || !model.message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
     }
 
     var body: some View {
         NavigationStack {
             List {
                 Section {
-                    if !model.previews.isEmpty {
+                    if !model.items.isEmpty {
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: WZ.Space.space4) {
-                                ForEach(model.previews.indices, id: \.self) { index in
-                                    Image(uiImage: model.previews[index])
-                                        .resizable().scaledToFill()
-                                        .frame(width: WZ.SizeAvatar.xl, height: WZ.SizeAvatar.xl)
-                                        .clipShape(RoundedRectangle(cornerRadius: WZ.Radius.lg))
+                                ForEach(model.items) { item in
+                                    tile(item)
                                 }
                             }
+                            .padding(.top, WZ.Space.space3)
+                            .padding(.trailing, WZ.Space.space3)
                         }
-                    } else if model.fileCount > 0 {
-                        Label(L10n.format("share.fileCount", model.fileCount), image: "ph-file-regular")
                     }
                     TextField(String(localized: "share.messagePlaceholder"), text: $model.message, axis: .vertical)
                         .lineLimit(1...5)
@@ -130,17 +161,17 @@ private struct ShareView: View {
                 Section(String(localized: "share.sendTo")) {
                     if model.rooms.isEmpty {
                         Text(String(localized: "share.noRoomsHint"))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(colors.textMuted)
                     }
                     ForEach(rooms) { room in
-                        Button { selected = room } label: {
-                            HStack {
-                                Image(room.isDirect ? "ph-user-regular" : "ph-hash-straight-regular")
-                                    .foregroundStyle(.secondary)
-                                    .frame(width: WZ.Space.space8)
-                                Text(room.name).foregroundStyle(colors.textPrimary)
+                        Button { toggle(room) } label: {
+                            HStack(spacing: WZ.Space.space5) {
+                                ShareAvatar(name: room.name, avatar: room.avatar)
+                                Text(room.name).foregroundStyle(colors.textPrimary).lineLimit(1)
                                 Spacer()
-                                if selected == room { Image("ph-check-bold").foregroundStyle(.tint) }
+                                Image(selected.contains(room) ? "ph-check-circle-fill" : "ph-circle-regular")
+                                    .font(.system(size: WZ.SizeIcon.md))
+                                    .foregroundStyle(selected.contains(room) ? colors.accentDefault : colors.textMuted)
                             }
                         }
                     }
@@ -153,16 +184,96 @@ private struct ShareView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(String(localized: "common.cancel"), action: cancel) }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(String(localized: "common.send")) { if let selected { send(selected, model.message) } }
-                        .disabled(selected == nil || model.loading
-                                  || (model.fileCount == 0 && model.message.trimmingCharacters(in: .whitespaces).isEmpty))
+                    Button(String(localized: "common.send")) { send(selected, model.message) }
+                        .disabled(!canSend)
                 }
             }
             .scrollContentBackground(.hidden)
             .background(colors.bgApp.ignoresSafeArea())
-            .listRowBackground(colors.bgRaised)
-            .tint(colors.accentDefault)
+            .tint(colors.textPrimary)
+            .onAppear {
+                if selected.isEmpty, let room = model.rooms.first(where: { $0.id == model.suggestedRoom }) { selected = [room] }
+            }
         }
         .preferredColorScheme(ShareInbox.theme.colorScheme)
+    }
+
+    private func toggle(_ room: ShareInbox.RoomEntry) {
+        if let index = selected.firstIndex(of: room) { selected.remove(at: index) } else { selected.append(room) }
+    }
+
+    private func tile(_ item: SharedItem) -> some View {
+        RoundedRectangle(cornerRadius: WZ.Radius.lg, style: .continuous)
+            .fill(colors.bgInput)
+            .frame(width: WZ.SizeAvatar.xl, height: WZ.SizeAvatar.xl)
+            .overlay {
+                if let preview = item.preview {
+                    Image(uiImage: preview).resizable().scaledToFill()
+                } else {
+                    VStack(spacing: WZ.Space.space2) {
+                        Image("ph-file-regular").font(.system(size: WZ.SizeIcon.lg)).foregroundStyle(colors.textMuted)
+                        Text(item.file.lastPathComponent)
+                            .font(.system(size: WZ.FontSize.xs))
+                            .foregroundStyle(colors.textSecondary)
+                            .lineLimit(2)
+                            .multilineTextAlignment(.center)
+                    }
+                    .padding(WZ.Space.space3)
+                }
+            }
+            .overlay {
+                if item.isVideo {
+                    Image("ph-play-fill")
+                        .foregroundStyle(.white)
+                        .padding(WZ.Space.space3)
+                        .background(.black.opacity(0.5), in: Circle())
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: WZ.Radius.lg, style: .continuous))
+            .overlay(alignment: .topTrailing) {
+                if model.items.count > 1 {
+                    Button { withAnimation { model.remove(item) } } label: {
+                        Image("ph-x-bold")
+                            .font(.system(size: WZ.SizeIcon.xs))
+                            .foregroundStyle(.white)
+                            .frame(width: WZ.Space.space8, height: WZ.Space.space8)
+                            .background(.black.opacity(0.6), in: Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(String(localized: "common.remove"))
+                    .offset(x: WZ.Space.space3, y: -WZ.Space.space3)
+                }
+            }
+    }
+}
+
+/// A room's avatar, or its first letter on a colour picked from the name (the app's own avatar code is not in
+/// the extension)
+private struct ShareAvatar: View {
+    let name: String
+    let avatar: String?
+    private let size = WZ.SizeAvatar.sm
+
+    var body: some View {
+        let image = avatar.flatMap(ShareInbox.avatarFile).flatMap { UIImage(contentsOfFile: $0.path) }
+        Circle()
+            .fill(image == nil ? fallbackColor : .clear)
+            .overlay {
+                if let image {
+                    Image(uiImage: image).resizable().scaledToFill()
+                } else {
+                    Text(name.unicodeScalars.first.map { String($0).uppercased() } ?? "?")
+                        .font(.system(size: size * 0.4, weight: .semibold))
+                        .foregroundStyle(.white)
+                }
+            }
+            .clipShape(Circle())
+            .frame(width: size, height: size)
+    }
+
+    private var fallbackColor: Color {
+        let code = Double(name.unicodeScalars.first?.value ?? 63)
+        let hue = (code * 137.508).truncatingRemainder(dividingBy: 360) / 360
+        return Color(hue: hue, saturation: 0.75, brightness: 0.672)
     }
 }

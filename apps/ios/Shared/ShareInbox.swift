@@ -11,13 +11,18 @@ enum ShareInbox {
         let id: String
         let name: String
         let isDirect: Bool
+        var avatar: String? = nil
     }
 
     struct Item: Codable, Identifiable {
         let id: UUID
         let roomId: String
+        /// Every room the share goes to; missing in items queued before a share could go to several
+        var roomIds: [String]? = nil
         let text: String?
         let files: [String]
+
+        var targets: [String] { roomIds ?? [roomId] }
     }
 
     static func saveTheme(_ name: String) {
@@ -64,6 +69,28 @@ enum ShareInbox {
         excludeFromBackup(url)
     }
 
+    private static var avatars: URL? { container?.appendingPathComponent("Avatars", isDirectory: true) }
+
+    /// Where a room avatar (its mxc URL) is kept for the share sheet's room list
+    static func avatarFile(_ mxc: String) -> URL? {
+        avatars?.appendingPathComponent(String(mxc.map { $0.isLetter || $0.isNumber ? $0 : "_" }))
+    }
+
+    /// Room avatars are like the room names: read before the app has run, so after-first-unlock only
+    static func saveAvatar(_ data: Data, for mxc: String) {
+        guard let avatars, let file = avatarFile(mxc) else { return }
+        try? FileManager.default.createDirectory(at: avatars, withIntermediateDirectories: true)
+        excludeFromBackup(avatars)
+        try? data.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    }
+
+    /// Deletes the avatars of rooms no longer listed
+    static func keepAvatars(_ mxcs: Set<String>) {
+        guard let avatars, let files = try? FileManager.default.contentsOfDirectory(at: avatars, includingPropertiesForKeys: nil) else { return }
+        let kept = Set(mxcs.compactMap { avatarFile($0)?.lastPathComponent })
+        for file in files where !kept.contains(file.lastPathComponent) { try? FileManager.default.removeItem(at: file) }
+    }
+
     static func loadRooms() -> [RoomEntry] {
         guard let url = container?.appendingPathComponent("rooms.json"),
               let data = try? Data(contentsOf: url) else { return [] }
@@ -72,7 +99,8 @@ enum ShareInbox {
 
 
     @discardableResult
-    static func enqueue(roomId: String, text: String?, files: [URL]) throws -> Item {
+    static func enqueue(roomIds: [String], text: String?, files: [URL]) throws -> Item {
+        guard let first = roomIds.first else { throw CocoaError(.fileNoSuchFile) }
         let outbox = try preparedOutbox()
         let id = UUID()
         let folder = outbox.appendingPathComponent(id.uuidString, isDirectory: true)
@@ -81,13 +109,18 @@ enum ShareInbox {
         protect(folder)
         var names: [String] = []
         for (index, file) in files.enumerated() {
-            let name = "\(index)-\(file.lastPathComponent)"
+            // A folder per file keeps the original name, which is the name the file is sent with
+            let subfolder = folder.appendingPathComponent("\(index)", isDirectory: true)
+            try FileManager.default.createDirectory(at: subfolder, withIntermediateDirectories: true,
+                                                    attributes: [.protectionKey: FileProtectionType.complete])
+            protect(subfolder)
+            let name = "\(index)/\(file.lastPathComponent)"
             let copy = folder.appendingPathComponent(name)
             try FileManager.default.copyItem(at: file, to: copy)
             protect(copy)
             names.append(name)
         }
-        let item = Item(id: id, roomId: roomId, text: text, files: names)
+        let item = Item(id: id, roomId: first, roomIds: roomIds, text: text, files: names)
         let itemFile = folder.appendingPathComponent("item.json")
         try JSONEncoder().encode(item).write(to: itemFile, options: [.atomic, .completeFileProtection])
         protect(itemFile)
@@ -126,9 +159,10 @@ enum ShareInbox {
     }
 
     /// Forgets what the share sheet keeps for an account that signs out: the items waiting to be
-    /// sent and the room names, so the next account does not see either.
+    /// sent and the room names and avatars, so the next account does not see either.
     static func clear() {
         if let outbox { try? FileManager.default.removeItem(at: outbox) }
+        if let avatars { try? FileManager.default.removeItem(at: avatars) }
         if let rooms = container?.appendingPathComponent("rooms.json") {
             try? FileManager.default.removeItem(at: rooms)
         }
