@@ -6,6 +6,7 @@ import {
   effectiveThemeAtom,
   messageLayoutAtom,
   alignOwnRightAtom,
+  alwaysShowTimeAtom,
   messageLayoutMobileAtom,
   prettifyLinksAtom,
   groupImagesAtom,
@@ -95,6 +96,7 @@ function PreviewMessage({
   html,
   time,
 }: PreviewMessageProps) {
+  const alwaysShowTime = useAtomValue(alwaysShowTimeAtom);
   const client = getMatrixClientOrNull();
   const contentClass =
     layout === 'classic'
@@ -118,7 +120,9 @@ function PreviewMessage({
         <div className={timelineCss.msgBody}>
           <div className={timelineCss.msgMeta}>
             <span className={css.previewSender}>{senderName}</span>
-            <span className={timelineCss.msgTime}>{time}</span>
+            <span className={alwaysShowTime ? timelineCss.msgTimeShown : timelineCss.msgTime}>
+              {time}
+            </span>
           </div>
           <div className={contentClass}>
             <span dangerouslySetInnerHTML={{ __html: html }} />
@@ -189,6 +193,7 @@ export function Appearance() {
   const [theme, setTheme] = useAtom(themeAtom);
   const [mainLayout, setMainLayout] = useAtom(messageLayoutAtom);
   const [alignOwnRight, setAlignOwnRight] = useAtom(alignOwnRightAtom);
+  const [alwaysShowTime, setAlwaysShowTime] = useAtom(alwaysShowTimeAtom);
   const [mobileLayoutSetting, setMobileLayout] = useAtom(messageLayoutMobileAtom);
   // Phones have their own layout setting (until chosen they follow the main one); on a phone that is
   // the only one shown, so changing it can never change the desktop layout or the other way round.
@@ -372,6 +377,15 @@ export function Appearance() {
           />
         )}
 
+        {layout === 'modern' && (
+          <ToggleRow
+            label={t('settings.appearance.alwaysShowTime')}
+            description={t('settings.appearance.alwaysShowTimeNote')}
+            checked={alwaysShowTime}
+            onChange={setAlwaysShowTime}
+          />
+        )}
+
         {!onMobile && (
           <div className={layoutCss.settingRow}>
             <div className={layoutCss.settingInfo}>
@@ -494,6 +508,7 @@ export function Appearance() {
         />
         <ToggleRow
           label={t('settings.appearance.showLastMessage')}
+          description={t('settings.appearance.showLastMessageNote')}
           checked={showLastMessage}
           onChange={setShowLastMessage}
         />

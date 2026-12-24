@@ -2185,6 +2185,8 @@
       "modern": "Modern",
       "compact": "Kompakt",
       "alignOwnRight": "Mesajlarımı sağda göster",
+      "alwaysShowTime": "Mesaj saatlerini her zaman göster",
+      "alwaysShowTimeNote": "Saati, üzerine gelmeden her gönderenin adının yanında gösterir.",
       "theme": "Tema",
       "previewOtherMessage": "hey {{mention}}, şu bir bağlantı: https://example.org",
       "previewOwnMessage": "{{mention}} için bir mesaj büyülüyorum",
@@ -2285,6 +2287,7 @@
       "systemAccent": "Sistem vurgu rengini kullan",
       "systemAccentNote": "Vurgu rengini Windows, macOS veya Linux masaüstünden alır. Yalnızca masaüstü uygulamasında ve Carbon temasında.",
       "showLastMessage": "Mesaj önizlemelerini göster",
+      "showLastMessageNote": "Her odanın adının altında en son mesajı gösterir.",
       "mergeHomeAndDms": "Doğrudan mesajları Ana sayfa'da göster"
     },
     "accessibility": {
