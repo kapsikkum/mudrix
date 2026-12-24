@@ -124,17 +124,23 @@ export async function toggleReaction(
   await toggleOnce(timeline, messageEvent.itemKey, key);
 }
 
+/**
+ * Toggles `key` on a gallery: the core removes the user's own reactions with it from the images,
+ * or else adds it to the first one.
+ */
 export async function toggleGalleryReaction(
   timeline: RoomTimeline,
-  anchorEvent: EventEntry,
-  ownEventIds: string[],
+  galleryEvents: EventEntry[],
   key: string
 ): Promise<void> {
-  for (const own of ownEventIds) {
-    await toggleOnce(timeline, own, key);
-  }
-  if (ownEventIds.length === 0) {
-    await toggleOnce(timeline, anchorEvent.itemKey, key);
+  const itemKeys = galleryEvents.map((e) => e.itemKey);
+  const pendingKey = `${itemKeys.join(',')}:${key}`;
+  if (pending.has(pendingKey)) return;
+  pending.add(pendingKey);
+  try {
+    await timeline.toggleGroupReaction(itemKeys, key);
+  } finally {
+    pending.delete(pendingKey);
   }
 }
 
@@ -158,12 +164,11 @@ export function useGalleryReactionHandler(
 ) {
   const { t } = useTranslation();
   const toast = useToast();
-  const anchorEvent = galleryEvents[0];
 
   return async (r: Reaction) => {
-    if (!timeline || !anchorEvent) return;
+    if (!timeline || galleryEvents.length === 0) return;
     try {
-      await toggleGalleryReaction(timeline, anchorEvent, r.ownEventIds, r.key);
+      await toggleGalleryReaction(timeline, galleryEvents, r.key);
     } catch (err) {
       toast.error(t('timeline.reactFailed', { error: getErrorMessage(err) }));
     }

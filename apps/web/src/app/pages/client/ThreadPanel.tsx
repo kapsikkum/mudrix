@@ -43,7 +43,7 @@ import { useMediaQuery } from '@/app/hooks/useMediaQuery';
 import { useSwipeDownDismiss } from '@/app/hooks/useSwipeDownDismiss';
 import { SIDE_PANEL_OVERLAY_QUERY } from '@/const/breakpoints';
 import { PanelResizer } from '@/app/components/PanelResizer/PanelResizer';
-import { buildItems, useBuildContext } from '@/app/hooks/useTimeline';
+import { buildItems, timelineDisplay, useBuildContext } from '@/app/hooks/useTimeline';
 import type { TimelineItem } from '@/app/hooks/useTimeline';
 import { useMessageHover } from '@/app/features/timeline/useMessageHover';
 import { decideReadReceipt, isServerEventId } from '@/app/features/timeline/readReceipt';
@@ -126,10 +126,18 @@ export function ThreadPanel({
   const replyListRef = useRef<HTMLDivElement>(null);
   useSwipeDownDismiss({ enabled: overlay, sheetRef, onClose });
 
-  const { entries, atStart, loading, loadOlder, timeline } = useTimeline(client, roomId, {
-    type: 'thread',
-    rootEventId,
-  });
+  const buildContext = useBuildContext(client, roomId);
+  const display = useMemo(
+    () => timelineDisplay(buildContext.groupImages !== false, buildContext.hide),
+    [buildContext.groupImages, buildContext.hide]
+  );
+  const { entries, atStart, loading, loadOlder, timeline } = useTimeline(
+    client,
+    roomId,
+    { type: 'thread', rootEventId },
+    true,
+    display
+  );
   useEffect(() => publishTimelineEntries(roomId, rootId, entries), [roomId, rootId, entries]);
   const { data: members } = useMembers(roomId);
   const layout = useMessageLayout();
@@ -154,7 +162,6 @@ export function ThreadPanel({
     return findPublishedEntry(roomId, rootId);
   }, [atStart, entries, roomId, rootId]);
 
-  const buildContext = useBuildContext(client, roomId);
   const allItems = useMemo<TimelineItem[]>(
     () =>
       buildItems(

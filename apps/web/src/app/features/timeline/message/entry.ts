@@ -15,12 +15,6 @@ export function personaAvatar(
   if (!persona) return account ?? null;
   return persona.clearsAvatar ? null : (persona.avatarUrl ?? account ?? null);
 }
-
-/** Messages with the same key from the same sender share a row */
-export function personaKey(entry: EventEntry): string {
-  return entry.persona?.key ?? '';
-}
-
 export function personaColorId(persona: PersonaView | null | undefined, senderId: string): string {
   return (persona?.displayName && persona.id) || senderId;
 }
