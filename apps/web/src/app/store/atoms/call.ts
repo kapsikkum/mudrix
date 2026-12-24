@@ -1,7 +1,8 @@
 import { atom } from 'jotai';
 import { PANEL_OVERLAY_QUERY } from '@/const/breakpoints';
 import { atomWithStorage } from 'jotai/utils';
-import type { CallMedia, PreferredDevices } from '@/call/media';
+import type { PreferredDevices } from '@/call/media';
+import type { ActiveCall } from '@/call/activeCall';
 import { roomsByIdAtom } from '@/app/data/atoms';
 import {
   STORAGE_KEY_CALL_DEVICES,
@@ -70,7 +71,7 @@ export const pendingCallRoomIdAtom = atom<string | null>(null);
 export const leavingCallRoomIdAtom = atom<string | null>(null);
 
 // The running call (LiveKit media plus the core's MatrixRTC session)
-export const callSessionAtom = atom<CallMedia | null>(null);
+export const callSessionAtom = atom<ActiveCall | null>(null);
 
 /**
  * Desktop: the call's interface is in a window of its own (see CallPopoutWindow). The call itself
