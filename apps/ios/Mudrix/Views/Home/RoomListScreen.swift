@@ -18,6 +18,7 @@ struct RoomListScreen: View {
     var modernHeader = false
 
     @EnvironmentObject private var prefs: AppPreferences
+    @EnvironmentObject private var notifier: MessageNotifier
     @ObservedObject private var mudrix = MudrixRoomStates.shared
     @Environment(\.theme) private var theme
     @State private var search = ""
@@ -28,6 +29,7 @@ struct RoomListScreen: View {
     @State private var showNewRoom = false
     @State private var showNewMessage = false
     @State private var showSpaceSettings = false
+    @State private var showBrowseRooms = false
     @State private var reordering = false
     @State private var newSectionFor: String?
     @State private var renaming: RoomSection?
@@ -183,6 +185,19 @@ struct RoomListScreen: View {
                 SpaceSettingsView(space: space, roomList: roomList)
             }
         }
+        .sheet(isPresented: $showBrowseRooms) {
+            if let spaceId {
+                NavigationStack {
+                    SpaceOverviewView(spaceId: spaceId, roomList: roomList) { roomId in
+                        showBrowseRooms = false
+                        openRoom(roomId, notifier: notifier)
+                    }
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) { Button(String(localized: "common.done")) { showBrowseRooms = false } }
+                    }
+                }
+            }
+        }
         .sheet(isPresented: $showSort) {
             RoomListSortSheet(options: roomList.options) { next in
                 Task { await roomList.setOptions(next) }
@@ -265,6 +280,7 @@ struct RoomListScreen: View {
             Button { reordering = true } label: { Label(menu: String(localized: "nav.reorderRooms"), icon: "ph-caret-up-down-regular") }
         }
         if spaceId != nil {
+            Button { showBrowseRooms = true } label: { Label(menu: String(localized: "space.browseRooms"), icon: "ph-stack-regular") }
             Divider()
             Button { showSpaceSettings = true } label: { Label(menu: String(localized: "space.settingsTitle"), icon: "ph-gear-regular") }
         }
