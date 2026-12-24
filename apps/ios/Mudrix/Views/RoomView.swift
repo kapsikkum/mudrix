@@ -1251,7 +1251,7 @@ struct MessageRow: View {
     private var isCompact: Bool { prefs.messageLayout == .compact }
     /// Bubble layout: your rows sit on the right without an avatar, unless "Show my messages on the right" is off
     private var isOwnBubble: Bool { isClassic && entry.isOwn && prefs.alignOwnRight }
-    private var senderColor: Color { theme.nameColor(entry.sender, colored: prefs.colorUsernames) }
+    private var senderColor: Color { theme.nameColor(entry.colorId, colored: prefs.colorUsernames) }
 
     /// The web caps a text bubble at 78% of its column and a media bubble at 90% (both at most
     /// 620pt), and Android follows it. Own rows have no avatar column and keep 16pt on the right.
@@ -1319,6 +1319,7 @@ struct MessageRow: View {
                                 .foregroundStyle(senderColor)
                                 .lineLimit(1)
                                 .onTapGesture { actions?.openProfile(entry.sender) }
+                            personaVia
                         }
                     }
                 } else if !entry.isGrouped {
@@ -1328,6 +1329,7 @@ struct MessageRow: View {
                             .foregroundStyle(roomRoles.color(of: entry.sender) ?? senderColor)
                             .lineLimit(1)
                             .onTapGesture { actions?.openProfile(entry.sender) }
+                        personaVia
                         // Bubble layout: every bubble carries its time at the bottom (a media-only
                         // bubble in the pill over the media), so the header has the name alone.
                         if !bubbleCarriesTime {
@@ -1654,7 +1656,26 @@ struct MessageRow: View {
             + Text(entry.senderName)
             .font(.wizard(WZ.FontSize.md * scale, .semibold))
             .foregroundColor(senderColor)
+            + (entry.personaAccountName.map {
+                Text(verbatim: " ") + Text(L10n.plain("timeline.personaVia", $0))
+                    .font(.wizard(WZ.FontSize.xs * scale))
+                    .foregroundColor(theme.textMuted)
+            } ?? Text(verbatim: ""))
             + Text(verbatim: " ")
+    }
+
+    /// "via account" after the name of a message sent with a persona; opens the account's profile
+    @ViewBuilder
+    private var personaVia: some View {
+        if let account = entry.personaAccountName {
+            Text(L10n.plain("timeline.personaVia", account))
+                .font(.wizard(WZ.FontSize.xs * scale))
+                .foregroundStyle(theme.textMuted)
+                .lineLimit(1)
+                .onTapGesture { actions?.openProfile(entry.sender) }
+                .accessibilityLabel(L10n.plain("timeline.personaViaLabel", entry.sender))
+                .accessibilityAddTraits(.isButton)
+        }
     }
 
     @ViewBuilder

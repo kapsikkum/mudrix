@@ -78,7 +78,7 @@ struct ComposerView: View {
                                                     title: replyTo.senderName, text: replyTo.summary,
                                                     emotes: replyTo.rich?.emoticons ?? [:],
                                                     name: (replyTo.senderName, roomRoles.color(of: replyTo.sender)
-                                                           ?? theme.nameColor(replyTo.sender, colored: prefs.colorUsernames))) {
+                                                           ?? theme.nameColor(replyTo.colorId, colored: prefs.colorUsernames))) {
                             self.replyTo = nil
                         } }
                         if let editing { contextBar(icon: "ph-pencil-simple-regular", title: String(localized: "timeline.editing"), text: editing.summary,
