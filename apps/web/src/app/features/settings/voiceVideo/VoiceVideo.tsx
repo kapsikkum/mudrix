@@ -266,7 +266,6 @@ export function VoiceVideo() {
   const choices = Object.fromEntries(
     AUDIO_KINDS.map((kind) => [kind, deviceChoices(devices[kind] ?? [], current(kind))])
   ) as Record<'audioinput' | 'audiooutput', ReturnType<typeof deviceChoices>>;
-  const hasOutputs = choices.audiooutput.list.length > 0;
 
   return (
     <div>
@@ -275,26 +274,25 @@ export function VoiceVideo() {
       <div className={layoutCss.section}>
         <h3 className={layoutCss.sectionTitle}>{t('settings.voiceVideo.voice')}</h3>
         <div className={css.columns}>
-          <DeviceSelect
-            kind="audioinput"
-            devices={choices.audioinput.list}
-            selected={choices.audioinput.selected}
-            onSelect={(id) => select('audioinput', id)}
-          />
-          {hasOutputs && (
+          <div>
+            <DeviceSelect
+              kind="audioinput"
+              devices={choices.audioinput.list}
+              selected={choices.audioinput.selected}
+              onSelect={(id) => select('audioinput', id)}
+            />
+            <VolumeField kind="input" />
+            <MicTest deviceId={choices.audioinput.selected} volume={inputVolume} />
+          </div>
+          <div>
             <DeviceSelect
               kind="audiooutput"
               devices={choices.audiooutput.list}
               selected={choices.audiooutput.selected}
+              placeholder={t('call.systemDefault')}
               onSelect={(id) => select('audiooutput', id)}
             />
-          )}
-          <VolumeField kind="input" />
-          <VolumeField kind="output" />
-        </div>
-        <MicTest deviceId={choices.audioinput.selected} volume={inputVolume} />
-        {hasOutputs && (
-          <div className={css.testSoundRow}>
+            <VolumeField kind="output" />
             <Button
               variant="secondary"
               onClick={() => previewSound('message', soundPack, soundVolume)}
@@ -303,7 +301,7 @@ export function VoiceVideo() {
               {t('settings.voice.playTestSound')}
             </Button>
           </div>
-        )}
+        </div>
         <InputProcessing />
       </div>
 

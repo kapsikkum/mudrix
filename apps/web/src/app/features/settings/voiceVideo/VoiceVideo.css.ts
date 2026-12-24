@@ -13,6 +13,8 @@ export const columns = style({
   display: 'grid',
   gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
   columnGap: '24px',
+  rowGap: '16px',
+  alignItems: 'start',
 });
 
 export const micTest = style({
@@ -20,13 +22,6 @@ export const micTest = style({
   alignItems: 'center',
   gap: '12px',
   marginBottom: '12px',
-});
-
-export const testSoundRow = style({
-  display: 'flex',
-  alignItems: 'center',
-  gap: '8px',
-  margin: '12px 0',
 });
 
 export const monitorWarning = style({
