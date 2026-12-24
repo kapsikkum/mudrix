@@ -98,6 +98,8 @@ export interface Preferences {
   showRoomAvatars: boolean;
   /** One-line preview of the latest message under a room's name */
   showLastMessage: boolean;
+  /** Show direct chats in Home's list instead of a separate tab */
+  mergeHomeAndDms: boolean;
   showPresenceDots: boolean;
   colorUsernames: boolean;
   autoplayGifs: boolean;
@@ -229,6 +231,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   markdown: true,
   showRoomAvatars: true,
   showLastMessage: false,
+  mergeHomeAndDms: false,
   showPresenceDots: true,
   colorUsernames: true,
   autoplayGifs: true,
@@ -343,6 +346,7 @@ export const prettifyLinksAtom = preferenceFieldAtom('prettifyLinks');
 export const markdownAtom = preferenceFieldAtom('markdown');
 export const showRoomAvatarsAtom = preferenceFieldAtom('showRoomAvatars');
 export const showLastMessageAtom = preferenceFieldAtom('showLastMessage');
+export const mergeHomeAndDmsAtom = preferenceFieldAtom('mergeHomeAndDms');
 export const showPresenceDotsAtom = preferenceFieldAtom('showPresenceDots');
 export const colorUsernamesAtom = preferenceFieldAtom('colorUsernames');
 export const autoplayGifsAtom = preferenceFieldAtom('autoplayGifs');

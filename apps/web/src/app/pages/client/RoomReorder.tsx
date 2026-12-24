@@ -41,6 +41,8 @@ export interface ReorderRow {
   label?: string;
   /** A voice channel: a person dragged out of another channel can be dropped on it */
   voice?: boolean;
+  /** A group the room can't be dropped in (a room can't become a direct chat, or the reverse) */
+  blockedGroup?: string;
 }
 
 interface InsertLine {
@@ -210,7 +212,9 @@ export function RoomReorderProvider({
           line: { id: to.id, position: a < b ? 'after' : 'before' },
         };
       }
-      if (to.group && to.group !== from.group) return { kind: 'move', group: to.group };
+      if (to.group && to.group !== from.group && to.group !== from.blockedGroup) {
+        return { kind: 'move', group: to.group };
+      }
       return null;
     },
     [byId, rows, anchors, anchorOf, anchorRow]
