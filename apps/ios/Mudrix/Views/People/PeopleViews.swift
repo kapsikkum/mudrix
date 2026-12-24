@@ -426,7 +426,7 @@ struct UserProfileSheet: View {
                 }
                 if canKick {
                     Button(role: .destructive) { confirm = .kick } label: {
-                        Label(menu: String(localized: "profile.kick"), icon: "ph-user-minus-regular", destructive: true)
+                        Label(menu: String(localized: "room.members.kick"), icon: "ph-user-minus-regular", destructive: true)
                     }
                 }
                 if canBan {
@@ -615,10 +615,10 @@ struct UserProfileSheet: View {
     private var alertTitle: String {
         let who = name ?? userId
         switch confirm {
-        case .kick: return L10n.format("room.members.removeConfirm", "\(who)")
+        case .kick: return L10n.format("room.members.kickConfirm", "\(who)")
         case .ban: return L10n.format("room.members.banConfirm", "\(who)")
         case .unban: return L10n.format("room.members.unbanConfirm", "\(who)")
-        case .ignore: return L10n.format("room.members.ignoreConfirm", "\(who)")
+        case .ignore: return L10n.format("profile.ignoreUserConfirmTitle", "\(who)")
         case .report: return String(localized: "settings.account.reportUserTitle")
         case nil: return ""
         }
@@ -626,7 +626,7 @@ struct UserProfileSheet: View {
 
     private func actionTitle(_ action: Action) -> LocalizedStringKey {
         switch action {
-        case .kick: return "common.remove"
+        case .kick: return "room.members.kick"
         case .ban: return "room.members.ban"
         case .unban: return "room.members.unban"
         case .ignore: return "profile.ignoreUser"

@@ -358,7 +358,7 @@ struct RoomListScreen: View {
             }
             .tint(theme.textMuted)
             Button(role: .destructive) { leaving = room } label: {
-                Label(String(localized: "common.leave"), image: "ph-sign-out-regular")
+                Label(room.isDirect ? String(localized: "room.dm.leaveDm") : String(localized: "room.leaveRoom"), image: "ph-sign-out-regular")
             }
             .tint(theme.danger)
         }
@@ -430,7 +430,7 @@ struct RoomListScreen: View {
             }
             Divider()
             Button(role: .destructive) { leaving = room } label: {
-                Label(menu: String(localized: "common.leave"), icon: "ph-sign-out-regular", destructive: true)
+                Label(menu: room.isDirect ? String(localized: "room.dm.leaveDm") : String(localized: "room.leaveRoom"), icon: "ph-sign-out-regular", destructive: true)
             }
         }
     }

@@ -32,7 +32,7 @@ struct SettingsView: View {
             case .privacy: return "settings.privacy.title"
             case .media: return "settings.media.title"
             case .integrations: return "settings.integrations.title"
-            case .emojis: return "room.settings.emojis.title"
+            case .emojis: return "settings.emojisStickers.title"
             case .cosmetics: return "settings.cosmetics.title"
             case .soundboard: return "settings.soundboard.title"
             case .activity: return "settings.activity.title"

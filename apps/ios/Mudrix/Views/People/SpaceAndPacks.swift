@@ -53,7 +53,7 @@ struct SpaceSettingsView: View {
                 }
 
                 if canEdit {
-                    Section(String(localized: "settings.about.title")) {
+                    Section(String(localized: "room.settings.general.title")) {
                         TextField(String(localized: "common.name"), text: $name)
                         TextField(String(localized: "room.topic"), text: $topic, axis: .vertical).lineLimit(1...4)
                         Button(String(localized: "common.save")) { Task { await save() } }
@@ -413,7 +413,7 @@ private struct PackEditorView: View {
         .navigationTitle(RoomPacksView.displayName(content, key: stateKey))
         .navigationBarTitleDisplayMode(.inline)
         .alert(String(localized: "common.rename"), isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
-            TextField("shortcode", text: $newCode).textInputAutocapitalization(.never)
+            TextField(String(localized: "room.settings.emojis.shortcodePlaceholder"), text: $newCode).textInputAutocapitalization(.never)
             Button(String(localized: "common.save")) { if let old = renaming { Task { await rename(old, to: newCode) } } }
             Button(String(localized: "common.cancel"), role: .cancel) {}
         }

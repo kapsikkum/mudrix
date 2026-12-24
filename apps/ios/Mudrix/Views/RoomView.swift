@@ -284,7 +284,7 @@ struct RoomView: View {
                     Menu {
                         if room.isDirect {
                             Button { showInfo = true } label: {
-                                Label(String(localized: "room.info.title"), image: "ph-info-regular")
+                                Label(String(localized: "common.settings"), image: "ph-gear-regular")
                             }
                         }
                         Button { showMembers = true } label: {
@@ -1050,7 +1050,7 @@ private struct RoomChatTitle: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityHint(partnerId != nil ? String(localized: "call.viewProfile") : String(localized: "timeline.showsRoomInfoMembers"))
+        .accessibilityHint(partnerId != nil ? String(localized: "call.viewProfile") : String(localized: "timeline.showsRoomSettingsMembers"))
         .task(id: partnerId) {
             partner = nil
             guard let partnerId else { return }

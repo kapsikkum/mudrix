@@ -68,7 +68,7 @@ struct RoomInfoView: View {
                 }
 
                 if canEditName || canEditTopic || prefs.developerMode {
-                    Section(String(localized: "settings.about.title")) {
+                    Section(String(localized: "room.settings.general.title")) {
                         if canEditName {
                             labeledField(String(localized: "common.name")) {
                                 TextField(String(localized: "common.name"), text: $name)
@@ -203,7 +203,7 @@ struct RoomInfoView: View {
                             .foregroundStyle(theme.danger)
                     }
                     Button(role: .destructive) { confirmLeave = true } label: {
-                        Label(room.isDirect ? String(localized: "room.info.leaveConversation") : String(localized: "room.leaveRoom"),
+                        Label(room.isDirect ? String(localized: "room.dm.leaveDm") : String(localized: "room.leaveRoom"),
                               image: "ph-sign-out-regular")
                             .foregroundStyle(theme.danger)
                     }
@@ -215,7 +215,7 @@ struct RoomInfoView: View {
                 }
             }
             .tint(theme.control)
-            .navigationTitle(room.isDirect ? String(localized: "room.info.conversation") : String(localized: "room.info.title"))
+            .navigationTitle(room.isDirect ? String(localized: "room.info.conversation") : String(localized: "room.settingsTitle"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button(String(localized: "common.done")) { dismiss() } }
@@ -484,7 +484,7 @@ struct CreateRoomView: View {
                     Section {
                         HStack(spacing: WZ.Space.space1) {
                             Text("#").foregroundStyle(theme.textMuted)
-                            TextField("address", text: $alias)
+                            TextField(String(localized: "room.create.addressPlaceholder"), text: $alias)
                                 .textInputAutocapitalization(.never)
                                 .autocorrectionDisabled()
                             Text(":\(server)").foregroundStyle(theme.textMuted).lineLimit(1)
