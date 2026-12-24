@@ -270,6 +270,11 @@ struct PrivacySettings: View {
                 ToggleRow(label: "settings.privacy.readReceipts",
                           note: "settings.privacy.readReceiptsNote",
                           isOn: $prefs.sendReadReceipts)
+                SettingsDivider()
+                PickerRow(label: "settings.privacy.linkPreviews", note: "settings.privacy.linkPreviewsNote",
+                          selection: $prefs.linkPreviews,
+                          options: [(.off, "settings.privacy.linkPreviewsOff"), (.unencrypted, "settings.privacy.linkPreviewsUnencrypted"),
+                                    (.all, "settings.privacy.linkPreviewsAll")])
             }
             SettingsSection(title: "settings.privacy.streamer.title", note: "settings.privacy.streamer.note") {
                 PickerRow(label: "settings.privacy.streamer.mode", selection: $prefs.streamerMode,

@@ -239,6 +239,8 @@ struct ChatEntry: Identifiable, Equatable {
     var mediaSpoiler: String?
     var galleryItems: [ChatEntry] = []
     var thread: ThreadSummaryView?
+    /// Previews the sender attached (MSC4095); empty when they removed them, nil when there are none
+    var linkPreviews: [UrlPreview]?
     /// The encryption warning the core found on this message; nil when it is fine or the room is not encrypted
     var shield: ShieldView?
 
@@ -506,11 +508,13 @@ final class TimelineModel: ObservableObject {
         historyPaused = unreadable.paused
     }
 
-    func send(_ text: String, html: String? = nil, emote: Bool = false, replyTo: String? = nil, mentions: Mentions? = nil) async {
+    func send(_ text: String, html: String? = nil, emote: Bool = false, replyTo: String? = nil, mentions: Mentions? = nil,
+              linkPreview: LinkPreviewChoice? = nil) async {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, let timeline = await opened() else { return }
         await report {
-            try await timeline.sendMessage(kind: emote ? .emote : .text, body: trimmed, html: html, replyTo: replyTo, mentions: mentions)
+            try await timeline.sendMessage(kind: emote ? .emote : .text, body: trimmed, html: html, replyTo: replyTo, mentions: mentions,
+                                           linkPreview: linkPreview)
         }
     }
 
@@ -1170,6 +1174,7 @@ final class TimelineModel: ObservableObject {
         entry.shield = event.shield
         entry.replyTo = event.inReplyTo.map(Self.quote)
         entry.isForwarded = event.forwarded
+        entry.linkPreviews = event.linkPreviews
         entry.reactions = event.reactions.map {
             .init(key: $0.key, count: $0.count, reactedByMe: $0.mine, senders: $0.senders)
         }

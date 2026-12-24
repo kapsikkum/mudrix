@@ -9,6 +9,8 @@ enum NavigationStyle: String, CaseIterable { case rail, classic }
 enum Density: String, CaseIterable { case compact, `default`, spacious }
 enum ReducedMotion: String, CaseIterable { case system, on, off }
 enum MediaVisibility: String, CaseIterable { case always, `private`, never }
+/// Which rooms get the homeserver's link previews attached to sent messages (MSC4095)
+enum LinkPreviews: String, CaseIterable { case off, unencrypted, all }
 
 /// The raw values are what the synced settings hold (`12h` cannot be a Swift name)
 enum TimeFormat: String, CaseIterable { case auto, h12 = "12h", h24 = "24h" }
@@ -146,6 +148,7 @@ final class AppPreferences: ObservableObject {
     @Published var typingIndicators: Bool { didSet { save("typingIndicators", typingIndicators); syncIfNeeded() } }
     @Published var sendReadReceipts: Bool { didSet { save("sendReadReceipts", sendReadReceipts); syncIfNeeded() } }
     @Published var mediaVisibility: MediaVisibility { didSet { save("mediaVisibility", mediaVisibility.rawValue); syncIfNeeded() } }
+    @Published var linkPreviews: LinkPreviews { didSet { save("linkPreviews", linkPreviews.rawValue); syncIfNeeded() } }
 
     @Published var videoUploadMode: VideoUploadMode { didSet { save("videoUploadMode", videoUploadMode.rawValue); syncIfNeeded() } }
     @Published var videoUploadHeight: VideoUploadHeight { didSet { save("videoUploadHeight", videoUploadHeight.rawValue); syncIfNeeded() } }
@@ -287,6 +290,7 @@ final class AppPreferences: ObservableObject {
         typingIndicators = d.object(forKey: "typingIndicators") as? Bool ?? true
         sendReadReceipts = d.object(forKey: "sendReadReceipts") as? Bool ?? true
         mediaVisibility = Self.stored(d, "mediaVisibility", .always)
+        linkPreviews = Self.stored(d, "linkPreviews", .unencrypted)
 
         videoUploadMode = Self.stored(d, "videoUploadMode", .original)
         videoUploadHeight = Self.stored(d, "videoUploadHeight", .p720)
@@ -465,6 +469,7 @@ final class AppPreferences: ObservableObject {
             boolKey("typingIndicators", \.typingIndicators),
             boolKey("sendReadReceipts", \.sendReadReceipts),
             enumKey("mediaVisibility", \.mediaVisibility),
+            enumKey("linkPreviews", \.linkPreviews),
             enumKey("videoUploadMode", \.videoUploadMode),
             enumKey("videoUploadHeight", \.videoUploadHeight),
             enumKey("videoUploadTarget", \.videoUploadTarget),
