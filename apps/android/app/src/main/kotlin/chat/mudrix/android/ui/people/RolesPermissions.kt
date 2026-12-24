@@ -18,6 +18,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonElement
@@ -28,6 +29,7 @@ import chat.mudrix.android.ui.Avatar
 import chat.mudrix.android.ui.GroupedRow
 import chat.mudrix.android.ui.ConfirmDialog
 import chat.mudrix.android.ui.GroupedSection
+import chat.mudrix.android.ui.L10n
 import chat.mudrix.android.ui.PhIcon
 import chat.mudrix.android.ui.RowDivider
 import chat.mudrix.android.ui.WizardTopBar
@@ -37,31 +39,116 @@ import chat.mudrix.android.ui.tr
 import chat.mudrix.core.Member
 import chat.mudrix.tokens.WZ
 
-private data class Permission(
-    val titleKey: String,
-    val icon: String,
+/** Where a permission lives in `m.room.power_levels`: a top-level number, an event type or a notification key */
+private enum class RowKind { Scalar, State, Message, Nested }
+
+/** Which kinds of room show a row */
+private enum class RowPlace { Both, Room, Space }
+
+/**
+ * One permission, as the web's `permissionMatrix.ts` describes it: the level it has now ([effective]), the level it
+ * falls back to when it is not set ([inherited]) and the power levels with it changed ([updating]).
+ */
+private class PermissionRow(
+    val id: String,
     val key: String,
-    val event: String? = null,
-    val fallback: Long,
+    val kind: RowKind,
+    val scope: RowPlace = RowPlace.Both,
+) {
+    /** The spec's level when nothing is set at all */
+    private val specDefault: Long
+        get() = when (kind) {
+            RowKind.State, RowKind.Nested -> 50
+            RowKind.Message -> 0
+            RowKind.Scalar -> SCALAR_DEFAULTS[key] ?: 0
+        }
+
+    private fun inherited(levels: JsonObject): Long = when (kind) {
+        RowKind.State -> levels["state_default"]?.number?.toLong() ?: specDefault
+        RowKind.Message -> levels["events_default"]?.number?.toLong() ?: specDefault
+        else -> specDefault
+    }
+
+    fun effective(levels: JsonObject): Long = when (kind) {
+        RowKind.State, RowKind.Message -> (levels["events"] as? JsonObject)?.get(key)?.number?.toLong() ?: inherited(levels)
+        RowKind.Nested -> (levels["notifications"] as? JsonObject)?.get(key)?.number?.toLong() ?: specDefault
+        RowKind.Scalar -> levels[key]?.number?.toLong() ?: specDefault
+    }
+
+    /** The power levels with this row at [value]; an event set back to what it inherits is removed, not pinned */
+    fun updating(levels: JsonObject, value: Long): JsonObject {
+        val next = levels.toMutableMap<String, JsonElement>()
+        val inherited = inherited(levels)
+        fun nested(name: String) {
+            val map = (levels[name] as? JsonObject)?.toMutableMap() ?: mutableMapOf()
+            if (value == inherited) map.remove(key) else map[key] = JsonPrimitive(value)
+            if (map.isEmpty()) next.remove(name) else next[name] = JsonObject(map)
+        }
+        when (kind) {
+            RowKind.State, RowKind.Message -> nested("events")
+            RowKind.Nested -> nested("notifications")
+            RowKind.Scalar -> next[key] = JsonPrimitive(value)
+        }
+        return JsonObject(next)
+    }
+
+    companion object {
+        private val SCALAR_DEFAULTS = mapOf("kick" to 50L, "ban" to 50L, "redact" to 50L, "state_default" to 50L)
+    }
+}
+
+private val defaultRoleRow = PermissionRow("users_default", "users_default", RowKind.Scalar)
+
+/** The groups and rows of the web's permission matrix, in its order */
+private val permissionGroups: List<Pair<String, List<PermissionRow>>> = listOf(
+    "messages" to listOf(
+        PermissionRow("send_message", "m.room.message", RowKind.Message, RowPlace.Room),
+        PermissionRow("send_sticker", "m.sticker", RowKind.Message, RowPlace.Room),
+        PermissionRow("send_reaction", "m.reaction", RowKind.Message, RowPlace.Room),
+        PermissionRow("pin_events", "m.room.pinned", RowKind.State, RowPlace.Room),
+        PermissionRow("notify_everyone", "room", RowKind.Nested, RowPlace.Room),
+        PermissionRow("other_message_events", "events_default", RowKind.Scalar, RowPlace.Room),
+    ),
+    "calls" to listOf(PermissionRow("start_join_call", "org.matrix.msc3401.call.member", RowKind.State, RowPlace.Room)),
+    "moderation" to listOf(
+        PermissionRow("invite", "invite", RowKind.Scalar),
+        PermissionRow("kick", "kick", RowKind.Scalar),
+        PermissionRow("ban", "ban", RowKind.Scalar),
+        PermissionRow("redact_others", "redact", RowKind.Scalar, RowPlace.Room),
+        PermissionRow("redact_self", "m.room.redaction", RowKind.Message, RowPlace.Room),
+    ),
+    "profile" to listOf(
+        PermissionRow("change_avatar", "m.room.avatar", RowKind.State),
+        PermissionRow("change_name", "m.room.name", RowKind.State),
+        PermissionRow("change_topic", "m.room.topic", RowKind.State),
+        PermissionRow("change_alias", "m.room.canonical_alias", RowKind.State),
+    ),
+    "settings" to listOf(
+        PermissionRow("change_join_rules", "m.room.join_rules", RowKind.State),
+        PermissionRow("change_history_visibility", "m.room.history_visibility", RowKind.State, RowPlace.Room),
+        PermissionRow("change_power_levels", "m.room.power_levels", RowKind.State),
+        PermissionRow("change_server_acl", "m.room.server_acl", RowKind.State, RowPlace.Room),
+        PermissionRow("upgrade_room", "m.room.tombstone", RowKind.State, RowPlace.Room),
+        PermissionRow("change_encryption", "m.room.encryption", RowKind.State, RowPlace.Room),
+        PermissionRow("other_state_events", "state_default", RowKind.Scalar),
+        PermissionRow("manage_emotes", "im.ponies.room_emotes", RowKind.State),
+        PermissionRow("modify_widgets", "m.room.widget", RowKind.State, RowPlace.Room),
+    ),
+    "spaces" to listOf(PermissionRow("space_child", "m.space.child", RowKind.State, RowPlace.Space)),
 )
 
-private val permissions = listOf(
-    Permission("room.settings.permissions.rows.send_message", "chat-circle", "events_default", fallback = 0),
-    Permission("room.members.invite", "user-plus", "invite", fallback = 0),
-    Permission("room.settings.permissions.removePeople", "user-minus", "kick", fallback = 50),
-    Permission("room.settings.permissions.banPeople", "prohibit", "ban", fallback = 50),
-    Permission("room.settings.permissions.deleteOthersMessages", "trash", "redact", fallback = 50),
-    Permission("room.settings.permissions.changeName", "text-aa", "events", "m.room.name", 50),
-    Permission("room.settings.permissions.rows.change_topic", "text-align-left", "events", "m.room.topic", 50),
-    Permission("room.settings.permissions.changePicture", "image", "events", "m.room.avatar", 50),
-    Permission("room.settings.permissions.rows.other_state_events", "gear", "state_default", fallback = 50),
-)
-
-private fun value(permission: Permission, levels: JsonObject): Long {
-    val raw = if (permission.event != null) (levels["events"] as? JsonObject)?.get(permission.event) else levels[permission.key]
-    raw?.number?.let { return it.toLong() }
-    if (permission.event != null) levels["state_default"]?.number?.let { return it.toLong() }
-    return permission.fallback
+/** A level by name, with the number when it sits between the named ones */
+private fun levelLabel(level: Long): String {
+    val member = L10n.format("room.members.member")
+    val moderator = L10n.format("room.members.moderator")
+    return when (level) {
+        100L -> L10n.format("room.members.admin")
+        50L -> moderator
+        0L -> member
+        in 1L..49L -> L10n.format("room.members.roleAtLevel", member, "$level")
+        in 51L..99L -> L10n.format("room.members.roleAtLevel", moderator, "$level")
+        else -> L10n.format("room.members.levelFallback", "$level")
+    }
 }
 
 /** Who has which role and which role may do what */
@@ -70,41 +157,62 @@ internal fun RolesPermissionsScreen(roomId: String, onBack: () -> Unit) {
     val session = LocalSession.current
     val scope = rememberCoroutineScope()
     var levels by remember { mutableStateOf<JsonObject?>(null) }
+    var isSpace by remember { mutableStateOf(false) }
     var staff by remember { mutableStateOf(listOf<Member>()) }
+    var memberLevels by remember { mutableStateOf(setOf<Long>()) }
     var rights by remember { mutableStateOf(RoleRights(0, false)) }
     var selected by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
-    var pending by remember { mutableStateOf<Pair<Permission, Long>?>(null) }
+    var pending by remember { mutableStateOf<Pair<PermissionRow, Long>?>(null) }
+    var customRow by remember { mutableStateOf<PermissionRow?>(null) }
+    var customText by remember { mutableStateOf("") }
 
     suspend fun load() {
         val client = session.client ?: return
         rights = RoleRights.load(client, roomId)
+        isSpace = runCatching { client.roomDetails(roomId) }.getOrNull()?.isSpace ?: false
         levels = runCatching { client.stateEvent(roomId, "m.room.power_levels", "") }.getOrNull() as? JsonObject ?: JsonObject(emptyMap())
         val members = runCatching { client.members(roomId) }.getOrDefault(emptyList())
         staff = members.filter { !it.isInvite && it.level >= 50 }.sortedByDescending { it.level }
+        memberLevels = members.mapNotNull { it.powerLevel }.filter { it >= 0 }.toSet()
     }
     LaunchedEffect(roomId) { load() }
 
-    fun apply(permission: Permission, level: Long) {
+    fun apply(row: PermissionRow, level: Long) {
         val current = levels ?: return
         val client = session.client ?: return
-        val updated = current.toMutableMap<String, JsonElement>()
-        if (permission.event != null) {
-            val events = (current["events"] as? JsonObject)?.toMutableMap() ?: mutableMapOf()
-            events[permission.event] = JsonPrimitive(level)
-            updated["events"] = JsonObject(events)
-        } else {
-            updated[permission.key] = JsonPrimitive(level)
-        }
         scope.launch {
             try {
-                client.setPowerLevels(roomId, JsonObject(updated))
+                client.setPowerLevels(roomId, row.updating(current, level))
                 error = null
                 load()
             } catch (e: Exception) {
-                error = errorText(e)
+                error = L10n.format("room.settings.permissions.saveFailed", errorText(e))
             }
         }
+    }
+
+    // The named levels and every level someone in the room has, highest first
+    val known = (memberLevels + setOf(0L, 50L, 100L)).sortedDescending()
+    val groups = permissionGroups.mapNotNull { (id, rows) ->
+        val shown = rows.filter { it.scope == RowPlace.Both || (it.scope == RowPlace.Space) == isSpace }
+        if (shown.isEmpty()) null else id to shown
+    }
+
+    @Composable
+    fun PermissionLine(row: PermissionRow, current: JsonObject) {
+        PermissionRowView(
+            row,
+            row.effective(current),
+            known,
+            rights.ownLevel,
+            rights.canEditLevels,
+            onPick = { pending = row to it },
+            onCustom = {
+                customText = "${row.effective(current)}"
+                customRow = row
+            },
+        )
     }
 
     SheetPage {
@@ -112,6 +220,10 @@ internal fun RolesPermissionsScreen(roomId: String, onBack: () -> Unit) {
         FormList(Modifier.weight(1f)) {
             item {
                 GroupedSection(header = tr("room.settings.permissions.groups.roles"), footer = tr("room.members.changeRoleHint")) {
+                    levels?.let { current ->
+                        PermissionLine(defaultRoleRow, current)
+                        RowDivider()
+                    }
                     if (staff.isEmpty()) {
                         GroupedRow(tr("room.members.noAdminsOrModerators"), titleColor = theme.textMuted)
                     }
@@ -141,14 +253,16 @@ internal fun RolesPermissionsScreen(roomId: String, onBack: () -> Unit) {
                 }
             }
             levels?.let { current ->
-                item {
-                    GroupedSection(
-                        header = tr("room.settings.permissions.sectionTitle"),
-                        footer = if (!rights.canEditLevels) tr("room.settings.permissions.editHint") else null,
-                    ) {
-                        permissions.forEachIndexed { index, permission ->
-                            if (index > 0) RowDivider()
-                            PermissionRow(permission, value(permission, current), rights.canEditLevels) { pending = permission to it }
+                groups.forEachIndexed { index, (id, rows) ->
+                    item(key = id) {
+                        GroupedSection(
+                            header = tr("room.settings.permissions.groups.$id"),
+                            footer = if (!rights.canEditLevels && index == groups.lastIndex) tr("room.settings.permissions.editHint") else null,
+                        ) {
+                            rows.forEachIndexed { rowIndex, permission ->
+                                if (rowIndex > 0) RowDivider()
+                                PermissionLine(permission, current)
+                            }
                         }
                     }
                 }
@@ -169,26 +283,52 @@ internal fun RolesPermissionsScreen(roomId: String, onBack: () -> Unit) {
             message = tr("room.settings.permissions.confirmMessage"),
         )
     }
+    customRow?.let { permission ->
+        // Any whole number from 0 up to your own level
+        val parsed = customText.trim().toLongOrNull()?.takeIf { it in 0..rights.ownLevel }
+        TextFieldDialog(
+            title = tr("room.settings.permissions.custom"),
+            value = customText,
+            onValueChange = { text -> customText = text.filter { it.isDigit() } },
+            placeholder = tr("room.settings.permissions.level"),
+            confirmLabel = tr("room.settings.permissions.confirmDanger"),
+            onConfirm = { parsed?.let { apply(permission, it) } },
+            onDismiss = { customRow = null },
+            destructive = true,
+            confirmEnabled = parsed != null,
+            message = tr("room.settings.permissions.confirmMessage"),
+            keyboardType = KeyboardType.Number,
+        )
+    }
 }
 
+/** One permission and the level it needs; the menu offers the known levels you can give, then a custom number */
 @Composable
-private fun PermissionRow(permission: Permission, current: Long, enabled: Boolean, onPick: (Long) -> Unit) {
+private fun PermissionRowView(
+    row: PermissionRow,
+    current: Long,
+    known: List<Long>,
+    ownLevel: Long,
+    enabled: Boolean,
+    onPick: (Long) -> Unit,
+    onCustom: () -> Unit,
+) {
     var expanded by remember { mutableStateOf(false) }
-    val closest = RoleLevel.closest(current)
+    val options = (known + current).distinct().sortedDescending()
     Box(Modifier.alpha(if (enabled) 1f else WZ.Opacity.disabled)) {
         GroupedRow(
-            tr(permission.titleKey),
-            icon = permission.icon,
-            iconTint = theme.accent,
+            tr("room.settings.permissions.rows.${row.id}"),
             onClick = if (enabled) ({ expanded = true }) else null,
         ) {
-            Text(tr(closest.whoKey), style = wizardFont(WZ.FontSize.lg), color = theme.textMuted)
+            Text(levelLabel(current), style = wizardFont(WZ.FontSize.lg), color = theme.textMuted)
             PhIcon("caret-up-down", size = WZ.SizeIcon.sm, tint = theme.textMuted)
         }
         PickMenu(
             expanded,
             { expanded = false },
-            RoleLevel.entries.map { level -> PickItem(tr(level.whoKey), checked = level == closest) { if (level != closest) onPick(level.value) } },
+            options.map { level ->
+                PickItem(levelLabel(level), checked = level == current, enabled = level <= ownLevel) { if (level != current) onPick(level) }
+            } + PickItem(tr("room.settings.permissions.custom"), onClick = onCustom),
         )
     }
 }
