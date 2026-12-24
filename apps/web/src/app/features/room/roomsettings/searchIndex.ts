@@ -24,6 +24,7 @@ const SHARED: SettingsIndexEntry<SpaceSettingsTab>[] = [
   ['general', 'room.settings.addresses.title'],
   ['general', 'room.settings.security.access'],
   ['members', 'room.settings.members.searchMembers'],
+  ['permissions', 'room.settings.roleTags.addRole', 'room.settings.roleTags.description'],
   ['emojis', 'room.settings.emojis.createPack', 'room.settings.emojis.description'],
   ['cosmetics', 'room.settings.cosmetics.title', 'room.settings.cosmetics.description'],
 ];
