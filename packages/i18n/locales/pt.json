@@ -2453,6 +2453,7 @@
       "mouseButton": "Mouse {{n}}",
       "alsoUsedFor": "Também usado para {{name}}.",
       "mouseOnlyFocused": "Os botões do mouse só funcionam aqui enquanto o Mudrix está em foco. Para usar este também em outros apps, associe o botão a uma tecla nas configurações ou no app do mouse e defina essa tecla no lugar.",
+      "keyOnlyFocused": "Só funciona enquanto o Mudrix está em foco, porque o seu ambiente de trabalho não permite este atalho em outros apps.",
       "needsPermission": "Só funciona enquanto o Mudrix está em foco até você permitir que ele monitore o teclado e o mouse.",
       "toggleVideo": "Alternar vídeo",
       "disconnect": "Desconectar"

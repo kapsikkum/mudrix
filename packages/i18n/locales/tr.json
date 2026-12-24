@@ -2453,6 +2453,7 @@
       "mouseButton": "Fare {{n}}",
       "alsoUsedFor": "{{name}} için de kullanılıyor.",
       "mouseOnlyFocused": "Fare düğmeleri burada yalnızca Mudrix odaktayken çalışır. Bunu başka uygulamalarda da kullanmak için düğmeyi fare ayarlarında veya uygulamasında bir tuşa atayın ve onun yerine o tuşu ayarlayın.",
+      "keyOnlyFocused": "Masaüstünüz bu kısayola diğer uygulamalarda izin vermediği için yalnızca Mudrix odaktayken çalışır.",
       "needsPermission": "Klavye ve fare girişini izlemesine izin verene kadar yalnızca Mudrix odaktayken çalışır.",
       "toggleVideo": "Videoyu aç/kapat",
       "disconnect": "Bağlantıyı kes"

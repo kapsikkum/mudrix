@@ -2453,6 +2453,7 @@
       "mouseButton": "Mouse {{n}}",
       "alsoUsedFor": "Usato anche per {{name}}.",
       "mouseOnlyFocused": "I pulsanti del mouse funzionano qui solo mentre Mudrix è in primo piano. Per usare questo anche in altre app, assegna il pulsante a un tasto nelle impostazioni o nell'app del mouse e imposta invece quel tasto.",
+      "keyOnlyFocused": "Funziona solo mentre Mudrix è in primo piano, perché il tuo desktop non consente questa scorciatoia nelle altre app.",
       "needsPermission": "Funziona solo mentre Mudrix è in primo piano finché non gli permetti di monitorare l'input da tastiera e mouse.",
       "toggleVideo": "Attiva/disattiva video",
       "disconnect": "Disconnetti"

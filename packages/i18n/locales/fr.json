@@ -2453,6 +2453,7 @@
       "mouseButton": "Souris {{n}}",
       "alsoUsedFor": "Également utilisé pour {{name}}.",
       "mouseOnlyFocused": "Les boutons de la souris ne fonctionnent ici que lorsque Mudrix est actif. Pour utiliser celui-ci aussi dans d'autres applications, associez le bouton à une touche dans les réglages ou l'application de votre souris, puis utilisez cette touche à la place.",
+      "keyOnlyFocused": "Ne fonctionne que lorsque Mudrix est actif, car votre bureau n'autorise pas ce raccourci dans d'autres applications.",
       "needsPermission": "Ne fonctionne que lorsque Mudrix est actif, jusqu'à ce que vous l'autorisiez à surveiller la saisie au clavier et à la souris.",
       "toggleVideo": "Activer/désactiver la vidéo",
       "disconnect": "Se déconnecter"

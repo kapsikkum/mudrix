@@ -2453,6 +2453,7 @@
       "mouseButton": "Muis {{n}}",
       "alsoUsedFor": "Ook gebruikt voor {{name}}.",
       "mouseOnlyFocused": "Muisknoppen werken hier alleen terwijl Mudrix actief is. Wil je deze ook in andere apps gebruiken, wijs de knop dan een toets toe in je muisinstellingen of muis-app en stel in plaats daarvan die toets in.",
+      "keyOnlyFocused": "Werkt alleen terwijl Mudrix actief is, omdat je bureaublad deze sneltoets in andere apps niet toestaat.",
       "needsPermission": "Werkt alleen terwijl Mudrix actief is, totdat je toestaat dat het toetsenbord- en muisinvoer volgt.",
       "toggleVideo": "Video wisselen",
       "disconnect": "Verbinding verbreken"

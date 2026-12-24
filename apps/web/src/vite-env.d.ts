@@ -57,6 +57,8 @@ interface DesktopAPI {
     code: string | null
   ) => Promise<'active' | 'taken' | 'no-permission' | 'unsupported'>;
   onGlobalKey?: (cb: (id: string, down: boolean) => void) => () => void;
+  systemShortcuts?: (codes: Record<string, string>) => Promise<SystemShortcuts | null>;
+  onSystemShortcuts?: (cb: (shortcuts: SystemShortcuts) => void) => () => void;
   /** Keeps the display on natively, as the webview's Wake Lock API isn't everywhere */
   setKeepAwake?: (on: boolean) => Promise<void>;
   getPushToTalkPermission?: () => Promise<boolean>;
@@ -140,6 +142,9 @@ interface DesktopAPI {
   /** The call's window is gone, however it went; returns a stopper */
   onCallPopoutClosed?: (cb: () => void) => () => void;
 }
+
+/** Triggers the desktop's global shortcuts portal bound, by keybind id */
+type SystemShortcuts = Record<string, string>;
 
 interface Window {
   desktopAPI?: DesktopAPI;
