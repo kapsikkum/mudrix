@@ -265,8 +265,9 @@ async fn run_state_sync(client: Client) {
 }
 
 async fn state_sync_once(client: &Client) -> std::result::Result<(), matrix_sdk::Error> {
+    // Storing a response holds the store's lock, which opening a room waits for, so a few rooms at a time
     let list = SlidingSyncList::builder("mudrix_state")
-        .sync_mode(SlidingSyncMode::new_growing(100))
+        .sync_mode(SlidingSyncMode::new_growing(20))
         .no_timeline_limit()
         .required_state(list_required_state())
         .filters(Some(assign!(http::request::ListFilters::default(), {

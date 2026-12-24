@@ -99,7 +99,7 @@ struct PersonasSettings: View {
 
     private func row(_ persona: SavedPersona) -> some View {
         HStack(spacing: WZ.Space.space5) {
-            AvatarView(name: persona.displayName ?? "?", url: persona.avatarUrl, size: WZ.SizeAvatar.md)
+            AvatarView(name: persona.displayName ?? "?", url: persona.avatarUrl, id: persona.id, size: WZ.SizeAvatar.md)
             VStack(alignment: .leading, spacing: WZ.Space.space2) {
                 Text(persona.displayName ?? persona.id)
                     .font(.wizard(WZ.FontSize.lg, .medium))
@@ -247,7 +247,7 @@ struct PersonaEditor: View {
                 }
             }
         } label: {
-            AvatarView(name: name.isEmpty ? "?" : name, url: avatarUrl, size: WZ.SizeAvatar.xl)
+            AvatarView(name: name.isEmpty ? "?" : name, url: avatarUrl, id: persona?.id ?? newId, size: WZ.SizeAvatar.xl)
                 .overlay { if busy { ProgressView() } }
                 .overlay(alignment: .topTrailing) { editBadge }
         }

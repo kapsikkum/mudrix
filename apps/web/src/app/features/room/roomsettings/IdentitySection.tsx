@@ -23,6 +23,7 @@ export function IdentitySection({ form, nameLabel, namePlaceholder }: Props) {
     fileRef,
     currentAvatarMxc,
     shownAvatarMxc,
+    avatarId,
     isDm,
     currentName,
     name,
@@ -82,7 +83,13 @@ export function IdentitySection({ form, nameLabel, namePlaceholder }: Props) {
               {avatarPreview ? (
                 <img src={avatarPreview} alt="preview" className={css.avatarPreviewImg} />
               ) : (
-                <Avatar name={currentName} mxcUrl={shownAvatarMxc} client={client} size="xl" />
+                <Avatar
+                  name={currentName}
+                  id={avatarId}
+                  mxcUrl={shownAvatarMxc}
+                  client={client}
+                  size="xl"
+                />
               )}
               {canSetAvatar && !currentAvatarMxc && !avatarPreview && (
                 <div className={css.avatarOverlay}>
@@ -96,6 +103,7 @@ export function IdentitySection({ form, nameLabel, namePlaceholder }: Props) {
                 name={currentName}
                 client={client}
                 avatarMxc={currentAvatarMxc}
+                avatarId={avatarId}
                 onClose={() => setLightboxSrc(null)}
                 onReplace={
                   canSetAvatar

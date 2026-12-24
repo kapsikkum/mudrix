@@ -84,6 +84,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -372,7 +373,7 @@ fun WizardSearchField(
         value = value,
         onValueChange = onValueChange,
         modifier = modifier.fillMaxWidth().heightIn(min = 56.dp),
-        placeholder = { Text(placeholder, color = theme.textMuted, style = wizardFont(WZ.FontSize.lg), maxLines = 1) },
+        placeholder = { Text(placeholder, color = theme.textMuted, style = wizardFont(WZ.FontSize.lg), maxLines = 1, overflow = TextOverflow.Ellipsis) },
         leadingIcon = { PhIcon("magnifying-glass", tint = theme.textSecondary) },
         trailingIcon = if (value.isNotEmpty()) ({
             Box(Modifier.clip(CircleShape).clickable { onValueChange("") }.padding(WZ.Space.space3)) {

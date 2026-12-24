@@ -1587,6 +1587,7 @@ export const Message = memo(function Message({
           filename={media ? (media.caption ?? media.filename) : undefined}
           client={client}
           avatarMxc={senderAvatar}
+          avatarId={senderId}
           onClose={handleLightboxClose}
         />
       )}

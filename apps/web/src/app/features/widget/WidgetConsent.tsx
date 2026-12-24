@@ -54,7 +54,13 @@ export function WidgetConsent({ client, roomId, widget, onContinue }: Props) {
       <p className={css.consentTitle}>{t('room.widgets.consent.addedBy')}</p>
       {creator && (
         <>
-          <Avatar name={creator.displayName} mxcUrl={creator.avatarMxc} client={client} size="lg" />
+          <Avatar
+            name={creator.displayName}
+            id={creator.userId}
+            mxcUrl={creator.avatarMxc}
+            client={client}
+            size="lg"
+          />
           <div>
             <p className={css.consentName}>{creator.displayName}</p>
             <p className={css.consentUser}>{creator.userId}</p>

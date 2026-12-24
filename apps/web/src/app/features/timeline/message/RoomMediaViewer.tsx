@@ -518,6 +518,7 @@ function RoomMediaLightbox({
           label: covered && !spoiler.isSpoiler ? t('timeline.showMedia') : undefined,
           revealed: !covered,
           senderName: item.senderName,
+          senderId: item.senderId,
           senderAvatar: item.senderAvatar,
           timestamp: item.timestamp,
         };

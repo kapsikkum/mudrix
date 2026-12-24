@@ -13,6 +13,7 @@ export interface RoomMediaItem {
   entry: EventEntry;
   kind: RoomMediaKind;
   media: MediaInfo;
+  senderId: string;
   senderName: string;
   senderAvatar: string | null;
   timestamp: number;
@@ -53,6 +54,7 @@ export function collectRoomMedia(
     const member = ctx.lookupMember?.(event.sender);
     const base = {
       eventId,
+      senderId: event.sender,
       senderName: event.senderName ?? member?.name ?? formatUserId(event.sender),
       senderAvatar: event.senderAvatar ?? member?.avatarUrl ?? null,
       timestamp: event.timestamp,

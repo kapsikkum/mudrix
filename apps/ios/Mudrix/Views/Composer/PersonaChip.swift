@@ -46,7 +46,7 @@ struct PersonaChip: View {
     private var label: some View {
         HStack(spacing: WZ.Space.space3) {
             if let persona = draft?.persona {
-                AvatarView(name: persona.displayName ?? "?", url: persona.avatarUrl, size: WZ.SizeAvatar.xs)
+                AvatarView(name: persona.displayName ?? "?", url: persona.avatarUrl, id: persona.id, size: WZ.SizeAvatar.xs)
                 Text(sendingAs(persona))
             } else {
                 AvatarView(name: session.displayName ?? session.userId ?? "", url: session.avatarUrl, id: session.userId, size: WZ.SizeAvatar.xs)

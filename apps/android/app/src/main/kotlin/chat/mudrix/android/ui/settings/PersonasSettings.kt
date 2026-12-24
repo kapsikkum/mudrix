@@ -137,7 +137,7 @@ internal fun PersonasSettings(onBack: (() -> Unit)?) {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(WZ.Space.space5),
                 ) {
-                    Avatar(persona.displayName ?: "?", persona.avatarUrl, WZ.SizeAvatar.md)
+                    Avatar(persona.displayName ?: "?", persona.avatarUrl, WZ.SizeAvatar.md, id = persona.id)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(WZ.Space.space2)) {
                         Text(persona.displayName ?: persona.id, style = wizardFont(WZ.FontSize.lg), color = nameColor(persona.id), maxLines = 1)
                         if (persona.triggers.isNotEmpty()) {
@@ -244,7 +244,7 @@ private fun PersonaEditor(persona: SavedPersona?, onDone: () -> Unit) {
                                 .semantics { contentDescription = label },
                             contentAlignment = Alignment.Center,
                         ) {
-                            Avatar(name.ifEmpty { "?" }, avatarUrl, WZ.SizeAvatar.xl)
+                            Avatar(name.ifEmpty { "?" }, avatarUrl, WZ.SizeAvatar.xl, id = id)
                             if (busy) Spinner(color = theme.textOnAccent)
                         }
                         EditBadge(Modifier.align(Alignment.TopEnd))

@@ -69,6 +69,7 @@ export function Personas() {
               <div key={persona.id} className={css.packCard}>
                 <Avatar
                   name={persona.displayName ?? '?'}
+                  id={persona.id}
                   mxcUrl={persona.avatarUrl}
                   client={client}
                   size="sm"

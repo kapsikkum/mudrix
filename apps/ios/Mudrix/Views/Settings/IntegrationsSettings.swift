@@ -157,6 +157,8 @@ struct IntegrationsSettings: View {
                         .foregroundStyle(theme.error)
                 }
             }
+            // The divider would start at the button's centred text
+            .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
             if !store.repositories.contains(where: { $0.official }) {
                 Button {
                     url = IntegrationSignature.officialRepoURL

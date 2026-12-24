@@ -1,5 +1,6 @@
 package chat.mudrix.android.ui.home
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -287,6 +288,11 @@ fun RoomListScreen(
 
     LaunchedEffect(searchOpen) {
         if (searchOpen) searchFocus.requestFocus()
+    }
+    // Back ends a search before it leaves the list
+    BackHandler(enabled = searchOpen || search.isNotEmpty()) {
+        search = ""
+        searchOpen = false
     }
     val newMenu: @Composable () -> Unit = {
         WizardMenu(

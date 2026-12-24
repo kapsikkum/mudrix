@@ -70,7 +70,7 @@ internal fun PersonaChip(client: MudrixClient, roomId: String, text: String) {
             horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3),
         ) {
             if (persona != null) {
-                Avatar(persona.displayName ?: "?", persona.avatarUrl, WZ.SizeAvatar.xs)
+                Avatar(persona.displayName ?: "?", persona.avatarUrl, WZ.SizeAvatar.xs, id = persona.id)
             } else {
                 Avatar(session.displayName ?: session.userId ?: "", session.avatarUrl, WZ.SizeAvatar.xs, id = session.userId)
             }

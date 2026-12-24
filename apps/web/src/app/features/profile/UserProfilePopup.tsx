@@ -934,6 +934,7 @@ export function UserProfilePopup() {
           name={profile.displayName}
           client={client}
           avatarMxc={ownAvatarMxc}
+          avatarId={profile.userId}
           onClose={() => setBannerLightboxOpen(false)}
           onReplace={
             banner?.canModify
@@ -1357,6 +1358,7 @@ export function UserProfilePopup() {
           name={profile.displayName}
           client={client}
           avatarMxc={ownAvatarMxc}
+          avatarId={profile.userId}
           onClose={() => setAvatarLightboxOpen(false)}
           onReplace={
             isOwn

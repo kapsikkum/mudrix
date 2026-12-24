@@ -211,7 +211,7 @@ class PendingAttachment(val file: File, val thumbnail: Bitmap?, val isVideo: Boo
 internal sealed interface Suggestion {
     data class MemberItem(val member: Member) : Suggestion
     data class RoomMentionItem(val label: String) : Suggestion
-    data class RoomItem(val name: String, val avatarUrl: String?, val detail: String?, val link: String) : Suggestion
+    data class RoomItem(val id: String, val name: String, val avatarUrl: String?, val detail: String?, val link: String) : Suggestion
     data class EmojiItem(val emoji: Emoji) : Suggestion
     data class Custom(val image: PackImage) : Suggestion
     data class Command(val name: String, val description: String) : Suggestion
@@ -482,10 +482,10 @@ fun ComposerView(
             val roomList = session.roomList
             val rooms = roomList?.joinedRooms.orEmpty()
                 .filter { !it.isDirect && !it.isInvite && !it.isTombstoned }
-                .map { Suggestion.RoomItem(it.displayName, it.avatarUrl, if (it.isSpace) tr("explore.typeSpace") else it.canonicalAlias, RoomLinks.link(it)) }
+                .map { Suggestion.RoomItem(it.id, it.displayName, it.avatarUrl, if (it.isSpace) tr("explore.typeSpace") else it.canonicalAlias, RoomLinks.link(it)) }
             val spaces = roomList?.allSpaces.orEmpty()
                 .filter { space -> rooms.none { it.link.contains(space.id) } }
-                .map { Suggestion.RoomItem(it.name, it.avatarUrl, tr("explore.typeSpace"), RoomLinks.link(it)) }
+                .map { Suggestion.RoomItem(it.id, it.name, it.avatarUrl, tr("explore.typeSpace"), RoomLinks.link(it)) }
             (rooms + spaces)
                 .filter { it.name.contains(query, ignoreCase = true) || it.detail?.contains(query, ignoreCase = true) == true }
                 .sortedByDescending { it.name.startsWith(query, ignoreCase = true) }
@@ -1654,7 +1654,7 @@ private fun SuggestionList(suggestions: List<Suggestion>, room: RoomSummary, onP
                     }
                     is Suggestion.RoomMentionItem -> {
                         val name = suggestion.label.drop(1)
-                        Avatar(name, room.avatarUrl, WZ.SizeAvatar.sm, initial = true)
+                        Avatar(name, room.avatarUrl, WZ.SizeAvatar.sm, initial = true, id = room.id)
                         Text(
                             name,
                             style = wizardFont(WZ.FontSize.md, FontWeight.Medium),
@@ -1672,7 +1672,7 @@ private fun SuggestionList(suggestions: List<Suggestion>, room: RoomSummary, onP
                         )
                     }
                     is Suggestion.RoomItem -> {
-                        Avatar(suggestion.name, suggestion.avatarUrl, WZ.SizeAvatar.sm, initial = true)
+                        Avatar(suggestion.name, suggestion.avatarUrl, WZ.SizeAvatar.sm, initial = true, id = suggestion.id)
                         Text(
                             suggestion.name,
                             style = wizardFont(WZ.FontSize.md, FontWeight.Medium),

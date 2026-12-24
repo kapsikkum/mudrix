@@ -78,6 +78,7 @@ export function PersonaStrip({
           icon: (
             <Avatar
               name={p.displayName ?? '?'}
+              id={p.id}
               mxcUrl={p.avatarUrl}
               client={client}
               size="xs"
@@ -102,6 +103,7 @@ export function PersonaStrip({
       {persona ? (
         <Avatar
           name={persona.displayName ?? '?'}
+          id={persona.id}
           mxcUrl={persona.avatarUrl}
           client={client}
           size="xs"
@@ -110,6 +112,7 @@ export function PersonaStrip({
       ) : (
         <Avatar
           name={profile?.displayName ?? '?'}
+          id={client.userId()}
           mxcUrl={profile?.avatarUrl}
           client={client}
           size="xs"

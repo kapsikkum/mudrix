@@ -414,6 +414,7 @@ export function MessageGallery({
           onNext={lightboxIndex < count - 1 ? goNext : undefined}
           name={senderName}
           avatarMxc={senderAvatar}
+          avatarId={events[0]?.sender}
           client={client}
           onRevealItem={handleRevealTile}
           loadingFull={loadingFullIndex === lightboxIndex}

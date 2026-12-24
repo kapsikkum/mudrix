@@ -98,6 +98,7 @@ export function Avatar() {
             name={profile.displayName}
             client={client}
             avatarMxc={profile.avatarUrl}
+            avatarId={profile.userId}
             onClose={() => setLightboxSrc(null)}
             onReplace={() => {
               setLightboxSrc(null);

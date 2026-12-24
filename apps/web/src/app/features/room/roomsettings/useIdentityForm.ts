@@ -62,6 +62,7 @@ export function useIdentityForm({
   const currentAvatarMxc: string | null = details?.avatarUrl ?? settings?.avatarUrl ?? null;
   // A DM without its own avatar shows the other person's, as the room list does
   const shownAvatarMxc = currentAvatarMxc ?? (isDm ? (summary?.dmUserAvatar ?? null) : null);
+  const avatarId = (isDm ? summary?.dmUserId : null) ?? roomId;
   const currentJoinRule: string = settings?.joinRule ?? 'invite';
 
   const can = useCanSendState(roomId);
@@ -184,6 +185,7 @@ export function useIdentityForm({
     fileRef,
     currentAvatarMxc,
     shownAvatarMxc,
+    avatarId,
     isDm,
     currentName,
     name,

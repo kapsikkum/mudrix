@@ -133,6 +133,7 @@ export function PersonaEditor({
           >
             <Avatar
               name={name || '?'}
+              id={id}
               mxcUrl={avatarUrl}
               client={client}
               size="xl"

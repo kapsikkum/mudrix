@@ -16,6 +16,7 @@ export const columns = style({
   columnGap: '24px',
   rowGap: '16px',
   alignItems: 'start',
+  marginBottom: '16px',
 });
 
 export const micTest = style({

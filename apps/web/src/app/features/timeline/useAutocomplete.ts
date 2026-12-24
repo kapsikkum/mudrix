@@ -87,6 +87,7 @@ export interface MentionSuggestion {
 export interface RoomMentionSuggestion {
   kind: 'room-mention';
   label: string;
+  roomId: string;
   roomAvatarMxc: string | null;
 }
 
@@ -288,6 +289,7 @@ export function useAutocomplete(
                 .map((label): RoomMentionSuggestion => ({
                   kind: 'room-mention',
                   label,
+                  roomId: room.id,
                   roomAvatarMxc: room.avatarUrl ?? null,
                 }))
             : [];

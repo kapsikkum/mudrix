@@ -228,7 +228,8 @@ export function useMembers(roomId: string | null | undefined) {
   const query = useCoreQuery<Member[]>(
     queryKeys.members(roomId ?? ''),
     (c) => c.members(roomId!),
-    !!roomId && syncReady
+    // A room already in the list can be asked about before the first sync is done
+    !!roomId && (!!room || syncReady)
   );
   const count = room?.memberCount;
   useEffect(() => {

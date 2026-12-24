@@ -47,6 +47,7 @@ export interface LightboxMedia {
   revealed?: boolean;
   /** Who sent this item, when the items come from different messages */
   senderName?: string;
+  senderId?: string;
   senderAvatar?: string | null;
   timestamp?: number;
 }
@@ -57,6 +58,8 @@ interface MediaLightboxProps {
   filename?: string;
   client?: MatrixClient | null;
   avatarMxc?: string | null;
+  /** The user or room id, which picks the placeholder's colour */
+  avatarId?: string;
   type?: 'image' | 'video';
   initialTime?: number;
   onClose: () => void;
@@ -107,6 +110,7 @@ export function MediaLightbox({
   filename,
   client,
   avatarMxc,
+  avatarId,
   type: singleType = 'image',
   initialTime = 0,
   onClose,
@@ -163,6 +167,7 @@ export function MediaLightbox({
   // Items from different messages carry their own sender; a gallery's share the message's.
   const curName = current?.senderName ?? name;
   const curAvatar = current?.senderName !== undefined ? (current.senderAvatar ?? null) : avatarMxc;
+  const curAvatarId = current?.senderName !== undefined ? current.senderId : avatarId;
 
   useEffect(() => {
     pointers.current.clear();
@@ -537,7 +542,14 @@ export function MediaLightbox({
     <div className={css.toolbar}>
       {curName ? (
         <>
-          <Avatar name={curName} mxcUrl={curAvatar} client={client} size="xs" placeholder="logo" />
+          <Avatar
+            name={curName}
+            id={curAvatarId}
+            mxcUrl={curAvatar}
+            client={client}
+            size="xs"
+            placeholder="logo"
+          />
           <div className={css.toolbarMeta}>
             <span className={css.senderName}>{curName}</span>
             {curMeta && <span className={css.imageName}>{curMeta}</span>}
