@@ -255,7 +255,7 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
     val notifier = MessageNotifier.shared
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
-    val timeline = remember(room.id, threadRoot) { TimelineModel(client, room.id, threadRoot) }
+    val timeline = remember(room.id, threadRoot) { TimelineModel(client, room.id, threadRoot, laidOutByCore = true) }
     val navigator = LocalNavigator.current
     var showThreads by remember { mutableStateOf(false) }
     val roomRoles = rememberRoomRoles(room.id)
