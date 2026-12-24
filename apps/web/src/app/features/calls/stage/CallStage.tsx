@@ -44,10 +44,12 @@ import {
   watchFocusRequestAtom,
   watchFocusedAtom,
   watchInviteHiddenAtom,
+  watchQueueOpenAtom,
   watchStateAtom,
   watchingVideoIdAtom,
 } from '../watchTogether/watchTogether';
 import { WATCH_TILE_KEY, WatchSlot } from '../watchTogether/WatchStage';
+import { WatchQueuePanel } from '../watchTogether/WatchQueuePanel';
 import * as css from './CallStage.css';
 
 function VideoTrack({
@@ -531,6 +533,7 @@ export function CallStage() {
   const watchActions = useAtomValue(watchActionsAtom);
   const watchingVideoId = useAtomValue(watchingVideoIdAtom);
   const inviteHidden = useAtomValue(watchInviteHiddenAtom);
+  const queueOpen = useAtomValue(watchQueueOpenAtom);
   const watchingNow = !!watch && !!watchActions && watchingVideoId === watch.videoId;
   // A put-away invitation takes the shared video off the stage until this person watches it
   const watchActive = !!watch && !!watchActions && (watchingNow || !inviteHidden);
@@ -770,6 +773,10 @@ export function CallStage() {
       </div>
       {showMini && (
         <WatchSlot startedByName={watchStartedBy} variant="mini" onSelect={focusWatch} />
+      )}
+      {/* Its thumbnails and titles come from YouTube, so only someone watching sees the queue */}
+      {queueOpen && watchingNow && !compact && !docked && (
+        <WatchQueuePanel nameOf={(userId) => lookup(userId).member?.displayName ?? userId} />
       )}
       {userMenu?.screen && (
         <StreamCallMenu

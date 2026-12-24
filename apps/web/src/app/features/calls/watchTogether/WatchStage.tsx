@@ -7,6 +7,8 @@ import {
   DotsThreeVerticalIcon,
   EyeSlashIcon,
   MinusIcon,
+  QueueIcon,
+  SkipForwardIcon,
   StopIcon,
   YoutubeLogoIcon,
 } from '@phosphor-icons/react';
@@ -25,6 +27,7 @@ import {
   expectedPosition,
   watchActionsAtom,
   watchInviteHiddenAtom,
+  watchQueueOpenAtom,
   watchStateAtom,
   watchingVideoIdAtom,
   youtubeWatchUrl,
@@ -90,6 +93,7 @@ function TileMenu({ state }: { state: WatchState }) {
   const { t } = useTranslation();
   const setWatching = useSetAtom(watchingVideoIdAtom);
   const actions = useAtomValue(watchActionsAtom);
+  const setQueueOpen = useSetAtom(watchQueueOpenAtom);
   // The confirmation is shown in the app's window, so in a popped-out call it is not asked
   const popoutOpen = useAtomValue(callPopoutOpenAtom);
   const confirm = useConfirm();
@@ -120,6 +124,38 @@ function TileMenu({ state }: { state: WatchState }) {
         dense
       >
         <div className={menuCss.menu}>
+          <button
+            type="button"
+            role="menuitem"
+            className={menuCss.menuItem}
+            onClick={() => {
+              setOpen(false);
+              setQueueOpen((value) => !value);
+            }}
+          >
+            <QueueIcon size={16} />
+            <span className={menuCss.menuItemLabel}>{t('call.watchTogether.queue.title')}</span>
+            {state.queue.length > 0 ? (
+              <span className={tileCss.menuCount}>{state.queue.length}</span>
+            ) : (
+              <span className={menuCss.menuItemSpacer} />
+            )}
+          </button>
+          {state.queue.length > 0 && (
+            <button
+              type="button"
+              role="menuitem"
+              className={menuCss.menuItem}
+              onClick={() => {
+                setOpen(false);
+                actions?.skip();
+              }}
+            >
+              <SkipForwardIcon size={16} weight="fill" />
+              <span className={menuCss.menuItemLabel}>{t('call.watchTogether.queue.skip')}</span>
+              <span className={menuCss.menuItemSpacer} />
+            </button>
+          )}
           <button
             type="button"
             role="menuitem"

@@ -72,6 +72,8 @@ export interface WatchActions {
 export const watchStateAtom = atom<WatchState | null>(null);
 export const watchActionsAtom = atom<WatchActions | null>(null);
 export const watchDialogOpenAtom = atom(false);
+/** Whether the queue panel is open on the call's stage. */
+export const watchQueueOpenAtom = atom(false);
 
 export const watchingVideoIdAtom = atom<string | null>(null);
 /** Who in the call is watching the shared video, this person included. */
