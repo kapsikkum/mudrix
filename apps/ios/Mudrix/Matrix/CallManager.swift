@@ -147,6 +147,8 @@ final class CallManager: NSObject, ObservableObject {
     /// Sent under Mudrix's name; the upstream name is still accepted from older clients
     private static let streamWatchTopic = Namespace.mudrixKey("stream-watch")
     private static let streamWatchTopics: Set<String> = [streamWatchTopic, Namespace.upstreamKey("stream-watch")]
+    /// Names the sender in call data messages, which LiveKit loses when they are encrypted
+    private static let senderKey = "sender"
     /// Screen shares on your screen, announced so their owners know who watches
     private var watchedScreens: Set<String> = []
     /// Who told you they watch your screen share
@@ -575,7 +577,11 @@ final class CallManager: NSObject, ObservableObject {
     private var publisher: LiveKit.Room? { session.flatMap { connections[$0.serviceUrl] } }
 
     private func sendData(_ message: [String: Any], topic: String) {
-        guard let data = try? JSONSerialization.data(withJSONObject: message), let publisher else { return }
+        guard let publisher else { return }
+        // LiveKit loses the sender of encrypted data, so messages name it themselves
+        var message = message
+        if let sender = publisher.localParticipant.identity?.stringValue { message[Self.senderKey] = sender }
+        guard let data = try? JSONSerialization.data(withJSONObject: message) else { return }
         Task {
             do {
                 try await publisher.localParticipant.publish(data: data, options: DataPublishOptions(topic: topic, reliable: true))
@@ -985,11 +991,25 @@ extension CallManager {
         case .ringing(let ringing):
             ringIn(ringing.call)
         case .ended(let ended):
-            if incoming?.roomId == ended.call.roomId { dismissIncoming() }
+            if ended.call.ring { ringLog("ring \(ended.call.eventId) ended: \(ended.reason)") }
+            // Only the ring that ended: a newer one in the same room keeps ringing
+            if incoming?.roomId == ended.call.roomId, incoming?.eventId == ended.call.eventId { dismissIncoming() }
             if ended.call.ring, ended.reason == .callerLeft || ended.reason == .expired {
                 onMissedCall?(ended.call)
             }
         }
+    }
+
+    /// The sender a decrypted message names, if it is in the call
+    fileprivate func namedSender(_ data: Data) -> String? {
+        guard let message = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let sender = message[Self.senderKey] as? String,
+              members.contains(where: { $0.identity == sender }) else { return nil }
+        return sender
+    }
+
+    private func ringLog(_ message: String, warning: Bool = false) {
+        Runtime.log("calls", message, warning: warning)
     }
 
     private func ringIn(_ call: IncomingCall) {
@@ -1001,6 +1021,7 @@ extension CallManager {
             guard incomingCallId == nil, ringtone == nil else { return }
             let id = UUID()
             incomingCallId = id
+            ringLog("ring \(call.eventId) from sync")
             let caller = call.senderName ?? call.sender
             Task {
                 guard await !callKit.reportIncoming(id, caller: caller, video: call.intent == "video"),
@@ -1027,6 +1048,7 @@ extension CallManager {
         if id == incomingCallId {
             incomingCallId = nil
             guard let call = incoming else { return }
+            ringLog("ring \(call.eventId) declined on this device")
             dismissIncoming()
             if call.ring, let client = appSession?.client {
                 Task { try? await client.declineCall(roomId: call.roomId, eventId: call.eventId) }
@@ -1090,8 +1112,11 @@ extension CallManager: RoomDelegate {
 
     nonisolated func room(_ room: LiveKit.Room, participant: RemoteParticipant?, didReceiveData data: Data,
                           forTopic topic: String, encryptionType: EncryptionType) {
-        let from = participant?.identity?.stringValue ?? ""
+        let attributed = participant?.identity?.stringValue
         Task { @MainActor in
+            // LiveKit loses the sender of decrypted data, but only a call member's key decrypts it, so the
+            // sender the message names is taken if it's in the call
+            let from = attributed ?? (encryptionType != .none ? self.namedSender(data) : nil) ?? ""
             if WatchTogether.topics.contains(topic) { self.watch?.receive(data, from: from) }
             if Self.streamWatchTopics.contains(topic) { self.receiveStreamWatch(data, from: from) }
             if topic == SoundboardFormat.topic || SoundboardFormat.playTypes.contains(topic) {
