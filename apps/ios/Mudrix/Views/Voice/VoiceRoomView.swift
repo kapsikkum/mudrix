@@ -128,6 +128,9 @@ struct CallControls: View {
             deafenControl
             control(calls.cameraOn ? "ph-video-camera-regular" : "ph-video-camera-slash-regular", active: false, highlighted: calls.cameraOn,
                     label: calls.cameraOn ? "call.cameraOn" : "call.cameraOff") { calls.toggleCamera() }
+            if let watch = calls.watch {
+                WatchObserving(watch: watch) { watchButton($0) }
+            }
             Menu {
                 ControlGroup {
                     ForEach(CallReaction.all) { reaction in
@@ -143,16 +146,9 @@ struct CallControls: View {
                     calls.screenSharing ? Label(menu: String(localized: "call.stopShare"), icon: "ph-monitor-regular")
                         : Label(menu: String(localized: "call.shareScreen"), icon: "ph-monitor-arrow-up-regular")
                 }
-                if let watch = calls.watch {
-                    if watch.state != nil {
-                        Button(role: .destructive) { watch.stop() } label: {
-                            Label(menu: String(localized: "call.watchTogether.stopTogether"), icon: "ph-stop-fill", destructive: true)
-                        }
-                        .tint(theme.danger)
-                    } else {
-                        Button { showWatchSheet = true } label: {
-                            Label(menu: String(localized: "call.watchTogether.menuWatch"), icon: "ph-youtube-logo-fill")
-                        }
+                if let watch = calls.watch, watch.state == nil {
+                    Button { showWatchSheet = true } label: {
+                        Label(menu: String(localized: "call.watchTogether.menuWatch"), icon: "ph-youtube-logo-fill")
                     }
                 }
                 if prefs.soundboardEnabled {
@@ -218,6 +214,21 @@ struct CallControls: View {
     @State private var showStats = false
 
     private var moreHighlighted: Bool { calls.handRaised || calls.screenSharing }
+
+    /// While Watch Together runs and you put its invitation away, brings the invitation back
+    @ViewBuilder private func watchButton(_ watch: WatchTogether) -> some View {
+        if let state = watch.state, watch.inviteHidden, watch.watchingVideoId != state.videoId {
+            Button { watch.inviteHidden = false } label: {
+                Image("ph-youtube-logo-fill")
+                    .font(.system(size: WZ.SizeIcon.md, weight: .semibold))
+                    .foregroundStyle(Color.youtubeRed)
+                    .frame(width: WZ.Space.space11, height: WZ.Space.space11)
+                    .background(theme.fill, in: Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(String(localized: "call.watchTogether.name"))
+        }
+    }
 
     /// Deafen; when there is more than one output, a long press opens a menu to pick where the sound comes out
     @ViewBuilder private var deafenControl: some View {
