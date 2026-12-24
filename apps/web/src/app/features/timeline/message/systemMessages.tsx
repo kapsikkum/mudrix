@@ -82,10 +82,15 @@ export function SystemMessageDisplay({ event, senderName, client, roomId }: Syst
   const subjectName =
     subject?.displayName ??
     content?.displayName ??
+    profile?.currentDisplayName ??
     (subjectId === senderId ? event.senderName : null) ??
     subjectId;
   const subjectAvatar =
-    subject?.avatarUrl ?? (subjectId === senderId ? event.senderAvatar : null) ?? null;
+    subject?.avatarUrl ??
+    content?.avatarUrl ??
+    profile?.avatarUrl ??
+    (subjectId === senderId ? event.senderAvatar : null) ??
+    null;
   const change = content?.change ?? null;
 
   let label: React.ReactNode;
