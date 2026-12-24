@@ -3166,6 +3166,13 @@ class MudrixClient(handle: Long, props: JsonObject) : Remote(handle, props) {
     suspend fun pushedNotificationFromExtension(roomId: String, eventId: String): Notification? =
         Runtime.call("MudrixClient.pushedNotificationFromExtension", handle, listOf(Arg.value<String>(roomId), Arg.value<String>(eventId)))
 
+    /**
+     * Which of these rooms have no unread notifications left (read on another device), so
+     * their notifications can be cleared. One short `/sync` for just those rooms.
+     */
+    suspend fun readRooms(roomIds: List<String>): List<String> =
+        Runtime.call("MudrixClient.readRooms", handle, listOf(Arg.value<List<String>>(roomIds)))
+
     suspend fun logout() {
         Runtime.callUnit("MudrixClient.logout", handle, listOf())
     }

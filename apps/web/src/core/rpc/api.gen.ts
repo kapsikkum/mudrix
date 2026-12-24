@@ -3138,6 +3138,14 @@ export class MudrixClient extends Remote {
     ]) as Promise<Notification | null>;
   }
 
+  /**
+   * Which of these rooms have no unread notifications left (read on another device), so
+   * their notifications can be cleared. One short `/sync` for just those rooms.
+   */
+  readRooms(roomIds: Array<string>): Promise<Array<string>> {
+    return runtime.call('MudrixClient.readRooms', this, [roomIds]) as Promise<Array<string>>;
+  }
+
   logout(): Promise<void> {
     return runtime.call('MudrixClient.logout', this, []) as Promise<void>;
   }

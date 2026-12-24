@@ -309,6 +309,12 @@ rpc_methods! {
             this.pushed_notification_from_extension(&room_id, &event_id).await
         }
 
+        /// Which of these rooms have no unread notifications left (read on another device), so
+        /// their notifications can be cleared. One short `/sync` for just those rooms.
+        call fn readRooms(room_ids: Vec<String>) -> Vec<String> {
+            this.read_rooms(room_ids).await
+        }
+
         call fn logout() -> () {
             this.logout().await
         }
