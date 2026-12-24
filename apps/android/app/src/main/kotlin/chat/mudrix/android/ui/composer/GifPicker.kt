@@ -21,10 +21,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyGridState
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridState
+import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -39,7 +40,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -61,10 +64,13 @@ import chat.mudrix.android.media.GifItem
 import chat.mudrix.android.media.GifLink
 import chat.mudrix.android.ui.Chip
 import chat.mudrix.android.ui.L10n
+import chat.mudrix.android.ui.MenuItem
 import chat.mudrix.android.ui.PhIcon
 import chat.mudrix.android.ui.PhWeight
 import chat.mudrix.android.ui.PrimaryButton
 import chat.mudrix.android.ui.Spinner
+import chat.mudrix.android.ui.WizardMenu
+import chat.mudrix.android.ui.copyToClipboard
 import chat.mudrix.android.ui.theme.theme
 import chat.mudrix.android.ui.theme.wizardFont
 import chat.mudrix.android.ui.tr
@@ -170,7 +176,7 @@ fun GifPicker(search: String? = null, onPick: suspend (GiphyGif) -> Unit) {
     }
 
     fun pick(gif: GifItem) {
-        // Record it in Recent first: picking closes the picker
+        // Record it in Recent first: sending closes the picker
         val next = GifApi.withRecent(recent, gif)
         recentRaw = GifApi.encodeRecent(next)
         composerDefaults.edit().putString(RECENT_KEY, recentRaw).apply()
@@ -212,7 +218,7 @@ fun GifPicker(search: String? = null, onPick: suspend (GiphyGif) -> Unit) {
 
     val provider = tab.provider
     val term = query.ifEmpty { category?.term.orEmpty() }
-    val gridState = remember(provider, term) { LazyGridState() }
+    val gridState = remember(provider, term) { LazyStaggeredGridState() }
     LaunchedEffect(provider, term) {
         if (provider == null) return@LaunchedEffect
         if (query.isNotEmpty()) delay(350)
@@ -273,43 +279,47 @@ fun GifPicker(search: String? = null, onPick: suspend (GiphyGif) -> Unit) {
             }
         }
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-            LazyVerticalGrid(
-                GridCells.Fixed(2),
+            // Two columns, each GIF going under the shorter one, so tiles of any shape leave no gaps
+            LazyVerticalStaggeredGrid(
+                StaggeredGridCells.Fixed(2),
                 Modifier.fillMaxSize(),
                 state = gridState,
                 contentPadding = PaddingValues(horizontal = WZ.Space.space5),
                 horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3),
-                verticalArrangement = Arrangement.spacedBy(WZ.Space.space3),
+                verticalItemSpacing = WZ.Space.space3,
             ) {
                 items(shown, key = { "${it.provider}:${it.id}" }) { gif ->
                     val isFavourite = GifFavourites.shared.isFavourite(gif.url)
-                    Box(Modifier.semantics { contentDescription = gif.title }) {
+                    val favouriteLabel = tr(if (isFavourite) "room.removeFavourite" else "room.addFavourite")
+                    // A long press opens a menu to star or unstar the GIF, send it or copy its link
+                    var menu by remember { mutableStateOf(false) }
+                    Box(
+                        Modifier.semantics {
+                            contentDescription = gif.title
+                            customActions = listOf(CustomAccessibilityAction(favouriteLabel) { rememberFavourite(gif); true })
+                        },
+                    ) {
                         GifThumb(
                             gif,
                             Modifier
                                 .fillMaxWidth()
-                                .aspectRatio(gif.width.toFloat() / gif.height.coerceAtLeast(1))
+                                .aspectRatio(gif.width.coerceAtLeast(1).toFloat() / gif.height.coerceAtLeast(1))
                                 .clip(RoundedCornerShape(WZ.Radius.lg))
-                                .clickable { pick(gif) },
+                                .combinedClickable(onLongClick = { menu = true }) { pick(gif) },
                         )
-                        Box(
-                            Modifier
-                                .align(Alignment.TopEnd)
-                                .padding(WZ.Space.space2)
-                                .size(WZ.Space.space9)
-                                .clip(CircleShape)
-                                .background(theme.overlay)
-                                .clickable { rememberFavourite(gif) },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            PhIcon(
-                                "star",
-                                if (isFavourite) PhWeight.fill else PhWeight.regular,
-                                size = WZ.SizeIcon.xs,
-                                tint = if (isFavourite) theme.warningColor else theme.textOnAccent,
-                                contentDescription = if (isFavourite) tr("room.removeFavourite") else tr("room.addFavourite"),
-                            )
-                        }
+                        WizardMenu(
+                            menu,
+                            { menu = false },
+                            listOfNotNull(
+                                MenuItem(favouriteLabel, "star") { rememberFavourite(gif) },
+                                MenuItem(tr("common.send"), "paper-plane-right") { pick(gif) },
+                                // A favourite kept on the homeserver (`mxc://`) has no link to share
+                                if (gif.url.startsWith("mxc://")) null
+                                else MenuItem(tr("common.copyLink"), "link-simple") {
+                                    copyToClipboard(gif.url, L10n.format("timeline.linkCopied"))
+                                },
+                            ),
+                        )
                     }
                 }
             }

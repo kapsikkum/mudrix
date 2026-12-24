@@ -44,6 +44,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -71,6 +72,9 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.Text
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -220,7 +224,7 @@ private val keyboardHeights = mutableStateMapOf<Int, Dp>()
  * The message bar under the timeline: draft (saved per room), mention, emoji and command
  * suggestions, reply/edit banners, attachments, formatting, voice messages, stickers and GIFs.
  */
-@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class, FlowPreview::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class, FlowPreview::class, ExperimentalMaterial3Api::class)
 @Composable
 fun ComposerView(
     timeline: TimelineModel,
@@ -252,8 +256,8 @@ fun ComposerView(
     val roomLinks = remember { HashMap<String, String>() }
     var members by remember { mutableStateOf(listOf<Member>()) }
     var pickerTab by remember { mutableStateOf<MediaPickerTab?>(null) }
-    // The docked picker's own search field has the keyboard, so the picker sits above it
-    var pickerSearchFocused by remember { mutableStateOf(false) }
+    // Searching needs the keyboard, so the picker then also opens full height in a sheet above it
+    var pickerSearching by remember { mutableStateOf(false) }
     var showPacks by remember { mutableStateOf(false) }
     // The "+" button's actions, docked in the keyboard's place like the picker
     var attachOpen by remember { mutableStateOf(false) }
@@ -348,6 +352,7 @@ fun ComposerView(
     }
 
     BackHandler(enabled = pickerOpen || attachOpen) { closePicker(showKeyboard = false) }
+    LaunchedEffect(pickerOpen) { if (!pickerOpen) pickerSearching = false }
 
     fun setDraft(value: String) = draft.setTextAndPlaceCursorAtEnd(value)
 
@@ -1010,25 +1015,44 @@ fun ComposerView(
                 }
             }
         }
+        @Composable
+        fun picker(tab: MediaPickerTab, searching: Boolean, modifier: Modifier) = DockedMediaPicker(
+            tab = tab,
+            onTabChange = { pickerTab = it },
+            store = packStore,
+            onEmoji = ::insertEmoji,
+            onSticker = { sticker -> scope.launch { sendSticker(sticker) } },
+            // Runs in the composer's scope, so closing the search sheet mid-upload doesn't cancel the send
+            onGif = { gif -> scope.launch { sendGif(gif) }.join() },
+            onDismiss = { closePicker(showKeyboard = false) },
+            onBackspace = ::deleteBackward,
+            onManage = { showPacks = true },
+            searching = searching,
+            onSearchingChange = { pickerSearching = it },
+            modifier = modifier,
+        )
+        // Searching needs the keyboard, so the picker opens full height and the keyboard covers its bottom
+        if (pickerSearching) {
+            pickerTab?.let { tab ->
+                ModalBottomSheet(
+                    onDismissRequest = { pickerSearching = false },
+                    sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+                    containerColor = theme.bgSecondary,
+                    contentColor = theme.textPrimary,
+                    contentWindowInsets = { WindowInsets.statusBars },
+                ) {
+                    picker(tab, true, Modifier.fillMaxHeight())
+                }
+            }
+        }
         if (docked) {
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .then(if (pickerSearchFocused) Modifier.windowInsetsPadding(WindowInsets.ime) else Modifier)
                     .height(pickerHeight),
             ) {
                 (pickerTab ?: coveredTab)?.let { tab ->
-                    DockedMediaPicker(
-                        tab = tab,
-                        store = packStore,
-                        onEmoji = ::insertEmoji,
-                        onSticker = { sticker -> scope.launch { sendSticker(sticker) } },
-                        onGif = { gif -> sendGif(gif) },
-                        onDismiss = { closePicker(showKeyboard = false) },
-                        onBackspace = ::deleteBackward,
-                        onManage = { showPacks = true },
-                        onSearchFocus = { pickerSearchFocused = it },
-                    )
+                    picker(tab, false, Modifier)
                 }
                 if (attachOpen || attachCovered) AttachPanel(attachItems)
             }

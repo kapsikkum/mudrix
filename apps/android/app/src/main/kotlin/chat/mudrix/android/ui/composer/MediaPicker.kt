@@ -46,7 +46,6 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -61,7 +60,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
@@ -154,13 +152,15 @@ fun MediaPicker(
 
 /**
  * The same picker, docked under the composer in the keyboard's place: no scrim, the messages stay
- * visible above it. Its bar has the pack manager, the emoji/sticker/GIF switch and a search button
- * (the search field takes the bar's place). Picking an emoji keeps it open; a sticker or GIF sends
- * and closes it.
+ * visible above it. Its bar has the pack manager, the emoji/sticker/GIF switch and a search button.
+ * Searching needs the keyboard, so the composer then shows a second copy full height in a sheet, with
+ * [searching] set: its search field takes the bar's place. Picking an emoji keeps it open; a sticker
+ * or GIF sends and closes it.
  */
 @Composable
 fun DockedMediaPicker(
     tab: MediaPickerTab,
+    onTabChange: (MediaPickerTab) -> Unit,
     store: PacksStore,
     onEmoji: (String, PackImage?) -> Unit,
     onSticker: (PackImage) -> Unit,
@@ -168,23 +168,21 @@ fun DockedMediaPicker(
     onDismiss: () -> Unit,
     onBackspace: () -> Unit,
     onManage: () -> Unit,
-    onSearchFocus: (Boolean) -> Unit,
+    searching: Boolean,
+    onSearchingChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    var current by remember { mutableStateOf(tab) }
-    var searching by remember { mutableStateOf(false) }
+    val current = tab
     var search by remember(current) { mutableStateOf("") }
     val searchFocus = remember { FocusRequester() }
-    val currentOnSearchFocus by rememberUpdatedState(onSearchFocus)
-    DisposableEffect(Unit) { onDispose { currentOnSearchFocus(false) } }
 
     fun stopSearching() {
-        searching = false
         search = ""
-        onSearchFocus(false)
+        onSearchingChange(false)
     }
 
     Column(
-        Modifier
+        modifier
             .fillMaxSize()
             .background(theme.bgSecondary)
             .windowInsetsPadding(WindowInsets.navigationBars)
@@ -206,7 +204,7 @@ fun DockedMediaPicker(
                     },
                     Modifier.weight(1f),
                     padded = false,
-                    fieldModifier = Modifier.focusRequester(searchFocus).onFocusChanged { onSearchFocus(it.isFocused) },
+                    fieldModifier = Modifier.focusRequester(searchFocus),
                 )
                 LaunchedEffect(Unit) { runCatching { searchFocus.requestFocus() } }
                 PickerBarButton(tr("common.close"), false, ::stopSearching) { tint ->
@@ -224,9 +222,10 @@ fun DockedMediaPicker(
                             Triple(MediaPickerTab.gif, "gif", tr("composer.gif")),
                         ),
                         current,
-                    ) { current = it }
+                        onTabChange,
+                    )
                 }
-                PickerBarButton(tr("common.search"), false, { searching = true }) { tint ->
+                PickerBarButton(tr("common.search"), false, { onSearchingChange(true) }) { tint ->
                     PhIcon("magnifying-glass", size = WZ.SizeIcon.md, tint = tint)
                 }
             }
