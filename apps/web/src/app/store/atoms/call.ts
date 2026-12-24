@@ -11,6 +11,7 @@ import {
   STORAGE_KEY_SHARE_SCREEN_AUDIO,
   STORAGE_KEY_CALL_SERVER,
   STORAGE_KEY_CALL_USER_AUDIO,
+  STORAGE_KEY_BROWSER_CALLS,
 } from '@/const/storageKeys';
 import { atomWithAccountStorage } from './accountStorage';
 import { currentRoomIdAtom } from './rooms';
@@ -112,6 +113,19 @@ export const callShowReactionsAtom = atomWithStorage<boolean>(
 );
 
 export const shareScreenAudioAtom = atomWithStorage<boolean>(STORAGE_KEY_SHARE_SCREEN_AUDIO, true);
+
+/**
+ * Open calls in the system browser (desktop app whose webview has no WebRTC). Read on first use:
+ * a call reads it with `store.get`, which a stored atom otherwise answers with its default.
+ */
+export const browserCallsAtom = atomWithStorage<boolean>(
+  STORAGE_KEY_BROWSER_CALLS,
+  false,
+  undefined,
+  {
+    getOnInit: true,
+  }
+);
 
 /** This page is the call window the desktop app opened in the browser */
 export const browserCallWindowAtom = atom(false);

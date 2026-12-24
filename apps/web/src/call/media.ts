@@ -58,6 +58,7 @@ export type CallErrorKind =
   | 'disconnected'
   | 'replaced'
   | 'removed'
+  | 'browser'
   | 'unknown';
 export type { CallStatus };
 export type LeaveReason = 'hangup' | 'switch' | 'unload' | 'signedOut' | 'alone';

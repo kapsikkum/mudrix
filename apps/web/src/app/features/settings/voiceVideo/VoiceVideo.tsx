@@ -20,7 +20,12 @@ import { Select } from '@/app/components/Select';
 import { Input } from '@/app/components/Input';
 import { KeyCaps } from '@/app/components/KeyCaps';
 import { VolumeSlider } from '@/app/features/calls/VolumeSlider';
-import { callServerOverrideAtom, MATRIX_ORG_CALL_SERVER } from '@/app/store/atoms/call';
+import {
+  browserCallsAtom,
+  callServerOverrideAtom,
+  MATRIX_ORG_CALL_SERVER,
+} from '@/app/store/atoms/call';
+import { browserCallsAvailable } from '@/bridge/browserCall';
 import { getMatrixClientOrNull } from '@/client/initMatrix';
 import {
   deviceChoices,
@@ -393,6 +398,23 @@ function CallServer() {
   );
 }
 
+/** Only in the desktop app when its webview can't make calls */
+function BrowserCalls() {
+  const { t } = useTranslation();
+  const [enabled, setEnabled] = useAtom(browserCallsAtom);
+  return (
+    <div className={layoutCss.section}>
+      <h3 className={layoutCss.sectionTitle}>{t('settings.voiceVideo.browserCalls.title')}</h3>
+      <ToggleRow
+        label={t('settings.voiceVideo.browserCalls.label')}
+        description={t('settings.voiceVideo.browserCalls.description')}
+        checked={enabled}
+        onChange={setEnabled}
+      />
+    </div>
+  );
+}
+
 export function VoiceVideo() {
   const { t } = useTranslation();
   const devices = useDevices(AUDIO_KINDS);
@@ -408,6 +430,13 @@ export function VoiceVideo() {
   return (
     <div>
       <h2 className={layoutCss.panelTitle}>{t('settings.voiceVideo.title')}</h2>
+
+      {browserCallsAvailable && (
+        <>
+          <BrowserCalls />
+          <div className={layoutCss.divider} />
+        </>
+      )}
 
       <div className={layoutCss.section}>
         <h3 className={layoutCss.sectionTitle}>{t('settings.voiceVideo.voice')}</h3>

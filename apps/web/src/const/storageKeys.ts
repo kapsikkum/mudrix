@@ -70,6 +70,8 @@ export const STORAGE_KEY_CALL_INCOMING_POSITION = 'wz_call_incoming_position';
 export const STORAGE_KEY_CALL_VOLUMES = 'wz_call_volumes';
 export const STORAGE_KEY_CALL_SHOW_REACTIONS = 'wz_call_show_reactions';
 export const STORAGE_KEY_SHARE_SCREEN_AUDIO = 'wz_share_screen_audio';
+// Desktop app without WebRTC in its webview: calls open in the system browser
+export const STORAGE_KEY_BROWSER_CALLS = 'io.github.kapsikkum.mudrix.browser_calls';
 
 // Device ID whose session verification was skipped on purpose
 export const STORAGE_KEY_VERIFY_SKIPPED_DEVICE = 'wz_verify_skipped_device';

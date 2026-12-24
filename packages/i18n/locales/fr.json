@@ -1788,11 +1788,15 @@
     "systemDefault": "Par défaut du système",
     "noWebrtc": "Les appels nécessitent WebRTC, absent de cette version de bureau. Ouvrez Mudrix dans votre navigateur pour appeler.",
     "unsupportedEncryption": "Les appels chiffrés ne sont pas pris en charge ici. Ouvrez Mudrix dans un autre navigateur pour rejoindre l'appel.",
+    "unsupportedBrowserCalls": "Mudrix ne peut pas passer d'appels sur ce système. Activez plutôt les appels dans le navigateur.",
+    "browserCallsAction": "Ouvrir les paramètres",
+    "browserFailed": "Impossible d'ouvrir l'appel dans votre navigateur : {{error}}",
     "window": {
       "endedTitle": "Appel terminé",
       "endedBody": "Vous pouvez fermer cette fenêtre.",
       "expiredTitle": "Cette fenêtre d'appel a expiré",
-      "expiredBody": "Relancez ou rejoignez l'appel dans Mudrix."
+      "expiredBody": "Relancez ou rejoignez l'appel dans Mudrix.",
+      "unsupported": "Ce navigateur ne peut pas passer d'appels. Installez Chrome ou Chromium, ou faites de Firefox votre navigateur par défaut, puis relancez l'appel."
     }
   },
   "attachment": {
@@ -2564,6 +2568,11 @@
       "pictureInPicture": "Image dans l'image (expérimental)",
       "pictureInPictureNote": "Gardez l'appel dans une petite fenêtre quand vous quittez l'app.",
       "pushToTalkNote": "En appel, maintenez le bouton du micro pour parler. Le reste du temps, vous êtes muet.",
+      "browserCalls": {
+        "title": "Appels dans le navigateur",
+        "label": "Ouvrir les appels dans le navigateur",
+        "description": "Mudrix ne peut pas passer d'appels sur ce système, les appels s'ouvrent donc dans votre navigateur."
+      },
       "callServer": {
         "title": "Serveur d'appel",
         "noHomeserver": "Votre homeserver ne propose pas de serveur d'appel, les appels ne peuvent donc pas se connecter. Choisissez matrix.org ou le vôtre.",

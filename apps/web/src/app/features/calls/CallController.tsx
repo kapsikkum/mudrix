@@ -3,6 +3,7 @@ import { useAtomValue, useSetAtom, useStore } from 'jotai';
 import { useTranslation } from 'react-i18next';
 import type { CallSnapshot, LeaveReason } from '@/call/media';
 import type { ActiveCall } from '@/call/activeCall';
+import { BrowserCall, browserCallsAvailable } from '@/bridge/browserCall';
 import {
   callServerOverrideAtom,
   callDevicesAtom,
@@ -17,6 +18,7 @@ import {
   pushToTalkModeAtom,
   showNonVideoParticipantsAtom,
   showOwnScreenShareAtom,
+  browserCallsAtom,
   browserCallWindowAtom,
   type CallPresentation,
 } from '@/app/store/atoms/call';
@@ -153,6 +155,11 @@ export function CallController() {
     setSettingsHighlight(t('settings.voiceVideo.callServer.title'));
     openSettings(true);
   }, [setSettingsPage, setSettingsHighlight, openSettings, t]);
+  const openBrowserCallSettings = useCallback(() => {
+    setSettingsPage('voice-video');
+    setSettingsHighlight(t('settings.voiceVideo.browserCalls.title'));
+    openSettings(true);
+  }, [setSettingsPage, setSettingsHighlight, openSettings, t]);
   const currentRoomId = useAtomValue(currentRoomIdAtom);
   const sessionRef = useRef(session);
   useEffect(() => {
@@ -188,15 +195,17 @@ export function CallController() {
         const isCurrentRun = () => gen === startGenerationRef.current;
         if (!isCurrentRun()) return;
         store.set(pendingCallRoomIdAtom, roomId);
+        // The webview can't make calls and the user asked for them in the browser: it runs there
+        const inBrowser = browserCallsAvailable && store.get(browserCallsAtom);
         // The call code is big and most sessions never call, so it is fetched on its own
-        const media = await import('@/call/media').catch(() => null);
+        const media = inBrowser ? null : await import('@/call/media').catch(() => null);
         if (!isCurrentRun()) return;
-        if (!media) {
+        if (!inBrowser && !media) {
           store.set(pendingCallRoomIdAtom, null);
           toast.error(t('common.loadPartFailed'));
           return;
         }
-        const presentation = opts.presentation ?? 'room';
+        const presentation = inBrowser ? 'hidden' : (opts.presentation ?? 'room');
         const previous = sessionRef.current;
         const previousRoomId = store.get(callUiAtom).roomId;
         store.set(
@@ -216,7 +225,9 @@ export function CallController() {
         const micMuted = store.get(micMutedAtom);
         const deafened = store.get(deafenedAtom);
         const voiceOnly = !!opts.voiceOnly;
-        const next = new media.CallMedia(client, roomId);
+        const next: ActiveCall = media
+          ? new media.CallMedia(client, roomId)
+          : new BrowserCall(client, roomId);
         next.onNotice = (kind, message) =>
           toast.error(
             t(kind === 'microphone' ? 'call.micFailed' : 'call.cameraFailed', { error: message })
@@ -307,16 +318,25 @@ export function CallController() {
     if (!session) return;
     let previous: CallSnapshot | null = null;
     let stopRingback: (() => void) | null = null;
+    // A call in the browser makes its sounds and shows its errors there
+    const quiet = !!session.inBrowser;
+    // Where the webview can't call, the browser can; in the browser's call window, another browser
+    const unsupportedMessage = (fallback: string) =>
+      store.get(browserCallWindowAtom)
+        ? t('call.window.unsupported')
+        : browserCallsAvailable
+          ? t('call.unsupportedBrowserCalls')
+          : fallback;
     const sync = () => {
       const snap = session.getSnapshot();
-      if (snap.ring === 'ringing' && snap.phase !== 'left' && snap.phase !== 'error') {
+      if (!quiet && snap.ring === 'ringing' && snap.phase !== 'left' && snap.phase !== 'error') {
         stopRingback ??= loopSoundKind('ringback');
       } else if (stopRingback) {
         stopRingback();
         stopRingback = null;
       }
       if (snap.phase === 'error' || snap.phase === 'left') {
-        if (snap.phase === 'error' && snap.error) {
+        if (snap.phase === 'error' && snap.error && (!quiet || snap.errorKind === 'browser')) {
           const wasJoined = previous?.phase === 'joined';
           const reason = (() => {
             switch (snap.errorKind) {
@@ -335,28 +355,40 @@ export function CallController() {
           const message =
             snap.errorKind === 'noSfu'
               ? t('call.noSfuBackup')
-              : snap.errorKind === 'unsupportedEncryption'
-                ? t('call.unsupportedEncryption')
-                : snap.errorKind === 'timeout'
-                  ? t('call.joinTimeout')
-                  : snap.errorKind === 'disconnected'
-                    ? t('call.disconnected')
-                    : snap.errorKind === 'replaced'
-                      ? t('call.replaced')
-                      : snap.errorKind === 'removed'
-                        ? t('call.removed')
-                        : wasJoined
-                          ? t('call.failed', { error: reason })
-                          : t('call.startFailed', { error: reason });
+              : snap.errorKind === 'unsupported'
+                ? unsupportedMessage(t('call.startFailed', { error: reason }))
+                : snap.errorKind === 'unsupportedEncryption'
+                  ? unsupportedMessage(t('call.unsupportedEncryption'))
+                  : snap.errorKind === 'browser'
+                    ? t('call.browserFailed', { error: snap.error })
+                    : snap.errorKind === 'timeout'
+                      ? t('call.joinTimeout')
+                      : snap.errorKind === 'disconnected'
+                        ? t('call.disconnected')
+                        : snap.errorKind === 'replaced'
+                          ? t('call.replaced')
+                          : snap.errorKind === 'removed'
+                            ? t('call.removed')
+                            : wasJoined
+                              ? t('call.failed', { error: reason })
+                              : t('call.startFailed', { error: reason });
           // No call server, or the one picked in settings can't be reached: offer to change it
           const offerCallServer =
             snap.errorKind === 'noSfu' ||
             (snap.errorKind === 'connection' && !!store.get(callServerOverrideAtom));
+          // The webview can't call: offer the setting that opens calls in the browser
+          const offerBrowserCalls =
+            browserCallsAvailable &&
+            (snap.errorKind === 'unsupported' ||
+              snap.errorKind === 'unsupportedEncryption' ||
+              snap.errorKind === 'browser');
           toast.error(message, {
             duration: 10000,
             ...(offerCallServer
               ? { actionLabel: t('call.setCallServer'), onClick: openCallServerSettings }
-              : {}),
+              : offerBrowserCalls
+                ? { actionLabel: t('call.browserCallsAction'), onClick: openBrowserCallSettings }
+                : {}),
           });
         }
         if (sessionRef.current === session) {
@@ -366,10 +398,10 @@ export function CallController() {
         }
         return;
       }
-      if (previous && previous.phase !== 'joined' && snap.phase === 'joined') {
+      if (!quiet && previous && previous.phase !== 'joined' && snap.phase === 'joined') {
         playSoundKind('join');
       }
-      if (previous?.phase === 'joined' && snap.phase === 'joined') {
+      if (!quiet && previous?.phase === 'joined' && snap.phase === 'joined') {
         playParticipantSounds(previous, snap);
         if (previous.deafened !== snap.deafened) {
           playVoiceSound(snap.deafened ? 'deafen' : 'undeafen');
@@ -402,7 +434,17 @@ export function CallController() {
       unsubscribe();
       stopRingback?.();
     };
-  }, [session, setSession, setUi, resetUi, toast, t, store, openCallServerSettings]);
+  }, [
+    session,
+    setSession,
+    setUi,
+    resetUi,
+    toast,
+    t,
+    store,
+    openCallServerSettings,
+    openBrowserCallSettings,
+  ]);
 
   const endCall = useCallback(
     (reason: LeaveReason) => {
@@ -501,8 +543,8 @@ export function CallController() {
   );
   const setPresentation = useCallback(
     (presentation: CallPresentation) => {
-      // The browser's call window only shows the call
-      if (store.get(browserCallWindowAtom)) return;
+      // The browser's call window only shows the call; a call in the browser has nothing here
+      if (store.get(browserCallWindowAtom) || sessionRef.current?.inBrowser) return;
       setUi((prev) => ({ ...prev, presentation }));
     },
     [setUi, store]
@@ -521,7 +563,12 @@ export function CallController() {
 
   const roomId = useAtomValue(callUiAtom).roomId;
   const isScreenSharing = useAtomValue(callUiAtom).isScreenSharing;
-  useDesktopScreenShareBar(isScreenSharing, session !== null, toggleScreenshare);
+  // A call in the browser shares from there, with the browser's own sharing bar
+  useDesktopScreenShareBar(
+    isScreenSharing,
+    session !== null && !session.inBrowser,
+    toggleScreenshare
+  );
   useEffect(() => {
     if (roomId === null || currentRoomId === roomId) return;
     setUi((prev) =>
@@ -585,5 +632,6 @@ export function CallController() {
     return () => window.removeEventListener('beforeunload', onUnload);
   }, []);
 
+  if (session?.inBrowser) return null;
   return <AloneNotice session={session} onLeave={() => endCall('alone')} />;
 }

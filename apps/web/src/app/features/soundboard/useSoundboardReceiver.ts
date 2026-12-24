@@ -142,8 +142,11 @@ export function useSoundboardReceiver(client: MudrixClient | null): void {
   }, [client, callRoomId, enabled]);
 
   // Clients up to 26.12.4: presses on their own topic and as room events.
+  // Not for a call in the browser (bridge/browserCall.ts): its page hears these and plays them there
   useEffect(() => {
-    if (!client || !session || !callRoomId || session.roomId !== callRoomId) return undefined;
+    if (!client || !session || session.inBrowser || !callRoomId || session.roomId !== callRoomId) {
+      return undefined;
+    }
     resetSoundboardReceiver();
     const inCall = (userId: string) =>
       session.getSnapshot().participants.some((p) => p.connected && p.userId === userId);

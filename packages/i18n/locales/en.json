@@ -1788,11 +1788,15 @@
     "systemDefault": "System default",
     "noWebrtc": "Calls need WebRTC, which this desktop build does not have. Open Mudrix in your browser to make calls.",
     "unsupportedEncryption": "Encrypted calls aren't supported here. Open Mudrix in another browser to join.",
+    "unsupportedBrowserCalls": "Mudrix can't make calls on this system. Turn on calls in your browser instead.",
+    "browserCallsAction": "Open settings",
+    "browserFailed": "Couldn't open the call in your browser: {{error}}",
     "window": {
       "endedTitle": "Call ended",
       "endedBody": "You can close this window.",
       "expiredTitle": "This call window has expired",
-      "expiredBody": "Start or join the call again in Mudrix."
+      "expiredBody": "Start or join the call again in Mudrix.",
+      "unsupported": "This browser can't make calls. Install Chrome or Chromium, or make Firefox your default browser, then start the call again."
     }
   },
   "attachment": {
@@ -2564,6 +2568,11 @@
       "pictureInPicture": "Picture-in-picture (experimental)",
       "pictureInPictureNote": "Keep a call in a small window when you leave the app.",
       "pushToTalkNote": "In calls, hold the mic button to talk. You're silent the rest of the time.",
+      "browserCalls": {
+        "title": "Calls in your browser",
+        "label": "Open calls in your browser",
+        "description": "Mudrix can't make calls on this system, so calls open in your browser instead."
+      },
       "callServer": {
         "title": "Call server",
         "noHomeserver": "Your homeserver doesn't offer a call server, so calls can't connect. Pick matrix.org or your own.",

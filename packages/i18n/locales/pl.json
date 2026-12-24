@@ -1846,11 +1846,15 @@
     "systemDefault": "Domyślne ustawienie systemu",
     "noWebrtc": "Połączenia wymagają WebRTC, którego ta wersja desktopowa nie ma. Otwórz Mudrix w przeglądarce, aby dzwonić.",
     "unsupportedEncryption": "Szyfrowane połączenia nie są tu obsługiwane. Otwórz Mudrix w innej przeglądarce, aby dołączyć.",
+    "unsupportedBrowserCalls": "Mudrix nie może prowadzić połączeń w tym systemie. Zamiast tego włącz połączenia w przeglądarce.",
+    "browserCallsAction": "Otwórz ustawienia",
+    "browserFailed": "Nie udało się otworzyć połączenia w przeglądarce: {{error}}",
     "window": {
       "endedTitle": "Połączenie zakończone",
       "endedBody": "Możesz zamknąć to okno.",
       "expiredTitle": "To okno połączenia wygasło",
-      "expiredBody": "Rozpocznij połączenie lub dołącz do niego ponownie w Mudrix."
+      "expiredBody": "Rozpocznij połączenie lub dołącz do niego ponownie w Mudrix.",
+      "unsupported": "Ta przeglądarka nie obsługuje połączeń. Zainstaluj Chrome lub Chromium albo ustaw Firefoksa jako domyślną przeglądarkę, a potem rozpocznij połączenie ponownie."
     }
   },
   "attachment": {
@@ -2642,6 +2646,11 @@
       "pictureInPicture": "Obraz w obrazie (eksperymentalne)",
       "pictureInPictureNote": "Pokazuj rozmowę w małym oknie po wyjściu z aplikacji.",
       "pushToTalkNote": "Podczas połączeń przytrzymaj przycisk mikrofonu, aby mówić. Przez resztę czasu nikt Cię nie słyszy.",
+      "browserCalls": {
+        "title": "Połączenia w przeglądarce",
+        "label": "Otwieraj połączenia w przeglądarce",
+        "description": "Mudrix nie może prowadzić połączeń w tym systemie, więc połączenia otwierają się w przeglądarce."
+      },
       "callServer": {
         "title": "Serwer połączeń",
         "noHomeserver": "Twój serwer domowy nie udostępnia serwera połączeń, więc połączenia nie mogą się nawiązać. Wybierz matrix.org lub własny.",

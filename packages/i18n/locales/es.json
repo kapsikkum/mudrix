@@ -1788,11 +1788,15 @@
     "systemDefault": "Predeterminado del sistema",
     "noWebrtc": "Las llamadas necesitan WebRTC, que esta versión de escritorio no tiene. Abre Mudrix en el navegador para llamar.",
     "unsupportedEncryption": "Las llamadas cifradas no son compatibles aquí. Abre Mudrix en otro navegador para unirte.",
+    "unsupportedBrowserCalls": "Mudrix no puede hacer llamadas en este sistema. Activa las llamadas en el navegador.",
+    "browserCallsAction": "Abrir ajustes",
+    "browserFailed": "No se pudo abrir la llamada en el navegador: {{error}}",
     "window": {
       "endedTitle": "Llamada finalizada",
       "endedBody": "Ya puedes cerrar esta ventana.",
       "expiredTitle": "Esta ventana de llamada ha caducado",
-      "expiredBody": "Inicia la llamada o únete de nuevo desde Mudrix."
+      "expiredBody": "Inicia la llamada o únete de nuevo desde Mudrix.",
+      "unsupported": "Este navegador no puede hacer llamadas. Instala Chrome o Chromium, o haz que Firefox sea tu navegador predeterminado, y vuelve a iniciar la llamada."
     }
   },
   "attachment": {
@@ -2564,6 +2568,11 @@
       "pictureInPicture": "Imagen en imagen (experimental)",
       "pictureInPictureNote": "Mantén una llamada en una ventana pequeña al salir de la app.",
       "pushToTalkNote": "En las llamadas, mantén pulsado el botón del micrófono para hablar. El resto del tiempo estás en silencio.",
+      "browserCalls": {
+        "title": "Llamadas en el navegador",
+        "label": "Abrir las llamadas en el navegador",
+        "description": "Mudrix no puede hacer llamadas en este sistema, así que las llamadas se abren en tu navegador."
+      },
       "callServer": {
         "title": "Servidor de llamadas",
         "noHomeserver": "Tu servidor no ofrece un servidor de llamadas, así que las llamadas no pueden conectarse. Elige matrix.org o uno propio.",
