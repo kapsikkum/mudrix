@@ -13,6 +13,7 @@ import {
   queryKeys,
   useClient,
   useRoomDetails,
+  useRoomRoleTags,
   useRoomSettings,
   useUserId,
 } from '@/app/data';
@@ -26,6 +27,7 @@ import type { MemberEntry } from '@/app/features/room/useMembers';
 import {
   getRoleKey,
   getRoleLabel,
+  roleLevelChoices,
   getRoleRank,
   getRoomCreators,
 } from '@/app/features/room/memberRoles';
@@ -58,6 +60,7 @@ export function PermissionsPanel({ roomId }: PermissionsPanelProps) {
   const { knockRequests } = useKnockRequests(client, roomId);
   const { bannedMembers } = useBannedMembers(client, roomId);
   const { data: settings } = useRoomSettings(roomId);
+  const { data: roleTags } = useRoomRoleTags(roomId);
   const details = useRoomDetails(roomId);
   const myLevel = settings ? powerLevelOf(settings.powerLevels, myUserId, settings.creators) : 0;
   const canModerate = myLevel >= 50;
@@ -68,11 +71,7 @@ export function PermissionsPanel({ roomId }: PermissionsPanelProps) {
     plContent.events?.['m.room.power_levels'] ?? plContent.state_default ?? 50;
   const canAssignRoles = myLevel >= powerEventLevel;
   const myCreators = getRoomCreators(settings);
-  const roleChoices = [
-    { value: '100', label: t('room.members.admin') },
-    { value: '50', label: t('room.members.moderator') },
-    { value: '0', label: t('room.members.member') },
-  ].filter((o) => Number(o.value) <= myLevel);
+  const roleChoices = roleLevelChoices(t, roleTags).filter((o) => o.level <= myLevel);
 
   const handleAssignRole = async (m: MemberEntry, next: string) => {
     const label = roleChoices.find((o) => o.value === next)?.label ?? next;
@@ -102,7 +101,7 @@ export function PermissionsPanel({ roomId }: PermissionsPanelProps) {
   /** The role beside a member: a dropdown when you may change it, plain text otherwise. */
   const renderRole = (m: MemberEntry) => {
     const key = getRoleKey(m, myCreators);
-    const label = getRoleLabel(key, t);
+    const label = getRoleLabel(key, t, roleTags);
     const editable =
       canAssignRoles &&
       m.userId !== myUserId &&
@@ -157,8 +156,8 @@ export function PermissionsPanel({ roomId }: PermissionsPanelProps) {
     for (const m of allMembers) seen.add(getRoleKey(m, creators));
     return [...seen]
       .sort((a, b) => getRoleRank(b) - getRoleRank(a))
-      .map((roleKey) => ({ value: roleKey, label: getRoleLabel(roleKey, t) }));
-  }, [allMembers, creators, t]);
+      .map((roleKey) => ({ value: roleKey, label: getRoleLabel(roleKey, t, roleTags) }));
+  }, [allMembers, creators, t, roleTags]);
 
   const filterOptions = useMemo(
     () => [{ value: 'all', label: t('room.members.allRoles') }, ...roleOptions],

@@ -1,4 +1,5 @@
-import type { RoomSettings } from '@mudrix/core';
+import type { MemberRole, RoomRoles, RoomSettings } from '@mudrix/core';
+import { roleForLevel, roleLabel, tagName } from './roles';
 import type { MemberEntry } from './useMembers';
 
 const CREATORS_MIN_ROOM_VERSION = 12;
@@ -54,7 +55,20 @@ export function getRoleRank(roleKey: RoleKey): number {
 
 type Translate = (key: string, options?: Record<string, unknown>) => string;
 
-export function getRoleLabel(roleKey: RoleKey, t: Translate): string {
+/** The role a role key gets from a room's role tags */
+export function getRoleOf(roleKey: RoleKey, roles: RoomRoles): MemberRole {
+  return roleForLevel(roles, parseRoleKey(roleKey));
+}
+
+/** Whether a room's role tags name its levels; without the event the usual labels stay. */
+export function hasRoleTags(roles: RoomRoles | undefined): roles is RoomRoles {
+  return !!roles?.hasEvent;
+}
+
+export function getRoleLabel(roleKey: RoleKey, t: Translate, roles?: RoomRoles): string {
+  if (hasRoleTags(roles) && (roleKey === FOUNDER_ROLE_KEY || parseRoleKey(roleKey) !== null)) {
+    return roleLabel(getRoleOf(roleKey, roles), t);
+  }
   if (roleKey === FOUNDER_ROLE_KEY) return t('room.members.founder');
 
   const level = parseRoleKey(roleKey);
@@ -77,11 +91,41 @@ export function getRoleLabel(roleKey: RoleKey, t: Translate): string {
   });
 }
 
+/**
+ * The power levels offered when giving someone a role: the room's role tags (highest first), or
+ * Admin, Moderator and Member when it has none.
+ */
+export function roleLevelChoices(
+  t: Translate,
+  roles?: RoomRoles
+): { value: string; label: string; level: number }[] {
+  if (!hasRoleTags(roles)) {
+    return BASE_ROLE_LEVELS.map((level) => ({
+      value: String(level),
+      label: getRoleLabel(String(level), t),
+      level,
+    }));
+  }
+  return roles.tags.flatMap((tag) =>
+    tag.level === null
+      ? []
+      : [
+          {
+            value: String(tag.level),
+            label: tagName(tag, t) ?? String(tag.level),
+            level: tag.level,
+          },
+        ]
+  );
+}
+
 export interface RoleHeaderItem {
   kind: 'role';
   roleKey: RoleKey;
   label: string;
   count: number;
+  /** The role tag the heading stands for, when the room has role tags */
+  role?: MemberRole;
 }
 
 export interface MemberListItem {
@@ -98,7 +142,8 @@ export function isRoleHeader(item: RoleSectionItem): item is RoleHeaderItem {
 export function buildRoleSections(
   sortedMembers: MemberEntry[],
   creators: Set<string>,
-  t: Translate
+  t: Translate,
+  roles?: RoomRoles
 ): RoleSectionItem[] {
   const items: RoleSectionItem[] = [];
   let currentRoleKey: RoleKey | null = null;
@@ -109,7 +154,14 @@ export function buildRoleSections(
 
     if (roleKey !== currentRoleKey || currentHeader === null) {
       currentRoleKey = roleKey;
-      currentHeader = { kind: 'role', roleKey, label: getRoleLabel(roleKey, t), count: 0 };
+      const role = hasRoleTags(roles) ? getRoleOf(roleKey, roles) : undefined;
+      currentHeader = {
+        kind: 'role',
+        roleKey,
+        label: role ? roleLabel(role, t) : getRoleLabel(roleKey, t),
+        count: 0,
+        role,
+      };
       items.push(currentHeader);
     }
 

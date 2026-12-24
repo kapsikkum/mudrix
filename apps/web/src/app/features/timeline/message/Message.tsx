@@ -130,6 +130,8 @@ import { useExtendedProfile } from '@/app/hooks/useExtendedProfile';
 import { useUsernameColor } from '@/app/hooks/useUsernameColor';
 import { useRoomRolesContext } from '@/app/features/space/RoomRolesContext';
 import { builtinKeyOf, roleColorOf } from '@/app/features/space/spaceRoles';
+import { roleLabel, roleOf, tagColorOf } from '@/app/features/room/roles';
+import { RoleIcon } from '@/app/features/room/RoleBits';
 
 const FLOATING_OVERLAY_SELECTOR =
   '[data-emoji-picker], [data-popover], [role="menu"], [role="listbox"], [role="dialog"]';
@@ -263,8 +265,9 @@ export const Message = memo(function Message({
 
   const { data: senderProfile } = useExtendedProfile(client, isGrouped ? null : senderId);
   const colorFor = useUsernameColor();
-  const { roles: roomRoles, settings: roomSettings } = useRoomRolesContext();
-  // A role's colour (a Modern space) replaces the name colour everyone gets by default.
+  const { roles: roomRoles, settings: roomSettings, roleTags } = useRoomRolesContext();
+  // A role's colour (a Modern space) replaces the name colour everyone gets by default, and so
+  // does the colour the room's role tags give a power level.
   const senderColor =
     (senderId
       ? roleColorOf(
@@ -272,7 +275,13 @@ export const Message = memo(function Message({
           senderId,
           builtinKeyOf(roomSettings, senderId, members.get(senderId)?.powerLevel ?? 0)
         )
-      : undefined) ?? colorFor(senderId, senderProfile?.accent);
+      : undefined) ??
+    tagColorOf(roleTags, senderId) ??
+    colorFor(senderId, senderProfile?.accent);
+  const senderTagRole = roleTags?.hasEvent && senderId ? roleOf(roleTags, senderId) : undefined;
+  const senderRoleIcon = senderTagRole?.icon ? (
+    <RoleIcon icon={senderTagRole.icon} label={roleLabel(senderTagRole, t)} />
+  ) : null;
   const senderNameStyle = useMemo(
     () => (senderColor ? { color: senderColor } : undefined),
     [senderColor]
@@ -1200,7 +1209,9 @@ export const Message = memo(function Message({
           displayReply.senderId,
           members.get(displayReply.senderId)?.powerLevel ?? 0
         )
-      ) ?? colorFor(displayReply.senderId))
+      ) ??
+      tagColorOf(roleTags, displayReply.senderId) ??
+      colorFor(displayReply.senderId))
     : undefined;
   const hasReplyLine =
     variant === 'modern' &&
@@ -1397,6 +1408,7 @@ export const Message = memo(function Message({
               >
                 {senderName}
               </button>
+              {senderRoleIcon}
               {/* A media-only bubble carries its time in the overlay pill instead; bubble layout
                   carries it at the bottom of every bubble, so the header has the name alone. */}
               {!bubbleMediaOnly && variant !== 'classic' && (
@@ -1492,6 +1504,7 @@ export const Message = memo(function Message({
                               members.get(threadBadge.previewSenderId)?.powerLevel ?? 0
                             )
                           ) ??
+                            tagColorOf(roleTags, threadBadge.previewSenderId) ??
                             colorFor(threadBadge.previewSenderId)) ||
                           undefined,
                       }}

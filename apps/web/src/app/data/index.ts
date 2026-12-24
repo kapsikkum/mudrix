@@ -5,6 +5,7 @@ import type {
   Member,
   MemberEntry,
   RoomDetails,
+  RoomRoles,
   RoomSettings,
   RoomSummary,
   SpaceNode,
@@ -151,6 +152,7 @@ export function useRoomDetails(roomId: string | null | undefined): RoomDetails |
 export const queryKeys = {
   roomSettings: (roomId: string) => ['roomSettings', roomId] as const,
   members: (roomId: string) => ['members', roomId] as const,
+  roomRoleTags: (roomId: string) => ['roomRoleTags', roomId] as const,
   membersIn: (roomId: string, membership: string) => ['membersIn', roomId, membership] as const,
   profile: (userId: string) => ['profile', userId] as const,
   trust: (userId: string) => ['trust', userId] as const,
@@ -200,6 +202,17 @@ export function useRoomSettings(roomId: string | null | undefined) {
         ? { ...full, data: local.data, isPlaceholderData: true }
         : full,
     [full, local.data]
+  );
+}
+
+/** A room's role tags (`in.cinny.room.power_level_tags`) and who holds which */
+export function useRoomRoleTags(roomId: string | null | undefined) {
+  const syncReady = useSyncReady();
+  return useCoreQuery<RoomRoles>(
+    queryKeys.roomRoleTags(roomId ?? ''),
+    (c) => c.roomRoles(roomId!),
+    !!roomId && syncReady,
+    5 * 60_000
   );
 }
 

@@ -16,8 +16,8 @@ import type { PresenceState } from '@/app/store/atoms';
 import { getMatrixClientOrNull } from '@/client/initMatrix';
 import { Avatar } from '@/app/components/Avatar';
 import { useSyncReady } from '@/app/hooks/useSync';
-import type { RoomSettings } from '@mudrix/core';
-import { useRoomSettings } from '@/app/data';
+import type { RoomRoles, RoomSettings } from '@mudrix/core';
+import { useRoomRoleTags, useRoomSettings } from '@/app/data';
 import {
   activityText,
   useActiveStatus,
@@ -38,6 +38,8 @@ import {
 import type { RoleSectionItem } from './memberRoles';
 import type { BuiltinRoleKey, SpaceRoles } from '@/app/features/space/spaceRoles';
 import { builtinKeyOf, roleColorOf, useRoomRoles } from '@/app/features/space/spaceRoles';
+import { tagColorOf } from './roles';
+import { RoleIcon } from './RoleBits';
 import * as css from './MembersList.css';
 
 /** Custom statuses have no push; visible rows re-check this often (paused while hidden). */
@@ -51,6 +53,7 @@ const MemberRow = memo(function MemberRow({
   ownPresence,
   roles,
   roomSettings,
+  roleTags,
 }: {
   member: MemberEntry;
   client: ReturnType<typeof getMatrixClientOrNull>;
@@ -59,14 +62,16 @@ const MemberRow = memo(function MemberRow({
   ownPresence: PresenceState | undefined;
   roles: SpaceRoles;
   roomSettings: RoomSettings | undefined;
+  roleTags: RoomRoles | undefined;
 }) {
   const toggleProfile = useSetAtom(toggleUserProfileAtom);
   const localUserId = useAtomValue(userIdAtom);
-  const nameColor = roleColorOf(
-    roles,
-    member.userId,
-    builtinKeyOf(roomSettings, member.userId, member.powerLevel)
-  );
+  const nameColor =
+    roleColorOf(
+      roles,
+      member.userId,
+      builtinKeyOf(roomSettings, member.userId, member.powerLevel)
+    ) ?? (member.isPending ? undefined : tagColorOf(roleTags, member.userId));
 
   const handleClick = useCallback(
     (e: React.MouseEvent) => {
@@ -200,6 +205,7 @@ export function MembersList({ roomId: propRoomId }: MembersListProps = {}) {
   }, [members, creators]);
 
   const spaceRoles = useRoomRoles(roomId);
+  const { data: roleTags } = useRoomRoleTags(roomId);
 
   // Roles marked "show separately" get their own heading above the power level groups.
   const roleSections = useMemo(() => {
@@ -226,7 +232,7 @@ export function MembersList({ roomId: propRoomId }: MembersListProps = {}) {
     }
     const rest = taken.size ? sortedMembers.filter((m) => !taken.has(m.userId)) : sortedMembers;
     // Admin, Moderator and Member can be renamed in the space's Roles settings.
-    const base = buildRoleSections(rest, creators, t).map((item) =>
+    const base = buildRoleSections(rest, creators, t, roleTags).map((item) =>
       isRoleHeader(item) && spaceRoles.builtin[item.roleKey as BuiltinRoleKey]?.name
         ? { ...item, label: spaceRoles.builtin[item.roleKey as BuiltinRoleKey]!.name! }
         : item
@@ -243,7 +249,7 @@ export function MembersList({ roomId: propRoomId }: MembersListProps = {}) {
       },
       ...invited.map((member) => ({ kind: 'member' as const, member })),
     ];
-  }, [sortedMembers, invited, creators, t, spaceRoles]);
+  }, [sortedMembers, invited, creators, t, spaceRoles, roleTags]);
 
   const scrollRef = useRef<HTMLDivElement>(null);
 
@@ -309,6 +315,7 @@ export function MembersList({ roomId: propRoomId }: MembersListProps = {}) {
               if (isRoleHeader(item)) {
                 return (
                   <div key={`role-${item.roleKey}`} className={css.roleHeader} style={rowStyle}>
+                    {item.role && <RoleIcon icon={item.role.icon} label={item.label} />}
                     <span className={css.roleHeaderLabel}>{item.label}</span>
                     <span className={css.roleHeaderCount}>{item.count}</span>
                   </div>
@@ -325,6 +332,7 @@ export function MembersList({ roomId: propRoomId }: MembersListProps = {}) {
                     ownPresence={ownPresenceGated}
                     roles={spaceRoles}
                     roomSettings={settings}
+                    roleTags={roleTags}
                   />
                 </div>
               );

@@ -10,4 +10,6 @@ export interface SelectOption<T extends string = string> {
   icon?: ReactNode;
   /** Muted text after the label */
   hint?: string;
+  /** Colour of the label in the list */
+  color?: string;
 }

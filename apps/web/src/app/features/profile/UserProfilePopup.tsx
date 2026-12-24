@@ -99,8 +99,22 @@ import { ActivityCards } from './ActivityCards';
 import { ProfileFrame } from './ProfileFrame';
 
 import { makeUserPermalink } from '@/util/matrix';
-import { powerLevelOf, queryKeys, useMembersIn, useRoomSettings } from '@/app/data';
-import { getRoleKey, getRoleLabel, getRoomCreators } from '@/app/features/room/memberRoles';
+import {
+  powerLevelOf,
+  queryKeys,
+  useMembersIn,
+  useRoomRoleTags,
+  useRoomSettings,
+} from '@/app/data';
+import {
+  getRoleKey,
+  getRoleLabel,
+  getRoleOf,
+  getRoomCreators,
+  hasRoleTags,
+  roleLevelChoices,
+} from '@/app/features/room/memberRoles';
+import { RoleIcon } from '@/app/features/room/RoleBits';
 
 export function UserProfilePopup() {
   const { t } = useTranslation();
@@ -116,6 +130,7 @@ export function UserProfilePopup() {
   const myId = client?.userId();
   const queryClient = useQueryClient();
   const { data: roomSettings } = useRoomSettings(profileState?.roomId);
+  const { data: roleTags } = useRoomRoleTags(profileState?.roomId);
   const { data: knocking } = useMembersIn(profileState?.roomId, 'knock');
   const isOwn = profileState?.userId === myId;
 
@@ -610,7 +625,7 @@ export function UserProfilePopup() {
     { userId: profileState.userId, powerLevel: localPowerLevel },
     getRoomCreators(roomSettings)
   );
-  const roleLabel = getRoleLabel(roleKey, t);
+  const roleLabel = getRoleLabel(roleKey, t, roleTags);
   const roleClass =
     roleKey === 'founder'
       ? css.roleFounder
@@ -628,11 +643,30 @@ export function UserProfilePopup() {
           ? css.roleModeratorDot
           : css.roleMemberDot;
 
-  const rolePowerOptions = [
-    { value: '100', label: t('room.members.admin') },
-    { value: '50', label: t('room.members.moderator') },
-    { value: '0', label: t('room.members.member') },
-  ];
+  // A room's role tags give the role its colour and icon
+  const tagRole = hasRoleTags(roleTags) ? getRoleOf(roleKey, roleTags) : undefined;
+  const roleDot = (
+    <span
+      className={roleDotClass}
+      style={tagRole?.color ? { backgroundColor: tagRole.color } : undefined}
+    />
+  );
+  const roleMark = tagRole?.icon ? <RoleIcon icon={tagRole.icon} label={roleLabel} /> : roleDot;
+
+  const levelChoices = roleLevelChoices(t, roleTags).map((choice) => {
+    const tag = hasRoleTags(roleTags)
+      ? roleTags.tags.find((candidate) => candidate.level === choice.level)
+      : undefined;
+    return {
+      value: choice.value,
+      label: choice.label,
+      color: tag?.color ?? undefined,
+      icon: tag?.icon ? <RoleIcon icon={tag.icon} label={choice.label} /> : undefined,
+    };
+  });
+  const rolePowerOptions = levelChoices.some((o) => o.value === String(localPowerLevel))
+    ? levelChoices
+    : [...levelChoices, { value: String(localPowerLevel), label: roleLabel }];
 
   const avatarActions = (
     <div className={css.avatarActions}>
@@ -776,7 +810,7 @@ export function UserProfilePopup() {
         {profileState.roomId && !isOwn && profile.canModify && roleKey !== 'founder' ? (
           <Select
             surface="pill"
-            icon={<span className={roleDotClass} />}
+            icon={roleMark}
             value={String(localPowerLevel)}
             options={rolePowerOptions}
             aria-label={t('room.members.role')}
@@ -813,7 +847,7 @@ export function UserProfilePopup() {
         ) : (
           profileState.roomId && (
             <span className={roleClass}>
-              <span className={roleDotClass} />
+              {roleMark}
               {roleLabel}
             </span>
           )

@@ -89,7 +89,7 @@ export function Select<T extends string = string>({
         const highlighted = index === menu.activeIndex;
         const heading =
           option.group && option.group !== options[index - 1]?.group ? option.group : null;
-        const row = option.icon || option.hint;
+        const row = option.icon || option.hint || option.color;
         return (
           <Fragment key={option.value}>
             {heading && (
@@ -118,7 +118,12 @@ export function Select<T extends string = string>({
               {row ? (
                 <>
                   {option.icon && <span className={css.optionIcon}>{option.icon}</span>}
-                  <span className={css.optionLabel}>{option.label}</span>
+                  <span
+                    className={css.optionLabel}
+                    style={option.color ? { color: option.color } : undefined}
+                  >
+                    {option.label}
+                  </span>
                   {option.hint && <span className={css.optionHint}>{option.hint}</span>}
                 </>
               ) : (

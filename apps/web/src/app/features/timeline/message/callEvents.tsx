@@ -10,6 +10,7 @@ import { toggleUserProfileAtom } from '@/app/store/atoms/userProfile';
 import { useUsernameColor } from '@/app/hooks/useUsernameColor';
 import { useRoomRolesContext } from '@/app/features/space/RoomRolesContext';
 import { builtinKeyOf, roleColorOf } from '@/app/features/space/spaceRoles';
+import { tagColorOf } from '@/app/features/room/roles';
 import { useLoadedMembers } from './members';
 import { formatDuration, formatTime } from '@/util/format';
 import { formatUserId } from '@/util/matrix';
@@ -72,7 +73,7 @@ export function CallHistoryDisplay({ call, client, roomId }: CallHistoryProps) {
   const callActions = useAtomValue(callActionsAtom);
   const members = useLoadedMembers(roomId);
   const colorFor = useUsernameColor();
-  const { roles: roomRoles, settings: roomSettings } = useRoomRolesContext();
+  const { roles: roomRoles, settings: roomSettings, roleTags } = useRoomRolesContext();
   const toggleProfile = useSetAtom(toggleUserProfileAtom);
 
   const isOngoing = call.outcome === 'ongoing';
@@ -99,7 +100,9 @@ export function CallHistoryDisplay({ call, client, roomId }: CallHistoryProps) {
       roomRoles,
       starter,
       builtinKeyOf(roomSettings, starter, members.get(starter)?.powerLevel ?? 0)
-    ) ?? colorFor(starter);
+    ) ??
+    tagColorOf(roleTags, starter) ??
+    colorFor(starter);
   const { key, duration } = callLine(call, client.userId(), t);
 
   return (
