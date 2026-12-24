@@ -387,6 +387,7 @@
     "namePlaceholder": "Общая",
     "topic": "Тема",
     "topicPlaceholder": "Что здесь происходит?",
+    "topicPreview": "Предпросмотр",
     "leaveRoom": "Покинуть комнату",
     "leaveRoomConfirm": "Покинуть «{{name}}»? Если комната приватная, для возвращения понадобится приглашение.",
     "leaveSuccess": "Вы покинули «{{name}}»",

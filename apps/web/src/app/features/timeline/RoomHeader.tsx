@@ -30,7 +30,8 @@ import { useEscape } from '@/app/hooks/useEscape';
 import { useMediaQuery } from '@/app/hooks/useMediaQuery';
 import { useCanSendState } from '@/app/hooks/useCanSendState';
 import { useHasUnreadThreads } from '@/app/hooks/useHasUnreadThreads';
-import { useRoom } from '@/app/data';
+import { useRoom, useRoomDetails } from '@/app/data';
+import { FormattedTopic } from './FormattedTopic';
 import { getRoomDisplayName, isVoiceRoom } from '@/util/matrix';
 import { isModOnly } from '@/app/features/keyboardShortcuts/keyEvents';
 import { PinnedMessagesPopover } from './PinnedMessagesPopover';
@@ -147,6 +148,7 @@ export function RoomHeader({
 
   const roomName = getRoomDisplayName(room) ?? roomId;
   const topic = room?.topic?.trim() ?? '';
+  const topicDetails = useRoomDetails(showTopic ? roomId : null);
 
   return (
     <div className={css.headerWrapper}>
@@ -385,7 +387,12 @@ export function RoomHeader({
       {showTopic && (
         <div ref={topicPanelRef}>
           <div className={css.topicPanel}>
-            <p className={css.topicPanelText}>{topic}</p>
+            <FormattedTopic
+              client={client}
+              topic={topicDetails?.topic ?? topic}
+              html={topicDetails?.topicHtml}
+              className={css.topicPanelText}
+            />
           </div>
         </div>
       )}

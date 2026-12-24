@@ -387,6 +387,7 @@
     "namePlaceholder": "Ogólny",
     "topic": "Temat",
     "topicPlaceholder": "Co tu się dzieje?",
+    "topicPreview": "Podgląd",
     "leaveRoom": "Opuść pokój",
     "leaveRoomConfirm": "Opuścić „{{name}}”? Jeśli to pokój prywatny, do ponownego dołączenia będzie potrzebne zaproszenie.",
     "leaveSuccess": "Opuszczono „{{name}}”",

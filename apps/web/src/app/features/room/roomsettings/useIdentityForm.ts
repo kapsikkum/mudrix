@@ -167,7 +167,7 @@ export function useIdentityForm({
         ops.push(client.setRoomAvatar(roomId, bytes, avatarFile.type || 'image/png'));
       }
       if (name.trim() !== currentName) ops.push(client.setRoomName(roomId, name.trim()));
-      if (topic !== currentTopic) ops.push(client.setRoomTopic(roomId, topic));
+      if (topic !== currentTopic) ops.push(client.setRoomTopicMarkdown(roomId, topic));
 
       await Promise.all(ops);
       void refresh();

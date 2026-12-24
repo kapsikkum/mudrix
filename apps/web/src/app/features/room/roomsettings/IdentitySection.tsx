@@ -3,10 +3,11 @@ import { CameraIcon } from '@phosphor-icons/react';
 import { useClient } from '@/app/data';
 import { Avatar, fetchMediaBlobUrl } from '@/app/components/Avatar';
 import { Button } from '@/app/components/Button';
-import { Input, Textarea } from '@/app/components/Input';
+import { Input } from '@/app/components/Input';
 import { MediaLightbox } from '@/app/components/MediaLightbox/MediaLightbox';
 import * as css from '@/app/components/Settings/Settings.css';
 import type { IdentityForm } from './useIdentityForm';
+import { TopicEditor } from './TopicEditor';
 
 interface Props {
   form: IdentityForm;
@@ -55,13 +56,11 @@ export function IdentitySection({ form, nameLabel, namePlaceholder }: Props) {
               disabled={!canSetName}
               maxLength={255}
             />
-            <Textarea
-              label={t('room.topic')}
-              placeholder={t('room.topicPlaceholder')}
+            <TopicEditor
+              client={client}
               value={topic}
-              onChange={(e) => setTopic(e.target.value)}
+              onChange={setTopic}
               disabled={!canSetTopic}
-              rows={3}
             />
           </div>
           <div className={css.avatarUploadWrap}>
