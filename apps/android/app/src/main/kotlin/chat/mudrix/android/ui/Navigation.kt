@@ -290,7 +290,7 @@ fun WizardMenu(expanded: Boolean, onDismiss: () -> Unit, items: List<MenuItem>) 
             DropdownMenuItem(
                 text = { Text(item.label, style = wizardFont(WZ.FontSize.lg), color = color) },
                 leadingIcon = item.icon?.let { { PhIcon(it, tint = color) } },
-                trailingIcon = if (item.checked) ({ PhIcon("check", PhWeight.bold, tint = theme.accent) }) else null,
+                trailingIcon = if (item.checked) ({ PhIcon("check", PhWeight.bold, tint = theme.control) }) else null,
                 onClick = {
                     onDismiss()
                     item.onClick()
@@ -320,12 +320,12 @@ fun ConfirmDialog(
                 onDismiss()
                 onConfirm()
             }) {
-                Text(confirmLabel, color = if (destructive) theme.danger else theme.accent, style = wizardFont(WZ.FontSize.lg, FontWeight.SemiBold))
+                Text(confirmLabel, color = if (destructive) theme.danger else theme.control, style = wizardFont(WZ.FontSize.lg, FontWeight.SemiBold))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text(tr("common.cancel"), color = theme.accent, style = wizardFont(WZ.FontSize.lg))
+                Text(tr("common.cancel"), color = theme.control, style = wizardFont(WZ.FontSize.lg))
             }
         },
     )

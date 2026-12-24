@@ -207,7 +207,7 @@ fun CreateRoomSheet(
                                 }
                             }
                             RowDivider()
-                            GroupedRow(tr("common.add"), icon = "user-plus", iconTint = theme.accent, onClick = { pickingFounders = true })
+                            GroupedRow(tr("common.add"), icon = "user-plus", iconTint = theme.control, onClick = { pickingFounders = true })
                         }
                     }
                 }

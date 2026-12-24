@@ -44,6 +44,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -261,14 +265,14 @@ fun PrimaryButton(
     }
 }
 
-/** A tinted capsule button */
+/** A neutral capsule button; a non-default [color] (e.g. danger) tints it instead */
 @Composable
 fun SecondaryButton(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    color: Color = theme.accent,
+    color: Color = theme.control,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
@@ -278,7 +282,13 @@ fun SecondaryButton(
             .heightIn(min = WZ.Space.space11)
             .alpha(if (enabled) 1f else 0.4f)
             .clip(CircleShape)
-            .background(color.copy(alpha = if (pressed) 0.24f else 0.14f))
+            .background(
+                when {
+                    color != theme.control -> color.copy(alpha = if (pressed) 0.24f else 0.14f)
+                    pressed -> theme.bgActive
+                    else -> theme.fill
+                },
+            )
             .clickable(interaction, null, enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -322,7 +332,7 @@ fun WizardTextField(
             focusedIndicatorColor = Color.Transparent,
             unfocusedIndicatorColor = Color.Transparent,
             disabledIndicatorColor = Color.Transparent,
-            cursorColor = theme.accent,
+            cursorColor = theme.control,
         ),
     )
 }
@@ -618,6 +628,38 @@ fun VerificationBanner(onVerify: () -> Unit) {
             contentAlignment = Alignment.Center,
         ) {
             PhIcon("x", size = WZ.SizeIcon.xs, tint = theme.textMuted, contentDescription = tr("common.dismiss"))
+        }
+    }
+}
+
+/** A segmented control, like iOS's segmented picker */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun <T> SegmentedPicker(
+    options: List<Pair<T, String>>,
+    selected: T,
+    onSelect: (T) -> Unit,
+    modifier: Modifier = Modifier,
+    selectedColor: Color = theme.bgTertiary,
+) {
+    SingleChoiceSegmentedButtonRow(modifier) {
+        options.forEachIndexed { index, (value, label) ->
+            SegmentedButton(
+                selected = selected == value,
+                onClick = { onSelect(value) },
+                shape = SegmentedButtonDefaults.itemShape(index, options.size),
+                colors = SegmentedButtonDefaults.colors(
+                    activeContainerColor = selectedColor,
+                    activeContentColor = theme.textPrimary,
+                    inactiveContainerColor = theme.fill,
+                    inactiveContentColor = theme.textPrimary,
+                    activeBorderColor = theme.border,
+                    inactiveBorderColor = theme.border,
+                ),
+                icon = {},
+            ) {
+                Text(label, style = wizardFont(WZ.FontSize.sm, FontWeight.Medium), maxLines = 1)
+            }
         }
     }
 }

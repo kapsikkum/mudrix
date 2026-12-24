@@ -31,7 +31,7 @@ import chat.mudrix.android.LocalSession
 import chat.mudrix.android.matrix.memberProfile
 import chat.mudrix.android.ui.Avatar
 import chat.mudrix.android.ui.BarTextButton
-import chat.mudrix.android.ui.Chip
+import chat.mudrix.android.ui.SegmentedPicker
 import chat.mudrix.android.ui.Spinner
 import chat.mudrix.android.ui.WizardSheet
 import chat.mudrix.android.ui.space.LocalRoomRoles
@@ -83,13 +83,12 @@ fun ThreadListSheet(room: RoomSummary, client: MudrixClient, onDismiss: () -> Un
                 )
                 Box(Modifier.align(Alignment.CenterEnd)) { BarTextButton(tr("common.done"), onDismiss, bold = true) }
             }
-            Row(
-                Modifier.padding(horizontal = WZ.Space.space6, vertical = WZ.Space.space3),
-                horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3),
-            ) {
-                Chip(tr("timeline.threadsAll"), !mine, { mine = false })
-                Chip(tr("timeline.threadsMy"), mine, { mine = true })
-            }
+            SegmentedPicker(
+                listOf(false to tr("timeline.threadsAll"), true to tr("timeline.threadsMy")),
+                mine,
+                { mine = it },
+                Modifier.fillMaxWidth().padding(horizontal = WZ.Space.space6, vertical = WZ.Space.space3),
+            )
             LazyColumn(Modifier.fillMaxWidth().weight(1f).navigationBarsPadding()) {
                 error?.let { message ->
                     item { Text(message, Modifier.padding(WZ.Space.space6), style = wizardFont(WZ.FontSize.md), color = theme.danger) }

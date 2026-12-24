@@ -2411,7 +2411,7 @@ private fun MenuDialog(title: String, onDismiss: () -> Unit, options: List<Pair<
                         onDismiss()
                         action()
                     }, Modifier.fillMaxWidth()) {
-                        Text(label, style = wizardFont(WZ.FontSize.lg), color = theme.accent)
+                        Text(label, style = wizardFont(WZ.FontSize.lg), color = theme.control)
                     }
                 }
                 destructive?.let { (label, action) ->
@@ -2426,7 +2426,7 @@ private fun MenuDialog(title: String, onDismiss: () -> Unit, options: List<Pair<
         },
         confirmButton = {},
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(tr("common.cancel"), style = wizardFont(WZ.FontSize.lg, FontWeight.SemiBold), color = theme.accent) }
+            TextButton(onClick = onDismiss) { Text(tr("common.cancel"), style = wizardFont(WZ.FontSize.lg, FontWeight.SemiBold), color = theme.control) }
         },
     )
 }
@@ -2454,7 +2454,7 @@ private fun ReportDialog(onDismiss: () -> Unit, onReport: (String?) -> Unit) {
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(tr("common.cancel"), style = wizardFont(WZ.FontSize.lg), color = theme.accent) }
+            TextButton(onClick = onDismiss) { Text(tr("common.cancel"), style = wizardFont(WZ.FontSize.lg), color = theme.control) }
         },
     )
 }

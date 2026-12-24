@@ -200,7 +200,7 @@ internal fun CopyRow(title: String, icon: String, value: String) {
         }
     }
     if (copied) {
-        GroupedRow(copiedText, icon = "check", iconTint = theme.accent, titleColor = theme.accent)
+        GroupedRow(copiedText, icon = "check", iconTint = theme.control, titleColor = theme.control)
     } else {
         ActionRow(title, icon, {
             copyToClipboard(value, copiedText)
@@ -234,7 +234,7 @@ internal fun FormField(
         textStyle = wizardFont(WZ.FontSize.lg).copy(color = theme.textPrimary),
         singleLine = maxLines == 1,
         maxLines = maxLines,
-        cursorBrush = SolidColor(theme.accent),
+        cursorBrush = SolidColor(theme.control),
         visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
         keyboardOptions = KeyboardOptions(
             capitalization = if (plain || password) KeyboardCapitalization.None else KeyboardCapitalization.Sentences,
@@ -376,14 +376,14 @@ internal fun TextFieldDialog(
             }) {
                 Text(
                     confirmLabel,
-                    color = if (!confirmEnabled) theme.textMuted else if (destructive) theme.danger else theme.accent,
+                    color = if (!confirmEnabled) theme.textMuted else if (destructive) theme.danger else theme.control,
                     style = wizardFont(WZ.FontSize.lg, FontWeight.SemiBold),
                 )
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text(tr("common.cancel"), color = theme.accent, style = wizardFont(WZ.FontSize.lg))
+                Text(tr("common.cancel"), color = theme.control, style = wizardFont(WZ.FontSize.lg))
             }
         },
     )
