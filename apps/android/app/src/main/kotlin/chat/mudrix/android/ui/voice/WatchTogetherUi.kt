@@ -47,6 +47,7 @@ import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -104,9 +105,11 @@ import chat.mudrix.android.ui.BarTextButton
 import chat.mudrix.android.ui.ConfirmDialog
 import chat.mudrix.android.ui.GroupedRow
 import chat.mudrix.android.ui.GroupedSection
+import chat.mudrix.android.ui.L10n
 import chat.mudrix.android.ui.PhIcon
 import chat.mudrix.android.ui.PhWeight
 import chat.mudrix.android.ui.RowDivider
+import chat.mudrix.android.ui.Spinner
 import chat.mudrix.android.ui.WizardSheet
 import chat.mudrix.android.ui.rememberReducedMotion
 import chat.mudrix.android.ui.theme.theme
@@ -131,6 +134,9 @@ private val MiniBarBackground = Color(0xFF17171D)
 private val MinVideoHeight = 200.dp
 private val ControlsHeight = 44.dp
 private const val POSITION_TICK_MS = 250L
+
+/** Past this many seconds in, "previous" restarts the video instead of going back to the last one */
+private const val RESTART_THRESHOLD = 3.0
 
 /** The one YouTube player, moved between the focused tile, the mini player and picture-in-picture */
 internal object WatchPlayback {
@@ -363,9 +369,11 @@ private class YouTubeCoordinator(val watch: WatchTogether) {
             }
             "state" -> {
                 val newState = YT.of((message["state"] as? JsonPrimitive)?.intOrNull) ?: YT.unstarted
-                message.number("time")?.let { time = it }
+                // The last events of the previous video can arrive after the next one was asked for
+                val eventVideoId = message.text("videoId")
+                if (eventVideoId == null || eventVideoId == state?.videoId) message.number("time")?.let { time = it }
                 playerState = newState
-                handle(newState)
+                handle(newState, eventVideoId)
             }
             "rate" -> message.number("rate")?.let { rateChanged(it) }
             "error" -> WatchPlayback.failed(state?.videoId)
@@ -373,10 +381,11 @@ private class YouTubeCoordinator(val watch: WatchTogether) {
     }
 
     /** Your own play/pause in the player becomes the shared state (unless it's us applying someone else's change) */
-    private fun handle(newState: YT) {
+    private fun handle(newState: YT, eventVideoId: String?) {
         val previous = lastState
         lastState = newState
         val s = state ?: return
+        if (eventVideoId != null && eventVideoId != s.videoId) return
         if (newState == YT.buffering) {
             if (bufferingSince == null) bufferingSince = System.currentTimeMillis()
             return
@@ -399,7 +408,10 @@ private class YouTubeCoordinator(val watch: WatchTogether) {
                 if (pending != null && !pending.playing) command = null
                 if (s.playing && pending == null) watch.update(false, time)
             }
-            YT.ended -> if (s.playing) watch.update(false, duration)
+            YT.ended -> {
+                if (watch.advance(s.videoId)) return
+                if (s.playing) watch.update(false, duration)
+            }
             else -> {}
         }
     }
@@ -521,7 +533,7 @@ private class YouTubeCoordinator(val watch: WatchTogether) {
                   playerVars:{autoplay:${if (autoplay) 1 else 0},start:${start.toInt()},playsinline:1,controls:0,disablekb:1,iv_load_policy:3,fs:0,rel:0,cc_load_policy:0},
                   events:{
                     onReady:function(){ ready=true; status(); post({type:'ready'}); },
-                    onStateChange:function(e){ if(e.data===1) captionsOff(); post({type:'state',state:e.data,time:player.getCurrentTime()}); status(); },
+                    onStateChange:function(e){ if(e.data===1) captionsOff(); var d=player.getVideoData?player.getVideoData():null; post({type:'state',state:e.data,time:player.getCurrentTime(),videoId:d&&d.video_id}); status(); },
                     onPlaybackRateChange:function(e){ status(); post({type:'rate',rate:e.data}); },
                     onError:function(e){ post({type:'error',code:e.data}); }
                   }});
@@ -778,10 +790,29 @@ private fun WatchControls(watch: WatchTogether, state: WatchState, roomId: Strin
             horizontalArrangement = Arrangement.spacedBy(2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            WatchIconButton("skip-back", tr("call.watchTogether.restart"), weight = PhWeight.fill, size = 34.dp, iconSize = 18.dp, background = Color.Transparent) {
-                watch.update(state.playing, 0.0)
+            // Restarts the video, or goes back to the last one when it has only just begun
+            val previous = state.history.firstOrNull()
+            val restarts = previous == null || position > RESTART_THRESHOLD
+            WatchIconButton(
+                "skip-back",
+                tr(if (restarts) "call.watchTogether.restart" else "call.watchTogether.previous"),
+                weight = PhWeight.fill,
+                size = 34.dp,
+                iconSize = 18.dp,
+                background = Color.Transparent,
+            ) {
+                if (previous == null || state.expectedPosition() > RESTART_THRESHOLD) watch.update(state.playing, 0.0) else watch.playNow(previous)
             }
             PlayPauseButton(watch, state, size = 34.dp, iconSize = 18.dp, background = Color.White, tint = Color(0xFF111111))
+            WatchIconButton(
+                "skip-forward",
+                tr("call.watchTogether.next"),
+                weight = PhWeight.fill,
+                size = 34.dp,
+                iconSize = 18.dp,
+                background = Color.Transparent,
+                enabled = state.queue.isNotEmpty(),
+            ) { watch.skip() }
             SeekBar(
                 fraction = if (known) (shown / duration).coerceIn(0.0, 1.0).toFloat() else 0f,
                 duration = duration,
@@ -1063,19 +1094,42 @@ private fun WatchViewers(watch: WatchTogether, roomId: String, onDark: Boolean, 
 @Composable
 internal fun WatchTogetherStartSheet(watch: WatchTogether, onDismiss: () -> Unit) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var link by remember { mutableStateOf("") }
-    var invalid by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var loading by remember { mutableStateOf(false) }
     val clipboard = remember { context.getSystemService(ClipboardManager::class.java) }
     val canPaste = clipboard?.hasPrimaryClip() == true
 
+    fun begin(videoIds: List<String>) {
+        if (videoIds.isEmpty()) return
+        watch.start(videoIds.take(WatchTogether.QUEUE_LIMIT + 1))
+        onDismiss()
+    }
+
+    /** A video starts right away; a playlist is read first, and its first video plays with the rest queued */
     fun start() {
-        val id = WatchTogether.parseVideoId(link)
-        if (id == null) {
-            invalid = true
+        if (loading) return
+        val parsed = WatchTogether.parseLink(link)
+        if (parsed == null) {
+            error = L10n.format("call.watchTogether.invalidLink")
             return
         }
-        watch.start(id)
-        onDismiss()
+        val videoId = parsed.videoId
+        if (parsed.listId == null) {
+            if (videoId != null) begin(listOf(videoId))
+            return
+        }
+        loading = true
+        scope.launch {
+            try {
+                begin(loadYouTubePlaylist(context, parsed))
+            } catch (_: PlaylistUnavailable) {
+                if (videoId != null) begin(listOf(videoId)) else error = L10n.format("call.watchTogether.queue.playlistFailed")
+            } finally {
+                loading = false
+            }
+        }
     }
 
     WizardSheet(onDismiss) {
@@ -1088,7 +1142,11 @@ internal fun WatchTogetherStartSheet(watch: WatchTogether, onDismiss: () -> Unit
                 color = theme.textPrimary,
             )
             Box(Modifier.align(Alignment.CenterEnd)) {
-                BarTextButton(tr("call.watchTogether.start"), ::start, enabled = link.isNotBlank(), bold = true)
+                if (loading) {
+                    Spinner(Modifier.padding(horizontal = WZ.Space.space6), size = WZ.SizeIcon.md)
+                } else {
+                    BarTextButton(tr("call.watchTogether.start"), ::start, enabled = link.isNotBlank(), bold = true)
+                }
             }
         }
         Column(Modifier.fillMaxWidth().background(theme.groupedBackground).imePadding().navigationBarsPadding().padding(bottom = WZ.Space.space8)) {
@@ -1097,7 +1155,7 @@ internal fun WatchTogetherStartSheet(watch: WatchTogether, onDismiss: () -> Unit
                     value = link,
                     onValueChange = {
                         link = it
-                        invalid = false
+                        error = null
                     },
                     modifier = Modifier.fillMaxWidth(),
                     placeholder = { Text("https://www.youtube.com/watch?v=...", color = theme.textMuted, style = wizardFont(WZ.FontSize.lg)) },
@@ -1123,17 +1181,17 @@ internal fun WatchTogetherStartSheet(watch: WatchTogether, onDismiss: () -> Unit
                         onClick = {
                             clipboard?.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString()?.let {
                                 link = it
-                                invalid = false
+                                error = null
                             }
                         },
                     )
                 }
             }
             Text(
-                if (invalid) tr("call.watchTogether.invalidLink") else tr("call.watchTogether.joinNote"),
+                error ?: tr("call.watchTogether.joinNote"),
                 Modifier.padding(start = WZ.Space.space6 + WZ.Space.space5, end = WZ.Space.space6 + WZ.Space.space5, top = WZ.Space.space3),
                 style = wizardFont(WZ.FontSize.sm),
-                color = if (invalid) theme.error else theme.textMuted,
+                color = if (error != null) theme.error else theme.textMuted,
             )
         }
     }
