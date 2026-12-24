@@ -3,12 +3,13 @@ import { vars } from '@/theme/vars.css';
 import { slideInRight, med, fast } from '@/theme/animations.css';
 import { fontSize } from '@/theme/typeScale';
 import { zIndex } from '@/theme/zIndex';
+import { safeInlineEnd } from '@/theme/direction.css';
 
 export const container = style({
   position: 'fixed',
   // Above the composer and the phone tab bar, so a toast never covers what is being typed or sent
   bottom: 'calc(84px + env(safe-area-inset-bottom))',
-  right: 'calc(20px + env(safe-area-inset-right))',
+  insetInlineEnd: `calc(20px + ${safeInlineEnd})`,
   zIndex: zIndex.toast,
   display: 'flex',
   flexDirection: 'column',
@@ -43,7 +44,7 @@ export const toastWarning = outline(vars.color.warning);
 export const clickable = style({
   cursor: 'pointer',
   transition: `background-color ${fast}`,
-  textAlign: 'left',
+  textAlign: 'start',
   font: 'inherit',
   selectors: {
     '&:hover': { backgroundColor: vars.color.bgHover },

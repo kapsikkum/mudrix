@@ -10,8 +10,8 @@ export const card = style({
   maxWidth: '432px',
   borderRadius: vars.radius.md,
   border: `1px solid ${vars.color.border}`,
-  borderLeftWidth: '4px',
-  borderLeftStyle: 'solid',
+  borderInlineStartWidth: '4px',
+  borderInlineStartStyle: 'solid',
   backgroundColor: vars.color.bgSecondary,
 });
 

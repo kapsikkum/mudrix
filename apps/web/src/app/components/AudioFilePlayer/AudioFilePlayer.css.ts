@@ -93,5 +93,5 @@ export const time = style({
   color: vars.color.textMuted,
   fontVariantNumeric: 'tabular-nums',
   minWidth: '34px',
-  textAlign: 'right',
+  textAlign: 'end',
 });

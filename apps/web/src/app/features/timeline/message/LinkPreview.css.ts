@@ -94,7 +94,7 @@ export const ytCard = style({
   maxWidth: '432px',
   borderRadius: vars.radius.md,
   border: `1px solid ${vars.color.border}`,
-  borderLeft: '4px solid #ff0000',
+  borderInlineStart: '4px solid #ff0000',
   backgroundColor: vars.color.bgSecondary,
 });
 

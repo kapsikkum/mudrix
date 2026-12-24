@@ -60,7 +60,7 @@ export const mobileMenuBtn = style([
 export const mobileSearch = style({
   flex: 1,
   minWidth: 0,
-  marginLeft: '8px',
+  marginInlineStart: '8px',
 });
 
 export const mobileActions = style({
@@ -82,8 +82,8 @@ export const mobileHeaderTitle = style({
   fontSize: fontSize.rem95,
   textAlign: 'center',
   position: 'absolute',
-  left: 0,
-  right: 0,
+  insetInlineStart: 0,
+  insetInlineEnd: 0,
   top: 'var(--safe-top)',
   bottom: 0,
   display: 'flex',

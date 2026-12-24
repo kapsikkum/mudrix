@@ -3,6 +3,7 @@ import { vars } from '@/theme/vars.css';
 import { fadeIn, fast, med } from '@/theme/animations.css';
 import { PANEL_OVERLAY_QUERY } from '@/const/breakpoints';
 import { fontSize } from '@/theme/typeScale';
+import { safeInlineEnd } from '@/theme/direction.css';
 
 export const overlay = style({
   position: 'fixed',
@@ -119,7 +120,7 @@ export const image = style({
 export const imageZoomed = style({
   position: 'fixed',
   top: 0,
-  left: 0,
+  insetInlineStart: 0,
   maxWidth: 'none',
   maxHeight: 'none',
   objectFit: 'contain',
@@ -170,7 +171,7 @@ export const fullResSpinner = style({
 export const closeBtn = style({
   position: 'fixed',
   top: 'calc(16px + env(safe-area-inset-top))',
-  right: 'calc(16px + env(safe-area-inset-right))',
+  insetInlineEnd: `calc(16px + ${safeInlineEnd})`,
   pointerEvents: 'auto',
   width: '40px',
   height: '40px',
@@ -211,8 +212,8 @@ export const toolbar = style({
   '@media': {
     // A bar across the bottom that wraps; swiping replaces the previous and next buttons.
     [PANEL_OVERLAY_QUERY]: {
-      left: 'calc(12px + env(safe-area-inset-left))',
-      right: 'calc(12px + env(safe-area-inset-right))',
+      left: 'calc(12px + env(safe-area-inset-left))', // eslint-disable-line rtl/logical-properties -- safe areas are physical
+      right: 'calc(12px + env(safe-area-inset-right))', // eslint-disable-line rtl/logical-properties
       bottom: 'calc(12px + env(safe-area-inset-bottom))',
       transform: 'none',
       flexWrap: 'wrap',
@@ -225,7 +226,7 @@ export const toolbarMeta = style({
   display: 'flex',
   flexDirection: 'column',
   lineHeight: 1.3,
-  marginRight: '4px',
+  marginInlineEnd: '4px',
 });
 
 export const senderName = style({
@@ -314,7 +315,7 @@ export const actionBtn = style([downloadBtn]);
 export const counter = style({
   fontSize: fontSize.xs,
   opacity: 0.8,
-  marginRight: '4px',
+  marginInlineEnd: '4px',
   minWidth: '40px',
   textAlign: 'center',
 });
@@ -330,7 +331,7 @@ export const navBtn = style({
   background: 'rgba(255,255,255,0.15)',
   color: '#fff',
   cursor: 'pointer',
-  marginRight: '6px',
+  marginInlineEnd: '6px',
   ':hover': {
     background: 'rgba(255,255,255,0.25)',
   },

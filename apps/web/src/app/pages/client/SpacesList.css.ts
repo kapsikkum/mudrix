@@ -27,7 +27,7 @@ export const spacesList = style({
       content: '""',
       position: 'absolute',
       top: 0,
-      right: 0,
+      insetInlineEnd: 0,
       bottom: 'var(--bottom-dock-inset, 72px)',
       width: '1px',
       backgroundColor: vars.color.border,
@@ -132,13 +132,16 @@ export const spaceBtnActive = style([
 
 export const spacePill = style({
   position: 'absolute',
-  left: '-11px',
+  insetInlineStart: '-11px',
   top: '50%',
   transform: 'translateY(-50%)',
   width: '4px',
   height: '0',
   opacity: 0,
-  borderRadius: '0 2px 2px 0',
+  borderStartStartRadius: '0',
+  borderStartEndRadius: '2px',
+  borderEndEndRadius: '2px',
+  borderEndStartRadius: '0',
   backgroundColor: vars.color.accent,
   transition: `height ${fast} ease, opacity ${fast} ease`,
   selectors: {
@@ -176,7 +179,7 @@ export const spaceAvatarWrap = style({
 export const callBadge = style({
   position: 'absolute',
   top: '0px',
-  right: '0px',
+  insetInlineEnd: '0px',
   width: '18px',
   height: '18px',
   borderRadius: vars.radius.md,
@@ -192,7 +195,7 @@ export const callBadge = style({
 export const notifDot = style({
   position: 'absolute',
   bottom: '0px',
-  right: '0px',
+  insetInlineEnd: '0px',
   width: '12px',
   height: '12px',
   borderRadius: '50%',
@@ -204,7 +207,7 @@ export const notifDot = style({
 export const mentionBadge = style({
   position: 'absolute',
   bottom: '-2px',
-  right: '-4px',
+  insetInlineEnd: '-4px',
   minWidth: '18px',
   height: '18px',
   padding: '0 4px',

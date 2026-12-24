@@ -49,9 +49,9 @@ export const panelFullscreenMobile = style({
     [PANEL_OVERLAY_QUERY]: {
       position: 'fixed',
       top: 'var(--safe-top)',
-      right: 'var(--safe-right)',
+      right: 'var(--safe-right)', // eslint-disable-line rtl/logical-properties -- safe areas are physical
       bottom: 'var(--safe-bottom)',
-      left: 'var(--safe-left)',
+      left: 'var(--safe-left)', // eslint-disable-line rtl/logical-properties
       width: 'auto !important',
       maxWidth: 'none !important',
       height: 'auto !important',

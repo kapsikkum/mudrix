@@ -120,7 +120,7 @@ export const topicTrigger = style({
   whiteSpace: 'nowrap',
   flex: 1,
   minWidth: 0,
-  textAlign: 'left',
+  textAlign: 'start',
   padding: '2px 4px',
   margin: '0 -4px',
   border: 'none',
@@ -214,7 +214,7 @@ export const headerThreadIconWrap = style({
 export const headerThreadDot = style({
   position: 'absolute',
   bottom: '-2px',
-  right: '-2px',
+  insetInlineEnd: '-2px',
   width: '8px',
   height: '8px',
   borderRadius: '50%',
@@ -237,8 +237,8 @@ const slideDown = keyframes({
 export const topicPanel = style({
   position: 'absolute',
   top: '49px',
-  left: 0,
-  right: 0,
+  insetInlineStart: 0,
+  insetInlineEnd: 0,
   zIndex: 20,
   backgroundColor: vars.color.bgSecondary,
   borderBottom: `1px solid ${vars.color.border}`,

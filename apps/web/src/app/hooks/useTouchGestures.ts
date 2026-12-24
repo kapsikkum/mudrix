@@ -1,5 +1,6 @@
 import { useEffect, useRef, type RefObject } from 'react';
 import { navigateBack, OPEN_LAYER } from '@/util/nativeApp';
+import { inlineSign } from '@/i18n/direction';
 
 const EDGE_WIDTH = 24;
 const LONG_PRESS_MS = 450;
@@ -249,6 +250,8 @@ export function useSwipeToReply(
     let startX = 0;
     let startY = 0;
     let dx = 0;
+    // The reply icon sits on the reading end side, so the swipe runs towards the start
+    let sign = 1;
     let mode: 'pending' | 'swipe' | null = null;
 
     const apply = (x: number, animate: boolean) => {
@@ -257,7 +260,7 @@ export function useSwipeToReply(
       const transition = animate ? 'transform 0.2s ease, opacity 0.2s ease' : '';
       if (content) {
         content.style.transition = transition;
-        content.style.transform = x ? `translateX(${-x}px)` : '';
+        content.style.transform = x ? `translateX(${-x * sign}px)` : '';
       }
       if (icon) {
         const progress = Math.min(1, x / SWIPE_TRIGGER);
@@ -277,13 +280,14 @@ export function useSwipeToReply(
       startX = touch.clientX;
       startY = touch.clientY;
       dx = 0;
+      sign = inlineSign();
       mode = 'pending';
     };
 
     const onMove = (e: TouchEvent) => {
       if (!mode) return;
       const touch = e.touches[0];
-      const mx = touch.clientX - startX;
+      const mx = (touch.clientX - startX) * sign;
       const my = touch.clientY - startY;
       if (mode === 'pending') {
         if (Math.abs(my) > MOVE_SLOP && Math.abs(my) >= Math.abs(mx)) {

@@ -131,7 +131,7 @@ export const label = style({
   color: vars.color.textMuted,
 });
 
-export const required = style({ color: vars.color.error, marginLeft: '2px' });
+export const required = style({ color: vars.color.error, marginInlineStart: '2px' });
 
 /**
  * The line under a field. Always there and always at least one line tall, so a hint or an
@@ -197,7 +197,8 @@ export const serverChip = style({
   alignItems: 'center',
   gap: '12px',
   minHeight: '56px',
-  padding: '8px 8px 8px 12px',
+  paddingBlock: '8px',
+  paddingInline: '12px 8px',
   borderRadius: vars.radius.sm,
   border: `1px solid ${vars.color.border}`,
   backgroundColor: vars.color.bgTertiary,
@@ -330,7 +331,7 @@ export const spinner = style({
   height: '10px',
   borderRadius: '50%',
   border: '2px solid currentColor',
-  borderRightColor: 'transparent',
+  borderInlineEndColor: 'transparent',
   animation: `${spin} 700ms linear infinite`,
   '@media': { [NO_MOTION]: { animation: `${spin} 2s linear infinite` } },
 });

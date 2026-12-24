@@ -18,8 +18,8 @@ export const TYPING_INDICATOR_BAND_HEIGHT =
 export const typingIndicator = style({
   position: 'absolute',
   bottom: '100%',
-  left: 0,
-  right: 0,
+  insetInlineStart: 0,
+  insetInlineEnd: 0,
   height: `${TYPING_INDICATOR_PADDING + TYPING_INDICATOR_HEIGHT + TYPING_INDICATOR_GAP}px`,
   display: 'flex',
   alignItems: 'center',
@@ -45,9 +45,9 @@ export const stackedAvatar = style({
   width: `${TYPING_INDICATOR_HEIGHT}px`,
   height: `${TYPING_INDICATOR_HEIGHT}px`,
   borderRadius: '50%',
-  marginRight: '-6px',
+  marginInlineEnd: '-6px',
   selectors: {
-    '&:last-child': { marginRight: 0 },
+    '&:last-child': { marginInlineEnd: 0 },
   },
 });
 
@@ -65,7 +65,7 @@ const spin = keyframes({ to: { transform: 'rotate(360deg)' } });
 export const spinner = style({
   width: '12px',
   height: '12px',
-  marginLeft: '4px',
+  marginInlineStart: '4px',
   flexShrink: 0,
   borderRadius: '50%',
   border: `2px solid ${vars.color.border}`,

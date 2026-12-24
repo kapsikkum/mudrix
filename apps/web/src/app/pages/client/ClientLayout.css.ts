@@ -11,6 +11,8 @@ import { NATIVE_TAB_BAR, TAB_BAR_HEIGHT } from './MobileTabBar.css';
 import { navList } from '@/app/components/Settings/Settings.css';
 import { mobileHeader } from './MobileHeader.css';
 import { zIndex } from '@/theme/zIndex';
+import { flipX } from '@/theme/direction';
+import { safeInlineStart } from '@/theme/direction.css';
 
 export const appFrame = style({
   display: 'flex',
@@ -40,7 +42,7 @@ export const appShell = style({
   backgroundAttachment: 'scroll, fixed, fixed',
   fontFamily: vars.font.body,
   color: vars.color.textPrimary,
-  padding: 'var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left)',
+  padding: 'var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left)', // eslint-disable-line rtl/logical-properties -- safe areas are physical
   selectors: {
     '&:has([data-composer])': { vars: { '--edge-bottom': vars.color.bgSecondary } },
     // The mobile header already clears the top inset.
@@ -62,13 +64,13 @@ export const sidebar = style({
     // Phones and touch tablets: a drawer that slides in over the chat.
     [PANEL_OVERLAY_QUERY]: {
       position: 'fixed',
-      left: 'var(--safe-left)',
+      insetInlineStart: safeInlineStart,
       top: 'var(--safe-top)',
       bottom: 'var(--safe-bottom)',
       // Top and bottom already size it; 100% on top of the offset would run off the screen.
       height: 'auto',
       zIndex: zIndex.panel,
-      transform: 'translateX(-100%)',
+      transform: `translateX(${flipX('-100%')})`,
       // Off the screen is out of reach of the keyboard and screen readers too
       visibility: 'hidden',
       transition: `transform ${med} ease, visibility 0s linear ${med}`,
@@ -86,7 +88,7 @@ globalStyle(`${sidebarNoRail} ${spacesList}`, {
   '@media': { '(max-width: 768px)': { display: 'none' } },
 });
 globalStyle(`${sidebarNoRail} ${bottomDock}`, {
-  '@media': { '(max-width: 768px)': { marginLeft: '8px' } },
+  '@media': { '(max-width: 768px)': { marginInlineStart: '8px' } },
 });
 
 export const sidebarOpen = style({
@@ -188,13 +190,13 @@ export const titleBarMenuBtn = style({
 
 export const mobileInbox = style({
   position: 'fixed',
-  left: 0,
-  right: 0,
+  insetInlineStart: 0,
+  insetInlineEnd: 0,
   top: 'calc(48px + env(safe-area-inset-top))',
   bottom: `calc(${TAB_BAR_HEIGHT}px + env(safe-area-inset-bottom))`,
   zIndex: 5000,
-  paddingLeft: 'env(safe-area-inset-left)',
-  paddingRight: 'env(safe-area-inset-right)',
+  paddingLeft: 'env(safe-area-inset-left)', // eslint-disable-line rtl/logical-properties -- safe areas are physical
+  paddingRight: 'env(safe-area-inset-right)', // eslint-disable-line rtl/logical-properties
   ...backdrop('primary'),
 });
 

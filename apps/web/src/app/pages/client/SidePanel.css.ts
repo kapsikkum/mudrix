@@ -11,7 +11,7 @@ const base = {
   width: `${THREAD_PANEL_WIDTH_DEFAULT}px`,
   position: 'relative',
   ...backdrop('secondary'),
-  borderLeft: `1px solid ${vars.color.border}`,
+  borderInlineStart: `1px solid ${vars.color.border}`,
   display: 'flex',
   flexDirection: 'column',
   overflow: 'hidden',
@@ -22,15 +22,15 @@ const base = {
     [SIDE_PANEL_OVERLAY_QUERY]: {
       // Bottom drawer, like the pickers and menus.
       position: 'fixed',
-      left: 0,
-      right: 0,
+      insetInlineStart: 0,
+      insetInlineEnd: 0,
       top: 'auto',
       bottom: 0,
       // The desktop resizer sets an inline width.
       width: '100% !important',
       height: '80dvh',
       paddingBottom: 'var(--safe-bottom)',
-      borderLeft: 'none',
+      borderInlineStart: 'none',
       borderRadius: '20px 20px 0 0',
       boxShadow: vars.shadow.sheet,
       zIndex: zIndex.panel,
@@ -47,8 +47,8 @@ export const sidePanelOpen = style({
   '@media': {
     [SIDE_PANEL_OVERLAY_QUERY]: {
       position: 'fixed',
-      left: 0,
-      right: 0,
+      insetInlineStart: 0,
+      insetInlineEnd: 0,
       top: 'auto',
       bottom: 0,
       height: '80dvh',

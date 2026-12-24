@@ -18,8 +18,8 @@ export const root = style({
 // reachable before playback starts and after it ends.
 export const bar = style({
   position: 'absolute',
-  left: 0,
-  right: 0,
+  insetInlineStart: 0,
+  insetInlineEnd: 0,
   bottom: 0,
   display: 'flex',
   alignItems: 'center',

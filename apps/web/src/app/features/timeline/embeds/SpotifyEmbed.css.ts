@@ -29,7 +29,7 @@ export const prompt = style({
   padding: '8px 12px',
   borderRadius: vars.radius.md,
   border: `1px solid ${vars.color.border}`,
-  borderLeft: '4px solid #1db954',
+  borderInlineStart: '4px solid #1db954',
   backgroundColor: vars.color.bgSecondary,
 });
 
