@@ -17,25 +17,20 @@ export function isServerEventId(eventId: string | null | undefined): eventId is 
 
 /** The room fields that say whether the server still counts anything as unread. */
 export interface ReadReceiptRoomState {
+  /** Main-timeline messages only; thread replies have their own receipts */
   unreadMessages: number;
-  unreadMentions: number;
-  unreadNotifications: number;
   markedUnread: boolean;
 }
 
 /**
- * Whether the server still reports something unread in the room, so a receipt is worth sending
- * even when the latest known event has not changed (its echo may still be pending, or an earlier
- * receipt may have failed).
+ * Whether the server still reports something unread in the room's main timeline, so a receipt is
+ * worth sending even when the latest known event has not changed (its echo may still be pending,
+ * or an earlier receipt may have failed). Mentions and notifications also count thread replies,
+ * which the open room's main-timeline receipt doesn't read, so they are left out.
  */
 export function roomHasUnread(room: ReadReceiptRoomState | null | undefined): boolean {
   if (!room) return false;
-  return (
-    room.markedUnread ||
-    room.unreadMessages > 0 ||
-    room.unreadMentions > 0 ||
-    room.unreadNotifications > 0
-  );
+  return room.markedUnread || room.unreadMessages > 0;
 }
 
 export type ReadReceiptSkipReason =

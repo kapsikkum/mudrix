@@ -95,17 +95,13 @@ test('server event ids exclude local echoes', () => {
   assert.equal(isServerEventId(undefined), false);
 });
 
-test('roomHasUnread covers counts and the marked-unread flag', () => {
-  const read = {
-    unreadMessages: 0,
-    unreadMentions: 0,
-    unreadNotifications: 0,
-    markedUnread: false,
-  };
+test('roomHasUnread covers main-timeline messages and the marked-unread flag', () => {
+  const read = { unreadMessages: 0, markedUnread: false };
   assert.equal(roomHasUnread(read), false);
   assert.equal(roomHasUnread(null), false);
   assert.equal(roomHasUnread({ ...read, unreadMessages: 1 }), true);
-  assert.equal(roomHasUnread({ ...read, unreadMentions: 1 }), true);
-  assert.equal(roomHasUnread({ ...read, unreadNotifications: 1 }), true);
   assert.equal(roomHasUnread({ ...read, markedUnread: true }), true);
+  // Thread mentions and notifications stay after the main-timeline receipt: no resending for them
+  const threadOnly = { ...read, unreadMentions: 1, unreadNotifications: 2 };
+  assert.equal(roomHasUnread(threadOnly), false);
 });

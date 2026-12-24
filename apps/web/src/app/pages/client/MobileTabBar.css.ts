@@ -70,7 +70,7 @@ const dot = {
 } as const;
 
 export const notifDot = style({ ...dot, backgroundColor: vars.color.accent });
-export const notifDotMention = style({ ...dot, backgroundColor: vars.color.mention });
+export const notifDotMention = style({ ...dot, backgroundColor: vars.color.danger });
 
 export const callBadge = style({
   position: 'absolute',

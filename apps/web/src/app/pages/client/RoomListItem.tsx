@@ -42,6 +42,7 @@ import { usePrompt } from '@/app/hooks/usePrompt';
 import type { ContextMenuItem } from '@/app/features/contextMenu/contextMenuAtom';
 import { getMatrixClientOrNull } from '@/client/initMatrix';
 import { markRoomAsRead } from './markAsRead';
+import { roomCanMarkRead, roomIsUnread } from '@/util/mentions';
 import {
   sendReadReceiptsAtom,
   showLastMessageAtom,
@@ -353,13 +354,13 @@ export const RoomListItem = memo(function RoomListItem({
         {
           label: t('common.markRead'),
           icon: <EnvelopeSimpleOpenIcon size={14} />,
-          disabled: entry.unreadCount === 0 && !entry.hasNotif && entry.room.unreadMessages === 0,
+          disabled: !roomCanMarkRead(entry.room),
           onClick: handleMarkAsRead,
         },
         {
           label: t('room.markUnread'),
           icon: <EnvelopeSimpleIcon size={14} />,
-          disabled: entry.unreadCount > 0 || entry.hasNotif || entry.room.unreadMessages > 0,
+          disabled: roomIsUnread(entry.room),
           onClick: handleMarkAsUnread,
         },
         {
@@ -420,7 +421,6 @@ export const RoomListItem = memo(function RoomListItem({
       roomActions,
       setRoomSettings,
       entry.roomId,
-      entry.room.isArchived,
       entry.name,
       handleMarkAsRead,
       handleCopyLink,
@@ -439,9 +439,7 @@ export const RoomListItem = memo(function RoomListItem({
       isFlaggedVoice,
       onOpenChatOnly,
       entry.hasVoiceRoom,
-      entry.unreadCount,
-      entry.hasNotif,
-      entry.room.unreadMessages,
+      entry.room,
       t,
       level,
       setLevel,
@@ -455,9 +453,7 @@ export const RoomListItem = memo(function RoomListItem({
       roomId={entry.roomId}
       avatarMxc={entry.avatarMxc}
       isActive={isActive}
-      unread={entry.unreadCount}
-      hasNotif={entry.hasNotif}
-      hasActivity={entry.room.unreadMessages > 0}
+      unread={entry.unread}
       hasVoiceRoom={entry.hasVoiceRoom}
       hasActiveCall={hasActiveCall}
       isInCall={isInCall}
@@ -553,13 +549,13 @@ export const DmListItem = memo(function DmListItem({
         {
           label: t('common.markRead'),
           icon: <EnvelopeSimpleOpenIcon size={14} />,
-          disabled: entry.unreadCount === 0 && !entry.hasNotif && entry.room.unreadMessages === 0,
+          disabled: !roomCanMarkRead(entry.room),
           onClick: handleMarkAsRead,
         },
         {
           label: t('room.markUnread'),
           icon: <EnvelopeSimpleIcon size={14} />,
-          disabled: entry.unreadCount > 0 || entry.hasNotif || entry.room.unreadMessages > 0,
+          disabled: roomIsUnread(entry.room),
           onClick: handleMarkAsUnread,
         },
         {
@@ -609,11 +605,8 @@ export const DmListItem = memo(function DmListItem({
       roomActions,
       setRoomSettings,
       entry.roomId,
-      entry.room.isArchived,
       entry.partnerName,
-      entry.unreadCount,
-      entry.hasNotif,
-      entry.room.unreadMessages,
+      entry.room,
       handleMarkAsRead,
       handleMarkAsUnread,
       handleToggleArchive,
@@ -635,9 +628,7 @@ export const DmListItem = memo(function DmListItem({
       avatarMxc={entry.avatarMxc}
       avatarPlaceholder="logo"
       isActive={isActive}
-      unread={entry.unreadCount}
-      hasNotif={entry.hasNotif}
-      hasActivity={entry.room.unreadMessages > 0}
+      unread={entry.unread}
       hasActiveCall={hasActiveCall}
       isInCall={isInCall}
       isMuted={level === 'mute'}
