@@ -53,6 +53,7 @@ import chat.mudrix.android.matrix.RoomListModel
 import chat.mudrix.android.matrix.applyTo
 import chat.mudrix.android.matrix.displayName
 import chat.mudrix.android.ui.Avatar
+import chat.mudrix.android.ui.avatarId
 import chat.mudrix.android.ui.room.Formats
 import chat.mudrix.android.ui.GroupedSection
 import chat.mudrix.android.ui.L10n
@@ -196,7 +197,7 @@ fun GlobalSearchResults(roomList: RoomListModel, query: String, onOpenRoom: (Str
                 GroupedSection(header = tr("search.roomsAndDms")) {
                     rooms.forEachIndexed { index, room ->
                         if (index > 0) RowDivider()
-                        ResultRow(room.displayName, room.avatarUrl, isSpace = false, icon = roomIcon(room), query = text) { onOpenRoom(room.id) }
+                        ResultRow(room.displayName, room.avatarUrl, isSpace = false, initial = !room.isDirect, id = room.avatarId, icon = roomIcon(room), query = text) { onOpenRoom(room.id) }
                     }
                 }
             }
@@ -206,7 +207,7 @@ fun GlobalSearchResults(roomList: RoomListModel, query: String, onOpenRoom: (Str
                 GroupedSection(header = tr("room.settings.permissions.groups.spaces")) {
                     spaces.forEachIndexed { index, space: SpaceSummary ->
                         if (index > 0) RowDivider()
-                        ResultRow(space.name, space.avatarUrl, isSpace = true, icon = "squares-four" to PhWeight.regular, query = text) {
+                        ResultRow(space.name, space.avatarUrl, isSpace = true, initial = true, id = space.id, icon = "squares-four" to PhWeight.regular, query = text) {
                             navigator.push(Route.Space(space.id))
                         }
                     }
@@ -257,7 +258,16 @@ private fun roomIcon(room: RoomSummary): Pair<String, PhWeight> = when {
 }
 
 @Composable
-private fun ResultRow(name: String, avatarUrl: String?, isSpace: Boolean, icon: Pair<String, PhWeight>, query: String, onClick: () -> Unit) {
+private fun ResultRow(
+    name: String,
+    avatarUrl: String?,
+    isSpace: Boolean,
+    initial: Boolean,
+    id: String,
+    icon: Pair<String, PhWeight>,
+    query: String,
+    onClick: () -> Unit,
+) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -266,7 +276,7 @@ private fun ResultRow(name: String, avatarUrl: String?, isSpace: Boolean, icon: 
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(WZ.Space.space5),
     ) {
-        Avatar(name, avatarUrl, WZ.SizeAvatar.md, cornerRadius = if (isSpace) WZ.Radius.md else null)
+        Avatar(name, avatarUrl, WZ.SizeAvatar.md, cornerRadius = if (isSpace) WZ.Radius.md else null, initial = initial, id = id)
         HighlightedText(name, query, Modifier.weight(1f), style = wizardFont(WZ.FontSize.lg, FontWeight.Medium), maxLines = 1)
         PhIcon(icon.first, icon.second, size = WZ.SizeIcon.xs, tint = theme.textMuted)
     }
@@ -452,7 +462,7 @@ private fun SearchResultRow(entry: SearchEntry, needle: String, onClick: () -> U
             .padding(horizontal = WZ.Space.space6, vertical = WZ.Space.space4),
         horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4),
     ) {
-        Avatar(entry.senderName, entry.event.senderAvatar, WZ.SizeAvatar.sm)
+        Avatar(entry.senderName, entry.event.senderAvatar, WZ.SizeAvatar.sm, id = entry.event.sender)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(WZ.Space.space1)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 HighlightedText(entry.senderName, needle, Modifier.weight(1f), style = wizardFont(WZ.FontSize.md, FontWeight.SemiBold), maxLines = 1)

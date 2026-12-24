@@ -339,7 +339,7 @@ private fun RailSpaceItem(
                 animationSpec = if (reduceMotion) androidx.compose.animation.core.snap() else spring(),
                 label = "railShape",
             )
-            Avatar(name, avatarUrl, railAvatar, cornerRadius = radius)
+            Avatar(name, avatarUrl, railAvatar, cornerRadius = radius, initial = true, id = spaceId)
         }
         SpaceMenu(menuOpen, spaceId, unreadState, onMarkRead) { onMenu(false) }
     }

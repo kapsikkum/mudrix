@@ -70,6 +70,9 @@ internal fun RoomEditScreen(
     resetAvatarConfirm: String? = null,
     // False when the shown picture is not the room's own (a DM showing its partner's)
     hasOwnAvatar: Boolean = avatarUrl != null,
+    // Without a picture: a DM follows the avatar placeholder setting, rooms and spaces show a letter
+    initial: Boolean = true,
+    avatarId: String = roomId,
 ) {
     val context = LocalContext.current
     val client = LocalSession.current.client
@@ -151,7 +154,7 @@ internal fun RoomEditScreen(
                                     .clickable(enabled = !saving) { avatarMenu = true }
                                     .semantics { contentDescription = label },
                             ) {
-                                Avatar(displayName, shown, WZ.SizeAvatar.xl, cornerRadius, fallback = preview)
+                                Avatar(displayName, shown, WZ.SizeAvatar.xl, cornerRadius, fallback = preview, initial = initial, id = avatarId)
                             }
                             EditBadge(Modifier.align(Alignment.TopEnd))
                             WizardMenu(
@@ -172,7 +175,7 @@ internal fun RoomEditScreen(
                             )
                         }
                     } else {
-                        Avatar(displayName, shown, WZ.SizeAvatar.xl, cornerRadius)
+                        Avatar(displayName, shown, WZ.SizeAvatar.xl, cornerRadius, initial = initial, id = avatarId)
                     }
                 }
             }

@@ -43,6 +43,7 @@ import chat.mudrix.android.matrix.SavedMessages
 import chat.mudrix.android.matrix.displayName
 import chat.mudrix.android.matrix.ignore
 import chat.mudrix.android.ui.Avatar
+import chat.mudrix.android.ui.avatarId
 import chat.mudrix.android.ui.BarTextButton
 import chat.mudrix.android.ui.GroupedRow
 import chat.mudrix.android.ui.GroupedSection
@@ -277,7 +278,7 @@ private fun RoomAvatar(room: RoomSummary) {
     Box {
         if (room.dmUserId != null) {
             val cosmetics = chat.mudrix.android.ui.cosmetics.rememberCosmetics(room.dmUserId)
-            Avatar(room.displayName, room.avatarUrl, WZ.SizeAvatar.md)
+            Avatar(room.displayName, room.avatarUrl, WZ.SizeAvatar.md, initial = !room.isDirect, id = room.avatarId)
             chat.mudrix.android.ui.cosmetics.DecorationOverlay(cosmetics?.decoration, WZ.SizeAvatar.md)
             chat.mudrix.android.ui.cosmetics.CosmeticStatusDot(
                 cosmetics?.status,
@@ -285,7 +286,7 @@ private fun RoomAvatar(room: RoomSummary) {
                 Modifier.align(Alignment.BottomEnd).offset(WZ.Space.space1, WZ.Space.space1),
             )
         } else {
-            Avatar(room.displayName, room.avatarUrl, WZ.SizeAvatar.md)
+            Avatar(room.displayName, room.avatarUrl, WZ.SizeAvatar.md, initial = !room.isDirect, id = room.avatarId)
         }
         if (!room.isDirect) {
             Box(

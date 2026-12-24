@@ -67,6 +67,7 @@ import chat.mudrix.android.matrix.profile
 import chat.mudrix.core.UserProfile
 import kotlinx.serialization.json.JsonObject
 import chat.mudrix.android.matrix.AppPreferences
+import chat.mudrix.android.matrix.AvatarPlaceholderStyle
 import chat.mudrix.android.matrix.DateFormatStyle
 import chat.mudrix.android.matrix.Density
 import chat.mudrix.android.matrix.EmojiOnlySize
@@ -284,6 +285,16 @@ internal fun AppearanceSettings(onBack: () -> Unit) {
             )
             SettingsDivider()
             ToggleRow(tr("settings.appearance.showRoomAvatars"), prefs.showRoomAvatars, { prefs.showRoomAvatars = it })
+            SettingsDivider()
+            PickerRow(
+                tr("settings.appearance.avatarPlaceholder"),
+                prefs.avatarPlaceholder,
+                listOf(
+                    AvatarPlaceholderStyle.logo to tr("settings.appearance.avatarPlaceholderLogo"),
+                    AvatarPlaceholderStyle.letter to tr("settings.appearance.avatarPlaceholderLetter"),
+                ),
+                { prefs.avatarPlaceholder = it },
+            )
             // The Modern rail's Home pane always lists the direct messages; Classic has a DMs tab unless this is on
             if (prefs.navigationStyle == NavigationStyle.classic) {
                 SettingsDivider()
@@ -627,7 +638,7 @@ private fun IgnoredUsersSection() {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(WZ.Space.space5),
             ) {
-                Avatar(name, user.avatarUrl, WZ.SizeAvatar.sm)
+                Avatar(name, user.avatarUrl, WZ.SizeAvatar.sm, id = user.userId)
                 Column(Modifier.weight(1f)) {
                     Text(name, style = wizardFont(WZ.FontSize.md, FontWeight.SemiBold), color = theme.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(user.userId, style = wizardFont(WZ.FontSize.sm), color = theme.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)

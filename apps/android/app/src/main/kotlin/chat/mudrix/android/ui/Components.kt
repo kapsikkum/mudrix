@@ -81,16 +81,17 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import java.time.Instant
 import chat.mudrix.android.LocalMedia
 import chat.mudrix.android.LocalPrefs
 import chat.mudrix.android.LocalSession
 import chat.mudrix.android.MudrixApplication
+import chat.mudrix.android.matrix.AvatarPlaceholderStyle
 import chat.mudrix.android.matrix.DisplayFormats
 import chat.mudrix.android.matrix.TimeAgo
 import chat.mudrix.android.ui.room.Formats
-import chat.mudrix.android.ui.theme.hueColor
 import chat.mudrix.android.ui.theme.theme
 import chat.mudrix.android.ui.theme.wizardFont
 import chat.mudrix.tokens.WZ
@@ -103,6 +104,10 @@ fun Avatar(
     cornerRadius: Dp? = null,
     modifier: Modifier = Modifier,
     fallback: Bitmap? = null,
+    // Rooms and spaces: always the name's first letter; people follow the avatar placeholder setting
+    initial: Boolean = false,
+    // The user or room id, which picks the placeholder colour (the name does when it is missing)
+    id: String? = null,
 ) {
     val media = LocalMedia.current
     var image by remember(url, fallback) { mutableStateOf(url?.let { media?.cachedThumbnail(it) } ?: fallback) }
@@ -120,13 +125,16 @@ fun Avatar(
             .size(size)
             .clip(shape)
             // The colour is only for the placeholder; transparent pictures show what's behind them
-            .background(if (image == null) hueColor(name) else Color.Transparent),
+            .background(if (image == null) theme.avatarColor(id, name) else Color.Transparent),
         contentAlignment = Alignment.Center,
     ) {
         if (imageBitmap != null) {
             Image(imageBitmap, null, Modifier.size(size), contentScale = ContentScale.Crop)
+        } else if (initial || LocalPrefs.current.avatarPlaceholder == AvatarPlaceholderStyle.letter) {
+            // The placeholder colours are deep enough for white in every theme
+            Text(avatarLetter(name), color = Color.White, style = wizardFont((size.value * 0.4f).sp, FontWeight.SemiBold))
         } else {
-            WizardMark(theme.textOnAccent, Modifier.size(size * 0.58f))
+            WizardMark(Color.White, Modifier.size(size * 0.58f))
         }
     }
 }
@@ -149,6 +157,13 @@ fun WizardMark(color: Color, modifier: Modifier = Modifier) {
 // tone 0 is the darkest facet, 5 the lightest.
 private class MudFacet(val tone: Int, private val pts: FloatArray) {
     fun path(scale: Float): Path = Path().apply {
+        moveTo(pts[0] * scale, pts[1] * scale)
+        lineTo(pts[2] * scale, pts[3] * scale)
+        lineTo(pts[4] * scale, pts[5] * scale)
+        close()
+    }
+
+    fun androidPath(scale: Float): android.graphics.Path = android.graphics.Path().apply {
         moveTo(pts[0] * scale, pts[1] * scale)
         lineTo(pts[2] * scale, pts[3] * scale)
         lineTo(pts[4] * scale, pts[5] * scale)
@@ -182,6 +197,17 @@ private val mudFacets = listOf(
     mudFacet(2, 40, 290, 105, 285, 95, 320),
     mudFacet(0, 95, 320, 180, 340, 90, 385),
 )
+
+/** The mud mound in one colour on an Android canvas (notification and shortcut bitmaps), [size] pixels square */
+internal fun drawMudMark(canvas: android.graphics.Canvas, size: Float, color: Int) {
+    val scale = size / 400f
+    val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+    mudFacets.forEach { facet ->
+        paint.color = color
+        paint.alpha = (android.graphics.Color.alpha(color) * mudToneAlpha[facet.tone]).toInt()
+        canvas.drawPath(facet.androidPath(scale), paint)
+    }
+}
 
 // The small highlight facet, drawn on top in the theme's hover tone
 private val mudHighlight = mudFacet(5, 185, 92, 212, 68, 208, 108)

@@ -159,7 +159,7 @@ private fun SettingsRoot(isTab: Boolean, onDismiss: (() -> Unit)?, open: (Settin
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(WZ.Space.space5),
                 ) {
-                    Avatar(name, session.avatarUrl, size = WZ.SizeAvatar.lg)
+                    Avatar(name, session.avatarUrl, size = WZ.SizeAvatar.lg, id = session.userId)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(WZ.Space.space1)) {
                         Text(
                             name,

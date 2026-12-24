@@ -1608,7 +1608,7 @@ private fun SuggestionList(suggestions: List<Suggestion>, room: RoomSummary, onP
                 when (suggestion) {
                     is Suggestion.MemberItem -> {
                         val member = suggestion.member
-                        Avatar(member.displayName ?: member.userId, member.avatarUrl, WZ.SizeAvatar.sm)
+                        Avatar(member.displayName ?: member.userId, member.avatarUrl, WZ.SizeAvatar.sm, id = member.userId)
                         Text(
                             member.displayName ?: member.userId,
                             style = wizardFont(WZ.FontSize.md, FontWeight.Medium),
@@ -1627,7 +1627,7 @@ private fun SuggestionList(suggestions: List<Suggestion>, room: RoomSummary, onP
                     }
                     is Suggestion.RoomMentionItem -> {
                         val name = suggestion.label.drop(1)
-                        Avatar(name, room.avatarUrl, WZ.SizeAvatar.sm)
+                        Avatar(name, room.avatarUrl, WZ.SizeAvatar.sm, initial = true)
                         Text(
                             name,
                             style = wizardFont(WZ.FontSize.md, FontWeight.Medium),
@@ -1645,7 +1645,7 @@ private fun SuggestionList(suggestions: List<Suggestion>, room: RoomSummary, onP
                         )
                     }
                     is Suggestion.RoomItem -> {
-                        Avatar(suggestion.name, suggestion.avatarUrl, WZ.SizeAvatar.sm)
+                        Avatar(suggestion.name, suggestion.avatarUrl, WZ.SizeAvatar.sm, initial = true)
                         Text(
                             suggestion.name,
                             style = wizardFont(WZ.FontSize.md, FontWeight.Medium),

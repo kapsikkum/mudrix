@@ -185,7 +185,7 @@ fun CosmeticAvatar(
     val cosmetics = rememberCosmetics(userId)
     val prefs = LocalPrefs.current
     Box(modifier.size(size), contentAlignment = Alignment.Center) {
-        Avatar(name, url, size)
+        Avatar(name, url, size, id = userId)
         DecorationOverlay(cosmetics?.decoration, size, animateDecoration)
         if (prefs.showPresenceDots) {
             CosmeticStatusDot(cosmetics?.status, size, Modifier.align(Alignment.BottomEnd), presence)

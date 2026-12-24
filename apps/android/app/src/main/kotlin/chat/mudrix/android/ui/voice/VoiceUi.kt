@@ -83,6 +83,7 @@ import chat.mudrix.android.matrix.MessageNotifier
 import chat.mudrix.android.matrix.RingingCall
 import chat.mudrix.android.matrix.displayName
 import chat.mudrix.android.ui.Avatar
+import chat.mudrix.android.ui.avatarId
 import chat.mudrix.android.ui.ConfirmDialog
 import chat.mudrix.android.ui.expressiveClickable
 import chat.mudrix.android.ui.unless
@@ -382,7 +383,7 @@ fun CallBar(onClick: () -> Unit, modifier: Modifier = Modifier) {
             horizontalArrangement = Arrangement.spacedBy(WZ.Space.space5),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Avatar(room.displayName, room.avatarUrl, WZ.SizeControl.md, cornerRadius = WZ.Radius.md)
+            Avatar(room.displayName, room.avatarUrl, WZ.SizeControl.md, cornerRadius = WZ.Radius.md, initial = !room.isDirect, id = room.avatarId)
             Column {
                 Text(
                     room.displayName,
@@ -442,7 +443,7 @@ fun ParticipantRow(roomId: String, userId: String) {
         horizontalArrangement = Arrangement.spacedBy(WZ.Space.space5),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Avatar(profile.name ?: userId, profile.avatarUrl, WZ.SizeAvatar.md)
+        Avatar(profile.name ?: userId, profile.avatarUrl, WZ.SizeAvatar.md, id = userId)
         Text(
             profile.name ?: userId,
             Modifier.weight(1f),
@@ -478,6 +479,7 @@ private fun MiniAvatar(roomId: String, userId: String) {
         profile.avatarUrl,
         WZ.SizeAvatar.xs,
         modifier = Modifier.border(WZ.BorderWidth.thick, theme.bgPrimary, CircleShape),
+        id = userId,
     )
 }
 
@@ -537,7 +539,7 @@ private fun IncomingCallCard(call: RingingCall) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(contentAlignment = Alignment.Center) {
-            Avatar(name, profile.avatarUrl, WZ.SizeAvatar.lg)
+            Avatar(name, profile.avatarUrl, WZ.SizeAvatar.lg, id = call.callerId)
             Box(
                 Modifier
                     .size(WZ.SizeAvatar.lg)

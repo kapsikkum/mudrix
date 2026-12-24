@@ -41,6 +41,9 @@ import chat.mudrix.android.R
 import chat.mudrix.android.matrix.rtc.Sounds
 import chat.mudrix.android.ui.L10n
 import chat.mudrix.android.ui.PhIcons
+import chat.mudrix.android.ui.placeholderBitmap
+import chat.mudrix.android.ui.placeholderLogo
+import chat.mudrix.android.ui.placeholderTheme
 import chat.mudrix.android.ui.theme.MudrixTheme
 import chat.mudrix.core.IncomingCall
 import chat.mudrix.core.Notification
@@ -248,16 +251,25 @@ class MessageNotifier {
         val senderName = notification.senderName ?: notification.sender
         // An invite isn't a message in a room yet: no faces for it
         val invite = notification.kind == NotificationKind.invite
+        // Without a picture: the same placeholder the app shows, in the theme in use
+        val placeholders = placeholderTheme(context, prefs)
         val senderIcon = if (invite) {
             null
         } else {
             val senderAvatar = runCatching { MemberDirectory.profile(notification.sender, notification.roomId, client).avatarUrl }.getOrNull()
             avatarBitmap(senderAvatar, client)
+                ?: placeholderBitmap(placeholders, prefs.placeholderLogo(person = true), notification.sender, senderName, PLACEHOLDER_SIZE)
         }
         val largeIcon = when {
             invite -> null
             notification.isDirect -> avatarBitmap(roomAvatar, client) ?: senderIcon
-            else -> avatarBitmap(roomAvatar, client)
+            else -> avatarBitmap(roomAvatar, client) ?: placeholderBitmap(
+                placeholders,
+                logo = false,
+                id = notification.roomId,
+                name = notification.roomName ?: senderName,
+                size = PLACEHOLDER_SIZE,
+            )
         }
         // From here on nothing suspends: the conversation is read and reposted in one go, so a message that came
         // in while the avatars loaded isn't overwritten
@@ -660,6 +672,7 @@ class MessageNotifier {
         val shared = MessageNotifier()
 
         private const val CHANNEL_MESSAGES = "messages"
+        private const val PLACEHOLDER_SIZE = 192
         private const val CHANNEL_SILENT = "messages_silent"
         private const val CHANNEL_REMINDERS = "reminders"
         private const val KEY_REPLY = "reply"

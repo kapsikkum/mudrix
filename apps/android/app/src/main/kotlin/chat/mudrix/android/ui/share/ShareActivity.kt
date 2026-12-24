@@ -74,6 +74,7 @@ import chat.mudrix.android.matrix.ShareSender
 import chat.mudrix.android.matrix.SharedFile
 import chat.mudrix.android.matrix.displayName
 import chat.mudrix.android.ui.Avatar
+import chat.mudrix.android.ui.avatarId
 import chat.mudrix.android.ui.BarTextButton
 import chat.mudrix.android.ui.GroupedSection
 import chat.mudrix.android.ui.PhIcon
@@ -321,7 +322,7 @@ private fun ShareScreen(
                                 .padding(start = WZ.Space.space5, end = WZ.Space.space2, top = WZ.Space.space2, bottom = WZ.Space.space2),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Avatar(room.displayName, room.avatarUrl, WZ.SizeAvatar.sm)
+                            Avatar(room.displayName, room.avatarUrl, WZ.SizeAvatar.sm, initial = !room.isDirect, id = room.avatarId)
                             Spacer(Modifier.width(WZ.Space.space5))
                             Text(
                                 room.displayName,

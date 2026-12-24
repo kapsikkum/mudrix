@@ -38,6 +38,7 @@ import chat.mudrix.android.matrix.RoomListModel
 import chat.mudrix.android.matrix.SavedMessages
 import chat.mudrix.android.matrix.displayName
 import chat.mudrix.android.ui.Avatar
+import chat.mudrix.android.ui.avatarId
 import chat.mudrix.android.ui.PhIcon
 import chat.mudrix.android.ui.PhWeight
 import chat.mudrix.android.ui.Spinner
@@ -128,7 +129,7 @@ internal fun InboxThreads(roomList: RoomListModel, onDismiss: () -> Unit) {
                         ) {
                             val unread = ThreadLastSeen.isUnread(item.thread, session.userId)
                             Box(Modifier.size(WZ.Space.space3).background(if (unread) theme.accent else Color.Transparent, CircleShape))
-                            Avatar(item.room.displayName, item.room.avatarUrl, WZ.SizeAvatar.sm)
+                            Avatar(item.room.displayName, item.room.avatarUrl, WZ.SizeAvatar.sm, initial = !item.room.isDirect, id = item.room.avatarId)
                             Column(Modifier.weight(1f)) {
                                 Text(
                                     item.thread.body.lineSequence().firstOrNull().orEmpty(),
@@ -193,7 +194,7 @@ internal fun InboxSaved(roomList: RoomListModel, onOpenRoom: (String) -> Unit, o
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4),
             ) {
-                Avatar(room?.displayName ?: "?", room?.avatarUrl, WZ.SizeAvatar.sm)
+                Avatar(room?.displayName ?: "?", room?.avatarUrl, WZ.SizeAvatar.sm, initial = room?.isDirect != true, id = room?.avatarId)
                 Column(Modifier.weight(1f)) {
                     Text(
                         when {
