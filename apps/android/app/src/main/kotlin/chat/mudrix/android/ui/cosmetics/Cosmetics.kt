@@ -338,8 +338,8 @@ fun NameplateBox(
                         .background(
                             Brush.horizontalGradient(
                                 0f to theme.bgPrimary,
-                                0.40f to theme.bgPrimary,
-                                0.74f to Color.Transparent,
+                                0.48f to theme.bgPrimary,
+                                0.80f to Color.Transparent,
                             ),
                         ),
                 )

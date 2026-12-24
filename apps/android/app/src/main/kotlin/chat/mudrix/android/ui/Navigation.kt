@@ -120,17 +120,18 @@ fun BarButton(
     size: Dp = WZ.SizeIcon.lg,
     enabled: Boolean = true,
     badge: @Composable (() -> Unit)? = null,
+    // A dot sits on the icon's corner; a number is wide enough to hide the icon, so it goes to the button's corner
+    badgeInset: Dp = WZ.Space.space5,
 ) {
-    Box(
-        modifier
-            .size(WZ.Space.space11)
-            .clip(CircleShape)
-            .clickable(enabled = enabled, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        PhIcon(icon, weight, size = size, tint = if (enabled) tint else tint.copy(alpha = 0.4f), contentDescription = label)
+    Box(modifier.size(WZ.Space.space11)) {
+        Box(
+            Modifier.fillMaxSize().clip(CircleShape).clickable(enabled = enabled, onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) {
+            PhIcon(icon, weight, size = size, tint = if (enabled) tint else tint.copy(alpha = 0.4f), contentDescription = label)
+        }
         if (badge != null) {
-            Box(Modifier.align(Alignment.TopEnd).padding(top = WZ.Space.space5, end = WZ.Space.space5)) { badge() }
+            Box(Modifier.align(Alignment.TopEnd).padding(top = badgeInset, end = badgeInset)) { badge() }
         }
     }
 }

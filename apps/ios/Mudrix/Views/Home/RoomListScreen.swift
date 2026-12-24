@@ -876,6 +876,7 @@ struct RoomRow: View {
                         .foregroundStyle(hasUnread ? theme.textPrimary : theme.textMuted)
                         .lineLimit(1)
                         .sensitive()
+                        .modifier(NameplateTextHalo())
                 }
                 if inCall {
                     ParticipantStack(roomId: room.id, userIds: room.callParticipants)
@@ -931,7 +932,7 @@ private struct NameplateAvatarRing: View {
     }
 }
 
-/// Over the banner's art a local halo keeps the name crisp on a bright patch
+/// Over the banner's art a local halo keeps the name and preview crisp on a bright patch
 private struct NameplateTextHalo: ViewModifier {
     @Environment(\.onNameplate) private var onNameplate
     @Environment(\.theme) private var theme

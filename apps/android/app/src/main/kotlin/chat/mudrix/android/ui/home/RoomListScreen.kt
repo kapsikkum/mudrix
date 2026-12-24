@@ -723,7 +723,7 @@ private fun RoundToolButton(
             PhIcon(icon, weight, WZ.SizeIcon.sm, tint = if (accent) theme.textOnAccent else theme.textPrimary, contentDescription = label)
         }
         badge?.let {
-            Box(Modifier.align(Alignment.TopEnd).offset(WZ.Space.space1, -WZ.Space.space1)) { it() }
+            Box(Modifier.align(Alignment.TopEnd)) { it() }
         }
     }
 }
@@ -947,6 +947,8 @@ fun RoomRow(
     val prefs = LocalPrefs.current
     // A DM row is one card: nameplate or not, every row shares the box, so the list never changes height
     val nameplate = cosmetics?.nameplate != null
+    // Where the row fades into the art, a halo in the row's own colour keeps the text readable
+    val plateHalo = if (nameplate) Shadow(theme.bgPrimary, Offset.Zero, blurRadius = 8f) else null
     val dmRow = room.dmUserId != null
     val avatarSize = prefs.roomAvatarSize
     val inCall = voiceChannel && room.callParticipants.isNotEmpty()
@@ -1021,14 +1023,7 @@ fun RoomRow(
                     Modifier.weight(1f, fill = false),
                     fontStyle = if (room.isEmpty) FontStyle.Italic else null,
                     style = wizardFont(WZ.FontSize.md, if (nameplate || hasUnread || hasActivity) FontWeight.SemiBold else FontWeight.Normal)
-                        // Over the banner's art a local halo keeps the name crisp on a bright patch
-                        .copy(
-                            shadow = if (nameplate) {
-                                Shadow(color = Color.Black.copy(alpha = 0.55f), offset = Offset(0f, 1f), blurRadius = 2f)
-                            } else {
-                                null
-                            },
-                        ),
+                        .copy(shadow = plateHalo),
                     color = if (nameplate || hasUnread || hasActivity) theme.textPrimary else theme.textSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -1039,8 +1034,8 @@ fun RoomRow(
                 Text(
                     line,
                     Modifier.fillMaxWidth().sensitive(),
-                    style = wizardFont(WZ.FontSize.sm, if (hasUnread) FontWeight.Medium else FontWeight.Normal),
-                    color = if (hasUnread) theme.textPrimary else theme.textMuted,
+                    style = wizardFont(WZ.FontSize.sm, if (hasUnread) FontWeight.Medium else FontWeight.Normal).copy(shadow = plateHalo),
+                    color = if (hasUnread || nameplate) theme.textPrimary else theme.textMuted,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -1050,7 +1045,15 @@ fun RoomRow(
         if (inCall) RoomCallTimer(room.id)
         if (room.isDirect) {
             room.lastActivity?.let { activity ->
-                Text(relativeTimeText(activity), style = wizardFont(WZ.FontSize.sm), color = theme.textMuted, maxLines = 1)
+                Text(
+                    relativeTimeText(activity),
+                    // The time sits on the art itself, whatever the theme
+                    style = wizardFont(WZ.FontSize.sm).copy(
+                        shadow = if (nameplate) Shadow(Color.Black.copy(alpha = 0.8f), Offset(0f, 1f), blurRadius = 6f) else null,
+                    ),
+                    color = if (nameplate) Color.White else theme.textMuted,
+                    maxLines = 1,
+                )
             }
         }
         Spacer(Modifier.width(6.dp))

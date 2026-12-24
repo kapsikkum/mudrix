@@ -817,7 +817,7 @@ private fun RoomTopBar(
             .padding(horizontal = WZ.Space.space3),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        BarButton("caret-left", tr("common.back"), onBack, weight = PhWeight.bold, badge = badge)
+        BarButton("caret-left", tr("common.back"), onBack, weight = PhWeight.bold, badge = badge, badgeInset = WZ.Space.space0)
         Row(
             Modifier
                 .weight(1f)
@@ -914,7 +914,7 @@ internal fun RoomHeader(
     val badge: (@Composable () -> Unit)? = if (mentions > 0) ({ UnreadBadge(mentions, isMention = true) }) else null
     Box(Modifier.fillMaxWidth().background(theme.bgSecondary).statusBarsPadding().height(WZ.Space.space11).padding(horizontal = WZ.Space.space3)) {
         Box(Modifier.align(Alignment.CenterStart)) {
-            BarButton("caret-left", tr("common.back"), onBack, weight = PhWeight.bold, badge = badge)
+            BarButton("caret-left", tr("common.back"), onBack, weight = PhWeight.bold, badge = badge, badgeInset = WZ.Space.space0)
         }
         Box(
             Modifier

@@ -1,5 +1,7 @@
 package chat.mudrix.android.ui.home
 
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import chat.mudrix.android.matrix.SessionStore
@@ -369,7 +371,8 @@ fun MainScreen(roomList: RoomListModel) {
             Modifier
                 .fillMaxSize()
                 .background(theme.bgPrimary)
-                .then(if (modern) Modifier.windowInsetsPadding(WindowInsets.displayCutout) else Modifier),
+                // Only the sides: the pages draw their own background behind the status bar
+                .then(if (modern) Modifier.windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)) else Modifier),
         ) {
             val path = paths[tab].orEmpty()
             val top = path.lastOrNull()
