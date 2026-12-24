@@ -49,6 +49,7 @@ import type { ManualVideoLoad, MediaFailure } from './encryption';
 import type { MediaCover } from './MediaSpoiler';
 import { AnimatedImage } from './AnimatedImage';
 import { GalleryItems } from './GalleryGrid';
+import { useRoomMediaViewer } from './RoomMediaViewer';
 import { StickerPackPreviewModal, useStickerPackPreview } from './StickerPackPreviewModal';
 import { prettifyLinksAtom, sessionVerificationAtom } from '@/app/store/atoms';
 import { AudioFilePlayer } from '@/app/components/AudioFilePlayer/AudioFilePlayer';
@@ -627,6 +628,17 @@ export function MessageContent({
     [onMentionClick]
   );
 
+  // In a room timeline, pictures and videos open the room's viewer, which pages on through the
+  // rest of the room's media; anywhere else the message shows its own.
+  const mediaViewer = useRoomMediaViewer();
+  const openMedia = useCallback(
+    (src: string, type?: 'image' | 'video', opts?: { currentTime?: number }) => {
+      if (mediaViewer?.open(event.id, { initialTime: opts?.currentTime, src })) return;
+      onMediaClick?.(src, type, opts);
+    },
+    [mediaViewer, event.id, onMediaClick]
+  );
+
   const handleContentKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
       if (e.key !== 'Enter' && e.key !== ' ') return;
@@ -793,7 +805,7 @@ export function MessageContent({
           className={[css.mediaFill, css.mediaClickable].join(' ')}
           wrapperClassName={css.mediaBoxFillWrap}
           isAnimated={getMediaAnimates(media)}
-          onClick={() => onMediaClick?.(src)}
+          onClick={() => openMedia(src)}
           requestFullRes={requestFullRes}
         />
         {gif && <GifFavouriteButton client={client} url={gif.url} file={gif.file} />}
@@ -893,7 +905,7 @@ export function MessageContent({
       const fallback = () => {
         videoRef.current?.pause();
         if (src) {
-          onMediaClick?.(src, 'video', {
+          openMedia(src, 'video', {
             currentTime: videoRef.current?.currentTime ?? 0,
           });
         }
@@ -956,7 +968,7 @@ export function MessageContent({
             onClick={(e) => {
               e.stopPropagation();
               videoRef.current?.pause();
-              onMediaClick?.(src, 'video', {
+              openMedia(src, 'video', {
                 currentTime: videoRef.current?.currentTime ?? 0,
               });
             }}
