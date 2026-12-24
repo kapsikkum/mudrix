@@ -52,6 +52,7 @@ import chat.mudrix.core.ListDiff
 import chat.mudrix.core.MediaInfo
 import chat.mudrix.core.MediaSource
 import chat.mudrix.core.Member
+import chat.mudrix.core.MemberSummary
 import chat.mudrix.core.Mentions
 import chat.mudrix.core.MessageKind
 import chat.mudrix.core.ReadReceiptView
@@ -123,6 +124,10 @@ data class ChatEntry(
     val thread: ThreadSummaryView? = null,
     /** The encryption warning the core found on this message; null when it is fine or the room isn't encrypted */
     val shield: ShieldView? = null,
+    /** The first entry's id of the run of member events this one is folded into */
+    val memberGroup: String? = null,
+    /** On a run's first entry: the line that sums the run up */
+    val memberSummary: MemberSummary? = null,
 ) {
     sealed interface Kind {
         data class Message(val body: String, val isEmote: Boolean, val isNotice: Boolean) : Kind
@@ -1188,6 +1193,8 @@ class TimelineModel(
                 replyTo = event.inReplyTo?.let(::quote),
                 isForwarded = event.forwarded,
                 isGrouped = event.grouped == true,
+                memberGroup = event.memberGroup,
+                memberSummary = event.memberSummary,
                 // A group of images shows every picture's reactions and receipts together
                 reactions = (event.group?.reactions ?: event.reactions).map {
                     ChatEntry.ReactionGroup(it.key, it.count.toInt(), it.mine, it.senders)
