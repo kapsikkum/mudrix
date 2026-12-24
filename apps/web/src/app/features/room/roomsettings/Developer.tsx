@@ -4,9 +4,7 @@ import type { MudrixClient } from '@mudrix/core';
 import {
   ArrowClockwiseIcon,
   CaretDownIcon,
-  CaretRightIcon,
   CodeIcon,
-  PaperPlaneTiltIcon,
   PencilSimpleIcon,
 } from '@phosphor-icons/react';
 import { Modal } from '@/app/components/Modal';
@@ -17,6 +15,7 @@ import { useToast } from '@/app/hooks/useToast';
 import { getErrorMessage } from '@/util/error';
 import * as panelCss from '@/app/components/Settings/Settings.css';
 import * as css from '../../settings/developer/AccountDataExplorer.css';
+import { CaretRightIcon, PaperPlaneTiltIcon } from '@/app/components/icons/directional';
 
 interface StateEvent {
   type: string;

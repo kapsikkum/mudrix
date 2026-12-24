@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAtom } from 'jotai';
-import { ArrowLeftIcon, PlayIcon, StopIcon, UploadSimpleIcon, XIcon } from '@phosphor-icons/react';
+import { PlayIcon, StopIcon, UploadSimpleIcon, XIcon } from '@phosphor-icons/react';
 import type { MudrixClient, SoundPack, SoundboardSound } from '@mudrix/core';
 import { soundboardEmoji } from '@/call/soundboard';
 import { emojiPickerAtom } from '@/app/store/atoms';
@@ -15,6 +15,7 @@ import { cleanSoundName, SOUNDBOARD_FILE_ACCEPT, uniqueShortcode, uploadSoundFil
 import * as packCss from '@/app/features/room/roomsettings/RoomSettingsEmojiSticker.css';
 import * as panelCss from '@/app/components/Settings/Settings.css';
 import * as css from './SoundPackEditor.css';
+import { ArrowLeftIcon } from '@/app/components/icons/directional';
 
 /** The editor's error text: our own failure codes are translated, anything else is shown as is. */
 function soundError(t: ReturnType<typeof useTranslation>['t'], error: unknown): string {

@@ -1,6 +1,6 @@
 import { Trans, useTranslation } from 'react-i18next';
 import type { MudrixClient as MatrixClient } from '@mudrix/core';
-import { ArrowBendUpLeftIcon, XIcon } from '@phosphor-icons/react';
+import { XIcon } from '@phosphor-icons/react';
 import { Tooltip } from '@/app/components/Tooltip';
 import { formatUserId } from '@/util/matrix';
 import { useMember } from '@/app/data';
@@ -9,6 +9,7 @@ import { useRoleNameColor } from '@/app/features/space/spaceRoles';
 import { buildReplyContent } from '../message/textContent';
 import type { ReplyTarget } from './sendMessageContent';
 import * as css from '../Composer.css';
+import { ArrowBendUpLeftIcon } from '@/app/components/icons/directional';
 
 interface ReplyPreviewProps {
   replyTo: ReplyTarget;

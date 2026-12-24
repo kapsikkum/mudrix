@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import { CaretRightIcon, UsersThreeIcon } from '@phosphor-icons/react';
+import { UsersThreeIcon } from '@phosphor-icons/react';
 import type { MudrixClient as MatrixClient } from '@mudrix/core';
 import { Avatar } from '@/app/components/Avatar';
 import { Modal } from '@/app/components/Modal';
 import { useMutualRooms, type MutualRoom } from '@/app/hooks/useMutualRooms';
 import * as css from './ProfileCard.css';
 import { zIndex } from '@/theme/zIndex';
+import { CaretRightIcon } from '@/app/components/icons/directional';
 
 /** Above the profile popup (z-index 7501). */
 const MODAL_Z = zIndex.dialogNested;

@@ -1,12 +1,8 @@
 import { Fragment, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  CaretLeftIcon,
-  CaretRightIcon,
-  XIcon,
-  type Icon as PhosphorIcon,
-} from '@phosphor-icons/react';
+import { XIcon, type Icon as PhosphorIcon } from '@phosphor-icons/react';
 import * as css from './Settings.css';
+import { CaretLeftIcon, CaretRightIcon } from '@/app/components/icons/directional';
 
 export interface NarrowSettingsItem<K extends string> {
   key: K;

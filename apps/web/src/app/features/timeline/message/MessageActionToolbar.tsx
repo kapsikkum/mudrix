@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next';
 import type { EventEntry as MatrixEvent } from './entry';
 import { Tooltip } from '@/app/components/Tooltip';
 import {
-  ArrowBendUpLeftIcon,
   ChatDotsIcon,
   SmileyIcon,
   PushPinIcon,
@@ -14,6 +13,7 @@ import {
   DotsThreeVerticalIcon,
 } from '@phosphor-icons/react';
 import * as css from '../Timeline.css';
+import { ArrowBendUpLeftIcon } from '@/app/components/icons/directional';
 
 interface MessageActionToolbarProps {
   event: MatrixEvent;

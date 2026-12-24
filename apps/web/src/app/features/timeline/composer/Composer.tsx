@@ -5,7 +5,6 @@ import {
   PlusIcon,
   SmileyIcon,
   StickerIcon,
-  PaperPlaneRightIcon,
   XIcon,
   ChartBarHorizontalIcon,
   DotsThreeVerticalIcon,
@@ -67,6 +66,7 @@ import { isInCallAtom } from '@/app/store/atoms/call';
 import { matchesComboDown, parseCombo } from '@/app/features/keyboardShortcuts/keyCombo';
 import { IS_MAC } from '@/app/util/platform';
 import * as css from '../Composer.css';
+import { PaperPlaneRightIcon } from '@/app/components/icons/directional';
 
 interface Props {
   client: MatrixClient;

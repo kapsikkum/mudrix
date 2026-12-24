@@ -7,7 +7,6 @@ import {
   PlusIcon,
   UserPlusIcon,
   GearIcon,
-  SignOutIcon,
   UsersIcon,
   XIcon,
   DotsThreeVerticalIcon,
@@ -17,7 +16,6 @@ import {
   HashStraightIcon,
   PushPinIcon,
   StarIcon,
-  CaretDoubleRightIcon,
 } from '@phosphor-icons/react';
 import { Avatar } from '@/app/components/Avatar';
 import { Button, IconButton } from '@/app/components/Button';
@@ -65,6 +63,7 @@ import { planSpaceReorder, saveSpaceChildOrders } from '@/app/features/room/room
 import { useCanSendState } from '@/app/hooks/useCanSendState';
 import { RoomReorderProvider, SortableRoomRow } from './RoomReorder';
 import * as css from './SpaceOverview.css';
+import { SignOutIcon, CaretDoubleRightIcon } from '@/app/components/icons/directional';
 
 const SPACE_CHILD = 'm.space.child';
 

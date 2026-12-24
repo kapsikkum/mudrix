@@ -2,7 +2,6 @@ import { atom, useAtom, useAtomValue, useSetAtom } from 'jotai';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  ArrowSquareOutIcon,
   ArrowsOutSimpleIcon,
   DotsThreeVerticalIcon,
   EyeSlashIcon,
@@ -33,6 +32,7 @@ import {
 import * as css from './WatchTogether.css';
 import * as tileCss from './WatchTile.css';
 import * as menuCss from '../CallControlBar.css';
+import { ArrowSquareOutIcon } from '@/app/components/icons/directional';
 
 export const WATCH_TILE_KEY = 'watch-together';
 

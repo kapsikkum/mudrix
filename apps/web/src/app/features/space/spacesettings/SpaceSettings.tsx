@@ -6,7 +6,6 @@ import { useMediaQuery } from '@/app/hooks/useMediaQuery';
 import { NarrowSettingsList, NarrowSettingsPage } from '@/app/components/Settings/NarrowSettings';
 import {
   SlidersIcon,
-  ListBulletsIcon,
   UsersIcon,
   ShieldIcon,
   TagIcon,
@@ -47,6 +46,7 @@ import {
   type SpaceSettingsTab,
 } from '@/app/features/room/roomsettings/searchIndex';
 import * as css from '@/app/components/Settings/Settings.css';
+import { ListBulletsIcon } from '@/app/components/icons/directional';
 
 type Tab = SpaceSettingsTab | 'channels' | 'roles' | 'audit';
 

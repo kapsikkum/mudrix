@@ -1,13 +1,7 @@
 import { useState, useRef, useCallback, useMemo, KeyboardEvent } from 'react';
 import { useQuery, useQueries, keepPreviousData } from '@tanstack/react-query';
 import type { PublicRoom, MudrixClient as MatrixClient } from '@mudrix/core';
-import {
-  MagnifyingGlassIcon,
-  CompassIcon,
-  UsersIcon,
-  ArrowRightIcon,
-  ArrowLeftIcon,
-} from '@phosphor-icons/react';
+import { MagnifyingGlassIcon, CompassIcon, UsersIcon } from '@phosphor-icons/react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { useAtom } from 'jotai';
@@ -24,6 +18,7 @@ import { useAvatarBlobUrl } from '@/app/components/Avatar';
 import { Select } from '@/app/components/Select';
 import { roomPath, useOpenRoomPreview } from '@/app/features/roomPreview/roomPreviewAtom';
 import * as css from './ExploreModal.css';
+import { ArrowRightIcon, ArrowLeftIcon } from '@/app/components/icons/directional';
 
 type ExploreTab = 'featured' | 'server' | 'other';
 type RoomFilter = 'all' | 'spaces' | 'rooms';

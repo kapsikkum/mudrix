@@ -5,7 +5,6 @@ import { useTranslation } from 'react-i18next';
 import {
   GearIcon,
   UserPlusIcon,
-  SignOutIcon,
   EnvelopeSimpleOpenIcon,
   ChatTextIcon,
   BellIcon,
@@ -66,6 +65,7 @@ import {
 import { roomSectionsAtom, roomTagNamesAtom, useRoom } from '@/app/data';
 import type { RoomEntry } from '@/app/features/room/useRooms';
 import type { DmEntry } from '@/app/hooks/useDms';
+import { SignOutIcon } from '@/app/components/icons/directional';
 
 function notifMenuItems(
   level: NotifLevel,

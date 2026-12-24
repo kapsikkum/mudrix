@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { CaretLeftIcon, CaretRightIcon } from '@phosphor-icons/react';
 import * as css from './Calendar.css';
+import { CaretLeftIcon, CaretRightIcon } from '@/app/components/icons/directional';
 
 interface Props {
   value: Date;

@@ -1,6 +1,5 @@
 import type { TFunction } from 'i18next';
 import {
-  ArrowBendUpLeftIcon,
   ChatDotsIcon,
   SmileyIcon,
   PushPinIcon,
@@ -12,7 +11,6 @@ import {
   FlagIcon,
   EyeSlashIcon,
   LinkSimpleIcon,
-  ArrowBendUpRightIcon,
   CopyIcon,
   DownloadSimpleIcon,
   BookmarkSimpleIcon,
@@ -25,6 +23,7 @@ import { makeEventPermalink } from '@/util/matrix';
 import { entryMedia, entryText, type EventEntry as MatrixEvent } from './entry';
 import { getMediaCaption } from './textContent';
 import { REMINDER_PRESETS, reminderTime, type ReminderPreset } from '@/util/reminders';
+import { ArrowBendUpLeftIcon, ArrowBendUpRightIcon } from '@/app/components/icons/directional';
 
 type ContextMenuController = ReturnType<typeof useContextMenu>;
 

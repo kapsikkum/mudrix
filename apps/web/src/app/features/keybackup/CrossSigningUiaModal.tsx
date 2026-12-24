@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
-import { LockIcon, ArrowSquareOutIcon } from '@phosphor-icons/react';
+import { LockIcon } from '@phosphor-icons/react';
 import { crossSigningUiaAtom } from '@/app/store/atoms';
 import { Modal } from '@/app/components/Modal';
 import { Button } from '@/app/components/Button';
@@ -9,6 +9,7 @@ import { Input } from '@/app/components/Input';
 import { vars } from '@/theme/vars.css';
 import { openSafeExternalUrl } from '@/util/safeUrl';
 import { fontSize } from '@/theme/typeScale';
+import { ArrowSquareOutIcon } from '@/app/components/icons/directional';
 
 type CloseResult =
   { type: 'password'; password: string } | { type: 'sso' } | { type: 'reset' } | null;

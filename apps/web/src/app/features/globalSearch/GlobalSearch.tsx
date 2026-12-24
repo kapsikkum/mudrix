@@ -7,7 +7,6 @@ import { KeyCaps } from '@/app/components/KeyCaps';
 import { useKeyboardHints } from '@/app/hooks/useKeyboardHints';
 import { useAtom, useAtomValue, useSetAtom } from 'jotai';
 import {
-  ArrowRightIcon,
   ChatCircleIcon,
   CompassIcon,
   GearIcon,
@@ -39,6 +38,7 @@ import {
 } from '@/app/features/roomSwitcher/roomEntries';
 import { useSwitchContext } from '@/app/pages/client/hooks/useContextNavigation';
 import * as css from './GlobalSearch.css';
+import { ArrowRightIcon } from '@/app/components/icons/directional';
 
 const ROOM_LIMIT = 6;
 const SPACE_LIMIT = 3;

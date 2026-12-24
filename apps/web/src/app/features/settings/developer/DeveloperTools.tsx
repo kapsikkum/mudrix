@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAtomValue } from 'jotai';
-import { CaretDownIcon, CaretRightIcon } from '@phosphor-icons/react';
+import { CaretDownIcon } from '@phosphor-icons/react';
 import type { EncryptionStatus, ServerFeatures, MudrixClient as MatrixClient } from '@mudrix/core';
 import { syncStateAtom } from '@/app/store/atoms';
 import { slidingSyncAtom } from '@/app/store/atoms/settings';
@@ -11,6 +11,7 @@ import { CopyButton } from '@/app/components/Button';
 import { clearMediaCache } from '@/app/features/timeline/message/mediaCache';
 import { CURRENT_VERSION } from '@/util/versionCheck';
 import * as css from '../Settings.css';
+import { CaretRightIcon } from '@/app/components/icons/directional';
 
 interface InfoRowProps {
   label: string;

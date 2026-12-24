@@ -7,8 +7,6 @@ import {
   DownloadSimpleIcon,
   UploadSimpleIcon,
   TrashIcon,
-  CaretLeftIcon,
-  CaretRightIcon,
   MinusIcon,
   PlusIcon,
 } from '@phosphor-icons/react';
@@ -24,6 +22,7 @@ import { useEscape } from '@/app/hooks/useEscape';
 import { useLocalMediaMenu } from '@/app/features/contextMenu/LocalMediaMenu';
 import * as css from './MediaLightbox.css';
 import { useLightboxTouch } from './useLightboxTouch';
+import { CaretLeftIcon, CaretRightIcon } from '@/app/components/icons/directional';
 
 interface LightboxMedia {
   src: string | null;

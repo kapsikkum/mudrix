@@ -1,11 +1,12 @@
 import { useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { SpinnerGapIcon, ArrowSquareOutIcon, LockIcon } from '@phosphor-icons/react';
+import { SpinnerGapIcon, LockIcon } from '@phosphor-icons/react';
 import type { UiaAuth, UiaOutcome } from '@mudrix/core';
 import { getMatrixClientOrNull } from '@/client/initMatrix';
 import { waitForSsoFallback } from '@/app/features/sso/sso';
 import * as css from './Sessions.css';
 import * as layoutCss from '../Settings.css';
+import { ArrowSquareOutIcon } from '@/app/components/icons/directional';
 
 /** Each flow is a list of auth stages */
 export type UiaFlows = string[][];

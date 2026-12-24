@@ -2,8 +2,6 @@ import { useRef, useState } from 'react';
 import { useAtomValue, useSetAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
 import {
-  ArrowSquareInIcon,
-  ArrowSquareOutIcon,
   ArrowsInIcon,
   ArrowsOutIcon,
   ArrowsOutSimpleIcon,
@@ -53,6 +51,7 @@ import {
   watchingVideoIdAtom,
 } from './watchTogether/watchTogether';
 import * as css from './CallControlBar.css';
+import { ArrowSquareInIcon, ArrowSquareOutIcon } from '@/app/components/icons/directional';
 
 /**
  * Phones and tablets have no room for a popout: the call already fills the screen. The main window's

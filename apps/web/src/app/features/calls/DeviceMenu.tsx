@@ -1,19 +1,14 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useAtom, useAtomValue } from 'jotai';
 import { useTranslation } from 'react-i18next';
-import {
-  CaretRightIcon,
-  CaretUpIcon,
-  CheckIcon,
-  MicrophoneIcon,
-  SpeakerHighIcon,
-} from '@phosphor-icons/react';
+import { CaretUpIcon, CheckIcon, MicrophoneIcon, SpeakerHighIcon } from '@phosphor-icons/react';
 import type { DeviceKind } from '@/call/media';
 import { Popover } from '@/app/components/Popover';
 import { Tooltip } from '@/app/components/Tooltip';
 import { callDevicesAtom, callSessionAtom, callVolumesAtom } from '@/app/store/atoms/call';
 import { VolumeSlider } from './VolumeSlider';
 import * as css from './DeviceMenu.css';
+import { CaretRightIcon } from '@/app/components/icons/directional';
 
 const HEADINGS: Record<DeviceKind, string> = {
   audioinput: 'call.inputDevice',

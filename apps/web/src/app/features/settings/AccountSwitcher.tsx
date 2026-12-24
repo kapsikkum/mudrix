@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { useAtomValue } from 'jotai';
 import { useTranslation } from 'react-i18next';
-import { CaretUpDownIcon, PlusIcon, SignOutIcon, UserIcon } from '@phosphor-icons/react';
+import { CaretUpDownIcon, PlusIcon, UserIcon } from '@phosphor-icons/react';
 import { Avatar } from '@/app/components/Avatar';
 import { userIdAtom } from '@/app/store/atoms';
 import { useContextMenu, syntheticMouseEvent } from '@/app/hooks/useContextMenu';
@@ -15,6 +15,7 @@ import {
 } from '@/client/accounts';
 import { useProfile } from '@/app/data';
 import * as css from './Settings.css';
+import { SignOutIcon } from '@/app/components/icons/directional';
 
 const localpart = (id: string) => id.replace(/^@/, '').split(':')[0];
 

@@ -6,7 +6,6 @@ import {
   SpinnerGapIcon,
   ArrowClockwiseIcon,
   QrCodeIcon,
-  SignOutIcon,
   DevicesIcon,
   KeyIcon,
 } from '@phosphor-icons/react';
@@ -38,6 +37,7 @@ import { useSessionVerificationActions } from '@/app/features/device/useSessionV
 import * as css from './Sessions.css';
 import { openSafeExternalUrl } from '@/util/safeUrl';
 import * as layoutCss from '../Settings.css';
+import { SignOutIcon } from '@/app/components/icons/directional';
 
 export function Sessions() {
   const { t } = useTranslation();

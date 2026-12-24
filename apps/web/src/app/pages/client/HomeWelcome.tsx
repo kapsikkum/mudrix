@@ -7,7 +7,6 @@ import type { MudrixClient } from '@mudrix/core';
 import {
   BellRingingIcon,
   CameraIcon,
-  CaretRightIcon,
   ChatCircleIcon,
   ClockCounterClockwiseIcon,
   CompassIcon,
@@ -44,6 +43,7 @@ import { MODIFIER_KEY } from '@/app/util/platform';
 import { PersonAvatar } from './ActiveNowPanel';
 import { useActiveVoiceCards } from './useActiveVoiceCards';
 import * as css from './HomeWelcome.css';
+import { CaretRightIcon } from '@/app/components/icons/directional';
 
 const CATCH_UP_INVITES = 3;
 const CATCH_UP_MENTIONS = 4;

@@ -26,8 +26,10 @@ const localeFiles: BackendModule = {
   },
 };
 
+// i18n.dir() goes by the language code, so the page turns right-to-left before the strings load
 const setDocumentLanguage = (language: string) => {
   document.documentElement.lang = language;
+  document.documentElement.dir = i18n.dir(language);
 };
 i18n.on('languageChanged', setDocumentLanguage);
 

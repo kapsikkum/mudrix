@@ -5,7 +5,7 @@ import { zIndex } from '@/theme/zIndex';
 import { useNavigate } from 'react-router-dom';
 import { useAtom, useAtomValue, useSetAtom } from 'jotai';
 import { Dialog } from '@/app/components/Dialog/Dialog';
-import { ArrowSquareOutIcon, XIcon, SpinnerGapIcon, SignOutIcon } from '@phosphor-icons/react';
+import { XIcon, SpinnerGapIcon } from '@phosphor-icons/react';
 import { logout } from '@/client/initMatrix';
 import {
   mobileYouOpenAtom,
@@ -51,6 +51,7 @@ import { useSubSections, type SubSection } from './useSubSections';
 import { useHighlightSetting } from '@/app/components/Settings/SettingsSearch';
 import { useSettingsNav } from './useSettingsNav';
 import * as css from './Settings.css';
+import { ArrowSquareOutIcon, SignOutIcon } from '@/app/components/icons/directional';
 
 function AccountPage() {
   const { t } = useTranslation();

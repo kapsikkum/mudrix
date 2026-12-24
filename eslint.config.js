@@ -106,10 +106,38 @@ export default [
                 'Vanilla Extract style helpers must only be used inside *.css.ts files. ' +
                 'Create a sibling MyComponent.css.ts and import the class names from there.',
             },
+            {
+              name: '@phosphor-icons/react',
+              importNames: [
+                'ArrowBendDownRightIcon',
+                'ArrowBendUpLeftIcon',
+                'ArrowBendUpRightIcon',
+                'ArrowLeftIcon',
+                'ArrowRightIcon',
+                'ArrowSquareInIcon',
+                'ArrowSquareOutIcon',
+                'CaretDoubleLeftIcon',
+                'CaretDoubleRightIcon',
+                'CaretLeftIcon',
+                'CaretRightIcon',
+                'ListBulletsIcon',
+                'ListNumbersIcon',
+                'PaperPlaneRightIcon',
+                'PaperPlaneTiltIcon',
+                'SignInIcon',
+                'SignOutIcon',
+              ],
+              message:
+                'Directional icons must mirror in right-to-left languages: import them from @/app/components/icons/directional.',
+            },
           ],
         },
       ],
     },
+  },
+  {
+    files: ['apps/web/src/app/components/icons/directional.tsx'],
+    rules: { 'no-restricted-imports': 'off' },
   },
   // Integrations reach third-party hosts through util/integrationFetch.ts only: it holds the
   // allow-list, https, size, timeout, content-type and redirect rules (see docs/CODEBASE.md).
