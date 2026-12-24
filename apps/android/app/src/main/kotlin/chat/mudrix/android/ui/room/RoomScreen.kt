@@ -91,6 +91,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import chat.mudrix.android.ui.A11y
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.layout.Layout
@@ -264,6 +267,7 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
     var reactionDetailsId by remember { mutableStateOf<String?>(null) }
     val reactionPacks = remember { PacksStore() }
     var showInfo by remember { mutableStateOf(false) }
+    var showMedia by remember { mutableStateOf(false) }
     var showJumpToDate by remember { mutableStateOf(false) }
     var showSearch by remember { mutableStateOf(false) }
     var editHistoryFor by remember { mutableStateOf<ChatEntry?>(null) }
@@ -528,6 +532,18 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
         )
     }
 
+    // What a picture opened from the timeline offers: reply, react and forward, its place in the chat and the room's media
+    val viewerActions = remember(actions, room.id, canPost, canReact, threadRoot) {
+        MediaViewerActions(
+            reply = actions.reply.takeIf { canPost },
+            react = actions.react.takeIf { canReact },
+            moreReactions = actions.moreReactions.takeIf { canReact },
+            forward = actions.forward,
+            showInChat = if (threadRoot == null) { entry -> entry.eventId?.let { notifier.eventToFocus = room.id to it } } else null,
+            openAllMedia = { showMedia = true },
+        )
+    }
+
     fun startCall(video: Boolean) {
         calls.showCallScreen = true
         if (calls.isInCall(room.id)) return
@@ -550,7 +566,7 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
             inThread = threadRoot != null, onShowThreads = { showThreads = true },
             onJumpToDate = { showJumpToDate = true }, onSearch = { showSearch = true })
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            CompositionLocalProvider(LocalRoomRoles provides roomRoles) {
+            CompositionLocalProvider(LocalRoomRoles provides roomRoles, LocalMediaViewerActions provides viewerActions) {
             LazyColumn(
                 Modifier.fillMaxSize(),
                 state = listState,
@@ -665,10 +681,37 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
         }
     }
 
+    val mediaReply: (ChatEntry) -> Unit = { entry ->
+        showMedia = false
+        showInfo = false
+        actions.reply(entry)
+    }
+    val mediaShowInChat: (ChatEntry) -> Unit = { entry ->
+        showMedia = false
+        showInfo = false
+        entry.eventId?.let { notifier.eventToFocus = room.id to it }
+    }
+    if (showMedia) {
+        FullScreenDialog({ showMedia = false }) {
+            // The dialog has its own window, whose status bar icons follow the theme like the app's
+            val window = (LocalView.current.parent as? DialogWindowProvider)?.window
+            val lightBars = !theme.isDark
+            LaunchedEffect(window, lightBars) {
+                window?.let { WindowCompat.getInsetsController(it, it.decorView).isAppearanceLightStatusBars = lightBars }
+            }
+            RoomMediaScreen(
+                room,
+                client,
+                onReply = if (canPost) mediaReply else null,
+                onShowInChat = if (threadRoot == null) mediaShowInChat else null,
+            ) { showMedia = false }
+        }
+    }
     if (showInfo) {
         RoomInfoSheet(
             room,
             client,
+            onMediaReply = if (canPost) mediaReply else null,
             onDismiss = {
                 showInfo = false
                 scope.launch { timeline.loadPinned() }
@@ -1261,10 +1304,23 @@ fun MessageRow(entry: ChatEntry, actions: MessageActions? = null, isPrivateRoom:
         is ChatEntry.Kind.Gallery -> kind.visual.isNotEmpty()
         else -> false
     }
+    // The picture of a gallery whose menu is open; null for the whole message
+    var menuEntry by remember { mutableStateOf<ChatEntry?>(null) }
     // Only timeline rows have the menu
     val longPress: (() -> Unit)? = if (actions != null && entry.isContent && entry.allowsActions) {
         {
             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+            menuEntry = null
+            showMenu = true
+        }
+    } else {
+        null
+    }
+    // Pictures sent one by one and shown as a gallery are separate messages, each with its own menu
+    val galleryLongPress: ((ChatEntry) -> Unit)? = if (longPress != null && entry.galleryItems.size >= 2) {
+        { image ->
+            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+            menuEntry = image
             showMenu = true
         }
     } else {
@@ -1273,7 +1329,7 @@ fun MessageRow(entry: ChatEntry, actions: MessageActions? = null, isPrivateRoom:
     val canSwipe = actions?.canPost == true && entry.canBeRepliedTo && entry.itemKey != null
     var crossed by remember { mutableStateOf(false) }
 
-    CompositionLocalProvider(LocalMessageLongPress provides longPress) {
+    CompositionLocalProvider(LocalMessageLongPress provides longPress, LocalGalleryLongPress provides galleryLongPress) {
         Box(modifier.fillMaxWidth()) {
             Row(
                 Modifier
@@ -1473,10 +1529,11 @@ fun MessageRow(entry: ChatEntry, actions: MessageActions? = null, isPrivateRoom:
             }
             if (showMenu) {
                 // The row's scope: the menu's own would be cancelled when it closes, stopping a download midway
-                MessageMenu(entry, actions, scope, onDismiss = { showMenu = false }, onRemind = { showRemind = true })
+                MessageMenu(menuEntry ?: entry, actions, scope, onDismiss = { showMenu = false }, onRemind = { showRemind = true })
             }
-            if (showRemind && actions != null && entry.eventId != null) {
-                RemindDialog(actions.roomId, entry.eventId) { showRemind = false }
+            val remindId = (menuEntry ?: entry).eventId
+            if (showRemind && actions != null && remindId != null) {
+                RemindDialog(actions.roomId, remindId) { showRemind = false }
             }
         }
     }
@@ -1712,6 +1769,7 @@ private fun MessageContent(
             } else {
                 ImageMessageView(
                     kind.media,
+                    entry,
                     isPrivateRoom = isPrivateRoom,
                     spoiler = entry.mediaSpoiler,
                     radius = if (isClassic) WZ.Radius.xl else 14.dp,
@@ -1768,6 +1826,7 @@ private fun MessageContent(
                         when {
                             media is ChatEntry.Kind.Image -> ImageMessageView(
                                 media.media,
+                                single,
                                 isPrivateRoom = isPrivateRoom,
                                 spoiler = single.mediaSpoiler,
                                 radius = if (isClassic) WZ.Radius.xl else 14.dp,

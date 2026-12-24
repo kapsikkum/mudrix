@@ -18,9 +18,6 @@ import android.os.Environment
 import android.provider.MediaStore
 import android.widget.ImageView
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -82,7 +79,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -138,7 +134,6 @@ import chat.mudrix.android.media.FilePreview
 import chat.mudrix.android.media.FilePreviewKind
 import chat.mudrix.android.media.TextFile
 import chat.mudrix.android.ui.Avatar
-import chat.mudrix.android.ui.BarButton
 import chat.mudrix.android.ui.BarTextButton
 import chat.mudrix.android.ui.CopyToast
 import chat.mudrix.android.ui.L10n
@@ -153,7 +148,6 @@ import chat.mudrix.android.ui.theme.theme
 import chat.mudrix.android.ui.theme.wizardFont
 import chat.mudrix.android.ui.tr
 import chat.mudrix.android.ui.trPlural
-import chat.mudrix.core.MediaSource
 import chat.mudrix.core.ThreadSummaryView
 import chat.mudrix.tokens.WZ
 
@@ -310,6 +304,8 @@ internal fun AnimatedDrawable(drawable: Drawable, fit: Boolean, modifier: Modifi
 @Composable
 fun ImageMessageView(
     media: ChatEntry.MediaContent,
+    /** The message the picture is in, for the viewer's reply, react and forward */
+    entry: ChatEntry? = null,
     isSticker: Boolean = false,
     isPrivateRoom: Boolean = true,
     spoiler: String? = null,
@@ -322,6 +318,7 @@ fun ImageMessageView(
     val prefs = LocalPrefs.current
     val loader = LocalMedia.current
     val animatesMedia = LocalAnimatesMedia.current
+    val viewerActions = LocalMediaViewerActions.current
     var revealed by remember { mutableStateOf(false) }
     var showViewer by remember { mutableStateOf(false) }
     val interaction = remember { MutableInteractionSource() }
@@ -422,7 +419,11 @@ fun ImageMessageView(
         }
     }
     if (showViewer) {
-        ImageViewer(image, animated.takeIf { canAnimate }, media.caption ?: media.filename, media.source, media.filename, media.mimetype) {
+        MediaViewer(
+            listOf(MediaViewerItem(media, entry, placeholder = image, placeholderAnimated = animated.takeIf { canAnimate })),
+            0,
+            viewerActions.takeIf { !isSticker },
+        ) {
             showViewer = false
         }
     }
@@ -463,72 +464,6 @@ internal fun FailedPicture(failure: MediaFailure, modifier: Modifier = Modifier,
             )
             Text(tr("common.retry"), style = wizardFont(WZ.FontSize.sm, FontWeight.SemiBold), color = theme.accent)
         }
-    }
-}
-
-/** The full-screen picture with zoom */
-@Composable
-fun ImageViewer(
-    image: Bitmap?,
-    animated: Drawable?,
-    title: String,
-    source: MediaSource?,
-    filename: String,
-    mimetype: String?,
-    onDismiss: () -> Unit,
-) {
-    val context = LocalContext.current
-    val loader = LocalMedia.current
-    val scope = rememberCoroutineScope()
-    var dim by remember { mutableFloatStateOf(0f) }
-    var bars by remember { mutableStateOf(true) }
-    var menu by remember { mutableStateOf(false) }
-    FullScreenDialog(onDismiss, dark = true) {
-        // The black fades as the picture is dragged away; `dim` is read while drawing only
-        Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black.copy(alpha = 1f - dim * 0.85f)) }) {
-            ZoomableBox(
-                Modifier.fillMaxSize().navigationBarsPadding(),
-                onDismissDrag = { dim = it },
-                onDismiss = onDismiss,
-                onTap = { bars = !bars },
-                onLongPress = { if (image != null && source != null) menu = true },
-            ) {
-                when {
-                    animated != null -> AnimatedDrawable(animated, fit = true, modifier = Modifier.fillMaxSize())
-                    image != null -> Image(image.asImageBitmap(), title, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
-                }
-            }
-            AnimatedVisibility(bars && dim < 0.05f, Modifier.align(Alignment.TopCenter), enter = fadeIn(), exit = fadeOut()) {
-                Row(
-                    Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.55f)).statusBarsPadding().height(WZ.Space.space11)
-                        .padding(horizontal = WZ.Space.space3),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    BarTextButton(tr("common.done"), onDismiss)
-                    Text(
-                        title,
-                        Modifier.weight(1f),
-                        style = wizardFont(WZ.FontSize.lg, FontWeight.SemiBold),
-                        color = Color.White,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        textAlign = TextAlign.Center,
-                    )
-                    if (image != null && source != null && loader != null) {
-                        BarButton("dots-three", tr("common.more"), { menu = true }, weight = PhWeight.bold)
-                        BarButton("export", tr("desktopPicker.share"), {
-                            scope.launch {
-                                val file = runCatching { loader.file(source, filename) }.getOrNull() ?: return@launch
-                                shareFile(context, file, mimetype ?: "image/*")
-                            }
-                        })
-                    } else {
-                        Spacer(Modifier.size(WZ.Space.space11))
-                    }
-                }
-            }
-        }
-        if (menu && source != null) LocalMediaMenu(source, filename, mimetype, isImage = true) { menu = false }
     }
 }
 

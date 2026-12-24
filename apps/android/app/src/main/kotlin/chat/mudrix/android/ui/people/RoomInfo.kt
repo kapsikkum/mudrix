@@ -17,6 +17,7 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
 import chat.mudrix.android.LocalPrefs
 import chat.mudrix.android.LocalSession
+import chat.mudrix.android.matrix.ChatEntry
 import chat.mudrix.android.matrix.displayName
 import chat.mudrix.android.matrix.memberProfile
 import chat.mudrix.android.ui.Avatar
@@ -79,7 +80,14 @@ internal fun SharedPage(page: PeoplePage, push: (PeoplePage) -> Unit, pop: () ->
 
 /** Room details and settings; `onJump` opens a message */
 @Composable
-fun RoomInfoSheet(room: RoomSummary, client: MudrixClient, onDismiss: () -> Unit, onJump: (String) -> Unit) {
+fun RoomInfoSheet(
+    room: RoomSummary,
+    client: MudrixClient,
+    onDismiss: () -> Unit,
+    /** Replies to a picture from the room's media; null where you can't post */
+    onMediaReply: ((ChatEntry) -> Unit)? = null,
+    onJump: (String) -> Unit,
+) {
     val session = LocalSession.current
     val prefs = LocalPrefs.current
     val scope = rememberCoroutineScope()
@@ -174,7 +182,7 @@ fun RoomInfoSheet(room: RoomSummary, client: MudrixClient, onDismiss: () -> Unit
                                 onDismiss()
                                 onJump(eventId)
                             }, pop)
-                            PeoplePage.Media -> RoomMediaScreen(room, client, pop)
+                            PeoplePage.Media -> RoomMediaScreen(room, client, onMediaReply, { entry -> entry.eventId?.let(onJump) }, pop)
                             is PeoplePage.Pinned -> PinnedMessagesScreen(room, client, page.canPin, pop)
                             is PeoplePage.Widgets -> RoomWidgetsScreen(room.id, client, page.canManage, pop)
                             PeoplePage.Bridges -> RoomBridgesScreen(room.id, bridges, pop)
