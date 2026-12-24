@@ -252,7 +252,7 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
     val notifier = MessageNotifier.shared
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
-    val timeline = remember(room.id, threadRoot) { TimelineModel(client, room.id, threadRoot) }
+    val timeline = remember(room.id, threadRoot) { TimelineModel(client, room.id, threadRoot, opensAtUnread = threadRoot == null) }
     val navigator = LocalNavigator.current
     var showThreads by remember { mutableStateOf(false) }
     val roomRoles = rememberRoomRoles(room.id)
@@ -290,6 +290,9 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
     var newWhileAway by remember { mutableIntStateOf(0) }
     var farFromBottom by remember { mutableStateOf(false) }
     var loadingOlder by remember { mutableStateOf(false) }
+    var loadingNewer by remember { mutableStateOf(false) }
+    // Hidden until it has scrolled to the first unread message, so the bottom doesn't flash first
+    var opening by remember { mutableStateOf(true) }
     val isDragged by listState.interactionSource.collectIsDraggedAsState()
     val nearTopPx = with(density) { 240.dp.toPx() }
 
@@ -350,20 +353,35 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
         }
     }
 
+    /** The core opens the room at the first unread message (or at the bottom when there is none) */
     suspend fun openAtFirstUnread() {
-        val id = timeline.loadUntilReadMarker() ?: return
-        val index = timeline.entries.indexOfFirst { it.id == id }
-        if (index < 0) return
-        unreadDividerId = id
-        // A few new messages are visible from the bottom anyway; only jump for more
-        if (timeline.entries.size - index <= 6) return
-        userScrolledAway = true
-        delay(80)
-        val target = listIndex(id) ?: return
-        listState.scrollToItem(target)
-        // Put it at the top of the screen
-        val item = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == target }
-        if (item != null) listState.scrollBy(-(viewport - item.size - 16 * density.density).coerceAtLeast(0f))
+        try {
+            if (threadRoot != null) return
+            timeline.firstUnreadId?.let { unreadDividerId = it }
+            val id = timeline.openAt ?: return
+            userScrolledAway = true
+            delay(80)
+            val target = listIndex(id) ?: return
+            listState.scrollToItem(target)
+            // Put it at the top of the screen
+            val item = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == target }
+            if (item != null) listState.scrollBy(-(viewport - item.size - item.offset - 16 * density.density).coerceAtLeast(0f))
+        } finally {
+            opening = false
+        }
+    }
+
+    /** Loads newer messages while the room shows the ones around the read marker */
+    fun loadNewer() {
+        if (!positioned || opening || loadingNewer) return
+        loadingNewer = true
+        scope.launch {
+            try {
+                timeline.paginateForwards()
+            } finally {
+                loadingNewer = false
+            }
+        }
     }
 
     suspend fun jump(eventId: String) {
@@ -429,12 +447,20 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
     LaunchedEffect(timeline.entries.isEmpty()) {
         if (timeline.entries.isEmpty() || positioned) return@LaunchedEffect
         positioned = true
-        if (threadRoot == null && (room.unreadCount > 0 || room.mentionCount > 0)) openAtFirstUnread()
+        openAtFirstUnread()
         timeline.markAsRead(prefs.sendReadReceipts)
     }
     val a11yView = androidx.compose.ui.platform.LocalView.current
+    var previousLastId by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(timeline.entries.lastOrNull()?.id) {
+        val previous = previousLastId
+        previousLastId = timeline.entries.lastOrNull()?.id
         if (timeline.entries.isEmpty() || !positioned) return@LaunchedEffect
+        if (!timeline.isLive) {
+            // Newer pages load below; Compose keeps the position by key, except when anchored at the bottom spacer
+            if (listState.firstVisibleItemIndex == 0) previous?.let(::listIndex)?.let { listState.scrollToItem(it) }
+            return@LaunchedEffect
+        }
         // Unless you scrolled up to read, follow new messages; your own always bring you back down
         if (!userScrolledAway || timeline.entries.lastOrNull()?.isOwn == true) {
             newWhileAway = 0
@@ -466,6 +492,7 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
             }
             // Load history only while you're scrolling up to it (or the chat is too short to scroll)
             if (positioned && nearTop && (scrolling || !fillsScreen)) loadOlder()
+            if (isAtBottom && !timeline.isLive) loadNewer()
         }
     }
     LaunchedEffect(positioned, fillsScreen, timeline.reachedStart) {
@@ -552,7 +579,7 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
         Box(Modifier.weight(1f).fillMaxWidth()) {
             CompositionLocalProvider(LocalRoomRoles provides roomRoles) {
             LazyColumn(
-                Modifier.fillMaxSize(),
+                Modifier.fillMaxSize().alpha(if (positioned && opening) 0f else 1f),
                 state = listState,
                 reverseLayout = true,
                 contentPadding = PaddingValues(top = WZ.Space.space4, bottom = WZ.Space.space4),
@@ -596,14 +623,18 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
                 JoinCallBar(room, Modifier.align(Alignment.TopCenter).padding(top = WZ.Space.space3))
             }
             androidx.compose.animation.AnimatedVisibility(
-                userScrolledAway && !isAtBottom && (farFromBottom || newWhileAway > 0),
+                !isAtBottom && (!timeline.isLive || (userScrolledAway && (farFromBottom || newWhileAway > 0))),
                 Modifier.align(Alignment.BottomEnd).padding(end = WZ.Space.space5, bottom = WZ.Space.space4),
                 enter = scaleIn(initialScale = 0.6f) + fadeIn(),
                 exit = scaleOut(targetScale = 0.6f) + fadeOut(),
             ) {
                 JumpToNewestButton(newWhileAway) {
                     newWhileAway = 0
-                    scope.launch { scrollToNewest() }
+                    userScrolledAway = false
+                    scope.launch {
+                        timeline.goLive()
+                        scrollToNewest()
+                    }
                 }
             }
             ComposerSuggestions(

@@ -285,6 +285,7 @@ class TimelineModel(
     threadRoot: String? = null,
     pinnedOnly: Boolean = false,
     private val onlyTypes: Set<ChatEntry.ContentType>? = null,
+    opensAtUnread: Boolean = false,
 ) {
     var entries by mutableStateOf<List<ChatEntry>>(emptyList())
         private set
@@ -303,6 +304,12 @@ class TimelineModel(
         private set
     var pinnedIds by mutableStateOf<Set<String>>(emptySet())
         private set
+    /** False while it shows the messages around the read marker instead of the latest ones */
+    var isLive by mutableStateOf(true)
+        private set
+    /** The first unread entry to open at, from the first update of a timeline opened at unread */
+    var openAt by mutableStateOf<String?>(null)
+        private set
     var uploads by mutableStateOf<List<PendingUpload>>(emptyList())
         private set
     /** Where each composer attachment's background upload is, for its chip in the tray */
@@ -313,7 +320,7 @@ class TimelineModel(
         private set
 
     private val kind: TimelineKind = threadRoot?.let { TimelineKind.Thread(it) }
-        ?: if (pinnedOnly) TimelineKind.Pinned else TimelineKind.Main
+        ?: if (pinnedOnly) TimelineKind.Pinned else if (opensAtUnread) TimelineKind.Unread else TimelineKind.Main
     private val scope = MainScope()
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -366,8 +373,21 @@ class TimelineModel(
             this.timeline = timeline
             if (closed) return@withLock
             // The core calls back on the main thread; rebuilding the rows is O(n) and must not run there
-            subscriptions += timeline.watch { diffs -> scope.launch(worker) { apply(diffs) } }
-            if (kind == TimelineKind.Main) {
+            subscriptions += if (kind == TimelineKind.Unread) {
+                timeline.watchShown { update ->
+                    scope.launch(worker) {
+                        if (update.live != isLive) {
+                            isLive = update.live
+                            reachedStart = false
+                        }
+                        update.openAt?.let { openAt = it }
+                        apply(update.diffs)
+                    }
+                }
+            } else {
+                timeline.watch { diffs -> scope.launch(worker) { apply(diffs) } }
+            }
+            if (kind == TimelineKind.Main || kind == TimelineKind.Unread) {
                 subscriptions += timeline.watchTyping { users ->
                     typingNames = users.map { it.displayName ?: localpart(it.userId) }
                     typingIds = users.map { it.userId }
@@ -377,6 +397,24 @@ class TimelineModel(
             throw e
         } catch (e: Exception) {
             sendError = readableError(e)
+        }
+    }
+
+    /** Shows the latest messages instead of the ones around the read marker */
+    suspend fun goLive() {
+        runCatching { timeline?.goLive() }
+    }
+
+    /** Loads newer messages while opened at the first unread one; true once it shows the latest */
+    suspend fun paginateForwards(): Boolean {
+        val timeline = timeline ?: return true
+        if (isLive) return true
+        return try {
+            timeline.paginateForward(30)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            false
         }
     }
 
@@ -426,16 +464,6 @@ class TimelineModel(
         for (entry in entries.filter { it.sendFailed }) scope.launch { retry(entry) }
     }
 
-    suspend fun loadUntilReadMarker(maxPages: Int = 6): String? {
-        repeat(maxPages) {
-            firstUnreadId?.let { return it }
-            if (reachedStart) return null
-            paginateBackwards()
-            delay(50)
-        }
-        return firstUnreadId
-    }
-
     suspend fun loadUntil(eventId: String, maxPages: Int = 15): Boolean {
         repeat(maxPages) {
             if (entries.any { e -> e.eventId == eventId || e.galleryItems.any { it.eventId == eventId } }) return true
@@ -460,7 +488,7 @@ class TimelineModel(
         isPaginating = true
         try {
             val known = entries.mapTo(HashSet()) { it.id }
-            val atStart = withTimeoutOrNull(25_000) { timeline.paginateBack(80) }
+            val atStart = withTimeoutOrNull(25_000) { timeline.paginateBack(30) }
             if (atStart == null) {
                 loadFailed = true
                 return
@@ -1004,7 +1032,7 @@ class TimelineModel(
                     current.timestamp.toEpochMilli() - previous.timestamp.toEpochMilli() < GROUPING_INTERVAL_MS,
             )
         }
-        this.entries = if (kind == TimelineKind.Main && onlyTypes == null && MudrixApplication.instance.prefs.groupImages) collapseGalleries(entries) else entries
+        this.entries = if ((kind == TimelineKind.Main || kind == TimelineKind.Unread) && onlyTypes == null && MudrixApplication.instance.prefs.groupImages) collapseGalleries(entries) else entries
     }
 
     private fun displayName(uri: Uri): String? = runCatching {
