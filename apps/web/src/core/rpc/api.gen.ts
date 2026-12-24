@@ -2016,6 +2016,18 @@ export type Widget = {
   data: JsonValue;
 };
 
+/**
+ * A widget offered in the "Add widget" gallery. Apps show their own name and icon per `id`.
+ */
+export type WidgetTemplate = {
+  id: string;
+  kind: string;
+  /**
+   * The user pastes a link; otherwise the widget is created fresh
+   */
+  needsLink: boolean;
+};
+
 export class MudrixClient extends Remote {
   static readonly className = 'MudrixClient';
 
@@ -2546,6 +2558,26 @@ export class MudrixClient extends Remote {
     url: string
   ): Promise<string> {
     return runtime.call('MudrixClient.setWidget', this, [roomId, id, name, url]) as Promise<string>;
+  }
+
+  /** The widgets offered in the "Add widget" gallery */
+  widgetTemplates(): Promise<Array<WidgetTemplate>> {
+    return runtime.call('MudrixClient.widgetTemplates', this, []) as Promise<Array<WidgetTemplate>>;
+  }
+
+  /** Adds a widget from the gallery (`link` for the ones that need one); returns its id. */
+  addWidget(roomId: string, template: string, name: string, link?: string | null): Promise<string> {
+    return runtime.call('MudrixClient.addWidget', this, [
+      roomId,
+      template,
+      name,
+      link,
+    ]) as Promise<string>;
+  }
+
+  /** Renames a widget and changes its URL, keeping the rest of it. */
+  editWidget(roomId: string, id: string, name: string, url: string): Promise<void> {
+    return runtime.call('MudrixClient.editWidget', this, [roomId, id, name, url]) as Promise<void>;
   }
 
   removeWidget(roomId: string, id: string): Promise<void> {
