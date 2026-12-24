@@ -104,9 +104,13 @@ struct Emoji: Identifiable, Decodable {
         return (group.id, icon, (group.name[language] ?? group.name["en"] ?? group.key).capitalized)
     }
 
-    func matches(_ query: String) -> Bool {
-        l.localizedCaseInsensitiveContains(query)
-            || s.contains { $0.localizedCaseInsensitiveContains(query) }
-            || (k[Self.language] ?? k["en"] ?? []).contains { $0.localizedCaseInsensitiveContains(query) }
+    /// Each emoji's name, shortcodes and keywords, lowercased once, so searching while typing stays fast
+    private static let searchText: [String] = all.map { emoji in
+        ([emoji.l] + emoji.s + (emoji.k[language] ?? emoji.k["en"] ?? [])).joined(separator: "\n").lowercased()
+    }
+
+    static func search(_ query: String) -> [Emoji] {
+        let query = query.lowercased()
+        return all.indices.filter { searchText[$0].contains(query) }.map { all[$0] }
     }
 }

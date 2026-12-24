@@ -38,7 +38,11 @@ struct ComposerView: View {
     @State private var mentions: [String: String] = [:]
     @State private var roomLinks: [String: String] = [:]
     @State private var members: [Member] = []
+    /// The emoji/sticker/GIF picker, docked under the composer in the keyboard's place
     @State private var pickerTab: MediaPicker.Tab?
+    @AppStorage("composer.keyboardHeight") private var keyboardHeight: Double = 0
+    @State private var keyboardShown = false
+    @State private var showPacks = false
     @State private var showPhotos = false
     @State private var photoItems: [PhotosPickerItem] = []
     @State private var showCamera = false
@@ -66,6 +70,58 @@ struct ComposerView: View {
     private var isRecording: Bool { [.recording, .paused].contains(recorder.state) }
 
     var body: some View {
+        composer
+            .overlay(alignment: .bottom) {
+                panel.alignmentGuide(.bottom) { $0[.top] }
+            }
+            .preference(key: ComposerLift.self, value: pickerTab != nil ? panelHeight : 0)
+            .animation(.spring(duration: WZ.MotionDuration.slow), value: pickerTab == nil)
+    }
+
+    /// The docked picker, hanging under the composer; the room lifts the composer by its height (`ComposerLift`)
+    @ViewBuilder private var panel: some View {
+        let shape = UnevenRoundedRectangle(topLeadingRadius: WZ.Space.space9, topTrailingRadius: WZ.Space.space9, style: .continuous)
+        if let tab = pickerTab {
+            MediaPickerPanel(tab: Binding(get: { tab }, set: { pickerTab = $0 }), store: packStore,
+                             onEmoji: insertEmoji,
+                             onSticker: { sticker in
+                                 closePanels()
+                                 Task { await sendSticker(sticker) }
+                             },
+                             onGif: { gif in
+                                 await sendGif(gif)
+                                 closePanels()
+                             },
+                             onBackspace: deleteBackward,
+                             onClose: closePanels,
+                             onManage: { showPacks = true })
+                .safeAreaInset(edge: .top, spacing: WZ.Space.space0) { grabber }
+                .safeAreaPadding(.bottom, bottomSafeInset)
+                .frame(height: panelHeight + bottomSafeInset)
+                .clipShape(shape)
+                .background { Rectangle().fill(.clear).floatingGlass(in: shape) }
+                .transition(.move(edge: .bottom))
+        }
+    }
+
+    private var grabber: some View {
+        Capsule()
+            .fill(theme.textMuted.opacity(0.5))
+            .frame(width: WZ.Space.space10, height: WZ.Space.space2)
+            .frame(maxWidth: .infinity)
+            .padding(.top, WZ.Space.space4)
+            .padding(.bottom, WZ.Space.space2)
+            .contentShape(Rectangle())
+            .gesture(DragGesture(minimumDistance: WZ.Space.space4).onEnded { drag in
+                if drag.translation.height > WZ.Space.space9 { closePanels() }
+            })
+            .accessibilityElement()
+            .accessibilityLabel(String(localized: "common.close"))
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { closePanels() }
+    }
+
+    private var composer: some View {
         VStack(spacing: WZ.Space.space3) {
             if timeline.loadFailed {
                 notice(String(localized: "timeline.loadFailed"), action: String(localized: "common.retry")) {
@@ -131,6 +187,15 @@ struct ComposerView: View {
         .padding(.top, WZ.Space.space2)
         .animation(.easeOut(duration: WZ.MotionDuration.fast), value: formatting || (focused && hasSelection))
         .animation(.spring(duration: WZ.MotionDuration.slow), value: isRecording)
+        // Typing again puts the keyboard back in the picker's place
+        .onChange(of: focused) { _, isFocused in if isFocused { closePanels() } }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
+            guard let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect,
+                  frame.height > 200, frame.minY < UIScreen.main.bounds.height else { return }
+            keyboardHeight = frame.height
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardShown = true }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardShown = false }
         .sensoryFeedback(.impact(weight: .light), trigger: sent)
         .task { await packStore.load(session: session, roomId: room.id) }
         .task(id: typedLink) {
@@ -169,11 +234,13 @@ struct ComposerView: View {
             }
         }
         .onChange(of: replyTo?.id) { _, id in if id != nil { focused = true } }
-        .sheet(item: $pickerTab) { tab in
-            MediaPicker(tab: tab, store: packStore,
-                        onEmoji: insertEmoji,
-                        onSticker: { sticker in Task { await sendSticker(sticker) } },
-                        onGif: sendGif)
+        .sheet(isPresented: $showPacks, onDismiss: { Task { await packStore.load(session: session, roomId: room.id) } }) {
+            NavigationStack {
+                RoomPacksView(roomId: room.id)
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) { Button(String(localized: "common.done")) { showPacks = false } }
+                    }
+            }
         }
         .fullScreenCover(isPresented: $showCamera) {
             CameraPicker { result in
@@ -238,21 +305,62 @@ struct ComposerView: View {
         }
     }
 
-    /// Stickers while the box is empty, sending once there is something to send. One button that
-    /// changes its face: glass scaled and faded in and out flickers, and animating the swap on the
-    /// whole composer would drag the text field along.
+    /// The picker's height: the keyboard's, so swapping between them moves nothing
+    private var panelHeight: CGFloat {
+        if keyboardShown { return 240 }
+        let bottomInset = (UIApplication.shared.connectedScenes.first as? UIWindowScene)?.keyWindow?.safeAreaInsets.bottom ?? 0
+        return keyboardHeight > 0 ? max(keyboardHeight - bottomInset, 240) : 300
+    }
+
+    private var bottomSafeInset: CGFloat {
+        keyboardShown ? 0 : (UIApplication.shared.connectedScenes.first as? UIWindowScene)?.keyWindow?.safeAreaInsets.bottom ?? 0
+    }
+
+    private func openPicker(_ tab: MediaPicker.Tab) {
+        focused = false
+        pickerTab = tab
+    }
+
+    private func closePanels() {
+        pickerTab = nil
+    }
+
+    /// The picker's backspace: removes the last character, or the whole custom emoji picked last
+    private func deleteBackward() {
+        if let match = draft.firstMatch(of: #/\u{2060}:[^:\s]+:$/#) {
+            draft.removeSubrange(match.range)
+        } else if !draft.isEmpty {
+            draft.removeLast()
+        }
+    }
+
+    /// Stickers while the box is empty (the keyboard while the picker is open), sending once there is something to
+    /// send. One button that changes its face: glass scaled and faded in and out flickers, and animating the swap on
+    /// the whole composer would drag the text field along.
     private var trailingBubble: some View {
         let sends = canSend || editing != nil
+        let pickerOpen = pickerTab != nil
         return Button {
-            if sends { Task { await submit() } } else { pickerTab = .stickers }
+            if sends {
+                Task { await submit() }
+            } else if pickerOpen {
+                focused = true
+            } else {
+                openPicker(.stickers)
+            }
         } label: {
             ZStack {
                 Image("Sticker")
                     .resizable()
                     .frame(width: WZ.Space.space7, height: WZ.Space.space7)
                     .foregroundStyle(theme.textPrimary)
-                    .opacity(sends ? 0 : 1)
-                    .scaleEffect(sends ? 0.6 : 1)
+                    .opacity(sends || pickerOpen ? 0 : 1)
+                    .scaleEffect(sends || pickerOpen ? 0.6 : 1)
+                Image("ph-keyboard-regular")
+                    .font(.system(size: WZ.SizeIcon.md))
+                    .foregroundStyle(theme.textPrimary)
+                    .opacity(!sends && pickerOpen ? 1 : 0)
+                    .scaleEffect(!sends && pickerOpen ? 1 : 0.6)
                 Image(editing == nil ? "ph-paper-plane-right-fill" : "ph-check-bold")
                     .font(.system(size: WZ.SizeIcon.md, weight: .bold))
                     .foregroundStyle(theme.textOnAccent)
@@ -268,8 +376,8 @@ struct ComposerView: View {
         }
         .buttonStyle(.plain)
         .disabled(sends && !canSend)
-        .accessibilityLabel(!sends ? String(localized: "room.settings.widgets.stickers")
-                            : editing == nil ? String(localized: "composer.send") : String(localized: "composer.saveEdit"))
+        .accessibilityLabel(sends ? (editing == nil ? String(localized: "composer.send") : String(localized: "composer.saveEdit"))
+                            : pickerOpen ? String(localized: "composer.showKeyboard") : String(localized: "room.settings.widgets.stickers"))
     }
 
     private var plusBubble: some View {
@@ -1237,6 +1345,12 @@ private struct PickedVideo: Transferable {
                 ofFile: received.file, filename: ComposerView.stampedName("video", ext.isEmpty ? "mov" : ext)))
         }
     }
+}
+
+/// How far the docked picker lifts the composer, for the room to move it up by
+struct ComposerLift: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
 }
 
 struct PendingAttachment: Identifiable {

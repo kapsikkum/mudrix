@@ -42,6 +42,8 @@ struct RoomView: View {
     @State private var positioned = false
     @State private var stickToBottomForKeyboard = false
     @State private var composerTop: CGFloat = .infinity
+    /// How far the docked emoji picker lifts the composer (it hangs under it, in the keyboard's place)
+    @State private var composerLift: CGFloat = 0
     @State private var listBottom: CGFloat = 0
     /// Space under the newest message: the list runs under the composer, down to the bottom of
     /// the window or the top of the keyboard. Both ends are measured, because dragging the
@@ -256,6 +258,10 @@ struct RoomView: View {
             .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { composerTop = $0 }
             // Messages scroll on behind the composer; without the fade their text shows around it
             .background { BottomFade(color: theme.bgSecondary) }
+            .offset(y: -composerLift)
+            .onPreferenceChange(ComposerLift.self) { lift in
+                withAnimation(.spring(duration: WZ.MotionDuration.slow)) { composerLift = lift }
+            }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { barWidth = $0 }
         .background(ChatBackgroundView().ignoresSafeArea())
