@@ -162,6 +162,7 @@ class RoomListModel(val client: MudrixClient, private val scope: CoroutineScope)
     suspend fun decline(invite: RoomSummary) = client.declineInvite(invite.id)
 
     private val notificationOverrides = mutableStateMapOf<String, NotificationMode?>()
+    val linkNames = RoomLinkNames(client, scope)
 
     fun notificationMode(room: RoomSummary): NotificationMode? =
         if (room.id in notificationOverrides) notificationOverrides[room.id] else room.notificationMode
@@ -603,3 +604,25 @@ private fun roomIdsOf(content: JsonElement?): List<String>? =
     (content as? JsonObject)?.let { event ->
         (event["rooms"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content }.orEmpty()
     }
+
+/** Names of rooms the user isn't in, for links to them; each is asked of the server once, in the background */
+class RoomLinkNames(private val client: MudrixClient, private val scope: CoroutineScope) {
+    private val names = mutableStateMapOf<String, String>()
+    private val started = mutableSetOf<String>()
+
+    /** Goes up with each name that arrives, for text that is built once and must be rebuilt then */
+    var version by mutableStateOf(0)
+        private set
+
+    fun name(roomId: String, via: List<String>): String? {
+        names[roomId]?.let { return it }
+        if (!started.add(roomId)) return null
+        scope.launch {
+            runCatching { client.roomLinkName(roomId, via.ifEmpty { null }) }.getOrNull()?.let {
+                names[roomId] = it
+                version++
+            }
+        }
+        return null
+    }
+}
