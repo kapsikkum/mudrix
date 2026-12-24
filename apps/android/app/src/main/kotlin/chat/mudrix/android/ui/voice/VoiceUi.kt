@@ -119,7 +119,7 @@ fun VoiceRoomScreen(room: RoomSummary, onBack: () -> Unit, onOpenChat: () -> Uni
         if (inThisCall) {
             InCallView(live, Modifier.weight(1f), onBack = onBack, onOpenChat = onOpenChat, onShowInfo = { showInfo = true })
         } else {
-            RoomHeader(live, onBack, onShowInfo = { showInfo = true }, buttons = 1) {
+            RoomHeader(live, onBack, onShowInfo = { showInfo = true }) {
                 BarButton("chat-text", tr("room.openChat"), onOpenChat)
             }
             Lobby(live, onOpenChat, Modifier.weight(1f))

@@ -80,7 +80,6 @@ fun WizardTopBar(
     title: String,
     modifier: Modifier = Modifier,
     large: Boolean = false,
-    titleInRow: Boolean = false,
     titleContent: (@Composable () -> Unit)? = null,
     onBack: (() -> Unit)? = null,
     backLabel: String? = null,
@@ -93,19 +92,10 @@ fun WizardTopBar(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (onBack != null) {
-                BarButton("caret-left", tr("common.back"), onBack, weight = PhWeight.bold)
+                BarButton("arrow-left", tr("common.back"), onBack, tint = theme.textPrimary)
             }
             if (titleContent != null) {
                 Box(Modifier.weight(1f)) { titleContent() }
-            } else if (large && titleInRow) {
-                Text(
-                    title,
-                    Modifier.weight(1f).padding(horizontal = WZ.Space.space3),
-                    style = wizardFont(WZ.FontSize.display, FontWeight.Bold),
-                    color = theme.textPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
             } else if (!large) {
                 Text(
                     title,
@@ -120,7 +110,7 @@ fun WizardTopBar(
             }
             Row(verticalAlignment = Alignment.CenterVertically, content = actions)
         }
-        if (large && !titleInRow && titleContent == null) {
+        if (large && titleContent == null) {
             Text(
                 title,
                 Modifier.padding(horizontal = WZ.Space.space6).padding(bottom = WZ.Space.space3),

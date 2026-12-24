@@ -298,7 +298,6 @@ fun RoomListScreen(
         WizardTopBar(
             title,
             large = !modernHeader,
-            titleInRow = modernHeader || spaceId == null,
             titleContent = if (modernHeader) {
                 {
                     Row(
