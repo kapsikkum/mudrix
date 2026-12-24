@@ -1,7 +1,7 @@
 import { useState, useCallback, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { MudrixClient as MatrixClient } from '@mudrix/core';
-import { ClockIcon, PaperPlaneRightIcon, XIcon } from '@phosphor-icons/react';
+import { ClockIcon, XIcon } from '@phosphor-icons/react';
 import { Modal } from '@/app/components/Modal';
 import { Button } from '@/app/components/Button';
 import { Field } from '@/app/components/Field';
@@ -18,6 +18,7 @@ import {
   type ScheduledMessage,
 } from './delayedEvents';
 import * as css from './ScheduleMessageModal.css';
+import { PaperPlaneRightIcon } from '@/app/components/icons/directional';
 
 interface Props {
   open: boolean;

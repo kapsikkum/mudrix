@@ -7,7 +7,6 @@ import {
   SpeakerHighIcon,
   StackIcon,
   CubeIcon,
-  ArrowBendUpRightIcon,
   CheckCircleIcon,
   CircleIcon,
 } from '@phosphor-icons/react';
@@ -28,6 +27,7 @@ import { KeyCaps } from '@/app/components/KeyCaps';
 import * as css from './RoomSwitcher.css';
 import { HighlightedText, useRoomEntries, type RoomEntry } from './roomEntries';
 import { useKeyboardHints } from '@/app/hooks/useKeyboardHints';
+import { ArrowBendUpRightIcon } from '@/app/components/icons/directional';
 
 function pickerEligible(
   graph: SpaceNode[],

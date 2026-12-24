@@ -3,7 +3,7 @@ import { useAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
-import { ArrowSquareOutIcon, GithubLogoIcon, GlobeSimpleIcon } from '@phosphor-icons/react';
+import { GithubLogoIcon, GlobeSimpleIcon } from '@phosphor-icons/react';
 import { Dialog } from '@/app/components/Dialog/Dialog';
 import { Tooltip } from '@/app/components/Tooltip';
 import { whatsNewOpenAtom, whatsNewSeenAtom } from '@/app/store/atoms';
@@ -12,6 +12,7 @@ import { SOURCE_URL } from '@/const/links';
 import { parseMatrixToUrl } from '@/util/matrixTo';
 import { latestWhatsNew } from './whatsNew';
 import * as css from './WhatsNewModal.css';
+import { ArrowSquareOutIcon } from '@/app/components/icons/directional';
 
 const CHANGELOG_URL = `${SOURCE_URL}/releases`;
 

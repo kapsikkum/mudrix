@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { ArrowLeftIcon, GlobeSimpleIcon } from '@phosphor-icons/react';
+import { GlobeSimpleIcon } from '@phosphor-icons/react';
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useSetAtom } from 'jotai';
@@ -17,6 +17,7 @@ import { languageAtom } from '@/app/store/atoms';
 import { SUPPORTED_LANGUAGES, languageFlag, languageHint, languageLabel } from '@/i18n/languages';
 import { displayVersion } from '@/util/versionDisplay';
 import * as css from './WelcomePage.css';
+import { ArrowLeftIcon } from '@/app/components/icons/directional';
 
 type View = 'login' | 'register' | 'reset';
 

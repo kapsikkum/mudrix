@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next';
 import {
   AndroidLogoIcon,
   AppleLogoIcon,
-  ArrowSquareOutIcon,
   CaretDownIcon,
   CheckCircleIcon,
   DownloadSimpleIcon,
@@ -24,6 +23,7 @@ import {
   type DesktopPlatform,
 } from './releaseFeed';
 import * as css from './GetAppsModal.css';
+import { ArrowSquareOutIcon } from '@/app/components/icons/directional';
 
 interface Variant {
   asset: DesktopAsset;

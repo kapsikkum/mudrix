@@ -168,3 +168,10 @@ globalStyle('html.desktop-frameless:not(.desktop-maximized):not(.desktop-fullscr
   pointerEvents: 'none',
   zIndex: 2147483647,
 });
+
+// Typed text lines up by its own direction, so a Hebrew or Arabic message reads right in an
+// English app and the other way round
+globalStyle('input:not([type]), input[type="text"], input[type="search"], textarea', {
+  unicodeBidi: 'plaintext',
+  textAlign: 'start',
+});

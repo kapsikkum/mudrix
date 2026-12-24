@@ -1,13 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { MudrixClient as MatrixClient } from '@mudrix/core';
-import {
-  CaretDownIcon,
-  CaretRightIcon,
-  CaretUpIcon,
-  CodeIcon,
-  PlusIcon,
-} from '@phosphor-icons/react';
+import { CaretDownIcon, CaretUpIcon, CodeIcon, PlusIcon } from '@phosphor-icons/react';
 import { Modal } from '@/app/components/Modal';
 import { Button, CopyButton } from '@/app/components/Button';
 import { Input, Textarea } from '@/app/components/Input';
@@ -15,6 +9,7 @@ import { useToast } from '@/app/hooks/useToast';
 import { getErrorMessage } from '@/util/error';
 import * as settingsCss from '../Settings.css';
 import * as css from './AccountDataExplorer.css';
+import { CaretRightIcon } from '@/app/components/icons/directional';
 
 async function listTypes(client: MatrixClient): Promise<string[]> {
   const types = await client.accountDataTypes();

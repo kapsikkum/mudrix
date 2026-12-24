@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useAtom, useSetAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
-import { ArrowSquareOutIcon, MinusIcon, YoutubeLogoIcon } from '@phosphor-icons/react';
+import { MinusIcon, YoutubeLogoIcon } from '@phosphor-icons/react';
 import { Tooltip } from '@/app/components/Tooltip';
 import {
   expectedPosition,
@@ -14,6 +14,7 @@ import {
 import * as css from './WatchTogether.css';
 import { useTrack } from './useVideoInfo';
 import { WatchViewers } from './WatchViewers';
+import { ArrowSquareOutIcon } from '@/app/components/icons/directional';
 
 interface Props {
   state: WatchState;

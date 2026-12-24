@@ -1,13 +1,10 @@
 import { useEffect, useMemo, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  CaretRightIcon,
-  MagnifyingGlassIcon,
-  type Icon as PhosphorIcon,
-} from '@phosphor-icons/react';
+import { MagnifyingGlassIcon, type Icon as PhosphorIcon } from '@phosphor-icons/react';
 import { Input } from '@/app/components/Input';
 import { scrollBehavior } from '@/app/hooks/useReducedMotion';
 import * as css from './Settings.css';
+import { CaretRightIcon } from '@/app/components/icons/directional';
 
 export type SettingsIndexEntry<K extends string> = [page: K, labelKey: string, noteKey?: string];
 

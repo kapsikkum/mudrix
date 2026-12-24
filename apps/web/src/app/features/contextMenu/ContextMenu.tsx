@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useAtom } from 'jotai';
 import { computePosition, autoUpdate, flip, shift, offset } from '@floating-ui/dom';
-import { CheckIcon, CaretLeftIcon, CaretRightIcon } from '@phosphor-icons/react';
+import { CheckIcon } from '@phosphor-icons/react';
 import { useTranslation } from 'react-i18next';
 import { useBackToClose } from '@/app/hooks/useBackToClose';
 import { useEscape } from '@/app/hooks/useEscape';
@@ -11,6 +11,7 @@ import { contextMenuAtom, type ContextMenuItem } from './contextMenuAtom';
 import { emojiPickerAtom } from '@/app/store/atoms';
 import { useMediaQuery } from '@/app/hooks/useMediaQuery';
 import * as css from './ContextMenu.css';
+import { CaretLeftIcon, CaretRightIcon } from '@/app/components/icons/directional';
 
 const SUBMENU_CLOSE_DELAY = 150;
 const BLUR_CLOSE_DELAY = 100;

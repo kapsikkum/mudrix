@@ -6,7 +6,6 @@ import {
   PushPinIcon,
   UserPlusIcon,
   GearIcon,
-  SignOutIcon,
   PlusIcon,
   ChatCircleIcon,
   LinkSimpleIcon,
@@ -22,6 +21,7 @@ import { ROOM_SORT_MODES, type RoomSortMode } from '@/app/features/room/roomSort
 import { descendantsOf, isInAnySpace } from '@/app/data';
 import { makeRoomPermalink } from '@/util/matrix';
 import { roomCanMarkRead } from '@/util/mentions';
+import { SignOutIcon } from '@/app/components/icons/directional';
 
 function unreadRoomIds(rooms: RoomSummary[], roomIds: string[]): string[] {
   const ids = new Set(roomIds);

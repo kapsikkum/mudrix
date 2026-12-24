@@ -7,8 +7,6 @@ import {
   DownloadSimpleIcon,
   UploadSimpleIcon,
   TrashIcon,
-  CaretLeftIcon,
-  CaretRightIcon,
   MinusIcon,
   PlusIcon,
 } from '@phosphor-icons/react';
@@ -25,6 +23,7 @@ import { useLocalMediaMenu } from '@/app/features/contextMenu/LocalMediaMenu';
 import { formatShortDateLabel, formatTime } from '@/util/format';
 import * as css from './MediaLightbox.css';
 import { useLightboxTouch } from './useLightboxTouch';
+import { CaretLeftIcon, CaretRightIcon } from '@/app/components/icons/directional';
 
 export interface LightboxMedia {
   /** Tells items apart when the list around them changes (the room viewer loading more). */

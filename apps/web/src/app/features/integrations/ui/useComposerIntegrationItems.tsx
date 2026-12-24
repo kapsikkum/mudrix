@@ -1,19 +1,13 @@
 import { useMemo, useRef } from 'react';
 import { useAtomValue } from 'jotai';
 import { useTranslation } from 'react-i18next';
-import {
-  CodeIcon,
-  DownloadSimpleIcon,
-  LinkIcon,
-  PaperPlaneRightIcon,
-  PaperPlaneTiltIcon,
-  PlusIcon,
-} from '@phosphor-icons/react';
+import { CodeIcon, DownloadSimpleIcon, LinkIcon, PlusIcon } from '@phosphor-icons/react';
 import type { Icon } from '@phosphor-icons/react';
 import type { ContextMenuItem } from '@/app/features/contextMenu/contextMenuAtom';
 import { grantsAtom, installedIntegrationsAtom, integrationSettingsAtom } from '../store';
 import { getApiActions, getComposerActions, getWidgets, renderInsert } from '../matching';
 import { useIntegrationLauncher } from './runtime';
+import { PaperPlaneRightIcon, PaperPlaneTiltIcon } from '@/app/components/icons/directional';
 
 const ICONS: Record<string, Icon> = {
   send: PaperPlaneRightIcon,

@@ -2,13 +2,13 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSetAtom } from 'jotai';
 import type { MudrixClient } from '@mudrix/core';
-import { ArrowSquareOutIcon } from '@phosphor-icons/react';
 import { Avatar } from '@/app/components/Avatar';
 import { useClient } from '@/app/data';
 import { toggleUserProfileAtom } from '@/app/store/atoms';
 import { formatUserId } from '@/util/matrix';
 import * as settingsCss from '@/app/components/Settings/Settings.css';
 import * as css from './RoomBridges.css';
+import { ArrowSquareOutIcon } from '@/app/components/icons/directional';
 
 const BRIDGE_EVENT_TYPES = ['m.bridge', 'uk.half-shot.bridge'];
 

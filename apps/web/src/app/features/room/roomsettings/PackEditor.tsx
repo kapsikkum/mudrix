@@ -1,12 +1,6 @@
 import { useState, useRef, useCallback, useMemo, useDeferredValue, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  ArrowLeftIcon,
-  UploadSimpleIcon,
-  XIcon,
-  ImageIcon,
-  CameraIcon,
-} from '@phosphor-icons/react';
+import { UploadSimpleIcon, XIcon, ImageIcon, CameraIcon } from '@phosphor-icons/react';
 import type { MudrixClient } from '@mudrix/core';
 import { useToast } from '@/app/hooks/useToast';
 import { getErrorMessage } from '@/util/error';
@@ -33,6 +27,7 @@ import {
 import { fileResumeKey, uploadFilesPooled, uploadPackFile, type UploadedImage } from './packUpload';
 import { PackBar } from './PackStatus';
 import { fontSize } from '@/theme/typeScale';
+import { ArrowLeftIcon } from '@/app/components/icons/directional';
 
 export type ImageEntry = {
   shortcode: string;

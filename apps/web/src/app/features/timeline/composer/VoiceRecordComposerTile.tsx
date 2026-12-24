@@ -9,7 +9,6 @@ import {
   PlayIcon,
   TrashIcon,
   StopIcon,
-  PaperPlaneRightIcon,
   SpinnerGapIcon,
   XIcon,
 } from '@phosphor-icons/react';
@@ -26,6 +25,7 @@ import {
   type VoiceRecorderError,
 } from './useVoiceRecorder';
 import * as css from './VoiceRecordComposerTile.css';
+import { PaperPlaneRightIcon } from '@/app/components/icons/directional';
 
 interface Props {
   client: MatrixClient;

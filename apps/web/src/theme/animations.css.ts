@@ -1,4 +1,5 @@
 import { keyframes } from '@vanilla-extract/css';
+import { flipX } from './direction';
 
 export const fast = '100ms';
 export const med = '200ms';
@@ -26,7 +27,7 @@ export const scaleIn = keyframes({
 });
 
 export const slideInRight = keyframes({
-  from: { transform: 'translateX(100%)' },
+  from: { transform: `translateX(${flipX('100%')})` },
   to: { transform: 'translateX(0)' },
 });
 

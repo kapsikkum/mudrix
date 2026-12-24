@@ -1,7 +1,7 @@
 import { useMemo, useState, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { RoomTimeline, MudrixClient as MatrixClient } from '@mudrix/core';
-import { ArrowBendDownRightIcon, PushPinIcon, PushPinSlashIcon } from '@phosphor-icons/react';
+import { PushPinIcon, PushPinSlashIcon } from '@phosphor-icons/react';
 import { Popover } from '@/app/components/Popover/Popover';
 import { Tooltip } from '@/app/components/Tooltip';
 import { Avatar } from '@/app/components/Avatar';
@@ -16,6 +16,7 @@ import { entryBody, isEventEntry, type EventEntry as MatrixEvent } from './messa
 import { useLoadedMembers } from './message/members';
 import { MessageSkeleton } from './MessageSkeleton';
 import * as css from './PinnedMessagesPopover.css';
+import { ArrowBendDownRightIcon } from '@/app/components/icons/directional';
 
 const PINNED_KIND = { type: 'pinned' } as const;
 

@@ -2,15 +2,7 @@ import { memo, useCallback, useMemo, useState, useRef, useEffect } from 'react';
 import { atom, useAtom, useAtomValue, useSetAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
 import type { RoomTimeline, MudrixClient as MatrixClient } from '@mudrix/core';
-import {
-  SmileyIcon,
-  WarningIcon,
-  ChatDotsIcon,
-  ArrowBendUpLeftIcon,
-  ArrowBendUpRightIcon,
-  CheckIcon,
-  CodeIcon,
-} from '@phosphor-icons/react';
+import { SmileyIcon, WarningIcon, ChatDotsIcon, CheckIcon, CodeIcon } from '@phosphor-icons/react';
 import { Tooltip } from '@/app/components/Tooltip';
 import { Avatar } from '@/app/components/Avatar';
 import { MediaLightbox } from '@/app/components/MediaLightbox/MediaLightbox';
@@ -131,6 +123,7 @@ import { useExtendedProfile } from '@/app/hooks/useExtendedProfile';
 import { useUsernameColor } from '@/app/hooks/useUsernameColor';
 import { useRoomRolesContext } from '@/app/features/space/RoomRolesContext';
 import { builtinKeyOf, roleColorOf } from '@/app/features/space/spaceRoles';
+import { ArrowBendUpLeftIcon, ArrowBendUpRightIcon } from '@/app/components/icons/directional';
 
 const FLOATING_OVERLAY_SELECTOR =
   '[data-emoji-picker], [data-popover], [role="menu"], [role="listbox"], [role="dialog"]';

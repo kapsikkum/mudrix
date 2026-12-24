@@ -4,7 +4,7 @@ import type { HistoryVisibility } from '@mudrix/core';
 import { useAtom, useSetAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import { ArrowUpIcon, FlagIcon, SignOutIcon } from '@phosphor-icons/react';
+import { ArrowUpIcon, FlagIcon } from '@phosphor-icons/react';
 import { developerModeAtom, reportMessageAtom } from '@/app/store/atoms';
 import { useConfirm } from '@/app/hooks/useConfirm';
 import {
@@ -35,6 +35,7 @@ import { useIdentityForm, type AccessOption } from './useIdentityForm';
 import { useRoomAliases } from './useRoomAliases';
 import { SoundboardRoomSettings } from '@/app/features/soundboard/SoundboardRoomSettings';
 import { Sensitive } from '@/app/components/Sensitive';
+import { SignOutIcon } from '@/app/components/icons/directional';
 
 interface GeneralPanelProps {
   roomId: string;

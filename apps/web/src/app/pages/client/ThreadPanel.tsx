@@ -5,7 +5,6 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { TimelineEntry, MudrixClient } from '@mudrix/core';
 import {
   XIcon,
-  ArrowLeftIcon,
   ArrowsInSimpleIcon,
   ArrowsOutSimpleIcon,
   ChatDotsIcon,
@@ -58,6 +57,7 @@ import { ImagePacksProvider } from '@/app/hooks/useImagePacks';
 import * as css from './ThreadPanel.css';
 import { useUsernameColor } from '@/app/hooks/useUsernameColor';
 import { useRoleNameColor } from '@/app/features/space/spaceRoles';
+import { ArrowLeftIcon } from '@/app/components/icons/directional';
 
 /** Replies rendered at a time; scrolling up shows the next ones */
 const WINDOW = 40;

@@ -15,7 +15,6 @@ import {
   CheckIcon,
   XIcon,
   EraserIcon,
-  SignOutIcon,
   ProhibitInsetIcon,
   FlagIcon,
   GearIcon,
@@ -101,6 +100,7 @@ import { ProfileFrame } from './ProfileFrame';
 import { makeUserPermalink } from '@/util/matrix';
 import { powerLevelOf, queryKeys, useMembersIn, useRoomSettings } from '@/app/data';
 import { getRoleKey, getRoleLabel, getRoomCreators } from '@/app/features/room/memberRoles';
+import { SignOutIcon } from '@/app/components/icons/directional';
 
 export function UserProfilePopup() {
   const { t } = useTranslation();

@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAtomValue, useSetAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
 import {
-  ArrowLeftIcon,
   GearIcon,
   PencilSimpleIcon,
   PlayIcon,
@@ -30,6 +29,7 @@ import {
   type SoundboardClip,
 } from './types';
 import * as css from './SoundboardPanel.css';
+import { ArrowLeftIcon } from '@/app/components/icons/directional';
 
 const LONG_PRESS_MS = 500;
 const NOTICE_MS = 2600;
