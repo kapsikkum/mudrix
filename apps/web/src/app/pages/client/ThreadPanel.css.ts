@@ -156,12 +156,10 @@ export const dateSeparator = style({
 
 export const threadLoading = style({
   display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  padding: '24px',
-  color: vars.color.textMuted,
-  fontSize: fontSize.sm,
+  flexDirection: 'column',
+  paddingTop: '8px',
   flex: 1,
+  overflow: 'hidden',
 });
 
 export const threadStartedBy = style({

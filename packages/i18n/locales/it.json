@@ -1198,6 +1198,7 @@
     "threadsMy": "I miei thread",
     "threadListEmpty": "Nessun thread per ora",
     "threadListEmptyMy": "Non hai ancora partecipato a nessun thread",
+    "threadListLoadFailed": "Impossibile caricare i thread",
     "threadPanel": "Thread",
     "threadStartedBy": "<name>{{name}}</name> ha avviato questo thread",
     "threadEmpty": "Nessuna risposta per ora. Sii il primo a rispondere.",

@@ -1228,6 +1228,7 @@
     "threadsMy": "Moje wątki",
     "threadListEmpty": "Brak wątków",
     "threadListEmptyMy": "Nie uczestniczysz jeszcze w żadnych wątkach",
+    "threadListLoadFailed": "Nie udało się wczytać wątków",
     "threadPanel": "Wątek",
     "threadStartedBy": "<name>{{name}}</name> rozpoczął ten wątek",
     "threadEmpty": "Brak odpowiedzi. Bądź pierwszy.",

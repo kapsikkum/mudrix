@@ -1198,6 +1198,7 @@
     "threadsMy": "自分のスレッド",
     "threadListEmpty": "スレッドはまだありません",
     "threadListEmptyMy": "まだどのスレッドにも参加していません",
+    "threadListLoadFailed": "スレッドを読み込めませんでした",
     "threadPanel": "スレッド",
     "threadStartedBy": "<name>{{name}}</name> がこのスレッドを開始しました",
     "threadEmpty": "まだ返信はありません。最初の返信をしてみましょう。",

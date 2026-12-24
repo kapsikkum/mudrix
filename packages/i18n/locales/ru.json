@@ -1228,6 +1228,7 @@
     "threadsMy": "Мои треды",
     "threadListEmpty": "Тредов пока нет",
     "threadListEmptyMy": "Вы пока не участвовали ни в одном треде",
+    "threadListLoadFailed": "Не удалось загрузить треды",
     "threadPanel": "Тред",
     "threadStartedBy": "<name>{{name}}</name> начал(а) этот тред",
     "threadEmpty": "Ответов пока нет. Будьте первым!",
