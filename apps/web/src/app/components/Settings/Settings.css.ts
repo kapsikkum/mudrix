@@ -247,10 +247,6 @@ export const settingRow = style({
   gap: '8px 16px',
 });
 
-export const settingRowClickable = style({
-  cursor: 'pointer',
-});
-
 export const settingInfo = style({
   display: 'flex',
   flexDirection: 'column',
