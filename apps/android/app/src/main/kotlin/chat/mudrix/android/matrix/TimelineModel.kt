@@ -206,10 +206,10 @@ data class ChatEntry(
         /** The colours to show while the picture or video loads */
         val blurhash: String? = null,
     ) {
-        constructor(media: MediaInfo, body: String? = null) : this(
+        constructor(media: MediaInfo, body: String? = null, caption: String? = null) : this(
             source = media.source,
             body = body ?: media.caption ?: media.filename,
-            caption = media.caption,
+            caption = caption ?: media.caption,
             filename = media.filename,
             mimetype = media.mimetype,
             width = media.width?.toFloat(),
@@ -1112,12 +1112,17 @@ class TimelineModel(
                 is EntryContent.Image -> {
                     contentType = ChatEntry.ContentType.image
                     mediaSpoiler = if (content.media.spoiler) content.media.spoilerReason ?: "" else null
-                    ChatEntry.Kind.Image(ChatEntry.MediaContent(content.media))
+                    // Mentions in a formatted caption read as names, like in a text message
+                    val mentioned = mentionText(content.media.captionHtml, ownUserId)
+                    mentions = mentioned?.second ?: emptyList()
+                    ChatEntry.Kind.Image(ChatEntry.MediaContent(content.media, caption = mentioned?.first))
                 }
                 is EntryContent.Video -> {
                     contentType = ChatEntry.ContentType.video
                     mediaSpoiler = if (content.media.spoiler) content.media.spoilerReason ?: "" else null
-                    ChatEntry.Kind.Video(ChatEntry.MediaContent(content.media))
+                    val mentioned = mentionText(content.media.captionHtml, ownUserId)
+                    mentions = mentioned?.second ?: emptyList()
+                    ChatEntry.Kind.Video(ChatEntry.MediaContent(content.media, caption = mentioned?.first))
                 }
                 is EntryContent.Audio -> {
                     contentType = ChatEntry.ContentType.audio
@@ -1126,7 +1131,9 @@ class TimelineModel(
                 }
                 is EntryContent.File -> {
                     contentType = ChatEntry.ContentType.file
-                    ChatEntry.Kind.File(ChatEntry.MediaContent(content.media))
+                    val mentioned = mentionText(content.media.captionHtml, ownUserId)
+                    mentions = mentioned?.second ?: emptyList()
+                    ChatEntry.Kind.File(ChatEntry.MediaContent(content.media, caption = mentioned?.first))
                 }
                 is EntryContent.Sticker -> ChatEntry.Kind.Sticker(ChatEntry.MediaContent(content.media, content.body))
                 is EntryContent.Location -> {
@@ -1297,7 +1304,7 @@ class TimelineModel(
             fun isCandidate(entry: ChatEntry): Boolean {
                 val image = entry.kind as? ChatEntry.Kind.Image ?: return false
                 // GIFs and other animated images are usually reactions sent one at a time, not part of a set
-                return entry.replyTo == null && image.media.mimetype != "image/svg+xml" && image.media.caption == null &&
+                return entry.replyTo == null && !entry.sendFailed && image.media.mimetype != "image/svg+xml" && image.media.caption == null &&
                     image.media.mimetype != "image/gif" && !image.media.isAnimated
             }
             fun day(instant: Instant) = instant.atZone(ZoneId.systemDefault()).toLocalDate()

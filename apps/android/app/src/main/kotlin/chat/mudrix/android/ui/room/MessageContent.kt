@@ -16,6 +16,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import android.view.View
 import android.widget.ImageView
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.animation.AnimatedVisibility
@@ -295,7 +296,18 @@ internal suspend fun downloadMedia(context: Context, media: ChatEntry.MediaConte
 @Composable
 internal fun AnimatedDrawable(drawable: Drawable, fit: Boolean, modifier: Modifier = Modifier) {
     AndroidView(
-        factory = { ImageView(it) },
+        factory = { context ->
+            ImageView(context).apply {
+                // A view that scrolls back into the list starts its animation again
+                addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+                    override fun onViewAttachedToWindow(view: View) {
+                        (this@apply.drawable as? Animatable)?.takeIf { !it.isRunning }?.start()
+                    }
+
+                    override fun onViewDetachedFromWindow(view: View) = Unit
+                })
+            }
+        },
         modifier = modifier,
         update = { view ->
             view.scaleType = if (fit) ImageView.ScaleType.FIT_CENTER else ImageView.ScaleType.CENTER_CROP

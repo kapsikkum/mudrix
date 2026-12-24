@@ -48,7 +48,10 @@ class MediaLoader(val client: MudrixClient) {
     private val cache = object : LruCache<String, Bitmap>(64 * 1024 * 1024) {
         override fun sizeOf(key: String, value: Bitmap) = value.byteCount
     }
-    private val animatedCache = LruCache<String, Drawable>(24)
+    // The bytes, not the drawables: one shared drawable only animates in the view that took it last
+    private val animatedData = object : LruCache<String, ByteArray>(32 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: ByteArray) = value.size
+    }
     // Downloads run in the loader's own scope, so one that the first caller stops waiting for still finishes for the others
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val inFlight = HashMap<String, Deferred<Result<Bitmap>>>()
@@ -95,9 +98,8 @@ class MediaLoader(val client: MudrixClient) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return null
         val key = key(source)
         if (key in stillImages) return null
-        val cacheKey = "$key|${size ?: 0}"
-        animatedCache.get(cacheKey)?.let { return it }
-        val data = runCatching { client.media(source) }.getOrNull() ?: return null
+        val data = animatedData.get(key) ?: runCatching { client.media(source) }.getOrNull() ?: return null
+        // Each view gets its own drawable
         val drawable = withContext(Dispatchers.Default) {
             MediaMetadata.decodeDrawable(data, size)
         } ?: return null
@@ -105,7 +107,7 @@ class MediaLoader(val client: MudrixClient) {
             stillImages.add(key)
             return null
         }
-        animatedCache.put(cacheKey, drawable)
+        animatedData.put(key, data)
         return drawable
     }
 
