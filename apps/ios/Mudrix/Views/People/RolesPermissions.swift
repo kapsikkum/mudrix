@@ -403,7 +403,7 @@ struct PermissionGroup: Identifiable {
             .init(id: "change_encryption", key: "m.room.encryption", kind: .state, scope: .room),
             .init(id: "other_state_events", key: "state_default", kind: .scalar),
             .init(id: "manage_emotes", key: "im.ponies.room_emotes", kind: .state),
-            .init(id: "modify_widgets", key: "m.room.widget", kind: .state, scope: .room),
+            .init(id: "modify_widgets", key: "im.vector.modular.widgets", kind: .state, scope: .room),
         ]),
         .init(id: "spaces", rows: [.init(id: "space_child", key: "m.space.child", kind: .state, scope: .space)]),
     ]

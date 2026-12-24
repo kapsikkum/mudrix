@@ -80,7 +80,7 @@ struct RoomWidgetsView: View {
         }
         .sheet(isPresented: $adding) {
             AddWidgetSheet { name, url in
-                try await client.setWidget(roomId: roomId, id: nil, name: name, url: url)
+                _ = try await client.addWidget(roomId: roomId, template: "custom", name: name, link: url)
                 await load()
             }
         }
