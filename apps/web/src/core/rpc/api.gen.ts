@@ -777,6 +777,7 @@ export type Notification = {
   eventId: string;
   sender: string;
   senderName: string | null;
+  senderAvatarUrl: string | null;
   /**
    * Empty for messages with a spoiler
    */
@@ -1629,6 +1630,11 @@ export type StoreConfig = {
    * for its own store access.
    */
   processName?: string | null;
+  /**
+   * For the notification extension: load only this room and keep memory use and request
+   * times low, so a push is handled within the extension's time and memory limits
+   */
+  pushRoom?: string | null;
 };
 
 /**
@@ -3133,6 +3139,11 @@ export class MudrixClient extends Remote {
     return runtime.call('MudrixClient.removePusher', this, [appId, pushkey]) as Promise<void>;
   }
 
+  /**
+   * The notification for a push. `null` means the event isn't worth one (a reaction,
+   * an edit, a deleted message): drop the push. An error means the event couldn't be
+   * found or read: show a generic notification.
+   */
   pushedNotification(roomId: string, eventId: string): Promise<Notification | null> {
     return runtime.call('MudrixClient.pushedNotification', this, [
       roomId,

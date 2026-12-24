@@ -129,6 +129,10 @@ impl MudrixClient {
     }
 
     /// The notification for a push, in the process that runs the app's sync.
+    ///
+    /// `None` means the event isn't worth a notification (a reaction, an edit, a poll answer, a
+    /// deleted message, one the push rules filter out): drop the push. An error means the event
+    /// couldn't be found or read: show a generic notification instead.
     pub async fn pushed_notification(
         &self,
         room_id: &str,
@@ -158,6 +162,9 @@ impl MudrixClient {
     /// app process holds the crypto store lock, the encryption sync for the notification doesn't
     /// run at all, and the event comes back undecrypted (`encrypted: true`, empty body), so the
     /// app has to show a placeholder. The room must also be in the restored store already.
+    ///
+    /// As with [`Self::pushed_notification`], `None` means the push can be dropped and an error
+    /// that a generic notification should be shown.
     pub async fn pushed_notification_from_extension(
         &self,
         room_id: &str,
@@ -172,6 +179,29 @@ impl MudrixClient {
     }
 
     async fn notification_for_push(
+        &self,
+        setup: NotificationProcessSetup,
+        room_id: &str,
+        event_id: &str,
+    ) -> Result<Option<Notification>> {
+        let started = std::time::Instant::now();
+        let result = self
+            .fetch_pushed_notification(setup, room_id, event_id)
+            .await;
+        let elapsed_ms = started.elapsed().as_millis() as u64;
+        match &result {
+            Ok(Some(notification)) => tracing::info!(
+                elapsed_ms,
+                undecrypted = notification.encrypted,
+                "push ready as a message"
+            ),
+            Ok(None) => tracing::info!(elapsed_ms, "push needs no notification"),
+            Err(error) => tracing::warn!(elapsed_ms, "push failed: {error}"),
+        }
+        result
+    }
+
+    async fn fetch_pushed_notification(
         &self,
         setup: NotificationProcessSetup,
         room_id: &str,
@@ -192,7 +222,10 @@ impl MudrixClient {
             NotificationStatus::EventFilteredOut => {
                 return Ok(self.filtered_sticker(room_id, &event_id, &own_user).await);
             }
-            _ => return Ok(None),
+            NotificationStatus::EventRedacted => return Ok(None),
+            NotificationStatus::EventNotFound => {
+                return Err(Error::Sdk("the pushed event wasn't found".into()));
+            }
         };
         let raw = match &item.raw_event {
             RawNotificationEvent::Timeline(raw) => raw,
@@ -211,7 +244,7 @@ impl MudrixClient {
             .get_room(room_id)
             .or_else(|| client.get_room(room_id))
         else {
-            return Ok(None);
+            return Err(Error::UnknownRoom(room_id.to_string()));
         };
         let undecrypted =
             raw.get_field::<String>("type").ok().flatten().as_deref() == Some("m.room.encrypted");
@@ -225,6 +258,7 @@ impl MudrixClient {
             room_avatar_url: item.room_avatar_url.clone(),
             is_direct: item.is_direct_message_room,
             sender_name: item.sender_display_name.clone().or(n.sender_name),
+            sender_avatar_url: item.sender_avatar_url.clone().or(n.sender_avatar_url),
             ..n
         }))
     }
@@ -248,6 +282,7 @@ fn invite_notification(
         event_id: event_id.to_owned(),
         sender: event.sender.to_string(),
         sender_name: item.sender_display_name.clone(),
+        sender_avatar_url: item.sender_avatar_url.clone(),
         body: String::new(),
         spoiler: false,
         encrypted: false,
@@ -282,6 +317,7 @@ fn undecrypted_notification(
         event_id: raw.get_field("event_id").ok().flatten()?,
         sender,
         sender_name: None,
+        sender_avatar_url: None,
         body: String::new(),
         spoiler: false,
         encrypted: true,
