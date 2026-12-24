@@ -560,12 +560,6 @@ class TimelineModel(
         report { timeline.sendMessage(MessageKind.notice, text, replyTo = replyTo) }
     }
 
-    suspend fun sendPlain(text: String, replyTo: String? = null) = sending {
-        val timeline = opened() ?: return@sending
-        val escaped = text.replace("&", "&amp;").replace("<", "&lt;")
-        report { timeline.sendHtml(text, escaped, replyTo) }
-    }
-
     /** [html] carries what the plain text can't (custom emoji, mention links); without it the core formats the Markdown */
     suspend fun edit(entry: ChatEntry, newText: String, html: String? = null, mentions: Mentions? = null) = sending {
         val timeline = timeline ?: return@sending
