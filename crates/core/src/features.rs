@@ -45,6 +45,8 @@ pub struct SearchHit {
     pub room_id: String,
     pub event_id: String,
     pub sender: String,
+    /// Per-message profile (MSC4144) the message was sent with
+    pub persona: Option<crate::PersonaView>,
     pub body: String,
     pub timestamp: u64,
 }
@@ -123,6 +125,7 @@ pub struct Notification {
     pub sender: String,
     pub sender_name: Option<String>,
     pub sender_avatar_url: Option<String>,
+    pub persona_id: Option<String>,
     /// Empty for messages with a spoiler
     pub body: String,
     /// The message hides a spoiler: show a placeholder instead of its text
@@ -326,11 +329,17 @@ impl MudrixClient {
             .into_iter()
             .filter_map(|result| {
                 let event: Value = result.result?.deserialize_as().ok()?;
+                let content = event.get("content")?;
+                let persona = crate::persona::persona_in(Some(content));
                 Some(SearchHit {
                     room_id: event.get("room_id")?.as_str()?.to_owned(),
                     event_id: event.get("event_id")?.as_str()?.to_owned(),
                     sender: event.get("sender")?.as_str()?.to_owned(),
-                    body: event.get("content")?.get("body")?.as_str()?.to_owned(),
+                    body: crate::persona::strip_body_fallback(
+                        content.get("body")?.as_str()?,
+                        persona.as_ref().and_then(crate::PersonaView::fallback_name),
+                    ),
+                    persona,
                     timestamp: event.get("origin_server_ts")?.as_u64()?,
                 })
             })
@@ -600,7 +609,9 @@ impl MudrixClient {
                     room_id: notification.room_id.to_string(),
                     event_id: event.get("event_id")?.as_str()?.to_owned(),
                     sender: event.get("sender")?.as_str()?.to_owned(),
-                    sender_name: None,
+                    // A message sent with a per-message profile is named after it
+                    sender_name: crate::persona::persona_in(event.get("content"))
+                        .and_then(|persona| persona.display_name),
                     is_call: matches!(
                         event_type,
                         Some("org.matrix.msc4075.rtc.notification" | "m.rtc.notification")
@@ -614,7 +625,7 @@ impl MudrixClient {
                 })
             })
             .collect();
-        for notification in &mut found {
+        for notification in found.iter_mut().filter(|n| n.sender_name.is_none()) {
             notification.sender_name = self
                 .known_member_name(&notification.room_id, &notification.sender)
                 .await;
@@ -751,7 +762,11 @@ pub(crate) async fn notification_for(
         .as_ref()
         .and_then(|m| m.display_name().map(ToOwned::to_owned));
     let sender_avatar_url = member.and_then(|m| m.avatar_url().map(ToString::to_string));
-    Some(Notification {
+    let persona = crate::persona::persona_in(Some(content));
+    let fallback = persona
+        .as_ref()
+        .and_then(crate::persona::PersonaView::fallback_name);
+    let mut notification = Notification {
         room_id: room.room_id().to_string(),
         room_name: crate::rooms::room_display_name(room).await,
         room_avatar_url: room.avatar_url().map(|url| url.to_string()),
@@ -759,6 +774,7 @@ pub(crate) async fn notification_for(
         sender: sender.to_owned(),
         sender_name,
         sender_avatar_url,
+        persona_id: None,
         body: match kind {
             _ if spoiler => String::new(),
             NotificationKind::Message => {
@@ -770,10 +786,10 @@ pub(crate) async fn notification_for(
                 };
                 // A gallery without a caption takes its first item's kind (see message_kind);
                 // if that item is not media either, it reads as the item's file name
-                text("/body")
+                let body = text("/body")
                     .or_else(|| text("/itemtypes/0/body"))
-                    .unwrap_or_default()
-                    .to_owned()
+                    .unwrap_or_default();
+                crate::persona::strip_body_fallback(body, fallback)
             }
             NotificationKind::Poll => poll_question(content).unwrap_or_default(),
             _ => String::new(),
@@ -786,7 +802,9 @@ pub(crate) async fn notification_for(
         ts: sent_at(&event),
         kind,
         thread_id: thread_id.map(String::from),
-    })
+    };
+    crate::persona::apply_to_notification(&mut notification, Some(content));
+    Some(notification)
 }
 
 /// Whether the user started the thread or replied in it. When the server can't tell, it says

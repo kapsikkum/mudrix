@@ -747,6 +747,12 @@ impl MudrixClient {
     ) -> Result<Vec<u8>> {
         let source: MediaSource = serde_json::from_value(source)
             .map_err(|e| Error::InvalidId(format!("media source: {e}")))?;
+        let source = match &source {
+            MediaSource::Plain(uri) => {
+                crate::persona::encrypted_avatar_source(uri.as_str()).unwrap_or(source)
+            }
+            MediaSource::Encrypted(_) => source,
+        };
         let format = match (&source, thumbnail) {
             (MediaSource::Plain(_), Some((width, height))) => MediaFormat::Thumbnail(
                 MediaThumbnailSettings::new(UInt::from(width), UInt::from(height)),
@@ -776,6 +782,17 @@ impl MudrixClient {
         height: u32,
         crop: bool,
     ) -> Result<Vec<u8>> {
+        if let Some(source) = crate::persona::encrypted_avatar_source(mxc) {
+            let request = MediaRequestParameters {
+                source,
+                format: MediaFormat::File,
+            };
+            return Ok(self
+                .client
+                .media()
+                .get_media_content(&request, true)
+                .await?);
+        }
         let uri: OwnedMxcUri = mxc.into();
         let method = if crop { Method::Crop } else { Method::Scale };
         let request = MediaRequestParameters {

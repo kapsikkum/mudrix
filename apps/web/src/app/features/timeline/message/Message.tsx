@@ -794,6 +794,7 @@ export const Message = memo(function Message({
       sender: inReplyTo.sender,
       senderName: inReplyTo.senderName,
       senderAvatar: null,
+      persona: inReplyTo.persona,
       timestamp: 0,
       isOwn: inReplyTo.sender === myId,
       isEditable: false,

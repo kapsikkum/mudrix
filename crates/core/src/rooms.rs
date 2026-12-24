@@ -1376,6 +1376,8 @@ pub struct UnreadMention {
     pub event_id: String,
     pub sender: String,
     pub sender_name: Option<String>,
+    /// Per-message profile (MSC4144) the message was sent with
+    pub persona: Option<crate::PersonaView>,
     pub timestamp: u64,
 }
 
@@ -1911,13 +1913,30 @@ fn preview_of_content(event_type: &str, content: &Value) -> Option<(LastMessageK
             .get("body")
             .and_then(Value::as_str)
             .unwrap_or_default();
+        // A per-message profile's `name: ` prefix is only there for clients without personas
+        let persona = crate::persona::persona_in(Some(content));
+        let fallback = persona
+            .as_ref()
+            .and_then(crate::persona::PersonaView::fallback_name);
         // The formatted body reads better than its Markdown source when it has one
         let formatted = (content.get("format").and_then(Value::as_str)
             == Some("org.matrix.custom.html"))
         .then(|| content.get("formatted_body").and_then(Value::as_str))
         .flatten()
-        .and_then(crate::content::formatted_text);
-        preview_text(formatted.as_deref().unwrap_or(body), is_reply)
+        .and_then(|html| {
+            crate::content::formatted_text(&crate::persona::strip_html_fallback(html, fallback))
+        });
+        match formatted {
+            Some(formatted) => preview_text(&formatted, is_reply),
+            None => {
+                let body = if is_reply {
+                    strip_reply_fallback(body)
+                } else {
+                    body
+                };
+                preview_text(&crate::persona::strip_body_fallback(body, fallback), false)
+            }
+        }
     };
     Some(match event_type {
         "m.room.message" => match content
@@ -2064,8 +2083,13 @@ async fn last_message(room: &Room) -> Option<LastMessage> {
                 },
             };
             let (kind, body) = preview_of_event(&value, edited.as_ref())?;
+            // A message sent with a per-message profile reads under that profile's name
+            let persona_name = crate::persona::persona_in(edited.as_ref().or(value.get("content")))
+                .and_then(|persona| persona.display_name);
             let sender_name = if is_own {
                 None
+            } else if persona_name.is_some() {
+                persona_name
             } else {
                 match parse_user_id(&sender_id) {
                     Ok(id) => room
@@ -2458,6 +2482,7 @@ impl MudrixClient {
                 event_id: str_at(&event, "/event_id").unwrap_or_default().to_owned(),
                 sender,
                 sender_name,
+                persona: crate::persona::persona_in(event.get("content")),
                 timestamp,
             });
         }

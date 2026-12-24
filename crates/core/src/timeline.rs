@@ -30,7 +30,8 @@ use matrix_sdk_ui::timeline::{
 use serde::Serialize;
 
 use crate::{
-    content::{content_of, reply_preview, EntryContent, ReplyPreview},
+    content::{content_with_fallback, reply_preview, EntryContent, ReplyPreview},
+    persona::{persona_in, PersonaView},
     Error, ListDiff, MudrixClient, Result,
 };
 
@@ -50,6 +51,8 @@ pub enum TimelineEntry {
         sender: String,
         sender_name: Option<String>,
         sender_avatar: Option<String>,
+        /// Per-message profile (MSC4144): show its name and avatar instead of the sender's
+        persona: Option<PersonaView>,
         /// Milliseconds since the Unix epoch
         timestamp: u64,
         is_own: bool,
@@ -126,6 +129,7 @@ pub struct ThreadSummaryView {
     pub replies: u32,
     pub latest_sender: Option<String>,
     pub latest_sender_name: Option<String>,
+    pub latest_persona: Option<PersonaView>,
     pub latest_summary: Option<String>,
     pub latest_event_id: Option<String>,
     pub latest_timestamp: Option<u64>,
@@ -174,10 +178,96 @@ pub(crate) fn parse_event_id(id: &str) -> Result<OwnedEventId> {
     EventId::parse(id).map_err(|e| Error::InvalidId(e.to_string()))
 }
 
+/// The per-message profile of a loaded event, for the replies and threads that show it
+type PersonaLookup<'a> = &'a dyn Fn(&EventId) -> Option<PersonaView>;
+
+fn event_persona(event: &EventTimelineItem) -> Option<PersonaView> {
+    let raw: serde_json::Value = event
+        .latest_json()
+        .or_else(|| event.original_json())?
+        .deserialize_as_unchecked()
+        .ok()?;
+    persona_in(raw.get("content"))
+}
+
+/// Personas of replied-to and latest thread events that aren't in the timeline's items
+type OutsidePersonas = HashMap<OwnedEventId, Option<PersonaView>>;
+
+fn persona_lookup<'a>(
+    items: &'a Vector<Arc<TimelineItem>>,
+    outside: &'a OutsidePersonas,
+) -> impl Fn(&EventId) -> Option<PersonaView> + 'a {
+    move |event_id| match items
+        .iter()
+        .rev()
+        .filter_map(|item| item.as_event())
+        .find(|event| event.event_id() == Some(event_id))
+    {
+        Some(event) => event_persona(event),
+        None => outside.get(event_id).cloned().flatten(),
+    }
+}
+
+fn referenced_events(items: &Vector<Arc<TimelineItem>>) -> Vec<OwnedEventId> {
+    let loaded: HashSet<&EventId> = items
+        .iter()
+        .filter_map(|item| item.as_event()?.event_id())
+        .collect();
+    items
+        .iter()
+        .filter_map(|item| item.as_event()?.content().as_msglike())
+        .flat_map(|msg_like| {
+            let thread_latest = msg_like
+                .thread_summary
+                .as_ref()
+                .and_then(|summary| match &summary.latest_event {
+                    TimelineDetails::Ready(event) => match &event.identifier {
+                        TimelineEventItemId::EventId(id) => Some(id.clone()),
+                        TimelineEventItemId::TransactionId(_) => None,
+                    },
+                    _ => None,
+                });
+            let replied = msg_like.in_reply_to.as_ref().map(|d| d.event_id.clone());
+            thread_latest.into_iter().chain(replied)
+        })
+        .filter(|id| !loaded.contains(&**id))
+        .collect()
+}
+
+/// Reads the personas of referenced events from the event cache (no request)
+async fn load_outside_personas(
+    room: &matrix_sdk::Room,
+    items: &Vector<Arc<TimelineItem>>,
+    known: &mut OutsidePersonas,
+) {
+    let missing: Vec<OwnedEventId> = referenced_events(items)
+        .into_iter()
+        .filter(|id| !known.contains_key(id))
+        .collect();
+    if missing.is_empty() {
+        return;
+    }
+    let Ok((cache, _handles)) = crate::rooms::event_cache_of(room).await else {
+        return;
+    };
+    for id in missing {
+        let Ok(Some(event)) = cache.find_event(&id).await else {
+            continue;
+        };
+        let persona = event
+            .raw()
+            .deserialize_as_unchecked::<serde_json::Value>()
+            .ok()
+            .and_then(|raw| persona_in(raw.get("content")));
+        known.insert(id, persona);
+    }
+}
+
 fn event_entry(
     id: String,
     event: &EventTimelineItem,
     own_user: Option<&OwnedUserId>,
+    personas: PersonaLookup<'_>,
 ) -> TimelineEntry {
     let (sender_name, sender_avatar) = match event.sender_profile() {
         TimelineDetails::Ready(profile) => (
@@ -241,7 +331,13 @@ fn event_entry(
         Some(EventSendState::SendingFailed { error, .. }) => Some(send_error_text(error)),
         _ => None,
     };
-    let content = content_of(event.content(), own_user.map(|u| u.as_ref()), raw.as_ref());
+    let persona = raw.as_ref().and_then(|raw| persona_in(raw.get("content")));
+    let content = content_with_fallback(
+        event.content(),
+        own_user.map(|u| u.as_ref()),
+        raw.as_ref(),
+        persona.as_ref().and_then(PersonaView::fallback_name),
+    );
     let link_previews = match &content {
         EntryContent::Text { .. } | EntryContent::Notice { .. } | EntryContent::Emote { .. }
             if event.is_local_echo() =>
@@ -265,6 +361,7 @@ fn event_entry(
         sender: event.sender().to_string(),
         sender_name,
         sender_avatar,
+        persona,
         timestamp: u64::from(event.timestamp().0),
         is_own: event.is_own(),
         // The SDK doesn't know galleries; `edit_caption` can change theirs once they are sent
@@ -275,7 +372,7 @@ fn event_entry(
         content,
         in_reply_to: msg_like
             .and_then(|m| m.in_reply_to.as_ref())
-            .map(reply_preview),
+            .map(|details| reply_preview(details, personas(&details.event_id))),
         thread_root: msg_like
             .and_then(|m| m.thread_root.as_ref())
             .map(ToString::to_string),
@@ -286,14 +383,29 @@ fn event_entry(
                     TimelineDetails::Ready(event) => Some(event),
                     _ => None,
                 };
+                let latest_persona = latest.and_then(|e| match &e.identifier {
+                    TimelineEventItemId::EventId(id) => personas(id),
+                    TimelineEventItemId::TransactionId(_) => None,
+                });
                 ThreadSummaryView {
                     replies: summary.num_replies,
                     latest_sender: latest.map(|e| e.sender.to_string()),
-                    latest_sender_name: latest.and_then(|e| match &e.sender_profile {
-                        TimelineDetails::Ready(profile) => profile.display_name.clone(),
-                        _ => None,
+                    latest_sender_name: latest_persona
+                        .as_ref()
+                        .and_then(|p| p.display_name.clone())
+                        .or_else(|| {
+                            latest.and_then(|e| match &e.sender_profile {
+                                TimelineDetails::Ready(profile) => profile.display_name.clone(),
+                                _ => None,
+                            })
+                        }),
+                    latest_summary: latest.map(|e| {
+                        crate::content::summary_of(
+                            &e.content,
+                            latest_persona.as_ref().and_then(PersonaView::fallback_name),
+                        )
                     }),
-                    latest_summary: latest.map(|e| crate::content::summary_of(&e.content)),
+                    latest_persona,
                     latest_event_id: latest.and_then(|e| match &e.identifier {
                         TimelineEventItemId::EventId(id) => Some(id.to_string()),
                         TimelineEventItemId::TransactionId(_) => None,
@@ -437,10 +549,14 @@ fn send_error_text(error: &matrix_sdk::Error) -> String {
 }
 
 impl TimelineEntry {
-    fn from_item(item: &TimelineItem, own_user: Option<&OwnedUserId>) -> Self {
+    fn from_item(
+        item: &TimelineItem,
+        own_user: Option<&OwnedUserId>,
+        personas: PersonaLookup<'_>,
+    ) -> Self {
         let id = item.unique_id().0.clone();
         match item.kind() {
-            TimelineItemKind::Event(event) => event_entry(id, event, own_user),
+            TimelineItemKind::Event(event) => event_entry(id, event, own_user, personas),
             TimelineItemKind::Virtual(VirtualTimelineItem::DateDivider(ts)) => {
                 TimelineEntry::DateDivider {
                     id,
@@ -1726,14 +1842,19 @@ impl RoomTimeline {
             tracing::debug!(room = %self.room.room_id(), items = items.len(), "timeline subscribed");
             let mut shown = items.clone();
             let mut calls = self.call_tiles(&shown).await;
+            let mut outside = OutsidePersonas::new();
+            load_outside_personas(&self.room, &items, &mut outside).await;
+            let personas = persona_lookup(&items, &outside);
             on_update(vec![ListDiff::Reset {
                 values: items
                     .iter()
                     .map(|item| {
-                        TimelineEntry::from_item(item, own).with_call(calls.get(item_id(item)))
+                        TimelineEntry::from_item(item, own, &personas)
+                            .with_call(calls.get(item_id(item)))
                     })
                     .collect(),
             }]);
+            drop(personas);
             if rest > 0 {
                 // The diffs this produces reach the app through `stream` below
                 if let Err(error) = self.paginate_back(rest).await {
@@ -1752,11 +1873,13 @@ impl RoomTimeline {
                     });
                     diff.clone().apply(&mut shown);
                 }
+                load_outside_personas(&self.room, &shown, &mut outside).await;
+                let personas = persona_lookup(&shown, &outside);
                 let mapped: Vec<ListDiff<TimelineEntry>> = diffs
                     .into_iter()
                     .map(|diff| {
                         ListDiff::map(diff, |item: &Arc<TimelineItem>| {
-                            TimelineEntry::from_item(item, own)
+                            TimelineEntry::from_item(item, own, &personas)
                         })
                     })
                     .collect();
@@ -1772,7 +1895,8 @@ impl RoomTimeline {
                         if tile != calls.get(id) || (tile.is_some() && touched.contains(id)) {
                             tiles.push(ListDiff::Set {
                                 index,
-                                value: TimelineEntry::from_item(item, own).with_call(tile),
+                                value: TimelineEntry::from_item(item, own, &personas)
+                                    .with_call(tile),
                             });
                         }
                     }
