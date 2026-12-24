@@ -1102,6 +1102,12 @@ data class PublicRoom(
     val isSpace: Boolean,
     val joinRule: String? = null,
     val worldReadable: Boolean,
+    /**
+     * The user's own membership when this device knows the room: `joined`, `invited`,
+     * `knocked`, `banned` or `left`
+     */
+    val membership: String? = null,
+    val isDirect: Boolean,
 )
 
 @Serializable

@@ -902,6 +902,12 @@ export type PublicRoom = {
   isSpace: boolean;
   joinRule: string | null;
   worldReadable: boolean;
+  /**
+   * The user's own membership when this device knows the room: `joined`, `invited`,
+   * `knocked`, `banned` or `left`
+   */
+  membership: string | null;
+  isDirect: boolean;
 };
 
 export type PublicRoomsPage = {
