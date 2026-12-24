@@ -343,7 +343,6 @@ final class TimelineModel: ObservableObject {
     let client: MudrixClient
     let roomId: String
     private let kind: TimelineKind
-    var isThread: Bool { if case .thread = kind { true } else { false } }
     private let onlyTypes: Set<ChatEntry.ContentType>?
     private var timeline: RoomTimeline?
     private var opening: Task<Void, Never>?
@@ -587,12 +586,6 @@ final class TimelineModel: ObservableObject {
     func sendNotice(_ text: String, replyTo: String? = nil) async {
         guard let timeline = await opened() else { return }
         await report { try await timeline.sendMessage(kind: .notice, body: text, replyTo: replyTo) }
-    }
-
-    func sendPlain(_ text: String, replyTo: String? = nil) async {
-        guard let timeline = await opened() else { return }
-        let escaped = text.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;")
-        await report { try await timeline.sendHtml(body: text, html: escaped, replyTo: replyTo) }
     }
 
     /// `html` carries what the plain text can't (custom emoji, mention links); without it the core formats the Markdown
