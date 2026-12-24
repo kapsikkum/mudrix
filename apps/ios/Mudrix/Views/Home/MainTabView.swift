@@ -151,6 +151,10 @@ struct MainTabView: View {
             .fullScreenCover(isPresented: $showSettings, onDismiss: { settingsInitialPage = nil }) {
                 SettingsView(isTab: false, initialPage: settingsInitialPage)
             }
+            .onChange(of: prefs.mergeHomeAndDms, initial: true) { _, merged in
+                // Turning on direct messages in Home removes the DMs tab
+                if merged, tab == .dms { tab = .home }
+            }
             .onChange(of: prefs.navigationStyle) { _, style in
                 // Settings from the You tab moves to the same cover, which then survives the switch to the Modern shell
                 guard style == .rail, tab == .me else { return }
@@ -191,7 +195,10 @@ struct MainTabView: View {
     private var tabView: some View {
         TabView(selection: Binding(get: { tab }, set: select)) {
             tabItem(.home, title: "nav.home", icon: "house", unread: roomList.unreadState(of: .home))
-            tabItem(.dms, title: "nav.dms", icon: "chat-circle", unread: roomList.unreadState(of: .dms))
+            // With direct messages shown in Home there is no DMs tab
+            if !prefs.mergeHomeAndDms {
+                tabItem(.dms, title: "nav.dms", icon: "chat-circle", unread: roomList.unreadState(of: .dms))
+            }
             tabItem(.spaces, title: "nav.spaces", icon: "stack", unread: spacesUnread)
             SwiftUI.Tab(value: Tab.me) {
                 tabContent(.me).tint(theme.control)
@@ -223,7 +230,7 @@ struct MainTabView: View {
     private func unreadRooms(_ item: Tab) -> Int {
         let rooms: [RoomSummary]
         switch item {
-        case .home: rooms = roomList.rooms(for: .home)
+        case .home: rooms = roomList.rooms(for: .home) + (prefs.mergeHomeAndDms ? roomList.rooms(for: .dms) : [])
         case .dms: rooms = roomList.rooms(for: .dms)
         case .spaces: rooms = roomList.spaces.flatMap { roomList.rooms(for: .space($0.id)) }
         case .me: return 0
@@ -366,7 +373,10 @@ struct MainTabView: View {
             rail.open(.room(roomId))
             return
         }
-        if room?.isDirect == true {
+        if room?.isDirect == true, prefs.mergeHomeAndDms {
+            tab = .home
+            paths[.home] = [.room(roomId)]
+        } else if room?.isDirect == true {
             tab = .dms
             paths[.dms] = [.room(roomId)]
         } else if let space = roomList.space(containing: roomId) {

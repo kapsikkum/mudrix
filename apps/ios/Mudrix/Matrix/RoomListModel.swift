@@ -87,6 +87,8 @@ final class RoomListModel: ObservableObject {
     @Published private(set) var roomTags: [String: Set<String>] = [:]
     @Published private(set) var favouriteOrder: [String: Double] = [:]
     @Published private(set) var homeOrder: [String] = []
+    /// The whole list order: section tags, `roomsAnchor` and `peopleAnchor` for the direct chats
+    @Published private(set) var sectionOrder: [String] = []
     weak var prefs: AppPreferences?
     /// The DM screen's saved order, sections and pins (`io.github.kapsikkum.mudrix.room_list`)
     @Published private(set) var options = RoomListOptions()
@@ -98,6 +100,8 @@ final class RoomListModel: ObservableObject {
     var onMarkedRead: (@MainActor ([String]) -> Void)?
 
     static let roomsAnchor = "chats"
+    /// Where the direct chats in no section sit in the list order (Element's name for them)
+    static let peopleAnchor = "im.vector.fake.direct"
     static let homeSpace = "home-space"
     private static let notificationLimit = 100
     private static let homeOrderEvent = Namespace.mudrixKey("home_order")
@@ -131,6 +135,9 @@ final class RoomListModel: ObservableObject {
             },
             client.watchRoomSections { [weak self] sections in
                 MainActor.assumeIsolated { self?.sections = sections }
+            },
+            client.watchRoomSectionOrder { [weak self] order in
+                MainActor.assumeIsolated { self?.sectionOrder = order }
             },
             client.watchRoomAccountData(eventType: "m.tag") { [weak self] pairs in
                 MainActor.assumeIsolated { self?.applyTags(pairs) }
@@ -348,8 +355,8 @@ final class RoomListModel: ObservableObject {
         }
     }
 
-    /// The list's groups. `includeDms` is the Modern shell's Home pane, where the DMs and the rooms
-    /// outside spaces share one screen; the Classic Home tab keeps them apart.
+    /// The list's groups. `includeDms` is the Modern shell's Home pane, or the Classic Home tab with
+    /// direct messages shown in Home, where the DMs and the rooms outside spaces share one screen.
     /// The Archived group is appended last, only when it has rooms.
     func groups(for selection: SidebarSelection, includeDms: Bool = false) -> [RoomGroup] {
         let groups: [RoomGroup]
@@ -397,14 +404,40 @@ final class RoomListModel: ObservableObject {
         if !pinned.isEmpty { groups.append(RoomGroup(kind: .pinned, rooms: pinned)) }
         if !favourites.isEmpty { groups.append(RoomGroup(kind: .favourites, rooms: favourites)) }
         if separate {
-            if !restDms.isEmpty {
-                groups.append(RoomGroup(kind: .dms, rooms: restDms.sortedForRoomList(options)))
-            }
-            groups += roomBlocks(.home, rooms: restRooms)
+            let dmGroup = restDms.isEmpty ? nil : RoomGroup(kind: .dms, rooms: restDms.sortedForRoomList(options))
+            groups += withDmsInListOrder(roomBlocks(.home, rooms: restRooms), dmGroup)
         } else {
             groups.append(RoomGroup(kind: .rooms, rooms: (restDms + restRooms).sortedForRoomList(options)))
         }
         return groups
+    }
+
+    /// Puts the direct messages where the account's list order has them (`peopleAnchor`, as Element and the web
+    /// keep it): before the first section or rooms group listed after them, else above low priority. With no order
+    /// yet they stay first.
+    private func withDmsInListOrder(_ blocks: [RoomGroup], _ dms: RoomGroup?) -> [RoomGroup] {
+        guard let dms else { return blocks }
+        var result = blocks
+        guard let people = sectionOrder.firstIndex(of: Self.peopleAnchor) else {
+            result.insert(dms, at: 0)
+            return result
+        }
+        let after = Set(sectionOrder[(people + 1)...])
+        func movable(_ group: RoomGroup) -> Bool {
+            switch group.kind {
+            case .section, .rooms: return true
+            default: return false
+            }
+        }
+        func isLowPriority(_ group: RoomGroup) -> Bool {
+            if case .lowPriority = group.kind { return true }
+            return false
+        }
+        let at = blocks.firstIndex { movable($0) && after.contains($0.id) }
+            ?? blocks.firstIndex { isLowPriority($0) }
+            ?? blocks.count
+        result.insert(dms, at: at)
+        return result
     }
 
     /// Favourites, Matrix sections above and below the rooms, the rooms, then low priority.
