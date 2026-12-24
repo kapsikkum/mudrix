@@ -1,6 +1,7 @@
 package chat.mudrix.android.ui.settings
 
 import android.text.format.DateFormat
+import android.view.View
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -38,6 +39,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
@@ -695,6 +697,11 @@ internal fun LanguageSettings(onBack: () -> Unit) {
                     prefs.languages.map { code -> code to languageLabel(code) },
                 { prefs.language = it },
             )
+            // The app's language, not the layout: the layout stays left to right while this is off
+            if (LocalConfiguration.current.layoutDirection == View.LAYOUT_DIRECTION_RTL) {
+                SettingsDivider()
+                ToggleRow(tr("settings.language.mirrorRtl"), prefs.mirrorRtl, { prefs.mirrorRtl = it })
+            }
         }
     }
 }

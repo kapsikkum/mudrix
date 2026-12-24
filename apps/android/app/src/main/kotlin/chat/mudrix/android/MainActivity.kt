@@ -32,8 +32,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
@@ -84,7 +86,12 @@ class MainActivity : AppCompatActivity() {
                 if (inCall) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             }
-            CompositionLocalProvider(LocalSession provides app.session, LocalPrefs provides app.prefs) {
+            val layoutDirection = if (app.prefs.mirrorRtl) LocalLayoutDirection.current else LayoutDirection.Ltr
+            CompositionLocalProvider(
+                LocalSession provides app.session,
+                LocalPrefs provides app.prefs,
+                LocalLayoutDirection provides layoutDirection,
+            ) {
                 MudrixThemeRoot(resolved) { Root() }
             }
         }
