@@ -423,6 +423,7 @@
       "federation": "Permitir federação",
       "federationNote": "Usuários de outros servidores poderão entrar. Isso não poderá ser alterado depois.",
       "roomAddress": "Endereço da sala (opcional)",
+      "addressPlaceholder": "endereço",
       "failed": "Falha ao criar a sala: {{error}}",
       "aliasCreateFailed": "Sala criada, mas falha ao definir o endereço: {{error}}",
       "insufficientSpacePermission": "Você não tem permissão suficiente para criar uma sala neste espaço",
@@ -560,6 +561,7 @@
         "noImages": "Nenhuma imagem neste pacote ainda",
         "removeImage": "Remover imagem",
         "editShortcode": "Editar atalho",
+        "shortcodePlaceholder": "atalho",
         "shortcodeTaken": "Este atalho já está em uso",
         "shortcodeInvalid": "Atalhos podem conter apenas letras, números, hífens e sublinhados (máximo de 100 caracteres).",
         "noStickers": "Nenhuma figurinha nesta sala. Adicione algumas em Configurações da sala.",
@@ -839,6 +841,7 @@
     "moveUp": "Mover para cima",
     "noCategory": "Sem categoria",
     "voiceChannelFailed": "Não foi possível alterar o tipo do canal: {{error}}",
+    "settingsTitle": "Configurações da sala",
     "info": {
       "leaveConfirm": "Sair de {{name}}?",
       "copyLink": "Copiar link da sala",
@@ -1297,6 +1300,7 @@
       "video": "Vídeo"
     },
     "showsRoomInfoMembers": "Mostra informações da sala, membros e mensagens afixadas",
+    "showsRoomSettingsMembers": "Mostra as configurações da sala, membros e mensagens afixadas",
     "voiceCall": "Chamada de voz",
     "videoCall": "Videochamada",
     "reportMessage": "Denunciar mensagem?",
@@ -2831,7 +2835,7 @@
     "thisRoom": "Buscar nesta sala",
     "searchingOlder": "Buscando mensagens mais antigas…",
     "roomsAndDms": "Salas e mensagens diretas",
-    "encryptedRoomsHint": "As salas encriptadas não podem ser pesquisadas pelo servidor. Usa antes a pesquisa nas informações da sala."
+    "encryptedRoomsHint": "As salas encriptadas não podem ser pesquisadas pelo servidor. Usa antes a pesquisa nas configurações da sala."
   },
   "explore": {
     "title": "Explorar",

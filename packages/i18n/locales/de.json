@@ -423,6 +423,7 @@
       "federation": "Föderation erlauben",
       "federationNote": "Nutzer auf anderen Servern können beitreten. Das kann später nicht geändert werden.",
       "roomAddress": "Raumadresse (optional)",
+      "addressPlaceholder": "adresse",
       "failed": "Fehler beim Erstellen des Raums: {{error}}",
       "aliasCreateFailed": "Raum erstellt, aber Adresse konnte nicht gesetzt werden: {{error}}",
       "insufficientSpacePermission": "Du hast nicht die erforderlichen Berechtigungen, um einen Raum in diesem Space zu erstellen",
@@ -560,6 +561,7 @@
         "noImages": "Noch keine Bilder in diesem Pack",
         "removeImage": "Bild entfernen",
         "editShortcode": "Shortcode bearbeiten",
+        "shortcodePlaceholder": "shortcode",
         "shortcodeTaken": "Dieser Shortcode wird bereits verwendet",
         "shortcodeInvalid": "Shortcodes dürfen nur Buchstaben, Zahlen, Bindestriche und Unterstriche enthalten (max. 100 Zeichen).",
         "noStickers": "Keine Sticker in diesem Raum. Füge welche in den Raumeinstellungen hinzu.",
@@ -839,6 +841,7 @@
     "moveUp": "Nach oben",
     "noCategory": "Keine Kategorie",
     "voiceChannelFailed": "Kanaltyp konnte nicht geändert werden: {{error}}",
+    "settingsTitle": "Raumeinstellungen",
     "info": {
       "leaveConfirm": "{{name}} verlassen?",
       "copyLink": "Raumlink kopieren",
@@ -1297,6 +1300,7 @@
       "video": "Video"
     },
     "showsRoomInfoMembers": "Zeigt Rauminfo, Mitglieder und angeheftete Nachrichten",
+    "showsRoomSettingsMembers": "Zeigt Raumeinstellungen, Mitglieder und angeheftete Nachrichten",
     "voiceCall": "Sprachanruf",
     "videoCall": "Videoanruf",
     "reportMessage": "Nachricht melden?",
@@ -2831,7 +2835,7 @@
     "thisRoom": "Diesen Raum durchsuchen",
     "searchingOlder": "Ältere Nachrichten werden durchsucht…",
     "roomsAndDms": "Räume und Direktnachrichten",
-    "encryptedRoomsHint": "Verschlüsselte Räume kann der Server nicht durchsuchen. Nutze stattdessen die Suche in der Rauminfo."
+    "encryptedRoomsHint": "Verschlüsselte Räume kann der Server nicht durchsuchen. Nutze stattdessen die Suche in den Raumeinstellungen."
   },
   "explore": {
     "title": "Entdecken",

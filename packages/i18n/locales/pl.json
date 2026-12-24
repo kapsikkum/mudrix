@@ -427,6 +427,7 @@
       "federation": "Zezwól na federację",
       "federationNote": "Użytkownicy z innych serwerów mogą dołączać. Tej opcji nie będzie można później zmienić.",
       "roomAddress": "Adres pokoju (opcjonalnie)",
+      "addressPlaceholder": "adres",
       "failed": "Nie udało się utworzyć pokoju: {{error}}",
       "aliasCreateFailed": "Pokój został utworzony, ale nie udało się ustawić adresu: {{error}}",
       "insufficientSpacePermission": "Nie masz wystarczających uprawnień, aby tworzyć pokoje w tej przestrzeni",
@@ -572,6 +573,7 @@
         "noImages": "Ten pakiet nie zawiera jeszcze obrazów",
         "removeImage": "Usuń obraz",
         "editShortcode": "Edytuj skrót",
+        "shortcodePlaceholder": "skrót",
         "shortcodeTaken": "Ten skrót jest już używany",
         "shortcodeInvalid": "Skróty mogą zawierać wyłącznie litery, cyfry, myślniki i podkreślenia (maks. 100 znaków).",
         "noStickers": "Ten pokój nie ma jeszcze naklejek. Dodaj je w ustawieniach pokoju.",
@@ -861,6 +863,7 @@
     "moveUp": "Przesuń w górę",
     "noCategory": "Bez kategorii",
     "voiceChannelFailed": "Nie udało się zmienić typu kanału: {{error}}",
+    "settingsTitle": "Ustawienia pokoju",
     "info": {
       "leaveConfirm": "Opuścić {{name}}?",
       "copyLink": "Kopiuj link do pokoju",
@@ -1329,6 +1332,7 @@
       "video": "Film"
     },
     "showsRoomInfoMembers": "Pokazuje informacje o pokoju, członków i przypięte wiadomości",
+    "showsRoomSettingsMembers": "Pokazuje ustawienia pokoju, członków i przypięte wiadomości",
     "voiceCall": "Połączenie głosowe",
     "videoCall": "Połączenie wideo",
     "reportMessage": "Zgłosić wiadomość?",
@@ -2905,7 +2909,7 @@
     "thisRoom": "Szukaj w tym pokoju",
     "searchingOlder": "Przeszukiwanie starszych wiadomości…",
     "roomsAndDms": "Pokoje i wiadomości bezpośrednie",
-    "encryptedRoomsHint": "Zaszyfrowanych pokoi serwer nie może przeszukiwać. Użyj zamiast tego Szukaj w informacjach o pokoju."
+    "encryptedRoomsHint": "Zaszyfrowanych pokoi serwer nie może przeszukiwać. Użyj zamiast tego Szukaj w ustawieniach pokoju."
   },
   "explore": {
     "title": "Odkrywaj",

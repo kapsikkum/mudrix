@@ -423,6 +423,7 @@
       "federation": "Federasyona izin ver",
       "federationNote": "Diğer sunuculardaki kullanıcılar katılabilir. Bu daha sonra değiştirilemez.",
       "roomAddress": "Oda adresi (isteğe bağlı)",
+      "addressPlaceholder": "adres",
       "failed": "Oda oluşturulamadı: {{error}}",
       "aliasCreateFailed": "Oda oluşturuldu ancak adres ayarlanamadı: {{error}}",
       "insufficientSpacePermission": "Bu alanda oda oluşturmak için yeterli izniniz yok",
@@ -560,6 +561,7 @@
         "noImages": "Bu pakette henüz görsel yok",
         "removeImage": "Görseli kaldır",
         "editShortcode": "Kısa kodu düzenle",
+        "shortcodePlaceholder": "kısa kod",
         "shortcodeTaken": "Bu kısa kod zaten kullanımda",
         "shortcodeInvalid": "Kısa kodlar yalnızca harf, rakam, tire ve alt çizgi içerebilir (en fazla 100 karakter).",
         "noStickers": "Bu odada çıkartma yok. Oda ayarlarından ekleyebilirsiniz.",
@@ -839,6 +841,7 @@
     "moveUp": "Yukarı taşı",
     "noCategory": "Kategori yok",
     "voiceChannelFailed": "Kanal türü değiştirilemedi: {{error}}",
+    "settingsTitle": "Oda ayarları",
     "info": {
       "leaveConfirm": "{{name}} odasından ayrılınsın mı?",
       "copyLink": "Oda bağlantısını kopyala",
@@ -1297,6 +1300,7 @@
       "video": "Video"
     },
     "showsRoomInfoMembers": "Oda bilgisini, üyeleri ve sabitlenmiş mesajları gösterir",
+    "showsRoomSettingsMembers": "Oda ayarlarını, üyeleri ve sabitlenmiş mesajları gösterir",
     "voiceCall": "Sesli arama",
     "videoCall": "Görüntülü arama",
     "reportMessage": "Mesaj bildirilsin mi?",
@@ -2831,7 +2835,7 @@
     "thisRoom": "Bu odada ara",
     "searchingOlder": "Eski mesajlar aranıyor…",
     "roomsAndDms": "Odalar ve DM'ler",
-    "encryptedRoomsHint": "Şifreli odalar sunucu tarafından aranamaz. Bunun yerine odanın bilgilerindeki Ara'yı kullan."
+    "encryptedRoomsHint": "Şifreli odalar sunucu tarafından aranamaz. Bunun yerine odanın ayarlarındaki Ara'yı kullan."
   },
   "explore": {
     "title": "Keşfet",

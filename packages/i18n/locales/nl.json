@@ -423,6 +423,7 @@
       "federation": "Federatie toestaan",
       "federationNote": "Gebruikers op andere servers kunnen deelnemen. Dit kan later niet meer worden gewijzigd.",
       "roomAddress": "Kameradres (optioneel)",
+      "addressPlaceholder": "adres",
       "failed": "Kamer aanmaken mislukt: {{error}}",
       "aliasCreateFailed": "Kamer aangemaakt, maar het adres instellen is mislukt: {{error}}",
       "insufficientSpacePermission": "Je hebt onvoldoende rechten om een kamer in deze space aan te maken",
@@ -560,6 +561,7 @@
         "noImages": "Er zijn nog geen afbeeldingen in dit pakket",
         "removeImage": "Afbeelding verwijderen",
         "editShortcode": "Shortcode bewerken",
+        "shortcodePlaceholder": "shortcode",
         "shortcodeTaken": "Deze shortcode is al in gebruik",
         "shortcodeInvalid": "Shortcodes mogen alleen letters, cijfers, koppeltekens en underscores bevatten (max. 100 tekens).",
         "noStickers": "Er zijn geen stickers in deze kamer. Voeg ze toe via Kamerinstellingen.",
@@ -839,6 +841,7 @@
     "moveUp": "Omhoog",
     "noCategory": "Geen categorie",
     "voiceChannelFailed": "Kanaaltype wijzigen mislukt: {{error}}",
+    "settingsTitle": "Kamerinstellingen",
     "info": {
       "leaveConfirm": "{{name}} verlaten?",
       "copyLink": "Kamerlink kopiëren",
@@ -1297,6 +1300,7 @@
       "video": "Video"
     },
     "showsRoomInfoMembers": "Toont kamerinfo, leden en vastgemaakte berichten",
+    "showsRoomSettingsMembers": "Toont kamerinstellingen, leden en vastgemaakte berichten",
     "voiceCall": "Spraakoproep",
     "videoCall": "Video-oproep",
     "reportMessage": "Bericht melden?",
@@ -2831,7 +2835,7 @@
     "thisRoom": "Deze kamer doorzoeken",
     "searchingOlder": "Oudere berichten doorzoeken…",
     "roomsAndDms": "Kamers en DM's",
-    "encryptedRoomsHint": "Versleutelde kamers kunnen niet door de server worden doorzocht. Gebruik in plaats daarvan Zoeken in de info van een kamer."
+    "encryptedRoomsHint": "Versleutelde kamers kunnen niet door de server worden doorzocht. Gebruik in plaats daarvan Zoeken in de instellingen van een kamer."
   },
   "explore": {
     "title": "Verkennen",

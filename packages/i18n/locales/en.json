@@ -423,6 +423,7 @@
       "federation": "Allow federation",
       "federationNote": "Users on other servers can join. This can't be changed later.",
       "roomAddress": "Room address (optional)",
+      "addressPlaceholder": "address",
       "failed": "Failed to create room: {{error}}",
       "aliasCreateFailed": "Room created but failed to set address: {{error}}",
       "insufficientSpacePermission": "You don't have sufficient permissions to create a room in this space",
@@ -560,6 +561,7 @@
         "noImages": "No images in this pack yet",
         "removeImage": "Remove image",
         "editShortcode": "Edit shortcode",
+        "shortcodePlaceholder": "shortcode",
         "shortcodeTaken": "That shortcode is already in use",
         "shortcodeInvalid": "Shortcodes may only contain letters, numbers, hyphens and underscores (max 100 chars).",
         "noStickers": "No stickers in this room. Add some in Room Settings.",
@@ -839,6 +841,7 @@
     "moveUp": "Move up",
     "noCategory": "No category",
     "voiceChannelFailed": "Couldn't change the channel type: {{error}}",
+    "settingsTitle": "Room settings",
     "info": {
       "leaveConfirm": "Leave {{name}}?",
       "copyLink": "Copy room link",
@@ -1297,6 +1300,7 @@
       "video": "Video"
     },
     "showsRoomInfoMembers": "Shows room info, members and pinned messages",
+    "showsRoomSettingsMembers": "Shows room settings, members and pinned messages",
     "voiceCall": "Voice call",
     "videoCall": "Video call",
     "reportMessage": "Report message?",
@@ -2831,7 +2835,7 @@
     "thisRoom": "Search this room",
     "searchingOlder": "Searching older messages…",
     "roomsAndDms": "Rooms and DMs",
-    "encryptedRoomsHint": "Encrypted rooms can't be searched by the server. Use Search in a room's info instead."
+    "encryptedRoomsHint": "Encrypted rooms can't be searched by the server. Use Search in a room's settings instead."
   },
   "explore": {
     "title": "Explore",

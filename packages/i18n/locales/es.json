@@ -423,6 +423,7 @@
       "federation": "Permitir federación",
       "federationNote": "Los usuarios de otros servidores podrán unirse. Esto no se puede cambiar más adelante.",
       "roomAddress": "Dirección de la sala (opcional)",
+      "addressPlaceholder": "dirección",
       "failed": "No se pudo crear la sala: {{error}}",
       "aliasCreateFailed": "La sala se ha creado, pero no se pudo asignar la dirección: {{error}}",
       "insufficientSpacePermission": "No tienes permisos suficientes para crear una sala en este espacio",
@@ -560,6 +561,7 @@
         "noImages": "Todavía no hay imágenes en este paquete",
         "removeImage": "Quitar imagen",
         "editShortcode": "Editar código corto",
+        "shortcodePlaceholder": "código corto",
         "shortcodeTaken": "Ese código corto ya está en uso",
         "shortcodeInvalid": "Los códigos cortos solo pueden contener letras, números, guiones y guiones bajos (máximo 100 caracteres).",
         "noStickers": "No hay stickers en esta sala. Añade algunos en los ajustes de la sala.",
@@ -839,6 +841,7 @@
     "moveUp": "Subir",
     "noCategory": "Sin categoría",
     "voiceChannelFailed": "No se pudo cambiar el tipo de canal: {{error}}",
+    "settingsTitle": "Ajustes de la sala",
     "info": {
       "leaveConfirm": "¿Salir de {{name}}?",
       "copyLink": "Copiar enlace de la sala",
@@ -1297,6 +1300,7 @@
       "video": "Vídeo"
     },
     "showsRoomInfoMembers": "Muestra info de la sala, miembros y mensajes fijados",
+    "showsRoomSettingsMembers": "Muestra los ajustes de la sala, miembros y mensajes fijados",
     "voiceCall": "Llamada de voz",
     "videoCall": "Videollamada",
     "reportMessage": "¿Denunciar mensaje?",
@@ -2831,7 +2835,7 @@
     "thisRoom": "Buscar en esta sala",
     "searchingOlder": "Buscando mensajes anteriores…",
     "roomsAndDms": "Salas y MD",
-    "encryptedRoomsHint": "El servidor no puede buscar en las salas cifradas. Usa Buscar en la info de la sala."
+    "encryptedRoomsHint": "El servidor no puede buscar en las salas cifradas. Usa Buscar en los ajustes de la sala."
   },
   "explore": {
     "title": "Explorar",
