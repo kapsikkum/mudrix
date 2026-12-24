@@ -35,7 +35,7 @@ final class MessageForwardTests: XCTestCase {
     private func room(_ id: String, name: String? = nil, alias: String? = nil, lastActivity: Int? = nil,
                       isSpace: Bool = false, isInvite: Bool = false, isTombstoned: Bool = false) -> RoomSummary {
         RoomSummary(id: id, name: name, isDirect: false, isInvite: isInvite, isFavourite: false,
-                    unreadMessages: 0, unreadMentions: 0, unreadNotifications: 0, markedUnread: false,
+                    unreadMessages: 0, unreadMentions: 0, unreadThreads: 0, unreadNotifications: 0, markedUnread: false,
                     isVoice: false, isLowPriority: false, isArchived: false, isTombstoned: isTombstoned,
                     isEncrypted: false, canonicalAlias: alias, memberCount: 1, callParticipants: [],
                     inCall: false, inCallElsewhere: false, lastActivity: lastActivity, isSpace: isSpace,

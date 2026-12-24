@@ -14,6 +14,7 @@ class RoomArchiveGroupingTest {
         isFavourite = false,
         unreadMessages = 0,
         unreadMentions = 0,
+        unreadThreads = 0,
         unreadNotifications = 0,
         markedUnread = false,
         isVoice = false,

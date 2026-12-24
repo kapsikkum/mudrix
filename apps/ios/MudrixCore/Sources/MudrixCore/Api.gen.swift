@@ -2284,8 +2284,12 @@ public struct RoomSummary: Codable, Hashable, Sendable {
     public var isDirect: Bool
     public var isInvite: Bool
     public var isFavourite: Bool
+    /// Unread messages in the main timeline; thread replies show on their thread instead
     public var unreadMessages: Int
+    /// Unread mentions of the user, in the main timeline and in every thread
     public var unreadMentions: Int
+    /// Threads the user started, replied in or is mentioned in that have unread replies
+    public var unreadThreads: Int
     public var unreadNotifications: Int
     public var markedUnread: Bool
     public var isVoice: Bool
@@ -2329,7 +2333,7 @@ public struct RoomSummary: Codable, Hashable, Sendable {
     /// Everyone else left; `name` is what the room was called before
     public var isEmpty: Bool
 
-    public init(id: String, name: String? = nil, avatarUrl: String? = nil, isDirect: Bool, isInvite: Bool, isFavourite: Bool, unreadMessages: Int, unreadMentions: Int, unreadNotifications: Int, markedUnread: Bool, isVoice: Bool, isLowPriority: Bool, isArchived: Bool, isTombstoned: Bool, isEncrypted: Bool, dmUserId: String? = nil, topic: String? = nil, canonicalAlias: String? = nil, memberCount: Int, notificationMode: NotificationMode? = nil, callParticipants: [String], inCall: Bool, inCallElsewhere: Bool, lastActivity: Int? = nil, latestEventTs: Int? = nil, createdAt: Int? = nil, isSpace: Bool, isKnocked: Bool, dmUserName: String? = nil, dmUserAvatar: String? = nil, lastMessage: LastMessage? = nil, isEmpty: Bool) {
+    public init(id: String, name: String? = nil, avatarUrl: String? = nil, isDirect: Bool, isInvite: Bool, isFavourite: Bool, unreadMessages: Int, unreadMentions: Int, unreadThreads: Int, unreadNotifications: Int, markedUnread: Bool, isVoice: Bool, isLowPriority: Bool, isArchived: Bool, isTombstoned: Bool, isEncrypted: Bool, dmUserId: String? = nil, topic: String? = nil, canonicalAlias: String? = nil, memberCount: Int, notificationMode: NotificationMode? = nil, callParticipants: [String], inCall: Bool, inCallElsewhere: Bool, lastActivity: Int? = nil, latestEventTs: Int? = nil, createdAt: Int? = nil, isSpace: Bool, isKnocked: Bool, dmUserName: String? = nil, dmUserAvatar: String? = nil, lastMessage: LastMessage? = nil, isEmpty: Bool) {
         self.id = id
         self.name = name
         self.avatarUrl = avatarUrl
@@ -2338,6 +2342,7 @@ public struct RoomSummary: Codable, Hashable, Sendable {
         self.isFavourite = isFavourite
         self.unreadMessages = unreadMessages
         self.unreadMentions = unreadMentions
+        self.unreadThreads = unreadThreads
         self.unreadNotifications = unreadNotifications
         self.markedUnread = markedUnread
         self.isVoice = isVoice
@@ -2995,6 +3000,19 @@ public struct ThreadSummaryView: Codable, Hashable, Sendable {
         self.latestTimestamp = latestTimestamp
         self.latestRedacted = latestRedacted
         self.latestUndecryptable = latestUndecryptable
+    }
+}
+
+/// A thread's unread replies, for the dot on its summary, the threads button and the thread list
+public struct ThreadUnread: Codable, Hashable, Sendable {
+    public var rootEventId: String
+    public var unread: Int
+    public var mentions: Int
+
+    public init(rootEventId: String, unread: Int, mentions: Int) {
+        self.rootEventId = rootEventId
+        self.unread = unread
+        self.mentions = mentions
     }
 }
 
@@ -4008,6 +4026,11 @@ public final class MudrixClient: Remote, @unchecked Sendable {
     /// replies to them), newest first.
     public func unreadMentions(roomId: String, limit: Int) async throws -> [UnreadMention] {
         try await call("MudrixClient.unreadMentions", [.value(roomId), .value(limit)])
+    }
+
+    /// Every thread in the room with unread replies, and how many of them mention the user.
+    public func threadUnreads(roomId: String) async throws -> [ThreadUnread] {
+        try await call("MudrixClient.threadUnreads", [.value(roomId)])
     }
 
     /// Calls `listener` with diffs of every joined space, subspaces included.

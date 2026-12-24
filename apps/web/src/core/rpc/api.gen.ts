@@ -1236,8 +1236,18 @@ export type RoomSummary = {
   isDirect: boolean;
   isInvite: boolean;
   isFavourite: boolean;
+  /**
+   * Unread messages in the main timeline; thread replies show on their thread instead
+   */
   unreadMessages: number;
+  /**
+   * Unread mentions of the user, in the main timeline and in every thread
+   */
   unreadMentions: number;
+  /**
+   * Threads the user started, replied in or is mentioned in that have unread replies
+   */
+  unreadThreads: number;
   unreadNotifications: number;
   markedUnread: boolean;
   isVoice: boolean;
@@ -1745,6 +1755,11 @@ export type ThreadSummaryView = {
   latestRedacted: boolean;
   latestUndecryptable: boolean;
 };
+
+/**
+ * A thread's unread replies, for the dot on its summary, the threads button and the thread list
+ */
+export type ThreadUnread = { rootEventId: string; unread: number; mentions: number };
 
 /**
  * One row of a room's timeline.
@@ -2582,6 +2597,13 @@ export class MudrixClient extends Remote {
   unreadMentions(roomId: string, limit: number): Promise<Array<UnreadMention>> {
     return runtime.call('MudrixClient.unreadMentions', this, [roomId, limit]) as Promise<
       Array<UnreadMention>
+    >;
+  }
+
+  /** Every thread in the room with unread replies, and how many of them mention the user. */
+  threadUnreads(roomId: string): Promise<Array<ThreadUnread>> {
+    return runtime.call('MudrixClient.threadUnreads', this, [roomId]) as Promise<
+      Array<ThreadUnread>
     >;
   }
 
