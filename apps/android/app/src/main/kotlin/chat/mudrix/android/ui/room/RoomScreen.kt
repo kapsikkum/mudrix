@@ -18,7 +18,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.Orientation
@@ -94,6 +93,7 @@ import chat.mudrix.android.ui.A11y
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.Placeholder
@@ -108,7 +108,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -189,6 +191,7 @@ import chat.mudrix.android.ui.tr
 import chat.mudrix.android.ui.trPlural
 import chat.mudrix.android.ui.voice.CallBar
 import chat.mudrix.android.ui.voice.JoinCallBar
+import chat.mudrix.android.ui.voice.rememberMemberProfile
 import chat.mudrix.core.CallHistoryView
 import chat.mudrix.core.CallOutcome
 import chat.mudrix.core.Presence
@@ -554,13 +557,13 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
                 items(reversedItems, key = { it.key }, contentType = { item -> (item as? TimelineItem.Single)?.entry?.kind?.let { it::class } ?: "fold" }) { item ->
                     when (item) {
                         is TimelineItem.Fold -> {
-                            if (item.entries.any { it.id == unreadDividerId }) NewMessagesDivider()
+                            if (item.entries.any { it.id == unreadDividerId }) NewMessagesDivider { unreadDividerId = null }
                             UndecryptableFoldRow(item.entries, room.id)
                         }
                         is TimelineItem.Single -> {
                             val entry = item.entry
                             Column(Modifier.fillMaxWidth()) {
-                                if (entry.id == unreadDividerId) NewMessagesDivider()
+                                if (entry.id == unreadDividerId) NewMessagesDivider { unreadDividerId = null }
                                 HighlightBox(highlightedId == entry.id) {
                                     TimelineRow(entry, actions, room.isDirect, joinCall, seen = seenByLast?.takeIf { it.id == entry.id })
                                 }
@@ -953,15 +956,31 @@ internal fun RoomTitle(room: RoomSummary, avatarSize: Dp = WZ.SizeAvatar.xs) {
 }
 
 @Composable
-private fun NewMessagesDivider() {
+private fun NewMessagesDivider(onDismiss: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = WZ.Space.space6, vertical = WZ.Space.space4),
+        Modifier.fillMaxWidth().padding(horizontal = WZ.Space.space6, vertical = WZ.Space.space3),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4),
     ) {
-        HorizontalDivider(Modifier.weight(1f), thickness = 1.dp, color = theme.danger)
-        Text(tr("timeline.unreadMessages"), style = wizardFont(WZ.FontSize.sm, FontWeight.SemiBold), color = theme.danger, maxLines = 1)
-        HorizontalDivider(Modifier.weight(1f), thickness = 1.dp, color = theme.danger)
+        HorizontalDivider(Modifier.weight(1f), thickness = 1.dp, color = theme.accent)
+        Text(
+            tr("timeline.unreadMessages").uppercase(),
+            style = wizardFont(WZ.FontSize.xs, FontWeight.Bold).copy(letterSpacing = 0.4.sp),
+            color = theme.accent,
+            maxLines = 1,
+        )
+        HorizontalDivider(Modifier.weight(1f), thickness = 1.dp, color = theme.accent)
+        Box(
+            Modifier
+                .size(16.dp)
+                .clip(CircleShape)
+                .background(theme.accent.copy(alpha = 0.8f))
+                .clickable(onClick = onDismiss)
+                .semantics { contentDescription = L10n.format("common.dismiss") },
+            contentAlignment = Alignment.Center,
+        ) {
+            PhIcon("x", PhWeight.bold, size = 9.dp, tint = theme.textOnAccent)
+        }
     }
 }
 
@@ -976,12 +995,12 @@ private fun JumpToNewestButton(newCount: Int, onClick: () -> Unit) {
                 .size(WZ.Space.space10)
                 .shadow(4.dp, CircleShape)
                 .clip(CircleShape)
-                .background(theme.bgTertiary)
+                .background(theme.accent)
                 .clickable(onClick = onClick)
                 .semantics { contentDescription = label },
             contentAlignment = Alignment.Center,
         ) {
-            PhIcon("caret-down", size = WZ.SizeIcon.sm, tint = theme.textPrimary)
+            PhIcon("caret-down", size = WZ.SizeIcon.sm, tint = theme.textOnAccent)
         }
         if (newCount > 0) {
             Text(
@@ -990,10 +1009,10 @@ private fun JumpToNewestButton(newCount: Int, onClick: () -> Unit) {
                     .align(Alignment.TopCenter)
                     .offset(y = -WZ.Space.space4)
                     .defaultMinSize(minWidth = WZ.Space.space7, minHeight = WZ.Space.space7)
-                    .background(theme.accent, CircleShape)
+                    .background(theme.textOnAccent, CircleShape)
                     .padding(horizontal = WZ.Space.space2, vertical = WZ.Space.space1),
                 style = wizardFont(WZ.FontSize.xs, FontWeight.Bold),
-                color = theme.textOnAccent,
+                color = theme.accent,
                 textAlign = TextAlign.Center,
             )
         }
@@ -1044,17 +1063,24 @@ private fun TimelineStart(room: RoomSummary) {
 @Composable
 private fun TimelineRow(entry: ChatEntry, actions: MessageActions, isPrivateRoom: Boolean, joinCall: (() -> Unit)?, seen: SeenBy? = null) {
     when (val kind = entry.kind) {
-        is ChatEntry.Kind.DateDivider -> Text(
-            when {
-                Formats.isToday(kind.date) -> tr("timeline.dateToday")
-                Formats.isYesterday(kind.date) -> tr("timeline.dateYesterday")
-                else -> Formats.longDate(kind.date)
-            },
-            Modifier.fillMaxWidth().padding(top = WZ.Space.space6, bottom = WZ.Space.space3),
-            style = wizardFont(WZ.FontSize.sm, FontWeight.SemiBold),
-            color = theme.textMuted,
-            textAlign = TextAlign.Center,
-        )
+        is ChatEntry.Kind.DateDivider -> Row(
+            Modifier.fillMaxWidth().padding(start = WZ.Space.space6, end = WZ.Space.space6, top = WZ.Space.space6, bottom = WZ.Space.space3),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4),
+        ) {
+            HorizontalDivider(Modifier.weight(1f), thickness = 1.dp, color = theme.border)
+            Text(
+                when {
+                    Formats.isToday(kind.date) -> tr("timeline.dateToday")
+                    Formats.isYesterday(kind.date) -> tr("timeline.dateYesterday")
+                    else -> Formats.longDate(kind.date)
+                },
+                style = wizardFont(WZ.FontSize.sm, FontWeight.SemiBold),
+                color = theme.textMuted,
+                maxLines = 1,
+            )
+            HorizontalDivider(Modifier.weight(1f), thickness = 1.dp, color = theme.border)
+        }
         is ChatEntry.Kind.System -> Text(
             kind.text,
             Modifier.fillMaxWidth().padding(horizontal = WZ.Space.space9, vertical = WZ.Space.space1),
@@ -1062,7 +1088,7 @@ private fun TimelineRow(entry: ChatEntry, actions: MessageActions, isPrivateRoom
             color = theme.textMuted,
             textAlign = TextAlign.Center,
         )
-        is ChatEntry.Kind.Call -> CallRow(kind.call, joinCall)
+        is ChatEntry.Kind.Call -> CallRow(kind.call, actions.roomId, joinCall, actions.openProfile)
         else -> MessageRow(entry, actions, isPrivateRoom, seen = seen)
     }
 }
@@ -1085,92 +1111,90 @@ private fun HighlightBox(active: Boolean, content: @Composable () -> Unit) {
     Box(if (highlight != null) Modifier.drawBehind { drawRect(highlight.value) } else Modifier) { content() }
 }
 
-private const val CALL_AVATARS_SHOWN = 3
+/** How long a finished call lasted, in words: "a few seconds", "5 minutes", "2 hours" */
+private fun callDuration(milliseconds: Long): String {
+    val minutes = Math.round(milliseconds / 60_000.0).toInt()
+    return when {
+        minutes < 1 -> L10n.format("call.event.fewSeconds")
+        minutes < 60 -> L10n.plural("call.event.minutes", minutes, minutes)
+        else -> Math.round(minutes / 60.0).toInt().let { L10n.plural("call.event.hours", it, it) }
+    }
+}
 
-/** A call in the timeline: how it went, who was in it, and Join while it's going on */
+/** A call in the timeline, one line like a message: who started it, how it went, and Join while it's going on */
 @Composable
-private fun CallRow(call: CallHistoryView, joinCall: (() -> Unit)?) {
-    val ongoing = call.outcome == CallOutcome.ongoing
-    val title = tr(
-        when (call.outcome) {
-            CallOutcome.ongoing -> "call.event.ongoing"
-            CallOutcome.ended -> "call.event.ended"
-            CallOutcome.missed -> "call.event.missed"
-            CallOutcome.declined -> "call.event.declined"
-            CallOutcome.unanswered -> "call.event.unanswered"
-        },
-    )
-    val tint = when (call.outcome) {
-        CallOutcome.ongoing -> theme.success
-        CallOutcome.missed, CallOutcome.declined, CallOutcome.unanswered -> theme.danger
-        CallOutcome.ended -> theme.textMuted
-    }
-    val icon = when {
-        ongoing -> if (call.video) "video-camera" else "phone"
-        call.video -> "video-camera-slash"
-        call.outcome == CallOutcome.ended -> "phone-disconnect"
-        else -> "phone-x"
-    }
+private fun CallRow(call: CallHistoryView, roomId: String, joinCall: (() -> Unit)?, openProfile: (String) -> Unit) {
+    val me = LocalSession.current.userId
+    val profile = rememberMemberProfile(call.startedBy, roomId)
+    val name = profile.name ?: call.participants.firstOrNull { it.userId == call.startedBy }?.displayName ?: call.startedBy
+    val mine = call.startedBy == me
+    val answered = call.outcome == CallOutcome.ongoing || call.outcome == CallOutcome.ended
     val endedAt = call.endedAt
-    val duration = if (call.outcome == CallOutcome.ended && endedAt != null && !call.partial) {
-        Formats.duration((endedAt - call.startedAt).coerceAtLeast(0) / 1000.0)
-    } else {
-        null
+    val line = when (call.outcome) {
+        CallOutcome.ongoing -> if (mine) tr("call.event.startedYou") else tr("call.event.started", name)
+        CallOutcome.ended -> if (call.partial || endedAt == null) {
+            if (mine) tr("call.event.startedYou") else tr("call.event.started", name)
+        } else {
+            val duration = callDuration((endedAt - call.startedAt).coerceAtLeast(0))
+            if (mine) tr("call.event.lastedYou", duration) else tr("call.event.lasted", name, duration)
+        }
+        CallOutcome.missed -> tr("call.event.missedFrom", name)
+        CallOutcome.declined -> when {
+            mine -> tr("call.event.declinedYours")
+            me != null && me in call.declinedBy -> tr("call.event.declinedByYou", name)
+            else -> tr("call.event.declinedOther", name)
+        }
+        CallOutcome.unanswered -> if (mine) tr("call.event.unansweredYours") else tr("call.event.unansweredOther", name)
+    }.replace(Regex("</?name>"), "")
+    // A role's colour replaces the name colour everyone gets by default, as on message senders
+    val roomRoles = LocalRoomRoles.current
+    val roleColor = remember(roomRoles, call.startedBy) { roomRoles.colorOf(call.startedBy) }
+    val starterColor = roleColor ?: nameColor(call.startedBy)
+    val time = Formats.time(java.time.Instant.ofEpochMilli(call.startedAt))
+    val text = buildAnnotatedString {
+        val start = if (mine) -1 else line.indexOf(name)
+        if (start < 0) {
+            append(line)
+        } else {
+            append(line.substring(0, start))
+            val link = LinkAnnotation.Clickable(
+                "profile",
+                TextLinkStyles(SpanStyle(color = starterColor, fontWeight = FontWeight.SemiBold)),
+            ) { openProfile(call.startedBy) }
+            withLink(link) { append(name) }
+            append(line.substring(start + name.length))
+        }
+        withStyle(SpanStyle(fontSize = WZ.FontSize.xs.value.sp)) {
+            append("  ")
+            append(time)
+        }
     }
-    val kindLabel = tr(if (call.video) "timeline.videoCall" else "timeline.voiceCall")
-    val shown = call.participants.take(CALL_AVATARS_SHOWN)
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = WZ.Space.space6, vertical = WZ.Space.space2),
-        horizontalArrangement = Arrangement.Center,
+        Modifier.fillMaxWidth().padding(horizontal = WZ.Space.space6, vertical = WZ.Space.space3),
+        horizontalArrangement = Arrangement.spacedBy(WZ.Space.space5),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            Modifier
-                .clip(CircleShape)
-                .background(theme.fill)
-                .padding(start = WZ.Space.space5, end = if (ongoing && joinCall != null) WZ.Space.space2 else WZ.Space.space5)
-                .padding(vertical = WZ.Space.space2)
-                .semantics(mergeDescendants = true) { contentDescription = listOfNotNull(kindLabel, title, duration).joinToString(", ") },
-            horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(Modifier.size(WZ.Space.space8).clip(CircleShape).background(theme.bgTertiary), contentAlignment = Alignment.Center) {
-                PhIcon(icon, size = WZ.SizeIcon.xs, tint = tint)
-            }
-            Text(title, style = wizardFont(WZ.FontSize.sm, FontWeight.SemiBold), color = theme.textPrimary, maxLines = 1)
-            if (shown.isNotEmpty()) {
-                Row(horizontalArrangement = Arrangement.spacedBy(-WZ.Space.space3), verticalAlignment = Alignment.CenterVertically) {
-                    shown.forEach { person ->
-                        Avatar(
-                            person.displayName ?: person.userId,
-                            person.avatarUrl,
-                            WZ.SizeAvatar.xs,
-                            modifier = Modifier.border(WZ.BorderWidth.thick, theme.fill, CircleShape),
-                        )
-                    }
-                    if (call.participants.size > shown.size) {
-                        Text(
-                            "+${call.participants.size - shown.size}",
-                            Modifier.padding(start = WZ.Space.space4),
-                            style = wizardFont(WZ.FontSize.xs, FontWeight.Bold),
-                            color = theme.textMuted,
-                        )
-                    }
-                }
-            }
-            duration?.let { Text(it, style = wizardFont(WZ.FontSize.sm), color = theme.textMuted, maxLines = 1) }
-            if (ongoing && joinCall != null) {
-                Text(
-                    tr("common.join"),
-                    Modifier
-                        .clip(CircleShape)
-                        .background(theme.success)
-                        .clickable(onClick = joinCall)
-                        .padding(horizontal = WZ.Space.space5, vertical = WZ.Space.space2),
-                    style = wizardFont(WZ.FontSize.sm, FontWeight.SemiBold),
-                    color = theme.textOnAccent,
-                    maxLines = 1,
-                )
-            }
+        Box(Modifier.width(WZ.SizeAvatar.md), contentAlignment = Alignment.Center) {
+            PhIcon(
+                if (!answered) "phone-x" else if (call.video) "video-camera" else "phone",
+                if (answered) PhWeight.fill else PhWeight.regular,
+                size = WZ.SizeIcon.md,
+                tint = if (answered) theme.success else theme.danger,
+            )
+        }
+        Text(text, Modifier.weight(1f), style = wizardFont(WZ.FontSize.md), color = theme.textMuted)
+        if (call.outcome == CallOutcome.ongoing && joinCall != null) {
+            Text(
+                tr("common.join"),
+                Modifier
+                    .clip(CircleShape)
+                    .background(theme.success)
+                    .clickable(onClick = joinCall)
+                    .padding(horizontal = WZ.Space.space5, vertical = WZ.Space.space2),
+                style = wizardFont(WZ.FontSize.sm, FontWeight.SemiBold),
+                color = theme.textOnAccent,
+                maxLines = 1,
+            )
         }
     }
 }
@@ -1219,8 +1243,9 @@ fun MessageRow(entry: ChatEntry, actions: MessageActions? = null, isPrivateRoom:
     var swipe by remember { mutableFloatStateOf(0f) }
     val replyThreshold = 64f
     val isText = entry.kind is ChatEntry.Kind.Message || entry.kind is ChatEntry.Kind.Redacted || entry.kind is ChatEntry.Kind.Undecryptable
-    // Bubble layout: your rows sit on the right without an avatar; your text bubbles are right-aligned
-    val ownBubble = isBubble && entry.isOwn
+    // Bubble layout: your rows sit on the right without an avatar; your text bubbles are right-aligned.
+    // With "Show my messages on the right" off they sit on the left like everyone else's, still in your colour
+    val ownBubble = isBubble && entry.isOwn && prefs.alignOwnRight
     val ownTextBubble = ownBubble && isText
     // Bubble layout: a picture's time sits in the pill on the image, so the header does not repeat it
     val mediaBubble = isBubble && when (val kind = entry.kind) {
@@ -1317,7 +1342,12 @@ fun MessageRow(entry: ChatEntry, actions: MessageActions? = null, isPrivateRoom:
                             }
                         }
                     } else if (!entry.isGrouped) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4)) {
+                        Row(
+                            // A small gap between the name and the text below it (the bubble frames its own)
+                            Modifier.padding(bottom = if (isBubble) 0.dp else WZ.Space.space1),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4),
+                        ) {
                             Text(
                                 entry.senderName,
                                 Modifier.weight(1f, fill = false).clickable(enabled = actions != null) { actions?.openProfile?.invoke(entry.sender) },
@@ -1360,6 +1390,7 @@ fun MessageRow(entry: ChatEntry, actions: MessageActions? = null, isPrivateRoom:
                                     isText,
                                     hiddenMedia,
                                     onRevealMedia = { HiddenMedia.reveal(mediaEventIds) },
+                                    alignEnd = ownBubble,
                                     warning = if (isBubble) bubbleWarning(entry) else null,
                                 )
                             }
@@ -1426,7 +1457,7 @@ fun MessageRow(entry: ChatEntry, actions: MessageActions? = null, isPrivateRoom:
                     // Bubble layout: only your last message shows who has read it
                     val readers = if (isBubble) seen?.userIds.orEmpty() else entry.readBy
                     if (readers.isNotEmpty() && roomId != null) {
-                        Box(Modifier.fillMaxWidth(), contentAlignment = if (isBubble && !entry.isOwn) Alignment.CenterStart else Alignment.CenterEnd) {
+                        Box(Modifier.fillMaxWidth(), contentAlignment = if (isBubble && !ownBubble) Alignment.CenterStart else Alignment.CenterEnd) {
                             ReadReceiptsView(roomId, readers, if (isBubble) seen?.readAt.orEmpty() else entry.readAt)
                         }
                     }
@@ -1445,12 +1476,12 @@ fun MessageRow(entry: ChatEntry, actions: MessageActions? = null, isPrivateRoom:
 
 /** Bubble layout: pictures, videos and files sit in a bubble-coloured frame, at most 90% of the column (and 620 dp) wide */
 @Composable
-private fun BubbleFrame(enabled: Boolean, own: Boolean, content: @Composable () -> Unit) {
+private fun BubbleFrame(enabled: Boolean, own: Boolean, end: Boolean = own, content: @Composable () -> Unit) {
     if (!enabled) {
         content()
         return
     }
-    BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = if (own) Alignment.CenterEnd else Alignment.CenterStart) {
+    BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = if (end) Alignment.CenterEnd else Alignment.CenterStart) {
         Column(
             Modifier
                 .widthIn(max = minOf(maxWidth * 0.9f, 620.dp))
@@ -1475,6 +1506,7 @@ private fun BubbleMedia(
     timestamp: java.time.Instant,
     warning: BubbleWarning?,
     caption: (@Composable () -> Unit)?,
+    end: Boolean = own,
     content: @Composable () -> Unit,
 ) {
     val scale = LocalPrefs.current.chatScale
@@ -1485,9 +1517,9 @@ private fun BubbleMedia(
         }
         return
     }
-    BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = if (own) Alignment.CenterEnd else Alignment.CenterStart) {
+    BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = if (end) Alignment.CenterEnd else Alignment.CenterStart) {
         val shape = RoundedCornerShape(WZ.Radius.xl)
-        Column(
+        MediaStack(
             Modifier
                 .widthIn(max = minOf(maxWidth * 0.9f, 620.dp))
                 .clip(shape)
@@ -1528,6 +1560,32 @@ private fun mediaCaption(caption: String?, bubble: Boolean, own: Boolean): (@Com
 }
 
 /**
+ * A picture or video with its caption under it. The caption wraps at the media's width (or at
+ * [MIN_CAPTION_WIDTH] when the media is narrower and the caption is long), so a captioned bubble
+ * is as wide as its picture instead of stretching to the caption's length.
+ */
+@Composable
+private fun MediaStack(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Layout(content, modifier) { measurables, constraints ->
+        if (measurables.isEmpty()) return@Layout layout(0, 0) {}
+        val media = measurables.first().measure(constraints.copy(minWidth = 0))
+        val below = measurables.drop(1)
+        val captionWidth = below.maxOfOrNull { it.maxIntrinsicWidth(Constraints.Infinity) } ?: 0
+        val width = maxOf(media.width, minOf(captionWidth, MIN_CAPTION_WIDTH.roundToPx())).coerceAtMost(constraints.maxWidth)
+        val placeables = listOf(media) + below.map { it.measure(Constraints(maxWidth = width)) }
+        layout(width, placeables.sumOf { it.height }) {
+            var y = 0
+            placeables.forEach {
+                it.place(0, y)
+                y += it.height
+            }
+        }
+    }
+}
+
+private val MIN_CAPTION_WIDTH = 200.dp
+
+/**
  * What the bubble layout draws in a bubble by its time: a real warning only (an unverified/insecure
  * sender's device, or a message that could not be decrypted), never a grey "cannot vouch" shield
  */
@@ -1566,6 +1624,8 @@ private fun MessageContent(
     hiddenMedia: Boolean = false,
     onRevealMedia: (() -> Unit)? = null,
     warning: BubbleWarning? = null,
+    /** Bubble layout: the bubble sits on the right (your own messages, unless that is turned off) */
+    alignEnd: Boolean = entry.isOwn,
 ) {
     val prefs = LocalPrefs.current
     val scale = prefs.chatScale
@@ -1589,8 +1649,8 @@ private fun MessageContent(
             remember(emojiBody, entry.rich) { isOnlyEmoji(emojiBody, entry.rich) }
         // Bubble layout: at most 78% of the column (and 620 dp), your own text on the accent colour
         BoxWithConstraints(
-            if (entry.isOwn) Modifier.fillMaxWidth() else Modifier,
-            contentAlignment = if (entry.isOwn) Alignment.CenterEnd else Alignment.CenterStart,
+            if (alignEnd) Modifier.fillMaxWidth() else Modifier,
+            contentAlignment = if (alignEnd) Alignment.CenterEnd else Alignment.CenterStart,
         ) {
             Column(
                 Modifier
@@ -1638,7 +1698,7 @@ private fun MessageContent(
         return
     }
     when (val kind = entry.kind) {
-        is ChatEntry.Kind.Image -> BubbleMedia(isClassic, entry.isOwn, entry.timestamp, warning, mediaCaption(kind.media.caption, isClassic, entry.isOwn)) {
+        is ChatEntry.Kind.Image -> BubbleMedia(isClassic, entry.isOwn, entry.timestamp, warning, mediaCaption(kind.media.caption, isClassic, entry.isOwn), end = alignEnd) {
             if (entry.galleryItems.size >= 2) {
                 GalleryGridView(entry.galleryItems, isPrivateRoom, hiddenMedia, onRevealMedia)
             } else {
@@ -1658,7 +1718,7 @@ private fun MessageContent(
             isPrivateRoom = isPrivateRoom,
             onStickerTap = actions?.let { messageActions -> ({ messageActions.stickerPack(entry) }) },
         )
-        is ChatEntry.Kind.Video -> BubbleMedia(isClassic, entry.isOwn, entry.timestamp, warning, mediaCaption(kind.media.caption, isClassic, entry.isOwn)) {
+        is ChatEntry.Kind.Video -> BubbleMedia(isClassic, entry.isOwn, entry.timestamp, warning, mediaCaption(kind.media.caption, isClassic, entry.isOwn), end = alignEnd) {
             VideoMessageView(
                 kind.media,
                 entry.mediaSpoiler,
@@ -1668,7 +1728,7 @@ private fun MessageContent(
             )
         }
         is ChatEntry.Kind.Audio -> AudioMessageView(kind.media, kind.isVoice, kind.waveform)
-        is ChatEntry.Kind.File -> BubbleFrame(isClassic, entry.isOwn) { FileMessageView(kind.media, bubble = isClassic, ownBubble = isClassic && entry.isOwn) }
+        is ChatEntry.Kind.File -> BubbleFrame(isClassic, entry.isOwn, end = alignEnd) { FileMessageView(kind.media, bubble = isClassic, ownBubble = isClassic && entry.isOwn) }
         is ChatEntry.Kind.Location -> LocationMessageView(kind.geoUri, kind.description)
         is ChatEntry.Kind.Poll -> PollMessageView(
             kind.poll,
@@ -1694,7 +1754,7 @@ private fun MessageContent(
             }
             Column(verticalArrangement = Arrangement.spacedBy(WZ.Space.space2)) {
                 if (visual.isNotEmpty()) {
-                    BubbleMedia(isClassic, entry.isOwn, entry.timestamp, warning, caption) {
+                    BubbleMedia(isClassic, entry.isOwn, entry.timestamp, warning, caption, end = alignEnd) {
                         val single = visual.singleOrNull()
                         val media = single?.kind
                         when {
@@ -1720,7 +1780,7 @@ private fun MessageContent(
                 kind.items.forEach { item ->
                     when (val file = item.kind) {
                         is ChatEntry.Kind.Audio -> AudioMessageView(file.media, file.isVoice, file.waveform)
-                        is ChatEntry.Kind.File -> BubbleFrame(isClassic, entry.isOwn) {
+                        is ChatEntry.Kind.File -> BubbleFrame(isClassic, entry.isOwn, end = alignEnd) {
                             FileMessageView(file.media, bubble = isClassic, ownBubble = isClassic && entry.isOwn)
                         }
                         else -> {}

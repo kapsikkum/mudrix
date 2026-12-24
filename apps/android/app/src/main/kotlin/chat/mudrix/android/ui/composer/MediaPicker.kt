@@ -64,6 +64,7 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import chat.mudrix.android.LocalMedia
+import chat.mudrix.android.LocalPrefs
 import chat.mudrix.android.MudrixApplication
 import chat.mudrix.android.matrix.Emoji
 import chat.mudrix.android.matrix.ImagePack
@@ -434,12 +435,14 @@ private fun StickerGrid(packs: List<ImagePack>, loading: Boolean, onPick: (PackI
 @Composable
 fun PackThumb(url: String, modifier: Modifier = Modifier, animated: Boolean = false, rounded: Boolean = true) {
     val media = LocalMedia.current
+    // Animated pack images also play in the pickers when GIF autoplay is on
+    val animates = animated || LocalPrefs.current.autoplayGifs
     // Starts from the cached copy, so a thumbnail scrolled back into view doesn't blink empty
     var image by remember(url) { mutableStateOf(media?.cachedThumbnail(url)) }
     var playing by remember(url) { mutableStateOf<Drawable?>(null) }
-    LaunchedEffect(url, media) {
+    LaunchedEffect(url, media, animates) {
         image = media?.thumbnail(url, 160)
-        if (animated) playing = media?.animated(JsonObject(mapOf("url" to JsonPrimitive(url))), 320)
+        playing = if (animates) media?.animated(JsonObject(mapOf("url" to JsonPrimitive(url))), 320) else null
     }
     Box(if (rounded) modifier.clip(RoundedCornerShape(WZ.Radius.md)) else modifier) {
         val bitmap = image
