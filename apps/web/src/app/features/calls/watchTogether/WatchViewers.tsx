@@ -12,7 +12,7 @@ function ViewerName({ userId }: { userId: string }) {
 }
 
 /** How many people in the call are watching the shared video; their names on hover. */
-export function WatchViewers() {
+export function WatchViewers({ className }: { className?: string }) {
   const { t } = useTranslation();
   const viewers = useAtomValue(watchViewersAtom);
   if (viewers.length === 0) return null;
@@ -23,7 +23,7 @@ export function WatchViewers() {
       ))}
     >
       <span
-        className={css.viewersChip}
+        className={className ?? css.viewersChip}
         aria-label={t('call.streamViewers', { count: viewers.length })}
       >
         <EyeIcon size={12} weight="bold" />

@@ -683,12 +683,20 @@ export function CallStage() {
     );
   } else if (stageView) {
     const others = tiles.filter((tile) => tile.key !== focused.key);
+    // The shared video's tile has its title and controls around the video, so it takes all the room
+    const fill = focused.kind === 'watch' && !compact;
     content = (
       <>
-        <div className={css.stageMain}>
+        <div className={fill ? css.stageMainFill : css.stageMain}>
           <div
             key={focused.key}
-            className={!compact && others.length > 0 ? css.stageFocusWithStrip : css.stageFocus}
+            className={
+              fill
+                ? css.stageFocusFill
+                : !compact && others.length > 0
+                  ? css.stageFocusWithStrip
+                  : css.stageFocus
+            }
           >
             {renderTile(focused, {
               focused: true,

@@ -58,6 +58,19 @@ export const stageFocus = style({
   flexShrink: 0,
 });
 
+export const stageMainFill = style({
+  display: 'flex',
+  flex: 1,
+  minHeight: 0,
+});
+
+export const stageFocusFill = style({
+  position: 'relative',
+  flex: 1,
+  minWidth: 0,
+  minHeight: 0,
+});
+
 export const stageFocusWithStrip = style([
   stageFocus,
   { width: `min(100cqw, calc((100cqh - ${STRIP_HEIGHT + AREA_GAP}px) * 16 / 9))` },
