@@ -498,9 +498,14 @@ struct RoomView: View {
             endPoll: { entry in Task { await timeline.endPoll(entry) } },
             roomId: room.id,
             openProfile: { profileUserId = $0 },
-            openRoomLink: { link in Task { @MainActor in RoomLinks.open(link, roomList: session.roomList, opener: roomOpener, preview: roomPreview) } },
-            roomName: { [roomList = session.roomList] link in
-                MainActor.assumeIsolated { RoomLinks.knownName(link, roomList: roomList) }
+            openRoomLink: { link in
+                Task { @MainActor in
+                    RoomLinks.open(link, roomList: session.roomList, opener: roomOpener, preview: roomPreview,
+                                   currentRoomId: room.id) { notifier.eventToFocus = ($0, $1) }
+                }
+            },
+            roomName: { [roomList = session.roomList] link, text in
+                MainActor.assumeIsolated { RoomLinks.knownName(link, text: text, roomList: roomList) }
             },
             pinnedIds: timeline.pinnedIds,
             canPin: canPin,
@@ -1666,7 +1671,7 @@ struct MessageRow: View {
                 RichBlocksView(blocks: entry.rich ?? [], style: RichStyle(
                     mentions: entry.mentions, revealSpoilers: spoilersRevealed || entry.spoilers.isEmpty,
                     prettifyLinks: prefs.prettifyLinks, scale: scale, theme: theme,
-                    roomName: actions?.roomName ?? { _ in nil },
+                    roomName: actions?.roomName ?? { _, _ in nil },
                     emojiSize: (emojiOnlyFontSize ?? (isClassic ? WZ.FontSize.lg : Self.bodySize)) * scale * 1.2))
                 if entry.isEdited {
                     Text(String(localized: "timeline.edited"))
@@ -1676,7 +1681,7 @@ struct MessageRow: View {
             }
             .foregroundStyle(isNotice ? theme.textMuted : messageTextColor)
             .environment(\.openURL, OpenURLAction { url in
-                if RoomLinks.target(url.absoluteString) != nil, let actions {
+                if RoomLinks.permalink(url.absoluteString) != nil, let actions {
                     actions.openRoomLink(url.absoluteString)
                     return .handled
                 }
@@ -1688,10 +1693,11 @@ struct MessageRow: View {
             .accessibilityHint(entry.spoilers.isEmpty || spoilersRevealed ? "" : String(localized: "timeline.containsASpoilerTap"))
         case .message(let body, let isEmote, let isNotice):
             (compactPrefix + Text(MessageText.hidingSpoilers(
-                MessageText.withMentions(
+                MessageText.withRoomPills(MessageText.withMentions(
                     MessageText.attributed(isEmote ? "* \(entry.senderName) \(body)" : body,
                                            prettifyLinks: prefs.prettifyLinks),
                     entry.mentions, theme: theme),
+                    theme: theme, roomName: actions?.roomName ?? { _, _ in nil }),
                 spoilers: spoilersRevealed ? [] : entry.spoilers, cover: theme.textMuted))
                 .foregroundColor(isNotice ? theme.textMuted : messageTextColor)
                 .italic(isEmote)
@@ -1699,7 +1705,7 @@ struct MessageRow: View {
                 .font(.wizard(WZ.FontSize.xs * scale))
                 .foregroundColor(theme.textMuted))
                 .environment(\.openURL, OpenURLAction { url in
-                    if RoomLinks.target(url.absoluteString) != nil, let actions {
+                    if RoomLinks.permalink(url.absoluteString) != nil, let actions {
                         actions.openRoomLink(url.absoluteString)
                         return .handled
                     }
@@ -1752,10 +1758,11 @@ struct MessageRow: View {
                 RichBlocksView(blocks: rich, style: RichStyle(
                     mentions: entry.mentions, revealSpoilers: spoilersRevealed || entry.spoilers.isEmpty,
                     prettifyLinks: prefs.prettifyLinks, scale: scale, theme: theme,
-                    roomName: actions?.roomName ?? { _ in nil }))
+                    roomName: actions?.roomName ?? { _, _ in nil }))
             } else {
-                Text(MessageText.withMentions(MessageText.attributed(caption, prettifyLinks: prefs.prettifyLinks),
-                                              entry.mentions, theme: theme))
+                Text(MessageText.withRoomPills(MessageText.withMentions(MessageText.attributed(caption, prettifyLinks: prefs.prettifyLinks),
+                                                                        entry.mentions, theme: theme),
+                                               theme: theme, roomName: actions?.roomName ?? { _, _ in nil }))
             }
         }
         .font(.wizard((isClassic ? WZ.FontSize.lg : Self.bodySize) * scale))
@@ -1763,7 +1770,7 @@ struct MessageRow: View {
         .tint(inBubble && entry.isOwn ? theme.textOnAccent : theme.linkColor)
         .multilineTextAlignment(.leading)
         .environment(\.openURL, OpenURLAction { url in
-            if RoomLinks.target(url.absoluteString) != nil, let actions {
+            if RoomLinks.permalink(url.absoluteString) != nil, let actions {
                 actions.openRoomLink(url.absoluteString)
                 return .handled
             }
@@ -2048,7 +2055,7 @@ struct MessageActions {
     let roomId: String
     let openProfile: (String) -> Void
     var openRoomLink: (String) -> Void = { _ in }
-    var roomName: (String) -> String? = { _ in nil }
+    var roomName: (_ link: String, _ text: String) -> String? = { _, _ in nil }
     var pinnedIds: Set<String> = []
     var canPin = false
     var canRedactOthers = false
@@ -2098,13 +2105,94 @@ enum MessageText {
         return result
     }
 
+    private static let fence = try? NSRegularExpression(pattern: "^ {0,3}(`{3,}|~{3,})(.*)$")
+    private static let inlineCode = try? NSRegularExpression(pattern: "(?<!`)(`+)(?!`)[\\s\\S]*?[^`]\\1(?!`)")
+
+    /// Fenced code blocks and inline code spans, whose links stay plain text
+    static func codeRanges(_ text: String) -> [NSRange] {
+        var ranges: [NSRange] = []
+        var offset = 0
+        var open: (start: Int, marker: Character, length: Int)?
+        for line in text.components(separatedBy: "\n") {
+            let ns = line as NSString
+            let groups = fence?.firstMatch(in: line, range: NSRange(location: 0, length: ns.length))
+                .map { (ns.substring(with: $0.range(at: 1)), ns.substring(with: $0.range(at: 2))) }
+            if let current = open {
+                if case let (marker, info)? = groups, marker.first == current.marker, marker.count >= current.length,
+                   info.trimmingCharacters(in: .whitespaces).isEmpty {
+                    ranges.append(NSRange(location: current.start, length: offset + ns.length - current.start))
+                    open = nil
+                }
+            } else if case let (marker, info)? = groups, let first = marker.first, !(first == "`" && info.contains("`")) {
+                open = (offset, first, marker.count)
+            }
+            offset += ns.length + 1
+        }
+        let unfenced = NSMutableString(string: text)
+        if let current = open {
+            ranges.append(NSRange(location: current.start, length: unfenced.length - current.start))
+        }
+        for range in ranges {
+            unfenced.replaceCharacters(in: range, with: String(repeating: " ", count: range.length))
+        }
+        let inline = inlineCode?.matches(in: unfenced as String, range: NSRange(location: 0, length: unfenced.length)) ?? []
+        return ranges + inline.map(\.range)
+    }
+
+    // The same rules as the web's findUrls: only links typed with http(s)://, so bare domains and Matrix IDs
+    // aren't links, and the sentence's own punctuation isn't part of the link
+    private static let webCandidate = try? NSRegularExpression(pattern: #"https?://[^\s<>"`]+"#, options: .caseInsensitive)
+    private static let trailingPunctuation: Set<Character> = [".", ",", ";", ":", "!", "?", "'", "*", "_", "~", "]", "}", ")", ">", "…"]
+    private static let closingBrackets: [Character: Character] = [")": "(", "]": "[", "}": "{"]
+
+    private static func trimURL(_ candidate: String) -> String {
+        var url = candidate
+        while let last = url.last, trailingPunctuation.contains(last) {
+            // A bracket that closes one opened inside the link belongs to it
+            if let opening = closingBrackets[last], url.filter({ $0 == opening }).count >= url.filter({ $0 == last }).count { break }
+            url.removeLast()
+        }
+        return url
+    }
+
+    /// The links in plain text outside code: typed http(s) links, and other links the system finds (email addresses)
+    static func webLinks(in text: String, skipping code: [NSRange]? = nil) -> [(range: NSRange, url: URL)] {
+        let ns = text as NSString
+        let visible = NSMutableString(string: text)
+        for range in code ?? codeRanges(text) {
+            visible.replaceCharacters(in: range, with: String(repeating: " ", count: range.length))
+        }
+        let all = NSRange(location: 0, length: visible.length)
+        let web = (webCandidate?.matches(in: visible as String, range: all) ?? []).compactMap { match -> (range: NSRange, url: URL)? in
+            let url = trimURL(ns.substring(with: match.range))
+            guard let parsed = URL(string: url), parsed.host?.isEmpty == false else { return nil }
+            return (NSRange(location: match.range.location, length: (url as NSString).length), parsed)
+        }
+        let other = (detector?.matches(in: visible as String, range: all) ?? []).compactMap { match -> (range: NSRange, url: URL)? in
+            guard let url = match.url, !["http", "https"].contains(url.scheme?.lowercased() ?? ""),
+                  !web.contains(where: { NSIntersectionRange($0.range, match.range).length > 0 }) else { return nil }
+            return (match.range, url)
+        }
+        return (web + other).sorted { $0.range.location < $1.range.location }
+    }
+
     private static func detectLinks(_ text: String, prettifyLinks: Bool) -> AttributedString {
-        guard let detector else { return AttributedString(text) }
         let ns = text as NSString
         var result = AttributedString()
         var cursor = 0
-        for match in detector.matches(in: text, range: NSRange(location: 0, length: ns.length)) {
-            guard let url = match.url else { continue }
+        let all = NSRange(location: 0, length: ns.length)
+        let code = codeRanges(text)
+        let uris = (RoomLinks.matrixURIPattern?.matches(in: text, range: all) ?? []).compactMap { match -> (range: NSRange, url: URL)? in
+            guard !code.contains(where: { NSIntersectionRange($0, match.range).length > 0 }),
+                  let link = RoomLinks.matrixTo(ns.substring(with: match.range)),
+                  let url = URL(string: link) ?? URL(string: link.replacingOccurrences(of: "#/#", with: "#/%23")) else { return nil }
+            return (match.range, url)
+        }
+        let detected = webLinks(in: text, skipping: code).filter { match in
+            !uris.contains(where: { NSIntersectionRange($0.range, match.range).length > 0 })
+        }
+        for match in (uris + detected).sorted(by: { $0.range.location < $1.range.location }) {
+            let url = match.url
             if match.range.location > cursor {
                 result += AttributedString(ns.substring(with: NSRange(location: cursor, length: match.range.location - cursor)))
             }
@@ -2119,6 +2207,40 @@ enum MessageText {
         }
         if cursor < ns.length {
             result += AttributedString(ns.substring(from: cursor))
+        }
+        return result
+    }
+
+    /// A room, message or user link as a pill (its spaces kept from wrapping)
+    static func roomPill(_ label: String, link: String, theme: MudrixTheme) -> AttributedString {
+        var pill = AttributedString(label.replacingOccurrences(of: " ", with: "\u{00A0}"))
+        pill.foregroundColor = theme.accent
+        pill.backgroundColor = theme.accent.opacity(0.18)
+        pill.inlinePresentationIntent = .stronglyEmphasized
+        pill.link = URL(string: link) ?? URL(string: link.replacingOccurrences(of: "#/#", with: "#/%23"))
+        return pill
+    }
+
+    /// Links to rooms and messages as pills named by `roomName`, and bare links to users as mention pills
+    static func withRoomPills(_ text: AttributedString, theme: MudrixTheme,
+                              roomName: (_ link: String, _ text: String) -> String?) -> AttributedString {
+        guard text.runs.contains(where: { $0.link.map { RoomLinks.permalink($0.absoluteString) != nil || mentionedUser($0) != nil } ?? false }) else {
+            return text
+        }
+        var result = AttributedString()
+        for run in text.runs {
+            let slice = AttributedString(text[run.range])
+            let shown = String(slice.characters)
+            if let url = run.link, let userId = mentionedUser(url), RoomLinks.isBare(url.absoluteString, text: shown) {
+                result += roomPill(userId, link: url.absoluteString, theme: theme)
+                continue
+            }
+            guard let link = run.link?.absoluteString,
+                  let label = RoomLinks.pillLabel(link, text: shown, name: roomName(link, shown)) else {
+                result += slice
+                continue
+            }
+            result += roomPill(label, link: link, theme: theme)
         }
         return result
     }
@@ -2160,6 +2282,19 @@ enum MessageText {
         if host.hasPrefix("www.") { host.removeFirst(4) }
         return host
     }
+
+    /// The shortened link for a formatted message's link whose text is the link itself, else nil (it keeps its own text)
+    static func prettifiedLink(_ text: String, link: String) -> String? {
+        guard let url = URL(string: link), bare(text) == bare(link) else { return nil }
+        return prettified(url)
+    }
+
+    private static func bare(_ link: String) -> String {
+        var text = link.trimmingCharacters(in: .whitespaces).lowercased()
+        if let scheme = text.range(of: "://") { text = String(text[scheme.upperBound...]) }
+        while text.hasSuffix("/") { text.removeLast() }
+        return text
+    }
 }
 
 /// What a formatted message's text needs besides its blocks
@@ -2169,7 +2304,7 @@ struct RichStyle {
     let prettifyLinks: Bool
     let scale: CGFloat
     let theme: MudrixTheme
-    var roomName: (String) -> String? = { _ in nil }
+    var roomName: (_ link: String, _ text: String) -> String? = { _, _ in nil }
     /// How tall custom emoji are drawn: a little taller than the text
     var emojiSize: CGFloat = 20
 }
@@ -2391,9 +2526,13 @@ extension MessageText {
         let theme = style.theme
         var result = AttributedString()
         for span in spans {
+            // A link whose text is the link itself is shortened like in plain messages; other text stays
+            let pretty = style.prettifyLinks && span.mention == nil
+                ? span.link.flatMap { RoomLinks.permalink($0) == nil ? prettifiedLink(span.text, link: $0) : nil }
+                : nil
             var part = span.link == nil && span.mention == nil && !span.code
                 ? attributed(span.text, prettifyLinks: style.prettifyLinks)
-                : AttributedString(span.text)
+                : AttributedString(pretty ?? span.text)
             var intent: InlinePresentationIntent = []
             if span.bold { intent.insert(.stronglyEmphasized) }
             if span.italic { intent.insert(.emphasized) }
@@ -2405,23 +2544,19 @@ extension MessageText {
             if let link = span.link, let url = URL(string: link) { part.link = url }
             // Inline markdown links get the web's underline too; mention and room pills are links
             // of their own and keep their plain pill text.
-            if let link = span.link, span.mention == nil, RoomLinks.target(link) == nil {
+            let roomLabel = span.mention == nil
+                ? span.link.flatMap { RoomLinks.pillLabel($0, text: span.text, name: style.roomName($0, span.text)) }
+                : nil
+            if span.link != nil, span.mention == nil, roomLabel == nil {
                 part.underlineStyle = .single
             }
-            if span.mention == nil, let link = span.link, RoomLinks.target(link) != nil {
-                if let name = style.roomName(link) {
-                    part = AttributedString("#" + name)
-                } else if !span.text.hasPrefix("#"), !span.text.hasPrefix("!") {
-                    part = AttributedString("#" + span.text)
-                }
-                part.foregroundColor = theme.accent
-                part.backgroundColor = theme.accent.opacity(0.18)
-                part.inlinePresentationIntent = .stronglyEmphasized
-                part.link = URL(string: link) ?? URL(string: link.replacingOccurrences(of: "#/#", with: "#/%23"))
+            if let link = span.link, let roomLabel {
+                part = roomPill(roomLabel, link: link, theme: theme)
             }
             if let userId = span.mention {
                 let isOwn = style.mentions.contains { $0.userId == userId && $0.isOwn }
                 let color = isOwn ? theme.mention : theme.accent
+                part = AttributedString(span.text.replacingOccurrences(of: " ", with: "\u{00A0}"))
                 part.foregroundColor = color
                 part.backgroundColor = color.opacity(0.18)
                 part.inlinePresentationIntent = .stronglyEmphasized

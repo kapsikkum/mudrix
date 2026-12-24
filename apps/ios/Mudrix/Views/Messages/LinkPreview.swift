@@ -113,15 +113,9 @@ struct LinkPreviewCard: View {
 }
 
 extension MessageText {
+    /// The first typed http(s) link outside code that isn't a matrix.to link, for the link preview
     static func firstPreviewURL(in text: String) -> URL? {
-        guard let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue) else { return nil }
-        let ns = text as NSString
-        for match in detector.matches(in: text, range: NSRange(location: 0, length: ns.length)) {
-            guard let url = match.url, ["http", "https"].contains(url.scheme?.lowercased() ?? ""),
-                  url.host?.lowercased() != "matrix.to" else { continue }
-            return url
-        }
-        return nil
+        webLinks(in: text).first { ["http", "https"].contains($0.url.scheme?.lowercased() ?? "") && $0.url.host?.lowercased() != "matrix.to" }?.url
     }
 }
 
