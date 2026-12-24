@@ -37,7 +37,7 @@ struct AppearanceSettings: View {
                     // Thirty themes don't fit beside the label, so it sits above them
                     VStack(alignment: .leading, spacing: WZ.Space.space4) {
                         Text(String(localized: "settings.appearance.theme"))
-                            .font(.wizard(WZ.FontSize.md))
+                            .font(.wizard(WZ.FontSize.lg))
                             .foregroundStyle(theme.textPrimary)
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: WZ.Space.space4) {
@@ -79,7 +79,7 @@ struct AppearanceSettings: View {
                 VStack(alignment: .leading, spacing: WZ.Space.space4) {
                     HStack {
                         Text(String(localized: "settings.appearance.textSize"))
-                            .font(.wizard(WZ.FontSize.md))
+                            .font(.wizard(WZ.FontSize.lg))
                             .foregroundStyle(theme.textPrimary)
                         Spacer()
                         Text(L10n.format("settings.appearance.textSizePx", "\(Int(prefs.chatFontSize))"))
@@ -163,17 +163,12 @@ struct ThemeMenuRow: View {
     }
 
     var body: some View {
-        Picker(selection: $selection) {
-            ForEach(names, id: \.self) { name in
-                Text(verbatim: Themes.label(name, customs: prefs.customThemes)).tag(name)
-            }
-        } label: {
+        MenuPicker(selection: $selection,
+                   options: names.map { ($0, Text(verbatim: Themes.label($0, customs: prefs.customThemes))) }) {
             Text(label)
                 .font(.wizard(WZ.FontSize.lg))
                 .foregroundStyle(theme.textPrimary)
         }
-        .pickerStyle(.menu)
-        .tint(theme.textMuted)
     }
 }
 
@@ -229,7 +224,7 @@ struct AccessibilitySettings: View {
                           options: [(.system, "settings.accessibility.reducedMotionSystem"), (.on, "settings.accessibility.reducedMotionOn"), (.off, "settings.accessibility.reducedMotionOff")])
                 SettingsDivider()
                 ToggleRow(label: "settings.accessibility.autoplayGifs",
-                          note: "settings.accessibility.autoplayGifsNote",
+                          note: "settings.accessibility.autoplayGifsNoteTouch",
                           isOn: $prefs.autoplayGifs)
             }
         }

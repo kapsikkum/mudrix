@@ -33,9 +33,11 @@ struct AvatarView: View {
                     Image(uiImage: shown)
                         .resizable()
                         .scaledToFill()
+                        .accessibilityHidden(true)
                 } else {
                     ShadedWizardMark(color: theme.textOnAccent)
                         .frame(width: size * 0.58, height: size * 0.58)
+                        .accessibilityHidden(true)
                 }
             }
             .clipShape(shape)

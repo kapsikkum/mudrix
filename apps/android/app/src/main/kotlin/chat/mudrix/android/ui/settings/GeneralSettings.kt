@@ -447,7 +447,7 @@ internal fun AccessibilitySettings(onBack: () -> Unit) {
                 tr("settings.accessibility.autoplayGifs"),
                 prefs.autoplayGifs,
                 { prefs.autoplayGifs = it },
-                note = tr("settings.accessibility.autoplayGifsNote"),
+                note = tr("settings.accessibility.autoplayGifsNoteTouch"),
             )
         }
     }

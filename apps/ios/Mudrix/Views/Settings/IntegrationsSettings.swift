@@ -147,17 +147,9 @@ struct IntegrationsSettings: View {
                     .submitLabel(.go)
                     .onSubmit { add(url) }
                     .onChange(of: url) { _, _ in addError = nil }
-                Button {
-                    add(url)
-                } label: {
-                    Label {
-                        Text(verbatim: IntegrationText.t("settings.integrations.add"))
-                    } icon: {
-                        Image("ph-plus-regular")
-                    }
-                }
-                .buttonStyle(.borderless)
-                .foregroundStyle(theme.accent)
+                    .wizardField()
+                Button(IntegrationText.t("settings.integrations.add")) { add(url) }
+                .buttonStyle(SecondaryButtonStyle())
                 .disabled(url.trimmingCharacters(in: .whitespaces).isEmpty || adding)
                 if let addError {
                     Text(verbatim: addError)
@@ -170,13 +162,13 @@ struct IntegrationsSettings: View {
                     url = IntegrationSignature.officialRepoURL
                     add(IntegrationSignature.officialRepoURL)
                 } label: {
-                    VStack(alignment: .leading, spacing: WZ.Space.space1) {
-                        Label {
+                    Label {
+                        VStack(alignment: .leading, spacing: WZ.Space.space1) {
                             Text(verbatim: IntegrationText.t("settings.integrations.add") + " · " + IntegrationText.t("settings.integrations.official"))
-                        } icon: {
-                            Image("ph-plus-regular")
+                            IntegrationCodeText(text: IntegrationSignature.officialRepoURL)
                         }
-                        IntegrationCodeText(text: IntegrationSignature.officialRepoURL)
+                    } icon: {
+                        Image("ph-plus-regular")
                     }
                 }
                 .buttonStyle(.borderless)
@@ -446,21 +438,15 @@ struct IntegrationSettingValues: View {
             }
             .tint(theme.accent)
         case .choice(let fallback, let options):
-            Picker(selection: Binding(
+            MenuPicker(selection: Binding(
                 get: {
                     if case .text(let current)? = values[def.id] { return current }
                     return fallback
                 },
                 set: { store.setSetting(item.id, def.id, .string($0)) }
-            )) {
-                ForEach(options, id: \.value) { option in
-                    Text(verbatim: option.label).tag(option.value)
-                }
-            } label: {
+            ), options: options.map { ($0.value, Text(verbatim: $0.label)) }) {
                 labelBlock(def)
             }
-            .pickerStyle(.menu)
-            .tint(theme.textMuted)
         case .text(let fallback, let maxLength):
             IntegrationTextSetting(itemId: item.id, def: def, maxLength: maxLength, value: textValue(values[def.id], fallback))
         }

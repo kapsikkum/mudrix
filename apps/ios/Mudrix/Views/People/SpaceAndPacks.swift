@@ -76,7 +76,7 @@ struct SpaceSettingsView: View {
                 } header: {
                     Text(String(localized: "nav.rooms"))
                 } footer: {
-                    if canManageRooms { Text(String(localized: "space.swipeToRemoveHint")) }
+                    if canManageRooms { Text(String(localized: "space.swipeToRemoveHint")).font(.wizard(WZ.FontSize.sm)) }
                 }
 
                 SpaceModernSettingsSections(space: space, roomList: roomList)
@@ -285,7 +285,7 @@ struct RoomPacksView: View {
                     }
                 }
             } footer: {
-                Text(String(localized: "room.settings.emojis.packsHint"))
+                Text(String(localized: "room.settings.emojis.packsHint")).font(.wizard(WZ.FontSize.sm))
             }
         }
         .overlay {
@@ -403,7 +403,7 @@ private struct PackEditorView: View {
             } header: {
                 Text(L10n.format("settings.emojisStickers.imageCount", images.count))
             } footer: {
-                if canEdit { Text(String(localized: "room.settings.emojis.imageActionsHint")) }
+                if canEdit { Text(String(localized: "room.settings.emojis.imageActionsHint")).font(.wizard(WZ.FontSize.sm)) }
             }
             if let error { Text(error).font(.wizard(WZ.FontSize.sm)).foregroundStyle(theme.error) }
         }

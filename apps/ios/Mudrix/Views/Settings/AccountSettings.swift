@@ -57,15 +57,12 @@ private struct AccountActionRow: View {
             Task { await action() }
         } label: {
             HStack {
-                Text(title).font(.wizard(WZ.FontSize.md))
+                Text(title).font(.wizard(WZ.FontSize.lg))
                 Spacer()
                 if let icon { Image(icon).font(.system(size: WZ.SizeIcon.sm)) }
             }
             .foregroundStyle(destructive ? theme.error : theme.textPrimary)
-            .frame(minHeight: WZ.Space.space11)
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
     }
 }
 
@@ -179,12 +176,12 @@ private struct EmailSection: View {
         SettingsSection(title: "settings.account.emailTitle", note: pending != nil ? LocalizedStringKey("settings.account.checkEmail") : nil) {
             if emails.isEmpty {
                 Text(String(localized: "settings.account.noEmails"))
-                    .font(.wizard(WZ.FontSize.md))
+                    .font(.wizard(WZ.FontSize.lg))
                     .foregroundStyle(theme.textMuted)
             }
             ForEach(emails, id: \.self) { email in
                 HStack {
-                    Text(email).font(.wizard(WZ.FontSize.md)).foregroundStyle(theme.textPrimary)
+                    Text(email).font(.wizard(WZ.FontSize.lg)).foregroundStyle(theme.textPrimary)
                         .sensitive()
                     Spacer()
                     Button(String(localized: "settings.account.removeEmail"), role: .destructive) {

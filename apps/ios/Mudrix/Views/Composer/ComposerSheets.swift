@@ -57,7 +57,7 @@ struct PollCreatorSheet: View {
                     }
                 } footer: {
                     Text(disclosed ? String(localized: "composer.poll.kindDisclosedDesc")
-                                   : String(localized: "composer.poll.kindUndisclosedDesc"))
+                                   : String(localized: "composer.poll.kindUndisclosedDesc")).font(.wizard(WZ.FontSize.sm))
                 }
                 .listRowBackground(theme.groupedRow)
             }
@@ -177,7 +177,7 @@ struct LocationShareSheet: View {
                     TextField(String(localized: "composer.location.longitude"), text: $longitude).keyboardType(.numbersAndPunctuation)
                     TextField("", text: $note, prompt: Text(String(localized: "composer.location.descriptionPlaceholder")).foregroundColor(theme.textMuted))
                 } footer: {
-                    if let error = location.error { Text(error).foregroundStyle(theme.error) }
+                    if let error = location.error { Text(error).font(.wizard(WZ.FontSize.sm)).foregroundStyle(theme.error) }
                 }
                 .listRowBackground(theme.groupedRow)
             }

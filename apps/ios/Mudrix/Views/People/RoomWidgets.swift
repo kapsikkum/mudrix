@@ -59,7 +59,7 @@ struct RoomWidgetsView: View {
                     }
                 }
             } footer: {
-                Text(String(localized: "room.settings.widgets.privacy")).foregroundStyle(theme.textMuted)
+                Text(String(localized: "room.settings.widgets.privacy")).font(.wizard(WZ.FontSize.sm)).foregroundStyle(theme.textMuted)
             }
             if canManage {
                 Section {
@@ -289,7 +289,7 @@ private struct AddWidgetSheet: View {
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                 } footer: {
-                    Text(String(localized: "room.settings.widgets.urlHint")).foregroundStyle(theme.textMuted)
+                    Text(String(localized: "room.settings.widgets.urlHint")).font(.wizard(WZ.FontSize.sm)).foregroundStyle(theme.textMuted)
                 }
                 if let error {
                     StatusText(text: error).listRowBackground(Color.clear)

@@ -27,14 +27,10 @@ struct VoiceVideoSettings: View {
     var body: some View {
         SettingsPage(title: "settings.voiceVideo.title") {
             SettingsSection(title: "settings.voiceVideo.voice") {
-                Picker(selection: $inputUID) {
-                    Text(String(localized: "call.systemDefault")).tag("")
-                    ForEach(inputs, id: \.uid) { Text(verbatim: $0.portName).tag($0.uid) }
-                } label: {
+                MenuPicker(selection: $inputUID,
+                           options: [("", Text(String(localized: "call.systemDefault")))] + inputs.map { ($0.uid, Text(verbatim: $0.portName)) }) {
                     Text(String(localized: "call.inputDevice")).foregroundStyle(theme.textPrimary)
                 }
-                .pickerStyle(.menu)
-                .tint(theme.textMuted)
                 Button { routePicker.present() } label: {
                     HStack(spacing: WZ.Space.space3) {
                         Text(String(localized: "call.outputDevice")).foregroundStyle(theme.textPrimary)
@@ -60,14 +56,10 @@ struct VoiceVideoSettings: View {
             }
             VoiceProcessingSection()
             SettingsSection(title: "settings.voiceVideo.video") {
-                Picker(selection: $cameraPosition) {
-                    Text(String(localized: "call.frontCamera")).tag("front")
-                    Text(String(localized: "call.backCamera")).tag("back")
-                } label: {
+                MenuPicker(selection: $cameraPosition,
+                           options: [("front", Text(String(localized: "call.frontCamera"))), ("back", Text(String(localized: "call.backCamera")))]) {
                     Text(String(localized: "call.camera")).foregroundStyle(theme.textPrimary)
                 }
-                .pickerStyle(.menu)
-                .tint(theme.textMuted)
                 if previewing {
                     CameraPreview(position: cameraPosition == "back" ? .back : .front)
                         .aspectRatio(3 / 4, contentMode: .fit)

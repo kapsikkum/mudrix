@@ -177,7 +177,7 @@ struct RolesPermissionsView: View {
             } header: {
                 Text(String(localized: "room.settings.permissions.groups.roles"))
             } footer: {
-                Text(String(localized: "room.members.changeRoleHint"))
+                Text(String(localized: "room.members.changeRoleHint")).font(.wizard(WZ.FontSize.sm))
             }
 
             if let levels {
@@ -189,7 +189,7 @@ struct RolesPermissionsView: View {
                     Text(String(localized: "room.settings.permissions.sectionTitle"))
                 } footer: {
                     if !rights.canEditLevels {
-                        Text(String(localized: "room.settings.permissions.editHint"))
+                        Text(String(localized: "room.settings.permissions.editHint")).font(.wizard(WZ.FontSize.sm))
                     }
                 }
             }

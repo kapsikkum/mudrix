@@ -224,7 +224,7 @@ struct GlobalSearchResults: View {
                 } header: {
                     Text(String(localized: "room.settings.permissions.groups.messages"))
                 } footer: {
-                    Text(String(localized: "search.encryptedRoomsHint"))
+                    Text(String(localized: "search.encryptedRoomsHint")).font(.wizard(WZ.FontSize.sm))
                 }
             }
             if rooms.isEmpty && spaces.isEmpty && (prefix != nil || text.count < 3) {

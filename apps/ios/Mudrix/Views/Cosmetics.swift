@@ -108,8 +108,9 @@ struct CosmeticDecoration: View {
             CosmeticImage(url: url)
                 .frame(width: size * 1.2, height: size * 1.2)
                 .allowsHitTesting(false)
+                .accessibilityHidden(true)
         } else if case .id(let id)? = value, let image = BuiltinCosmetics.decoration(id) {
-            Image(image)
+            Image(decorative: image)
                 .resizable()
                 .scaledToFit()
                 .frame(width: size * 1.2, height: size * 1.2)

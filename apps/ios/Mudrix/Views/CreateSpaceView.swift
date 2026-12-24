@@ -97,7 +97,7 @@ struct CreateSpaceView: View {
         } header: {
             Text(String(localized: "space.join.spaceId"))
         } footer: {
-            Text(String(localized: "space.joinHint"))
+            Text(String(localized: "space.joinHint")).font(.wizard(WZ.FontSize.sm))
         }
     }
 

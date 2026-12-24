@@ -200,9 +200,11 @@ private struct AccountSwitcher: View {
                 Label(menu: L10n.format("settings.accounts.logoutOf", session.displayName ?? session.userId ?? ""), icon: "ph-sign-out-regular", destructive: true)
             }
         } label: {
-            HStack(spacing: WZ.Space.space5) {
-                Image("ph-user-regular")
+            // Lined up with the icon and text columns of the rows below
+            HStack(spacing: WZ.Space.space6) {
+                Image("ph-users-regular")
                     .font(.system(size: WZ.SizeIcon.md))
+                    .imageScale(.large)
                     .foregroundStyle(theme.textMuted)
                 Text(String(localized: "settings.accounts.switch"))
                     .font(.wizard(WZ.FontSize.lg))
@@ -323,7 +325,7 @@ struct SettingsSection<Content: View>: View {
             }
         } footer: {
             if let note {
-                Text(note).foregroundStyle(theme.textMuted)
+                Text(note).font(.wizard(WZ.FontSize.sm)).foregroundStyle(theme.textMuted)
             }
         }
         .listRowBackground(theme.groupedRow)
@@ -427,15 +429,44 @@ struct PickerRow<Value: Hashable>: View {
     @Environment(\.theme) private var theme
 
     var body: some View {
-        Picker(selection: $selection) {
-            ForEach(options.indices, id: \.self) { index in
-                Text(options[index].1).tag(options[index].0)
-            }
-        } label: {
+        MenuPicker(selection: $selection, options: options.map { ($0.0, Text($0.1)) }) {
             RowLabel(label: label, note: note)
         }
-        .pickerStyle(.menu)
-        .tint(theme.textMuted)
+    }
+}
+
+/// A row that opens a menu of choices. A `Picker` in the menu style moves its value below a long label and
+/// indents it there; here the label wraps and the value stays at the end of the row.
+struct MenuPicker<Value: Hashable, Title: View>: View {
+    @Binding var selection: Value
+    let options: [(Value, Text)]
+    @ViewBuilder let label: () -> Title
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        Menu {
+            Picker(selection: $selection) {
+                ForEach(options.indices, id: \.self) { index in
+                    options[index].1.tag(options[index].0)
+                }
+            } label: {
+                EmptyView()
+            }
+            .pickerStyle(.inline)
+        } label: {
+            HStack(spacing: WZ.Space.space3) {
+                label().multilineTextAlignment(.leading)
+                Spacer(minLength: WZ.Space.space2)
+                options.first { $0.0 == selection }?.1
+                    .multilineTextAlignment(.trailing)
+                Image("ph-caret-up-down-regular")
+                    .font(.system(size: WZ.SizeIcon.sm))
+            }
+            .font(.wizard(WZ.FontSize.lg))
+            .foregroundStyle(theme.textMuted)
+            .contentShape(Rectangle())
+        }
+        .menuOrder(.fixed)
     }
 }
 

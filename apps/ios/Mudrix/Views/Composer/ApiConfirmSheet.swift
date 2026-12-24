@@ -57,7 +57,7 @@ struct ApiConfirmSheet: View {
                     } header: {
                         Text(String(localized: "integrations.api.body"))
                     } footer: {
-                        Text(L10n.format("integrations.api.onlyThis", host))
+                        Text(L10n.format("integrations.api.onlyThis", host)).font(.wizard(WZ.FontSize.sm))
                     }
                 }
             }

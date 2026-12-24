@@ -186,6 +186,7 @@ struct RoomInfoView: View {
                         Label(String(localized: "room.favourite"), image: "ph-star-regular")
                     }
                 }
+                .foregroundStyle(theme.textPrimary)
 
                 Section {
                     Button { setArchived(!isArchived) } label: {
@@ -201,6 +202,7 @@ struct RoomInfoView: View {
                             .foregroundStyle(theme.danger)
                     }
                 }
+                .foregroundStyle(theme.textPrimary)
 
                 if let error {
                     Text(error).font(.wizard(WZ.FontSize.sm)).foregroundStyle(theme.error)
@@ -516,7 +518,7 @@ struct CreateRoomView: View {
                     } header: {
                         Text(String(localized: "room.create.founders"))
                     } footer: {
-                        Text(String(localized: "room.create.foundersNote"))
+                        Text(String(localized: "room.create.foundersNote")).font(.wizard(WZ.FontSize.sm))
                     }
                 }
                 if let error {

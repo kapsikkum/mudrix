@@ -75,7 +75,7 @@ struct SoundEditorSheet: View {
                         }
                     }
                 } footer: {
-                    Text(String(localized: "soundboard.panel.fileNote"))
+                    Text(String(localized: "soundboard.panel.fileNote")).font(.wizard(WZ.FontSize.sm))
                 }
                 Section {
                     TextField(String(localized: "soundboard.panel.name"), text: $name)
@@ -390,7 +390,7 @@ struct PersonalPackSheet: View {
                     } header: {
                         Text(verbatim: "\(String(localized: "settings.soundboard.sounds")) (\(pack.sounds.count))")
                     } footer: {
-                        Text(String(localized: "settings.soundboard.limits"))
+                        Text(String(localized: "settings.soundboard.limits")).font(.wizard(WZ.FontSize.sm))
                     }
                 } else {
                     HStack { Spacer(); ProgressView(); Spacer() }

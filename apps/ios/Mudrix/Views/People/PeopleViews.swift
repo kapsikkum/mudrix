@@ -682,9 +682,9 @@ struct UserPickerView: View {
                     }
                 } footer: {
                     if query.isEmpty {
-                        Text(String(localized: "room.members.searchHint"))
+                        Text(String(localized: "room.members.searchHint")).font(.wizard(WZ.FontSize.sm))
                     } else if results.isEmpty && typedId == nil && !searching {
-                        Text(String(localized: "room.members.noOneFound"))
+                        Text(String(localized: "room.members.noOneFound")).font(.wizard(WZ.FontSize.sm))
                     }
                 }
                 if let error {

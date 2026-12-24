@@ -27,11 +27,8 @@ struct MediaSettings: View {
             SettingsSection(title: "settings.media.photoUpload.title") {
                 ToggleRow(label: "settings.media.photoUpload.strip", note: "settings.media.photoUpload.stripNote",
                           isOn: $prefs.photoStripMetadata)
-                Picker(selection: $prefs.photoUploadSize) {
-                    ForEach(PhotoUploadSize.allCases, id: \.self) { size in
-                        Text(verbatim: Self.photoSizeLabel(size)).tag(size)
-                    }
-                } label: {
+                MenuPicker(selection: $prefs.photoUploadSize,
+                           options: PhotoUploadSize.allCases.map { ($0, Text(verbatim: Self.photoSizeLabel($0))) }) {
                     VStack(alignment: .leading, spacing: WZ.Space.space1) {
                         Text("settings.media.photoUpload.size")
                             .font(.wizard(WZ.FontSize.lg))
@@ -42,8 +39,6 @@ struct MediaSettings: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
-                .pickerStyle(.menu)
-                .tint(theme.textMuted)
             }
             videoSection
         }
@@ -105,23 +100,15 @@ struct MediaSettings: View {
                       selection: $prefs.videoUploadMode,
                       options: [(.original, "settings.media.videoUpload.modeOriginal"), (.smart, "settings.media.videoUpload.modeSmart"), (.fixed, "settings.media.videoUpload.modeFixed")])
             if prefs.videoUploadMode != .original {
-                Picker(selection: $prefs.videoUploadMinSize) {
-                    ForEach(VideoUploadMinSize.allCases, id: \.self) { size in
-                        Text(verbatim: Self.megabytesText(size.megabytes)).tag(size)
-                    }
-                } label: {
+                MenuPicker(selection: $prefs.videoUploadMinSize,
+                           options: VideoUploadMinSize.allCases.map { ($0, Text(verbatim: Self.megabytesText($0.megabytes))) }) {
                     Text("settings.media.videoUpload.minSize")
                         .font(.wizard(WZ.FontSize.lg))
                         .foregroundStyle(theme.textPrimary)
                 }
-                .pickerStyle(.menu)
-                .tint(theme.textMuted)
                 if prefs.videoUploadMode == .smart {
-                    Picker(selection: $prefs.videoUploadTarget) {
-                        ForEach(VideoUploadTarget.allCases, id: \.self) { target in
-                            Text(verbatim: targetLabel(target)).tag(target)
-                        }
-                    } label: {
+                    MenuPicker(selection: $prefs.videoUploadTarget,
+                               options: VideoUploadTarget.allCases.map { ($0, Text(verbatim: targetLabel($0))) }) {
                         VStack(alignment: .leading, spacing: WZ.Space.space1) {
                             Text("settings.media.videoUpload.target")
                                 .font(.wizard(WZ.FontSize.lg))
@@ -132,20 +119,13 @@ struct MediaSettings: View {
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
-                    .pickerStyle(.menu)
-                    .tint(theme.textMuted)
                 } else {
-                    Picker(selection: $prefs.videoUploadHeight) {
-                        ForEach(VideoUploadHeight.allCases, id: \.self) { height in
-                            Text(verbatim: "\(height.pixels)p").tag(height)
-                        }
-                    } label: {
+                    MenuPicker(selection: $prefs.videoUploadHeight,
+                               options: VideoUploadHeight.allCases.map { ($0, Text(verbatim: "\($0.pixels)p")) }) {
                         Text("settings.media.videoUpload.height")
                             .font(.wizard(WZ.FontSize.lg))
                             .foregroundStyle(theme.textPrimary)
                     }
-                    .pickerStyle(.menu)
-                    .tint(theme.textMuted)
                 }
                 examples
             }

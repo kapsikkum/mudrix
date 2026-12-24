@@ -239,7 +239,6 @@ private struct DeviceRow: View {
             if let onVerify {
                 Button(String(localized: "settings.sessions.verify")) { onVerify(device) }
                     .buttonStyle(SecondaryButtonStyle())
-                    .frame(maxWidth: WZ.Size.sidebar)
             }
             if renaming {
                 VStack(alignment: .leading, spacing: WZ.Space.space3) {

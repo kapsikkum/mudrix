@@ -211,7 +211,7 @@ struct ProfileNoteSection: View {
         } header: {
             Text(String(localized: "profile.notes"))
         } footer: {
-            if saved { Text(String(localized: "profile.notesSaved")) }
+            if saved { Text(String(localized: "profile.notesSaved")).font(.wizard(WZ.FontSize.sm)) }
         }
         .task(id: userId) {
             note = await current()[userId] ?? ""

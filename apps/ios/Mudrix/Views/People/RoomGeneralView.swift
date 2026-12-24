@@ -249,7 +249,7 @@ struct RoomGeneralView: View {
             } header: {
                 Text(String(localized: "room.upgrade.title"))
             } footer: {
-                Text(L10n.format("room.upgrade.currentVersion", settings.roomVersion))
+                Text(L10n.format("room.upgrade.currentVersion", settings.roomVersion)).font(.wizard(WZ.FontSize.sm))
             }
         }
     }
@@ -305,7 +305,7 @@ struct RoomGeneralView: View {
         } header: {
             Text(String(localized: "room.settings.spaces.title"))
         } footer: {
-            Text(parents.isEmpty ? String(localized: "room.settings.spaces.none") : "")
+            Text(parents.isEmpty ? String(localized: "room.settings.spaces.none") : "").font(.wizard(WZ.FontSize.sm))
         }
     }
 

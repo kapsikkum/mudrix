@@ -57,7 +57,7 @@ struct RoomMemberProfileSection: View {
         } header: {
             Text(String(localized: "room.settings.general.myProfile.title"))
         } footer: {
-            Text(String(localized: "room.settings.general.myProfile.note"))
+            Text(String(localized: "room.settings.general.myProfile.note")).font(.wizard(WZ.FontSize.sm))
         }
         .task(id: roomId) { await load() }
         .onChange(of: photo) { _, item in

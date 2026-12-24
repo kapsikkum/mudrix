@@ -56,7 +56,7 @@ struct ScheduleSheet: View {
                     Button(String(localized: "composer.schedule.submit")) { Task { await schedule() } }
                         .disabled(!available || !hasDraft || tooSoon || busy)
                 } footer: {
-                    if hasDraft && tooSoon { Text(String(localized: "composer.schedule.pastTime")) }
+                    if hasDraft && tooSoon { Text(String(localized: "composer.schedule.pastTime")).font(.wizard(WZ.FontSize.sm)) }
                 }
                 Section {
                     if let scheduled {

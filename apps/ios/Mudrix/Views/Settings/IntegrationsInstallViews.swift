@@ -61,6 +61,7 @@ struct IntegrationCodeText: View {
         Text(verbatim: text)
             .font(.system(size: WZ.SizeIcon.sm, design: .monospaced))
             .foregroundStyle(theme.textPrimary)
+            .multilineTextAlignment(.leading)
             .textSelection(.enabled)
             .fixedSize(horizontal: false, vertical: true)
     }

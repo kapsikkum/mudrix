@@ -51,7 +51,7 @@ struct SpaceModernSettingsSections: View {
                 .task(id: space.id) { await manager.load(spaceId: space.id, session: session) }
                 .onChange(of: states.revision) { _, _ in manager.rebuild(graph: session.roomList?.graph ?? []) }
         } footer: {
-            Text(style == .modern ? String(localized: "room.settings.general.autoJoinNote") : String(localized: "settings.appearance.roomListStyleNote"))
+            Text(style == .modern ? String(localized: "room.settings.general.autoJoinNote") : String(localized: "settings.appearance.roomListStyleNote")).font(.wizard(WZ.FontSize.sm))
         }
 
         if style == .modern {

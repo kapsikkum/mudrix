@@ -343,9 +343,9 @@ struct WatchTogetherStartSheet: View {
                     Text(String(localized: "call.watchTogether.linkLabel"))
                 } footer: {
                     if invalid {
-                        Text(String(localized: "call.watchTogether.invalidLink")).foregroundStyle(theme.error)
+                        Text(String(localized: "call.watchTogether.invalidLink")).font(.wizard(WZ.FontSize.sm)).foregroundStyle(theme.error)
                     } else {
-                        Text(String(localized: "call.watchTogether.joinNote"))
+                        Text(String(localized: "call.watchTogether.joinNote")).font(.wizard(WZ.FontSize.sm))
                     }
                 }
             }

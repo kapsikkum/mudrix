@@ -25,7 +25,7 @@ struct ActivitySettings: View {
         SettingsPage(title: "settings.activity.title") {
             SettingsSection {
                 ToggleRow(label: "settings.activity.share",
-                          note: "settings.activity.shareNote",
+                          note: "settings.activity.shareNoteIos",
                           isOn: sharing)
                     .disabled(busy)
             }

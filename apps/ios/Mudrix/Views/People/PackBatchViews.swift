@@ -288,7 +288,7 @@ struct NewPackFromImagesSheet: View {
                     }
                     .disabled(cleanName.isEmpty || saving)
                 } footer: {
-                    if cleanName.isEmpty { Text(String(localized: "room.settings.emojis.packName")) }
+                    if cleanName.isEmpty { Text(String(localized: "room.settings.emojis.packName")).font(.wizard(WZ.FontSize.sm)) }
                 }
                 if let error {
                     Text(error).font(.wizard(WZ.FontSize.sm)).foregroundStyle(theme.error)
