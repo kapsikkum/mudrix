@@ -115,6 +115,7 @@ export const SETTINGS_INDEX: SettingsIndexEntry[] = [
   ['appearance', 'settings.appearance.themedAppIcon'],
   ['appearance', 'settings.appearance.showRoomAvatars'],
   ['appearance', 'settings.appearance.avatarPlaceholder'],
+  ['appearance', 'settings.appearance.showSpaceAvatars'],
   [
     'appearance',
     'settings.appearance.showPresenceDots',

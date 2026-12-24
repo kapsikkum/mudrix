@@ -104,6 +104,8 @@ export interface Preferences {
   showRoomAvatars: boolean;
   /** What avatars of people without a picture show: the Mudrix logo or the name's first letter */
   avatarPlaceholder: AvatarPlaceholder;
+  /** Sub-space headers in a space's room list show the sub-space's avatar */
+  showSpaceAvatars: boolean;
   /** One-line preview of the latest message under a room's name */
   showLastMessage: boolean;
   /** Show direct chats in Home's list instead of a separate tab */
@@ -244,6 +246,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   markdown: true,
   showRoomAvatars: true,
   avatarPlaceholder: 'logo',
+  showSpaceAvatars: false,
   showLastMessage: false,
   mergeHomeAndDms: false,
   showPresenceDots: true,
@@ -386,6 +389,7 @@ export const linkPreviewsAtom = preferenceFieldAtom('linkPreviews');
 export const markdownAtom = preferenceFieldAtom('markdown');
 export const showRoomAvatarsAtom = preferenceFieldAtom('showRoomAvatars');
 export const avatarPlaceholderAtom = preferenceFieldAtom('avatarPlaceholder');
+export const showSpaceAvatarsAtom = preferenceFieldAtom('showSpaceAvatars');
 export const showLastMessageAtom = preferenceFieldAtom('showLastMessage');
 export const mergeHomeAndDmsAtom = preferenceFieldAtom('mergeHomeAndDms');
 export const showPresenceDotsAtom = preferenceFieldAtom('showPresenceDots');
