@@ -63,6 +63,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
+import chat.mudrix.android.matrix.rtc.CallTelecom
 import chat.mudrix.android.matrix.rtc.WatchState
 import chat.mudrix.android.matrix.rtc.WatchTogether
 import chat.mudrix.android.ui.BarTextButton
@@ -99,6 +100,7 @@ private fun YouTubeSyncPlayer(watch: WatchTogether, state: WatchState, onFailed:
     }
     AndroidView(
         factory = { context ->
+            WatchAudio.acquire()
             coordinator.state = state
             coordinator.makeView(context, state)
         },
@@ -106,12 +108,30 @@ private fun YouTubeSyncPlayer(watch: WatchTogether, state: WatchState, onFailed:
             coordinator.webView = null
             view.removeJavascriptInterface("ytAndroid")
             view.destroy()
+            WatchAudio.release()
         },
         modifier = modifier,
     )
 }
 
 private const val TICK_MS = 500L
+
+/**
+ * While a player shows, the call is let go of in Telecom: its call audio focus would stop the
+ * WebView's playback. The call itself goes on; Telecom gets it back when the last player goes.
+ */
+private object WatchAudio {
+    private var players = 0
+
+    fun acquire() {
+        if (players++ == 0) CallTelecom.release()
+    }
+
+    fun release() {
+        players = (players - 1).coerceAtLeast(0)
+        if (players == 0) CallTelecom.restore()
+    }
+}
 
 /** Mirrors the web player: holds everyone while you buffer, nudges the speed to catch up, seeks only when far off */
 private class YouTubeCoordinator(private val watch: WatchTogether) {
