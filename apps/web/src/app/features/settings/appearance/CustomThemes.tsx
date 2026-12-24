@@ -33,7 +33,7 @@ import {
   type SharedTheme,
 } from '@/theme/customThemes';
 import { gradientOf } from '@/theme/themeBackdrop';
-import { downloadBlob } from '@/util/nativeApp';
+import { downloadBlob } from '@/util/dom';
 import { THEME_SPEC_KEYS, specFromTokens, type ThemeSpec } from '@/theme/themeTokens';
 import * as css from './Appearance.css';
 import * as layoutCss from '../Settings.css';

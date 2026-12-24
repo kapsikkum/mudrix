@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { OPEN_LAYER } from '@/util/nativeApp';
+import { OPEN_LAYER } from '@/util/dom';
 
 interface SwipePanels {
   enabled: boolean;

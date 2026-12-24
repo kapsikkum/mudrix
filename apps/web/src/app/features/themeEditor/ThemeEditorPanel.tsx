@@ -36,7 +36,7 @@ import {
   type ThemeMode,
 } from '@/theme/themeBackdrop';
 import { THEME_SPEC_KEYS, type ThemeSpec } from '@/theme/themeTokens';
-import { downloadBlob } from '@/util/nativeApp';
+import { downloadBlob } from '@/util/dom';
 import * as sidePanelCss from '@/app/pages/client/SidePanel.css';
 import { ColorPicker } from './ColorPicker';
 import * as css from './ThemeEditor.css';

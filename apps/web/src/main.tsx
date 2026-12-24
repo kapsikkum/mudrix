@@ -9,7 +9,6 @@ import { SessionProvider } from '@/app/SessionProvider';
 import { handleAuthCallbackPopup, loadCore } from '@/core/client';
 import { loadClientConfig } from '@/client/config';
 import { registerNotificationServiceWorker } from '@/app/hooks/useNotifications';
-import { installNativeAppHooks } from '@/util/nativeApp';
 import { installFileDropGuard } from '@/util/fileDrop';
 import { installCompositionGuard } from '@/util/composition';
 import { installContextMenuGuard } from '@/util/contextMenuGuard';
@@ -86,7 +85,6 @@ if (isSharePickerWindow) {
   installLogCapture();
   void loadCore();
   void registerNotificationServiceWorker();
-  installNativeAppHooks();
   installDesktopHooks();
   installFileDropGuard();
   installCompositionGuard();

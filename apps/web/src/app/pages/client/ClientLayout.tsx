@@ -101,7 +101,6 @@ import { HelpButton } from '@/app/components/HelpButton/HelpButton';
 import { SpacesList } from './SpacesList';
 import { MobileTabBar } from './MobileTabBar';
 import { useMobileListOpen } from './hooks/useMobileListOpen';
-import { isNativeApp } from '@/util/nativeApp';
 import { RoomListPanel } from './RoomListPanel';
 import { MembersSidebar } from './MembersSidebar';
 import * as sidebarCss from './MembersSidebar.css';
@@ -596,7 +595,7 @@ export function ClientLayout() {
   useSwipePanels({
     enabled: touchFirst && (isMobile || isTablet),
     // The sidebar is a drawer on touch tablets and in the browser's phone layout.
-    leftDrawer: isTablet || !isNativeApp(),
+    leftDrawer: true,
     leftOpen: tabletDrawerOpen || drawerOpen,
     setLeftOpen: setDrawerOpen,
     canOpenRight:
@@ -622,7 +621,7 @@ export function ClientLayout() {
     setMembersPanelOpen(false);
     setSpaceMembersPanelOpen(false);
   }, [panelsOverlay, setMembersPanelOpen, setSpaceMembersPanelOpen]);
-  const backCloses = panelsOverlay && !isNativeApp();
+  const backCloses = panelsOverlay;
   useBackToClose(backCloses && membersPanelVisible, () => setMembersVisible(false));
   useBackToClose(backCloses && !!threadsPanelView, closeThreads);
   useBackToClose(backCloses && roomChatOpen, closeRoomChatPanel);
@@ -657,11 +656,7 @@ export function ClientLayout() {
   useBackToClose(backCloses && drawerOpen && !listFromBack, () => setDrawerOpen(false));
   const inboxOpen = useAtomValue(inboxOpenAtom);
   const youOpen = useAtomValue(mobileYouOpenAtom);
-  const sidebarClass = [
-    css.sidebar,
-    mobileListOpen || drawerOpen ? css.sidebarOpen : null,
-    isNativeApp() && sidebarView !== 'space' ? css.sidebarNoRail : null,
-  ]
+  const sidebarClass = [css.sidebar, mobileListOpen || drawerOpen ? css.sidebarOpen : null]
     .filter(Boolean)
     .join(' ');
 
