@@ -2255,7 +2255,9 @@
       "readReceipts": "Enviar confirmações de leitura",
       "readReceiptsNote": "Permite que outros saibam quando você leu as mensagens deles.",
       "ignoredUsersNote": "As mensagens, convites e MD deles ficam ocultos para si.",
-      "ignoredUsersEmpty": "Não ignorou ninguém"
+      "ignoredUsersEmpty": "Não ignorou ninguém",
+      "ignoredUsersHidden_one": "{{count}} utilizador ignorado, oculto no modo streamer",
+      "ignoredUsersHidden_other": "{{count}} utilizadores ignorados, ocultos no modo streamer"
     },
     "language": {
       "title": "Idioma",

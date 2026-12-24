@@ -2255,7 +2255,9 @@
       "readReceipts": "Envoyer les accusés de lecture",
       "readReceiptsNote": "Permet aux autres de savoir quand vous avez lu leurs messages.",
       "ignoredUsersNote": "Leurs messages, invitations et MP vous sont masqués.",
-      "ignoredUsersEmpty": "Vous n’ignorez personne"
+      "ignoredUsersEmpty": "Vous n’ignorez personne",
+      "ignoredUsersHidden_one": "{{count}} utilisateur ignoré, masqué en mode streamer",
+      "ignoredUsersHidden_other": "{{count}} utilisateurs ignorés, masqués en mode streamer"
     },
     "language": {
       "title": "Langue",

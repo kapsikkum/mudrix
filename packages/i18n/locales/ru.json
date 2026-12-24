@@ -2317,7 +2317,11 @@
       "readReceipts": "Отправлять отчёты о прочтении",
       "readReceiptsNote": "Другие увидят, когда вы прочитали их сообщения.",
       "ignoredUsersNote": "Их сообщения, приглашения и личные сообщения скрыты от вас.",
-      "ignoredUsersEmpty": "Вы никого не игнорируете"
+      "ignoredUsersEmpty": "Вы никого не игнорируете",
+      "ignoredUsersHidden_one": "{{count}} игнорируемый пользователь скрыт в режиме стримера",
+      "ignoredUsersHidden_few": "{{count}} игнорируемых пользователя скрыты в режиме стримера",
+      "ignoredUsersHidden_many": "{{count}} игнорируемых пользователей скрыты в режиме стримера",
+      "ignoredUsersHidden_other": "{{count}} игнорируемого пользователя скрыто в режиме стримера"
     },
     "language": {
       "title": "Язык",

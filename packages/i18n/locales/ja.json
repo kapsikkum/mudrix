@@ -2255,7 +2255,9 @@
       "readReceipts": "既読を送信",
       "readReceiptsNote": "メッセージを読んだことを他のユーザーに知らせます。",
       "ignoredUsersNote": "そのユーザーのメッセージ、招待、DMは表示されません。",
-      "ignoredUsersEmpty": "無視しているユーザーはいません"
+      "ignoredUsersEmpty": "無視しているユーザーはいません",
+      "ignoredUsersHidden_one": "無視しているユーザー {{count}} 人（配信者モードで非表示）",
+      "ignoredUsersHidden_other": "無視しているユーザー {{count}} 人（配信者モードで非表示）"
     },
     "language": {
       "title": "言語",

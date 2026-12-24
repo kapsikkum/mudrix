@@ -2255,7 +2255,9 @@
       "readReceipts": "Lesebestätigungen senden",
       "readReceiptsNote": "Zeige anderen, wenn du ihre Nachrichten gelesen hast.",
       "ignoredUsersNote": "Ihre Nachrichten, Einladungen und DMs werden vor dir verborgen.",
-      "ignoredUsersEmpty": "Du ignorierst niemanden"
+      "ignoredUsersEmpty": "Du ignorierst niemanden",
+      "ignoredUsersHidden_one": "{{count}} ignorierte Person, im Streamer-Modus ausgeblendet",
+      "ignoredUsersHidden_other": "{{count}} ignorierte Personen, im Streamer-Modus ausgeblendet"
     },
     "language": {
       "title": "Sprache",

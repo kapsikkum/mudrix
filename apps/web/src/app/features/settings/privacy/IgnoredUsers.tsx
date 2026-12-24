@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { getMatrixClientOrNull } from '@/client/initMatrix';
 import { useToast } from '@/app/hooks/useToast';
 import { useIgnoredUsers } from '@/app/hooks/useIgnoredUsers';
+import { useStreamerModeActive } from '@/app/hooks/useStreamerMode';
 import { getErrorMessage } from '@/util/error';
 import * as css from '../Settings.css';
 
@@ -16,6 +17,8 @@ export function IgnoredUsers() {
   const ignored = useIgnoredUsers();
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
+  const streamer = useStreamerModeActive();
+  const [revealed, setRevealed] = useState(false);
 
   const add = async () => {
     const id = input.trim();
@@ -53,6 +56,20 @@ export function IgnoredUsers() {
 
       {ignored.length === 0 ? (
         <p className={css.settingNote}>{t('settings.privacy.ignoredUsersEmpty')}</p>
+      ) : streamer && !revealed ? (
+        // Who you ignored is private, so streamer mode only shows how many until asked
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <span className={css.settingNote}>
+            {t('settings.privacy.ignoredUsersHidden', { count: ignored.length })}
+          </span>
+          <button
+            type="button"
+            className={css.actionBtnSecondary}
+            onClick={() => setRevealed(true)}
+          >
+            {t('common.show')}
+          </button>
+        </div>
       ) : (
         ignored.map((userId) => (
           <div

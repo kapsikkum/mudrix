@@ -2255,7 +2255,9 @@
       "readReceipts": "Send read receipts",
       "readReceiptsNote": "Let other users know when you have read their messages.",
       "ignoredUsersNote": "Their messages, invites and DMs are hidden from you.",
-      "ignoredUsersEmpty": "You have not ignored anyone"
+      "ignoredUsersEmpty": "You have not ignored anyone",
+      "ignoredUsersHidden_one": "{{count}} ignored user, hidden in streamer mode",
+      "ignoredUsersHidden_other": "{{count}} ignored users, hidden in streamer mode"
     },
     "language": {
       "title": "Language",
