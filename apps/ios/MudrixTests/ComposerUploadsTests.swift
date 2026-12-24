@@ -120,8 +120,17 @@ final class ComposerUploadsTests: XCTestCase {
         XCTAssertTrue(ComposerUploads.imageWillProcess(mimetype: "image/jpeg", options: options))
         XCTAssertTrue(ComposerUploads.imageWillProcess(mimetype: "image/png", options: options))
         XCTAssertFalse(ComposerUploads.imageWillProcess(mimetype: "image/gif", options: options))
+        XCTAssertFalse(ComposerUploads.imageWillProcess(mimetype: "image/webp", options: options))
         XCTAssertFalse(ComposerUploads.imageWillProcess(mimetype: "image/jpeg", options: nil))
         XCTAssertFalse(ComposerUploads.imageWillProcess(
             mimetype: "image/jpeg", options: ImagePrep.Options(stripMetadata: false, maxSide: nil)))
+    }
+
+    func testPhotosOtherClientsCantShowAreAlwaysConverted() {
+        let off = ImagePrep.Options(stripMetadata: false, maxSide: nil)
+        XCTAssertTrue(ComposerUploads.imageWillProcess(mimetype: "image/heic", options: off))
+        XCTAssertTrue(ComposerUploads.imageWillProcess(mimetype: "image/avif", options: off))
+        XCTAssertFalse(ComposerUploads.imageWillProcess(mimetype: "image/svg+xml", options: off))
+        XCTAssertFalse(ComposerUploads.imageWillProcess(mimetype: "video/mp4", options: off))
     }
 }

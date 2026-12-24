@@ -26,15 +26,13 @@ struct ImageMessageView: View {
     @ObservedObject private var hiddenMedia = HiddenMedia.shared
     @State private var image: UIImage?
     @State private var revealed = false
-    @State private var playing = false
     @State private var holding = false
     @State private var showViewer = false
-    @State private var failed = false
+    @State private var failure: MediaFailure?
     /// Bumped by a tap on a failed picture, to load it again
     @State private var attempt = 0
     @State private var stickerLookup = false
     @State private var stickerPack: ImagePack?
-    private static let tapPlays = 2
 
     /// Whether "Hide media" covers this picture (every event of the group must be hidden)
     private var hiddenByAction: Bool { hiddenMedia.isHidden(all: eventIds) }
@@ -54,8 +52,7 @@ struct ImageMessageView: View {
         media.isAnimated || isSticker || ["image/gif", "image/webp", "image/apng"].contains(media.mimetype ?? "")
     }
 
-    private var animate: Bool { canAnimate && (prefs.autoplayGifs || playing || holding || animatesMedia) }
-    private var playsFromTap: Bool { playing && !(prefs.autoplayGifs || holding || animatesMedia) }
+    private var animate: Bool { canAnimate && (prefs.autoplayGifs || holding || animatesMedia) }
     private var reducedMotion: Bool { prefs.reducesMotion(systemSetting: systemReduceMotion) }
 
     /// A picture fades in the first time it lands, unless motion is reduced
@@ -87,8 +84,7 @@ struct ImageMessageView: View {
             if let image = shown {
                 Group {
                     if image.images != nil {
-                        AnimatedImageView(image: image, contentMode: isSticker ? .scaleAspectFit : .scaleAspectFill,
-                                          loops: playsFromTap ? Self.tapPlays : 0)
+                        AnimatedImageView(image: image, contentMode: isSticker ? .scaleAspectFit : .scaleAspectFill)
                     } else {
                         Image(uiImage: image)
                             .resizable()
@@ -96,10 +92,10 @@ struct ImageMessageView: View {
                     }
                 }
                 .transition(.opacity)
-            } else if failed && !hidden {
-                FailedPictureTile()
+            } else if let failure, !hidden {
+                FailedPictureTile(failure: failure)
             } else {
-                theme.fill
+                BlurhashPlaceholder(hash: hidden ? nil : media.blurhash)
                 ProgressView().tint(theme.textMuted)
             }
             if hidden {
@@ -129,13 +125,11 @@ struct ImageMessageView: View {
             if hidden {
                 revealed = true
                 if hiddenByAction { hiddenMedia.reveal(eventIds) }
-            } else if failed {
-                failed = false
+            } else if failure != nil {
+                failure = nil
                 attempt += 1
             } else if isSticker {
                 openStickerPack()
-            } else if canAnimate && !animate {
-                playing = true
             } else {
                 showViewer = true
             }
@@ -146,18 +140,21 @@ struct ImageMessageView: View {
                 GifFavouriteStar(url: gifUrl)
             }
         }
-        .task(id: "\(animate)-\(hidden)-\(playing)-\(attempt)") {
+        .task(id: "\(animate)-\(hidden)-\(attempt)") {
             guard !hidden, let mediaLoader else { return }
-            let loaded = await mediaLoader.image(for: media.source, thumbnailSize: animate ? nil : 800, animated: animate)
-            guard !Task.isCancelled else { return }
-            if let loaded { fadeIn(loaded) }
-            failed = loaded == nil && image == nil
-            guard playing, !prefs.autoplayGifs, !animatesMedia, let loaded, loaded.images != nil else { return }
-            try? await Task.sleep(for: .seconds(loaded.duration * Double(Self.tapPlays)))
-            if !Task.isCancelled { playing = false }
+            do {
+                let loaded = try await mediaLoader.loadImage(for: media.source, thumbnailSize: animate ? nil : 800,
+                                                             animated: animate)
+                guard !Task.isCancelled else { return }
+                fadeIn(loaded)
+                failure = nil
+            } catch {
+                if !Task.isCancelled, image == nil { failure = MediaFailure(error) }
+            }
         }
         .fullScreenCover(isPresented: $showViewer) {
-            ImageViewer(image: shown, title: media.caption ?? media.filename)
+            ImageViewer(image: shown, title: media.caption ?? media.filename,
+                        animatedSource: canAnimate ? media.source : nil, loader: mediaLoader)
         }
         .sheet(item: $stickerPack) { pack in
             StickerPackSheet(pack: pack)
@@ -183,19 +180,29 @@ struct ImageMessageView: View {
     }
 }
 
-/// A picture that could not be loaded: a warning tile; tapping it tries again (Android's `FailedPicture`)
+/// A picture that could not be loaded: a warning tile (a lock when it couldn't be decrypted) that says why;
+/// tapping it tries again (Android's `FailedPicture`). `compact` leaves only the icon, for small tiles.
 struct FailedPictureTile: View {
+    var failure: MediaFailure = .load
+    var compact = false
     @Environment(\.theme) private var theme
+
+    private var decrypt: Bool { failure == .decrypt }
 
     var body: some View {
         VStack(spacing: WZ.Space.space2) {
-            Image("ph-warning-circle-regular")
-                .font(.system(size: WZ.SizeIcon.xl))
-                .foregroundStyle(theme.warningColor)
-            Text(String(localized: "timeline.mediaRetry"))
-                .font(.wizard(WZ.FontSize.sm))
-                .foregroundStyle(theme.textMuted)
-                .multilineTextAlignment(.center)
+            Image(decrypt ? "ph-lock-regular" : "ph-warning-circle-regular")
+                .font(.system(size: compact ? WZ.SizeIcon.md : WZ.SizeIcon.xl))
+                .foregroundStyle(decrypt ? theme.textMuted : theme.warningColor)
+            if !compact {
+                Text(String(localized: decrypt ? "timeline.mediaDecryptFailed" : "timeline.mediaLoadFailed"))
+                    .font(.wizard(WZ.FontSize.sm))
+                    .foregroundStyle(theme.textMuted)
+                    .multilineTextAlignment(.center)
+                Text(String(localized: "common.retry"))
+                    .font(.wizard(WZ.FontSize.sm, .semibold))
+                    .foregroundStyle(theme.accent)
+            }
         }
         .padding(WZ.Space.space4)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -208,20 +215,36 @@ struct FailedPictureTile: View {
 struct ImageViewer: View {
     let image: UIImage?
     let title: String
+    /// A GIF's full source, played here even when the timeline shows it still
+    var animatedSource: MediaSource?
+    var loader: MediaLoader?
     @Environment(\.dismiss) private var dismiss
     @State private var scale: CGFloat = 1
+    @State private var animated: UIImage?
 
     var body: some View {
         NavigationStack {
             ZStack {
                 Color.black.ignoresSafeArea()
-                if let image {
+                if let animated {
+                    AnimatedImageView(image: animated, contentMode: .scaleAspectFit)
+                        .scaleEffect(scale)
+                        .gesture(MagnifyGesture().onChanged { scale = max(1, $0.magnification) }
+                            .onEnded { _ in withAnimation { scale = 1 } })
+                } else if let image {
                     Image(uiImage: image)
                         .resizable()
                         .scaledToFit()
                         .scaleEffect(scale)
                         .gesture(MagnifyGesture().onChanged { scale = max(1, $0.magnification) }
                             .onEnded { _ in withAnimation { scale = 1 } })
+                }
+            }
+            .task {
+                guard let animatedSource, let loader else { return }
+                if let full = await loader.image(for: animatedSource, thumbnailSize: nil, animated: true),
+                   full.images != nil {
+                    animated = full
                 }
             }
             .navigationTitle(title)
@@ -275,7 +298,7 @@ struct VideoMessageView: View {
             if let thumbnail = thumbnail ?? cachedPreview {
                 Image(uiImage: thumbnail).resizable().scaledToFill()
             } else {
-                theme.fill
+                BlurhashPlaceholder(hash: hidden ? nil : media.blurhash)
             }
             if hidden {
                 Rectangle().fill(.thinMaterial)

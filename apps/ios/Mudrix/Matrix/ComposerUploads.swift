@@ -101,10 +101,13 @@ final class ComposerUploads {
         size <= maxUploadBytes && !hasVideoTarget && !imageWillProcess
     }
 
-    /// Whether the photo settings would rewrite these bytes (only JPEG and PNG are ever cleaned or
-    /// scaled, like the web's `willProcessImage`)
+    /// Whether the send would rewrite these bytes: only JPEG and PNG are ever cleaned or scaled, like the
+    /// web's `willProcessImage`, and pictures many clients can't show (HEIC, AVIF, ...) become a JPEG
     static func imageWillProcess(mimetype: String?, options: ImagePrep.Options?) -> Bool {
-        guard let options, mimetype == "image/jpeg" || mimetype == "image/png" else { return false }
+        guard let options, let mimetype, mimetype.hasPrefix("image/") else { return false }
+        guard mimetype == "image/jpeg" || mimetype == "image/png" else {
+            return !["image/gif", "image/webp", "image/svg+xml"].contains(mimetype)
+        }
         return options.stripMetadata || options.maxSide != nil
     }
 }

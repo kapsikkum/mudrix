@@ -6,8 +6,9 @@ import UniformTypeIdentifiers
 /// `util/imageSanitize.ts` and Android's `ImagePrep.kt`. The metadata is cut out of the bytes
 /// (`ImageStrip`) when that leaves the picture exactly as it was; otherwise (a JPEG that relies on its
 /// EXIF orientation, or one that is scaled) the picture is drawn again with ImageIO, upright and
-/// without any metadata. Other formats (GIF, WebP, ...) are never touched. iPhone photos are often
-/// HEIC, which carries the same details, so with these options on a HEIC photo is sent as a JPEG.
+/// without any metadata. GIF, WebP and SVG are never touched. Pictures many Matrix clients can't show
+/// (HEIC, AVIF, BMP, ...) are always sent as a JPEG, whatever the options; one that can't be read goes
+/// as it is.
 enum ImagePrep {
     /// `stripMetadata` removes location, camera and other embedded details; `maxSide` is the longest side
     /// a bigger photo is scaled to (nil keeps the size)
@@ -23,7 +24,7 @@ enum ImagePrep {
 
     struct Prepared {
         var data: Data
-        /// "jpg" when a HEIC photo was turned into a JPEG; nil keeps the file's own name
+        /// "jpg" when a picture was turned into a JPEG; nil keeps the file's own name
         var fileExtension: String?
     }
 
@@ -48,13 +49,25 @@ enum ImagePrep {
         return heifBrands.contains(ImageStrip.ascii(bytes, 8, 4))
     }
 
+    /// GIF, WebP and SVG (any XML), which every client shows and which are sent as they are
+    private static func isWebImage(_ bytes: [UInt8]) -> Bool {
+        if bytes.count > 3 && ImageStrip.ascii(bytes, 0, 4) == "GIF8" { return true }
+        if bytes.count > 12 && ImageStrip.ascii(bytes, 0, 4) == "RIFF" && ImageStrip.ascii(bytes, 8, 4) == "WEBP" {
+            return true
+        }
+        let start = bytes.prefix(256).first { ![0x20, 0x09, 0x0a, 0x0d, 0xef, 0xbb, 0xbf].contains($0) }
+        return start == UInt8(ascii: "<")
+    }
+
     /// The bytes to send for `data`: the same bytes when nothing has to change. Throws when the
     /// metadata has to go and that cannot be done, so the photo is never sent with its details.
     static func prepare(_ data: Data, _ options: Options) throws -> Prepared {
         let unchanged = Prepared(data: data, fileExtension: nil)
-        guard options.stripMetadata || options.maxSide != nil else { return unchanged }
         let bytes = [UInt8](data)
-        guard let format = formatOf(bytes) else { return try prepareHeif(data, bytes, options) }
+        guard let format = formatOf(bytes) else {
+            return isWebImage(bytes) ? unchanged : try convertToJpeg(data, bytes, options)
+        }
+        guard options.stripMetadata || options.maxSide != nil else { return unchanged }
         let jpeg = format == .jpeg
 
         // Drawing an animated PNG again would keep only its first frame, so it is only ever cut, never redrawn
@@ -95,18 +108,16 @@ enum ImagePrep {
         return Prepared(data: result, fileExtension: nil)
     }
 
-    private static func prepareHeif(_ data: Data, _ bytes: [UInt8], _ options: Options) throws -> Prepared {
-        let unchanged = Prepared(data: data, fileExtension: nil)
-        guard isHeif(bytes) else { return unchanged }
-        let limit = options.maxSide ?? 0
-        let scaleDown = options.maxSide != nil && longestSide(data) > limit
-        guard options.stripMetadata || scaleDown else { return unchanged }
+    /// A picture in a format many clients can't show, drawn again as a JPEG (scaled when asked, never
+    /// with its metadata). One that can't be read is sent as it is, except a HEIC photo whose details
+    /// must go.
+    private static func convertToJpeg(_ data: Data, _ bytes: [UInt8], _ options: Options) throws -> Prepared {
         do {
             let drawn = try redraw(data, as: .jpeg, maxSide: options.maxSide)
             return Prepared(data: drawn, fileExtension: "jpg")
         } catch {
-            if options.stripMetadata { throw error }
-            return unchanged
+            if options.stripMetadata && isHeif(bytes) { throw error }
+            return Prepared(data: data, fileExtension: nil)
         }
     }
 

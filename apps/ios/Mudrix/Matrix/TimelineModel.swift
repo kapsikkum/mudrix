@@ -147,6 +147,8 @@ struct ChatEntry: Identifiable, Equatable {
         let duration: TimeInterval?
         let thumbnail: MediaSource?
         let isAnimated: Bool
+        /// The colours to show while the picture or video loads
+        let blurhash: String?
 
         init(_ media: MediaInfo, body: String? = nil) {
             source = media.source
@@ -160,6 +162,7 @@ struct ChatEntry: Identifiable, Equatable {
             duration = media.durationMs.map { TimeInterval($0) / 1000 }
             thumbnail = media.thumbnailSource
             isAnimated = media.isAnimated || media.mimetype == "image/gif"
+            blurhash = media.blurhash
         }
     }
 
@@ -729,9 +732,12 @@ final class TimelineModel: ObservableObject {
         let mimetype = type.preferredMIMEType ?? "application/octet-stream"
         var file = UploadedFile(source: .null, size: Int(MediaMetadata.fileSize(at: url)), filename: url.lastPathComponent,
                                 mimetype: mimetype, spoiler: false, isAnimated: type.conforms(to: .gif))
-        if type.conforms(to: .image), let size = MediaMetadata.imageSize(at: url) {
-            file.width = Int(size.width)
-            file.height = Int(size.height)
+        if type.conforms(to: .image) {
+            if let size = MediaMetadata.imageSize(at: url) {
+                file.width = Int(size.width)
+                file.height = Int(size.height)
+            }
+            file.blurhash = await MediaMetadata.blurhash(at: url)
         } else if type.conforms(to: .movie) {
             let video = await MediaMetadata.video(at: url)
             file.width = video.size.map { Int($0.width) }
@@ -759,6 +765,7 @@ final class TimelineModel: ObservableObject {
                let source = try? await timeline.uploadFile(data: frame.data, mimetype: "image/jpeg", listener: { _ in }) {
                 file.thumbnail = UploadedThumbnail(source: source, mimetype: "image/jpeg", width: frame.width,
                                                    height: frame.height, size: frame.data.count)
+                file.blurhash = await MediaMetadata.blurhash(of: frame.data)
                 await media?.keepSent(frame.data, as: source)
             } else if type.conforms(to: .image), let data = try? Data(contentsOf: url) {
                 await media?.keepSent(data, as: file.source)
@@ -778,9 +785,9 @@ final class TimelineModel: ObservableObject {
         return url
     }
 
-    /// A photo that must lose its details and cannot is not sent; one that cannot be scaled goes as it is
+    /// A photo that must lose its details and cannot is not sent; one that cannot be scaled goes as it is.
+    /// A picture in a format many clients can't show (HEIC, AVIF, ...) is sent as a JPEG whatever the options.
     private func prepareImage(_ url: URL, _ options: ImagePrep.Options) async -> URL? {
-        guard options.stripMetadata || options.maxSide != nil else { return url }
         do {
             let data = try Data(contentsOf: url)
             let prepared = try await Task.detached(priority: .userInitiated) {
