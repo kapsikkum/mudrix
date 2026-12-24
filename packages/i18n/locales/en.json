@@ -1288,6 +1288,7 @@
     "decryptUnverifiedSender": "Sent from an unverified device",
     "decryptSenderIdentityReset": "The sender's verified identity was reset",
     "decryptBeforeJoined": "Sent before you joined",
+    "decryptMalformed": "This message is broken and can't be shown",
     "decryptHistoryVerify": "Sent before this session existed. Verify this session to read your history",
     "decryptHistoryNoKey": "Sent before this session existed, and the key isn't in your backup",
     "decryptWaitingForKey": "Waiting for the key for this message",

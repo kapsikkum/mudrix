@@ -1288,6 +1288,7 @@
     "decryptUnverifiedSender": "Enviado desde un dispositivo no verificado",
     "decryptSenderIdentityReset": "Se restableció la identidad verificada del remitente",
     "decryptBeforeJoined": "Enviado antes de que te unieras",
+    "decryptMalformed": "Este mensaje está dañado y no se puede mostrar",
     "decryptHistoryVerify": "Enviado antes de que existiera esta sesión. Verifica esta sesión para leer tu historial",
     "decryptHistoryNoKey": "Enviado antes de que existiera esta sesión, y la clave no está en tu copia de seguridad",
     "decryptWaitingForKey": "Esperando la clave de este mensaje",

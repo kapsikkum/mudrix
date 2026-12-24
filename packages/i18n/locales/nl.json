@@ -1288,6 +1288,7 @@
     "decryptUnverifiedSender": "Verstuurd vanaf een niet-geverifieerd apparaat",
     "decryptSenderIdentityReset": "De geverifieerde identiteit van de afzender is gereset",
     "decryptBeforeJoined": "Verstuurd voordat je toetrad",
+    "decryptMalformed": "Dit bericht is beschadigd en kan niet worden weergegeven",
     "decryptHistoryVerify": "Verstuurd voordat deze sessie bestond. Verifieer deze sessie om je geschiedenis te lezen",
     "decryptHistoryNoKey": "Verstuurd voordat deze sessie bestond, en de sleutel staat niet in je back-up",
     "decryptWaitingForKey": "Wachten op de sleutel voor dit bericht",

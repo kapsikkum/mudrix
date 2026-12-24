@@ -1320,6 +1320,7 @@
     "decryptUnverifiedSender": "Wysłano z niezweryfikowanego urządzenia",
     "decryptSenderIdentityReset": "Zweryfikowana tożsamość nadawcy została zresetowana",
     "decryptBeforeJoined": "Wysłano, zanim dołączyłeś(-aś)",
+    "decryptMalformed": "Ta wiadomość jest uszkodzona i nie można jej wyświetlić",
     "decryptHistoryVerify": "Wysłano, zanim ta sesja istniała. Zweryfikuj tę sesję, aby przeczytać swoją historię",
     "decryptHistoryNoKey": "Wysłano, zanim ta sesja istniała, a klucza nie ma w Twojej kopii zapasowej",
     "decryptWaitingForKey": "Czekam na klucz do tej wiadomości",

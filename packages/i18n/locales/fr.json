@@ -1288,6 +1288,7 @@
     "decryptUnverifiedSender": "Envoyé depuis un appareil non vérifié",
     "decryptSenderIdentityReset": "L'identité vérifiée de l'expéditeur a été réinitialisée",
     "decryptBeforeJoined": "Envoyé avant votre arrivée",
+    "decryptMalformed": "Ce message est corrompu et ne peut pas être affiché",
     "decryptHistoryVerify": "Envoyé avant que cette session existe. Vérifiez cette session pour lire votre historique",
     "decryptHistoryNoKey": "Envoyé avant que cette session existe, et la clé n'est pas dans votre sauvegarde",
     "decryptWaitingForKey": "En attente de la clé de ce message",
