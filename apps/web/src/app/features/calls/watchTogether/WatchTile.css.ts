@@ -197,6 +197,20 @@ export const menuItemDanger = style([
   { color: vars.color.danger, ':hover': { color: vars.color.danger } },
 ]);
 
+// How many videos are queued, at the end of the menu's queue item
+export const menuCount = style({
+  minWidth: '18px',
+  padding: '0 5px',
+  borderRadius: vars.radius.pill,
+  backgroundColor: vars.color.bgActive,
+  color: vars.color.textMuted,
+  fontSize: '0.7rem',
+  fontWeight: 600,
+  lineHeight: '18px',
+  textAlign: 'center',
+  fontVariantNumeric: 'tabular-nums',
+});
+
 export const controls = style({
   display: 'flex',
   alignItems: 'center',

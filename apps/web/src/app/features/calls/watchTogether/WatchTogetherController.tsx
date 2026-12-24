@@ -10,6 +10,7 @@ import {
   parseWatchMessage,
   watchActionsAtom,
   watchInviteHiddenAtom,
+  watchQueueOpenAtom,
   watchStateAtom,
   watchViewersAtom,
   watchingVideoIdAtom,
@@ -351,9 +352,12 @@ export function WatchTogetherController() {
 
   // A put-away invitation comes back for the next video
   const setInviteHidden = useSetAtom(watchInviteHiddenAtom);
+  const setQueueOpen = useSetAtom(watchQueueOpenAtom);
   useEffect(() => {
-    if (!state) setInviteHidden(false);
-  }, [state, setInviteHidden]);
+    if (state) return;
+    setInviteHidden(false);
+    setQueueOpen(false);
+  }, [state, setInviteHidden, setQueueOpen]);
 
   return <WatchTogetherDialog />;
 }

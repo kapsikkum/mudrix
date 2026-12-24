@@ -9,6 +9,7 @@ import {
   parseYouTubeLink,
   watchActionsAtom,
   watchDialogOpenAtom,
+  watchQueueOpenAtom,
   watchingVideoIdAtom,
   youtubeConsentAtom,
 } from './watchTogether';
@@ -18,6 +19,7 @@ import * as css from './WatchTogether.css';
 export function WatchTogetherDialog() {
   const { t } = useTranslation();
   const [open, setOpen] = useAtom(watchDialogOpenAtom);
+  const setQueueOpen = useSetAtom(watchQueueOpenAtom);
   const actions = useAtomValue(watchActionsAtom);
   const setWatching = useSetAtom(watchingVideoIdAtom);
   const setConsent = useSetAtom(youtubeConsentAtom);
@@ -38,6 +40,8 @@ export function WatchTogetherDialog() {
     if (!first) return;
     setWatching(first);
     actions?.start(videoIds.slice(0, QUEUE_LIMIT + 1));
+    // A playlist shows its queue
+    if (videoIds.length > 1) setQueueOpen(true);
     close();
   };
 

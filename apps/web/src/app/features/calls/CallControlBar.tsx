@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { useAtomValue, useSetAtom } from 'jotai';
+import { useAtom, useAtomValue, useSetAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
 import {
   ArrowSquareInIcon,
@@ -14,6 +14,7 @@ import {
   MonitorArrowUpIcon,
   PhoneXIcon,
   PresentationIcon,
+  QueueIcon,
   SquaresFourIcon,
   VideoCameraIcon,
   VideoCameraSlashIcon,
@@ -49,6 +50,7 @@ import {
   watchFocusRequestAtom,
   watchFocusedAtom,
   watchInviteHiddenAtom,
+  watchQueueOpenAtom,
   watchStateAtom,
   watchingVideoIdAtom,
 } from './watchTogether/watchTogether';
@@ -87,6 +89,7 @@ export function CallControlBar() {
   const watchFocused = useAtomValue(watchFocusedAtom);
   const setInviteHidden = useSetAtom(watchInviteHiddenAtom);
   const requestWatchFocus = useSetAtom(watchFocusRequestAtom);
+  const [queueOpen, setQueueOpen] = useAtom(watchQueueOpenAtom);
 
   const barRef = useRef<HTMLDivElement>(null);
   // Then the buttons that also fit in the menu are only there, and hanging up stays on screen
@@ -358,6 +361,22 @@ export function CallControlBar() {
             >
               <ArrowsOutSimpleIcon size={16} />
               <span className={css.menuItemLabel}>{t('call.watchTogether.focus')}</span>
+            </button>
+          )}
+
+          {watchActions && participating && view !== 'docked' && view !== 'tile' && (
+            <button
+              type="button"
+              role="menuitemcheckbox"
+              className={css.menuItem}
+              aria-checked={queueOpen}
+              onClick={() => {
+                setQueueOpen((open) => !open);
+                closeMenu();
+              }}
+            >
+              <QueueIcon size={16} />
+              <span className={css.menuItemLabel}>{t('call.watchTogether.queue.title')}</span>
             </button>
           )}
 
