@@ -11,6 +11,8 @@ import {
 } from '@/app/data';
 import { useCanSendState } from '@/app/hooks/useCanSendState';
 import { useConfirm } from '@/app/hooks/useConfirm';
+import { useCropImage } from '@/app/hooks/useCropImage';
+import type { ImageCropShape } from '@/app/store/atoms';
 import { useToast } from '@/app/hooks/useToast';
 import { getErrorMessage } from '@/util/error';
 import { joinRuleToAccess } from '@/util/matrix';
@@ -21,6 +23,8 @@ interface Options {
   roomId: string;
   /** The space a "restricted" join rule lets the members of in; with none, no space is allowed. */
   restrictedAllowRoomId: string | null;
+  /** The crop mask shown for a new avatar: round for rooms, rounded square for spaces. */
+  avatarShape?: ImageCropShape;
 }
 
 const JOIN_RULE_OF: Record<AccessOption, JoinRule> = {
@@ -34,12 +38,17 @@ const JOIN_RULE_OF: Record<AccessOption, JoinRule> = {
  * The name, topic, avatar and join rule of a room or space as one form: the edited values, the
  * current ones from state, what the user may change, and the handlers that pick, remove and save.
  */
-export function useIdentityForm({ roomId, restrictedAllowRoomId }: Options) {
+export function useIdentityForm({
+  roomId,
+  restrictedAllowRoomId,
+  avatarShape = 'circle',
+}: Options) {
   const { t } = useTranslation();
   const client = useClient();
   const queryClient = useQueryClient();
   const confirmDialog = useConfirm();
   const toast = useToast();
+  const cropImage = useCropImage();
   const fileRef = useRef<HTMLInputElement>(null);
 
   const { data: settings } = useRoomSettings(roomId);
@@ -91,8 +100,11 @@ export function useIdentityForm({ roomId, restrictedAllowRoomId }: Options) {
     return () => URL.revokeObjectURL(avatarPreview);
   }, [avatarPreview]);
 
-  const handleAvatarSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+  const handleAvatarSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const picked = e.target.files?.[0];
+    e.target.value = '';
+    if (!picked) return;
+    const file = await cropImage(picked, avatarShape);
     if (!file) return;
     setAvatarFile(file);
     setAvatarPreview(URL.createObjectURL(file));

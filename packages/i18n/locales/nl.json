@@ -1645,6 +1645,11 @@
     "qualitySmart": "Slim",
     "shrinkTo": "{{from}} → ~{{to}}"
   },
+  "imageCrop": {
+    "title": "Afbeelding bewerken",
+    "zoom": "Zoom",
+    "hint": "Sleep om te verplaatsen"
+  },
   "mediaLightbox": {
     "zoomOut": "Uitzoomen",
     "zoomIn": "Inzoomen",

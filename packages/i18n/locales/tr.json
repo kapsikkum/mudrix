@@ -1645,6 +1645,11 @@
     "qualitySmart": "Akıllı",
     "shrinkTo": "{{from}} → ~{{to}}"
   },
+  "imageCrop": {
+    "title": "Görseli düzenle",
+    "zoom": "Yakınlaştır",
+    "hint": "Konumlandırmak için sürükleyin"
+  },
   "mediaLightbox": {
     "zoomOut": "Uzaklaştır",
     "zoomIn": "Yakınlaştır",

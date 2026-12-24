@@ -1645,6 +1645,11 @@
     "qualitySmart": "スマート",
     "shrinkTo": "{{from}} → ~{{to}}"
   },
+  "imageCrop": {
+    "title": "画像を編集",
+    "zoom": "ズーム",
+    "hint": "ドラッグして位置を調整"
+  },
   "mediaLightbox": {
     "zoomOut": "縮小",
     "zoomIn": "拡大",
