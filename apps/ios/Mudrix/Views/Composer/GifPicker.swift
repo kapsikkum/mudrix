@@ -10,7 +10,38 @@ struct GiphyGif: Identifiable, Codable, Hashable {
     let height: Int
 }
 
+/// The categories under a service's results while nothing is searched: each searches its English term (both services
+/// search best in English) and shows a translated label and an icon
+private struct GifCategory: Identifiable, Hashable {
+    let id: String
+    let term: String
+    let icon: String
+
+    static let all = [
+        GifCategory(id: "hello", term: "hello", icon: "hand-waving"),
+        GifCategory(id: "lol", term: "lol", icon: "smiley"),
+        GifCategory(id: "love", term: "love", icon: "heart"),
+        GifCategory(id: "birthday", term: "happy birthday", icon: "cake"),
+        GifCategory(id: "thanks", term: "thank you", icon: "hands-praying"),
+        GifCategory(id: "excited", term: "excited", icon: "confetti"),
+        GifCategory(id: "yes", term: "yes", icon: "thumbs-up"),
+        GifCategory(id: "no", term: "no", icon: "thumbs-down"),
+        GifCategory(id: "goodMorning", term: "good morning", icon: "sun"),
+        GifCategory(id: "goodNight", term: "good night", icon: "moon"),
+        GifCategory(id: "sad", term: "sad", icon: "smiley-sad"),
+        GifCategory(id: "facepalm", term: "facepalm", icon: "smiley-x-eyes"),
+        GifCategory(id: "applause", term: "applause", icon: "hands-clapping"),
+        GifCategory(id: "hug", term: "hug", icon: "hand-heart"),
+        GifCategory(id: "sorry", term: "sorry", icon: "smiley-nervous"),
+        GifCategory(id: "shrug", term: "shrug", icon: "smiley-meh"),
+    ]
+
+    var label: String { NSLocalizedString("composer.gifCategories.\(id)", comment: "") }
+}
+
 struct GifPicker: View {
+    /// Set by the docked picker, which has its own search field
+    var search: String? = nil
     let onPick: (GiphyGif) async -> Void
 
     /// Both services' keys are set at build time (GIPHY_API_KEY / KLIPY_API_KEY in Config/Secrets.xcconfig, see
@@ -24,7 +55,9 @@ struct GifPicker: View {
     @ObservedObject private var favourites = GifFavourites.shared
     @EnvironmentObject private var session: MatrixSession
     @State private var provider = GifProvider.giphy
-    @State private var search = ""
+    @State private var ownSearch = ""
+    /// The category browsed while nothing is searched; nil is trending
+    @State private var category: GifCategory?
     @State private var shelf = Shelf.feed
     @State private var recent: [GiphyGif] = []
     @State private var results: [GiphyGif] = []
@@ -39,6 +72,10 @@ struct GifPicker: View {
     }
 
     private var showFavourites: Bool { shelf == .favourites }
+    private var inPanel: Bool { search != nil }
+    private var query: String { (search ?? ownSearch).trimmingCharacters(in: .whitespaces) }
+    /// What the feed loads: the search, else the category's term, else (empty) trending
+    private var term: String { query.isEmpty ? category?.term ?? "" : query }
 
     /// The provider in use: the chosen one, or the only configured one (a tab whose service has no key falls back)
     private var activeProvider: GifProvider {
@@ -82,8 +119,9 @@ struct GifPicker: View {
         } else {
             VStack(spacing: WZ.Space.space0) {
                 providerTabs
+                if !inPanel {
                 HStack(spacing: WZ.Space.space0) {
-                    SearchBar(text: $search, prompt: activeProvider == .giphy ? "composer.searchGiphy" : "composer.searchKlipy")
+                    SearchBar(text: $ownSearch, prompt: activeProvider == .giphy ? "composer.searchGiphy" : "composer.searchKlipy")
                     Button {
                         shelf = showFavourites ? .feed : .favourites
                     } label: {
@@ -96,6 +134,7 @@ struct GifPicker: View {
                     .padding(.trailing, WZ.Space.space3)
                     .accessibilityLabel(String(localized: "nav.favourites"))
                     .accessibilityAddTraits(showFavourites ? [.isButton, .isSelected] : .isButton)
+                }
                 }
                 ZStack {
                     switch shelf {
@@ -116,14 +155,17 @@ struct GifPicker: View {
                             .background(.regularMaterial, in: RoundedRectangle(cornerRadius: WZ.Radius.xl, style: .continuous))
                     }
                 }
+                if shelf == .feed && query.isEmpty {
+                    categoryBar
+                }
                 // The provider's credit line, as on the web
                 Text(L10n.format("composer.poweredBy", activeProvider.title))
                     .font(.wizard(WZ.FontSize.xs, .semibold))
                     .foregroundStyle(theme.textMuted)
                     .padding(.vertical, WZ.Space.space3)
             }
-            .task(id: "\(activeProvider.id)|\(search)") {
-                if !search.isEmpty { try? await Task.sleep(for: .milliseconds(350)) }
+            .task(id: "\(activeProvider.id)|\(term)") {
+                if !query.isEmpty { try? await Task.sleep(for: .milliseconds(350)) }
                 guard !Task.isCancelled else { return }
                 await load()
             }
@@ -131,6 +173,22 @@ struct GifPicker: View {
                 recent = GifRecent.load(userId: session.userId ?? "")
             }
         }
+    }
+
+    /// Trending, then the categories, as small icon buttons
+    private var categoryBar: some View {
+        PickerBar {
+            PickerBarButton(label: String(localized: "composer.trending"), selected: category == nil, action: { category = nil }) {
+                Icon("trend-up", size: WZ.SizeIcon.md)
+            }
+            ForEach(GifCategory.all) { entry in
+                PickerBarButton(label: entry.label, selected: category == entry, action: { category = entry }) {
+                    Icon(entry.icon, size: WZ.SizeIcon.md)
+                }
+            }
+        }
+        .padding(.horizontal, WZ.Space.space4)
+        .padding(.top, WZ.Space.space3)
     }
 
     private func emptyShelf(_ text: String) -> some View {
@@ -264,7 +322,7 @@ struct GifPicker: View {
     private func load() async {
         loading = true
         defer { loading = false }
-        let query = search.trimmingCharacters(in: .whitespaces)
+        let query = term
         if activeProvider == .klipy {
             results = query.isEmpty ? await GifApi.klipyTrending() : await GifApi.klipySearch(query)
             return
