@@ -1571,7 +1571,11 @@
       "name": "Assistir juntos",
       "restart": "Reproduzir do início",
       "stopMessage": "O vídeo termina para todos na chamada.",
-      "hide": "Ocultar"
+      "hide": "Ocultar",
+      "queue": {
+        "skip": "Pular para o próximo vídeo",
+        "playlistFailed": "Não foi possível carregar a playlist. Ela pode ser privada ou estar indisponível."
+      }
     },
     "volumeHint": "Toque para alterar o volume da pessoa",
     "userScreen": "Tela de {{name}}",

@@ -6,6 +6,16 @@ import { mudrixKey, upstreamKey } from '@/util/namespace';
 export const WATCH_TOPIC = mudrixKey('watch');
 /** The data topic of the upstream base: still understood so both apps can watch together */
 export const UPSTREAM_WATCH_TOPIC = upstreamKey('watch');
+/** The most videos that can wait in the queue, and how many played ones are remembered. */
+export const QUEUE_LIMIT = 100;
+export const HISTORY_LIMIT = 20;
+
+/** A video waiting in the queue (or one that has played), and who put it there. */
+export interface QueueItem {
+  id: string;
+  videoId: string;
+  addedBy: string;
+}
 
 export interface WatchState {
   videoId: string;
@@ -17,7 +27,15 @@ export interface WatchState {
   version: number;
   by: string;
   waitingFor: string | null;
+  /** Who queued the playing video (the person who started watching, for the first one). */
+  addedBy: string;
+  queue: QueueItem[];
+  history: QueueItem[];
 }
+
+/** A state from another app, which may be from a version without the queue. */
+export type IncomingWatchState = Omit<WatchState, 'addedBy' | 'queue' | 'history'> &
+  Partial<Pick<WatchState, 'addedBy' | 'queue' | 'history'>>;
 
 export interface WatchClock {
   version: number;
@@ -25,7 +43,7 @@ export interface WatchClock {
 }
 
 export type WatchMessage =
-  | { t: 'state'; state: WatchState; sentAt: number }
+  | { t: 'state'; state: IncomingWatchState; sentAt: number }
   | { t: 'stop'; sentAt: number; version: number; by: string }
   | { t: 'request' }
   | { t: 'viewer'; videoId: string | null }
@@ -34,9 +52,21 @@ export type WatchMessage =
 export type WatchPatch = Partial<Pick<WatchState, 'playing' | 'position' | 'rate' | 'waitingFor'>>;
 
 export interface WatchActions {
-  start: (videoId: string) => void;
+  /** Plays the first video and queues the rest. */
+  start: (videoIds: string[]) => void;
   update: (patch: WatchPatch) => void;
   stop: () => void;
+  /** Adds videos to the end of the queue; returns how many did not fit. */
+  enqueue: (videoIds: string[]) => number;
+  remove: (id: string) => void;
+  reorder: (ids: string[]) => void;
+  playNext: (id: string) => void;
+  playNow: (item: QueueItem) => void;
+  shuffle: () => void;
+  clear: () => void;
+  skip: () => void;
+  /** The video ended: plays the next one in the queue. Returns whether there was one. */
+  advance: (fromVideoId: string) => boolean;
 }
 
 export const watchStateAtom = atom<WatchState | null>(null);
@@ -135,6 +165,53 @@ export function sameClock(a: WatchClock, b: WatchClock | null): boolean {
 }
 
 const ID_RE = /^[\w-]{11}$/;
+const LIST_RE = /^[\w-]{10,64}$/;
+
+export function newQueueId(): string {
+  return Math.random().toString(36).slice(2, 10);
+}
+
+export interface YouTubeLink {
+  videoId: string | null;
+  listId: string | null;
+}
+
+/** A video link, a playlist link, or a video in a playlist. */
+export function parseYouTubeLink(input: string): YouTubeLink | null {
+  const text = input.trim();
+  if (ID_RE.test(text)) return { videoId: text, listId: null };
+  let url: URL;
+  try {
+    url = new URL(text.startsWith('http') ? text : `https://${text}`);
+  } catch {
+    return null;
+  }
+  const host = url.hostname.replace(/^(www\.|m\.|music\.)/, '');
+  const youtube = ['youtu.be', 'youtube.com', 'youtube-nocookie.com'].includes(host);
+  const list = youtube ? url.searchParams.get('list') : null;
+  const listId = list && LIST_RE.test(list) ? list : null;
+  const videoId = parseYouTubeId(text);
+  return videoId || listId ? { videoId, listId } : null;
+}
+
+function parseQueue(value: unknown, limit: number): QueueItem[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const items: QueueItem[] = [];
+  for (const raw of value.slice(0, limit)) {
+    const item = raw as Record<string, unknown> | null;
+    if (
+      item &&
+      typeof item.id === 'string' &&
+      item.id.length <= 64 &&
+      typeof item.videoId === 'string' &&
+      ID_RE.test(item.videoId) &&
+      typeof item.addedBy === 'string'
+    ) {
+      items.push({ id: item.id, videoId: item.videoId, addedBy: item.addedBy });
+    }
+  }
+  return items;
+}
 
 export function parseYouTubeId(input: string): string | null {
   const text = input.trim();
@@ -204,6 +281,9 @@ export function parseWatchMessage(payload: unknown): WatchMessage | null {
       version: typeof s.version === 'number' ? s.version : 0,
       by: typeof s.by === 'string' ? s.by : s.startedBy,
       waitingFor: typeof s.waitingFor === 'string' ? s.waitingFor : null,
+      addedBy: typeof s.addedBy === 'string' ? s.addedBy : undefined,
+      queue: parseQueue(s.queue, QUEUE_LIMIT),
+      history: parseQueue(s.history, HISTORY_LIMIT),
     },
   };
 }

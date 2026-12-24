@@ -513,7 +513,12 @@ function WatchPlayerLayer({ rootRef, startedByName }: LayerProps) {
       className={slot?.variant === 'mini' ? css.layerMini : css.layer}
       style={{ visibility: 'hidden' }}
     >
-      <WatchTogetherPlayer state={state} compact={small} onUpdate={actions.update} />
+      <WatchTogetherPlayer
+        state={state}
+        compact={small}
+        onUpdate={actions.update}
+        onAdvance={actions.advance}
+      />
       {slot?.variant === 'compact' && slot.onSelect && (
         <button
           type="button"

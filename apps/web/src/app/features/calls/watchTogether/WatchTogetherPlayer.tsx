@@ -49,10 +49,12 @@ interface Props {
   state: WatchState;
   compact?: boolean;
   onUpdate: (patch: WatchPatch) => void;
+  /** The video has ended: move on to the next one in the queue, if there is one. */
+  onAdvance: (fromVideoId: string) => boolean;
 }
 
 /** The YouTube player, kept in step with the room; its controls are under the video. */
-export function WatchTogetherPlayer({ state, compact, onUpdate }: Props) {
+export function WatchTogetherPlayer({ state, compact, onUpdate, onAdvance }: Props) {
   const { t } = useTranslation();
   const hostRef = useRef<HTMLDivElement>(null);
   const playerRef = useRef<YTPlayer | null>(null);
@@ -64,6 +66,8 @@ export function WatchTogetherPlayer({ state, compact, onUpdate }: Props) {
   const steadyRef = useRef<Sample | null>(null);
   const onUpdateRef = useRef(onUpdate);
   onUpdateRef.current = onUpdate;
+  const onAdvanceRef = useRef(onAdvance);
+  onAdvanceRef.current = onAdvance;
   const myIdRef = useRef(getMatrixClientOrNull()?.userId() ?? '');
   // Whether this player has played yet; the clock is only re-anchored for a video's first play.
   const hasPlayedRef = useRef(false);
@@ -103,6 +107,7 @@ export function WatchTogetherPlayer({ state, compact, onUpdate }: Props) {
     const currentId = player.getVideoData?.().video_id;
     if (currentId && currentId !== s.videoId) {
       steadyRef.current = null;
+      hasPlayedRef.current = false;
       if (s.playing) player.loadVideoById({ videoId: s.videoId, startSeconds: target });
       else player.cueVideoById({ videoId: s.videoId, startSeconds: target });
       return;
@@ -122,12 +127,14 @@ export function WatchTogetherPlayer({ state, compact, onUpdate }: Props) {
   }, []);
 
   const handlePlayerState = useCallback(
-    (playerState: number) => {
+    (playerState: number, eventVideoId?: string) => {
       const player = playerRef.current;
       const s = stateRef.current;
       const previous = lastPlayerStateRef.current;
       lastPlayerStateRef.current = playerState;
       if (!player || !s) return;
+      // The last events of a video the queue has moved on from
+      if (eventVideoId && eventVideoId !== s.videoId) return;
       // What an advert does says nothing about the room; the tick catches the player up when it ends
       if (player.isAdvert()) return;
       // Buffering is not the person doing anything, but how long it lasts is watched (see the tick)
@@ -179,6 +186,7 @@ export function WatchTogetherPlayer({ state, compact, onUpdate }: Props) {
         // Only the video really finishing ends it for everyone, not an advert that ends
         const duration = player.getDuration();
         if (s.playing && duration > 0 && expectedPosition(s) >= duration - 5) {
+          if (onAdvanceRef.current(s.videoId)) return;
           onUpdateRef.current({ playing: false, position: duration });
         }
       }

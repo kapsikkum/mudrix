@@ -5,6 +5,7 @@ import {
   PauseIcon,
   PlayIcon,
   SkipBackIcon,
+  SkipForwardIcon,
   SpeakerHighIcon,
   SpeakerLowIcon,
   SpeakerXIcon,
@@ -228,6 +229,18 @@ export function WatchControls({ state, actions }: { state: WatchState; actions: 
         </button>
       </Tooltip>
       <PlayPauseButton state={state} actions={actions} className={css.playButton} />
+      {state.queue.length > 0 && (
+        <Tooltip content={t('call.watchTogether.queue.skip')}>
+          <button
+            type="button"
+            className={css.controlButton}
+            onClick={() => actions.skip()}
+            aria-label={t('call.watchTogether.queue.skip')}
+          >
+            <SkipForwardIcon size={18} weight="fill" />
+          </button>
+        </Tooltip>
+      )}
       <Seek state={state} actions={actions} />
       {waitingFor && <Waiting userId={waitingFor} />}
       <Volume />

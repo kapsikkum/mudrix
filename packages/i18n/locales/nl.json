@@ -1571,7 +1571,11 @@
       "name": "Samen kijken",
       "restart": "Vanaf het begin afspelen",
       "stopMessage": "De video stopt dan voor iedereen in het gesprek.",
-      "hide": "Verbergen"
+      "hide": "Verbergen",
+      "queue": {
+        "skip": "Naar de volgende video",
+        "playlistFailed": "De afspeellijst kon niet worden geladen. Misschien is die privé of niet beschikbaar."
+      }
     },
     "volumeHint": "Tik om het volume te wijzigen",
     "userScreen": "Scherm van {{name}}",

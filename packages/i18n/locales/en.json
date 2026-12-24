@@ -1571,7 +1571,11 @@
       "name": "Watch together",
       "restart": "Play from the start",
       "stopMessage": "This ends the video for everyone in the call.",
-      "hide": "Hide"
+      "hide": "Hide",
+      "queue": {
+        "skip": "Skip to next video",
+        "playlistFailed": "The playlist couldn't be loaded. It may be private or unavailable."
+      }
     },
     "volumeHint": "Tap to change their volume",
     "userScreen": "{{name}}'s screen",
