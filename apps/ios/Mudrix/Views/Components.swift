@@ -526,3 +526,30 @@ struct BottomFade: View {
         .allowsHitTesting(false)
     }
 }
+
+extension View {
+    /// The small round badge the room list uses to say what an avatar is: a room, a voice room or a space; nil shows none
+    func typeBadge(_ icon: String?, _ weight: PhosphorWeight = .bold, active: Bool = false) -> some View {
+        modifier(TypeBadge(icon: icon, weight: weight, active: active))
+    }
+}
+
+private struct TypeBadge: ViewModifier {
+    let icon: String?
+    let weight: PhosphorWeight
+    let active: Bool
+    @Environment(\.theme) private var theme
+
+    func body(content: Content) -> some View {
+        content.overlay(alignment: .bottomTrailing) {
+            if let icon {
+                Icon(icon, weight, size: WZ.SizeIcon.xs)
+                    .foregroundStyle(active ? theme.success : theme.textMuted)
+                    .frame(width: WZ.Space.space7, height: WZ.Space.space7)
+                    .background(theme.bgPrimary, in: Circle())
+                    .overlay(Circle().stroke(active ? theme.success : theme.border, lineWidth: WZ.BorderWidth.thin))
+                    .offset(x: WZ.Space.space2, y: WZ.Space.space2)
+            }
+        }
+    }
+}

@@ -489,20 +489,33 @@ struct RoomListScreen: View {
         }
         let index = anchors.firstIndex(of: group.id)
         let closed = isCollapsed(group) && !reordering
+        let space: SpaceSection? = if case .subspace(let section) = group.kind, prefs.showSpaceAvatars { section } else { nil }
         HStack(spacing: WZ.Space.space0) {
             HStack(spacing: WZ.Space.space3) {
+                if let space {
+                    // Show space avatars: the sub-space's avatar leads, its name at room size
+                    spaceIcon(space).padding(.trailing, WZ.Space.space3)
+                    Text(groupTitle(group))
+                        .font(.wizard(WZ.FontSize.lg, .semibold))
+                        .foregroundStyle(group.rooms.contains { $0.unreadCount > 0 || roomList.mentionCount(of: $0) > 0 }
+                                         ? theme.textPrimary : theme.textSecondary)
+                        .lineLimit(1)
+                }
                 Image("ph-caret-right-bold")
                     .font(.system(size: WZ.SizeIcon.xs))
                     .foregroundStyle(theme.textMuted)
                     .rotationEffect(.degrees(closed ? 0 : 90))
                     .frame(width: WZ.SizeIcon.md)
-                Text(groupTitle(group))
-                    .font(.wizard(WZ.FontSize.md, .semibold))
-                    .foregroundStyle(theme.textSecondary)
-                    .lineLimit(1)
+                if space == nil {
+                    Text(groupTitle(group))
+                        .font(.wizard(WZ.FontSize.md, .semibold))
+                        .foregroundStyle(theme.textSecondary)
+                        .lineLimit(1)
+                }
                 if closed { collapsedBadge(group) }
                 Spacer(minLength: WZ.Space.space4)
             }
+            .padding(.vertical, space != nil ? prefs.roomRowPadding : 0)
             .frame(maxWidth: .infinity, minHeight: WZ.SizeControl.sm + WZ.Space.space1, alignment: .leading)
             .contentShape(Rectangle())
             .onTapGesture { if !reordering { toggle(group) } }
@@ -544,6 +557,14 @@ struct RoomListScreen: View {
             }
         }
         .frame(maxWidth: .infinity)
+    }
+
+    /// A sub-space's rounded square avatar with a stack badge, at room row size
+    private func spaceIcon(_ space: SpaceSection) -> some View {
+        let size = prefs.roomAvatarSize
+        return AvatarView(name: space.name, url: space.avatarUrl, size: size,
+                          cornerRadius: size > WZ.SizeAvatar.md ? WZ.Radius.lg : WZ.Radius.md)
+            .typeBadge("stack")
     }
 
     @ViewBuilder

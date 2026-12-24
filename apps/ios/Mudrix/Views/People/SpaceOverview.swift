@@ -124,10 +124,14 @@ struct SpaceOverviewView: View {
         }
     }
 
+    private func isVoice(_ child: SpaceChild) -> Bool { roomList.room(id: child.id)?.isVoice == true }
+
     private func label(_ child: SpaceChild) -> some View {
         HStack(spacing: WZ.Space.space5) {
-            AvatarView(name: child.name, url: child.avatarUrl, size: WZ.SizeAvatar.sm,
+            AvatarView(name: child.name, url: child.avatarUrl, size: WZ.SizeAvatar.md,
                        cornerRadius: child.isSpace ? WZ.Radius.md : nil)
+                .typeBadge(child.isSpace ? "stack" : isVoice(child) ? "speaker-high" : "hash-straight",
+                           isVoice(child) ? .regular : .bold)
             VStack(alignment: .leading, spacing: 2) {
                 Text(child.name).lineLimit(1).foregroundStyle(theme.textPrimary)
                 if let topic = child.topic, !topic.isEmpty {

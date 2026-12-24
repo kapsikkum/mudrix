@@ -133,6 +133,8 @@ struct AppearanceSettings: View {
                 SettingsDivider()
                 PickerRow(label: "settings.appearance.avatarPlaceholder", selection: $prefs.avatarPlaceholder,
                           options: [(.logo, "settings.appearance.avatarPlaceholderLogo"), (.letter, "settings.appearance.avatarPlaceholderLetter")])
+                SettingsDivider()
+                ToggleRow(label: "settings.appearance.showSpaceAvatars", isOn: $prefs.showSpaceAvatars)
                 // The Modern rail's Home pane always lists the direct messages; Classic has a DMs tab unless this is on
                 if prefs.navigationStyle == .classic {
                     SettingsDivider()

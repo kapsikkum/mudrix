@@ -170,18 +170,9 @@ struct InboxView: View {
     /// The room's avatar with the same type badge the room list shows (a direct chat shows the other person's decoration)
     private func avatar(_ room: RoomSummary) -> some View {
         CosmeticAvatar(userId: room.dmUserId ?? "", name: room.displayName, url: room.avatarUrl, size: WZ.SizeAvatar.md,
-                       initial: !room.isDirect, colorId: room.avatarId)
-            .overlay(alignment: .bottomTrailing) {
-                if !room.isDirect {
-                    Image(room.isSpace ? "ph-stack-regular" : room.isVoice ? "ph-speaker-high-regular" : "ph-hash-straight-bold")
-                        .font(.system(size: WZ.SizeIcon.xs))
-                        .foregroundStyle(theme.textMuted)
-                        .frame(width: WZ.Space.space7, height: WZ.Space.space7)
-                        .background(theme.bgPrimary, in: Circle())
-                        .overlay(Circle().stroke(theme.border, lineWidth: WZ.BorderWidth.thin))
-                        .offset(x: WZ.Space.space2, y: WZ.Space.space2)
-                }
-            }
+                       cornerRadius: room.isSpace ? WZ.Radius.md : nil, initial: !room.isDirect, colorId: room.avatarId)
+            .typeBadge(room.isDirect ? nil : room.isSpace ? "stack" : room.isVoice ? "speaker-high" : "hash-straight",
+                       room.isVoice ? .regular : .bold)
     }
 
     private func roundButton(_ icon: String, label: String, background: Color, foreground: Color,

@@ -146,6 +146,8 @@ final class AppPreferences: ObservableObject {
     @Published var avatarPlaceholder: PlaceholderAvatar.Style {
         didSet { save(PlaceholderAvatar.defaultsKey, avatarPlaceholder.rawValue); syncIfNeeded() }
     }
+    /// Sub-space headings in a space's room list show the sub-space's avatar
+    @Published var showSpaceAvatars: Bool { didSet { save("showSpaceAvatars", showSpaceAvatars); syncIfNeeded() } }
     /// List direct chats in Home instead of a DMs tab (Classic navigation; the Modern Home pane always has them)
     @Published var mergeHomeAndDms: Bool { didSet { save("mergeHomeAndDms", mergeHomeAndDms); syncIfNeeded() } }
     @Published var reducedMotion: ReducedMotion { didSet { save("reducedMotion", reducedMotion.rawValue); syncIfNeeded() } }
@@ -318,6 +320,7 @@ final class AppPreferences: ObservableObject {
         themedAppIcon = d.bool(forKey: "themedAppIcon")
         showRoomAvatars = d.object(forKey: "showRoomAvatars") as? Bool ?? true
         avatarPlaceholder = PlaceholderAvatar.style(from: d.string(forKey: PlaceholderAvatar.defaultsKey)) ?? .logo
+        showSpaceAvatars = d.bool(forKey: "showSpaceAvatars")
         mergeHomeAndDms = d.bool(forKey: "mergeHomeAndDms")
         reducedMotion = Self.stored(d, "reducedMotion", .system)
         autoplayGifs = d.object(forKey: "autoplayGifs") as? Bool ?? true
@@ -501,6 +504,7 @@ final class AppPreferences: ObservableObject {
             boolKey("themedAppIcon", \.themedAppIcon),
             boolKey("showRoomAvatars", \.showRoomAvatars),
             avatarPlaceholderKey(),
+            boolKey("showSpaceAvatars", \.showSpaceAvatars),
             boolKey("mergeHomeAndDms", \.mergeHomeAndDms),
             enumKey("reducedMotion", \.reducedMotion),
             boolKey("typingIndicators", \.typingIndicators),
