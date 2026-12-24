@@ -680,7 +680,7 @@ private struct MediaViewerContent: View {
         }
         .disabled(saving)
         Button { Task { await shareCurrent() } } label: {
-            Label(menu: String(localized: "desktopPicker.share"), icon: "ph-export-regular")
+            Label(menu: String(localized: "desktopPicker.share"), icon: "square.and.arrow.up")
         }
     }
 
@@ -1088,7 +1088,7 @@ private struct EntryMenuItems: View {
             Button { copyToClipboard(url.absoluteString, message: String(localized: "timeline.linkCopied")) } label: {
                 Label(menu: String(localized: "common.copyLink"), icon: "ph-copy-regular")
             }
-            ShareLink(item: url) { Label(menu: String(localized: "desktopPicker.share"), icon: "ph-export-regular") }
+            ShareLink(item: url) { Label(menu: String(localized: "desktopPicker.share"), icon: "square.and.arrow.up") }
         }
         if let media, let mediaLoader {
             Button {
@@ -1097,7 +1097,7 @@ private struct EntryMenuItems: View {
                     ShareSheet.present(items: [file])
                 }
             } label: {
-                Label(menu: String(localized: "desktopPicker.share"), icon: "ph-export-regular")
+                Label(menu: String(localized: "desktopPicker.share"), icon: "square.and.arrow.up")
             }
         }
     }
