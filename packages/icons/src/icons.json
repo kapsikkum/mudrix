@@ -44,6 +44,7 @@
   ["download-simple", "regular"],
   ["envelope-open", "regular"],
   ["envelope-simple", "regular"],
+  ["envelope-simple-open", "regular"],
   ["export", "regular"],
   ["eye", "regular"],
   ["eye-slash", "regular"],

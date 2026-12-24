@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.em
 import kotlinx.coroutines.launch
 import chat.mudrix.android.LocalPrefs
 import chat.mudrix.android.matrix.Density
+import chat.mudrix.android.matrix.MessageNotifier
 import chat.mudrix.android.matrix.RoomGroup
 import chat.mudrix.android.matrix.MudrixRoomStates
 import chat.mudrix.android.matrix.MudrixTypes
@@ -99,6 +100,7 @@ import chat.mudrix.android.ui.WizardTextField
 import chat.mudrix.android.ui.WizardTopBar
 import chat.mudrix.android.ui.copyToClipboard
 import chat.mudrix.android.ui.people.CreateRoomSheet
+import chat.mudrix.android.ui.people.RoomInfoSheet
 import chat.mudrix.android.ui.people.SpaceSettingsSheet
 import chat.mudrix.android.ui.people.UserPickerMode
 import chat.mudrix.android.ui.people.UserPickerSheet
@@ -132,6 +134,8 @@ fun RoomListScreen(
     val scope = rememberCoroutineScope()
     var search by remember { mutableStateOf("") }
     var leaving by remember { mutableStateOf<RoomSummary?>(null) }
+    var infoRoom by remember { mutableStateOf<RoomSummary?>(null) }
+    var invitingRoom by remember { mutableStateOf<RoomSummary?>(null) }
     var showNewRoom by remember { mutableStateOf(false) }
     var showNewMessage by remember { mutableStateOf(false) }
     var showSpaceSettings by remember { mutableStateOf(false) }
@@ -395,7 +399,7 @@ fun RoomListScreen(
         Box(Modifier.weight(1f)) {
             LazyColumn(
                 Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = LocalBottomBarInset.current + WZ.Space.space6),
+                contentPadding = PaddingValues(bottom = LocalBottomBarInset.current + WZ.Space.space2),
                 // A hair of air between rows: nameplates fill a whole row, so without it the list reads as one block
                 verticalArrangement = Arrangement.spacedBy(WZ.Space.space1),
             ) {
@@ -455,6 +459,9 @@ fun RoomListScreen(
                                 modern = true,
                                 mentionCount = roomList.mentionCountOf(room),
                                 onOpen = { navigator.push(Route.Room(room.id)) },
+                                onOpenChat = { navigator.push(Route.Chat(room.id)) },
+                                onOpenInfo = { infoRoom = room },
+                                onInvite = { invitingRoom = room },
                                 onToggleRead = { read -> toggleRead(room, read) },
                                 onMarkUnread = { markUnread(room) },
                                 onLeave = { leaving = room },
@@ -484,6 +491,9 @@ fun RoomListScreen(
                                     showsHashIcon = !prefs.showRoomAvatars && !room.isDirect,
                                     mentionCount = roomList.mentionCountOf(room),
                                     onOpen = { navigator.push(Route.Room(room.id)) },
+                                    onOpenChat = { navigator.push(Route.Chat(room.id)) },
+                                    onOpenInfo = { infoRoom = room },
+                                    onInvite = { invitingRoom = room },
                                     onToggleRead = { read -> toggleRead(room, read) },
                                     onMarkUnread = { markUnread(room) },
                                     onLeave = { leaving = room },
@@ -512,6 +522,9 @@ fun RoomListScreen(
                             showsHashIcon = !prefs.showRoomAvatars && !room.isDirect,
                             mentionCount = roomList.mentionCountOf(room),
                             onOpen = { navigator.push(Route.Room(room.id)) },
+                            onOpenChat = { navigator.push(Route.Chat(room.id)) },
+                            onOpenInfo = { infoRoom = room },
+                            onInvite = { invitingRoom = room },
                             onToggleRead = { read -> toggleRead(room, read) },
                             onMarkUnread = { markUnread(room) },
                             onLeave = { leaving = room },
@@ -602,6 +615,16 @@ fun RoomListScreen(
     if (showVerify) SessionsSheet(onDismiss = { showVerify = false })
     if (showSpaceSettings && spaceId != null) {
         roomList.space(spaceId)?.let { space -> SpaceSettingsSheet(space, roomList, onDismiss = { showSpaceSettings = false }) }
+    }
+    infoRoom?.let { room ->
+        RoomInfoSheet(room, roomList.client, onDismiss = { infoRoom = null }) { eventId ->
+            infoRoom = null
+            MessageNotifier.shared.eventToFocus = room.id to eventId
+            navigator.push(Route.Room(room.id))
+        }
+    }
+    invitingRoom?.let { room ->
+        UserPickerSheet(UserPickerMode.Invite, { invitingRoom = null }, room.id)
     }
     leaving?.let { room ->
         ConfirmDialog(
@@ -710,6 +733,9 @@ private fun SwipeableRoomRow(
     modern: Boolean = false,
     mentionCount: Int = room.mentionCount,
     onOpen: () -> Unit,
+    onOpenChat: () -> Unit,
+    onOpenInfo: () -> Unit,
+    onInvite: () -> Unit,
     onToggleRead: (Boolean) -> Unit,
     onMarkUnread: () -> Unit,
     onLeave: () -> Unit,
@@ -727,12 +753,13 @@ private fun SwipeableRoomRow(
     pinned: Boolean = false,
     onTogglePin: (() -> Unit)? = null,
 ) {
-    val unread = room.unreadCount > 0 || mentionCount > 0
+    val unread = room.unreadCount > 0 || mentionCount > 0 || room.unreadMessages > 0
     val session = chat.mudrix.android.LocalSession.current
     var menuOpen by remember { mutableStateOf(false) }
     var notificationsOpen by remember { mutableStateOf(false) }
     var canFlagVoice by remember(room.id) { mutableStateOf(false) }
-    val actions = RoomMenu.actions(room.unreadCount, mentionCount)
+    // A quiet room's new messages count too, so the menu offers Mark read like the swipe does
+    val actions = RoomMenu.actions(if (unread) maxOf(room.unreadCount, 1) else 0, mentionCount)
     val cosmetics = room.dmUserId?.let { chat.mudrix.android.ui.cosmetics.rememberCosmetics(it) }
     LaunchedEffect(menuOpen, modern, room.isVoice) {
         if (menuOpen && modern && !room.isVoice) canFlagVoice = session.canSendState(MudrixTypes.VOICE_CHANNEL, room.id)
@@ -765,7 +792,7 @@ private fun SwipeableRoomRow(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     PhIcon(
-                        if (!leading) "sign-out" else if (unread) "envelope-open" else "envelope-simple",
+                        if (!leading) "sign-out" else if (unread) "envelope-simple-open" else "envelope-simple",
                         tint = if (leading) theme.bgPrimary else theme.textOnAccent,
                         size = WZ.SizeIcon.lg,
                     )
@@ -814,6 +841,8 @@ private fun SwipeableRoomRow(
                 menuOpen,
                 { menuOpen = false },
                 buildList {
+                    // A voice room opens to its call; its text chat is one step away here
+                    if (room.isVoice) add(MenuItem(tr("room.openChat"), "chat-text", onClick = onOpenChat))
                     if (RoomMenu.offersVoiceChannel(modern, room.isVoice, canFlagVoice)) {
                         add(
                             MenuItem(
@@ -822,8 +851,9 @@ private fun SwipeableRoomRow(
                             ) { onSetVoiceChannel(!voiceFlagged) },
                         )
                     }
-                    if (actions.markRead) add(MenuItem(tr("common.markRead"), "envelope-open") { onToggleRead(true) })
+                    if (actions.markRead) add(MenuItem(tr("common.markRead"), "envelope-simple-open") { onToggleRead(true) })
                     if (actions.markUnread) add(MenuItem(tr("room.markUnread"), "envelope-simple") { onMarkUnread() })
+                    add(MenuItem(tr("room.info.title"), "info", onClick = onOpenInfo))
                     add(MenuItem(tr("room.notifications.title"), "bell") { notificationsOpen = true })
                     onTogglePin?.let {
                         add(
@@ -848,6 +878,7 @@ private fun SwipeableRoomRow(
                         add(MenuItem(tr("room.moveUp"), "arrow-circle-up") { move(-1) })
                         add(MenuItem(tr("room.moveDown"), "arrow-line-down") { move(1) })
                     }
+                    add(MenuItem(tr("common.invite"), "user-plus", onClick = onInvite))
                     add(
                         MenuItem(tr("common.copyLink"), "link-simple") {
                             copyToClipboard("https://matrix.to/#/${room.id}", L10n.format("timeline.linkCopied"))
@@ -912,6 +943,8 @@ fun RoomRow(
     val avatarSize = prefs.roomAvatarSize
     val inCall = voiceChannel && room.callParticipants.isNotEmpty()
     val hasUnread = room.unreadCount > 0 || mentionCount > 0
+    // New messages that don't notify (a quiet room) still bold the name and show a plain dot
+    val hasActivity = !muted && !hasUnread && room.unreadMessages > 0
     val preview = if (prefs.uiDensity == Density.compact) null else room.lastMessage?.let {
         RoomPreview.line(it, room.isDirect, previewLabels())
     }
@@ -935,7 +968,7 @@ fun RoomRow(
         horizontalArrangement = Arrangement.spacedBy(WZ.Space.space5),
     ) {
         if (showsHashIcon) {
-            Box(Modifier.size(avatarSize).clip(CircleShape).background(theme.fill), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(avatarSize), contentAlignment = Alignment.Center) {
                 TypeIcon(avatarSize * 0.45f)
             }
         } else {
@@ -978,7 +1011,7 @@ fun RoomRow(
                 Text(
                     room.displayName,
                     Modifier.weight(1f, fill = false),
-                    style = wizardFont(WZ.FontSize.md, if (nameplate || hasUnread) FontWeight.SemiBold else FontWeight.Normal)
+                    style = wizardFont(WZ.FontSize.md, if (nameplate || hasUnread || hasActivity) FontWeight.SemiBold else FontWeight.Normal)
                         // Over the banner's art a local halo keeps the name crisp on a bright patch
                         .copy(
                             shadow = if (nameplate) {
@@ -987,7 +1020,7 @@ fun RoomRow(
                                 null
                             },
                         ),
-                    color = if (nameplate || hasUnread) theme.textPrimary else theme.textSecondary,
+                    color = if (nameplate || hasUnread || hasActivity) theme.textPrimary else theme.textSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -1019,6 +1052,7 @@ fun RoomRow(
         when {
             mentionCount > 0 -> UnreadBadge(maxOf(room.unreadCount, mentionCount), isMention = true)
             room.unreadCount > 0 -> UnreadBadge(room.unreadCount, isMention = false)
+            hasActivity -> Box(Modifier.size(WZ.Space.space4).clip(CircleShape).background(theme.textPrimary))
         }
     }
 }
