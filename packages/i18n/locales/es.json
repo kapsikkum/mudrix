@@ -2103,7 +2103,8 @@
     "accounts": {
       "logoutOf": "Cerrar sesión de {{name}}",
       "switch": "Cambiar cuenta",
-      "add": "Añadir cuenta"
+      "add": "Añadir cuenta",
+      "manageTitle": "Gestionar cuentas"
     },
     "profile": {
       "title": "Perfil",

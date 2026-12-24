@@ -2103,7 +2103,8 @@
     "accounts": {
       "logoutOf": "Uitloggen bij {{name}}",
       "switch": "Account wisselen",
-      "add": "Account toevoegen"
+      "add": "Account toevoegen",
+      "manageTitle": "Accounts beheren"
     },
     "profile": {
       "title": "Profiel",

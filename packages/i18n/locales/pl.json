@@ -2171,7 +2171,8 @@
     "accounts": {
       "logoutOf": "Wyloguj z konta {{name}}",
       "switch": "Zmień konto",
-      "add": "Dodaj konto"
+      "add": "Dodaj konto",
+      "manageTitle": "Zarządzaj kontami"
     },
     "profile": {
       "title": "Profil",

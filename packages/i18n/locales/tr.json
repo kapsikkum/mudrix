@@ -2103,7 +2103,8 @@
     "accounts": {
       "logoutOf": "{{name}} hesabından çıkış yap",
       "switch": "Hesap değiştir",
-      "add": "Hesap ekle"
+      "add": "Hesap ekle",
+      "manageTitle": "Hesapları yönet"
     },
     "profile": {
       "title": "Profil",
