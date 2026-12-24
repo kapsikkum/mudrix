@@ -8,7 +8,29 @@ import {
 } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAtomValue, useSetAtom } from 'jotai';
-import { XIcon, SpinnerGapIcon, StarIcon } from '@phosphor-icons/react';
+import {
+  XIcon,
+  SpinnerGapIcon,
+  StarIcon,
+  TrendUpIcon,
+  HandWavingIcon,
+  SmileyIcon,
+  HeartIcon,
+  CakeIcon,
+  HandsPrayingIcon,
+  ConfettiIcon,
+  ThumbsUpIcon,
+  ThumbsDownIcon,
+  SunIcon,
+  MoonIcon,
+  SmileySadIcon,
+  SmileyXEyesIcon,
+  HandsClappingIcon,
+  HandHeartIcon,
+  SmileyNervousIcon,
+  SmileyMehIcon,
+  type Icon,
+} from '@phosphor-icons/react';
 import type { MediaSource, MudrixClient as MatrixClient } from '@mudrix/core';
 import { useRoom } from '@/app/data';
 import { useToast } from '@/app/hooks/useToast';
@@ -35,7 +57,27 @@ import {
   type GifItem,
   type GifProviderId,
 } from './gifProviders';
+import { GIF_CATEGORIES, gifCategoryTerm, type GifCategoryId } from './gifCategories';
 import * as css from './GifPicker.css';
+
+const CATEGORY_ICONS: Record<GifCategoryId, Icon> = {
+  hello: HandWavingIcon,
+  lol: SmileyIcon,
+  love: HeartIcon,
+  birthday: CakeIcon,
+  thanks: HandsPrayingIcon,
+  excited: ConfettiIcon,
+  yes: ThumbsUpIcon,
+  no: ThumbsDownIcon,
+  goodMorning: SunIcon,
+  goodNight: MoonIcon,
+  sad: SmileySadIcon,
+  facepalm: SmileyXEyesIcon,
+  applause: HandsClappingIcon,
+  hug: HandHeartIcon,
+  sorry: SmileyNervousIcon,
+  shrug: SmileyMehIcon,
+};
 
 type FeedError = 'rateLimited' | 'failed' | 'notConfigured' | null;
 
@@ -49,6 +91,8 @@ type Tab = GifProviderId | 'favourites' | 'recent';
 
 interface Feed {
   query: string;
+  /** The category browsed while nothing is typed; null shows trending. */
+  category: GifCategoryId | null;
   /** Query the current items were loaded for. */
   loadedSig: string | null;
   items: GifItem[];
@@ -59,6 +103,7 @@ interface Feed {
 
 const EMPTY_FEED: Feed = {
   query: '',
+  category: null,
   loadedSig: null,
   items: [],
   nextCursor: null,
@@ -143,7 +188,10 @@ export function GifPicker({
   const onProviderTab = isProviderTab(tab);
   const activeProvider: GifProviderId = isProviderTab(tab) ? tab : parseGifProviderId(providerPref);
   const feed = isProviderTab(tab) ? feeds[tab] : EMPTY_FEED;
-  const activeQuery = feed.query.trim();
+  const typedQuery = feed.query.trim();
+  // A typed search wins over the category, which only runs while the search is empty.
+  const activeQuery = typedQuery || gifCategoryTerm(feed.category);
+  const debounced = typedQuery !== '';
 
   const patchFeed = useCallback((id: GifProviderId, patch: Partial<Feed>) => {
     setFeeds((prev) => ({ ...prev, [id]: { ...prev[id], ...patch } }));
@@ -202,13 +250,13 @@ export function GifPicker({
           patchFeed(id, { loading: false, loadedSig: sig, error: toFeedError(err) });
         }
       },
-      activeQuery ? 400 : 0
+      debounced ? 400 : 0
     );
     return () => {
       clearTimeout(timer);
       ctrl.abort();
     };
-  }, [tab, activeQuery, providerDisabled, patchFeed]);
+  }, [tab, activeQuery, debounced, providerDisabled, patchFeed]);
 
   const loadMore = useCallback(async () => {
     const ctrl = abortRef.current;
@@ -256,9 +304,10 @@ export function GifPicker({
     return () => io.disconnect();
   }, [canLoadMore, loadMore]);
 
+  const category = feed.category;
   useEffect(() => {
     if (gridRef.current) gridRef.current.scrollTop = 0;
-  }, [tab]);
+  }, [tab, category]);
 
   useOutsideDismiss(wrapRef, onClose, !naked);
 
@@ -536,6 +585,27 @@ export function GifPicker({
 
   const providerName = getGifProvider(activeProvider).displayName;
 
+  const renderCategoryChip = (id: GifCategoryId | null, label: string, CategoryIcon: Icon) => {
+    const selected = feed.category === id;
+    return (
+      <button
+        key={id ?? 'trending'}
+        type="button"
+        className={css.categoryChip}
+        aria-pressed={selected}
+        onClick={() => {
+          if (isProviderTab(tab)) patchFeed(tab, { category: id });
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowDown' && focusTile(0)) e.preventDefault();
+        }}
+      >
+        <CategoryIcon size={14} weight={selected ? 'bold' : 'regular'} aria-hidden />
+        {label}
+      </button>
+    );
+  };
+
   return (
     <div ref={wrapRef} className={naked ? css.popoverNaked : css.popover}>
       <div className={css.tabsSub} role="tablist" aria-label={t('composer.gifTabsLabel')}>
@@ -605,6 +675,14 @@ export function GifPicker({
               <XIcon size={14} />
             </button>
           </div>
+        </div>
+      )}
+      {isProviderTab(tab) && !typedQuery && (
+        <div className={css.categoryBar} role="group" aria-label={t('composer.gifCategoriesLabel')}>
+          {renderCategoryChip(null, t('composer.trending'), TrendUpIcon)}
+          {GIF_CATEGORIES.map(({ id }) =>
+            renderCategoryChip(id, t(`composer.gifCategories.${id}`), CATEGORY_ICONS[id])
+          )}
         </div>
       )}
       <div ref={gridRef} className={css.gridWrap}>
