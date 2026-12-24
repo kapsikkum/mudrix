@@ -125,6 +125,7 @@ class MatrixSession(private val scope: CoroutineScope = MainScope()) {
                         return
                     }
                     SessionStore.remove(stored.session.userId)
+                    MudrixApplication.instance.prefs.forgetChatBackground(stored.session.userId)
                     clearDecryptedCaches()
                     MessageNotifier.shared.removeDelivered(stored.session.userId)
                     reloadAccounts()
@@ -500,6 +501,7 @@ class MatrixSession(private val scope: CoroutineScope = MainScope()) {
         SessionClients.remove(stored.session.userId)
         Push.forget(stored.session.userId)
         SessionStore.remove(stored.session.userId)
+        MudrixApplication.instance.prefs.forgetChatBackground(stored.session.userId)
         clearDecryptedCaches()
         MessageNotifier.shared.removeDelivered(stored.session.userId)
         reloadAccounts()

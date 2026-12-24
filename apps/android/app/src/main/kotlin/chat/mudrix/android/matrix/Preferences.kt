@@ -1,13 +1,18 @@
 package chat.mudrix.android.matrix
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.os.LocaleListCompat
+import java.io.File
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -77,6 +82,9 @@ enum class PhotoUploadSize(override val json: String, val maxSide: Int?) : JsonN
 /** YouTube link embeds: asked once, then on (cards that can play) or off (no embed at all) */
 enum class YouTubeEmbeds { ask, on, off }
 
+/** What the room screen draws behind the messages: the theme's plain colour, a pattern, or a photo */
+enum class ChatBackgroundStyle { default, pattern, photo }
+
 /** Streamer mode: hide private details always, or only while this device shares its screen */
 enum class StreamerMode(override val json: String) : JsonName { off("off"), on("on"), auto("auto") }
 
@@ -86,6 +94,7 @@ enum class StreamerMode(override val json: String) : JsonName { off("off"), on("
  */
 class AppPreferences(context: Context) {
     private val defaults = context.getSharedPreferences("preferences", Context.MODE_PRIVATE)
+    private val filesDir = context.filesDir
 
     /** The display languages, in the order of the picker: the files in `packages/i18n/locales` (npm run i18n) */
     val languages: List<String> = context.resources.getStringArray(R.array.app_languages).toList()
@@ -339,6 +348,73 @@ class AppPreferences(context: Context) {
         putBoolean("verificationBannerDismissed", it)
     }
 
+    // The chat background is kept per account on this device (it doesn't sync): the account it was loaded for
+    private var chatBackgroundAccount: String? = null
+    var chatBackground by pref(ChatBackgroundStyle.default) { style ->
+        chatBackgroundAccount?.let { putString(chatBackgroundKey("style", it), style.name) }
+    }
+    var chatBackgroundDim by pref(DEFAULT_CHAT_BACKGROUND_DIM) { dim ->
+        chatBackgroundAccount?.let { putFloat(chatBackgroundKey("dim", it), dim) }
+    }
+    var chatBackgroundPattern by pref(DEFAULT_CHAT_BACKGROUND_PATTERN) { alpha ->
+        chatBackgroundAccount?.let { putFloat(chatBackgroundKey("pattern", it), alpha) }
+    }
+    var chatBackgroundImage by mutableStateOf<ImageBitmap?>(null)
+        private set
+
+    /** Reads the signed-in account's chat background; null (signed out) goes back to the default */
+    fun loadChatBackground(userId: String?) {
+        if (userId == chatBackgroundAccount) return
+        chatBackgroundAccount = null
+        chatBackground = userId?.let { id ->
+            ChatBackgroundStyle.entries.firstOrNull { it.name == defaults.getString(chatBackgroundKey("style", id), null) }
+        } ?: ChatBackgroundStyle.default
+        chatBackgroundDim = userId?.let { defaults.getFloat(chatBackgroundKey("dim", it), DEFAULT_CHAT_BACKGROUND_DIM) } ?: DEFAULT_CHAT_BACKGROUND_DIM
+        chatBackgroundPattern = userId?.let { defaults.getFloat(chatBackgroundKey("pattern", it), DEFAULT_CHAT_BACKGROUND_PATTERN) }
+            ?: DEFAULT_CHAT_BACKGROUND_PATTERN
+        chatBackgroundImage = userId?.let(::chatBackgroundFile)?.takeIf { it.exists() }
+            ?.let { runCatching { BitmapFactory.decodeFile(it.path)?.asImageBitmap() }.getOrNull() }
+        chatBackgroundAccount = userId
+    }
+
+    /** Removes a signed-out account's chat background and its photo */
+    fun forgetChatBackground(userId: String) {
+        defaults.edit()
+            .remove(chatBackgroundKey("style", userId))
+            .remove(chatBackgroundKey("dim", userId))
+            .remove(chatBackgroundKey("pattern", userId))
+            .apply()
+        chatBackgroundFile(userId).delete()
+        if (userId == chatBackgroundAccount) {
+            chatBackgroundAccount = null
+            chatBackgroundImage = null
+            chatBackground = ChatBackgroundStyle.default
+        }
+    }
+
+    /** Saves the cropped photo for the current account and shows it; call off the main thread */
+    fun setChatBackgroundPhoto(image: Bitmap) {
+        val file = chatBackgroundFile(chatBackgroundAccount ?: throw IllegalStateException("No account"))
+        val temp = File(filesDir, "${file.name}.tmp")
+        temp.outputStream().use { image.compress(Bitmap.CompressFormat.JPEG, 85, it) }
+        if (!temp.renameTo(file)) {
+            temp.delete()
+            throw java.io.IOException("Couldn't move ${temp.name}")
+        }
+        chatBackgroundImage = image.asImageBitmap()
+    }
+
+    fun removeChatBackgroundPhoto() {
+        chatBackgroundAccount?.let { chatBackgroundFile(it).delete() }
+        chatBackgroundImage = null
+        chatBackground = ChatBackgroundStyle.default
+    }
+
+    private fun chatBackgroundKey(name: String, userId: String) = "io.github.kapsikkum.mudrix.chatBackground.$name.$userId"
+
+    private fun chatBackgroundFile(userId: String) =
+        File(filesDir, "mudrix-chat-background-${userId.map { if (it.isLetterOrDigit()) it else '_' }.joinToString("")}.jpg")
+
     /** The sound overrides with the older mention pack read as the mention override */
     fun effectiveSoundOverrides(): Map<SoundKind, String> =
         if (SoundKind.Mention !in soundOverrides && notificationMentionSoundPack.isNotEmpty()) {
@@ -553,6 +629,8 @@ class AppPreferences(context: Context) {
     companion object {
         val CHAT_FONT_SIZES = listOf(12f, 14f, 15f, 16f, 18f, 20f, 24f)
         const val DEFAULT_CHAT_FONT_SIZE = 15f
+        const val DEFAULT_CHAT_BACKGROUND_DIM = 0.4f
+        const val DEFAULT_CHAT_BACKGROUND_PATTERN = 0.12f
 
         private val LAYOUTS = setOf("classic", "modern", "compact")
         private val NAVIGATION_STYLES = setOf("rail", "classic")
