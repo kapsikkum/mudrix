@@ -275,6 +275,8 @@ internal fun AppearanceSettings(onBack: () -> Unit) {
             )
             SettingsDivider()
             ToggleRow(tr("settings.appearance.showRoomAvatars"), prefs.showRoomAvatars, { prefs.showRoomAvatars = it })
+            SettingsDivider()
+            ToggleRow(tr("settings.appearance.showSpaceAvatars"), prefs.showSpaceAvatars, { prefs.showSpaceAvatars = it })
             // The Modern rail's Home pane always lists the direct messages; Classic has a DMs tab unless this is on
             if (prefs.navigationStyle == NavigationStyle.classic) {
                 SettingsDivider()

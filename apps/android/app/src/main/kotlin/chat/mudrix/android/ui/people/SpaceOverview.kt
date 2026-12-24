@@ -58,6 +58,7 @@ import chat.mudrix.android.ui.L10n
 import chat.mudrix.android.ui.PhIcon
 import chat.mudrix.android.ui.PhWeight
 import chat.mudrix.android.ui.RowDivider
+import chat.mudrix.android.ui.TypeBadge
 import chat.mudrix.android.ui.WizardSheet
 import chat.mudrix.android.ui.home.LocalNavigator
 import chat.mudrix.android.ui.home.RoomPreviewRequest
@@ -331,7 +332,13 @@ internal fun SpaceOverviewScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(WZ.Space.space5),
         ) {
-            Avatar(child.name, child.avatarUrl, WZ.SizeAvatar.sm, cornerRadius = if (child.isSpace) WZ.Radius.md else null)
+            val voice = roomList.room(child.id)?.isVoice == true
+            TypeBadge(
+                if (child.isSpace) "stack" else if (voice) "speaker-high" else "hash-straight",
+                if (voice) PhWeight.regular else PhWeight.bold,
+            ) {
+                Avatar(child.name, child.avatarUrl, WZ.SizeAvatar.md, cornerRadius = if (child.isSpace) WZ.Radius.md else null)
+            }
             Column(Modifier.weight(1f)) {
                 Text(child.name, style = wizardFont(WZ.FontSize.lg), color = theme.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 child.topic?.takeIf { it.isNotBlank() }?.let {
