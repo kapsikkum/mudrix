@@ -21,6 +21,7 @@ struct MainTabView: View {
     /// The invite whose notification opened the inbox
     @State private var inboxInvite: String?
     @State private var showExplore = false
+    @State private var showAccounts = false
     @State private var showSettings = false
     @State private var showCallServer = false
     @State private var settingsInitialPage: SettingsView.Page?
@@ -232,6 +233,9 @@ struct MainTabView: View {
             }
         }
         .tint(theme.accent)
+        // You is the last tab: holding it opens the account switcher
+        .background(LastTabLongPress { showAccounts = true })
+        .sheet(isPresented: $showAccounts) { AccountSwitchSheet() }
         .safeAreaInset(edge: .top, spacing: 0) { StreamerIndicatorBar(action: openPrivacySettings) }
         .modifier(MinimizeTabBarOnScroll())
         .modifier(CallAccessoryModifier(show: showsCallBar(in: tab), namespace: callTransition, onOpen: openCall))

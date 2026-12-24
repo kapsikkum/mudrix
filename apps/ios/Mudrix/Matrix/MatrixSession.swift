@@ -29,7 +29,6 @@ final class MatrixSession: ObservableObject {
     @Published private(set) var needsEncryptionSetup = false
     @Published private(set) var needsVerification = false
     @Published private(set) var accounts: [Account] = []
-    @Published var isAddingAccount = false
 
     /// What an upload may be until the homeserver says (or when it will not say)
     static let defaultUploadLimit: Int64 = 15 * 1024 * 1024
@@ -326,6 +325,16 @@ final class MatrixSession: ObservableObject {
         if let stored { await forget(stored) }
     }
 
+    /// Signs out of a saved account; the open one goes through `logout()` so the next one takes over
+    func logout(_ userId: String) async {
+        guard userId != self.userId else { return await logout() }
+        guard let other = SessionStore.all().first(where: { $0.session.userId == userId }) else { return }
+        try? await MudrixClient.logoutSession(session: other.session)
+        SessionStore.remove(userId)
+        MessageNotifier.removeDelivered(userId: userId)
+        reloadAccounts()
+    }
+
     func applyPresence(_ visible: Bool, choice: PresenceChoice = .auto) async {
         presence = choice.presence(shared: visible)
         try? await client?.setPresence(presence: presence, statusMsg: customStatus?.text)
@@ -385,7 +394,6 @@ final class MatrixSession: ObservableObject {
         SessionStore.save(stored)
         SessionStore.setActive(stored.session.userId)
         reloadAccounts()
-        isAddingAccount = false
         start(client, stored: stored)
     }
 
