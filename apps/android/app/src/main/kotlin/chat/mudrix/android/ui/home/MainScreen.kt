@@ -213,9 +213,14 @@ fun MainScreen(roomList: RoomListModel) {
 
     fun showsIsland(item: Tab) = !keyboardVisible && paths[item].orEmpty().none { it is Route.Room || it is Route.Chat || it is Route.Thread }
 
+    // Inside chats the bar sits above the composer instead (RoomScreen); another voice room's lobby still shows it
     fun showsCallBar(item: Tab): Boolean {
         val callRoom = calls.room ?: return false
-        return calls.isInCall && !keyboardVisible && paths[item]?.lastOrNull() != Route.Room(callRoom.id)
+        if (!calls.isInCall || keyboardVisible) return false
+        return when (val top = paths[item]?.lastOrNull()) {
+            is Route.Room -> top.id != callRoom.id && roomList.room(top.id)?.isVoice == true
+            else -> paths[item].orEmpty().none { it is Route.Room || it is Route.Chat || it is Route.Thread }
+        }
     }
 
     // Inside chats the offline status sits above the composer instead (RoomScreen)
@@ -350,7 +355,7 @@ fun MainScreen(roomList: RoomListModel) {
                 CallBar(
                     onClick = {
                         val room = calls.room
-                        if (room?.isDirect == true) calls.showCallScreen = true else room?.let { show(it.id) }
+                        if (room?.isVoice == true) show(room.id) else calls.showCallScreen = true
                     },
                     modifier = Modifier.padding(horizontal = WZ.Space.space6),
                 )
@@ -467,7 +472,7 @@ fun MainScreen(roomList: RoomListModel) {
             }
         }
 
-        if (calls.showCallScreen) DMCallScreen(onDismiss = { calls.showCallScreen = false })
+        if (calls.showCallScreen) DMCallScreen(onDismiss = { calls.showCallScreen = false }, onOpenChat = { show(it) })
         whatsNew?.let { entry ->
             chat.mudrix.android.ui.settings.WhatsNewSheet(entry) {
                 chat.mudrix.android.ui.settings.WhatsNew.markSeen(context, entry)
