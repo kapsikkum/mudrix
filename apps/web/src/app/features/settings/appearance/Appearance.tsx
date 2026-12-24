@@ -11,6 +11,7 @@ import {
   prettifyLinksAtom,
   groupImagesAtom,
   showRoomAvatarsAtom,
+  showSpaceAvatarsAtom,
   showLastMessageAtom,
   mergeHomeAndDmsAtom,
   themedAppIconAtom,
@@ -204,6 +205,7 @@ export function Appearance() {
   const [prettifyLinks, setPrettifyLinks] = useAtom(prettifyLinksAtom);
   const [groupImages, setGroupImages] = useAtom(groupImagesAtom);
   const [showRoomAvatars, setShowRoomAvatars] = useAtom(showRoomAvatarsAtom);
+  const [showSpaceAvatars, setShowSpaceAvatars] = useAtom(showSpaceAvatarsAtom);
   const [showLastMessage, setShowLastMessage] = useAtom(showLastMessageAtom);
   const [mergeHomeAndDms, setMergeHomeAndDms] = useAtom(mergeHomeAndDmsAtom);
   const [themedAppIcon, setThemedAppIcon] = useAtom(themedAppIconAtom);
@@ -505,6 +507,11 @@ export function Appearance() {
           label={t('settings.appearance.showRoomAvatars')}
           checked={showRoomAvatars}
           onChange={setShowRoomAvatars}
+        />
+        <ToggleRow
+          label={t('settings.appearance.showSpaceAvatars')}
+          checked={showSpaceAvatars}
+          onChange={setShowSpaceAvatars}
         />
         <ToggleRow
           label={t('settings.appearance.showLastMessage')}

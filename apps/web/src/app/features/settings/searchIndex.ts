@@ -113,6 +113,7 @@ export const SETTINGS_INDEX: SettingsIndexEntry[] = [
   ['appearance', 'settings.appearance.prettifyLinks', 'settings.appearance.prettifyLinksNote'],
   ['appearance', 'settings.appearance.themedAppIcon'],
   ['appearance', 'settings.appearance.showRoomAvatars'],
+  ['appearance', 'settings.appearance.showSpaceAvatars'],
   [
     'appearance',
     'settings.appearance.showPresenceDots',

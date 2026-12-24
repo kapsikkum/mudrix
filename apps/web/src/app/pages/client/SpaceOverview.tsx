@@ -15,6 +15,7 @@ import {
   CubeIcon,
   StackIcon,
   HashStraightIcon,
+  SpeakerHighIcon,
   PushPinIcon,
   StarIcon,
   CaretDoubleRightIcon,
@@ -61,6 +62,7 @@ import { Tooltip } from '@/app/components/Tooltip';
 import type { ContextMenuItem } from '@/app/features/contextMenu/contextMenuAtom';
 import type { SpaceRoomEntry } from '@/app/features/room/useSpaceRoomsGrouped';
 import { getErrorMessage } from '@/util/error';
+import { isVoiceRoom } from '@/util/matrix';
 import { useCanSendState } from '@/app/hooks/useCanSendState';
 import { RoomReorderProvider, SortableRoomRow } from './RoomReorder';
 import * as css from './SpaceOverview.css';
@@ -111,7 +113,16 @@ function RoomRow({
       className={entry.isJoined ? css.roomRowClickable : css.roomRow}
       onClick={entry.isJoined ? () => onSelect(entry.roomId) : undefined}
     >
-      <Avatar name={entry.name} mxcUrl={entry.avatarMxc} client={client ?? undefined} size="sm" />
+      <span className={css.badgedAvatar}>
+        <Avatar name={entry.name} mxcUrl={entry.avatarMxc} client={client ?? undefined} size="sm" />
+        <span className={css.typeBadge}>
+          {isVoiceRoom(entry.room) ? (
+            <SpeakerHighIcon size={10} weight="fill" />
+          ) : (
+            <HashStraightIcon size={10} weight="bold" />
+          )}
+        </span>
+      </span>
 
       <div className={css.roomInfo}>
         <div className={css.roomName}>
@@ -400,12 +411,18 @@ function SpaceSectionView({
           />
         </button>
         {!isRoot && (
-          <Avatar
-            name={section.spaceName}
-            mxcUrl={section.spaceAvatarMxc}
-            client={client ?? undefined}
-            size="sm"
-          />
+          <span className={css.badgedAvatar}>
+            <Avatar
+              name={section.spaceName}
+              mxcUrl={section.spaceAvatarMxc}
+              client={client ?? undefined}
+              size="sm"
+              square
+            />
+            <span className={css.typeBadge}>
+              <StackIcon size={10} weight="bold" />
+            </span>
+          </span>
         )}
         <div className={css.spaceSectionTitle}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0 }}>
@@ -1003,6 +1020,7 @@ export function SpaceOverview({ spaceId }: SpaceOverviewProps) {
                   mxcUrl={spaceAvatarMxc}
                   client={client ?? undefined}
                   size="xl"
+                  square
                 />
                 <div className={css.spaceInfo}>
                   <h2 className={css.spaceName}>{spaceName}</h2>
@@ -1039,6 +1057,7 @@ export function SpaceOverview({ spaceId }: SpaceOverviewProps) {
                   mxcUrl={spaceSummary.avatar_url ?? null}
                   client={client ?? undefined}
                   size="xl"
+                  square
                 />
                 <div className={css.spaceInfo}>
                   <h2 className={css.spaceName}>{spaceSummary.name ?? spaceId}</h2>

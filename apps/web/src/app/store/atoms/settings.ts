@@ -96,6 +96,8 @@ export interface Preferences {
   prettifyLinks: boolean;
   markdown: boolean;
   showRoomAvatars: boolean;
+  /** Sub-space headers in a space's room list show the sub-space's avatar */
+  showSpaceAvatars: boolean;
   /** One-line preview of the latest message under a room's name */
   showLastMessage: boolean;
   /** Show direct chats in Home's list instead of a separate tab */
@@ -232,6 +234,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   prettifyLinks: false,
   markdown: true,
   showRoomAvatars: true,
+  showSpaceAvatars: false,
   showLastMessage: false,
   mergeHomeAndDms: false,
   showPresenceDots: true,
@@ -348,6 +351,7 @@ export const sendReadReceiptsAtom = preferenceFieldAtom('sendReadReceipts');
 export const prettifyLinksAtom = preferenceFieldAtom('prettifyLinks');
 export const markdownAtom = preferenceFieldAtom('markdown');
 export const showRoomAvatarsAtom = preferenceFieldAtom('showRoomAvatars');
+export const showSpaceAvatarsAtom = preferenceFieldAtom('showSpaceAvatars');
 export const showLastMessageAtom = preferenceFieldAtom('showLastMessage');
 export const mergeHomeAndDmsAtom = preferenceFieldAtom('mergeHomeAndDms');
 export const showPresenceDotsAtom = preferenceFieldAtom('showPresenceDots');

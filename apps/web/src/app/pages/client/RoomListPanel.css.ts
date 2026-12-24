@@ -1,5 +1,6 @@
 import { style, keyframes } from '@vanilla-extract/css';
 import { vars } from '@/theme/vars.css';
+import { uiSize } from '@/theme/uiDensity';
 import { fast } from '@/theme/animations.css';
 import { zIndex } from '@/theme/zIndex';
 import { fontSize } from '@/theme/typeScale';
@@ -185,6 +186,33 @@ export const subspaceCategoryHeader = style({
       color: vars.color.textPrimary,
     },
   },
+});
+
+/** A sub-space header showing its avatar: as tall as a room row, with the name at room size. */
+export const spaceCategoryHeader = style([
+  subspaceCategoryHeader,
+  {
+    paddingBlock: `calc((${uiSize('roomRow')} - ${uiSize('roomAvatar')}) / 2)`,
+    marginTop: 0,
+    fontSize: fontSize.md,
+    letterSpacing: 'normal',
+    selectors: {
+      '&[data-has-notif="true"]': {
+        color: vars.color.textPrimary,
+      },
+    },
+  },
+]);
+
+export const spaceAvatar = style({
+  position: 'relative',
+  width: uiSize('roomAvatar'),
+  height: uiSize('roomAvatar'),
+  flexShrink: 0,
+  marginInlineEnd: '2px',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
 });
 
 export const subspaceToggle = style({

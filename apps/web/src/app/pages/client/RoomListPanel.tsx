@@ -7,6 +7,7 @@ import {
   HouseIcon,
   PencilSimpleIcon,
   PlusIcon,
+  StackIcon,
   TrashIcon,
 } from '@phosphor-icons/react';
 import { useAtom, useAtomValue, useSetAtom } from 'jotai';
@@ -63,7 +64,7 @@ import { useRoomActions } from './hooks/useRoomActions';
 import {
   mergeHomeAndDmsAtom,
   sendReadReceiptsAtom,
-  showRoomAvatarsAtom,
+  showSpaceAvatarsAtom,
 } from '@/app/store/atoms/settings';
 import { buildSpaceMenu, markSpaceAsRead, buildHomeMenu, buildDmsMenu } from './spaceContextMenu';
 import { RoomListItem, DmListItem } from './RoomListItem';
@@ -73,6 +74,7 @@ import { useMediaQuery } from '@/app/hooks/useMediaQuery';
 import { PANEL_OVERLAY_QUERY } from '@/const/breakpoints';
 import { PanelResizer } from '@/app/components/PanelResizer/PanelResizer';
 import * as css from './RoomListPanel.css';
+import * as itemCss from './ChatListItem.css';
 import {
   saveFavouriteOrder,
   saveHomeOrder,
@@ -199,9 +201,11 @@ function SubspaceCategoryHeader({
   showAvatar,
 }: SubspaceCategoryHeaderProps & { showAvatar: boolean }) {
   const { t } = useTranslation();
+  const withAvatar = showAvatar && !item.isRoot;
   return (
     <div
-      className={css.subspaceCategoryHeader}
+      className={withAvatar ? css.spaceCategoryHeader : css.subspaceCategoryHeader}
+      data-has-notif={item.hasNotif ? 'true' : undefined}
       onClick={() => onToggle(item.categoryKey)}
       onContextMenu={onMenu}
     >
@@ -214,8 +218,19 @@ function SubspaceCategoryHeader({
         }}
         aria-expanded={!isClosed}
       >
-        {showAvatar && !item.isRoot && (
-          <Avatar name={item.name} mxcUrl={item.avatarMxc} client={client ?? undefined} size="xs" />
+        {withAvatar && (
+          <span className={css.spaceAvatar}>
+            <Avatar
+              name={item.name}
+              mxcUrl={item.avatarMxc}
+              client={client ?? undefined}
+              size="sm"
+              square
+            />
+            <span className={itemCss.roomTypeBadge}>
+              <StackIcon size={12} weight="bold" />
+            </span>
+          </span>
         )}
         <span className={css.subspaceName}>{item.isRoot ? 'Rooms' : item.name}</span>
         <CaretDownIcon
@@ -373,7 +388,7 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
   const pinnedSubSpaces = useMemo(() => new Set(pinnedSubSpacesArr), [pinnedSubSpacesArr]);
   const [, setSpaceSettings] = useAtom(spaceSettingsRoomIdAtom);
   const sendReadReceipts = useAtomValue(sendReadReceiptsAtom);
-  const showRoomAvatars = useAtomValue(showRoomAvatarsAtom);
+  const showSpaceAvatars = useAtomValue(showSpaceAvatarsAtom);
   const { spaces } = useSpaces();
   const setDrawerOpen = useSetAtom(mobileDrawerOpenAtom);
   const isMobile = useMediaQuery('(max-width: 768px)');
@@ -1790,6 +1805,16 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
     getScrollElement: () => roomListRef.current,
     estimateSize: (index) => {
       const item = spaceItems[index];
+      // A sub-space header with its avatar is as tall as a room row
+      if (
+        showSpaceAvatars &&
+        !modernList &&
+        item.kind === 'header' &&
+        !item.item.isRoot &&
+        item.item.categoryKey !== spaceFavKey
+      ) {
+        return roomItemHeight;
+      }
       if (item.kind !== 'room') return categoryHeaderHeight;
       return getRoomEntryHeight(item.item.entry, item.compact);
     },
@@ -1852,7 +1877,7 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
 
   useEffect(() => {
     if (isSpaceView) spaceVirtualizer.measure();
-  }, [participantCounts, spaceItems, spaceVirtualizer, isSpaceView]);
+  }, [participantCounts, spaceItems, showSpaceAvatars, modernList, spaceVirtualizer, isSpaceView]);
 
   // Where each list was left, so coming back to a space (or Home / DMs) shows it where it was
   // instead of jumping to the top. The lists are virtualised, so the offset is only put back once
@@ -2124,7 +2149,7 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
                                 : undefined
                           }
                           client={client}
-                          showAvatar={showRoomAvatars && !modernList}
+                          showAvatar={showSpaceAvatars && !modernList}
                         />
                       )}
                     </SortableHeaderRow>

@@ -319,6 +319,7 @@ function InboxContent({ mobile = false }: { mobile?: boolean }) {
                   mxcUrl={invite.avatarMxc}
                   client={client ?? undefined}
                   size="sm"
+                  square={invite.kind === 'space'}
                 />
                 <div className={css.info}>
                   <span className={css.name}>

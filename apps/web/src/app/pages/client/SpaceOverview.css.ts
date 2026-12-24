@@ -1,6 +1,7 @@
 import { style, keyframes } from '@vanilla-extract/css';
 import { vars } from '@/theme/vars.css';
 import { fontSize } from '@/theme/typeScale';
+import { roomTypeBadge } from './ChatListItem.css';
 
 export const container = style({
   display: 'flex',
@@ -82,6 +83,19 @@ export const spaceActions = style({
   flexShrink: 0,
   alignItems: 'center',
 });
+
+/** An avatar with a small badge saying whether it is a room, a voice room or a space */
+export const badgedAvatar = style({
+  position: 'relative',
+  display: 'inline-flex',
+  flexShrink: 0,
+  marginInlineEnd: '4px',
+});
+
+export const typeBadge = style([
+  roomTypeBadge,
+  { width: '16px', height: '16px', insetInlineEnd: '-5px', bottom: '-5px' },
+]);
 
 export const roomRow = style({
   display: 'flex',
