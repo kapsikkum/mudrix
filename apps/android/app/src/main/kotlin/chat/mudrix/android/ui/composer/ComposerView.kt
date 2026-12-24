@@ -837,7 +837,7 @@ fun ComposerView(
                 }
                 Column(Modifier.weight(1f).floatingGlass(RoundedCornerShape(WZ.Radius.xl), theme.bgTertiary)) {
                     replyTo?.let { entry ->
-                        ContextBar("arrow-bend-up-left", entry.senderName, entry.summary, entry.rich?.emoticons().orEmpty(), entry.senderName to nameColor(entry.sender)) {
+                        ContextBar("arrow-bend-up-left", entry.senderName, entry.summary, entry.rich?.emoticons().orEmpty(), entry.senderName to nameColor(entry.colorId)) {
                             onReplyToChange(null)
                         }
                     }

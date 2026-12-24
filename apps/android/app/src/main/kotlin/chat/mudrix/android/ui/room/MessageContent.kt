@@ -133,6 +133,7 @@ import chat.mudrix.android.matrix.ChatEntry
 import chat.mudrix.android.matrix.MediaFailure
 import chat.mudrix.android.matrix.MediaMetadata
 import chat.mudrix.android.matrix.MediaVisibility
+import chat.mudrix.android.matrix.avatar
 import chat.mudrix.android.matrix.memberProfile
 import chat.mudrix.android.media.FilePreview
 import chat.mudrix.android.media.FilePreviewKind
@@ -154,6 +155,7 @@ import chat.mudrix.android.ui.theme.wizardFont
 import chat.mudrix.android.ui.tr
 import chat.mudrix.android.ui.trPlural
 import chat.mudrix.core.MediaSource
+import chat.mudrix.core.PersonaView
 import chat.mudrix.core.ThreadSummaryView
 import chat.mudrix.tokens.WZ
 
@@ -1249,7 +1251,7 @@ fun ReplyQuoteView(
         Text(
             buildAnnotatedString {
                 if (quote.senderName.isNotEmpty()) {
-                    withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = if (bubble) theme.textMuted else (roles.colorOf(quote.sender) ?: nameColor(quote.sender)))) {
+                    withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = if (bubble) theme.textMuted else (roles.colorOf(quote.sender) ?: nameColor(quote.colorId)))) {
                         append(quote.senderName)
                     }
                     append(": ")
@@ -1584,7 +1586,7 @@ fun ThreadSummaryBadge(thread: ThreadSummaryView, roomId: String, bubble: Boolea
     val latest = thread.latestSummary?.lineSequence()?.firstOrNull()?.trim()?.takeIf { it.isNotEmpty() }
     val preview = when {
         thread.latestRedacted -> tr("timeline.messageDeleted")
-        latest != null -> thread.latestSenderName?.let { "$it: $latest" } ?: latest
+        latest != null -> (thread.latestPersona?.displayName ?: thread.latestSenderName)?.let { "$it: $latest" } ?: latest
         thread.latestUndecryptable -> tr("timeline.couldNotDecrypt")
         else -> null
     }
@@ -1601,7 +1603,7 @@ fun ThreadSummaryBadge(thread: ThreadSummaryView, roomId: String, bubble: Boolea
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3),
     ) {
-        thread.latestSender?.let { ReceiptAvatar(roomId, it, WZ.SizeAvatar.xs) }
+        thread.latestSender?.let { ReceiptAvatar(roomId, it, WZ.SizeAvatar.xs, thread.latestPersona) }
         Text(
             trPlural("timeline.threadReplies", thread.replies.toInt(), thread.replies.toInt()),
             style = wizardFont(WZ.FontSize.sm, FontWeight.SemiBold),
@@ -1622,7 +1624,7 @@ fun ThreadSummaryBadge(thread: ThreadSummaryView, roomId: String, bubble: Boolea
 }
 
 @Composable
-private fun ReceiptAvatar(roomId: String, userId: String, size: Dp) {
+private fun ReceiptAvatar(roomId: String, userId: String, size: Dp, persona: PersonaView? = null) {
     val session = LocalSession.current
     var name by remember(userId) { mutableStateOf<String?>(null) }
     var url by remember(userId) { mutableStateOf<String?>(null) }
@@ -1631,7 +1633,7 @@ private fun ReceiptAvatar(roomId: String, userId: String, size: Dp) {
         name = profile.name
         url = profile.avatarUrl
     }
-    Avatar(name ?: userId, url, size)
+    Avatar(persona?.displayName ?: name ?: userId, persona.avatar(url), size)
 }
 
 @Composable
