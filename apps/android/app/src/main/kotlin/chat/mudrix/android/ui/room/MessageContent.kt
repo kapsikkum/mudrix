@@ -337,6 +337,7 @@ fun ImageMessageView(
     val loader = LocalMedia.current
     val animatesMedia = LocalAnimatesMedia.current
     val viewerActions = LocalMediaViewerActions.current
+    val mediaTimeline = LocalMediaTimeline.current
     var revealed by remember { mutableStateOf(false) }
     var showViewer by remember { mutableStateOf(false) }
     val interaction = remember { MutableInteractionSource() }
@@ -437,10 +438,11 @@ fun ImageMessageView(
         }
     }
     if (showViewer) {
-        MediaViewer(
-            listOf(MediaViewerItem(media, entry, placeholder = image, placeholderAnimated = animated.takeIf { canAnimate })),
-            0,
+        RoomMediaViewer(
+            mediaTimeline.takeIf { !isSticker && entry != null },
+            MediaViewerItem(media, entry, placeholder = image, placeholderAnimated = animated.takeIf { canAnimate }, spoiler = spoiler),
             viewerActions.takeIf { !isSticker },
+            isPrivateRoom = isPrivateRoom,
         ) {
             showViewer = false
         }

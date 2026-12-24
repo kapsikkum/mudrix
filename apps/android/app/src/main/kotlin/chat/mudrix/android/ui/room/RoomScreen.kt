@@ -612,7 +612,7 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
             onJumpToDate = { showJumpToDate = true }, onSearch = { showSearch = true },
             threadsUnread = threadUnreads.values.fold(UnreadState()) { s, t -> s + UnreadState(t.unread > 0, t.mentions.toInt()) })
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            CompositionLocalProvider(LocalRoomRoles provides roomRoles, LocalMediaViewerActions provides viewerActions, LocalThreadUnreads provides threadUnreads) {
+            CompositionLocalProvider(LocalRoomRoles provides roomRoles, LocalMediaViewerActions provides viewerActions, LocalMediaTimeline provides timeline, LocalThreadUnreads provides threadUnreads) {
             LazyColumn(
                 Modifier.fillMaxSize().alpha(if (positioned && opening) 0f else 1f),
                 state = listState,
