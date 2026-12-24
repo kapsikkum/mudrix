@@ -38,6 +38,7 @@
     "active": true,
     "targets": ["app", "nsis", "appimage", "deb", "rpm"],
     "publisher": "kapsikkum",
+    "copyright": "© Mudrix contributors",
     "homepage": "https://github.com/kapsikkum/mudrix",
     "category": "SocialNetworking",
     "shortDescription": "Mudrix: a Matrix client",
@@ -61,7 +62,21 @@
     "windows": {
       "nsis": {
         "installMode": "currentUser",
+        "template": "nsis/installer.nsi",
         "installerIcon": "icons/icon.ico",
+        "headerImage": "nsis/header.bmp",
+        "languages": [
+          "English",
+          "German",
+          "Spanish",
+          "French",
+          "Italian",
+          "Japanese",
+          "Dutch",
+          "PortugueseBR",
+          "Russian",
+          "Turkish"
+        ],
         "startMenuFolder": "Mudrix"
       }
     },
@@ -93,7 +108,7 @@
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEZBMERCMUU5QUE0RjBEMTgKUldRWURVK3E2YkVOK2xTT2dKYVJyaHZONkI4bUsyZXBkQWNTM0V0WThQRG12Qnd2eHVCVVlxeGEK",
       "requireSignedVersion": true,
       "windows": {
-        "installMode": "passive"
+        "installMode": "quiet"
       }
     }
   }
