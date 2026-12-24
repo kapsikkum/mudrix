@@ -248,10 +248,9 @@ impl MudrixClient {
     }
 
     /// Joined spaces as the space rail shows them; with `top_level_only`, those that no other
-    /// joined space lists as a child, in the order the user put them in
-    /// (`org.matrix.msc3230.space_order`, spaces without one after the rest).
+    /// joined space lists as a child.
     async fn space_summaries(&self, top_level_only: bool) -> Vec<SpaceSummary> {
-        let mut spaces = self.joined_spaces().await;
+        let spaces = self.joined_spaces().await;
         let joined: HashSet<String> = spaces
             .iter()
             .map(|(r, _)| r.room_id().to_string())
@@ -262,11 +261,11 @@ impl MudrixClient {
             .filter(|id| joined.contains(*id))
             .cloned()
             .collect();
-        if top_level_only {
-            spaces.retain(|(room, _)| !nested.contains(&room.room_id().to_string()));
-        }
         let mut summaries = Vec::with_capacity(spaces.len());
         for (room, children) in spaces {
+            if top_level_only && nested.contains(&room.room_id().to_string()) {
+                continue;
+            }
             summaries.push(SpaceSummary {
                 id: room.room_id().to_string(),
                 name: room_display_name(&room)
@@ -899,10 +898,10 @@ mod tests {
         ];
         spaces.sort_by(|a, b| compare_space_order(*a, *b));
         assert_eq!(spaces.map(|(_, id)| id), ["!c", "!e", "!d", "!a", "!b"]);
-        assert!(valid_order("a~ 0"));
-        assert!(!valid_order(""));
-        assert!(!valid_order("é"));
-        assert!(!valid_order(&"a".repeat(51)));
+        assert!(is_valid_space_order("a~ 0"));
+        assert!(!is_valid_space_order(""));
+        assert!(!is_valid_space_order("é"));
+        assert!(!is_valid_space_order(&"a".repeat(51)));
     }
 
     fn link(id: &str, order: Option<&str>, ts: u64) -> SpaceLink {
