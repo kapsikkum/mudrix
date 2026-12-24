@@ -18,6 +18,7 @@ import { BASE_ROLE_LEVELS, getRoomCreators, getRoleLabel } from '@/app/features/
 import { getErrorMessage } from '@/util/error';
 import { Button } from '@/app/components/Button';
 import * as settingsCss from '@/app/components/Settings/Settings.css';
+import { RolesSection } from './RolesSection';
 import {
   type PermissionRow,
   type PowerLevelsContent,
@@ -178,6 +179,7 @@ export const RoomPermissionsMatrix = ({ roomId }: { roomId: string }) => {
             <h3 className={settingsCss.sectionTitle}>
               {t(`room.settings.permissions.groups.${group.id}`)}
             </h3>
+            {group.id === 'roles' && <RolesSection roomId={roomId} isSpace={isSpace} />}
 
             {group.rows.map((row) => {
               const value = currentValue(row);
