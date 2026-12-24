@@ -86,7 +86,7 @@ export const volumeSlider = style({
 /** As wide as "100%", so the slider keeps its length while the number changes. */
 export const volumeValue = style({
   minWidth: '44px',
-  textAlign: 'right',
+  textAlign: 'end',
   fontSize: fontSize.rem85,
   fontVariantNumeric: 'tabular-nums',
   color: vars.color.textMuted,

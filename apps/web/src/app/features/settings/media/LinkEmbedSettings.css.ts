@@ -118,7 +118,7 @@ export const segmented = style({
   backgroundColor: vars.color.bgTertiary,
   '@media': {
     // Narrow settings page: the control moves under the name and spans the row.
-    '(max-width: 520px)': { width: '100%', marginLeft: 0 },
+    '(max-width: 520px)': { width: '100%', marginInlineStart: 0 },
   },
 });
 

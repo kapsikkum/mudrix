@@ -258,8 +258,9 @@ export const navSubClip = style({ minHeight: 0, overflow: 'hidden' });
 export const navSub = style({
   display: 'flex',
   flexDirection: 'column',
-  margin: '2px 0 4px 16px',
-  borderLeft: `2px solid ${vars.color.border}`,
+  marginBlock: '2px 4px',
+  marginInline: '16px 0',
+  borderInlineStart: `2px solid ${vars.color.border}`,
 });
 
 export const navSubItem = style({
@@ -267,7 +268,7 @@ export const navSubItem = style({
   padding: '6px 12px',
   border: 'none',
   background: 'none',
-  textAlign: 'left',
+  textAlign: 'start',
   cursor: 'pointer',
   fontSize: fontSize.rem85,
   fontWeight: 500,
@@ -284,7 +285,7 @@ export const navSubItemActive = style([
       '&::before': {
         content: '""',
         position: 'absolute',
-        left: '-2px',
+        insetInlineStart: '-2px',
         top: '4px',
         bottom: '4px',
         width: '2px',

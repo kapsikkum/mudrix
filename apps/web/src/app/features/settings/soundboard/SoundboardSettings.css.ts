@@ -123,7 +123,7 @@ export const popPackRow = style({
   background: 'none',
   cursor: 'pointer',
   color: vars.color.textPrimary,
-  textAlign: 'left',
+  textAlign: 'start',
   fontSize: fontSize.sm,
   transition: `background-color ${fast}`,
   ':hover': { backgroundColor: vars.color.bgHover },

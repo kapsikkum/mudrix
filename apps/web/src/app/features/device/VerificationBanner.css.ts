@@ -5,7 +5,7 @@ import { fontSize } from '@/theme/typeScale';
 export const banner = style({
   position: 'fixed',
   bottom: '80px',
-  right: '20px',
+  insetInlineEnd: '20px',
   zIndex: 6000,
   backgroundColor: vars.color.bgSecondary,
   border: `1px solid ${vars.color.accent}`,

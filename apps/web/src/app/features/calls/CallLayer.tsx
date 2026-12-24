@@ -28,6 +28,7 @@ import { CallPopoutWindow, CallWindowProvider, callPopoutRootAtom } from './Call
 import { hasEscapeLayer } from '@/app/hooks/escapeLayers';
 import * as css from './CallLayer.css';
 import { DOCKED_HEADER_HEIGHT } from './CallLayer.css';
+import { isRtl } from '@/i18n/direction';
 
 interface Props {
   client: MudrixClient | null;
@@ -67,10 +68,11 @@ function pipMetrics() {
   return { w, h, right: phone ? 12 : PIP_RIGHT, bottom: phone ? 72 : PIP_BOTTOM };
 }
 
+/** The floating window starts in the bottom corner on the reading end side, as the hidden one sits. */
 function defaultPipPos() {
   const m = pipMetrics();
   return {
-    x: window.innerWidth - m.w - m.right,
+    x: isRtl() ? m.right : window.innerWidth - m.w - m.right,
     y: window.innerHeight - m.h - m.bottom,
   };
 }

@@ -28,7 +28,7 @@ export const programRow = style({
   borderRadius: vars.radius.sm,
   background: 'transparent',
   color: vars.color.textPrimary,
-  textAlign: 'left',
+  textAlign: 'start',
   cursor: 'pointer',
   selectors: {
     '&:hover': { backgroundColor: vars.color.bgHover },

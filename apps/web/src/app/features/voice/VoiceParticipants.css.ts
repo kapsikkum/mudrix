@@ -82,7 +82,7 @@ export const icons = style({
   alignItems: 'center',
   gap: '6px',
   flexShrink: 0,
-  marginLeft: 'auto',
+  marginInlineStart: 'auto',
   selectors: { [`${TOUCH_UI} &`]: { gap: '8px' } },
 });
 

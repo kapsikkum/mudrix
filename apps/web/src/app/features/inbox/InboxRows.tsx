@@ -66,7 +66,7 @@ export function ThreadRow({ client, item, onOpen }: ThreadRowProps) {
         <span className={css.name}>
           {name}
           {unread && (
-            <span className={css.notifDot} style={{ position: 'static', marginLeft: 6 }} />
+            <span className={css.notifDot} style={{ position: 'static', marginInlineStart: 6 }} />
           )}
         </span>
         <span className={css.sub}>{rootLine}</span>

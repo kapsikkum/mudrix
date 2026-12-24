@@ -94,7 +94,7 @@ export const menuItem = style({
   fontSize: fontSize.sm,
   fontWeight: 500,
   cursor: 'pointer',
-  textAlign: 'left',
+  textAlign: 'start',
   transition: `background-color ${fast}`,
   selectors: {
     '&:hover': {
@@ -159,7 +159,7 @@ export const reconnectingSpinner = style({
 /** One column up the right side of the call, opened from a button in the corner. */
 export const reactionsRail = style({
   position: 'absolute',
-  right: '12px',
+  insetInlineEnd: '12px',
   bottom: '12px',
   zIndex: 75,
   display: 'flex',

@@ -17,7 +17,7 @@ export const bar = style({
   fontFamily: 'inherit',
   fontSize: fontSize.sm,
   fontWeight: 600,
-  textAlign: 'left',
+  textAlign: 'start',
   cursor: 'pointer',
 });
 

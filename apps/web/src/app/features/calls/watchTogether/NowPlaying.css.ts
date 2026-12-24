@@ -1,6 +1,7 @@
 import { globalStyle, keyframes, style } from '@vanilla-extract/css';
 import { vars } from '@/theme/vars.css';
 import { fontSize } from '@/theme/typeScale';
+import { flipX } from '@/theme/direction';
 
 const bounce = keyframes({
   '0%, 100%': { transform: 'scaleY(0.3)' },
@@ -96,7 +97,7 @@ export const pillArtistName = style({
 
 const marqueeScroll = keyframes({
   '0%, 15%': { transform: 'translateX(0)' },
-  '85%, 100%': { transform: 'translateX(var(--marquee-distance))' },
+  '85%, 100%': { transform: `translateX(${flipX('var(--marquee-distance)')})` },
 });
 
 export const marquee = style({
@@ -114,7 +115,7 @@ const MARQUEE_FADE = '10px';
 export const marqueeScrolling = style([
   marquee,
   {
-    marginLeft: `-${MARQUEE_FADE}`,
+    marginInlineStart: `-${MARQUEE_FADE}`,
     maskImage: `linear-gradient(to right, transparent, #000 ${MARQUEE_FADE}, #000 calc(100% - ${MARQUEE_FADE}), transparent)`,
   },
 ]);
@@ -124,8 +125,8 @@ export const marqueeText = style({
 });
 
 globalStyle(`${marqueeScrolling} ${marqueeText}`, {
-  paddingLeft: MARQUEE_FADE,
-  paddingRight: MARQUEE_FADE,
+  paddingInlineStart: MARQUEE_FADE,
+  paddingInlineEnd: MARQUEE_FADE,
   animation: `${marqueeScroll} var(--marquee-duration) linear infinite alternate`,
 });
 

@@ -25,7 +25,7 @@ export const mutualRow = style({
   backgroundColor: vars.color.bgTertiary,
   color: vars.color.textPrimary,
   fontSize: fontSize.xs,
-  textAlign: 'left',
+  textAlign: 'start',
   cursor: 'pointer',
   selectors: {
     '&:hover': { backgroundColor: vars.color.bgHover },
@@ -45,7 +45,7 @@ export const mutualAvatar = style({
   lineHeight: 0,
   boxShadow: `0 0 0 2px ${vars.color.bgTertiary}`,
   selectors: {
-    '& + &': { marginLeft: '-6px' },
+    '& + &': { marginInlineStart: '-6px' },
   },
 });
 
@@ -85,7 +85,7 @@ export const mutualItem = style({
   backgroundColor: 'transparent',
   color: vars.color.textPrimary,
   fontSize: fontSize.sm,
-  textAlign: 'left',
+  textAlign: 'start',
   cursor: 'pointer',
   selectors: {
     '&:hover': { backgroundColor: vars.color.bgTertiary },
@@ -176,7 +176,7 @@ export const badgeRow = style({
 export const badgeFloating = style({
   position: 'absolute',
   top: 0,
-  right: 0,
+  insetInlineEnd: 0,
 });
 
 export const badge = style({
@@ -240,7 +240,7 @@ export const profileEffectContainer = style({
 export const profileEffectLayer = style({
   position: 'absolute',
   top: 0,
-  left: 0,
+  insetInlineStart: 0,
   width: '100%',
   height: '100%',
   // The art is a fixed tall shape (Discord's is about 450x880) and a card is rarely that shape, so it
@@ -270,7 +270,8 @@ export const profileFrameWrapper = style({
   position: 'absolute',
   top: 0,
   height: '100%',
-  left: 'calc(var(--custom-profile-frame-scaled-overflow-horizontal, clamp(12px, calc(100cqw * 0.0467), 18px)) * -1)',
+  insetInlineStart:
+    'calc(var(--custom-profile-frame-scaled-overflow-horizontal, clamp(12px, calc(100cqw * 0.0467), 18px)) * -1)',
   width:
     'calc(100% + var(--custom-profile-frame-scaled-overflow-horizontal, clamp(12px, calc(100cqw * 0.0467), 18px)) * 2)',
   pointerEvents: 'none',
@@ -295,7 +296,7 @@ export const profileFrameLayerFront = style({
 
 export const profileFramePiece = style({
   position: 'absolute',
-  left: 0,
+  insetInlineStart: 0,
   width: '100%',
   display: 'block',
   pointerEvents: 'none',
@@ -384,7 +385,7 @@ export const bioBox = style({
   borderRadius: vars.radius.sm,
   backgroundColor: vars.color.bgTertiary,
   border: `1px solid ${vars.color.border}`,
-  borderLeft: `3px solid var(--card-accent, ${vars.color.border})`,
+  borderInlineStart: `3px solid var(--card-accent, ${vars.color.border})`,
 });
 
 export const bioClamped = style({
@@ -460,7 +461,7 @@ export const activityMeta = style({
 });
 
 export const verifyButton = style({
-  marginLeft: 'auto',
+  marginInlineStart: 'auto',
   padding: '2px 10px',
   borderRadius: vars.radius.sm,
   border: `1px solid ${vars.color.border}`,

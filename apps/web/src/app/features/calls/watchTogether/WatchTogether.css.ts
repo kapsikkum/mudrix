@@ -41,7 +41,7 @@ export const playerError = style({
 export const playerTop = style({
   position: 'absolute',
   top: '8px',
-  left: '8px',
+  insetInlineStart: '8px',
   display: 'flex',
   alignItems: 'center',
   gap: '6px',
@@ -102,7 +102,7 @@ export const inviteIcon = style({ color: vars.color.danger });
 export const inviteHide = style({
   position: 'absolute',
   top: '8px',
-  right: '8px',
+  insetInlineEnd: '8px',
   display: 'inline-flex',
   alignItems: 'center',
   justifyContent: 'center',

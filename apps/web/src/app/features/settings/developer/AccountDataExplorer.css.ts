@@ -15,7 +15,8 @@ export const toolbar = style({
   alignItems: 'center',
   justifyContent: 'space-between',
   gap: '12px',
-  padding: '8px 8px 8px 12px',
+  paddingBlock: '8px',
+  paddingInline: '12px 8px',
   backgroundColor: vars.color.bgTertiary,
   borderBottom: `1px solid ${vars.color.border}`,
 });
@@ -42,7 +43,7 @@ export const row = style({
   borderBottom: `1px solid ${vars.color.border}`,
   background: 'none',
   cursor: 'pointer',
-  textAlign: 'left',
+  textAlign: 'start',
   color: vars.color.textPrimary,
   transition: `background-color ${fast}`,
   ':hover': { backgroundColor: vars.color.bgHover },
@@ -89,7 +90,7 @@ export const jsonEditor = style({
 });
 
 export const rowNested = style({
-  paddingLeft: '28px',
+  paddingInlineStart: '28px',
   backgroundColor: vars.color.bgSecondary,
 });
 

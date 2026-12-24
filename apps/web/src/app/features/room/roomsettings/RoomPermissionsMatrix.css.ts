@@ -20,7 +20,7 @@ export const customInput = style({
   outline: 'none',
   appearance: 'none',
   MozAppearance: 'textfield',
-  textAlign: 'right',
+  textAlign: 'end',
   '::-webkit-outer-spin-button': {
     appearance: 'none',
     margin: 0,

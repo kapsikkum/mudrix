@@ -37,7 +37,8 @@ export const inputField = style({
   alignItems: 'center',
   gap: '8px',
   height: '32px',
-  padding: '0 8px 0 10px',
+  paddingBlock: '0',
+  paddingInline: '10px 8px',
   borderRadius: vars.radius.md,
   border: `1px solid ${vars.color.accent}`,
   backgroundColor: vars.color.bgPrimary,
@@ -139,7 +140,7 @@ export const messageSender = style({
 });
 
 export const messageTime = style({
-  marginLeft: 'auto',
+  marginInlineStart: 'auto',
   flexShrink: 0,
   color: vars.color.textMuted,
   fontSize: fontSize.rem72,

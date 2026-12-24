@@ -1,6 +1,7 @@
 import { keyframes, style } from '@vanilla-extract/css';
 import { vars } from '@/theme/vars.css';
 import { fontSize } from '@/theme/typeScale';
+import { flipX } from '@/theme/direction';
 
 export const rows = style({
   display: 'flex',
@@ -60,8 +61,8 @@ export const progressTrack = style({
 });
 
 const slide = keyframes({
-  '0%': { transform: 'translateX(-100%)' },
-  '100%': { transform: 'translateX(250%)' },
+  '0%': { transform: `translateX(${flipX('-100%')})` },
+  '100%': { transform: `translateX(${flipX('250%')})` },
 });
 
 export const progressBar = style({

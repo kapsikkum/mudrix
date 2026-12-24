@@ -2,6 +2,7 @@ import { style } from '@vanilla-extract/css';
 import { zIndex } from '@/theme/zIndex';
 import { vars } from '@/theme/vars.css';
 import { fast } from '@/theme/animations.css';
+import { inlineEndSide } from '@/theme/direction.css';
 
 /**
  * Nameplate behind a whole list row (Discord style): a palette wash with the artwork fading in
@@ -22,7 +23,7 @@ export const listNameplateImg = style({
   width: '100%',
   height: '100%',
   objectFit: 'cover',
-  objectPosition: 'right center',
+  objectPosition: `${inlineEndSide} center`,
   maxWidth: 'none',
   userSelect: 'none',
 });

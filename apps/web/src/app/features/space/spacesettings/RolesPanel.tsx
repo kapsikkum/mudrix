@@ -177,7 +177,7 @@ export function RolesPanel({ spaceId }: { spaceId: string }) {
     <div>
       <h2 className={css.panelTitle}>{t('room.settings.roles.title')}</h2>
       <div className={css.section}>
-        <p className={css.noResults} style={{ textAlign: 'left' }}>
+        <p className={css.noResults} style={{ textAlign: 'start' }}>
           {t('room.settings.roles.note')}
         </p>
 

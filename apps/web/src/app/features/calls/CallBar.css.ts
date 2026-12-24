@@ -95,7 +95,7 @@ export const callerName = style({
   padding: 0,
   border: 'none',
   backgroundColor: 'transparent',
-  textAlign: 'left',
+  textAlign: 'start',
   maxWidth: '100%',
   display: 'block',
   cursor: 'pointer',
@@ -189,7 +189,7 @@ export const statsLabel = style({
 
 export const statsValue = style({
   color: vars.color.textPrimary,
-  textAlign: 'right',
+  textAlign: 'end',
   overflow: 'hidden',
   textOverflow: 'ellipsis',
   whiteSpace: 'nowrap',

@@ -60,7 +60,7 @@ export function CrossSigningUiaModal() {
                 openSafeExternalUrl(state.resetUrl);
               }}
             >
-              <ArrowSquareOutIcon size={14} style={{ marginRight: 6 }} />
+              <ArrowSquareOutIcon size={14} style={{ marginInlineEnd: 6 }} />
               {t('settings.keyBackup.uiaResetCta')}
             </Button>
             <Button variant="secondary" onClick={() => close({ type: 'reset' })}>
@@ -94,7 +94,7 @@ export function CrossSigningUiaModal() {
             disabled={submitting || !password}
             loading={submitting}
           >
-            <LockIcon size={14} style={{ marginRight: 6 }} />
+            <LockIcon size={14} style={{ marginInlineEnd: 6 }} />
             {t('common.confirm')}
           </Button>
         </div>
@@ -129,7 +129,7 @@ export function CrossSigningUiaModal() {
             {t('common.or')}
           </p>
           <Button variant="secondary" onClick={() => close({ type: 'sso' })}>
-            <ArrowSquareOutIcon size={14} style={{ marginRight: 6 }} />
+            <ArrowSquareOutIcon size={14} style={{ marginInlineEnd: 6 }} />
             {t('common.continueWithSso')}
           </Button>
         </div>
