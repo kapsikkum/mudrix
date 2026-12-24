@@ -5,6 +5,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import android.view.ViewGroup
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import androidx.compose.foundation.background
@@ -25,6 +26,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
@@ -41,12 +44,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import kotlin.math.abs
 import kotlinx.coroutines.delay
@@ -70,15 +75,15 @@ import chat.mudrix.android.ui.WizardSheet
 import chat.mudrix.android.ui.theme.theme
 import chat.mudrix.android.ui.theme.wizardFont
 import chat.mudrix.android.ui.tr
+import chat.mudrix.android.ui.trPlural
 import chat.mudrix.core.RoomSummary
 import chat.mudrix.tokens.WZ
 
 /** The YouTube IFrame player in a WebView, kept in sync with the shared state */
 @Composable
-private fun YouTubeSyncPlayer(state: WatchState, onUpdate: (Boolean, Double) -> Unit, onFailed: () -> Unit, modifier: Modifier = Modifier) {
-    val coordinator = remember { YouTubeCoordinator() }
+private fun YouTubeSyncPlayer(watch: WatchTogether, state: WatchState, onFailed: () -> Unit, modifier: Modifier = Modifier) {
+    val coordinator = remember { YouTubeCoordinator(watch) }
     SideEffect {
-        coordinator.onUpdate = onUpdate
         coordinator.onFailed = onFailed
         if (coordinator.state != null && coordinator.state != state) {
             coordinator.state = state
@@ -87,7 +92,7 @@ private fun YouTubeSyncPlayer(state: WatchState, onUpdate: (Boolean, Double) -> 
     }
     LaunchedEffect(coordinator) {
         while (isActive) {
-            delay(500)
+            delay(TICK_MS)
             coordinator.tick()
         }
     }
@@ -105,7 +110,10 @@ private fun YouTubeSyncPlayer(state: WatchState, onUpdate: (Boolean, Double) -> 
     )
 }
 
-private class YouTubeCoordinator {
+private const val TICK_MS = 500L
+
+/** Mirrors the web player: holds everyone while you buffer, nudges the speed to catch up, seeks only when far off */
+private class YouTubeCoordinator(private val watch: WatchTogether) {
     private enum class YT(val raw: Int) {
         unstarted(-1), ended(0), playing(1), paused(2), buffering(3), cued(5);
 
@@ -114,24 +122,32 @@ private class YouTubeCoordinator {
         }
     }
 
-    private data class Steady(val time: Double, val at: Long, val playing: Boolean)
+    private data class Sample(val time: Double, val at: Long, val playing: Boolean)
+    private data class Command(val playing: Boolean, val seekTo: Double?, val until: Long)
 
     var webView: WebView? = null
     var state: WatchState? = null
-    var onUpdate: ((Boolean, Double) -> Unit)? = null
     var onFailed: (() -> Unit)? = null
     private var ready = false
-    private var echoUntil = 0L
     private var lastState = YT.unstarted
     private var time = 0.0
     private var duration = 0.0
+    private var rate = 1.0
+    private var reportsRate = false
+    private var loaded: Double? = null
     private var playerState = YT.unstarted
     private var videoId: String? = null
-    private var steady: Steady? = null
+    private var command: Command? = null
+    private var steady: Sample? = null
+    private var inSync = false
+    private var requestedRate = 1.0
+    private var bufferingSince: Long? = null
+    private var holdCooldownUntil = 0L
     private val main = Handler(Looper.getMainLooper())
 
     @SuppressLint("SetJavaScriptEnabled")
     fun makeView(context: Context, state: WatchState): WebView = WebView(context).apply {
+        layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         settings.javaScriptEnabled = true
         settings.mediaPlaybackRequiresUserGesture = false
         settings.domStorageEnabled = true
@@ -161,24 +177,43 @@ private class YouTubeCoordinator {
         webView?.evaluateJavascript("window.wz && wz.$command", null)
     }
 
+    private fun command(playing: Boolean, seekTo: Double?) {
+        command = Command(playing, seekTo, System.currentTimeMillis() + COMMAND_TIMEOUT_MS)
+        steady = null
+    }
+
+    private fun pending(now: Long = System.currentTimeMillis()): Command? = command?.takeIf { now < it.until }
+
+    private fun setRate(next: Double) {
+        if (requestedRate == next) return
+        requestedRate = next
+        run("rate($next)")
+    }
+
+    private fun seek(seconds: Double) {
+        time = seconds
+        run("seek($seconds)")
+    }
+
     fun apply() {
-        val state = state ?: return
+        val s = state ?: return
         if (!ready) return
-        echoUntil = System.currentTimeMillis() + ECHO_WINDOW
-        val target = state.expectedPosition()
+        val target = s.expectedPosition()
         val current = videoId
-        if (current != null && current != state.videoId) {
-            steady = null
-            run(if (state.playing) "load('${state.videoId}', $target)" else "cue('${state.videoId}', $target)")
+        if (current != null && current != s.videoId) {
+            command(s.playing, target)
+            videoId = s.videoId
+            time = target
+            run(if (s.playing) "load('${s.videoId}', $target)" else "cue('${s.videoId}', $target)")
             return
         }
-        if (abs(time - target) > DRIFT_TOLERANCE) {
-            steady = null
-            run("seek($target)")
-        }
         val running = playerState == YT.playing || playerState == YT.buffering
-        if (state.playing && !running) run("play()")
-        if (!state.playing && running) run("pause()")
+        val seekTo = if (abs(time - target) > SEEK_FALLBACK) target else null
+        if (seekTo != null || s.playing != running) command(s.playing, seekTo)
+        if (seekTo != null) seek(seekTo)
+        if (s.playing && !running) run("play()")
+        if (!s.playing && running) run("pause()")
+        setRate(s.rate)
     }
 
     private fun received(message: JsonObject) {
@@ -192,6 +227,11 @@ private class YouTubeCoordinator {
                 duration = message.number("duration") ?: duration
                 playerState = YT.of(message.number("state")?.toInt()) ?: playerState
                 videoId = message.text("videoId") ?: videoId
+                message.number("rate")?.let {
+                    rate = it
+                    reportsRate = true
+                }
+                loaded = message.number("loaded") ?: loaded
             }
             "state" -> {
                 val newState = YT.of((message["state"] as? JsonPrimitive)?.intOrNull) ?: YT.unstarted
@@ -199,6 +239,7 @@ private class YouTubeCoordinator {
                 playerState = newState
                 handle(newState)
             }
+            "rate" -> message.number("rate")?.let { rateChanged(it) }
             "error" -> onFailed?.invoke()
         }
     }
@@ -207,59 +248,119 @@ private class YouTubeCoordinator {
     private fun handle(newState: YT) {
         val previous = lastState
         lastState = newState
-        val state = state ?: return
-        val isEcho = System.currentTimeMillis() < echoUntil
+        val s = state ?: return
+        if (newState == YT.buffering) {
+            if (bufferingSince == null) bufferingSince = System.currentTimeMillis()
+            return
+        }
+        bufferingSince = null
+        val pending = pending()
         when (newState) {
             YT.playing -> {
+                if (pending?.playing == true) command = null
                 val firstStart = previous == YT.unstarted || previous == YT.cued
-                if (firstStart && abs(time - state.expectedPosition()) > DRIFT_TOLERANCE) {
-                    echoUntil = System.currentTimeMillis() + ECHO_WINDOW
-                    steady = null
-                    run("seek(${state.expectedPosition()})")
-                    if (!state.playing) run("pause()")
+                if (firstStart && abs(time - s.expectedPosition()) > SEEK_FALLBACK) {
+                    command(s.playing, s.expectedPosition())
+                    seek(s.expectedPosition())
+                    if (!s.playing) run("pause()")
                     return
                 }
-                if (!isEcho && !state.playing) onUpdate?.invoke(true, time)
+                if (!s.playing && pending == null) watch.update(true, time)
             }
-            YT.paused -> if (!isEcho && state.playing) onUpdate?.invoke(false, time)
-            YT.ended -> if (state.playing) onUpdate?.invoke(false, duration)
+            YT.paused -> {
+                if (pending != null && !pending.playing) command = null
+                if (s.playing && pending == null) watch.update(false, time)
+            }
+            YT.ended -> if (s.playing) watch.update(false, duration)
             else -> {}
         }
     }
 
+    /** A speed you pick in the player becomes everyone's, but not the nudges made here to catch up */
+    private fun rateChanged(next: Double) {
+        rate = next
+        val s = state ?: return
+        if (next == requestedRate || requestedRate != s.rate) return
+        requestedRate = next
+        watch.updateRate(next, time)
+    }
+
     fun tick() {
-        val state = state ?: return
+        val s = state ?: return
         if (!ready) return
         val now = System.currentTimeMillis()
+        val myId = watch.ownId
+        val pending = pending(now)
+
+        // Buffering for a while pauses everyone until you have caught up; you then let them go again
+        val bufferingFor = bufferingSince?.let { now - it } ?: 0L
+        if (s.playing && s.waitingFor == null && bufferingFor > BUFFER_WAIT_MS && now > holdCooldownUntil) {
+            holdCooldownUntil = now + HOLD_COOLDOWN_MS
+            watch.update(false, time, waitingFor = myId)
+            return
+        }
+        if (!s.playing && s.waitingFor == myId && playerState != YT.buffering) {
+            val fraction = loaded
+            val isReady = fraction == null || duration <= 0 || fraction >= 0.99 || fraction * duration >= s.position + BUFFER_AHEAD
+            if (isReady) {
+                holdCooldownUntil = now + HOLD_COOLDOWN_MS
+                watch.update(true, s.position)
+            }
+            return
+        }
+
         val isSteady = playerState == YT.playing || playerState == YT.paused
-        if (now < echoUntil) {
+        if (pending != null && isSteady && pending.playing == (playerState == YT.playing) &&
+            (pending.seekTo == null || abs(time - pending.seekTo) <= SEEK_FALLBACK)
+        ) {
+            command = null
+        }
+        if (command != null || !isSteady) {
             steady = null
             return
         }
+
+        val target = s.expectedPosition()
+        val offBy = time - target
         val base = steady
-        if (isSteady) steady = Steady(time, now, playerState == YT.playing)
-        if (base != null && isSteady) {
-            val maxAdvance = if (base.playing) (now - base.at) / 1000.0 else 0.0
+        steady = Sample(time, now, playerState == YT.playing)
+        // A jump while in sync is your own seek in the player: it becomes the shared position
+        if (base != null && inSync) {
+            val maxAdvance = if (base.playing) (now - base.at) / 1000.0 * rate else 0.0
             if (time < base.time - SEEK_JUMP || time > base.time + maxAdvance + SEEK_JUMP) {
-                onUpdate?.invoke(playerState == YT.playing, time)
+                watch.update(playerState == YT.playing, time)
                 return
             }
         }
-        val target = state.expectedPosition()
-        val offBy = abs(time - target)
-        val drifted = (state.playing && playerState == YT.playing && offBy > DRIFT_TOLERANCE) ||
-            (!state.playing && playerState == YT.paused && offBy > DRIFT_TOLERANCE)
-        if (drifted) {
-            echoUntil = now + ECHO_WINDOW
-            steady = null
-            run("seek($target)")
+        inSync = abs(offBy) <= SEEK_FALLBACK
+
+        if (s.playing && playerState == YT.playing) {
+            val canNudge = reportsRate && s.rate == 1.0
+            when {
+                abs(offBy) <= IN_SYNC -> setRate(s.rate)
+                canNudge && abs(offBy) <= NUDGE_MAX -> setRate(if (offBy < 0) 1 + NUDGE_FACTOR else 1 - NUDGE_FACTOR)
+                abs(offBy) > (if (canNudge) NUDGE_MAX else SEEK_FALLBACK) -> {
+                    setRate(s.rate)
+                    command(true, target)
+                    seek(target)
+                }
+            }
+        } else if (!s.playing && playerState == YT.paused && abs(offBy) > IN_SYNC) {
+            command(false, target)
+            seek(target)
         }
     }
 
     companion object {
-        private const val DRIFT_TOLERANCE = 1.5
+        private const val IN_SYNC = 0.3
+        private const val NUDGE_MAX = 3.0
+        private const val SEEK_FALLBACK = 1.5
+        private const val NUDGE_FACTOR = 0.25
         private const val SEEK_JUMP = 1.5
-        private const val ECHO_WINDOW = 1500L
+        private const val COMMAND_TIMEOUT_MS = 8000L
+        private const val BUFFER_WAIT_MS = 2000L
+        private const val BUFFER_AHEAD = 4.0
+        private const val HOLD_COOLDOWN_MS = 8000L
 
         fun html(videoId: String, autoplay: Boolean, start: Double): String = """
             <!doctype html><html><head><meta charset="utf-8">
@@ -272,21 +373,26 @@ private class YouTubeCoordinator {
               function post(m){ try{ window.ytAndroid.postMessage(JSON.stringify(m)); }catch(e){} }
               function status(){ if(!ready) return; var d=player.getVideoData?player.getVideoData():{};
                 post({type:'status',time:player.getCurrentTime(),state:player.getPlayerState(),
-                      duration:player.getDuration(),videoId:d&&d.video_id}); }
+                      duration:player.getDuration(),videoId:d&&d.video_id,
+                      rate:player.getPlaybackRate?player.getPlaybackRate():1,
+                      loaded:player.getVideoLoadedFraction?player.getVideoLoadedFraction():null}); }
               window.wz={
                 play:function(){ player.playVideo(); },
                 pause:function(){ player.pauseVideo(); },
                 seek:function(s){ player.seekTo(s,true); },
+                rate:function(r){ player.setPlaybackRate(r); },
                 load:function(id,s){ player.loadVideoById({videoId:id,startSeconds:s}); },
                 cue:function(id,s){ player.cueVideoById({videoId:id,startSeconds:s}); }
               };
+              var ccOff=null; function captionsOff(){ var d=player.getVideoData?player.getVideoData():null, id=d&&d.video_id; if(!id||id===ccOff) return; ccOff=id; try{ player.unloadModule('captions'); player.unloadModule('cc'); }catch(e){} }
               window.onYouTubeIframeAPIReady=function(){
                 player=new YT.Player('player',{host:'https://www.youtube-nocookie.com',width:'100%',height:'100%',
                   videoId:'$videoId',
-                  playerVars:{autoplay:${if (autoplay) 1 else 0},start:${start.toInt()},playsinline:1,rel:0},
+                  playerVars:{autoplay:${if (autoplay) 1 else 0},start:${start.toInt()},playsinline:1,rel:0,cc_load_policy:0},
                   events:{
                     onReady:function(){ ready=true; status(); post({type:'ready'}); },
-                    onStateChange:function(e){ post({type:'state',state:e.data,time:player.getCurrentTime()}); status(); },
+                    onStateChange:function(e){ if(e.data===1) captionsOff(); post({type:'state',state:e.data,time:player.getCurrentTime()}); status(); },
+                    onPlaybackRateChange:function(e){ status(); post({type:'rate',rate:e.data}); },
                     onError:function(e){ post({type:'error',code:e.data}); }
                   }});
               };
@@ -310,14 +416,14 @@ internal fun WatchTogetherStage(watch: WatchTogether, room: RoomSummary) {
     val state = watch.state ?: return
     val starterName = rememberMemberProfile(state.startedBy, room.id).name ?: state.startedBy
     if (watch.watchingVideoId == state.videoId) {
-        WatchPlayer(watch, state, starterName)
+        WatchPlayer(watch, state, starterName, room.id)
     } else {
-        WatchInvite(watch, state, starterName)
+        WatchInvite(watch, state, starterName, room.id)
     }
 }
 
 @Composable
-private fun WatchPlayer(watch: WatchTogether, state: WatchState, starterName: String) {
+private fun WatchPlayer(watch: WatchTogether, state: WatchState, starterName: String, roomId: String) {
     val uriHandler = LocalUriHandler.current
     var failed by remember(state.videoId) { mutableStateOf(false) }
     var confirmStop by remember { mutableStateOf(false) }
@@ -327,8 +433,8 @@ private fun WatchPlayer(watch: WatchTogether, state: WatchState, starterName: St
             contentAlignment = Alignment.Center,
         ) {
             YouTubeSyncPlayer(
+                watch,
                 state,
-                onUpdate = { playing, position -> watch.update(playing, position) },
                 onFailed = { failed = true },
                 modifier = Modifier.fillMaxSize(),
             )
@@ -339,6 +445,22 @@ private fun WatchPlayer(watch: WatchTogether, state: WatchState, starterName: St
                     style = wizardFont(WZ.FontSize.md, FontWeight.SemiBold),
                     color = theme.textOnAccent,
                     textAlign = TextAlign.Center,
+                )
+            }
+            val waitingFor = state.waitingFor?.takeIf { it != watch.ownId }
+            val waitingName = rememberMemberProfile(waitingFor, roomId).name ?: waitingFor
+            if (waitingName != null && !failed) {
+                Text(
+                    tr("call.watchTogether.waitingFor", waitingName),
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(WZ.Space.space6)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.7f))
+                        .padding(horizontal = WZ.Space.space5, vertical = WZ.Space.space3),
+                    style = wizardFont(WZ.FontSize.sm),
+                    color = Color.White,
+                    maxLines = 1,
                 )
             }
         }
@@ -352,6 +474,7 @@ private fun WatchPlayer(watch: WatchTogether, state: WatchState, starterName: St
                 iconWeight = PhWeight.fill,
                 modifier = Modifier.weight(1f),
             )
+            WatchViewers(watch, roomId)
             SmallButton("arrow-square-out", tr("call.watchTogether.openOnYouTube")) {
                 runCatching { uriHandler.openUri(WatchTogether.watchUrl(state.videoId, state.expectedPosition())) }
             }
@@ -370,7 +493,7 @@ private fun WatchPlayer(watch: WatchTogether, state: WatchState, starterName: St
 }
 
 @Composable
-private fun WatchInvite(watch: WatchTogether, state: WatchState, starterName: String) {
+private fun WatchInvite(watch: WatchTogether, state: WatchState, starterName: String, roomId: String) {
     Column(
         Modifier
             .fillMaxWidth()
@@ -381,7 +504,13 @@ private fun WatchInvite(watch: WatchTogether, state: WatchState, starterName: St
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3), verticalAlignment = Alignment.CenterVertically) {
             PhIcon("youtube-logo", PhWeight.fill, size = WZ.SizeIcon.md, tint = theme.textPrimary)
-            Text(tr("call.watchTogether.isWatching", starterName), style = wizardFont(WZ.FontSize.md, FontWeight.SemiBold), color = theme.textPrimary)
+            Text(
+                tr("call.watchTogether.isWatching", starterName),
+                Modifier.weight(1f),
+                style = wizardFont(WZ.FontSize.md, FontWeight.SemiBold),
+                color = theme.textPrimary,
+            )
+            WatchViewers(watch, roomId)
         }
         if (!watch.consent) {
             Text(tr("call.watchTogether.consentNote"), style = wizardFont(WZ.FontSize.sm), color = theme.textMuted)
@@ -395,6 +524,41 @@ private fun WatchInvite(watch: WatchTogether, state: WatchState, starterName: St
             },
             iconWeight = PhWeight.fill,
         )
+    }
+}
+
+/** How many in the call watch the video; tap for their names */
+@Composable
+private fun WatchViewers(watch: WatchTogether, roomId: String, modifier: Modifier = Modifier) {
+    val viewers = watch.viewers
+    if (viewers.isEmpty()) return
+    var open by remember { mutableStateOf(false) }
+    val label = trPlural("call.streamViewers", viewers.size, viewers.size)
+    Box(modifier) {
+        Row(
+            Modifier
+                .height(28.dp)
+                .clip(CircleShape)
+                .background(theme.fill)
+                .clickable { open = true }
+                .padding(horizontal = WZ.Space.space4)
+                .clearAndSetSemantics { contentDescription = label },
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            PhIcon("eye", size = 14.dp, tint = theme.textPrimary)
+            Text("${viewers.size}", style = wizardFont(WZ.FontSize.sm, FontWeight.Bold), color = theme.textPrimary)
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = theme.bgTertiary) {
+            viewers.forEach { userId ->
+                val name = rememberMemberProfile(userId, roomId).name ?: userId
+                DropdownMenuItem(
+                    text = { Text(name, style = wizardFont(WZ.FontSize.lg), color = theme.textPrimary) },
+                    leadingIcon = { PhIcon("eye", tint = theme.textMuted) },
+                    onClick = { open = false },
+                )
+            }
+        }
     }
 }
 

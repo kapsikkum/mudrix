@@ -2,6 +2,7 @@ package chat.mudrix.android.matrix.rtc
 
 import android.content.Context
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import java.net.URI
@@ -26,6 +27,12 @@ import chat.mudrix.android.MudrixApplication
 import chat.mudrix.android.matrix.Namespace
 import chat.mudrix.android.matrix.SoundKind
 
+/** Orders changes to the shared state: the higher version wins, ties go to the larger user ID */
+data class WatchClock(val version: Int, val by: String) {
+    fun isNewerThan(other: WatchClock?): Boolean =
+        other == null || version > other.version || (version == other.version && by > other.by)
+}
+
 /** What everyone in the call is watching, and where in the video they are */
 data class WatchState(
     val videoId: String,
@@ -33,8 +40,15 @@ data class WatchState(
     val playing: Boolean,
     val position: Double,
     val at: Double,
+    val rate: Double = 1.0,
+    val version: Int = 0,
+    val by: String = startedBy,
+    val waitingFor: String? = null,
 ) {
-    fun expectedPosition(now: Double = WatchTogether.now): Double = if (playing) position + (now - at) / 1000 else position
+    val clock: WatchClock get() = WatchClock(version, by)
+
+    fun expectedPosition(now: Double = WatchTogether.now): Double =
+        if (playing) position + (now - at) / 1000 * rate else position
 
     val json: JsonObject
         get() = buildJsonObject {
@@ -43,6 +57,10 @@ data class WatchState(
             put("playing", playing)
             put("position", position)
             put("at", at)
+            put("rate", rate)
+            put("version", version)
+            put("by", by)
+            put("waitingFor", waitingFor)
         }
 }
 
@@ -58,8 +76,30 @@ class WatchTogether(
     var state by mutableStateOf<WatchState?>(null)
         private set
 
+    private var watchingState by mutableStateOf<String?>(null)
+
     /** The video you agreed to load. YouTube only sees you once you choose to watch. */
-    var watchingVideoId by mutableStateOf<String?>(null)
+    var watchingVideoId: String?
+        get() = watchingState
+        set(value) {
+            if (value == watchingState) return
+            watchingState = value
+            send(viewerMessage(value))
+        }
+
+    private val viewerVideos = mutableStateMapOf<String, String>()
+
+    /** Who in the call watches the current video (user IDs), you included */
+    val viewers: List<String>
+        get() {
+            val videoId = state?.videoId ?: return emptyList()
+            return participants()
+                .filter { (if (it.isLocal) watchingState else viewerVideos[it.identity]) == videoId }
+                .map { it.userId }
+                .distinct()
+        }
+
+    val ownId: String get() = ownUserId
 
     private val defaults = MudrixApplication.instance.getSharedPreferences("calls", Context.MODE_PRIVATE)
     private var consentState by mutableStateOf(defaults.getBoolean("youtubeConsent", false))
@@ -72,7 +112,7 @@ class WatchTogether(
 
     private val scope: CoroutineScope = MainScope()
     private val offsets = mutableMapOf<String, List<Double>>()
-    private var stoppedAt = 0.0
+    private var clock: WatchClock? = null
     private var heartbeat: Job? = null
 
     init {
@@ -85,6 +125,7 @@ class WatchTogether(
         scope.launch {
             delay((LATE_JOIN_REQUEST_DELAY * 1000).toLong())
             if (state == null) send(buildJsonObject { put("t", "request") })
+            send(buildJsonObject { put("t", "who") })
         }
     }
 
@@ -94,32 +135,74 @@ class WatchTogether(
         scope.cancel()
     }
 
+    private fun nextClock() = WatchClock((clock?.version ?: 0) + 1, ownUserId)
+
     fun start(videoId: String) {
         consent = true
         watchingVideoId = videoId
-        Sounds.play(SoundKind.WatchTogetherStart)
-        publish(WatchState(videoId, ownUserId, playing = true, position = 0.0, at = now))
+        val next = nextClock()
+        publish(WatchState(videoId, ownUserId, playing = true, position = 0.0, at = now, version = next.version, by = next.by))
     }
 
-    fun update(playing: Boolean, position: Double) {
+    /** Play or pause at a position; leaving waitingFor out clears any buffering hold */
+    fun update(playing: Boolean, position: Double, waitingFor: String? = null) {
         val current = state ?: return
-        publish(current.copy(playing = playing, position = max(0.0, position), at = now))
+        val next = nextClock()
+        publish(
+            current.copy(
+                playing = playing,
+                position = max(0.0, position),
+                at = now,
+                waitingFor = waitingFor,
+                version = next.version,
+                by = next.by,
+            ),
+        )
+    }
+
+    fun updateRate(rate: Double, position: Double) {
+        val current = state ?: return
+        val next = nextClock()
+        publish(
+            current.copy(
+                rate = rate.coerceIn(MIN_RATE, MAX_RATE),
+                position = max(0.0, position),
+                at = now,
+                version = next.version,
+                by = next.by,
+            ),
+        )
     }
 
     fun stop() {
-        stoppedAt = now
+        val next = nextClock()
+        clock = next
         state = null
         watchingVideoId = null
         send(buildJsonObject {
             put("t", "stop")
             put("sentAt", now)
+            put("version", next.version)
+            put("by", next.by)
         })
     }
 
     private fun publish(next: WatchState) {
-        state = next
-        send(stateMessage(next))
+        clock = next.clock
+        apply(next)
+        broadcast(next)
     }
+
+    /** Takes on a state; the start sound plays only when a new video begins, not when joining one midway */
+    private fun apply(next: WatchState?) {
+        val previous = state
+        state = next
+        if (next != null && next.videoId != previous?.videoId && next.expectedPosition() < START_SOUND_WINDOW) {
+            Sounds.play(SoundKind.WatchTogetherStart)
+        }
+    }
+
+    private fun broadcast(state: WatchState) = send(stateMessage(state))
 
     private fun stateMessage(state: WatchState) = buildJsonObject {
         put("t", "state")
@@ -127,22 +210,42 @@ class WatchTogether(
         put("sentAt", now)
     }
 
+    private fun viewerMessage(videoId: String?) = buildJsonObject {
+        put("t", "viewer")
+        put("videoId", videoId)
+    }
+
+    /** The starter (or else the first person by identity) keeps everyone's clock fresh and lifts stale holds */
     private fun beat() {
         val current = state ?: return
         val present = participants().sortedBy { it.identity }
         val leader = present.firstOrNull { it.userId == current.startedBy } ?: present.firstOrNull()
         if (leader?.isLocal != true) return
-        publish(current.copy(position = current.expectedPosition(), at = now))
+        val waitingFor = current.waitingFor
+        if (waitingFor != null && present.none { it.userId == waitingFor }) {
+            val next = nextClock()
+            publish(current.copy(playing = true, waitingFor = null, at = now, version = next.version, by = next.by))
+            return
+        }
+        broadcast(current.copy(position = current.expectedPosition(), at = now))
     }
 
     fun receive(data: ByteArray, from: String) {
         val message = runCatching { Json.parseToJsonElement(data.decodeToString()).jsonObject }.getOrNull() ?: return
         when (message.string("t")) {
-            "request" -> state?.let { send(stateMessage(it)) }
+            "request" -> state?.let { broadcast(it.copy(position = it.expectedPosition(), at = now)) }
+            "who" -> watchingState?.let { send(viewerMessage(it)) }
+            "viewer" -> {
+                val videoId = message.string("videoId")?.takeIf(::isVideoId)
+                if (videoId != null) viewerVideos[from] = videoId else viewerVideos.remove(from)
+            }
             "stop" -> {
                 if (message.number("sentAt") == null) return
-                stoppedAt = now
-                state = null
+                val version = message.number("version")?.toInt() ?: 0
+                val incoming = WatchClock(version, message.string("by") ?: "")
+                if (version > 0 && !incoming.isNewerThan(clock)) return
+                clock = if (version > 0) incoming else nextClock()
+                apply(null)
                 watchingVideoId = null
             }
             "state" -> {
@@ -155,15 +258,26 @@ class WatchTogether(
                 val at = raw.number("at") ?: return
                 val samples = ((offsets[from] ?: emptyList()) + (now - sentAt)).takeLast(OFFSET_SAMPLES)
                 offsets[from] = samples
-                val incoming = WatchState(videoId, startedBy, playing, max(0.0, position), at + (samples.minOrNull() ?: 0.0))
-                if (incoming.at <= stoppedAt) return
-                val current = state
-                if (current != null && incoming.at < current.at) return
-                if (current?.videoId != incoming.videoId) {
-                    if (consent) watchingVideoId = incoming.videoId
-                    Sounds.play(SoundKind.WatchTogetherStart)
+                var incoming = WatchState(
+                    videoId = videoId,
+                    startedBy = startedBy,
+                    playing = playing,
+                    position = max(0.0, position),
+                    at = at + (samples.minOrNull() ?: 0.0),
+                    rate = raw.number("rate")?.takeIf { it in MIN_RATE..MAX_RATE } ?: 1.0,
+                    version = raw.number("version")?.toInt() ?: 0,
+                    by = raw.string("by") ?: startedBy,
+                    waitingFor = raw.string("waitingFor"),
+                )
+                // Apps without the version clock send 0: take theirs as the next change
+                if (incoming.version == 0) {
+                    incoming = incoming.copy(version = nextClock().version)
+                } else if (!incoming.clock.isNewerThan(clock) && incoming.clock != clock) {
+                    return
                 }
-                state = incoming
+                clock = incoming.clock
+                if (consent && state?.videoId != incoming.videoId) watchingVideoId = incoming.videoId
+                apply(incoming)
             }
         }
     }
@@ -177,6 +291,9 @@ class WatchTogether(
         private const val HEARTBEAT_SECONDS = 10.0
         private const val LATE_JOIN_REQUEST_DELAY = 1.5
         private const val OFFSET_SAMPLES = 10
+        private const val START_SOUND_WINDOW = 5.0
+        private const val MIN_RATE = 0.25
+        private const val MAX_RATE = 2.0
         private val videoIdPattern = Regex("^[A-Za-z0-9_-]{11}$")
 
         val now: Double get() = System.currentTimeMillis().toDouble()
