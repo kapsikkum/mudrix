@@ -2204,6 +2204,7 @@
       "markdown": "Markdown'ı etkinleştir",
       "markdownNote": "Markdown olmadan göndermek için mesajına /plain ile başla.",
       "showRoomAvatars": "Oda avatarlarını göster",
+      "showSpaceAvatars": "Alan avatarlarını göster",
       "showPresenceDots": "Durum noktalarını göster",
       "showPresenceDotsNote": "Avatarlarda çevrimiçi, uzakta ve çevrimdışı noktaları, seninki dahil.",
       "customTheme": {

@@ -2204,6 +2204,7 @@
       "markdown": "Enable Markdown",
       "markdownNote": "Start messages with /plain to send without markdown.",
       "showRoomAvatars": "Show room avatars",
+      "showSpaceAvatars": "Show space avatars",
       "showLastMessage": "Show message previews",
       "showLastMessageNote": "Shows the latest message under each room's name.",
       "mergeHomeAndDms": "Show direct messages in Home",

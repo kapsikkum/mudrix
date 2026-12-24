@@ -2272,6 +2272,7 @@
       "markdown": "Włącz Markdown",
       "markdownNote": "Zacznij wiadomość od /plain, aby wysłać ją bez markdown.",
       "showRoomAvatars": "Pokazuj awatary pokojów",
+      "showSpaceAvatars": "Pokazuj awatary przestrzeni",
       "showPresenceDots": "Pokaż kropki statusu",
       "showPresenceDotsNote": "Kropki online, zaraz wracam i offline na awatarach, także Twoim.",
       "customTheme": {
