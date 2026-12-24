@@ -47,6 +47,7 @@ import { ScheduleMessageModal } from './ScheduleMessageModal';
 import { LocationShareModal } from './LocationShareModal';
 import { VoiceRecordComposerTile } from './VoiceRecordComposerTile';
 import { AttachmentTray } from './AttachmentTray';
+import { ComposerLinkPreview } from '../message/LinkPreview';
 import { RichComposer } from './editor/RichComposer';
 import { insertEmoji } from './editor/insertEmoji';
 import { useComposerIntegrationItems } from '@/app/features/integrations/ui/useComposerIntegrationItems';
@@ -197,6 +198,7 @@ function ComposerForm({
     setVideoQuality,
     draftText,
     integrationOwner,
+    linkPreview,
   } = useComposer({
     client,
     roomId,
@@ -534,6 +536,16 @@ function ComposerForm({
               onUpdate={updateAttachment}
               onQualityChange={setVideoQuality}
             />
+            {linkPreview.url && attachments.length === 0 && (
+              <ComposerLinkPreview
+                client={client}
+                url={linkPreview.url}
+                onRemove={() => {
+                  linkPreview.dismiss();
+                  ReactEditor.focus(editor);
+                }}
+              />
+            )}
             <div className={css.inputRow}>
               <Tooltip content={t('composer.attach')}>
                 <button

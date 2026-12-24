@@ -197,3 +197,43 @@ export const ytBtnPrimary = style([
   ytBtn,
   { backgroundColor: vars.color.accent, borderColor: 'transparent', color: vars.color.onAccent },
 ]);
+
+export const composerCard = style([
+  card,
+  {
+    flexDirection: 'row',
+    alignItems: 'center',
+    margin: '8px 8px 0',
+    maxWidth: 'none',
+    ':hover': { backgroundColor: vars.color.bgSecondary },
+  },
+]);
+
+export const composerImage = style({
+  width: '64px',
+  height: '64px',
+  objectFit: 'cover',
+  flexShrink: 0,
+  backgroundColor: vars.color.bgTertiary,
+});
+
+export const composerBody = style([body, { flex: 1, minWidth: 0 }]);
+
+export const remove = style({
+  width: '28px',
+  height: '28px',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  flexShrink: 0,
+  marginInlineEnd: '6px',
+  border: 'none',
+  borderRadius: vars.radius.sm,
+  background: 'none',
+  color: vars.color.textMuted,
+  cursor: 'pointer',
+  ':hover': {
+    backgroundColor: vars.color.bgHover,
+    color: vars.color.textPrimary,
+  },
+});

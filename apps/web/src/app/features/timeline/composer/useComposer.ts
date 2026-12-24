@@ -76,6 +76,7 @@ import {
 } from './sendMessageContent';
 import { editStateFor, findAdjacentEditableMessage } from '../message/editNavigation';
 import { useRichEditor } from './useRichEditor';
+import { useComposerLinkPreview, type ComposerLinkPreview } from './useComposerLinkPreview';
 import { sendGif } from './sendGif';
 import { GALLERY_CONTENT_KEY, type GalleryTag } from '../message/gallery';
 import { splitGalleries, type GalleryBatch } from './galleryBatch';
@@ -141,6 +142,8 @@ export interface ComposerState {
   /** Identifies this composer to the integration dialogs it opens (api confirmation). */
   integrationOwner: string;
   isEmpty: boolean;
+  /** The link preview that will be attached to the message, and the composer's card for it */
+  linkPreview: ComposerLinkPreview;
   attachments: ComposerAttachment[];
   removeAttachment: (id: string) => void;
   updateAttachment: (
@@ -296,6 +299,8 @@ export function useComposer({
     () => (isEmpty ? '' : toMarkdown(editorValue).markdown.trim()),
     [isEmpty, editorValue]
   );
+  const linkPreview = useComposerLinkPreview(draftText, room?.isEncrypted, true);
+  const { choiceFor: linkPreviewChoiceFor, reset: resetLinkPreview } = linkPreview;
 
   const emoticonsToEmoji = useAtomValue(emoticonsToEmojiAtom);
   const typingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -648,7 +653,12 @@ export function useComposer({
           return;
         }
         const timeline = await getTimeline();
-        await sendTextMessage(timeline, message, { replyTo, myId });
+        await sendTextMessage(timeline, message, {
+          replyTo,
+          myId,
+          linkPreview: linkPreviewChoiceFor(message.body),
+        });
+        resetLinkPreview();
         clearDraftIfUnchanged(text);
         if (replyTo) onClearReply();
         onSent?.();
@@ -681,6 +691,8 @@ export function useComposer({
     replyTo,
     onClearReply,
     onSent,
+    linkPreviewChoiceFor,
+    resetLinkPreview,
     t,
     toast,
     confirmDialog,
@@ -1265,6 +1277,7 @@ export function useComposer({
     draftText,
     integrationOwner,
     isEmpty,
+    linkPreview,
     attachments,
     removeAttachment,
     updateAttachment,
