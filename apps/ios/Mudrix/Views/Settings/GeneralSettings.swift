@@ -675,6 +675,8 @@ struct AboutSettings: View {
     @State private var showWhatsNew = false
     @StateObject private var updates = AppUpdateModel()
 
+    private static let helpURL = URL(string: "https://kapsikkum.github.io/mudrix/help/")!
+
     static var version: String {
         let info = Bundle.main.infoDictionary
         return "v\(info?["CFBundleShortVersionString"] as? String ?? "?") (\(info?["CFBundleVersion"] as? String ?? "?"))"
@@ -701,6 +703,9 @@ struct AboutSettings: View {
             updateSection
 
             SettingsSection {
+                Link(destination: Self.helpURL) {
+                    Label(String(localized: "titleBar.help"), image: "ph-question-regular")
+                }
                 Link(destination: URL(string: "https://github.com/kapsikkum/mudrix/releases/latest")!) {
                     Label(String(localized: "settings.downloadMudrixForDesktop"), image: "ph-download-simple-regular")
                 }
@@ -716,7 +721,7 @@ struct AboutSettings: View {
                 ShareLink(items: Runtime.logFiles()) {
                     Label(String(localized: "settings.about.shareLogs"), image: "ph-file-regular")
                 }
-                Link(destination: URL(string: "https://github.com/kapsikkum/mudrix")!) {
+                Link(destination: Self.helpURL.appending(path: "privacy.html")) {
                     Label(String(localized: "settings.about.privacyPolicy"), image: "ph-shield-check-regular")
                 }
             }

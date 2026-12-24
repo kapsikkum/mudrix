@@ -3,6 +3,7 @@ name: Pages
 # Publishes the web app to GitHub Pages as one site with two builds:
 #   https://<owner>.github.io/<repo>/        the newest stable release tag (v26.12.0)
 #   https://<owner>.github.io/<repo>/next/   the branch just pushed: next, web-look or main
+#   https://<owner>.github.io/<repo>/help/   the help pages (docs/help), built from the same branch
 # Pages replaces the whole site on every deploy, so each run builds both: the stable build is the tag that started
 # the run (or else the newest stable tag), the next build is the pushed branch (or else web-look, then main).
 # A pre-release tag (v26.12.0-next.1, -rc.1, -beta.1) does not deploy, so a test build never replaces stable.
@@ -133,6 +134,10 @@ jobs:
           if [ -d "$RUNNER_TEMP/next/apps/web/dist" ]; then
             mkdir site/next
             cp -r "$RUNNER_TEMP/next/apps/web/dist/." site/next/
+          fi
+          # The help and privacy pages the apps link to, always from the next build so fixes don't wait for a release
+          if [ -f "$RUNNER_TEMP/next/tools/help/build.mjs" ]; then
+            node "$RUNNER_TEMP/next/tools/help/build.mjs" site/help
           fi
           # Deep links (/<repo>/r/..., /<repo>/next/r/...) have no file on disk: 404.html loads the app the path
           # belongs to and lets its router handle the link.

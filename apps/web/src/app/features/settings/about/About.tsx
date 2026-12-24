@@ -7,6 +7,8 @@ import {
   GithubLogoIcon,
   DownloadSimpleIcon,
   FileTextIcon,
+  QuestionIcon,
+  ShieldCheckIcon,
   SparkleIcon,
 } from '@phosphor-icons/react';
 import { useSetAtom } from 'jotai';
@@ -18,7 +20,7 @@ import { latestWhatsNew } from '@/app/features/whatsNew';
 import { useUpdateProgress } from '@/app/hooks/useUpdateProgress';
 import { aboutUpdateLabel } from '@/app/components/UpdateButton/updateProgress';
 import * as css from '../Settings.css';
-import { SOURCE_URL } from '@/const/links';
+import { HELP_URL, PRIVACY_URL, SOURCE_URL } from '@/const/links';
 import * as heroCss from './About.css';
 import { useToast } from '@/app/hooks/useToast';
 import { getErrorMessage } from '@/util/error';
@@ -150,6 +152,15 @@ export function About() {
               {t('getApps.title')}
             </button>
             <a
+              href={HELP_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={heroCss.sourceBtn}
+            >
+              <QuestionIcon size={16} />
+              {t('titleBar.help')}
+            </a>
+            <a
               href={SOURCE_URL}
               target="_blank"
               rel="noopener noreferrer"
@@ -172,6 +183,15 @@ export function About() {
               <FileTextIcon size={16} />
               {openLogFolder ? t('settings.about.openLogs') : t('settings.about.downloadLogs')}
             </button>
+            <a
+              href={PRIVACY_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={heroCss.sourceBtn}
+            >
+              <ShieldCheckIcon size={16} />
+              {t('settings.about.privacyPolicy')}
+            </a>
           </div>
           {managedByFlatpak && (
             <span className={heroCss.updateStatus} role="status">

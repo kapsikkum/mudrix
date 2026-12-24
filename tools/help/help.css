@@ -1,0 +1,316 @@
+@font-face {
+  font-family: Roboto;
+  font-weight: 400;
+  font-display: swap;
+  src: url('roboto-400.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: Roboto;
+  font-weight: 600;
+  font-display: swap;
+  src: url('roboto-600.woff2') format('woff2');
+}
+
+:root {
+  --bg: #1a1b1e;
+  --surface: #131416;
+  --raised: #232428;
+  --border: #303238;
+  --text: #dbdee1;
+  --muted: #9aa1ab;
+  --link: #4ea8ff;
+  --mud: #c08a5a;
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg: #ffffff;
+    --surface: #f4f4f6;
+    --raised: #ececef;
+    --border: #d9dade;
+    --text: #1f2125;
+    --muted: #5a606b;
+    --link: #0b63c5;
+    --mud: #8a5a30;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 80px;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font:
+    400 16px/1.6 Roboto,
+    system-ui,
+    sans-serif;
+}
+
+a {
+  color: var(--link);
+  text-underline-offset: 3px;
+}
+
+a:focus-visible,
+summary:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.skip {
+  position: absolute;
+  inset-inline-start: 16px;
+  top: -48px;
+  z-index: 2;
+  padding: 8px 16px;
+  background: var(--raised);
+  border-radius: 8px;
+}
+
+.skip:focus {
+  top: 12px;
+}
+
+header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  height: 56px;
+  padding-inline: max(16px, calc((100% - 1008px) / 2));
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+nav {
+  display: flex;
+  gap: 4px;
+}
+
+nav a {
+  padding: 6px 12px;
+  border-radius: 8px;
+  color: var(--muted);
+  text-decoration: none;
+}
+
+nav a:hover {
+  color: var(--text);
+}
+
+nav a[aria-current] {
+  background: var(--raised);
+  color: var(--text);
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: 224px minmax(0, 704px);
+  gap: 64px;
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 40px 16px 96px;
+}
+
+aside details {
+  position: sticky;
+  top: 96px;
+  font-size: 14px;
+}
+
+aside summary {
+  margin-bottom: 8px;
+  color: var(--muted);
+  font-weight: 600;
+  list-style: none;
+}
+
+aside summary::-webkit-details-marker {
+  display: none;
+}
+
+aside ul {
+  margin: 0;
+  padding: 0;
+  border-inline-start: 1px solid var(--border);
+  list-style: none;
+}
+
+aside li a {
+  display: block;
+  margin-inline-start: -1px;
+  padding: 4px 16px;
+  border-inline-start: 2px solid transparent;
+  color: var(--muted);
+  text-decoration: none;
+}
+
+aside li a:hover {
+  color: var(--text);
+}
+
+aside li a[aria-current] {
+  border-color: var(--mud);
+  color: var(--text);
+}
+
+h1,
+h2,
+h3 {
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+h1 {
+  margin: 0 0 16px;
+  font-size: 36px;
+}
+
+h2 {
+  margin: 56px 0 16px;
+  font-size: 24px;
+}
+
+h3 {
+  margin: 32px 0 8px;
+  font-size: 18px;
+}
+
+h2 a,
+h3 a {
+  color: inherit;
+  text-decoration: none;
+}
+
+h2 a:hover,
+h3 a:hover {
+  text-decoration: underline;
+}
+
+p,
+ul,
+ol {
+  margin: 0 0 16px;
+}
+
+main ul,
+main ol {
+  padding-inline-start: 24px;
+}
+
+main li {
+  margin-bottom: 8px;
+}
+
+main li::marker {
+  color: var(--mud);
+}
+
+strong {
+  font-weight: 600;
+}
+
+code {
+  padding: 2px 6px;
+  background: var(--raised);
+  border-radius: 4px;
+  font-size: 0.875em;
+}
+
+.table {
+  margin-bottom: 24px;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
+}
+
+th,
+td {
+  padding: 10px 16px;
+  text-align: start;
+  vertical-align: top;
+}
+
+thead {
+  background: var(--surface);
+}
+
+tbody tr {
+  border-top: 1px solid var(--border);
+}
+
+td:first-child {
+  font-weight: 600;
+}
+
+@media (max-width: 832px) {
+  .layout {
+    display: block;
+    padding-top: 24px;
+  }
+
+  aside {
+    margin-bottom: 32px;
+    padding: 12px 16px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+
+  aside details {
+    position: static;
+    font-size: 16px;
+  }
+
+  aside summary {
+    margin: 0;
+    cursor: pointer;
+    list-style: revert;
+  }
+
+  aside ul {
+    margin-top: 8px;
+  }
+
+  aside li a {
+    padding-block: 10px;
+  }
+
+  h1 {
+    font-size: 30px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}

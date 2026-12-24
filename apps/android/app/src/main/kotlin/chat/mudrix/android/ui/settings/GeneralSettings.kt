@@ -804,6 +804,8 @@ internal fun DeveloperSettings(onBack: () -> Unit) {
     if (showAccountData) AccountDataSheet(onDismiss = { showAccountData = false })
 }
 
+private const val HELP_URL = "https://kapsikkum.github.io/mudrix/help/"
+
 @Composable
 internal fun AboutSettings(onBack: () -> Unit) {
     val context = LocalContext.current
@@ -831,6 +833,8 @@ internal fun AboutSettings(onBack: () -> Unit) {
             }
         }
         SettingsSection {
+            GroupedRow(tr("titleBar.help"), icon = "question", iconTint = theme.textPrimary, onClick = { uriHandler.openUri(HELP_URL) })
+            SettingsDivider()
             GroupedRow(tr("settings.downloadMudrixForDesktop"), icon = "download-simple", iconTint = theme.textPrimary, onClick = {
                 uriHandler.openUri("https://github.com/kapsikkum/mudrix/releases/latest")
             })
@@ -846,7 +850,7 @@ internal fun AboutSettings(onBack: () -> Unit) {
             GroupedRow(tr("settings.about.shareLogs"), icon = "file", iconTint = theme.textPrimary, onClick = { scope.launch { shareLogs(context) } })
             SettingsDivider()
             GroupedRow(tr("settings.about.privacyPolicy"), icon = "shield-check", iconTint = theme.textPrimary, onClick = {
-                uriHandler.openUri("https://github.com/kapsikkum/mudrix")
+                uriHandler.openUri("${HELP_URL}privacy.html")
             })
         }
 
