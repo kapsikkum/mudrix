@@ -2352,18 +2352,7 @@
     "language": {
       "title": "Язык",
       "languageDisplay": "Язык интерфейса",
-      "languageEn": "English",
-      "languageDe": "Deutsch",
       "languageSystem": "Системный",
-      "languageEs": "Español",
-      "languageFr": "Français",
-      "languageIt": "Italiano",
-      "languagePt": "Português",
-      "languageRu": "Русский",
-      "languageJa": "日本語",
-      "languageTr": "Türkçe",
-      "languageNl": "Nederlands",
-      "languagePl": "Polski",
       "restartHint": "Закройте и снова откройте Mudrix, чтобы сменить язык"
     },
     "notifications": {

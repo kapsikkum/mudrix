@@ -2352,18 +2352,7 @@
     "language": {
       "title": "Język",
       "languageDisplay": "Język wyświetlania",
-      "languageEn": "English",
-      "languageDe": "Deutsch",
       "languageSystem": "Systemowy",
-      "languageEs": "Español",
-      "languageFr": "Français",
-      "languageIt": "Italiano",
-      "languagePt": "Português",
-      "languageRu": "Русский",
-      "languageJa": "日本語",
-      "languageTr": "Türkçe",
-      "languageNl": "Nederlands",
-      "languagePl": "Polski",
       "restartHint": "Zamknij i ponownie otwórz Mudrix, aby zmienić język"
     },
     "notifications": {

@@ -2286,18 +2286,7 @@
     "language": {
       "title": "Dil",
       "languageDisplay": "Görüntüleme dili",
-      "languageEn": "English",
-      "languageDe": "Deutsch",
       "languageSystem": "Sistem",
-      "languageEs": "Español",
-      "languageFr": "Français",
-      "languageIt": "Italiano",
-      "languagePt": "Português",
-      "languageRu": "Русский",
-      "languageJa": "日本語",
-      "languageTr": "Türkçe",
-      "languageNl": "Nederlands",
-      "languagePl": "Polski",
       "restartHint": "Dili değiştirmek için Mudrix'i kapatıp yeniden aç"
     },
     "notifications": {
