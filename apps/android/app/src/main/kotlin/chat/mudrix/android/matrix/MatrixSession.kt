@@ -434,6 +434,8 @@ class MatrixSession(private val scope: CoroutineScope = MainScope()) {
         media = MediaLoader(client)
         uploadLimit = DEFAULT_UPLOAD_LIMIT
         uploadLimitKnown = false
+        // OAuth sign-ins often leave the session unnamed; a name the user chose is kept
+        scope.launch { runCatching { client.ensureDeviceName(DEVICE_NAME) } }
         subscriptions = listOf(
             client.watchSession { sessionChanged(it) },
             client.watchEncryptionStatus {
