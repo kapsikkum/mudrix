@@ -97,6 +97,8 @@ export const desktopApi: DesktopAPI = {
   setTrayLabels(labels) {
     void invoke('set_tray_labels', { labels }).catch(() => {});
   },
+  openLogFolder: () => invoke('open_log_dir'),
+  writeLog: (error, line) => invoke('write_web_log', { error, line }),
   // The window and taskbar icon follow the theme; null restores the bundled icons
   async setAppIcon(logoUrl) {
     try {

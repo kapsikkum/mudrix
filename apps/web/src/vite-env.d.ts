@@ -128,6 +128,10 @@ interface DesktopAPI {
     unread: string;
     mentions: string;
   }) => void;
+  /** Shows the app's log file in the file manager */
+  openLogFolder?: () => Promise<void>;
+  /** Writes a web console warning or error into the app's log file */
+  writeLog?: (error: boolean, line: string) => Promise<void>;
   /** The window and tray icon follow the theme; null restores the bundled icons */
   setAppIcon?: (logoUrl: string | null) => Promise<void>;
   getPlatform?: () => string;

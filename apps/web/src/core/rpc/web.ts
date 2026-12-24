@@ -1,11 +1,13 @@
 /** `@mudrix/core` on the web: the core compiled to wasm, in this page */
-import initWasm, { Core } from '@mudrix/core-wasm';
+import initWasm, { Core, setLogSink } from '@mudrix/core-wasm';
 import { dispatchEvent, ensure, setTransport } from './runtime';
+import { appendLog } from '@/util/appLog';
 
 export * from './api.gen';
 
 setTransport(async () => {
   await initWasm();
+  setLogSink(appendLog);
   const core = new Core(dispatchEvent);
   return {
     async call(method, self, args) {

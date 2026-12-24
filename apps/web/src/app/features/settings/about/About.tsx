@@ -6,6 +6,7 @@ import {
   CheckCircleIcon,
   GithubLogoIcon,
   DownloadSimpleIcon,
+  FileTextIcon,
   SparkleIcon,
 } from '@phosphor-icons/react';
 import { useSetAtom } from 'jotai';
@@ -19,6 +20,9 @@ import { aboutUpdateLabel } from '@/app/components/UpdateButton/updateProgress';
 import * as css from '../Settings.css';
 import { SOURCE_URL } from '@/const/links';
 import * as heroCss from './About.css';
+import { useToast } from '@/app/hooks/useToast';
+import { getErrorMessage } from '@/util/error';
+import { downloadLogs } from '@/util/appLog';
 
 const WIZARDCHAT_URL = 'https://gitlab.com/wizardchat/wizardchat-web';
 
@@ -29,6 +33,18 @@ export function About() {
   const setWhatsNewOpen = useSetAtom(whatsNewOpenAtom);
   const setGetAppsOpen = useSetAtom(getAppsOpenAtom);
   const hasWhatsNew = !!latestWhatsNew('en');
+  const toast = useToast();
+  // The desktop app keeps a log file to open; the web app's logs are downloaded
+  const openLogFolder = window.desktopAPI?.openLogFolder;
+  const openLogs = () => {
+    if (!openLogFolder) {
+      void downloadLogs();
+      return;
+    }
+    void openLogFolder().catch((error: unknown) =>
+      toast.error(t('settings.about.logsOpenFailed', { error: getErrorMessage(error) }))
+    );
+  };
   const setUpdateAvailable = useSetAtom(updateAvailableAtom);
   const [updateCheck, setUpdateCheck] = useState<UpdateCheck | 'checking' | null>(null);
   const [updateMode, setUpdateMode] = useState<'flatpak' | 'selfManaged' | 'manual' | null>(null);
@@ -152,6 +168,10 @@ export function About() {
                 {t('whatsNew.title')}
               </button>
             )}
+            <button type="button" className={heroCss.sourceBtn} onClick={openLogs}>
+              <FileTextIcon size={16} />
+              {openLogFolder ? t('settings.about.openLogs') : t('settings.about.downloadLogs')}
+            </button>
           </div>
           {managedByFlatpak && (
             <span className={heroCss.updateStatus} role="status">

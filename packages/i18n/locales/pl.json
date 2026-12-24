@@ -2665,7 +2665,11 @@
       "creditRoboto": "jest © Google i jest używany na warunkach Apache License w wersji 2.0.",
       "updates": "Aktualizacje",
       "elementCall": "<elementCallLink>Element Call</elementCallLink> jest © New Vector Ltd (Element) i jest używany na warunkach licencji GNU Affero General Public License w wersji 3.0.",
-      "forkOf": "Mudrix to fork projektu <wizardLink>{{upstream}}</wizardLink> (AGPL-3.0)."
+      "forkOf": "Mudrix to fork projektu <wizardLink>{{upstream}}</wizardLink> (AGPL-3.0).",
+      "openLogs": "Otwórz logi",
+      "downloadLogs": "Pobierz logi",
+      "logsOpenFailed": "Nie udało się otworzyć logów: {{error}}",
+      "shareLogs": "Udostępnij logi"
     },
     "encryption": {
       "title": "Szyfrowanie",
