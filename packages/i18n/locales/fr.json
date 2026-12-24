@@ -1549,6 +1549,7 @@
     "callAgain": "Rappeler",
     "inProgress": "Appel en cours",
     "noSfu": "Aucun serveur d'appel (LiveKit) n'est configuré sur ce homeserver, les appels intégrés ne peuvent donc pas se connecter.",
+    "noSfuBackup": "Aucun serveur d'appel (LiveKit) n'est configuré sur ce homeserver. Demandez à l'administrateur de votre homeserver d'en ajouter un, ou définissez un serveur d'appel de secours.",
     "handRaised": "Main levée",
     "raiseHand": "Lever la main",
     "lowerHand": "Baisser la main",
@@ -1561,8 +1562,8 @@
     "showOwnScreen": "Afficher mon partage d'écran",
     "screenShareOf": "Partage d'écran de {{name}}",
     "ownScreenHidden": "L'aperçu de votre partage d'écran est masqué",
-    "homeserverUnsupported": "Votre homeserver ne prend pas en charge les appels MatrixRTC. Demandez à l'administrateur de votre homeserver de les activer.",
-    "tryAnyway": "Essayer quand même",
+    "homeserverUnsupported": "Votre homeserver ne prend pas en charge les appels MatrixRTC. Demandez à l'administrateur de votre homeserver de les activer, ou définissez un serveur d'appel de secours.",
+    "setCallServer": "Définir le serveur d'appel",
     "startFailed": "Impossible de démarrer l'appel : {{error}}",
     "errorAuth": "le serveur d'appel a refusé de te laisser entrer",
     "errorConnection": "le serveur d'appel est injoignable",
@@ -1635,7 +1636,8 @@
     "frontCamera": "Caméra avant",
     "backCamera": "Caméra arrière",
     "systemDefault": "Par défaut du système",
-    "noWebrtc": "Les appels nécessitent WebRTC, absent de cette version de bureau. Ouvrez Mudrix dans votre navigateur pour appeler."
+    "noWebrtc": "Les appels nécessitent WebRTC, absent de cette version de bureau. Ouvrez Mudrix dans votre navigateur pour appeler.",
+    "unsupportedEncryption": "Les appels chiffrés ne sont pas pris en charge ici. Ouvrez Mudrix dans un autre navigateur pour rejoindre l'appel."
   },
   "attachment": {
     "uploading": "Téléversement",
@@ -2369,7 +2371,16 @@
         "reaction": "Réaction",
         "watchTogether": "Début d'une séance à plusieurs"
       },
-      "pushToTalkNote": "En appel, maintenez le bouton du micro pour parler. Le reste du temps, vous êtes muet."
+      "pushToTalkNote": "En appel, maintenez le bouton du micro pour parler. Le reste du temps, vous êtes muet.",
+      "callServer": {
+        "title": "Serveur d'appel",
+        "noHomeserver": "Votre homeserver ne propose pas de serveur d'appel, les appels ne peuvent donc pas se connecter. Choisissez matrix.org ou le vôtre.",
+        "homeserverOption": "Votre homeserver ({{host}})",
+        "homeserverNone": "Votre homeserver (aucun)",
+        "custom": "Personnalisé",
+        "customLabel": "Adresse du serveur d'appel",
+        "invalid": "Saisissez une adresse web commençant par https://"
+      }
     },
     "emojisStickers": {
       "title": "Émojis et autocollants",

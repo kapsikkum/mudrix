@@ -93,6 +93,7 @@ export const SETTINGS_INDEX: SettingsIndexEntry[] = [
   ['voice-video', 'settings.voice.soundsTitle', 'settings.voice.soundsNote'],
   ['soundboard', 'settings.voice.soundboardTitle', 'settings.voice.soundboardEnableNote'],
   ...SOUNDS.map((id): SettingsIndexEntry => ['voice-video', `settings.voiceVideo.sound.${id}`]),
+  ['voice-video', 'settings.voiceVideo.callServer.title'],
 
   ['soundboard', 'settings.soundboard.defaultPack', 'settings.soundboard.defaultPackNote'],
   ['soundboard', 'settings.soundboard.favoritePacks', 'settings.soundboard.favoritePacksNote'],

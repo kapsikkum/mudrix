@@ -17,6 +17,7 @@ import {
   type RoomOptions,
   type ScreenShareCaptureOptions,
   type VideoEncoding,
+  isE2EESupported,
   version as livekitVersion,
 } from 'livekit-client';
 import E2EEWorker from 'livekit-client/e2ee-worker?worker';
@@ -48,6 +49,7 @@ export type RingState = 'ringing' | 'declined' | 'unanswered';
 export type CallErrorKind =
   | 'noSfu'
   | 'unsupported'
+  | 'unsupportedEncryption'
   | 'auth'
   | 'connection'
   | 'membership'
@@ -452,6 +454,12 @@ export class CallMedia {
       );
       this.encrypted = await session.encrypted();
       if (this.disposed) return;
+      // Without encoded transforms (older WebKitGTK, for one) the media keys can't be applied
+      if (this.encrypted && !isE2EESupported())
+        throw new CallError(
+          'unsupportedEncryption',
+          'This browser cannot encrypt call media (no encoded transforms)'
+        );
       this.patch({
         encrypted: this.encrypted,
         deafened: this.deafened,
