@@ -42,7 +42,7 @@ struct MainTabView: View {
                             onExplore: { showExplore = true }, onOpenCall: openCall,
                             onOpenSettings: { showSettings = true },
                             onEditProfile: {
-                                settingsInitialPage = .account
+                                settingsInitialPage = .profile
                                 showSettings = true
                             },
                             onOpenPrivacy: openPrivacySettings)

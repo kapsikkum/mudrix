@@ -95,8 +95,8 @@ struct HomeWelcome: View {
         .task(id: roomList.joinedRooms.count) { await loadFriends() }
         .sheet(isPresented: $showAccount) {
             NavigationStack {
-                AccountSettings()
-                    .navigationTitle(String(localized: "settings.account.title"))
+                ProfileSettings()
+                    .navigationTitle(String(localized: "settings.profile.title"))
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) {
