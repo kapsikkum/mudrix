@@ -101,6 +101,7 @@ export const SETTINGS_INDEX: SettingsIndexEntry[] = [
   ['soundboard', 'settings.soundboard.packName', 'settings.soundboard.sounds'],
 
   ['appearance', 'settings.appearance.theme'],
+  ['appearance', 'settings.appearance.customTheme.title', 'settings.appearance.customTheme.note'],
   ['appearance', 'settings.appearance.messageLayout'],
   ['appearance', 'settings.appearance.alignOwnRight'],
   ['appearance', 'settings.appearance.alwaysShowTime', 'settings.appearance.alwaysShowTimeNote'],

@@ -1,4 +1,5 @@
 import { style, keyframes } from '@vanilla-extract/css';
+import { backdrop } from '@/theme/backdrop';
 import { vars } from '@/theme/vars.css';
 import { fast } from '@/theme/animations.css';
 import { sidebarZoom } from '@/theme/uiDensity';
@@ -9,7 +10,7 @@ import { ROOM_LIST_WIDTH_DEFAULT, ROOM_LIST_WIDTH_MIN } from '@/const/panelWidth
 export const roomListPanel = style({
   width: `${ROOM_LIST_WIDTH_DEFAULT}px`,
   position: 'relative',
-  backgroundColor: vars.color.bgPrimary,
+  ...backdrop('primary'),
   display: 'flex',
   flexDirection: 'column',
   height: '100%',

@@ -1,4 +1,5 @@
 import { globalStyle, style } from '@vanilla-extract/css';
+import { backdrop } from '@/theme/backdrop';
 import { vars } from '@/theme/vars.css';
 import { med } from '@/theme/animations.css';
 import { PANEL_OVERLAY_QUERY, SIDE_PANEL_OVERLAY_QUERY, TABLET_QUERY } from '@/const/breakpoints';
@@ -16,7 +17,7 @@ export const appFrame = style({
   flexDirection: 'column',
   height: '100vh',
   overflow: 'hidden',
-  backgroundColor: vars.color.bgPrimary,
+  ...backdrop('primary'),
   selectors: {
     // Fills the phone shell's web view, which Android and the iOS plugin end at the keyboard; older
     // iOS builds set --vvh to the visual viewport so the keyboard shrinks the app instead of panning it.
@@ -33,7 +34,10 @@ export const appShell = style({
   backgroundColor: vars.color.bgPrimary,
   // The strips under the status bar and beside the home indicator take the colour of the bar next
   // to them: the header (bgSecondary) on top, the composer (bgSecondary) below when there is one.
-  backgroundImage: `linear-gradient(to bottom, ${vars.color.bgSecondary} var(--safe-top), transparent var(--safe-top), transparent calc(100% - var(--safe-bottom)), var(--edge-bottom, transparent) calc(100% - var(--safe-bottom)))`,
+  // A custom theme's gradient, if any, lies under them.
+  backgroundImage: `linear-gradient(to bottom, ${vars.color.bgSecondary} var(--safe-top), transparent var(--safe-top), transparent calc(100% - var(--safe-bottom)), var(--edge-bottom, transparent) calc(100% - var(--safe-bottom))), var(--wz-backdrop-primary, none)`,
+  // The backdrop variable holds two layers (a veil and the gradient).
+  backgroundAttachment: 'scroll, fixed, fixed',
   fontFamily: vars.font.body,
   color: vars.color.textPrimary,
   padding: 'var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left)',
@@ -101,7 +105,7 @@ export const mainContent = style({
   flexDirection: 'column',
   overflow: 'hidden',
   position: 'relative',
-  backgroundColor: vars.color.bgSecondary,
+  ...backdrop('secondary'),
   '@media': {
     '(min-width: 769px)': { minWidth: `${TIMELINE_WIDTH_MIN}px` },
   },
@@ -191,7 +195,7 @@ export const mobileInbox = style({
   zIndex: 5000,
   paddingLeft: 'env(safe-area-inset-left)',
   paddingRight: 'env(safe-area-inset-right)',
-  backgroundColor: vars.color.bgPrimary,
+  ...backdrop('primary'),
 });
 
 const UNDER_TAB_BAR = `calc(${TAB_BAR_HEIGHT}px + env(safe-area-inset-bottom))`;

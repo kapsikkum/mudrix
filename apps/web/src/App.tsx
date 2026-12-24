@@ -24,6 +24,7 @@ import {
   applyCustomThemeVars,
   isCustomThemeName,
   isLightTheme,
+  resolveCustomTheme,
   resolveThemeColors,
   resolveThemeTokens,
   setCustomThemeRegistry,
@@ -85,7 +86,8 @@ export function App() {
         ? withAccent(resolveThemeColors(theme), systemAccent)
         : custom
           ? resolveThemeColors(theme)
-          : null
+          : null,
+      custom ? resolveCustomTheme(theme)?.backdrop : null
     );
     root.setAttribute('data-theme-name', theme);
     const { color } = resolveThemeTokens(theme);

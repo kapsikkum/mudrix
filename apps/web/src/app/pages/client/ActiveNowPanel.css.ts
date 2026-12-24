@@ -1,4 +1,5 @@
 import { style } from '@vanilla-extract/css';
+import { backdrop } from '@/theme/backdrop';
 import { vars } from '@/theme/vars.css';
 import { fontSize } from '@/theme/typeScale';
 
@@ -8,7 +9,7 @@ export const panel = style({
   display: 'flex',
   flexDirection: 'column',
   overflow: 'hidden',
-  backgroundColor: vars.color.bgSecondary,
+  ...backdrop('secondary'),
   borderLeft: `1px solid ${vars.color.border}`,
   '@media': { '(max-width: 768px)': { display: 'none' } },
 });

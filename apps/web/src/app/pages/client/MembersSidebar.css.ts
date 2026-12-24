@@ -1,5 +1,6 @@
 import { style } from '@vanilla-extract/css';
 import { SIDE_PANEL_OVERLAY_QUERY } from '@/const/breakpoints';
+import { backdrop } from '@/theme/backdrop';
 import { vars } from '@/theme/vars.css';
 import { med } from '@/theme/animations.css';
 import { zIndex } from '@/theme/zIndex';
@@ -8,7 +9,7 @@ import { MEMBERS_PANEL_WIDTH_DEFAULT, MEMBERS_PANEL_WIDTH_MIN } from '@/const/pa
 
 const base = {
   width: `${MEMBERS_PANEL_WIDTH_DEFAULT}px`,
-  backgroundColor: vars.color.bgSecondary,
+  ...backdrop('secondary'),
   borderLeft: `1px solid ${vars.color.border}`,
   display: 'flex',
   flexDirection: 'column',
