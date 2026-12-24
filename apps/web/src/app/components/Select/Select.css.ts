@@ -90,6 +90,32 @@ export const option = style({
   cursor: 'pointer',
 });
 
+// An option with a leading icon or a trailing hint lays them out in a row around its label
+export const optionRow = style({
+  display: 'flex',
+  alignItems: 'center',
+  gap: '8px',
+});
+
+export const optionIcon = style({
+  display: 'flex',
+  alignItems: 'center',
+  flexShrink: 0,
+});
+
+export const optionLabel = style({
+  flex: 1,
+  minWidth: 0,
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+});
+
+export const optionHint = style({
+  flexShrink: 0,
+  fontSize: fontSize.xs,
+  color: vars.color.textMuted,
+});
+
 export const groupLabel = style({
   padding: '8px 8px 4px',
   fontSize: fontSize.xs,

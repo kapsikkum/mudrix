@@ -14,7 +14,7 @@ import { TitleBar } from '@/app/components/TitleBar';
 import { isDesktop } from '@/bridge/desktop';
 import { loadCredentials, loadCore } from '@/client/initMatrix';
 import { languageAtom } from '@/app/store/atoms';
-import { SUPPORTED_LANGUAGES, languageLabel } from '@/i18n/languages';
+import { SUPPORTED_LANGUAGES, languageFlag, languageHint, languageLabel } from '@/i18n/languages';
 import { displayVersion } from '@/util/versionDisplay';
 import * as css from './WelcomePage.css';
 
@@ -152,6 +152,8 @@ function WelcomeContent({ canGoBack }: { canGoBack: boolean }) {
             options={SUPPORTED_LANGUAGES.map((code) => ({
               value: code,
               label: languageLabel(code),
+              icon: languageFlag(code) || undefined,
+              hint: languageHint(code, i18n.language),
             }))}
             onChange={handleLanguageChange}
           />

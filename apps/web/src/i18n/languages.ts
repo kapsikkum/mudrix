@@ -37,6 +37,29 @@ export function languageLabel(code: string): string {
   }
 }
 
+/** A language's name in the language the app is shown in, when that differs from its own name */
+export function languageHint(code: string, displayLanguage: string): string | undefined {
+  try {
+    const name = new Intl.DisplayNames([displayLanguage], { type: 'language' }).of(code);
+    if (!name) return undefined;
+    const hint = name.charAt(0).toLocaleUpperCase(displayLanguage) + name.slice(1);
+    return hint === languageLabel(code) ? undefined : hint;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The flag of the region a language is most likely spoken in, as an emoji ('' when unknown) */
+export function languageFlag(code: string): string {
+  try {
+    const region = new Intl.Locale(code).maximize().region ?? '';
+    if (!/^[A-Z]{2}$/.test(region)) return '';
+    return String.fromCodePoint(...[...region].map((c) => 0x1f1e6 + c.charCodeAt(0) - 65));
+  } catch {
+    return '';
+  }
+}
+
 export function detectBrowserLanguage(): string {
   const candidates =
     navigator.languages && navigator.languages.length > 0
