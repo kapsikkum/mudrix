@@ -26,7 +26,7 @@ struct MainTabView: View {
     @State private var whatsNew: WhatsNew.Entry?
     /// Set on coming back to the foreground, until the room list has updated
     @State private var clearReadOnUpdate = false
-    @Namespace private var callTransition
+    @SwiftUI.Namespace private var callTransition
     @StateObject private var encryptionSetup = EncryptionSetupModel()
     @AppStorage(EncryptionSetupScreen.skippedKey) private var skippedVerificationDevice = ""
 
@@ -434,7 +434,7 @@ private struct CallAccessoryModifier: ViewModifier {
     static let sourceID = "call"
 
     let show: Bool
-    let namespace: Namespace.ID
+    let namespace: SwiftUI.Namespace.ID
     let onOpen: () -> Void
 
     static var supported: Bool {

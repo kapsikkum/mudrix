@@ -43,7 +43,10 @@ final class NotificationService: UNNotificationServiceExtension {
             // A push about the counts only: still a chance to take down what was read elsewhere
             Task {
                 defer { self.deliver() }
-                guard let restored = try? await Self.client(for: payload) else { return }
+                // Nothing shown means nothing to take down; otherwise any of those rooms does for the store
+                guard let userId = payload.userId,
+                      let shown = await Self.deliveredNotifications(userId: userId).compactMap(Self.roomId(of:)).first,
+                      let restored = try? await Self.client(for: payload, roomId: shown) else { return }
                 _ = await Self.clearRead(client: restored.0, userId: restored.1, pushedRoom: nil)
             }
         }
@@ -183,7 +186,7 @@ final class NotificationService: UNNotificationServiceExtension {
     /// is one of them.
     private static func clearRead(client: MudrixClient, userId: String, pushedRoom: String?) async -> Bool {
         let center = UNUserNotificationCenter.current()
-        let delivered = await center.deliveredNotifications().filter { Self.userId(of: $0) == userId }
+        let delivered = await Self.deliveredNotifications(userId: userId)
         var rooms = Set(delivered.compactMap(Self.roomId(of:)))
         if let pushedRoom { rooms.insert(pushedRoom) }
         guard !rooms.isEmpty, let read = try? await client.readRooms(roomIds: Array(rooms)) else { return false }
@@ -191,6 +194,10 @@ final class NotificationService: UNNotificationServiceExtension {
         let ids = delivered.filter { Self.roomId(of: $0).map(readSet.contains) == true }.map(\.request.identifier)
         if !ids.isEmpty { center.removeDeliveredNotifications(withIdentifiers: ids) }
         return pushedRoom.map(readSet.contains) ?? false
+    }
+
+    private static func deliveredNotifications(userId: String) async -> [UNNotification] {
+        await UNUserNotificationCenter.current().deliveredNotifications().filter { Self.userId(of: $0) == userId }
     }
 
     /// The room of a delivered notification: the key the app and this extension set, or the
