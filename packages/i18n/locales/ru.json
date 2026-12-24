@@ -988,6 +988,8 @@
     "pinToSidebar": "Закрепить на боковой панели",
     "unpinFromSidebar": "Открепить от боковой панели",
     "overview": "Обзор пространства",
+    "manageRooms": "Управление комнатами",
+    "browseRooms": "Просмотр комнат",
     "setSuggested": "Рекомендовать",
     "unsetSuggested": "Не рекомендовать",
     "chooseCreateJoin": "Создать или войти",

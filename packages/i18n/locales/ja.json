@@ -964,6 +964,8 @@
     "pinToSidebar": "サイドバーに固定",
     "unpinFromSidebar": "サイドバーの固定を解除",
     "overview": "スペースの概要",
+    "manageRooms": "ルームを管理",
+    "browseRooms": "ルームを閲覧",
     "setSuggested": "おすすめに設定",
     "unsetSuggested": "おすすめから外す",
     "chooseCreateJoin": "作成または参加",
