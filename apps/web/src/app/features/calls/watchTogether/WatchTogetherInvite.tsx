@@ -11,6 +11,7 @@ import {
 } from './watchTogether';
 import * as css from './WatchTogether.css';
 import { useTrack } from './useVideoInfo';
+import { WatchViewers } from './WatchViewers';
 
 interface Props {
   state: WatchState;
@@ -56,6 +57,11 @@ export function WatchTogetherInvite({ state, startedByName, compact }: Props) {
 
   return (
     <div className={compact ? css.inviteCompact : css.invite}>
+      {!compact && (
+        <span className={css.playerTop}>
+          <WatchViewers />
+        </span>
+      )}
       <YoutubeLogoIcon size={compact ? 28 : 44} weight="fill" className={css.inviteIcon} />
       {!compact && (
         <p className={css.inviteTitle}>

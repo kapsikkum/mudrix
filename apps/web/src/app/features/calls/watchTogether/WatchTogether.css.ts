@@ -78,14 +78,38 @@ export const playerControls = style({
   pointerEvents: 'auto',
 });
 
-export const playerLabel = style({
+export const playerTop = style({
   position: 'absolute',
   top: '8px',
   left: '8px',
-  display: 'inline-flex',
+  display: 'flex',
   alignItems: 'center',
   gap: '6px',
   maxWidth: 'calc(100% - 60px)',
+});
+
+export const viewersChip = style({
+  display: 'inline-flex',
+  alignItems: 'center',
+  flexShrink: 0,
+  gap: '4px',
+  padding: '0 7px',
+  borderRadius: '999px',
+  background: 'rgba(0, 0, 0, 0.6)',
+  color: '#fff',
+  fontSize: fontSize.xs,
+  fontWeight: 700,
+  lineHeight: 1.67,
+  fontVariantNumeric: 'tabular-nums',
+  userSelect: 'none',
+  pointerEvents: 'auto',
+});
+
+export const playerLabel = style({
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: '6px',
+  minWidth: 0,
   padding: '0 8px',
   borderRadius: '999px',
   background: vars.color.live,

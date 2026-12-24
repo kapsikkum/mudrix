@@ -28,6 +28,7 @@ import {
   type WatchState,
 } from './watchTogether';
 import { useTrack } from './useVideoInfo';
+import { WatchViewers } from './WatchViewers';
 import { YT_STATE, createYouTubePlayer, type YTPlayer } from './youtube';
 import * as css from './WatchTogether.css';
 
@@ -595,9 +596,12 @@ export function WatchTogetherPlayer({
       )}
       {!compact && (
         <>
-          <span className={css.playerLabel} title={label}>
-            <YoutubeLogoIcon size={14} weight="fill" />
-            {label}
+          <span className={css.playerTop}>
+            <span className={css.playerLabel} title={label}>
+              <YoutubeLogoIcon size={14} weight="fill" />
+              {label}
+            </span>
+            <WatchViewers />
           </span>
           <div className={css.playerBar}>
             <div className={css.playerControls}>
