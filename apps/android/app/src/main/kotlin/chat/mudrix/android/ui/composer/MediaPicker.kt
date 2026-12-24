@@ -225,8 +225,9 @@ private fun ColumnScope.PickerBody(
     }
 }
 
+/** The emoji tab: standard emoji and the room's custom ones; also used to pick a role icon */
 @Composable
-private fun EmojiGrid(packs: List<ImagePack>, onPick: (String, PackImage?) -> Unit) {
+internal fun EmojiGrid(packs: List<ImagePack>, onPick: (String, PackImage?) -> Unit) {
     var search by remember { mutableStateOf("") }
     val recentEmoji = RecentEmoji.shared
     val recent = recentEmoji.frequent
