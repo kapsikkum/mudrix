@@ -4,7 +4,6 @@ import type { RoomSummary } from '@mudrix/core';
 import { favouriteRoomsAtom, lowPriorityRoomsAtom } from '@/app/store/atoms';
 import { useAllRooms } from '@/app/data';
 
-export const FAVOURITE_ROOM_TAG = 'm.favourite';
 export const LOW_PRIORITY_ROOM_TAG = 'm.lowpriority';
 
 export function roomIsFavourite(room: RoomSummary | null | undefined): boolean {
