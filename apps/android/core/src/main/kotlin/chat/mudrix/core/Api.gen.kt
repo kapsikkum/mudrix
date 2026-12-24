@@ -996,6 +996,7 @@ data class Notification(
     val sender: String,
     val senderName: String? = null,
     val senderAvatarUrl: String? = null,
+    val personaId: String? = null,
     /** Empty for messages with a spoiler */
     val body: String,
     /** The message hides a spoiler: show a placeholder instead of its text */
@@ -1056,6 +1057,20 @@ data class PackImage(
     val sticker: Boolean,
     /** The image's `info` (size, type, dimensions), for sending it as a sticker or GIF */
     val info: JsonElement? = null,
+)
+
+/** The name and avatar a single message was sent with (MSC4144), shown instead of the sender's */
+@Serializable
+data class PersonaView(
+    val id: String? = null,
+    /** `None`: keep the sender's name */
+    val displayName: String? = null,
+    /** `mxc://` avatar; `None`: keep the sender's unless `clearsAvatar` */
+    val avatarUrl: String? = null,
+    /** Show the placeholder avatar instead of the sender's */
+    val clearsAvatar: Boolean,
+    /** Messages with the same key from the same sender belong to one group */
+    val key: String,
 )
 
 @Serializable
@@ -1236,6 +1251,8 @@ sealed interface ReplyPreview {
         val summary: String,
         /** The replied-to message as far as it's known (formatting, media, decryption failure) */
         val content: EntryContent,
+        /** Per-message profile (MSC4144) the replied-to message was sent with */
+        val persona: PersonaView? = null,
     ) : ReplyPreview
     /** Not loaded yet: call `loadReplyDetails(eventId)` */
     @Serializable
@@ -1576,6 +1593,8 @@ data class SearchHit(
     val roomId: String,
     val eventId: String,
     val sender: String,
+    /** Per-message profile (MSC4144) the message was sent with */
+    val persona: PersonaView? = null,
     val body: String,
     val timestamp: Long,
 )
@@ -1963,10 +1982,12 @@ data class ThirdPartyId(
 data class ThreadInfo(
     val rootEventId: String,
     val sender: String,
+    val persona: PersonaView? = null,
     val body: String,
     val timestamp: Long,
     val replies: Long,
     val latestSender: String? = null,
+    val latestPersona: PersonaView? = null,
     val latestBody: String? = null,
     val latestTimestamp: Long? = null,
     /** The user wrote in it or started it */
@@ -1985,6 +2006,7 @@ data class ThreadSummaryView(
     val replies: Long,
     val latestSender: String? = null,
     val latestSenderName: String? = null,
+    val latestPersona: PersonaView? = null,
     val latestSummary: String? = null,
     val latestEventId: String? = null,
     val latestTimestamp: Long? = null,
@@ -2005,6 +2027,8 @@ sealed interface TimelineEntry {
         val sender: String,
         val senderName: String? = null,
         val senderAvatar: String? = null,
+        /** Per-message profile (MSC4144): show its name and avatar instead of the sender's */
+        val persona: PersonaView? = null,
         /** Milliseconds since the Unix epoch */
         val timestamp: Long,
         val isOwn: Boolean,
@@ -2191,6 +2215,8 @@ data class UnreadMention(
     val eventId: String,
     val sender: String,
     val senderName: String? = null,
+    /** Per-message profile (MSC4144) the message was sent with */
+    val persona: PersonaView? = null,
     val timestamp: Long,
 )
 

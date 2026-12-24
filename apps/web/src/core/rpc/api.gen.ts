@@ -794,6 +794,7 @@ export type Notification = {
   sender: string;
   senderName: string | null;
   senderAvatarUrl: string | null;
+  personaId: string | null;
   /**
    * Empty for messages with a spoiler
    */
@@ -867,6 +868,29 @@ export type PackImage = {
    * The image's `info` (size, type, dimensions), for sending it as a sticker or GIF
    */
   info: JsonValue | null;
+};
+
+/**
+ * The name and avatar a single message was sent with (MSC4144), shown instead of the sender's
+ */
+export type PersonaView = {
+  id: string | null;
+  /**
+   * `None`: keep the sender's name
+   */
+  displayName: string | null;
+  /**
+   * `mxc://` avatar; `None`: keep the sender's unless `clearsAvatar`
+   */
+  avatarUrl: string | null;
+  /**
+   * Show the placeholder avatar instead of the sender's
+   */
+  clearsAvatar: boolean;
+  /**
+   * Messages with the same key from the same sender belong to one group
+   */
+  key: string;
 };
 
 export type PollAnswerView = { id: string; text: string; votes: number };
@@ -995,6 +1019,10 @@ export type ReplyPreview =
        * The replied-to message as far as it's known (formatting, media, decryption failure)
        */
       content: EntryContent;
+      /**
+       * Per-message profile (MSC4144) the replied-to message was sent with
+       */
+      persona: PersonaView | null;
     }
   | { state: 'unavailable'; eventId: string }
   | { state: 'pending'; eventId: string };
@@ -1327,6 +1355,10 @@ export type SearchHit = {
   roomId: string;
   eventId: string;
   sender: string;
+  /**
+   * Per-message profile (MSC4144) the message was sent with
+   */
+  persona: PersonaView | null;
   body: string;
   timestamp: number;
 };
@@ -1715,10 +1747,12 @@ export type ThirdPartyId = { medium: string; address: string; validatedAt: numbe
 export type ThreadInfo = {
   rootEventId: string;
   sender: string;
+  persona: PersonaView | null;
   body: string;
   timestamp: number;
   replies: number;
   latestSender: string | null;
+  latestPersona: PersonaView | null;
   latestBody: string | null;
   latestTimestamp: number | null;
   /**
@@ -1739,6 +1773,7 @@ export type ThreadSummaryView = {
   replies: number;
   latestSender: string | null;
   latestSenderName: string | null;
+  latestPersona: PersonaView | null;
   latestSummary: string | null;
   latestEventId: string | null;
   latestTimestamp: number | null;
@@ -1764,6 +1799,10 @@ export type TimelineEntry =
       sender: string;
       senderName: string | null;
       senderAvatar: string | null;
+      /**
+       * Per-message profile (MSC4144): show its name and avatar instead of the sender's
+       */
+      persona: PersonaView | null;
       /**
        * Milliseconds since the Unix epoch
        */
@@ -1869,6 +1908,10 @@ export type UnreadMention = {
   eventId: string;
   sender: string;
   senderName: string | null;
+  /**
+   * Per-message profile (MSC4144) the message was sent with
+   */
+  persona: PersonaView | null;
   timestamp: number;
 };
 

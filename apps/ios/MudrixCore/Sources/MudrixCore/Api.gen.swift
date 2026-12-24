@@ -1495,6 +1495,7 @@ public struct Notification: Codable, Hashable, Sendable {
     public var sender: String
     public var senderName: String?
     public var senderAvatarUrl: String?
+    public var personaId: String?
     /// Empty for messages with a spoiler
     public var body: String
     /// The message hides a spoiler: show a placeholder instead of its text
@@ -1512,7 +1513,7 @@ public struct Notification: Codable, Hashable, Sendable {
     /// The thread's root event when the message is a thread reply, so a tap opens the thread
     public var threadId: String?
 
-    public init(roomId: String, roomName: String? = nil, roomAvatarUrl: String? = nil, eventId: String, sender: String, senderName: String? = nil, senderAvatarUrl: String? = nil, body: String, spoiler: Bool, encrypted: Bool, highlight: Bool, sound: Bool, isDirect: Bool, ts: Int, kind: NotificationKind, threadId: String? = nil) {
+    public init(roomId: String, roomName: String? = nil, roomAvatarUrl: String? = nil, eventId: String, sender: String, senderName: String? = nil, senderAvatarUrl: String? = nil, personaId: String? = nil, body: String, spoiler: Bool, encrypted: Bool, highlight: Bool, sound: Bool, isDirect: Bool, ts: Int, kind: NotificationKind, threadId: String? = nil) {
         self.roomId = roomId
         self.roomName = roomName
         self.roomAvatarUrl = roomAvatarUrl
@@ -1520,6 +1521,7 @@ public struct Notification: Codable, Hashable, Sendable {
         self.sender = sender
         self.senderName = senderName
         self.senderAvatarUrl = senderAvatarUrl
+        self.personaId = personaId
         self.body = body
         self.spoiler = spoiler
         self.encrypted = encrypted
@@ -1586,6 +1588,27 @@ public struct PackImage: Codable, Hashable, Sendable {
         self.emoticon = emoticon
         self.sticker = sticker
         self.info = info
+    }
+}
+
+/// The name and avatar a single message was sent with (MSC4144), shown instead of the sender's
+public struct PersonaView: Codable, Hashable, Sendable {
+    public var id: String?
+    /// `None`: keep the sender's name
+    public var displayName: String?
+    /// `mxc://` avatar; `None`: keep the sender's unless `clearsAvatar`
+    public var avatarUrl: String?
+    /// Show the placeholder avatar instead of the sender's
+    public var clearsAvatar: Bool
+    /// Messages with the same key from the same sender belong to one group
+    public var key: String
+
+    public init(id: String? = nil, displayName: String? = nil, avatarUrl: String? = nil, clearsAvatar: Bool, key: String) {
+        self.id = id
+        self.displayName = displayName
+        self.avatarUrl = avatarUrl
+        self.clearsAvatar = clearsAvatar
+        self.key = key
     }
 }
 
@@ -1855,13 +1878,16 @@ public enum ReplyPreview: Codable, Hashable, Sendable {
         public var summary: String
         /// The replied-to message as far as it's known (formatting, media, decryption failure)
         public var content: EntryContent
+        /// Per-message profile (MSC4144) the replied-to message was sent with
+        public var persona: PersonaView?
 
-        public init(eventId: String, sender: String, senderName: String? = nil, summary: String, content: EntryContent) {
+        public init(eventId: String, sender: String, senderName: String? = nil, summary: String, content: EntryContent, persona: PersonaView? = nil) {
             self.eventId = eventId
             self.sender = sender
             self.senderName = senderName
             self.summary = summary
             self.content = content
+            self.persona = persona
         }
     }
     public struct Unavailable: Codable, Hashable, Sendable {
@@ -2387,13 +2413,16 @@ public struct SearchHit: Codable, Hashable, Sendable {
     public var roomId: String
     public var eventId: String
     public var sender: String
+    /// Per-message profile (MSC4144) the message was sent with
+    public var persona: PersonaView?
     public var body: String
     public var timestamp: Int
 
-    public init(roomId: String, eventId: String, sender: String, body: String, timestamp: Int) {
+    public init(roomId: String, eventId: String, sender: String, persona: PersonaView? = nil, body: String, timestamp: Int) {
         self.roomId = roomId
         self.eventId = eventId
         self.sender = sender
+        self.persona = persona
         self.body = body
         self.timestamp = timestamp
     }
@@ -2943,22 +2972,26 @@ public struct ThirdPartyId: Codable, Hashable, Sendable {
 public struct ThreadInfo: Codable, Hashable, Sendable {
     public var rootEventId: String
     public var sender: String
+    public var persona: PersonaView?
     public var body: String
     public var timestamp: Int
     public var replies: Int
     public var latestSender: String?
+    public var latestPersona: PersonaView?
     public var latestBody: String?
     public var latestTimestamp: Int?
     /// The user wrote in it or started it
     public var participated: Bool
 
-    public init(rootEventId: String, sender: String, body: String, timestamp: Int, replies: Int, latestSender: String? = nil, latestBody: String? = nil, latestTimestamp: Int? = nil, participated: Bool) {
+    public init(rootEventId: String, sender: String, persona: PersonaView? = nil, body: String, timestamp: Int, replies: Int, latestSender: String? = nil, latestPersona: PersonaView? = nil, latestBody: String? = nil, latestTimestamp: Int? = nil, participated: Bool) {
         self.rootEventId = rootEventId
         self.sender = sender
+        self.persona = persona
         self.body = body
         self.timestamp = timestamp
         self.replies = replies
         self.latestSender = latestSender
+        self.latestPersona = latestPersona
         self.latestBody = latestBody
         self.latestTimestamp = latestTimestamp
         self.participated = participated
@@ -2980,16 +3013,18 @@ public struct ThreadSummaryView: Codable, Hashable, Sendable {
     public var replies: Int
     public var latestSender: String?
     public var latestSenderName: String?
+    public var latestPersona: PersonaView?
     public var latestSummary: String?
     public var latestEventId: String?
     public var latestTimestamp: Int?
     public var latestRedacted: Bool
     public var latestUndecryptable: Bool
 
-    public init(replies: Int, latestSender: String? = nil, latestSenderName: String? = nil, latestSummary: String? = nil, latestEventId: String? = nil, latestTimestamp: Int? = nil, latestRedacted: Bool, latestUndecryptable: Bool) {
+    public init(replies: Int, latestSender: String? = nil, latestSenderName: String? = nil, latestPersona: PersonaView? = nil, latestSummary: String? = nil, latestEventId: String? = nil, latestTimestamp: Int? = nil, latestRedacted: Bool, latestUndecryptable: Bool) {
         self.replies = replies
         self.latestSender = latestSender
         self.latestSenderName = latestSenderName
+        self.latestPersona = latestPersona
         self.latestSummary = latestSummary
         self.latestEventId = latestEventId
         self.latestTimestamp = latestTimestamp
@@ -3009,6 +3044,8 @@ public enum TimelineEntry: Codable, Hashable, Sendable {
         public var sender: String
         public var senderName: String?
         public var senderAvatar: String?
+        /// Per-message profile (MSC4144): show its name and avatar instead of the sender's
+        public var persona: PersonaView?
         /// Milliseconds since the Unix epoch
         public var timestamp: Int
         public var isOwn: Bool
@@ -3036,13 +3073,14 @@ public enum TimelineEntry: Codable, Hashable, Sendable {
         /// the room isn't encrypted
         public var shield: ShieldView?
 
-        public init(id: String, itemKey: String, eventId: String? = nil, sender: String, senderName: String? = nil, senderAvatar: String? = nil, timestamp: Int, isOwn: Bool, isEditable: Bool, content: EntryContent, inReplyTo: ReplyPreview? = nil, threadRoot: String? = nil, thread: ThreadSummaryView? = nil, edited: Bool, forwarded: Bool, reactions: [Reaction], sendState: SendState? = nil, readBy: [ReadReceiptView], mentions: MentionsView? = nil, sendError: String? = nil, customContent: JSONValue? = nil, shield: ShieldView? = nil) {
+        public init(id: String, itemKey: String, eventId: String? = nil, sender: String, senderName: String? = nil, senderAvatar: String? = nil, persona: PersonaView? = nil, timestamp: Int, isOwn: Bool, isEditable: Bool, content: EntryContent, inReplyTo: ReplyPreview? = nil, threadRoot: String? = nil, thread: ThreadSummaryView? = nil, edited: Bool, forwarded: Bool, reactions: [Reaction], sendState: SendState? = nil, readBy: [ReadReceiptView], mentions: MentionsView? = nil, sendError: String? = nil, customContent: JSONValue? = nil, shield: ShieldView? = nil) {
             self.id = id
             self.itemKey = itemKey
             self.eventId = eventId
             self.sender = sender
             self.senderName = senderName
             self.senderAvatar = senderAvatar
+            self.persona = persona
             self.timestamp = timestamp
             self.isOwn = isOwn
             self.isEditable = isEditable
@@ -3297,12 +3335,15 @@ public struct UnreadMention: Codable, Hashable, Sendable {
     public var eventId: String
     public var sender: String
     public var senderName: String?
+    /// Per-message profile (MSC4144) the message was sent with
+    public var persona: PersonaView?
     public var timestamp: Int
 
-    public init(eventId: String, sender: String, senderName: String? = nil, timestamp: Int) {
+    public init(eventId: String, sender: String, senderName: String? = nil, persona: PersonaView? = nil, timestamp: Int) {
         self.eventId = eventId
         self.sender = sender
         self.senderName = senderName
+        self.persona = persona
         self.timestamp = timestamp
     }
 }
