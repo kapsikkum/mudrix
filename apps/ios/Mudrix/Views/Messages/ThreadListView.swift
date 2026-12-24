@@ -4,6 +4,7 @@ import MudrixCore
 struct ThreadListView: View {
     let room: RoomSummary
     let client: MudrixClient
+    var unreads: [String: ThreadUnread] = [:]
     let onOpen: (String) -> Void
 
     @Environment(\.theme) private var theme
@@ -37,7 +38,7 @@ struct ThreadListView: View {
                 }
                 ForEach(threads, id: \.rootEventId) { thread in
                     Button { onOpen(thread.rootEventId) } label: {
-                        ThreadRow(thread: thread, roomId: room.id)
+                        ThreadRow(thread: thread, roomId: room.id, unread: unreads[thread.rootEventId])
                     }
                     .buttonStyle(.plain)
                     .listRowBackground(theme.groupedRow)
@@ -87,6 +88,7 @@ struct ThreadListView: View {
 private struct ThreadRow: View {
     let thread: ThreadInfo
     let roomId: String
+    let unread: ThreadUnread?
     @EnvironmentObject private var session: MatrixSession
     @Environment(\.theme) private var theme
     @Environment(\.roomRoles) private var roomRoles
@@ -108,6 +110,7 @@ private struct ThreadRow: View {
                     Text(verbatim: Formats.threadAge(thread.latestTimestamp ?? thread.timestamp, prefs.dateFormat))
                         .font(.wizard(WZ.FontSize.xs))
                         .foregroundStyle(theme.textMuted)
+                    if let unread { UnreadDot(mention: unread.mentions > 0) }
                 }
                 Text(thread.body)
                     .font(.wizard(WZ.FontSize.md))
