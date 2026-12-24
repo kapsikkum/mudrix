@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
 import { motionReduced } from '@/app/util/elastic';
+import { isRtl } from '@/i18n/direction';
 
 interface Options {
   enabled: boolean;
@@ -282,11 +283,13 @@ export function useLightboxTouch(options: Options) {
       const flicked = Math.abs(vx) > FLICK_VELOCITY && Math.abs(w.x) > 24 && vx * w.x > 0;
       if (Math.abs(w.x) > vw * SWIPE_FRACTION || flicked) {
         closing = true;
-        const dir = w.x > 0 ? 1 : -1; // dragged right: the previous picture
+        const dir = w.x > 0 ? 1 : -1;
+        // Dragged towards the reading end (right, or left in right-to-left): the previous picture
+        const prev = dir > 0 !== isRtl();
         enterFrom.current = -dir;
         animateTo({ wrap: { x: dir * vw, y: 0 } }, 180, () => {
           closing = false;
-          if (dir > 0) opts.current.onPrev();
+          if (prev) opts.current.onPrev();
           else opts.current.onNext();
         });
       } else {

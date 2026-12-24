@@ -10,6 +10,7 @@ import { NOISE_FILTERS, noiseFilterAtom } from '@/app/store/atoms/settings';
 import { VolumeSlider } from './VolumeSlider';
 import * as css from './DeviceMenu.css';
 import { CaretRightIcon } from '@/app/components/icons/directional';
+import { isRtl } from '@/i18n/direction';
 
 const HEADINGS: Record<DeviceKind, string> = {
   audioinput: 'call.inputDevice',
@@ -142,11 +143,18 @@ function ChoiceRow({
     }
     const row = rowRef.current.getBoundingClientRect();
     const { width, height } = flyoutRef.current.getBoundingClientRect();
-    const right = row.right + 4;
-    const left =
-      right + width + FLYOUT_EDGE <= window.innerWidth
-        ? right
-        : Math.max(FLYOUT_EDGE, row.left - width - 4);
+    // The flyout opens on the reading end side and falls back to the other side if it won't fit
+    const after = row.right + 4;
+    const before = row.left - width - 4;
+    const fitsAfter = after + width + FLYOUT_EDGE <= window.innerWidth;
+    const fitsBefore = before >= FLYOUT_EDGE;
+    const left = isRtl()
+      ? fitsBefore
+        ? before
+        : Math.min(after, window.innerWidth - width - FLYOUT_EDGE)
+      : fitsAfter
+        ? after
+        : Math.max(FLYOUT_EDGE, before);
     const top = Math.max(
       FLYOUT_EDGE,
       Math.min(row.top - 6, window.innerHeight - height - FLYOUT_EDGE)
@@ -166,7 +174,7 @@ function ChoiceRow({
         disabled={options.length === 0}
         onClick={onOpen}
         onKeyDown={(e) => {
-          if (e.key === 'ArrowRight') onOpen();
+          if (e.key === (isRtl() ? 'ArrowLeft' : 'ArrowRight')) onOpen();
         }}
       >
         <span className={css.rowText}>

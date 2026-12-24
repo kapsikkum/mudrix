@@ -2,6 +2,7 @@ import { style } from '@vanilla-extract/css';
 import { vars } from '@/theme/vars.css';
 import { fast } from '@/theme/animations.css';
 import { fontSize } from '@/theme/typeScale';
+import { flipX } from '@/theme/direction';
 
 export const THUMB_SIZE = 16;
 const TRACK_HEIGHT = 6;
@@ -21,7 +22,7 @@ export const ticks = style({
 export const tick = style({
   position: 'absolute',
   top: 0,
-  transform: 'translateX(-50%)',
+  transform: `translateX(${flipX('-50%')})`,
   padding: 0,
   border: 'none',
   background: 'none',

@@ -2328,7 +2328,7 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
     >
       {!sidebarOverlay && (
         <PanelResizer
-          edge="right"
+          edge="end"
           width={roomListWidth}
           onWidthChange={setRoomListWidth}
           defaultWidth={ROOM_LIST_WIDTH_DEFAULT}

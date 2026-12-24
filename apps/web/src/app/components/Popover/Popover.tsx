@@ -17,6 +17,7 @@ import { useEscape } from '@/app/hooks/useEscape';
 import { usePortalContainer } from '@/app/components/PortalContainer';
 import { PANEL_OVERLAY_QUERY } from '@/const/breakpoints';
 import * as css from './Popover.css';
+import { logicalPlacement } from '@/i18n/direction';
 
 /** A viewport rect captured at click time (see `anchorRect` below). */
 export interface PopoverAnchorRect {
@@ -141,7 +142,7 @@ export function Popover({
       });
 
       computePosition(anchor, surface, {
-        placement,
+        placement: logicalPlacement(placement),
         middleware: [offset(8), flip(), shift({ padding: 8, crossAxis: shiftCrossAxis }), sizing],
       }).then(({ x, y }) => {
         Object.assign(surface.style, { left: `${x}px`, top: `${y}px` });

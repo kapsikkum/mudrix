@@ -1,5 +1,6 @@
 import { globalStyle, style } from '@vanilla-extract/css';
 import { vars } from '@/theme/vars.css';
+import { inlineEndSide } from '@/theme/direction.css';
 
 /** A drawn track, filled up to `--fill`. */
 export const range = style({
@@ -17,7 +18,7 @@ export const range = style({
 const fillTrack = {
   height: '4px',
   borderRadius: '2px',
-  background: `linear-gradient(to right, ${vars.color.accent} var(--fill, 100%), ${vars.color.border} var(--fill, 100%))`,
+  background: `linear-gradient(to ${inlineEndSide}, ${vars.color.accent} var(--fill, 100%), ${vars.color.border} var(--fill, 100%))`,
 };
 const fillThumb = {
   appearance: 'none',
