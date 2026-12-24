@@ -46,15 +46,19 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -498,14 +502,14 @@ fun GroupedSection(
             Text(
                 header,
                 Modifier.padding(start = WZ.Space.space5, bottom = WZ.Space.space3, top = WZ.Space.space6),
-                style = wizardFont(WZ.FontSize.sm),
-                color = theme.textMuted,
+                style = wizardFont(WZ.FontSize.sm, FontWeight.SemiBold),
+                color = theme.accent,
             )
         } else {
             Spacer(Modifier.height(WZ.Space.space6))
         }
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(WZ.Radius.lg)).background(theme.groupedRow)) {
-            content()
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(WZ.Radius.xl)).background(theme.groupedRow)) {
+            CompositionLocalProvider(LocalInGroupedSection provides true, content = content)
         }
         if (footer != null) {
             Text(
@@ -550,7 +554,42 @@ fun GroupedRow(
 
 @Composable
 fun RowDivider() {
-    HorizontalDivider(Modifier.padding(start = WZ.Space.space5), color = theme.border.copy(alpha = 0.5f))
+    if (LocalInGroupedSection.current) {
+        Spacer(Modifier.fillMaxWidth().height(WZ.Space.space1).background(theme.groupedBackground))
+    } else {
+        HorizontalDivider(Modifier.padding(start = WZ.Space.space5), color = theme.border.copy(alpha = 0.5f))
+    }
+}
+
+private val LocalInGroupedSection = staticCompositionLocalOf { false }
+
+@Composable
+fun WizardSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, enabled: Boolean = true, color: Color = theme.accent) {
+    Switch(
+        checked = checked,
+        onCheckedChange = onCheckedChange,
+        enabled = enabled,
+        thumbContent = if (checked) {
+            { PhIcon("check", PhWeight.bold, size = SwitchDefaults.IconSize, tint = color) }
+        } else {
+            null
+        },
+        colors = SwitchDefaults.colors(
+            checkedTrackColor = color,
+            checkedThumbColor = theme.textOnAccent,
+            checkedIconColor = color,
+            checkedBorderColor = Color.Transparent,
+            uncheckedTrackColor = theme.fill,
+            uncheckedThumbColor = theme.textMuted,
+            uncheckedBorderColor = theme.textMuted,
+            disabledCheckedTrackColor = color.copy(alpha = 0.38f),
+            disabledCheckedThumbColor = theme.textOnAccent.copy(alpha = 0.8f),
+            disabledCheckedBorderColor = Color.Transparent,
+            disabledUncheckedTrackColor = theme.fill,
+            disabledUncheckedThumbColor = theme.textMuted.copy(alpha = 0.38f),
+            disabledUncheckedBorderColor = theme.textMuted.copy(alpha = 0.38f),
+        ),
+    )
 }
 
 /** The verification nudge at the top of the room list */

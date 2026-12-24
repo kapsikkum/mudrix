@@ -55,6 +55,7 @@ import chat.mudrix.android.ui.PrimaryButton
 import chat.mudrix.android.ui.RowDivider
 import chat.mudrix.android.ui.SheetTopBar
 import chat.mudrix.android.ui.WizardSheet
+import chat.mudrix.android.ui.WizardSwitch
 import chat.mudrix.android.ui.WizardTextField
 import chat.mudrix.android.ui.people.ErrorText
 import chat.mudrix.android.ui.people.FormField
