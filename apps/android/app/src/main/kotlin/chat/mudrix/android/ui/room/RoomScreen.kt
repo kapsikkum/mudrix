@@ -2020,9 +2020,9 @@ private fun isOnlyEmoji(body: String, rich: List<RichBlock>?): Boolean {
 
 /** One line of [text] with the custom emoji in [emotes] (":shortcode:" to image) drawn as their images */
 @Composable
-internal fun EmojiText(text: String, emotes: Map<String, String>, style: TextStyle, color: Color, maxLines: Int = Int.MAX_VALUE) {
+internal fun EmojiText(text: String, emotes: Map<String, String>, style: TextStyle, color: Color, modifier: Modifier = Modifier, maxLines: Int = Int.MAX_VALUE) {
     val annotated = remember(text, emotes) { buildAnnotatedString { appendWithEmotes(text, emotes) } }
-    Text(annotated, style = style, color = color, maxLines = maxLines, overflow = TextOverflow.Ellipsis, inlineContent = emojiContent(emotes.values))
+    Text(annotated, modifier, style = style, color = color, maxLines = maxLines, overflow = TextOverflow.Ellipsis, inlineContent = emojiContent(emotes.values))
 }
 
 /** Appends [text], putting the images of the shortcodes in [emotes] in place of their ":shortcode:" */

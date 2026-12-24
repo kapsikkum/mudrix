@@ -178,12 +178,19 @@ function isBareLabel(href: string, text: string): boolean {
   return !label || label === href || /^(https?:\/\/|matrix:)/i.test(label);
 }
 
+function shortRoomId(roomId: string): string {
+  const id = roomId.replace(/^!/, '').split(':')[0];
+  return id.length > 8 ? `${id.slice(0, 8)}…` : id;
+}
+
 function roomPillLabel(href: string, text: string): string | null {
   const target = parseMatrixToUrl(href);
   if (target?.kind !== 'room' || target.eventId) return null;
   const label = text.trim();
   if (isBareLabel(href, label)) {
-    return target.roomIdOrAlias.startsWith('#') ? target.roomIdOrAlias : null;
+    return target.roomIdOrAlias.startsWith('#')
+      ? target.roomIdOrAlias
+      : `#${shortRoomId(target.roomIdOrAlias)}`;
   }
   return label.startsWith('#') || label.startsWith('!') ? label : `#${label}`;
 }
@@ -209,17 +216,15 @@ function applyMentionPills(html: string, myUserId?: string): string {
     if (target?.kind !== 'user') {
       const label = roomPillLabel(href, a.textContent ?? '');
       const eventLabel = label ? null : eventPillLabel(href, a.textContent ?? '');
-      if (label || eventLabel) {
+      if (target?.kind === 'room' && (label || eventLabel)) {
+        // A room ID says nothing; roomPills looks up the name of a room the user isn't in
+        if (target.roomIdOrAlias.startsWith('!') && isBareLabel(href, a.textContent ?? '')) {
+          a.dataset.lookup = 'true';
+        }
         a.className = 'mention-pill room-pill';
+        a.title = href;
         a.textContent = label ?? eventLabel;
         if (eventLabel) a.dataset.event = 'true';
-      } else if (
-        target?.kind === 'room' &&
-        !target.eventId &&
-        isBareLabel(href, a.textContent ?? '')
-      ) {
-        // A bare room ID link: named once the room is known (roomPills)
-        a.className = 'room-pill';
       }
       return;
     }
