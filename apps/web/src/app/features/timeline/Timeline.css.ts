@@ -1228,6 +1228,22 @@ export const emojiOnly = style({
   lineHeight: 1.2,
 });
 
+export const forwarded = style({
+  borderInlineStart: `3px solid ${vars.color.accent}`,
+  paddingInlineStart: '8px',
+  borderRadius: vars.radius.sm,
+});
+
+export const forwardedLabel = style({
+  display: 'flex',
+  alignItems: 'center',
+  gap: '4px',
+  color: vars.color.textMuted,
+  fontSize: chatSize(0.95),
+  fontStyle: 'italic',
+  marginBottom: '2px',
+});
+
 export const replyQuote = style({
   display: 'block',
   width: '100%',

@@ -7,6 +7,7 @@ import {
   WarningIcon,
   ChatDotsIcon,
   ArrowBendUpLeftIcon,
+  ArrowBendUpRightIcon,
   CheckIcon,
 } from '@phosphor-icons/react';
 import { Tooltip } from '@/app/components/Tooltip';
@@ -54,6 +55,7 @@ import { markdownToHtml, plainTextToHtml } from '@/util/markdownToHtml';
 import { emojiPickerAtom } from '@/app/store/atoms/ui';
 import { contextMenuAtom } from '@/app/features/contextMenu/contextMenuAtom';
 import {
+  entryBody,
   entryEventId,
   entryHtml,
   entryMedia,
@@ -180,8 +182,6 @@ export interface MessageProps {
   isHovered: boolean;
   onHover: (eventId: string | null) => void;
 }
-
-const FORWARD_STRIPPED_KEYS = ['m.relates_to', 'm.replace', 'm.new_content', 'm.mentions'];
 
 export const Message = memo(function Message({
   event,
@@ -695,21 +695,10 @@ export const Message = memo(function Message({
 
   const handleForward = useCallback(
     (ev: MatrixEvent) => {
-      const eventId = ev.eventId;
-      if (!eventId) return;
-      client
-        .eventSource(roomId, eventId)
-        .then((source) => {
-          const clear = source.decrypted ?? source.original;
-          const raw = (clear.content ?? {}) as Record<string, unknown>;
-          const base = (raw['m.new_content'] as Record<string, unknown> | undefined) ?? raw;
-          const content = { ...base };
-          for (const key of FORWARD_STRIPPED_KEYS) delete content[key];
-          setForwardMessage({ open: true, eventType: String(clear.type ?? ''), content });
-        })
-        .catch((err) => toast.error(getErrorMessage(err)));
+      if (!ev.eventId) return;
+      setForwardMessage({ open: true, roomId, eventId: ev.eventId, preview: entryBody(ev) });
     },
-    [client, roomId, setForwardMessage, toast]
+    [roomId, setForwardMessage]
   );
 
   const handleViewSourceClose = useCallback(() => {
@@ -883,7 +872,7 @@ export const Message = memo(function Message({
     );
   }
 
-  const messageContent =
+  const innerContent =
     galleryEvents != null && galleryEvents.length >= 2 ? (
       <MessageGallery
         events={galleryEvents}
@@ -927,6 +916,19 @@ export const Message = memo(function Message({
           })
         }
       />
+    );
+
+  const messageContent =
+    event.forwarded && !isRedacted ? (
+      <div className={css.forwarded}>
+        <div className={css.forwardedLabel}>
+          <ArrowBendUpRightIcon size={14} />
+          {t('timeline.forwardedLabel')}
+        </div>
+        {innerContent}
+      </div>
+    ) : (
+      innerContent
     );
 
   const showEncryptedBanner = isDecrypting || isUndecryptable;
