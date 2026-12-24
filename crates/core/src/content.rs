@@ -92,6 +92,8 @@ pub enum EntryContent {
         display_name: Option<String>,
         change: Option<String>,
         reason: Option<String>,
+        /// The member's picture
+        avatar_url: Option<String>,
     },
     #[serde(rename_all = "camelCase")]
     ProfileChange {
@@ -100,6 +102,10 @@ pub enum EntryContent {
         display_name: Option<DisplayNameChange>,
         /// Set when the picture changed
         avatar: Option<AvatarChange>,
+        /// The member's display name after the change
+        current_display_name: Option<String>,
+        /// The member's picture after the change
+        avatar_url: Option<String>,
     },
     /// Any other state change, with its content as sent
     #[serde(rename_all = "camelCase")]
@@ -467,9 +473,10 @@ fn message_content(msgtype: &MessageType, body: &str, raw: Option<&Value>) -> En
         MessageType::Video(_) => {
             media().map_or(EntryContent::Other, |media| EntryContent::Video { media })
         }
-        MessageType::Audio(_) => {
-            media().map_or(EntryContent::Other, |media| EntryContent::Audio { media })
-        }
+        MessageType::Audio(audio) => media().map_or(EntryContent::Other, |mut media| {
+            media.voice |= audio.voice.is_some();
+            EntryContent::Audio { media }
+        }),
         MessageType::File(_) => {
             media().map_or(EntryContent::Other, |media| EntryContent::File { media })
         }
@@ -639,6 +646,7 @@ pub(crate) fn content_of(
                 .and_then(|c| c.get("reason"))
                 .and_then(Value::as_str)
                 .map(ToOwned::to_owned),
+            avatar_url: change.avatar_url().map(|u| u.to_string()),
         },
         TimelineItemContent::ProfileChange(change) => EntryContent::ProfileChange {
             user_id: change.user_id().to_string(),
@@ -653,6 +661,14 @@ pub(crate) fn content_of(
                     AvatarChange::Removed
                 }
             }),
+            current_display_name: raw_content
+                .and_then(|c| c.get("displayname"))
+                .and_then(Value::as_str)
+                .map(ToOwned::to_owned),
+            avatar_url: raw_content
+                .and_then(|c| c.get("avatar_url"))
+                .and_then(Value::as_str)
+                .map(ToOwned::to_owned),
         },
         content
             if crate::call_history::is_call_item(
@@ -754,7 +770,8 @@ pub(crate) fn reply_preview(details: &InReplyToDetails) -> ReplyPreview {
 mod tests {
     use super::*;
     use matrix_sdk::ruma::events::room::message::{
-        ImageMessageEventContent, TextMessageEventContent,
+        AudioMessageEventContent, ImageMessageEventContent, TextMessageEventContent,
+        UnstableVoiceContentBlock,
     };
     use matrix_sdk::ruma::{events::room::MediaSource, mxc_uri};
 
@@ -843,6 +860,17 @@ mod tests {
             None,
         );
         assert!(matches!(content, EntryContent::Text { html: None, .. }));
+    }
+
+    #[test]
+    fn voice_flag_survives_without_the_raw_event() {
+        let mut audio = AudioMessageEventContent::new(
+            "voice.ogg".into(),
+            MediaSource::Plain(mxc_uri!("mxc://localhost/voice").to_owned()),
+        );
+        audio.voice = Some(UnstableVoiceContentBlock::new());
+        let content = message_content(&MessageType::Audio(audio), "voice.ogg", None);
+        assert!(matches!(content, EntryContent::Audio { media } if media.voice));
     }
 
     #[test]
