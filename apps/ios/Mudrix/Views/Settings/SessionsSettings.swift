@@ -144,6 +144,7 @@ private func deviceIcon(_ device: DeviceInfo) -> String {
 
 /// The date and time in the formats Settings > Appearance sets, as the web's device card shows them
 /// (`formatDateLabel` and `formatTime`), rather than the device's own relative wording
+@MainActor
 private func activity(_ date: Date, _ prefs: AppPreferences) -> String {
     Formats.abbreviatedDate(date, prefs.dateFormat) + " " + Formats.time(date, prefs.timeFormat)
 }

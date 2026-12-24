@@ -20,8 +20,8 @@ final class NoiseFilter: NSObject, AudioCustomProcessingDelegate, @unchecked Sen
     private var denoiser: Denoiser?
 
     /// Puts the filter on the microphone when enhanced is picked, and takes it off otherwise
-    @MainActor static func apply(_ mode: NoiseFilterMode = .current) {
-        let enhanced = mode == .enhanced
+    @MainActor static func apply(_ picked: NoiseFilterMode? = nil) {
+        let enhanced = (picked ?? .current) == .enhanced
         guard (AudioManager.shared.capturePostProcessingDelegate != nil) != enhanced else { return }
         AudioManager.shared.capturePostProcessingDelegate = enhanced ? shared : nil
     }

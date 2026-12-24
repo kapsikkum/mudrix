@@ -568,7 +568,7 @@ struct RoomListScreen: View {
     /// A sub-space's rounded square avatar with a stack badge, at room row size
     private func spaceIcon(_ space: SpaceSection) -> some View {
         let size = prefs.roomAvatarSize
-        return AvatarView(name: space.name, url: space.avatarUrl, id: space.id, size: size,
+        return AvatarView(name: space.name, url: space.avatarUrl, id: space.spaceId, size: size,
                           cornerRadius: size > WZ.SizeAvatar.md ? WZ.Radius.lg : WZ.Radius.md, initial: true)
             .typeBadge("stack")
     }
