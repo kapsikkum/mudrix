@@ -800,7 +800,7 @@ private fun RoomTopBar(
         room.memberCount > 0 -> trPlural("room.settings.roles.memberCount", room.memberCount.toInt(), room.memberCount.toInt())
         else -> room.topic?.takeIf { it.isNotBlank() }
     }
-    val hint = if (partnerId != null) tr("call.viewProfile") else tr("timeline.showsRoomInfoMembers")
+    val hint = if (partnerId != null) tr("call.viewProfile") else tr("timeline.showsRoomSettingsMembers")
     val badge: (@Composable () -> Unit)? = if (mentions > 0) ({ UnreadBadge(mentions, isMention = true) }) else null
     var profileUserId by remember { mutableStateOf<String?>(null) }
     var showMembers by remember { mutableStateOf(false) }
@@ -874,7 +874,7 @@ private fun RoomTopBar(
                     moreMenu,
                     { moreMenu = false },
                     buildList<MenuItem> {
-                        if (room.isDirect) add(MenuItem(tr("room.info.title"), "info") { onShowInfo() })
+                        if (room.isDirect) add(MenuItem(tr("common.settings"), "gear") { onShowInfo() })
                         add(MenuItem(tr("common.members"), "users") { showMembers = true })
                         add(MenuItem(tr("timeline.threads"), "chat-dots") { onShowThreads() })
                         add(MenuItem(tr("room.jumpToDate.title"), "calendar-blank") { onJumpToDate() })
@@ -904,7 +904,7 @@ internal fun RoomHeader(
     title: @Composable () -> Unit = { RoomTitle(room) },
     actions: @Composable RowScope.() -> Unit,
 ) {
-    val hint = tr("timeline.showsRoomInfoMembers")
+    val hint = tr("timeline.showsRoomSettingsMembers")
     val session = LocalSession.current
     val mentions = session.roomList?.mentionRooms.orEmpty().filter { it.id != room.id }.sumOf { it.mentionCount }
     val badge: (@Composable () -> Unit)? = if (mentions > 0) ({ UnreadBadge(mentions, isMention = true) }) else null
@@ -2324,7 +2324,7 @@ private fun MessageMenu(entry: ChatEntry, actions: MessageActions?, scope: Corou
             }
             item(tr("timeline.remind.title"), "alarm", action = onRemind)
             if (entry.isEdited) item(tr("timeline.editHistory.open"), "clock-counter-clockwise") { actions.onEditHistory(entry) }
-            if (!entry.isOwn) item(tr("timeline.reportShort"), "flag") { actions.report(entry) }
+            if (!entry.isOwn) item(tr("timeline.report"), "flag") { actions.report(entry) }
             if (LocalPrefs.current.developerMode) item(tr("timeline.viewSource"), "code") { actions.viewSource(entry) }
             if ((entry.isOwn && actions.canRedactOwn) || actions.canRedactOthers) {
                 HorizontalDivider(color = theme.border)

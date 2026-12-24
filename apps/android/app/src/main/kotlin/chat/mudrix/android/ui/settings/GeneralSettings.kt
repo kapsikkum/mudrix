@@ -347,7 +347,7 @@ private fun swatch(name: String, customs: List<CustomTheme>): Brush {
 private fun ChatPreview() {
     val session = LocalSession.current
     val now = remember { System.currentTimeMillis() }
-    val ownName = session.displayName ?: session.userId ?: "You"
+    val ownName = session.displayName ?: session.userId ?: tr("nav.you")
     Column(Modifier.fillMaxWidth().padding(vertical = WZ.Space.space4)) {
         PreviewMessage(
             "Muddy",
@@ -507,7 +507,7 @@ internal fun PrivacySettings(onBack: () -> Unit) {
                 note = tr("settings.privacy.typingIndicatorsNote"),
             )
             SettingsDivider()
-            ToggleRow(tr("settings.privacy.readReceipts"), prefs.sendReadReceipts, { prefs.sendReadReceipts = it }, note = tr("settings.privacy.readReceiptsNote"))
+            ToggleRow(tr("settings.privacy.sendReadReceipts"), prefs.sendReadReceipts, { prefs.sendReadReceipts = it }, note = tr("settings.privacy.readReceiptsNote"))
         }
         SettingsSection(tr("settings.privacy.streamer.title")) {
             PickerRow(

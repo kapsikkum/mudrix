@@ -182,7 +182,7 @@ internal fun EmojisSettings(onBack: () -> Unit) {
 
     LaunchedEffect(Unit) { reload() }
 
-    SettingsPage(tr("room.settings.emojis.title"), onBack) {
+    SettingsPage(tr("settings.emojisStickers.title"), onBack) {
         SettingsSection(tr("settings.emojisStickers.gifProvider")) {
             val prefs = LocalPrefs.current
             PickerRow(
@@ -209,7 +209,7 @@ internal fun EmojisSettings(onBack: () -> Unit) {
                 )
                 if (pendingImage != null) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4)) {
-                        WizardTextField(shortcode, { shortcode = it }, "shortcode", Modifier.weight(1f))
+                        WizardTextField(shortcode, { shortcode = it }, tr("room.settings.emojis.shortcodePlaceholder"), Modifier.weight(1f))
                         PrimaryButton(
                             tr("common.save"),
                             { addImage() },

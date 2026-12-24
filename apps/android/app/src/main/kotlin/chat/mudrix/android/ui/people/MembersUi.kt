@@ -462,7 +462,7 @@ fun UserProfileSheet(
         val moderation = buildList {
             if (!isMe) {
                 if (canRemoveMessages) add(MenuItem(tr("profile.removeMessages"), "eraser", destructive = true) { if (!busy) prepareRemoval() })
-                if (canKick) add(MenuItem(tr("profile.kick"), "user-minus", destructive = true) { confirm = ProfileAction.Kick })
+                if (canKick) add(MenuItem(tr("room.members.kick"), "user-minus", destructive = true) { confirm = ProfileAction.Kick })
                 if (canBan) add(MenuItem(tr("room.members.ban"), "prohibit", destructive = true) { confirm = ProfileAction.Ban })
                 add(MenuItem(tr("profile.ignoreUser"), "eye-slash", destructive = true) { confirm = ProfileAction.Ignore })
                 add(MenuItem(tr("settings.account.reportUser"), "flag", destructive = true) { confirm = ProfileAction.Report })
@@ -671,13 +671,13 @@ fun UserProfileSheet(
     confirm?.let { action ->
         val who = name ?: userId
         val title = when (action) {
-            ProfileAction.Kick -> L10n.format("room.members.removeConfirm", who)
+            ProfileAction.Kick -> L10n.format("room.members.kickConfirm", who)
             ProfileAction.Ban -> L10n.format("room.members.banConfirm", who)
-            ProfileAction.Ignore -> L10n.format("room.members.ignoreConfirm", who)
+            ProfileAction.Ignore -> L10n.format("profile.ignoreUserConfirmTitle", who)
             ProfileAction.Report -> L10n.format("settings.account.reportUserTitle")
         }
         val label = when (action) {
-            ProfileAction.Kick -> tr("common.remove")
+            ProfileAction.Kick -> tr("room.members.kick")
             ProfileAction.Ban -> tr("room.members.ban")
             ProfileAction.Ignore -> tr("profile.ignoreUser")
             ProfileAction.Report -> tr("timeline.reportShort")

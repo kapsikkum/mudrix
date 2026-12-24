@@ -185,7 +185,7 @@ fun RoomInfoSheet(room: RoomSummary, client: MudrixClient, onDismiss: () -> Unit
             } else {
             SheetPage {
                 SheetBar(
-                    tr(if (room.isDirect) "room.info.conversation" else "room.info.title"),
+                    tr(if (room.isDirect) "room.info.conversation" else "room.settingsTitle"),
                     trailing = {
                         if (canEditName || canEditTopic || canEditAvatar) {
                             BarButton("pencil-simple", tr("common.edit"), { push(PeoplePage.Edit) })
@@ -266,7 +266,7 @@ fun RoomInfoSheet(room: RoomSummary, client: MudrixClient, onDismiss: () -> Unit
                     item {
                         GroupedSection {
                             ActionRow(
-                                tr(if (room.isDirect) "room.info.leaveConversation" else "room.leaveRoom"),
+                                tr(if (room.isDirect) "room.dm.leaveDm" else "room.leaveRoom"),
                                 "sign-out",
                                 { confirmLeave = true },
                                 theme.danger,

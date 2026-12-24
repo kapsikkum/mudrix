@@ -881,7 +881,7 @@ fun ComposerView(
                         ownUserId = session.userId,
                         placeholder = when {
                             editing != null -> tr("composer.editMessage")
-                            threadRoot != null -> tr("timeline.threadComposerPlaceholder")
+                            threadRoot != null -> tr("timeline.replyInThread")
                             else -> L10n.format("composer.messageRoom", room.displayName)
                         },
                         modifier = Modifier

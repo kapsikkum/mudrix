@@ -427,7 +427,7 @@ private fun StageHeader(
     modifier: Modifier = Modifier,
 ) {
     val calls = CallManager.shared
-    val hint = tr("timeline.showsRoomInfoMembers")
+    val hint = tr("timeline.showsRoomSettingsMembers")
     Column(modifier.fillMaxWidth().padding(horizontal = WZ.Space.space6, vertical = WZ.Space.space4)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3)) {
             when {
@@ -800,7 +800,7 @@ private fun PersonTile(
                     "video-camera-slash",
                     size = if (small) WZ.SizeIcon.xs else WZ.SizeIcon.sm,
                     tint = theme.textPrimary,
-                    contentDescription = tr("call.turnCameraOn"),
+                    contentDescription = tr("call.cameraOff"),
                 )
             }
         }
