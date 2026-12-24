@@ -168,6 +168,7 @@ export function MobileTabBar() {
         icon={
           <Avatar
             name={me?.displayName ?? userId ?? ''}
+            id={userId}
             mxcUrl={me?.avatarUrl ?? null}
             client={client ?? undefined}
             size="xs"

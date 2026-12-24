@@ -34,6 +34,8 @@ export const avatar = style({
   justifyContent: 'center',
   fontSize: fontSize.md,
   fontWeight: 600,
+  // Not italic inside an emote or another slanted line
+  fontStyle: 'normal',
   color: '#fff',
   flexShrink: 0,
   overflow: 'hidden',

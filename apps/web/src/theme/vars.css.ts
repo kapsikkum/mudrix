@@ -56,6 +56,17 @@ export const vars = {
     c7: tokens.color.username.c7,
     c8: tokens.color.username.c8,
   },
+  /** Placeholder colours of avatars without a picture */
+  avatar: [
+    tokens.color.avatar.c0,
+    tokens.color.avatar.c1,
+    tokens.color.avatar.c2,
+    tokens.color.avatar.c3,
+    tokens.color.avatar.c4,
+    tokens.color.avatar.c5,
+    tokens.color.avatar.c6,
+    tokens.color.avatar.c7,
+  ],
   logo: {
     p0: tokens.color.logo.p0,
     p1: tokens.color.logo.p1,

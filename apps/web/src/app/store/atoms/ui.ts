@@ -197,6 +197,7 @@ export const globalSearchOpenAtom = atom(false);
 
 export interface RoomMessageMatch {
   eventId: string;
+  sender: string;
   senderName: string;
   senderAvatar: string | null;
   body: string;

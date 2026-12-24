@@ -1349,6 +1349,7 @@ export const Message = memo(function Message({
             >
               <Avatar
                 name={replyName}
+                id={displayReply.senderId}
                 mxcUrl={members.get(displayReply.senderId)?.avatarUrl ?? undefined}
                 client={client}
                 size="xs"
@@ -1377,6 +1378,7 @@ export const Message = memo(function Message({
             >
               <Avatar
                 name={senderName}
+                id={senderId}
                 mxcUrl={senderAvatar}
                 client={client}
                 size={variant === 'classic' ? 'xs' : 'sm'}
@@ -1474,6 +1476,7 @@ export const Message = memo(function Message({
                   <>
                     <Avatar
                       name={threadBadge.previewSenderName}
+                      id={threadBadge.previewSenderId}
                       mxcUrl={threadBadge.previewSenderAvatar}
                       client={client}
                       size="xs"

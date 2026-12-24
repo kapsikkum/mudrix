@@ -130,6 +130,7 @@ const MemberRow = memo(function MemberRow({
         <ListDecoratedAvatar decoration={ext?.avatarDecoration ?? null} client={client}>
           <Avatar
             name={member.displayName}
+            id={member.userId}
             mxcUrl={member.avatarMxc}
             client={client ?? undefined}
             size="sm"

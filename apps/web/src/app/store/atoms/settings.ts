@@ -33,6 +33,9 @@ import {
   STORAGE_KEY_DEAFENED,
 } from '@/const/storageKeys';
 
+/** What an avatar of a person without a picture shows. Rooms and spaces always show a letter. */
+export type AvatarPlaceholder = 'logo' | 'letter';
+
 export type MessageLayout = 'classic' | 'modern' | 'compact';
 export type { ThemeName } from '@/theme/themeTokens';
 export type TimeFormatPreference = 'auto' | '12h' | '24h';
@@ -96,6 +99,8 @@ export interface Preferences {
   prettifyLinks: boolean;
   markdown: boolean;
   showRoomAvatars: boolean;
+  /** What avatars of people without a picture show: the Mudrix logo or the name's first letter */
+  avatarPlaceholder: AvatarPlaceholder;
   /** One-line preview of the latest message under a room's name */
   showLastMessage: boolean;
   /** Show direct chats in Home's list instead of a separate tab */
@@ -232,6 +237,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   prettifyLinks: false,
   markdown: true,
   showRoomAvatars: true,
+  avatarPlaceholder: 'logo',
   showLastMessage: false,
   mergeHomeAndDms: false,
   showPresenceDots: true,
@@ -348,6 +354,7 @@ export const sendReadReceiptsAtom = preferenceFieldAtom('sendReadReceipts');
 export const prettifyLinksAtom = preferenceFieldAtom('prettifyLinks');
 export const markdownAtom = preferenceFieldAtom('markdown');
 export const showRoomAvatarsAtom = preferenceFieldAtom('showRoomAvatars');
+export const avatarPlaceholderAtom = preferenceFieldAtom('avatarPlaceholder');
 export const showLastMessageAtom = preferenceFieldAtom('showLastMessage');
 export const mergeHomeAndDmsAtom = preferenceFieldAtom('mergeHomeAndDms');
 export const showPresenceDotsAtom = preferenceFieldAtom('showPresenceDots');

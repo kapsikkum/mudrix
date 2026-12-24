@@ -132,6 +132,7 @@ export function UserPanel() {
           <DecoratedAvatar decoration={ownFields?.avatarDecoration ?? null} client={client}>
             <Avatar
               name={displayName}
+              id={userId}
               mxcUrl={avatarMxc}
               client={client ?? undefined}
               size="sm"

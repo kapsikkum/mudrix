@@ -91,6 +91,7 @@ export interface SyncedSettings {
 const MESSAGE_LAYOUTS: MessageLayout[] = ['classic', 'modern', 'compact'];
 const ENUM_VALUES: Partial<Record<keyof Preferences, readonly string[]>> = {
   mediaVisibility: ['always', 'private', 'never'],
+  avatarPlaceholder: ['logo', 'letter'],
   videoUploadMode: ['original', 'smart', 'fixed'],
   videoUploadHeight: ['1080', '720', '480'],
   videoUploadTarget: ['25', '50', '100', 'server'],
@@ -163,6 +164,11 @@ export function sanitizePreferences(raw: unknown): Partial<Preferences> {
       continue;
     if (key === 'notificationSoundVolume' && ((value as number) < 0 || (value as number) > 100))
       continue;
+    // The upstream base calls its logo placeholder 'hat'
+    if (key === 'avatarPlaceholder' && value === 'hat') {
+      out[key] = 'logo';
+      continue;
+    }
     const allowed = ENUM_VALUES[key];
     const isCustomThemePick =
       (key === 'systemDarkTheme' || key === 'systemLightTheme') && isCustomThemeId(value);

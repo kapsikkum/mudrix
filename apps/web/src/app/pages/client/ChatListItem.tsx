@@ -61,6 +61,8 @@ interface ChatListItemProps {
   avatarMxc?: string | null;
   avatarUrl?: string | null;
   avatarPlaceholder?: 'initial' | 'logo';
+  /** Picks the placeholder colour (the other person of a DM); the room id when missing */
+  avatarId?: string | null;
   isActive: boolean;
   unread?: number;
   hasNotif?: boolean;
@@ -101,6 +103,7 @@ export function ChatListItem({
   avatarMxc,
   avatarUrl,
   avatarPlaceholder,
+  avatarId,
   isActive,
   unread,
   hasNotif,
@@ -231,6 +234,7 @@ export function ChatListItem({
               ) : (
                 <Avatar
                   name={name}
+                  id={avatarId ?? roomId}
                   mxcUrl={avatarMxc ?? null}
                   client={client ?? undefined}
                   size={touchUi ? 'fill' : 'sm'}

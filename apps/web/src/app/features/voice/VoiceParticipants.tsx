@@ -92,6 +92,7 @@ function ParticipantRow({
         <div className={isDominant ? css.avatarRingSpeaking : css.avatarRing}>
           <Avatar
             name={p.name}
+            id={p.userId}
             mxcUrl={p.mxcAvatar}
             client={client ?? undefined}
             size={touchUi ? 'fill' : 'xs'}
@@ -173,6 +174,7 @@ function CompactParticipants({
           >
             <Avatar
               name={p.name}
+              id={p.userId}
               mxcUrl={p.mxcAvatar}
               client={client ?? undefined}
               size={touchUi ? 'sm' : 'xs'}

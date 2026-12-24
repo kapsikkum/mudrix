@@ -43,7 +43,7 @@ export function TileAvatar({ client, userId, name, mxc, speaking, connected = tr
           {avatar ? (
             <img className={css.avatarImg} src={avatar} alt="" draggable={false} />
           ) : (
-            <Avatar name={name} size="fill" placeholder="logo" />
+            <Avatar name={name} id={userId} size="fill" placeholder="logo" />
           )}
         </div>
         {decorationShown && (

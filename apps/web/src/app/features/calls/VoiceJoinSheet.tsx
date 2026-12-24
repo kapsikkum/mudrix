@@ -40,6 +40,7 @@ export function VoiceJoinSheet({ client, roomId, onJoin, onClose }: Props) {
               <li key={userId} className={css.row}>
                 <Avatar
                   name={name}
+                  id={userId}
                   mxcUrl={avatarUrl}
                   client={client}
                   size="sm"

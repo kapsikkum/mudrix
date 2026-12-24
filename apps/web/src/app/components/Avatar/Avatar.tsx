@@ -1,12 +1,16 @@
 import { useCallback, memo } from 'react';
 import type { MudrixClient as MatrixClient } from '@mudrix/core';
 import { useAtomValue } from 'jotai';
-import { showPresenceAtom, showPresenceDotsAtom } from '@/app/store/atoms/settings';
+import {
+  avatarPlaceholderAtom,
+  showPresenceAtom,
+  showPresenceDotsAtom,
+} from '@/app/store/atoms/settings';
 import type { PresenceState } from '@/app/store/atoms';
 import { useAvatarBlobUrl } from './useAvatarBlobUrl';
 import { mediaBlobCacheKey } from './fetchMediaBlobUrl';
 import { getCachedBlobUrl } from '@/app/features/timeline/message/mediaCache';
-import { getInitialAndHue } from './avatarHue';
+import { avatarColor, avatarLetter } from './avatarHue';
 import { WizardMark } from './WizardMark';
 import { Tooltip } from '@/app/components/Tooltip';
 import * as css from './Avatar.css';
@@ -51,6 +55,8 @@ const PRESENCE_COLOR_CLASS: Record<AvatarPresence, string> = {
 
 interface Props {
   name: string;
+  /** The user or room id, which picks the placeholder colour (the name does when it is missing) */
+  id?: string | null;
   mxcUrl?: string | null;
   client?: MatrixClient | null;
   size?: AvatarSize;
@@ -59,11 +65,16 @@ interface Props {
   presenceDotLabel?: string;
   onPresenceDotClick?: (e: React.MouseEvent) => void;
   onAvatarClick?: (e: React.MouseEvent) => void;
+  /**
+   * `logo` for people: they follow the avatar placeholder setting (Mudrix logo or letter). Rooms
+   * and spaces (`initial`) always show a letter.
+   */
   placeholder?: 'initial' | 'logo';
 }
 
 export const Avatar = memo(function Avatar({
   name,
+  id,
   mxcUrl,
   client,
   size = 'md',
@@ -74,7 +85,6 @@ export const Avatar = memo(function Avatar({
   onAvatarClick,
   placeholder = 'initial',
 }: Props) {
-  const { initial, hue } = getInitialAndHue(name);
   const pixels = THUMBNAIL_PIXELS[size];
   const { data: sharpSrc, refetch } = useAvatarBlobUrl(mxcUrl, client, pixels);
   const imgSrc =
@@ -109,6 +119,8 @@ export const Avatar = memo(function Avatar({
   const dotsEnabled = useAtomValue(showPresenceDotsAtom);
   const sharesPresence = useAtomValue(showPresenceAtom);
   const showDots = dotsEnabled && sharesPresence;
+  const placeholderStyle = useAtomValue(avatarPlaceholderAtom);
+  const showLogo = placeholder === 'logo' && placeholderStyle === 'logo';
   const dot =
     presence && showDots ? (
       onPresenceDotClick ? (
@@ -146,10 +158,10 @@ export const Avatar = memo(function Avatar({
     <div {...wrapProps}>
       <div
         className={combinedClass}
-        style={{ backgroundColor: `hsl(${hue}, 60%, 42%)` }}
+        style={{ backgroundColor: avatarColor(id, name) }}
         aria-label={name}
       >
-        {placeholder === 'logo' ? <WizardMark className={css.placeholderMark} /> : initial}
+        {showLogo ? <WizardMark className={css.placeholderMark} /> : avatarLetter(name)}
       </div>
       {dot}
     </div>

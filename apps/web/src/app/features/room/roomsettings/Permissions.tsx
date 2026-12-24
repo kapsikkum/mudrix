@@ -260,6 +260,7 @@ export function PermissionsPanel({ roomId }: PermissionsPanelProps) {
       <div className={css.permRow} onClick={(e) => openProfile(m, e)} style={{ cursor: 'pointer' }}>
         <Avatar
           name={m.displayName}
+          id={m.userId}
           mxcUrl={m.avatarMxc}
           client={client}
           size="sm"
@@ -328,6 +329,7 @@ export function PermissionsPanel({ roomId }: PermissionsPanelProps) {
     >
       <Avatar
         name={m.displayName}
+        id={m.userId}
         mxcUrl={m.avatarMxc}
         client={client}
         size="sm"
@@ -349,6 +351,7 @@ export function PermissionsPanel({ roomId }: PermissionsPanelProps) {
     >
       <Avatar
         name={m.displayName}
+        id={m.userId}
         mxcUrl={m.avatarMxc}
         client={client}
         size="sm"

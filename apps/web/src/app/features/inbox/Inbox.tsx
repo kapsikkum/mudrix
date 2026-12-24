@@ -316,6 +316,7 @@ function InboxContent({ mobile = false }: { mobile?: boolean }) {
               >
                 <Avatar
                   name={invite.name}
+                  id={invite.roomId}
                   mxcUrl={invite.avatarMxc}
                   client={client ?? undefined}
                   size="sm"
@@ -402,6 +403,7 @@ function InboxContent({ mobile = false }: { mobile?: boolean }) {
               >
                 <Avatar
                   name={name}
+                  id={room.isDirect ? (room.dmUserId ?? room.id) : room.id}
                   mxcUrl={room.isDirect ? room.dmUserAvatar : room.avatarUrl}
                   client={client ?? undefined}
                   size="sm"
@@ -477,6 +479,7 @@ function InboxContent({ mobile = false }: { mobile?: boolean }) {
             >
               <Avatar
                 name={mention.roomName}
+                id={mention.roomId}
                 mxcUrl={mention.roomAvatarMxc}
                 client={client ?? undefined}
                 size="sm"

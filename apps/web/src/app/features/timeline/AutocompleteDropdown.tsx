@@ -141,6 +141,7 @@ export function AutocompleteDropdown({
               <div key={suggestion.roomId} className={itemClass} {...optionProps}>
                 <Avatar
                   name={suggestion.name}
+                  id={suggestion.roomId}
                   mxcUrl={suggestion.avatarMxc}
                   client={client}
                   size="sm"
@@ -184,6 +185,7 @@ export function AutocompleteDropdown({
             >
               <Avatar
                 name={suggestion.displayName}
+                id={suggestion.userId}
                 mxcUrl={suggestion.avatarMxc}
                 client={client}
                 size="sm"

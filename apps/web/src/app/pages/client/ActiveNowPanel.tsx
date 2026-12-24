@@ -35,6 +35,7 @@ export function PersonAvatar({
   return (
     <Avatar
       name={profile?.displayName ?? person.name}
+      id={person.userId}
       mxcUrl={person.avatarMxc ?? profile?.avatarUrl ?? null}
       client={client}
       size={size}
@@ -122,6 +123,7 @@ export function ActiveNowPanel({ client }: { client: MudrixClient }) {
                     >
                       <Avatar
                         name={friend.name}
+                        id={friend.userId}
                         mxcUrl={friend.avatarMxc}
                         client={client}
                         size="sm"

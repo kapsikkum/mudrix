@@ -78,6 +78,7 @@ export function Avatar() {
           ) : (
             <AvatarComponent
               name={profile.displayName}
+              id={client.userId()}
               mxcUrl={profile.avatarUrl}
               client={client}
               size="xl"
