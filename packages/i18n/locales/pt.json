@@ -1,5 +1,8 @@
 {
   "common": {
+    "moveUp": "Mover para cima",
+    "moveDown": "Mover para baixo",
+    "beta": "Beta",
     "cancel": "Cancelar",
     "save": "Salvar",
     "savedToPhotos": "Salvo em Fotos",
@@ -982,6 +985,14 @@
     "joinHint": "Cole um link de convite ou o endereço de um espaço ou sala."
   },
   "composer": {
+    "persona": {
+      "sendingAs": "Enviando como <name>{{name}}</name>",
+      "sendingAsYourself": "Enviando como você",
+      "byTrigger": "por gatilho",
+      "choose": "Escolha como quem enviar nesta sala",
+      "followDefault": "Padrão ({{name}})",
+      "yourself": "Você"
+    },
     "typeMessage": "Escreva sua mensagem…",
     "messageInput": "Mensagem",
     "enterUrl": "Digite a URL:",
@@ -1820,6 +1831,25 @@
     "selectAll": "Selecionar tudo"
   },
   "settings": {
+    "personas": {
+      "title": "Personas",
+      "note": "As personas permitem enviar mensagens avulsas com outro nome e avatar. Elas são sincronizadas com seus outros dispositivos. Os gatilhos são privados: digite um no início ou no fim de uma mensagem para enviá-la como essa persona.",
+      "yours": "Suas personas",
+      "new": "Nova persona",
+      "edit": "Editar persona",
+      "empty": "Você ainda não criou nenhuma persona.",
+      "triggers": "Gatilhos",
+      "triggersNote": "Uma mensagem que começa com o prefixo e termina com o sufixo é enviada como esta persona. Vence a primeira persona com um gatilho correspondente.",
+      "prefix": "Prefixo",
+      "suffix": "Sufixo",
+      "keepTrigger": "Manter na mensagem",
+      "keepTriggerNote": "O prefixo e o sufixo ficam na mensagem enviada.",
+      "addTrigger": "Adicionar gatilho",
+      "deleteTitle": "Excluir persona?",
+      "deleteMessage": "{{name}} será removida de todos os seus dispositivos. As mensagens já enviadas a mantêm.",
+      "default": "Persona padrão",
+      "defaultNote": "Mensagens sem gatilho são enviadas como esta persona, a menos que uma sala escolha outra."
+    },
     "title": "Configurações",
     "downloadMudrixForDesktop": "Baixar o Mudrix para desktop",
     "media": {

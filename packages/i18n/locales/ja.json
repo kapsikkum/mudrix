@@ -1,5 +1,8 @@
 {
   "common": {
+    "moveUp": "上へ移動",
+    "moveDown": "下へ移動",
+    "beta": "ベータ",
     "cancel": "キャンセル",
     "save": "保存",
     "savedToPhotos": "写真に保存しました",
@@ -982,6 +985,14 @@
     "joinHint": "招待リンク、またはスペースやルームのアドレスを貼り付けてください。"
   },
   "composer": {
+    "persona": {
+      "sendingAs": "<name>{{name}}</name> として送信",
+      "sendingAsYourself": "自分として送信",
+      "byTrigger": "トリガーで選択",
+      "choose": "このルームで誰として送信するかを選択",
+      "followDefault": "デフォルト（{{name}}）",
+      "yourself": "自分"
+    },
     "typeMessage": "メッセージを入力…",
     "messageInput": "メッセージ",
     "enterUrl": "URLを入力:",
@@ -1820,6 +1831,25 @@
     "selectAll": "すべて選択"
   },
   "settings": {
+    "personas": {
+      "title": "ペルソナ",
+      "note": "ペルソナを使うと、メッセージごとに別の名前とアバターで送信できます。ペルソナは他のデバイスと同期されます。トリガーは非公開です。メッセージの先頭か末尾に入力すると、そのペルソナとして送信されます。",
+      "yours": "あなたのペルソナ",
+      "new": "新しいペルソナ",
+      "edit": "ペルソナを編集",
+      "empty": "まだペルソナを作成していません。",
+      "triggers": "トリガー",
+      "triggersNote": "プレフィックスで始まりサフィックスで終わるメッセージは、このペルソナとして送信されます。最初に一致したペルソナが使われます。",
+      "prefix": "プレフィックス",
+      "suffix": "サフィックス",
+      "keepTrigger": "メッセージに残す",
+      "keepTriggerNote": "プレフィックスとサフィックスを送信するメッセージに残します。",
+      "addTrigger": "トリガーを追加",
+      "deleteTitle": "ペルソナを削除しますか？",
+      "deleteMessage": "{{name}} はすべてのデバイスから削除されます。送信済みのメッセージには残ります。",
+      "default": "デフォルトのペルソナ",
+      "defaultNote": "トリガーのないメッセージは、ルームで別のペルソナを選ばない限り、このペルソナとして送信されます。"
+    },
     "title": "設定",
     "downloadMudrixForDesktop": "Mudrix デスクトップ版をダウンロード",
     "media": {

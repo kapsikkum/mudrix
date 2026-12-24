@@ -1,5 +1,8 @@
 {
   "common": {
+    "moveUp": "Subir",
+    "moveDown": "Bajar",
+    "beta": "Beta",
     "cancel": "Cancelar",
     "save": "Guardar",
     "savedToPhotos": "Guardado en Fotos",
@@ -982,6 +985,14 @@
     "joinHint": "Pega un enlace de invitación o la dirección de un espacio o sala."
   },
   "composer": {
+    "persona": {
+      "sendingAs": "Enviando como <name>{{name}}</name>",
+      "sendingAsYourself": "Enviando como tú",
+      "byTrigger": "por activador",
+      "choose": "Elige como quién envías en esta sala",
+      "followDefault": "Predeterminado ({{name}})",
+      "yourself": "Tú"
+    },
     "typeMessage": "Escribe tu mensaje…",
     "messageInput": "Mensaje",
     "enterUrl": "Introduce la URL:",
@@ -1820,6 +1831,25 @@
     "selectAll": "Seleccionar todo"
   },
   "settings": {
+    "personas": {
+      "title": "Personas",
+      "note": "Las personas te permiten enviar mensajes sueltos con otro nombre y avatar. Se sincronizan con tus otros dispositivos. Los activadores son privados: escribe uno al principio o al final de un mensaje para enviarlo como esa persona.",
+      "yours": "Tus personas",
+      "new": "Nueva persona",
+      "edit": "Editar persona",
+      "empty": "Aún no has creado ninguna persona.",
+      "triggers": "Activadores",
+      "triggersNote": "Un mensaje que empieza con el prefijo y termina con el sufijo se envía como esta persona. Gana la primera persona con un activador que coincida.",
+      "prefix": "Prefijo",
+      "suffix": "Sufijo",
+      "keepTrigger": "Mantener en el mensaje",
+      "keepTriggerNote": "El prefijo y el sufijo se quedan en el mensaje enviado.",
+      "addTrigger": "Añadir activador",
+      "deleteTitle": "¿Eliminar persona?",
+      "deleteMessage": "{{name}} se eliminará de todos tus dispositivos. Los mensajes que ya enviaste la conservan.",
+      "default": "Persona predeterminada",
+      "defaultNote": "Los mensajes sin activador se envían como esta persona, salvo que una sala elija otra."
+    },
     "title": "Ajustes",
     "downloadMudrixForDesktop": "Descargar Mudrix para escritorio",
     "media": {

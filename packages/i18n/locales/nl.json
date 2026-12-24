@@ -1,5 +1,8 @@
 {
   "common": {
+    "moveUp": "Omhoog",
+    "moveDown": "Omlaag",
+    "beta": "Bèta",
     "cancel": "Annuleren",
     "save": "Opslaan",
     "savedToPhotos": "Opgeslagen in Foto's",
@@ -982,6 +985,14 @@
     "joinHint": "Plak een uitnodigingslink of het adres van een space of kamer."
   },
   "composer": {
+    "persona": {
+      "sendingAs": "Verzenden als <name>{{name}}</name>",
+      "sendingAsYourself": "Verzenden als jezelf",
+      "byTrigger": "via trigger",
+      "choose": "Kies als wie je in deze kamer verzendt",
+      "followDefault": "Standaard ({{name}})",
+      "yourself": "Jezelf"
+    },
     "typeMessage": "Typ je bericht…",
     "messageInput": "Bericht",
     "enterUrl": "Voer URL in:",
@@ -1820,6 +1831,25 @@
     "selectAll": "Alles selecteren"
   },
   "settings": {
+    "personas": {
+      "title": "Persona's",
+      "note": "Met persona's verstuur je losse berichten met een andere naam en avatar. Ze worden met je andere apparaten gesynchroniseerd. Triggers blijven privé: typ er een aan het begin of einde van een bericht om het als die persona te versturen.",
+      "yours": "Jouw persona's",
+      "new": "Nieuwe persona",
+      "edit": "Persona bewerken",
+      "empty": "Je hebt nog geen persona's gemaakt.",
+      "triggers": "Triggers",
+      "triggersNote": "Een bericht dat met het voorvoegsel begint en met het achtervoegsel eindigt, wordt als deze persona verstuurd. De eerste persona met een passende trigger wint.",
+      "prefix": "Voorvoegsel",
+      "suffix": "Achtervoegsel",
+      "keepTrigger": "In bericht houden",
+      "keepTriggerNote": "Het voorvoegsel en achtervoegsel blijven in het verzonden bericht.",
+      "addTrigger": "Trigger toevoegen",
+      "deleteTitle": "Persona verwijderen?",
+      "deleteMessage": "{{name}} wordt van al je apparaten verwijderd. Berichten die je al hebt verstuurd, houden haar.",
+      "default": "Standaardpersona",
+      "defaultNote": "Berichten zonder trigger worden als deze persona verstuurd, tenzij een kamer een andere kiest."
+    },
     "title": "Instellingen",
     "downloadMudrixForDesktop": "Download Mudrix voor desktop",
     "media": {

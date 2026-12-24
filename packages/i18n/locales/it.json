@@ -1,5 +1,8 @@
 {
   "common": {
+    "moveUp": "Sposta su",
+    "moveDown": "Sposta giù",
+    "beta": "Beta",
     "cancel": "Annulla",
     "save": "Salva",
     "savedToPhotos": "Salvato in Foto",
@@ -982,6 +985,14 @@
     "joinHint": "Incolla un link di invito o l'indirizzo di uno spazio o di una stanza."
   },
   "composer": {
+    "persona": {
+      "sendingAs": "Invio come <name>{{name}}</name>",
+      "sendingAsYourself": "Invio come te",
+      "byTrigger": "tramite attivatore",
+      "choose": "Scegli come chi inviare in questa stanza",
+      "followDefault": "Predefinita ({{name}})",
+      "yourself": "Te stesso"
+    },
     "typeMessage": "Scrivi il tuo messaggio…",
     "messageInput": "Messaggio",
     "enterUrl": "Inserisci URL:",
@@ -1820,6 +1831,25 @@
     "selectAll": "Seleziona tutto"
   },
   "settings": {
+    "personas": {
+      "title": "Personas",
+      "note": "Le personas ti permettono di inviare singoli messaggi con un altro nome e avatar. Si sincronizzano con gli altri tuoi dispositivi. Gli attivatori restano privati: scrivine uno all'inizio o alla fine di un messaggio per inviarlo come quella persona.",
+      "yours": "Le tue personas",
+      "new": "Nuova persona",
+      "edit": "Modifica persona",
+      "empty": "Non hai ancora creato nessuna persona.",
+      "triggers": "Attivatori",
+      "triggersNote": "Un messaggio che inizia con il prefisso e finisce con il suffisso viene inviato come questa persona. Vince la prima persona con un attivatore corrispondente.",
+      "prefix": "Prefisso",
+      "suffix": "Suffisso",
+      "keepTrigger": "Mantieni nel messaggio",
+      "keepTriggerNote": "Prefisso e suffisso restano nel messaggio inviato.",
+      "addTrigger": "Aggiungi attivatore",
+      "deleteTitle": "Eliminare la persona?",
+      "deleteMessage": "{{name}} verrà rimossa da tutti i tuoi dispositivi. I messaggi già inviati la mantengono.",
+      "default": "Persona predefinita",
+      "defaultNote": "I messaggi senza attivatore vengono inviati come questa persona, a meno che una stanza ne scelga un'altra."
+    },
     "title": "Impostazioni",
     "downloadMudrixForDesktop": "Scarica Mudrix per desktop",
     "media": {

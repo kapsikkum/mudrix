@@ -1,5 +1,8 @@
 {
   "common": {
+    "moveUp": "Monter",
+    "moveDown": "Descendre",
+    "beta": "Bêta",
     "cancel": "Annuler",
     "save": "Enregistrer",
     "savedToPhotos": "Enregistré dans Photos",
@@ -982,6 +985,14 @@
     "joinHint": "Collez un lien d'invitation ou l'adresse d'un espace ou d'un salon."
   },
   "composer": {
+    "persona": {
+      "sendingAs": "Envoi en tant que <name>{{name}}</name>",
+      "sendingAsYourself": "Envoi en votre nom",
+      "byTrigger": "par déclencheur",
+      "choose": "Choisir sous quelle identité envoyer dans ce salon",
+      "followDefault": "Par défaut ({{name}})",
+      "yourself": "Vous-même"
+    },
     "typeMessage": "Écrivez votre message…",
     "messageInput": "Message",
     "enterUrl": "Saisissez l'URL :",
@@ -1820,6 +1831,25 @@
     "selectAll": "Tout sélectionner"
   },
   "settings": {
+    "personas": {
+      "title": "Personas",
+      "note": "Les personas vous permettent d'envoyer un message avec un autre nom et un autre avatar. Elles sont synchronisées avec vos autres appareils. Les déclencheurs restent privés : tapez-en un au début ou à la fin d'un message pour l'envoyer avec ce persona.",
+      "yours": "Vos personas",
+      "new": "Nouveau persona",
+      "edit": "Modifier le persona",
+      "empty": "Vous n'avez encore créé aucun persona.",
+      "triggers": "Déclencheurs",
+      "triggersNote": "Un message qui commence par le préfixe et se termine par le suffixe est envoyé avec ce persona. Le premier persona dont un déclencheur correspond l'emporte.",
+      "prefix": "Préfixe",
+      "suffix": "Suffixe",
+      "keepTrigger": "Garder dans le message",
+      "keepTriggerNote": "Le préfixe et le suffixe restent dans le message envoyé.",
+      "addTrigger": "Ajouter un déclencheur",
+      "deleteTitle": "Supprimer le persona ?",
+      "deleteMessage": "{{name}} sera supprimé de tous vos appareils. Les messages déjà envoyés le conservent.",
+      "default": "Persona par défaut",
+      "defaultNote": "Les messages sans déclencheur sont envoyés avec ce persona, sauf si un salon en choisit un autre."
+    },
     "title": "Paramètres",
     "downloadMudrixForDesktop": "Télécharger Mudrix pour ordinateur",
     "media": {

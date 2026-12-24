@@ -1,5 +1,8 @@
 {
   "common": {
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "beta": "Beta",
     "cancel": "Cancel",
     "save": "Save",
     "savedToPhotos": "Saved to Photos",
@@ -982,6 +985,14 @@
     "joinHint": "Paste an invite link or the address of a space or room."
   },
   "composer": {
+    "persona": {
+      "sendingAs": "Sending as <name>{{name}}</name>",
+      "sendingAsYourself": "Sending as yourself",
+      "byTrigger": "by trigger",
+      "choose": "Choose who to send as in this room",
+      "followDefault": "Default ({{name}})",
+      "yourself": "Yourself"
+    },
     "typeMessage": "Type your message…",
     "messageInput": "Message",
     "enterUrl": "Enter URL:",
@@ -1820,6 +1831,25 @@
     "selectAll": "Select all"
   },
   "settings": {
+    "personas": {
+      "title": "Personas",
+      "note": "Personas let you send single messages with a different name and avatar. They sync to your other devices. Triggers stay private: type one at the start or end of a message to send it as that persona.",
+      "yours": "Your personas",
+      "new": "New persona",
+      "edit": "Edit persona",
+      "empty": "You haven't made any personas yet.",
+      "triggers": "Triggers",
+      "triggersNote": "A message that starts with the prefix and ends with the suffix is sent as this persona. The first persona with a matching trigger wins.",
+      "prefix": "Prefix",
+      "suffix": "Suffix",
+      "keepTrigger": "Keep in message",
+      "keepTriggerNote": "The prefix and suffix stay in the sent message.",
+      "addTrigger": "Add trigger",
+      "deleteTitle": "Delete persona?",
+      "deleteMessage": "{{name}} will be removed from all your devices. Messages you already sent keep it.",
+      "default": "Default persona",
+      "defaultNote": "Messages without a trigger are sent as this persona unless a room picks another."
+    },
     "title": "User settings",
     "downloadMudrixForDesktop": "Download Mudrix for Desktop",
     "media": {

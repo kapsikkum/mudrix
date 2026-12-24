@@ -1,5 +1,8 @@
 {
   "common": {
+    "moveUp": "Przenieś w górę",
+    "moveDown": "Przenieś w dół",
+    "beta": "Beta",
     "cancel": "Anuluj",
     "save": "Zapisz",
     "savedToPhotos": "Zapisano w Zdjęciach",
@@ -1006,6 +1009,14 @@
     "joinHint": "Wklej link z zaproszeniem lub adres przestrzeni albo pokoju."
   },
   "composer": {
+    "persona": {
+      "sendingAs": "Wysyłanie jako <name>{{name}}</name>",
+      "sendingAsYourself": "Wysyłanie jako ty",
+      "byTrigger": "przez wyzwalacz",
+      "choose": "Wybierz, jako kto wysyłasz w tym pokoju",
+      "followDefault": "Domyślnie ({{name}})",
+      "yourself": "Ty"
+    },
     "typeMessage": "Napisz wiadomość…",
     "messageInput": "Wiadomość",
     "enterUrl": "Wpisz adres URL:",
@@ -1880,6 +1891,25 @@
     "selectAll": "Zaznacz wszystko"
   },
   "settings": {
+    "personas": {
+      "title": "Persony",
+      "note": "Persony pozwalają wysyłać pojedyncze wiadomości z inną nazwą i awatarem. Synchronizują się z innymi twoimi urządzeniami. Wyzwalacze pozostają prywatne: wpisz jeden na początku lub końcu wiadomości, aby wysłać ją jako tę personę.",
+      "yours": "Twoje persony",
+      "new": "Nowa persona",
+      "edit": "Edytuj personę",
+      "empty": "Nie masz jeszcze żadnych person.",
+      "triggers": "Wyzwalacze",
+      "triggersNote": "Wiadomość zaczynająca się od prefiksu i kończąca sufiksem zostanie wysłana jako ta persona. Wygrywa pierwsza persona z pasującym wyzwalaczem.",
+      "prefix": "Prefiks",
+      "suffix": "Sufiks",
+      "keepTrigger": "Zostaw w wiadomości",
+      "keepTriggerNote": "Prefiks i sufiks zostają w wysłanej wiadomości.",
+      "addTrigger": "Dodaj wyzwalacz",
+      "deleteTitle": "Usunąć personę?",
+      "deleteMessage": "{{name}} zostanie usunięta ze wszystkich twoich urządzeń. Wysłane już wiadomości ją zachowają.",
+      "default": "Domyślna persona",
+      "defaultNote": "Wiadomości bez wyzwalacza są wysyłane jako ta persona, chyba że pokój wybierze inną."
+    },
     "title": "Ustawienia",
     "downloadMudrixForDesktop": "Pobierz Mudrix na komputer",
     "media": {
