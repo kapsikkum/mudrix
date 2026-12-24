@@ -26,6 +26,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import chat.mudrix.android.LocalSession
 import chat.mudrix.android.matrix.InviteBlocking
+import chat.mudrix.android.matrix.RecentPeople
 import chat.mudrix.android.matrix.searchUsers
 import chat.mudrix.android.matrix.startDirectMessage
 import chat.mudrix.android.ui.Avatar
@@ -67,20 +68,42 @@ fun UserPickerSheet(
     var searching by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var members by remember { mutableStateOf(setOf<String>()) }
     val isInvite = mode != UserPickerMode.DirectMessage
 
+    // Yourself, anyone the caller leaves out and, when inviting, the people already in the room
+    val excluded = exclude + members + listOfNotNull(session.userId)
     val trimmed = query.trim()
-    val typedId = if (trimmed.startsWith("@") && trimmed.contains(":") && results.none { it.userId == trimmed } && trimmed !in exclude) {
-        UserResult(trimmed, null, null)
+    val recent = remember(trimmed, excluded, session.roomList?.joinedRooms) {
+        val all = RecentPeople.suggestions(session).filter { it.userId !in excluded }
+        if (trimmed.isEmpty()) {
+            all.take(RecentPeople.LIMIT)
+        } else {
+            all.filter { (it.displayName ?: "").contains(trimmed, ignoreCase = true) || it.userId.contains(trimmed, ignoreCase = true) }
+        }
+    }
+    // Directory results under the recent people, without anyone already shown there
+    val directory = if (trimmed.isEmpty()) {
+        emptyList()
     } else {
-        null
+        val shown = recent.map { it.userId }.toSet()
+        val found = results.filter { it.userId !in excluded && it.userId !in shown }
+        val typed = trimmed.startsWith("@") && trimmed.contains(":") && trimmed !in excluded && trimmed !in shown && results.none { it.userId == trimmed }
+        if (typed) listOf(UserResult(trimmed, null, null)) + found else found
     }
 
     LaunchedEffect(query) {
         delay(300)
         searching = true
-        results = session.searchUsers(query).filter { it.userId != session.userId && it.userId !in exclude }
+        results = session.searchUsers(trimmed)
         searching = false
+    }
+
+    LaunchedEffect(roomId, mode) {
+        val client = session.client ?: return@LaunchedEffect
+        if (mode == UserPickerMode.Invite && roomId != null) {
+            members = runCatching { client.members(roomId) }.getOrDefault(emptyList()).map { it.userId }.toSet()
+        }
     }
 
     fun toggle(user: UserResult) {
@@ -96,6 +119,7 @@ fun UserPickerSheet(
             busy = true
             try {
                 val room = session.startDirectMessage(user.userId)
+                RecentPeople.record(session, listOf(user))
                 onDismiss()
                 closeParents()
                 navigator.openRoom(room)
@@ -112,17 +136,18 @@ fun UserPickerSheet(
         val roomId = roomId ?: return
         scope.launch {
             busy = true
-            val failed = mutableListOf<String>()
+            val failed = mutableMapOf<String, String>()
             val blocked = mutableListOf<String>()
             for (user in selected) {
                 try {
                     client.invite(roomId, user.userId)
                 } catch (e: Exception) {
-                    failed += user.userId
+                    failed[user.userId] = errorText(e)
                     if (e is chat.mudrix.core.WizardError && InviteBlocking.isBlockedError(e.errcode)) blocked += user.userId
                 }
             }
             busy = false
+            RecentPeople.record(session, selected.filter { it.userId !in failed })
             onDone()
             if (failed.isEmpty()) {
                 onDismiss()
@@ -130,9 +155,28 @@ fun UserPickerSheet(
                 error = if (blocked.size == failed.size) {
                     L10n.format("invite.inviteBlocked", blocked.joinToString(", "))
                 } else {
-                    L10n.format("invite.inviteFailed", failed.joinToString(", "))
+                    // Each person with the server's reason, so a mixed failure says who failed why
+                    L10n.format("invite.inviteFailed", failed.entries.joinToString("\n") { "${it.key}: ${it.value}" })
                 }
                 selected = selected.filter { it.userId in failed }
+            }
+        }
+    }
+
+    @Composable
+    fun PeopleRows(people: List<UserResult>) {
+        people.forEachIndexed { index, user ->
+            if (index > 0) RowDivider()
+            PersonRow(user.displayName, user.userId, user.avatarUrl, { pick(user) }, enabled = !busy) {
+                if (isInvite) {
+                    val on = selected.any { it.userId == user.userId }
+                    PhIcon(
+                        if (on) "check-circle" else "circle",
+                        if (on) PhWeight.fill else PhWeight.regular,
+                        size = WZ.SizeIcon.lg,
+                        tint = theme.accent,
+                    )
+                }
             }
         }
     }
@@ -170,39 +214,25 @@ fun UserPickerSheet(
                         }
                     }
                 }
-                val people = listOfNotNull(typedId) + results
-                item {
-                    val footer = when {
-                        query.isEmpty() -> tr("room.members.searchHint")
-                        results.isEmpty() && typedId == null && !searching -> tr("room.members.noOneFound")
-                        else -> null
-                    }
-                    if (people.isEmpty()) {
-                        footer?.let {
-                            Text(
-                                it,
-                                Modifier.padding(horizontal = WZ.Space.space8, vertical = WZ.Space.space6),
-                                style = wizardFont(WZ.FontSize.sm),
-                                color = theme.textMuted,
-                            )
-                        }
-                    } else {
-                        GroupedSection(footer = footer) {
-                            people.forEachIndexed { index, user ->
-                                if (index > 0) RowDivider()
-                                PersonRow(user.displayName, user.userId, user.avatarUrl, { pick(user) }, enabled = !busy) {
-                                    if (isInvite) {
-                                        val on = selected.any { it.userId == user.userId }
-                                        PhIcon(
-                                            if (on) "check-circle" else "circle",
-                                            if (on) PhWeight.fill else PhWeight.regular,
-                                            size = WZ.SizeIcon.lg,
-                                            tint = theme.accent,
-                                        )
-                                    }
-                                }
-                            }
-                        }
+                if (recent.isNotEmpty()) {
+                    item { GroupedSection(header = tr("invite.recent")) { PeopleRows(recent) } }
+                }
+                if (directory.isNotEmpty()) {
+                    item { GroupedSection(header = if (recent.isEmpty()) null else tr("invite.directory")) { PeopleRows(directory) } }
+                }
+                val hint = when {
+                    trimmed.isEmpty() -> if (recent.isEmpty()) "room.members.searchHint" else null
+                    recent.isEmpty() && directory.isEmpty() && !searching -> "room.members.noOneFound"
+                    else -> null
+                }
+                hint?.let {
+                    item {
+                        Text(
+                            tr(it),
+                            Modifier.padding(horizontal = WZ.Space.space8, vertical = WZ.Space.space6),
+                            style = wizardFont(WZ.FontSize.sm),
+                            color = theme.textMuted,
+                        )
                     }
                 }
                 item { ErrorText(error) }
