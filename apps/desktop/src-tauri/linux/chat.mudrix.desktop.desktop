@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Mudrix
+Comment=End-to-end encrypted Matrix client
+Exec=mudrix-desktop
+Icon=mudrix-desktop
+Terminal=false
+NoDisplay=true

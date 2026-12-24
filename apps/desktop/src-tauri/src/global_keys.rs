@@ -10,8 +10,11 @@ use std::{
 
 use device_query::{DeviceQuery, DeviceState, Keycode};
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, Emitter};
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
+
+#[cfg(target_os = "linux")]
+mod portal;
 
 const POLL: Duration = Duration::from_millis(15);
 const RELEASE_DELAY: Duration = Duration::from_millis(120);
@@ -559,8 +562,7 @@ fn watch_key_state(app: AppHandle, keys: &GlobalKeys, id: String, code: &str) ->
         return "unsupported";
     };
     // Wayland doesn't let apps read the keyboard of other apps
-    if cfg!(target_os = "linux") && std::env::var("XDG_SESSION_TYPE").is_ok_and(|s| s == "wayland")
-    {
+    if wayland_session() {
         return "unsupported";
     }
     if !permitted(false) {
@@ -591,18 +593,64 @@ fn watch_key_state(app: AppHandle, keys: &GlobalKeys, id: String, code: &str) ->
     "active"
 }
 
+fn wayland_session() -> bool {
+    cfg!(target_os = "linux")
+        && (std::env::var("XDG_SESSION_TYPE").is_ok_and(|s| s == "wayland")
+            || std::env::var_os("WAYLAND_DISPLAY").is_some_and(|display| !display.is_empty()))
+}
+
+#[cfg(not(target_os = "linux"))]
 #[tauri::command]
 pub fn global_key_set(
     app: AppHandle,
-    state: State<'_, GlobalKeys>,
+    state: tauri::State<'_, GlobalKeys>,
     id: String,
     code: Option<String>,
 ) -> &'static str {
-    let keys = state.inner();
+    set_directly(app, state.inner(), id, code)
+}
+
+/// On Wayland the desktop's global shortcuts portal binds the key; otherwise, and if the portal
+/// can't, the key is registered or watched like on the other systems
+#[cfg(target_os = "linux")]
+#[tauri::command]
+pub async fn global_key_set(app: AppHandle, id: String, code: Option<String>) -> &'static str {
+    use tauri::Manager;
+    let code = code.filter(|code| !code.is_empty());
+    let portal = wayland_session() && portal::set(&app, &id, code.as_deref()).await;
+    let (done, status) = tokio::sync::oneshot::channel();
+    let main = app.clone();
+    // The global shortcut plugin registers keys on the main thread
+    let ran = app.run_on_main_thread(move || {
+        let keys = main.state::<GlobalKeys>();
+        let status = if portal {
+            unregister(&main, keys.inner(), &id);
+            "active"
+        } else {
+            set_directly(main.clone(), keys.inner(), id, code)
+        };
+        let _ = done.send(status);
+    });
+    if ran.is_err() {
+        return "unsupported";
+    }
+    status.await.unwrap_or("unsupported")
+}
+
+fn set_directly(
+    app: AppHandle,
+    keys: &GlobalKeys,
+    id: String,
+    code: Option<String>,
+) -> &'static str {
     unregister(&app, keys, &id);
     let Some(code) = code.filter(|code| !code.is_empty()) else {
         return "active";
     };
+    // Keys registered through X11 only reach us while one of our own windows is focused
+    if wayland_session() {
+        return "unsupported";
+    }
     match system_hotkey(&code) {
         Some(shortcut) if register(&app, keys, &id, shortcut) => "active",
         Some(_) => match watch_key_state(app, keys, id, &code) {
@@ -611,6 +659,26 @@ pub fn global_key_set(
         },
         None => watch_key_state(app, keys, id, &code),
     }
+}
+
+/// The triggers the desktop's global shortcuts portal really bound, by keybind id; `None` where
+/// there is no portal (not Wayland, or the desktop doesn't offer it)
+#[cfg(target_os = "linux")]
+#[tauri::command]
+pub async fn system_shortcuts(
+    app: AppHandle,
+    codes: HashMap<String, String>,
+) -> Option<portal::SystemShortcuts> {
+    if !wayland_session() {
+        return None;
+    }
+    portal::shortcuts(&app, codes).await
+}
+
+#[cfg(not(target_os = "linux"))]
+#[tauri::command]
+pub fn system_shortcuts() -> Option<()> {
+    None
 }
 
 #[tauri::command]
