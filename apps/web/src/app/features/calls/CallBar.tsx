@@ -24,12 +24,14 @@ import { useGlobalVoiceState } from '@/app/features/voice/useGlobalVoice';
 import { SoundboardButton } from '@/app/features/soundboard/SoundboardButton';
 import { CallStatsPopover } from './CallStatsPopover';
 import { watchDialogOpenAtom, watchStateAtom } from './watchTogether/watchTogether';
+import { NowPlayingPill } from './watchTogether/NowPlayingPill';
 import * as css from './CallBar.css';
 
 /**
- * The call's own panel in the sidebar, above the user panel: status (opens the connection stats)
- * and room on top with a way to leave, then the call actions (camera, screen share, watch
- * together, soundboard). On mobile there is no user panel, so mute and deafen sit in the header.
+ * The call's own panel in the sidebar, above the user panel: what the call is watching together
+ * (when this person watches too), status (opens the connection stats) and room with a way to
+ * leave, then the call actions (camera, screen share, watch together, soundboard). On mobile there
+ * is no user panel, so mute and deafen sit in the header.
  */
 export function CallBar() {
   const { t } = useTranslation();
@@ -61,6 +63,7 @@ export function CallBar() {
 
   return (
     <div className={css.bar}>
+      <NowPlayingPill />
       <div className={css.header}>
         <div className={css.info}>
           <button
