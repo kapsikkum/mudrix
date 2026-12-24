@@ -1383,14 +1383,17 @@ struct MessageRow: View {
                 // The GIF a bare GIPHY / KLIPY link stands for replaces its link preview, so the URL is not shown twice
                 if gifLoader.item == nil, case .message(let body, _, _) = entry.kind,
                    let url = MessageText.firstPreviewURL(in: body) {
+                    // Sender-attached previews (MSC4095) show in every room; the homeserver is only asked with a loader
+                    let pick = LinkPreviewPick.pick(prefs.linkPreviews, canFetch: actions?.linkPreviews != nil,
+                                                    attached: entry.linkPreviews, firstURL: url)
                     if prefs.youtubeEmbeds != .off, let video = YouTubeLink.parse(url.absoluteString) {
                         // Also in encrypted rooms, where the card is made without the homeserver's preview
                         YouTubeCard(url: url, video: video, loader: actions?.linkPreviews)
                     } else if let match = LinkEmbedLinks.match(url.absoluteString) {
                         // embeds.now builds these cards; "on" is consent, also in encrypted rooms
-                        LinkEmbedEntry(url: url, match: match, loader: actions?.linkPreviews)
-                    } else if let loader = actions?.linkPreviews {
-                        LinkPreviewCard(url: url, loader: loader)
+                        LinkEmbedEntry(url: url, match: match, loader: actions?.linkPreviews, fallback: pick)
+                    } else if let pick {
+                        LinkPreviewCard(pick: pick, loader: actions?.linkPreviews)
                     }
                 }
                 if case .message(let body, _, _) = entry.kind, !body.isEmpty {
