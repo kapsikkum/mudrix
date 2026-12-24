@@ -76,6 +76,12 @@ struct ChatEntry: Identifiable, Equatable {
         let spans: [SystemSpan]
     }
 
+    /// The line that sums up a run of joins, leaves and profile changes, and the people in it
+    struct MemberRunSummary: Equatable {
+        let text: String
+        let users: [MemberRef]
+    }
+
     enum Kind: Equatable {
         case message(body: String, isEmote: Bool, isNotice: Bool)
         case image(MediaContent)
@@ -265,6 +271,10 @@ struct ChatEntry: Identifiable, Equatable {
     var linkPreviews: [UrlPreview]?
     /// The encryption warning the core found on this message; nil when it is fine or the room is not encrypted
     var shield: ShieldView?
+    /// The first entry's id of the run of member events this one is folded into
+    var memberGroup: String?
+    /// On a run's first entry: the line that sums the run up
+    var memberSummary: MemberRunSummary?
 
     var summary: String {
         switch kind {
@@ -1271,6 +1281,8 @@ final class TimelineModel: ObservableObject {
         entry.isForwarded = event.forwarded
         entry.linkPreviews = event.linkPreviews
         entry.isGrouped = event.grouped == true
+        entry.memberGroup = event.memberGroup
+        entry.memberSummary = event.memberSummary.map(Self.memberRunSummary)
         // A group of images shows every picture's reactions and receipts together
         entry.reactions = (event.group?.reactions ?? event.reactions).map {
             .init(key: $0.key, count: $0.count, reactedByMe: $0.mine, senders: $0.senders)
@@ -1278,6 +1290,39 @@ final class TimelineModel: ObservableObject {
         entry.galleryItems = (event.group?.images ?? []).map { groupedImage($0, of: event, ownUserId: ownUserId) }
         entry.addReceipts(event.group?.readBy ?? event.readBy, ownUserId: ownUserId)
         return entry
+    }
+
+    /// The summary line of a run of member events, and everyone in it
+    private static func memberRunSummary(_ summary: MemberSummary) -> ChatEntry.MemberRunSummary {
+        var seen = Set<String>()
+        let users = summary.parts.flatMap(\.users).filter { seen.insert($0.userId).inserted }
+        let text = summary.parts.map { part in
+            L10n.format("timeline.memberSummary.part", memberNames(part.users),
+                        memberChanges(part.changes, many: part.users.count > 1))
+        }.joined(separator: ", ")
+        return .init(text: text, users: users)
+    }
+
+    /// "Ana", "Ana and Ben", "Ana and 2 others"
+    private static func memberNames(_ users: [MemberRef]) -> String {
+        let names = users.map { $0.name ?? $0.userId }
+        switch names.count {
+        case 0: return ""
+        case 1: return names[0]
+        case 2: return L10n.format("timeline.memberSummary.pair", names[0], names[1])
+        default: return L10n.plural("timeline.memberSummary.others", count: names.count - 1, names[0], names.count - 1)
+        }
+    }
+
+    /// "joined", "joined and left", "joined, left and changed their name"
+    private static func memberChanges(_ changes: [MemberChange], many: Bool) -> String {
+        let group = many ? "many" : "one"
+        let phrases = changes.map { change in
+            L10n.plural("timeline.memberSummary.\(group).\(change.kind.rawValue)", count: Int(change.count), Int(change.count))
+        }
+        guard let last = phrases.last else { return "" }
+        guard phrases.count > 1 else { return last }
+        return L10n.format("timeline.memberSummary.pair", phrases.dropLast().joined(separator: ", "), last)
     }
 
     /// One picture of the images the core grouped into `host` (the first of them)
