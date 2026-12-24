@@ -40,6 +40,8 @@ export type DateFormatPreference = 'long' | 'dmy' | 'mdy' | 'ymd';
 /** Streamer mode: hide private details always, or only while this device shares its screen. */
 export type StreamerMode = 'off' | 'on' | 'auto';
 export type MediaVisibility = 'always' | 'private' | 'never';
+/** Which rooms get link previews from the homeserver attached to sent messages (MSC4095) */
+export type LinkPreviews = 'off' | 'unencrypted' | 'all';
 /** Videos sent as they are, shrunk to fit a size (smart), or shrunk to one fixed resolution. */
 export type VideoUploadMode = 'original' | 'smart' | 'fixed';
 export type VideoUploadHeight = '1080' | '720' | '480';
@@ -94,6 +96,7 @@ export interface Preferences {
   notificationBanners: boolean;
   sendReadReceipts: boolean;
   prettifyLinks: boolean;
+  linkPreviews: LinkPreviews;
   markdown: boolean;
   showRoomAvatars: boolean;
   /** One-line preview of the latest message under a room's name */
@@ -228,6 +231,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   notificationBanners: import.meta.env.DESKTOP === true,
   sendReadReceipts: true,
   prettifyLinks: false,
+  linkPreviews: 'unencrypted',
   markdown: true,
   showRoomAvatars: true,
   showLastMessage: false,
@@ -343,6 +347,7 @@ export const notificationBannersAtom = atom(
 );
 export const sendReadReceiptsAtom = preferenceFieldAtom('sendReadReceipts');
 export const prettifyLinksAtom = preferenceFieldAtom('prettifyLinks');
+export const linkPreviewsAtom = preferenceFieldAtom('linkPreviews');
 export const markdownAtom = preferenceFieldAtom('markdown');
 export const showRoomAvatarsAtom = preferenceFieldAtom('showRoomAvatars');
 export const showLastMessageAtom = preferenceFieldAtom('showLastMessage');

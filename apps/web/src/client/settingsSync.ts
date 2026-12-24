@@ -91,6 +91,7 @@ export interface SyncedSettings {
 const MESSAGE_LAYOUTS: MessageLayout[] = ['classic', 'modern', 'compact'];
 const ENUM_VALUES: Partial<Record<keyof Preferences, readonly string[]>> = {
   mediaVisibility: ['always', 'private', 'never'],
+  linkPreviews: ['off', 'unencrypted', 'all'],
   videoUploadMode: ['original', 'smart', 'fixed'],
   videoUploadHeight: ['1080', '720', '480'],
   videoUploadTarget: ['25', '50', '100', 'server'],

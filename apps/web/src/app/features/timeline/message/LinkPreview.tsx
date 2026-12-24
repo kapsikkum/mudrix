@@ -1,11 +1,16 @@
+import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useAtomValue } from 'jotai';
-import type { MudrixClient } from '@mudrix/core';
+import { XIcon } from '@phosphor-icons/react';
+import { MudrixClient, type MediaSource, type UrlPreview } from '@mudrix/core';
 import { useLinkPreview } from '@/app/hooks/useLinkPreview';
 import { useMediaBlobUrl } from '@/app/components/Avatar';
 import { Tooltip } from '@/app/components/Tooltip';
 import { linkEmbedModeAtoms } from '@/app/store/atoms';
 import { isDesktop } from '@/bridge/desktop';
 import { matchLinkEmbed, planLinkEmbed, type LinkEmbedMatch } from '@/util/linkEmbeds';
+import type { LinkPreviewSource } from '@/util/linkPreviewSource';
+import { getSafeMimeType } from '@/util/safeMimeType';
 import { parseYouTubeUrl } from '@/util/youtube';
 import { EmbedsNowCard, EmbedsNowPrompt } from '../embeds/EmbedsNowCard';
 import { LinkEmbed } from '../embeds/LinkEmbed';
@@ -14,43 +19,107 @@ import { RedditEmbed } from '../embeds/RedditEmbed';
 import { SpotifyEmbed } from '../embeds/SpotifyEmbed';
 import { XPostEmbed } from '../embeds/XPostEmbed';
 import { YouTubeEmbed } from './YouTubeEmbed';
+import { getCachedBlobUrl, mediaSourceCacheKey, setCachedBlobUrl } from './mediaCache';
 import * as css from './LinkPreview.css';
 
 interface LinkPreviewProps {
   url: string;
   client: MudrixClient;
   isEncrypted: boolean;
+  /** Where the plain preview card comes from; `null` shows none (embeds still can) */
+  source: LinkPreviewSource;
 }
 
-function PlainLinkPreview({ url, client, isEncrypted }: LinkPreviewProps) {
-  const { data } = useLinkPreview(client, url, isEncrypted);
+interface PreviewImage {
+  hasImage: boolean;
+  src: string | undefined;
+  failed: boolean;
+  refetch: () => void;
+}
+
+/** The preview's picture: a plain `mxc://` through the shared blob cache, or an encrypted file
+ *  that was attached to the message (decrypted by the core). */
+function usePreviewImage(
+  client: MudrixClient,
+  preview: UrlPreview | null | undefined
+): PreviewImage {
+  const source = (preview?.imageSource ?? null) as { url?: string; file?: unknown } | null;
+  const plainUrl = source?.file ? null : (source?.url ?? preview?.imageUrl ?? null);
   // Authenticated media: fetched with the account's token into the shared blob cache.
-  const ogImage = data?.imageUrl?.startsWith('mxc://') ? data.imageUrl : null;
-  const { src: imgSrc, failed: imgFailed, refetch } = useMediaBlobUrl(client, ogImage);
+  const plain = useMediaBlobUrl(client, plainUrl?.startsWith('mxc://') ? plainUrl : null);
+  const encryptedKey = source?.file ? mediaSourceCacheKey(source) : null;
+  const [encrypted, setEncrypted] = useState<{ key: string; src: string | null } | null>(null);
 
-  if (!data) return null;
-
-  const title = data.title;
-  if (!title) return null;
-
-  const description = data.description;
-  const ogUrl = data.url || url;
-
-  let siteName: string | null = data.siteName?.trim() || null;
-  if (!siteName) {
-    try {
-      siteName = new URL(ogUrl).hostname.replace(/^www\./, '') || null;
-    } catch {
-      // ignore
+  useEffect(() => {
+    if (!encryptedKey || !source) return undefined;
+    const cached = getCachedBlobUrl(encryptedKey);
+    if (cached) {
+      setEncrypted({ key: encryptedKey, src: cached });
+      return undefined;
     }
+    let alive = true;
+    void (async () => {
+      try {
+        const bytes = await client.media(source as MediaSource);
+        const sniffed = await MudrixClient.sniffMimeType(bytes.subarray(0, 32)).catch(() => null);
+        const type = getSafeMimeType(sniffed ?? '');
+        if (!type.startsWith('image/')) throw new Error('not an image');
+        const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type }));
+        // Owned by the shared media cache from here on; never revoke it here.
+        setCachedBlobUrl(encryptedKey, url, type);
+        if (alive) setEncrypted({ key: encryptedKey, src: url });
+      } catch {
+        if (alive) setEncrypted({ key: encryptedKey, src: null });
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the key identifies the source
+  }, [client, encryptedKey]);
+
+  if (encryptedKey) {
+    const done = encrypted?.key === encryptedKey;
+    return {
+      hasImage: true,
+      src: done ? (encrypted.src ?? undefined) : undefined,
+      failed: done && !encrypted.src,
+      refetch: () => {},
+    };
   }
+  return { hasImage: !!plainUrl?.startsWith('mxc://'), ...plain };
+}
+
+function siteNameOf(data: UrlPreview, url: string): string | null {
+  const own = data.siteName?.trim();
+  if (own) return own;
+  try {
+    return new URL(data.url || url).hostname.replace(/^www\./, '') || null;
+  } catch {
+    return null;
+  }
+}
+
+function PreviewCard({
+  url,
+  client,
+  data,
+}: {
+  url: string;
+  client: MudrixClient;
+  data: UrlPreview | null | undefined;
+}) {
+  const image = usePreviewImage(client, data);
+  if (!data?.title) return null;
+  const { title, description } = data;
+  const siteName = siteNameOf(data, url);
 
   return (
     <div className={css.card}>
-      {ogImage &&
-        !imgFailed &&
-        (imgSrc ? (
-          <img src={imgSrc} alt="" className={css.image} onError={refetch} />
+      {image.hasImage &&
+        !image.failed &&
+        (image.src ? (
+          <img src={image.src} alt="" className={css.image} onError={image.refetch} />
         ) : (
           // Holds the picture's space while it loads, so the card does not grow under the reader.
           <div className={css.imagePlaceholder} aria-hidden="true" />
@@ -70,6 +139,62 @@ function PlainLinkPreview({ url, client, isEncrypted }: LinkPreviewProps) {
         {description && <span className={css.description}>{description}</span>}
         {siteName && <span className={css.siteName}>{siteName}</span>}
       </div>
+    </div>
+  );
+}
+
+/** The homeserver's preview of a link, or the one the sender attached to the message. */
+function PlainLinkPreview({ url, client, source }: LinkPreviewProps) {
+  const fetchUrl = source && 'fetch' in source ? source.fetch : null;
+  // `source` only asks to fetch where the homeserver may be asked (unencrypted rooms)
+  const { data: fetched } = useLinkPreview(client, fetchUrl, false);
+  if (!source) return null;
+  const data = 'preview' in source ? source.preview : fetched;
+  return (
+    <PreviewCard url={'preview' in source ? source.preview.url : url} client={client} data={data} />
+  );
+}
+
+/** The composer's compact card for the preview a message will carry, with a remove button. */
+export function ComposerLinkPreview({
+  url,
+  client,
+  onRemove,
+}: {
+  url: string;
+  client: MudrixClient;
+  onRemove: () => void;
+}) {
+  const { t } = useTranslation();
+  // The user chose to have the homeserver preview links in this room (Settings > Privacy)
+  const { data } = useLinkPreview(client, url, false);
+  const image = usePreviewImage(client, data);
+  if (!data?.title) return null;
+  const siteName = siteNameOf(data, url);
+  const showImage = image.hasImage && !image.failed;
+
+  return (
+    <div className={css.composerCard}>
+      {showImage &&
+        (image.src ? (
+          <img src={image.src} alt="" className={css.composerImage} onError={image.refetch} />
+        ) : (
+          <div className={css.composerImage} aria-hidden="true" />
+        ))}
+      <div className={css.composerBody}>
+        <span className={css.title}>{data.title}</span>
+        {siteName && <span className={css.siteName}>{siteName}</span>}
+      </div>
+      <Tooltip content={t('composer.removeLinkPreview')}>
+        <button
+          type="button"
+          className={css.remove}
+          onClick={onRemove}
+          aria-label={t('composer.removeLinkPreview')}
+        >
+          <XIcon size={16} />
+        </button>
+      </Tooltip>
     </div>
   );
 }

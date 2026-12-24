@@ -4,9 +4,11 @@ import { useTranslation } from 'react-i18next';
 import {
   typingIndicatorsAtom,
   sendReadReceiptsAtom,
+  linkPreviewsAtom,
   showPresenceAtom,
   streamerModeAtom,
   showHomeserverSoftwareAtom,
+  type LinkPreviews,
   type StreamerMode,
 } from '@/app/store/atoms';
 import { ToggleRow } from '@/app/components/Toggle';
@@ -24,10 +26,17 @@ const STREAMER_OPTIONS: Record<StreamerMode, string> = {
   on: 'settings.privacy.streamer.on',
 };
 
+const LINK_PREVIEW_OPTIONS: Record<LinkPreviews, string> = {
+  off: 'settings.privacy.linkPreviewsOff',
+  unencrypted: 'settings.privacy.linkPreviewsUnencrypted',
+  all: 'settings.privacy.linkPreviewsAll',
+};
+
 export function Privacy() {
   const { t } = useTranslation();
   const [typingIndicators, setTypingIndicators] = useAtom(typingIndicatorsAtom);
   const [sendReadReceipts, setSendReadReceipts] = useAtom(sendReadReceiptsAtom);
+  const [linkPreviews, setLinkPreviews] = useAtom(linkPreviewsAtom);
   const [showPresence, setShowPresence] = useAtom(showPresenceAtom);
   const [streamerMode, setStreamerMode] = useAtom(streamerModeAtom);
   const [showHomeserverSoftware, setShowHomeserverSoftware] = useAtom(showHomeserverSoftwareAtom);
@@ -51,6 +60,21 @@ export function Privacy() {
           checked={sendReadReceipts}
           onChange={setSendReadReceipts}
         />
+        <div className={css.settingRow}>
+          <div className={css.settingInfo}>
+            <span className={css.settingLabel}>{t('settings.privacy.linkPreviews')}</span>
+            <span className={css.settingNote}>{t('settings.privacy.linkPreviewsNote')}</span>
+          </div>
+          <Select
+            aria-label={t('settings.privacy.linkPreviews')}
+            value={linkPreviews}
+            options={Object.entries(LINK_PREVIEW_OPTIONS).map(([option, labelKey]) => ({
+              value: option,
+              label: t(labelKey),
+            }))}
+            onChange={(v) => setLinkPreviews(v as LinkPreviews)}
+          />
+        </div>
       </div>
 
       <div className={css.divider} />

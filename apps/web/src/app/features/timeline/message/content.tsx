@@ -50,7 +50,7 @@ import type { MediaCover } from './MediaSpoiler';
 import { AnimatedImage } from './AnimatedImage';
 import { GalleryItems } from './GalleryGrid';
 import { StickerPackPreviewModal, useStickerPackPreview } from './StickerPackPreviewModal';
-import { prettifyLinksAtom, sessionVerificationAtom } from '@/app/store/atoms';
+import { linkPreviewsAtom, prettifyLinksAtom, sessionVerificationAtom } from '@/app/store/atoms';
 import { AudioFilePlayer } from '@/app/components/AudioFilePlayer/AudioFilePlayer';
 import { VideoOverlayControls } from '@/app/components/VideoOverlayControls';
 import { VoiceMessagePlayer } from '@/app/components/VoiceMessagePlayer/VoiceMessagePlayer';
@@ -60,6 +60,7 @@ import { LinkPreview } from './LinkPreview';
 import { useIntegrationCards } from '@/app/features/integrations/ui/useIntegrationCards';
 import { IntegrationCards } from '@/app/features/integrations/ui/IntegrationCard';
 import { extractFirstUrl } from '@/util/extractFirstUrl';
+import { linkPreviewSource } from '@/util/linkPreviewSource';
 import { formatFileSize } from '@/util/format';
 import { DownloadLink } from '@/app/components/DownloadLink/DownloadLink';
 import { useToast } from '@/app/hooks/useToast';
@@ -599,6 +600,7 @@ export function MessageContent({
 }: MessageContentProps) {
   const { t } = useTranslation();
   const prettifyLinks = useAtomValue(prettifyLinksAtom);
+  const linkPreviews = useAtomValue(linkPreviewsAtom);
   const sessionVerified = useAtomValue(sessionVerificationAtom).status !== 'unverified';
   const room = useRoom(roomId);
   const cardSource = event.content;
@@ -1187,6 +1189,14 @@ export function MessageContent({
   // Until the room summary has loaded, encryption is unknown: treat that as encrypted so no
   // homeserver preview or third-party embed is contacted on a guess.
   const isEncrypted = room?.isEncrypted !== false;
+  const previewSource = linkPreviewSource(
+    linkPreviews,
+    room?.isEncrypted,
+    optimisticBody === null ? event.linkPreviews : null,
+    firstUrl
+  );
+  const previewUrl =
+    firstUrl ?? (previewSource && 'preview' in previewSource ? previewSource.preview.url : null);
   const emojiOnlyMsg = isRenderedEmojiOnly(html);
 
   return (
@@ -1202,8 +1212,13 @@ export function MessageContent({
           onRevealSpoiler={handleRevealSpoiler}
         />
         <IntegrationCards cards={integrationCards} isEncrypted={isEncrypted} />
-        {firstUrl && !integrationCards.some((c) => c.url === firstUrl) && (
-          <LinkPreview url={firstUrl} client={client} isEncrypted={isEncrypted} />
+        {previewUrl && !integrationCards.some((c) => c.url === previewUrl) && (
+          <LinkPreview
+            url={previewUrl}
+            client={client}
+            isEncrypted={isEncrypted}
+            source={previewSource}
+          />
         )}
       </GifLinkEmbed>
     </div>
