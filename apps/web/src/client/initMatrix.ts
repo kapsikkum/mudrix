@@ -104,6 +104,11 @@ export function getMatrixClientOrNull(): MudrixClient | null {
   return client;
 }
 
+/** The browser's call page (bridge/browserCall.ts) uses the app's signed-in client */
+export function adoptClient(adopted: MudrixClient) {
+  client = adopted;
+}
+
 export function normalizeUrl(url: string): string {
   const trimmed = url.trim().replace(/\/+$/, '');
   if (!trimmed) return '';

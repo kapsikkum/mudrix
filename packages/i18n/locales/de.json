@@ -1677,7 +1677,13 @@
     "backCamera": "Rückkamera",
     "systemDefault": "Systemstandard",
     "noWebrtc": "Anrufe brauchen WebRTC, das dieser Desktop-Build nicht hat. Öffne Mudrix im Browser, um Anrufe zu führen.",
-    "unsupportedEncryption": "Verschlüsselte Anrufe werden hier nicht unterstützt. Öffne Mudrix in einem anderen Browser, um beizutreten."
+    "unsupportedEncryption": "Verschlüsselte Anrufe werden hier nicht unterstützt. Öffne Mudrix in einem anderen Browser, um beizutreten.",
+    "window": {
+      "endedTitle": "Anruf beendet",
+      "endedBody": "Du kannst dieses Fenster schließen.",
+      "expiredTitle": "Dieses Anruffenster ist abgelaufen",
+      "expiredBody": "Starte den Anruf in Mudrix neu oder tritt ihm erneut bei."
+    }
   },
   "attachment": {
     "uploading": "Wird hochgeladen",

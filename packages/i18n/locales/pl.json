@@ -1727,7 +1727,13 @@
     "backCamera": "Tylny aparat",
     "systemDefault": "Domyślne ustawienie systemu",
     "noWebrtc": "Połączenia wymagają WebRTC, którego ta wersja desktopowa nie ma. Otwórz Mudrix w przeglądarce, aby dzwonić.",
-    "unsupportedEncryption": "Szyfrowane połączenia nie są tu obsługiwane. Otwórz Mudrix w innej przeglądarce, aby dołączyć."
+    "unsupportedEncryption": "Szyfrowane połączenia nie są tu obsługiwane. Otwórz Mudrix w innej przeglądarce, aby dołączyć.",
+    "window": {
+      "endedTitle": "Połączenie zakończone",
+      "endedBody": "Możesz zamknąć to okno.",
+      "expiredTitle": "To okno połączenia wygasło",
+      "expiredBody": "Rozpocznij połączenie lub dołącz do niego ponownie w Mudrix."
+    }
   },
   "attachment": {
     "uploading": "Przesyłanie",

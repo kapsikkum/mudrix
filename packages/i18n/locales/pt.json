@@ -1677,7 +1677,13 @@
     "backCamera": "Câmera traseira",
     "systemDefault": "Padrão do sistema",
     "noWebrtc": "As chamadas precisam de WebRTC, que esta versão para desktop não tem. Abra o Mudrix no navegador para ligar.",
-    "unsupportedEncryption": "Chamadas criptografadas não são suportadas aqui. Abra o Mudrix em outro navegador para entrar."
+    "unsupportedEncryption": "Chamadas criptografadas não são suportadas aqui. Abra o Mudrix em outro navegador para entrar.",
+    "window": {
+      "endedTitle": "Chamada encerrada",
+      "endedBody": "Você pode fechar esta janela.",
+      "expiredTitle": "Esta janela de chamada expirou",
+      "expiredBody": "Inicie a chamada ou entre nela de novo no Mudrix."
+    }
   },
   "attachment": {
     "uploading": "Enviando",

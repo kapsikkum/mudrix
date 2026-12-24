@@ -205,6 +205,11 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const pendingLeaves = new Set<Promise<unknown>>();
 const LEAVE_WAIT_MS = 5000;
 
+/** Once the calls left here have told the server (or after a few seconds) */
+export function leavesSettled(): Promise<unknown> {
+  return Promise.race([Promise.allSettled([...pendingLeaves]), sleep(LEAVE_WAIT_MS)]);
+}
+
 function normalizeUrl(url: string): string {
   return url.trim().replace(/\/+$/, '');
 }
@@ -431,8 +436,7 @@ export class CallMedia {
       if (typeof RTCPeerConnection === 'undefined') {
         throw new CallError('unsupported', 'This build has no WebRTC');
       }
-      if (pendingLeaves.size)
-        await Promise.race([Promise.allSettled([...pendingLeaves]), sleep(LEAVE_WAIT_MS)]);
+      if (pendingLeaves.size) await leavesSettled();
       if (this.disposed) return;
       const serviceUrl =
         options.serviceUrl ?? (await this.client.rtcServiceUrl().catch(() => null));

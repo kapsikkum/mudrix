@@ -109,6 +109,9 @@ export const callShowReactionsAtom = atomWithStorage<boolean>(
 
 export const shareScreenAudioAtom = atomWithStorage<boolean>(STORAGE_KEY_SHARE_SCREEN_AUDIO, true);
 
+/** This page is the call window the desktop app opened in the browser */
+export const browserCallWindowAtom = atom(false);
+
 export const isInCallAtom = atom((get) => get(callUiAtom).roomId !== null);
 
 export const callRoomIdAtom = atom((get) => get(callUiAtom).roomId);

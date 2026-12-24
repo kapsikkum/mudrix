@@ -1677,7 +1677,13 @@
     "backCamera": "Arka kamera",
     "systemDefault": "Sistem varsayılanı",
     "noWebrtc": "Aramalar bu masaüstü sürümünde olmayan WebRTC gerektirir. Aramak için Mudrix’i tarayıcında aç.",
-    "unsupportedEncryption": "Şifreli aramalar burada desteklenmiyor. Katılmak için Mudrix’i başka bir tarayıcıda aç."
+    "unsupportedEncryption": "Şifreli aramalar burada desteklenmiyor. Katılmak için Mudrix’i başka bir tarayıcıda aç.",
+    "window": {
+      "endedTitle": "Arama sona erdi",
+      "endedBody": "Bu pencereyi kapatabilirsin.",
+      "expiredTitle": "Bu arama penceresinin süresi doldu",
+      "expiredBody": "Aramayı Mudrix’te yeniden başlat veya tekrar katıl."
+    }
   },
   "attachment": {
     "uploading": "Yükleniyor",

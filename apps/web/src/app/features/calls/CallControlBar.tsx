@@ -22,6 +22,7 @@ import {
 import { Tooltip } from '@/app/components/Tooltip';
 import { Popover } from '@/app/components/Popover';
 import {
+  browserCallWindowAtom,
   callActionsAtom,
   callIsVoiceRoomAtom,
   callPopoutOpenAtom,
@@ -76,6 +77,10 @@ export function CallControlBar() {
   const returnToCall = useReturnToCall();
   const popoutOpen = useAtomValue(callPopoutOpenAtom);
   const popOut = useToggleCallPopout();
+  // The browser's call window shows only the call: no room chat, nothing to leave fullscreen for
+  const browserCallWindow = useAtomValue(browserCallWindowAtom);
+  const canExitFullscreen =
+    view === 'fullscreen' && !isVoiceCall && !popoutOpen && !browserCallWindow;
   const menuBtnRef = useRef<HTMLSpanElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const watchState = useAtomValue(watchStateAtom);
@@ -194,7 +199,7 @@ export function CallControlBar() {
           </Tooltip>
         )}
 
-        {(isVoiceCall || view === 'fullscreen') && (
+        {!browserCallWindow && (isVoiceCall || view === 'fullscreen') && (
           <Tooltip content={chatTitle}>
             <button
               type="button"
@@ -277,7 +282,7 @@ export function CallControlBar() {
             </button>
           )}
 
-          {view === 'fullscreen' && !isVoiceCall && !popoutOpen && (
+          {canExitFullscreen && (
             <button
               type="button"
               role="menuitem"
@@ -311,7 +316,7 @@ export function CallControlBar() {
 
           {(canOpenCallPopoutWindow() ||
             view === 'docked' ||
-            (view === 'fullscreen' && !isVoiceCall && !popoutOpen) ||
+            canExitFullscreen ||
             view === 'tile') && <div className={css.menuDivider} role="separator" />}
 
           {narrow && view !== 'docked' && (

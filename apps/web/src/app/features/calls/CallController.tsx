@@ -17,6 +17,7 @@ import {
   pushToTalkModeAtom,
   showNonVideoParticipantsAtom,
   showOwnScreenShareAtom,
+  browserCallWindowAtom,
   type CallPresentation,
 } from '@/app/store/atoms/call';
 import { currentRoomIdAtom } from '@/app/store/atoms/rooms';
@@ -496,8 +497,12 @@ export function CallController() {
     [setUi]
   );
   const setPresentation = useCallback(
-    (presentation: CallPresentation) => setUi((prev) => ({ ...prev, presentation })),
-    [setUi]
+    (presentation: CallPresentation) => {
+      // The browser's call window only shows the call
+      if (store.get(browserCallWindowAtom)) return;
+      setUi((prev) => ({ ...prev, presentation }));
+    },
+    [setUi, store]
   );
 
   usePushToTalk(session ? setTransmitting : null);

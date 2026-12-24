@@ -1677,7 +1677,13 @@
     "backCamera": "背面カメラ",
     "systemDefault": "システムのデフォルト",
     "noWebrtc": "通話には WebRTC が必要ですが、このデスクトップ版にはありません。ブラウザで Mudrix を開いて通話してください。",
-    "unsupportedEncryption": "ここでは暗号化された通話に対応していません。参加するには別のブラウザーで Mudrix を開いてください。"
+    "unsupportedEncryption": "ここでは暗号化された通話に対応していません。参加するには別のブラウザーで Mudrix を開いてください。",
+    "window": {
+      "endedTitle": "通話が終了しました",
+      "endedBody": "このウィンドウは閉じてかまいません。",
+      "expiredTitle": "この通話ウィンドウは期限切れです",
+      "expiredBody": "Mudrix で通話を開始するか、もう一度参加してください。"
+    }
   },
   "attachment": {
     "uploading": "アップロード中",
