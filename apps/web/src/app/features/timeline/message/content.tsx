@@ -20,6 +20,7 @@ import {
   ArrowsOutSimpleIcon,
   StickerIcon,
   EyeIcon,
+  SpinnerGapIcon,
 } from '@phosphor-icons/react';
 import { CopyButton } from '@/app/components/Button';
 import { Tooltip } from '@/app/components/Tooltip';
@@ -60,6 +61,8 @@ import { IntegrationCards } from '@/app/features/integrations/ui/IntegrationCard
 import { extractFirstUrl } from '@/util/extractFirstUrl';
 import { formatFileSize } from '@/util/format';
 import { DownloadLink } from '@/app/components/DownloadLink/DownloadLink';
+import { useToast } from '@/app/hooks/useToast';
+import { saveBlob } from '@/util/download';
 import { fetchMediaBlobUrl } from '@/app/components/Avatar';
 import type { EventEntry } from './entry';
 import { blurhashDataUrl } from '@/util/blurhash';
@@ -307,20 +310,6 @@ function RichHtml({
   );
 }
 
-interface MediaSkeletonProps {
-  className: string;
-  style?: React.CSSProperties;
-  children?: React.ReactNode;
-}
-
-function MediaSkeleton({ className, style, children }: MediaSkeletonProps) {
-  return (
-    <div className={className} style={style}>
-      {children}
-    </div>
-  );
-}
-
 function decryptionFailureKey(reason: UtdReason | null, sessionVerified: boolean): string {
   switch (reason) {
     case 'withheldForUnverifiedOrInsecureDevice':
@@ -449,7 +438,6 @@ interface MessageContentProps {
   timeline?: RoomTimeline | null;
   mediaSrc: string | null;
   thumbnailSrc?: string | null;
-  isDecrypting: boolean;
   mediaFailed: boolean;
   isRedacted: boolean;
   isEventDecrypting: boolean;
@@ -473,11 +461,11 @@ interface MessageContentProps {
 
 /** "Preview" button for PDF and text attachments, with its modal. */
 function FilePreviewButton({
-  src,
+  load,
   filename,
   mimetype,
 }: {
-  src: string;
+  load: () => Promise<string | null>;
   filename: string;
   mimetype?: string;
 }) {
@@ -499,7 +487,7 @@ function FilePreviewButton({
       </Tooltip>
       {open && (
         <FilePreviewModal
-          src={src}
+          load={load}
           filename={filename}
           kind={kind}
           onClose={() => setOpen(false)}
@@ -509,13 +497,65 @@ function FilePreviewButton({
   );
 }
 
+/** Download button of a file card: a file not loaded yet is fetched when it is pressed. */
+function FileDownloadButton({
+  src,
+  load,
+  filename,
+}: {
+  src: string | null;
+  load: () => Promise<string | null>;
+  filename: string;
+}) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  if (src) {
+    return (
+      <DownloadLink
+        href={src}
+        filename={filename}
+        className={css.fileDownload}
+        aria-label={t('common.download')}
+      >
+        <DownloadSimpleIcon size={16} />
+      </DownloadLink>
+    );
+  }
+  const handleClick = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const url = await load();
+      if (!url) throw new Error('File unavailable');
+      const path = await saveBlob(await (await fetch(url)).blob(), filename);
+      if (path) toast.success(t('common.downloadSaved', { path }));
+    } catch {
+      toast.error(t('common.downloadFailed'));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <button
+      type="button"
+      className={css.fileDownload}
+      onClick={handleClick}
+      disabled={busy}
+      aria-busy={busy}
+      aria-label={t('common.download')}
+    >
+      {busy ? <SpinnerGapIcon size={16} className="icon-spin" /> : <DownloadSimpleIcon size={16} />}
+    </button>
+  );
+}
+
 export function MessageContent({
   event,
   client,
   timeline = null,
   mediaSrc,
   thumbnailSrc = null,
-  isDecrypting,
   mediaFailed,
   isRedacted,
   isEventDecrypting,
@@ -762,36 +802,31 @@ export function MessageContent({
 
   if (content.type === 'audio') {
     const { media } = content;
-    const mxcUrl = plainMediaUrl(media.source);
-    const src = mediaSrc ?? (mxcUrl ? loadPlainMedia(mxcUrl) : null);
+    // The file downloads on the first play; until then `mediaSrc` is only an already cached copy.
     const durationMs = media.durationMs ?? undefined;
     const waveform = media.waveform ?? undefined;
     const isVoiceMessage = media.voice || media.waveform !== null;
-    if (isDecrypting) {
-      return isVoiceMessage ? (
-        <MediaSkeleton className={css.msgAudioSkeleton} />
-      ) : (
-        <MediaSkeleton className={css.fileSkeleton}>
-          <FileTextIcon size={20} />
-        </MediaSkeleton>
+    if (!mediaSrc && !requestFullRes) return <MediaError />;
+    if (isVoiceMessage) {
+      return (
+        <VoiceMessagePlayer
+          src={mediaSrc}
+          loadSrc={requestFullRes}
+          waveform={waveform}
+          durationMs={durationMs}
+        />
       );
     }
-    if (src) {
-      if (isVoiceMessage) {
-        return <VoiceMessagePlayer src={src} waveform={waveform} durationMs={durationMs} />;
-      }
-      const fileName = (media.caption ?? media.filename) || t('timeline.audioFile');
-      const size = typeof media.size === 'number' && media.size >= 0 ? media.size : undefined;
-      return <AudioFilePlayer src={src} fileName={fileName} size={size} durationMs={durationMs} />;
-    }
-    return mediaFailed ? (
-      <MediaError />
-    ) : isVoiceMessage ? (
-      <MediaSkeleton className={css.msgAudioSkeleton} />
-    ) : (
-      <MediaSkeleton className={css.fileSkeleton}>
-        <FileTextIcon size={20} />
-      </MediaSkeleton>
+    const fileName = (media.caption ?? media.filename) || t('timeline.audioFile');
+    const size = typeof media.size === 'number' && media.size >= 0 ? media.size : undefined;
+    return (
+      <AudioFilePlayer
+        src={mediaSrc}
+        loadSrc={requestFullRes}
+        fileName={fileName}
+        size={size}
+        durationMs={durationMs}
+      />
     );
   }
 
@@ -933,21 +968,19 @@ export function MessageContent({
 
   if (content.type === 'file') {
     const { media } = content;
-    const mxcUrl = plainMediaUrl(media.source);
     const filename = media.filename || 'file';
     const size = typeof media.size === 'number' && media.size >= 0 ? media.size : undefined;
     const mimetype = media.mimetype ?? undefined;
     // Text files (up to 5 MB) show their start in a card instead of a plain file row. The card
     // reads only that start (the whole file is fetched on demand), so nothing is downloaded here.
+    // Other files download when they are previewed or saved; `mediaSrc` is only a cached copy.
     const textPreview = isTextCardFile(filename, mimetype, size);
-    const src = textPreview ? null : (mediaSrc ?? (mxcUrl ? loadPlainMedia(mxcUrl) : null));
-    if (isDecrypting && !textPreview) {
-      return (
-        <MediaSkeleton className={css.fileSkeleton}>
-          <FileTextIcon size={20} />
-        </MediaSkeleton>
-      );
-    }
+    const src = textPreview ? null : mediaSrc;
+    const loadFile = src
+      ? () => Promise.resolve<string | null>(src)
+      : requestFullRes
+        ? () => requestFullRes()
+        : null;
     const captionHtml = renderCaptionHtml(media);
     const mediaEl = textPreview ? (
       <TextFileCard
@@ -957,7 +990,7 @@ export function MessageContent({
         size={size}
         loadFull={requestFullRes}
       />
-    ) : src ? (
+    ) : loadFile ? (
       <div className={css.fileCard}>
         <span className={css.fileIcon}>
           <FileTextIcon size={20} />
@@ -968,24 +1001,13 @@ export function MessageContent({
           </Tooltip>
           {size !== undefined && <span className={css.fileSize}>{formatFileSize(size)}</span>}
         </span>
-        <FilePreviewButton src={src} filename={filename} mimetype={mimetype} />
+        <FilePreviewButton load={loadFile} filename={filename} mimetype={mimetype} />
         <Tooltip content={t('common.download')}>
-          <DownloadLink
-            href={src}
-            filename={filename}
-            className={css.fileDownload}
-            aria-label={t('common.download')}
-          >
-            <DownloadSimpleIcon size={16} />
-          </DownloadLink>
+          <FileDownloadButton src={src} load={loadFile} filename={filename} />
         </Tooltip>
       </div>
-    ) : mediaFailed ? (
-      <MediaError />
     ) : (
-      <MediaSkeleton className={css.fileSkeleton}>
-        <FileTextIcon size={20} />
-      </MediaSkeleton>
+      <MediaError />
     );
     return captionHtml ? (
       <div className={textPreview ? css.textFileWrap : css.mediaWrap}>
@@ -1045,7 +1067,6 @@ export function MessageContent({
               client={client}
               timeline={timeline}
               mediaSrc={media.mediaSrc}
-              isDecrypting={media.isDecrypting}
               mediaFailed={media.hasFailed}
               loadPlainMedia={media.loadPlainMedia}
               requestFullRes={media.requestFullRes}

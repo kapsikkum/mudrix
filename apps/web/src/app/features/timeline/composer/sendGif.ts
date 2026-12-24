@@ -1,6 +1,7 @@
 import type { RoomTimeline, MudrixClient } from '@mudrix/core';
 import { probeIsAnimated } from '../utils/imageAnimation';
 import { getImageDimensions } from './imageDimensions';
+import { cacheOwnUpload } from '../message/mediaCache';
 import { sendRawEvent, type ReplyTarget } from './sendMessageContent';
 import { downloadGif, type GifItem } from './gifProviders';
 import { GIF_EVENT_TYPE, GIF_SOURCE_FIELD, gifContent, type GifImageInfo } from './gifEventContent';
@@ -39,14 +40,19 @@ export async function sendGif(
 
   const mimetype = file.type || 'image/gif';
   const bytes = new Uint8Array(await file.arrayBuffer());
-  const source = isEncrypted
-    ? { file: await client.uploadEncryptedMedia(bytes) }
-    : { url: await client.uploadMedia(bytes, mimetype) };
-  const isAnimated = await probeIsAnimated(mimetype, file);
+  // The upload and the local probes run side by side instead of one after another.
+  const [source, isAnimated, dims] = await Promise.all([
+    isEncrypted
+      ? client.uploadEncryptedMedia(bytes).then((encrypted) => ({ file: encrypted }))
+      : client.uploadMedia(bytes, mimetype).then((mxc) => ({ url: mxc })),
+    probeIsAnimated(mimetype, file),
+    getImageDimensions(file),
+  ]);
+  // The sender's own message shows the GIF from memory instead of downloading it again.
+  cacheOwnUpload(source, file, mimetype);
 
   const info: GifImageInfo = { mimetype, size: file.size };
   if (typeof isAnimated === 'boolean') info.is_animated = isAnimated;
-  const dims = await getImageDimensions(file);
   if (dims) {
     info.w = dims.w;
     info.h = dims.h;

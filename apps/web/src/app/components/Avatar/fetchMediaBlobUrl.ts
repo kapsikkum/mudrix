@@ -1,4 +1,4 @@
-import { MudrixClient } from '@mudrix/core';
+import type { MudrixClient } from '@mudrix/core';
 import {
   captureMediaCacheScope,
   getCachedBlobUrl,
@@ -8,6 +8,7 @@ import {
   type MediaCacheScope,
 } from '@/app/features/timeline/message/mediaCache';
 import { getSafeMimeType } from '@/util/safeMimeType';
+import { sniffMimeType } from '@/util/sniffMimeType';
 
 function isMxcUrl(url: string): boolean {
   return url.startsWith('mxc://');
@@ -82,8 +83,7 @@ export async function fetchMediaBlobUrl(
               )
             : await client.media({ url: mxcUrl });
         if (!isMediaCacheScopeCurrent(scope)) return null;
-        const type = await MudrixClient.sniffMimeType(bytes.subarray(0, 32)).catch(() => null);
-        if (!isMediaCacheScopeCurrent(scope)) return null;
+        const type = sniffMimeType(bytes);
         // Never trust the content type: an SVG/HTML blob opened in a tab would run as the app
         const blob = new Blob([bytes as BlobPart], { type: getSafeMimeType(type ?? '') });
         const blobUrl = URL.createObjectURL(blob);
