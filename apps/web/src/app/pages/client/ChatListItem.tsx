@@ -62,6 +62,8 @@ interface ChatListItemProps {
   avatarMxc?: string | null;
   avatarUrl?: string | null;
   avatarPlaceholder?: 'initial' | 'logo';
+  /** Picks the placeholder colour (the other person of a DM); the room id when missing */
+  avatarId?: string | null;
   isActive: boolean;
   /** A red badge with the unread mentions, else an accent dot when something is new */
   unread?: UnreadState;
@@ -100,6 +102,7 @@ export function ChatListItem({
   avatarMxc,
   avatarUrl,
   avatarPlaceholder,
+  avatarId,
   isActive,
   unread,
   hasVoiceRoom,
@@ -226,6 +229,7 @@ export function ChatListItem({
               ) : (
                 <Avatar
                   name={name}
+                  id={avatarId ?? roomId}
                   mxcUrl={avatarMxc ?? null}
                   client={client ?? undefined}
                   size={touchUi ? 'fill' : 'sm'}

@@ -405,6 +405,7 @@ export function HomeWelcome({ client }: { client: MudrixClient }) {
                       <button type="button" className={css.row} onClick={() => setInboxOpen(true)}>
                         <Avatar
                           name={invite.name}
+                          id={invite.roomId}
                           mxcUrl={invite.avatarMxc}
                           client={client}
                           size="md"
@@ -429,6 +430,7 @@ export function HomeWelcome({ client }: { client: MudrixClient }) {
                       >
                         <Avatar
                           name={mention.roomName}
+                          id={mention.roomId}
                           mxcUrl={mention.roomAvatarMxc}
                           client={client}
                           size="md"
@@ -471,6 +473,7 @@ export function HomeWelcome({ client }: { client: MudrixClient }) {
                       >
                         <Avatar
                           name={entry.name}
+                          id={entry.roomId}
                           mxcUrl={entry.avatarMxc}
                           client={client}
                           size="md"

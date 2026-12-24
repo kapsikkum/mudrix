@@ -61,7 +61,7 @@ export function ThreadRow({ client, item, onOpen }: ThreadRowProps) {
         }
       }}
     >
-      <Avatar name={name} mxcUrl={avatarMxc} client={client} size="sm" />
+      <Avatar name={name} id={room.id} mxcUrl={avatarMxc} client={client} size="sm" />
       <div className={css.info}>
         <span className={css.name}>
           {name}
@@ -130,7 +130,7 @@ export function SavedRow({ client, saved, onOpen, onRemove }: SavedRowProps) {
         }
       }}
     >
-      <Avatar name={name} mxcUrl={avatarMxc} client={client} size="sm" />
+      <Avatar name={name} id={roomId} mxcUrl={avatarMxc} client={client} size="sm" />
       <div className={css.info}>
         <span className={css.name}>{name}</span>
         <span className={css.sub}>

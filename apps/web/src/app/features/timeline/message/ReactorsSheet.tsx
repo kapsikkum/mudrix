@@ -27,7 +27,7 @@ export function ReactorsSheet({ anchorRef, client, senders, emoji, onClose }: Pr
       <ul className={css.list}>
         {senders.map((s) => (
           <li key={s.userId} className={css.row}>
-            <Avatar name={s.name} mxcUrl={s.avatarMxc} client={client} size="sm" />
+            <Avatar name={s.name} id={s.userId} mxcUrl={s.avatarMxc} client={client} size="sm" />
             <span className={css.name}>{s.name}</span>
           </li>
         ))}

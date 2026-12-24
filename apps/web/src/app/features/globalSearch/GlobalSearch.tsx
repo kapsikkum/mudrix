@@ -364,6 +364,7 @@ function GlobalSearchPanel({ onClose }: { onClose: () => void }) {
             {entry.kind === 'dm' ? (
               <Avatar
                 name={entry.name}
+                id={entry.avatarId}
                 mxcUrl={entry.avatarMxc}
                 client={client}
                 size="xs"
@@ -397,6 +398,7 @@ function GlobalSearchPanel({ onClose }: { onClose: () => void }) {
           <span className={css.itemIcon}>
             <Avatar
               name={match.senderName}
+              id={match.sender}
               mxcUrl={match.senderAvatar}
               client={client}
               size="xs"

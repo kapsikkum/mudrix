@@ -1031,6 +1031,7 @@ export function ProfileStyle() {
                   <DecoratedAvatar decoration={decoration} client={client}>
                     <Avatar
                       name={displayName}
+                      id={myId}
                       mxcUrl={ownAvatarMxc}
                       client={client}
                       size="sm"
@@ -1328,6 +1329,7 @@ export function ProfileStyle() {
                 <div className={css.previewAvatarWrap}>
                   <Avatar
                     name={displayName}
+                    id={myId}
                     mxcUrl={ownAvatarMxc}
                     client={client}
                     size="xl"

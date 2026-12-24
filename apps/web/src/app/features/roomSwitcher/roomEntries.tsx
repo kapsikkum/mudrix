@@ -8,6 +8,8 @@ export type RoomKind = 'room' | 'dm' | 'space';
 
 export type RoomEntry = {
   roomId: string;
+  /** Picks the placeholder colour: the other person of a DM, else the room */
+  avatarId: string;
   name: string;
   kind: RoomKind;
   isVoice: boolean;
@@ -33,6 +35,7 @@ export function useRoomEntries(): RoomEntry[] {
         : room.name || '(unknown)';
       entries.push({
         roomId: room.id,
+        avatarId: partnerId ?? room.id,
         name,
         kind: dm ? 'dm' : 'room',
         isVoice: room.isVoice,
@@ -44,6 +47,7 @@ export function useRoomEntries(): RoomEntry[] {
     for (const space of spaces) {
       entries.push({
         roomId: space.id,
+        avatarId: space.id,
         name: space.name || '(unknown)',
         kind: 'space',
         isVoice: false,

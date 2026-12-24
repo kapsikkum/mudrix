@@ -11,6 +11,7 @@ import {
   prettifyLinksAtom,
   groupImagesAtom,
   showRoomAvatarsAtom,
+  avatarPlaceholderAtom,
   showLastMessageAtom,
   mergeHomeAndDmsAtom,
   themedAppIconAtom,
@@ -34,6 +35,7 @@ import {
   type TimeFormatPreference,
   type DateFormatPreference,
   type ChatDensity,
+  type AvatarPlaceholder,
 } from '@/app/store/atoms';
 import { CHAT_FONT_SIZES, DEFAULT_CHAT_FONT_SIZE } from '@/app/hooks/useChatDisplaySync';
 import { DEFAULT_SIDEBAR_ZOOM, SIDEBAR_ZOOM_LEVELS } from '@/theme/uiDensity';
@@ -83,6 +85,7 @@ interface PreviewMessageProps {
   layout: MessageLayout;
   isOwn: boolean;
   senderName: string;
+  senderId?: string;
   senderAvatar?: string | null;
   html: string;
   time: string;
@@ -92,6 +95,7 @@ function PreviewMessage({
   layout,
   isOwn,
   senderName,
+  senderId,
   senderAvatar,
   html,
   time,
@@ -111,6 +115,7 @@ function PreviewMessage({
         <div className={timelineCss.msgAvatarCol}>
           <Avatar
             name={senderName}
+            id={senderId}
             mxcUrl={senderAvatar}
             client={client}
             size="sm"
@@ -173,6 +178,7 @@ function ChatPreview({ layout, prettifyLinks }: { layout: MessageLayout; prettif
         layout={layout}
         isOwn={false}
         senderName={PREVIEW_OTHER_NAME}
+        senderId={PREVIEW_OTHER_ID}
         html={otherHtml}
         time={time(2)}
       />
@@ -180,6 +186,7 @@ function ChatPreview({ layout, prettifyLinks }: { layout: MessageLayout; prettif
         layout={layout}
         isOwn
         senderName={myName}
+        senderId={myId}
         senderAvatar={me?.avatarUrl}
         html={ownHtml}
         time={time(1)}
@@ -204,6 +211,7 @@ export function Appearance() {
   const [prettifyLinks, setPrettifyLinks] = useAtom(prettifyLinksAtom);
   const [groupImages, setGroupImages] = useAtom(groupImagesAtom);
   const [showRoomAvatars, setShowRoomAvatars] = useAtom(showRoomAvatarsAtom);
+  const [avatarPlaceholder, setAvatarPlaceholder] = useAtom(avatarPlaceholderAtom);
   const [showLastMessage, setShowLastMessage] = useAtom(showLastMessageAtom);
   const [mergeHomeAndDms, setMergeHomeAndDms] = useAtom(mergeHomeAndDmsAtom);
   const [themedAppIcon, setThemedAppIcon] = useAtom(themedAppIconAtom);
@@ -507,6 +515,22 @@ export function Appearance() {
           checked={showRoomAvatars}
           onChange={setShowRoomAvatars}
         />
+        <div className={layoutCss.settingRow}>
+          <div className={layoutCss.settingInfo}>
+            <span className={layoutCss.settingLabel}>
+              {t('settings.appearance.avatarPlaceholder')}
+            </span>
+          </div>
+          <Select<AvatarPlaceholder>
+            aria-label={t('settings.appearance.avatarPlaceholder')}
+            value={avatarPlaceholder}
+            options={[
+              { value: 'logo', label: t('settings.appearance.avatarPlaceholderLogo') },
+              { value: 'letter', label: t('settings.appearance.avatarPlaceholderLetter') },
+            ]}
+            onChange={setAvatarPlaceholder}
+          />
+        </div>
         <ToggleRow
           label={t('settings.appearance.showLastMessage')}
           description={t('settings.appearance.showLastMessageNote')}

@@ -55,6 +55,7 @@ export function TypingIndicator({ client, roomId, timeline }: Props) {
           <div key={u.userId} className={css.stackedAvatar}>
             <Avatar
               name={u.displayName}
+              id={u.userId}
               mxcUrl={u.avatarMxc}
               client={client}
               size="xs"

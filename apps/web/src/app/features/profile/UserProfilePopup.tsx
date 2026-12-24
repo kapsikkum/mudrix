@@ -133,7 +133,12 @@ export function UserProfilePopup() {
   const software = useHomeserverSoftware(client, profileState?.userId ?? '');
   const badgeCount = (extFields?.isMudrixUser ? 1 : 0) + (software ? 1 : 0);
   const { data: avatarBlob } = useAvatarBlobUrl(profile?.avatarMxc, client);
-  const bannerGradient = useBannerGradient(client, profile?.avatarMxc, profile?.displayName ?? '');
+  const bannerGradient = useBannerGradient(
+    client,
+    profile?.avatarMxc,
+    profile?.displayName ?? '',
+    profileState?.userId
+  );
   const fileRef = useRef<HTMLInputElement>(null);
   const [bannerLightboxOpen, setBannerLightboxOpen] = useState(false);
   const isPhone = useMediaQuery(PROFILE_SHEET_QUERY);
@@ -1005,6 +1010,7 @@ export function UserProfilePopup() {
                     >
                       <Avatar
                         name={profile.displayName}
+                        id={profile.userId}
                         mxcUrl={ownAvatarMxc}
                         client={client ?? undefined}
                         size="xl"
@@ -1122,6 +1128,7 @@ export function UserProfilePopup() {
                         >
                           <Avatar
                             name={profile.displayName}
+                            id={profile.userId}
                             mxcUrl={ownAvatarMxc}
                             client={client ?? undefined}
                             size="lg"
@@ -1236,6 +1243,7 @@ export function UserProfilePopup() {
                             >
                               <Avatar
                                 name={s.name}
+                                id={s.roomId}
                                 mxcUrl={s.avatarMxc}
                                 client={client}
                                 size="sm"
@@ -1262,6 +1270,7 @@ export function UserProfilePopup() {
                             >
                               <Avatar
                                 name={r.name}
+                                id={r.roomId}
                                 mxcUrl={r.avatarMxc}
                                 client={client}
                                 size="sm"

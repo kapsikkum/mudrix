@@ -627,6 +627,7 @@ export const DmListItem = memo(function DmListItem({
       roomId={entry.roomId}
       avatarMxc={entry.avatarMxc}
       avatarPlaceholder="logo"
+      avatarId={entry.partnerId || entry.roomId}
       isActive={isActive}
       unread={entry.unread}
       hasActiveCall={hasActiveCall}

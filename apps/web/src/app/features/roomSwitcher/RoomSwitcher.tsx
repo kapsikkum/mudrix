@@ -341,9 +341,11 @@ export function RoomSwitcher() {
                 {entry.kind === 'dm' && (
                   <Avatar
                     name={entry.name}
+                    id={entry.avatarId}
                     mxcUrl={entry.avatarMxc}
                     client={client ?? null}
                     size="sm"
+                    placeholder="logo"
                   />
                 )}
                 {entry.kind === 'room' && (

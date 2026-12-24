@@ -119,7 +119,14 @@ export function IncomingCallOverlay({
       aria-label={`${kind}: ${callerName}`}
     >
       <span className={css.avatarRing}>
-        <Avatar name={callerName} mxcUrl={avatarMxc} client={client} size="md" placeholder="logo" />
+        <Avatar
+          name={callerName}
+          id={callerId}
+          mxcUrl={avatarMxc}
+          client={client}
+          size="md"
+          placeholder="logo"
+        />
       </span>
       <div className={css.callerInfo}>
         <span className={css.callerName}>{callerName}</span>

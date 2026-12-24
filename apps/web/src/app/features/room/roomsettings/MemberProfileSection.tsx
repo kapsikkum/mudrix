@@ -126,7 +126,14 @@ export function MemberProfileSection({ roomId }: Props) {
             {preview ? (
               <img src={preview} alt="" className={css.avatarPreviewImg} />
             ) : (
-              <Avatar name={shownName} mxcUrl={avatarMxc} client={client} size="xl" />
+              <Avatar
+                name={shownName}
+                id={me}
+                mxcUrl={avatarMxc}
+                client={client}
+                size="xl"
+                placeholder="logo"
+              />
             )}
             {!hasAvatar && (
               <div className={css.avatarOverlay}>

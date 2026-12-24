@@ -141,6 +141,7 @@ export function UserStatusMenu({ open, onClose, anchorRef, onViewProfile, onEdit
             <DecoratedAvatar decoration={fields?.avatarDecoration ?? null} client={client}>
               <Avatar
                 name={displayName}
+                id={myId}
                 mxcUrl={me?.avatarUrl ?? null}
                 client={client ?? undefined}
                 size="lg"

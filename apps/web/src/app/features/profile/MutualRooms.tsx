@@ -60,6 +60,7 @@ export function MutualRooms({ client, userId, displayName, onNavigate }: Props) 
             >
               <Avatar
                 name={entry.name}
+                id={entry.roomId}
                 mxcUrl={entry.avatarMxc}
                 client={client ?? undefined}
                 size="sm"
@@ -79,6 +80,7 @@ export function MutualRooms({ client, userId, displayName, onNavigate }: Props) 
             <span key={entry.roomId} className={css.mutualAvatar}>
               <Avatar
                 name={entry.name}
+                id={entry.roomId}
                 mxcUrl={entry.avatarMxc}
                 client={client ?? undefined}
                 size="xs"

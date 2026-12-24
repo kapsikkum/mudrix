@@ -91,8 +91,8 @@ interface WatchTile {
 
 type StageTile = ParticipantTile | WatchTile;
 
-function UserBackdrop({ name, mxc }: { name: string; mxc: string | null }) {
-  const gradient = useBannerGradient(useClient(), mxc, name);
+function UserBackdrop({ name, mxc, id }: { name: string; mxc: string | null; id: string }) {
+  const gradient = useBannerGradient(useClient(), mxc, name, id);
   return <span className={css.backdrop} style={{ backgroundImage: gradient }} />;
 }
 
@@ -195,7 +195,7 @@ function Tile({
           : undefined
       }
     >
-      {(!screen || unwatched) && <UserBackdrop name={name} mxc={mxc} />}
+      {(!screen || unwatched) && <UserBackdrop name={name} mxc={mxc} id={participant.userId} />}
       {unwatched ? (
         <span className={css.watchOverlay}>
           {onWatch && (
@@ -379,7 +379,14 @@ function AvatarBubble({
           .filter(Boolean)
           .join(' ')}
       >
-        <Avatar name={name} mxcUrl={avatarUrl} client={client} size="fill" placeholder="logo" />
+        <Avatar
+          name={name}
+          id={participant.userId}
+          mxcUrl={avatarUrl}
+          client={client}
+          size="fill"
+          placeholder="logo"
+        />
       </span>
       {!participant.connected && (
         <span
@@ -427,17 +434,20 @@ function CallingView({
   const { data: members } = useMembers(roomId);
   const room = useRoom(roomId);
   const myId = client.userId();
-  const self = myId ? lookup(myId) : null;
+  const self = myId ? { ...lookup(myId), id: myId } : null;
   // A group rings everyone in it, so it shows the room instead of one person
   const group = !!room && !isDmRoom(room);
   const targetId = members?.find((m) => m.userId !== myId)?.userId ?? null;
   const target = group
-    ? { name: room.name ?? '', avatarUrl: room.avatarUrl }
+    ? { name: room.name ?? '', avatarUrl: room.avatarUrl, id: roomId }
     : targetId
-      ? lookup(targetId)
+      ? { ...lookup(targetId), id: targetId }
       : null;
   const targetName = target?.name ?? '';
-  const bubble = (member: { name: string; avatarUrl: string | null } | null, pulsing: boolean) => (
+  const bubble = (
+    member: { name: string; avatarUrl: string | null; id: string } | null,
+    pulsing: boolean
+  ) => (
     <span
       className={[css.bubbleRing, compact ? css.bubbleRingSmall : '', pulsing ? css.ringPulse : '']
         .filter(Boolean)
@@ -445,10 +455,11 @@ function CallingView({
     >
       <Avatar
         name={member?.name ?? ''}
+        id={member?.id}
         mxcUrl={member?.avatarUrl ?? null}
         client={client}
         size="fill"
-        placeholder="logo"
+        placeholder={group && member?.id === roomId ? 'initial' : 'logo'}
       />
     </span>
   );
