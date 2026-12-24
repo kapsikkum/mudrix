@@ -12,6 +12,33 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
+import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import kotlinx.coroutines.flow.first
+import chat.mudrix.android.LocalPrefs
+import chat.mudrix.android.matrix.MediaVisibility
+import chat.mudrix.android.matrix.HiddenMedia
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -26,10 +53,8 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -158,6 +183,7 @@ fun GalleryGridView(
     var openIndex by remember { mutableStateOf<Int?>(null) }
     val galleryLongPress = LocalGalleryLongPress.current
     val viewerActions = LocalMediaViewerActions.current
+    val mediaTimeline = LocalMediaTimeline.current
     val all = items.mapNotNull { entry ->
         when (val kind = entry.kind) {
             is ChatEntry.Kind.Image -> Triple(entry, kind.media, false)
@@ -202,12 +228,17 @@ fun GalleryGridView(
         }
     }
     openIndex?.let { start ->
-        MediaViewer(
-            all.map { (entry, media, isVideo) -> MediaViewerItem(media, entry, isVideo) },
-            start,
-            viewerActions,
-            saveAll = all.size > 1,
-        ) { openIndex = null }
+        val viewerItems = all.map { (entry, media, isVideo) -> MediaViewerItem(media, entry, isVideo) }
+        viewerItems.getOrNull(start)?.let { item ->
+            RoomMediaViewer(
+                mediaTimeline,
+                item,
+                viewerActions,
+                fallback = viewerItems,
+                saveAll = all.map { it.second }.takeIf { it.size > 1 },
+                isPrivateRoom = isPrivateRoom,
+            ) { openIndex = null }
+        }
     }
 }
 
@@ -298,7 +329,26 @@ data class MediaViewerItem(
     /** What the timeline already shows, kept up while the full-size picture loads */
     val placeholder: Bitmap? = null,
     val placeholderAnimated: Drawable? = null,
+    val spoiler: String? = entry?.mediaSpoiler,
+    /** Covered until tapped: a spoiler, media hidden from the message menu, or media this room doesn't show */
+    val covered: Boolean = spoiler != null,
+    val id: String = entry?.id ?: "${media.filename}|${media.source}",
 )
+
+/** Every picture and video of [entries], oldest first, with galleries taken apart */
+internal fun roomMedia(entries: List<ChatEntry>): List<MediaViewerItem> {
+    val result = mutableListOf<MediaViewerItem>()
+    fun collect(entry: ChatEntry) {
+        when (val kind = entry.kind) {
+            is ChatEntry.Kind.Image -> if (entry.galleryItems.size >= 2) entry.galleryItems.forEach(::collect) else result += MediaViewerItem(kind.media, entry)
+            is ChatEntry.Kind.Video -> result += MediaViewerItem(kind.media, entry, isVideo = true)
+            is ChatEntry.Kind.Gallery -> kind.items.forEach(::collect)
+            else -> {}
+        }
+    }
+    entries.forEach(::collect)
+    return result.distinctBy { it.id }
+}
 
 /** What the viewer can do with a picture's message; each one left null is not offered */
 class MediaViewerActions(
@@ -313,16 +363,89 @@ class MediaViewerActions(
 /** The actions of the room a picture is opened from */
 internal val LocalMediaViewerActions = compositionLocalOf<MediaViewerActions?> { null }
 
+/** The timeline a picture is opened from, so the viewer can page through all of the room's media */
+internal val LocalMediaTimeline = compositionLocalOf<TimelineModel?> { null }
+
+/**
+ * Opens [start] among all pictures and videos of [model]'s timeline, loading older ones as you get near the oldest,
+ * or among [fallback] when the picture isn't in that timeline. [saveAll] offers saving those files together.
+ */
+@Composable
+fun RoomMediaViewer(
+    model: TimelineModel?,
+    start: MediaViewerItem,
+    actions: MediaViewerActions?,
+    fallback: List<MediaViewerItem> = listOf(start),
+    saveAll: List<ChatEntry.MediaContent>? = null,
+    isPrivateRoom: Boolean = true,
+    onDismiss: () -> Unit,
+) {
+    val visibility = LocalPrefs.current.mediaVisibility
+    val entries = model?.entries
+    val all = remember(entries) { entries?.let(::roomMedia).orEmpty() }
+    val found = all.any { it.id == start.id }
+    val roomHides = when (visibility) {
+        MediaVisibility.always -> false
+        MediaVisibility.private -> !isPrivateRoom
+        MediaVisibility.never -> true
+    }
+    val items = remember(all, found, start, fallback, roomHides) {
+        if (!found) {
+            fallback
+        } else {
+            all.map {
+                if (it.id == start.id) {
+                    it.copy(placeholder = start.placeholder, placeholderAnimated = start.placeholderAnimated)
+                } else {
+                    it.copy(covered = it.covered || roomHides || HiddenMedia.isHidden(it.entry?.eventId))
+                }
+            }
+        }
+    }
+    val startIndex = remember { items.indexOfFirst { it.id == start.id }.coerceAtLeast(0) }
+    val loadOlder: (suspend () -> Unit)? = if (found && model != null && !model.reachedStart) ({ model.paginateBackwards() }) else null
+    MediaViewer(items, startIndex, actions, saveAll, loadOlder, onDismiss)
+}
+
 /** Swipes through pictures (and videos) full screen; with [actions], the picture's message can be replied to, reacted to and forwarded */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MediaViewer(
     items: List<MediaViewerItem>,
     startIndex: Int,
     actions: MediaViewerActions? = null,
-    saveAll: Boolean = false,
+    /** Files the top bar can save together into a folder; null hides the button */
+    saveAll: List<ChatEntry.MediaContent>? = null,
+    /** Loads older pictures in front of [items]; null when there are none to load */
+    onLoadOlder: (suspend () -> Unit)? = null,
     onDismiss: () -> Unit,
 ) {
-    val pager = rememberPagerState(initialPage = startIndex) { items.size }
+    val latestItems by rememberUpdatedState(items)
+    val pager = rememberPagerState(initialPage = startIndex) { latestItems.size }
+    var currentId by remember { mutableStateOf(items.getOrNull(startIndex)?.id) }
+    // The picture you opened was already uncovered in the chat
+    val revealed = remember { mutableStateMapOf<String, Boolean>().apply { currentId?.let { put(it, true) } } }
+    val strip = rememberLazyListState(initialFirstVisibleItemIndex = startIndex)
+    LaunchedEffect(pager) {
+        snapshotFlow { pager.currentPage }.collect { page -> latestItems.getOrNull(page)?.let { currentId = it.id } }
+    }
+    // Older pictures arrive in front: stay on the one being looked at
+    LaunchedEffect(items) {
+        val index = items.indexOfFirst { it.id == currentId }
+        if (index >= 0 && index != pager.currentPage) pager.scrollToPage(index)
+    }
+    if (onLoadOlder != null) {
+        val loadOlder by rememberUpdatedState(onLoadOlder)
+        val nearOldest by remember { derivedStateOf { pager.currentPage <= OLDER_THRESHOLD || strip.firstVisibleItemIndex <= OLDER_THRESHOLD } }
+        LaunchedEffect(nearOldest, items.size) {
+            if (!nearOldest) return@LaunchedEffect
+            val before = items.size
+            while (isActive && latestItems.size == before) {
+                loadOlder()
+                delay(150)
+            }
+        }
+    }
     val loader = LocalMedia.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -332,9 +455,10 @@ fun MediaViewer(
         if (folder == null || loader == null) return@rememberLauncherForActivityResult
         scope.launch {
             saving = true
-            val failed = saveAllInto(context, loader, folder, items.map { it.media })
+            val files = saveAll.orEmpty()
+            val failed = saveAllInto(context, loader, folder, files)
             saving = false
-            if (failed > 0) CopyToast.show(L10n.format("mediaLightbox.saveAllFailed", failed.toString(), items.size.toString()))
+            if (failed > 0) CopyToast.show(L10n.format("mediaLightbox.saveAllFailed", failed.toString(), files.size.toString()))
         }
     }
     var zoomed by remember { mutableStateOf(false) }
@@ -349,17 +473,29 @@ fun MediaViewer(
         then()
     }
     FullScreenDialog(onDismiss, dark = true) {
+        // The system bars come and go with the viewer's own bars
+        val view = LocalView.current
+        LaunchedEffect(bars) {
+            val window = (view.parent as? DialogWindowProvider)?.window ?: return@LaunchedEffect
+            WindowCompat.getInsetsController(window, view).apply {
+                systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                if (bars) show(WindowInsetsCompat.Type.systemBars()) else hide(WindowInsetsCompat.Type.systemBars())
+            }
+        }
         // The black fades as a picture is dragged away; `dim` is read while drawing only
         Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black.copy(alpha = 1f - dim * 0.85f)) }) {
             HorizontalPager(
                 pager,
-                Modifier.fillMaxSize().navigationBarsPadding(),
+                Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility),
                 // A zoomed picture is panned, not paged
                 userScrollEnabled = !zoomed,
-                key = { it },
+                key = { latestItems.getOrNull(it)?.id ?: it },
             ) { page ->
+                val pageItem = latestItems.getOrNull(page) ?: return@HorizontalPager
                 MediaPage(
-                    items[page],
+                    pageItem,
+                    covered = pageItem.covered && revealed[pageItem.id] != true,
+                    onReveal = { revealed[pageItem.id] = true },
                     onZoomedChange = { if (page == pager.currentPage) zoomed = it },
                     onDismissDrag = { dim = it },
                     onDismiss = onDismiss,
@@ -369,7 +505,8 @@ fun MediaViewer(
             }
             AnimatedVisibility(bars && dim < 0.05f, Modifier.align(Alignment.TopCenter), enter = fadeIn(), exit = fadeOut()) {
                 Row(
-                    Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.55f)).statusBarsPadding().height(WZ.Space.space11)
+                    Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.55f))
+                        .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility).height(WZ.Space.space11)
                         .padding(horizontal = WZ.Space.space3),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -394,9 +531,9 @@ fun MediaViewer(
                             Text(page, style = wizardFont(WZ.FontSize.lg, FontWeight.SemiBold), color = Color.White)
                         }
                     }
-                    if (saveAll) {
+                    if (saveAll != null) {
                         BarTextButton(
-                            if (saving) tr("mediaLightbox.savingAll") else L10n.format("mediaLightbox.saveAll", items.size),
+                            if (saving) tr("mediaLightbox.savingAll") else L10n.format("mediaLightbox.saveAll", saveAll.size),
                             { if (!saving) folderPicker.launch(null) },
                         )
                     }
@@ -412,70 +549,83 @@ fun MediaViewer(
                     }
                 }
             }
-            if (entry != null && actions != null) {
+            val hasActions = entry != null && actions != null
+            if (hasActions || items.size > 1) {
                 AnimatedVisibility(bars && dim < 0.05f, Modifier.align(Alignment.BottomCenter), enter = fadeIn(), exit = fadeOut()) {
-                    Row(
-                        Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.55f)).navigationBarsPadding().height(WZ.Space.space12)
-                            .padding(horizontal = WZ.Space.space3),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(WZ.Space.space1),
+                    Column(
+                        Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.55f))
+                            .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility),
                     ) {
-                        val react = actions.react
-                        if (entry.itemKey != null && react != null) {
-                            Box {
-                                BarButton("smiley", tr("timeline.react"), { reacting = true }, tint = Color.White)
-                                DropdownMenu(reacting, { reacting = false }, containerColor = theme.bgTertiary) {
-                                    Row(
-                                        Modifier.padding(horizontal = WZ.Space.space3),
-                                        horizontalArrangement = Arrangement.spacedBy(WZ.Space.space1),
-                                    ) {
-                                        val recentEmoji = RecentEmoji.shared
-                                        recentEmoji.quickReactions.forEach { emoji ->
-                                            val label = Emoji.labelOf(emoji)
-                                            Box(
-                                                Modifier.size(WZ.Space.space10).clip(CircleShape)
-                                                    .clickable {
-                                                        reacting = false
-                                                        recentEmoji.use(emoji, label)
-                                                        react(emoji, entry)
-                                                    }
-                                                    .semantics { contentDescription = label },
-                                                contentAlignment = Alignment.Center,
+                        if (items.size > 1) {
+                            ThumbnailStrip(items, currentId, strip, onLoadOlder != null, revealed) { index ->
+                                scope.launch { pager.animateScrollToPage(index) }
+                            }
+                        }
+                        if (entry != null && actions != null) {
+                            Row(
+                                Modifier.fillMaxWidth().height(WZ.Space.space12)
+                                    .padding(horizontal = WZ.Space.space3),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(WZ.Space.space1),
+                            ) {
+                                val react = actions.react
+                                if (entry.itemKey != null && react != null) {
+                                    Box {
+                                        BarButton("smiley", tr("timeline.react"), { reacting = true }, tint = Color.White)
+                                        DropdownMenu(reacting, { reacting = false }, containerColor = theme.bgTertiary) {
+                                            Row(
+                                                Modifier.padding(horizontal = WZ.Space.space3),
+                                                horizontalArrangement = Arrangement.spacedBy(WZ.Space.space1),
                                             ) {
-                                                Text(emoji, fontSize = WZ.SizeIcon.xl.value.sp)
+                                                val recentEmoji = RecentEmoji.shared
+                                                recentEmoji.quickReactions.forEach { emoji ->
+                                                    val label = Emoji.labelOf(emoji)
+                                                    Box(
+                                                        Modifier.size(WZ.Space.space10).clip(CircleShape)
+                                                            .clickable {
+                                                                reacting = false
+                                                                recentEmoji.use(emoji, label)
+                                                                react(emoji, entry)
+                                                            }
+                                                            .semantics { contentDescription = label },
+                                                        contentAlignment = Alignment.Center,
+                                                    ) {
+                                                        Text(emoji, fontSize = WZ.SizeIcon.xl.value.sp)
+                                                    }
+                                                }
+                                            }
+                                            val moreReactions = actions.moreReactions
+                                            if (moreReactions != null) {
+                                                DropdownMenuItem(
+                                                    text = { Text(tr("timeline.addReaction"), style = wizardFont(WZ.FontSize.lg), color = theme.textPrimary) },
+                                                    leadingIcon = { PhIcon("smiley", tint = theme.textPrimary) },
+                                                    onClick = {
+                                                        reacting = false
+                                                        close { moreReactions(entry) }
+                                                    },
+                                                )
                                             }
                                         }
                                     }
-                                    val moreReactions = actions.moreReactions
-                                    if (moreReactions != null) {
-                                        DropdownMenuItem(
-                                            text = { Text(tr("timeline.addReaction"), style = wizardFont(WZ.FontSize.lg), color = theme.textPrimary) },
-                                            leadingIcon = { PhIcon("smiley", tint = theme.textPrimary) },
-                                            onClick = {
-                                                reacting = false
-                                                close { moreReactions(entry) }
-                                            },
-                                        )
-                                    }
+                                }
+                                val reply = actions.reply
+                                if (entry.canBeRepliedTo && reply != null) {
+                                    BarButton("arrow-bend-up-left", tr("timeline.reply"), { close { reply(entry) } }, tint = Color.White)
+                                }
+                                val forward = actions.forward
+                                if (entry.eventId != null && forward != null) {
+                                    BarButton("arrow-bend-up-right", tr("timeline.forward"), { close { forward(entry) } }, tint = Color.White)
+                                }
+                                Spacer(Modifier.weight(1f))
+                                val showInChat = actions.showInChat
+                                if (entry.eventId != null && showInChat != null) {
+                                    BarButton("chat-circle", tr("timeline.showInChat"), { close { showInChat(entry) } }, tint = Color.White)
+                                }
+                                val openAllMedia = actions.openAllMedia
+                                if (openAllMedia != null) {
+                                    BarButton("images", tr("timeline.allMedia"), { close(openAllMedia) }, tint = Color.White)
                                 }
                             }
-                        }
-                        val reply = actions.reply
-                        if (entry.canBeRepliedTo && reply != null) {
-                            BarButton("arrow-bend-up-left", tr("timeline.reply"), { close { reply(entry) } }, tint = Color.White)
-                        }
-                        val forward = actions.forward
-                        if (entry.eventId != null && forward != null) {
-                            BarButton("arrow-bend-up-right", tr("timeline.forward"), { close { forward(entry) } }, tint = Color.White)
-                        }
-                        Spacer(Modifier.weight(1f))
-                        val showInChat = actions.showInChat
-                        if (entry.eventId != null && showInChat != null) {
-                            BarButton("chat-circle", tr("timeline.showInChat"), { close { showInChat(entry) } }, tint = Color.White)
-                        }
-                        val openAllMedia = actions.openAllMedia
-                        if (openAllMedia != null) {
-                            BarButton("images", tr("timeline.allMedia"), { close(openAllMedia) }, tint = Color.White)
                         }
                     }
                 }
@@ -490,9 +640,94 @@ fun MediaViewer(
     }
 }
 
+private const val OLDER_THRESHOLD = 3
+
+/** Small previews of every page under the viewer, the current one centred and outlined */
+@Composable
+private fun ThumbnailStrip(
+    items: List<MediaViewerItem>,
+    currentId: String?,
+    state: LazyListState,
+    loadingOlder: Boolean,
+    revealed: Map<String, Boolean>,
+    onSelect: (Int) -> Unit,
+) {
+    val thumb = WZ.Space.space10
+    val leading = if (loadingOlder) 1 else 0
+    var centeredId by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(currentId, items, leading) {
+        val index = items.indexOfFirst { it.id == currentId }
+        if (index < 0) return@LaunchedEffect
+        snapshotFlow { state.layoutInfo.viewportSize.width }.first { it > 0 }
+        if (centeredId == null || centeredId == currentId) state.scrollToItem(index + leading) else state.animateScrollToItem(index + leading)
+        centeredId = currentId
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical = WZ.Space.space3)) {
+        val side = ((maxWidth - thumb) / 2).coerceAtLeast(0.dp)
+        LazyRow(
+            Modifier.fillMaxWidth().height(thumb),
+            state = state,
+            contentPadding = PaddingValues(horizontal = side),
+            horizontalArrangement = Arrangement.spacedBy(WZ.Space.space1),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (loadingOlder) {
+                item(key = "loading") {
+                    Box(Modifier.size(thumb), contentAlignment = Alignment.Center) {
+                        Spinner(size = WZ.SizeIcon.sm, color = Color.White)
+                    }
+                }
+            }
+            itemsIndexed(items, key = { _, it -> it.id }) { index, item ->
+                StripThumb(item, item.id == currentId, item.covered && revealed[item.id] != true, thumb) { onSelect(index) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StripThumb(item: MediaViewerItem, selected: Boolean, covered: Boolean, size: Dp, onClick: () -> Unit) {
+    val loader = LocalMedia.current
+    var image by remember(item.id) { mutableStateOf<Bitmap?>(null) }
+    LaunchedEffect(item.id, loader, covered) {
+        if (covered) return@LaunchedEffect
+        val media = item.media
+        val source = if (item.isVideo) media.thumbnail else media.thumbnail ?: media.source
+        if (loader != null && source != null) image = loader.image(source, 300)
+    }
+    val label = if (item.isVideo) tr("timeline.summary.video") else tr("timeline.photo")
+    val shape = RoundedCornerShape(WZ.Radius.sm)
+    Box(
+        Modifier
+            .size(size)
+            .graphicsLayer { alpha = if (selected) 1f else 0.6f }
+            .clip(shape)
+            .background(Color.White.copy(alpha = 0.12f))
+            .then(if (selected) Modifier.border(2.dp, Color.White, shape) else Modifier)
+            .clickable(onClick = onClick)
+            .semantics {
+                contentDescription = label
+                this.selected = selected
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        if (covered) {
+            PhIcon("eye-slash", size = WZ.SizeIcon.sm, tint = Color.White)
+        } else {
+            image?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+            if (item.isVideo) {
+                PhIcon("play", PhWeight.fill, size = WZ.SizeIcon.xs, tint = Color.White, modifier = Modifier.align(Alignment.BottomStart).padding(WZ.Space.space1))
+            }
+        }
+    }
+}
+
 @Composable
 private fun MediaPage(
     item: MediaViewerItem,
+    /** Shows a cover instead of the picture, which isn't loaded until it's tapped */
+    covered: Boolean,
+    onReveal: () -> Unit,
     onZoomedChange: (Boolean) -> Unit,
     onDismissDrag: (Float) -> Unit,
     onDismiss: () -> Unit,
@@ -509,8 +744,8 @@ private fun MediaPage(
     var attempt by remember(media.source) { mutableIntStateOf(0) }
     var loadingVideo by remember { mutableStateOf(false) }
     var playing by remember { mutableStateOf<java.io.File?>(null) }
-    LaunchedEffect(media.source, loader, attempt) {
-        loader ?: return@LaunchedEffect
+    LaunchedEffect(media.source, loader, attempt, covered) {
+        if (loader == null || covered) return@LaunchedEffect
         if (isVideo) {
             media.thumbnail?.let { thumbnail -> loader.loadImage(thumbnail, 800).onSuccess { image = it } }
         } else {
@@ -526,6 +761,21 @@ private fun MediaPage(
         val failed = failure.takeIf { bitmap == null && drawable == null }
         val zoomable = Modifier.fillMaxSize()
         when {
+            covered -> Box(
+                Modifier.fillMaxSize().background(theme.fill).clickable(interactionSource = null, indication = null, onClick = onReveal),
+                contentAlignment = Alignment.Center,
+            ) {
+                MaterialCover()
+                val spoiler = item.spoiler
+                if (spoiler != null) {
+                    SpoilerCover(spoiler)
+                } else {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3)) {
+                        PhIcon("eye", tint = theme.textPrimary, size = WZ.SizeIcon.sm)
+                        Text(tr("timeline.showMedia"), style = wizardFont(WZ.FontSize.md, FontWeight.SemiBold), color = theme.textPrimary)
+                    }
+                }
+            }
             drawable != null -> ZoomableBox(zoomable, onZoomedChange, onDismissDrag, onDismiss, onTap, onLongPress) {
                 AnimatedDrawable(drawable, fit = true, modifier = Modifier.fillMaxSize())
             }
@@ -541,7 +791,7 @@ private fun MediaPage(
             // A video without a thumbnail shows just its play button
             !isVideo || media.thumbnail != null -> Spinner(color = theme.textOnAccent)
         }
-        if (isVideo) {
+        if (isVideo && !covered) {
             val label = tr("timeline.playVideo")
             Box(
                 Modifier.size(WZ.SizeAvatar.xl).clip(CircleShape).background(theme.overlay)
@@ -805,7 +1055,8 @@ private fun MediaGrid(model: TimelineModel, actions: MediaViewerActions) {
         }
     }
     openIndex?.let { start ->
-        MediaViewer(items.map { (entry, media, isVideo) -> MediaViewerItem(media, entry, isVideo) }, start, actions) { openIndex = null }
+        val (entry, media, isVideo) = items.getOrNull(start) ?: return@let
+        RoomMediaViewer(model, MediaViewerItem(media, entry, isVideo), actions) { openIndex = null }
     }
 }
 
