@@ -228,8 +228,9 @@ internal fun RolesPermissionsScreen(roomId: String, onBack: () -> Unit) {
     SheetPage {
         WizardTopBar(tr("room.settings.permissions.title"), onBack = onBack)
         FormList(Modifier.weight(1f)) {
+            item { RoleTagsSection(roomId, isSpace) }
             item {
-                GroupedSection(header = tr("room.settings.permissions.groups.roles"), footer = tr("room.members.changeRoleHint")) {
+                GroupedSection(footer = tr("room.members.changeRoleHint")) {
                     levels?.let { current ->
                         PermissionLine(defaultRoleRow, current)
                         RowDivider()

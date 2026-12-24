@@ -317,9 +317,10 @@ private fun ColumnScope.PickerBody(
 /**
  * Recent, custom and standard emoji. With [search] the docked picker owns the search field and the
  * grid ends in a jump bar of its sections (recent, each pack, each group) and a backspace key.
+ * Also used to pick a role icon.
  */
 @Composable
-private fun EmojiGrid(
+internal fun EmojiGrid(
     packs: List<ImagePack>,
     search: String? = null,
     onBackspace: (() -> Unit)? = null,
