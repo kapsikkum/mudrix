@@ -964,6 +964,8 @@
     "pinToSidebar": "In Seitenleiste anheften",
     "unpinFromSidebar": "Aus Seitenleiste lösen",
     "overview": "Space-Übersicht",
+    "manageRooms": "Räume verwalten",
+    "browseRooms": "Räume durchsuchen",
     "setSuggested": "Als vorgeschlagen markieren",
     "unsetSuggested": "Vorschlag entfernen",
     "chooseCreateJoin": "Erstellen oder beitreten",
@@ -2202,6 +2204,7 @@
       "markdown": "Markdown aktivieren",
       "markdownNote": "Beginne Nachrichten mit /plain, um sie ohne Markdown zu senden.",
       "showRoomAvatars": "Raum-Avatare anzeigen",
+      "showSpaceAvatars": "Space-Avatare anzeigen",
       "showPresenceDots": "Status-Punkte anzeigen",
       "showPresenceDotsNote": "Online-, Abwesend- und Offline-Punkte an Avataren, auch an deinem.",
       "customTheme": {

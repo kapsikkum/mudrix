@@ -964,6 +964,8 @@
     "pinToSidebar": "Fixar na barra lateral",
     "unpinFromSidebar": "Desafixar da barra lateral",
     "overview": "Visão geral do espaço",
+    "manageRooms": "Gerenciar salas",
+    "browseRooms": "Explorar salas",
     "setSuggested": "Marcar como sugerida",
     "unsetSuggested": "Remover das sugeridas",
     "chooseCreateJoin": "Criar ou entrar",
@@ -2202,6 +2204,7 @@
       "markdown": "Ativar Markdown",
       "markdownNote": "Começa as mensagens com /plain para enviar sem markdown.",
       "showRoomAvatars": "Mostrar avatares das salas",
+      "showSpaceAvatars": "Mostrar avatares dos espaços",
       "showPresenceDots": "Mostrar pontos de estado",
       "showPresenceDotsNote": "Pontos de online, ausente e offline nos avatares, incluindo o seu.",
       "customTheme": {

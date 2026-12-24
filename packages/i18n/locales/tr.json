@@ -964,6 +964,8 @@
     "pinToSidebar": "Kenar çubuğuna sabitle",
     "unpinFromSidebar": "Kenar çubuğundan kaldır",
     "overview": "Alana genel bakış",
+    "manageRooms": "Odaları yönet",
+    "browseRooms": "Odalara göz at",
     "setSuggested": "Önerilen yap",
     "unsetSuggested": "Önerilenlerden çıkar",
     "chooseCreateJoin": "Oluştur veya katıl",
@@ -2202,6 +2204,7 @@
       "markdown": "Markdown'ı etkinleştir",
       "markdownNote": "Markdown olmadan göndermek için mesajına /plain ile başla.",
       "showRoomAvatars": "Oda avatarlarını göster",
+      "showSpaceAvatars": "Alan avatarlarını göster",
       "showPresenceDots": "Durum noktalarını göster",
       "showPresenceDotsNote": "Avatarlarda çevrimiçi, uzakta ve çevrimdışı noktaları, seninki dahil.",
       "customTheme": {

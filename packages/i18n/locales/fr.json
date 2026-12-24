@@ -964,6 +964,8 @@
     "pinToSidebar": "Épingler dans la barre latérale",
     "unpinFromSidebar": "Désépingler de la barre latérale",
     "overview": "Aperçu de l'espace",
+    "manageRooms": "Gérer les salons",
+    "browseRooms": "Parcourir les salons",
     "setSuggested": "Marquer comme suggéré",
     "unsetSuggested": "Ne plus suggérer",
     "chooseCreateJoin": "Créer ou rejoindre",
@@ -2202,6 +2204,7 @@
       "markdown": "Activer Markdown",
       "markdownNote": "Commencez vos messages par /plain pour les envoyer sans markdown.",
       "showRoomAvatars": "Afficher les avatars des salons",
+      "showSpaceAvatars": "Afficher les avatars des espaces",
       "showPresenceDots": "Afficher les pastilles de statut",
       "showPresenceDotsNote": "Pastilles en ligne, absent et hors ligne sur les avatars, y compris le tien.",
       "customTheme": {

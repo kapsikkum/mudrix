@@ -964,6 +964,8 @@
     "pinToSidebar": "サイドバーに固定",
     "unpinFromSidebar": "サイドバーの固定を解除",
     "overview": "スペースの概要",
+    "manageRooms": "ルームを管理",
+    "browseRooms": "ルームを閲覧",
     "setSuggested": "おすすめに設定",
     "unsetSuggested": "おすすめから外す",
     "chooseCreateJoin": "作成または参加",
@@ -2202,6 +2204,7 @@
       "markdown": "Markdownを有効にする",
       "markdownNote": "メッセージの先頭に /plain を付けると、Markdownなしで送信できます。",
       "showRoomAvatars": "ルームのアバターを表示",
+      "showSpaceAvatars": "スペースのアバターを表示",
       "showPresenceDots": "ステータスのドットを表示",
       "showPresenceDotsNote": "自分を含め、アバターにオンライン・離席中・オフラインのドットを表示します。",
       "customTheme": {

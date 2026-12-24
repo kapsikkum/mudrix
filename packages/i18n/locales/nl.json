@@ -964,6 +964,8 @@
     "pinToSidebar": "Vastzetten in zijbalk",
     "unpinFromSidebar": "Losmaken van zijbalk",
     "overview": "Overzicht van de space",
+    "manageRooms": "Kamers beheren",
+    "browseRooms": "Kamers bekijken",
     "setSuggested": "Als aanbevolen instellen",
     "unsetSuggested": "Niet meer aanbevelen",
     "chooseCreateJoin": "Aanmaken of deelnemen",
@@ -2202,6 +2204,7 @@
       "markdown": "Markdown inschakelen",
       "markdownNote": "Begin berichten met /plain om ze zonder markdown te versturen.",
       "showRoomAvatars": "Kameravatars tonen",
+      "showSpaceAvatars": "Space-avatars tonen",
       "showPresenceDots": "Statusstippen tonen",
       "showPresenceDotsNote": "Stippen voor online, afwezig en offline op avatars, ook die van jezelf.",
       "customTheme": {

@@ -964,6 +964,8 @@
     "pinToSidebar": "Fissa nella barra laterale",
     "unpinFromSidebar": "Rimuovi dalla barra laterale",
     "overview": "Panoramica dello spazio",
+    "manageRooms": "Gestisci stanze",
+    "browseRooms": "Sfoglia stanze",
     "setSuggested": "Imposta come suggerita",
     "unsetSuggested": "Rimuovi dai suggerimenti",
     "chooseCreateJoin": "Crea o unisciti",
@@ -2202,6 +2204,7 @@
       "markdown": "Attiva Markdown",
       "markdownNote": "Inizia i messaggi con /plain per inviarli senza markdown.",
       "showRoomAvatars": "Mostra avatar delle stanze",
+      "showSpaceAvatars": "Mostra avatar degli spazi",
       "showPresenceDots": "Mostra i pallini di stato",
       "showPresenceDotsNote": "Pallini online, assente e offline sugli avatar, incluso il tuo.",
       "customTheme": {
