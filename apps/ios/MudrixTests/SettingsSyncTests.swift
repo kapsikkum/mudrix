@@ -124,4 +124,41 @@ final class SettingsSyncTests: XCTestCase {
         XCTAssertFalse(saves.isOutdated("a", second))
         XCTAssertFalse(saves.isOutdated("a", first))
     }
+
+    func testPhonesShareTheMobileEvent() {
+        XCTAssertEqual(SettingsSync.formFactorType, "io.github.kapsikkum.mudrix.settings.mobile")
+        XCTAssertEqual(SettingsSync.upstreamFormFactorType, "org.wizardchat.settings.mobile")
+        XCTAssertTrue(SettingsSync.readTypes.contains(SettingsSync.formFactorType))
+        XCTAssertNil(SettingsSync.pick([SettingsSync.formFactorType: object(["language": .string("de")])]))
+    }
+
+    func testTheUpstreamFormFactorEventCountsOnlyUntilMudrixHasSettings() {
+        let upstream: [String: JSONValue] = ["chatDensity": .string("compact")]
+        var contents: [String: JSONValue] = [SettingsSync.upstreamFormFactorType: .object(upstream)]
+        XCTAssertEqual(SettingsSync.pickFormFactor(contents), upstream)
+        contents[SettingsSync.settingsType] = object([:])
+        XCTAssertNil(SettingsSync.pickFormFactor(contents))
+    }
+
+    func testFormFactorPreferencesReplaceTheAccountWideCopies() {
+        let account: [String: JSONValue] = [
+            "theme": .string("Nord"),
+            "preferences": object(["chatDensity": .string("default"), "groupImages": .bool(false), "markdown": .bool(true)]),
+        ]
+        let formFactor: [String: JSONValue] = ["preferences": object(["chatDensity": .string("compact"), "markdown": .bool(false)])]
+        let combined = SettingsSync.combineFormFactor(account, formFactor)
+        XCTAssertEqual(combined["preferences"], object(["chatDensity": .string("compact"), "groupImages": .bool(false), "markdown": .bool(true)]))
+        XCTAssertEqual(SettingsSync.combineFormFactor(account, nil), account)
+    }
+
+    func testTheFirstSaveForAFormFactorCopiesItsSettingsAndLeavesTheAccountEventAlone() {
+        let stored: [String: JSONValue] = [
+            "theme": .string("Nord"),
+            "preferences": object(["chatDensity": .string("compact"), "markdown": .bool(true)]),
+        ]
+        let contents: [String: JSONValue] = [SettingsSync.settingsType: .object(stored), SettingsSync.previousSettingsType: .object(stored)]
+        let writes = SettingsSync.planWrites(contents: contents, next: stored, current: stored)
+        XCTAssertEqual(writes.map { $0.0 }, [SettingsSync.formFactorType])
+        XCTAssertEqual(writes.first?.1, ["preferences": object(["chatDensity": .string("compact")])])
+    }
 }

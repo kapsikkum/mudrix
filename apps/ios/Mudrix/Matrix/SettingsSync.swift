@@ -2,8 +2,10 @@ import Foundation
 import MudrixCore
 
 /// Settings in Matrix account data, compatible with the web app (`client/settingsSync.ts`): one
-/// nested event `{ theme, customThemes, messageLayout, language, preferences: { ... } }`. Only
-/// non-secret appearance and behaviour choices belong here; the homeserver admin can read it.
+/// nested event `{ theme, customThemes, messageLayout, language, preferences: { ... } }`, plus one
+/// per form factor for the settings that suit a screen more than a person (`formFactorPreferences`).
+/// Only non-secret appearance and behaviour choices belong here; the homeserver admin can read it.
+/// See docs/ACCOUNT-DATA-SYNC.md.
 enum SettingsSync {
     /// The current event
     static let settingsType = Namespace.mudrixKey("settings")
@@ -20,20 +22,59 @@ enum SettingsSync {
     /// The upstream base's older web app event
     static let upstreamLegacySettingsType = "io.gitlab.wizardchat.settings"
 
-    /// Every settings event, best source first
-    static let readTypes = [previousSettingsType, settingsType, upstreamSettingsType, upstreamLegacySettingsType]
+    /// Every account-wide settings event, best source first
+    static let accountReadTypes = [previousSettingsType, settingsType, upstreamSettingsType, upstreamLegacySettingsType]
+
+    /// The settings shared by phones and tablets only (the web and desktop apps have `.desktop`)
+    static let formFactorType = Namespace.mudrixKey("settings.mobile")
+
+    /// The upstream base's event for them, read only until the account has Mudrix settings
+    static let upstreamFormFactorType = Namespace.upstreamKey("settings.mobile")
+
+    /// Every settings event this device follows
+    static let readTypes = accountReadTypes + [formFactorType, upstreamFormFactorType]
+
+    /// Preferences kept per form factor, the same keys as the web's `FORM_FACTOR_PREFERENCES`
+    static let formFactorPreferences: Set<String> = [
+        "groupImages", "chatDensity", "chatFontSize", "alignOwnRight", "uiDensity", "showLastMessage", "themedAppIcon",
+    ]
 
     static func object(_ value: JSONValue?) -> [String: JSONValue]? {
         if case .object(let fields)? = value { return fields }
         return nil
     }
 
-    /// The first settings event the account has, in the order of `readTypes`
+    /// The first account-wide settings event the account has, in the order of `accountReadTypes`
     static func pick(_ contents: [String: JSONValue]) -> [String: JSONValue]? {
-        for type in readTypes {
+        for type in accountReadTypes {
             if let fields = object(contents[type]) { return fields }
         }
         return nil
+    }
+
+    /// This form factor's event: Mudrix's, or the upstream base's while the account has no Mudrix settings yet
+    static func pickFormFactor(_ contents: [String: JSONValue]) -> [String: JSONValue]? {
+        if let own = object(contents[formFactorType]) { return own }
+        return hasMudrixSettings(contents) ? nil : object(contents[upstreamFormFactorType])
+    }
+
+    /// `settings` without the form factor preferences, and those preferences on their own
+    static func splitFormFactor(_ settings: [String: JSONValue]) -> (account: [String: JSONValue], formFactor: [String: JSONValue]) {
+        guard let prefs = object(settings["preferences"]) else { return (settings, [:]) }
+        var account = settings
+        account["preferences"] = .object(prefs.filter { !formFactorPreferences.contains($0.key) })
+        return (account, prefs.filter { formFactorPreferences.contains($0.key) })
+    }
+
+    /// The account-wide settings with this form factor's preferences on top. One not saved for this
+    /// form factor yet keeps following the account-wide copy (where earlier versions saved it), and
+    /// the first save copies it over.
+    static func combineFormFactor(_ account: [String: JSONValue], _ formFactor: [String: JSONValue]?) -> [String: JSONValue] {
+        let own = (object(formFactor?["preferences"]) ?? [:]).filter { formFactorPreferences.contains($0.key) }
+        if own.isEmpty { return account }
+        var combined = account
+        combined["preferences"] = .object((object(account["preferences"]) ?? [:]).merging(own) { _, new in new })
+        return combined
     }
 
     /// Whether the account has saved Mudrix settings yet (as opposed to only the upstream base's)
@@ -109,6 +150,45 @@ enum SettingsSync {
             base["preferences"] = .object(prefs)
         }
         return base
+    }
+
+    /// What to write to this form factor's event; with nothing stored yet (`writeAll`) every one of its preferences
+    static func mergeFormFactorForWrite(stored: [String: JSONValue]?, next: [String: JSONValue],
+                                        current: [String: JSONValue], writeAll: Bool) -> [String: JSONValue] {
+        var base = stored ?? [:]
+        var prefs = object(base["preferences"]) ?? [:]
+        for (key, value) in next where formFactorPreferences.contains(key) {
+            if writeAll || stable(value) != stable(current[key]) { prefs[key] = value }
+        }
+        base["preferences"] = .object(prefs)
+        return base
+    }
+
+    /// The writes that bring the account in line with `next`, this device's settings (`current` is
+    /// the account's, as `SettingsSyncer` reads them): the account-wide events under both names when
+    /// an account-wide setting changed, and this form factor's event when one of its settings changed.
+    /// The first save writes everything, and so does the first one for this form factor.
+    static func planWrites(contents: [String: JSONValue], next: [String: JSONValue],
+                           current: [String: JSONValue]) -> [(String, [String: JSONValue])] {
+        // Until the first save there is no Mudrix event, only (maybe) the upstream base's copy to carry over
+        let hasSaved = hasMudrixSettings(contents)
+        let nextParts = splitFormFactor(next)
+        let currentParts = splitFormFactor(current)
+        var writes: [(String, [String: JSONValue])] = []
+        if !hasSaved || stable(.object(nextParts.account)) != stable(.object(currentParts.account)) {
+            // Under the current name and the one earlier versions read, so devices not updated yet keep following
+            for type in writeTypes {
+                writes.append((type, mergeForWrite(contents: contents, type: type, next: nextParts.account,
+                                                   current: currentParts.account, writeAll: !hasSaved)))
+            }
+        }
+        let stored = object(contents[formFactorType])
+        if stored == nil || stable(.object(nextParts.formFactor)) != stable(.object(currentParts.formFactor)) {
+            writes.append((formFactorType, mergeFormFactorForWrite(stored: stored, next: nextParts.formFactor,
+                                                                   current: currentParts.formFactor,
+                                                                   writeAll: stored == nil)))
+        }
+        return writes
     }
 }
 
@@ -211,9 +291,12 @@ final class SettingsSyncer {
         schedulePush()
     }
 
-    /// The account's settings as far as they are known here
+    /// The account's settings for this device as far as they are known here, this form factor's included
     private var accountSettings: [String: JSONValue] {
-        SettingsSync.pick(contents).map(prefs.sanitizeSettings) ?? [:]
+        SettingsSync.combineFormFactor(
+            SettingsSync.pick(contents).map(prefs.sanitizeSettings) ?? [:],
+            SettingsSync.pickFormFactor(contents).map(prefs.sanitizeSettings)
+        )
     }
 
     private func applyRemote(since before: [String: JSONValue]) {
@@ -230,18 +313,8 @@ final class SettingsSyncer {
     }
 
     private func push() async {
-        let next = prefs.settingsSnapshot()
-        let current = accountSettings
-        // Until the first save there is no Mudrix event, only (maybe) the upstream base's copy to carry over
-        let hasSaved = SettingsSync.hasMudrixSettings(contents)
-        if hasSaved && SettingsSync.stable(.object(next)) == SettingsSync.stable(.object(current)) { return }
-        // Under the current name and the one earlier versions read, so devices not updated yet keep following
-        var writes: [(String, [String: JSONValue])] = []
-        for type in SettingsSync.writeTypes {
-            let merged = SettingsSync.mergeForWrite(contents: contents, type: type, next: next,
-                                                    current: current, writeAll: !hasSaved)
-            writes.append((type, merged))
-        }
+        let writes = SettingsSync.planWrites(contents: contents, next: prefs.settingsSnapshot(), current: accountSettings)
+        if writes.isEmpty { return }
         // Counts as stored right away: the copies come back one after the other, and the first one
         // alone would look like the account still had the old settings
         let stored = contents
