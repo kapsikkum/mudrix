@@ -23,6 +23,7 @@ import { useLocalMediaMenu } from '@/app/features/contextMenu/LocalMediaMenu';
 import * as css from './MediaLightbox.css';
 import { useLightboxTouch } from './useLightboxTouch';
 import { CaretLeftIcon, CaretRightIcon } from '@/app/components/icons/directional';
+import { isRtl } from '@/i18n/direction';
 
 interface LightboxMedia {
   src: string | null;
@@ -180,8 +181,12 @@ export function MediaLightbox({
   useEffect(() => {
     if (!isCarousel) return;
     const handler = (e: KeyboardEvent) => {
-      if (e.key === 'ArrowLeft') onPrev?.();
-      if (e.key === 'ArrowRight') onNext?.();
+      if (e.isComposing) return;
+      // The previous item sits on the reading start side, so the arrows swap in right-to-left
+      const prevKey = isRtl() ? 'ArrowRight' : 'ArrowLeft';
+      const nextKey = isRtl() ? 'ArrowLeft' : 'ArrowRight';
+      if (e.key === prevKey) onPrev?.();
+      if (e.key === nextKey) onNext?.();
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);

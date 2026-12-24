@@ -12,6 +12,7 @@ import { emojiPickerAtom } from '@/app/store/atoms';
 import { useMediaQuery } from '@/app/hooks/useMediaQuery';
 import * as css from './ContextMenu.css';
 import { CaretLeftIcon, CaretRightIcon } from '@/app/components/icons/directional';
+import { isRtl, logicalPlacement } from '@/i18n/direction';
 
 const SUBMENU_CLOSE_DELAY = 150;
 const BLUR_CLOSE_DELAY = 100;
@@ -175,7 +176,7 @@ export function ContextMenu() {
     return autoUpdate(reference, menuEl, () => {
       if (!menuRef.current) return;
       computePosition(reference, menuRef.current, {
-        placement: anchor.placement,
+        placement: anchor.placement && logicalPlacement(anchor.placement),
         strategy: 'fixed',
         middleware,
       }).then(({ x, y }) => {
@@ -195,7 +196,7 @@ export function ContextMenu() {
     return autoUpdate(parentEl, subEl, () => {
       if (!submenuRef.current) return;
       computePosition(parentEl, submenuRef.current, {
-        placement: 'right-start',
+        placement: logicalPlacement('right-start'),
         strategy: 'fixed',
         middleware: [offset(6), flip(), shift({ padding: 8 })],
       }).then(({ x, y }) => {
@@ -253,6 +254,9 @@ export function ContextMenu() {
 
     const current = activeIndexRef.current;
     const currentPos = current !== null ? enabled.indexOf(current) : -1;
+    // Submenus open towards the reading end side
+    const openKey = isRtl() ? 'ArrowLeft' : 'ArrowRight';
+    const closeKey = isRtl() ? 'ArrowRight' : 'ArrowLeft';
 
     switch (e.key) {
       case 'ArrowDown':
@@ -273,7 +277,7 @@ export function ContextMenu() {
         e.preventDefault();
         setActive(enabled[enabled.length - 1]);
         break;
-      case 'ArrowRight': {
+      case openKey: {
         const item = itemAt(current);
         if (item?.submenu && !item.disabled && openSubIndex !== current) {
           e.preventDefault();
@@ -283,7 +287,7 @@ export function ContextMenu() {
         }
         break;
       }
-      case 'ArrowLeft': {
+      case closeKey: {
         if (openSubIndex !== null) {
           e.preventDefault();
           setOpenSubIndex(null);

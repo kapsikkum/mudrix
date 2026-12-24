@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import * as css from './PanelResizer.css';
+import { inlineSign } from '@/i18n/direction';
 
 interface PanelResizerProps {
   width: number;
@@ -8,7 +9,7 @@ interface PanelResizerProps {
   min?: number;
   max?: number;
   /** Which edge of the panel the handle sits on. Dragging away from it grows the panel. */
-  edge?: 'left' | 'right';
+  edge?: 'start' | 'end';
 }
 
 export function PanelResizer({
@@ -17,14 +18,14 @@ export function PanelResizer({
   defaultWidth,
   min,
   max,
-  edge = 'left',
+  edge = 'start',
 }: PanelResizerProps) {
   const stateRef = useRef({ width, min, max });
   stateRef.current.width = width;
   stateRef.current.min = min;
   stateRef.current.max = max;
   const [dragging, setDragging] = useState(false);
-  const direction = edge === 'left' ? -1 : 1;
+  const direction = edge === 'start' ? -1 : 1;
 
   const clamp = useCallback((next: number) => {
     const { min, max } = stateRef.current;
@@ -48,8 +49,9 @@ export function PanelResizer({
       // jump back to its stored width when the drag starts.
       const rendered = e.currentTarget.parentElement?.getBoundingClientRect().width;
       const startWidth = clamp(rendered || stateRef.current.width);
+      const sign = inlineSign();
       const onMove = (ev: PointerEvent) => {
-        onWidthChange(clamp(startWidth + (ev.clientX - startX) * direction));
+        onWidthChange(clamp(startWidth + (ev.clientX - startX) * direction * sign));
       };
       const onUp = () => {
         setDragging(false);
@@ -66,7 +68,7 @@ export function PanelResizer({
 
   return (
     <div
-      className={`${css.handle} ${edge === 'left' ? css.handleLeft : css.handleRight}`}
+      className={`${css.handle} ${edge === 'start' ? css.handleStart : css.handleEnd}`}
       onPointerDown={onPointerDown}
       onDoubleClick={onDoubleClick}
       data-dragging={dragging ? 'true' : undefined}

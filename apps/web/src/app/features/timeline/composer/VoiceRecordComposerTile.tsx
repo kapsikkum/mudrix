@@ -26,6 +26,7 @@ import {
 } from './useVoiceRecorder';
 import * as css from './VoiceRecordComposerTile.css';
 import { PaperPlaneRightIcon } from '@/app/components/icons/directional';
+import { inlineRatio } from '@/i18n/direction';
 
 interface Props {
   client: MatrixClient;
@@ -101,7 +102,7 @@ export function VoiceRecordComposerTile({
     const audio = audioRef.current;
     if (!audio || durationMs <= 0) return;
     const rect = e.currentTarget.getBoundingClientRect();
-    const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    const ratio = inlineRatio(e.clientX, rect);
     audio.currentTime = ratio * (durationMs / 1000);
     setPreviewTime(audio.currentTime);
   };

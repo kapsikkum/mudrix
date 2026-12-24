@@ -67,6 +67,7 @@ import { matchesComboDown, parseCombo } from '@/app/features/keyboardShortcuts/k
 import { IS_MAC } from '@/app/util/platform';
 import * as css from '../Composer.css';
 import { PaperPlaneRightIcon } from '@/app/components/icons/directional';
+import { isRtl } from '@/i18n/direction';
 
 interface Props {
   client: MatrixClient;
@@ -420,10 +421,12 @@ function ComposerForm({
     const wrap = composerWrapRef.current;
     if (!wrap) return;
     const rect = wrap.getBoundingClientRect();
-    setPopoverStyle({
-      right: window.innerWidth - rect.right + 12,
-      bottom: window.innerHeight - rect.top + 4,
-    });
+    const bottom = window.innerHeight - rect.top + 4;
+    setPopoverStyle(
+      isRtl()
+        ? { left: rect.left + 12, bottom }
+        : { right: window.innerWidth - rect.right + 12, bottom }
+    );
   }, [composerWrapRef, mediaPickerOpen]);
 
   return (
