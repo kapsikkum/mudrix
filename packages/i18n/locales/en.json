@@ -1542,6 +1542,8 @@
     "watchTogether": {
       "play": "Play",
       "pause": "Pause",
+      "previous": "Previous video",
+      "next": "Next video",
       "seek": "Playback position",
       "volume": "Volume",
       "videoUnplayable": "This video can't be played here",
