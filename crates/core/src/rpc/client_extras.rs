@@ -4,10 +4,10 @@ use serde_json::Value;
 
 use super::{Bytes, Handle, Listener, Obj, Subscription};
 use crate::{
-    CallMember, CallSession, IncomingCallEvent, MudrixClient, Notification, PusherConfig,
-    QrLoginControl, QrLoginStatus, ResolvedAlias, RoomSection, RoomSoundPacks, RoomTag,
-    ServerFeatures, ServerNotification, SfuConfig, SoundCredit, SoundPack, SoundboardSound,
-    SpaceNode, SpaceSections, StateChange,
+    CallMember, CallSession, IncomingCall, IncomingCallEvent, MudrixClient, Notification,
+    PusherConfig, QrLoginControl, QrLoginStatus, ResolvedAlias, RoomSection, RoomSoundPacks,
+    RoomTag, ServerFeatures, ServerNotification, SfuConfig, SoundCredit, SoundPack,
+    SoundboardSound, SpaceNode, SpaceSections, StateChange,
 };
 
 rpc_methods! {
@@ -287,6 +287,12 @@ rpc_methods! {
 
         call fn pushedNotification(room_id: String, event_id: String) -> Option<Notification> {
             this.pushed_notification(&room_id, &event_id).await
+        }
+
+        /// A pushed ring: `watchIncomingCalls` rings it right away instead of waiting for the
+        /// sync. Returns the call, or nothing when the event isn't one for this device.
+        call fn expectRing(room_id: String, event_id: String) -> Option<IncomingCall> {
+            this.expect_ring(&room_id, &event_id).await
         }
 
         /// The server's notifications, newest first, read or not; `highlights` keeps only the

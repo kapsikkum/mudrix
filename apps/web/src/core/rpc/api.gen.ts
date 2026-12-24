@@ -3105,6 +3105,17 @@ export class MudrixClient extends Remote {
   }
 
   /**
+   * A pushed ring: `watchIncomingCalls` rings it right away instead of waiting for the
+   * sync. Returns the call, or nothing when the event isn't one for this device.
+   */
+  expectRing(roomId: string, eventId: string): Promise<IncomingCall | null> {
+    return runtime.call('MudrixClient.expectRing', this, [
+      roomId,
+      eventId,
+    ]) as Promise<IncomingCall | null>;
+  }
+
+  /**
    * The server's notifications, newest first, read or not; `highlights` keeps only the
    * mentions and keywords. Unlike the room counts, these don't need the messages loaded.
    */

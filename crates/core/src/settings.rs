@@ -68,6 +68,8 @@ pub struct NotificationPrefs {
 
 /// Our own push rule: the server must not push answers to a poll
 const REFERENCE_PUSH_RULE: &str = "org.wizardchat.suppress_references";
+/// Our own push rule: call rings and notifications are pushed, with the ring sound
+const RING_PUSH_RULE: &str = "io.github.kapsikkum.mudrix.rtc_notification";
 
 #[derive(Clone, Copy, Debug, Deserialize)]
 #[cfg_attr(feature = "typegen", derive(specta::Type))]
@@ -251,6 +253,26 @@ impl MudrixClient {
         );
         self.sdk()
             .send(set_pushrule::v3::Request::new(NewPushRule::Override(rule)))
+            .await?;
+        Ok(())
+    }
+
+    /// Has the server push call rings and notifications (`*rtc.notification`), so a ring
+    /// reaches a closed app. An underride: muted rooms stay muted.
+    pub(crate) async fn add_ring_push_rule(&self) -> Result<()> {
+        let rule = NewConditionalPushRule::new(
+            RING_PUSH_RULE.to_owned(),
+            vec![PushCondition::EventMatch(EventMatchConditionData::new(
+                "type".to_owned(),
+                "*rtc.notification".to_owned(),
+            ))],
+            vec![
+                Action::Notify,
+                Action::SetTweak(Tweak::Sound("ring".into())),
+            ],
+        );
+        self.sdk()
+            .send(set_pushrule::v3::Request::new(NewPushRule::Underride(rule)))
             .await?;
         Ok(())
     }
