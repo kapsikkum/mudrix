@@ -233,7 +233,7 @@ struct MainTabView: View {
                 .accessibilityLabel(String(localized: "nav.you"))
             }
         }
-        .tint(theme.accent)
+        .tint(theme.control)
         // You is the last tab: holding it opens the account switcher
         .background(LastTabLongPress { showAccounts = true })
         .sheet(isPresented: $showAccounts) { AccountSwitchSheet() }
@@ -246,9 +246,7 @@ struct MainTabView: View {
         SwiftUI.Tab(value: item) {
             tabContent(item).tint(theme.control)
         } label: {
-            // One icon for both states, like Apple's tab bars: swapping outline for fill while the
-            // selection lens slides over makes the icon jump in size
-            Label { Text(title) } icon: { Image.ph(icon, .fill) }
+            Label { Text(title) } icon: { Image.ph(icon, tab == item ? .fill : .regular) }
         }
         // The tab bar only shows counts, so it shows the unread mentions (no dot)
         .badge(unread.mentions)

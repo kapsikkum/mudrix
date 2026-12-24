@@ -1654,6 +1654,9 @@ struct MessageRow: View {
         }
     }
 
+    /// Own classic bubbles sit on the accent, so links, mentions and room pills there use the on-accent colour
+    private var onAccent: Bool { isClassic && entry.isOwn && !isEmojiOnlyMessage }
+
     @ViewBuilder
     private var messageContent: some View {
         if isText {
@@ -1664,7 +1667,7 @@ struct MessageRow: View {
                     textContent
                         .font(.wizard((emojiOnlyFontSize ?? WZ.FontSize.lg) * scale))
                         .lineSpacing(3 * scale)
-                        .tint(theme.linkColor)
+                        .tint(onAccent ? theme.textOnAccent : theme.linkColor)
                     // Every bubble carries its time in the same place, first of a run or not.
                     HStack(spacing: WZ.Space.space2) {
                         Text(verbatim: Formats.time(entry.timestamp, prefs.timeFormat))
@@ -1813,7 +1816,7 @@ struct MessageRow: View {
                     mentions: entry.mentions, revealSpoilers: spoilersRevealed || entry.spoilers.isEmpty,
                     prettifyLinks: prefs.prettifyLinks, scale: scale, theme: theme,
                     roomName: actions?.roomName ?? { _, _ in nil },
-                    emojiSize: (emojiOnlyFontSize ?? (isClassic ? WZ.FontSize.lg : Self.bodySize)) * scale * 1.2))
+                    emojiSize: (emojiOnlyFontSize ?? (isClassic ? WZ.FontSize.lg : Self.bodySize)) * scale * 1.2, onAccent: onAccent))
                 if entry.isEdited {
                     Text(String(localized: "timeline.edited"))
                         .font(.wizard(WZ.FontSize.xs * scale))
@@ -1837,8 +1840,8 @@ struct MessageRow: View {
                 MessageText.withRoomPills(MessageText.withMentions(
                     MessageText.attributed(isEmote ? "* \(entry.senderName) \(body)" : body,
                                            prettifyLinks: prefs.prettifyLinks),
-                    entry.mentions, theme: theme),
-                    theme: theme, roomName: actions?.roomName ?? { _, _ in nil }),
+                    entry.mentions, theme: theme, onAccent: onAccent),
+                    theme: theme, onAccent: onAccent, roomName: actions?.roomName ?? { _, _ in nil }),
                 spoilers: spoilersRevealed ? [] : entry.spoilers, cover: theme.textMuted))
                 .foregroundColor(isNotice ? theme.textMuted : messageTextColor)
                 .italic(isEmote)
@@ -2365,17 +2368,18 @@ enum MessageText {
     }
 
     /// A room, message or user link as a pill (its spaces kept from wrapping)
-    static func roomPill(_ label: String, link: String, theme: MudrixTheme) -> AttributedString {
+    static func roomPill(_ label: String, link: String, theme: MudrixTheme, onAccent: Bool = false) -> AttributedString {
+        let color = onAccent ? theme.textOnAccent : theme.accent
         var pill = AttributedString(label.replacingOccurrences(of: " ", with: "\u{00A0}"))
-        pill.foregroundColor = theme.accent
-        pill.backgroundColor = theme.accent.opacity(0.18)
+        pill.foregroundColor = color
+        pill.backgroundColor = color.opacity(0.18)
         pill.inlinePresentationIntent = .stronglyEmphasized
         pill.link = URL(string: link) ?? URL(string: link.replacingOccurrences(of: "#/#", with: "#/%23"))
         return pill
     }
 
     /// Links to rooms and messages as pills named by `roomName`, and bare links to users as mention pills
-    static func withRoomPills(_ text: AttributedString, theme: MudrixTheme,
+    static func withRoomPills(_ text: AttributedString, theme: MudrixTheme, onAccent: Bool = false,
                               roomName: (_ link: String, _ text: String) -> String?) -> AttributedString {
         guard text.runs.contains(where: { $0.link.map { RoomLinks.permalink($0.absoluteString) != nil || mentionedUser($0) != nil } ?? false }) else {
             return text
@@ -2385,7 +2389,7 @@ enum MessageText {
             let slice = AttributedString(text[run.range])
             let shown = String(slice.characters)
             if let url = run.link, let userId = mentionedUser(url), RoomLinks.isBare(url.absoluteString, text: shown) {
-                result += roomPill(userId, link: url.absoluteString, theme: theme)
+                result += roomPill(userId, link: url.absoluteString, theme: theme, onAccent: onAccent)
                 continue
             }
             guard let link = run.link?.absoluteString,
@@ -2393,18 +2397,19 @@ enum MessageText {
                 result += slice
                 continue
             }
-            result += roomPill(label, link: link, theme: theme)
+            result += roomPill(label, link: link, theme: theme, onAccent: onAccent)
         }
         return result
     }
 
     /// Mention pills: accent for others, the mention colour for you and whole-room mentions
-    static func withMentions(_ text: AttributedString, _ mentions: [MessageMention], theme: MudrixTheme) -> AttributedString {
+    static func withMentions(_ text: AttributedString, _ mentions: [MessageMention], theme: MudrixTheme,
+                             onAccent: Bool = false) -> AttributedString {
         var text = text
         var cursor = text.startIndex
         for mention in mentions {
             guard let range = text[cursor...].range(of: mention.label) else { continue }
-            let color = mention.isOwn ? theme.mention : theme.accent
+            let color = mention.isOwn ? theme.mention : onAccent ? theme.textOnAccent : theme.accent
             text[range].foregroundColor = color
             text[range].backgroundColor = color.opacity(0.18)
             text[range].inlinePresentationIntent = .stronglyEmphasized
@@ -2460,6 +2465,7 @@ struct RichStyle {
     var roomName: (_ link: String, _ text: String) -> String? = { _, _ in nil }
     /// How tall custom emoji are drawn: a little taller than the text
     var emojiSize: CGFloat = 20
+    var onAccent = false
 }
 
 extension RichBlock {
@@ -2723,11 +2729,11 @@ extension MessageText {
                 part.underlineStyle = .single
             }
             if let link = span.link, let roomLabel {
-                part = roomPill(roomLabel, link: link, theme: theme)
+                part = roomPill(roomLabel, link: link, theme: theme, onAccent: style.onAccent)
             }
             if let userId = span.mention {
                 let isOwn = style.mentions.contains { $0.userId == userId && $0.isOwn }
-                let color = isOwn ? theme.mention : theme.accent
+                let color = isOwn ? theme.mention : style.onAccent ? theme.textOnAccent : theme.accent
                 part = AttributedString(span.text.replacingOccurrences(of: " ", with: "\u{00A0}"))
                 part.foregroundColor = color
                 part.backgroundColor = color.opacity(0.18)
