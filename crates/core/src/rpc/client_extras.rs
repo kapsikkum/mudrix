@@ -4,10 +4,11 @@ use serde_json::Value;
 
 use super::{Bytes, Handle, Listener, Obj, Subscription};
 use crate::{
-    CallMember, CallSession, IncomingCall, IncomingCallEvent, MudrixClient, Notification,
-    PusherConfig, QrLoginControl, QrLoginStatus, RedactedEvent, ResolvedAlias, RoomSection,
-    RoomSoundPacks, RoomTag, ServerFeatures, ServerNotification, SfuConfig, SoundCredit, SoundPack,
-    SoundboardSound, SpaceNode, SpaceSections, StateChange,
+    CallMember, CallSession, DraftPersona, IncomingCall, IncomingCallEvent, MudrixClient,
+    Notification, PersonaCatalog, PusherConfig, QrLoginControl, QrLoginStatus, RedactedEvent,
+    ResolvedAlias, RoomPersona, RoomSection, RoomSoundPacks, RoomTag, SavedPersona, ServerFeatures,
+    ServerNotification, SfuConfig, SoundCredit, SoundPack, SoundboardSound, SpaceNode,
+    SpaceSections, StateChange,
 };
 
 rpc_methods! {
@@ -41,6 +42,56 @@ rpc_methods! {
                     tracing::error!("account data stream failed: {error}");
                 }
             }))
+        }
+
+        /// The account's saved personas (MSC4461 per-message profiles) and its default one.
+        call fn personaCatalog() -> PersonaCatalog {
+            this.persona_catalog().await
+        }
+
+        /// Calls `listener` with the saved personas now and on every change.
+        watch fn watchPersonas(listener: Listener<PersonaCatalog>) -> Subscription {
+            Ok(listener.clone().watch(async move {
+                if let Err(error) = this.watch_personas(|c| listener.emit(&c)).await {
+                    tracing::error!("persona stream failed: {error}");
+                }
+            }))
+        }
+
+        /// Adds a persona, or replaces the saved one with the same id.
+        call fn savePersona(persona: SavedPersona) -> PersonaCatalog {
+            this.save_persona(persona).await
+        }
+
+        call fn deletePersona(id: String) -> PersonaCatalog {
+            this.delete_persona(&id).await
+        }
+
+        /// Moves a saved persona to `index` in the list.
+        call fn movePersona(id: String, index: u32) -> PersonaCatalog {
+            this.move_persona(&id, index).await
+        }
+
+        /// The persona messages are sent with when no room default or trigger picks one.
+        call fn setDefaultPersona(id: Option<String>) -> PersonaCatalog {
+            this.set_default_persona(id).await
+        }
+
+        /// The room's default persona and the one a message would be sent with now.
+        call fn roomPersona(room_id: String) -> RoomPersona {
+            this.room_persona(&room_id).await
+        }
+
+        /// Sets the room's default persona; an empty id sends as the account, `None` follows
+        /// the account default.
+        call fn setRoomPersona(room_id: String, id: Option<String>) -> RoomPersona {
+            this.set_room_persona(&room_id, id).await
+        }
+
+        /// The persona a draft would be sent with (a trigger or the defaults), and its text
+        /// without the trigger.
+        call fn draftPersona(room_id: String, text: String) -> DraftPersona {
+            this.draft_persona(&room_id, &text).await
         }
 
         /// Moves a top-level space to `index` in the space rail (saved as `space_order`).

@@ -302,6 +302,13 @@ data class DownloadProgress(
     val total: Long? = null,
 )
 
+@Serializable
+data class DraftPersona(
+    val persona: SavedPersona? = null,
+    val text: String,
+    val triggered: Boolean,
+)
+
 /** An emoji/sticker pack (MSC2545: the user's own, or one shared in a room) */
 @Serializable
 data class EmojiPack(
@@ -1059,6 +1066,19 @@ data class PackImage(
     val info: JsonElement? = null,
 )
 
+@Serializable
+data class PersonaCatalog(
+    val personas: List<SavedPersona>,
+    val defaultId: String? = null,
+)
+
+@Serializable
+data class PersonaTrigger(
+    val prefix: String? = null,
+    val suffix: String? = null,
+    val keepTrigger: Boolean,
+)
+
 /** The name and avatar a single message was sent with (MSC4144), shown instead of the sender's */
 @Serializable
 data class PersonaView(
@@ -1461,6 +1481,12 @@ data class RoomPermissions(
     val enableEncryption: Boolean,
 )
 
+@Serializable
+data class RoomPersona(
+    val roomDefault: String? = null,
+    val active: SavedPersona? = null,
+)
+
 /** A user-made section of the room list */
 @Serializable
 data class RoomSection(
@@ -1578,6 +1604,14 @@ data class RoomSummary(
 data class RoomTag(
     val name: String,
     val order: Double? = null,
+)
+
+@Serializable
+data class SavedPersona(
+    val id: String,
+    val displayName: String? = null,
+    val avatarUrl: String? = null,
+    val triggers: List<PersonaTrigger>,
 )
 
 /** Which way `timestampToEvent` looks from the date */
@@ -3080,6 +3114,47 @@ class MudrixClient(handle: Long, props: JsonObject) : Remote(handle, props) {
     /** Calls `listener` with an account data event's content now and on every change. */
     fun watchAccountData(eventType: String, listener: (JsonElement?) -> Unit): Subscription =
         Runtime.watch("MudrixClient.watchAccountData", handle, listOf(Arg.value<String>(eventType), Arg.listener<JsonElement?>(listener)), ::Subscription)
+
+    /** The account's saved personas (MSC4461 per-message profiles) and its default one. */
+    suspend fun personaCatalog(): PersonaCatalog =
+        Runtime.call("MudrixClient.personaCatalog", handle, listOf())
+
+    /** Calls `listener` with the saved personas now and on every change. */
+    fun watchPersonas(listener: (PersonaCatalog) -> Unit): Subscription =
+        Runtime.watch("MudrixClient.watchPersonas", handle, listOf(Arg.listener<PersonaCatalog>(listener)), ::Subscription)
+
+    /** Adds a persona, or replaces the saved one with the same id. */
+    suspend fun savePersona(persona: SavedPersona): PersonaCatalog =
+        Runtime.call("MudrixClient.savePersona", handle, listOf(Arg.value<SavedPersona>(persona)))
+
+    suspend fun deletePersona(id: String): PersonaCatalog =
+        Runtime.call("MudrixClient.deletePersona", handle, listOf(Arg.value<String>(id)))
+
+    /** Moves a saved persona to `index` in the list. */
+    suspend fun movePersona(id: String, index: Long): PersonaCatalog =
+        Runtime.call("MudrixClient.movePersona", handle, listOf(Arg.value<String>(id), Arg.value<Long>(index)))
+
+    /** The persona messages are sent with when no room default or trigger picks one. */
+    suspend fun setDefaultPersona(id: String? = null): PersonaCatalog =
+        Runtime.call("MudrixClient.setDefaultPersona", handle, listOf(Arg.value<String?>(id)))
+
+    /** The room's default persona and the one a message would be sent with now. */
+    suspend fun roomPersona(roomId: String): RoomPersona =
+        Runtime.call("MudrixClient.roomPersona", handle, listOf(Arg.value<String>(roomId)))
+
+    /**
+     * Sets the room's default persona; an empty id sends as the account, `None` follows
+     * the account default.
+     */
+    suspend fun setRoomPersona(roomId: String, id: String? = null): RoomPersona =
+        Runtime.call("MudrixClient.setRoomPersona", handle, listOf(Arg.value<String>(roomId), Arg.value<String?>(id)))
+
+    /**
+     * The persona a draft would be sent with (a trigger or the defaults), and its text
+     * without the trigger.
+     */
+    suspend fun draftPersona(roomId: String, text: String): DraftPersona =
+        Runtime.call("MudrixClient.draftPersona", handle, listOf(Arg.value<String>(roomId), Arg.value<String>(text)))
 
     /** Moves a top-level space to `index` in the space rail (saved as `space_order`). */
     suspend fun moveSpace(spaceId: String, index: Long) {

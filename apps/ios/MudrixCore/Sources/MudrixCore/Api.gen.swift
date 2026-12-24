@@ -435,6 +435,18 @@ public struct DownloadProgress: Codable, Hashable, Sendable {
     }
 }
 
+public struct DraftPersona: Codable, Hashable, Sendable {
+    public var persona: SavedPersona?
+    public var text: String
+    public var triggered: Bool
+
+    public init(persona: SavedPersona? = nil, text: String, triggered: Bool) {
+        self.persona = persona
+        self.text = text
+        self.triggered = triggered
+    }
+}
+
 /// An emoji/sticker pack (MSC2545: the user's own, or one shared in a room)
 public struct EmojiPack: Codable, Hashable, Sendable {
     public var id: String
@@ -1591,6 +1603,28 @@ public struct PackImage: Codable, Hashable, Sendable {
     }
 }
 
+public struct PersonaCatalog: Codable, Hashable, Sendable {
+    public var personas: [SavedPersona]
+    public var defaultId: String?
+
+    public init(personas: [SavedPersona], defaultId: String? = nil) {
+        self.personas = personas
+        self.defaultId = defaultId
+    }
+}
+
+public struct PersonaTrigger: Codable, Hashable, Sendable {
+    public var prefix: String?
+    public var suffix: String?
+    public var keepTrigger: Bool
+
+    public init(prefix: String? = nil, suffix: String? = nil, keepTrigger: Bool) {
+        self.prefix = prefix
+        self.suffix = suffix
+        self.keepTrigger = keepTrigger
+    }
+}
+
 /// The name and avatar a single message was sent with (MSC4144), shown instead of the sender's
 public struct PersonaView: Codable, Hashable, Sendable {
     public var id: String?
@@ -2221,6 +2255,16 @@ public struct RoomPermissions: Codable, Hashable, Sendable {
     }
 }
 
+public struct RoomPersona: Codable, Hashable, Sendable {
+    public var roomDefault: String?
+    public var active: SavedPersona?
+
+    public init(roomDefault: String? = nil, active: SavedPersona? = nil) {
+        self.roomDefault = roomDefault
+        self.active = active
+    }
+}
+
 /// A user-made section of the room list
 public struct RoomSection: Codable, Hashable, Sendable {
     /// The room tag of the rooms in it (`element.io.section.<uuid>`)
@@ -2399,6 +2443,20 @@ public struct RoomTag: Codable, Hashable, Sendable {
     public init(name: String, order: Double? = nil) {
         self.name = name
         self.order = order
+    }
+}
+
+public struct SavedPersona: Codable, Hashable, Sendable {
+    public var id: String
+    public var displayName: String?
+    public var avatarUrl: String?
+    public var triggers: [PersonaTrigger]
+
+    public init(id: String, displayName: String? = nil, avatarUrl: String? = nil, triggers: [PersonaTrigger]) {
+        self.id = id
+        self.displayName = displayName
+        self.avatarUrl = avatarUrl
+        self.triggers = triggers
     }
 }
 
@@ -4304,6 +4362,53 @@ public final class MudrixClient: Remote, @unchecked Sendable {
     @discardableResult
     public func watchAccountData(eventType: String, listener: @escaping @Sendable (JSONValue?) -> Void) -> Subscription {
         watch("MudrixClient.watchAccountData", [.value(eventType), .listener(JSONValue?.self, listener)])
+    }
+
+    /// The account's saved personas (MSC4461 per-message profiles) and its default one.
+    public func personaCatalog() async throws -> PersonaCatalog {
+        try await call("MudrixClient.personaCatalog", [])
+    }
+
+    /// Calls `listener` with the saved personas now and on every change.
+    @discardableResult
+    public func watchPersonas(listener: @escaping @Sendable (PersonaCatalog) -> Void) -> Subscription {
+        watch("MudrixClient.watchPersonas", [.listener(PersonaCatalog.self, listener)])
+    }
+
+    /// Adds a persona, or replaces the saved one with the same id.
+    public func savePersona(persona: SavedPersona) async throws -> PersonaCatalog {
+        try await call("MudrixClient.savePersona", [.value(persona)])
+    }
+
+    public func deletePersona(id: String) async throws -> PersonaCatalog {
+        try await call("MudrixClient.deletePersona", [.value(id)])
+    }
+
+    /// Moves a saved persona to `index` in the list.
+    public func movePersona(id: String, index: Int) async throws -> PersonaCatalog {
+        try await call("MudrixClient.movePersona", [.value(id), .value(index)])
+    }
+
+    /// The persona messages are sent with when no room default or trigger picks one.
+    public func setDefaultPersona(id: String? = nil) async throws -> PersonaCatalog {
+        try await call("MudrixClient.setDefaultPersona", [.value(id)])
+    }
+
+    /// The room's default persona and the one a message would be sent with now.
+    public func roomPersona(roomId: String) async throws -> RoomPersona {
+        try await call("MudrixClient.roomPersona", [.value(roomId)])
+    }
+
+    /// Sets the room's default persona; an empty id sends as the account, `None` follows
+    /// the account default.
+    public func setRoomPersona(roomId: String, id: String? = nil) async throws -> RoomPersona {
+        try await call("MudrixClient.setRoomPersona", [.value(roomId), .value(id)])
+    }
+
+    /// The persona a draft would be sent with (a trigger or the defaults), and its text
+    /// without the trigger.
+    public func draftPersona(roomId: String, text: String) async throws -> DraftPersona {
+        try await call("MudrixClient.draftPersona", [.value(roomId), .value(text)])
     }
 
     /// Moves a top-level space to `index` in the space rail (saved as `space_order`).
