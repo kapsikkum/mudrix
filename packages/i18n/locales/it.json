@@ -1575,7 +1575,11 @@
       "name": "Guarda insieme",
       "restart": "Riproduci dall'inizio",
       "stopMessage": "Il video terminerà per tutti nella chiamata.",
-      "hide": "Nascondi"
+      "hide": "Nascondi",
+      "queue": {
+        "skip": "Passa al video successivo",
+        "playlistFailed": "Impossibile caricare la playlist. Potrebbe essere privata o non disponibile."
+      }
     },
     "volumeHint": "Tocca per cambiare il suo volume",
     "userScreen": "Schermo di {{name}}",

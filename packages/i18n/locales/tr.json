@@ -1575,7 +1575,11 @@
       "name": "Birlikte izle",
       "restart": "Baştan oynat",
       "stopMessage": "Video, görüşmedeki herkes için sona erer.",
-      "hide": "Gizle"
+      "hide": "Gizle",
+      "queue": {
+        "skip": "Sonraki videoya geç",
+        "playlistFailed": "Oynatma listesi yüklenemedi. Gizli veya kullanılamıyor olabilir."
+      }
     },
     "volumeHint": "Ses düzeyini değiştirmek için dokun",
     "userScreen": "{{name}} ekranı",

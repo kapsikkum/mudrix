@@ -1621,7 +1621,11 @@
       "name": "Oglądajcie razem",
       "restart": "Odtwórz od początku",
       "stopMessage": "Film zakończy się dla wszystkich uczestników rozmowy.",
-      "hide": "Ukryj"
+      "hide": "Ukryj",
+      "queue": {
+        "skip": "Przejdź do następnego filmu",
+        "playlistFailed": "Nie udało się wczytać playlisty. Może być prywatna lub niedostępna."
+      }
     },
     "volumeHint": "Dotknij, aby zmienić głośność tej osoby",
     "userScreen": "Ekran użytkownika {{name}}",

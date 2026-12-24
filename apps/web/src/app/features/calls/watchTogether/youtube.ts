@@ -46,7 +46,8 @@ interface PlayerOptions {
   /** Asked for when the player is told what to play, which is after it has finished loading. */
   start: () => number;
   onReady: () => void;
-  onStateChange: (state: number) => void;
+  /** The video the change is about, when the page says (an old video's last events can come late). */
+  onStateChange: (state: number, videoId?: string) => void;
   onRateChange?: (rate: number) => void;
   /** The video's length, when the player knows it; adverts do not count. */
   onDuration?: (seconds: number) => void;
@@ -116,7 +117,10 @@ export function createYouTubePlayer(host: HTMLElement, options: PlayerOptions): 
       options.onRateChange?.(data.rate);
     } else if (data.type === 'state' && typeof data.state === 'number') {
       status.state = data.state;
-      options.onStateChange(data.state);
+      options.onStateChange(
+        data.state,
+        typeof data.videoId === 'string' ? data.videoId : undefined
+      );
     } else if (data.type === 'error') {
       options.onError('video');
     }
@@ -158,6 +162,62 @@ export function createYouTubePlayer(host: HTMLElement, options: PlayerOptions): 
       iframe.remove();
     },
   };
+}
+
+const PLAYLIST_TIMEOUT_MS = 20_000;
+
+/**
+ * The videos in a YouTube playlist, read by a hidden copy of the player page. Like the player, this
+ * loads YouTube, so it is only asked for once this person has chosen to watch.
+ */
+export function fetchPlaylistIds(listId: string): Promise<string[]> {
+  return new Promise((resolve, reject) => {
+    const url = bridgeUrl();
+    const iframe = document.createElement('iframe');
+    iframe.src = url.href;
+    iframe.setAttribute('aria-hidden', 'true');
+    iframe.tabIndex = -1;
+    Object.assign(iframe.style, {
+      position: 'fixed',
+      width: '320px',
+      height: '180px',
+      left: '-10000px',
+      top: '0',
+      visibility: 'hidden',
+    });
+    const done = () => {
+      clearTimeout(timer);
+      window.removeEventListener('message', onMessage);
+      iframe.remove();
+    };
+    const timer = setTimeout(() => {
+      done();
+      reject(new Error('timeout'));
+    }, PLAYLIST_TIMEOUT_MS);
+    const onMessage = (event: MessageEvent) => {
+      if (event.source !== iframe.contentWindow || event.origin !== url.origin) return;
+      const data = event.data as Record<string, unknown> | null;
+      if (!data || data.source !== SOURCE) return;
+      if (data.type === 'loaded') {
+        iframe.contentWindow?.postMessage(
+          { type: 'init', playlist: listId, target: SOURCE },
+          url.origin
+        );
+      } else if (data.type === 'playlist') {
+        done();
+        const ids = Array.isArray(data.ids)
+          ? data.ids.filter((id): id is string => typeof id === 'string' && /^[\w-]{11}$/.test(id))
+          : [];
+        if (ids.length > 0) resolve(ids);
+        else reject(new Error('empty'));
+      } else if (data.type === 'error') {
+        done();
+        reject(new Error('error'));
+      }
+    };
+    window.addEventListener('message', onMessage);
+    document.body.appendChild(iframe);
+  });
 }
 
 export interface VideoInfo {

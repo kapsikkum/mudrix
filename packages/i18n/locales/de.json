@@ -1575,7 +1575,11 @@
       "name": "Gemeinsam ansehen",
       "restart": "Von vorne abspielen",
       "stopMessage": "Damit endet das Video für alle im Anruf.",
-      "hide": "Ausblenden"
+      "hide": "Ausblenden",
+      "queue": {
+        "skip": "Zum nächsten Video",
+        "playlistFailed": "Die Playlist konnte nicht geladen werden. Sie ist vielleicht privat oder nicht verfügbar."
+      }
     },
     "volumeHint": "Tippe, um die Lautstärke zu ändern",
     "userScreen": "Bildschirm von {{name}}",

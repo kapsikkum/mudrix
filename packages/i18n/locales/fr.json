@@ -1575,7 +1575,11 @@
       "name": "Regarder ensemble",
       "restart": "Lire depuis le début",
       "stopMessage": "La vidéo s'arrêtera pour tout le monde dans l'appel.",
-      "hide": "Masquer"
+      "hide": "Masquer",
+      "queue": {
+        "skip": "Passer à la vidéo suivante",
+        "playlistFailed": "La playlist n'a pas pu être chargée. Elle est peut-être privée ou indisponible."
+      }
     },
     "volumeHint": "Appuyez pour changer son volume",
     "userScreen": "Écran de {{name}}",

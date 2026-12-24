@@ -1575,7 +1575,11 @@
       "name": "Ver juntos",
       "restart": "Reproducir desde el principio",
       "stopMessage": "El vídeo terminará para todos en la llamada.",
-      "hide": "Ocultar"
+      "hide": "Ocultar",
+      "queue": {
+        "skip": "Pasar al siguiente vídeo",
+        "playlistFailed": "No se pudo cargar la lista. Puede que sea privada o no esté disponible."
+      }
     },
     "volumeHint": "Toca para cambiar su volumen",
     "userScreen": "Pantalla de {{name}}",
