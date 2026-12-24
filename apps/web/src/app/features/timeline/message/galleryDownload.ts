@@ -1,5 +1,4 @@
 import type { MediaInfo } from '@mudrix/core';
-import { blobToBase64 } from '@/util/nativeApp';
 
 export interface SaveAllResult {
   saved: number;
@@ -54,6 +53,15 @@ export async function saveGalleryImages(files: GalleryFile[]): Promise<SaveAllRe
     }
   }
   return result;
+}
+
+function blobToBase64(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(',', 2)[1] ?? '');
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
 }
 
 /** The desktop shell: load every image, then one save call with one folder dialog. */

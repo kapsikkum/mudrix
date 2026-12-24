@@ -61,8 +61,6 @@ import { isModOnly } from '@/app/features/keyboardShortcuts/keyEvents';
 import { prefetchSpaceHierarchies } from '@/app/features/space/spaceHierarchy';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSpaceNicknamePrompt } from '@/app/hooks/useSpaceNicknames';
-import { useMediaQuery } from '@/app/hooks/useMediaQuery';
-import { isNativeApp } from '@/util/nativeApp';
 import * as css from './SpacesList.css';
 import { vars } from '@/theme/vars.css';
 
@@ -170,7 +168,7 @@ export function SpacesList({ sidebarView, currentSpaceId, onSelectView }: Spaces
   const [createSpaceOpen, setCreateSpaceOpen] = useAtom(createSpaceOpenAtom);
   const [exploreOpen, openExplore] = useAtom(exploreOpenAtom);
   const setDrawerOpen = useSetAtom(mobileDrawerOpenAtom);
-  const isMobile = useMediaQuery('(max-width: 768px)') && isNativeApp();
+  const isMobile = false;
   const sendReadReceipts = useAtomValue(sendReadReceiptsAtom);
   const mergeHomeAndDms = useAtomValue(mergeHomeAndDmsAtom);
   const client = getMatrixClientOrNull();

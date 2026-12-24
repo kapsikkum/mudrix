@@ -1,5 +1,5 @@
 import { useEffect, useRef, type RefObject } from 'react';
-import { navigateBack, OPEN_LAYER } from '@/util/nativeApp';
+import { navigateBack, OPEN_LAYER } from '@/util/dom';
 
 const EDGE_WIDTH = 24;
 const LONG_PRESS_MS = 450;

@@ -1,12 +1,8 @@
-import { useAtomValue } from 'jotai';
-import { useLocation } from 'react-router-dom';
-import { mobileDrawerOpenAtom } from '@/app/store/atoms';
-import { useMediaQuery } from '@/app/hooks/useMediaQuery';
-import { isNativeApp } from '@/util/nativeApp';
-
+/**
+ * Whether the phone layout shows the room list full screen with the tab bar. That layout belonged
+ * to the old native app shell; the browser's phone layout keeps the sidebar drawer, so this is
+ * always false on the web.
+ */
 export function useMobileListOpen(): boolean {
-  const isMobile = useMediaQuery('(max-width: 768px)');
-  const drawerOpen = useAtomValue(mobileDrawerOpenAtom);
-  const { pathname } = useLocation();
-  return isNativeApp() && isMobile && (drawerOpen || pathname === '/');
+  return false;
 }
