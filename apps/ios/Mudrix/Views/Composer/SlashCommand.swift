@@ -5,7 +5,8 @@ struct SlashCommand {
     let name: String
     let description: String
 
-    enum Result { case handled, unknown }
+    /// `confirmLeave`: /part, the composer asks before leaving
+    enum Result { case handled, unknown, confirmLeave }
 
     static let all: [SlashCommand] = [
         .init(name: "me", description: String(localized: "timeline.commands.me.description")),
@@ -56,7 +57,7 @@ struct SlashCommand {
             case "join":
                 _ = try await session.join(args)
             case "part":
-                try await client.leave(roomId: roomId)
+                return .confirmLeave
             case "invite":
                 try await client.invite(roomId: roomId, userId: firstWord().0)
             case "kick":
@@ -77,7 +78,7 @@ struct SlashCommand {
                 return .unknown
             }
         } catch {
-            timeline.sendError = error.localizedDescription
+            timeline.sendError = readableError(error)
         }
         return .handled
     }

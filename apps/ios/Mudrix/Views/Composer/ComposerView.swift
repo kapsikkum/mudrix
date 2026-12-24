@@ -14,6 +14,7 @@ struct ComposerView: View {
 
     @EnvironmentObject private var session: MatrixSession
     @EnvironmentObject private var prefs: AppPreferences
+    @EnvironmentObject private var recentEmoji: RecentEmoji
     @Environment(\.theme) private var theme
     @Environment(\.roomRoles) private var roomRoles
 
@@ -37,6 +38,7 @@ struct ComposerView: View {
     @State private var showPoll = false
     @State private var showSchedule = false
     @State private var showLocation = false
+    @State private var confirmingLeave = false
     @StateObject private var recorder = VoiceRecorder()
     @State private var sent = 0
     @State private var focused = false
@@ -51,14 +53,15 @@ struct ComposerView: View {
 
     var body: some View {
         VStack(spacing: WZ.Space.space3) {
-            if !suggestions.isEmpty { suggestionList }
+            if timeline.loadFailed {
+                notice(String(localized: "timeline.loadFailed"), action: String(localized: "common.retry")) {
+                    Task { await timeline.paginateBackwards(manual: true) }
+                }
+            }
             if let error = timeline.sendError {
-                Text(error)
-                    .font(.wizard(WZ.FontSize.sm))
-                    .foregroundStyle(theme.error)
-                    .padding(.horizontal, WZ.Space.space6)
+                notice(error)
                     .onTapGesture { timeline.sendError = nil }
-                    .task { try? await Task.sleep(for: .seconds(5)); timeline.sendError = nil }
+                    .task(id: error) { try? await Task.sleep(for: .seconds(5)); timeline.sendError = nil }
             }
             if isRecording {
                 recordingBar
@@ -90,6 +93,15 @@ struct ComposerView: View {
                     .floatingGlass(in: RoundedRectangle(cornerRadius: WZ.Radius.xl, style: .continuous))
                     trailingBubble
                 }
+            }
+        }
+        // Suggestions float over the timeline instead of pushing the composer up
+        .overlay(alignment: .top) {
+            if !suggestions.isEmpty {
+                suggestionList
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.bottom, WZ.Space.space3)
+                    .frame(height: 0, alignment: .bottom)
             }
         }
         .padding(.horizontal, WZ.Space.space4)
@@ -163,7 +175,7 @@ struct ComposerView: View {
             ApiConfirmSheet(request: request) { link in insertAtCursor(link) }
         }
         .sheet(isPresented: $showSchedule) {
-            ScheduleSheet(client: timeline.client, roomId: room.id, roomEncrypted: room.isEncrypted, draft: draft, html: nil,
+            ScheduleSheet(client: timeline.client, roomId: room.id, roomEncrypted: room.isEncrypted, draft: Self.withoutEmoteMarks(draft), html: nil,
                           replyTo: replyTo?.eventId, threadRoot: threadRoot, mentionedUserIds: []) {
                 draft = ""
                 replyTo = nil
@@ -179,6 +191,17 @@ struct ComposerView: View {
                 await timeline.sendLocation(latitude: lat, longitude: lon, description: note,
                                             replyTo: replyTo?.eventId)
                 replyTo = nil
+            }
+        }
+        .confirmationDialog(L10n.format("room.info.leaveConfirm", "\(room.displayName)"), isPresented: $confirmingLeave, titleVisibility: .visible) {
+            Button(String(localized: "common.leave"), role: .destructive) {
+                Task {
+                    do {
+                        try await timeline.client.leave(roomId: room.id)
+                    } catch {
+                        timeline.sendError = readableError(error)
+                    }
+                }
             }
         }
     }
@@ -338,6 +361,8 @@ struct ComposerView: View {
             textColor: UIColor(theme.textPrimary),
             placeholderColor: UIColor(theme.textMuted),
             tintColor: UIColor(theme.accent),
+            mentionColors: mentions.mapValues { UIColor($0 == session.userId ? theme.mention : theme.accent) },
+            roomMentionColor: UIColor(theme.mention),
             onPaste: addPasted)
             .onChange(of: draft) { _, text in onTyping(!text.isEmpty) }
             .padding(.vertical, WZ.Space.space5)
@@ -752,6 +777,7 @@ struct ComposerView: View {
 
     private enum Suggestion: Identifiable {
         case member(Member)
+        case roomMention(String)
         case emoji(Emoji)
         case custom(PackImage)
         case command(String, String)
@@ -761,6 +787,7 @@ struct ComposerView: View {
         var id: String {
             switch self {
             case .member(let member): return "m\(member.userId)"
+            case .roomMention(let label): return "a\(label)"
             case .emoji(let emoji): return "e\(emoji.u)"
             case .custom(let image): return "c\(image.id)"
             case .command(let name, _): return "/\(name)"
@@ -773,7 +800,30 @@ struct ComposerView: View {
     private var currentToken: String? {
         guard let last = draft.split(separator: " ", omittingEmptySubsequences: false).last,
               !last.isEmpty, !last.contains("\n") else { return nil }
-        return String(last)
+        // "(@name" still mentions, like the web
+        return last.hasPrefix("(@") ? String(last.dropFirst()) : String(last)
+    }
+
+    /// A shortcode matches when it, or one of its words (split on _, - and camelCase), starts with `query`
+    static func shortcode(_ code: String, matches query: String) -> Bool {
+        let spaced = code.replacing(#/([a-z0-9])([A-Z])/#) { "\($0.1) \($0.2)" }
+        let parts = spaced.split { $0 == "_" || $0 == "-" || $0 == " " }.map { $0.lowercased() }
+        return code.lowercased().hasPrefix(query) || parts.contains { $0.hasPrefix(query) }
+    }
+
+    /// Exact matches first, then prefix and word matches, shorter codes, then the most used
+    private static func ranked<T>(_ items: [T], query: String, code: (T) -> String, uses: (T) -> Int) -> [T] {
+        items.enumerated().map { (index: $0.offset, item: $0.element, code: code($0.element).lowercased(),
+                                  part: shortcode(code($0.element), matches: query), uses: uses($0.element)) }
+            .sorted { a, b in
+                if (a.code == query) != (b.code == query) { return a.code == query }
+                if a.code.hasPrefix(query) != b.code.hasPrefix(query) { return a.code.hasPrefix(query) }
+                if a.part != b.part { return a.part }
+                if a.code.count != b.code.count { return a.code.count < b.code.count }
+                if a.uses != b.uses { return a.uses > b.uses }
+                return a.index < b.index
+            }
+            .map(\.item)
     }
 
     private var suggestions: [Suggestion] {
@@ -784,11 +834,16 @@ struct ComposerView: View {
             return builtIn + extra
         }
         guard let token = currentToken else { return [] }
-        if token.hasPrefix("@"), token.count >= 2 {
-            let query = token.dropFirst()
-            return members.filter {
-                ($0.displayName ?? "").localizedCaseInsensitiveContains(query) || $0.userId.localizedCaseInsensitiveContains(query)
+        if token.hasPrefix("@") {
+            let query = token.dropFirst().lowercased()
+            let roomMentions: [Suggestion] = room.isDirect || room.isInvite ? [] : RoomMention.options
+                .filter { query.isEmpty || $0.dropFirst().hasPrefix(query) }
+                .prefix(query.isEmpty ? 1 : 3)
+                .map { .roomMention($0) }
+            let matched: [Suggestion] = members.filter {
+                query.isEmpty || ($0.displayName ?? "").localizedCaseInsensitiveContains(query) || $0.userId.localizedCaseInsensitiveContains(query)
             }.prefix(6).map { .member($0) }
+            return roomMentions + matched
         }
         if token.hasPrefix("#"), !token.dropFirst().contains("#") {
             let query = String(token.dropFirst())
@@ -811,14 +866,40 @@ struct ComposerView: View {
             let rest = matches.filter { item in !starting.contains { $0.id == item.id } }
             return Array((starting + rest).prefix(6))
         }
-        if token.hasPrefix(":"), token.count >= 3, !token.dropFirst().contains(":") {
-            let query = String(token.dropFirst())
-            let custom = packs.flatMap { $0.images.filter { $0.isEmoticon && $0.shortcode.localizedCaseInsensitiveContains(query) } }
+        if token.hasPrefix(":"), token.count >= 2, !token.dropFirst().contains(":") {
+            let query = token.dropFirst().lowercased()
+            let uses = Dictionary(recentEmoji.entries.map { ($0.url ?? $0.emoji, $0.total ?? 0) }, uniquingKeysWith: max)
+            let customMatches = packs.flatMap { $0.images.filter { $0.isEmoticon && Self.shortcode($0.shortcode, matches: query) } }
+            let custom = Self.ranked(customMatches, query: query, code: \.shortcode, uses: { uses[$0.url] ?? 0 })
                 .prefix(4).map { Suggestion.custom($0) }
-            let emoji = Emoji.all.filter { $0.s.contains { $0.hasPrefix(query.lowercased()) } }.prefix(6).map { Suggestion.emoji($0) }
+            let emoji = Self.ranked(Emoji.all.filter { $0.hasKey(startingWith: query) }, query: query,
+                                    code: { $0.s.first ?? $0.l }, uses: { uses[$0.e] ?? 0 })
+                .prefix(6).map { Suggestion.emoji($0) }
             return Array(custom) + Array(emoji)
         }
         return []
+    }
+
+    /// A small card above the composer for errors, with an optional action such as retry
+    private func notice(_ text: String, action: String? = nil, perform: @escaping () -> Void = {}) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: WZ.Space.space4) {
+            Image("ph-warning-circle-regular")
+                .font(.system(size: WZ.SizeIcon.sm))
+                .foregroundStyle(theme.danger)
+            Text(text)
+                .font(.wizard(WZ.FontSize.sm))
+                .foregroundStyle(theme.textPrimary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .multilineTextAlignment(.leading)
+            if let action {
+                Button(action, action: perform)
+                    .font(.wizard(WZ.FontSize.sm, .semibold))
+                    .foregroundStyle(theme.accent)
+            }
+        }
+        .padding(.horizontal, WZ.Space.space5)
+        .padding(.vertical, WZ.Space.space4)
+        .floatingGlass(in: RoundedRectangle(cornerRadius: WZ.Radius.xl, style: .continuous))
     }
 
     private var suggestionList: some View {
@@ -833,6 +914,10 @@ struct ComposerView: View {
                             AvatarView(name: member.displayName ?? member.userId, url: member.avatarUrl, size: WZ.SizeAvatar.sm)
                             Text(member.displayName ?? member.userId).font(.wizard(WZ.FontSize.md, .medium))
                             Text(member.userId).font(.wizard(WZ.FontSize.sm)).foregroundStyle(theme.textMuted)
+                        case .roomMention(let label):
+                            AvatarView(name: String(label.dropFirst()), url: room.avatarUrl, size: WZ.SizeAvatar.sm)
+                            Text(String(label.dropFirst())).font(.wizard(WZ.FontSize.md, .medium))
+                            Text(String(localized: "timeline.roomMentionNotify")).font(.wizard(WZ.FontSize.sm)).foregroundStyle(theme.textMuted)
                         case .emoji(let emoji):
                             Text(emoji.u).font(.system(size: WZ.SizeIcon.lg)).frame(width: WZ.Space.space8)
                             Text(":\(emoji.s.first ?? emoji.l):").font(.wizard(WZ.FontSize.md))
@@ -884,22 +969,26 @@ struct ComposerView: View {
             let name = member.displayName.map { "@" + $0 } ?? member.userId
             mentions[name] = member.userId
             draft += name + " "
+        case .roomMention(let label):
+            draft += label + " "
         case .room(let name, _, _, let link):
             let label = "#" + name
             roomLinks[label] = link
             draft += label + " "
         case .emoji(let emoji):
+            recentEmoji.use(emoji.u, label: Emoji.label(of: emoji.u))
             draft += emoji.u + " "
         case .custom(let image):
+            recentEmoji.use(":\(image.shortcode):", label: image.shortcode, url: image.url)
             usedEmotes[image.shortcode] = image
-            draft += ":\(image.shortcode): "
+            draft += Self.markedEmote(image.shortcode) + " "
         case .command, .integration: break
         }
     }
 
     private func insertEmoji(_ text: String, _ image: PackImage?) {
         if let image { usedEmotes[image.shortcode] = image }
-        draft += text
+        draft += image.map { Self.markedEmote($0.shortcode) } ?? text
     }
 
     private func submit() async {
@@ -911,7 +1000,7 @@ struct ComposerView: View {
         if let editing {
             self.editing = nil
             draft = ""
-            await timeline.edit(editing, newText: text)
+            await timeline.edit(editing, newText: Self.withoutEmoteMarks(text))
             return
         }
 
@@ -927,17 +1016,21 @@ struct ComposerView: View {
             videoInfo = [:]
             let prep = UploadPrep(prefs: prefs, maxUploadBytes: session.uploadLimit, videoQualities: qualities)
             await timeline.sendFiles(pending.map { OutgoingUpload(url: $0.url, preview: $0.thumbnail, id: $0.id) },
-                                     caption: text.isEmpty ? nil : text, replyTo: reply, prep: prep,
+                                     caption: text.isEmpty ? nil : Self.withoutEmoteMarks(text), replyTo: reply, prep: prep,
                                      asGallery: prefs.sendAsGallery)
             return
         }
 
-        if text.hasPrefix("/"), !text.hasPrefix("//"), runIntegrationCommand(text) { return }
+        if text.hasPrefix("/"), !text.hasPrefix("//"), runIntegrationCommand(Self.withoutEmoteMarks(text)) { return }
         draft = ""
         replyTo = nil
         if text.hasPrefix("/"), !text.hasPrefix("//"),
-           let result = await SlashCommand.run(text, timeline: timeline, session: session, replyTo: reply) {
-            if case .unknown = result { await send(text, replyTo: reply) }
+           let result = await SlashCommand.run(Self.withoutEmoteMarks(text), timeline: timeline, session: session, replyTo: reply) {
+            switch result {
+            case .unknown: await send(text, replyTo: reply)
+            case .confirmLeave: confirmingLeave = true
+            case .handled: break
+            }
             return
         }
         await send(text.hasPrefix("//") ? String(text.dropFirst()) : text, replyTo: reply)
@@ -954,11 +1047,11 @@ struct ComposerView: View {
                                                              uniquingKeysWith: { first, _ in first }))
         // Always set (even empty) so legacy push rules don't fire
         let userIds = mentions.filter { text.contains($0.key) && $0.value != session.userId }.map(\.value)
-        let room = text.range(of: #"(^|\s)@room\b"#, options: .regularExpression) != nil
+        let room = RoomMention.isIn(text)
         usedEmotes = [:]
         mentions = [:]
         roomLinks = [:]
-        await timeline.send(text, html: html, replyTo: replyTo,
+        await timeline.send(Self.withoutEmoteMarks(text), html: html, replyTo: replyTo,
                             mentions: Mentions(userIds: Array(Set(userIds)).sorted(), room: room ? true : nil))
     }
 
@@ -966,7 +1059,7 @@ struct ComposerView: View {
     /// the Markdown into HTML); its Markdown is rendered first so formatting isn't lost.
     static func richHtml(_ text: String, emotes: [String: PackImage], mentions: [String: String],
                          client: MudrixClient?, roomLinks: [String: String] = [:]) async -> String? {
-        let usedEmotes = emotes.filter { text.contains(":\($0.key):") }
+        let usedEmotes = emotes.filter { text.contains(markedEmote($0.key)) }
         let usedMentions = mentions.filter { text.contains($0.key) }
         let usedRooms = roomLinks.filter { text.contains($0.key) }
         guard !usedEmotes.isEmpty || !usedMentions.isEmpty || !usedRooms.isEmpty else { return nil }
@@ -987,11 +1080,18 @@ struct ComposerView: View {
         }
         for (code, image) in usedEmotes {
             html = html.replacingOccurrences(
-                of: ":\(code):",
+                of: markedEmote(code),
                 with: "<img data-mx-emoticon height=\"32\" src=\"\(image.url)\" alt=\":\(code):\" title=\":\(code):\">")
         }
-        return html
+        return withoutEmoteMarks(html)
     }
+
+    /// Picked custom emoji are prefixed with a word joiner, so shortcodes typed by hand stay text
+    static let emoteMark = "\u{2060}"
+
+    static func markedEmote(_ code: String) -> String { emoteMark + ":\(code):" }
+
+    static func withoutEmoteMarks(_ text: String) -> String { text.replacingOccurrences(of: emoteMark, with: "") }
 
     private func sendSticker(_ sticker: PackImage) async {
         var info: [String: JSONValue] = [:]

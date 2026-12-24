@@ -285,6 +285,8 @@ final class TimelineModel: ObservableObject {
     @Published private(set) var typingNames: [String] = []
     @Published private(set) var typingIds: [String] = []
     @Published var sendError: String?
+    /// The last page of older messages failed or timed out; the composer offers a retry
+    @Published var loadFailed = false
     @Published private(set) var firstUnreadId: String?
     @Published private(set) var pinnedIds: Set<String> = []
     @Published private(set) var uploads: [PendingUpload] = []
@@ -377,7 +379,7 @@ final class TimelineModel: ObservableObject {
                 })
             }
         } catch {
-            sendError = error.localizedDescription
+            sendError = readableError(error)
         }
     }
 
@@ -402,7 +404,7 @@ final class TimelineModel: ObservableObject {
             try await client.reportEvent(roomId: roomId, eventId: eventId, reason: reason)
             return true
         } catch {
-            sendError = error.localizedDescription
+            sendError = readableError(error)
             return false
         }
     }
@@ -459,17 +461,27 @@ final class TimelineModel: ObservableObject {
         if historyPaused && !manual { return }
         isPaginating = true
         defer { isPaginating = false }
-        do {
-            let known = Set(entries.map(\.id))
-            reachedStart = try await timeline.paginateBack(events: 80)
-            // Entries arrive through the timeline subscription, a moment after the page is loaded
-            try? await Task.sleep(for: .milliseconds(150))
-            let added = entries.filter { !known.contains($0.id) && $0.isContent }
-            unreadable.record(added: added.count, unreadable: added.filter { if case .undecryptable = $0.kind { true } else { false } }.count)
-            historyPaused = unreadable.paused
-        } catch {
-            sendError = error.localizedDescription
+        let known = Set(entries.map(\.id))
+        // A page that fails or takes longer than 25 seconds shows a retry instead of loading forever
+        let result: Bool? = await withTaskGroup(of: Bool?.self) { group in
+            group.addTask { try? await timeline.paginateBack(events: 80) }
+            group.addTask { try? await Task.sleep(for: .seconds(25)); return nil }
+            let first = await group.next() ?? nil
+            group.cancelAll()
+            return first
         }
+        guard let result else {
+            // Leaving the room cancels pagination, which is not a failure
+            if !Task.isCancelled { loadFailed = true }
+            return
+        }
+        reachedStart = result
+        loadFailed = false
+        // Entries arrive through the timeline subscription, a moment after the page is loaded
+        try? await Task.sleep(for: .milliseconds(150))
+        let added = entries.filter { !known.contains($0.id) && $0.isContent }
+        unreadable.record(added: added.count, unreadable: added.filter { if case .undecryptable = $0.kind { true } else { false } }.count)
+        historyPaused = unreadable.paused
     }
 
     func send(_ text: String, html: String? = nil, emote: Bool = false, replyTo: String? = nil, mentions: Mentions? = nil) async {
@@ -909,7 +921,7 @@ final class TimelineModel: ObservableObject {
         do {
             try await work()
         } catch {
-            sendError = error.localizedDescription
+            sendError = readableError(error)
         }
     }
 
@@ -1284,4 +1296,14 @@ final class TimelineModel: ObservableObject {
         default: return nil
         }
     }
+}
+
+/// A short message for `error`: network failures become a "can't reach the server" notice
+func readableError(_ error: Error) -> String {
+    let message = error.localizedDescription
+    if error is URLError || message.localizedCaseInsensitiveContains("error sending request")
+        || message.localizedCaseInsensitiveContains("timed out") {
+        return String(localized: "common.connectionFailed")
+    }
+    return message.isEmpty ? String(localized: "common.somethingWentWrong") : message
 }
