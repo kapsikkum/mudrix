@@ -9,6 +9,7 @@ struct CallStageView: View {
     @EnvironmentObject private var prefs: AppPreferences
     @Environment(\.theme) private var theme
     @State private var volumeFor: CallParticipantInfo?
+    @State private var streamVolumeFor: CallParticipantInfo?
     @State private var focusedScreen: String?
 
     private var screenShares: [CallParticipantInfo] { calls.participants.filter { $0.screenTrack != nil } }
@@ -26,7 +27,9 @@ struct CallStageView: View {
                 }
                 ForEach(screenShares) { participant in
                     if let track = participant.screenTrack {
-                        ScreenShareTile(roomId: room.id, participant: participant, track: track)
+                        ScreenShareTile(roomId: room.id, participant: participant, track: track) {
+                            streamVolumeFor = participant
+                        }
                     }
                 }
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: WZ.Space.space5)], spacing: WZ.Space.space5) {
@@ -53,6 +56,10 @@ struct CallStageView: View {
         .sheet(item: $volumeFor) { participant in
             VolumeSheet(roomId: room.id, userId: participant.userId)
                 .presentationDetents([.height(260)])
+        }
+        .sheet(item: $streamVolumeFor) { participant in
+            VolumeSheet(roomId: room.id, userId: participant.userId, stream: true)
+                .presentationDetents([.height(200)])
         }
     }
 
@@ -220,14 +227,16 @@ private struct ParticipantTile: View {
 private struct ScreenShareTile: View {
     let roomId: String
     @EnvironmentObject private var session: MatrixSession
+    @EnvironmentObject private var calls: CallManager
     let participant: CallParticipantInfo
     let track: VideoTrack
+    let onStreamVolume: () -> Void
     @Environment(\.theme) private var theme
     @Environment(\.roomRoles) private var roomRoles
     @State private var name: String?
 
     var body: some View {
-        SwiftUIVideoView(track, layoutMode: .fit)
+        content
             .aspectRatio(16 / 9, contentMode: .fit)
             .background(theme.bgTertiary, in: RoundedRectangle(cornerRadius: WZ.Radius.xl, style: .continuous))
             .clipShape(RoundedRectangle(cornerRadius: WZ.Radius.xl, style: .continuous))
@@ -258,9 +267,69 @@ private struct ScreenShareTile: View {
                     .accessibilityLabel(L10n.plural("call.streamViewers", count: count, count))
                 }
             }
+            .overlay(alignment: .bottomTrailing) {
+                if hasMenu {
+                    Menu { menuItems } label: { TileMenuLabel() }
+                        .menuOrder(.fixed)
+                        .tint(theme.textPrimary)
+                        .padding(WZ.Space.space4)
+                }
+            }
+            .contextMenu { if hasMenu { menuItems } }
             .task(id: participant.userId) {
                 name = await session.memberProfile(participant.userId, in: roomId).name
             }
+    }
+
+    /// Your own share stays hidden unless you turn its preview on, so it doesn't show itself over and over
+    @ViewBuilder private var content: some View {
+        if participant.isLocal && !calls.showOwnScreen {
+            VStack(spacing: WZ.Space.space4) {
+                Image("ph-monitor-arrow-up-regular")
+                    .font(.system(size: WZ.SizeIcon.xl))
+                    .accessibilityHidden(true)
+                Text(String(localized: "call.ownScreenHidden"))
+                    .font(.wizard(WZ.FontSize.md, .semibold))
+                    .multilineTextAlignment(.center)
+            }
+            .foregroundStyle(theme.textPrimary)
+            .padding(WZ.Space.space6)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            SwiftUIVideoView(track, layoutMode: .fit)
+        }
+    }
+
+    private var hasMenu: Bool { participant.isLocal || participant.screenAudio }
+
+    @ViewBuilder private var menuItems: some View {
+        if participant.isLocal {
+            Toggle(isOn: $calls.showOwnScreen) {
+                Label(menu: String(localized: "call.showOwnScreen"), icon: "ph-monitor-regular")
+            }
+            Button(role: .destructive) {
+                if calls.screenSharing { calls.toggleScreenShare() }
+            } label: {
+                Label(menu: String(localized: "call.stopSharingScreen"), icon: "ph-monitor-arrow-up-regular", destructive: true)
+            }
+        } else if participant.screenAudio {
+            Button(action: onStreamVolume) {
+                Label(menu: String(localized: "call.streamVolume"), icon: "ph-speaker-high-regular")
+            }
+        }
+    }
+}
+
+/// The round more button on a call tile
+struct TileMenuLabel: View {
+    var body: some View {
+        Image("ph-dots-three-bold")
+            .font(.system(size: 16, weight: .bold))
+            .foregroundStyle(.white)
+            .frame(width: 28, height: 28)
+            .background(.black.opacity(0.6), in: Circle())
+            .contentShape(Circle())
+            .accessibilityLabel(String(localized: "common.moreOptions"))
     }
 }
 
@@ -268,40 +337,47 @@ private struct VolumeSheet: View {
     let roomId: String
     @EnvironmentObject private var session: MatrixSession
     let userId: String
+    /// The volume of their screen share's sound instead of their voice
+    var stream = false
     @EnvironmentObject private var calls: CallManager
     @Environment(\.theme) private var theme
     @State private var name: String?
     @State private var avatarUrl: String?
 
     private var participant: CallParticipantInfo? { calls.participants.first { $0.userId == userId } }
+    private var level: Double { (stream ? participant?.streamVolume : participant?.volume) ?? 1 }
 
     var body: some View {
         VStack(spacing: WZ.Space.space6) {
             HStack(spacing: WZ.Space.space5) {
                 AvatarView(name: name ?? userId, url: avatarUrl, size: WZ.SizeAvatar.md)
-                Text(name ?? userId).font(.wizard(WZ.FontSize.lg, .semibold)).foregroundStyle(theme.textPrimary).lineLimit(1)
+                Text(stream ? L10n.format("call.screenShareOf", name ?? userId) : name ?? userId)
+                    .font(.wizard(WZ.FontSize.lg, .semibold)).foregroundStyle(theme.textPrimary).lineLimit(1)
                 Spacer()
             }
             VStack(alignment: .leading, spacing: WZ.Space.space3) {
                 HStack {
-                    Text(String(localized: "call.volume")).font(.wizard(WZ.FontSize.md, .medium))
+                    Text(String(localized: stream ? "call.streamVolume" : "call.volume")).font(.wizard(WZ.FontSize.md, .medium))
                     Spacer()
-                    Text("\(Int(((participant?.volume ?? 1) * 100).rounded()))%")
+                    Text("\(Int((level * 100).rounded()))%")
                         .font(.wizard(WZ.FontSize.md).monospacedDigit())
                         .foregroundStyle(theme.textMuted)
                 }
                 HStack(spacing: WZ.Space.space4) {
                     Image("ph-speaker-none-regular").foregroundStyle(theme.textMuted)
-                    Slider(value: Binding(get: { participant?.volume ?? 1 },
-                                          set: { calls.setVolume($0, for: userId) }), in: 0...2)
+                    Slider(value: Binding(get: { level },
+                                          set: { stream ? calls.setStreamVolume($0, for: userId) : calls.setVolume($0, for: userId) }),
+                           in: 0...(stream ? 1 : 2))
                         .tint(theme.accent)
                     Image("ph-speaker-high-regular").foregroundStyle(theme.textMuted)
                 }
             }
-            Toggle(String(localized: "call.muteForMe"), isOn: Binding(get: { participant?.locallyMuted ?? false },
-                                                set: { _ in calls.toggleLocalMute(userId) }))
-                .font(.wizard(WZ.FontSize.md, .medium))
-                .tint(theme.accent)
+            if !stream {
+                Toggle(String(localized: "call.muteForMe"), isOn: Binding(get: { participant?.locallyMuted ?? false },
+                                                    set: { _ in calls.toggleLocalMute(userId) }))
+                    .font(.wizard(WZ.FontSize.md, .medium))
+                    .tint(theme.accent)
+            }
         }
         .foregroundStyle(theme.textPrimary)
         .padding(WZ.Space.space8)
