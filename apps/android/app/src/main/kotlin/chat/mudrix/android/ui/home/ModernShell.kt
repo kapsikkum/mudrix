@@ -8,6 +8,8 @@ import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -17,6 +19,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -35,17 +38,20 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,13 +61,18 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -70,7 +81,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 import chat.mudrix.android.LocalPrefs
 import chat.mudrix.android.LocalSession
@@ -151,6 +164,23 @@ internal fun SpaceRailBar(
     listState: LazyListState,
 ) {
     val slots = remember(roomList.spaces, roomList.spaceRooms, roomList.joinedRooms) { railSlots(roomList) }
+    val scope = rememberCoroutineScope()
+    val spaceIds = roomList.spaces.map { it.id }
+    // The order a drag just asked for, shown until the saved order comes back (or the spaces change)
+    var pendingOrder by remember { mutableStateOf<List<String>?>(null) }
+    LaunchedEffect(spaceIds) {
+        if (pendingOrder?.let { it == spaceIds || it.toSet() != spaceIds.toSet() } == true) pendingOrder = null
+    }
+    val order = pendingOrder ?: spaceIds
+    val spacesById = roomList.spaces.associateBy { it.id }
+    var dragging by remember { mutableStateOf<String?>(null) }
+    var dragFrom by remember { mutableIntStateOf(0) }
+    var dragDelta by remember { mutableFloatStateOf(0f) }
+    var menuFor by remember { mutableStateOf<String?>(null) }
+    val currentOrder by rememberUpdatedState(order)
+    val haptics = LocalHapticFeedback.current
+    val pitch = with(LocalDensity.current) { (railSlotHeight + WZ.Space.space2).toPx() }
+    val dragTarget = if (dragging == null) dragFrom else (dragFrom + (dragDelta / pitch).roundToInt()).coerceIn(0, order.lastIndex)
     Column(
         Modifier
             .width(railWidth)
@@ -172,14 +202,77 @@ internal fun SpaceRailBar(
         }
         Box(Modifier.fillMaxWidth().padding(horizontal = WZ.Space.space6).height(1.dp).background(theme.border))
         LazyColumn(
-            Modifier.weight(1f).fillMaxWidth(),
+            Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                // Long-press a space and drag it to move it in the rail; letting go saves the new order.
+                // A long press without moving opens the space menu instead. One handler does both,
+                // and it takes the gesture in the Initial pass once the press is long, so the item's
+                // own click and the list's scrolling don't also act on it.
+                .pointerInput(Unit) {
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        val y = down.position.y.toInt() + listState.layoutInfo.viewportStartOffset
+                        val hit = listState.layoutInfo.visibleItemsInfo.firstOrNull { y in it.offset until it.offset + it.size }
+                        val id = hit?.key as? String ?: return@awaitEachGesture
+                        val from = currentOrder.indexOf(id)
+                        if (from < 0) return@awaitEachGesture
+                        awaitLongPressOrCancellation(down.id) ?: return@awaitEachGesture
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        dragFrom = from
+                        dragDelta = 0f
+                        dragging = id
+                        var released = false
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            if (change.changedToUpIgnoreConsumed()) {
+                                change.consume()
+                                released = true
+                                break
+                            }
+                            dragDelta += change.positionChange().y
+                            change.consume()
+                        }
+                        val list = currentOrder
+                        val to = (dragFrom + (dragDelta / pitch).roundToInt()).coerceIn(0, list.lastIndex)
+                        val moved = abs(dragDelta) > pitch / 3
+                        dragging = null
+                        dragDelta = 0f
+                        if (!released) return@awaitEachGesture
+                        if (!moved) {
+                            menuFor = id
+                        } else if (to != dragFrom && list.getOrNull(dragFrom) == id) {
+                            val reordered = list.toMutableList().apply { add(to, removeAt(dragFrom)) }
+                            pendingOrder = reordered
+                            scope.launch {
+                                runCatching { roomList.client.moveSpace(id, to.toLong()) }
+                                    .onFailure { pendingOrder = null }
+                            }
+                        }
+                    }
+                },
             state = listState,
+            userScrollEnabled = dragging == null,
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(WZ.Space.space2),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(top = WZ.Space.space2, bottom = WZ.Space.space2 + bottomInset),
         ) {
-            items(roomList.spaces, key = { it.id }) { space ->
+            itemsIndexed(order.mapNotNull { spacesById[it] }, key = { _, space -> space.id }) { index, space ->
                 val slot = slots.firstOrNull { it.space?.id == space.id }
+                val isDragging = space.id == dragging
+                val shift = when {
+                    dragging == null || isDragging -> 0f
+                    index in (dragFrom + 1)..dragTarget -> -pitch
+                    index in dragTarget until dragFrom -> pitch
+                    else -> 0f
+                }
+                val reduceMotion = rememberReducedMotion()
+                val animatedShift by animateFloatAsState(
+                    shift,
+                    if (dragging == null || reduceMotion) snap() else tween(WZ.MotionDuration.fast),
+                    label = "railShift",
+                )
                 RailSpaceItem(
                     spaceId = space.id,
                     name = space.name,
@@ -187,8 +280,13 @@ internal fun SpaceRailBar(
                     selected = selectedSpaceId == space.id,
                     unread = slot?.unread == true,
                     mentions = slot?.mentions ?: 0,
+                    menuOpen = menuFor == space.id,
+                    onMenu = { open -> menuFor = if (open) space.id else null },
                     onOpen = { onSpace(space.id) },
                     onMarkRead = { roomList.markAsReadInBackground(roomList.rooms(SidebarSelection.Space(space.id))) },
+                    modifier = Modifier
+                        .zIndex(if (isDragging) 1f else 0f)
+                        .graphicsLayer { translationY = if (isDragging) dragDelta else animatedShift },
                 )
             }
             item { RailAddButton(onCreateSpace, onExplore) }
@@ -219,19 +317,22 @@ private fun RailSpaceItem(
     selected: Boolean,
     unread: Boolean,
     mentions: Int,
+    menuOpen: Boolean,
+    onMenu: (Boolean) -> Unit,
     onOpen: () -> Unit,
     onMarkRead: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    var menuOpen by remember { mutableStateOf(false) }
     val unreadState = UnreadState(unread, mentions > 0)
-    Box {
+    Box(modifier) {
         RailSlotItem(
             label = railLabel(name, unread, mentions),
             selected = selected,
             unread = unread,
             mentions = mentions,
             onClick = onOpen,
-            onLongClick = { menuOpen = true },
+            // The rail's drag handler opens the menu on a long press; this is the spoken action
+            accessibleLongClick = { onMenu(true) },
         ) {
             val reduceMotion = rememberReducedMotion()
             val radius by animateDpAsState(
@@ -241,7 +342,7 @@ private fun RailSpaceItem(
             )
             Avatar(name, avatarUrl, railAvatar, cornerRadius = radius)
         }
-        SpaceMenu(menuOpen, spaceId, unreadState, onMarkRead) { menuOpen = false }
+        SpaceMenu(menuOpen, spaceId, unreadState, onMarkRead) { onMenu(false) }
     }
 }
 
@@ -266,6 +367,7 @@ private fun RailSlotItem(
     mentions: Int,
     onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null,
+    accessibleLongClick: (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     Box(
@@ -276,6 +378,7 @@ private fun RailSlotItem(
                 contentDescription = label
                 this.selected = selected
                 role = Role.Tab
+                if (accessibleLongClick != null) this.onLongClick(action = { accessibleLongClick(); true })
             }
             .combinedClickable(onClick = onClick, onLongClick = onLongClick),
     ) {
