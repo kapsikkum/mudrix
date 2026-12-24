@@ -17,6 +17,7 @@ import io.livekit.android.ConnectOptions
 import io.livekit.android.LiveKit
 import io.livekit.android.LiveKitOverrides
 import io.livekit.android.RoomOptions
+import io.livekit.android.audio.AudioProcessorOptions
 import io.livekit.android.audio.NoAudioHandler
 import io.livekit.android.e2ee.BaseKeyProvider
 import io.livekit.android.e2ee.E2EEOptions
@@ -73,6 +74,8 @@ import chat.mudrix.android.matrix.rtc.CallAudioRoutes
 import chat.mudrix.android.matrix.rtc.CallNotificationController
 import chat.mudrix.android.matrix.rtc.CallSounds
 import chat.mudrix.android.matrix.rtc.ConnectionStats
+import chat.mudrix.android.matrix.rtc.NoiseFilter
+import chat.mudrix.android.matrix.rtc.NoiseFilterMode
 import chat.mudrix.android.matrix.rtc.Soundboard
 import chat.mudrix.android.matrix.rtc.Sounds
 import chat.mudrix.android.matrix.rtc.WatchParticipant
@@ -221,6 +224,8 @@ class CallManager {
     private val micPublished: Boolean
         get() = if (pushToTalk) !micTesting && !deafened else micEnabled
     private val outputVolume: Double get() = defaults.getFloat("voice.outputVolume", 1f).toDouble()
+    private val noiseFilterMode: NoiseFilterMode get() = MudrixApplication.instance.prefs.noiseFilter
+    private val noiseFilter = NoiseFilter()
     /** The camera in use is the back one (starts from the camera chosen in settings) */
     var cameraBack by mutableStateOf(defaults.getString("voice.cameraPosition", "front") == "back")
         private set
@@ -639,7 +644,7 @@ class CallManager {
             e2eeOptions = keyProvider?.let { E2EEOptions(keyProvider = it) },
             audioTrackCaptureDefaults = MudrixApplication.instance.prefs.let { prefs ->
                 LocalAudioTrackOptions(
-                    noiseSuppression = prefs.noiseSuppression,
+                    noiseSuppression = prefs.noiseFilter == NoiseFilterMode.STANDARD,
                     echoCancellation = prefs.echoCancellation,
                     autoGainControl = prefs.autoGainControl,
                 )
@@ -658,7 +663,12 @@ class CallManager {
         // Only the publishing connection manages audio routing and focus, so another call
         // server's connection going away doesn't reset it
         val overrides = if (publisher) {
-            LiveKitOverrides()
+            // The enhanced noise filter runs on the captured audio, and is bypassed unless picked
+            val processing = AudioProcessorOptions(
+                capturePostProcessor = noiseFilter,
+                capturePostBypass = noiseFilterMode != NoiseFilterMode.ENHANCED,
+            )
+            LiveKitOverrides(audioOptions = AudioOptions(audioProcessorOptions = processing))
         } else {
             LiveKitOverrides(audioOptions = AudioOptions(audioHandler = NoAudioHandler(), disableCommunicationModeWorkaround = true))
         }
@@ -875,6 +885,11 @@ class CallManager {
             }
             refresh()
         }
+    }
+
+    /** Turns the enhanced noise filter on or off in the running call (standard applies from the next) */
+    fun applyNoiseFilter() {
+        publisher?.audioProcessingController?.setBypassForCapturePostProcessing(noiseFilterMode != NoiseFilterMode.ENHANCED)
     }
 
     fun setOutputVolume(volume: Double) {

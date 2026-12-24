@@ -26,6 +26,7 @@ import chat.mudrix.android.R
 import chat.mudrix.android.media.LinkEmbedMode
 import chat.mudrix.android.media.LinkEmbedService
 import chat.mudrix.android.media.VideoPlan
+import chat.mudrix.android.matrix.rtc.NoiseFilterMode
 import chat.mudrix.android.ui.theme.CustomTheme
 import chat.mudrix.android.ui.theme.CustomThemes
 import chat.mudrix.android.ui.theme.Themes
@@ -297,6 +298,21 @@ class AppPreferences(context: Context) {
     ) { putString("soundOverrides", SoundPacks.overridesJson(it).toString()) }
     /** Microphone processing applied when a call is joined */
     var noiseSuppression by pref(defaults.getBoolean("noiseSuppression", true), boolCodec("noiseSuppression")) { putBoolean("noiseSuppression", it) }
+    private var noiseFilterKind by pref(
+        defaults.getString("noiseFilter", null)?.takeIf { it in NoiseFilterMode.KEYS } ?: NoiseFilterMode.STANDARD.key,
+        stringCodec("noiseFilter", NoiseFilterMode.KEYS),
+    ) { putString("noiseFilter", it) }
+    /** Off whenever [noiseSuppression] is, which older versions still read and write */
+    var noiseFilter: NoiseFilterMode
+        get() = when {
+            !noiseSuppression -> NoiseFilterMode.OFF
+            noiseFilterKind == NoiseFilterMode.ENHANCED.key -> NoiseFilterMode.ENHANCED
+            else -> NoiseFilterMode.STANDARD
+        }
+        set(value) {
+            noiseFilterKind = value.key
+            noiseSuppression = value != NoiseFilterMode.OFF
+        }
     var echoCancellation by pref(defaults.getBoolean("echoCancellation", true), boolCodec("echoCancellation")) { putBoolean("echoCancellation", it) }
     var autoGainControl by pref(defaults.getBoolean("autoGainControl", true), boolCodec("autoGainControl")) { putBoolean("autoGainControl", it) }
 

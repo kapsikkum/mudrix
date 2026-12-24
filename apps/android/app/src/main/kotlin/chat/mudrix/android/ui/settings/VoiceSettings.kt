@@ -16,10 +16,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import chat.mudrix.android.LocalPrefs
 import chat.mudrix.android.LocalSession
+import chat.mudrix.android.matrix.CallManager
 import chat.mudrix.android.matrix.SoundKind
 import chat.mudrix.android.matrix.SoundPack
 import chat.mudrix.android.matrix.SoundPacks
 import chat.mudrix.android.matrix.memberProfile
+import chat.mudrix.android.matrix.rtc.NoiseFilterMode
 import chat.mudrix.android.matrix.rtc.Soundboard
 import chat.mudrix.android.matrix.rtc.Sounds
 import chat.mudrix.android.ui.CopyToast
@@ -39,11 +41,15 @@ import chat.mudrix.tokens.WZ
 internal fun VoiceProcessingSection() {
     val prefs = LocalPrefs.current
     SettingsSection(tr("settings.voice.inputTitle"), tr("settings.voice.processingNote")) {
-        ToggleRow(
-            tr("settings.voice.noiseSuppression"),
-            prefs.noiseSuppression,
-            { prefs.noiseSuppression = it },
-            note = tr("settings.voice.noiseSuppressionNote"),
+        PickerRow(
+            tr("settings.voiceVideo.noiseFilter.title"),
+            prefs.noiseFilter,
+            NoiseFilterMode.entries.map { it to tr("settings.voiceVideo.noiseFilter.${it.key}") },
+            {
+                prefs.noiseFilter = it
+                CallManager.shared.applyNoiseFilter()
+            },
+            note = tr("settings.voiceVideo.noiseFilter.hint"),
         )
         SettingsDivider()
         ToggleRow(
