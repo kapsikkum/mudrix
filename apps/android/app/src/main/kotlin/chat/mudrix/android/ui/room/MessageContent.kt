@@ -67,6 +67,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -121,6 +122,8 @@ import chat.mudrix.android.LocalMedia
 import chat.mudrix.android.LocalPrefs
 import chat.mudrix.android.LocalSession
 import chat.mudrix.android.matrix.ChatEntry
+import chat.mudrix.android.matrix.MediaFailure
+import chat.mudrix.android.matrix.MediaMetadata
 import chat.mudrix.android.matrix.MediaVisibility
 import chat.mudrix.android.matrix.memberProfile
 import chat.mudrix.android.media.FilePreview
@@ -310,23 +313,29 @@ fun ImageMessageView(
     val loader = LocalMedia.current
     val animatesMedia = LocalAnimatesMedia.current
     var revealed by remember { mutableStateOf(false) }
-    var playing by remember { mutableStateOf(false) }
     var showViewer by remember { mutableStateOf(false) }
     val interaction = remember { MutableInteractionSource() }
     val holding by interaction.collectIsPressedAsState()
     val hidden = forceHidden || mediaHidden(revealed, spoiler, isPrivateRoom)
     val canAnimate = media.isAnimated || isSticker || media.mimetype in listOf("image/gif", "image/webp", "image/apng")
-    val animate = canAnimate && (prefs.autoplayGifs || playing || holding || animatesMedia)
+    val animate = canAnimate && (prefs.autoplayGifs || holding || animatesMedia)
 
     var image by remember(media.source) { mutableStateOf<Bitmap?>(null) }
     var animated by remember(media.source) { mutableStateOf<Drawable?>(null) }
-    var failed by remember(media.source) { mutableStateOf(false) }
+    var failure by remember(media.source) { mutableStateOf<MediaFailure?>(null) }
     var attempt by remember(media.source) { mutableIntStateOf(0) }
-    LaunchedEffect(animate, hidden, loader, attempt) {
+    LaunchedEffect(animate, showViewer, hidden, loader, attempt) {
         if (hidden || loader == null) return@LaunchedEffect
-        if (animate) animated = loader.animated(media.source)
-        if (image == null) image = loader.image(media.source, if (animate) null else 800)
-        failed = image == null && animated == null
+        // The full-screen viewer plays a GIF even when the timeline shows it still
+        if ((animate || showViewer && canAnimate) && animated == null) animated = loader.animated(media.source)
+        if (image == null) {
+            loader.loadImage(media.source, if (animate) null else 800)
+                .onSuccess {
+                    image = it
+                    failure = null
+                }
+                .onFailure { if (animated == null) failure = MediaFailure.of(it) }
+        }
     }
 
     val maxWidth = if (isSticker) 160f else 260f
@@ -346,13 +355,12 @@ fun ImageMessageView(
                         revealed = true
                         onReveal?.invoke()
                     }
-                    failed -> {
-                        failed = false
+                    failure != null -> {
+                        failure = null
                         attempt += 1
                     }
-                    canAnimate && !animate && !isSticker -> playing = true
-                    isSticker -> onStickerTap?.invoke()
-                    !isSticker -> showViewer = true
+                    isSticker && onStickerTap != null -> onStickerTap()
+                    else -> showViewer = true
                 }
             }
             .semantics { contentDescription = media.body },
@@ -360,6 +368,7 @@ fun ImageMessageView(
     ) {
         val bitmap = image
         val drawable = animated
+        val failed = failure
         val blur = if (hidden) Modifier.blur(24.dp) else Modifier
         when {
             animate && drawable != null && !hidden -> AnimatedDrawable(
@@ -373,9 +382,9 @@ fun ImageMessageView(
                 Modifier.fillMaxSize().then(blur).imageFadeIn(),
                 contentScale = if (isSticker) ContentScale.Fit else ContentScale.Crop,
             )
-            failed && !hidden -> FailedPicture()
+            failed != null && !hidden -> FailedPicture(failed)
             else -> {
-                Box(Modifier.fillMaxSize().background(theme.fill))
+                BlurhashPlaceholder(media.blurhash.takeIf { !hidden })
                 if (!hidden) Spinner(color = theme.textMuted)
             }
         }
@@ -409,16 +418,41 @@ fun ImageMessageView(
     }
 }
 
-/** A picture that could not be loaded: a warning tile; tapping it tries again */
+/** The sender's BlurHash, or a plain tile without one, while a picture or video loads */
 @Composable
-internal fun FailedPicture(modifier: Modifier = Modifier) {
+private fun BlurhashPlaceholder(hash: String?) {
+    val image by produceState<Bitmap?>(null, hash) { value = hash?.let { MediaMetadata.blurhashImage(it) } }
+    Box(Modifier.fillMaxSize().background(theme.fill)) {
+        image?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds) }
+    }
+}
+
+/**
+ * A picture that could not be loaded: a warning tile (a lock when it couldn't be decrypted) that says why; tapping it tries again.
+ * [compact] leaves only the icon, for small tiles.
+ */
+@Composable
+internal fun FailedPicture(failure: MediaFailure, modifier: Modifier = Modifier, compact: Boolean = false) {
+    val decrypt = failure == MediaFailure.Decrypt
     Column(
         modifier.fillMaxSize().background(theme.fill).padding(WZ.Space.space4),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(WZ.Space.space2, Alignment.CenterVertically),
     ) {
-        PhIcon("warning-circle", size = WZ.SizeIcon.xl, tint = theme.warningColor)
-        Text(tr("mobile.imageFailed"), style = wizardFont(WZ.FontSize.sm), color = theme.textMuted, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        PhIcon(
+            if (decrypt) "lock" else "warning-circle",
+            size = if (compact) WZ.SizeIcon.md else WZ.SizeIcon.xl,
+            tint = if (decrypt) theme.textMuted else theme.warningColor,
+        )
+        if (!compact) {
+            Text(
+                tr(if (decrypt) "timeline.mediaDecryptFailed" else "timeline.mediaLoadFailed"),
+                style = wizardFont(WZ.FontSize.sm),
+                color = theme.textMuted,
+                textAlign = TextAlign.Center,
+            )
+            Text(tr("common.retry"), style = wizardFont(WZ.FontSize.sm, FontWeight.SemiBold), color = theme.accent)
+        }
     }
 }
 
@@ -555,6 +589,7 @@ fun VideoMessageView(
         contentAlignment = Alignment.Center,
     ) {
         val covered = (forceHidden || spoiler != null) && !revealed
+        if (thumbnail == null) BlurhashPlaceholder(media.blurhash.takeIf { !covered })
         thumbnail?.let {
             Image(
                 it.asImageBitmap(),

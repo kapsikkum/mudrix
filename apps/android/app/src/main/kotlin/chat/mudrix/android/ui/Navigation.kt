@@ -29,10 +29,13 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import chat.mudrix.android.ui.theme.theme
 import chat.mudrix.android.ui.theme.wizardFont
@@ -200,8 +203,15 @@ fun WizardSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Un
                     .background(theme.border),
             )
         },
-        content = content,
-    )
+    ) {
+        Column(Modifier.fillMaxWidth().nestedScroll(KeepFlingInSheet), content = content)
+    }
+}
+
+/** A fling that runs past the end of a list in the sheet stops there instead of bouncing the whole sheet */
+private object KeepFlingInSheet : NestedScrollConnection {
+    override suspend fun onPostFling(consumed: Velocity, available: Velocity) =
+        if (available.y < 0) available else Velocity.Zero
 }
 
 /** An item in a menu (long-press menus, "+" menus) */

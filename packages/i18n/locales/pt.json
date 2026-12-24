@@ -1424,6 +1424,8 @@
     "userChangedAvatar": "<name>{{name}}</name> alterou seu avatar",
     "userRemovedAvatar": "<name>{{name}}</name> removeu seu avatar",
     "mediaRetry": "Falha ao carregar. Tentar novamente",
+    "mediaLoadFailed": "Não foi possível carregar este arquivo",
+    "mediaDecryptFailed": "Não foi possível descriptografar este arquivo",
     "stickerPack": {
       "stickerCount_one": "{{count}} selo",
       "stickerCount_other": "{{count}} selos",

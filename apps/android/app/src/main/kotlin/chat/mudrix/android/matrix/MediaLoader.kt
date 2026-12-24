@@ -8,11 +8,17 @@ import android.util.LruCache
 import java.io.File
 import java.net.URLEncoder
 import java.util.UUID
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import chat.mudrix.android.MudrixApplication
@@ -20,13 +26,34 @@ import chat.mudrix.core.DownloadProgress
 import chat.mudrix.core.MediaSource
 import chat.mudrix.core.MudrixClient
 
+/** Why a picture could not be shown: it didn't arrive (or isn't a picture), or it arrived but couldn't be decrypted */
+enum class MediaFailure {
+    Load,
+    Decrypt,
+    ;
+
+    companion object {
+        private val decryptError = Regex("decrypt|missing a hash|encrypted attachment|encryption info", RegexOption.IGNORE_CASE)
+
+        fun of(error: Throwable): MediaFailure =
+            (error as? MediaLoadException)?.failure
+                ?: if (decryptError.containsMatchIn(error.message ?: error.toString())) Decrypt else Load
+    }
+}
+
+class MediaLoadException(val failure: MediaFailure) : Exception(failure.name)
+
 /** Downloads (and decrypts) media through the core and keeps decoded images in memory */
 class MediaLoader(val client: MudrixClient) {
     private val cache = object : LruCache<String, Bitmap>(64 * 1024 * 1024) {
         override fun sizeOf(key: String, value: Bitmap) = value.byteCount
     }
     private val animatedCache = LruCache<String, Drawable>(24)
-    private val inFlight = HashMap<String, CompletableDeferred<Bitmap?>>()
+    // Downloads run in the loader's own scope, so one that the first caller stops waiting for still finishes for the others
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private val inFlight = HashMap<String, Deferred<Result<Bitmap>>>()
+    /** Media found not to be animated, so it isn't downloaded and decoded again only to learn that */
+    private val stillImages = HashSet<String>()
     private val files = File(MudrixApplication.instance.cacheDir, "media")
 
     fun cachedThumbnail(key: String): Bitmap? = cache.get(key)
@@ -41,8 +68,10 @@ class MediaLoader(val client: MudrixClient) {
         val pixels = standardSize(size)
         val cached = cache.get(url)
         if (cached != null && (thumbnailSizes[url] ?: 0) >= pixels) return cached
-        val image = load("$url|$pixels", maxSide = pixels * 2) { it.thumbnail(url, pixels.toLong(), pixels.toLong(), if (pixels == 96) true else null) }
+        val image = load("$url|$pixels", maxSide = pixels * 2) { it.thumbnail(url, pixels.toLong(), pixels.toLong(), if (pixels == 96) true else null) }.getOrNull()
         if (image != null && (thumbnailSizes[url] ?: 0) < pixels) {
+            // The bigger copy replaces the smaller one under the plain URL; no need to keep it twice
+            cache.remove("$url|$pixels")
             store(image, url)
             thumbnailSizes[url] = pixels
         }
@@ -50,21 +79,33 @@ class MediaLoader(val client: MudrixClient) {
     }
 
     suspend fun image(source: MediaSource, thumbnailSize: Int?): Bitmap? =
-        load("${key(source)}|${thumbnailSize ?: 0}", maxSide = thumbnailSize?.let { it * 2 } ?: MAX_FULL_SIDE) {
+        loadImage(source, thumbnailSize).getOrNull()
+
+    /** The picture, or why it couldn't be shown; a download that takes too long counts as failed (it goes on for whoever asks again) */
+    suspend fun loadImage(source: MediaSource, thumbnailSize: Int?): Result<Bitmap> {
+        val pending = pending("${key(source)}|${thumbnailSize ?: 0}", maxSide = thumbnailSize?.let { it * 2 } ?: MAX_FULL_SIDE) {
             it.media(source, thumbnailSize?.toLong(), thumbnailSize?.toLong())
         }
+        return withTimeoutOrNull(IMAGE_TIMEOUT_MS) { pending.await() }
+            ?: Result.failure(MediaLoadException(MediaFailure.Load))
+    }
 
-    /** A playing GIF/WebP (Android 9+); null if the image isn't animated */
-    suspend fun animated(source: MediaSource): Drawable? {
+    /** A playing GIF/WebP (Android 9+), its frames at most [size] on the longer side; null if the image isn't animated */
+    suspend fun animated(source: MediaSource, size: Int? = null): Drawable? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return null
         val key = key(source)
-        animatedCache.get(key)?.let { return it }
+        if (key in stillImages) return null
+        val cacheKey = "$key|${size ?: 0}"
+        animatedCache.get(cacheKey)?.let { return it }
         val data = runCatching { client.media(source) }.getOrNull() ?: return null
         val drawable = withContext(Dispatchers.Default) {
-            MediaMetadata.decodeDrawable(data)
+            MediaMetadata.decodeDrawable(data, size)
         } ?: return null
-        if (drawable !is AnimatedImageDrawable) return null
-        animatedCache.put(key, drawable)
+        if (drawable !is AnimatedImageDrawable) {
+            stillImages.add(key)
+            return null
+        }
+        animatedCache.put(cacheKey, drawable)
         return drawable
     }
 
@@ -92,21 +133,31 @@ class MediaLoader(val client: MudrixClient) {
         return file
     }
 
-    private suspend fun load(key: String, maxSide: Int = MAX_FULL_SIDE, fetch: suspend (MudrixClient) -> ByteArray): Bitmap? {
-        cache.get(key)?.let { return it }
-        inFlight[key]?.let { return it.await() }
-        val deferred = CompletableDeferred<Bitmap?>()
-        inFlight[key] = deferred
-        val image = runCatching { fetch(client) }.getOrNull()?.let { data ->
-            withContext(Dispatchers.Default) { decodeSampled(data, maxSide) }
+    private suspend fun load(key: String, maxSide: Int = MAX_FULL_SIDE, fetch: suspend (MudrixClient) -> ByteArray): Result<Bitmap> =
+        pending(key, maxSide, fetch).await()
+
+    private fun pending(key: String, maxSide: Int, fetch: suspend (MudrixClient) -> ByteArray): Deferred<Result<Bitmap>> {
+        cache.get(key)?.let { return CompletableDeferred(Result.success(it)) }
+        return inFlight.getOrPut(key) {
+            scope.async(start = CoroutineStart.LAZY) {
+                try {
+                    runCatching { fetch(client) }
+                        .mapCatching { data ->
+                            withContext(Dispatchers.Default) { decodeSampled(data, maxSide) }
+                                ?: throw MediaLoadException(MediaFailure.Load)
+                        }
+                        .onSuccess { store(it, key) }
+                } finally {
+                    inFlight.remove(key)
+                }
+            }
         }
-        inFlight.remove(key)
-        if (image != null) store(image, key)
-        deferred.complete(image)
-        return image
     }
 
     companion object {
+        /** How long a picture may take to arrive before it shows as failed */
+        private const val IMAGE_TIMEOUT_MS = 30_000L
+
         /** Nothing is decoded larger than this on its longer side: a 48 MP photo would need ~190 MB and exceeds the GPU texture limit */
         const val MAX_FULL_SIDE = MediaMetadata.MAX_DECODED_SIZE
 

@@ -51,7 +51,9 @@ object ShareSender {
                 val options = ImagePrep.Options(prefs.photoStripMetadata, prefs.photoUploadSize.maxSide)
                 var width = shared.width
                 var height = shared.height
-                val bytes = if (shared.mimetype.startsWith("image/")) {
+                var mimetype = shared.mimetype
+                var name = shared.name
+                var bytes = if (shared.mimetype.startsWith("image/")) {
                     val prepared = withContext(Dispatchers.Default) { runCatching { ImagePrep.prepare(read, options) } }
                     if (prepared.isFailure && options.stripMetadata) {
                         withContext(Dispatchers.IO) { shared.file.delete() }
@@ -71,10 +73,21 @@ object ShareSender {
                 } else {
                     read
                 }
+                // HEIC and other pictures not every client can show go as JPEG; one that can't be read goes as it is
+                MediaMetadata.shareableImage(bytes, mimetype, name)?.let { image ->
+                    bytes = image.data
+                    mimetype = image.mimetype
+                    name = image.filename
+                    image.size?.let { (w, h) ->
+                        width = w.toLong()
+                        height = h.toLong()
+                    }
+                }
+                val blurhash = if (mimetype.startsWith("image/")) MediaMetadata.blurhash(bytes) else null
                 runCatching {
                     timeline.sendFile(
                         bytes,
-                        AttachmentOptions(filename = shared.name, mimetype = shared.mimetype, width = width, height = height),
+                        AttachmentOptions(filename = name, mimetype = mimetype, width = width, height = height, blurhash = blurhash),
                     )
                 }.onFailure { failed = true }
                 withContext(Dispatchers.IO) { shared.file.delete() }

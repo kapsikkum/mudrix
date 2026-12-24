@@ -50,6 +50,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -79,6 +80,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import chat.mudrix.android.LocalMedia
 import chat.mudrix.android.matrix.ChatEntry
+import chat.mudrix.android.matrix.MediaFailure
 import chat.mudrix.android.matrix.MediaLoader
 import chat.mudrix.android.matrix.TimelineModel
 import chat.mudrix.android.ui.BarButton
@@ -198,13 +200,21 @@ private fun GalleryTile(
 ) {
     val loader = LocalMedia.current
     var image by remember(media.source) { mutableStateOf<Bitmap?>(null) }
+    var failure by remember(media.source) { mutableStateOf<MediaFailure?>(null) }
     var revealed by remember { mutableStateOf(false) }
     val hidden = forceHidden || mediaHidden(revealed, spoiler, isPrivateRoom)
     LaunchedEffect(hidden, loader) {
         if (hidden || loader == null) return@LaunchedEffect
         // A video is only downloaded to be played
         val source = if (isVideo) media.thumbnail else media.thumbnail ?: media.source
-        if (source != null) image = loader.image(source, 400)
+        if (source != null) {
+            loader.loadImage(source, 400)
+                .onSuccess {
+                    image = it
+                    failure = null
+                }
+                .onFailure { failure = MediaFailure.of(it) }
+        }
     }
     Box(
         Modifier.fillMaxSize().background(theme.fill).clipToBounds().messageTap {
@@ -218,6 +228,9 @@ private fun GalleryTile(
         contentAlignment = Alignment.Center,
     ) {
         image?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize().imageFadeIn(), contentScale = ContentScale.Crop) }
+        val failed = failure
+        // The tile opens the viewer, which says what went wrong and can try again
+        if (image == null && failed != null && !hidden && moreCount == 0) FailedPicture(failed, compact = true)
         if (hidden) {
             MaterialCover()
             PhIcon(if (spoiler != null) "eye-slash" else "eye", tint = theme.textPrimary)
@@ -345,20 +358,25 @@ private fun MediaPage(
     val scope = rememberCoroutineScope()
     var image by remember(media.source) { mutableStateOf<Bitmap?>(null) }
     var animated by remember(media.source) { mutableStateOf<Drawable?>(null) }
+    var failure by remember(media.source) { mutableStateOf<MediaFailure?>(null) }
+    var attempt by remember(media.source) { mutableIntStateOf(0) }
     var loadingVideo by remember { mutableStateOf(false) }
     var playing by remember { mutableStateOf<java.io.File?>(null) }
-    LaunchedEffect(media.source, loader) {
+    LaunchedEffect(media.source, loader, attempt) {
         loader ?: return@LaunchedEffect
         if (isVideo) {
-            media.thumbnail?.let { image = loader.image(it, 800) }
+            media.thumbnail?.let { thumbnail -> loader.loadImage(thumbnail, 800).onSuccess { image = it } }
         } else {
             if (media.isAnimated) animated = loader.animated(media.source)
-            image = loader.image(media.source, null)
+            loader.loadImage(media.source, null)
+                .onSuccess { image = it }
+                .onFailure { if (animated == null) failure = MediaFailure.of(it) }
         }
     }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         val drawable = animated
         val bitmap = image
+        val failed = failure
         val zoomable = Modifier.fillMaxSize()
         when {
             drawable != null -> ZoomableBox(zoomable, onZoomedChange, onDismissDrag, onDismiss, onTap, onLongPress) {
@@ -367,7 +385,14 @@ private fun MediaPage(
             bitmap != null -> ZoomableBox(zoomable, onZoomedChange, onDismissDrag, onDismiss, onTap, onLongPress) {
                 Image(bitmap.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
             }
-            else -> Spinner(color = theme.textOnAccent)
+            failed != null -> Box(
+                Modifier.size(240.dp).clip(RoundedCornerShape(WZ.Radius.lg)).clickable {
+                    failure = null
+                    attempt += 1
+                },
+            ) { FailedPicture(failed) }
+            // A video without a thumbnail shows just its play button
+            !isVideo || media.thumbnail != null -> Spinner(color = theme.textOnAccent)
         }
         if (isVideo) {
             val label = tr("timeline.playVideo")

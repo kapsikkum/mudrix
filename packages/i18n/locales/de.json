@@ -1424,6 +1424,8 @@
     "userChangedAvatar": "<name>{{name}}</name> hat den Avatar geändert",
     "userRemovedAvatar": "<name>{{name}}</name> hat den Avatar entfernt",
     "mediaRetry": "Laden fehlgeschlagen. Erneut versuchen",
+    "mediaLoadFailed": "Diese Datei konnte nicht geladen werden",
+    "mediaDecryptFailed": "Diese Datei konnte nicht entschlüsselt werden",
     "stickerPack": {
       "stickerCount_one": "{{count}} Sticker",
       "stickerCount_other": "{{count}} Sticker",

@@ -1,7 +1,6 @@
 package chat.mudrix.android.ui.composer
 
 import android.content.Context
-import android.graphics.Bitmap
 import android.graphics.drawable.Drawable
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -435,11 +434,12 @@ private fun StickerGrid(packs: List<ImagePack>, loading: Boolean, onPick: (PackI
 @Composable
 fun PackThumb(url: String, modifier: Modifier = Modifier, animated: Boolean = false) {
     val media = LocalMedia.current
-    var image by remember(url) { mutableStateOf<Bitmap?>(null) }
+    // Starts from the cached copy, so a thumbnail scrolled back into view doesn't blink empty
+    var image by remember(url) { mutableStateOf(media?.cachedThumbnail(url)) }
     var playing by remember(url) { mutableStateOf<Drawable?>(null) }
     LaunchedEffect(url, media) {
         image = media?.thumbnail(url, 160)
-        if (animated) playing = media?.animated(JsonObject(mapOf("url" to JsonPrimitive(url))))
+        if (animated) playing = media?.animated(JsonObject(mapOf("url" to JsonPrimitive(url))), 320)
     }
     Box(modifier.clip(RoundedCornerShape(WZ.Radius.md))) {
         val bitmap = image

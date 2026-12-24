@@ -1462,6 +1462,8 @@
     "userChangedAvatar": "<name>{{name}}</name> изменил(-а) аватар",
     "userRemovedAvatar": "<name>{{name}}</name> удалил(-а) аватар",
     "mediaRetry": "Не удалось загрузить. Повторить",
+    "mediaLoadFailed": "Не удалось загрузить этот файл",
+    "mediaDecryptFailed": "Не удалось расшифровать этот файл",
     "stickerPack": {
       "stickerCount_one": "{{count}} стикер",
       "stickerCount_other": "{{count}} стикеров",

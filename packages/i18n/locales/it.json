@@ -1424,6 +1424,8 @@
     "userChangedAvatar": "<name>{{name}}</name> ha cambiato avatar",
     "userRemovedAvatar": "<name>{{name}}</name> ha rimosso il proprio avatar",
     "mediaRetry": "Caricamento non riuscito. Riprova",
+    "mediaLoadFailed": "Impossibile caricare questo file",
+    "mediaDecryptFailed": "Impossibile decifrare questo file",
     "stickerPack": {
       "stickerCount_one": "{{count}} sticker",
       "stickerCount_other": "{{count}} sticker",
