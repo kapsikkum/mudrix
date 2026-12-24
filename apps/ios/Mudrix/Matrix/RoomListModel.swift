@@ -14,6 +14,8 @@ extension RoomSummary: @retroactive Identifiable {
         roomDisplayName(isDirect: isDirect, dmUserName: dmUserName, dmUserId: dmUserId, name: name,
                         canonicalAlias: canonicalAlias, id: id)
     }
+    /// "(was Alice)" once everyone else has left, shown in italics
+    var title: String { isEmpty ? L10n.format("room.emptyWas", displayName) : displayName }
     /// Messages that notify under the room's notification setting (as on the web), or 1 when marked unread
     var unreadCount: Int { unreadNotifications > 0 ? unreadNotifications : markedUnread ? 1 : 0 }
     var mentionCount: Int { unreadMentions }
