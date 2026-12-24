@@ -33,7 +33,7 @@ struct StickerPackSheet: View {
                 VStack(alignment: .leading, spacing: WZ.Space.space5) {
                     HStack(spacing: WZ.Space.space4) {
                         if let avatar = pack.avatarUrl {
-                            AvatarView(name: pack.name, url: avatar, size: WZ.SizeAvatar.md)
+                            AvatarView(name: pack.name, url: avatar, size: WZ.SizeAvatar.md, initial: true)
                         } else {
                             Image("ph-sticker-regular")
                                 .font(.system(size: WZ.SizeAvatar.md))

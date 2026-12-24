@@ -66,7 +66,7 @@ struct MutualRoomsSection: View {
 
     private func row(_ entry: MutualEntry) -> some View {
         HStack(spacing: WZ.Space.space4) {
-            AvatarView(name: entry.name, url: entry.avatarUrl, size: WZ.SizeAvatar.sm)
+            AvatarView(name: entry.name, url: entry.avatarUrl, id: entry.id, size: WZ.SizeAvatar.sm, initial: true)
             Text(entry.name)
                 .font(.wizard(WZ.FontSize.lg, .medium))
                 .foregroundStyle(theme.textPrimary)

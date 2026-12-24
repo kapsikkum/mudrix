@@ -846,7 +846,8 @@ struct RoomRow: View {
             } else {
                 CosmeticAvatar(userId: room.dmUserId ?? "", name: room.displayName, url: room.avatarUrl, size: avatarSize,
                                presence: (!room.isDirect || inCall) ? nil : partnerPresence,
-                               dot: (!room.isDirect || inCall) ? nil : StatusFields.dot(partnerPresence, mode: partnerStatusMode))
+                               dot: (!room.isDirect || inCall) ? nil : StatusFields.dot(partnerPresence, mode: partnerStatusMode),
+                               initial: !room.isDirect, colorId: room.avatarId)
                     .overlay { NameplateAvatarRing() }
                     .overlay(alignment: .bottomTrailing) {
                         if !room.isDirect || inCall {

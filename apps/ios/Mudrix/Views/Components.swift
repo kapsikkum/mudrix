@@ -14,28 +14,39 @@ extension EnvironmentValues {
 struct AvatarView: View {
     let name: String
     let url: String?
+    /// The user or room id, which picks the placeholder colour (the name does when it is missing)
+    var id: String? = nil
     var size: CGFloat = WZ.SizeAvatar.md
     var cornerRadius: CGFloat? = nil
     /// A resolved avatar decoration drawn around the picture; opt-in, so other avatars are unchanged
     var decoration: CosmeticValue? = nil
+    /// Rooms and spaces: always the name's first letter; people follow the avatar placeholder setting
+    var initial = false
 
     @Environment(\.mediaLoader) private var mediaLoader
     @Environment(\.theme) private var theme
+    @Environment(\.avatarPlaceholder) private var placeholderStyle
     @State private var image: UIImage?
 
     var body: some View {
         // The colour is only for the placeholder; transparent pictures show what's behind them
         let shown = image ?? url.flatMap { mediaLoader?.cachedThumbnail($0) }
         shape
-            .fill(shown == nil ? fallbackColor : .clear)
+            .fill(shown == nil ? theme.avatarColor(id: id, name: name) : .clear)
             .overlay {
                 if let shown {
                     Image(uiImage: shown)
                         .resizable()
                         .scaledToFill()
                         .accessibilityHidden(true)
+                } else if initial || placeholderStyle == .letter {
+                    // The placeholder colours are deep enough for white in every theme
+                    Text(PlaceholderAvatar.letter(name))
+                        .font(.wizard(size * 0.4, .semibold))
+                        .foregroundStyle(.white)
+                        .accessibilityHidden(true)
                 } else {
-                    ShadedWizardMark(color: theme.textOnAccent)
+                    ShadedWizardMark(color: .white)
                         .frame(width: size * 0.58, height: size * 0.58)
                         .accessibilityHidden(true)
                 }
@@ -54,12 +65,6 @@ struct AvatarView: View {
 
     private var shape: RoundedRectangle {
         RoundedRectangle(cornerRadius: cornerRadius ?? size / 2, style: .continuous)
-    }
-
-    private var fallbackColor: Color {
-        let code = Double(name.unicodeScalars.first?.value ?? 63)
-        let hue = (code * 137.508).truncatingRemainder(dividingBy: 360) / 360
-        return Color(hue: hue, saturation: 0.75, brightness: 0.672)
     }
 }
 

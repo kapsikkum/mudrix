@@ -115,7 +115,7 @@ private struct ProfileCard: View {
                         }
                     }
                 } label: {
-                    AvatarView(name: name, url: session.avatarUrl, size: avatarSize)
+                    AvatarView(name: name, url: session.avatarUrl, id: session.userId, size: avatarSize)
                         .overlay(alignment: .bottomTrailing) { editBadge }
                 }
                 .accessibilityLabel(String(localized: "settings.profile.changeAvatar"))

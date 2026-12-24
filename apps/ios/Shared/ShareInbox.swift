@@ -33,6 +33,8 @@ enum ShareInbox {
         let name: String
         let isDirect: Bool
         var avatar: String? = nil
+        /// Picks the placeholder colour (the other person of a DM); missing in lists saved by older versions
+        var avatarId: String? = nil
     }
 
     struct Item: Codable, Identifiable {

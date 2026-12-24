@@ -88,6 +88,7 @@ struct MudrixTheme {
     var linkColor: Color { colors.textLink }
     var logo: [Color] { [colors.logoP0, colors.logoP1, colors.logoP2, colors.logoP3, colors.logoP4, colors.logoP5] }
     static var baseLogo: [Color] { MudrixTheme(.default).logo }
+    func avatarColor(id: String?, name: String) -> Color { colors.avatarColor(id: id, name: name) }
     var presenceOnline: Color { colors.presenceOnline }
     var presenceAway: Color { colors.presenceAway }
     var presenceBusy: Color { colors.presenceBusy }
@@ -127,6 +128,18 @@ extension EnvironmentValues {
     var theme: MudrixTheme {
         get { self[ThemeKey.self] }
         set { self[ThemeKey.self] = newValue }
+    }
+}
+
+private struct AvatarPlaceholderKey: EnvironmentKey {
+    static let defaultValue = PlaceholderAvatar.Style.logo
+}
+
+extension EnvironmentValues {
+    /// What avatars of people without a picture show (the setting); rooms always show a letter
+    var avatarPlaceholder: PlaceholderAvatar.Style {
+        get { self[AvatarPlaceholderKey.self] }
+        set { self[AvatarPlaceholderKey.self] = newValue }
     }
 }
 

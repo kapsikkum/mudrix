@@ -18,7 +18,7 @@ struct IncomingCallBanner: View {
 
     var body: some View {
         HStack(spacing: WZ.Space.space5) {
-            AvatarView(name: name ?? call.callerName ?? call.callerId, url: avatarUrl, size: WZ.SizeAvatar.lg)
+            AvatarView(name: name ?? call.callerName ?? call.callerId, url: avatarUrl, id: call.callerId, size: WZ.SizeAvatar.lg)
                 .overlay(Circle().stroke(theme.success, lineWidth: WZ.BorderWidth.thick).scaleEffect(pulse ? 1.25 : 1).opacity(pulse ? 0 : 1))
             VStack(alignment: .leading, spacing: WZ.Space.space1) {
                 Text(name ?? call.callerName ?? call.callerId)
@@ -130,7 +130,7 @@ struct DMCallScreen: View {
     private func waiting(_ room: RoomSummary) -> some View {
         VStack(spacing: WZ.Space.space6) {
             Spacer()
-            AvatarView(name: otherName ?? room.displayName, url: otherAvatar ?? room.avatarUrl, size: WZ.SizeAvatar.xxl)
+            AvatarView(name: otherName ?? room.displayName, url: otherAvatar ?? room.avatarUrl, id: room.avatarId, size: WZ.SizeAvatar.xxl)
             Text(otherName ?? room.displayName)
                 .font(.wizard(WZ.FontSize.xxl, .bold))
                 .foregroundStyle(theme.textPrimary)

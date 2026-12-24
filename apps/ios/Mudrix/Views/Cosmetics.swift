@@ -171,14 +171,19 @@ struct CosmeticAvatar: View {
     var presenceRingColor: Color? = nil
     /// The dot once a custom status's mode is applied (`StatusFields.dot`), which wins over `presence`
     var dot: DotPresence? = nil
+    /// Rooms (shown here without a person): always the name's first letter
+    var initial = false
+    /// Picks the placeholder colour when it isn't [userId] (a room)
+    var colorId: String? = nil
 
     @EnvironmentObject private var session: MatrixSession
     @EnvironmentObject private var prefs: AppPreferences
     @State private var profile: ExtendedProfile?
 
     var body: some View {
-        AvatarView(name: name, url: url, size: size, cornerRadius: cornerRadius,
-                   decoration: CosmeticPacks.resolve((profile ?? CosmeticCache.shared.lastKnown(userId))?.avatarDecoration, showPacks: prefs.showCosmeticPacks))
+        AvatarView(name: name, url: url, id: colorId ?? (userId.isEmpty ? nil : userId), size: size, cornerRadius: cornerRadius,
+                   decoration: CosmeticPacks.resolve((profile ?? CosmeticCache.shared.lastKnown(userId))?.avatarDecoration, showPacks: prefs.showCosmeticPacks),
+                   initial: initial)
             .overlay(alignment: .bottomTrailing) {
                 if dot != nil || presence != nil {
                     PresenceDot(presence: presence, dot: dot, size: size, ringColor: presenceRingColor)

@@ -78,6 +78,7 @@ struct RoomPreviewView: View {
     @Environment(\.theme) private var theme
     @Environment(\.dismiss) private var dismiss
     @Environment(\.mediaLoader) private var mediaLoader
+    @Environment(\.avatarPlaceholder) private var avatarPlaceholder
 
     @State private var room: PublicRoom?
     @State private var failed = false
@@ -176,8 +177,8 @@ struct RoomPreviewView: View {
 
     private var details: some View {
         VStack(spacing: WZ.Space.space4) {
-            AvatarView(name: name, url: room?.avatarUrl, size: WZ.SizeAvatar.xl,
-                       cornerRadius: isSpace ? MudrixTheme.radiusMd : nil)
+            AvatarView(name: name, url: room?.avatarUrl, id: room?.id, size: WZ.SizeAvatar.xl,
+                       cornerRadius: isSpace ? MudrixTheme.radiusMd : nil, initial: true)
             VStack(spacing: WZ.Space.space1) {
                 Text(name)
                     .font(.wizard(WZ.FontSize.xl, .semibold))
@@ -275,9 +276,10 @@ struct RoomPreviewView: View {
         // Read so the text is drawn again once the picture has loaded into the cache
         _ = inviterAvatar
         let size = ceil(Font.wizardUIFont(WZ.FontSize.sm).lineHeight)
-        let renderer = ImageRenderer(content: AvatarView(name: inviterName(info), url: info.inviterAvatar, size: size)
+        let renderer = ImageRenderer(content: AvatarView(name: inviterName(info), url: info.inviterAvatar, id: info.inviterId, size: size)
             .environment(\.mediaLoader, mediaLoader)
-            .environment(\.theme, theme))
+            .environment(\.theme, theme)
+            .environment(\.avatarPlaceholder, avatarPlaceholder))
         renderer.scale = UIScreen.main.scale
         return renderer.uiImage
     }
@@ -340,8 +342,8 @@ struct RoomPreviewView: View {
             }
             ForEach(children, id: \.id) { child in
                 HStack(spacing: WZ.Space.space4) {
-                    AvatarView(name: child.name, url: child.avatarUrl, size: WZ.SizeAvatar.md,
-                               cornerRadius: MudrixTheme.radiusSm)
+                    AvatarView(name: child.name, url: child.avatarUrl, id: child.id, size: WZ.SizeAvatar.md,
+                               cornerRadius: MudrixTheme.radiusSm, initial: true)
                     VStack(alignment: .leading, spacing: WZ.Space.space0) {
                         Text(child.name)
                             .font(.wizard(WZ.FontSize.md, .semibold))

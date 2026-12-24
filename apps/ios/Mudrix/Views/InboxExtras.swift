@@ -61,7 +61,8 @@ struct InboxThreadsList: View {
     private func row(_ item: InboxThread) -> some View {
         let unread = lastSeen.isUnread(item.thread, myUserId: session.userId)
         return HStack(spacing: WZ.Space.space4) {
-            AvatarView(name: item.room.displayName, url: item.room.avatarUrl, size: WZ.SizeAvatar.sm)
+            AvatarView(name: item.room.displayName, url: item.room.avatarUrl, id: item.room.avatarId, size: WZ.SizeAvatar.sm,
+                       initial: !item.room.isDirect)
             VStack(alignment: .leading, spacing: WZ.Space.space0) {
                 Text(item.thread.body.split(separator: "\n").first.map(String.init) ?? "")
                     .font(.wizard(WZ.FontSize.md, .semibold))
@@ -141,7 +142,8 @@ struct InboxSavedList: View {
         let sender = previews[message.eventId].flatMap { $0 }?.sender ?? ""
         let subtitle = [room?.displayName ?? "", sender].filter { !$0.isEmpty }.joined(separator: " \u{00B7} ")
         return HStack(spacing: WZ.Space.space4) {
-            AvatarView(name: room?.displayName ?? "?", url: room?.avatarUrl, size: WZ.SizeAvatar.sm)
+            AvatarView(name: room?.displayName ?? "?", url: room?.avatarUrl, id: room?.avatarId, size: WZ.SizeAvatar.sm,
+                       initial: room?.isDirect != true)
             VStack(alignment: .leading, spacing: WZ.Space.space0) {
                 Text(title(message))
                     .font(.wizard(WZ.FontSize.md, .semibold))

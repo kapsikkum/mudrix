@@ -297,7 +297,7 @@ private struct ModernRail: View {
         let mentions = slot?.mentions ?? 0
         return RailSlotView(label: railLabel(space.name, unread: unread, mentions: mentions), selected: selected,
                             unread: unread, mentions: mentions, action: { onSelect(.space(space.id)) }) {
-            AvatarView(name: space.name, url: space.avatarUrl, size: 44, cornerRadius: selected ? 8 : 16)
+            AvatarView(name: space.name, url: space.avatarUrl, id: space.id, size: 44, cornerRadius: selected ? 8 : 16, initial: true)
         }
     }
 

@@ -148,7 +148,7 @@ private struct ActivePerson: View {
 
     var body: some View {
         HStack(spacing: WZ.Space.space3) {
-            AvatarView(name: name ?? profile?.name ?? person, url: avatarUrl ?? profile?.avatarUrl, size: WZ.SizeAvatar.xs)
+            AvatarView(name: name ?? profile?.name ?? person, url: avatarUrl ?? profile?.avatarUrl, id: person, size: WZ.SizeAvatar.xs)
             Text(name ?? profile?.name ?? person)
                 .font(.wizard(WZ.FontSize.sm, known ? .semibold : .regular))
                 .foregroundStyle(known ? theme.textPrimary : theme.textMuted)

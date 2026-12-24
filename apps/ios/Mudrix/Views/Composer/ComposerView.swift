@@ -938,11 +938,11 @@ struct ComposerView: View {
                     HStack(spacing: WZ.Space.space4) {
                         switch suggestion {
                         case .member(let member):
-                            AvatarView(name: member.displayName ?? member.userId, url: member.avatarUrl, size: WZ.SizeAvatar.sm)
+                            AvatarView(name: member.displayName ?? member.userId, url: member.avatarUrl, id: member.userId, size: WZ.SizeAvatar.sm)
                             Text(member.displayName ?? member.userId).font(.wizard(WZ.FontSize.md, .medium))
                             Text(member.userId).font(.wizard(WZ.FontSize.sm)).foregroundStyle(theme.textMuted)
                         case .roomMention(let label):
-                            AvatarView(name: String(label.dropFirst()), url: room.avatarUrl, size: WZ.SizeAvatar.sm)
+                            AvatarView(name: String(label.dropFirst()), url: room.avatarUrl, size: WZ.SizeAvatar.sm, initial: true)
                             Text(String(label.dropFirst())).font(.wizard(WZ.FontSize.md, .medium))
                             Text(String(localized: "timeline.roomMentionNotify")).font(.wizard(WZ.FontSize.sm)).foregroundStyle(theme.textMuted)
                         case .emoji(let emoji):
@@ -952,7 +952,7 @@ struct ComposerView: View {
                             PackThumb(url: image.url).frame(width: WZ.Space.space8, height: WZ.Space.space8)
                             Text(":\(image.shortcode):").font(.wizard(WZ.FontSize.md))
                         case .room(let name, let avatarUrl, let detail, _):
-                            AvatarView(name: name, url: avatarUrl, size: WZ.SizeAvatar.sm)
+                            AvatarView(name: name, url: avatarUrl, size: WZ.SizeAvatar.sm, initial: true)
                             Text(name).font(.wizard(WZ.FontSize.md, .medium))
                             if let detail { Text(detail).font(.wizard(WZ.FontSize.sm)).foregroundStyle(theme.textMuted) }
                         case .command(let name, let description):

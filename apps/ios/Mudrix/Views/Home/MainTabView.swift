@@ -57,9 +57,10 @@ struct MainTabView: View {
                 tabView
             }
         }
-        .task(id: "\(session.avatarUrl ?? "")|\(session.displayName ?? session.userId ?? "")") {
+        .task(id: "\(session.avatarUrl ?? "")|\(session.displayName ?? session.userId ?? "")|\(prefs.avatarPlaceholder.rawValue)") {
             profileIcon = await AvatarImage.circular(session.avatarUrl, name: session.displayName ?? session.userId ?? "",
-                                                     media: session.media, theme: theme, side: WZ.SizeIcon.xl)
+                                                     id: session.userId, media: session.media, theme: theme,
+                                                     placeholder: prefs.avatarPlaceholder, side: WZ.SizeIcon.xl)
             // Saved for the account switcher, which can't always reach this account's server
             if let userId = session.userId {
                 if let url = session.avatarUrl {

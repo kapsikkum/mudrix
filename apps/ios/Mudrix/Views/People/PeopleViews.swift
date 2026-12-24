@@ -69,7 +69,7 @@ struct MembersView: View {
                 Section {
                     ForEach(knockers, id: \.userId) { knocker in
                         HStack(spacing: WZ.Space.space5) {
-                            AvatarView(name: knocker.displayName ?? knocker.userId, url: knocker.avatarUrl, size: WZ.SizeAvatar.md)
+                            AvatarView(name: knocker.displayName ?? knocker.userId, url: knocker.avatarUrl, id: knocker.userId, size: WZ.SizeAvatar.md)
                             Text(knocker.displayName ?? knocker.userId)
                                 .font(.wizard(WZ.FontSize.lg, .medium))
                                 .foregroundStyle(theme.textPrimary)
@@ -181,7 +181,7 @@ private struct BannedRow: View {
 
     var body: some View {
         HStack(spacing: WZ.Space.space5) {
-            AvatarView(name: entry.displayName ?? entry.userId, url: entry.avatarUrl, size: WZ.SizeAvatar.md)
+            AvatarView(name: entry.displayName ?? entry.userId, url: entry.avatarUrl, id: entry.userId, size: WZ.SizeAvatar.md)
             VStack(alignment: .leading, spacing: WZ.Space.space0) {
                 Text(entry.displayName ?? entry.userId)
                     .font(.wizard(WZ.FontSize.lg, .medium))
@@ -818,7 +818,7 @@ struct UserPickerView: View {
                                 ForEach(selected, id: \.userId) { user in
                                     Button { toggle(user) } label: {
                                         HStack(spacing: WZ.Space.space3) {
-                                            AvatarView(name: user.displayName ?? user.userId, url: user.avatarUrl, size: WZ.SizeAvatar.xs)
+                                            AvatarView(name: user.displayName ?? user.userId, url: user.avatarUrl, id: user.userId, size: WZ.SizeAvatar.xs)
                                             Text(user.displayName ?? user.userId).font(.wizard(WZ.FontSize.md, .medium))
                                             Image("ph-x-regular").font(.system(size: WZ.SizeIcon.xs, weight: .bold))
                                         }
@@ -891,7 +891,7 @@ struct UserPickerView: View {
     private func row(_ user: UserResult) -> some View {
         Button { pick(user) } label: {
             HStack(spacing: WZ.Space.space5) {
-                AvatarView(name: user.displayName ?? user.userId, url: user.avatarUrl, size: WZ.SizeAvatar.md)
+                AvatarView(name: user.displayName ?? user.userId, url: user.avatarUrl, id: user.userId, size: WZ.SizeAvatar.md)
                 VStack(alignment: .leading, spacing: WZ.Space.space0) {
                     Text(user.displayName ?? user.userId)
                         .font(.wizard(WZ.FontSize.lg, .medium)).foregroundStyle(theme.textPrimary)

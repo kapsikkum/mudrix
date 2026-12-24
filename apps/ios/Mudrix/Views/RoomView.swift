@@ -1064,7 +1064,8 @@ private struct RoomChatTitle: View {
             CosmeticAvatar(userId: partnerId, name: room.displayName, url: partner?.avatarUrl ?? room.dmUserAvatar,
                            size: WZ.SizeAvatar.sm, presence: partner?.presence?.state, presenceRingColor: theme.bgSecondary)
         } else if prefs.showRoomAvatars || room.isDirect {
-            AvatarView(name: room.displayName, url: room.avatarUrl ?? room.dmUserAvatar, size: WZ.SizeAvatar.sm)
+            AvatarView(name: room.displayName, url: room.avatarUrl ?? room.dmUserAvatar, id: room.avatarId, size: WZ.SizeAvatar.sm,
+                       initial: !room.isDirect)
         }
     }
 }
@@ -1098,7 +1099,8 @@ struct RoomTitle: View {
             HStack(spacing: WZ.Space.space3) {
                 // A DM always shows the other person's picture
                 if prefs.showRoomAvatars || room.isDirect {
-                    AvatarView(name: room.displayName, url: room.avatarUrl ?? room.dmUserAvatar, size: WZ.SizeAvatar.xs)
+                    AvatarView(name: room.displayName, url: room.avatarUrl ?? room.dmUserAvatar, id: room.avatarId, size: WZ.SizeAvatar.xs,
+                               initial: !room.isDirect)
                 }
                 Text(room.title)
                     .italic(room.isEmpty)
@@ -1117,7 +1119,7 @@ private struct TimelineStart: View {
 
     var body: some View {
         VStack(spacing: WZ.Space.space4) {
-            AvatarView(name: room.displayName, url: room.avatarUrl, size: WZ.SizeAvatar.xl)
+            AvatarView(name: room.displayName, url: room.avatarUrl, id: room.avatarId, size: WZ.SizeAvatar.xl, initial: !room.isDirect)
                 .padding(.bottom, WZ.Space.space2)
             Text(room.title)
                 .italic(room.isEmpty)

@@ -166,7 +166,7 @@ private struct ShareView: View {
                     ForEach(rooms) { room in
                         Button { toggle(room) } label: {
                             HStack(spacing: WZ.Space.space5) {
-                                ShareAvatar(name: room.name, avatar: room.avatar)
+                                ShareAvatar(room: room, colors: colors)
                                 Text(room.name).foregroundStyle(colors.textPrimary).lineLimit(1)
                                 Spacer()
                                 Image(selected.contains(room) ? "ph-check-circle-fill" : "ph-circle-regular")
@@ -247,33 +247,27 @@ private struct ShareView: View {
     }
 }
 
-/// A room's avatar, or its first letter on a colour picked from the name (the app's own avatar code is not in
-/// the extension)
+/// A room's avatar, or its first letter on the theme's placeholder colour picked the same way as in the app
+/// (the app's own avatar view, and the Mudrix mark it draws for people, are not in the extension)
 private struct ShareAvatar: View {
-    let name: String
-    let avatar: String?
+    let room: ShareInbox.RoomEntry
+    let colors: WZ.ThemeColors
     private let size = WZ.SizeAvatar.sm
 
     var body: some View {
-        let image = avatar.flatMap(ShareInbox.avatarFile).flatMap { UIImage(contentsOfFile: $0.path) }
+        let image = room.avatar.flatMap(ShareInbox.avatarFile).flatMap { UIImage(contentsOfFile: $0.path) }
         Circle()
-            .fill(image == nil ? fallbackColor : .clear)
+            .fill(image == nil ? colors.avatarColor(id: room.avatarId ?? room.id, name: room.name) : .clear)
             .overlay {
                 if let image {
                     Image(uiImage: image).resizable().scaledToFill()
                 } else {
-                    Text(name.unicodeScalars.first.map { String($0).uppercased() } ?? "?")
+                    Text(PlaceholderAvatar.letter(room.name))
                         .font(.system(size: size * 0.4, weight: .semibold))
                         .foregroundStyle(.white)
                 }
             }
             .clipShape(Circle())
             .frame(width: size, height: size)
-    }
-
-    private var fallbackColor: Color {
-        let code = Double(name.unicodeScalars.first?.value ?? 63)
-        let hue = (code * 137.508).truncatingRemainder(dividingBy: 360) / 360
-        return Color(hue: hue, saturation: 0.75, brightness: 0.672)
     }
 }

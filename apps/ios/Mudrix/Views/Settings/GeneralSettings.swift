@@ -126,6 +126,9 @@ struct AppearanceSettings: View {
                           options: [(.compact, "settings.appearance.densityCompact"), (.default, "settings.appearance.densityDefault"), (.spacious, "settings.appearance.densitySpacious")])
                 SettingsDivider()
                 ToggleRow(label: "settings.appearance.showRoomAvatars", isOn: $prefs.showRoomAvatars)
+                SettingsDivider()
+                PickerRow(label: "settings.appearance.avatarPlaceholder", selection: $prefs.avatarPlaceholder,
+                          options: [(.logo, "settings.appearance.avatarPlaceholderLogo"), (.letter, "settings.appearance.avatarPlaceholderLetter")])
                 // The Modern rail's Home pane always lists the direct messages; Classic has a DMs tab unless this is on
                 if prefs.navigationStyle == .classic {
                     SettingsDivider()
@@ -333,7 +336,7 @@ struct PrivacySettings: View {
     /// One ignored person: picture, name and Matrix ID, and Unignore
     private func ignoredRow(_ user: UserProfile) -> some View {
         HStack(spacing: WZ.Space.space5) {
-            AvatarView(name: Self.name(user), url: user.avatarUrl, size: WZ.SizeAvatar.sm)
+            AvatarView(name: Self.name(user), url: user.avatarUrl, id: user.userId, size: WZ.SizeAvatar.sm)
             VStack(alignment: .leading, spacing: WZ.Space.space0) {
                 Text(Self.name(user))
                     .font(.wizard(WZ.FontSize.md, .semibold))
