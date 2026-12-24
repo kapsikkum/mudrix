@@ -2660,6 +2660,39 @@ public struct SpaceNode: Codable, Hashable, Sendable {
     }
 }
 
+public struct SpaceSection: Codable, Hashable, Sendable {
+    public var spaceId: String
+    /// The space this one is nested in (`None` for the root)
+    public var parentId: String?
+    public var name: String
+    public var avatarUrl: String?
+    /// How deep the space is nested below the root (0 for the root)
+    public var depth: Int
+    /// The joined rooms (not spaces, direct chats or upgraded rooms) the space lists, in the
+    /// space's order, each in the first subspace that claims it
+    public var roomIds: [String]
+
+    public init(spaceId: String, parentId: String? = nil, name: String, avatarUrl: String? = nil, depth: Int, roomIds: [String]) {
+        self.spaceId = spaceId
+        self.parentId = parentId
+        self.name = name
+        self.avatarUrl = avatarUrl
+        self.depth = depth
+        self.roomIds = roomIds
+    }
+}
+
+/// A space's room list split into one section per (sub)space; the first is the space itself
+public struct SpaceSections: Codable, Hashable, Sendable {
+    public var spaceId: String
+    public var sections: [SpaceSection]
+
+    public init(spaceId: String, sections: [SpaceSection]) {
+        self.spaceId = spaceId
+        self.sections = sections
+    }
+}
+
 /// A space the user has joined, for the space rail
 public struct SpaceSummary: Codable, Hashable, Sendable {
     public var id: String
@@ -4052,6 +4085,11 @@ public final class MudrixClient: Remote, @unchecked Sendable {
     /// Every joined space with its children (local state; call again on changes).
     public func spaceGraph() async throws -> [SpaceNode] {
         try await call("MudrixClient.spaceGraph", [])
+    }
+
+    /// Each space's room list split into one section per (sub)space, the space itself first.
+    public func spaceSections(spaceIds: [String]) async throws -> [SpaceSections] {
+        try await call("MudrixClient.spaceSections", [.value(spaceIds)])
     }
 
     /// Calls `listener` with an account data event's content now and on every change.

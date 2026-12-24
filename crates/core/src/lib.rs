@@ -49,6 +49,7 @@ mod session;
 mod settings;
 mod sound_packs;
 mod soundboard;
+mod space_sections;
 mod spaces;
 mod timeline;
 #[cfg(not(target_arch = "wasm32"))]
@@ -113,6 +114,7 @@ pub use session::{Session, StoreConfig};
 pub use settings::{MentionRule, NotificationMode, NotificationPrefs};
 pub use sound_packs::{RoomSoundPacks, SoundPack, SoundPackSource};
 pub use soundboard::{soundboard_credits, SoundCredit, SoundboardSound};
+pub use space_sections::{SpaceSection, SpaceSections};
 pub use spaces::SpaceHierarchy;
 pub use spaces::{SpaceChild, SpaceLink, SpaceNode, SpaceSummary};
 pub use timeline::{
