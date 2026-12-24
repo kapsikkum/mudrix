@@ -12,6 +12,11 @@ password in the environment, see [SIGNING.md](SIGNING.md)). The iOS product keep
 `WizardChat`, so the bundle on disk is still `WizardChat.app`; the name people see, the bundle id and the URL scheme are
 Mudrix's.
 
+On macOS the disk image is a separate step: `npm run desktop:dmg` (after `desktop:build` or `desktop:release`) builds
+`target/release/bundle/dmg/Mudrix_<version>_<arch>.dmg` with [dmgbuild](https://pypi.org/project/dmgbuild/)
+(`pip install "dmgbuild>=1.6.7"`), using the background in `apps/desktop/src-tauri/dmg/`. That background is drawn by
+`apps/desktop/scripts/dmg-background.py` (needs Pillow); run it again with scale 1 and 2 after changing it.
+
 The Android app has two flavours: `gplay` (push notifications through Firebase; its config is
 `apps/android/app/src/gplay/res/values/firebase.xml`, from the Firebase project's `google-services.json`) and `fdroid`
 (no Google code).
