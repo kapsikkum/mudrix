@@ -12,6 +12,8 @@ import { registerNotificationServiceWorker } from '@/app/hooks/useNotifications'
 import { installNativeAppHooks } from '@/util/nativeApp';
 import { installFileDropGuard } from '@/util/fileDrop';
 import { installCompositionGuard } from '@/util/composition';
+import { installContextMenuGuard } from '@/util/contextMenuGuard';
+import { printConsoleWelcome } from '@/util/consoleWelcome';
 import { installDesktopHooks } from '@/bridge/desktop';
 import { ROUTER_BASENAME } from '@/util/publicUrl';
 
@@ -54,6 +56,8 @@ if (!handleAuthCallbackPopup()) {
   installDesktopHooks();
   installFileDropGuard();
   installCompositionGuard();
+  installContextMenuGuard();
+  printConsoleWelcome();
 
   const root = document.getElementById('root');
   if (!root) throw new Error('Root element not found');
