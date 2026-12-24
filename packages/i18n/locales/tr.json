@@ -1214,6 +1214,8 @@
     }
   },
   "timeline": {
+    "personaVia": "{{name}} aracılığıyla",
+    "personaViaLabel": "{{user}} tarafından bir persona ile gönderildi",
     "copyText": "Metni kopyala",
     "copyLinkAddress": "Bağlantı adresini kopyala",
     "copyMessageLink": "Mesaj bağlantısını kopyala",

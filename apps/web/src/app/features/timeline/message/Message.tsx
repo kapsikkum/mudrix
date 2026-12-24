@@ -55,6 +55,8 @@ import {
   entryEventId,
   entryHtml,
   entryMedia,
+  personaAvatar,
+  personaColorId,
   useTimelineEntry,
   type EventEntry as MatrixEvent,
 } from './entry';
@@ -140,6 +142,8 @@ export interface MessageProps {
   senderId: string;
   senderName: string;
   senderAvatar: string | null;
+  /** The account's own name, when the message was sent with a persona */
+  personaAccountName?: string | null;
   isGrouped: boolean;
   /** Your latest sent message: the bubble layout marks it Sent until someone has read it. */
   isLastOwn?: boolean;
@@ -188,6 +192,7 @@ export const Message = memo(function Message({
   senderId,
   senderName,
   senderAvatar,
+  personaAccountName = null,
   isGrouped,
   isLastOwn = false,
   variant,
@@ -266,7 +271,11 @@ export const Message = memo(function Message({
           senderId,
           builtinKeyOf(roomSettings, senderId, members.get(senderId)?.powerLevel ?? 0)
         )
-      : undefined) ?? colorFor(senderId, senderProfile?.accent);
+      : undefined) ??
+    // A persona gets a name colour of its own; the account's accent is the account's
+    (event.persona?.displayName
+      ? colorFor(personaColorId(event.persona, senderId))
+      : colorFor(senderId, senderProfile?.accent));
   const senderNameStyle = useMemo(
     () => (senderColor ? { color: senderColor } : undefined),
     [senderColor]
@@ -276,7 +285,9 @@ export const Message = memo(function Message({
     (e: React.MouseEvent) => {
       e.stopPropagation();
       if (e.shiftKey) {
-        setMentionInsert({ text: `@${senderName} `, displayName: senderName, userId: senderId });
+        // A mention names the account, not the persona it sent this with
+        const name = personaAccountName ?? senderName;
+        setMentionInsert({ text: `@${name} `, displayName: name, userId: senderId });
         return;
       }
       const rect = e.currentTarget.getBoundingClientRect();
@@ -287,8 +298,19 @@ export const Message = memo(function Message({
         triggerElement: e.currentTarget as HTMLElement,
       });
     },
-    [senderId, roomId, senderName, setMentionInsert, toggleProfile]
+    [senderId, roomId, senderName, personaAccountName, setMentionInsert, toggleProfile]
   );
+
+  const personaVia = personaAccountName ? (
+    <button
+      type="button"
+      className={css.msgPersonaVia}
+      onClick={handleOpenProfile}
+      title={t('timeline.personaViaLabel', { user: senderId })}
+    >
+      {t('timeline.personaVia', { name: personaAccountName })}
+    </button>
+  ) : null;
 
   const handleMouseEnter = useCallback(() => {
     onHover(eventKey);
@@ -555,18 +577,22 @@ export const Message = memo(function Message({
 
     const lastEvent = threadSummary.latestSender !== null;
     let previewSenderId = '';
+    let previewColorId = '';
     let previewSenderName = '';
     let previewSenderAvatar: string | null = null;
     let previewBody = '';
     if (lastEvent) {
       previewSenderId = threadSummary.latestSender ?? '';
       const member = previewSenderId ? members.get(previewSenderId) : undefined;
+      const persona = threadSummary.latestPersona;
+      previewColorId = personaColorId(persona, previewSenderId);
       previewSenderName =
+        persona?.displayName ||
         member?.displayName ||
         threadSummary.latestSenderName ||
         formatUserId(previewSenderId) ||
         t('common.unknown');
-      previewSenderAvatar = member?.avatarUrl ?? null;
+      previewSenderAvatar = personaAvatar(persona, member?.avatarUrl);
       const firstLine = (threadSummary.latestSummary ?? '').split('\n')[0].trim();
       previewBody = threadSummary.latestRedacted
         ? t('timeline.messageDeleted')
@@ -582,6 +608,7 @@ export const Message = memo(function Message({
       newReplyMention,
       lastEvent,
       previewSenderId,
+      previewColorId,
       previewSenderName,
       previewSenderAvatar,
       previewBody,
@@ -1188,8 +1215,10 @@ export const Message = memo(function Message({
         : ''}
     </>
   ) : null;
+  const replyPersona = displayReply?.event?.persona;
   const replyName = displayReply
-    ? (members.get(displayReply.senderId)?.displayName ??
+    ? (replyPersona?.displayName ??
+      members.get(displayReply.senderId)?.displayName ??
       displayReply.senderName ??
       formatUserId(displayReply.senderId))
     : '';
@@ -1203,7 +1232,7 @@ export const Message = memo(function Message({
           displayReply.senderId,
           members.get(displayReply.senderId)?.powerLevel ?? 0
         )
-      ) ?? colorFor(displayReply.senderId))
+      ) ?? colorFor(personaColorId(replyPersona, displayReply.senderId)))
     : undefined;
   const hasReplyLine =
     variant === 'modern' &&
@@ -1402,6 +1431,7 @@ export const Message = memo(function Message({
               >
                 <bdi>{senderName}</bdi>
               </button>
+              {personaVia}
               {/* A media-only bubble carries its time in the overlay pill instead; bubble layout
                   carries it at the bottom of every bubble, so the header has the name alone. */}
               {!bubbleMediaOnly && variant !== 'classic' && (
@@ -1501,7 +1531,7 @@ export const Message = memo(function Message({
                               members.get(threadBadge.previewSenderId)?.powerLevel ?? 0
                             )
                           ) ??
-                            colorFor(threadBadge.previewSenderId)) ||
+                            colorFor(threadBadge.previewColorId)) ||
                           undefined,
                       }}
                     >

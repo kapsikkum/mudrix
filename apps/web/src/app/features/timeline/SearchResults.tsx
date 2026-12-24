@@ -64,7 +64,8 @@ export function SearchResults({
   return (
     <div className={css.list}>
       {results.map((hit) => {
-        const senderName = names.get(hit.sender) ?? formatUserId(hit.sender);
+        const senderName =
+          hit.persona?.displayName ?? names.get(hit.sender) ?? formatUserId(hit.sender);
         const parts = highlightQuery(makeSnippet(hit.body, query), query);
         return (
           <button key={hit.eventId} type="button" className={css.item} onClick={() => onJump(hit)}>

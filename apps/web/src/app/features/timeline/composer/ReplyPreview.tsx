@@ -6,6 +6,7 @@ import { formatUserId } from '@/util/matrix';
 import { useMember } from '@/app/data';
 import { useUsernameColor } from '@/app/hooks/useUsernameColor';
 import { useRoleNameColor } from '@/app/features/space/spaceRoles';
+import { personaColorId } from '../message/entry';
 import { buildReplyContent } from '../message/textContent';
 import type { ReplyTarget } from './sendMessageContent';
 import * as css from '../Composer.css';
@@ -23,11 +24,17 @@ export function ReplyPreview({ replyTo, onClear, roomId }: ReplyPreviewProps) {
   const preview = buildReplyContent(replyTo);
   const senderId = preview?.senderId ?? replyTo.sender;
   const member = useMember(roomId, senderId);
-  const displayName = member?.displayName ?? replyTo.senderName ?? formatUserId(senderId);
+  const displayName =
+    replyTo.persona?.displayName ??
+    member?.displayName ??
+    replyTo.senderName ??
+    formatUserId(senderId);
   const roleColorFor = useRoleNameColor(roomId);
   const colorFor = useUsernameColor();
   // The name keeps the sender's role colour, as it has in the timeline.
-  const nameColor = roleColorFor(senderId, member?.powerLevel ?? 0) ?? colorFor(senderId);
+  const nameColor =
+    roleColorFor(senderId, member?.powerLevel ?? 0) ??
+    colorFor(personaColorId(replyTo.persona, senderId));
   const body =
     preview?.isUndecryptable || replyTo.content.type === 'unableToDecrypt'
       ? t('timeline.couldNotDecrypt')

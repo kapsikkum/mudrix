@@ -258,6 +258,16 @@ export const msgSender = style({
   font: 'inherit',
   ':hover': { textDecoration: 'underline' },
 });
+export const msgPersonaVia = style({
+  font: 'inherit',
+  fontSize: chatSize(0.72),
+  color: vars.color.textMuted,
+  cursor: 'pointer',
+  border: 'none',
+  background: 'none',
+  padding: 0,
+  ':hover': { textDecoration: 'underline' },
+});
 export const msgTime = style({
   color: vars.color.textMuted,
   fontSize: chatSize(0.72),

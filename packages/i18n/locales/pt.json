@@ -1214,6 +1214,8 @@
     }
   },
   "timeline": {
+    "personaVia": "via {{name}}",
+    "personaViaLabel": "Enviado por {{user}} com uma persona",
     "copyText": "Copiar texto",
     "copyLinkAddress": "Copiar endereço do link",
     "copyMessageLink": "Copiar link da mensagem",

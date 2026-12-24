@@ -408,6 +408,11 @@ function GlobalSearchPanel({ onClose }: { onClose: () => void }) {
           <span className={css.messageBody}>
             <span className={css.messageHead}>
               <span className={css.messageSender}>{match.senderName}</span>
+              {match.personaAccountName && (
+                <span className={css.messageTime}>
+                  {t('timeline.personaVia', { name: match.personaAccountName })}
+                </span>
+              )}
               <span className={css.messageTime}>
                 {formatRelativeTime(match.ts, t, i18n.language)}
               </span>

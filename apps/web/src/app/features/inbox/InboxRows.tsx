@@ -24,10 +24,15 @@ function rowRoom(room: RoomSummary | null, fallbackName: string) {
   };
 }
 
-/** The first line of a message with its sender: "Name: text". */
-function useLine(senderId: string | null, body: string, fallback: string): string {
+/** The first line of a message with its sender: "Name: text". A persona's name wins. */
+function useLine(
+  senderId: string | null,
+  body: string,
+  fallback: string,
+  personaName?: string | null
+): string {
   const { data: profile } = useProfile(senderId);
-  const name = profile?.displayName || formatUserId(senderId);
+  const name = personaName || profile?.displayName || formatUserId(senderId);
   const text = stripReplyFallback(body).split('\n')[0].trim();
   return `${name}: ${text || fallback}`;
 }
@@ -44,8 +49,13 @@ export function ThreadRow({ client, item, onOpen }: ThreadRowProps) {
   const { room, info, unread, ts } = item;
   const { kind, name, avatarMxc } = rowRoom(room, room.id);
   const fallback = t('common.newMessage');
-  const rootLine = useLine(info.sender, info.body, fallback);
-  const replyLine = useLine(info.latestSender, info.latestBody ?? '', fallback);
+  const rootLine = useLine(info.sender, info.body, fallback, info.persona?.displayName);
+  const replyLine = useLine(
+    info.latestSender,
+    info.latestBody ?? '',
+    fallback,
+    info.latestPersona?.displayName
+  );
   const open = () => onOpen(item, kind);
 
   return (

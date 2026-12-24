@@ -209,6 +209,8 @@ export interface RoomMessageMatch {
   sender: string;
   senderName: string;
   senderAvatar: string | null;
+  /** The account's own name, when the message was sent with a persona */
+  personaAccountName: string | null;
   body: string;
   ts: number;
 }

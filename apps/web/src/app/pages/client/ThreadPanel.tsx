@@ -22,7 +22,7 @@ import { Message } from '@/app/features/timeline/message/Message';
 import { MessageSkeleton, MessageSkeletonList } from '@/app/features/timeline/MessageSkeleton';
 import { useFileDrop } from '@/app/features/timeline/useFileDrop';
 import { chatDropZone } from '@/app/features/timeline/Timeline.css';
-import { entryEventId } from '@/app/features/timeline/message/entry';
+import { entryEventId, personaColorId } from '@/app/features/timeline/message/entry';
 import {
   threadLastSeenAtom,
   editMessageAtom,
@@ -254,12 +254,15 @@ export function ThreadPanel({
     !olderMissing && items[0]?.event.eventId === rootId
       ? items.find((item) => item.event.eventId !== rootId)
       : undefined;
+  // A starter sent with a persona keeps the persona's name, as in the timeline
   const starterName = starter
-    ? (memberById.get(starter.senderId)?.displayName ?? starter.senderName)
+    ? starter.personaAccountName
+      ? starter.senderName
+      : (memberById.get(starter.senderId)?.displayName ?? starter.senderName)
     : null;
   const starterColor = starter
     ? (roleColorFor(starter.senderId, memberById.get(starter.senderId)?.powerLevel ?? 0) ??
-      colorFor(starter.senderId))
+      colorFor(personaColorId(starter.event.persona, starter.senderId)))
     : undefined;
 
   const receiptUsersOf = useCallback(
