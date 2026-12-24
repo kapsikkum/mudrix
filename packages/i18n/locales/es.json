@@ -2204,6 +2204,7 @@
       "markdown": "Activar Markdown",
       "markdownNote": "Empieza los mensajes con /plain para enviarlos sin markdown.",
       "showRoomAvatars": "Mostrar avatares de salas",
+      "showSpaceAvatars": "Mostrar avatares de espacios",
       "showPresenceDots": "Mostrar puntos de estado",
       "showPresenceDotsNote": "Puntos de en línea, ausente y desconectado en los avatares, incluido el tuyo.",
       "customTheme": {

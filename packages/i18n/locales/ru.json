@@ -2272,6 +2272,7 @@
       "markdown": "Включить Markdown",
       "markdownNote": "Начни сообщение с /plain, чтобы отправить его без markdown.",
       "showRoomAvatars": "Показывать аватары комнат",
+      "showSpaceAvatars": "Показывать аватары пространств",
       "showPresenceDots": "Показывать индикаторы статуса",
       "showPresenceDotsNote": "Индикаторы «в сети», «отошёл» и «не в сети» на аватарах, включая ваш.",
       "customTheme": {
