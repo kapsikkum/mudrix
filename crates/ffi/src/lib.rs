@@ -6,6 +6,9 @@ use std::sync::{Arc, LazyLock};
 
 use mudrix_core::rpc::{Rpc, RpcError};
 
+// The call noise filter, called straight through its C ABI (JNA on Android, a C header on iOS)
+pub use mudrix_denoise::{mudrix_denoise_free, mudrix_denoise_new, mudrix_denoise_process};
+
 uniffi::setup_scaffolding!();
 
 // The SDK spawns its sync and streams onto Tokio, which the app's threads don't run
