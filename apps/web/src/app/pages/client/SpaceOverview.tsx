@@ -1049,8 +1049,7 @@ export function SpaceOverview({ spaceId }: SpaceOverviewProps) {
                   <h2 className={css.spaceName}>{spaceSummary.name ?? spaceId}</h2>
                   {spaceSummary.num_joined_members > 0 && (
                     <div className={css.spaceMeta}>
-                      {spaceSummary.num_joined_members.toLocaleString()}{' '}
-                      {t('common.members').toLowerCase()}
+                      {t('room.settings.membersCount', { count: spaceSummary.num_joined_members })}
                     </div>
                   )}
                   {spaceSummary.topic != null && spaceSummary.topic !== '' && (
