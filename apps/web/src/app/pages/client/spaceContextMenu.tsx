@@ -12,11 +12,13 @@ import {
   LinkSimpleIcon,
   FolderSimplePlusIcon,
   IdentificationBadgeIcon,
+  SortAscendingIcon,
 } from '@phosphor-icons/react';
 import type { TFunction } from 'i18next';
 import type { NavigateFunction } from 'react-router-dom';
 import type { SpaceEntry } from '@/app/features/room';
 import type { ContextMenuItem } from '@/app/features/contextMenu/contextMenuAtom';
+import { ROOM_SORT_MODES, type RoomSortMode } from '@/app/features/room/roomSort';
 import { descendantsOf, isInAnySpace } from '@/app/data';
 import { makeRoomPermalink } from '@/util/matrix';
 import { getRoomUnreadCount } from '@/util/mentions';
@@ -41,6 +43,33 @@ function spaceRoomIds(rooms: RoomSummary[], graph: SpaceNode[], spaceId: string)
   return rooms.filter((room) => below.has(room.id) && !room.isInvite).map((room) => room.id);
 }
 
+const SORT_LABELS: Record<RoomSortMode, string> = {
+  recent: 'roomList.sortRecent',
+  newest: 'roomList.sortNewest',
+  oldest: 'roomList.sortOldest',
+  categorised: 'roomList.sortCategorised',
+};
+
+/** The room list's sort modes as a submenu; shared with the mobile apps */
+function sortMenu(
+  t: TFunction,
+  current: RoomSortMode,
+  onSet: (mode: RoomSortMode) => void
+): ContextMenuItem {
+  return {
+    label: t('roomList.sort'),
+    icon: <SortAscendingIcon size={14} />,
+    onClick: () => {},
+    submenu: ROOM_SORT_MODES.map((mode) => ({
+      label: t(SORT_LABELS[mode]),
+      checked: mode === current,
+      onClick: () => {
+        if (mode !== current) onSet(mode);
+      },
+    })),
+  };
+}
+
 export interface ViewMenuDeps {
   t: TFunction;
   client: MudrixClient | null;
@@ -50,6 +79,8 @@ export interface ViewMenuDeps {
   onNewDm?: () => void;
   onCreateRoom?: () => void;
   onCreateSection?: () => void;
+  sortMode?: RoomSortMode;
+  onSetSortMode?: (mode: RoomSortMode) => void;
 }
 
 export function buildHomeMenu(deps: ViewMenuDeps): ContextMenuItem[] {
@@ -62,6 +93,9 @@ export function buildHomeMenu(deps: ViewMenuDeps): ContextMenuItem[] {
     disabled: !hasJoinedUnreadRooms(rooms, homeIds),
     onClick: () => markRoomsAsRead(client, sendReadReceipts, unreadRoomIds(rooms, homeIds)),
   });
+  if (deps.sortMode && deps.onSetSortMode) {
+    items.push(sortMenu(t, deps.sortMode, deps.onSetSortMode));
+  }
   if (onCreateRoom) {
     items.push({ divider: true, label: '', onClick: () => {} });
     items.push({
@@ -125,6 +159,8 @@ export interface SpaceMenuDeps {
   onCreateCategory?: () => void;
   /** Asks for the user's nickname in this space */
   setNickname?: (spaceId: string, spaceName: string) => void;
+  sortMode?: RoomSortMode;
+  onSetSortMode?: (mode: RoomSortMode) => void;
 }
 
 export function buildSpaceMenu(space: SpaceEntry, deps: SpaceMenuDeps): ContextMenuItem[] {
@@ -147,6 +183,9 @@ export function buildSpaceMenu(space: SpaceEntry, deps: SpaceMenuDeps): ContextM
     disabled: !spaceHasJoinedUnread(rooms, graph, space.roomId),
     onClick: () => markSpaceAsRead(space.roomId),
   });
+  if (deps.sortMode && deps.onSetSortMode) {
+    items.push(sortMenu(t, deps.sortMode, deps.onSetSortMode));
+  }
   items.push({ divider: true, label: '', onClick: () => {} });
   items.push({
     label: t('space.overview'),
