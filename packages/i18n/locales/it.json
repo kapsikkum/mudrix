@@ -2359,7 +2359,8 @@
       "title": "Lingua",
       "languageDisplay": "Lingua di visualizzazione",
       "languageSystem": "Sistema",
-      "restartHint": "Chiudi e riapri Mudrix per cambiare la lingua"
+      "restartHint": "Chiudi e riapri Mudrix per cambiare la lingua",
+      "mirrorRtl": "Rispecchia il layout per le lingue da destra a sinistra"
     },
     "notifications": {
       "title": "Notifiche",

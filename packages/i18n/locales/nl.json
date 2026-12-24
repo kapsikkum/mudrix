@@ -2359,7 +2359,8 @@
       "title": "Taal",
       "languageDisplay": "Weergavetaal",
       "languageSystem": "Systeem",
-      "restartHint": "Sluit en heropen Mudrix om de taal te wijzigen"
+      "restartHint": "Sluit en heropen Mudrix om de taal te wijzigen",
+      "mirrorRtl": "Indeling spiegelen voor talen die van rechts naar links lezen"
     },
     "notifications": {
       "title": "Meldingen",
