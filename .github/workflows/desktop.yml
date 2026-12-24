@@ -217,6 +217,31 @@ jobs:
           esac
           echo "list=$list" >> "$GITHUB_OUTPUT"
 
+      # icons/Assets.car is icon.icon compiled by Xcode; made afresh here so the two can't drift apart
+      - name: Compile the macOS app icon
+        if: runner.os == 'macOS' && inputs.bundles != 'false'
+        shell: bash
+        working-directory: apps/desktop/src-tauri/icons
+        run: |
+          set -euo pipefail
+          # .icon files need Xcode 26 or newer
+          xcode=$(ls -d /Applications/Xcode_2[6-9]*.app 2>/dev/null | sort -V | tail -1)
+          [ -z "$xcode" ] || export DEVELOPER_DIR="$xcode/Contents/Developer"
+          out=$(mktemp -d)
+          cp -R icon.icon "$out/Icon.icon"
+          mkdir "$out/compiled"
+          xcrun actool "$out/Icon.icon" --compile "$out/compiled" --app-icon Icon --platform macosx \
+            --minimum-deployment-target 11.0 --output-partial-info-plist "$out/partial.plist" \
+            --output-format human-readable-text
+          cp "$out/compiled/Assets.car" Assets.car
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: runner.os == 'macOS' && inputs.bundles != 'false'
+        with:
+          name: mudrix-macos-icon
+          path: apps/desktop/src-tauri/icons/Assets.car
+          retention-days: 14
+
       # beforeBuildCommand (tsc + vite build --mode desktop) builds the web UI that Tauri embeds
       - name: Tauri build (${{ inputs.profile }}, installers)
         if: inputs.bundles != 'false'

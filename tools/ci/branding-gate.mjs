@@ -374,9 +374,6 @@ const STRICT_SKIP = [
   'docs/{BRANDING,SECRETS,DECISIONS}.md',
   // this gate and its allow-list name the string by design
   'tools/ci/branding-*',
-  // upstream's GitLab files, deleted once GitHub Actions replaces them
-  '.gitlab-ci.yml',
-  '.gitlab/**',
   'graphify-out/**',
 ].map(globToRegExp);
 const BINARY_EXT =
