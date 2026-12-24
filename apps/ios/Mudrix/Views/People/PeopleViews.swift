@@ -20,6 +20,7 @@ struct MembersView: View {
     @State private var canKick = false
     @State private var knockers: [MemberEntry] = []
     @State private var knockError: String?
+    @State private var banned: [MemberEntry] = []
     @StateObject private var roleManager = SpaceRoleManager()
 
     private struct Group: Identifiable {
@@ -45,6 +46,16 @@ struct MembersView: View {
             Group(id: "members", title: "common.members", members: sorted(joined.filter { role($0) == 2 })),
             Group(id: "invited", title: "room.members.invited", members: sorted(filtered.filter(\.isInvite))),
         ].filter { !$0.members.isEmpty }
+    }
+
+    /// The banned people the search matches, by name; only loaded for people who may ban
+    private var bannedMatches: [MemberEntry] {
+        let filtered = search.isEmpty ? banned : banned.filter {
+            ($0.displayName ?? "").localizedCaseInsensitiveContains(search) || $0.userId.localizedCaseInsensitiveContains(search)
+        }
+        return filtered.sorted {
+            ($0.displayName ?? $0.userId).localizedCaseInsensitiveCompare($1.displayName ?? $1.userId) == .orderedAscending
+        }
     }
 
     var body: some View {
@@ -102,6 +113,16 @@ struct MembersView: View {
                     Text(group.title) + Text("  \(group.members.count)").foregroundStyle(theme.textMuted.opacity(0.7))
                 }
             }
+            if !bannedMatches.isEmpty {
+                Section {
+                    ForEach(bannedMatches, id: \.userId) { entry in
+                        Button { selected = entry.userId } label: { BannedRow(entry: entry) }
+                            .buttonStyle(.plain)
+                    }
+                } header: {
+                    Text("room.members.banned") + Text("  \(bannedMatches.count)").foregroundStyle(theme.textMuted.opacity(0.7))
+                }
+            }
         }
         .overlay { if !loaded { ProgressView().tint(theme.accent) } }
         .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: String(localized: "room.settings.members.searchMembers"))
@@ -128,6 +149,9 @@ struct MembersView: View {
         knockers = RoomModeration.showsKnocks(canInvite: canInvite, canKick: canKick)
             ? ((try? await client.membersInState(roomId: roomId, membership: "knock")) ?? [])
             : []
+        banned = permissions?.ban == true
+            ? ((try? await client.membersInState(roomId: roomId, membership: "ban")) ?? [])
+            : []
         loaded = true
     }
 
@@ -149,6 +173,31 @@ struct MembersView: View {
 }
 
 struct IdentifiedString: Identifiable, Hashable { let id: String }
+
+/// A banned person in the members list, with the ban reason under the name
+private struct BannedRow: View {
+    let entry: MemberEntry
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        HStack(spacing: WZ.Space.space5) {
+            AvatarView(name: entry.displayName ?? entry.userId, url: entry.avatarUrl, size: WZ.SizeAvatar.md)
+            VStack(alignment: .leading, spacing: WZ.Space.space0) {
+                Text(entry.displayName ?? entry.userId)
+                    .font(.wizard(WZ.FontSize.lg, .medium))
+                    .foregroundStyle(theme.textPrimary)
+                if let reason = entry.reason, !reason.isEmpty {
+                    Text(verbatim: reason).font(.wizard(WZ.FontSize.sm)).foregroundStyle(theme.textMuted)
+                } else if entry.displayName != nil {
+                    Text(entry.userId).font(.wizard(WZ.FontSize.sm)).foregroundStyle(theme.textMuted)
+                }
+            }
+            .lineLimit(1)
+            Spacer()
+        }
+        .contentShape(Rectangle())
+    }
+}
 
 private struct MemberRow: View {
     let member: Member
@@ -272,6 +321,8 @@ struct UserProfileSheet: View {
     @State private var isMember = false
     @State private var canKick = false
     @State private var canBan = false
+    @State private var ban: MemberEntry?
+    @State private var canUnban = false
     @State private var confirm: Action?
     @State private var reason = ""
     @State private var busy = false
@@ -279,7 +330,7 @@ struct UserProfileSheet: View {
     @State private var tab: ProfileTab = .details
     @State private var mutual: MutualRooms?
 
-    enum Action: Identifiable { case kick, ban, ignore, report; var id: Self { self } }
+    enum Action: Identifiable { case kick, ban, unban, ignore, report; var id: Self { self } }
 
     /// The parts of a profile the sheet shows, as the web's full profile and Android's profile card split them
     enum ProfileTab: String, CaseIterable, Hashable {
@@ -470,6 +521,18 @@ struct UserProfileSheet: View {
                             }
                         }
                     }
+                    if roomId != nil, let ban, canUnban {
+                        Section {
+                            Button { confirm = .unban } label: {
+                                Label(String(localized: "room.members.unban"), image: "ph-arrow-counter-clockwise-regular")
+                            }
+                            .disabled(busy)
+                        } header: {
+                            Text("room.members.banned")
+                        } footer: {
+                            if let reason = ban.reason, !reason.isEmpty { Text(verbatim: reason) }
+                        }
+                    }
                 case .activity:
                     ProfileActivityCards(profile: extended)
                 case .mutual:
@@ -501,11 +564,12 @@ struct UserProfileSheet: View {
             }
             .alert(alertTitle, isPresented: Binding(get: { confirm != nil }, set: { if !$0 { confirm = nil } }),
                    presenting: confirm) { action in
-                if action != .ignore { TextField(String(localized: "common.reasonOptional"), text: $reason) }
-                Button(actionTitle(action), role: .destructive) { Task { await perform(action) } }
+                if action != .ignore && action != .unban { TextField(String(localized: "common.reasonOptional"), text: $reason) }
+                Button(actionTitle(action), role: action == .unban ? nil : .destructive) { Task { await perform(action) } }
                 Button(String(localized: "common.cancel"), role: .cancel) {}
             } message: { action in
                 if action == .report { Text(String(localized: "settings.account.reportUserDesc")) }
+                if action == .unban { Text(L10n.format("room.members.unbanConfirmMessage", "\(name ?? userId)")) }
             }
         }
         .presentationDetents([.medium, .large])
@@ -533,6 +597,7 @@ struct UserProfileSheet: View {
         switch confirm {
         case .kick: return L10n.format("room.members.removeConfirm", "\(who)")
         case .ban: return L10n.format("room.members.banConfirm", "\(who)")
+        case .unban: return L10n.format("room.members.unbanConfirm", "\(who)")
         case .ignore: return L10n.format("room.members.ignoreConfirm", "\(who)")
         case .report: return String(localized: "settings.account.reportUserTitle")
         case nil: return ""
@@ -543,6 +608,7 @@ struct UserProfileSheet: View {
         switch action {
         case .kick: return "common.remove"
         case .ban: return "room.members.ban"
+        case .unban: return "room.members.unban"
         case .ignore: return "profile.ignoreUser"
         case .report: return "timeline.reportShort"
         }
@@ -560,6 +626,13 @@ struct UserProfileSheet: View {
                 canKick = permissions.kick && level < rights.ownLevel
                 canBan = permissions.ban && level < rights.ownLevel
             }
+        } else if let roomId, let client = session.client, !isMe,
+                  let entry = (try? await client.membersInState(roomId: roomId, membership: "ban"))?.first(where: { $0.userId == userId }) {
+            // Not in the room but banned from it: people who may ban can lift it from here
+            ban = entry
+            name = entry.displayName
+            avatarUrl = entry.avatarUrl
+            canUnban = (try? await client.roomDetails(roomId: roomId))?.permissions.ban ?? false
         }
         // The whole profile in one request; a server without extended profiles just has nothing extra
         if let client = session.client, let fields = try? await client.profileFields(userId: userId) {
@@ -602,13 +675,16 @@ struct UserProfileSheet: View {
             switch action {
             case .kick: if let roomId { try await session.requireClient.kick(roomId: roomId, userId: userId, reason: reason) }
             case .ban: if let roomId { try await session.requireClient.ban(roomId: roomId, userId: userId, reason: reason) }
+            case .unban: if let roomId { try await session.requireClient.unban(roomId: roomId, userId: userId) }
             case .ignore: try await session.ignore(userId)
             case .report: break
             }
             onChange?()
             dismiss()
         } catch {
-            self.error = error.localizedDescription
+            self.error = action == .unban
+                ? L10n.format("room.members.unbanFailed", error.localizedDescription)
+                : error.localizedDescription
         }
     }
 }
