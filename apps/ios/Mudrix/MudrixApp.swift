@@ -128,6 +128,7 @@ struct MudrixApp: App {
     }
 
     private func onLoginChanged() async {
+        prefs.loadChatBackground(for: session.state == .loggedIn ? session.userId : nil)
         notifier.stop()
         SavedMessages.shared.stop()
         Reminders.shared.stop()

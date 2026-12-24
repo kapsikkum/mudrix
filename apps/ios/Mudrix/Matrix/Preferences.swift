@@ -14,6 +14,8 @@ enum MediaVisibility: String, CaseIterable { case always, `private`, never }
 enum TimeFormat: String, CaseIterable { case auto, h12 = "12h", h24 = "24h" }
 enum DateFormatStyle: String, CaseIterable { case long, dmy, mdy, ymd }
 enum EmojiOnlySize: String, CaseIterable { case normal, large, jumbo }
+/// What the room screen draws behind the messages: the theme's plain colour, a pattern, or a photo
+enum ChatBackgroundStyle: String, CaseIterable { case `default`, pattern, photo }
 
 /// Videos sent as they are, shrunk to fit a size (smart), or shrunk to one fixed resolution
 enum VideoUploadMode: String, CaseIterable { case original, smart, fixed }
@@ -230,6 +232,21 @@ final class AppPreferences: ObservableObject {
     @Published var language: String { didSet { save("language", language); applyLanguage(); syncIfNeeded() } }
     @Published var developerMode: Bool { didSet { save("developerMode", developerMode) } }
     @Published var pushToTalk: Bool { didSet { save("pushToTalk", pushToTalk) } }
+    // The chat background is kept per account on this device (it doesn't sync)
+    @Published var chatBackground: ChatBackgroundStyle = .default {
+        didSet { saveChatBackground("style", chatBackground.rawValue) }
+    }
+    @Published var chatBackgroundDim: Double = AppPreferences.defaultChatBackgroundDim {
+        didSet { saveChatBackground("dim", chatBackgroundDim) }
+    }
+    @Published var chatBackgroundPattern: Double = AppPreferences.defaultChatBackgroundPattern {
+        didSet { saveChatBackground("pattern", chatBackgroundPattern) }
+    }
+    @Published private(set) var chatBackgroundImage: UIImage?
+    /// The account the chat background was loaded for
+    private var chatBackgroundAccount: String?
+    nonisolated static let defaultChatBackgroundDim = 0.4
+    nonisolated static let defaultChatBackgroundPattern = 0.12
 
     /// Called after a synced setting changed on this device
     var onSyncedSettingsChange: (() -> Void)?
@@ -727,6 +744,58 @@ final class AppPreferences: ObservableObject {
 
     private func save(_ key: String, _ value: Any) {
         defaults.set(value, forKey: key)
+    }
+
+    /// Reads the signed-in account's chat background; nil (signed out) goes back to the default
+    func loadChatBackground(for userId: String?) {
+        guard userId != chatBackgroundAccount else { return }
+        chatBackgroundAccount = nil
+        chatBackground = userId.flatMap { ChatBackgroundStyle(rawValue: defaults.string(forKey: Self.chatBackgroundKey("style", $0)) ?? "") } ?? .default
+        chatBackgroundDim = userId.flatMap { defaults.object(forKey: Self.chatBackgroundKey("dim", $0)) as? Double } ?? Self.defaultChatBackgroundDim
+        chatBackgroundPattern = userId.flatMap { defaults.object(forKey: Self.chatBackgroundKey("pattern", $0)) as? Double }
+            ?? Self.defaultChatBackgroundPattern
+        chatBackgroundImage = userId.flatMap(Self.chatBackgroundURL).flatMap { UIImage(contentsOfFile: $0.path) }
+        chatBackgroundAccount = userId
+    }
+
+    /// Removes a signed-out account's chat background and its photo
+    nonisolated static func forgetChatBackground(_ userId: String) {
+        for name in ["style", "dim", "pattern"] {
+            UserDefaults.standard.removeObject(forKey: chatBackgroundKey(name, userId))
+        }
+        if let url = chatBackgroundURL(userId) { try? FileManager.default.removeItem(at: url) }
+    }
+
+    /// Saves the cropped photo for the current account and shows it
+    func setChatBackgroundPhoto(_ image: UIImage) throws {
+        guard let url = chatBackgroundAccount.flatMap(Self.chatBackgroundURL),
+              let data = image.jpegData(compressionQuality: 0.85) else {
+            throw CocoaError(.fileWriteUnknown)
+        }
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try data.write(to: url, options: .atomic)
+        chatBackgroundImage = image
+    }
+
+    func removeChatBackgroundPhoto() {
+        if let url = chatBackgroundAccount.flatMap(Self.chatBackgroundURL) { try? FileManager.default.removeItem(at: url) }
+        chatBackgroundImage = nil
+        chatBackground = .default
+    }
+
+    private func saveChatBackground(_ name: String, _ value: Any) {
+        guard let account = chatBackgroundAccount else { return }
+        save(Self.chatBackgroundKey(name, account), value)
+    }
+
+    private nonisolated static func chatBackgroundKey(_ name: String, _ userId: String) -> String {
+        "io.github.kapsikkum.mudrix.chatBackground.\(name).\(userId)"
+    }
+
+    private nonisolated static func chatBackgroundURL(_ userId: String) -> URL? {
+        let name = String(userId.map { $0.isLetter || $0.isNumber ? $0 : "_" })
+        return FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
+            .appendingPathComponent("mudrix-chat-background-\(name).jpg")
     }
 
     /// iOS picks the app language at launch, so a change applies after reopening the app.
