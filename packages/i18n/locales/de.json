@@ -1632,6 +1632,8 @@
     "muteForMe": "Für mich stummschalten",
     "showNonVideo": "Teilnehmer ohne Video anzeigen",
     "showOwnScreen": "Meine Bildschirmübertragung anzeigen",
+    "hideMembers": "Mitglieder ausblenden",
+    "showMembers": "Mitglieder einblenden",
     "screenShareOf": "Bildschirmübertragung von {{name}}",
     "ownScreenHidden": "Die Vorschau deiner Bildschirmübertragung ist ausgeblendet",
     "homeserverUnsupported": "Dein Homeserver unterstützt keine MatrixRTC-Anrufe. Bitte die Administration deines Homeservers, sie zu aktivieren, oder lege einen Ersatz-Anrufserver fest.",

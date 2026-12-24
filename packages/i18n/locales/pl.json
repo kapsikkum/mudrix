@@ -1684,6 +1684,8 @@
     "muteForMe": "Wycisz dla mnie",
     "showNonVideo": "Pokaż uczestników bez obrazu",
     "showOwnScreen": "Pokaż moje udostępnianie ekranu",
+    "hideMembers": "Ukryj uczestników",
+    "showMembers": "Pokaż uczestników",
     "screenShareOf": "Udostępnianie ekranu przez {{name}}",
     "ownScreenHidden": "Podgląd twojego udostępniania ekranu jest ukryty",
     "homeserverUnsupported": "Twój serwer domowy nie obsługuje połączeń MatrixRTC. Poproś administratora serwera domowego o ich włączenie albo ustaw zapasowy serwer połączeń.",

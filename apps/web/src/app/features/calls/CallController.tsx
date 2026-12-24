@@ -61,6 +61,7 @@ const IDLE_UI = {
   isVideoMuted: false,
   isScreenSharing: false,
   isSpotlight: true,
+  hideMembers: false,
 };
 
 /** Mirrors the call's screen-share state onto the desktop shell's floating share bar. */
@@ -225,7 +226,7 @@ export function CallController() {
         }
         setSession(next);
         store.set(showNonVideoParticipantsAtom, true);
-        store.set(showOwnScreenShareAtom, true);
+        store.set(showOwnScreenShareAtom, false);
         setUi((prev) => ({
           ...prev,
           roomId,
@@ -237,6 +238,7 @@ export function CallController() {
           isScreenSharing: false,
           // Discord starts in grid view
           isSpotlight: false,
+          hideMembers: false,
           presentation,
         }));
         store.set(pendingCallRoomIdAtom, null);
