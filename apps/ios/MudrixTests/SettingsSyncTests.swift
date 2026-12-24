@@ -99,4 +99,29 @@ final class SettingsSyncTests: XCTestCase {
         XCTAssertNil(CustomThemes.parseShared("{\"name\": \"x\"}"))
         XCTAssertNil(CustomThemes.parseShared("not json"))
     }
+
+    func testOnlyChangedSettingsAreApplied() {
+        let before: [String: JSONValue] = [
+            "theme": .string("Nord"), "language": .string("de"),
+            "preferences": object(["prettifyLinks": .bool(true), "showGifs": .bool(true)]),
+        ]
+        var after = before
+        after["language"] = .string("fr")
+        after["preferences"] = object(["prettifyLinks": .bool(true), "showGifs": .bool(false)])
+        XCTAssertEqual(SettingsSync.changed(before: before, after: after),
+                       ["language": .string("fr"), "preferences": object(["showGifs": .bool(false)])])
+    }
+
+    func testAnEarlierSaveComingBackIsOutdated() {
+        var saves = OwnSaves()
+        let first = object(["theme": .string("Nord")])
+        let second = object(["theme": .string("Ocean")])
+        saves.add("a", first)
+        saves.add("a", second)
+        XCTAssertFalse(saves.isOutdated("b", first))
+        XCTAssertFalse(saves.isOutdated("a", object(["theme": .string("Rose")])))
+        XCTAssertTrue(saves.isOutdated("a", first))
+        XCTAssertFalse(saves.isOutdated("a", second))
+        XCTAssertFalse(saves.isOutdated("a", first))
+    }
 }

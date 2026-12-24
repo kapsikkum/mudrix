@@ -67,6 +67,19 @@ enum SettingsSync {
         return "\"" + escaped + "\""
     }
 
+    /// The settings in `after` that differ from `before`. Only these are applied when the account's
+    /// settings change, so a choice made here that is not saved yet is not undone by them.
+    static func changed(before: [String: JSONValue], after: [String: JSONValue]) -> [String: JSONValue] {
+        func differing(_ new: [String: JSONValue], _ old: [String: JSONValue]) -> [String: JSONValue] {
+            new.filter { stable($0.value) != stable(old[$0.key]) }
+        }
+        var out = differing(after, before)
+        if let prefs = object(after["preferences"]) {
+            out["preferences"] = .object(differing(prefs, object(before["preferences"]) ?? [:]))
+        }
+        return out
+    }
+
     /// What to write to the settings event `type`: the content already stored there with only the
     /// keys that differ from `current` replaced. Keys this version does not know (written by the
     /// web app or a newer version) are kept. With no saved Mudrix settings yet (`writeAll`),
@@ -99,6 +112,31 @@ enum SettingsSync {
     }
 }
 
+/// Remembers what this device saved until the server sends it back. Without it, the answer to an
+/// earlier save would undo a choice made since.
+struct OwnSaves {
+    private var pending: [String: [String]] = [:]
+
+    mutating func add(_ type: String, _ content: JSONValue) {
+        pending[type, default: []].append(SettingsSync.stable(content))
+    }
+
+    /// The save did not reach the server
+    mutating func remove(_ type: String, _ content: JSONValue) {
+        let text = SettingsSync.stable(content)
+        pending[type]?.removeAll { $0 == text }
+    }
+
+    /// Whether `content`, just received, is one of our saves with a newer one still on its way
+    mutating func isOutdated(_ type: String, _ content: JSONValue?) -> Bool {
+        let saves = pending[type] ?? []
+        guard let index = saves.firstIndex(of: SettingsSync.stable(content)) else { return false }
+        let newer = Array(saves[(index + 1)...])
+        pending[type] = newer
+        return !newer.isEmpty
+    }
+}
+
 /// Keeps `AppPreferences` and the account's settings in step: applies what the account has
 /// (live), and writes local changes after a short pause.
 @MainActor
@@ -106,6 +144,7 @@ final class SettingsSyncer {
     private let client: MudrixClient
     private let prefs: AppPreferences
     private var contents: [String: JSONValue] = [:]
+    private var ownSaves = OwnSaves()
     private var subscriptions: [Subscription] = []
     private var pushTask: Task<Void, Never>?
 
@@ -146,14 +185,17 @@ final class SettingsSyncer {
     }
 
     private func received(_ type: String, _ content: JSONValue?) {
+        if ownSaves.isOutdated(type, content) { return }
+        let before = accountSettings
         contents[type] = content
-        applyRemote()
+        applyRemote(since: before)
         if ready { schedulePush() }
     }
 
     private func becomeReady() async {
         guard !ready else { return }
         var failed = false
+        let before = accountSettings
         for type in SettingsSync.readTypes where contents[type] == nil {
             do {
                 if let value = try await client.accountData(eventType: type) {
@@ -165,13 +207,17 @@ final class SettingsSyncer {
         }
         guard !failed, !ready else { return }
         ready = true
-        applyRemote()
+        applyRemote(since: before)
         schedulePush()
     }
 
-    private func applyRemote() {
-        guard let raw = SettingsSync.pick(contents) else { return }
-        prefs.applySettings(prefs.sanitizeSettings(raw))
+    /// The account's settings as far as they are known here
+    private var accountSettings: [String: JSONValue] {
+        SettingsSync.pick(contents).map(prefs.sanitizeSettings) ?? [:]
+    }
+
+    private func applyRemote(since before: [String: JSONValue]) {
+        prefs.applySettings(SettingsSync.changed(before: before, after: accountSettings))
     }
 
     private func schedulePush() {
@@ -185,8 +231,7 @@ final class SettingsSyncer {
 
     private func push() async {
         let next = prefs.settingsSnapshot()
-        var current: [String: JSONValue] = [:]
-        if let raw = SettingsSync.pick(contents) { current = prefs.sanitizeSettings(raw) }
+        let current = accountSettings
         // Until the first save there is no Mudrix event, only (maybe) the upstream base's copy to carry over
         let hasSaved = SettingsSync.hasMudrixSettings(contents)
         if hasSaved && SettingsSync.stable(.object(next)) == SettingsSync.stable(.object(current)) { return }
@@ -197,12 +242,22 @@ final class SettingsSyncer {
                                                     current: current, writeAll: !hasSaved)
             writes.append((type, merged))
         }
+        // Counts as stored right away: the copies come back one after the other, and the first one
+        // alone would look like the account still had the old settings
+        let stored = contents
+        for (type, content) in writes {
+            contents[type] = .object(content)
+            ownSaves.add(type, .object(content))
+        }
         for (type, content) in writes {
             do {
                 try await client.setAccountData(eventType: type, content: .object(content))
-                contents[type] = .object(content)
             } catch {
-                continue
+                // The next change tries again
+                ownSaves.remove(type, .object(content))
+                if SettingsSync.stable(contents[type]) == SettingsSync.stable(.object(content)) {
+                    contents[type] = stored[type]
+                }
             }
         }
     }

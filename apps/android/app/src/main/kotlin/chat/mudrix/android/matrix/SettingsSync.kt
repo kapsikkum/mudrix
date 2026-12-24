@@ -54,6 +54,19 @@ object SettingsSync {
     }
 
     /**
+     * The settings in [after] that differ from [before]. Only these are applied when the account's
+     * settings change, so a choice made here that is not saved yet is not undone by them.
+     */
+    fun changed(before: JsonObject, after: JsonObject): JsonObject {
+        fun differing(new: JsonObject, old: JsonObject?) = new.filter { (key, value) -> stable(value) != stable(old?.get(key)) }
+        val out = LinkedHashMap(differing(after, before))
+        (after["preferences"] as? JsonObject)?.let { prefs ->
+            out["preferences"] = JsonObject(differing(prefs, before["preferences"] as? JsonObject))
+        }
+        return JsonObject(out)
+    }
+
+    /**
      * What to write to the settings event [type]: the content already stored there with only the
      * keys that differ from [current] replaced. Keys this version does not know (written by the
      * web app or a newer version) are kept. With no saved Mudrix settings yet ([writeAll]),
@@ -89,6 +102,33 @@ object SettingsSync {
 }
 
 /**
+ * Remembers what this device saved until the server sends it back. Without it, the answer to an
+ * earlier save would undo a choice made since.
+ */
+class OwnSaves {
+    private val pending = HashMap<String, List<String>>()
+
+    fun add(type: String, content: JsonElement) {
+        pending[type] = pending[type].orEmpty() + SettingsSync.stable(content)
+    }
+
+    /** The save did not reach the server */
+    fun remove(type: String, content: JsonElement) {
+        pending[type] = pending[type].orEmpty() - SettingsSync.stable(content)
+    }
+
+    /** Whether [content], just received, is one of our saves with a newer one still on its way */
+    fun isOutdated(type: String, content: JsonElement?): Boolean {
+        val saves = pending[type].orEmpty()
+        val index = saves.indexOf(SettingsSync.stable(content))
+        if (index < 0) return false
+        val newer = saves.drop(index + 1)
+        pending[type] = newer
+        return newer.isNotEmpty()
+    }
+}
+
+/**
  * Keeps [prefs] and the account's settings in step: applies what the account has (live), and
  * writes local changes after a short pause.
  */
@@ -98,6 +138,7 @@ class SettingsSyncer(
     private val scope: CoroutineScope,
 ) {
     private val contents = HashMap<String, JsonElement?>()
+    private val ownSaves = OwnSaves()
     private var subscriptions: List<Subscription> = emptyList()
     private var pushJob: Job? = null
 
@@ -108,8 +149,10 @@ class SettingsSyncer(
         subscriptions = SettingsSync.READ_TYPES.map { type ->
             client.watchAccountData(type) { content ->
                 scope.launch {
+                    if (ownSaves.isOutdated(type, content)) return@launch
+                    val before = accountSettings()
                     contents[type] = content
-                    applyRemote()
+                    applyRemote(before)
                     if (ready) schedulePush()
                 }
             }
@@ -121,11 +164,12 @@ class SettingsSyncer(
 
     private suspend fun becomeReady() {
         if (ready) return
+        val before = accountSettings()
         for (type in SettingsSync.READ_TYPES) {
             if (type !in contents) contents[type] = runCatching { client.cachedAccountData(type) }.getOrNull()
         }
         ready = true
-        applyRemote()
+        applyRemote(before)
         schedulePush()
     }
 
@@ -136,10 +180,12 @@ class SettingsSyncer(
         subscriptions = emptyList()
     }
 
-    private fun applyRemote() {
-        val raw = SettingsSync.pick(contents) ?: return
-        prefs.applySettings(prefs.sanitizeSettings(raw))
-    }
+    /** The account's settings as far as they are known here */
+    private fun accountSettings() =
+        SettingsSync.pick(contents)?.let(prefs::sanitizeSettings) ?: JsonObject(emptyMap())
+
+    private fun applyRemote(before: JsonObject) =
+        prefs.applySettings(SettingsSync.changed(before, accountSettings()))
 
     private fun schedulePush() {
         pushJob?.cancel()
@@ -151,14 +197,25 @@ class SettingsSyncer(
 
     private suspend fun push() {
         val next = prefs.settingsSnapshot()
-        val current = SettingsSync.pick(contents)?.let(prefs::sanitizeSettings) ?: JsonObject(emptyMap())
+        val current = accountSettings()
         // Until the first save there is no Mudrix event, only (maybe) the upstream base's copy to carry over
         val hasSaved = SettingsSync.hasMudrixSettings(contents)
         if (hasSaved && SettingsSync.stable(next) == SettingsSync.stable(current)) return
         // Under the current name and the one earlier versions read, so devices not updated yet keep following
         val writes = SettingsSync.WRITE_TYPES.map { type -> type to SettingsSync.mergeForWrite(contents, type, next, current, !hasSaved) }
+        // Counts as stored right away: the copies come back one after the other, and the first one
+        // alone would look like the account still had the old settings
+        val stored = HashMap(contents)
         for ((type, content) in writes) {
-            if (runCatching { client.setAccountData(type, content) }.isSuccess) contents[type] = content
+            contents[type] = content
+            ownSaves.add(type, content)
+        }
+        for ((type, content) in writes) {
+            if (runCatching { client.setAccountData(type, content) }.isFailure) {
+                // The next change tries again
+                ownSaves.remove(type, content)
+                if (contents[type] == content) contents[type] = stored[type]
+            }
         }
     }
 

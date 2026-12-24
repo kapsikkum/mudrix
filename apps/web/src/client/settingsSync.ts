@@ -267,6 +267,57 @@ export function settingsEqual(a: Partial<SyncedSettings>, b: Partial<SyncedSetti
 }
 
 /**
+ * The settings in `after` that differ from `before`. Only these are applied when the account's
+ * settings change, so a choice made here that is not saved yet is not undone by them.
+ */
+export function changedSettings(
+  before: Partial<SyncedSettings>,
+  after: Partial<SyncedSettings>
+): Partial<SyncedSettings> {
+  const differs = (a: unknown, b: unknown) => stable(a) !== stable(b);
+  const pick = <T extends object>(from: T, old: Partial<T>): Partial<T> =>
+    Object.fromEntries(
+      Object.entries(from).filter(([key, value]) => differs(value, old[key as keyof T]))
+    ) as Partial<T>;
+  const { preferences, ...rest } = after;
+  const out: Partial<SyncedSettings> = pick(rest, before);
+  const prefs = pick(preferences ?? {}, before.preferences ?? {});
+  if (Object.keys(prefs).length > 0) out.preferences = prefs;
+  return out;
+}
+
+/**
+ * Remembers what this device saved until the server sends it back. Without it, the answer to an
+ * earlier save would undo a choice made since.
+ */
+export class OwnSaves {
+  private readonly pending = new Map<string, string[]>();
+
+  add(type: string, content: unknown): void {
+    this.pending.set(type, [...(this.pending.get(type) ?? []), stable(content)]);
+  }
+
+  /** The save did not reach the server. */
+  remove(type: string, content: unknown): void {
+    const text = stable(content);
+    this.pending.set(
+      type,
+      (this.pending.get(type) ?? []).filter((saved) => saved !== text)
+    );
+  }
+
+  /** Whether `content`, just received, is one of our saves with a newer one still on its way. */
+  isOutdated(type: string, content: unknown): boolean {
+    const saves = this.pending.get(type) ?? [];
+    const index = saves.indexOf(stable(content));
+    if (index < 0) return false;
+    const newer = saves.slice(index + 1);
+    this.pending.set(type, newer);
+    return newer.length > 0;
+  }
+}
+
+/**
  * What to write to the settings event `type`: the content already stored there with only the keys
  * that differ from `current` replaced. Keys this version does not know (written by another app or
  * a newer version) and values nothing here changed are kept instead of being overwritten with

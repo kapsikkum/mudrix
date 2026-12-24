@@ -85,6 +85,12 @@ globalStyle('html.reduce-motion *, html.reduce-motion *::before, html.reduce-mot
   transitionDelay: '0ms !important',
 });
 
+// Set by App for the moment a theme is swapped.
+globalStyle(
+  'html[data-theme-switching] *, html[data-theme-switching] *::before, html[data-theme-switching] *::after',
+  { transition: 'none !important' }
+);
+
 globalStyle('html.reduce-motion', {
   scrollBehavior: 'auto',
 });

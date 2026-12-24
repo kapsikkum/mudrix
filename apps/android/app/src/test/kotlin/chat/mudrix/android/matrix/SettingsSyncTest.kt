@@ -88,4 +88,25 @@ class SettingsSyncTest {
         val merged = SettingsSync.mergeForWrite(contents, SettingsSync.SETTINGS_TYPE, next, next, writeAll = false)
         assertEquals(stored, merged)
     }
+
+    @Test
+    fun onlyChangedSettingsAreApplied() {
+        val before = obj { put("theme", "Nord"); put("language", "de"); put("preferences", obj { put("a", true); put("b", true) }) }
+        val after = obj { put("theme", "Nord"); put("language", "fr"); put("preferences", obj { put("a", true); put("b", false) }) }
+        assertEquals(obj { put("language", "fr"); put("preferences", obj { put("b", false) }) }, SettingsSync.changed(before, after))
+    }
+
+    @Test
+    fun anEarlierSaveComingBackIsOutdated() {
+        val saves = OwnSaves()
+        val first = obj { put("theme", "Nord") }
+        val second = obj { put("theme", "Ocean") }
+        saves.add("a", first)
+        saves.add("a", second)
+        assertFalse(saves.isOutdated("b", first))
+        assertFalse(saves.isOutdated("a", obj { put("theme", "Rose") }))
+        assertTrue(saves.isOutdated("a", first))
+        assertFalse(saves.isOutdated("a", second))
+        assertFalse(saves.isOutdated("a", first))
+    }
 }

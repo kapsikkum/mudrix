@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useLayoutEffect } from 'react';
 import { Navigate, Routes, Route, useLocation } from 'react-router-dom';
 import { useAtomValue } from 'jotai';
 import {
@@ -64,14 +64,17 @@ export function App() {
   useChatDisplaySync();
   useUiDensitySync();
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    // Everything takes its new colours at once instead of fading there at its own speed.
+    root.toggleAttribute('data-theme-switching', true);
     // A custom theme sits on top of a built-in light or dark base class.
     const custom = isCustomThemeName(theme);
     const themeClass = custom
       ? THEMES[isLightTheme(theme) ? 'Ethereal' : DEFAULT_THEME]
       : (THEMES[theme] ?? THEMES[DEFAULT_THEME]);
-    Object.values(THEMES).forEach((cls) => document.documentElement.classList.remove(cls));
-    document.documentElement.classList.add(themeClass);
+    Object.values(THEMES).forEach((cls) => cls !== themeClass && root.classList.remove(cls));
+    root.classList.add(themeClass);
     // Carbon can take the operating system's accent colour.
     const accented = theme === 'Carbon' && systemAccent !== null;
     applyCustomThemeVars(
@@ -81,9 +84,13 @@ export function App() {
           ? resolveThemeColors(theme)
           : null
     );
-    document.documentElement.setAttribute('data-theme-name', theme);
+    root.setAttribute('data-theme-name', theme);
     const { color } = resolveThemeTokens(theme);
     window.desktopAPI?.setTitleBarTheme?.(color.bgPrimary, color.textPrimary);
+    // Computes the new styles while transitions are off.
+    void getComputedStyle(root).color;
+    const frame = requestAnimationFrame(() => root.removeAttribute('data-theme-switching'));
+    return () => cancelAnimationFrame(frame);
   }, [theme, customThemes, systemAccent]);
 
   useEffect(() => {
