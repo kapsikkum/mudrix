@@ -565,7 +565,7 @@ async fn discovered_rtc_transports(client: &matrix_sdk::Client) -> Vec<String> {
     }
     let urls = within(RTC_DISCOVERY_TIMEOUT_MS, async {
         match client.fetch_rtc_transports().await {
-            Ok(transports) => transports
+            Ok(Some(transports)) => transports
                 .into_iter()
                 .filter(|t| t.transport_type() == "livekit")
                 .filter_map(|t| {
@@ -575,7 +575,8 @@ async fn discovered_rtc_transports(client: &matrix_sdk::Client) -> Vec<String> {
                         .map(normalize_url)
                 })
                 .collect(),
-            Err(_) => {
+            // Unsupported (None) or failed: fall back to the well-known call servers
+            Ok(None) | Err(_) => {
                 let well_known = account_well_known(client).await;
                 livekit_urls_from(
                     well_known
