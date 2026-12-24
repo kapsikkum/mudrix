@@ -439,6 +439,151 @@ fn item_id(item: &TimelineItem) -> &str {
     &item.unique_id().0
 }
 
+// SDK workaround: when the server leaves `unsigned.transaction_id` off our own remote echo,
+// matrix-sdk-ui keeps the pending local echo next to it and the message shows twice. Pair them
+// here: the remote event takes the local echo's id (so the row keeps its key) and the local echo
+// is hidden. Drop once the SDK matches these itself.
+#[derive(Default)]
+struct Echoes {
+    /// The order items were first seen in, so a remote echo only pairs with an earlier send
+    seen: HashMap<String, u64>,
+    next: u64,
+    remote_to_local: HashMap<String, String>,
+    /// Local echoes that a remote event now stands in for
+    hidden: HashSet<String>,
+}
+
+const ECHO_WINDOW_MS: u64 = 5 * 60 * 1000;
+
+type EchoKey = (Option<serde_json::Value>, Option<String>, Option<String>);
+
+fn echo_key(entry: &TimelineEntry) -> Option<EchoKey> {
+    match entry {
+        TimelineEntry::Event {
+            content,
+            thread_root,
+            in_reply_to,
+            ..
+        } => Some((
+            serde_json::to_value(content).ok(),
+            thread_root.clone(),
+            in_reply_to.as_ref().map(reply_event_id),
+        )),
+        _ => None,
+    }
+}
+
+fn reply_event_id(reply: &ReplyPreview) -> String {
+    match reply {
+        ReplyPreview::Ready { event_id, .. }
+        | ReplyPreview::Unavailable { event_id }
+        | ReplyPreview::Pending { event_id } => event_id.clone(),
+    }
+}
+
+impl Echoes {
+    fn entry(&self, item: &TimelineItem, own: Option<&OwnedUserId>) -> TimelineEntry {
+        let mut entry = TimelineEntry::from_item(item, own);
+        let real = item_id(item);
+        if let TimelineEntry::Event {
+            id,
+            content,
+            send_state,
+            ..
+        } = &mut entry
+        {
+            if let Some(local) = self.remote_to_local.get(real) {
+                *id = local.clone();
+            } else if send_state.is_some() && self.hidden.contains(real) {
+                // Hidden by every client; its own key so it never collides with the remote row
+                *id = format!("{real}:echo");
+                *content = EntryContent::Other;
+            }
+        }
+        entry
+    }
+
+    /// Pairs pending local echoes with own remote events that arrived after them with the same
+    /// content; returns the indices of the items whose entries changed
+    fn pair(&mut self, shown: &Vector<Arc<TimelineItem>>, own: Option<&OwnedUserId>) -> Vec<usize> {
+        let mut index_of = HashMap::with_capacity(shown.len());
+        for (index, item) in shown.iter().enumerate() {
+            index_of.insert(item_id(item), index);
+            if !self.seen.contains_key(item_id(item)) {
+                self.seen.insert(item_id(item).to_owned(), self.next);
+                self.next += 1;
+            }
+        }
+        let mut changed = vec![];
+        // A hidden local echo that became a remote event itself was a separate message after all:
+        // give both rows their own ids back
+        let split: Vec<(String, String)> = self
+            .remote_to_local
+            .iter()
+            .filter(|(_, local)| {
+                index_of.get(local.as_str()).is_some_and(|&index| {
+                    shown[index]
+                        .as_event()
+                        .is_some_and(|event| event.send_state().is_none())
+                })
+            })
+            .map(|(remote, local)| (remote.clone(), local.clone()))
+            .collect();
+        for (remote, local) in split {
+            self.remote_to_local.remove(&remote);
+            self.hidden.remove(&local);
+            changed.extend(index_of.get(remote.as_str()));
+            changed.extend(index_of.get(local.as_str()));
+        }
+        for local in 0..shown.len() {
+            let local_id = item_id(&shown[local]);
+            let Some(event) = shown[local].as_event() else {
+                continue;
+            };
+            // A failed send stays visible: until it is retried or deleted the send queue waits on it
+            if self.hidden.contains(local_id)
+                || !matches!(
+                    event.send_state(),
+                    Some(EventSendState::NotSentYet { .. } | EventSendState::Sent { .. })
+                )
+            {
+                continue;
+            }
+            let entry = TimelineEntry::from_item(&shown[local], own);
+            let TimelineEntry::Event { timestamp, .. } = entry else {
+                continue;
+            };
+            let key = echo_key(&entry);
+            let local_seen = self.seen[local_id];
+            let found = (0..shown.len()).find(|&remote| {
+                let real = item_id(&shown[remote]);
+                let Some(candidate) = shown[remote].as_event() else {
+                    return false;
+                };
+                if !candidate.is_own()
+                    || candidate.send_state().is_some()
+                    || self.seen[real] <= local_seen
+                    || self.remote_to_local.contains_key(real)
+                {
+                    return false;
+                }
+                let remote_entry = TimelineEntry::from_item(&shown[remote], own);
+                matches!(&remote_entry, TimelineEntry::Event { timestamp: ts, .. }
+                    if ts + ECHO_WINDOW_MS >= timestamp)
+                    && echo_key(&remote_entry) == key
+            });
+            if let Some(remote) = found {
+                self.remote_to_local
+                    .insert(item_id(&shown[remote]).to_owned(), local_id.to_owned());
+                self.hidden.insert(local_id.to_owned());
+                changed.push(local);
+                changed.push(remote);
+            }
+        }
+        changed
+    }
+}
+
 fn diff_values<T>(diff: &VectorDiff<T>, mut each: impl FnMut(&T)) {
     match diff {
         VectorDiff::Append { values } | VectorDiff::Reset { values } => {
@@ -1660,12 +1805,12 @@ impl RoomTimeline {
             tracing::debug!(room = %self.room.room_id(), items = items.len(), "timeline subscribed");
             let mut shown = items.clone();
             let mut calls = self.call_tiles(&shown).await;
+            let mut echoes = Echoes::default();
+            echoes.pair(&shown, own);
             on_update(vec![ListDiff::Reset {
                 values: items
                     .iter()
-                    .map(|item| {
-                        TimelineEntry::from_item(item, own).with_call(calls.get(item_id(item)))
-                    })
+                    .map(|item| echoes.entry(item, own).with_call(calls.get(item_id(item))))
                     .collect(),
             }]);
             if rest > 0 {
@@ -1686,14 +1831,23 @@ impl RoomTimeline {
                     });
                     diff.clone().apply(&mut shown);
                 }
-                let mapped: Vec<ListDiff<TimelineEntry>> = diffs
+                let paired = echoes.pair(&shown, own);
+                let mut mapped: Vec<ListDiff<TimelineEntry>> = diffs
                     .into_iter()
                     .map(|diff| {
-                        ListDiff::map(diff, |item: &Arc<TimelineItem>| {
-                            TimelineEntry::from_item(item, own)
-                        })
+                        ListDiff::map(diff, |item: &Arc<TimelineItem>| echoes.entry(item, own))
                     })
                     .collect();
+                // Indices are of `shown` after the diffs, so these go last
+                for index in paired {
+                    let item = &shown[index];
+                    let id = item_id(item);
+                    touched.insert(id.to_owned());
+                    mapped.push(ListDiff::Set {
+                        index,
+                        value: echoes.entry(item, own).with_call(calls.get(id)),
+                    });
+                }
                 // The diffs go out first; the call tiles are worked out after and sent as their
                 // own update, so computing them never holds this batch (or the next poll) up.
                 on_update(mapped);
@@ -1706,7 +1860,7 @@ impl RoomTimeline {
                         if tile != calls.get(id) || (tile.is_some() && touched.contains(id)) {
                             tiles.push(ListDiff::Set {
                                 index,
-                                value: TimelineEntry::from_item(item, own).with_call(tile),
+                                value: echoes.entry(item, own).with_call(tile),
                             });
                         }
                     }
