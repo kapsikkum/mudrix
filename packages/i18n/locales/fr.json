@@ -1653,6 +1653,8 @@
     "watchTogether": {
       "play": "Lire",
       "pause": "Pause",
+      "previous": "Vidéo précédente",
+      "next": "Vidéo suivante",
       "seek": "Position de lecture",
       "volume": "Volume",
       "videoUnplayable": "Cette vidéo ne peut pas être lue ici",

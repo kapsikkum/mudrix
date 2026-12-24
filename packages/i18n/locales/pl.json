@@ -1703,6 +1703,8 @@
     "watchTogether": {
       "play": "Odtwórz",
       "pause": "Wstrzymaj",
+      "previous": "Poprzedni film",
+      "next": "Następny film",
       "seek": "Pozycja odtwarzania",
       "volume": "Głośność",
       "videoUnplayable": "Tego filmu nie można tutaj odtworzyć",

@@ -1653,6 +1653,8 @@
     "watchTogether": {
       "play": "Oynat",
       "pause": "Duraklat",
+      "previous": "Önceki video",
+      "next": "Sonraki video",
       "seek": "Oynatma konumu",
       "volume": "Ses düzeyi",
       "videoUnplayable": "Bu video burada oynatılamıyor",

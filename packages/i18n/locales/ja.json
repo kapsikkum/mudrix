@@ -1653,6 +1653,8 @@
     "watchTogether": {
       "play": "再生",
       "pause": "一時停止",
+      "previous": "前の動画",
+      "next": "次の動画",
       "seek": "再生位置",
       "volume": "音量",
       "videoUnplayable": "この動画はここでは再生できません",
