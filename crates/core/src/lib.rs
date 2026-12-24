@@ -27,6 +27,7 @@ mod event_history;
 mod extras;
 mod features;
 mod homeserver;
+mod image_groups;
 mod joining;
 mod key_export;
 mod key_recovery;
@@ -93,6 +94,7 @@ pub use features::{
     ServerNotification,
 };
 pub use homeserver::HomeserverSoftware;
+pub use image_groups::{GroupedImage, ImageGroup, TimelineDisplay};
 pub use key_export::KeyImportResult;
 pub use key_recovery::KeyRestoreProgress;
 pub use link_embed::{
