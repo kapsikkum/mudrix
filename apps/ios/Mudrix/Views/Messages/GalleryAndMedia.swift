@@ -58,6 +58,8 @@ struct GalleryGridView: View {
     var isBubble = false
 
     @State private var openIndex: Int?
+    @Environment(\.galleryTileFrames) private var tileFrames
+    @Environment(\.mediaViewerActions) private var viewerActions
     private static let maxVisible = 8
     /// The web's gallery is at most 400 wide
     static let maxWidth: CGFloat = 400
@@ -93,7 +95,8 @@ struct GalleryGridView: View {
         .frame(maxWidth: Self.maxWidth, alignment: .leading)
         .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
         .fullScreenCover(item: Binding(get: { openIndex.map(IdentifiedInt.init) }, set: { openIndex = $0?.id })) { start in
-            MediaPagerView(items: all.map(\.media), startIndex: start.id, isVideo: all.map(\.isVideo))
+            MediaViewer(items: all.map { MediaViewerItem(media: $0.media, entry: $0.entry, isVideo: $0.isVideo) },
+                        startIndex: start.id, actions: viewerActions)
         }
         // The group has the count; without this every tile would read it out instead of its own label
         .accessibilityElement(children: .contain)
@@ -105,7 +108,26 @@ struct GalleryGridView: View {
                     isPrivateRoom: isPrivateRoom, cornerRadius: tileRadius) {
             openIndex = index
         }
+        // Where each picture is, so a long press opens the menu of the one pressed
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { [tileFrames] in
+            tileFrames?.frames[item.entry.id] = $0
+        }
     }
+}
+
+/// Where a gallery's tiles are on screen, by entry id, set by a message row whose pictures are separate events
+final class GalleryTileFrames {
+    var frames: [String: CGRect] = [:]
+
+    func entry(at point: CGPoint, in items: [ChatEntry]) -> ChatEntry? {
+        items.first { frames[$0.id]?.contains(point) == true }
+    }
+}
+
+extension EnvironmentValues {
+    @Entry var galleryTileFrames: GalleryTileFrames?
+    /// The actions of the room a picture is opened from
+    @Entry var mediaViewerActions: MediaViewerActions?
 }
 
 /// The arrangement of a gallery's tiles: two columns of squares, three from five tiles
@@ -316,14 +338,43 @@ private struct MediaBackdrop: View {
     }
 }
 
-struct MediaPagerView: View {
-    let items: [ChatEntry.MediaContent]
+/// One page of the full-screen viewer; `entry` is the message it belongs to, for the actions
+struct MediaViewerItem {
+    let media: ChatEntry.MediaContent
+    var entry: ChatEntry?
+    var isVideo = false
+    /// What the timeline already shows, kept up while the full-size picture loads
+    var placeholder: UIImage?
+    /// Plays a GIF the timeline shows still, as the full-size picture
+    var animates = false
+}
+
+/// What the viewer can do with a picture's message; each one left nil is not offered
+struct MediaViewerActions {
+    var reply: ((ChatEntry) -> Void)?
+    var react: ((String, ChatEntry) -> Void)?
+    var moreReactions: ((ChatEntry) -> Void)?
+    var forward: ((ChatEntry) -> Void)?
+    var showInChat: ((ChatEntry) -> Void)?
+    var openAllMedia: (() -> Void)?
+
+    var isEmpty: Bool {
+        reply == nil && react == nil && moreReactions == nil && forward == nil && showInChat == nil && openAllMedia == nil
+    }
+}
+
+/// Swipes through pictures (and videos) full screen; with `actions`, the picture's message can be replied to,
+/// reacted to and forwarded
+struct MediaViewer: View {
+    let items: [MediaViewerItem]
     let startIndex: Int
-    var isVideo: [Bool] = []
+    var actions: MediaViewerActions?
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.theme) private var theme
     @Environment(\.mediaLoader) private var mediaLoader
+    @EnvironmentObject private var prefs: AppPreferences
+    @EnvironmentObject private var recentEmoji: RecentEmoji
     @State private var scrollId: Int?
     @State private var placed = false
     @State private var isZoomed = false
@@ -333,16 +384,18 @@ struct MediaPagerView: View {
     @State private var saveResult: String?
     @StateObject private var dismissProgress = MediaDismissProgress()
 
-    init(items: [ChatEntry.MediaContent], startIndex: Int, isVideo: [Bool] = []) {
+    init(items: [MediaViewerItem], startIndex: Int, actions: MediaViewerActions? = nil) {
         self.items = items
         self.startIndex = startIndex
-        self.isVideo = isVideo
+        self.actions = actions
     }
 
     private var index: Int { scrollId ?? startIndex }
 
+    private var entry: ChatEntry? { items.indices.contains(index) ? items[index].entry : nil }
+
     private func isVideoItem(_ position: Int) -> Bool {
-        isVideo.indices.contains(position) && isVideo[position]
+        items.indices.contains(position) && items[position].isVideo
     }
 
     private var photoCount: Int {
@@ -355,7 +408,7 @@ struct MediaPagerView: View {
             ScrollView(.horizontal) {
                 LazyHStack(spacing: 0) {
                     ForEach(items.indices, id: \.self) { i in
-                        MediaPage(media: items[i], isVideo: isVideoItem(i), isZoomed: $isZoomed, progress: dismissProgress,
+                        MediaPage(item: items[i], isZoomed: $isZoomed, progress: dismissProgress,
                                   onTap: { withAnimation(.easeInOut(duration: 0.2)) { barsHidden.toggle() } },
                                   onLongPress: { menuOpen = true },
                                   onDismiss: { dismiss() })
@@ -380,13 +433,15 @@ struct MediaPagerView: View {
             .scrollDisabled(isZoomed)
             .scrollIndicators(.hidden)
             .background { MediaBackdrop(progress: dismissProgress) }
-            .navigationTitle(items.count > 1 ? L10n.format("timeline.pageIndicator", "\(index + 1)", items.count) : "")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbarBackground(.visible, for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar, .bottomBar)
             .toolbar(barsHidden ? .hidden : .visible, for: .navigationBar)
+            .toolbar(barsHidden || entry == nil || actions?.isEmpty != false ? .hidden : .visible, for: .bottomBar)
             .statusBarHidden(barsHidden)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(String(localized: "common.done")) { dismiss() } }
+                ToolbarItem(placement: .principal) { header }
+                ToolbarItemGroup(placement: .bottomBar) { actionBar }
                 if photoCount > 1 {
                     ToolbarItem(placement: .primaryAction) {
                         Button { Task { await saveAll() } } label: {
@@ -411,7 +466,81 @@ struct MediaPagerView: View {
         .presentationBackground(.clear)
     }
 
-    /// Copy and Save for the picture or video on screen (the long press menu and the bar's more button)
+    /// Who sent the picture on screen and when, with its place in the set
+    @ViewBuilder
+    private var header: some View {
+        let page = items.count > 1 ? L10n.format("timeline.pageIndicator", "\(index + 1)", items.count) : nil
+        VStack(spacing: 0) {
+            if let entry {
+                Text(entry.senderName)
+                    .font(.wizard(WZ.FontSize.md, .semibold))
+                Text([Formats.abbreviatedDateTime(entry.timestamp, prefs.dateFormat, prefs.timeFormat), page]
+                    .compactMap { $0 }.joined(separator: " · "))
+                    .font(.wizard(WZ.FontSize.xs))
+                    .foregroundStyle(.secondary)
+            } else if let page {
+                Text(page).font(.wizard(WZ.FontSize.md, .semibold))
+            }
+        }
+        .lineLimit(1)
+        .accessibilityElement(children: .combine)
+    }
+
+    /// React, reply and forward to the picture's message, find it in the chat, or open the room's media
+    @ViewBuilder
+    private var actionBar: some View {
+        if let entry, let actions {
+            if entry.itemKey != nil, let react = actions.react {
+                Menu {
+                    ControlGroup {
+                        ForEach(recentEmoji.quickReactions, id: \.self) { emoji in
+                            Button {
+                                recentEmoji.use(emoji, label: Emoji.label(of: emoji))
+                                react(emoji, entry)
+                            } label: {
+                                Text(emoji)
+                            }
+                            .accessibilityLabel(Emoji.label(of: emoji))
+                        }
+                    }
+                    .controlGroupStyle(.palette)
+                    if let moreReactions = actions.moreReactions {
+                        Button { close { moreReactions(entry) } } label: {
+                            Label(menu: String(localized: "timeline.addReaction"), icon: "ph-smiley-regular")
+                        }
+                    }
+                } label: {
+                    Image("ph-smiley-regular")
+                }
+                .accessibilityLabel(String(localized: "timeline.react"))
+            }
+            if entry.canBeRepliedTo, let reply = actions.reply {
+                Button { close { reply(entry) } } label: { Image("ph-arrow-bend-up-left-regular") }
+                    .accessibilityLabel(String(localized: "timeline.reply"))
+            }
+            if entry.eventId != nil, let forward = actions.forward {
+                Button { close { forward(entry) } } label: { Image("ph-arrow-bend-up-right-regular") }
+                    .accessibilityLabel(String(localized: "timeline.forward"))
+            }
+            Spacer()
+            if entry.eventId != nil, let showInChat = actions.showInChat {
+                Button { close { showInChat(entry) } } label: { Image("ph-chat-circle-regular") }
+                    .accessibilityLabel(String(localized: "timeline.showInChat"))
+            }
+            if let openAllMedia = actions.openAllMedia {
+                Button { close(then: openAllMedia) } label: { Image("ph-images-regular") }
+                    .accessibilityLabel(String(localized: "timeline.allMedia"))
+            }
+        }
+    }
+
+    /// The viewer closes first, so what the action opens is not hidden under it
+    private func close(then action: @escaping () -> Void) {
+        dismiss()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: action)
+    }
+
+    /// Copy, Save and Share for the picture or video on screen (the long press menu and the bar's more button)
     @ViewBuilder
     private var mediaMenuItems: some View {
         let video = isVideoItem(index)
@@ -425,6 +554,15 @@ struct MediaPagerView: View {
                   icon: "ph-download-simple-regular")
         }
         .disabled(saving)
+        Button { Task { await shareCurrent() } } label: {
+            Label(menu: String(localized: "desktopPicker.share"), icon: "ph-export-regular")
+        }
+    }
+
+    /// Hands the picture or video on screen to the system share sheet
+    private func shareCurrent() async {
+        guard items.indices.contains(index), let file = try? await localFile(items[index].media) else { return }
+        ShareSheet.present(items: [file])
     }
 
     private func localFile(_ media: ChatEntry.MediaContent) async throws -> URL {
@@ -435,7 +573,7 @@ struct MediaPagerView: View {
     /// Puts the decrypted picture on the pasteboard (a GIF as its data, so it stays animated)
     private func copyImage() async {
         guard items.indices.contains(index) else { return }
-        let media = items[index]
+        let media = items[index].media
         do {
             let url = try await localFile(media)
             if media.mimetype == "image/gif" {
@@ -469,7 +607,7 @@ struct MediaPagerView: View {
     /// Saves the picture or video on screen to the photo library
     private func saveCurrent() async {
         guard items.indices.contains(index), !saving else { return }
-        let media = items[index]
+        let media = items[index].media
         let video = isVideoItem(index)
         saving = true
         defer { saving = false }
@@ -493,10 +631,10 @@ struct MediaPagerView: View {
         }
         var failed = 0
         var total = 0
-        for (position, media) in items.enumerated() where !isVideoItem(position) {
+        for item in items where !item.isVideo {
             total += 1
             do {
-                try await addToLibrary(media, isVideo: false)
+                try await addToLibrary(item.media, isVideo: false)
             } catch {
                 failed += 1
             }
@@ -508,8 +646,7 @@ struct MediaPagerView: View {
 }
 
 private struct MediaPage: View {
-    let media: ChatEntry.MediaContent
-    let isVideo: Bool
+    let item: MediaViewerItem
     @Binding var isZoomed: Bool
     let progress: MediaDismissProgress
     let onTap: () -> Void
@@ -526,10 +663,12 @@ private struct MediaPage: View {
     @StateObject private var download = VideoDownloader()
 
     private var reducedMotion: Bool { prefs.reducesMotion(systemSetting: systemReduceMotion) }
+    private var media: ChatEntry.MediaContent { item.media }
+    private var isVideo: Bool { item.isVideo }
 
     var body: some View {
         ZStack {
-            if let image {
+            if let image = image ?? item.placeholder {
                 ZoomableImage(image: image, isZoomed: $isZoomed, progress: progress,
                               onTap: onTap, onLongPress: onLongPress, onDismiss: onDismiss)
                     .transition(.opacity)
@@ -565,12 +704,12 @@ private struct MediaPage: View {
             } else {
                 do {
                     let loaded = try await mediaLoader.loadImage(for: media.source, thumbnailSize: nil,
-                                                                 animated: media.isAnimated)
+                                                                 animated: media.isAnimated || item.animates)
                     guard !Task.isCancelled else { return }
                     fadeIn(loaded)
                     failure = nil
                 } catch {
-                    if !Task.isCancelled, image == nil { failure = MediaFailure(error) }
+                    if !Task.isCancelled, image == nil, item.placeholder == nil { failure = MediaFailure(error) }
                 }
             }
         }
@@ -597,6 +736,9 @@ private struct MediaPage: View {
 
 struct RoomMediaView: View {
     let room: RoomSummary
+    /// Replies to a picture in the chat; nil where you can't post
+    var onReply: ((ChatEntry) -> Void)?
+    var onShowInChat: ((ChatEntry) -> Void)?
 
     enum Section: String, CaseIterable, Identifiable {
         case media, docs, links
@@ -616,8 +758,11 @@ struct RoomMediaView: View {
     @StateObject private var linksModel: TimelineModel
     @Environment(\.theme) private var theme
 
-    init(room: RoomSummary, client: MudrixClient) {
+    init(room: RoomSummary, client: MudrixClient, onReply: ((ChatEntry) -> Void)? = nil,
+         onShowInChat: ((ChatEntry) -> Void)? = nil) {
         self.room = room
+        self.onReply = onReply
+        self.onShowInChat = onShowInChat
         _mediaModel = StateObject(wrappedValue: TimelineModel(client: client, roomId: room.id, onlyTypes: [.image, .video]))
         _docsModel = StateObject(wrappedValue: TimelineModel(client: client, roomId: room.id, onlyTypes: [.file, .audio]))
         _linksModel = StateObject(wrappedValue: TimelineModel(client: client, roomId: room.id, onlyTypes: [.text, .notice, .emote]))
@@ -641,7 +786,7 @@ struct RoomMediaView: View {
             .padding(.vertical, WZ.Space.space4)
 
             switch section {
-            case .media: MediaGrid(model: mediaModel)
+            case .media: MediaGrid(model: mediaModel, room: room, onReply: onReply, onShowInChat: onShowInChat)
             case .docs: DocsList(model: docsModel)
             case .links: LinksList(model: linksModel)
             }
@@ -683,9 +828,21 @@ private struct LoadMoreFooter: View {
 
 private struct MediaGrid: View {
     @ObservedObject var model: TimelineModel
+    let room: RoomSummary
+    var onReply: ((ChatEntry) -> Void)?
+    var onShowInChat: ((ChatEntry) -> Void)?
+    @EnvironmentObject private var session: MatrixSession
+    @Environment(\.theme) private var theme
+    @StateObject private var reactionPacks = PacksStore()
     @State private var openIndex: Int?
+    @State private var reactingTo: ChatEntry?
+    @State private var forwarding: ChatEntry?
+    @State private var canPost = false
+    @State private var canReact = false
 
-    private var items: [(entry: ChatEntry, media: ChatEntry.MediaContent, isVideo: Bool)] {
+    private typealias Item = (entry: ChatEntry, media: ChatEntry.MediaContent, isVideo: Bool)
+
+    private var items: [Item] {
         model.entries.reversed().flatMap(\.parts).compactMap { entry in
             switch entry.kind {
             case .image(let media): return (entry, media, false)
@@ -695,21 +852,77 @@ private struct MediaGrid: View {
         }
     }
 
+    private var actions: MediaViewerActions {
+        MediaViewerActions(
+            reply: canPost ? onReply : nil,
+            react: canReact ? { key, entry in Task { await model.toggleReaction(key, on: entry) } } : nil,
+            moreReactions: canReact ? { reactingTo = $0 } : nil,
+            forward: { entry in if entry.eventId != nil { forwarding = entry } },
+            showInChat: onShowInChat
+        )
+    }
+
+    /// Newest first, a heading per month
+    private func sections(_ items: [Item]) -> [(month: Date, indices: Range<Int>)] {
+        var result: [(month: Date, indices: Range<Int>)] = []
+        for (index, item) in items.enumerated() {
+            let month = Calendar.current.dateInterval(of: .month, for: item.entry.timestamp)?.start ?? item.entry.timestamp
+            if let last = result.last, last.month == month {
+                result[result.count - 1].indices = last.indices.lowerBound..<(index + 1)
+            } else {
+                result.append((month, index..<(index + 1)))
+            }
+        }
+        return result
+    }
+
     var body: some View {
         let items = items
         ScrollView {
-            LazyVStack(spacing: WZ.Space.space0) {
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: WZ.Space.space1), count: 3), spacing: WZ.Space.space1) {
-                    ForEach(Array(items.enumerated()), id: \.element.entry.id) { index, item in
-                        MediaThumb(media: item.media, isVideo: item.isVideo) { openIndex = index }
-                            .aspectRatio(1, contentMode: .fill)
+            LazyVStack(alignment: .leading, spacing: WZ.Space.space0, pinnedViews: .sectionHeaders) {
+                ForEach(sections(items), id: \.month) { section in
+                    Section {
+                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: WZ.Space.space1), count: 3),
+                                  spacing: WZ.Space.space1) {
+                            ForEach(Array(items[section.indices].enumerated()), id: \.element.entry.id) { offset, item in
+                                let index = section.indices.lowerBound + offset
+                                MediaThumb(media: item.media, isVideo: item.isVideo) { openIndex = index }
+                                    .aspectRatio(1, contentMode: .fill)
+                            }
+                        }
+                    } header: {
+                        Text(section.month.formatted(.dateTime.month(.wide).year()))
+                            .font(.wizard(WZ.FontSize.sm, .semibold))
+                            .foregroundStyle(theme.textMuted)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, WZ.Space.space4)
+                            .padding(.vertical, WZ.Space.space2)
+                            .background(theme.bgSecondary)
+                            .accessibilityAddTraits(.isHeader)
                     }
                 }
                 LoadMoreFooter(model: model, isEmpty: items.isEmpty, emptyText: "timeline.noPhotosOrVideos", emptyIcon: "ph-images-regular")
             }
         }
         .fullScreenCover(item: Binding(get: { openIndex.map(IdentifiedInt.init) }, set: { openIndex = $0?.id })) { start in
-            MediaPagerView(items: items.map(\.media), startIndex: start.id, isVideo: items.map(\.isVideo))
+            MediaViewer(items: items.map { MediaViewerItem(media: $0.media, entry: $0.entry, isVideo: $0.isVideo) },
+                        startIndex: start.id, actions: actions)
+        }
+        .sheet(item: $forwarding) { entry in
+            if let eventId = entry.eventId {
+                ForwardSheet(client: model.client, fromRoomId: room.id, eventId: eventId, preview: entry.summary)
+            }
+        }
+        .sheet(item: $reactingTo) { entry in
+            MediaPicker(tab: .emoji, store: reactionPacks, onEmoji: { emoji, image in
+                Task { await model.toggleReaction(image?.url ?? emoji, on: entry) }
+            }, onSticker: { _ in }, onGif: { _ in }, emojiOnly: true)
+            .task { await reactionPacks.load(session: session, roomId: room.id) }
+        }
+        .task(id: room.id) {
+            guard let permissions = (try? await model.client.roomDetails(roomId: room.id))?.permissions else { return }
+            canPost = permissions.sendMessages
+            canReact = permissions.react
         }
     }
 }

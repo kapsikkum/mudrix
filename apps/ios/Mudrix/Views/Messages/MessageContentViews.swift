@@ -7,6 +7,8 @@ import SwiftUI
 
 struct ImageMessageView: View {
     let media: ChatEntry.MediaContent
+    /// The message the picture is in, for the viewer's reply, react and forward
+    var entry: ChatEntry?
     var isSticker = false
     var isPrivateRoom = true
     var spoiler: String?
@@ -23,6 +25,7 @@ struct ImageMessageView: View {
     @Environment(\.theme) private var theme
     @Environment(\.animatesMedia) private var animatesMedia
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
+    @Environment(\.mediaViewerActions) private var viewerActions
     @ObservedObject private var hiddenMedia = HiddenMedia.shared
     @State private var image: UIImage?
     @State private var revealed = false
@@ -153,8 +156,8 @@ struct ImageMessageView: View {
             }
         }
         .fullScreenCover(isPresented: $showViewer) {
-            ImageViewer(image: shown, title: media.caption ?? media.filename,
-                        animatedSource: canAnimate ? media.source : nil, loader: mediaLoader)
+            MediaViewer(items: [MediaViewerItem(media: media, entry: entry, placeholder: shown, animates: canAnimate)],
+                        startIndex: 0, actions: isSticker ? nil : viewerActions)
         }
         .sheet(item: $stickerPack) { pack in
             StickerPackSheet(pack: pack)

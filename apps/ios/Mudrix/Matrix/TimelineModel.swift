@@ -583,9 +583,14 @@ final class TimelineModel: ObservableObject {
         await report { try await timeline.redact(itemKey: itemKey) }
     }
 
+    /// On a gallery, taking a reaction back takes it off every picture you gave it to; adding one reacts to the first
     func toggleReaction(_ key: String, on entry: ChatEntry) async {
-        guard let timeline, let itemKey = entry.itemKey else { return }
-        await report { try await timeline.toggleReaction(itemKey: itemKey, key: key) }
+        guard let timeline else { return }
+        let own = entry.galleryItems.filter { $0.reactions.contains { $0.key == key && $0.reactedByMe } }
+        for target in own.isEmpty ? [entry] : own {
+            guard let itemKey = target.itemKey else { continue }
+            await report { try await timeline.toggleReaction(itemKey: itemKey, key: key) }
+        }
     }
 
     func sendFile(at url: URL, caption: String? = nil, replyTo: String? = nil, spoiler: Bool = false,
@@ -1339,11 +1344,32 @@ final class TimelineModel: ObservableObject {
                 for image in group {
                     entry.mergeReceipts(readBy: image.readBy, readAt: image.readAt)
                 }
+                entry.reactions = mergedReactions(group)
             }
             result.append(entry)
             index = group.count >= 2 ? next : index + 1
         }
         return result
+    }
+
+    /// A gallery shows the reactions of all its pictures together, each person counted once per key
+    private static func mergedReactions(_ group: [ChatEntry]) -> [ChatEntry.ReactionGroup] {
+        var order: [String] = []
+        var senders: [String: [String]] = [:]
+        var mine: Set<String> = []
+        for image in group {
+            for reaction in image.reactions {
+                if senders[reaction.key] == nil { order.append(reaction.key) }
+                var list = senders[reaction.key] ?? []
+                for sender in reaction.senders where !list.contains(sender) { list.append(sender) }
+                senders[reaction.key] = list
+                if reaction.reactedByMe { mine.insert(reaction.key) }
+            }
+        }
+        return order.compactMap { key in
+            let list = senders[key] ?? []
+            return list.isEmpty ? nil : .init(key: key, count: list.count, reactedByMe: mine.contains(key), senders: list)
+        }
     }
 
     private static func galleryItems(_ items: [GalleryItem], of event: TimelineEntry.Event) -> [ChatEntry] {

@@ -66,6 +66,7 @@ struct RoomView: View {
     @State private var afterMenu: (() -> Void)?
     @StateObject private var reactionPacks = PacksStore()
     @State private var showInfo = false
+    @State private var showMedia = false
     @State private var barWidth: CGFloat = 0
     @State private var canPin = false
     @State private var canRedactOthers = false
@@ -111,6 +112,7 @@ struct RoomView: View {
         GeometryReader { outer in
             ScrollViewReader { proxy in
                 timelineScroll(proxy, width: outer.size.width)
+                    .environment(\.mediaViewerActions, viewerActions)
                     // Flipped (newest first, at the visual bottom), so history and images
                     // loading in above can't move what you're reading. Safe areas are flipped
                     // too, so they're applied by hand: the composer at the visual bottom, the
@@ -371,9 +373,18 @@ struct RoomView: View {
             RoomInfoView(room: room, client: timeline.client, onRoomReplaced: { newRoom in
                 showInfo = false
                 openRoom(newRoom, notifier: notifier)
-            }) { eventId in
+            }, onJump: { eventId in
                 showInfo = false
                 notifier.eventToFocus = (room.id, eventId)
+            }, onMediaReply: canPost ? mediaReply : nil)
+        }
+        .sheet(isPresented: $showMedia) {
+            NavigationStack {
+                RoomMediaView(room: room, client: timeline.client, onReply: canPost ? mediaReply : nil,
+                              onShowInChat: threadRoot == nil ? mediaShowInChat : nil)
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) { Button(String(localized: "common.done")) { showMedia = false } }
+                    }
             }
         }
         .confirmationDialog(String(localized: "timeline.remind.title"),
@@ -518,6 +529,31 @@ struct RoomView: View {
         calls.showCallScreen = true
         guard !calls.isInCall(roomId: room.id) else { return }
         Task { await calls.join(room, session: session, intent: video ? "video" : "audio", ring: true) }
+    }
+
+    private func mediaReply(_ entry: ChatEntry) {
+        showMedia = false
+        showInfo = false
+        replyTo = entry
+        editing = nil
+    }
+
+    private func mediaShowInChat(_ entry: ChatEntry) {
+        showMedia = false
+        showInfo = false
+        entry.eventId.map { notifier.eventToFocus = (room.id, $0) }
+    }
+
+    /// What a picture opened from the timeline offers: reply, react and forward, its place in the chat and the room's media
+    private var viewerActions: MediaViewerActions {
+        MediaViewerActions(
+            reply: canPost ? { replyTo = $0; editing = nil } : nil,
+            react: canReact ? { key, entry in Task { await timeline.toggleReaction(key, on: entry) } } : nil,
+            moreReactions: canReact ? { reactingTo = $0 } : nil,
+            forward: { entry in if entry.eventId != nil { forwarding = entry } },
+            showInChat: threadRoot == nil ? { entry in entry.eventId.map { notifier.eventToFocus = (room.id, $0) } } : nil,
+            openAllMedia: { showMedia = true }
+        )
     }
 
     private var actions: MessageActions {
@@ -1816,7 +1852,7 @@ struct MessageRow: View {
     private func galleryMedia(_ visual: [ChatEntry]) -> some View {
         let radius = isClassic ? WZ.Radius.xl : WZ.Radius.lg
         if visual.count == 1, case .image(let media) = visual[0].kind {
-            ImageMessageView(media: media, isPrivateRoom: isPrivateRoom, spoiler: visual[0].mediaSpoiler,
+            ImageMessageView(media: media, entry: visual[0], isPrivateRoom: isPrivateRoom, spoiler: visual[0].mediaSpoiler,
                              eventIds: entry.mediaEventIds, roomId: actions?.roomId,
                              cornerRadius: isClassic ? WZ.Radius.xl : 14)
         } else if visual.count == 1, case .video(let media) = visual[0].kind {
@@ -1871,7 +1907,7 @@ struct MessageRow: View {
                                     cornerRadius: isClassic ? WZ.Radius.xl : WZ.Radius.lg,
                                     isBubble: isClassic)
                 } else {
-                    ImageMessageView(media: media, isPrivateRoom: isPrivateRoom, spoiler: entry.mediaSpoiler,
+                    ImageMessageView(media: media, entry: entry, isPrivateRoom: isPrivateRoom, spoiler: entry.mediaSpoiler,
                                      eventIds: entry.mediaEventIds, roomId: actions?.roomId,
                                      cornerRadius: isClassic ? WZ.Radius.xl : 14)
                 }
@@ -2105,15 +2141,21 @@ private struct MessageContextMenu: ViewModifier {
     let entry: ChatEntry
     let actions: MessageActions
     @State private var frame = FrameBox()
+    @State private var tileFrames = GalleryTileFrames()
 
     func body(content: Content) -> some View {
         if entry.isContent && entry.allowsActions {
             content
+                // Pictures sent one by one and shown as a gallery are separate messages, each with its own menu
+                .environment(\.galleryTileFrames, entry.galleryItems.count >= 2 ? tileFrames : nil)
                 // The whole row width answers a long press, not only the drawn text
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { [frame] in frame.value = $0 }
-                .gesture(MenuPressGesture { [frame] drag in actions.openMenu(entry, frame.value, drag) })
+                .gesture(MenuPressGesture { [frame, tileFrames] drag in
+                    let target = tileFrames.entry(at: drag.start, in: entry.galleryItems) ?? entry
+                    actions.openMenu(target, frame.value, drag)
+                })
         } else {
             content
         }
