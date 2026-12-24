@@ -237,9 +237,8 @@ struct RoomView: View {
             // Messages scroll on behind the composer; without the fade their text shows around it
             .background { BottomFade(color: theme.bgSecondary) }
             .offset(y: -composerLift)
-            .onPreferenceChange(ComposerLift.self) { lift in
-                withAnimation(.spring(duration: WZ.MotionDuration.slow)) { composerLift = lift }
-            }
+            // Not animated: the picker and the keyboard swap in the same frame, so the composer stays put
+            .onPreferenceChange(ComposerLift.self) { composerLift = $0 }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { barWidth = $0 }
         .background(theme.bgSecondary.ignoresSafeArea())
