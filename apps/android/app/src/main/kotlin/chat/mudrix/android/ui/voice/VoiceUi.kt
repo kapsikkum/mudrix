@@ -287,16 +287,28 @@ fun CallControls(
             weight = PhWeight.regular,
             label = tr(if (calls.cameraOn) "call.cameraOn" else "call.cameraOff"),
         ) { calls.toggleCamera() }
-        // Brings Watch Together back into focus, or the hidden invitation back on screen
-        if (watch != null && watchState != null && !watchFocused) {
+        // Brings Watch Together back into focus or the hidden invitation back on screen; in focus, it opens the queue
+        if (watch != null && watchState != null) {
             RoundIconButton(
                 "youtube-logo",
-                tr(if (participating) "call.watchTogether.focus" else "call.watchTogether.name"),
+                tr(
+                    when {
+                        !participating -> "call.watchTogether.name"
+                        watchFocused -> "call.watchTogether.queue.title"
+                        else -> "call.watchTogether.focus"
+                    },
+                ),
                 background = theme.fill,
                 tint = YouTubeRed,
                 onClick = {
-                    if (!participating) watch.inviteHidden = false
-                    onFocusWatch()
+                    when {
+                        !participating -> {
+                            watch.inviteHidden = false
+                            onFocusWatch()
+                        }
+                        !watchFocused -> onFocusWatch()
+                        else -> WatchQueueUi.open = true
+                    }
                 },
                 weight = PhWeight.fill,
             )

@@ -252,6 +252,7 @@ fun InCallView(
             preferred = null
         }
     }
+    LaunchedEffect(watchState == null) { if (watchState == null) WatchQueueUi.open = false }
     val keys = tiles.map { it.key } + listOfNotNull(StageTile.Watch.key.takeIf { watchActive })
     LaunchedEffect(keys) { if (pinned != null && pinned !in keys) pinned = null }
 
@@ -429,6 +430,14 @@ fun InCallView(
     volumeFor?.let { userId ->
         WizardSheet(onDismiss = { volumeFor = null }) { VolumeSheet(room.id, userId) }
     }
+    if (WatchQueueUi.open && watch != null && watchState != null) {
+        WatchQueueSheet(watch, room.id, onDismiss = { WatchQueueUi.open = false })
+    }
+}
+
+/** Whether the Watch Together queue sheet is open; the stage, its controls and the start sheet all open it */
+internal object WatchQueueUi {
+    var open by mutableStateOf(false)
 }
 
 @Composable
