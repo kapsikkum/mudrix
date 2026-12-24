@@ -108,6 +108,21 @@
           status();
         }
 
+        // Captions start off: once per video, as soon as it plays (an advert's captions don't count)
+        var captionsOffFor = null;
+        function captionsOff() {
+          var data = player.getVideoData ? player.getVideoData() : null;
+          var id = data && data.video_id;
+          if (!id || id === captionsOffFor || playingAdvert(data)) return;
+          captionsOffFor = id;
+          try {
+            player.unloadModule('captions');
+            player.unloadModule('cc');
+          } catch (e) {
+            // the player offers no captions module
+          }
+        }
+
         function create(options) {
           if (player) return;
           wanted = options.videoId;
@@ -125,6 +140,7 @@
                 controls: options.controls === false ? 0 : 1,
                 disablekb: options.controls === false ? 1 : 0,
                 iv_load_policy: 3,
+                cc_load_policy: 0,
               },
               events: {
                 onReady: function () {
@@ -134,6 +150,7 @@
                   status();
                 },
                 onStateChange: function (event) {
+                  if (event.data === 1) captionsOff();
                   status();
                   post({ type: 'state', state: event.data });
                 },
