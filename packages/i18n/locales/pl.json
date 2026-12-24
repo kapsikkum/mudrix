@@ -1158,6 +1158,7 @@
     "userLeft": "<name>{{name}}</name> opuścił(a) pokój",
     "userKicked": "<user>{{user}}</user> został(a) wyrzucony(a) przez <kicker>{{kicker}}</kicker>.",
     "userBanned": "<name>{{name}}</name> został(a) zbanowany(a)",
+    "stateEventChanged": "<name>{{name}}</name> zmienił(a) {{type}}",
     "profileChanged": "{{name}} zaktualizował(a) profil",
     "deleteMessage": "Usuń wiadomość",
     "deleteMessageConfirm": "Trwale usunąć tę wiadomość? Tej operacji nie można cofnąć.",

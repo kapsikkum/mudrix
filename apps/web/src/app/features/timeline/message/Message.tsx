@@ -9,6 +9,7 @@ import {
   ArrowBendUpLeftIcon,
   ArrowBendUpRightIcon,
   CheckIcon,
+  CodeIcon,
 } from '@phosphor-icons/react';
 import { Tooltip } from '@/app/components/Tooltip';
 import { Avatar } from '@/app/components/Avatar';
@@ -867,8 +868,31 @@ export const Message = memo(function Message({
   }
 
   if (isSystemMessage) {
-    return (
+    const display = (
       <SystemMessageDisplay event={event} senderName={senderName} client={client} roomId={roomId} />
+    );
+    if (!devModeEnabled || !event.eventId) return display;
+    // Developer mode: right-click a system line to see the event behind it.
+    return (
+      <div
+        onContextMenu={(e) =>
+          openContextMenu(e, [
+            {
+              label: t('timeline.viewSource'),
+              icon: <CodeIcon size={14} />,
+              onClick: () => handleViewSource(event),
+            },
+          ])
+        }
+      >
+        {display}
+        <ViewSourceModal
+          event={viewSourceEvent}
+          roomId={roomId}
+          client={client}
+          onClose={handleViewSourceClose}
+        />
+      </div>
     );
   }
 

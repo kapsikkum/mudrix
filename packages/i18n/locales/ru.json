@@ -1158,6 +1158,7 @@
     "userLeft": "<name>{{name}}</name> покинул(-а) комнату",
     "userKicked": "<user>{{user}}</user> был(а) исключён(-а) пользователем <kicker>{{kicker}}</kicker>.",
     "userBanned": "<name>{{name}}</name> был(а) заблокирован(-а)",
+    "stateEventChanged": "<name>{{name}}</name> изменил(-а) {{type}}",
     "profileChanged": "{{name}} обновил(а) профиль",
     "deleteMessage": "Удалить сообщение",
     "deleteMessageConfirm": "Удалить это сообщение навсегда? Это действие нельзя отменить.",

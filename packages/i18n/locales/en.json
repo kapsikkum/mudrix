@@ -1134,6 +1134,7 @@
     "userLeft": "<name>{{name}}</name> left the room",
     "userKicked": "<user>{{user}}</user> was kicked by <kicker>{{kicker}}</kicker>.",
     "userBanned": "<name>{{name}}</name> was banned",
+    "stateEventChanged": "<name>{{name}}</name> changed {{type}}.",
     "profileChanged": "{{name}} updated their profile",
     "deleteMessage": "Delete message",
     "deleteMessageConfirm": "Permanently delete this message? This cannot be undone.",

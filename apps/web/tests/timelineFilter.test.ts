@@ -52,9 +52,11 @@ test('profile changes show once they are not hidden', () => {
   assert.equal(isTimelineRenderedEntry(nothing, prefs), false);
 });
 
-test('invites and state events never get a row', () => {
+test('invites never get a row, and state events only in developer mode', () => {
   assert.equal(isTimelineRenderedEntry(invite, SHOW_ALL), false);
   assert.equal(isTimelineRenderedEntry(state, SHOW_ALL), false);
+  assert.equal(isTimelineRenderedEntry(state, { ...SHOW_ALL, showState: true }), true);
+  assert.equal(isTimelineRenderedEntry(invite, { ...SHOW_ALL, showState: true }), false);
 });
 
 test('read receipts sit on messages only', () => {
@@ -62,8 +64,9 @@ test('read receipts sit on messages only', () => {
   for (const e of [join, leave, rename, newAvatar]) assert.equal(isReceiptAnchorEntry(e), false);
 });
 
-test('joins and profile changes are system lines', () => {
+test('joins, profile changes and state events are system lines', () => {
   assert.equal(isSystemLine(join as never), true);
   assert.equal(isSystemLine(rename as never), true);
+  assert.equal(isSystemLine(state as never), true);
   assert.equal(isSystemLine(text as never), false);
 });
