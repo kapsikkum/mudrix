@@ -2103,7 +2103,8 @@
     "accounts": {
       "logoutOf": "{{name}} からログアウト",
       "switch": "アカウント切替",
-      "add": "アカウントを追加"
+      "add": "アカウントを追加",
+      "manageTitle": "アカウントを管理"
     },
     "profile": {
       "title": "プロフィール",

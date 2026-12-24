@@ -2103,7 +2103,8 @@
     "accounts": {
       "logoutOf": "Von {{name}} abmelden",
       "switch": "Konto wechseln",
-      "add": "Konto hinzufügen"
+      "add": "Konto hinzufügen",
+      "manageTitle": "Konten verwalten"
     },
     "profile": {
       "title": "Profil",
