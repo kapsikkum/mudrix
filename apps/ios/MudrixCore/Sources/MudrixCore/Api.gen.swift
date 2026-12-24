@@ -858,6 +858,34 @@ public enum GalleryItemKind: String, Codable, Hashable, Sendable, CaseIterable {
     case file = "file"
 }
 
+public struct GroupedImage: Codable, Hashable, Sendable {
+    public var id: String
+    public var itemKey: String
+    public var eventId: String?
+    public var timestamp: Int
+    public var media: MediaInfo
+    public var sendState: SendState?
+    public var sendError: String?
+    public var edited: Bool
+    public var isEditable: Bool
+    public var reactions: [Reaction]
+    public var readBy: [ReadReceiptView]
+
+    public init(id: String, itemKey: String, eventId: String? = nil, timestamp: Int, media: MediaInfo, sendState: SendState? = nil, sendError: String? = nil, edited: Bool, isEditable: Bool, reactions: [Reaction], readBy: [ReadReceiptView]) {
+        self.id = id
+        self.itemKey = itemKey
+        self.eventId = eventId
+        self.timestamp = timestamp
+        self.media = media
+        self.sendState = sendState
+        self.sendError = sendError
+        self.edited = edited
+        self.isEditable = isEditable
+        self.reactions = reactions
+        self.readBy = readBy
+    }
+}
+
 /// Who may read a room's history
 public typealias HistoryVisibility = String
 
@@ -896,6 +924,22 @@ public struct IdentityProvider: Codable, Hashable, Sendable {
         self.id = id
         self.name = name
         self.icon = icon
+    }
+}
+
+/// Consecutive images from one sender, shown as one grid. The entry carrying it is the first
+/// image.
+public struct ImageGroup: Codable, Hashable, Sendable {
+    public var images: [GroupedImage]
+    /// Every image's reactions together
+    public var reactions: [Reaction]
+    /// Every image's read receipts together
+    public var readBy: [ReadReceiptView]
+
+    public init(images: [GroupedImage], reactions: [Reaction], readBy: [ReadReceiptView]) {
+        self.images = images
+        self.reactions = reactions
+        self.readBy = readBy
     }
 }
 
@@ -2998,6 +3042,26 @@ public struct ThreadSummaryView: Codable, Hashable, Sendable {
     }
 }
 
+/// What the app shows in a room's timeline, so the core lays it out the same way on every
+/// platform: hidden events don't split a group of images.
+public struct TimelineDisplay: Codable, Hashable, Sendable {
+    /// Images sent together show as one grid
+    public var groupImages: Bool?
+    /// Joins and leaves (kicks and bans count as leaves)
+    public var showJoinLeave: Bool?
+    /// Display name and picture changes
+    public var showProfileChanges: Bool?
+    /// Other state events (topic, power levels, ...), as developer mode shows them
+    public var showStateEvents: Bool?
+
+    public init(groupImages: Bool? = nil, showJoinLeave: Bool? = nil, showProfileChanges: Bool? = nil, showStateEvents: Bool? = nil) {
+        self.groupImages = groupImages
+        self.showJoinLeave = showJoinLeave
+        self.showProfileChanges = showProfileChanges
+        self.showStateEvents = showStateEvents
+    }
+}
+
 /// One row of a room's timeline.
 public enum TimelineEntry: Codable, Hashable, Sendable {
     public struct Event: Codable, Hashable, Sendable {
@@ -3035,8 +3099,14 @@ public enum TimelineEntry: Codable, Hashable, Sendable {
         /// A warning about the message's authenticity; null when it is fine (verified sender) or
         /// the room isn't encrypted
         public var shield: ShieldView?
+        /// Set when this image starts a group of images shown as one grid (once the app called
+        /// `setDisplay`)
+        public var group: ImageGroup?
+        /// Continues the message above: same sender within a few minutes, so no name or avatar
+        /// (once the app called `setDisplay`)
+        public var grouped: Bool?
 
-        public init(id: String, itemKey: String, eventId: String? = nil, sender: String, senderName: String? = nil, senderAvatar: String? = nil, timestamp: Int, isOwn: Bool, isEditable: Bool, content: EntryContent, inReplyTo: ReplyPreview? = nil, threadRoot: String? = nil, thread: ThreadSummaryView? = nil, edited: Bool, forwarded: Bool, reactions: [Reaction], sendState: SendState? = nil, readBy: [ReadReceiptView], mentions: MentionsView? = nil, sendError: String? = nil, customContent: JSONValue? = nil, shield: ShieldView? = nil) {
+        public init(id: String, itemKey: String, eventId: String? = nil, sender: String, senderName: String? = nil, senderAvatar: String? = nil, timestamp: Int, isOwn: Bool, isEditable: Bool, content: EntryContent, inReplyTo: ReplyPreview? = nil, threadRoot: String? = nil, thread: ThreadSummaryView? = nil, edited: Bool, forwarded: Bool, reactions: [Reaction], sendState: SendState? = nil, readBy: [ReadReceiptView], mentions: MentionsView? = nil, sendError: String? = nil, customContent: JSONValue? = nil, shield: ShieldView? = nil, group: ImageGroup? = nil, grouped: Bool? = nil) {
             self.id = id
             self.itemKey = itemKey
             self.eventId = eventId
@@ -3059,6 +3129,8 @@ public enum TimelineEntry: Codable, Hashable, Sendable {
             self.sendError = sendError
             self.customContent = customContent
             self.shield = shield
+            self.group = group
+            self.grouped = grouped
         }
     }
     public struct DateDivider: Codable, Hashable, Sendable {
@@ -4916,6 +4988,13 @@ public final class RoomTimeline: Remote, @unchecked Sendable {
         watch("RoomTimeline.watchShown", [.listener(ShownUpdate.self, listener)])
     }
 
+    /// Tells the core what the app shows, so it lays the timeline out to match (image groups,
+    /// hidden events, `grouped`). Call it before watching and whenever one of these settings
+    /// changes; until then entries go out as the timeline has them.
+    public func setDisplay(display: TimelineDisplay) async throws {
+        _ = try await call("RoomTimeline.setDisplay", [.value(display)]) as Empty
+    }
+
     /// Loads newer messages in a timeline opened at an event or at the first unread one;
     /// resolves `true` once at the latest (the unread one then shows the live timeline).
     public func paginateForward(events: Int) async throws -> Bool {
@@ -4960,6 +5039,12 @@ public final class RoomTimeline: Remote, @unchecked Sendable {
 
     public func toggleReaction(itemKey: String, key: String) async throws {
         _ = try await call("RoomTimeline.toggleReaction", [.value(itemKey), .value(key)]) as Empty
+    }
+
+    /// Toggles a reaction on a group of images: removes the user's own reactions with `key`
+    /// from them, or else adds it to the first image.
+    public func toggleGroupReaction(itemKeys: [String], key: String) async throws {
+        _ = try await call("RoomTimeline.toggleGroupReaction", [.value(itemKeys), .value(key)]) as Empty
     }
 
     public func loadReplyDetails(eventId: String) async throws {

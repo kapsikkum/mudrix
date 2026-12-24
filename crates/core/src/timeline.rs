@@ -31,6 +31,7 @@ use serde::Serialize;
 
 use crate::{
     content::{content_of, reply_preview, EntryContent, ReplyPreview},
+    image_groups::{self, ImageGroup, Shaper, TimelineDisplay},
     Error, ListDiff, MudrixClient, Result,
 };
 
@@ -76,6 +77,14 @@ pub enum TimelineEntry {
         /// A warning about the message's authenticity; null when it is fine (verified sender) or
         /// the room isn't encrypted
         shield: Option<ShieldView>,
+        /// Set when this image starts a group of images shown as one grid (once the app called
+        /// `setDisplay`)
+        #[cfg_attr(feature = "typegen", specta(optional))]
+        group: Option<ImageGroup>,
+        /// Continues the message above: same sender within a few minutes, so no name or avatar
+        /// (once the app called `setDisplay`)
+        #[cfg_attr(feature = "typegen", specta(optional))]
+        grouped: bool,
     },
     DateDivider {
         id: String,
@@ -304,6 +313,8 @@ fn event_entry(
             .and_then(|raw| raw.get_field::<serde_json::Value>("content").ok().flatten())
             .and_then(|content| custom_content(&content)),
         shield: ShieldView::of(event.get_shield(false)),
+        group: None,
+        grouped: false,
     }
 }
 
@@ -477,6 +488,8 @@ pub struct RoomTimeline {
     thread_root: Option<OwnedEventId>,
     /// Wakes the room's row in the room list after it was marked read here
     row_changed: tokio::sync::broadcast::Sender<matrix_sdk::ruma::OwnedRoomId>,
+    /// What the app shows (`set_display`); until it says, entries go out as they are
+    display: tokio::sync::watch::Sender<Option<TimelineDisplay>>,
 }
 
 /// What `watch_shown` streams: the diffs of whichever timeline is shown
@@ -634,6 +647,7 @@ impl MudrixClient {
             own_user: self.sdk().user_id().map(ToOwned::to_owned),
             thread_root,
             row_changed: self.row_changed.clone(),
+            display: tokio::sync::watch::Sender::new(None),
         })
     }
 
@@ -1591,7 +1605,7 @@ impl RoomTimeline {
             let live = focused.is_none();
             let mut open = if first {
                 let timeline = focused.clone().unwrap_or_else(|| self.timeline());
-                open_at(&timeline.items().await)
+                Some(open_at(&timeline.items().await))
             } else {
                 None
             };
@@ -1600,10 +1614,22 @@ impl RoomTimeline {
             // the stream ended
             let changed = {
                 let streaming = std::pin::pin!(self.stream(focused, |diffs| {
+                    let open_at = open.take().and_then(|unread| {
+                        if self.display.borrow().is_none() {
+                            return unread;
+                        }
+                        // Laid out by the core: the rows the app shows decide
+                        diffs.iter().find_map(|diff| match diff {
+                            ListDiff::Reset { values } => {
+                                image_groups::first_unread(values, STAY_AT_BOTTOM_UNREAD)
+                            }
+                            _ => None,
+                        })
+                    });
                     on_update(ShownUpdate {
                         diffs,
                         live,
-                        open_at: open.take(),
+                        open_at,
                     })
                 }));
                 let changed = std::pin::pin!(changes.changed());
@@ -1638,7 +1664,15 @@ impl RoomTimeline {
         focused: Option<Arc<Timeline>>,
         mut on_update: impl FnMut(Vec<ListDiff<TimelineEntry>>),
     ) {
+        use futures_util::future::{select, Either};
         let own = self.own_user.as_ref();
+        // Threads and the pinned list show every image on its own
+        let groupable = matches!(
+            self.kind,
+            TimelineKind::Main | TimelineKind::Unread | TimelineKind::Event { .. }
+        );
+        let mut display_changes = self.display.subscribe();
+        let mut shaper = Shaper::new(groupable, display_changes.borrow_and_update().clone());
         let mut ends_without_updates = 0;
         let mut rebuild_failures = 0;
         loop {
@@ -1660,14 +1694,16 @@ impl RoomTimeline {
             tracing::debug!(room = %self.room.room_id(), items = items.len(), "timeline subscribed");
             let mut shown = items.clone();
             let mut calls = self.call_tiles(&shown).await;
-            on_update(vec![ListDiff::Reset {
-                values: items
-                    .iter()
-                    .map(|item| {
-                        TimelineEntry::from_item(item, own).with_call(calls.get(item_id(item)))
-                    })
-                    .collect(),
-            }]);
+            on_update(
+                shaper.reset(
+                    items
+                        .iter()
+                        .map(|item| {
+                            TimelineEntry::from_item(item, own).with_call(calls.get(item_id(item)))
+                        })
+                        .collect(),
+                ),
+            );
             if rest > 0 {
                 // The diffs this produces reach the app through `stream` below
                 if let Err(error) = self.paginate_back(rest).await {
@@ -1676,7 +1712,24 @@ impl RoomTimeline {
             }
             pin_mut!(stream);
             let mut delivered = false;
-            while let Some(diffs) = stream.next().await {
+            loop {
+                // `None` when the app changed what it shows
+                let next = {
+                    let display_changed = std::pin::pin!(display_changes.changed());
+                    match select(stream.next(), display_changed).await {
+                        Either::Left((Some(diffs), _)) => Some(diffs),
+                        Either::Left((None, _)) => break,
+                        Either::Right(_) => None,
+                    }
+                };
+                let Some(diffs) = next else {
+                    let display = display_changes.borrow_and_update().clone();
+                    let update = shaper.set_display(display);
+                    if !update.is_empty() {
+                        on_update(update);
+                    }
+                    continue;
+                };
                 delivered = true;
                 tracing::debug!(room = %self.room.room_id(), diffs = diffs.len(), "timeline updates");
                 let mut touched: HashSet<String> = HashSet::new();
@@ -1696,7 +1749,10 @@ impl RoomTimeline {
                     .collect();
                 // The diffs go out first; the call tiles are worked out after and sent as their
                 // own update, so computing them never holds this batch (or the next poll) up.
-                on_update(mapped);
+                let update = shaper.apply(mapped);
+                if !update.is_empty() {
+                    on_update(update);
+                }
                 let fresh = self.call_tiles(&shown).await;
                 if !fresh.is_empty() || !calls.is_empty() {
                     let mut tiles = Vec::new();
@@ -1711,7 +1767,10 @@ impl RoomTimeline {
                         }
                     }
                     if !tiles.is_empty() {
-                        on_update(tiles);
+                        let update = shaper.apply(tiles);
+                        if !update.is_empty() {
+                            on_update(update);
+                        }
                     }
                 }
                 calls = fresh;
@@ -1746,6 +1805,17 @@ impl RoomTimeline {
                 }
             }
         }
+    }
+
+    /// Tells the core what the app shows, so it lays the timeline out to match: images sent
+    /// together as one grid, hidden events left out, `grouped` set on messages that continue the
+    /// one above. Until the app calls it, entries go out as the timeline has them.
+    pub fn set_display(&self, display: TimelineDisplay) {
+        self.display.send_if_modified(|current| {
+            let changed = current.as_ref() != Some(&display);
+            *current = Some(display);
+            changed
+        });
     }
 
     /// The tile of every call in the loaded items, keyed by the item showing it
@@ -2082,6 +2152,37 @@ impl RoomTimeline {
         self.shown()
             .toggle_reaction(&parse_item_key(item_key)?, key)
             .await?;
+        Ok(())
+    }
+
+    /// Toggles a reaction on a group of images: removes the user's own reactions with `key`
+    /// from them, or else adds it to the first image.
+    pub async fn toggle_group_reaction(&self, item_keys: &[String], key: &str) -> Result<()> {
+        let timeline = self.shown();
+        let own = self.own_user.as_ref();
+        let items = timeline.items().await;
+        let mut ids = Vec::with_capacity(item_keys.len());
+        let mut mine = Vec::with_capacity(item_keys.len());
+        for item_key in item_keys {
+            let id = parse_item_key(item_key)?;
+            let reacted = items
+                .iter()
+                .filter_map(|item| item.as_event())
+                .find(|event| event.identifier() == id)
+                .is_some_and(|event| {
+                    own.is_some_and(|own| {
+                        event
+                            .reactions()
+                            .get(key)
+                            .is_some_and(|senders| senders.contains_key(own))
+                    })
+                });
+            ids.push(id);
+            mine.push(reacted);
+        }
+        for index in image_groups::reaction_targets(&mine) {
+            timeline.toggle_reaction(&ids[index], key).await?;
+        }
         Ok(())
     }
 
