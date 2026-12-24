@@ -183,6 +183,7 @@ import chat.mudrix.android.ui.theme.withNameColors
 import chat.mudrix.android.ui.theme.wizardFont
 import chat.mudrix.android.ui.tr
 import chat.mudrix.android.ui.trPlural
+import chat.mudrix.android.ui.voice.CallBar
 import chat.mudrix.android.ui.voice.JoinCallBar
 import chat.mudrix.core.CallHistoryView
 import chat.mudrix.core.CallOutcome
@@ -613,6 +614,15 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
                 )
             }
             if (threadRoot == null) replacementRoom?.let { TombstoneBanner(room.id, it) }
+            if (threadRoot == null && calls.isInCall) {
+                CallBar(
+                    onClick = {
+                        val callRoom = calls.room
+                        if (callRoom?.isVoice == true) navigator.openRoom(callRoom.id) else calls.showCallScreen = true
+                    },
+                    modifier = Modifier.padding(horizontal = WZ.Space.space5),
+                )
+            }
             chat.mudrix.android.ui.composer.IdentityWarning(room.id, client, room.isEncrypted)
             if (LocalSession.current.connectionLost) {
                 OfflineStatus()
