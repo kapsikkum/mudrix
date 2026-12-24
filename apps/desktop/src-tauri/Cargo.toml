@@ -34,6 +34,8 @@ base64 = "0.22"
 keepawake = "0.6.1"
 # The screen share bar's page address carries its labels (src/screenshare.rs)
 url = "2"
+# The web app's console lines in the log file (src/logs.rs)
+tracing = "0.1"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 macos-accessibility-client = "0.0.1"
