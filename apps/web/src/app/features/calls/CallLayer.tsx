@@ -3,7 +3,8 @@ import { createPortal } from 'react-dom';
 import { useAtomValue, useSetAtom } from 'jotai';
 import type { MudrixClient } from '@mudrix/core';
 import { useTranslation } from 'react-i18next';
-import { ArrowSquareInIcon, CaretDownIcon, SpeakerHighIcon } from '@phosphor-icons/react';
+import { CaretDownIcon, SpeakerHighIcon } from '@phosphor-icons/react';
+import { ArrowSquareInIcon } from '@/app/components/icons/directional';
 import { Tooltip } from '@/app/components/Tooltip';
 import {
   callActionsAtom,

@@ -588,7 +588,7 @@ struct VoiceRoomSheet: View {
                     .contentShape(Capsule())
             }
             .buttonStyle(.plain)
-            .accessibilityHint(String(localized: "timeline.showsRoomInfoMembers"))
+            .accessibilityHint(String(localized: "timeline.showsRoomSettingsMembers"))
             Spacer(minLength: 0)
             circleButton("ph-user-plus-regular", label: "common.invite") { showInvite = true }
         }

@@ -19,9 +19,7 @@ import {
 } from '@dnd-kit/sortable';
 import {
   ArrowLineUpIcon,
-  ArrowSquareOutIcon,
   CaretDownIcon,
-  CaretRightIcon,
   DotsSixVerticalIcon,
   PlayIcon,
   ShuffleIcon,
@@ -29,6 +27,7 @@ import {
   TrashIcon,
   XIcon,
 } from '@phosphor-icons/react';
+import { ArrowSquareOutIcon, CaretRightIcon } from '@/app/components/icons/directional';
 import { Tooltip } from '@/app/components/Tooltip';
 import { Spinner } from '@/app/components/Spinner';
 import { useConfirm } from '@/app/hooks/useConfirm';

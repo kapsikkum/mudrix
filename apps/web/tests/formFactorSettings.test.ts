@@ -17,10 +17,10 @@ test('web and desktop share the desktop event', () => {
 test('form factor settings are split from the account-wide ones', () => {
   const { account, formFactor } = splitFormFactor({
     theme: 'dark',
-    preferences: { chatDensity: 'compact', markdown: true, uiDensity: 'spacious' },
+    preferences: { chatDensity: 'compact', markdown: true, sidebarZoom: 110 },
   });
   assert.deepEqual(account, { theme: 'dark', preferences: { markdown: true } });
-  assert.deepEqual(formFactor, { chatDensity: 'compact', uiDensity: 'spacious' });
+  assert.deepEqual(formFactor, { chatDensity: 'compact', sidebarZoom: 110 });
 });
 
 test("the form factor's settings replace the account-wide copies", () => {

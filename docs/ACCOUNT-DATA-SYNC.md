@@ -31,7 +31,7 @@ Where it is kept:
 
 ## What goes where
 
-**Per form factor:** `groupImages`, `chatDensity`, `chatFontSize`, `alignOwnRight`, `uiDensity`, `showLastMessage`,
+**Per form factor:** `groupImages`, `chatDensity`, `chatFontSize`, `alignOwnRight`, `sidebarZoom` (web and desktop) or `uiDensity` (phones), `showLastMessage`,
 `themedAppIcon`. How dense and how big things are suits a screen more than a person, so a phone and a desktop each keep
 their own.
 
@@ -42,7 +42,7 @@ apps' `navigationStyle` sits next to them.
 **Every device:** everything else in the settings events: theme and custom themes, language, keybinds and the other
 preferences (privacy, media, embeds, formatting, sounds and so on).
 
-**Device only:** UI zoom and scale, streamer mode, whether GIFs play by themselves, notification banners, spellcheck,
+**Device only:** the page zoom, streamer mode, whether GIFs play by themselves, notification banners, spellcheck,
 soundboard listening choices, applied reduced motion, push-to-talk, developer mode, keep-alive and the other choices
 that describe the device more than the person. Not every app has every setting; an app keeps the keys it doesn't know
 untouched.

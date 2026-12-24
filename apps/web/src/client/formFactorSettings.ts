@@ -11,7 +11,7 @@ export const FORM_FACTOR_PREFERENCES = [
   'chatDensity',
   'chatFontSize',
   'alignOwnRight',
-  'uiDensity',
+  'sidebarZoom',
   'showLastMessage',
   'themedAppIcon',
 ] as const satisfies readonly (keyof Preferences)[];

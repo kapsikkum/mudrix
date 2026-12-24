@@ -424,7 +424,7 @@ internal fun SpaceOverviewScreen(
     }
     removing?.let { child ->
         ConfirmDialog(
-            title = L10n.format("room.members.removeConfirm", child.name),
+            title = L10n.format("room.space.removeRoomConfirmTitle", child.name),
             confirmLabel = tr("space.removeRoom"),
             onConfirm = { remove(child) },
             onDismiss = { removing = null },

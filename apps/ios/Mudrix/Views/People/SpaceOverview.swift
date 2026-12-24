@@ -63,7 +63,7 @@ struct SpaceOverviewView: View {
                             titleVisibility: .visible, presenting: leaving) { child in
             Button(String(localized: "common.leave"), role: .destructive) { Task { await leave(child) } }
         }
-        .confirmationDialog(L10n.format("room.members.removeConfirm", removing?.name ?? ""),
+        .confirmationDialog(L10n.format("room.space.removeRoomConfirmTitle", removing?.name ?? ""),
                             isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
                             titleVisibility: .visible, presenting: removing) { child in
             Button(String(localized: "space.removeRoom"), role: .destructive) { Task { await remove(child) } }
