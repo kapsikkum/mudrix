@@ -96,11 +96,29 @@ final class NotificationPreviewTests: XCTestCase {
         XCTAssertEqual(hidden.body, "New message")
     }
 
+    func testInviteGoesWithoutTheSendersName() {
+        let preview = NotificationPreviewBuilder.message(
+            roomId: "!r:x", eventId: "$e", userId: nil, sender: "@alice:x", senderName: "Alice",
+            roomName: "Design", body: "Alice invited you", isDirect: false, highlight: false,
+            isInvite: true, strings: strings)
+        XCTAssertEqual(preview.title, "Design")
+        XCTAssertEqual(preview.body, "Alice invited you")
+    }
+
     func testSenderWithoutADisplayNameIsTheUserId() {
         let preview = NotificationPreviewBuilder.message(
             roomId: "!dm:y", eventId: "$e", userId: nil, sender: "@alice:x", senderName: "",
             roomName: nil, body: "Hello", isDirect: true, highlight: false, strings: strings)
         XCTAssertEqual(preview.title, "@alice:x")
+    }
+
+    func testThreadReplyCarriesItsThreadForTheTap() {
+        let preview = NotificationPreviewBuilder.message(
+            roomId: "!r:x", eventId: "$e", userId: nil, sender: "@alice:x", senderName: "Alice",
+            roomName: "Design", body: "Hello", isDirect: false, highlight: false, threadId: "$root",
+            strings: strings)
+        XCTAssertEqual(preview.userInfo["threadId"], "$root")
+        XCTAssertEqual(preview.threadIdentifier, "!r:x")
     }
 
     func testMessageCarriesItsSendTimeForClearingOnceRead() {

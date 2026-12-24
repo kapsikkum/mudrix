@@ -43,6 +43,10 @@ struct NotificationPreview: Equatable {
     /// When the message was sent (ms since the epoch), so the app can drop the notification once
     /// the room is read past it; a push that only carries ids doesn't know it
     var ts: Int? = nil
+    /// The thread's root event when the message is a thread reply, so a tap opens the thread
+    var threadId: String? = nil
+    /// An invite: a tap opens the inbox, where it can be answered
+    var isInvite = false
 
     /// The keys the app's tap handling reads (`MessageNotifier`), plus the ones the gateway sent,
     /// so a tap still opens the room even if only one of the two is looked at.
@@ -59,6 +63,8 @@ struct NotificationPreview: Equatable {
         if let userId { info["userId"] = userId }
         info["priority"] = priority ? "1" : "0"
         if let ts { info["ts"] = String(ts) }
+        if let threadId { info["threadId"] = threadId }
+        if isInvite { info["invite"] = "1" }
         return info
     }
 }
@@ -103,9 +109,11 @@ enum NotificationPreviewBuilder {
 
     /// A message the core could decrypt: the room or the sender as the title, the text as the body,
     /// the same way the app's own local notifications read.
+    /// An invite's text already names who sent it, so it goes without the sender's name.
     static func message(roomId: String, eventId: String, userId: String?, sender: String,
                         senderName: String?, roomName: String?, body: String, isDirect: Bool,
-                        highlight: Bool, ts: Int? = nil, hideContent: Bool = false,
+                        highlight: Bool, ts: Int? = nil, threadId: String? = nil, isInvite: Bool = false,
+                        hideContent: Bool = false,
                         strings: NotificationPreview.Strings = .localized) -> NotificationPreview {
         let name = (senderName?.isEmpty == false ? senderName : nil) ?? sender
         let title = (roomName?.isEmpty == false ? roomName : nil) ?? name
@@ -115,7 +123,7 @@ enum NotificationPreviewBuilder {
         } else if text.isEmpty {
             // Spoilers and messages whose keys are missing arrive without text
             text = strings.newMessage
-        } else if !isDirect, roomName?.isEmpty == false {
+        } else if !isDirect, !isInvite, roomName?.isEmpty == false {
             text = "\(name): \(text)"
         }
         return NotificationPreview(
@@ -127,7 +135,9 @@ enum NotificationPreviewBuilder {
             threadIdentifier: roomId,
             categoryIdentifier: messageCategory,
             priority: highlight || isDirect,
-            ts: ts)
+            ts: ts,
+            threadId: threadId,
+            isInvite: isInvite)
     }
 
     private static func clean(_ text: String?) -> String? {

@@ -18,6 +18,8 @@ final class NotificationService: UNNotificationServiceExtension {
     /// The SDK's lock holder name for this process; the app keeps the default (`main`)
     private static let processName = "notification-service"
     private static let deadline: Duration = .seconds(20)
+    /// How long a message waits, once it is ready, for the check of which rooms were read elsewhere
+    private static let readCheckWait: Duration = .seconds(3)
 
     private let lock = NSLock()
     private var contentHandler: ((UNNotificationContent) -> Void)?
@@ -31,12 +33,20 @@ final class NotificationService: UNNotificationServiceExtension {
         lock.unlock()
 
         keep(Self.content(for: request))
-        guard let payload = PushPayload.parse(request.content.userInfo),
-              let roomId = payload.roomId, let eventId = payload.eventId else {
+        guard let payload = PushPayload.parse(request.content.userInfo) else {
             deliver()
             return
         }
-        Task { await self.enrich(payload: payload, roomId: roomId, eventId: eventId, request: request) }
+        if let roomId = payload.roomId, let eventId = payload.eventId {
+            Task { await self.enrich(payload: payload, roomId: roomId, eventId: eventId, request: request) }
+        } else {
+            // A push about the counts only: still a chance to take down what was read elsewhere
+            Task {
+                defer { self.deliver() }
+                guard let restored = try? await Self.client(for: payload) else { return }
+                _ = await Self.clearRead(client: restored.0, userId: restored.1, pushedRoom: nil)
+            }
+        }
         deadlineTask = Task {
             try? await Task.sleep(for: Self.deadline)
             self.deliver()
@@ -53,40 +63,142 @@ final class NotificationService: UNNotificationServiceExtension {
                         request: UNNotificationRequest) async {
         // However this ends, the fallback that `didReceive` kept is already a valid answer
         defer { deliver() }
-        guard let userId = payload.userId, let stored = SharedSessionStore.account(userId: userId) else { return }
-        var store = stored.store
-        // The app moves the store on its first launch: opening the path here would create an empty
-        // store that the app would later prefer over the real one
-        guard FileManager.default.fileExists(atPath: store.location) else { return }
-        // Keeps this process's store writes apart from the running app's
-        store.processName = Self.processName
         do {
-            let client = try await MudrixClient.restore(session: stored.session, store: store)
-            guard let message = try await client.pushedNotificationFromExtension(roomId: roomId, eventId: eventId),
-                  !message.encrypted, !message.body.isEmpty,
-                  let content = request.content.mutableCopy() as? UNMutableNotificationContent
-            else { return }
-            let preview = NotificationPreviewBuilder.message(
-                roomId: message.roomId, eventId: message.eventId, userId: userId,
-                sender: message.sender, senderName: message.senderName, roomName: message.roomName,
-                body: message.body, isDirect: message.isDirect, highlight: message.highlight,
-                ts: message.ts, hideContent: ShareInbox.hideContent)
-            content.title = preview.title
-            content.body = preview.body
-            content.threadIdentifier = preview.threadIdentifier ?? ""
-            content.categoryIdentifier = preview.categoryIdentifier ?? NotificationPreviewBuilder.messageCategory
-            var info: [AnyHashable: Any] = [:]
-            for (key, value) in preview.userInfo { info[key] = value }
-            content.userInfo = info
-            // The app's notifications follow this setting; the gateway's alert can't, so do it here
-            if !ShareInbox.notificationSounds { content.sound = nil }
-            if message.highlight { content.interruptionLevel = .timeSensitive }
-            keep(content)
-            deliver()
+            guard let restored = try await Self.client(for: payload) else { return }
+            let (client, userId) = restored
+            // Earlier skipped pushes were only shown because iOS had to: they go now
+            await Self.removeQuiet()
+            // The app may have notified this message itself while it was going to the background
+            if await Self.isDelivered(eventId: eventId) {
+                keepQuiet()
+                return
+            }
+            // Rooms read on another device since their notifications came: those go, and so does this push
+            // when its own room is one of them (APNs holds low-priority pushes back)
+            let checking = Task { await Self.clearRead(client: client, userId: userId, pushedRoom: roomId) }
+            switch try await Self.message(client: client, userId: userId, roomId: roomId, eventId: eventId,
+                                          request: request) {
+            case .show(let content): keep(content)
+            // Not worth a notification (a reaction, an edit, a deleted message)
+            case .skip: keepQuiet()
+            case nil: break
+            }
+            // Ready: give the read check a moment more, then show it either way
+            Task {
+                try? await Task.sleep(for: Self.readCheckWait)
+                self.deliver()
+            }
+            if await checking.value { keepQuiet() }
         } catch {
             // What `didReceive` kept stands: the room's name over the generic text
             Runtime.log("notifications", "push \(eventId) failed, showing the fallback: \(error)", warning: true)
         }
+    }
+
+    /// What becomes of a push whose event the core could look at
+    private enum Outcome {
+        case show(UNNotificationContent)
+        /// The event isn't worth a notification
+        case skip
+    }
+
+    /// The pushed message as a notification, `.skip` when it needs none, or nil when the fallback has to do
+    private static func message(client: MudrixClient, userId: String, roomId: String, eventId: String,
+                                request: UNNotificationRequest) async throws -> Outcome? {
+        guard let message = try await client.pushedNotificationFromExtension(roomId: roomId, eventId: eventId)
+        else { return .skip }
+        guard !message.encrypted, let content = request.content.mutableCopy() as? UNMutableNotificationContent
+        else { return nil }
+        let preview = NotificationPreviewBuilder.message(
+            roomId: message.roomId, eventId: message.eventId, userId: userId,
+            sender: message.sender, senderName: message.senderName, roomName: message.roomName,
+            body: NotificationText.text(of: message), isDirect: message.isDirect, highlight: message.highlight,
+            ts: message.ts, threadId: message.threadId, isInvite: message.kind == .invite,
+            hideContent: ShareInbox.hideContent)
+        content.title = preview.title
+        content.body = preview.body
+        content.threadIdentifier = preview.threadIdentifier ?? ""
+        content.categoryIdentifier = preview.categoryIdentifier ?? NotificationPreviewBuilder.messageCategory
+        var info: [AnyHashable: Any] = [:]
+        for (key, value) in preview.userInfo { info[key] = value }
+        content.userInfo = info
+        // The app's notifications follow this setting; the gateway's alert can't, so do it here
+        if !ShareInbox.notificationSounds { content.sound = nil }
+        if message.highlight { content.interruptionLevel = .timeSensitive }
+        return .show(content)
+    }
+
+    // Without Apple's notification filtering entitlement every push is shown: iOS puts the push's own
+    // alert and sound up for empty content. A push that needs no notification goes to Notification
+    // Center silently instead, marked so the next push takes it down.
+    private static let quietKey = "quiet"
+
+    /// Shows what was kept so far without a sound or a banner, for the next push to remove
+    private func keepQuiet() {
+        lock.lock()
+        let current = best
+        lock.unlock()
+        let quiet = (current?.mutableCopy() as? UNMutableNotificationContent) ?? UNMutableNotificationContent()
+        quiet.sound = nil
+        quiet.interruptionLevel = .passive
+        quiet.userInfo[Self.quietKey] = true
+        keep(quiet)
+    }
+
+    private static func removeQuiet() async {
+        let center = UNUserNotificationCenter.current()
+        let ids = await center.deliveredNotifications()
+            .filter { $0.request.content.userInfo[quietKey] as? Bool == true }
+            .map(\.request.identifier)
+        if !ids.isEmpty { center.removeDeliveredNotifications(withIdentifiers: ids) }
+    }
+
+    /// Whether a notification for the event is up already
+    private static func isDelivered(eventId: String) async -> Bool {
+        await UNUserNotificationCenter.current().deliveredNotifications().contains { delivered in
+            let info = delivered.request.content.userInfo
+            return ((info["eventId"] as? String) ?? PushPayload.parse(info)?.eventId) == eventId
+        }
+    }
+
+    /// The account's client over the app's store, or nil when this process can't open it
+    private static func client(for payload: PushPayload) async throws -> (MudrixClient, String)? {
+        guard let userId = payload.userId, let stored = SharedSessionStore.account(userId: userId) else { return nil }
+        var store = stored.store
+        // The app moves the store on its first launch: opening the path here would create an empty
+        // store that the app would later prefer over the real one
+        guard FileManager.default.fileExists(atPath: store.location) else { return nil }
+        // Keeps this process's store writes apart from the running app's
+        store.processName = Self.processName
+        return (try await MudrixClient.restore(session: stored.session, store: store), userId)
+    }
+
+    /// Takes down the account's notifications for rooms that have nothing unread left (read on
+    /// another device): with the app closed nothing else would notice. Says whether the pushed room
+    /// is one of them.
+    private static func clearRead(client: MudrixClient, userId: String, pushedRoom: String?) async -> Bool {
+        let center = UNUserNotificationCenter.current()
+        let delivered = await center.deliveredNotifications().filter { Self.userId(of: $0) == userId }
+        var rooms = Set(delivered.compactMap(Self.roomId(of:)))
+        if let pushedRoom { rooms.insert(pushedRoom) }
+        guard !rooms.isEmpty, let read = try? await client.readRooms(roomIds: Array(rooms)) else { return false }
+        let readSet = Set(read)
+        let ids = delivered.filter { Self.roomId(of: $0).map(readSet.contains) == true }.map(\.request.identifier)
+        if !ids.isEmpty { center.removeDeliveredNotifications(withIdentifiers: ids) }
+        return pushedRoom.map(readSet.contains) ?? false
+    }
+
+    /// The room of a delivered notification: the key the app and this extension set, or the
+    /// gateway's own on a push iOS showed untouched
+    private static func roomId(of delivered: UNNotification) -> String? {
+        let info = delivered.request.content.userInfo
+        return (info["roomId"] as? String) ?? PushPayload.parse(info)?.roomId
+    }
+
+    /// The account a delivered notification belongs to, read the same two ways as its room
+    private static func userId(of delivered: UNNotification) -> String? {
+        let info = delivered.request.content.userInfo
+        return (info["userId"] as? String) ?? PushPayload.parse(info)?.userId
     }
 
     private func keep(_ content: UNNotificationContent) {

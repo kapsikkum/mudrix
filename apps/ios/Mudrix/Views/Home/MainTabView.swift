@@ -250,7 +250,7 @@ struct MainTabView: View {
     @MainActor
     private var readRooms: [String] {
         roomList.joinedRooms.filter { $0.unreadCount == 0 && $0.mentionCount == 0 }
-            .map { "\($0.id)|\($0.lastActivity ?? 0)" }
+            .map { "\($0.id)|\($0.latestEventTs ?? $0.lastActivity ?? 0)" }
     }
 
     @ViewBuilder
@@ -398,7 +398,17 @@ struct MainTabView: View {
     private func openNotificationRoom() {
         guard let roomId = notifier.roomToOpen, notifier.accountToOpen == nil, roomList.isLoaded else { return }
         notifier.roomToOpen = nil
-        showInbox = false; showCreateSpace = false; showExplore = false
+        showCreateSpace = false; showExplore = false
+        let invite = notifier.inviteToOpen
+        notifier.inviteToOpen = false
+        // An invite opens the inbox, on its invites, where it can be accepted or declined
+        if invite || roomList.invites.contains(where: { $0.id == roomId }) {
+            notifier.threadToOpen = nil
+            notifier.eventToFocus = nil
+            showInbox = true
+            return
+        }
+        showInbox = false
         show(roomId)
     }
 

@@ -10,12 +10,15 @@ final class MessageNotifier: NSObject, ObservableObject, UNUserNotificationCente
     /// A space to open once the main tab view can show it (from a profile's mutual spaces)
     @Published var spaceToOpen: String?
     @Published var eventToFocus: (roomId: String, eventId: String)?
-    /// A thread to open once its room is on screen (from the inbox)
+    /// A thread to open once its room is on screen (from the inbox or a thread reply's notification)
     @Published var threadToOpen: (roomId: String, rootId: String)?
+    /// `roomToOpen` is an invite: the inbox opens instead, where it can be answered
+    var inviteToOpen = false
     @Published var accountToOpen: String?
     private weak var prefs: AppPreferences?
     private weak var roomList: RoomListModel?
     private var subscription: Subscription?
+    private var redactions: Subscription?
 
     static let messageCategory = NotificationPreviewBuilder.messageCategory
 
@@ -44,6 +47,15 @@ final class MessageNotifier: NSObject, ObservableObject, UNUserNotificationCente
                 Task { await self.notify(notification) }
             }
         }
+        redactions?.cancel()
+        if let userId = roomList.client.userId {
+            // A deleted message takes its notification with it
+            redactions = roomList.client.watchRedactions { redaction in
+                Task { @MainActor in
+                    await Self.remove(userId: userId) { Self.eventId(of: $0) == redaction.eventId }
+                }
+            }
+        }
         if prefs.notificationBanners || prefs.notificationSounds {
             Task { _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) }
         }
@@ -53,6 +65,8 @@ final class MessageNotifier: NSObject, ObservableObject, UNUserNotificationCente
         updateBadge(0)
         subscription?.cancel()
         subscription = nil
+        redactions?.cancel()
+        redactions = nil
         roomList?.onMarkedRead = nil
         roomList = nil
     }
@@ -63,9 +77,11 @@ final class MessageNotifier: NSObject, ObservableObject, UNUserNotificationCente
         let content = UNMutableNotificationContent()
         let sender = notification.senderName ?? notification.sender
         content.title = notification.roomName ?? sender
-        content.body = notification.isDirect || notification.roomName == nil
-            ? notification.body : "\(sender): \(notification.body)"
-        if content.body.isEmpty { content.body = String(localized: "common.newMessage") }
+        var text = NotificationText.text(of: notification)
+        if text.isEmpty { text = String(localized: "common.newMessage") }
+        // An invite's text already names who sent it
+        content.body = notification.kind == .invite || notification.isDirect || notification.roomName == nil
+            ? text : "\(sender): \(text)"
         // Streamer mode keeps message text out of banners, so it does not end up on a stream
         if prefs.streamerModeActive { content.body = String(localized: "settings.privacy.streamer.notificationBody") }
         content.threadIdentifier = notification.roomId
@@ -75,6 +91,8 @@ final class MessageNotifier: NSObject, ObservableObject, UNUserNotificationCente
         var info = ["roomId": notification.roomId, "eventId": notification.eventId,
                     "priority": priority ? "1" : "0", "ts": String(notification.ts)]
         if let userId = roomList?.client.userId { info["userId"] = userId }
+        if let threadId = notification.threadId { info["threadId"] = threadId }
+        if notification.kind == .invite { info["invite"] = "1" }
         content.userInfo = info
         if prefs.notificationSounds && notification.sound { content.sound = Sounds.notificationSound(priority: priority) }
         if notification.highlight { content.interruptionLevel = .timeSensitive }
@@ -113,7 +131,8 @@ final class MessageNotifier: NSObject, ObservableObject, UNUserNotificationCente
 
     private func withAvatar(_ content: UNMutableNotificationContent,
                             for notification: MudrixCore.Notification) async -> UNNotificationContent {
-        guard let client = roomList?.client else { return content }
+        // An invite isn't a conversation yet: no picture for it
+        guard notification.kind != .invite, let client = roomList?.client else { return content }
         let roomAvatar = roomList?.room(id: notification.roomId)?.avatarUrl
         var avatar = roomAvatar
         if notification.isDirect, avatar == nil {
@@ -156,7 +175,17 @@ final class MessageNotifier: NSObject, ObservableObject, UNUserNotificationCente
                     center.removeDeliveredNotifications(withIdentifiers: [identifier])
                 }
             default:
-                if let eventId = info["eventId"] as? String { eventToFocus = (roomId, eventId) }
+                // An invite opens the inbox; a thread reply opens its thread, which the room picks up once it
+                // is on screen
+                inviteToOpen = info["invite"] != nil
+                if inviteToOpen {
+                    threadToOpen = nil
+                    eventToFocus = nil
+                } else if let threadId = info["threadId"] as? String {
+                    threadToOpen = (roomId, threadId)
+                } else if let eventId = info["eventId"] as? String {
+                    eventToFocus = (roomId, eventId)
+                }
                 roomToOpen = roomId
             }
         }
@@ -188,7 +217,7 @@ final class MessageNotifier: NSObject, ObservableObject, UNUserNotificationCente
     func clearRead(_ rooms: [RoomSummary]) {
         guard let userId = roomList?.client.userId else { return }
         let seen = Dictionary(rooms.filter { $0.unreadCount == 0 && $0.mentionCount == 0 }
-            .map { ($0.id, $0.lastActivity ?? 0) }, uniquingKeysWith: max)
+            .map { ($0.id, $0.latestEventTs ?? $0.lastActivity ?? 0) }, uniquingKeysWith: max)
         guard !seen.isEmpty else { return }
         Task {
             await Self.remove(userId: userId) { delivered in
@@ -233,6 +262,12 @@ final class MessageNotifier: NSObject, ObservableObject, UNUserNotificationCente
     private static func roomId(of delivered: UNNotification) -> String? {
         let info = delivered.request.content.userInfo
         return (info["roomId"] as? String) ?? PushPayload.parse(info)?.roomId
+    }
+
+    /// The event of a delivered notification, read the same two ways as its room
+    private static func eventId(of delivered: UNNotification) -> String? {
+        let info = delivered.request.content.userInfo
+        return (info["eventId"] as? String) ?? PushPayload.parse(info)?.eventId
     }
 
     /// The account a delivered notification belongs to, read the same two ways as its room
