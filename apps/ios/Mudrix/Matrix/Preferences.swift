@@ -142,6 +142,10 @@ final class AppPreferences: ObservableObject {
     @Published var hideProfileEvents: Bool { didSet { save("hideProfileEvents", hideProfileEvents); syncIfNeeded() } }
     @Published var themedAppIcon: Bool { didSet { save("themedAppIcon", themedAppIcon); syncIfNeeded() } }
     @Published var showRoomAvatars: Bool { didSet { save("showRoomAvatars", showRoomAvatars); syncIfNeeded() } }
+    /// What avatars of people without a picture show: the Mudrix logo or their first letter
+    @Published var avatarPlaceholder: PlaceholderAvatar.Style {
+        didSet { save(PlaceholderAvatar.defaultsKey, avatarPlaceholder.rawValue); syncIfNeeded() }
+    }
     /// List direct chats in Home instead of a DMs tab (Classic navigation; the Modern Home pane always has them)
     @Published var mergeHomeAndDms: Bool { didSet { save("mergeHomeAndDms", mergeHomeAndDms); syncIfNeeded() } }
     @Published var reducedMotion: ReducedMotion { didSet { save("reducedMotion", reducedMotion.rawValue); syncIfNeeded() } }
@@ -311,6 +315,7 @@ final class AppPreferences: ObservableObject {
         colorUsernames = d.object(forKey: "colorUsernames") as? Bool ?? true
         themedAppIcon = d.bool(forKey: "themedAppIcon")
         showRoomAvatars = d.object(forKey: "showRoomAvatars") as? Bool ?? true
+        avatarPlaceholder = PlaceholderAvatar.style(from: d.string(forKey: PlaceholderAvatar.defaultsKey)) ?? .logo
         mergeHomeAndDms = d.bool(forKey: "mergeHomeAndDms")
         reducedMotion = Self.stored(d, "reducedMotion", .system)
         autoplayGifs = d.object(forKey: "autoplayGifs") as? Bool ?? true
@@ -492,6 +497,7 @@ final class AppPreferences: ObservableObject {
             boolKey("hideProfileEvents", \.hideProfileEvents),
             boolKey("themedAppIcon", \.themedAppIcon),
             boolKey("showRoomAvatars", \.showRoomAvatars),
+            avatarPlaceholderKey(),
             boolKey("mergeHomeAndDms", \.mergeHomeAndDms),
             enumKey("reducedMotion", \.reducedMotion),
             boolKey("typingIndicators", \.typingIndicators),
@@ -592,6 +598,22 @@ final class AppPreferences: ObservableObject {
             apply: { [unowned self] value in
                 if case .string(let text) = value, let item = E(rawValue: text), self[keyPath: path] != item {
                     self[keyPath: path] = item
+                }
+            })
+    }
+
+    /// Like `enumKey`, also reading the upstream base's name for the logo (`hat`)
+    private func avatarPlaceholderKey() -> Synced {
+        Synced(
+            key: PlaceholderAvatar.defaultsKey, topLevel: false,
+            read: { [unowned self] in .string(self.avatarPlaceholder.rawValue) },
+            normalise: { value in
+                if case .string(let text) = value, let style = PlaceholderAvatar.style(from: text) { return .string(style.rawValue) }
+                return nil
+            },
+            apply: { [unowned self] value in
+                if case .string(let text) = value, let style = PlaceholderAvatar.style(from: text), self.avatarPlaceholder != style {
+                    self.avatarPlaceholder = style
                 }
             })
     }

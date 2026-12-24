@@ -56,7 +56,7 @@ struct HomeWelcome: View {
                 ForEach(invites.prefix(3)) { invite in
                     Button(action: onOpenInbox) {
                         card(title: invite.displayName, subtitle: String(localized: "timeline.home.invitation"),
-                             avatar: invite.avatarUrl, unread: 0, mention: false)
+                             avatar: invite.avatarUrl, avatarId: invite.avatarId, initial: !invite.isDirect, unread: 0, mention: false)
                     }
                     .buttonStyle(.plain)
                     .welcomeRow()
@@ -64,7 +64,8 @@ struct HomeWelcome: View {
                 ForEach(mentions.prefix(3)) { room in
                     roomLink(room.id) {
                         card(title: room.displayName, subtitle: String(localized: "inbox.youWereMentioned"),
-                             avatar: room.avatarUrl, unread: room.mentionCount, mention: true)
+                             avatar: room.avatarUrl, avatarId: room.avatarId, initial: !room.isDirect, unread: room.mentionCount,
+                             mention: true)
                     }
                     .welcomeRow()
                 }
@@ -74,7 +75,7 @@ struct HomeWelcome: View {
                 ForEach(friends) { friend in
                     roomLink(friend.roomId) {
                         card(title: friend.name, subtitle: ProfileActivityText.activityLine(friend.activity),
-                             avatar: friend.avatar, unread: 0, mention: false)
+                             avatar: friend.avatar, avatarId: friend.userId, unread: 0, mention: false)
                     }
                     .welcomeRow()
                 }
@@ -84,6 +85,7 @@ struct HomeWelcome: View {
                 ForEach(recent) { room in
                     roomLink(room.id) {
                         card(title: room.displayName, subtitle: label(room), avatar: room.avatarUrl,
+                             avatarId: room.avatarId, initial: !room.isDirect,
                              // A muted room's new messages still show, whatever the notification setting
                              unread: room.mentionCount > 0 ? room.mentionCount : max(room.unreadCount, room.unreadMessages),
                              mention: room.mentionCount > 0, showsUnreadText: true)
@@ -158,7 +160,8 @@ struct HomeWelcome: View {
         .welcomeRow()
     }
 
-    private func card(title: String, subtitle: String, avatar: String? = nil, icon: String? = nil, unread: Int,
+    private func card(title: String, subtitle: String, avatar: String? = nil, avatarId: String? = nil, initial: Bool = false,
+                      icon: String? = nil, unread: Int,
                       mention: Bool, showsUnreadText: Bool = false) -> some View {
         HStack(spacing: WZ.Space.space4) {
             if let icon {
@@ -167,7 +170,7 @@ struct HomeWelcome: View {
                     .foregroundStyle(theme.accent)
                     .frame(width: WZ.SizeAvatar.sm, height: WZ.SizeAvatar.sm)
             } else {
-                AvatarView(name: title, url: avatar, size: WZ.SizeAvatar.sm)
+                AvatarView(name: title, url: avatar, id: avatarId, size: WZ.SizeAvatar.sm, initial: initial)
             }
             VStack(alignment: .leading, spacing: WZ.Space.space0) {
                 Text(title)

@@ -215,6 +215,7 @@ private struct ThemedRoot<Content: View>: View {
         let theme = Themes.resolve(name, customs: prefs.customThemes)
         content(theme)
             .environment(\.theme, theme)
+            .environment(\.avatarPlaceholder, prefs.avatarPlaceholder)
             .tint(theme.control)
             .toggleStyle(ThemedToggleStyle())
             .preferredColorScheme(prefs.followSystemTheme ? nil : theme.colorScheme)

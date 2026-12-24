@@ -151,6 +151,7 @@ targets:
     sources:
       - MudrixShare
       - path: Shared/ShareInbox.swift
+      - path: Shared/PlaceholderAvatar.swift
       - path: Shared/L10n.swift
       - ../../packages/design-tokens/dist/swift/MudrixTokens.swift
       - ../../packages/icons/dist/apple/Icons.xcassets

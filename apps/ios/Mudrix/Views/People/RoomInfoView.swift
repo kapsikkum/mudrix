@@ -485,7 +485,7 @@ struct CreateRoomView: View {
 
     private func founderRow(name: String, userId: String, avatarUrl: String?, onRemove: (() -> Void)?) -> some View {
         HStack(spacing: WZ.Space.space5) {
-            AvatarView(name: name, url: avatarUrl, size: WZ.SizeAvatar.sm)
+            AvatarView(name: name, url: avatarUrl, id: userId, size: WZ.SizeAvatar.sm)
             VStack(alignment: .leading, spacing: WZ.Space.space0) {
                 Text(name).foregroundStyle(theme.textPrimary)
                 Text(userId).font(.wizard(WZ.FontSize.sm)).foregroundStyle(theme.textMuted)

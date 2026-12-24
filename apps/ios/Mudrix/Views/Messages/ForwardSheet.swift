@@ -35,7 +35,8 @@ struct ForwardSheet: View {
                 ForEach(targets) { room in
                     Button { toggle(room.id) } label: {
                         HStack(spacing: WZ.Space.space5) {
-                            AvatarView(name: room.displayName, url: room.avatarUrl, size: WZ.SizeAvatar.md)
+                            AvatarView(name: room.displayName, url: room.avatarUrl, id: room.avatarId, size: WZ.SizeAvatar.md,
+                                       initial: !room.isDirect)
                             Text(room.displayName)
                                 .font(.wizard(WZ.FontSize.lg, .medium))
                                 .foregroundStyle(theme.textPrimary)

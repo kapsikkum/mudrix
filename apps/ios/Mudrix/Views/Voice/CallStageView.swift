@@ -278,7 +278,7 @@ private struct VolumeSheet: View {
     var body: some View {
         VStack(spacing: WZ.Space.space6) {
             HStack(spacing: WZ.Space.space5) {
-                AvatarView(name: name ?? userId, url: avatarUrl, size: WZ.SizeAvatar.md)
+                AvatarView(name: name ?? userId, url: avatarUrl, id: userId, size: WZ.SizeAvatar.md)
                 Text(name ?? userId).font(.wizard(WZ.FontSize.lg, .semibold)).foregroundStyle(theme.textPrimary).lineLimit(1)
                 Spacer()
             }
