@@ -19,6 +19,7 @@ struct VoiceVideoSettings: View {
     @AppStorage("voice.inputUID") private var inputUID = ""
     @AppStorage("voice.outputVolume") private var outputVolume = 1.0
     @AppStorage("voice.cameraPosition") private var cameraPosition = "front"
+    @AppStorage(CallPictureInPicture.enabledKey) private var pictureInPicture = false
     @State private var inputs: [AVAudioSessionPortDescription] = []
     @State private var output = Self.currentOutput()
     @State private var routePicker = RoutePickerTrigger()
@@ -57,6 +58,8 @@ struct VoiceVideoSettings: View {
             }
             VoiceProcessingSection()
             SettingsSection(title: "settings.voiceVideo.video") {
+                ToggleRow(label: "settings.voiceVideo.pictureInPicture", note: "settings.voiceVideo.pictureInPictureNote",
+                          isOn: $pictureInPicture)
                 MenuPicker(selection: $cameraPosition,
                            options: [("front", Text(String(localized: "call.frontCamera"))), ("back", Text(String(localized: "call.backCamera")))]) {
                     Text(String(localized: "call.camera")).foregroundStyle(theme.textPrimary)
