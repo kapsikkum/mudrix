@@ -13,6 +13,7 @@ import {
   callPopoutOpenAtom,
   callUiAtom,
   callSessionAtom,
+  browserCallWindowAtom,
 } from '@/app/store/atoms/call';
 import type { CallPresentation, CallView } from '@/app/store/atoms/call';
 import { useRoom } from '@/app/data';
@@ -83,7 +84,9 @@ export function CallLayer({ client }: Props) {
   const setUi = useSetAtom(callUiAtom);
   const { containerRef } = useCallContainer();
 
-  const { accept, decline } = useIncomingCall(client);
+  // The browser's call window only runs its one call; the app answers incoming ones
+  const browserCallWindow = useAtomValue(browserCallWindowAtom);
+  const { accept, decline } = useIncomingCall(browserCallWindow ? null : client);
   useSoundboardReceiver(client);
 
   const inCall = ui.roomId !== null;
@@ -95,7 +98,8 @@ export function CallLayer({ client }: Props) {
   const isDocked = view === 'docked';
   // Phones and tablets: the fullscreen call has a header of its own, with a way to minimize it.
   const dedicatedScreen = useAtomValue(callDedicatedScreenAtom);
-  const isDedicatedScreen = isFullscreen && dedicatedScreen;
+  // Not in the browser's call window, which has its own header and nothing to minimize to
+  const isDedicatedScreen = isFullscreen && dedicatedScreen && !browserCallWindow;
   const popoutOpen = useAtomValue(callPopoutOpenAtom);
   const popoutRoot = useAtomValue(callPopoutRootAtom);
 
@@ -256,7 +260,7 @@ export function CallLayer({ client }: Props) {
   );
 
   useEffect(() => {
-    if (!isFullscreen || (isVoiceRoomCall && !dedicatedScreen)) return;
+    if (!isFullscreen || browserCallWindow || (isVoiceRoomCall && !dedicatedScreen)) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented || hasEscapeLayer(window)) return;
       const target = e.target instanceof Element ? e.target : null;
@@ -272,7 +276,7 @@ export function CallLayer({ client }: Props) {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isFullscreen, isVoiceRoomCall, dedicatedScreen, showPresentation]);
+  }, [isFullscreen, browserCallWindow, isVoiceRoomCall, dedicatedScreen, showPresentation]);
 
   const handleResizeStart = useCallback(
     (e: React.PointerEvent) => {

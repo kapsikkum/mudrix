@@ -1787,7 +1787,13 @@
     "backCamera": "Back camera",
     "systemDefault": "System default",
     "noWebrtc": "Calls need WebRTC, which this desktop build does not have. Open Mudrix in your browser to make calls.",
-    "unsupportedEncryption": "Encrypted calls aren't supported here. Open Mudrix in another browser to join."
+    "unsupportedEncryption": "Encrypted calls aren't supported here. Open Mudrix in another browser to join.",
+    "window": {
+      "endedTitle": "Call ended",
+      "endedBody": "You can close this window.",
+      "expiredTitle": "This call window has expired",
+      "expiredBody": "Start or join the call again in Mudrix."
+    }
   },
   "attachment": {
     "uploading": "Uploading",

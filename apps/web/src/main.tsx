@@ -47,6 +47,12 @@ window.addEventListener('vite:preloadError', () => {
   );
 });
 
+// A call the desktop app opened in the system browser: the desktop build, outside Tauri
+const isBrowserCallWindow =
+  import.meta.env.DESKTOP &&
+  new URLSearchParams(location.search).get('window') === 'call' &&
+  !('__TAURI_INTERNALS__' in window);
+
 // config.json only feeds startup defaults (the homeserver list and featured communities); the
 // fetch gives up after 1.5 s, so a missing or slow file costs at most that before the app starts.
 // The desktop app's share picker window shows only the picker (it starts no client of its own)
@@ -66,6 +72,14 @@ if (isSharePickerWindow) {
       </StrictMode>
     );
   });
+  // The browser's call window shows only the call, on the app's own client
+} else if (isBrowserCallWindow) {
+  installCompositionGuard();
+  void Promise.all([
+    import('@/app/features/calls/browserCall/BrowserCallWindow'),
+    loadClientConfig(),
+    i18nReady,
+  ]).then(([{ startBrowserCallWindow }]) => startBrowserCallWindow());
   // The sign-in popup only hands its URL back and closes
 } else if (!handleAuthCallbackPopup()) {
   // First, so the core's start and the lazy translations are in the logs

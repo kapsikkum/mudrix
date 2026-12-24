@@ -1787,7 +1787,13 @@
     "backCamera": "Caméra arrière",
     "systemDefault": "Par défaut du système",
     "noWebrtc": "Les appels nécessitent WebRTC, absent de cette version de bureau. Ouvrez Mudrix dans votre navigateur pour appeler.",
-    "unsupportedEncryption": "Les appels chiffrés ne sont pas pris en charge ici. Ouvrez Mudrix dans un autre navigateur pour rejoindre l'appel."
+    "unsupportedEncryption": "Les appels chiffrés ne sont pas pris en charge ici. Ouvrez Mudrix dans un autre navigateur pour rejoindre l'appel.",
+    "window": {
+      "endedTitle": "Appel terminé",
+      "endedBody": "Vous pouvez fermer cette fenêtre.",
+      "expiredTitle": "Cette fenêtre d'appel a expiré",
+      "expiredBody": "Relancez ou rejoignez l'appel dans Mudrix."
+    }
   },
   "attachment": {
     "uploading": "Téléversement",

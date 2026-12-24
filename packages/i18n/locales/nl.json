@@ -1787,7 +1787,13 @@
     "backCamera": "Camera achterkant",
     "systemDefault": "Systeemstandaard",
     "noWebrtc": "Bellen vereist WebRTC, dat deze desktopversie niet heeft. Open Mudrix in je browser om te bellen.",
-    "unsupportedEncryption": "Versleutelde gesprekken worden hier niet ondersteund. Open Mudrix in een andere browser om deel te nemen."
+    "unsupportedEncryption": "Versleutelde gesprekken worden hier niet ondersteund. Open Mudrix in een andere browser om deel te nemen.",
+    "window": {
+      "endedTitle": "Gesprek beëindigd",
+      "endedBody": "Je kunt dit venster sluiten.",
+      "expiredTitle": "Dit gespreksvenster is verlopen",
+      "expiredBody": "Start het gesprek opnieuw of neem opnieuw deel in Mudrix."
+    }
   },
   "attachment": {
     "uploading": "Uploaden",
