@@ -73,6 +73,8 @@ const DEVICE_ONLY_PREFERENCES: ReadonlySet<keyof Preferences> = new Set([
   // language of this device.
   'spellcheckEnabled',
   'spellcheckLanguages',
+  // Animations cost battery and data, which matters on a phone but not on a desktop.
+  'autoplayGifs',
 ]);
 
 export interface SyncedSettings {
