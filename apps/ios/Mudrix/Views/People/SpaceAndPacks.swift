@@ -91,6 +91,14 @@ struct SpaceSettingsView: View {
                     if canManageRooms { Text(String(localized: "space.swipeToRemoveHint")).font(.wizard(WZ.FontSize.sm)) }
                 }
 
+                Section {
+                    NavigationLink {
+                        SpaceOverviewView(spaceId: space.id, roomList: roomList, onOpenRoom: open)
+                    } label: {
+                        Label(String(localized: "space.overview"), image: "ph-stack-regular")
+                    }
+                }
+
                 SpaceModernSettingsSections(space: space, roomList: roomList)
 
                 Section {
