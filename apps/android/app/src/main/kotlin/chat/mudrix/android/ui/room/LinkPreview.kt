@@ -15,9 +15,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -25,6 +27,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
@@ -41,11 +44,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import chat.mudrix.android.LocalMedia
 import chat.mudrix.android.integrations.IntegrationNetwork
+import chat.mudrix.android.matrix.LinkPreviews
 import chat.mudrix.android.matrix.MediaMetadata
+import chat.mudrix.android.ui.PhIcon
 import chat.mudrix.android.ui.tr
 import chat.mudrix.android.ui.theme.theme
 import chat.mudrix.android.ui.theme.wizardFont
+import chat.mudrix.core.MediaSource
 import chat.mudrix.core.MudrixClient
+import chat.mudrix.core.UrlPreview
 import chat.mudrix.tokens.WZ
 
 data class LinkPreviewData(
@@ -54,7 +61,17 @@ data class LinkPreviewData(
     val description: String?,
     val siteName: String,
     val imageUrl: String?,
-)
+    /** Where the picture is when the sender attached it encrypted (or as its own `mxc://`) */
+    val imageSource: MediaSource? = null,
+) {
+    companion object {
+        fun of(preview: UrlPreview, url: String): LinkPreviewData? {
+            val title = preview.title?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+            val host = (Uri.parse(preview.url).host ?: Uri.parse(url).host ?: "").removePrefix("www.")
+            return LinkPreviewData(url, title, preview.description?.trim(), preview.siteName ?: host, preview.imageUrl, preview.imageSource)
+        }
+    }
+}
 
 /**
  * Fetches and caches link previews from the homeserver through the core. Only used in unencrypted
@@ -67,11 +84,7 @@ class LinkPreviewLoader(val client: MudrixClient) {
         inFlight[url]?.let { return it.await() }
         val deferred = CompletableDeferred<LinkPreviewData?>()
         inFlight[url] = deferred
-        val result = runCatching { client.urlPreview(url) }.getOrNull()?.let { preview ->
-            val title = preview.title?.trim()?.takeIf { it.isNotEmpty() } ?: return@let null
-            val host = (Uri.parse(preview.url).host ?: Uri.parse(url).host ?: "").removePrefix("www.")
-            LinkPreviewData(url, title, preview.description?.trim(), preview.siteName ?: host, preview.imageUrl)
-        }
+        val result = runCatching { client.urlPreview(url) }.getOrNull()?.let { LinkPreviewData.of(it, url) }
         inFlight.remove(url)
         cache[url] = result
         deferred.complete(result)
@@ -118,22 +131,69 @@ internal suspend fun fetchPreviewImage(imageUrl: String, maxSide: Int = MAX_PREV
 private fun decodePreviewImage(bytes: ByteArray): Bitmap? =
     MediaMetadata.decodeImage(bytes, MAX_PREVIEW_SIDE)
 
+/** Where a message's preview card comes from */
+sealed interface LinkPreviewPick {
+    val url: String
+
+    /** The sender attached it (MSC4095) */
+    data class Attached(val data: LinkPreviewData) : LinkPreviewPick {
+        override val url get() = data.url
+    }
+
+    /** Asked from the homeserver */
+    data class Fetch(override val url: String) : LinkPreviewPick
+
+    companion object {
+        /**
+         * Attached previews cost no privacy, so they show in every room; the homeserver is only
+         * asked where [canFetch] (unencrypted rooms). An empty [attached] list means the sender
+         * removed the preview.
+         */
+        fun pick(setting: LinkPreviews, canFetch: Boolean, attached: List<UrlPreview>?, firstUrl: String?): LinkPreviewPick? {
+            if (setting == LinkPreviews.off) return null
+            if (attached != null) {
+                attached.firstNotNullOfOrNull { preview -> LinkPreviewData.of(preview, preview.url) }
+                    ?.let { return Attached(it) }
+                val asked = attached.firstOrNull()
+                return if (canFetch && asked != null) Fetch(asked.url) else null
+            }
+            if (!canFetch) return null
+            return firstUrl?.let(::Fetch)
+        }
+
+        /** Whether messages sent with [setting] carry previews, once the room's encryption is known */
+        fun attaches(setting: LinkPreviews, isEncrypted: Boolean?): Boolean {
+            if (setting == LinkPreviews.off || isEncrypted == null) return false
+            return !isEncrypted || setting == LinkPreviews.all
+        }
+    }
+}
+
 @Composable
-fun LinkPreviewCard(url: String, loader: LinkPreviewLoader) {
+fun LinkPreviewCard(pick: LinkPreviewPick, loader: LinkPreviewLoader?, onRemove: (() -> Unit)? = null) {
     val media = LocalMedia.current
     val uriHandler = LocalUriHandler.current
-    var data by remember(url) { mutableStateOf<LinkPreviewData?>(null) }
-    var image by remember(url) { mutableStateOf<Bitmap?>(null) }
-    LaunchedEffect(url) {
-        data = loader.preview(url)
-        val imageUrl = data?.imageUrl ?: return@LaunchedEffect
-        image = if (imageUrl.startsWith("mxc://")) {
-            media?.thumbnail(imageUrl, 400)
-        } else {
-            withContext(Dispatchers.IO) { fetchPreviewImage(imageUrl) }
+    var data by remember(pick) { mutableStateOf<LinkPreviewData?>(null) }
+    var image by remember(pick) { mutableStateOf<Bitmap?>(null) }
+    LaunchedEffect(pick) {
+        data = when (pick) {
+            is LinkPreviewPick.Attached -> pick.data
+            is LinkPreviewPick.Fetch -> loader?.preview(pick.url)
+        }
+        val source = data?.imageSource
+        val imageUrl = data?.imageUrl
+        image = when {
+            source != null -> media?.image(source, 400)
+            imageUrl == null -> null
+            imageUrl.startsWith("mxc://") -> media?.thumbnail(imageUrl, 400)
+            else -> withContext(Dispatchers.IO) { fetchPreviewImage(imageUrl) }
         }
     }
     val preview = data ?: return
+    if (onRemove != null) {
+        ComposerLinkPreview(preview, image, onRemove)
+        return
+    }
     val hint = tr("timeline.opensTheLink")
     Row(
         Modifier
@@ -172,6 +232,41 @@ fun LinkPreviewCard(url: String, loader: LinkPreviewLoader) {
                     contentScale = ContentScale.Crop,
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun ComposerLinkPreview(preview: LinkPreviewData, image: Bitmap?, onRemove: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(WZ.Radius.lg))
+            .background(theme.fill)
+            .padding(WZ.Space.space3),
+        horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        image?.let {
+            Image(
+                it.asImageBitmap(),
+                null,
+                Modifier.size(WZ.SizeAvatar.md).clip(RoundedCornerShape(WZ.Radius.md)),
+                contentScale = ContentScale.Crop,
+            )
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(WZ.Space.space1)) {
+            Text(
+                preview.title,
+                style = wizardFont(WZ.FontSize.sm, FontWeight.SemiBold),
+                color = theme.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(preview.siteName, style = wizardFont(WZ.FontSize.xs), color = theme.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        IconButton(onClick = onRemove) {
+            PhIcon("x", size = WZ.SizeIcon.sm, tint = theme.textMuted, contentDescription = tr("composer.removeLinkPreview"))
         }
     }
 }

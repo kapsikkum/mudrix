@@ -170,10 +170,15 @@ import chat.mudrix.android.ui.theme.nameColor
 import chat.mudrix.android.ui.theme.theme
 import chat.mudrix.android.ui.theme.wizardFont
 import chat.mudrix.android.ui.room.EmojiText
+import chat.mudrix.android.ui.room.LinkPreviewCard
+import chat.mudrix.android.ui.room.LinkPreviewLoader
+import chat.mudrix.android.ui.room.LinkPreviewPick
 import chat.mudrix.android.ui.room.MentionColors
+import chat.mudrix.android.ui.room.MessageText
 import chat.mudrix.android.ui.room.RoomLinks
 import chat.mudrix.android.ui.room.ScheduleSheet
 import chat.mudrix.android.ui.tr
+import chat.mudrix.core.LinkPreviewChoice
 import chat.mudrix.core.Member
 import chat.mudrix.core.Mentions
 import chat.mudrix.core.PackImage
@@ -280,6 +285,17 @@ fun ComposerView(
     val isRecording = recorder.state == VoiceRecorder.State.recording || recorder.state == VoiceRecorder.State.paused
     val hasSelection = !draft.selection.collapsed
     val draftKey = threadRoot?.let { "draft.${room.id}.$it" } ?: "draft.${room.id}"
+
+    // The first link's preview is attached to the message (MSC4095) where the setting allows it
+    val attachesLinkPreviews = editing == null && LinkPreviewPick.attaches(prefs.linkPreviews, room.isEncrypted)
+    val typedLink = if (attachesLinkPreviews && attachments.isEmpty()) MessageText.firstTypedLink(text) else null
+    var shownLink by remember { mutableStateOf<String?>(null) }
+    var removedLink by remember { mutableStateOf<String?>(null) }
+    val linkPreviewLoader = remember(timeline) { LinkPreviewLoader(timeline.client) }
+    LaunchedEffect(typedLink) {
+        if (typedLink != null) delay(600)
+        shownLink = typedLink
+    }
 
     val currentEditing by rememberUpdatedState(editing)
     val currentOnTyping by rememberUpdatedState(onTyping)
@@ -545,7 +561,11 @@ fun ComposerView(
         usedEmotes.clear()
         mentions.clear()
         roomLinks.clear()
-        timeline.send(body.withoutEmoteMarks(), html = html, replyTo = reply)
+        val linkPreview = MessageText.firstTypedLink(body)?.takeIf { attachesLinkPreviews }?.let { link ->
+            if (link == removedLink) LinkPreviewChoice.Hide else LinkPreviewChoice.Attach(link)
+        }
+        removedLink = null
+        timeline.send(body.withoutEmoteMarks(), html = html, replyTo = reply, linkPreview = linkPreview)
     }
 
     /** Has the homeserver send the draft after [delayMs] (send later); throws when it can't, leaving the draft alone */
@@ -845,6 +865,11 @@ fun ComposerView(
                         ContextBar("pencil-simple", tr("timeline.editing"), entry.summary, entry.rich?.emoticons().orEmpty()) {
                             onEditingChange(null)
                             setDraft("")
+                        }
+                    }
+                    shownLink?.takeIf { it == typedLink && it != removedLink }?.let { link ->
+                        Box(Modifier.padding(horizontal = WZ.Space.space2).padding(top = WZ.Space.space2)) {
+                            LinkPreviewCard(LinkPreviewPick.Fetch(link), linkPreviewLoader) { removedLink = link }
                         }
                     }
                     if (attachments.isNotEmpty() || preparing > 0) {
