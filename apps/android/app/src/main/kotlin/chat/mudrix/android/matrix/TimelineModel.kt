@@ -48,6 +48,7 @@ import chat.mudrix.core.EntryContent
 import chat.mudrix.core.GalleryFiles
 import chat.mudrix.core.GalleryItem
 import chat.mudrix.core.GalleryItemKind
+import chat.mudrix.core.LinkPreviewChoice
 import chat.mudrix.core.ListDiff
 import chat.mudrix.core.MediaInfo
 import chat.mudrix.core.MediaSource
@@ -65,6 +66,7 @@ import chat.mudrix.core.ThreadSummaryView
 import chat.mudrix.core.TimelineEntry
 import chat.mudrix.core.TimelineKind
 import chat.mudrix.core.UploadedFile
+import chat.mudrix.core.UrlPreview
 import chat.mudrix.core.UploadedThumbnail
 import chat.mudrix.core.MudrixClient
 
@@ -122,6 +124,8 @@ data class ChatEntry(
     val thread: ThreadSummaryView? = null,
     /** The encryption warning the core found on this message; null when it is fine or the room isn't encrypted */
     val shield: ShieldView? = null,
+    /** Previews the sender attached (MSC4095); empty when they removed them, null when there are none */
+    val linkPreviews: List<UrlPreview>? = null,
 ) {
     sealed interface Kind {
         data class Message(val body: String, val isEmote: Boolean, val isNotice: Boolean) : Kind
@@ -481,12 +485,19 @@ class TimelineModel(
         }
     }
 
-    suspend fun send(text: String, html: String? = null, emote: Boolean = false, replyTo: String? = null, mentions: Mentions? = null) = sending {
+    suspend fun send(
+        text: String,
+        html: String? = null,
+        emote: Boolean = false,
+        replyTo: String? = null,
+        mentions: Mentions? = null,
+        linkPreview: LinkPreviewChoice? = null,
+    ) = sending {
         val trimmed = text.trim()
         val timeline = opened() ?: return@sending
         if (trimmed.isEmpty()) return@sending
         report {
-            timeline.sendMessage(if (emote) MessageKind.emote else MessageKind.text, trimmed, html, replyTo, mentions)
+            timeline.sendMessage(if (emote) MessageKind.emote else MessageKind.text, trimmed, html, replyTo, mentions, linkPreview)
         }
     }
 
@@ -1156,6 +1167,7 @@ class TimelineModel(
                 shield = event.shield,
                 replyTo = event.inReplyTo?.let(::quote),
                 isForwarded = event.forwarded,
+                linkPreviews = event.linkPreviews,
                 reactions = event.reactions.map {
                     ChatEntry.ReactionGroup(it.key, it.count.toInt(), it.mine, it.senders)
                 },

@@ -44,6 +44,9 @@ enum class PresenceChoice {
 }
 enum class MediaVisibility { always, private, never }
 
+/** Which rooms get the homeserver's link previews attached to sent messages (MSC4095) */
+enum class LinkPreviews { off, unencrypted, all }
+
 /** An enum whose synced value is not its Kotlin name (`12h` cannot be one) */
 interface JsonName {
     val json: String
@@ -185,6 +188,9 @@ class AppPreferences(context: Context) {
     var sendReadReceipts by pref(defaults.getBoolean("sendReadReceipts", true), boolCodec("sendReadReceipts")) { putBoolean("sendReadReceipts", it) }
     var mediaVisibility by pref(enumPref("mediaVisibility", MediaVisibility.always), enumCodec<MediaVisibility>("mediaVisibility")) {
         putString("mediaVisibility", it.name)
+    }
+    var linkPreviews by pref(enumPref("linkPreviews", LinkPreviews.unencrypted), enumCodec<LinkPreviews>("linkPreviews")) {
+        putString("linkPreviews", it.name)
     }
     var videoUploadMode by pref(enumPref("videoUploadMode", VideoUploadMode.original), enumCodec<VideoUploadMode>("videoUploadMode")) {
         putString("videoUploadMode", it.name)

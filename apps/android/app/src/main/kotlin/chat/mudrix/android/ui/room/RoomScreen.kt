@@ -1427,6 +1427,11 @@ fun MessageRow(entry: ChatEntry, actions: MessageActions? = null, isPrivateRoom:
                     val previewUrl = remember(body) {
                         body?.takeIf { chat.mudrix.android.media.GifLink.parse(it) == null }?.let { MessageText.firstPreviewURL(it) }
                     }
+                    // Sender-attached previews (MSC4095) show in every room; the homeserver is only asked with a loader
+                    val linkPreviewSetting = LocalPrefs.current.linkPreviews
+                    val previewPick = remember(previewUrl, entry.linkPreviews, linkPreviewSetting, loader) {
+                        previewUrl?.let { LinkPreviewPick.pick(linkPreviewSetting, loader != null, entry.linkPreviews, it) }
+                    }
                     val youtube = remember(previewUrl) { previewUrl?.let { YouTubeLink.parse(it) } }
                     val embedMatch = remember(previewUrl) { previewUrl?.takeIf { youtube == null }?.let { chat.mudrix.android.media.LinkEmbeds.match(it) } }
                     if (previewUrl != null && youtube != null && LocalPrefs.current.youtubeEmbeds != YouTubeEmbeds.off) {
@@ -1435,10 +1440,10 @@ fun MessageRow(entry: ChatEntry, actions: MessageActions? = null, isPrivateRoom:
                     } else if (previewUrl != null && embedMatch != null && LocalPrefs.current.linkEmbedMode(embedMatch.service) != LinkEmbedMode.off) {
                         // Cards come from embeds.now, so they load only once the service is allowed, in encrypted rooms too
                         EmbedsNowLink(embedMatch, LocalPrefs.current.linkEmbedMode(embedMatch.service)) {
-                            if (loader != null) LinkPreviewCard(previewUrl, loader)
+                            previewPick?.let { LinkPreviewCard(it, loader) }
                         }
-                    } else if (loader != null && previewUrl != null) {
-                        LinkPreviewCard(previewUrl, loader)
+                    } else if (previewPick != null) {
+                        LinkPreviewCard(previewPick, loader)
                     }
                     IntegrationCards(body, actions?.isEncrypted ?: true)
                     if (entry.reactions.isNotEmpty() && entry.allowsActions) {

@@ -71,6 +71,7 @@ import chat.mudrix.android.matrix.DateFormatStyle
 import chat.mudrix.android.matrix.Density
 import chat.mudrix.android.matrix.EmojiOnlySize
 import chat.mudrix.android.matrix.InviteBlocking
+import chat.mudrix.android.matrix.LinkPreviews
 import chat.mudrix.android.matrix.PresenceChoice
 import chat.mudrix.android.matrix.MessageLayout
 import chat.mudrix.android.matrix.MessageMention
@@ -508,6 +509,18 @@ internal fun PrivacySettings(onBack: () -> Unit) {
             )
             SettingsDivider()
             ToggleRow(tr("settings.privacy.readReceipts"), prefs.sendReadReceipts, { prefs.sendReadReceipts = it }, note = tr("settings.privacy.readReceiptsNote"))
+            SettingsDivider()
+            PickerRow(
+                tr("settings.privacy.linkPreviews"),
+                prefs.linkPreviews,
+                listOf(
+                    LinkPreviews.off to tr("settings.privacy.linkPreviewsOff"),
+                    LinkPreviews.unencrypted to tr("settings.privacy.linkPreviewsUnencrypted"),
+                    LinkPreviews.all to tr("settings.privacy.linkPreviewsAll"),
+                ),
+                { prefs.linkPreviews = it },
+                note = tr("settings.privacy.linkPreviewsNote"),
+            )
         }
         SettingsSection(tr("settings.privacy.streamer.title")) {
             PickerRow(
