@@ -48,7 +48,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imeAnimationTarget
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -212,7 +214,7 @@ private val keyboardHeights = mutableStateMapOf<Int, Dp>()
  * The message bar under the timeline: draft (saved per room), mention, emoji and command
  * suggestions, reply/edit banners, attachments, formatting, voice messages, stickers and GIFs.
  */
-@OptIn(ExperimentalFoundationApi::class, FlowPreview::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class, FlowPreview::class)
 @Composable
 fun ComposerView(
     timeline: TimelineModel,
@@ -247,7 +249,8 @@ fun ComposerView(
     // The docked picker's own search field has the keyboard, so the picker sits above it
     var pickerSearchFocused by remember { mutableStateOf(false) }
     var showPacks by remember { mutableStateOf(false) }
-    var plusMenu by remember { mutableStateOf(false) }
+    // The "+" button's actions, docked in the keyboard's place like the picker
+    var attachOpen by remember { mutableStateOf(false) }
     var clipboardHasImages by remember { mutableStateOf(false) }
     var showPoll by remember { mutableStateOf(false) }
     var showLocation by remember { mutableStateOf(false) }
@@ -260,8 +263,11 @@ fun ComposerView(
     var preparing by remember { mutableIntStateOf(0) }
     // Set while the keyboard comes back in the picker's place, so the composer does not jump
     var holdingDock by remember { mutableStateOf(false) }
+    // The panel the keyboard is coming up over: it stays drawn underneath until the keyboard covers it
+    var coveredTab by remember { mutableStateOf<MediaPickerTab?>(null) }
+    var attachCovered by remember { mutableStateOf(false) }
     val pickerOpen = pickerTab != null
-    val docked = pickerOpen || holdingDock
+    val docked = pickerOpen || attachOpen || holdingDock
     val pickerHeight = (keyboardHeights[configuration.screenWidthDp] ?: (configuration.screenHeightDp * 0.45f).dp) +
         WZ.Space.space4 - WZ.Space.space3
 
@@ -297,19 +303,34 @@ fun ComposerView(
     fun openPicker(tab: MediaPickerTab) {
         keyboard?.hide()
         focusManager.clearFocus()
+        attachOpen = false
         pickerTab = tab
     }
 
-    fun closePicker(showKeyboard: Boolean) {
-        if (pickerTab == null) return
+    /** The attachment panel takes the keyboard's place too */
+    fun openAttach() {
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        clipboardHasImages = clipboard.primaryClipDescription?.hasMimeType("image/*") == true
+        keyboard?.hide()
+        focusManager.clearFocus()
         pickerTab = null
-        if (showKeyboard) {
-            holdingDock = true
-            focus(true)
-        }
+        attachOpen = true
     }
 
-    BackHandler(enabled = pickerOpen) { closePicker(showKeyboard = false) }
+    /** Closes the picker or attachment panel; when the keyboard comes back, the panel stays drawn under it until it has */
+    fun closePicker(showKeyboard: Boolean) {
+        if (pickerTab == null && !attachOpen) return
+        if (showKeyboard) {
+            coveredTab = pickerTab
+            attachCovered = attachOpen
+            holdingDock = true
+        }
+        pickerTab = null
+        attachOpen = false
+        if (showKeyboard) focus(true)
+    }
+
+    BackHandler(enabled = pickerOpen || attachOpen) { closePicker(showKeyboard = false) }
 
     fun setDraft(value: String) = draft.setTextAndPlaceCursorAtEnd(value)
 
@@ -749,6 +770,8 @@ fun ComposerView(
     LaunchedEffect(replyTo?.id) { if (replyTo != null) focus(true) }
     LaunchedEffect(focused) { if (focused) closePicker(showKeyboard = true) }
     val imeInsets = WindowInsets.ime
+    val imeTarget = WindowInsets.imeAnimationTarget
+    val navInsets = WindowInsets.navigationBars
     LaunchedEffect(configuration.screenWidthDp) {
         snapshotFlow { imeInsets.getBottom(density) }
             .distinctUntilChanged()
@@ -757,13 +780,17 @@ fun ComposerView(
     }
     LaunchedEffect(holdingDock) {
         if (holdingDock) {
-            withTimeoutOrNull(1_000) {
-                snapshotFlow { imeInsets.getBottom(density) }
-                    .distinctUntilChanged()
-                    .debounce(120)
-                    .first { it > 0 }
+            // Until the keyboard has finished coming up over the panel, so neither the composer nor the
+            // timeline moves while they swap
+            withTimeoutOrNull(600) {
+                snapshotFlow {
+                    val target = imeTarget.getBottom(density)
+                    target > navInsets.getBottom(density) && imeInsets.getBottom(density) == target
+                }.first { it }
             }
             holdingDock = false
+            coveredTab = null
+            attachCovered = false
         }
     }
     LaunchedEffect(timeline.sendError) {
@@ -771,6 +798,46 @@ fun ComposerView(
             delay(5000)
             timeline.sendError = null
         }
+    }
+
+    /** The attachment panel's actions; each closes the panel once it has run */
+    val attachItems = if (!attachOpen && !attachCovered) emptyList() else buildList {
+        add(MenuItem(tr("composer.photosVideos"), "images") {
+            photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
+        })
+        if (context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) {
+            add(MenuItem(tr("composer.camera"), "camera") {
+                val granted = androidx.core.content.ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
+                    PackageManager.PERMISSION_GRANTED
+                if (granted) launchCamera() else cameraPermission.launch(Manifest.permission.CAMERA)
+            })
+        }
+        add(MenuItem(tr("composer.file"), "file") { filePicker.launch(arrayOf("*/*")) })
+        if (clipboardHasImages) add(MenuItem(tr("composer.pasteImage"), "clipboard-text") { pasteImages() })
+        add(MenuItem(tr("composer.formatting.toolbar"), "text-aa", divider = true) {
+            formatting = !formatting
+            if (formatting) closePicker(showKeyboard = true)
+        })
+        add(MenuItem(tr("composer.poll.create"), "chart-bar-horizontal") { showPoll = true })
+        add(MenuItem(tr("composer.location.share"), "map-pin") { showLocation = true })
+        add(MenuItem(tr("composer.voice.record"), "microphone") { startRecording() })
+        add(MenuItem(tr("composer.schedule.menu").trimEnd('.', '…'), "alarm") { showSchedule = true })
+        integrationInserts.forEachIndexed { index, entry ->
+            val icon = when (entry.action.icon) { "send" -> "paper-plane-right"; "download" -> "download-simple"; "link" -> "link"; else -> "plus" }
+            add(MenuItem(tr("integrations.composer.actionLabel", entry.action.label, entry.integrationName), icon, divider = index == 0) {
+                insertAtCursor(IntegrationMatching.renderInsert(entry.action.insert, room.id, "", entry.settings))
+            })
+        }
+        integrationApis.forEachIndexed { index, entry ->
+            add(MenuItem(tr("integrations.composer.actionLabel", entry.action.label, entry.integrationName), "paper-plane-right", divider = index == 0 && integrationInserts.isEmpty()) {
+                apiRequest = ApiRequest(entry.integrationId, entry.action.id, room.id, text, "")
+            })
+        }
+    }.map { entry ->
+        entry.copy(onClick = {
+            entry.onClick()
+            attachOpen = false
+        })
     }
 
     // While docked, the picker fills the keyboard's space, so the composer drops its keyboard/gesture-bar inset
@@ -806,49 +873,8 @@ fun ComposerView(
         } else {
             Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4)) {
                 if (editing == null) {
-                    Box {
-                        Bubble("plus", tr("composer.attach")) {
-                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                            clipboardHasImages = clipboard.primaryClipDescription?.hasMimeType("image/*") == true
-                            plusMenu = true
-                        }
-                        WizardMenu(
-                            plusMenu,
-                            { plusMenu = false },
-                            buildList {
-                                add(MenuItem(tr("composer.photosVideos"), "images") {
-                                    photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
-                                })
-                                if (context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) {
-                                    add(MenuItem(tr("composer.camera"), "camera") {
-                                        val granted = androidx.core.content.ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
-                                            PackageManager.PERMISSION_GRANTED
-                                        if (granted) launchCamera() else cameraPermission.launch(Manifest.permission.CAMERA)
-                                    })
-                                }
-                                add(MenuItem(tr("composer.file"), "file") { filePicker.launch(arrayOf("*/*")) })
-                                if (clipboardHasImages) add(MenuItem(tr("composer.pasteImage"), "clipboard-text") { pasteImages() })
-                                add(MenuItem(tr("composer.formatting.toolbar"), "text-aa", divider = true) {
-                                    formatting = !formatting
-                                    if (formatting) runCatching { focusRequester.requestFocus() }
-                                })
-                                add(MenuItem(tr("composer.poll.create"), "chart-bar-horizontal") { showPoll = true })
-                                add(MenuItem(tr("composer.location.share"), "map-pin") { showLocation = true })
-                                add(MenuItem(tr("composer.voice.record"), "microphone") { startRecording() })
-                                add(MenuItem(tr("composer.schedule.menu").trimEnd('.', '…'), "alarm") { showSchedule = true })
-                                integrationInserts.forEachIndexed { index, entry ->
-                                    val icon = when (entry.action.icon) { "send" -> "paper-plane-right"; "download" -> "download-simple"; "link" -> "link"; else -> "plus" }
-                                    add(MenuItem(tr("integrations.composer.actionLabel", entry.action.label, entry.integrationName), icon, divider = index == 0) {
-                                        insertAtCursor(IntegrationMatching.renderInsert(entry.action.insert, room.id, "", entry.settings))
-                                    })
-                                }
-                                integrationApis.forEachIndexed { index, entry ->
-                                    add(MenuItem(tr("integrations.composer.actionLabel", entry.action.label, entry.integrationName), "paper-plane-right", divider = index == 0 && integrationInserts.isEmpty()) {
-                                        apiRequest = ApiRequest(entry.integrationId, entry.action.id, room.id, text, "")
-                                    })
-                                }
-                            },
-                        )
+                    Bubble(if (attachOpen) "x" else "plus", if (attachOpen) tr("common.close") else tr("composer.attach")) {
+                        if (attachOpen) closePicker(showKeyboard = false) else openAttach()
                     }
                 }
                 Column(Modifier.weight(1f).floatingGlass(RoundedCornerShape(WZ.Radius.xl), theme.bgTertiary)) {
@@ -964,7 +990,7 @@ fun ComposerView(
                     .then(if (pickerSearchFocused) Modifier.windowInsetsPadding(WindowInsets.ime) else Modifier)
                     .height(pickerHeight),
             ) {
-                pickerTab?.let { tab ->
+                (pickerTab ?: coveredTab)?.let { tab ->
                     DockedMediaPicker(
                         tab = tab,
                         store = packStore,
@@ -977,6 +1003,7 @@ fun ComposerView(
                         onSearchFocus = { pickerSearchFocused = it },
                     )
                 }
+                if (attachOpen || attachCovered) AttachPanel(attachItems)
             }
         }
     }
