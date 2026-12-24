@@ -323,6 +323,8 @@ struct UserProfileSheet: View {
     @State private var canBan = false
     @State private var ban: MemberEntry?
     @State private var canUnban = false
+    @State private var canRemoveMessages = false
+    @State private var messagesToRemove: [String] = []
     @State private var confirm: Action?
     @State private var reason = ""
     @State private var busy = false
@@ -416,6 +418,12 @@ struct UserProfileSheet: View {
             }
             if !isMe {
                 Divider()
+                if canRemoveMessages {
+                    Button(role: .destructive) { Task { await prepareRemoval() } } label: {
+                        Label(menu: String(localized: "profile.removeMessages"), icon: "ph-eraser-regular", destructive: true)
+                    }
+                    .disabled(busy)
+                }
                 if canKick {
                     Button(role: .destructive) { confirm = .kick } label: {
                         Label(menu: String(localized: "profile.kick"), icon: "ph-user-minus-regular", destructive: true)
@@ -571,6 +579,18 @@ struct UserProfileSheet: View {
                 if action == .report { Text(String(localized: "settings.account.reportUserDesc")) }
                 if action == .unban { Text(L10n.format("room.members.unbanConfirmMessage", "\(name ?? userId)")) }
             }
+            .alert(L10n.format("profile.removeMessagesConfirmTitle", "\(name ?? userId)"),
+                   isPresented: Binding(get: { !messagesToRemove.isEmpty }, set: { if !$0 { messagesToRemove = [] } })) {
+                Button(L10n.plural("profile.removeMessagesConfirmButton", count: messagesToRemove.count, messagesToRemove.count),
+                       role: .destructive) {
+                    let ids = messagesToRemove
+                    Task { await removeMessages(ids) }
+                }
+                Button(String(localized: "common.cancel"), role: .cancel) {}
+            } message: {
+                Text(L10n.plural("profile.removeMessagesConfirmBody", count: messagesToRemove.count,
+                                 messagesToRemove.count, "\(name ?? userId)"))
+            }
         }
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
@@ -625,6 +645,7 @@ struct UserProfileSheet: View {
             if !isMe, let permissions = (try? await client.roomDetails(roomId: roomId))?.permissions {
                 canKick = permissions.kick && level < rights.ownLevel
                 canBan = permissions.ban && level < rights.ownLevel
+                canRemoveMessages = permissions.redactOthers && level < rights.ownLevel
             }
         } else if let roomId, let client = session.client, !isMe,
                   let entry = (try? await client.membersInState(roomId: roomId, membership: "ban"))?.first(where: { $0.userId == userId }) {
@@ -643,6 +664,28 @@ struct UserProfileSheet: View {
             avatarUrl = avatarUrl ?? profile.avatarUrl
             let expired = profile.customStatus?.expiresAt.map { Double($0) / 1000 < Date.now.timeIntervalSince1970 } ?? false
             statusText = expired ? nil : profile.customStatus?.text
+        }
+    }
+
+    /// Looks up the person's recent messages and asks before removing them, or says there are none
+    private func prepareRemoval() async {
+        guard let roomId, let client = session.client else { return }
+        let ids = (try? await client.recentUserMessages(roomId: roomId, userId: userId)) ?? []
+        if ids.isEmpty {
+            CopyToast.shared.show(String(localized: "profile.noMessagesToRemove"))
+        } else {
+            messagesToRemove = ids
+        }
+    }
+
+    private func removeMessages(_ ids: [String]) async {
+        guard let roomId else { return }
+        busy = true
+        defer { busy = false }
+        do {
+            try await session.requireClient.redactEvents(roomId: roomId, eventIds: ids)
+        } catch {
+            self.error = L10n.format("profile.removeMessagesFailed", error.localizedDescription)
         }
     }
 
