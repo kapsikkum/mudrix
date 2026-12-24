@@ -56,6 +56,16 @@ function getEmojiList(): EmojiEntry[] {
   return EMOJI_LIST;
 }
 
+/** A custom emoji's shortcode plus its words (camelCase, `_` and `-` split), lower-cased. */
+export function shortcodeSearchKeys(shortcode: string): string[] {
+  const parts = shortcode
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .split(/[_\- ]/)
+    .map((p) => p.toLowerCase())
+    .filter(Boolean);
+  return [...new Set([shortcode.toLowerCase(), ...parts])];
+}
+
 const MAX_TRACKED = 100;
 
 export type AutocompleteMode = 'emoji' | 'mention' | 'room' | 'command';
@@ -148,7 +158,7 @@ export function useAutocomplete(
       list.push({
         id: shortcode,
         char: `:${shortcode}:`,
-        searchKeys: [shortcode.toLowerCase()],
+        searchKeys: shortcodeSearchKeys(shortcode),
         version: 0,
         mxcUrl: img.url,
       });
@@ -228,6 +238,10 @@ export function useAutocomplete(
             const aId = a.id.toLowerCase().startsWith(query),
               bId = b.id.toLowerCase().startsWith(query);
             if (aId !== bId) return aId ? -1 : 1;
+            // Then names where one of the words starts with the query, e.g. "cat" for partyCat
+            const aPart = shortcodeSearchKeys(a.id).some((k) => k.startsWith(query)),
+              bPart = shortcodeSearchKeys(b.id).some((k) => k.startsWith(query));
+            if (aPart !== bPart) return aPart ? -1 : 1;
             if (a.id.length !== b.id.length) return a.id.length - b.id.length;
             return b.freq - a.freq;
           })

@@ -2149,7 +2149,7 @@ globalStyle('a.mention-pill.room-pill:hover', {
   textDecoration: 'underline',
 });
 
-globalStyle('.mention-pill-self', {
+globalStyle('.mention-pill.mention-pill-self', {
   backgroundColor: `color-mix(in srgb, ${vars.color.mention} 18%, transparent)`,
   color: vars.color.mention,
 });

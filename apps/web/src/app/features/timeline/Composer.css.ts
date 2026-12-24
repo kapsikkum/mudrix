@@ -318,9 +318,23 @@ globalStyle(`${richEditor} .mention-pill`, {
   cursor: 'default',
 });
 
+globalStyle(`${richEditor} .mention-pill.mention-pill-self`, {
+  backgroundColor: `color-mix(in srgb, ${vars.color.mention} 18%, transparent)`,
+  color: vars.color.mention,
+});
+
 globalStyle(`${richEditor} .mention-pill.room-mention-pill`, {
   backgroundColor: `color-mix(in srgb, ${vars.color.mention} 22%, transparent)`,
   color: vars.color.mention,
+});
+
+// Pills are void elements, so the browser's selection highlight skips them; paint them as
+// selected while an expanded selection covers them. Declared last so it wins over every pill tint.
+globalStyle(`${richEditor} .mention-pill.mention-pill-selected`, {
+  backgroundColor: vars.color.accent,
+  color: vars.color.onAccent,
+  borderRadius: 0,
+  boxShadow: `0 -0.045em 0 0.06em ${vars.color.accent}`,
 });
 
 // The send button slides in from the right, where the other buttons leave to.
