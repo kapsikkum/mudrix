@@ -2479,6 +2479,8 @@
         "reaction": "Reactie",
         "watchTogether": "Samen kijken gestart"
       },
+      "pictureInPicture": "Beeld-in-beeld (experimenteel)",
+      "pictureInPictureNote": "Houd een gesprek in een klein venster als je de app verlaat.",
       "pushToTalkNote": "Houd in gesprekken de microfoonknop ingedrukt om te praten. De rest van de tijd ben je stil.",
       "callServer": {
         "title": "Gesprekserver",

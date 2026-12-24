@@ -2479,6 +2479,8 @@
         "reaction": "リアクション",
         "watchTogether": "同時視聴の開始"
       },
+      "pictureInPicture": "ピクチャー・イン・ピクチャー（試験的）",
+      "pictureInPictureNote": "アプリを離れたときに通話を小さなウィンドウで表示します。",
       "pushToTalkNote": "通話中はマイクボタンを押している間だけ話せます。それ以外のときは音声が送信されません。",
       "callServer": {
         "title": "通話サーバー",

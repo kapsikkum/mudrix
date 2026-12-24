@@ -2555,6 +2555,8 @@
         "reaction": "Reakcja",
         "watchTogether": "Początek wspólnego oglądania"
       },
+      "pictureInPicture": "Obraz w obrazie (eksperymentalne)",
+      "pictureInPictureNote": "Pokazuj rozmowę w małym oknie po wyjściu z aplikacji.",
       "pushToTalkNote": "Podczas połączeń przytrzymaj przycisk mikrofonu, aby mówić. Przez resztę czasu nikt Cię nie słyszy.",
       "callServer": {
         "title": "Serwer połączeń",

@@ -2479,6 +2479,8 @@
         "reaction": "Reação",
         "watchTogether": "Início de assistir juntos"
       },
+      "pictureInPicture": "Picture-in-picture (experimental)",
+      "pictureInPictureNote": "Mantém a chamada em uma janela pequena quando você sai do app.",
       "pushToTalkNote": "Nas chamadas, segure o botão do microfone para falar. No resto do tempo, você fica em silêncio.",
       "callServer": {
         "title": "Servidor de chamadas",

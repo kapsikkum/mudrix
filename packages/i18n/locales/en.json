@@ -2479,6 +2479,8 @@
         "reaction": "Reaction",
         "watchTogether": "Watch together started"
       },
+      "pictureInPicture": "Picture-in-picture (experimental)",
+      "pictureInPictureNote": "Keep a call in a small window when you leave the app.",
       "pushToTalkNote": "In calls, hold the mic button to talk. You're silent the rest of the time.",
       "callServer": {
         "title": "Call server",
