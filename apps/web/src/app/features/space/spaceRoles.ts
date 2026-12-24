@@ -1,7 +1,8 @@
 import { useCallback, useMemo } from 'react';
 import type { RoomSettings, SpaceNode, MudrixClient } from '@mudrix/core';
-import { useRoomSettings, useSpaceGraph, useUserId } from '@/app/data';
+import { useRoomRoleTags, useRoomSettings, useSpaceGraph, useUserId } from '@/app/data';
 import { getRoomCreators } from '@/app/features/room/memberRoles';
+import { tagColorOf } from '@/app/features/room/roles';
 import { findParentSpaceId } from '@/util/matrix';
 import { mudrixKey } from '@/util/namespace';
 import { setMudrixRoomState, useMudrixRoomStates, type MudrixRoomState } from './mudrixRoomState';
@@ -247,18 +248,21 @@ export function builtinKeyOf(
 }
 
 /**
- * [`roleColorOf`] for a room's people outside the timeline (call tiles, threads, reply previews),
- * where no provider holds the roles: call the returned function with the person's power level.
+ * [`roleColorOf`], then the room's role tag colour, for a room's people outside the timeline (call
+ * tiles, threads, reply previews), where no provider holds the roles: call the returned function
+ * with the person's power level.
  */
 export function useRoleNameColor(
   roomId: string | null | undefined
 ): (userId: string, powerLevel?: number) => string | undefined {
   const roles = useRoomRoles(roomId);
   const { data: settings } = useRoomSettings(roomId);
+  const { data: roleTags } = useRoomRoleTags(roomId);
   return useCallback(
     (userId: string, powerLevel = 0) =>
-      roleColorOf(roles, userId, builtinKeyOf(settings, userId, powerLevel)),
-    [roles, settings]
+      roleColorOf(roles, userId, builtinKeyOf(settings, userId, powerLevel)) ??
+      tagColorOf(roleTags, userId),
+    [roles, settings, roleTags]
   );
 }
 

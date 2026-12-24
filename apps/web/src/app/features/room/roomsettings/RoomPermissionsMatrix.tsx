@@ -7,6 +7,7 @@ import {
   powerLevelOf,
   refreshRoomSettings,
   useClient,
+  useRoomRoleTags,
   useRoomSettings,
   useUserId,
 } from '@/app/data';
@@ -40,6 +41,7 @@ export const RoomPermissionsMatrix = ({ roomId }: { roomId: string }) => {
   const queryClient = useQueryClient();
   const myUserId = useUserId();
   const { data: settings } = useRoomSettings(roomId);
+  const { data: roleTags } = useRoomRoleTags(roomId);
 
   const isSpace = settings?.isSpace ?? false;
   const groups = useMemo(() => getPermissionGroups(isSpace), [isSpace]);
@@ -57,6 +59,9 @@ export const RoomPermissionsMatrix = ({ roomId }: { roomId: string }) => {
 
   const knownLevels = useMemo(() => {
     const levels = new Set<number>(BASE_ROLE_LEVELS);
+    for (const tag of roleTags?.hasEvent ? roleTags.tags : []) {
+      if (tag.level !== null && tag.level >= 0) levels.add(tag.level);
+    }
     for (const member of members) {
       if (Number.isFinite(member.powerLevel) && member.powerLevel >= 0) {
         levels.add(member.powerLevel);
@@ -67,9 +72,12 @@ export const RoomPermissionsMatrix = ({ roomId }: { roomId: string }) => {
       if (level !== undefined && Number.isFinite(level) && level >= 0) levels.add(level);
     }
     return [...levels].sort((a, b) => b - a);
-  }, [members, creators]);
+  }, [members, creators, roleTags]);
 
-  const levelLabel = useCallback((level: number) => getRoleLabel(String(level), t), [t]);
+  const levelLabel = useCallback(
+    (level: number) => getRoleLabel(String(level), t, roleTags),
+    [t, roleTags]
+  );
 
   const [edits, setEdits] = useState<Record<string, number>>({});
   const [customOpen, setCustomOpen] = useState<Record<string, boolean>>({});
