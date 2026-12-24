@@ -152,7 +152,7 @@ private struct CallPictureInPictureContent: View {
                     SwiftUIVideoView(track, layoutMode: featured.screen ? .fit : .fill, renderMode: .sampleBuffer)
                         .transition(.opacity)
                 } else {
-                    AvatarView(name: label, url: avatarUrl, size: WZ.SizeAvatar.xl)
+                    AvatarView(name: label, url: avatarUrl, id: participant.userId, size: WZ.SizeAvatar.xl)
                         .overlay {
                             Circle()
                                 .stroke(participant.speaking ? theme.success : .clear, lineWidth: WZ.BorderWidth.thick)

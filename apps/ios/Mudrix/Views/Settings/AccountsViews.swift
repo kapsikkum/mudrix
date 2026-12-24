@@ -176,7 +176,7 @@ struct AccountRow<Trailing: View>: View {
             Group {
                 if current || saved == nil {
                     AvatarView(name: account.displayName ?? account.userId, url: current ? session.avatarUrl : nil,
-                               size: WZ.SizeAvatar.sm)
+                               id: account.userId, size: WZ.SizeAvatar.sm)
                 } else if let saved {
                     Image(uiImage: saved).resizable().scaledToFill()
                         .frame(width: WZ.SizeAvatar.sm, height: WZ.SizeAvatar.sm)

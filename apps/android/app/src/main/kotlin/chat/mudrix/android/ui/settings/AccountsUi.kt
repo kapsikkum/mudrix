@@ -189,7 +189,7 @@ internal fun AccountItem(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val saved = remember(account.userId) { SessionStore.savedAvatar(account.userId) }
-        Avatar(account.displayName ?: account.userId, if (current) session.avatarUrl else account.avatarUrl, WZ.SizeAvatar.sm, fallback = saved)
+        Avatar(account.displayName ?: account.userId, if (current) session.avatarUrl else account.avatarUrl, WZ.SizeAvatar.sm, fallback = saved, id = account.userId)
         Column(Modifier.weight(1f)) {
             Text(account.displayName ?: account.userId, style = wizardFont(WZ.FontSize.lg), color = theme.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(account.userId, style = wizardFont(WZ.FontSize.sm), color = theme.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)

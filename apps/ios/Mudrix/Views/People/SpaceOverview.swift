@@ -128,8 +128,8 @@ struct SpaceOverviewView: View {
 
     private func label(_ child: SpaceChild) -> some View {
         HStack(spacing: WZ.Space.space5) {
-            AvatarView(name: child.name, url: child.avatarUrl, size: WZ.SizeAvatar.md,
-                       cornerRadius: child.isSpace ? WZ.Radius.md : nil)
+            AvatarView(name: child.name, url: child.avatarUrl, id: child.id, size: WZ.SizeAvatar.md,
+                       cornerRadius: child.isSpace ? WZ.Radius.md : nil, initial: true)
                 .typeBadge(child.isSpace ? "stack" : isVoice(child) ? "speaker-high" : "hash-straight",
                            isVoice(child) ? .regular : .bold)
             VStack(alignment: .leading, spacing: 2) {
@@ -316,8 +316,8 @@ struct AddSpaceChildrenSheet: View {
                         if selected.contains(candidate.id) { selected.remove(candidate.id) } else { selected.insert(candidate.id) }
                     } label: {
                         HStack(spacing: WZ.Space.space5) {
-                            AvatarView(name: candidate.name, url: candidate.avatarUrl, size: WZ.SizeAvatar.sm,
-                                       cornerRadius: kind == .spaces ? WZ.Radius.md : nil)
+                            AvatarView(name: candidate.name, url: candidate.avatarUrl, id: candidate.id, size: WZ.SizeAvatar.sm,
+                                       cornerRadius: kind == .spaces ? WZ.Radius.md : nil, initial: true)
                             Text(candidate.name).foregroundStyle(theme.textPrimary).lineLimit(1)
                             Spacer()
                             Image(selected.contains(candidate.id) ? "ph-check-circle-fill" : "ph-circle-regular")

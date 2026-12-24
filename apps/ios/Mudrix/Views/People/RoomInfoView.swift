@@ -48,7 +48,7 @@ struct RoomInfoView: View {
             ThemedForm {
                 Section {
                     VStack(spacing: WZ.Space.space1) {
-                        AvatarView(name: room.displayName, url: avatarUrl, size: WZ.SizeAvatar.xl)
+                        AvatarView(name: room.displayName, url: avatarUrl, id: room.avatarId, size: WZ.SizeAvatar.xl, initial: !room.isDirect)
                             .padding(.bottom, WZ.Space.space3)
                         Text(name.isEmpty ? room.displayName : name)
                             .font(.wizard(WZ.FontSize.xxl, .bold))

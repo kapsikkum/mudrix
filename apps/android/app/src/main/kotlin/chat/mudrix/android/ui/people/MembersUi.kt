@@ -505,7 +505,7 @@ fun UserProfileSheet(
                                 Modifier.align(Alignment.BottomStart).padding(start = WZ.Space.space6).offset(y = WZ.SizeAvatar.xl / 2),
                                 contentAlignment = Alignment.BottomEnd,
                             ) {
-                                AccentAvatar(name ?: userId, avatarUrl, extended.accent, cosmetics?.decoration)
+                                AccentAvatar(userId, name ?: userId, avatarUrl, extended.accent, cosmetics?.decoration)
                                 if (prefs.showPresenceDots) {
                                     chat.mudrix.android.ui.cosmetics.PresenceDot(
                                         ProfileFields.effectiveDotPresence(

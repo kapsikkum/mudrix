@@ -273,13 +273,13 @@ internal fun ProfileNote(userId: String) {
 
 /** The profile picture, with a ring in the person's accent colour when they chose one */
 @Composable
-internal fun AccentAvatar(name: String, url: String?, accent: String?, decoration: chat.mudrix.android.ui.cosmetics.CosmeticCatalog.Image? = null) {
+internal fun AccentAvatar(userId: String, name: String, url: String?, accent: String?, decoration: chat.mudrix.android.ui.cosmetics.CosmeticCatalog.Image? = null) {
     val color = accentColor(accent)
     Box(contentAlignment = Alignment.Center) {
         if (color == null) {
-            Avatar(name, url, WZ.SizeAvatar.xl)
+            Avatar(name, url, WZ.SizeAvatar.xl, id = userId)
         } else {
-            Box(Modifier.border(3.dp, color, CircleShape).padding(3.dp)) { Avatar(name, url, WZ.SizeAvatar.xl) }
+            Box(Modifier.border(3.dp, color, CircleShape).padding(3.dp)) { Avatar(name, url, WZ.SizeAvatar.xl, id = userId) }
         }
         chat.mudrix.android.ui.cosmetics.DecorationOverlay(decoration, WZ.SizeAvatar.xl, animate = true)
     }

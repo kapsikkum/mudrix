@@ -11,6 +11,7 @@ extension Color {
 
 /// The profile picture, with a ring in the person's accent colour when they chose one, inside their frame
 struct AccentAvatar: View {
+    let userId: String
     let name: String
     let url: String?
     let accent: String?
@@ -28,11 +29,11 @@ struct AccentAvatar: View {
     @ViewBuilder
     private var picture: some View {
         if let color = Color.accent(accent) {
-            AvatarView(name: name, url: url, size: WZ.SizeAvatar.xl, decoration: decoration)
+            AvatarView(name: name, url: url, id: userId, size: WZ.SizeAvatar.xl, decoration: decoration)
                 .padding(3)
                 .overlay(Circle().strokeBorder(color, lineWidth: 3))
         } else {
-            AvatarView(name: name, url: url, size: WZ.SizeAvatar.xl, decoration: decoration)
+            AvatarView(name: name, url: url, id: userId, size: WZ.SizeAvatar.xl, decoration: decoration)
         }
     }
 }

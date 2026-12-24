@@ -2205,13 +2205,13 @@ impl RoomTimeline {
     }
 
     pub async fn send_text(&self, body: &str, reply_to: Option<&str>) -> Result<()> {
-        self.send_message(MessageKind::Text, body, None, reply_to, None)
+        self.send_message(MessageKind::Text, body, None, reply_to, None, None)
             .await
     }
 
     /// Sends a message with ready-made HTML (custom emoji). The HTML is sanitised by receivers.
     pub async fn send_html(&self, body: &str, html: &str, reply_to: Option<&str>) -> Result<()> {
-        self.send_message(MessageKind::Text, body, Some(html), reply_to, None)
+        self.send_message(MessageKind::Text, body, Some(html), reply_to, None, None)
             .await
     }
 

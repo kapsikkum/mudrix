@@ -135,7 +135,7 @@ struct RoomEditView: View {
                     .frame(width: size, height: size)
                     .clipShape(RoundedRectangle(cornerRadius: cornerRadius ?? size / 2))
             } else {
-                AvatarView(name: displayName, url: removeAvatar ? nil : avatarUrl, size: size, cornerRadius: cornerRadius)
+                AvatarView(name: displayName, url: removeAvatar ? nil : avatarUrl, id: roomId, size: size, cornerRadius: cornerRadius, initial: true)
             }
         }
         if canEditAvatar {

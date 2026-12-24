@@ -496,7 +496,7 @@ private fun Preview(kind: CosmeticKind, value: CosmeticPacks.Value?, name: Strin
     when (kind) {
         CosmeticKind.decoration -> Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(WZ.Space.space3)) {
             Box(contentAlignment = Alignment.Center) {
-                Avatar(name, avatarUrl, WZ.SizeAvatar.md)
+                Avatar(name, avatarUrl, WZ.SizeAvatar.md, id = LocalSession.current.userId)
                 DecorationOverlay(CosmeticCatalog.decoration(context, value), WZ.SizeAvatar.md, animate = true)
             }
             Text(label, style = wizardFont(WZ.FontSize.xs), color = theme.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)

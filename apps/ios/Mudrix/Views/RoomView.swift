@@ -1283,7 +1283,7 @@ private struct TimelineRow: View, Equatable {
         case .system(let text, let subject):
             HStack(spacing: WZ.Space.space3) {
                 if let subject {
-                    AvatarView(name: subject.name, url: subject.avatarUrl, size: WZ.SizeAvatar.xs)
+                    AvatarView(name: subject.name, url: subject.avatarUrl, id: subject.userId, size: WZ.SizeAvatar.xs)
                         .onTapGesture { actions.openProfile(subject.userId) }
                         .accessibilityAddTraits(.isButton)
                 }

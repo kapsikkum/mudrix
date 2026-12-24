@@ -1177,7 +1177,7 @@ private fun GroupHeader(
 
 /** A sub-space heading with the sub-space's rounded square avatar and a stack badge, as tall as a room row */
 @Composable
-private fun SpaceHeading(name: String, avatarUrl: String?, unread: Boolean, indent: androidx.compose.ui.unit.Dp) {
+private fun SpaceHeading(id: String, name: String, avatarUrl: String?, unread: Boolean, indent: androidx.compose.ui.unit.Dp) {
     val prefs = LocalPrefs.current
     val size = prefs.roomAvatarSize
     Row(
@@ -1186,7 +1186,7 @@ private fun SpaceHeading(name: String, avatarUrl: String?, unread: Boolean, inde
         horizontalArrangement = Arrangement.spacedBy(WZ.Space.space5),
     ) {
         TypeBadge("stack") {
-            Avatar(name, avatarUrl, size, cornerRadius = if (size > WZ.SizeAvatar.md) WZ.Radius.lg else WZ.Radius.md)
+            Avatar(name, avatarUrl, size, cornerRadius = if (size > WZ.SizeAvatar.md) WZ.Radius.lg else WZ.Radius.md, initial = true, id = id)
         }
         Text(
             name,
@@ -1219,7 +1219,7 @@ private fun LazyListScope.matrixCategoryRooms(
             item(key = "matrix-category-$id", contentType = "category") {
                 val indent = WZ.Space.space6 + 12.dp * (category.depth - 1).coerceAtLeast(0)
                 if (spaceAvatarOf != null) {
-                    SpaceHeading(headers[id] ?: generic, spaceAvatarOf(id), listed.any { it.unreadCount > 0 || it.mentionCount > 0 }, indent)
+                    SpaceHeading(id, headers[id] ?: generic, spaceAvatarOf(id), listed.any { it.isUnread }, indent)
                 } else {
                     Text(
                         (headers[id] ?: generic),

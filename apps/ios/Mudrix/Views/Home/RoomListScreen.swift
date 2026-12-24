@@ -83,6 +83,10 @@ struct RoomListScreen: View {
         return groups.map { RoomGroup(kind: $0.kind, rooms: $0.rooms.filter { $0.displayName.localizedCaseInsensitiveContains(search) }) }
     }
 
+    private var showsWelcome: Bool {
+        !dmPane && selection == .home && search.isEmpty && roomList.isLoaded && onOpenInbox != nil
+    }
+
     var body: some View {
         // Built once per evaluation: the groups also tell whether the list is empty
         let groups = self.groups
@@ -93,7 +97,7 @@ struct RoomListScreen: View {
                     .listRowSeparator(.hidden)
                     .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
             }
-            if !dmPane, selection == .home, search.isEmpty, roomList.isLoaded, let onOpenInbox {
+            if showsWelcome, let onOpenInbox {
                 HomeWelcome(roomList: roomList, onOpenInbox: onOpenInbox, onOpenRoom: onOpenRoom)
             }
             if !dmPane, selection == .home, search.isEmpty, roomList.isLoaded {
@@ -126,6 +130,8 @@ struct RoomListScreen: View {
                         }
                     } header: {
                         groupHeader(group, in: groups)
+                            // Home's cards end right above the first section
+                            .padding(.top, showsWelcome && group.id == groups.first?.id ? WZ.Space.space5 : 0)
                             .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 8))
                     }
                 }
@@ -497,7 +503,7 @@ struct RoomListScreen: View {
                     spaceIcon(space).padding(.trailing, WZ.Space.space3)
                     Text(groupTitle(group))
                         .font(.wizard(WZ.FontSize.lg, .semibold))
-                        .foregroundStyle(group.rooms.contains { $0.unreadCount > 0 || roomList.mentionCount(of: $0) > 0 }
+                        .foregroundStyle(group.rooms.contains { roomList.unreadState(of: $0).unread }
                                          ? theme.textPrimary : theme.textSecondary)
                         .lineLimit(1)
                 }
@@ -562,8 +568,8 @@ struct RoomListScreen: View {
     /// A sub-space's rounded square avatar with a stack badge, at room row size
     private func spaceIcon(_ space: SpaceSection) -> some View {
         let size = prefs.roomAvatarSize
-        return AvatarView(name: space.name, url: space.avatarUrl, size: size,
-                          cornerRadius: size > WZ.SizeAvatar.md ? WZ.Radius.lg : WZ.Radius.md)
+        return AvatarView(name: space.name, url: space.avatarUrl, id: space.id, size: size,
+                          cornerRadius: size > WZ.SizeAvatar.md ? WZ.Radius.lg : WZ.Radius.md, initial: true)
             .typeBadge("stack")
     }
 

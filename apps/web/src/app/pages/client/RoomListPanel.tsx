@@ -204,7 +204,7 @@ function SubspaceCategoryHeader({
   return (
     <div
       className={withAvatar ? css.spaceCategoryHeader : css.subspaceCategoryHeader}
-      data-has-notif={item.hasNotif ? 'true' : undefined}
+      data-has-notif={item.unread.unread ? 'true' : undefined}
       onClick={() => onToggle(item.categoryKey)}
       onContextMenu={onMenu}
     >

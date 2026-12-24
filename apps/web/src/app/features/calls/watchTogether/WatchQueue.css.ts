@@ -7,7 +7,7 @@ const CONTROL_BAR_SPACE = 76;
 export const panel = style({
   position: 'absolute',
   top: '12px',
-  right: '12px',
+  insetInlineEnd: '12px',
   bottom: `${CONTROL_BAR_SPACE}px`,
   // Above the shared video, which floats over the stage
   zIndex: 90,
@@ -27,7 +27,8 @@ export const header = style({
   alignItems: 'center',
   justifyContent: 'space-between',
   gap: '8px',
-  padding: '10px 10px 6px 14px',
+  paddingBlock: '10px 6px',
+  paddingInline: '14px 10px',
 });
 
 export const heading = style({
@@ -77,7 +78,7 @@ export const sectionRow = style({
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'space-between',
-  paddingRight: '4px',
+  paddingInlineEnd: '4px',
 });
 
 export const addRow = style({
@@ -157,7 +158,8 @@ export const row = style({
   display: 'flex',
   alignItems: 'center',
   gap: '8px',
-  padding: '6px 6px 6px 2px',
+  paddingBlock: '6px',
+  paddingInline: '2px 6px',
   borderRadius: vars.radius.sm,
   backgroundColor: vars.color.bgSecondary,
   ':hover': { backgroundColor: vars.color.bgHover },
@@ -168,9 +170,9 @@ export const rowDragging = style([
   { zIndex: 1, backgroundColor: vars.color.bgActive, boxShadow: '0 4px 14px rgba(0,0,0,0.3)' },
 ]);
 
-export const rowCurrent = style([row, { paddingLeft: '8px', ':hover': {} }]);
+export const rowCurrent = style([row, { paddingInlineStart: '8px', ':hover': {} }]);
 
-export const rowPlayed = style([row, { paddingLeft: '8px', opacity: 0.75 }]);
+export const rowPlayed = style([row, { paddingInlineStart: '8px', opacity: 0.75 }]);
 
 export const handle = style({
   display: 'inline-flex',

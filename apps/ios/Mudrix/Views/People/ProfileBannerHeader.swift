@@ -24,7 +24,7 @@ struct ProfileBannerHeader<MenuButton: View>: View {
                 banner
                 Color.clear.frame(height: WZ.SizeAvatar.xl / 2)
             }
-            AccentAvatar(name: name, url: avatarUrl, accent: accent, decoration: decoration, frame: profileFrame)
+            AccentAvatar(userId: userId, name: name, url: avatarUrl, accent: accent, decoration: decoration, frame: profileFrame)
                 .padding(.leading, WZ.Space.space6)
         }
         .task(id: userId) { await load() }

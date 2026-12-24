@@ -72,7 +72,7 @@ internal fun PersonaChip(client: MudrixClient, roomId: String, text: String) {
             if (persona != null) {
                 Avatar(persona.displayName ?: "?", persona.avatarUrl, WZ.SizeAvatar.xs)
             } else {
-                Avatar(session.displayName ?: session.userId ?: "", session.avatarUrl, WZ.SizeAvatar.xs)
+                Avatar(session.displayName ?: session.userId ?: "", session.avatarUrl, WZ.SizeAvatar.xs, id = session.userId)
             }
             Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3)) {
                 val color = nameColor(persona?.id)

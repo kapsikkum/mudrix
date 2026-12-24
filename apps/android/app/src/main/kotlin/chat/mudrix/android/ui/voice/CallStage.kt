@@ -1136,11 +1136,7 @@ private fun ScreenMenu(participant: CallParticipantInfo, watching: Boolean, clos
             tr("call.showOwnScreen"),
             "monitor",
             trailing = {
-                Switch(
-                    checked = calls.showOwnScreen,
-                    onCheckedChange = { calls.showOwnScreen = it },
-                    colors = SwitchDefaults.colors(checkedTrackColor = theme.accent),
-                )
+                WizardSwitch(calls.showOwnScreen, { calls.showOwnScreen = it })
             },
         ) { calls.showOwnScreen = !calls.showOwnScreen }
         HorizontalDivider(color = theme.border)

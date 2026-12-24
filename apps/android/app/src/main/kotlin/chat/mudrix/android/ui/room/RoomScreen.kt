@@ -1226,7 +1226,7 @@ private fun TimelineRow(entry: ChatEntry, actions: MessageActions, isPrivateRoom
             verticalAlignment = Alignment.CenterVertically,
         ) {
             kind.userId?.let { userId ->
-                Avatar(kind.name ?: userId, kind.avatarUrl, WZ.SizeAvatar.xs, modifier = Modifier.clickable { actions.openProfile(userId) })
+                Avatar(kind.name ?: userId, kind.avatarUrl, WZ.SizeAvatar.xs, id = userId, modifier = Modifier.clickable { actions.openProfile(userId) })
             }
             Text(
                 buildAnnotatedString {

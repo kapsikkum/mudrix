@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 // Dotted names that look like keys but are storage keys, event types or host names
 const NOT_KEYS = new Set([
   'calendar.google.com',
+  'composer.keyboardHeight',
   'integrations.grants',
   'integrations.installed',
   'integrations.repositories',

@@ -49,7 +49,7 @@ struct PersonaChip: View {
                 AvatarView(name: persona.displayName ?? "?", url: persona.avatarUrl, size: WZ.SizeAvatar.xs)
                 Text(sendingAs(persona))
             } else {
-                AvatarView(name: session.displayName ?? session.userId ?? "", url: session.avatarUrl, size: WZ.SizeAvatar.xs)
+                AvatarView(name: session.displayName ?? session.userId ?? "", url: session.avatarUrl, id: session.userId, size: WZ.SizeAvatar.xs)
                 Text(String(localized: "composer.persona.sendingAsYourself"))
             }
             if draft?.triggered == true {

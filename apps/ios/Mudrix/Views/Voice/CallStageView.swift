@@ -310,7 +310,7 @@ private struct ScreenShareTile: View {
             Button(role: .destructive) {
                 if calls.screenSharing { calls.toggleScreenShare() }
             } label: {
-                Label(menu: String(localized: "call.stopSharingScreen"), icon: "ph-monitor-arrow-up-regular", destructive: true)
+                Label(menu: String(localized: "call.stopShare"), icon: "ph-monitor-arrow-up-regular", destructive: true)
             }
         } else if participant.screenAudio {
             Button(action: onStreamVolume) {
