@@ -19,7 +19,7 @@ export const headerTitle = style({
   fontWeight: 600,
   color: vars.color.textMuted,
   letterSpacing: '0.01em',
-  paddingLeft: '4px',
+  paddingInlineStart: '4px',
 });
 
 export const closeBtn = style({

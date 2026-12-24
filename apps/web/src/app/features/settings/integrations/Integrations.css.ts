@@ -128,7 +128,7 @@ export const permTitle = style({
 
 export const permList = style({
   margin: 0,
-  paddingLeft: '16px',
+  paddingInlineStart: '16px',
   fontSize: fontSize.rem82,
   color: vars.color.textPrimary,
   lineHeight: 1.5,
@@ -204,7 +204,7 @@ export const codeBadge = style({
 });
 
 export const highAccess = style({
-  marginLeft: '6px',
+  marginInlineStart: '6px',
   padding: '0 6px',
   borderRadius: vars.radius.pill,
   border: `1px solid ${vars.color.warning}`,
@@ -238,7 +238,7 @@ export const keyChangedHead = codeWarningHead;
 
 export const codeWarningList = style({
   margin: 0,
-  paddingLeft: '16px',
+  paddingInlineStart: '16px',
   fontSize: fontSize.rem85,
   lineHeight: 1.5,
   display: 'flex',
@@ -325,7 +325,7 @@ export const securityError = style({
 
 export const integrationNames = style({
   margin: 0,
-  paddingLeft: '16px',
+  paddingInlineStart: '16px',
   fontSize: fontSize.rem85,
   color: vars.color.textPrimary,
   lineHeight: 1.6,

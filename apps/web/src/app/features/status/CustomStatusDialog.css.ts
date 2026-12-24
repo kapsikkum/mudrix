@@ -7,5 +7,5 @@ export const body = style({
 });
 
 export const clearButton = style({
-  marginRight: 'auto',
+  marginInlineEnd: 'auto',
 });

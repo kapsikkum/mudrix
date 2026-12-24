@@ -45,7 +45,7 @@ export const source = style({
   background: 'none',
   cursor: 'pointer',
   color: vars.color.textPrimary,
-  textAlign: 'left',
+  textAlign: 'start',
   transition: `background-color ${fast}, border-color ${fast}`,
   ':hover': { backgroundColor: vars.color.bgHover },
 });
@@ -77,7 +77,7 @@ export const sourceNameText = style({
 });
 
 export const audioToggle = style({
-  marginRight: 'auto',
+  marginInlineEnd: 'auto',
   display: 'flex',
   alignItems: 'center',
   gap: '8px',

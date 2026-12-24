@@ -44,7 +44,7 @@ export const anchor = style({
 export const notifDot = style({
   position: 'absolute',
   top: '4px',
-  right: '4px',
+  insetInlineEnd: '4px',
   width: '10px',
   height: '10px',
   borderRadius: '50%',
@@ -57,7 +57,7 @@ export const notifDot = style({
 const countBadgeBase = {
   position: 'absolute',
   top: '-2px',
-  right: '-2px',
+  insetInlineEnd: '-2px',
   minWidth: '16px',
   height: '16px',
   padding: '0 4px',
@@ -271,7 +271,7 @@ export const kindPrefix = style({
   display: 'inline-flex',
   alignItems: 'center',
   justifyContent: 'center',
-  marginRight: '4px',
+  marginInlineEnd: '4px',
   color: vars.color.textMuted,
   fontSize: fontSize.md,
   fontWeight: 600,

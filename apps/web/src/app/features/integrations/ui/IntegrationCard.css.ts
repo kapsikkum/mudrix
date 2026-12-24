@@ -128,7 +128,7 @@ export const askButton = style({
   cursor: 'pointer',
   fontSize: fontSize.xs,
   color: vars.color.accent,
-  textAlign: 'left',
+  textAlign: 'start',
   ':hover': { textDecoration: 'underline' },
 });
 

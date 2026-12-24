@@ -170,7 +170,6 @@ export default [
   // Styles use start/end (logical) properties so the layout mirrors in right-to-left languages
   {
     files: ['apps/web/src/**/*.css.ts'],
-    ignores: ['apps/web/src/app/features/**', '!apps/web/src/app/features/timeline/**'],
     plugins: { rtl: { rules: { 'logical-properties': logicalProperties } } },
     rules: { 'rtl/logical-properties': 'error' },
   },

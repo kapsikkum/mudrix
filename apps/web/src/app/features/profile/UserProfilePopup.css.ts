@@ -24,8 +24,8 @@ export const coverWrap = style({
   height: '110px',
   flexShrink: 0,
   overflow: 'hidden',
-  borderTopLeftRadius: vars.radius.md,
-  borderTopRightRadius: vars.radius.md,
+  borderStartStartRadius: vars.radius.md,
+  borderStartEndRadius: vars.radius.md,
 });
 
 export const cover = style({
@@ -99,7 +99,7 @@ export const nameSection = style({
 export const displayName = style({
   flexBasis: '100%',
   boxSizing: 'border-box',
-  paddingRight: 'var(--badge-room, 0px)',
+  paddingInlineEnd: 'var(--badge-room, 0px)',
   fontSize: fontSize.rem130,
   fontWeight: 600,
   color: vars.color.textPrimary,
@@ -139,7 +139,7 @@ export const infoIcon = style({
 export const infoValue = style({
   color: vars.color.textPrimary,
   fontWeight: 500,
-  marginRight: 'auto',
+  marginInlineEnd: 'auto',
   minWidth: 0,
   overflow: 'hidden',
   textOverflow: 'ellipsis',
@@ -149,7 +149,8 @@ export const infoValue = style({
 export const roleBadge = style({
   fontSize: fontSize.rem75,
   fontWeight: 600,
-  padding: '2px 8px 2px 6px',
+  paddingBlock: '2px',
+  paddingInline: '6px 8px',
   borderRadius: vars.radius.sm,
   textTransform: 'capitalize',
   flexShrink: 0,
@@ -235,7 +236,7 @@ export const pronouns = style({
   color: vars.color.textSecondary,
   lineHeight: 1.3,
   selectors: {
-    '&::before': { content: '"•"', marginRight: '8px', color: vars.color.textMuted },
+    '&::before': { content: '"•"', marginInlineEnd: '8px', color: vars.color.textMuted },
   },
 });
 
@@ -247,8 +248,9 @@ export const bioBox = style({
   overflowWrap: 'anywhere',
   maxHeight: '140px',
   overflowY: 'auto',
-  padding: '2px 0 2px 12px',
-  borderLeft: `3px solid var(--card-accent, ${vars.color.accent})`,
+  paddingBlock: '2px',
+  paddingInline: '12px 0',
+  borderInlineStart: `3px solid var(--card-accent, ${vars.color.accent})`,
 });
 
 export const bioLink = style({
@@ -266,7 +268,7 @@ export const timeValue = style({
 
 export const timeOffset = style({
   color: vars.color.textMuted,
-  marginLeft: '6px',
+  marginInlineStart: '6px',
 });
 
 export const note = style({
@@ -361,8 +363,8 @@ export const fullModalScroll = style({
       overflowY: 'auto',
       overscrollBehavior: 'contain',
       backgroundColor: vars.color.bgSecondary,
-      borderTopLeftRadius: '20px',
-      borderTopRightRadius: '20px',
+      borderStartStartRadius: '20px',
+      borderStartEndRadius: '20px',
       paddingBottom: 'var(--safe-bottom)',
     },
   },
@@ -408,10 +410,10 @@ export const fullModalLeftWrap = style({
 export const fullModalLeft = style({
   flex: 1,
   minWidth: 0,
-  borderTopLeftRadius: vars.radius.lg,
-  borderBottomLeftRadius: vars.radius.lg,
+  borderStartStartRadius: vars.radius.lg,
+  borderEndStartRadius: vars.radius.lg,
   backgroundColor: vars.color.bgPrimary,
-  borderRight: `1px solid ${vars.color.border}`,
+  borderInlineEnd: `1px solid ${vars.color.border}`,
   display: 'flex',
   flexDirection: 'column',
   position: 'relative',
@@ -422,11 +424,11 @@ export const fullModalLeft = style({
     [PROFILE_SHEET_QUERY]: {
       width: '100%',
       overflowY: 'visible',
-      borderRight: 'none',
+      borderInlineEnd: 'none',
       borderBottom: `1px solid ${vars.color.border}`,
-      borderTopLeftRadius: '20px',
-      borderTopRightRadius: '20px',
-      borderBottomLeftRadius: 0,
+      borderStartStartRadius: '20px',
+      borderStartEndRadius: '20px',
+      borderEndStartRadius: 0,
     },
   },
 });
@@ -435,17 +437,17 @@ export const fullModalRight = style({
   flex: 1,
   minWidth: 0,
   // The modal no longer clips, so the right pane rounds its own outer corners.
-  borderTopRightRadius: vars.radius.lg,
-  borderBottomRightRadius: vars.radius.lg,
+  borderStartEndRadius: vars.radius.lg,
+  borderEndEndRadius: vars.radius.lg,
   display: 'flex',
   flexDirection: 'column',
   position: 'relative',
   backgroundColor: vars.color.bgSecondary,
   '@media': {
     [PROFILE_SHEET_QUERY]: {
-      borderTopRightRadius: 0,
-      borderBottomLeftRadius: 0,
-      borderBottomRightRadius: 0,
+      borderStartEndRadius: 0,
+      borderEndStartRadius: 0,
+      borderEndEndRadius: 0,
     },
   },
 });
@@ -666,7 +668,7 @@ export const popoverBanner = style({
 export const popoverExpandBtn = style({
   position: 'absolute',
   top: '8px',
-  right: '8px',
+  insetInlineEnd: '8px',
   zIndex: zIndex.lifted,
   width: '28px',
   height: '28px',

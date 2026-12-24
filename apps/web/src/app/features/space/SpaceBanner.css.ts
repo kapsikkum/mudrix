@@ -1,10 +1,11 @@
 import { keyframes, style } from '@vanilla-extract/css';
 import { vars } from '@/theme/vars.css';
 import { fontSize } from '@/theme/typeScale';
+import { flipX } from '@/theme/direction';
 
 const sweep = keyframes({
-  from: { transform: 'translateX(-100%)' },
-  to: { transform: 'translateX(100%)' },
+  from: { transform: `translateX(${flipX('-100%')})` },
+  to: { transform: `translateX(${flipX('100%')})` },
 });
 
 export const view = style({
@@ -40,7 +41,7 @@ export const skeleton = style({
       position: 'absolute',
       inset: 0,
       backgroundImage: `linear-gradient(90deg, transparent, ${vars.color.bgHover}, transparent)`,
-      transform: 'translateX(-100%)',
+      transform: `translateX(${flipX('-100%')})`,
       animation: `${sweep} 1.4s linear infinite`,
     },
   },
@@ -73,7 +74,7 @@ export const pickerPreview = style({
 
 export const pickerActions = style({ display: 'flex', gap: '8px', flexWrap: 'wrap' });
 
-export const buttonIcon = style({ marginRight: '6px', verticalAlign: '-2px' });
+export const buttonIcon = style({ marginInlineEnd: '6px', verticalAlign: '-2px' });
 
 export const swatches = style({ display: 'flex', gap: '8px', flexWrap: 'wrap' });
 

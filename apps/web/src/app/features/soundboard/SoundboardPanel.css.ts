@@ -2,6 +2,8 @@ import { keyframes, style } from '@vanilla-extract/css';
 import { vars } from '@/theme/vars.css';
 import { fast } from '@/theme/animations.css';
 import { fontSize } from '@/theme/typeScale';
+import { flipX } from '@/theme/direction';
+import { inlineStartSide } from '@/theme/direction.css';
 
 export const panel = style({
   display: 'flex',
@@ -93,7 +95,8 @@ export const sectionLabel = style({
   color: vars.color.textMuted,
   fontSize: fontSize.xs,
   fontWeight: 600,
-  margin: '0 0 6px 2px',
+  marginBlock: '0 6px',
+  marginInline: '2px 0',
 });
 
 export const grid = style({
@@ -104,10 +107,10 @@ export const grid = style({
 
 const shake = keyframes({
   '0%, 100%': { transform: 'translateX(0)' },
-  '20%': { transform: 'translateX(-4px)' },
-  '40%': { transform: 'translateX(4px)' },
-  '60%': { transform: 'translateX(-3px)' },
-  '80%': { transform: 'translateX(2px)' },
+  '20%': { transform: `translateX(${flipX('-4px')})` },
+  '40%': { transform: `translateX(${flipX('4px')})` },
+  '60%': { transform: `translateX(${flipX('-3px')})` },
+  '80%': { transform: `translateX(${flipX('2px')})` },
 });
 
 const fill = keyframes({
@@ -176,12 +179,12 @@ export const padName = style({
 
 export const padProgress = style({
   position: 'absolute',
-  left: 0,
-  right: 0,
+  insetInlineStart: 0,
+  insetInlineEnd: 0,
   bottom: 0,
   height: '3px',
   backgroundColor: vars.color.success,
-  transformOrigin: 'left center',
+  transformOrigin: `${inlineStartSide} center`,
   animationName: fill,
   animationTimingFunction: 'linear',
   animationFillMode: 'forwards',
@@ -190,7 +193,7 @@ export const padProgress = style({
 export const padEditBadge = style({
   position: 'absolute',
   top: '4px',
-  right: '4px',
+  insetInlineEnd: '4px',
   display: 'inline-flex',
   color: vars.color.accent,
 });
@@ -205,7 +208,8 @@ export const addPad = style([
 ]);
 
 export const hint = style({
-  margin: '0 0 6px 2px',
+  marginBlock: '0 6px',
+  marginInline: '2px 0',
   color: vars.color.textMuted,
   fontSize: fontSize.xs,
   lineHeight: 1.35,
@@ -303,7 +307,7 @@ export const filePick = style({
   color: vars.color.textPrimary,
   fontSize: fontSize.sm,
   cursor: 'pointer',
-  textAlign: 'left',
+  textAlign: 'start',
   ':hover': { backgroundColor: vars.color.bgHover },
   ':focus-visible': { outline: `2px solid ${vars.color.accent}`, outlineOffset: '1px' },
   '@media': { '(pointer: coarse)': { minHeight: '48px' } },

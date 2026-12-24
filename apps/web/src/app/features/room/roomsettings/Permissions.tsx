@@ -273,7 +273,11 @@ export function PermissionsPanel({ roomId }: PermissionsPanelProps) {
           <div className={css.permRowId}>{m.userId}</div>
         </div>
         {(spaceRoles.byUser.get(m.userId) ?? []).map((r) => (
-          <span key={r.id} className={css.permRowRole} style={{ color: r.color, marginLeft: 0 }}>
+          <span
+            key={r.id}
+            className={css.permRowRole}
+            style={{ color: r.color, marginInlineStart: 0 }}
+          >
             {r.name}
           </span>
         ))}

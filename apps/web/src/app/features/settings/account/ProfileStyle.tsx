@@ -1358,7 +1358,7 @@ export function ProfileStyle() {
                   userId={myId}
                   showMudrix={!!fields?.isMudrixUser}
                   floating
-                  style={{ top: 12, right: 14 }}
+                  style={{ top: 12, insetInlineEnd: 14 }}
                 />
               )}
 

@@ -21,7 +21,7 @@ export const groupTitle = style({
 
 export const mudrixBadge = style({
   display: 'inline-block',
-  marginLeft: '8px',
+  marginInlineStart: '8px',
   padding: '1px 8px',
   borderRadius: vars.radius.pill,
   fontSize: fontSize.rem70,
@@ -104,8 +104,8 @@ export const previewBannerWrap = style({
   width: '100%',
   backgroundColor: vars.color.bgTertiary,
   flexShrink: 0,
-  borderTopLeftRadius: '15px',
-  borderTopRightRadius: '15px',
+  borderStartStartRadius: '15px',
+  borderStartEndRadius: '15px',
   overflow: 'hidden',
 });
 
@@ -127,7 +127,7 @@ export const previewBannerFallback = style({
 export const previewAvatarRow = style({
   position: 'relative',
   marginTop: '-42px',
-  paddingLeft: '16px',
+  paddingInlineStart: '16px',
   display: 'flex',
   alignItems: 'center',
   zIndex: zIndex.above,
@@ -378,7 +378,7 @@ export const decorationOptionWrap = style({
 export const deleteCustomBtn = style({
   position: 'absolute',
   top: '3px',
-  right: '3px',
+  insetInlineEnd: '3px',
   width: '18px',
   height: '18px',
   borderRadius: '50%',
@@ -411,7 +411,7 @@ export const modalCategorySelect = style({
 export const modalCount = style({
   fontSize: fontSize.rem75,
   color: vars.color.textMuted,
-  marginLeft: 'auto',
+  marginInlineStart: 'auto',
 });
 
 export const modalScrollArea = style({

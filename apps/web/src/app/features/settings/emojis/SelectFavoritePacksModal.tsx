@@ -165,7 +165,9 @@ function PackPickerList({ client, kind, current, onSave }: PickerListProps) {
         >
           {t('settings.emojisStickers.unsubscribeAll')}
         </Button>
-        <span style={{ marginLeft: 'auto', fontSize: fontSize.xs, color: vars.color.textMuted }}>
+        <span
+          style={{ marginInlineStart: 'auto', fontSize: fontSize.xs, color: vars.color.textMuted }}
+        >
           {selectedVisible}/{visiblePacks.length}
         </span>
       </div>

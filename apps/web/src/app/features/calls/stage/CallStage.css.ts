@@ -248,7 +248,7 @@ export const mirrored = style({ transform: 'scaleX(-1)' });
 
 export const label = style({
   position: 'absolute',
-  left: '8px',
+  insetInlineStart: '8px',
   bottom: '8px',
   maxWidth: 'calc(100% - 16px)',
   display: 'flex',
@@ -273,7 +273,7 @@ export const mutedIcon = style({ flexShrink: 0, color: vars.color.danger });
 export const liveRow = style({
   position: 'absolute',
   top: '8px',
-  left: '8px',
+  insetInlineStart: '8px',
   display: 'flex',
   alignItems: 'center',
   gap: '6px',
@@ -341,7 +341,7 @@ export const keyMissing = style({
 export const badge = style({
   position: 'absolute',
   top: '8px',
-  left: '8px',
+  insetInlineStart: '8px',
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'center',
@@ -362,7 +362,7 @@ const pop = keyframes({
 export const reaction = style({
   position: 'absolute',
   top: '8px',
-  right: '10px',
+  insetInlineEnd: '10px',
   fontSize: fontSize.xxl,
   animation: `${pop} 3s ease-out forwards`,
   pointerEvents: 'none',
@@ -409,7 +409,7 @@ export const bubbleRingSpeaking = style([
 
 export const bubbleMuted = style({
   position: 'absolute',
-  right: '6px',
+  insetInlineEnd: '6px',
   bottom: '6px',
   display: 'flex',
   alignItems: 'center',
@@ -425,7 +425,7 @@ export const bubbleMuted = style({
 
 export const bubbleHand = style({
   position: 'absolute',
-  left: '-4px',
+  insetInlineStart: '-4px',
   top: '-4px',
   display: 'flex',
   alignItems: 'center',
@@ -439,7 +439,7 @@ export const bubbleHand = style({
 
 export const bubbleReaction = style([
   reaction,
-  { top: '-10px', right: '-14px', fontSize: fontSize.xl },
+  { top: '-10px', insetInlineEnd: '-14px', fontSize: fontSize.xl },
 ]);
 
 export const previewHidden = style({
@@ -457,7 +457,7 @@ export const empty = style({
 
 export const tileMenuBtn = style({
   position: 'absolute',
-  right: '8px',
+  insetInlineEnd: '8px',
   bottom: '8px',
   zIndex: 3,
   display: 'flex',
@@ -478,11 +478,11 @@ export const tileMenuBtn = style({
 
 globalStyle(`${tile}:hover ${tileMenuBtn}`, { opacity: 1 });
 
-export const tileFullscreenBtn = style([tileMenuBtn, { right: '42px' }]);
+export const tileFullscreenBtn = style([tileMenuBtn, { insetInlineEnd: '42px' }]);
 
 export const videoHiddenBadge = style({
   position: 'absolute',
-  right: '8px',
+  insetInlineEnd: '8px',
   bottom: '8px',
   zIndex: 3,
   display: 'flex',
@@ -495,8 +495,8 @@ export const videoHiddenBadge = style({
   color: '#fff',
 });
 
-export const tileMenuBtnShifted = style([tileMenuBtn, { right: '42px' }]);
-export const tileFullscreenBtnShifted = style([tileMenuBtn, { right: '76px' }]);
+export const tileMenuBtnShifted = style([tileMenuBtn, { insetInlineEnd: '42px' }]);
+export const tileFullscreenBtnShifted = style([tileMenuBtn, { insetInlineEnd: '76px' }]);
 
 globalStyle(`${tile}:fullscreen`, { borderRadius: 0 });
 globalStyle(`${tile}:fullscreen ${video}`, { objectFit: 'contain' });
@@ -587,7 +587,7 @@ export const userMenuItem = style({
   background: 'none',
   color: vars.color.textPrimary,
   fontSize: fontSize.sm,
-  textAlign: 'left',
+  textAlign: 'start',
   cursor: 'pointer',
   transition: `background-color ${fast}`,
   ':hover': { backgroundColor: vars.color.bgHover },
@@ -648,7 +648,7 @@ export const connecting = style({ opacity: 0.5 });
 
 export const bubbleConnecting = style({
   position: 'absolute',
-  left: '6px',
+  insetInlineStart: '6px',
   bottom: '6px',
   display: 'flex',
   alignItems: 'center',

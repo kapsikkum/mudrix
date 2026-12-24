@@ -51,7 +51,8 @@ export const header = style({
   alignItems: 'center',
   gap: '8px',
   height: '44px',
-  padding: '0 8px 0 10px',
+  paddingBlock: '0',
+  paddingInline: '10px 8px',
   flexShrink: 0,
 });
 
@@ -161,10 +162,10 @@ const miniBase = style({
 });
 
 export const mini = {
-  tl: style([miniBase, { top: MINI_INSET, left: MINI_INSET }]),
-  tr: style([miniBase, { top: '56px', right: MINI_INSET }]),
-  bl: style([miniBase, { bottom: `${CONTROL_BAR_SPACE}px`, left: MINI_INSET }]),
-  br: style([miniBase, { bottom: `${CONTROL_BAR_SPACE}px`, right: MINI_INSET }]),
+  tl: style([miniBase, { top: MINI_INSET, insetInlineStart: MINI_INSET }]),
+  tr: style([miniBase, { top: '56px', insetInlineEnd: MINI_INSET }]),
+  bl: style([miniBase, { bottom: `${CONTROL_BAR_SPACE}px`, insetInlineStart: MINI_INSET }]),
+  br: style([miniBase, { bottom: `${CONTROL_BAR_SPACE}px`, insetInlineEnd: MINI_INSET }]),
 };
 
 export const miniHeader = style({
@@ -176,7 +177,7 @@ export const miniHeader = style({
   border: 'none',
   backgroundColor: '#17171d',
   color: '#fff',
-  textAlign: 'left',
+  textAlign: 'start',
   cursor: 'grab',
   transition: `background-color ${fast}`,
   ':hover': { backgroundColor: '#22222a' },
@@ -303,7 +304,7 @@ const range = {
   },
 } as const;
 
-export const seek = style({ ...range, flex: 1, minWidth: '60px', marginLeft: '6px' });
+export const seek = style({ ...range, flex: 1, minWidth: '60px', marginInlineStart: '6px' });
 
 export const time = style({
   flexShrink: 0,
