@@ -637,6 +637,8 @@ data class InviteInfo(
     val inviterAvatar: String? = null,
     /** When the invite was sent, or else the room's latest event */
     val timestamp: Long? = null,
+    /** The message the inviter added to the invite */
+    val reason: String? = null,
 )
 
 /** Who may join a room */
@@ -2632,6 +2634,10 @@ class MudrixClient(handle: Long, props: JsonObject) : Remote(handle, props) {
     suspend fun userProfile(userId: String): UserProfile =
         Runtime.call("MudrixClient.userProfile", handle, listOf(Arg.value<String>(userId)))
 
+    /** Whether the user shares a joined room with `user_id`; `null` when that can't be told. */
+    suspend fun sharesRoomWith(userId: String): Boolean? =
+        Runtime.call("MudrixClient.sharesRoomWith", handle, listOf(Arg.value<String>(userId)))
+
     suspend fun ownProfile(): UserProfile =
         Runtime.call("MudrixClient.ownProfile", handle, listOf())
 
@@ -3508,6 +3514,13 @@ class MudrixClient(handle: Long, props: JsonObject) : Remote(handle, props) {
     /** What a room or space looks like before joining, from its ID or address. */
     suspend fun roomPreview(idOrAlias: String, via: List<String>? = null): PublicRoom =
         Runtime.call("MudrixClient.roomPreview", handle, listOf(Arg.value<String>(idOrAlias), Arg.value<List<String>?>(via)))
+
+    /**
+     * The name to show for a link to a room or space the user isn't in, `null` when unknown.
+     * Cached for the session, including misses.
+     */
+    suspend fun roomLinkName(roomId: String, via: List<String>? = null): String? =
+        Runtime.call("MudrixClient.roomLinkName", handle, listOf(Arg.value<String>(roomId), Arg.value<List<String>?>(via)))
 
     /** Calls `listener` with a `VerificationFlow` for every incoming verification request. */
     fun watchVerificationRequests(listener: (VerificationFlow) -> Unit): Subscription =

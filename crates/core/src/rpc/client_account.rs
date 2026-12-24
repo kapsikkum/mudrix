@@ -14,6 +14,11 @@ rpc_methods! {
             this.user_profile(&user_id).await
         }
 
+        /// Whether the user shares a joined room with `user_id`; `null` when that can't be told.
+        call fn sharesRoomWith(user_id: String) -> Option<bool> {
+            this.shares_room_with(&user_id).await
+        }
+
         call fn ownProfile() -> UserProfile {
             this.own_profile().await
         }

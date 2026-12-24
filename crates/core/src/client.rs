@@ -200,6 +200,7 @@ pub struct MudrixClient {
     avatar_colors: Mutex<HashMap<String, Option<String>>>,
     /// Rooms joined on this device whose state hasn't synced yet
     pub(crate) joined_here: crate::joining::JoinedHereState,
+    pub(crate) room_link_names: crate::room_links::RoomLinkNames,
 }
 
 impl MudrixClient {
@@ -294,6 +295,7 @@ impl MudrixClient {
             thread_timelines: Default::default(),
             avatar_colors: Mutex::new(HashMap::new()),
             joined_here: Default::default(),
+            room_link_names: Default::default(),
         }
     }
 

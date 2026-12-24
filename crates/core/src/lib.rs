@@ -44,6 +44,7 @@ mod rich_text;
 mod room_admin;
 mod room_details;
 mod room_events;
+mod room_links;
 mod rooms;
 pub mod rpc;
 mod sections;
