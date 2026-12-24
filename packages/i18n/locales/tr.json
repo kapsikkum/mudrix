@@ -1678,11 +1678,15 @@
     "systemDefault": "Sistem varsayılanı",
     "noWebrtc": "Aramalar bu masaüstü sürümünde olmayan WebRTC gerektirir. Aramak için Mudrix’i tarayıcında aç.",
     "unsupportedEncryption": "Şifreli aramalar burada desteklenmiyor. Katılmak için Mudrix’i başka bir tarayıcıda aç.",
+    "unsupportedBrowserCalls": "Mudrix bu sistemde arama yapamıyor. Bunun yerine aramaları tarayıcında aç.",
+    "browserCallsAction": "Ayarları aç",
+    "browserFailed": "Arama tarayıcıda açılamadı: {{error}}",
     "window": {
       "endedTitle": "Arama sona erdi",
       "endedBody": "Bu pencereyi kapatabilirsin.",
       "expiredTitle": "Bu arama penceresinin süresi doldu",
-      "expiredBody": "Aramayı Mudrix’te yeniden başlat veya tekrar katıl."
+      "expiredBody": "Aramayı Mudrix’te yeniden başlat veya tekrar katıl.",
+      "unsupported": "Bu tarayıcı arama yapamıyor. Chrome veya Chromium yükle ya da Firefox’u varsayılan tarayıcın yap, sonra aramayı yeniden başlat."
     }
   },
   "attachment": {
@@ -2424,6 +2428,11 @@
         "watchTogether": "Birlikte izleme başladı"
       },
       "pushToTalkNote": "Aramalarda konuşmak için mikrofon düğmesini basılı tut. Diğer zamanlarda sesin duyulmaz.",
+      "browserCalls": {
+        "title": "Tarayıcıda aramalar",
+        "label": "Aramaları tarayıcıda aç",
+        "description": "Mudrix bu sistemde arama yapamadığından aramalar tarayıcında açılır."
+      },
       "callServer": {
         "title": "Arama sunucusu",
         "noHomeserver": "Ana sunucun bir arama sunucusu sunmuyor, bu yüzden aramalar bağlanamıyor. matrix.org ya da kendi sunucunu seç.",

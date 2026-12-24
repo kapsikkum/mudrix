@@ -1678,11 +1678,15 @@
     "systemDefault": "Systemstandard",
     "noWebrtc": "Anrufe brauchen WebRTC, das dieser Desktop-Build nicht hat. Öffne Mudrix im Browser, um Anrufe zu führen.",
     "unsupportedEncryption": "Verschlüsselte Anrufe werden hier nicht unterstützt. Öffne Mudrix in einem anderen Browser, um beizutreten.",
+    "unsupportedBrowserCalls": "Mudrix kann auf diesem System keine Anrufe führen. Schalte stattdessen Anrufe im Browser ein.",
+    "browserCallsAction": "Einstellungen öffnen",
+    "browserFailed": "Der Anruf konnte nicht im Browser geöffnet werden: {{error}}",
     "window": {
       "endedTitle": "Anruf beendet",
       "endedBody": "Du kannst dieses Fenster schließen.",
       "expiredTitle": "Dieses Anruffenster ist abgelaufen",
-      "expiredBody": "Starte den Anruf in Mudrix neu oder tritt ihm erneut bei."
+      "expiredBody": "Starte den Anruf in Mudrix neu oder tritt ihm erneut bei.",
+      "unsupported": "Dieser Browser kann keine Anrufe ausführen. Installiere Chrome oder Chromium oder mache Firefox zu deinem Standardbrowser und starte den Anruf dann erneut."
     }
   },
   "attachment": {
@@ -2424,6 +2428,11 @@
         "watchTogether": "Watch together gestartet"
       },
       "pushToTalkNote": "Halte in Anrufen die Mikrofontaste gedrückt, um zu sprechen. Sonst bist du still.",
+      "browserCalls": {
+        "title": "Anrufe im Browser",
+        "label": "Anrufe im Browser öffnen",
+        "description": "Mudrix kann auf diesem System keine Anrufe führen, daher öffnen sich Anrufe stattdessen in deinem Browser."
+      },
       "callServer": {
         "title": "Anrufserver",
         "noHomeserver": "Dein Homeserver bietet keinen Anrufserver an, daher können Anrufe keine Verbindung herstellen. Wähle matrix.org oder deinen eigenen.",

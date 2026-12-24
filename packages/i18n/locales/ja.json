@@ -1678,11 +1678,15 @@
     "systemDefault": "システムのデフォルト",
     "noWebrtc": "通話には WebRTC が必要ですが、このデスクトップ版にはありません。ブラウザで Mudrix を開いて通話してください。",
     "unsupportedEncryption": "ここでは暗号化された通話に対応していません。参加するには別のブラウザーで Mudrix を開いてください。",
+    "unsupportedBrowserCalls": "このシステムでは Mudrix で通話できません。代わりにブラウザでの通話をオンにしてください。",
+    "browserCallsAction": "設定を開く",
+    "browserFailed": "ブラウザで通話を開けませんでした: {{error}}",
     "window": {
       "endedTitle": "通話が終了しました",
       "endedBody": "このウィンドウは閉じてかまいません。",
       "expiredTitle": "この通話ウィンドウは期限切れです",
-      "expiredBody": "Mudrix で通話を開始するか、もう一度参加してください。"
+      "expiredBody": "Mudrix で通話を開始するか、もう一度参加してください。",
+      "unsupported": "このブラウザでは通話できません。Chrome か Chromium をインストールするか、Firefox を既定のブラウザにしてから、通話をもう一度開始してください。"
     }
   },
   "attachment": {
@@ -2424,6 +2428,11 @@
         "watchTogether": "同時視聴の開始"
       },
       "pushToTalkNote": "通話中はマイクボタンを押している間だけ話せます。それ以外のときは音声が送信されません。",
+      "browserCalls": {
+        "title": "ブラウザでの通話",
+        "label": "通話をブラウザで開く",
+        "description": "このシステムでは Mudrix で通話できないため、通話はブラウザで開きます。"
+      },
       "callServer": {
         "title": "通話サーバー",
         "noHomeserver": "お使いのホームサーバーは通話サーバーを提供していないため、通話に接続できません。matrix.org か独自のサーバーを選んでください。",

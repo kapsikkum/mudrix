@@ -1678,11 +1678,15 @@
     "systemDefault": "Systeemstandaard",
     "noWebrtc": "Bellen vereist WebRTC, dat deze desktopversie niet heeft. Open Mudrix in je browser om te bellen.",
     "unsupportedEncryption": "Versleutelde gesprekken worden hier niet ondersteund. Open Mudrix in een andere browser om deel te nemen.",
+    "unsupportedBrowserCalls": "Mudrix kan op dit systeem niet bellen. Zet in plaats daarvan bellen in je browser aan.",
+    "browserCallsAction": "Instellingen openen",
+    "browserFailed": "Kon het gesprek niet in je browser openen: {{error}}",
     "window": {
       "endedTitle": "Gesprek beëindigd",
       "endedBody": "Je kunt dit venster sluiten.",
       "expiredTitle": "Dit gespreksvenster is verlopen",
-      "expiredBody": "Start het gesprek opnieuw of neem opnieuw deel in Mudrix."
+      "expiredBody": "Start het gesprek opnieuw of neem opnieuw deel in Mudrix.",
+      "unsupported": "Deze browser kan niet bellen. Installeer Chrome of Chromium, of maak Firefox je standaardbrowser, en start het gesprek dan opnieuw."
     }
   },
   "attachment": {
@@ -2424,6 +2428,11 @@
         "watchTogether": "Samen kijken gestart"
       },
       "pushToTalkNote": "Houd in gesprekken de microfoonknop ingedrukt om te praten. De rest van de tijd ben je stil.",
+      "browserCalls": {
+        "title": "Bellen in je browser",
+        "label": "Gesprekken in je browser openen",
+        "description": "Mudrix kan op dit systeem niet bellen, dus gesprekken openen in je browser."
+      },
       "callServer": {
         "title": "Gesprekserver",
         "noHomeserver": "Je homeserver biedt geen gesprekserver aan, dus gesprekken kunnen niet verbinden. Kies matrix.org of je eigen server.",
