@@ -14,6 +14,7 @@ import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Shader
+import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.Bundle
 import android.service.notification.StatusBarNotification
@@ -21,10 +22,13 @@ import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.toArgb
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.app.Person
 import androidx.core.app.RemoteInput
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.drawable.IconCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
 import kotlinx.coroutines.CancellationException
@@ -33,11 +37,13 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import chat.mudrix.android.MainActivity
 import chat.mudrix.android.MudrixApplication
+import chat.mudrix.android.R
 import chat.mudrix.android.matrix.rtc.Sounds
 import chat.mudrix.android.ui.L10n
 import chat.mudrix.android.ui.PhIcons
-import chat.mudrix.android.ui.PhWeight
+import chat.mudrix.android.ui.theme.MudrixTheme
 import chat.mudrix.core.Notification
+import chat.mudrix.core.NotificationKind
 import chat.mudrix.core.NotificationMode
 import chat.mudrix.core.RoomSummary
 import chat.mudrix.core.Subscription
@@ -51,6 +57,10 @@ class MessageNotifier {
     /** The room on screen, which doesn't notify; set by the room screen */
     var activeRoomId: String? = null
     var roomToOpen by mutableStateOf<String?>(null)
+    /** The thread to open in `roomToOpen`, for a tapped thread reply */
+    var threadToOpen: String? = null
+    /** `roomToOpen` is an invite: open the inbox, where it can be answered */
+    var inviteToOpen = false
     /** A message to scroll to once its room is open (room ID, event ID) */
     var eventToFocus by mutableStateOf<Pair<String, String>?>(null)
     var accountToOpen by mutableStateOf<String?>(null)
@@ -58,6 +68,7 @@ class MessageNotifier {
     private var prefs: AppPreferences? = null
     private var roomList: RoomListModel? = null
     private var subscription: Subscription? = null
+    private var redactions: Subscription? = null
     private var badge = 0
     private val scope = MainScope()
     private val context: Context get() = MudrixApplication.instance
@@ -69,6 +80,10 @@ class MessageNotifier {
         createChannels()
         subscription?.cancel()
         subscription = roomList.client.watchNotifications { notify(it) }
+        redactions?.cancel()
+        redactions = roomList.client.userId?.let { userId ->
+            roomList.client.watchRedactions { scope.launch { removeMessage(userId, it.roomId, it.eventId) } }
+        }
         if (prefs.notificationBanners || prefs.notificationSounds) requestPermission()
     }
 
@@ -76,6 +91,8 @@ class MessageNotifier {
         badge = 0
         subscription?.cancel()
         subscription = null
+        redactions?.cancel()
+        redactions = null
         roomList = null
     }
 
@@ -95,11 +112,19 @@ class MessageNotifier {
     /** Drops the notifications [userId]'s account has for one room, e.g. when it is marked read */
     fun clear(userId: String, roomId: String) = cancel { it.tag == "$userId|$roomId" }
 
+    /** The rooms [userId]'s account has message notifications up for */
+    fun deliveredRooms(userId: String): List<String> {
+        val system = context.getSystemService(NotificationManager::class.java) ?: return emptyList()
+        return system.activeNotifications
+            .mapNotNull { it.tag?.takeIf { tag -> tag.startsWith("$userId|") }?.substringAfter('|') }
+            .distinct()
+    }
+
     /** Drops the notifications of the rooms that are read now, leaving unread ones alone */
     fun clearRead(rooms: List<RoomSummary>) {
         val userId = roomList?.client?.userId ?: return
         val seen = rooms.filter { it.unreadCount == 0 && it.mentionCount == 0 }
-            .associate { it.id to (it.lastActivity ?: 0L) }
+            .associate { it.id to (it.latestEventTs ?: it.lastActivity ?: 0L) }
         if (seen.isEmpty()) return
         cancel { delivered ->
             val tag = delivered.tag ?: return@cancel false
@@ -115,9 +140,91 @@ class MessageNotifier {
         }
     }
 
+    /** Takes a deleted message out of its room's conversation, or down with its placeholder */
+    private fun removeMessage(userId: String, roomId: String, eventId: String) {
+        val tag = "$userId|$roomId"
+        cancel { it.tag == tag && it.id != ROOM_ID && it.notification.extras.getString(EXTRA_EVENT_ID) == eventId }
+        val delivered = active(tag) ?: return
+        val style = NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(delivered.notification) ?: return
+        val ids = eventIds(delivered, style)
+        val index = ids.indexOf(eventId)
+        if (index < 0) return
+        val remaining = style.messages.filterIndexed { i, _ -> i != index }
+        val remainingIds = ids.filterIndexed { i, _ -> i != index }
+        val last = remaining.lastOrNull() ?: return cancel { it.tag == tag && it.id == ROOM_ID }
+        val rebuilt = NotificationCompat.MessagingStyle(style.user).also { rebuilt ->
+            rebuilt.setConversationTitle(style.conversationTitle)
+            rebuilt.setGroupConversation(style.isGroupConversation)
+            remaining.forEach { rebuilt.addMessage(it) }
+        }
+        val extras = delivered.notification.extras
+        val text = if (style.isGroupConversation) "${last.person?.name}: ${last.text}" else last.text
+        post(
+            userId = userId,
+            roomId = roomId,
+            threadId = extras.getString(EXTRA_THREAD_ID),
+            invite = extras.getBoolean(EXTRA_INVITE_FLAG),
+            style = rebuilt,
+            eventIds = remainingIds,
+            title = extras.getCharSequence(android.app.Notification.EXTRA_TITLE),
+            text = text,
+            largeIcon = delivered.notification.getLargeIcon(),
+            highlight = false,
+            time = last.timestamp,
+        )
+    }
+
+    /** The event of each message in a room's conversation, oldest first */
+    private fun eventIds(delivered: StatusBarNotification, style: NotificationCompat.MessagingStyle): List<String> {
+        val ids = delivered.notification.extras.getStringArrayList(EXTRA_EVENT_IDS).orEmpty()
+        // The style keeps only its most recent messages
+        return ids.takeLast(style.messages.size)
+    }
+
+    /** The events a room's conversation notification shows */
+    private fun shownEvents(tag: String): List<String> {
+        val delivered = active(tag) ?: return emptyList()
+        val style = NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(delivered.notification) ?: return emptyList()
+        return eventIds(delivered, style)
+    }
+
+    /** A room's conversation notification, if one is up */
+    private fun active(tag: String): StatusBarNotification? =
+        context.getSystemService(NotificationManager::class.java)?.activeNotifications
+            ?.firstOrNull { it.tag == tag && it.id == ROOM_ID }
+
+    private fun group(userId: String) = "messages|$userId"
+
+    /** Keeps one summary over an account's room notifications, so they are bundled together */
+    private fun refreshSummary(userId: String) {
+        val system = context.getSystemService(NotificationManager::class.java) ?: return
+        val children = system.activeNotifications.count { it.tag?.startsWith("$userId|") == true }
+        val tag = "summary|$userId"
+        if (children == 0) {
+            manager.cancel(tag, SUMMARY_ID)
+            return
+        }
+        val summary = NotificationCompat.Builder(context, CHANNEL_SILENT)
+            .setSmallIcon(smallIcon())
+            .setColor(brandColor)
+            .setSubText(userId)
+            .setGroup(group(userId))
+            .setGroupSummary(true)
+            .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
+            .setSilent(true)
+            .setAutoCancel(true)
+            .build()
+        try {
+            manager.notify(tag, SUMMARY_ID, summary)
+        } catch (_: SecurityException) {
+        }
+    }
+
     private fun cancel(matches: (StatusBarNotification) -> Boolean) {
         val system = context.getSystemService(NotificationManager::class.java) ?: return
-        system.activeNotifications.filter(matches).forEach { manager.cancel(it.tag, it.id) }
+        val cancelled = system.activeNotifications.filter { it.tag?.startsWith("summary|") != true && matches(it) }
+        cancelled.forEach { manager.cancel(it.tag, it.id) }
+        cancelled.mapNotNull { it.tag?.substringBefore('|') }.distinct().forEach(::refreshSummary)
     }
 
     private val inForeground get() = ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
@@ -134,59 +241,152 @@ class MessageNotifier {
         if (notification.roomId == activeRoomId && inForeground) return
         if (!canPost()) return
         createChannels()
-        val sender = notification.senderName ?: notification.sender
-        val title = notification.roomName ?: sender
-        val text = notification.body.ifEmpty { L10n.format("common.newMessage") }
-        var body = if (notification.isDirect || notification.roomName == null) text else "$sender: $text"
-        // Streamer mode: the notification says who, not what
-        if (prefs.streamerModeActive(StreamerSignals.sharing)) body = L10n.format("settings.privacy.streamer.notificationBody")
-        val sound = prefs.notificationSounds && notification.sound
         val userId = client.userId ?: return
         val tag = "$userId|${notification.roomId}"
-        val id = notification.eventId.hashCode()
+        if (notification.eventId in shownEvents(tag)) return
+        val senderName = notification.senderName ?: notification.sender
+        // An invite isn't a message in a room yet: no faces for it
+        val invite = notification.kind == NotificationKind.invite
+        val senderIcon = if (invite) {
+            null
+        } else {
+            val senderAvatar = runCatching { MemberDirectory.profile(notification.sender, notification.roomId, client).avatarUrl }.getOrNull()
+            avatarBitmap(senderAvatar, client)
+        }
+        val largeIcon = when {
+            invite -> null
+            notification.isDirect -> avatarBitmap(roomAvatar, client) ?: senderIcon
+            else -> avatarBitmap(roomAvatar, client)
+        }
+        // From here on nothing suspends: the conversation is read and reposted in one go, so a message that came
+        // in while the avatars loaded isn't overwritten
+        val delivered = active(tag)
+        val previous = delivered?.let { NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(it.notification) }
+        val previousIds = if (delivered != null && previous != null) eventIds(delivered, previous) else emptyList()
+        if (notification.eventId in previousIds) return
+        val sender = Person.Builder()
+            .setName(senderName)
+            .setKey(notification.sender)
+            .apply { senderIcon?.let { setIcon(IconCompat.createWithBitmap(it)) } }
+            .build()
+        // Streamer mode: the notification says who, not what, for every message it shows
+        val streamer = prefs.streamerModeActive(StreamerSignals.sharing)
+        val hidden = L10n.format("settings.privacy.streamer.notificationBody")
+        val style = NotificationCompat.MessagingStyle(previous?.user ?: Person.Builder().setName(L10n.format("nav.you")).setKey(userId).build())
+        previous?.messages?.forEach { message ->
+            style.addMessage(
+                if (streamer) NotificationCompat.MessagingStyle.Message(hidden, message.timestamp, message.person) else message,
+            )
+        }
+        style.setConversationTitle(if (notification.isDirect) null else notification.roomName)
+        style.setGroupConversation(!notification.isDirect && notification.roomName != null)
+        style.addMessage(NotificationCompat.MessagingStyle.Message(if (streamer) hidden else textOf(notification), notification.ts, sender))
+        val sound = prefs.notificationSounds && notification.sound
+        // The sound is the chosen pack's, played by the app (a channel can only carry one fixed tone)
+        if (sound) Sounds.playMessage(notification.highlight || notification.isDirect)
+        post(
+            userId = userId,
+            roomId = notification.roomId,
+            threadId = notification.threadId,
+            invite = invite,
+            style = style,
+            eventIds = previousIds + notification.eventId,
+            title = notification.roomName ?: senderName,
+            text = if (streamer) hidden else bodyOf(notification),
+            largeIcon = largeIcon?.let { Icon.createWithBitmap(it) },
+            highlight = notification.highlight,
+            time = notification.ts,
+        )
+        // This event's placeholder, if its push was shown before the event could be fetched
+        cancel { it.tag == tag && it.id != ROOM_ID && it.notification.extras.getString(EXTRA_EVENT_ID) == notification.eventId }
+    }
 
+    /** Puts up (or updates) a room's conversation notification: one per room, holding its recent messages */
+    private fun post(
+        userId: String,
+        roomId: String,
+        threadId: String?,
+        invite: Boolean,
+        style: NotificationCompat.MessagingStyle,
+        eventIds: List<String>,
+        title: CharSequence?,
+        text: CharSequence?,
+        largeIcon: Icon?,
+        highlight: Boolean,
+        time: Long,
+    ) {
+        val tag = "$userId|$roomId"
         val replyInput = RemoteInput.Builder(KEY_REPLY).setLabel(L10n.format("composer.typeMessage")).build()
         val reply = NotificationCompat.Action.Builder(
             PhIcons.id("arrow-bend-up-left"),
             L10n.format("timeline.reply"),
-            actionIntent(ACTION_REPLY, notification.roomId, userId, tag, id, mutable = true),
-        ).addRemoteInput(replyInput).setAllowGeneratedReplies(false).build()
+            actionIntent(ACTION_REPLY, roomId, userId, tag, ROOM_ID, mutable = true),
+        ).addRemoteInput(replyInput).setAllowGeneratedReplies(false)
+            .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_REPLY).build()
         val markRead = NotificationCompat.Action.Builder(
             PhIcons.id("envelope-simple-open"),
             L10n.format("common.markRead"),
-            actionIntent(ACTION_MARK_READ, notification.roomId, userId, tag, id, mutable = false),
-        ).build()
-
-        // The sound is the chosen pack's, played by the app (a channel can only carry one fixed tone)
-        if (sound) Sounds.playMessage(notification.highlight || notification.isDirect)
+            actionIntent(ACTION_MARK_READ, roomId, userId, tag, ROOM_ID, mutable = false),
+        ).setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_MARK_AS_READ).build()
         val builder = NotificationCompat.Builder(context, CHANNEL_SILENT)
             .setSmallIcon(smallIcon())
+            .setColor(brandColor)
             .setContentTitle(title)
-            .setContentText(body)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setContentText(text)
+            .setStyle(style)
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
-            .setPriority(if (notification.highlight) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT)
+            .setPriority(if (highlight) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT)
             .setSilent(true)
             .setOnlyAlertOnce(true)
             .setAutoCancel(true)
             .setNumber(badge)
+            .setWhen(time)
+            .setShowWhen(true)
+            .setGroup(group(userId))
             .addExtras(Bundle().apply {
-                putLong(EXTRA_TS, notification.ts)
-                putString(EXTRA_EVENT_ID, notification.eventId)
+                // The latest message's time and event, for the read check
+                putLong(EXTRA_TS, time)
+                putString(EXTRA_EVENT_ID, eventIds.lastOrNull())
+                putStringArrayList(EXTRA_EVENT_IDS, ArrayList(eventIds.takeLast(style.messages.size)))
+                putString(EXTRA_THREAD_ID, threadId)
+                putBoolean(EXTRA_INVITE_FLAG, invite)
             })
-            .setContentIntent(openIntent(notification.roomId, userId))
+            .setContentIntent(openIntent(roomId, userId, threadId, invite))
             .addAction(reply)
             .addAction(markRead)
-        val avatar = if (notification.isDirect) {
-            roomAvatar ?: runCatching { MemberDirectory.profile(notification.sender, notification.roomId, client).avatarUrl }.getOrNull()
-        } else {
-            roomAvatar
-        }
-        avatarBitmap(avatar, client)?.let(builder::setLargeIcon)
+        largeIcon?.let(builder::setLargeIcon)
         try {
-            manager.notify(tag, id, builder.build())
+            manager.notify(tag, ROOM_ID, builder.build())
         } catch (_: SecurityException) {
         }
+        refreshSummary(userId)
+    }
+
+    /** What a message says, or what it is when it has no text to show ("Sent an image") */
+    private fun textOf(notification: Notification): String {
+        val sender = notification.senderName ?: notification.sender
+        return when (notification.kind) {
+            NotificationKind.invite -> L10n.format("common.inviteNotification", sender)
+            NotificationKind.poll -> L10n.format("common.pollNotification", notification.body)
+            NotificationKind.image -> L10n.format("common.imageNotification")
+            NotificationKind.video -> L10n.format("common.videoNotification")
+            NotificationKind.audio -> L10n.format("common.audioNotification")
+            NotificationKind.voice -> L10n.format("common.voiceNotification")
+            NotificationKind.file -> L10n.format("common.fileNotification")
+            NotificationKind.location -> L10n.format("common.locationNotification")
+            NotificationKind.sticker -> L10n.format("common.stickerNotification")
+            NotificationKind.message -> when {
+                notification.spoiler -> L10n.format("common.spoilerNotification")
+                else -> notification.body.ifEmpty { L10n.format("common.newMessage") }
+            }
+        }
+    }
+
+    /** The notification's text: the message, after its sender's name in group rooms */
+    private fun bodyOf(notification: Notification): String {
+        val text = textOf(notification)
+        if (notification.kind == NotificationKind.invite || notification.isDirect || notification.roomName == null) return text
+        return "${notification.senderName ?: notification.sender}: $text"
     }
 
     /** A message notification for a push whose event couldn't be fetched; [receivedAt] is when the push came */
@@ -197,22 +397,25 @@ class MessageNotifier {
         val sound = prefs.notificationSounds
         val builder = NotificationCompat.Builder(context, if (sound) CHANNEL_MESSAGES else CHANNEL_SILENT)
             .setSmallIcon(smallIcon())
+            .setColor(brandColor)
             .setContentTitle(L10n.format("common.newMessage"))
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
             .setSilent(!sound)
             .setOnlyAlertOnce(true)
             .setAutoCancel(true)
             // The push carries no event time: the read check waits for the room to sync past its arrival.
-            // The full notification for the same event replaces this one (same tag and ID) when it comes.
+            // The full notification for the same event takes this one down when it comes (it carries the event ID).
             .addExtras(Bundle().apply {
                 putLong(EXTRA_RECEIVED_AT, receivedAt)
                 putString(EXTRA_EVENT_ID, eventId)
             })
+            .setGroup(group(userId))
             .setContentIntent(openIntent(roomId, userId))
         try {
             manager.notify("$userId|$roomId", eventId.hashCode(), builder.build())
         } catch (_: SecurityException) {
         }
+        refreshSummary(userId)
     }
 
     /** A ring that ended without any of the user's devices answering */
@@ -227,16 +430,19 @@ class MessageNotifier {
         val title = L10n.format("call.missedFrom", callerName)
         val builder = NotificationCompat.Builder(context, if (sound) CHANNEL_MESSAGES else CHANNEL_SILENT)
             .setSmallIcon(smallIcon())
+            .setColor(brandColor)
             .setContentTitle(title)
             .setCategory(NotificationCompat.CATEGORY_MISSED_CALL)
             .setSilent(!sound)
             .setAutoCancel(true)
+            .setGroup(group(userId))
             .setContentIntent(openIntent(roomId, userId))
         if (roomName != null && roomName != callerName) builder.setContentText(roomName)
         try {
             manager.notify("$userId|$roomId", "missed|$roomId".hashCode(), builder.build())
         } catch (_: SecurityException) {
         }
+        refreshSummary(userId)
     }
 
     private suspend fun avatarBitmap(mxc: String?, client: MudrixClient): Bitmap? {
@@ -286,6 +492,7 @@ class MessageNotifier {
         )
         val notification = NotificationCompat.Builder(context, CHANNEL_REMINDERS)
             .setSmallIcon(smallIcon())
+            .setColor(brandColor)
             .setContentTitle(title)
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
@@ -308,21 +515,25 @@ class MessageNotifier {
             NotificationChannel(CHANNEL_MESSAGES, L10n.format("settings.notifications.messagesLabel"), NotificationManager.IMPORTANCE_HIGH),
         )
         system.createNotificationChannel(
-            NotificationChannel(CHANNEL_SILENT, L10n.format("settings.notifications.level.on"), NotificationManager.IMPORTANCE_HIGH).apply {
+            NotificationChannel(CHANNEL_SILENT, L10n.format("settings.notifications.silentChannel"), NotificationManager.IMPORTANCE_HIGH).apply {
                 setSound(null, null)
                 enableVibration(false)
             },
         )
     }
 
-    private fun smallIcon(): Int =
-        PhIcons.id("chat-circle", PhWeight.fill).takeIf { it != 0 } ?: context.applicationInfo.icon
+    /** The Mudrix mark, white on transparent: the system tints it */
+    private fun smallIcon(): Int = R.drawable.ic_notification
 
-    private fun openIntent(roomId: String, userId: String): PendingIntent =
+    /** The logo's colour, for the icon's circle and the app name in the notification header */
+    private val brandColor: Int get() = MudrixTheme.baseLogo[1].toArgb()
+
+    private fun openIntent(roomId: String, userId: String, threadId: String? = null, invite: Boolean = false): PendingIntent =
         PendingIntent.getActivity(
             context,
             "$userId|$roomId".hashCode(),
-            Intent(context, NotifierActivity::class.java).putExtra(EXTRA_ROOM, roomId).putExtra(EXTRA_USER, userId),
+            Intent(context, NotifierActivity::class.java).putExtra(EXTRA_ROOM, roomId).putExtra(EXTRA_USER, userId)
+                .putExtra(EXTRA_THREAD, threadId).putExtra(EXTRA_INVITE, invite),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
@@ -334,7 +545,7 @@ class MessageNotifier {
             .putExtra(EXTRA_TAG, tag)
             .putExtra(EXTRA_ID, id)
         val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (mutable) PendingIntent.FLAG_MUTABLE else PendingIntent.FLAG_IMMUTABLE)
-        return PendingIntent.getBroadcast(context, id * 31 + action.hashCode(), intent, flags)
+        return PendingIntent.getBroadcast(context, (tag.hashCode() * 31 + id) * 31 + action.hashCode(), intent, flags)
     }
 
     internal fun handleAction(intent: Intent, done: () -> Unit) {
@@ -401,6 +612,7 @@ class MessageNotifier {
         createChannels()
         val notification = NotificationCompat.Builder(context, CHANNEL_SILENT)
             .setSmallIcon(smallIcon())
+            .setColor(brandColor)
             .setContentTitle(L10n.format("timeline.sendFailedGeneric"))
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
@@ -430,10 +642,19 @@ class MessageNotifier {
         internal const val EXTRA_EVENT = "eventId"
         internal const val EXTRA_TAG = "tag"
         internal const val EXTRA_PERMISSION = "requestPermission"
+        internal const val EXTRA_THREAD = "threadId"
+        internal const val EXTRA_INVITE = "invite"
         private const val EXTRA_TS = "chat.mudrix.ts"
         /** When a placeholder's push came; only placeholders carry it */
         private const val EXTRA_RECEIVED_AT = "chat.mudrix.receivedAt"
         private const val EXTRA_EVENT_ID = "chat.mudrix.eventId"
+        /** The events of a room conversation's messages, oldest first */
+        private const val EXTRA_EVENT_IDS = "chat.mudrix.eventIds"
+        private const val EXTRA_THREAD_ID = "chat.mudrix.threadId"
+        private const val EXTRA_INVITE_FLAG = "chat.mudrix.invite"
+        /** A room's conversation notification; placeholders and missed calls use their own IDs under the same tag */
+        private const val ROOM_ID = 1
+        private const val SUMMARY_ID = 0
         private const val TAG = "MessageNotifier"
     }
 }
@@ -476,7 +697,11 @@ class NotifierActivity : Activity() {
             if (userId != MudrixApplication.instance.session.userId) notifier.accountToOpen = userId
         }
         val room = intent.getStringExtra(MessageNotifier.EXTRA_ROOM)
-        room?.let { notifier.roomToOpen = it }
+        room?.let {
+            notifier.threadToOpen = intent.getStringExtra(MessageNotifier.EXTRA_THREAD)
+            notifier.inviteToOpen = intent.getBooleanExtra(MessageNotifier.EXTRA_INVITE, false)
+            notifier.roomToOpen = it
+        }
         val event = intent.getStringExtra(MessageNotifier.EXTRA_EVENT)
         if (room != null && event != null) notifier.eventToFocus = room to event
         startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))

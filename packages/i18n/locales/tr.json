@@ -2335,6 +2335,7 @@
       "notificationBanners": "Bildirim afişleri",
       "notificationBannersNote": "Masaüstü bildirimlerini göster",
       "messagesLabel": "Mesajlar",
+      "silentChannel": "Sessiz bildirimler",
       "dms": "Doğrudan mesajlar",
       "rooms": "Odalar",
       "otherEventsLabel": "Diğer olaylar",

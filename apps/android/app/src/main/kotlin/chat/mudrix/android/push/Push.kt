@@ -27,6 +27,7 @@ object Push {
     /** The Matrix push gateway's notify URL (PUSH_GATEWAY_URL at build time, or the push mode's own); empty registers no pusher */
     private val GATEWAY get() = PushProvider.gateway
     private const val FETCH_TIMEOUT_MS = 15_000L
+    private const val READ_CHECK_TIMEOUT_MS = 8_000L
     private const val REGISTER_TIMEOUT_MS = 30_000L
     private const val TAG = "Push"
 
@@ -113,15 +114,39 @@ object Push {
             MessageNotifier.shared.removeDelivered(userId)
             return
         }
-        if (roomId == null || eventId == null) return
         val session = MudrixApplication.instance.session
-        if (session.userId == userId && session.syncState == SyncState.running) return
+        // A running sync clears read rooms itself, through the room list
+        val syncing = session.userId == userId && session.syncState == SyncState.running
+        if (roomId == null || eventId == null) {
+            if (!syncing) clearRead(stored, except = null)
+            return
+        }
+        if (syncing) return
         try {
             val client = SessionClients.restore(stored)
             val notification = withTimeout(FETCH_TIMEOUT_MS) { client.pushedNotification(roomId, eventId) }
             if (notification != null) MessageNotifier.shared.show(notification, client)
         } catch (_: Exception) {
             MessageNotifier.shared.showPlaceholder(userId, roomId, eventId, receivedAt)
+        }
+        clearRead(stored, except = roomId)
+    }
+
+    /**
+     * Drops the notifications of rooms read on another device since they were shown. Without a sync running
+     * nothing else would notice, so they would stay up until the app is opened.
+     */
+    private suspend fun clearRead(stored: StoredSession, except: String?) {
+        val userId = stored.session.userId
+        val rooms = MessageNotifier.shared.deliveredRooms(userId).filter { it != except }
+        if (rooms.isEmpty()) return
+        try {
+            val client = SessionClients.restore(stored)
+            val read = withTimeoutOrNull(READ_CHECK_TIMEOUT_MS) { client.readRooms(rooms) } ?: return
+            read.forEach { MessageNotifier.shared.clear(userId, it) }
+        } catch (error: Exception) {
+            if (error is CancellationException) throw error
+            Log.w(TAG, "couldn't check which rooms were read", error)
         }
     }
 }

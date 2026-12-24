@@ -2335,6 +2335,7 @@
       "notificationBanners": "Banner di notifica",
       "notificationBannersNote": "Mostra notifiche sul desktop",
       "messagesLabel": "Messaggi",
+      "silentChannel": "Notifiche silenziose",
       "dms": "Messaggi diretti",
       "rooms": "Stanze",
       "otherEventsLabel": "Altri eventi",

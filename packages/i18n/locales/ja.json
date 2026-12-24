@@ -2335,6 +2335,7 @@
       "notificationBanners": "通知バナー",
       "notificationBannersNote": "デスクトップ通知を表示します",
       "messagesLabel": "メッセージ",
+      "silentChannel": "サイレント通知",
       "dms": "ダイレクトメッセージ",
       "rooms": "ルーム",
       "otherEventsLabel": "その他のイベント",

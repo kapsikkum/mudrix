@@ -2405,6 +2405,7 @@
       "notificationBanners": "Banery powiadomień",
       "notificationBannersNote": "Pokazuj powiadomienia na pulpicie",
       "messagesLabel": "Wiadomości",
+      "silentChannel": "Ciche powiadomienia",
       "dms": "Wiadomości bezpośrednie",
       "rooms": "Pokoje",
       "otherEventsLabel": "Inne zdarzenia",

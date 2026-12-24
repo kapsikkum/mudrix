@@ -300,16 +300,27 @@ fun MainScreen(roomList: RoomListModel) {
         val roomId = notifier.roomToOpen ?: return@LaunchedEffect
         if (!roomList.isLoaded || notifier.accountToOpen != null) return@LaunchedEffect
         notifier.roomToOpen = null
-        showInbox = false
         showCreateSpace = false
         showExplore = false
         ownProfile = false
+        val thread = notifier.threadToOpen
+        notifier.threadToOpen = null
+        val invite = notifier.inviteToOpen
+        notifier.inviteToOpen = false
+        // An invite opens the inbox, on its invites, where it can be accepted or declined
+        if (invite || roomList.invites.any { it.id == roomId }) {
+            showInbox = true
+            return@LaunchedEffect
+        }
+        showInbox = false
         show(roomId)
+        // A thread reply's notification opens its thread, over the room
+        if (thread != null) paths[tab] = paths[tab].orEmpty() + Route.Thread(roomId, thread)
     }
     val totalUnread = roomList.joinedRooms.sumOf { it.unreadCount }
     LaunchedEffect(totalUnread) { notifier.updateBadge(totalUnread) }
     val readRooms = roomList.joinedRooms.filter { it.unreadCount == 0 && it.mentionCount == 0 }
-        .map { "${it.id}|${it.lastActivity}" }
+        .map { "${it.id}|${it.latestEventTs ?: it.lastActivity}" }
     LaunchedEffect(readRooms) { notifier.clearRead(roomList.joinedRooms) }
 
     // Back to the space that was open when the app last closed, once the spaces have loaded

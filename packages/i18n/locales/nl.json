@@ -2335,6 +2335,7 @@
       "notificationBanners": "Meldingsbanners",
       "notificationBannersNote": "Bureaubladmeldingen tonen",
       "messagesLabel": "Berichten",
+      "silentChannel": "Stille meldingen",
       "dms": "Directe berichten",
       "rooms": "Kamers",
       "otherEventsLabel": "Overige gebeurtenissen",

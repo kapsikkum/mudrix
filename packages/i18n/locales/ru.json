@@ -2405,6 +2405,7 @@
       "notificationBanners": "Баннеры уведомлений",
       "notificationBannersNote": "Показывать уведомления на рабочем столе",
       "messagesLabel": "Сообщения",
+      "silentChannel": "Беззвучные уведомления",
       "dms": "Личные сообщения",
       "rooms": "Комнаты",
       "otherEventsLabel": "Другие события",
