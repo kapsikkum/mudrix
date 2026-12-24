@@ -5,6 +5,9 @@ import android.content.Intent
 import android.media.projection.MediaProjectionManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -48,6 +51,8 @@ import chat.mudrix.android.LocalSession
 import chat.mudrix.android.matrix.CallManager
 import chat.mudrix.android.matrix.MemberDirectory
 import chat.mudrix.android.ui.PhIcon
+import chat.mudrix.android.ui.expressiveClickable
+import chat.mudrix.android.ui.rememberMorphShape
 import chat.mudrix.android.ui.PhWeight
 import chat.mudrix.android.ui.theme.theme
 import chat.mudrix.android.ui.theme.wizardFont
@@ -134,22 +139,20 @@ internal fun RoundIconButton(
     size: Dp = WZ.Space.space11,
     iconSize: Dp = WZ.SizeIcon.md,
     weight: PhWeight = PhWeight.regular,
+    active: Boolean = false,
+    width: Dp = size,
     modifier: Modifier = Modifier,
     onLongClick: (() -> Unit)? = null,
     onLongClickLabel: String? = null,
 ) {
+    val color by animateColorAsState(background, spring(stiffness = Spring.StiffnessMediumLow), label = "button")
+    val shape = rememberMorphShape(active)
     Box(
         modifier
-            .size(size)
-            .clip(CircleShape)
-            .background(background)
-            .then(
-                if (onLongClick == null) {
-                    Modifier.clickable(onClick = onClick)
-                } else {
-                    Modifier.combinedClickable(onLongClickLabel = onLongClickLabel, onLongClick = onLongClick, onClick = onClick)
-                },
-            )
+            .size(width, size)
+            .expressiveClickable(onClick, onLongClick = onLongClick, onLongClickLabel = onLongClickLabel)
+            .clip(shape)
+            .background(color)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
