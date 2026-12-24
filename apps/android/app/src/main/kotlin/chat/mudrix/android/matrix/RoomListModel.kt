@@ -1,5 +1,6 @@
 package chat.mudrix.android.matrix
 
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -16,6 +17,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.doubleOrNull
 import chat.mudrix.android.MudrixApplication
+import chat.mudrix.android.ui.tr
 import chat.mudrix.core.ListDiff
 import chat.mudrix.core.NotificationMode
 import chat.mudrix.core.RoomSection
@@ -25,6 +27,9 @@ import chat.mudrix.core.Subscription
 import chat.mudrix.core.MudrixClient
 
 val RoomSummary.displayName: String get() = roomDisplayName(isDirect, dmUserName, name, canonicalAlias, id, dmUserId)
+
+/** "(was Alice)" once everyone else has left, shown in italics */
+val RoomSummary.title: String @Composable get() = if (isEmpty) tr("room.emptyWas", displayName) else displayName
 
 /**
  * A DM is named after the other person: the SDK's own name reads "Empty Room (was X)" once they have left.

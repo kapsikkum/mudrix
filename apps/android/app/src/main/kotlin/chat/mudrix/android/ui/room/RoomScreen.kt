@@ -149,6 +149,7 @@ import chat.mudrix.android.matrix.TimelineModel
 import chat.mudrix.android.matrix.displayName
 import chat.mudrix.android.matrix.mentionCount
 import chat.mudrix.android.matrix.profile
+import chat.mudrix.android.matrix.title
 import chat.mudrix.android.matrix.unreadCount
 import chat.mudrix.android.ui.Avatar
 import chat.mudrix.android.ui.BarButton
@@ -785,7 +786,7 @@ private fun RoomTopBar(
     val partnerId = room.dmUserId?.takeIf { room.isDirect && !inThread }
     var partner by remember(partnerId) { mutableStateOf<UserProfile?>(null) }
     LaunchedEffect(partnerId) { partner = partnerId?.let { session.profile(it) } }
-    val name = if (inThread) tr("timeline.threadPanel") else room.displayName
+    val name = if (inThread) tr("timeline.threadPanel") else room.title
     val status = partner?.customStatus?.takeIf { (it.expiresAt ?: Long.MAX_VALUE) > System.currentTimeMillis() }?.text
     val presence = if (!prefs.showPresenceDots) null else when (partner?.presence?.state) {
         Presence.online -> tr("presence.online")
@@ -833,18 +834,13 @@ private fun RoomTopBar(
                     presence = partner?.presence?.state?.name,
                 )
                 prefs.showRoomAvatars || room.isDirect -> Avatar(room.displayName, room.avatarUrl ?: room.dmUserAvatar, WZ.SizeAvatar.sm)
-                else -> Box(
-                    Modifier.size(WZ.SizeAvatar.sm).clip(CircleShape).background(theme.fill),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    PhIcon(if (room.isVoice) "speaker-high" else "hash-straight", size = WZ.SizeIcon.sm, tint = theme.textMuted)
-                }
             }
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(WZ.Space.space2)) {
                     Text(
                         name,
                         Modifier.weight(1f, fill = false),
+                        fontStyle = if (room.isEmpty && !inThread) FontStyle.Italic else null,
                         style = wizardFont(WZ.FontSize.lg, FontWeight.Bold),
                         color = theme.textPrimary,
                         maxLines = 1,
@@ -937,16 +933,18 @@ internal fun RoomTitle(room: RoomSummary, avatarSize: Dp = WZ.SizeAvatar.xs) {
     Column(Modifier.widthIn(max = WZ.Size.sidebar), horizontalAlignment = Alignment.Start) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(if (prefs.showRoomAvatars) WZ.Space.space3 else WZ.Space.space1),
+            horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3),
         ) {
-            if (prefs.showRoomAvatars) {
-                Avatar(room.displayName, room.avatarUrl, avatarSize)
-            } else if (!room.isDirect) {
+            // A DM always shows the other person's picture
+            if (prefs.showRoomAvatars || room.isDirect) {
+                Avatar(room.displayName, room.avatarUrl ?: room.dmUserAvatar, avatarSize)
+            } else {
                 PhIcon(if (room.isVoice) "speaker-high" else "hash-straight", size = WZ.SizeIcon.xs, tint = theme.textMuted)
             }
             Text(
-                room.displayName,
+                room.title,
                 style = wizardFont(WZ.FontSize.lg, FontWeight.SemiBold),
+                fontStyle = if (room.isEmpty) FontStyle.Italic else null,
                 color = theme.textPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -1055,7 +1053,13 @@ private fun TimelineStart(room: RoomSummary) {
         verticalArrangement = Arrangement.spacedBy(WZ.Space.space4),
     ) {
         Avatar(room.displayName, room.avatarUrl, WZ.SizeAvatar.xl, modifier = Modifier.padding(bottom = WZ.Space.space2))
-        Text(room.displayName, style = wizardFont(WZ.FontSize.xxl, FontWeight.Bold), color = theme.textPrimary, textAlign = TextAlign.Center)
+        Text(
+            room.title,
+            style = wizardFont(WZ.FontSize.xxl, FontWeight.Bold),
+            fontStyle = if (room.isEmpty) FontStyle.Italic else null,
+            color = theme.textPrimary,
+            textAlign = TextAlign.Center,
+        )
         Text(tr("timeline.thisIsTheStart"), style = wizardFont(WZ.FontSize.md), color = theme.textMuted, textAlign = TextAlign.Center)
     }
 }

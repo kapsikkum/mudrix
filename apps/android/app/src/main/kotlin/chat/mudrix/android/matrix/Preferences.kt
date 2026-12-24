@@ -169,7 +169,7 @@ class AppPreferences(context: Context) {
     var chatDensity by pref(enumPref("chatDensity", Density.default), enumCodec<Density>("chatDensity")) { putString("chatDensity", it.name) }
     var uiDensity by pref(enumPref("uiDensity", Density.default), enumCodec<Density>("uiDensity")) { putString("uiDensity", it.name) }
     var colorUsernames by pref(defaults.getBoolean("colorUsernames", true), boolCodec("colorUsernames")) { putBoolean("colorUsernames", it) }
-    var prettifyLinks by pref(defaults.getBoolean("prettifyLinks", true), boolCodec("prettifyLinks")) { putBoolean("prettifyLinks", it) }
+    var prettifyLinks by pref(defaults.getBoolean("prettifyLinks", false), boolCodec("prettifyLinks")) { putBoolean("prettifyLinks", it) }
     /** Show images sent together as one gallery; off shows every image as its own message */
     var groupImages by pref(defaults.getBoolean("groupImages", true), boolCodec("groupImages")) { putBoolean("groupImages", it) }
     /** Send pictures and videos picked together as one gallery message; the last choice, kept on this device */
@@ -177,7 +177,8 @@ class AppPreferences(context: Context) {
     var themedAppIcon by pref(defaults.getBoolean("themedAppIcon", false), boolCodec("themedAppIcon")) { putBoolean("themedAppIcon", it) }
     var showRoomAvatars by pref(defaults.getBoolean("showRoomAvatars", true), boolCodec("showRoomAvatars")) { putBoolean("showRoomAvatars", it) }
     var reducedMotion by pref(enumPref("reducedMotion", ReducedMotion.system), enumCodec<ReducedMotion>("reducedMotion")) { putString("reducedMotion", it.name) }
-    var autoplayGifs by pref(defaults.getBoolean("autoplayGifs", true), boolCodec("autoplayGifs")) { putBoolean("autoplayGifs", it) }
+    /** Kept on this device only: animations cost battery and data, which matters on a phone and not on a desktop */
+    var autoplayGifs by pref(defaults.getBoolean("autoplayGifs", true)) { putBoolean("autoplayGifs", it) }
     var typingIndicators by pref(defaults.getBoolean("typingIndicators", true), boolCodec("typingIndicators")) { putBoolean("typingIndicators", it) }
     var sendReadReceipts by pref(defaults.getBoolean("sendReadReceipts", true), boolCodec("sendReadReceipts")) { putBoolean("sendReadReceipts", it) }
     var mediaVisibility by pref(enumPref("mediaVisibility", MediaVisibility.always), enumCodec<MediaVisibility>("mediaVisibility")) {
