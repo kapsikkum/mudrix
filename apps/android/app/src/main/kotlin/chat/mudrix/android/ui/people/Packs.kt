@@ -24,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -54,6 +55,7 @@ import chat.mudrix.android.matrix.setStateEvent
 import chat.mudrix.android.matrix.stateEvents
 import chat.mudrix.android.matrix.PackUpload
 import chat.mudrix.android.matrix.UploadedImage
+import chat.mudrix.android.ui.WizardSheet
 import chat.mudrix.android.ui.CopyToast
 import chat.mudrix.android.ui.BarTextButton
 import chat.mudrix.android.ui.GroupedSection
@@ -72,6 +74,24 @@ internal const val PACK_TYPE = "im.ponies.room_emotes"
 
 internal fun packDisplayName(content: JsonObject, key: String): String =
     (content["pack"] as? JsonObject)?.get("display_name").string ?: key.ifEmpty { L10n.format("room.settings.emojis.roomPack") }
+
+/**
+ * The room's packs in a sheet over the composer (the emoji picker's pencil button), with the same
+ * pack editor and upload pages as room settings
+ */
+@Composable
+internal fun RoomPacksSheet(roomId: String, onDismiss: () -> Unit) {
+    val pages = remember(roomId) { mutableStateListOf<PeoplePage>(PeoplePage.Packs(roomId)) }
+    WizardSheet(onDismiss) {
+        Box(Modifier.fillMaxHeight(0.9f)) {
+            SharedPage(
+                pages.last(),
+                push = { pages.add(it) },
+                pop = { if (pages.size > 1) pages.removeAt(pages.lastIndex) else onDismiss() },
+            )
+        }
+    }
+}
 
 /** A room's custom emoji and sticker packs */
 @Composable

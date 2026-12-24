@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
@@ -92,6 +93,31 @@ private enum class GifTab(val provider: String?) {
     recent(null),
 }
 
+/**
+ * The categories under a provider's results while nothing is searched: each searches its English
+ * term (both providers search best in English) and shows a translated label and an icon.
+ */
+private class GifCategory(val id: String, val term: String, val icon: String)
+
+private val gifCategories = listOf(
+    GifCategory("hello", "hello", "hand-waving"),
+    GifCategory("lol", "lol", "smiley"),
+    GifCategory("love", "love", "heart"),
+    GifCategory("birthday", "happy birthday", "cake"),
+    GifCategory("thanks", "thank you", "hands-praying"),
+    GifCategory("excited", "excited", "confetti"),
+    GifCategory("yes", "yes", "thumbs-up"),
+    GifCategory("no", "no", "thumbs-down"),
+    GifCategory("goodMorning", "good morning", "sun"),
+    GifCategory("goodNight", "good night", "moon"),
+    GifCategory("sad", "sad", "smiley-sad"),
+    GifCategory("facepalm", "facepalm", "smiley-x-eyes"),
+    GifCategory("applause", "applause", "hands-clapping"),
+    GifCategory("hug", "hug", "hand-heart"),
+    GifCategory("sorry", "sorry", "smiley-nervous"),
+    GifCategory("shrug", "shrug", "smiley-meh"),
+)
+
 /** Downloads a URL's bytes (GIFs from Giphy and KLIPY) */
 internal suspend fun download(url: String): ByteArray? = withContext(Dispatchers.IO) {
     runCatching {
@@ -106,14 +132,21 @@ internal suspend fun download(url: String): ByteArray? = withContext(Dispatchers
     }.getOrNull()
 }
 
-/** Trending and searched GIFs from GIPHY and KLIPY (after consent), with favourites and the ones sent recently */
+/**
+ * Trending, category and searched GIFs from GIPHY and KLIPY (after consent), with favourites and the ones sent
+ * recently. With [search] the docked picker owns the search field.
+ */
 @Composable
-fun GifPicker(onPick: suspend (GiphyGif) -> Unit) {
+fun GifPicker(search: String? = null, onPick: suspend (GiphyGif) -> Unit) {
     val prefs = LocalPrefs.current
     val session = LocalSession.current
     var consented by remember { mutableStateOf(composerDefaults.getBoolean(CONSENT_KEY, false)) }
     var recentRaw by remember { mutableStateOf(composerDefaults.getString(RECENT_KEY, null)) }
-    var search by remember { mutableStateOf("") }
+    var ownSearch by remember { mutableStateOf("") }
+    val panel = search != null
+    val query = (search ?: ownSearch).trim()
+    // The category browsed while nothing is searched; null is trending
+    var category by remember { mutableStateOf<GifCategory?>(null) }
     var tab by remember { mutableStateOf(defaultTab(prefs.gifProvider)) }
     var results by remember { mutableStateOf(listOf<GifItem>()) }
     var loading by remember { mutableStateOf(false) }
@@ -178,11 +211,13 @@ fun GifPicker(onPick: suspend (GiphyGif) -> Unit) {
     }
 
     val provider = tab.provider
-    LaunchedEffect(provider, search) {
+    val term = query.ifEmpty { category?.term.orEmpty() }
+    val gridState = remember(provider, term) { LazyGridState() }
+    LaunchedEffect(provider, term) {
         if (provider == null) return@LaunchedEffect
-        if (search.isNotEmpty()) delay(350)
+        if (query.isNotEmpty()) delay(350)
         loading = true
-        results = loadGifs(provider, search.trim()).orEmpty()
+        results = loadGifs(provider, term).orEmpty()
         loading = false
     }
 
@@ -217,11 +252,11 @@ fun GifPicker(onPick: suspend (GiphyGif) -> Unit) {
                 }
             }
         }
-        if (provider != null) {
+        if (provider != null && !panel) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 SearchBar(
-                    search,
-                    { search = it },
+                    ownSearch,
+                    { ownSearch = it },
                     tr(if (provider == GifItem.KLIPY) "composer.searchKlipy" else "composer.searchGiphy"),
                     Modifier.weight(1f),
                 )
@@ -241,6 +276,7 @@ fun GifPicker(onPick: suspend (GiphyGif) -> Unit) {
             LazyVerticalGrid(
                 GridCells.Fixed(2),
                 Modifier.fillMaxSize(),
+                state = gridState,
                 contentPadding = PaddingValues(horizontal = WZ.Space.space5),
                 horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3),
                 verticalArrangement = Arrangement.spacedBy(WZ.Space.space3),
@@ -294,7 +330,7 @@ fun GifPicker(onPick: suspend (GiphyGif) -> Unit) {
                 )
                 provider != null && loading && results.isEmpty() -> Spinner()
                 provider != null && !loading && results.isEmpty() -> Text(
-                    tr(if (search.isNotBlank()) "composer.noResults" else "composer.searchGifsHint"),
+                    tr(if (term.isNotEmpty()) "composer.noResults" else "composer.searchGifsHint"),
                     Modifier.padding(WZ.Space.space9),
                     style = wizardFont(WZ.FontSize.md),
                     color = theme.textMuted,
@@ -312,6 +348,18 @@ fun GifPicker(onPick: suspend (GiphyGif) -> Unit) {
                 ) {
                     Spinner(color = theme.textMuted)
                     Text(tr("composer.sendingGif"), style = wizardFont(WZ.FontSize.md), color = theme.textMuted)
+                }
+            }
+        }
+        if (provider != null && query.isEmpty()) {
+            PickerBar {
+                PickerBarButton(tr("composer.trending"), category == null, { category = null }) { tint ->
+                    PhIcon("trend-up", size = WZ.SizeIcon.md, tint = tint)
+                }
+                gifCategories.forEach { entry ->
+                    PickerBarButton(tr("composer.gifCategories.${entry.id}"), category == entry, { category = entry }) { tint ->
+                        PhIcon(entry.icon, size = WZ.SizeIcon.md, tint = tint)
+                    }
                 }
             }
         }
