@@ -440,7 +440,7 @@ internal fun PackEditorScreen(roomId: String, stateKey: String, initial: JsonObj
             tr("common.rename"),
             newCode,
             { newCode = it },
-            "shortcode",
+            tr("room.settings.emojis.shortcodePlaceholder"),
             tr("common.save"),
             onConfirm = { rename(old, newCode) },
             onDismiss = { renaming = null },

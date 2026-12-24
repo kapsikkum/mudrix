@@ -861,7 +861,7 @@ private fun SwipeableRoomRow(
                     }
                     if (actions.markRead) add(MenuItem(tr("common.markRead"), "envelope-simple-open") { onToggleRead(true) })
                     if (actions.markUnread) add(MenuItem(tr("room.markUnread"), "envelope-simple") { onMarkUnread() })
-                    add(MenuItem(tr("room.info.title"), "info", onClick = onOpenInfo))
+                    add(MenuItem(tr("common.settings"), "gear", onClick = onOpenInfo))
                     add(MenuItem(tr("room.notifications.title"), "bell") { notificationsOpen = true })
                     onTogglePin?.let {
                         add(
@@ -893,7 +893,7 @@ private fun SwipeableRoomRow(
                         },
                     )
                     add(MenuItem(tr(if (room.isArchived) "room.unarchive" else "room.archive"), "tray", onClick = onToggleArchive))
-                    add(MenuItem(tr("common.leave"), "sign-out", destructive = true, divider = true, onClick = onLeave))
+                    add(MenuItem(tr(if (room.isDirect) "room.dm.leaveDm" else "room.leaveRoom"), "sign-out", destructive = true, divider = true, onClick = onLeave))
                 },
             )
             WizardMenu(

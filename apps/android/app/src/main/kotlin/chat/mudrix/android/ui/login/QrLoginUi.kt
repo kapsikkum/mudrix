@@ -156,7 +156,7 @@ fun QrSignInSheet(server: String, onDismiss: () -> Unit) {
     QrSheet(
         title = tr("auth.qr.signInTitle"),
         showSteps = listOf("auth.qr.signInStep1", "auth.qr.signInStep2", "auth.qr.signInStep3"),
-        introSteps = listOf("auth.qr.scanStep1", "auth.qr.scanStep2", "auth.qr.scanStep3", "auth.qr.scanStep4"),
+        introSteps = listOf("auth.qr.signInStep1", "auth.qr.scanStep2", "auth.qr.scanStep3", "auth.qr.scanStep4"),
         doneKey = null,
         onDismiss = onDismiss,
     ) { scanned, control, listener -> session.loginWithQr(server, scanned, control, listener) }

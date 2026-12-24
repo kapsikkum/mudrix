@@ -238,7 +238,7 @@ fun RoomInfoSheet(room: RoomSummary, client: MudrixClient, onDismiss: () -> Unit
             } else {
             SheetPage {
                 SheetBar(
-                    tr(if (room.isDirect) "room.info.conversation" else "room.info.title"),
+                    tr(if (room.isDirect) "room.info.conversation" else "room.settingsTitle"),
                     trailing = { BarTextButton(tr("common.done"), onDismiss, bold = true) },
                 )
                 FormList(Modifier.weight(1f)) {
@@ -264,7 +264,7 @@ fun RoomInfoSheet(room: RoomSummary, client: MudrixClient, onDismiss: () -> Unit
 
                     if (canEditName || canEditTopic || prefs.developerMode) {
                         item {
-                            GroupedSection(header = tr("settings.about.title")) {
+                            GroupedSection(header = tr("room.settings.general.title")) {
                                 if (canEditName) {
                                     LabeledFormField(tr("common.name")) { FormField(name, { name = it }, tr("common.name"), horizontalPadding = 0.dp, verticalPadding = WZ.Space.space1) }
                                 }
@@ -360,7 +360,7 @@ fun RoomInfoSheet(room: RoomSummary, client: MudrixClient, onDismiss: () -> Unit
                     item {
                         GroupedSection {
                             ActionRow(
-                                tr(if (room.isDirect) "room.info.leaveConversation" else "room.leaveRoom"),
+                                tr(if (room.isDirect) "room.dm.leaveDm" else "room.leaveRoom"),
                                 "sign-out",
                                 { confirmLeave = true },
                                 theme.danger,
