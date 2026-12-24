@@ -40,6 +40,9 @@ pub enum Error {
     /// The key backup can't be read on this device: there is none, or its key isn't here yet
     #[error("this device has no key backup it can read")]
     NoKeyBackup,
+    /// The pasted link doesn't fit the chosen widget
+    #[error("this link can't be used for this widget")]
+    InvalidWidgetLink,
     #[error("the recovery key or passphrase is wrong")]
     WrongRecoveryKey,
     /// The homeserver lacks the feature (an unstable MSC it hasn't switched on, an endpoint it

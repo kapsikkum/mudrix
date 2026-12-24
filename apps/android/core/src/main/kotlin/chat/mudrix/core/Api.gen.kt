@@ -2364,6 +2364,15 @@ data class Widget(
     val data: JsonElement,
 )
 
+/** A widget offered in the "Add widget" gallery. Apps show their own name and icon per `id`. */
+@Serializable
+data class WidgetTemplate(
+    val id: String,
+    val kind: String,
+    /** The user pastes a link; otherwise the widget is created fresh */
+    val needsLink: Boolean,
+)
+
 @Serializable(with = MudrixClient.Serializer::class)
 class MudrixClient(handle: Long, props: JsonObject) : Remote(handle, props) {
     object Serializer : RemoteSerializer<MudrixClient>("MudrixClient", ::MudrixClient)
@@ -2794,6 +2803,19 @@ class MudrixClient(handle: Long, props: JsonObject) : Remote(handle, props) {
     /** Adds a web page widget (or replaces the one with `id`); returns its id. */
     suspend fun setWidget(roomId: String, id: String?, name: String, url: String): String =
         Runtime.call("MudrixClient.setWidget", handle, listOf(Arg.value<String>(roomId), Arg.value<String?>(id), Arg.value<String>(name), Arg.value<String>(url)))
+
+    /** The widgets offered in the "Add widget" gallery */
+    suspend fun widgetTemplates(): List<WidgetTemplate> =
+        Runtime.call("MudrixClient.widgetTemplates", handle, listOf())
+
+    /** Adds a widget from the gallery (`link` for the ones that need one); returns its id. */
+    suspend fun addWidget(roomId: String, template: String, name: String, link: String? = null): String =
+        Runtime.call("MudrixClient.addWidget", handle, listOf(Arg.value<String>(roomId), Arg.value<String>(template), Arg.value<String>(name), Arg.value<String?>(link)))
+
+    /** Renames a widget and changes its URL, keeping the rest of it. */
+    suspend fun editWidget(roomId: String, id: String, name: String, url: String) {
+        Runtime.callUnit("MudrixClient.editWidget", handle, listOf(Arg.value<String>(roomId), Arg.value<String>(id), Arg.value<String>(name), Arg.value<String>(url)))
+    }
 
     suspend fun removeWidget(roomId: String, id: String) {
         Runtime.callUnit("MudrixClient.removeWidget", handle, listOf(Arg.value<String>(roomId), Arg.value<String>(id)))

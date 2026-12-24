@@ -130,4 +130,4 @@ pub use timeline::{
 };
 pub use timeline::{UploadProgress, UploadedAttachment, UploadedGallery};
 pub use trust::{IdentityChange, UserTrust};
-pub use widgets::Widget;
+pub use widgets::{Widget, WidgetTemplate};
