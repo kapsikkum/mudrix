@@ -414,6 +414,7 @@ struct RoomView: View {
         .onChange(of: prefs.groupImages, initial: true) { _, group in timeline.groupImages = group }
         .onChange(of: prefs.hideMembershipEvents, initial: true) { _, hide in timeline.hideMembershipEvents = hide }
         .onChange(of: prefs.hideProfileEvents, initial: true) { _, hide in timeline.hideProfileEvents = hide }
+        .onChange(of: prefs.developerMode, initial: true) { _, show in timeline.showStateEvents = show }
         .task {
             timeline.media = session.media
             await timeline.start()
@@ -1165,6 +1166,16 @@ private struct TimelineRow: View, Equatable {
     var availableWidth: CGFloat = 0
     @EnvironmentObject private var prefs: AppPreferences
     @Environment(\.theme) private var theme
+    private static let profileScheme = "mudrix-profile:"
+
+    /// A system row's text, its names as links (by span index) that open the person's profile
+    private func systemText(_ subject: ChatEntry.SystemSubject) -> AttributedString {
+        subject.spans.enumerated().reduce(into: AttributedString()) { text, item in
+            var part = AttributedString(item.element.text)
+            if item.element.userId != nil { part.link = URL(string: Self.profileScheme + String(item.offset)) }
+            text += part
+        }
+    }
 
     /// Compares everything the row displays: the whole entry (ChatEntry's synthesized `==` covers
     /// every stored property), the room kind and the inputs of `MessageActions` that can change.
@@ -1202,14 +1213,34 @@ private struct TimelineRow: View, Equatable {
             .padding(.horizontal, WZ.Space.space6)
             .padding(.top, WZ.Space.space6)
             .padding(.bottom, WZ.Space.space3)
-        case .system(let text):
-            Text(text)
-                .font(.wizard(WZ.FontSize.sm))
-                .foregroundStyle(theme.textMuted)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity)
-                .padding(.horizontal, WZ.Space.space9)
-                .padding(.vertical, WZ.Space.space1)
+        case .system(let text, let subject):
+            HStack(spacing: WZ.Space.space3) {
+                if let subject {
+                    AvatarView(name: subject.name, url: subject.avatarUrl, size: WZ.SizeAvatar.xs)
+                        .onTapGesture { actions.openProfile(subject.userId) }
+                        .accessibilityAddTraits(.isButton)
+                }
+                Text(subject.map(systemText) ?? AttributedString(text))
+                    .font(.wizard(WZ.FontSize.sm))
+                    .foregroundStyle(theme.textMuted)
+                    .tint(theme.textMuted)
+                    .multilineTextAlignment(.center)
+                    .environment(\.openURL, OpenURLAction { url in
+                        guard let spans = subject?.spans,
+                              let index = Int(url.absoluteString.dropFirst(Self.profileScheme.count)),
+                              spans.indices.contains(index), let userId = spans[index].userId else { return .discarded }
+                        actions.openProfile(userId)
+                        return .handled
+                    })
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, WZ.Space.space9)
+            .padding(.vertical, WZ.Space.space1)
+            .contentShape(Rectangle())
+            // Developer mode reads a state or member event's source with a long press
+            .onLongPressGesture(minimumDuration: 0.35) {
+                if prefs.developerMode && entry.eventId != nil { actions.viewSource(entry) }
+            }
         case .call(let call):
             CallTile(call: call, roomId: actions.roomId, openProfile: actions.openProfile)
                 .frame(maxWidth: .infinity)
