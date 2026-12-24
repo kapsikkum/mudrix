@@ -2271,7 +2271,8 @@
       "themedAppIconNoteNoArt": "El tema actual no tiene icono propio; se aplicará en los temas que sí lo tienen (Parrot, Hallow).",
       "systemAccent": "Usar el color de acento del sistema",
       "systemAccentNote": "Toma el color de acento de Windows, macOS o tu escritorio Linux. Solo en la aplicación de escritorio y el tema Carbon.",
-      "showLastMessage": "Mostrar vistas previas de mensajes"
+      "showLastMessage": "Mostrar vistas previas de mensajes",
+      "mergeHomeAndDms": "Mostrar mensajes directos en Inicio"
     },
     "accessibility": {
       "title": "Accesibilidad",

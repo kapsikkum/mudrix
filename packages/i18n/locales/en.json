@@ -2183,6 +2183,7 @@
       "markdownNote": "Start messages with /plain to send without markdown.",
       "showRoomAvatars": "Show room avatars",
       "showLastMessage": "Show message previews",
+      "mergeHomeAndDms": "Show direct messages in Home",
       "showPresenceDots": "Show status dots",
       "showPresenceDotsNote": "Online, away and offline dots on avatars, including your own.",
       "customTheme": {

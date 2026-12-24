@@ -2271,7 +2271,8 @@
       "themedAppIconNoteNoArt": "現在のテーマには専用アイコンがありません。専用アイコンのあるテーマ（Parrot、Hallow）で有効になります。",
       "systemAccent": "システムのアクセントカラーを使う",
       "systemAccentNote": "Windows、macOS、Linuxデスクトップのアクセントカラーを使います。デスクトップアプリのCarbonテーマでのみ有効です。",
-      "showLastMessage": "メッセージのプレビューを表示"
+      "showLastMessage": "メッセージのプレビューを表示",
+      "mergeHomeAndDms": "ダイレクトメッセージをホームに表示"
     },
     "accessibility": {
       "title": "アクセシビリティ",

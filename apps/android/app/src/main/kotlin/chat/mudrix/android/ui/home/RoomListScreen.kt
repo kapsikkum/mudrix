@@ -165,14 +165,16 @@ fun RoomListScreen(
     val spaceId = (selection as? SidebarSelection.Space)?.id
     // The Modern shell's direct-messages pane: a toolbar under the title instead of the top bar's + and inbox
     val dmPane = modernHeader && selection == SidebarSelection.Home
+    // The Classic Home tab with direct messages shown in Home lists them with its rooms
+    val mergedHome = !modernHeader && selection == SidebarSelection.Home && prefs.mergeHomeAndDms
     val title = when (selection) {
         SidebarSelection.Home -> if (modernHeader) tr("room.dm.directMessages") else tr("nav.home")
         SidebarSelection.Dms -> tr("room.dm.directMessages")
         is SidebarSelection.Space -> roomList.space(selection.id)?.name ?: tr("explore.typeSpace")
     }
     // Typing in the search box recomposes this screen on every key; the lists only change with the rooms
-    val groups by remember(roomList, selection, dmPane) {
-        derivedStateOf { if (roomList.isLoaded) roomList.groups(selection, includeDms = dmPane) else emptyList() }
+    val groups by remember(roomList, selection, dmPane, mergedHome) {
+        derivedStateOf { if (roomList.isLoaded) roomList.groups(selection, includeDms = dmPane || mergedHome) else emptyList() }
     }
     val context = androidx.compose.ui.platform.LocalContext.current
     val collapsedPrefs = remember { context.getSharedPreferences("room_list", android.content.Context.MODE_PRIVATE) }
@@ -280,7 +282,7 @@ fun RoomListScreen(
             { menuOpen = false },
             buildList {
                 add(MenuItem(tr("common.newDm"), "chat-circle") { showNewMessage = true })
-                if (selection == SidebarSelection.Dms) add(MenuItem(tr("roomList.sort"), "sliders") { showSort = true })
+                if (selection == SidebarSelection.Dms || mergedHome) add(MenuItem(tr("roomList.sort"), "sliders") { showSort = true })
                 if (selection != SidebarSelection.Dms) add(MenuItem(tr("nav.newRoom"), "hash-straight") { showNewRoom = true })
                 if (selection != SidebarSelection.Dms) {
                     add(MenuItem(tr("room.sections.new"), "list-bullets") { newSectionFor = "" })

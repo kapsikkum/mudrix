@@ -173,8 +173,8 @@ fun MainScreen(roomList: RoomListModel) {
     fun show(roomId: String) {
         val room = roomList.room(roomId)
         val space = roomList.spaceContaining(roomId)
-        // The Modern rail has no DM-only pane: direct messages live in the Home pane
-        val dmTab = if (modern) Tab.home else Tab.dms
+        // The Modern rail has no DM-only pane, and neither does Classic with direct messages shown in Home
+        val dmTab = if (modern || prefs.mergeHomeAndDms) Tab.home else Tab.dms
         when {
             room?.isDirect == true -> {
                 tab = dmTab
@@ -199,6 +199,11 @@ fun MainScreen(roomList: RoomListModel) {
 
     fun select(item: Tab) {
         if (item == tab) paths[item] = emptyList() else tab = item
+    }
+
+    // Turning on direct messages in Home removes the DMs tab
+    LaunchedEffect(prefs.mergeHomeAndDms) {
+        if (prefs.mergeHomeAndDms && tab == Tab.dms) tab = Tab.home
     }
 
     fun openYou() {
@@ -620,10 +625,12 @@ private fun TabIsland(roomList: RoomListModel, selected: Tab, onSelect: (Tab) ->
     }
     Surface(modifier.fillMaxWidth(), shape = CircleShape, color = theme.bgTertiary.copy(alpha = 0.96f), shadowElevation = 8.dp) {
         BoxWithConstraints(Modifier.padding(WZ.Space.space2)) {
-            val itemWidth = maxWidth / Tab.entries.size
+            // Without its own tab, Home carries the direct messages and their unread dot
+            val tabs = if (prefs.mergeHomeAndDms) Tab.entries - Tab.dms else Tab.entries
+            val itemWidth = maxWidth / tabs.size
             val reducedMotion = chat.mudrix.android.ui.rememberReducedMotion()
             val indicator by animateDpAsState(
-                itemWidth * Tab.entries.indexOf(selected),
+                itemWidth * tabs.indexOf(selected).coerceAtLeast(0),
                 if (reducedMotion) snap() else spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMediumLow),
                 label = "tab",
             )
@@ -638,8 +645,15 @@ private fun TabIsland(roomList: RoomListModel, selected: Tab, onSelect: (Tab) ->
                 )
             }
             Row {
-                TabItem(Tab.home, selected, tr("nav.home"), "house", roomList.unreadState(SidebarSelection.Home), onSelect)
-                TabItem(Tab.dms, selected, tr("search.switcher.prefixDms"), "chat-circle", roomList.unreadState(SidebarSelection.Dms), onSelect)
+                val homeUnread = roomList.unreadState(SidebarSelection.Home)
+                val dmsUnread = roomList.unreadState(SidebarSelection.Dms)
+                if (prefs.mergeHomeAndDms) {
+                    val merged = UnreadState(homeUnread.unread || dmsUnread.unread, homeUnread.mention || dmsUnread.mention)
+                    TabItem(Tab.home, selected, tr("nav.home"), "house", merged, onSelect)
+                } else {
+                    TabItem(Tab.home, selected, tr("nav.home"), "house", homeUnread, onSelect)
+                    TabItem(Tab.dms, selected, tr("search.switcher.prefixDms"), "chat-circle", dmsUnread, onSelect)
+                }
                 TabItem(Tab.spaces, selected, tr("room.settings.permissions.groups.spaces"), "stack", spacesUnread, onSelect)
                 val isSelected = selected == Tab.me
                 val youLabel = tr("nav.you")

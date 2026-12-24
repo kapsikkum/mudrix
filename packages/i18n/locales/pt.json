@@ -2271,7 +2271,8 @@
       "themedAppIconNoteNoArt": "O tema atual não tem ícone próprio; isto aplica-se aos temas que têm (Parrot, Hallow).",
       "systemAccent": "Usar a cor de destaque do sistema",
       "systemAccentNote": "Usa a cor de destaque do Windows, macOS ou do ambiente de trabalho Linux. Apenas na aplicação de ambiente de trabalho e no tema Carbon.",
-      "showLastMessage": "Mostrar prévias de mensagens"
+      "showLastMessage": "Mostrar prévias de mensagens",
+      "mergeHomeAndDms": "Mostrar mensagens diretas no Início"
     },
     "accessibility": {
       "title": "Acessibilidade",

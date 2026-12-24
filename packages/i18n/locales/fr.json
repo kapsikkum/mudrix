@@ -2271,7 +2271,8 @@
       "themedAppIconNoteNoArt": "Le thème actuel n’a pas d’icône propre ; ce réglage s’applique aux thèmes qui en ont un (Parrot, Hallow).",
       "systemAccent": "Utiliser la couleur d’accent du système",
       "systemAccentNote": "Reprend la couleur d’accent de Windows, macOS ou de votre bureau Linux. Uniquement dans l’application de bureau et avec le thème Carbon.",
-      "showLastMessage": "Afficher les aperçus des messages"
+      "showLastMessage": "Afficher les aperçus des messages",
+      "mergeHomeAndDms": "Afficher les messages privés dans l'Accueil"
     },
     "accessibility": {
       "title": "Accessibilité",

@@ -176,6 +176,8 @@ class AppPreferences(context: Context) {
     var sendAsGallery by pref(defaults.getBoolean("sendAsGallery", false)) { putBoolean("sendAsGallery", it) }
     var themedAppIcon by pref(defaults.getBoolean("themedAppIcon", false), boolCodec("themedAppIcon")) { putBoolean("themedAppIcon", it) }
     var showRoomAvatars by pref(defaults.getBoolean("showRoomAvatars", true), boolCodec("showRoomAvatars")) { putBoolean("showRoomAvatars", it) }
+    /** List direct chats in Home instead of a DMs tab (Classic navigation; the Modern Home pane always has them) */
+    var mergeHomeAndDms by pref(defaults.getBoolean("mergeHomeAndDms", false), boolCodec("mergeHomeAndDms")) { putBoolean("mergeHomeAndDms", it) }
     var reducedMotion by pref(enumPref("reducedMotion", ReducedMotion.system), enumCodec<ReducedMotion>("reducedMotion")) { putString("reducedMotion", it.name) }
     /** Kept on this device only: animations cost battery and data, which matters on a phone and not on a desktop */
     var autoplayGifs by pref(defaults.getBoolean("autoplayGifs", true)) { putBoolean("autoplayGifs", it) }

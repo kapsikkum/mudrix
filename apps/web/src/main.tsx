@@ -49,7 +49,6 @@ window.addEventListener('vite:preloadError', () => {
 
 // config.json only feeds startup defaults (the homeserver list and featured communities); the
 // fetch gives up after 1.5 s, so a missing or slow file costs at most that before the app starts.
-
 // The desktop app's share picker window shows only the picker (it starts no client of its own)
 if (isSharePickerWindow) {
   const root = document.getElementById('root');

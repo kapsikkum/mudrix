@@ -90,6 +90,10 @@ class RoomListModel(val client: MudrixClient, private val scope: CoroutineScope)
     var homeOrder by mutableStateOf(listOf<String>())
         private set
 
+    /** The whole list order: section tags, [ROOMS_ANCHOR] and [PEOPLE_ANCHOR] for the direct chats */
+    var sectionOrder by mutableStateOf(listOf<String>())
+        private set
+
     /** The DM screen's saved order, sections and pins (`io.github.kapsikkum.mudrix.room_list`) */
     var options by mutableStateOf(RoomListOptions())
         private set
@@ -120,6 +124,7 @@ class RoomListModel(val client: MudrixClient, private val scope: CoroutineScope)
         subscriptions = listOf(
             client.watchRooms(5000) { diffs -> apply(diffs) },
             client.watchRoomSections { sections = it },
+            client.watchRoomSectionOrder { sectionOrder = it },
             client.watchRoomAccountData("m.tag") { pairs -> applyTags(pairs) },
             client.watchAccountData(HOME_ORDER_EVENT) { content ->
                 mudrixHomeOrder = roomIdsOf(content)
@@ -323,8 +328,8 @@ class RoomListModel(val client: MudrixClient, private val scope: CoroutineScope)
     }
 
     /**
-     * The list's groups. [includeDms] is the Modern shell's Home pane, where the DMs and the rooms
-     * outside spaces share one screen; the Classic Home tab keeps them apart.
+     * The list's groups. [includeDms] is the Modern shell's Home pane, or the Classic Home tab with
+     * direct messages shown in Home, where the DMs and the rooms outside spaces share one screen.
      */
     fun groups(selection: SidebarSelection, includeDms: Boolean = false): List<RoomGroup> {
         val groups = when (selection) {
@@ -370,12 +375,31 @@ class RoomListModel(val client: MudrixClient, private val scope: CoroutineScope)
             if (pinned.isNotEmpty()) add(RoomGroup(RoomGroup.Kind.Pinned, pinned))
             if (favourites.isNotEmpty()) add(RoomGroup(RoomGroup.Kind.Favourites, favourites))
             if (separate) {
-                if (restDms.isNotEmpty()) add(RoomGroup(RoomGroup.Kind.Dms, restDms.sortedForRoomList(options)))
-                addAll(roomBlocks(SidebarSelection.Home, restRooms))
+                val dmGroup = restDms.takeIf { it.isNotEmpty() }?.let { RoomGroup(RoomGroup.Kind.Dms, it.sortedForRoomList(options)) }
+                addAll(withDmsInListOrder(roomBlocks(SidebarSelection.Home, restRooms), dmGroup))
             } else {
                 add(RoomGroup(RoomGroup.Kind.Rooms, (restDms + restRooms).sortedForRoomList(options)))
             }
         }
+    }
+
+    /**
+     * Puts the direct messages where the account's list order has them ([PEOPLE_ANCHOR], as Element and the web
+     * keep it): before the first section or rooms group listed after them, else above low priority. With no order
+     * yet they stay first.
+     */
+    private fun withDmsInListOrder(blocks: List<RoomGroup>, dms: RoomGroup?): List<RoomGroup> {
+        if (dms == null) return blocks
+        val people = sectionOrder.indexOf(PEOPLE_ANCHOR)
+        val at = if (people < 0) {
+            0
+        } else {
+            val after = sectionOrder.drop(people + 1).toSet()
+            blocks.indexOfFirst { it.isMovable && it.id in after }.takeIf { it >= 0 }
+                ?: blocks.indexOfFirst { it.kind == RoomGroup.Kind.LowPriority }.takeIf { it >= 0 }
+                ?: blocks.size
+        }
+        return blocks.toMutableList().apply { add(at, dms) }
     }
 
     /** Favourites, Matrix sections above and below the rooms, the rooms, then low priority. */
@@ -565,6 +589,9 @@ internal fun List<RoomGroup>.withArchivedGroup(archived: List<RoomSummary>): Lis
 internal fun Map<String, Int>.withoutRooms(roomIds: Set<String>): Map<String, Int> = filterKeys { it !in roomIds }
 
 const val ROOMS_ANCHOR = "chats"
+
+/** Where the direct chats in no section sit in the list order (Element's name for them) */
+const val PEOPLE_ANCHOR = "im.vector.fake.direct"
 private const val TAG = "RoomListModel"
 const val HOME_SPACE = "home-space"
 private const val NOTIFICATION_LIMIT = 100L
