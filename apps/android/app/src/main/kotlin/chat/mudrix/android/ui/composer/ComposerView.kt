@@ -865,6 +865,7 @@ fun ComposerView(
                             SendAsGalleryRow(prefs.sendAsGallery) { prefs.sendAsGallery = it }
                         }
                     }
+                    if (editing == null) PersonaChip(timeline.client, room.id, trimmed)
                     if (formatting || (focused && hasSelection)) {
                         FormatBar(
                             Modifier.padding(horizontal = WZ.Space.space4).padding(top = WZ.Space.space2),
