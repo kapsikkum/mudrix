@@ -79,8 +79,11 @@ suspend fun MatrixSession.deleteDevices(deviceIds: List<String>, password: Strin
 
 suspend fun MatrixSession.uploadMedia(data: ByteArray, mimeType: String): String = requireClient.uploadMedia(data, mimeType)
 
-suspend fun MatrixSession.recover(recoveryKey: String) {
-    requireClient.recover(recoveryKey.trim())
+/** Returns whether the key also verified this device; false means it held only the message backup. */
+suspend fun MatrixSession.recover(recoveryKey: String): Boolean {
+    val client = requireClient
+    client.recover(recoveryKey.trim())
+    return client.encryptionStatus().deviceVerified
 }
 
 suspend fun MatrixSession.enableRecovery(): String = requireClient.enableRecovery()
