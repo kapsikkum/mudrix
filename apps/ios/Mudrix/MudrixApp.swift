@@ -20,6 +20,10 @@ struct MudrixApp: App {
         // Before any client is restored: the store the notification extension needs is in the app group
         SessionStore.prepare()
         FontRegistry.registerFonts()
+        // UIKit views (navigation bars, sheets) take this at launch, so the change applies after a restart
+        if UserDefaults.standard.object(forKey: "mirrorRtl") as? Bool == false {
+            UIView.appearance().semanticContentAttribute = .forceLeftToRight
+        }
     }
 
     var body: some Scene {
@@ -216,6 +220,7 @@ private struct ThemedRoot<Content: View>: View {
         let theme = Themes.resolve(name, customs: prefs.customThemes)
         content(theme)
             .environment(\.theme, theme)
+            .transformEnvironment(\.layoutDirection) { if !prefs.mirrorRtl { $0 = .leftToRight } }
             .tint(theme.control)
             .toggleStyle(ThemedToggleStyle())
             .preferredColorScheme(prefs.followSystemTheme ? nil : theme.colorScheme)

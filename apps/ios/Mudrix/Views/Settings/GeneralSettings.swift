@@ -479,12 +479,18 @@ struct LanguageSettings: View {
             SettingsSection {
                 PickerRow(label: "settings.language.languageDisplay", selection: $prefs.language,
                           options: Self.options)
+                // The app's language, not the layout: the layout stays left to right while this is off
+                if Locale.Language(identifier: Bundle.main.preferredLocalizations.first ?? "en").characterDirection == .rightToLeft {
+                    SettingsDivider()
+                    ToggleRow(label: "settings.language.mirrorRtl", isOn: $prefs.mirrorRtl)
+                }
             }
             if changed {
                 StatusText(text: String(localized: "settings.language.restartHint"), isError: false)
             }
         }
         .onChange(of: prefs.language) { _, _ in changed = true }
+        .onChange(of: prefs.mirrorRtl) { _, _ in changed = true }
     }
 
     /// A language's name in that language ("Deutsch", "日本語"), from the system
