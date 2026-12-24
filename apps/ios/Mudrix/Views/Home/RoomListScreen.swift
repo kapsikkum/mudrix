@@ -467,7 +467,7 @@ struct RoomListScreen: View {
     private func groupHeader(_ group: RoomGroup, in groups: [RoomGroup]) -> some View {
         let anchors = groups.compactMap { group -> String? in
             switch group.kind {
-            case .pinned, .favourites, .dms, .lowPriority, .archived: return nil
+            case .pinned, .favourites, .dms, .lowPriority, .archived, .subspace: return nil
             default: return group.id
             }
         }
@@ -583,6 +583,7 @@ struct RoomListScreen: View {
         case .rooms: String(localized: "nav.rooms")
         case .lowPriority: String(localized: "room.lowPriority")
         case .archived: String(localized: "room.archived")
+        case .subspace(let section): section.name
         }
     }
 
@@ -591,7 +592,7 @@ struct RoomListScreen: View {
         switch group.kind {
         case .favourites: return true
         case .rooms: return selection == .home
-        case .pinned, .dms, .section, .lowPriority, .archived: return false
+        case .pinned, .dms, .section, .lowPriority, .archived, .subspace: return false
         }
     }
 

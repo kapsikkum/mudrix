@@ -42,6 +42,8 @@ struct RoomGroup: Identifiable {
         case lowPriority
         /// Rooms tagged `u.archived`; always last, not movable, and collapsed until opened
         case archived
+        /// The rooms of one subspace of the open space, under the subspace's name; not movable
+        case subspace(SpaceSection)
     }
 
     let kind: Kind
@@ -58,6 +60,7 @@ struct RoomGroup: Identifiable {
         case .rooms: RoomListModel.roomsAnchor
         case .lowPriority: "low-priority"
         case .archived: "archived"
+        case .subspace(let section): section.spaceId
         }
     }
 }
@@ -80,6 +83,8 @@ final class RoomListModel: ObservableObject {
     /// The space tree (children with their `order`), for the Modern list and the roles chain
     @Published private(set) var graph: [SpaceNode] = []
     @Published private(set) var spaceRooms: [String: Set<String>] = [:] { didSet { roomsCache = [:] } }
+    /// Each space's room list split by subspace (the space itself first), from the core
+    @Published private(set) var spaceSections: [String: [SpaceSection]] = [:]
     /// Every joined space, subspaces included
     @Published private(set) var allSpaces: [SpaceSummary] = []
     @Published private(set) var isLoaded = false
@@ -478,11 +483,24 @@ final class RoomListModel: ObservableObject {
         func block(above: Bool) -> [RoomGroup] {
             visible.filter { $0.aboveRooms == above }.map { RoomGroup(kind: .section($0), rooms: bySection[$0.tag] ?? []) }
         }
+        // A space's rooms that belong to one of its subspaces get a group per subspace, in the list's own order
+        var subspaces: [RoomGroup] = []
+        if case .space(let id) = selection, let spaceSections = spaceSections[id], spaceSections.count > 1 {
+            var claimed = Set<String>()
+            for section in spaceSections.dropFirst() {
+                let ids = Set(section.roomIds)
+                let rooms = rest.filter { ids.contains($0.id) }
+                claimed.formUnion(rooms.map(\.id))
+                if !rooms.isEmpty { subspaces.append(RoomGroup(kind: .subspace(section), rooms: rooms)) }
+            }
+            rest = rest.filter { !claimed.contains($0.id) }
+        }
         var groups: [RoomGroup] = []
         if !favourites.isEmpty { groups.append(RoomGroup(kind: .favourites, rooms: favourites)) }
         groups += block(above: true)
         groups.append(RoomGroup(kind: .rooms, rooms: rest))
         groups += block(above: false)
+        groups += subspaces
         if !lowPriority.isEmpty {
             groups.append(RoomGroup(kind: .lowPriority, rooms: lowPriority.sortedForRoomList(options)))
         }
@@ -539,7 +557,7 @@ final class RoomListModel: ObservableObject {
     func moveGroup(_ anchor: String, by offset: Int, in groups: [RoomGroup]) async throws {
         var anchors = groups.compactMap { group -> String? in
             switch group.kind {
-            case .pinned, .favourites, .dms, .lowPriority, .archived: return nil
+            case .pinned, .favourites, .dms, .lowPriority, .archived, .subspace: return nil
             default: return group.id
             }
         }
@@ -640,6 +658,9 @@ final class RoomListModel: ObservableObject {
                 return (space.id, seen)
             })
             if spaceRooms != self.spaceRooms { self.spaceRooms = spaceRooms }
+            guard let sections = try? await self.client.spaceSections(spaceIds: self.spaces.map(\.id)), !Task.isCancelled else { return }
+            let bySpace = Dictionary(sections.map { ($0.spaceId, $0.sections) }, uniquingKeysWith: { a, _ in a })
+            if bySpace != self.spaceSections { self.spaceSections = bySpace }
         }
     }
 }

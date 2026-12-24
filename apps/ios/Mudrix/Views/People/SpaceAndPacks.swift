@@ -6,6 +6,7 @@ struct SpaceSettingsView: View {
     @ObservedObject var roomList: RoomListModel
 
     @EnvironmentObject private var session: MatrixSession
+    @EnvironmentObject private var notifier: MessageNotifier
     @Environment(\.dismiss) private var dismiss
     @Environment(\.theme) private var theme
     @State private var name = ""
@@ -20,6 +21,9 @@ struct SpaceSettingsView: View {
     @State private var canManageRooms = false
     @State private var childIds: [String] = []
     @State private var hierarchy: [String: (name: String, avatar: String?)] = [:]
+    @State private var children: [String: SpaceChild] = [:]
+    /// The not-joined room or space the user tapped, previewed so it can be joined from there
+    @State private var preview: RoomPreviewRequest?
     @State private var showAddRooms = false
     @State private var showCreateRoom = false
     @State private var confirmLeave = false
@@ -47,7 +51,14 @@ struct SpaceSettingsView: View {
 
                 Section {
                     ForEach(childIds, id: \.self) { roomId in
-                        childRow(roomId)
+                        Group {
+                            // A joined subspace has no room to open
+                            if children[roomId].map({ $0.isSpace && $0.joined }) == true {
+                                childRow(roomId)
+                            } else {
+                                Button { openChild(roomId) } label: { childRow(roomId) }.buttonStyle(.plain)
+                            }
+                        }
                             .swipeActions {
                                 if canManageRooms {
                                     Button(String(localized: "common.remove"), role: .destructive) { Task { await remove(roomId) } }
@@ -115,21 +126,44 @@ struct SpaceSettingsView: View {
             .sheet(isPresented: $showCreateRoom, onDismiss: { Task { await load() } }) {
                 CreateRoomView(spaceId: space.id)
             }
+            .roomPreviewHost($preview, roomList: roomList) { id, isSpace in
+                if isSpace { Task { await load() } } else { open(id) }
+            }
         }
         .task { await load() }
     }
 
+    private func roomName(_ roomId: String) -> String {
+        roomList.room(id: roomId)?.displayName ?? hierarchy[roomId]?.name ?? roomId
+    }
+
+    /// Opens a joined room; anything not joined yet shows its preview, to join from
+    private func openChild(_ roomId: String) {
+        let child = children[roomId]
+        if child?.joined ?? (roomList.room(id: roomId) != nil) {
+            open(roomId)
+        } else {
+            preview = RoomPreviewRequest(roomId, via: child?.via ?? [])
+        }
+    }
+
+    private func open(_ roomId: String) {
+        dismiss()
+        openRoom(roomId, notifier: notifier)
+    }
+
     private func childRow(_ roomId: String) -> some View {
         let room = roomList.room(id: roomId)
-        let name = room?.displayName ?? hierarchy[roomId]?.name ?? roomId
+        let name = roomName(roomId)
         return HStack(spacing: WZ.Space.space5) {
             AvatarView(name: name, url: room?.avatarUrl ?? hierarchy[roomId]?.avatar, size: WZ.SizeAvatar.sm)
             Text(name).lineLimit(1).foregroundStyle(theme.textPrimary)
             Spacer()
-            if room == nil {
+            if !(children[roomId]?.joined ?? (room != nil)) {
                 Text(String(localized: "space.notJoined")).font(.wizard(WZ.FontSize.sm)).foregroundStyle(theme.textMuted)
             }
         }
+        .contentShape(Rectangle())
     }
 
     private func load() async {
@@ -147,6 +181,7 @@ struct SpaceSettingsView: View {
         let children = (try? await client.spaceChildren(spaceId: space.id)) ?? []
         for child in children {
             hierarchy[child.id] = (child.name, child.avatarUrl)
+            self.children[child.id] = child
         }
         childIds = children.map(\.id)
             .sorted { (roomList.room(id: $0)?.displayName ?? $0).localizedCaseInsensitiveCompare(roomList.room(id: $1)?.displayName ?? $1) == .orderedAscending }
