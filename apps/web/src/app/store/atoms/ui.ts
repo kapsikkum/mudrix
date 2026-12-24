@@ -454,6 +454,42 @@ export const closeRoomChatAtom = atom(null, (get, set) => {
   setRoomChat(get, set, null);
 });
 
+type SidePanelContext = 'room' | 'voice';
+type SavedSidePanel = { base: BasePanel; chatRoomId: string | null };
+const sidePanelContextAtom = atom<SidePanelContext>('room');
+// Chat rooms and voice rooms each keep their own side panel; voice rooms start with none open.
+// Thread panels are already remembered per room, so only the base panel and the chat move.
+const savedSidePanelsAtom = atom<Record<SidePanelContext, SavedSidePanel>>({
+  room: { base: { kind: 'none' }, chatRoomId: null },
+  voice: { base: { kind: 'none' }, chatRoomId: null },
+});
+
+export const setSidePanelContextAtom = atom(
+  null,
+  (get, set, { context: next, roomId }: { context: SidePanelContext; roomId: string | null }) => {
+    const current = get(sidePanelContextAtom);
+    if (current === next) return;
+    const base = get(basePanelAtom);
+    const chatRoomId = get(roomChatAtom);
+    const saved = get(savedSidePanelsAtom);
+    set(sidePanelContextAtom, next);
+    // The chat was opened for the voice room being entered: keep it, over an empty panel
+    if (next === 'voice' && chatRoomId !== null && chatRoomId === roomId) {
+      set(savedSidePanelsAtom, { ...saved, [current]: { base, chatRoomId: null } });
+      set(basePanelAtom, { kind: 'none' });
+      return;
+    }
+    set(savedSidePanelsAtom, { ...saved, [current]: { base, chatRoomId } });
+    const restored = saved[next];
+    set(basePanelAtom, restored.base);
+    setRoomChat(
+      get,
+      set,
+      restored.chatRoomId !== null && roomId !== null ? roomId : restored.chatRoomId
+    );
+  }
+);
+
 export const openRoomThreadAtom = atom(
   null,
   (get, set, { roomId, rootEventId }: { roomId: string; rootEventId: string }) => {
