@@ -66,6 +66,8 @@ function ToastItem({ toast, onDismiss }: { toast: Toast; onDismiss: (id: string)
   };
 
   const baseClass = TYPE_CLASS[toast.type];
+  // Errors interrupt a screen reader; the rest wait in the container's polite live region.
+  const role = toast.type === 'error' ? 'alert' : undefined;
 
   const hoverProps = {
     onMouseEnter: handlePause,
@@ -82,7 +84,9 @@ function ToastItem({ toast, onDismiss }: { toast: Toast; onDismiss: (id: string)
         onClick={handleClick}
         {...hoverProps}
       >
-        <span className={css.message}>{toast.message}</span>
+        <span className={css.message} role={role}>
+          {toast.message}
+        </span>
         {toast.actionLabel && <span className={css.action}>{toast.actionLabel}</span>}
       </button>
     );
@@ -90,7 +94,9 @@ function ToastItem({ toast, onDismiss }: { toast: Toast; onDismiss: (id: string)
 
   return (
     <div className={baseClass} {...hoverProps}>
-      <span className={css.message}>{toast.message}</span>
+      <span className={css.message} role={role}>
+        {toast.message}
+      </span>
     </div>
   );
 }

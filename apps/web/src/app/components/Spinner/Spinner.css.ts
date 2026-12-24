@@ -16,6 +16,13 @@ const base = style({
   animationTimingFunction: 'linear',
   animationIterationCount: 'infinite',
   flexShrink: 0,
+  selectors: {
+    // Reduced motion stops animations app-wide, but a frozen spinner looks like a hang.
+    'html.reduce-motion &': {
+      animationDuration: '0.8s !important',
+      animationIterationCount: 'infinite !important',
+    },
+  },
 });
 
 export const sizes = styleVariants({

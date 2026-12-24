@@ -198,9 +198,17 @@ export function MediaLightbox({
     [openLocalMediaMenu]
   );
 
+  // A click closes only when it also started on the backdrop: selecting text or dragging out of
+  // the picture and letting go over the backdrop must not close the viewer.
+  const pressedBackdropRef = useRef(false);
+  const handleOverlayPointerDown = useCallback((e: React.PointerEvent) => {
+    pressedBackdropRef.current = e.target === e.currentTarget || e.target === dragRef.current;
+  }, []);
   const handleOverlayClick = useCallback(
     (e: React.MouseEvent) => {
-      if (e.target !== e.currentTarget && e.target !== dragRef.current) return;
+      const pressed = pressedBackdropRef.current;
+      pressedBackdropRef.current = false;
+      if (!pressed || (e.target !== e.currentTarget && e.target !== dragRef.current)) return;
       if (zoomed) setZoomed(false);
       else onClose();
     },
@@ -604,6 +612,7 @@ export function MediaLightbox({
       className={css.overlay}
       role="presentation"
       data-back-escape
+      onPointerDown={handleOverlayPointerDown}
       onClick={handleOverlayClick}
       onContextMenu={handleContextMenu}
     >
