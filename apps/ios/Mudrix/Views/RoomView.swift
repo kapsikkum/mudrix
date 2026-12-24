@@ -88,6 +88,8 @@ struct RoomView: View {
     /// The reader chose to see every unreadable message instead of folded rows
     @State private var undecryptableExpanded = false
     @State private var unreadDividerId: String?
+    /// Runs of member events the reader opened (by the run's first entry)
+    @State private var expandedMemberGroups: Set<String> = []
 
     private static let bottomId = "timeline-bottom"
 
@@ -581,15 +583,30 @@ struct RoomView: View {
                         UploadingGallery(uploads: uploads, layout: prefs.messageLayout).flippedVertically()
                     }
                 }
-                ForEach(TimelineItem.folding(timeline.entries, expanded: undecryptableExpanded).reversed()) { item in
+                ForEach(TimelineItem.folding(shownEntries, expanded: undecryptableExpanded).reversed()) { item in
                     switch item {
                     case .single(let entry, let collapsible):
                         VStack(spacing: WZ.Space.space0) {
                             if entry.id == unreadDividerId { NewMessagesDivider { unreadDividerId = nil } }
-                            TimelineRow(entry: entry, actions: actions, isPrivateRoom: room.isDirect,
-                                        availableWidth: width)
-                                .equatable()
-                                .background(highlightedId == entry.id ? theme.accent.opacity(0.18) : .clear)
+                            let summary = entry.memberGroup == entry.id ? entry.memberSummary : nil
+                            let expanded = summary == nil || expandedMemberGroups.contains(entry.id)
+                            if let summary {
+                                MemberRunRow(summary: summary, expanded: expanded) {
+                                    withAnimation(.easeOut(duration: WZ.MotionDuration.normal)) {
+                                        if expanded {
+                                            expandedMemberGroups.remove(entry.id)
+                                        } else {
+                                            expandedMemberGroups.insert(entry.id)
+                                        }
+                                    }
+                                }
+                            }
+                            if expanded {
+                                TimelineRow(entry: entry, actions: actions, isPrivateRoom: room.isDirect,
+                                            availableWidth: width)
+                                    .equatable()
+                                    .background(highlightedId == entry.id ? theme.accent.opacity(0.18) : .clear)
+                            }
                             if collapsible {
                                 UndecryptableCollapseRow { withAnimation { undecryptableExpanded = false } }
                                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -664,7 +681,20 @@ struct RoomView: View {
         guard timeline.entries.count - index > 6 else { return }
         userScrolledAway = true
         try? await Task.sleep(for: .milliseconds(80))
-        proxy.scrollTo(id, anchor: .bottom)
+        proxy.scrollTo(visibleId(id), anchor: .bottom)
+    }
+
+    /// The entries that are rows: those folded into a member summary nobody opened are left out
+    private var shownEntries: [ChatEntry] {
+        MemberRuns.visible(timeline.entries, expanded: expandedMemberGroups)
+    }
+
+    /// The row that shows `id`: its run's summary line while the run is folded
+    private func visibleId(_ id: String) -> String {
+        guard let group = timeline.entries.first(where: { $0.id == id })?.memberGroup,
+              !expandedMemberGroups.contains(group),
+              timeline.entries.contains(where: { $0.id == group && $0.memberSummary != nil }) else { return id }
+        return group
     }
 
     private func jump(to eventId: String, _ proxy: ScrollViewProxy) async {
@@ -678,6 +708,7 @@ struct RoomView: View {
         userScrolledAway = true
         // A target inside a folded run only exists as a row once the run is shown
         if case .undecryptable = entry.kind { undecryptableExpanded = true }
+        if let group = entry.memberGroup { expandedMemberGroups.insert(group) }
         try? await Task.sleep(for: .milliseconds(100))
         withAnimation(.easeOut(duration: WZ.MotionDuration.slow)) { proxy.scrollTo(entry.id, anchor: .center) }
         withAnimation { highlightedId = entry.id }
@@ -1221,9 +1252,10 @@ private struct TimelineRow: View, Equatable {
             Text(text)
                 .font(.wizard(WZ.FontSize.sm))
                 .foregroundStyle(theme.textMuted)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity)
-                .padding(.horizontal, WZ.Space.space9)
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.leading, MemberRuns.textStart(prefs.messageLayout))
+                .padding(.trailing, WZ.Space.space6)
                 .padding(.vertical, WZ.Space.space1)
         case .call(let call):
             CallTile(call: call, roomId: actions.roomId, openProfile: actions.openProfile)
