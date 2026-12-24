@@ -2354,6 +2354,12 @@ export const threadBadgeDot = style({
   boxShadow: `0 0 0 2px ${vars.color.bgSecondary}`,
 });
 
+/** An unread reply in the thread mentions the user */
+export const threadBadgeDotMention = style([
+  threadBadgeDot,
+  { backgroundColor: vars.color.danger },
+]);
+
 export const threadBadgeCount = style({
   flexShrink: 0,
   fontWeight: 600,
