@@ -21,19 +21,24 @@ enum RoomSortMode: String, CaseIterable {
 struct RoomListOptions: Equatable {
     static let eventType = Namespace.mudrixKey("room_list")
 
-    var sort: RoomSortMode = .recent
+    /// Nil until someone picks one; then it is left out when saving, since the web shares it and has its own default
+    var pickedSort: RoomSortMode?
+    var sort: RoomSortMode {
+        get { pickedSort ?? .recent }
+        set { pickedSort = newValue }
+    }
     var separateRoomsAndDms = true
     var favouritesSection = true
     /// Pinned DMs' partners, newest pin first
     var pinnedUsers: [String] = []
 
     init(
-        sort: RoomSortMode = .recent,
+        sort: RoomSortMode? = nil,
         separateRoomsAndDms: Bool = true,
         favouritesSection: Bool = true,
         pinnedUsers: [String] = []
     ) {
-        self.sort = sort
+        pickedSort = sort
         self.separateRoomsAndDms = separateRoomsAndDms
         self.favouritesSection = favouritesSection
         self.pinnedUsers = pinnedUsers
@@ -42,7 +47,7 @@ struct RoomListOptions: Equatable {
     init(content: JSONValue?) {
         guard case .object(let fields)? = content else { return }
         if case .string(let raw)? = fields["sort"], let mode = RoomSortMode(rawValue: raw) {
-            sort = mode
+            pickedSort = mode
         }
         if case .bool(let value)? = fields["separateRoomsAndDms"] { separateRoomsAndDms = value }
         if case .bool(let value)? = fields["favouritesSection"] { favouritesSection = value }
@@ -56,12 +61,13 @@ struct RoomListOptions: Equatable {
     }
 
     var content: JSONValue {
-        .object([
-            "sort": .string(sort.rawValue),
+        var fields: [String: JSONValue] = [
             "separateRoomsAndDms": .bool(separateRoomsAndDms),
             "favouritesSection": .bool(favouritesSection),
             "pinnedUsers": .array(pinnedUsers.map { .string($0) }),
-        ])
+        ]
+        if let pickedSort { fields["sort"] = .string(pickedSort.rawValue) }
+        return .object(fields)
     }
 
     func withPin(_ userId: String, pinned: Bool) -> RoomListOptions {

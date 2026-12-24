@@ -51,6 +51,15 @@ final class RoomListOptionsTests: XCTestCase {
         XCTAssertEqual(RoomListOptions(content: options.content), options)
     }
 
+    func testTheSortIsSavedOnlyOncePicked() {
+        var options = RoomListOptions(content: nil)
+        options.favouritesSection = false
+        guard case .object(let untouched) = options.content else { return XCTFail("not an object") }
+        XCTAssertNil(untouched["sort"])
+        options.sort = .recent
+        XCTAssertEqual(RoomListOptions(content: options.content).pickedSort, .recent)
+    }
+
     func testPinningPutsTheNewestFirstAndUnpinningLeavesTheRest() {
         let options = RoomListOptions(pinnedUsers: ["@a:x", "@b:y"])
         XCTAssertEqual(options.withPin("@c:z", pinned: true).pinnedUsers, ["@c:z", "@a:x", "@b:y"])

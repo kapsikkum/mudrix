@@ -26,7 +26,7 @@ enum class RoomSortMode(val wire: String) {
     Categorised("categorised");
 
     companion object {
-        fun fromWire(value: String?): RoomSortMode = entries.firstOrNull { it.wire == value } ?: Recent
+        fun fromWire(value: String?): RoomSortMode? = entries.firstOrNull { it.wire == value }
     }
 }
 
@@ -38,14 +38,17 @@ enum class RoomSortMode(val wire: String) {
  * account that never opened the sheet sees no change.
  */
 data class RoomListOptions(
-    val sort: RoomSortMode = RoomSortMode.Recent,
+    /** Null until someone picks one; then it is left out when saving, since the web shares it and has its own default */
+    val pickedSort: RoomSortMode? = null,
     val separateRoomsAndDms: Boolean = true,
     val favouritesSection: Boolean = true,
     /** Pinned DMs' partners, newest pin first */
     val pinnedUsers: List<String> = emptyList(),
 ) {
+    val sort: RoomSortMode get() = pickedSort ?: RoomSortMode.Recent
+
     fun toJson(): JsonObject = buildJsonObject {
-        put("sort", sort.wire)
+        pickedSort?.let { put("sort", it.wire) }
         put("separateRoomsAndDms", separateRoomsAndDms)
         put("favouritesSection", favouritesSection)
         putJsonArray("pinnedUsers") { pinnedUsers.forEach { add(JsonPrimitive(it)) } }
@@ -65,7 +68,7 @@ data class RoomListOptions(
                 .mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
                 .distinct()
             return RoomListOptions(
-                sort = RoomSortMode.fromWire((fields["sort"] as? JsonPrimitive)?.contentOrNull),
+                pickedSort = RoomSortMode.fromWire((fields["sort"] as? JsonPrimitive)?.contentOrNull),
                 separateRoomsAndDms = (fields["separateRoomsAndDms"] as? JsonPrimitive)?.booleanOrNull ?: true,
                 favouritesSection = (fields["favouritesSection"] as? JsonPrimitive)?.booleanOrNull ?: true,
                 pinnedUsers = pins,

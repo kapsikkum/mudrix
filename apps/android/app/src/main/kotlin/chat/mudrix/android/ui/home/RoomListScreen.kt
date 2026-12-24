@@ -669,7 +669,7 @@ private fun RoomListSortSheet(
                 RoomSortMode.Oldest -> tr("roomList.sortOldest")
                 RoomSortMode.Categorised -> tr("roomList.sortCategorised")
             }
-            RowFrame(onClick = { onChange(options.copy(sort = mode)) }) {
+            RowFrame(onClick = { onChange(options.copy(pickedSort = mode)) }) {
                 RowLabel(label, null, Modifier.weight(1f))
                 if (options.sort == mode) PhIcon("check", PhWeight.bold, WZ.SizeIcon.sm, tint = theme.accent)
             }

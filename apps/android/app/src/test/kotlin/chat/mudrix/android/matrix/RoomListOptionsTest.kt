@@ -42,12 +42,19 @@ class RoomListOptionsTest {
     @Test
     fun theEventRoundTrips() {
         val options = RoomListOptions(
-            sort = RoomSortMode.Oldest,
+            pickedSort = RoomSortMode.Oldest,
             separateRoomsAndDms = false,
             favouritesSection = false,
             pinnedUsers = listOf("@a:x", "@b:y"),
         )
         assertEquals(options, RoomListOptions.fromJson(options.toJson()))
+    }
+
+    @Test
+    fun theSortIsSavedOnlyOncePicked() {
+        val untouched = RoomListOptions.fromJson(null).copy(favouritesSection = false)
+        assertFalse("sort" in untouched.toJson())
+        assertTrue("sort" in untouched.copy(pickedSort = RoomSortMode.Recent).toJson())
     }
 
     @Test
