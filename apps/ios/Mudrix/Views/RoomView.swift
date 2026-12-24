@@ -538,7 +538,7 @@ struct RoomView: View {
                     switch item {
                     case .single(let entry, let collapsible):
                         VStack(spacing: WZ.Space.space0) {
-                            if entry.id == unreadDividerId { NewMessagesDivider() }
+                            if entry.id == unreadDividerId { NewMessagesDivider { unreadDividerId = nil } }
                             TimelineRow(entry: entry, actions: actions, isPrivateRoom: room.isDirect,
                                         availableWidth: width)
                                 .equatable()
@@ -830,20 +830,30 @@ private struct UploadProgressRing: View {
 }
 
 private struct NewMessagesDivider: View {
+    let onDismiss: () -> Void
     @Environment(\.theme) private var theme
 
     var body: some View {
         HStack(spacing: WZ.Space.space4) {
-            Rectangle().fill(theme.danger).frame(height: WZ.BorderWidth.thin)
-            Text(String(localized: "timeline.unreadMessages"))
-                .font(.wizard(WZ.FontSize.sm, .semibold))
-                .foregroundStyle(theme.danger)
+            Rectangle().fill(theme.accent).frame(height: WZ.BorderWidth.thin)
+            Text(String(localized: "timeline.unreadMessages").uppercased())
+                .font(.wizard(WZ.FontSize.xs, .bold))
+                .tracking(0.4)
+                .foregroundStyle(theme.accent)
                 .fixedSize()
-            Rectangle().fill(theme.danger).frame(height: WZ.BorderWidth.thin)
+            Rectangle().fill(theme.accent).frame(height: WZ.BorderWidth.thin)
+            Button(action: onDismiss) {
+                Image(systemName: "xmark")
+                    .font(.system(size: 8, weight: .bold))
+                    .foregroundStyle(theme.textOnAccent)
+                    .frame(width: 16, height: 16)
+                    .background(theme.accent.opacity(0.8), in: Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(String(localized: "common.dismiss"))
         }
         .padding(.horizontal, WZ.Space.space6)
-        .padding(.vertical, WZ.Space.space4)
-        .accessibilityElement(children: .combine)
+        .padding(.vertical, WZ.Space.space3)
     }
 }
 
@@ -856,17 +866,18 @@ private struct JumpToNewestButton: View {
         Button(action: action) {
             Image("ph-caret-down-regular")
                 .font(.system(size: WZ.SizeIcon.sm, weight: .semibold))
-                .foregroundStyle(theme.textPrimary)
+                .foregroundStyle(theme.textOnAccent)
                 .frame(width: WZ.Size.touchTarget, height: WZ.Size.touchTarget)
-                .floatingGlass(in: Circle())
+                .background(theme.accent, in: Circle())
+                .shadow(color: .black.opacity(0.25), radius: WZ.Space.space2, y: WZ.Space.space1)
                 .overlay(alignment: .top) {
                     if newCount > 0 {
                         Text(newCount > 99 ? "99+" : "\(newCount)")
                             .font(.wizard(WZ.FontSize.xs, .bold).monospacedDigit())
-                            .foregroundStyle(theme.textOnAccent)
+                            .foregroundStyle(theme.accent)
                             .padding(.horizontal, WZ.Space.space2)
                             .frame(minWidth: WZ.Space.space7, minHeight: WZ.Space.space7)
-                            .background(theme.accent, in: Capsule())
+                            .background(theme.textOnAccent, in: Capsule())
                             .offset(y: -WZ.Space.space4)
                     }
                 }
@@ -1153,12 +1164,18 @@ private struct TimelineRow: View, Equatable {
     var body: some View {
         switch entry.kind {
         case .dateDivider(let date):
-            Text(Self.dateText(date, prefs.dateFormat))
-                .font(.wizard(WZ.FontSize.sm, .semibold))
-                .foregroundStyle(theme.textMuted)
-                .frame(maxWidth: .infinity)
-                .padding(.top, WZ.Space.space6)
-                .padding(.bottom, WZ.Space.space3)
+            HStack(spacing: WZ.Space.space4) {
+                Rectangle().fill(theme.border).frame(height: WZ.BorderWidth.thin)
+                Text(Self.dateText(date, prefs.dateFormat))
+                    .font(.wizard(WZ.FontSize.sm, .semibold))
+                    .foregroundStyle(theme.textMuted)
+                    .lineLimit(1)
+                    .fixedSize()
+                Rectangle().fill(theme.border).frame(height: WZ.BorderWidth.thin)
+            }
+            .padding(.horizontal, WZ.Space.space6)
+            .padding(.top, WZ.Space.space6)
+            .padding(.bottom, WZ.Space.space3)
         case .system(let text):
             Text(text)
                 .font(.wizard(WZ.FontSize.sm))
@@ -1168,7 +1185,7 @@ private struct TimelineRow: View, Equatable {
                 .padding(.horizontal, WZ.Space.space9)
                 .padding(.vertical, WZ.Space.space1)
         case .call(let call):
-            CallTile(call: call, roomId: actions.roomId)
+            CallTile(call: call, roomId: actions.roomId, openProfile: actions.openProfile)
                 .frame(maxWidth: .infinity)
                 .padding(.horizontal, WZ.Space.space6)
                 .padding(.vertical, WZ.Space.space1)
@@ -1228,7 +1245,8 @@ struct MessageRow: View {
     private var spacing: CGFloat { prefs.chatSpacing }
     private var isClassic: Bool { prefs.messageLayout == .classic }
     private var isCompact: Bool { prefs.messageLayout == .compact }
-    private var isOwnBubble: Bool { isClassic && entry.isOwn }
+    /// Bubble layout: your rows sit on the right without an avatar, unless "Show my messages on the right" is off
+    private var isOwnBubble: Bool { isClassic && entry.isOwn && prefs.alignOwnRight }
     private var senderColor: Color { theme.nameColor(entry.sender, colored: prefs.colorUsernames) }
 
     /// The web caps a text bubble at 78% of its column and a media bubble at 90% (both at most
@@ -1265,7 +1283,7 @@ struct MessageRow: View {
             } else if isClassic {
                 // Bubble layout: no avatar column for your own rows; others get the web's 20pt
                 // avatar in a 24pt column.
-                if !entry.isOwn {
+                if !isOwnBubble {
                     if entry.isGrouped {
                         Color.clear.frame(width: bubbleAvatarColumn, height: WZ.Space.space0)
                     } else {
@@ -1320,7 +1338,8 @@ struct MessageRow: View {
                                 .accessibilityLabel(String(localized: "timeline.pinned"))
                         }
                     }
-                    .padding(.bottom, WZ.Space.space0)
+                    // A small gap between the name and the text below it (the bubble frames its own)
+                    .padding(.bottom, isClassic ? WZ.Space.space0 : WZ.Space.space2)
                 }
                 if let quote = entry.replyTo {
                     ReplyQuoteView(quote: quote, isPrivateRoom: isPrivateRoom)
@@ -1541,7 +1560,11 @@ struct MessageRow: View {
     /// (and a warning shield) gets padding. Media-only bubbles keep no coloured frame.
     private func mediaBubble<Content: View>(hasCaption: Bool,
                                             @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: isClassic && hasCaption ? 0 : WZ.Space.space2) {
+        // A captioned bubble is as wide as its media; the caption wraps to fit instead of stretching it
+        let layout = isClassic && hasCaption
+            ? AnyLayout(MediaWidthStack(spacing: 0))
+            : AnyLayout(VStackLayout(alignment: .leading, spacing: WZ.Space.space2))
+        return layout {
             content()
             // A captioned bubble carries its time (and any warning) under the caption, inside the
             // bubble; a media-only one shows both in the pill over the media instead.
@@ -1848,6 +1871,36 @@ private struct BubbleTimePill: View {
     }
 }
 
+/// Media with a caption under it: everything is as wide as the media (or 200 pt when the media is narrower and the
+/// caption longer), so a captioned bubble fits its picture
+private struct MediaWidthStack: Layout {
+    let spacing: CGFloat
+    private let minCaptionWidth: CGFloat = 200
+
+    private func width(_ proposal: ProposedViewSize, _ subviews: Subviews) -> CGFloat {
+        guard let first = subviews.first else { return 0 }
+        let media = first.sizeThatFits(proposal).width
+        let caption = subviews.dropFirst().map { $0.sizeThatFits(.unspecified).width }.max() ?? 0
+        return min(max(media, min(caption, minCaptionWidth)), proposal.width ?? .infinity)
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) -> CGSize {
+        guard !subviews.isEmpty else { return .zero }
+        let width = width(proposal, subviews)
+        let heights = subviews.map { $0.sizeThatFits(ProposedViewSize(width: width, height: nil)).height }
+        return CGSize(width: width, height: heights.reduce(0, +) + spacing * CGFloat(subviews.count - 1))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) {
+        var y = bounds.minY
+        for subview in subviews {
+            let size = ProposedViewSize(width: bounds.width, height: nil)
+            subview.place(at: CGPoint(x: bounds.minX, y: y), proposal: size)
+            y += subview.sizeThatFits(size).height + spacing
+        }
+    }
+}
+
 private struct MenuPressGesture: UIGestureRecognizerRepresentable {
     let action: (MessageMenuDrag) -> Void
 
@@ -1894,7 +1947,9 @@ private struct MenuPressGesture: UIGestureRecognizerRepresentable {
 
         func gestureRecognizer(_ recognizer: UIGestureRecognizer,
                                shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
-            if other is UIPanGestureRecognizer { pans.add(other) }
+            // Scrolling and swipe-to-reply may run alongside the press; taps on links and buttons may not
+            guard other is UIPanGestureRecognizer else { return false }
+            pans.add(other)
             return true
         }
     }
@@ -1942,6 +1997,9 @@ private struct MessageContextMenu: ViewModifier {
     func body(content: Content) -> some View {
         if entry.isContent && entry.allowsActions {
             content
+                // The whole row width answers a long press, not only the drawn text
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { [frame] in frame.value = $0 }
                 .gesture(MenuPressGesture { [frame] drag in actions.openMenu(entry, frame.value, drag) })
         } else {
