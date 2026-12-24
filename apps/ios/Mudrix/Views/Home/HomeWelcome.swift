@@ -44,8 +44,8 @@ struct HomeWelcome: View {
             if session.avatarUrl == nil {
                 heading(String(localized: "timeline.home.setupHeading"))
                 Button { showAccount = true } label: {
-                    card(title: String(localized: "timeline.home.profileTitle"), subtitle: String(localized: "timeline.home.profileDesc"),
-                         icon: "ph-camera-regular", unread: 0, mention: false)
+                    HomeCard(title: String(localized: "timeline.home.profileTitle"), subtitle: String(localized: "timeline.home.profileDesc"),
+                             icon: "ph-camera-regular")
                 }
                 .buttonStyle(.plain)
                 .welcomeRow()
@@ -55,17 +55,17 @@ struct HomeWelcome: View {
                         onAction: onOpenInbox)
                 ForEach(invites.prefix(3)) { invite in
                     Button(action: onOpenInbox) {
-                        card(title: invite.displayName, subtitle: String(localized: "timeline.home.invitation"),
-                             avatar: invite.avatarUrl, avatarId: invite.avatarId, initial: !invite.isDirect, unread: 0, mention: false)
+                        HomeCard(title: invite.displayName, subtitle: String(localized: "timeline.home.invitation"),
+                                 avatar: invite.avatarUrl, avatarId: invite.avatarId, initial: !invite.isDirect)
                     }
                     .buttonStyle(.plain)
                     .welcomeRow()
                 }
                 ForEach(mentions.prefix(3)) { room in
                     roomLink(room.id) {
-                        card(title: room.displayName, subtitle: String(localized: "inbox.youWereMentioned"),
-                             avatar: room.avatarUrl, avatarId: room.avatarId, initial: !room.isDirect, unread: roomList.mentionCount(of: room),
-                             mention: true)
+                        HomeCard(title: room.displayName, subtitle: String(localized: "inbox.youWereMentioned"),
+                                 avatar: room.avatarUrl, avatarId: room.avatarId, initial: !room.isDirect, unread: roomList.mentionCount(of: room),
+                                 mention: true)
                     }
                     .welcomeRow()
                 }
@@ -74,8 +74,8 @@ struct HomeWelcome: View {
                 heading(String(localized: "timeline.home.friendsHeading"))
                 ForEach(friends) { friend in
                     roomLink(friend.roomId) {
-                        card(title: friend.name, subtitle: ProfileActivityText.activityLine(friend.activity),
-                             avatar: friend.avatar, avatarId: friend.userId, unread: 0, mention: false)
+                        HomeCard(title: friend.name, subtitle: ProfileActivityText.activityLine(friend.activity),
+                                 avatar: friend.avatar, avatarId: friend.userId)
                     }
                     .welcomeRow()
                 }
@@ -85,11 +85,11 @@ struct HomeWelcome: View {
                 ForEach(recent) { room in
                     let mentions = roomList.mentionCount(of: room)
                     roomLink(room.id) {
-                        card(title: room.displayName, subtitle: label(room), avatar: room.avatarUrl,
-                             avatarId: room.avatarId, initial: !room.isDirect,
-                             // Counts what the room list's dot shows: muted rooms too, but not thread replies
-                             unread: mentions > 0 ? mentions : max(room.unreadMessages, room.markedUnread ? 1 : 0),
-                             mention: mentions > 0, showsUnreadText: true)
+                        HomeCard(title: room.displayName, subtitle: label(room), avatar: room.avatarUrl,
+                                 avatarId: room.avatarId, initial: !room.isDirect,
+                                 // Counts what the room list's dot shows: muted rooms too, but not thread replies
+                                 unread: mentions > 0 ? mentions : max(room.unreadMessages, room.markedUnread ? 1 : 0),
+                                 mention: mentions > 0, showsUnreadText: true)
                     }
                     .welcomeRow()
                 }
@@ -160,10 +160,22 @@ struct HomeWelcome: View {
         .padding(.top, WZ.Space.space3)
         .welcomeRow()
     }
+}
 
-    private func card(title: String, subtitle: String, avatar: String? = nil, avatarId: String? = nil, initial: Bool = false,
-                      icon: String? = nil, unread: Int,
-                      mention: Bool, showsUnreadText: Bool = false) -> some View {
+/// A card on Home and the empty Spaces tab: a picture or an icon, two lines and what is unread
+struct HomeCard: View {
+    let title: String
+    let subtitle: String
+    var avatar: String?
+    var avatarId: String?
+    var initial = false
+    var icon: String?
+    var unread = 0
+    var mention = false
+    var showsUnreadText = false
+    @Environment(\.theme) private var theme
+
+    var body: some View {
         HStack(spacing: WZ.Space.space4) {
             if let icon {
                 Image(icon)

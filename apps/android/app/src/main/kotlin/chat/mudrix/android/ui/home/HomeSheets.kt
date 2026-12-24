@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
@@ -98,6 +99,21 @@ fun SpacesScreen(roomList: RoomListModel, onCreateSpace: () -> Unit, onExplore: 
             verticalArrangement = Arrangement.spacedBy(WZ.Space.space7),
             horizontalArrangement = Arrangement.spacedBy(WZ.Space.space6),
         ) {
+            if (spaces.isEmpty() && search.isNotEmpty()) {
+                item(key = "none", span = { GridItemSpan(maxLineSpan) }) {
+                    Text(
+                        tr("common.noResults"),
+                        style = wizardFont(WZ.FontSize.md),
+                        color = theme.textMuted,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            } else if (spaces.isEmpty() && roomList.isLoaded) {
+                // Without any space yet: the two ways to get one
+                item(key = "start", span = { GridItemSpan(maxLineSpan) }) {
+                    Column(verticalArrangement = Arrangement.spacedBy(WZ.Space.space4)) { SpaceCards(onCreateSpace, onExplore) }
+                }
+            }
             items(spaces, key = { it.id }) { space ->
                 SpaceGridItem(
                     space,

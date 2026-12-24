@@ -41,6 +41,13 @@ struct SpacesScreen: View {
             }
             .padding(.horizontal, WZ.Space.space6)
             .padding(.top, WZ.Space.space4)
+            if !search.isEmpty, spaces.isEmpty {
+                Text(String(localized: "common.noResults"))
+                    .font(.wizard(WZ.FontSize.md))
+                    .foregroundStyle(theme.textMuted)
+            } else if roomList.isLoaded, spaces.isEmpty {
+                start
+            }
         }
         .background(theme.bgPrimary.ignoresSafeArea())
         .tabTitle(String(localized: "room.settings.permissions.groups.spaces"))
@@ -56,6 +63,22 @@ struct SpacesScreen: View {
         }
         // Under the title: iOS 26 would otherwise put it at the bottom, next to the tab bar.
         .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .automatic), prompt: Text(String(localized: "common.search")))
+    }
+
+    /// Without any space yet: the two ways to get one
+    private var start: some View {
+        VStack(spacing: WZ.Space.space4) {
+            Button(action: onCreateSpace) {
+                HomeCard(title: String(localized: "space.chooseCreateJoin"),
+                         subtitle: String(localized: "timeline.home.spaceDesc"), icon: "ph-stack-regular")
+            }
+            Button(action: onExplore) {
+                HomeCard(title: String(localized: "timeline.home.exploreTitle"),
+                         subtitle: String(localized: "timeline.home.exploreDesc"), icon: "ph-compass-regular")
+            }
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, WZ.Space.space6)
     }
 }
 

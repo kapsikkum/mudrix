@@ -217,12 +217,7 @@ fun HomeFooter(onNewMessage: () -> Unit, onCreateSpace: (() -> Unit)?, onExplore
         // "Get started": a new message, a new or joined space and the directory
         Heading(tr("timeline.home.startHeading"), null, null)
         CardRow(tr("timeline.startDm"), null, tr("timeline.home.dmDesc"), 0, false, icon = "chat-circle") { onNewMessage() }
-        if (onCreateSpace != null) {
-            CardRow(tr("space.chooseCreateJoin"), null, tr("timeline.home.spaceDesc"), 0, false, icon = "stack") { onCreateSpace() }
-        }
-        if (onExplore != null) {
-            CardRow(tr("timeline.home.exploreTitle"), null, tr("timeline.home.exploreDesc"), 0, false, icon = "compass") { onExplore() }
-        }
+        SpaceCards(onCreateSpace, onExplore)
         if (whatsNew != null) {
             Row(Modifier.fillMaxWidth().padding(top = WZ.Space.space3), verticalAlignment = Alignment.CenterVertically) {
                 Text(tr("timeline.home.whatsNewHeading"), Modifier.weight(1f), style = wizardFont(WZ.FontSize.sm, FontWeight.SemiBold), color = theme.textMuted)
@@ -248,6 +243,17 @@ fun HomeFooter(onNewMessage: () -> Unit, onCreateSpace: (() -> Unit)?, onExplore
                 )
             }
         }
+    }
+}
+
+/** The ways to get a space: make or join one, or look through the directory */
+@Composable
+internal fun SpaceCards(onCreateSpace: (() -> Unit)?, onExplore: (() -> Unit)?) {
+    if (onCreateSpace != null) {
+        CardRow(tr("space.chooseCreateJoin"), null, tr("timeline.home.spaceDesc"), 0, false, icon = "stack") { onCreateSpace() }
+    }
+    if (onExplore != null) {
+        CardRow(tr("timeline.home.exploreTitle"), null, tr("timeline.home.exploreDesc"), 0, false, icon = "compass") { onExplore() }
     }
 }
 
