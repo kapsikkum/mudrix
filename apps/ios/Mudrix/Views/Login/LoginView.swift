@@ -18,6 +18,7 @@ struct LoginView: View {
 
     private enum UsernameState { case idle, checking, available, taken, reserved, invalid }
 
+    private static let serverListURL = URL(string: "https://servers.joinmatrix.org")!
     private static let localpartCharacters = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyz0123456789._=-/+")
 
     @State private var mode = Mode.login
@@ -140,6 +141,10 @@ struct LoginView: View {
             switchLine("welcome.noAccount", action: "welcome.registerLink", to: .register)
         case .register:
             serverPicker("welcome.serverLabelRegister")
+            Link("auth.whichServer", destination: Self.serverListURL)
+                .font(.wizard(WZ.FontSize.sm))
+                .foregroundStyle(theme.accent)
+                .frame(maxWidth: .infinity)
             if let methods {
                 registerOptions(methods)
             } else {
