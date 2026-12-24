@@ -395,7 +395,7 @@ struct UserProfileSheet: View {
             }
             if let statusText {
                 Text(statusText)
-                    .font(.wizard(WZ.FontSize.md))
+                    .font(StatusEmoji.isEmojiOnly(statusText) ? .system(size: 32) : .wizard(WZ.FontSize.md))
                     .foregroundStyle(theme.textSecondary)
             }
             ProfileBadges(isMudrixUser: extended.isMudrixUser, software: software)
@@ -543,14 +543,16 @@ struct UserProfileSheet: View {
             }
         }
         // The whole profile in one request; a server without extended profiles just has nothing extra
+        var statusEmoji = ""
         if let client = session.client, let fields = try? await client.profileFields(userId: userId) {
             extended = ProfileFields.parse(fields)
+            statusEmoji = StatusFields.keys.lazy.compactMap { fields.object?[$0] }.first.map { StatusFields.emoji(of: $0) } ?? ""
         }
         if let profile = await session.profile(of: userId) {
             name = name ?? profile.displayName
             avatarUrl = avatarUrl ?? profile.avatarUrl
             let expired = profile.customStatus?.expiresAt.map { Double($0) / 1000 < Date.now.timeIntervalSince1970 } ?? false
-            statusText = expired ? nil : profile.customStatus?.text
+            statusText = expired ? nil : profile.customStatus.map { StatusEmoji.join(statusEmoji, $0.text) }
         }
     }
 
