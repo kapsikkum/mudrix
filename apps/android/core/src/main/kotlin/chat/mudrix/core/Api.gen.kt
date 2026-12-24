@@ -3109,9 +3109,6 @@ class MudrixClient(handle: Long, props: JsonObject) : Remote(handle, props) {
         Runtime.callUnit("MudrixClient.setRoomSection", handle, listOf(Arg.value<String>(roomId), Arg.value<String?>(tag)))
     }
 
-    suspend fun roomAccountData(roomId: String, eventType: String): JsonElement? =
-        Runtime.call("MudrixClient.roomAccountData", handle, listOf(Arg.value<String>(roomId), Arg.value<String>(eventType)))
-
     suspend fun setRoomAccountData(roomId: String, eventType: String, content: JsonElement) {
         Runtime.callUnit("MudrixClient.setRoomAccountData", handle, listOf(Arg.value<String>(roomId), Arg.value<String>(eventType), Arg.value<JsonElement>(content)))
     }
@@ -3164,9 +3161,6 @@ class MudrixClient(handle: Long, props: JsonObject) : Remote(handle, props) {
     /** Whether calls can work on this server (lenient: unknown counts as yes) */
     suspend fun rtcSupported(): Boolean =
         Runtime.call("MudrixClient.rtcSupported", handle, listOf())
-
-    suspend fun callMembers(roomId: String): List<CallMember> =
-        Runtime.call("MudrixClient.callMembers", handle, listOf(Arg.value<String>(roomId)))
 
     /** Calls `listener` with the room's call members now and on every change. */
     fun watchCallMembers(roomId: String, listener: (List<CallMember>) -> Unit): Subscription =

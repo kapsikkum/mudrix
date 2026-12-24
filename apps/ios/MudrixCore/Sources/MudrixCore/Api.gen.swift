@@ -4322,10 +4322,6 @@ public final class MudrixClient: Remote, @unchecked Sendable {
         _ = try await call("MudrixClient.setRoomSection", [.value(roomId), .value(tag)]) as Empty
     }
 
-    public func roomAccountData(roomId: String, eventType: String) async throws -> JSONValue? {
-        try await call("MudrixClient.roomAccountData", [.value(roomId), .value(eventType)])
-    }
-
     public func setRoomAccountData(roomId: String, eventType: String, content: JSONValue) async throws {
         _ = try await call("MudrixClient.setRoomAccountData", [.value(roomId), .value(eventType), .value(content)]) as Empty
     }
@@ -4383,10 +4379,6 @@ public final class MudrixClient: Remote, @unchecked Sendable {
     /// Whether calls can work on this server (lenient: unknown counts as yes)
     public func rtcSupported() async throws -> Bool {
         try await call("MudrixClient.rtcSupported", [])
-    }
-
-    public func callMembers(roomId: String) async throws -> [CallMember] {
-        try await call("MudrixClient.callMembers", [.value(roomId)])
     }
 
     /// Calls `listener` with the room's call members now and on every change.
