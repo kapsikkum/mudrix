@@ -278,6 +278,28 @@ impl Rpc {
         }
     }
 
+    /// Registers an object another endpoint already holds and returns its handle as JSON, as a
+    /// call result would carry it
+    pub fn share<T: RpcObject>(&self, object: Arc<T>) -> Result<String, RpcError> {
+        encode(self, &Handle::shared(object)).map(|reply| reply.json)
+    }
+
+    /// Every object of one class the app holds
+    pub fn objects<T: RpcObject>(&self) -> Vec<Arc<T>> {
+        let objects: Vec<AnyObject> = self.0.objects.lock().unwrap().values().cloned().collect();
+        objects.into_iter().filter_map(downcast::<T>).collect()
+    }
+
+    /// Drops every object and subscription. Unlike `reset`, leaves the clients syncing: they
+    /// belong to another endpoint.
+    pub fn close(&self) {
+        self.0.objects.lock().unwrap().clear();
+        for task in self.0.tasks.lock().unwrap().drain().map(|(_, t)| t) {
+            task.abort.abort();
+        }
+        self.0.cancelled.lock().unwrap().clear();
+    }
+
     fn register(&self, object: AnyObject) -> u64 {
         let handle = self.0.next.fetch_add(1, Ordering::Relaxed);
         self.0.objects.lock().unwrap().insert(handle, object);
