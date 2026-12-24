@@ -312,6 +312,10 @@ internal object Formats {
         numericDate(instant)?.let { "$it ${time(instant)}" }
             ?: DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).withLocale(locale).format(instant.atZone(zone))
 
+    /** "October 2026", the heading of a month in a room's media */
+    fun monthYear(instant: Instant): String =
+        cached("yMMMM") { DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(it, "yMMMM"), it) }.format(instant.atZone(zone))
+
     /** "October 31, 2026" */
     fun longDate(instant: Instant): String =
         numericDate(instant)
