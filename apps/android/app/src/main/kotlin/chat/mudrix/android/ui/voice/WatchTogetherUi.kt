@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -410,76 +411,86 @@ private fun JsonObject.text(key: String): String? = (this[key] as? JsonPrimitive
 
 private fun JsonObject.number(key: String): Double? = (this[key] as? JsonPrimitive)?.takeIf { !it.isString }?.doubleOrNull
 
-/** The shared video in the call, or the invitation to watch it */
+/** The shared video as a call tile, or the invitation to watch it */
 @Composable
-internal fun WatchTogetherStage(watch: WatchTogether, room: RoomSummary) {
+internal fun WatchTogetherTile(watch: WatchTogether, room: RoomSummary, compact: Boolean, modifier: Modifier = Modifier, onFocus: () -> Unit) {
     val state = watch.state ?: return
     val starterName = rememberMemberProfile(state.startedBy, room.id).name ?: state.startedBy
-    if (watch.watchingVideoId == state.videoId) {
-        WatchPlayer(watch, state, starterName, room.id)
-    } else {
-        WatchInvite(watch, state, starterName, room.id)
+    Box(modifier.clip(RoundedCornerShape(WZ.Radius.xl))) {
+        if (watch.watchingVideoId == state.videoId) {
+            WatchPlayer(watch, state, starterName, room.id, compact, onFocus)
+        } else {
+            WatchInvite(watch, state, starterName, room.id, compact)
+        }
     }
 }
 
 @Composable
-private fun WatchPlayer(watch: WatchTogether, state: WatchState, starterName: String, roomId: String) {
+private fun WatchPlayer(watch: WatchTogether, state: WatchState, starterName: String, roomId: String, compact: Boolean, onFocus: () -> Unit) {
     val uriHandler = LocalUriHandler.current
     var failed by remember(state.videoId) { mutableStateOf(false) }
     var confirmStop by remember { mutableStateOf(false) }
-    Column(verticalArrangement = Arrangement.spacedBy(WZ.Space.space4)) {
-        Box(
-            Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(WZ.Radius.xl)).background(Color.Black),
-            contentAlignment = Alignment.Center,
-        ) {
-            YouTubeSyncPlayer(
-                watch,
-                state,
-                onFailed = { failed = true },
-                modifier = Modifier.fillMaxSize(),
+    Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+        YouTubeSyncPlayer(
+            watch,
+            state,
+            onFailed = { failed = true },
+            modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
+        )
+        if (failed) {
+            Text(
+                tr("call.watchTogether.videoUnplayable"),
+                Modifier.padding(WZ.Space.space6),
+                style = wizardFont(if (compact) WZ.FontSize.xs else WZ.FontSize.md, FontWeight.SemiBold),
+                color = Color.White,
+                textAlign = TextAlign.Center,
             )
-            if (failed) {
-                Text(
-                    tr("call.watchTogether.videoUnplayable"),
-                    Modifier.padding(WZ.Space.space6),
-                    style = wizardFont(WZ.FontSize.md, FontWeight.SemiBold),
-                    color = theme.textOnAccent,
-                    textAlign = TextAlign.Center,
-                )
-            }
-            val waitingFor = state.waitingFor?.takeIf { it != watch.ownId }
-            val waitingName = rememberMemberProfile(waitingFor, roomId).name ?: waitingFor
-            if (waitingName != null && !failed) {
-                Text(
-                    tr("call.watchTogether.waitingFor", waitingName),
-                    Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(WZ.Space.space6)
-                        .clip(CircleShape)
-                        .background(Color.Black.copy(alpha = 0.7f))
-                        .padding(horizontal = WZ.Space.space5, vertical = WZ.Space.space3),
-                    style = wizardFont(WZ.FontSize.sm),
-                    color = Color.White,
-                    maxLines = 1,
-                )
-            }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4), verticalAlignment = Alignment.CenterVertically) {
-            IconLabel(
-                tr("call.watchTogether.startedBy", starterName),
-                "youtube-logo",
-                color = theme.textMuted,
-                size = WZ.FontSize.sm,
-                weight = FontWeight.SemiBold,
-                iconWeight = PhWeight.fill,
-                modifier = Modifier.weight(1f),
+        val waitingFor = state.waitingFor?.takeIf { it != watch.ownId }
+        val waitingName = rememberMemberProfile(waitingFor, roomId).name ?: waitingFor
+        if (waitingName != null && !failed && !compact) {
+            Text(
+                tr("call.watchTogether.waitingFor", waitingName),
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(WZ.Space.space6)
+                    .clip(CircleShape)
+                    .background(Color.Black.copy(alpha = 0.7f))
+                    .padding(horizontal = WZ.Space.space5, vertical = WZ.Space.space3),
+                style = wizardFont(WZ.FontSize.sm),
+                color = Color.White,
+                maxLines = 1,
             )
-            WatchViewers(watch, roomId)
-            SmallButton("arrow-square-out", tr("call.watchTogether.openOnYouTube")) {
-                runCatching { uriHandler.openUri(WatchTogether.watchUrl(state.videoId, state.expectedPosition())) }
+        }
+        if (compact) {
+            Box(Modifier.fillMaxSize().clickable(onClick = onFocus))
+        } else {
+            Row(
+                Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(WZ.Space.space4),
+                horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconLabel(
+                    tr("call.watchTogether.startedBy", starterName),
+                    "youtube-logo",
+                    color = Color.White,
+                    size = WZ.FontSize.sm,
+                    weight = FontWeight.SemiBold,
+                    iconWeight = PhWeight.fill,
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.45f))
+                        .padding(horizontal = WZ.Space.space4, vertical = WZ.Space.space2),
+                )
+                Spacer(Modifier.weight(1f))
+                WatchViewers(watch, roomId, onVideo = true)
+                SmallButton("arrow-square-out", tr("call.watchTogether.openOnYouTube")) {
+                    runCatching { uriHandler.openUri(WatchTogether.watchUrl(state.videoId, state.expectedPosition())) }
+                }
+                SmallButton("eye-slash", tr("call.watchTogether.stopJustMe")) { watch.watchingVideoId = null }
+                SmallButton("x", tr("call.watchTogether.stopForEveryone"), tint = theme.danger) { confirmStop = true }
             }
-            SmallButton("eye-slash", tr("call.watchTogether.stopJustMe")) { watch.watchingVideoId = null }
-            SmallButton("x", tr("call.watchTogether.stopForEveryone"), tint = theme.danger) { confirmStop = true }
         }
     }
     if (confirmStop) {
@@ -493,43 +504,56 @@ private fun WatchPlayer(watch: WatchTogether, state: WatchState, starterName: St
 }
 
 @Composable
-private fun WatchInvite(watch: WatchTogether, state: WatchState, starterName: String, roomId: String) {
+private fun WatchInvite(watch: WatchTogether, state: WatchState, starterName: String, roomId: String, compact: Boolean) {
     Column(
         Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(WZ.Radius.xl))
-            .background(theme.fill)
-            .padding(WZ.Space.space5),
-        verticalArrangement = Arrangement.spacedBy(WZ.Space.space4),
+            .fillMaxSize()
+            .background(theme.bgTertiary)
+            .padding(if (compact) WZ.Space.space3 else WZ.Space.space6),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(if (compact) WZ.Space.space3 else WZ.Space.space5, Alignment.CenterVertically),
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3), verticalAlignment = Alignment.CenterVertically) {
-            PhIcon("youtube-logo", PhWeight.fill, size = WZ.SizeIcon.md, tint = theme.textPrimary)
+        PhIcon("youtube-logo", PhWeight.fill, size = if (compact) WZ.SizeIcon.lg else WZ.SizeIcon.xxl, tint = theme.textPrimary)
+        if (!compact) {
             Text(
                 tr("call.watchTogether.isWatching", starterName),
-                Modifier.weight(1f),
                 style = wizardFont(WZ.FontSize.md, FontWeight.SemiBold),
                 color = theme.textPrimary,
+                textAlign = TextAlign.Center,
             )
             WatchViewers(watch, roomId)
+            if (!watch.consent) {
+                Text(tr("call.watchTogether.consentNote"), style = wizardFont(WZ.FontSize.sm), color = theme.textMuted, textAlign = TextAlign.Center)
+            }
         }
-        if (!watch.consent) {
-            Text(tr("call.watchTogether.consentNote"), style = wizardFont(WZ.FontSize.sm), color = theme.textMuted)
+        Row(
+            Modifier
+                .clip(CircleShape)
+                .background(theme.accent)
+                .clickable {
+                    watch.consent = true
+                    watch.watchingVideoId = state.videoId
+                }
+                .padding(
+                    horizontal = if (compact) WZ.Space.space4 else WZ.Space.space6,
+                    vertical = if (compact) WZ.Space.space2 else WZ.Space.space4,
+                ),
+            horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            PhIcon("play", PhWeight.fill, size = WZ.SizeIcon.sm, tint = theme.textOnAccent)
+            Text(
+                tr("call.watchTogether.watch"),
+                style = wizardFont(if (compact) WZ.FontSize.xs else WZ.FontSize.md, FontWeight.SemiBold),
+                color = theme.textOnAccent,
+            )
         }
-        LabelButton(
-            tr("call.watchTogether.watch"),
-            "play",
-            {
-                watch.consent = true
-                watch.watchingVideoId = state.videoId
-            },
-            iconWeight = PhWeight.fill,
-        )
     }
 }
 
 /** How many in the call watch the video; tap for their names */
 @Composable
-private fun WatchViewers(watch: WatchTogether, roomId: String, modifier: Modifier = Modifier) {
+private fun WatchViewers(watch: WatchTogether, roomId: String, modifier: Modifier = Modifier, onVideo: Boolean = false) {
     val viewers = watch.viewers
     if (viewers.isEmpty()) return
     var open by remember { mutableStateOf(false) }
@@ -539,15 +563,16 @@ private fun WatchViewers(watch: WatchTogether, roomId: String, modifier: Modifie
             Modifier
                 .height(28.dp)
                 .clip(CircleShape)
-                .background(theme.fill)
+                .background(if (onVideo) Color.Black.copy(alpha = 0.45f) else theme.fill)
                 .clickable { open = true }
                 .padding(horizontal = WZ.Space.space4)
                 .clearAndSetSemantics { contentDescription = label },
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            PhIcon("eye", size = 14.dp, tint = theme.textPrimary)
-            Text("${viewers.size}", style = wizardFont(WZ.FontSize.sm, FontWeight.Bold), color = theme.textPrimary)
+            val ink = if (onVideo) Color.White else theme.textPrimary
+            PhIcon("eye", size = 14.dp, tint = ink)
+            Text("${viewers.size}", style = wizardFont(WZ.FontSize.sm, FontWeight.Bold), color = ink)
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = theme.bgTertiary) {
             viewers.forEach { userId ->
@@ -563,12 +588,12 @@ private fun WatchViewers(watch: WatchTogether, roomId: String, modifier: Modifie
 }
 
 @Composable
-private fun SmallButton(icon: String, label: String, tint: Color = theme.textPrimary, onClick: () -> Unit) {
+private fun SmallButton(icon: String, label: String, tint: Color = Color.White, onClick: () -> Unit) {
     Box(
         Modifier
             .size(WZ.Space.space9)
             .clip(CircleShape)
-            .background(theme.fill)
+            .background(Color.Black.copy(alpha = 0.45f))
             .clickable(onClick = onClick)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
