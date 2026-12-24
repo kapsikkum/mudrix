@@ -2338,6 +2338,7 @@
       "markdown": "Markdown inschakelen",
       "markdownNote": "Begin berichten met /plain om ze zonder markdown te versturen.",
       "showRoomAvatars": "Kameravatars tonen",
+      "showSpaceAvatars": "Space-avatars tonen",
       "showPresenceDots": "Statusstippen tonen",
       "showPresenceDotsNote": "Stippen voor online, afwezig en offline op avatars, ook die van jezelf.",
       "customTheme": {

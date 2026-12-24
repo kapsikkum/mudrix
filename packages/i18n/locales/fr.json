@@ -2338,6 +2338,7 @@
       "markdown": "Activer Markdown",
       "markdownNote": "Commencez vos messages par /plain pour les envoyer sans markdown.",
       "showRoomAvatars": "Afficher les avatars des salons",
+      "showSpaceAvatars": "Afficher les avatars des espaces",
       "showPresenceDots": "Afficher les pastilles de statut",
       "showPresenceDotsNote": "Pastilles en ligne, absent et hors ligne sur les avatars, y compris le tien.",
       "customTheme": {

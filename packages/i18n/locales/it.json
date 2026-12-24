@@ -2338,6 +2338,7 @@
       "markdown": "Attiva Markdown",
       "markdownNote": "Inizia i messaggi con /plain per inviarli senza markdown.",
       "showRoomAvatars": "Mostra avatar delle stanze",
+      "showSpaceAvatars": "Mostra avatar degli spazi",
       "showPresenceDots": "Mostra i pallini di stato",
       "showPresenceDotsNote": "Pallini online, assente e offline sugli avatar, incluso il tuo.",
       "customTheme": {
