@@ -503,8 +503,6 @@
         "title": "Виджеты",
         "stickers": "Стикеры",
         "stickerPicker": "Выбор стикеров",
-        "addedWidgets": "Добавленные виджеты",
-        "customWidgets": "Пользовательские виджеты",
         "addCustomWidget": "Добавить пользовательский виджет",
         "addWidgetBtn": "Добавить виджет",
         "noWidgets": "В эту комнату пока не добавлено ни одного виджета",
@@ -527,7 +525,8 @@
         "urlHint": "Подстановки вроде $matrix_room_id и $matrix_user_id заполняются автоматически.",
         "addedBy": "Добавлено пользователем {{user}}",
         "untitled": "Виджет без названия",
-        "privacy": "Виджеты — это веб-страницы сторонних разработчиков. Открыв виджет, вы сообщаете ему свой ID, отображаемое имя и эту комнату."
+        "privacy": "Виджеты — это веб-страницы сторонних разработчиков. Открыв виджет, вы сообщаете ему свой ID, отображаемое имя и эту комнату.",
+        "description": "Веб-приложения, закреплённые в этой комнате. Любой может открыть их кнопкой виджетов в заголовке комнаты."
       },
       "security": {
         "title": "Безопасность и конфиденциальность",
@@ -917,6 +916,61 @@
         "addedBy": "Виджет добавил",
         "shares": "При использовании этого виджета ваш ID, отображаемое имя, аватар и эта комната могут быть переданы {{host}}.",
         "cookies": "Сайт может использовать cookie, и всё, что вы в нём делаете, не защищено сквозным шифрованием."
+      },
+      "addTitle": "Добавить виджет",
+      "or": "или",
+      "invalidLink": "Эта ссылка не подходит для {{name}}. Проверьте её и попробуйте снова.",
+      "invalidUrl": "Введите веб-адрес, начинающийся с https://",
+      "editJson": "Изменить JSON",
+      "addJson": "Добавить из JSON",
+      "addJsonDescription": "Вставьте необработанное событие состояния виджета",
+      "templates": {
+        "whiteboard": {
+          "name": "Доска",
+          "description": "Новая доска Excalidraw для совместного рисования"
+        },
+        "spotify": {
+          "name": "Spotify",
+          "description": "Трек, альбом, плейлист или подкаст",
+          "link": "Ссылка Spotify",
+          "placeholder": "https://open.spotify.com/playlist/…"
+        },
+        "googleCalendar": {
+          "name": "Google Календарь",
+          "description": "Публичный или общий календарь",
+          "link": "Ссылка или ID календаря",
+          "placeholder": "https://calendar.google.com/calendar/…"
+        },
+        "googleDocs": {
+          "name": "Google Документы",
+          "description": "Документ, таблица или презентация",
+          "link": "Ссылка на документ",
+          "placeholder": "https://docs.google.com/document/d/…"
+        },
+        "etherpad": {
+          "name": "Etherpad",
+          "description": "Блокнот для совместного письма",
+          "link": "Ссылка на блокнот",
+          "placeholder": "https://pad.example.org/p/…"
+        },
+        "openStreetMap": {
+          "name": "OpenStreetMap",
+          "description": "Карта места или точки встречи",
+          "link": "Ссылка на карту или координаты",
+          "placeholder": "https://www.openstreetmap.org/#map=… или 52.52, 13.40"
+        },
+        "tradingView": {
+          "name": "TradingView",
+          "description": "Живой график акции, криптовалюты или валютной пары",
+          "link": "Символ или ссылка на график",
+          "placeholder": "BTCUSD или NASDAQ:AAPL"
+        },
+        "custom": {
+          "name": "Любая веб-страница",
+          "description": "Добавьте сайт по его адресу",
+          "link": "Веб-адрес",
+          "placeholder": "https://…"
+        }
       }
     }
   },

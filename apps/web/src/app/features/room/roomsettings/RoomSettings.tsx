@@ -70,7 +70,7 @@ const NAV: { tab: Tab; labelKey: string; Icon: PhosphorIcon }[] = [
   { tab: 'developer', labelKey: 'developer.title', Icon: WrenchIcon },
 ];
 
-const DEV_TABS: Tab[] = ['widgets', 'developer'];
+const DEV_TABS: Tab[] = ['developer'];
 
 export function RoomSettings() {
   const { t } = useTranslation();
