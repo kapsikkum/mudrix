@@ -32,7 +32,6 @@ import {
   buildGalleryReactionMap,
   useReactionHandler,
   useGalleryReactionHandler,
-  getReactionSenderNames,
   getReactionSenders,
 } from './reactions';
 import { useImagePacksContext } from '@/app/hooks/useImagePacks';
@@ -105,6 +104,8 @@ import {
 import { ReceiptAvatar } from './receiptAvatar';
 import { ReadReceiptsPopover, useReadReceiptsPopover } from './readReceiptsPopover';
 import { ReactorsSheet } from './ReactorsSheet';
+import { ReactionDetails } from './ReactionDetails';
+import * as reactionDetailsCss from './ReactionDetails.css';
 import {
   editMessageAtom,
   toggleUserProfileAtom,
@@ -957,6 +958,7 @@ export const Message = memo(function Message({
       onEndPoll={handleEndPoll}
       onPin={handlePin}
       onMore={handleToolbarContextMenu}
+      beside={isBubble}
     />
   );
 
@@ -979,51 +981,67 @@ export const Message = memo(function Message({
       >
         {Array.from(reactionMap.values())
           .sort((a, b) => b.count - a.count)
-          .map((r) => (
-            <Tooltip
-              key={r.key}
-              content={(() => {
-                const shortcode =
-                  wrapShortcode(r.shortcode) ??
-                  emojiToShortcode(r.key) ??
-                  wrapShortcode(
-                    r.key.startsWith('mxc://') ? findMxcShortcode(imagePacks, r.key) : null
-                  ) ??
-                  r.key;
-                const targetEvents = isGallery ? (galleryEvents ?? []) : [event];
-                const reactorNames = getReactionSenderNames(
-                  targetEvents,
-                  r.key,
-                  (userId) => members.get(userId)?.displayName
-                );
-                return t('timeline.reactedWith', {
-                  emoji: shortcode,
-                  names: formatReactors(reactorNames),
-                  count: reactorNames.length,
-                });
-              })()}
-            >
-              <button
-                type="button"
-                data-reaction-key={r.key}
-                className={r.isOwn ? css.reactionChipOwn : css.reactionChip}
+          .map((r) => {
+            const shortcode =
+              wrapShortcode(r.shortcode) ??
+              emojiToShortcode(r.key) ??
+              wrapShortcode(
+                r.key.startsWith('mxc://') ? findMxcShortcode(imagePacks, r.key) : null
+              ) ??
+              r.key;
+            const senders = getReactionSenders(
+              isGallery ? (galleryEvents ?? []) : [event],
+              r.key,
+              (userId) => members.get(userId)
+            );
+            return (
+              <Tooltip
+                key={r.key}
+                interactive
+                placement="top"
+                className={reactionDetailsCss.tooltip}
+                content={
+                  <ReactionDetails
+                    client={client}
+                    emoji={
+                      shortcode === r.key && !r.key.startsWith('mxc://')
+                        ? null
+                        : renderReactionKey(r.key)
+                    }
+                    shortcode={shortcode}
+                    senders={senders}
+                  />
+                }
               >
-                {renderReactionKey(r.key)}
-                {r.count > 1 ? ` ${r.count}` : ''}
-              </button>
-            </Tooltip>
-          ))}
-        <button
-          type="button"
-          className={css.reactionQuickAdd}
-          onClick={handleQuickReact}
-          aria-label={t('timeline.react')}
-        >
-          <span className={css.reactionQuickAddIconWrap}>
-            <SmileyIcon size={14} />
-            <span className={css.reactionQuickAddPlus}>+</span>
-          </span>
-        </button>
+                <button
+                  type="button"
+                  data-reaction-key={r.key}
+                  className={r.isOwn ? css.reactionChipOwn : css.reactionChip}
+                  aria-label={t('timeline.reactedWith', {
+                    emoji: shortcode,
+                    names: formatReactors(senders.map((s) => s.name)),
+                    count: senders.length,
+                  })}
+                >
+                  {renderReactionKey(r.key)}
+                  {r.count > 1 ? ` ${r.count}` : ''}
+                </button>
+              </Tooltip>
+            );
+          })}
+        {canReact && (
+          <button
+            type="button"
+            className={css.reactionQuickAdd}
+            onClick={handleQuickReact}
+            aria-label={t('timeline.react')}
+          >
+            <span className={css.reactionQuickAddIconWrap}>
+              <SmileyIcon size={14} />
+              <span className={css.reactionQuickAddPlus}>+</span>
+            </span>
+          </button>
+        )}
         {reactors && (
           <ReactorsSheet
             anchorRef={reactorsAnchorRef}
@@ -1196,6 +1214,69 @@ export const Message = memo(function Message({
     ? `${contentClass} ${bubbleExtraClass}`
     : contentClass;
 
+  const messageBubble = (
+    <div className={isEditing ? contentClass : bubbleContentClass}>
+      {isBubble ? (
+        <>
+          {messageContent}
+          {/* A media-only bubble overlays its time (and any warning) on the picture. */}
+          {!isEditing && bubbleMediaOnly && (
+            <div
+              className={[
+                css.bubbleMediaOverlay,
+                contentType === 'video' ? css.bubbleMediaOverlayVideo : null,
+              ]
+                .filter(Boolean)
+                .join(' ')}
+            >
+              {showShield && (
+                <span className={css.bubbleOverlayShield}>
+                  <EventShield shield={event.shield} />
+                </span>
+              )}
+              <span className={css.bubbleTimePill}>{formatTime(ts, i18n.language)}</span>
+            </div>
+          )}
+          {!isEditing && !bubbleMediaOnly && (
+            <div className={css.bubbleMetaRow}>
+              <span className={css.bubbleGroupedTime}>{formatTime(ts, i18n.language)}</span>
+              {showShield && <EventShield shield={event.shield} />}
+            </div>
+          )}
+          {!isEditing && isGrouped && isEdited && (
+            <button
+              type="button"
+              className={css.editedMarkerGroupedClassic}
+              onClick={() => setEditHistoryId(event.eventId)}
+              title={t('timeline.editHistory.open')}
+            >
+              {t('timeline.edited')}
+            </button>
+          )}
+        </>
+      ) : (
+        <>
+          <div className={showShield ? css.msgContentShieldRow : css.msgContentNoShield}>
+            <div className={showShield ? css.msgContentShieldBody : css.msgContentNoShield}>
+              {messageContent}
+            </div>
+            {showShield && <EventShield shield={event.shield} />}
+          </div>
+          {!isEditing && isGrouped && isEdited && (
+            <button
+              type="button"
+              className={css.editedMarkerGrouped}
+              onClick={() => setEditHistoryId(event.eventId)}
+              title={t('timeline.editHistory.open')}
+            >
+              {t('timeline.edited')}
+            </button>
+          )}
+        </>
+      )}
+    </div>
+  );
+
   return (
     <div
       ref={msgRowRef}
@@ -1329,68 +1410,15 @@ export const Message = memo(function Message({
           )}
 
           {/* Kept mounted while its caption is edited: rebuilding a picture makes the list jump */}
-          {(!isEditing || (isCaptionEvent && !isPollEvent)) && (
-            <div className={isEditing ? contentClass : bubbleContentClass}>
-              {isBubble ? (
-                <>
-                  {messageContent}
-                  {/* A media-only bubble overlays its time (and any warning) on the picture. */}
-                  {!isEditing && bubbleMediaOnly && (
-                    <div
-                      className={[
-                        css.bubbleMediaOverlay,
-                        contentType === 'video' ? css.bubbleMediaOverlayVideo : null,
-                      ]
-                        .filter(Boolean)
-                        .join(' ')}
-                    >
-                      {showShield && (
-                        <span className={css.bubbleOverlayShield}>
-                          <EventShield shield={event.shield} />
-                        </span>
-                      )}
-                      <span className={css.bubbleTimePill}>{formatTime(ts, i18n.language)}</span>
-                    </div>
-                  )}
-                  {!isEditing && !bubbleMediaOnly && (
-                    <div className={css.bubbleMetaRow}>
-                      <span className={css.bubbleGroupedTime}>{formatTime(ts, i18n.language)}</span>
-                      {showShield && <EventShield shield={event.shield} />}
-                    </div>
-                  )}
-                  {!isEditing && isGrouped && isEdited && (
-                    <button
-                      type="button"
-                      className={css.editedMarkerGroupedClassic}
-                      onClick={() => setEditHistoryId(event.eventId)}
-                      title={t('timeline.editHistory.open')}
-                    >
-                      {t('timeline.edited')}
-                    </button>
-                  )}
-                </>
-              ) : (
-                <>
-                  <div className={showShield ? css.msgContentShieldRow : css.msgContentNoShield}>
-                    <div className={showShield ? css.msgContentShieldBody : css.msgContentNoShield}>
-                      {messageContent}
-                    </div>
-                    {showShield && <EventShield shield={event.shield} />}
-                  </div>
-                  {!isEditing && isGrouped && isEdited && (
-                    <button
-                      type="button"
-                      className={css.editedMarkerGrouped}
-                      onClick={() => setEditHistoryId(event.eventId)}
-                      title={t('timeline.editHistory.open')}
-                    >
-                      {t('timeline.edited')}
-                    </button>
-                  )}
-                </>
-              )}
-            </div>
-          )}
+          {(!isEditing || (isCaptionEvent && !isPollEvent)) &&
+            (isBubble ? (
+              <div className={isOwn ? css.msgBubbleRowOwn : css.msgBubbleRow}>
+                {messageBubble}
+                {!isEditing && <div className={css.msgActionsSlot}>{actionToolbar}</div>}
+              </div>
+            ) : (
+              messageBubble
+            ))}
           {isEditing && !isPollEvent && editState && (
             <EditMessageComposer client={client} editState={editState} onClose={cancelEdit} />
           )}
@@ -1447,7 +1475,7 @@ export const Message = memo(function Message({
 
           {!isEditing && bubbleStatus}
         </div>
-        {!isEditing && actionToolbar}
+        {!isEditing && !isBubble && actionToolbar}
       </div>
 
       {variant !== 'classic' && readReceiptBar}

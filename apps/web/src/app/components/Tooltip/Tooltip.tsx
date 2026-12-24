@@ -20,6 +20,10 @@ interface TooltipProps {
   delay?: number;
   closeOnPointerDown?: boolean;
   multiline?: boolean;
+  /** The pointer can move onto the tooltip (to scroll or read it) without it closing. */
+  interactive?: boolean;
+  /** Extra class for the tooltip box, e.g. to make it a wider card. */
+  className?: string;
 }
 
 const staticSideMap = {
@@ -43,6 +47,8 @@ export const Tooltip = memo(function Tooltip({
   delay = 300,
   closeOnPointerDown = true,
   multiline = false,
+  interactive = false,
+  className,
 }: TooltipProps) {
   const [visible, setVisible] = useState(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -116,9 +122,20 @@ export const Tooltip = memo(function Tooltip({
     timerRef.current = setTimeout(() => setVisible(true), delay);
   }, [delay]);
 
-  const hide = useCallback(() => {
+  const hideNow = useCallback(() => {
     if (timerRef.current) clearTimeout(timerRef.current);
     setVisible(false);
+  }, []);
+
+  // An interactive tooltip waits a moment, so the pointer can cross the gap onto it.
+  const hide = useCallback(() => {
+    if (!interactive) return hideNow();
+    if (timerRef.current) clearTimeout(timerRef.current);
+    timerRef.current = setTimeout(hideNow, 150);
+  }, [interactive, hideNow]);
+
+  const keepOpen = useCallback(() => {
+    if (timerRef.current) clearTimeout(timerRef.current);
   }, []);
 
   const setTriggerRef = useCallback((node: HTMLElement | null) => {
@@ -165,7 +182,7 @@ export const Tooltip = memo(function Tooltip({
       lastPointerAtRef.current = Date.now();
       if (closeOnPointerDown) {
         suppressedRef.current = true;
-        hide();
+        hideNow();
       } else if (timerRef.current) {
         clearTimeout(timerRef.current);
         setVisible(true);
@@ -175,7 +192,7 @@ export const Tooltip = memo(function Tooltip({
       child.props.onContextMenu?.(e);
       lastPointerAtRef.current = Date.now();
       suppressedRef.current = true;
-      hide();
+      hideNow();
     },
     onFocus(e: React.FocusEvent) {
       child.props.onFocus?.(e);
@@ -207,9 +224,16 @@ export const Tooltip = memo(function Tooltip({
           <div
             ref={tooltipRef}
             role="tooltip"
-            className={
-              multiline ? `${css.tooltipPortal} ${css.tooltipMultiline}` : css.tooltipPortal
-            }
+            className={[
+              css.tooltipPortal,
+              multiline && css.tooltipMultiline,
+              interactive && css.tooltipInteractive,
+              className,
+            ]
+              .filter(Boolean)
+              .join(' ')}
+            onMouseEnter={interactive ? keepOpen : undefined}
+            onMouseLeave={interactive ? hide : undefined}
           >
             {content}
             <div ref={arrowRef} className={css.arrow} />

@@ -1560,6 +1560,55 @@ export const msgActions = style({
   },
 });
 
+// Bubble layout: the bubble and its quick actions share a row, so the toolbar sits at the bubble's
+// end instead of the far edge of the timeline.
+export const msgBubbleRow = style({
+  display: 'flex',
+  alignItems: 'flex-start',
+  alignSelf: 'stretch',
+  position: 'relative',
+});
+// Your own bubbles sit on the right (unless the appearance setting sends them back to the left), so
+// the toolbar goes above the bubble's end.
+export const msgBubbleRowOwn = style([
+  msgBubbleRow,
+  { selectors: { ':root[data-own-right] &': { justifyContent: 'flex-end' } } },
+]);
+
+globalStyle(`${msgBubbleRow} > :first-child`, { minWidth: 0 });
+
+// When the toolbar doesn't fit past the bubble's end, the auto margin collapses and flex-end
+// overflow keeps it inside the row.
+export const msgActionsSlot = style({
+  flex: '1 1 0',
+  minWidth: 0,
+  height: 0,
+  display: 'flex',
+  alignItems: 'flex-start',
+  justifyContent: 'flex-end',
+  selectors: { [`:root[data-own-right] ${msgBubbleRowOwn} > &`]: { flex: '0 0 0' } },
+});
+
+export const msgActionsBeside = style({
+  selectors: {
+    '&&': {
+      position: 'relative',
+      top: 'auto',
+      right: 'auto',
+      flexShrink: 0,
+      marginInlineStart: '-32px',
+      marginInlineEnd: 'auto',
+      transform: 'translateY(calc(-100% + 6px))',
+    },
+    [`:root[data-own-right] ${msgBubbleRowOwn} &&`]: {
+      position: 'absolute',
+      top: 0,
+      right: 0,
+      margin: 0,
+    },
+  },
+});
+
 export const swipeReplyIcon = style({
   position: 'absolute',
   right: '16px',
