@@ -52,7 +52,7 @@ import chat.mudrix.android.ui.PhWeight
 import chat.mudrix.android.ui.RowDivider
 import chat.mudrix.android.ui.SheetTopBar
 import chat.mudrix.android.ui.Spinner
-import chat.mudrix.android.ui.UnreadBadge
+import chat.mudrix.android.ui.MentionBadge
 import chat.mudrix.android.ui.WizardSheet
 import chat.mudrix.android.ui.theme.theme
 import chat.mudrix.android.ui.theme.wizardFont
@@ -441,7 +441,7 @@ private fun MentionRow(room: RoomSummary, count: Int, onOpen: () -> Unit, onMark
                 maxLines = 1,
             )
         }
-        UnreadBadge(count, isMention = true)
+        MentionBadge(count)
         RoundButton("check", tr("common.markRead"), theme.fill, theme.textMuted, true, onMarkRead)
     }
 }

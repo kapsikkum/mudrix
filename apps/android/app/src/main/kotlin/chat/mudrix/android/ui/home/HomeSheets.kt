@@ -47,6 +47,7 @@ import chat.mudrix.android.ui.GroupedSection
 import chat.mudrix.android.ui.L10n
 import chat.mudrix.android.ui.LocalBottomBarInset
 import chat.mudrix.android.ui.MenuItem
+import chat.mudrix.android.ui.MentionBadge
 import chat.mudrix.android.ui.PhIcon
 import chat.mudrix.android.ui.PhWeight
 import chat.mudrix.android.ui.PrimaryButton
@@ -143,14 +144,22 @@ private fun SpaceTile(name: String, unread: UnreadState, modifier: Modifier = Mo
     ) {
         Box {
             icon()
-            if (unread.unread) {
+            if (unread.mention) {
+                MentionBadge(
+                    unread.mentions,
+                    Modifier
+                        .align(Alignment.TopEnd)
+                        .offset(x = WZ.Space.space3, y = -WZ.Space.space2)
+                        .border(WZ.BorderWidth.thick, theme.bgPrimary, CircleShape),
+                )
+            } else if (unread.unread) {
                 Box(
                     Modifier
                         .align(Alignment.TopEnd)
                         .offset(x = WZ.Space.space2, y = -WZ.Space.space2)
                         .size(WZ.Space.space6)
                         .clip(CircleShape)
-                        .background(if (unread.mention) theme.mention else theme.accent)
+                        .background(theme.accent)
                         .border(WZ.BorderWidth.thick, theme.bgPrimary, CircleShape),
                 )
             }

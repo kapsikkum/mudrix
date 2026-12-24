@@ -107,6 +107,7 @@ import chat.mudrix.android.ui.LocalBottomBarInset
 import chat.mudrix.android.ui.PhIcon
 import chat.mudrix.android.ui.PhWeight
 import chat.mudrix.android.ui.Spinner
+import chat.mudrix.android.ui.MentionBadge
 import chat.mudrix.android.ui.UnreadDot
 import chat.mudrix.android.ui.room.RoomScreen
 import chat.mudrix.android.ui.settings.SettingsScreen
@@ -670,10 +671,11 @@ private fun RouteView(
 private fun TabIsland(roomList: RoomListModel, selected: Tab, onSelect: (Tab) -> Unit, modifier: Modifier = Modifier) {
     val session = LocalSession.current
     val prefs = LocalPrefs.current
-    val spacesUnread = roomList.spaces.fold(UnreadState()) { state, space ->
-        val unread = roomList.unreadState(SidebarSelection.Space(space.id))
-        UnreadState(state.unread || unread.unread, state.mention || unread.mention)
-    }
+    // A room in more than one space counts once
+    val spacesUnread = roomList.spaces
+        .flatMap { roomList.rooms(SidebarSelection.Space(it.id)) }
+        .distinctBy { it.id }
+        .fold(UnreadState()) { state, room -> state + roomList.unreadStateOf(room) }
     Surface(modifier.fillMaxWidth(), shape = CircleShape, color = theme.bgTertiary.copy(alpha = 0.96f), shadowElevation = 8.dp) {
         BoxWithConstraints(Modifier.padding(WZ.Space.space2)) {
             // Without its own tab, Home carries the direct messages and their unread dot
@@ -699,7 +701,7 @@ private fun TabIsland(roomList: RoomListModel, selected: Tab, onSelect: (Tab) ->
                 val homeUnread = roomList.unreadState(SidebarSelection.Home)
                 val dmsUnread = roomList.unreadState(SidebarSelection.Dms)
                 if (prefs.mergeHomeAndDms) {
-                    val merged = UnreadState(homeUnread.unread || dmsUnread.unread, homeUnread.mention || dmsUnread.mention)
+                    val merged = homeUnread + dmsUnread
                     TabItem(Tab.home, selected, tr("nav.home"), "house", merged, onSelect)
                 } else {
                     TabItem(Tab.home, selected, tr("nav.home"), "house", homeUnread, onSelect)
@@ -756,7 +758,10 @@ private fun androidx.compose.foundation.layout.RowScope.TabItem(
     ) {
         Box {
             PhIcon(icon, if (isSelected) PhWeight.fill else PhWeight.regular, size = WZ.SizeIcon.lg, tint = color)
-            if (unread.unread) UnreadDot(unread.mention, Modifier.align(Alignment.TopEnd).offset(x = WZ.Space.space3))
+            when {
+                unread.mention -> MentionBadge(unread.mentions, Modifier.align(Alignment.TopEnd).offset(x = WZ.Space.space6, y = -WZ.Space.space2))
+                unread.unread -> UnreadDot(modifier = Modifier.align(Alignment.TopEnd).offset(x = WZ.Space.space3))
+            }
         }
         Text(title, style = wizardFont(WZ.FontSize.xs, FontWeight.SemiBold), color = color, maxLines = 1)
     }

@@ -39,7 +39,8 @@ import chat.mudrix.android.matrix.displayName
 import chat.mudrix.android.matrix.mentionCount
 import chat.mudrix.android.matrix.unreadCount
 import chat.mudrix.android.ui.Avatar
-import chat.mudrix.android.ui.UnreadBadge
+import chat.mudrix.android.ui.MentionBadge
+import chat.mudrix.android.ui.UnreadDot
 import chat.mudrix.android.ui.theme.theme
 import chat.mudrix.android.ui.theme.wizardFont
 import chat.mudrix.android.ui.tr
@@ -163,7 +164,8 @@ fun HomeWelcome(
                     room.isVoice -> tr("timeline.home.voiceLabel")
                     else -> tr("timeline.home.roomLabel")
                 }
-                val unread = if (room.mentionCount > 0) room.mentionCount else room.unreadCount
+                // A muted room's new messages still show, whatever the notification setting
+                val unread = if (room.mentionCount > 0) room.mentionCount else maxOf(room.unreadCount, room.unreadMessages.toInt())
                 CardRow(room.displayName, room.avatarUrl, label, unread, room.mentionCount > 0) { navigator.openRoom(room.id) }
             }
         }
@@ -292,6 +294,9 @@ private fun CardRow(title: String, avatarUrl: String?, subtitle: String, unread:
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        if (unread > 0) UnreadBadge(unread, isMention = mention)
+        when {
+            mention -> MentionBadge(unread)
+            unread > 0 -> UnreadDot()
+        }
     }
 }
