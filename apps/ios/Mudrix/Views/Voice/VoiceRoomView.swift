@@ -14,6 +14,7 @@ struct VoiceRoomView: View {
     @Environment(\.railRoom) private var railRoom
     @State private var showInfo = false
     @State private var confirmSwitch = false
+    @State private var showCallServer = false
     @State private var barWidth: CGFloat = 0
 
     private var inThisCall: Bool { calls.isInCall(roomId: room.id) }
@@ -69,6 +70,7 @@ struct VoiceRoomView: View {
                     .accessibilityLabel(String(localized: "room.openChat"))
             }
         }
+        .sheet(isPresented: $showCallServer) { CallServerSheet() }
         .sheet(isPresented: $showInfo) {
             RoomInfoView(room: room, client: client) { eventId in
                 showInfo = false
@@ -119,6 +121,12 @@ struct VoiceRoomView: View {
 
                 if case .failed(let message) = calls.state, calls.room?.id == room.id || calls.room == nil {
                     Text(message).font(.wizard(WZ.FontSize.sm)).foregroundStyle(theme.error).multilineTextAlignment(.center)
+                    if calls.failureOffersCallServer {
+                        Button { showCallServer = true } label: {
+                            Label(String(localized: "call.setCallServer"), image: "ph-gear-regular")
+                        }
+                        .buttonStyle(SecondaryButtonStyle())
+                    }
                 }
 
                 if room.inCallElsewhere {
@@ -306,13 +314,17 @@ struct CallBar: View {
 
     private var joined: Bool { calls.state == .joined }
 
-    private var statusText: String {
-        if calls.reconnecting { return String(localized: "call.statusReconnecting") }
-        return joined ? String(localized: "call.statusConnected") : String(localized: "call.statusConnecting")
+    private var statusColor: Color {
+        calls.reconnecting ? theme.warningColor : calls.status == .connected ? theme.success : theme.textMuted
     }
 
-    private var statusColor: Color {
-        calls.reconnecting ? theme.warningColor : joined ? theme.success : theme.textMuted
+    private var statusText: String {
+        switch calls.status {
+        case .reconnecting: String(localized: "call.statusReconnecting")
+        case .joiningSlow: String(localized: "call.joiningSlow")
+        case .connected: String(localized: "call.statusConnected")
+        case .joiningMedia, .joiningMembership: String(localized: "call.statusConnecting")
+        }
     }
 
     var body: some View {

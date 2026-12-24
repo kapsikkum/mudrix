@@ -40,8 +40,9 @@ struct CallParticipantInfo: Identifiable, Equatable {
 final class CallManager: NSObject, ObservableObject {
     enum State: Equatable { case idle, joining, joined, failed(String) }
     private static let reactionVisibleSeconds = 3.0
-    private static let joinTimeout = Duration.seconds(30)
     private static let remoteRetryDelay = Duration.seconds(2)
+    private static let leaveWait = Duration.seconds(5)
+    private static let staleMemberSeconds = 20.0
 
     @Published private(set) var state = State.idle {
         // Calls keep the screen on
@@ -55,7 +56,9 @@ final class CallManager: NSObject, ObservableObject {
     @Published private(set) var cameraOn = false
     @Published private(set) var screenSharing = false
     @Published private(set) var handRaised = false
-    @Published private(set) var reconnecting = false
+    /// The connection status the core reports while the call is up
+    @Published private(set) var status = CallStatus.joiningMedia
+    var reconnecting: Bool { status == .reconnecting }
     @Published private(set) var watch: WatchTogether?
     /// The soundboard of the call you are in; listening starts when you join
     let soundboard = Soundboard()
@@ -80,11 +83,21 @@ final class CallManager: NSObject, ObservableObject {
     @Published var showCallScreen = false
     /// A failed DM or group call; voice rooms show their failure in the lobby
     @Published var alert: String?
+    /// The last failure may go away with another call server, so the failure offers the setting
+    @Published private(set) var failureOffersCallServer = false
+    /// matrix.org's call server, offered as a backup for homeservers without one
+    static let matrixOrgCallServer = "https://livekit-jwt.call.matrix.org"
     private var ringback: CallSounds.Loop?
     private var ringtone: CallSounds.Loop?
     private var onMissedCall: ((IncomingCall) -> Void)?
     private var attempt = 0
-    private var joinTimer: Task<Void, Never>?
+    private var joinInFlight = false
+    /// Connecting the publishing connection (joining or reconnecting), retried until the core gives up
+    private var publisherTask: Task<LiveKit.Room?, Never>?
+    /// Leaving a call that failed, so joining again doesn't race the old membership
+    private var pendingLeave: Task<Void, Never>?
+    /// Since when members have had no media connection while ours is up
+    private var unconnectedSince: [String: Date] = [:]
     private var knownOthers: Set<String> = []
     private let liveActivity = CallLiveActivityController()
     private var displayNames: [String: String] = [:]
@@ -157,9 +170,21 @@ final class CallManager: NSObject, ObservableObject {
 
     func join(_ room: RoomSummary, session app: MatrixSession, intent: String? = nil, ring: Bool = false,
               answering answeredId: UUID? = nil) async {
-        if isInCall(roomId: room.id) { return }
+        if isInCall(roomId: room.id) || joinInFlight { return }
+        joinInFlight = true
+        defer { joinInFlight = false }
         if incoming?.roomId == room.id { dismissIncoming() }
         if isInCall { await leaveAndWait() }
+        if let pendingLeave {
+            let wait = Task { try? await Task.sleep(for: Self.leaveWait) }
+            await withTaskGroup(of: Void.self) { group in
+                group.addTask { await pendingLeave.value }
+                group.addTask { await wait.value }
+                await group.next()
+                group.cancelAll()
+            }
+            wait.cancel()
+        }
         alert = nil
         attempt += 1
         let current = attempt
@@ -171,6 +196,7 @@ final class CallManager: NSObject, ObservableObject {
         self.room = room
         self.client = client
         appSession = app
+        status = .joiningMedia
         state = .joining
         if let answeredId {
             callId = answeredId
@@ -181,16 +207,11 @@ final class CallManager: NSObject, ObservableObject {
             callIsOutgoing = true
             callKit.start(id, name: room.displayName, video: intent == "video")
         }
-        joinTimer = Task { [weak self] in
-            try? await Task.sleep(for: Self.joinTimeout)
-            guard !Task.isCancelled, let self, self.attempt == current, self.state == .joining else { return }
-            self.joinTimer = nil
-            await self.fail(String(localized: "call.joinTimeout"), room: room)
-        }
         do {
-            guard try await client.rtcServiceUrl() != nil else { throw JoinFailure.noSfu }
+            let callServer = Self.callServer(for: client.userId)
+            if callServer == nil, try await client.rtcServiceUrl() == nil { throw JoinFailure.noSfu }
             guard attempt == current else { return }
-            let session = try await client.joinCall(roomId: room.id, video: intent == "video", ring: ring)
+            let session = try await client.joinCall(roomId: room.id, video: intent == "video", ring: ring, serviceUrl: callServer)
             guard attempt == current else {
                 try? await session.leave()
                 return
@@ -207,10 +228,7 @@ final class CallManager: NSObject, ObservableObject {
             run = session.run { [weak self] event in
                 MainActor.assumeIsolated { self?.handle(event) }
             }
-            let publisher = try await connect(service: session.serviceUrl, publisher: true)
-            guard attempt == current else { return }
-            joinTimer?.cancel()
-            joinTimer = nil
+            guard await connectPublisher() != nil, attempt == current else { return }
             state = .joined
             if let callId, callIsOutgoing { callKit.connected(callId) }
             watch = WatchTogether(
@@ -227,10 +245,7 @@ final class CallManager: NSObject, ObservableObject {
                 send: { [weak self] content, topic in
                     self?.sendData(content.object?.mapValues(\.any) ?? [:], topic: topic)
                 })
-            Self.applyPreferredInput()
             if pushToTalk { micMuted = false }
-            _ = try? await publisher.localParticipant.setMicrophone(enabled: micPublished)
-            AudioManager.shared.isMicrophoneMuted = pushToTalk && !micEnabled
             Sounds.play(.join)
             if self.ring == .ringing { ringback = Sounds.loop(.ringback) }
             liveActivity.start(roomName: room.displayName, isDirect: room.isDirect, state: activityState)
@@ -242,7 +257,7 @@ final class CallManager: NSObject, ObservableObject {
             guard attempt == current else { return }
             switch error {
             case is CancellationError: await fail(nil, room: room)
-            case JoinFailure.noSfu: await fail(String(localized: "call.noSfu"), room: room)
+            case JoinFailure.noSfu: await fail(String(localized: "call.noSfuBackup"), room: room, offerCallServer: true)
             default: await fail(L10n.format("call.failed", error.localizedDescription), room: room)
             }
         }
@@ -265,6 +280,16 @@ final class CallManager: NSObject, ObservableObject {
 
     private enum JoinFailure: Error { case noSfu }
 
+    /// The call server (LiveKit service) this account uses instead of its homeserver's, if any
+    static func callServer(for userId: String?) -> String? {
+        userId.flatMap { UserDefaults.standard.string(forKey: "voice.callServer.\($0)") }
+    }
+
+    static func setCallServer(_ url: String?, for userId: String?) {
+        guard let userId else { return }
+        UserDefaults.standard.set(url, forKey: "voice.callServer.\(userId)")
+    }
+
     func leave() {
         Task { await leaveAndWait() }
     }
@@ -279,17 +304,78 @@ final class CallManager: NSObject, ObservableObject {
         room = nil
     }
 
+    /// Connects the publishing connection, retrying with backoff. The core ends the call when the
+    /// media doesn't come (back) in time, so this doesn't give up by itself.
+    private func connectPublisher() async -> LiveKit.Room? {
+        if let publisherTask { return await publisherTask.value }
+        guard let session else { return nil }
+        let task = Task { [weak self] () -> LiveKit.Room? in
+            _ = try? await session.reportMedia(state: .connecting)
+            var backoff = 1.0
+            var tries = 0
+            while let self, !Task.isCancelled, self.session === session {
+                tries += 1
+                do {
+                    let publisher = try await self.connect(service: session.serviceUrl, publisher: true)
+                    _ = try? await session.reportMedia(state: .connected)
+                    Self.applyPreferredInput()
+                    do {
+                        _ = try await publisher.localParticipant.setMicrophone(enabled: self.micPublished)
+                    } catch {
+                        NSLog("WZCALL mic: %@", String(describing: error))
+                    }
+                    AudioManager.shared.isMicrophoneMuted = self.pushToTalk && !self.micEnabled
+                    if self.cameraOn {
+                        _ = try? await publisher.localParticipant.setCamera(enabled: true, captureOptions: self.cameraOptions)
+                    }
+                    return publisher
+                } catch is CancellationError {
+                    return nil
+                } catch {
+                    NSLog("WZCALL connecting failed (attempt %ld), retrying in %.0fs: %@", tries, backoff, String(describing: error))
+                }
+                _ = try? await session.reportMedia(state: .reconnecting)
+                try? await Task.sleep(for: .seconds(backoff))
+                backoff = min(backoff * 2, 10)
+            }
+            return nil
+        }
+        publisherTask = task
+        let publisher = await task.value
+        if publisherTask == task { publisherTask = nil }
+        return publisher
+    }
+
+    /// The publishing connection dropped: connect again (the core decides when to give up)
+    private func reconnect() {
+        guard publisherTask == nil, state == .joined else { return }
+        Task {
+            if await connectPublisher() != nil {
+                syncRemoteConnections()
+                refresh()
+            }
+        }
+    }
+
     /// Ends the call; `message` nil means it was cancelled and ends quietly
-    private func fail(_ message: String?, room failedRoom: RoomSummary?, leave: Bool = true) async {        attempt += 1
+    private func fail(_ message: String?, room failedRoom: RoomSummary?, leave: Bool = true,
+                      offerCallServer: Bool = false) async {
+        attempt += 1
         let session = session
         let wasShowingScreen = showCallScreen
         await tearDown()
-        if leave { try? await session?.leave() }
+        if leave, let session {
+            let leaving = Task { _ = try? await session.leave() }
+            pendingLeave = leaving
+            await leaving.value
+        }
         room = nil
         guard let message else {
+            failureOffersCallServer = false
             state = .idle
             return
         }
+        failureOffersCallServer = offerCallServer
         state = .failed(message)
         guard failedRoom?.isVoice != true else { return }
         // The call screen is still animating away; an alert presented now would be dropped
@@ -311,8 +397,9 @@ final class CallManager: NSObject, ObservableObject {
             callId = nil
             callKit.end(id)
         }
-        joinTimer?.cancel()
-        joinTimer = nil
+        publisherTask?.cancel()
+        publisherTask = nil
+        unconnectedSince = [:]
         liveActivity.end()
         displayNames = [:]
         stopRinging()
@@ -343,7 +430,7 @@ final class CallManager: NSObject, ObservableObject {
         handRaised = false
         cameraOn = false
         screenSharing = false
-        reconnecting = false
+        status = .joiningMedia
         appliedVolumes = [:]
     }
 
@@ -368,11 +455,19 @@ final class CallManager: NSObject, ObservableObject {
         case .error(let error):
             NSLog("WZCALL %@", error.message)
             if error.fatal {
-                Task { await fail(L10n.format("call.failed", error.message), room: room, leave: false) }
+                let message = switch error.kind {
+                case .timeout: String(localized: "call.joinTimeout")
+                case .disconnected: String(localized: "call.disconnected")
+                case .replaced: String(localized: "call.replaced")
+                case .removed: String(localized: "call.removed")
+                case .membership: L10n.format("call.failed", error.message)
+                }
+                // The call server picked in settings didn't answer: offer to pick another
+                let offer = error.kind == .timeout && Self.callServer(for: client?.userId) != nil
+                Task { await fail(message, room: room, leave: false, offerCallServer: offer) }
             }
-        case .status:
-            // Only sent once the call reports its media to the core
-            break
+        case .status(let update):
+            status = update.status
         }
     }
 
@@ -430,7 +525,12 @@ final class CallManager: NSObject, ObservableObject {
             dynacast: true,
             encryptionOptions: keyProvider.map { EncryptionOptions(keyProvider: $0) })
         let livekit = LiveKit.Room(delegate: self, roomOptions: options)
-        try await livekit.connect(url: sfu.url, token: sfu.jwt)
+        do {
+            try await livekit.connect(url: sfu.url, token: sfu.jwt)
+        } catch {
+            await livekit.disconnect()
+            throw error
+        }
         guard self.session === session else {
             await livekit.disconnect()
             throw CancellationError()
@@ -755,12 +855,25 @@ final class CallManager: NSObject, ObservableObject {
         if screenSharing { streamWatchers.formIntersection(remotes.keys) } else { streamWatchers = [] }
         var list: [CallParticipantInfo] = []
         var seen = Set<String>()
+        let mediaUp = publisher?.connectionState == .connected
+        let before = Dictionary(participants.map { ($0.identity, $0.connected) }, uniquingKeysWith: { a, _ in a })
+        let now = Date()
         for member in members where seen.insert(member.identity).inserted {
             let isLocal = member.isOwnDevice
             var info = CallParticipantInfo(identity: member.identity, userId: member.userId,
                                            deviceId: member.deviceId, isLocal: isLocal)
             info.isOwnOtherDevice = !isLocal && member.userId == client?.userId
             let participant: Participant? = isLocal ? local : remotes[member.identity]
+            if isLocal || participant != nil || !mediaUp {
+                if participant != nil { unconnectedSince[member.identity] = nil }
+                // While our own media is down, keep showing who was connected instead of flickering
+                if !isLocal, participant == nil { info.connected = before[member.identity] ?? false }
+            } else {
+                // A member whose media never shows up while ours is up has likely gone: hide them
+                let since = unconnectedSince[member.identity] ?? now
+                unconnectedSince[member.identity] = since
+                if now.timeIntervalSince(since) >= Self.staleMemberSeconds { continue }
+            }
             if let participant {
                 info.connected = true
                 info.speaking = participant.isSpeaking
@@ -774,6 +887,7 @@ final class CallManager: NSObject, ObservableObject {
                     .first { $0.source == .screenShareVideo && !$0.isMuted }?.track as? VideoTrack
             }
             if isLocal { info.micMuted = !micPublished; info.connected = state == .joined }
+            if info.micMuted || (isLocal && !micEnabled) { info.speaking = false }
             info.keyMissing = keyIssues.contains(member.identity)
             info.handRaised = raisedHands.contains(member.identity)
             info.reaction = reactions[member.identity]
@@ -799,6 +913,7 @@ final class CallManager: NSObject, ObservableObject {
                 }
             }
         }
+        unconnectedSince = unconnectedSince.filter { seen.contains($0.key) }
         if list != participants { participants = list }
         announceWatchedScreens(list)
         liveActivity.update(activityState)
@@ -964,7 +1079,12 @@ extension CallManager: RoomDelegate {
     nonisolated func room(_ room: LiveKit.Room, didUpdateConnectionState connectionState: ConnectionState,
                           from oldConnectionState: ConnectionState) {
         Task { @MainActor in
-            if room === self.publisher { self.reconnecting = connectionState == .reconnecting }
+            guard room === self.publisher, let session = self.session else { return }
+            if connectionState == .reconnecting {
+                _ = try? await session.reportMedia(state: .reconnecting)
+            } else if connectionState == .connected, oldConnectionState == .reconnecting {
+                _ = try? await session.reportMedia(state: .connected)
+            }
         }
     }
 
@@ -987,13 +1107,32 @@ extension CallManager: RoomDelegate {
     }
 
     nonisolated func room(_ room: LiveKit.Room, didDisconnectWithError error: LiveKitError?) {
+        let reason = Self.disconnectReason(error)
         Task { @MainActor in
-            guard self.state == .joined else { return }
+            guard let session = self.session else { return }
             if room === self.publisher {
-                await self.fail(String(localized: "call.disconnected"), room: self.room)
-            } else {
+                // The core tells from the disconnect reason whether to connect again
+                for (service, connection) in self.connections where connection === room { self.connections[service] = nil }
+                let again = (try? await session.reportMedia(state: .disconnected, reason: reason)) ?? true
+                if again, self.session === session { self.reconnect() }
+            } else if self.state == .joined {
                 self.remoteDisconnected(room)
             }
+        }
+    }
+
+    /// LiveKit's disconnect error as the call server's disconnect reason, which the core understands
+    nonisolated private static func disconnectReason(_ error: LiveKitError?) -> String {
+        guard let error else { return "CLIENT_INITIATED" }
+        return switch error.type {
+        case .cancelled: "CLIENT_INITIATED"
+        case .duplicateIdentity: "DUPLICATE_IDENTITY"
+        case .participantRemoved: "PARTICIPANT_REMOVED"
+        case .roomDeleted: "ROOM_DELETED"
+        case .serverShutdown: "SERVER_SHUTDOWN"
+        case .joinFailure: "JOIN_FAILURE"
+        case .stateMismatch: "STATE_MISMATCH"
+        default: "UNKNOWN_REASON (\(error.type))"
         }
     }
 }
