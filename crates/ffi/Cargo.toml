@@ -21,7 +21,7 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 
 [target.'cfg(target_os = "android")'.dependencies]
 # Android has no system SQLite for apps, and checks certificates through the JVM
-libsqlite3-sys = { version = "0.39", features = ["bundled"] }
+libsqlite3-sys = { version = "0.40", features = ["bundled"] }
 rustls-platform-verifier = "0.7"
 jni = "0.22"
 # logcat, for the core's logs

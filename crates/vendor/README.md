@@ -3,7 +3,7 @@
 Copies of crates.io releases with a change that isn't released, used through `[patch.crates-io]` in
 the root `Cargo.toml`. The changes are marked with `// Mudrix:`.
 
-## matrix-sdk-indexeddb 0.20.1
+## matrix-sdk-indexeddb 0.21.0
 
 In an encrypted store, the state that came with an invite was never deleted after joining: it was
 looked up with the key of another table. The state store prefers that state, so in the web app a room
@@ -14,7 +14,7 @@ When updating `matrix-sdk`, check `save_changes` in `src/state_store/mod.rs` ups
 key of `STRIPPED_ROOM_STATE` to delete from that table, remove this copy and the patch entry;
 otherwise copy the new release here and apply the two changes again.
 
-## matrix-sdk-common 0.20.1
+## matrix-sdk-common 0.21.0
 
 While the app and the iOS notification extension share a store, the SDK holds a lock in the crypto
 database for as long as the encryption sync runs, and renewed it 20 times a second. Each renewal is
