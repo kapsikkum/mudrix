@@ -76,6 +76,9 @@ import chat.mudrix.android.matrix.MatrixSession
 import chat.mudrix.android.matrix.MediaMetadata
 import chat.mudrix.android.ui.SheetTopBar
 import chat.mudrix.android.ui.GroupedRow
+import chat.mudrix.android.ui.space.RoleIconView
+import chat.mudrix.android.ui.space.parseHexColor
+import chat.mudrix.android.ui.space.roleLabel
 import chat.mudrix.android.ui.PhIcon
 import chat.mudrix.android.ui.PhWeight
 import chat.mudrix.android.ui.WizardSwitch
@@ -85,6 +88,7 @@ import chat.mudrix.android.ui.theme.wizardFont
 import chat.mudrix.android.ui.tr
 import chat.mudrix.core.CreateRoomOptions
 import chat.mudrix.core.Member
+import chat.mudrix.core.MemberRole
 import chat.mudrix.core.UserProfile
 import chat.mudrix.core.UserResult
 import chat.mudrix.tokens.WZ
@@ -296,6 +300,23 @@ internal fun RoleBadge(level: Long) {
     )
 }
 
+/** The role capsule for a room with role tags: the tag's name, colour and icon */
+@Composable
+internal fun RoleBadge(role: MemberRole) {
+    val color = parseHexColor(role.color) ?: theme.textMuted
+    Row(
+        Modifier
+            .clip(CircleShape)
+            .background(color.copy(alpha = 0.15f))
+            .padding(horizontal = WZ.Space.space3, vertical = WZ.Space.space1),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(WZ.Space.space2),
+    ) {
+        Text(roleLabel(role), style = wizardFont(WZ.FontSize.xs, FontWeight.SemiBold), color = color)
+        role.icon?.let { RoleIconView(it, WZ.FontSize.xs) }
+    }
+}
+
 /** A circle badge in an avatar's corner showing it can be changed */
 @Composable
 internal fun CameraBadge(saving: Boolean, size: Dp, modifier: Modifier = Modifier) {
@@ -307,8 +328,15 @@ internal fun CameraBadge(saving: Boolean, size: Dp, modifier: Modifier = Modifie
     }
 }
 
-/** A menu item that can be disabled or show a check */
-internal data class PickItem(val label: String, val checked: Boolean = false, val enabled: Boolean = true, val onClick: () -> Unit)
+/** A menu item that can be disabled or show a check, with an optional colour and something before its label */
+internal data class PickItem(
+    val label: String,
+    val checked: Boolean = false,
+    val enabled: Boolean = true,
+    val color: Color? = null,
+    val icon: (@Composable () -> Unit)? = null,
+    val onClick: () -> Unit,
+)
 
 @Composable
 internal fun PickMenu(expanded: Boolean, onDismiss: () -> Unit, items: List<PickItem>) {
@@ -316,11 +344,14 @@ internal fun PickMenu(expanded: Boolean, onDismiss: () -> Unit, items: List<Pick
         items.forEach { item ->
             DropdownMenuItem(
                 text = {
-                    Text(
-                        item.label,
-                        style = wizardFont(WZ.FontSize.lg),
-                        color = if (item.enabled) theme.textPrimary else theme.textMuted,
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3)) {
+                        item.icon?.invoke()
+                        Text(
+                            item.label,
+                            style = wizardFont(WZ.FontSize.lg),
+                            color = if (item.enabled) item.color ?: theme.textPrimary else theme.textMuted,
+                        )
+                    }
                 },
                 leadingIcon = {
                     if (item.checked) PhIcon("check", PhWeight.bold, tint = theme.textPrimary) else Spacer(Modifier.size(WZ.SizeIcon.md))

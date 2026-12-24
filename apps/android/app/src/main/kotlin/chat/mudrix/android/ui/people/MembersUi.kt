@@ -63,10 +63,18 @@ import chat.mudrix.android.ui.theme.wizardFont
 import chat.mudrix.android.ui.tr
 import chat.mudrix.android.ui.trPlural
 import chat.mudrix.android.matrix.SpaceModern
+import chat.mudrix.android.ui.space.RoleIconView
+import chat.mudrix.android.ui.space.named
+import chat.mudrix.android.ui.space.parseHexColor
+import chat.mudrix.android.ui.space.rememberRoleTags
 import chat.mudrix.android.ui.space.rememberRoomRoles
+import chat.mudrix.android.ui.space.roleLabel
+import chat.mudrix.android.ui.space.roleOf
+import chat.mudrix.android.ui.space.tagLabel
 import chat.mudrix.core.HomeserverSoftware
 import chat.mudrix.core.Member
 import chat.mudrix.core.MemberEntry
+import chat.mudrix.core.MemberRole
 import chat.mudrix.tokens.WZ
 
 /** A room's members grouped by role (a page inside room info or space settings) */
@@ -120,10 +128,24 @@ internal fun MembersScreen(roomId: String, onBack: () -> Unit) {
             Triple("role-${role.id}", role.name, sorted(people))
         }
         val rest = joined.filter { it.userId !in placed }
-        (separate + listOf(
-            Triple("room.members.admins", builtin[SpaceModern.Builtin.Admin]?.name ?: L10n.format("room.members.admins"), sorted(rest.filter { role(it) == 0 })),
-            Triple("room.members.moderators", builtin[SpaceModern.Builtin.Moderator]?.name ?: L10n.format("room.members.moderators"), sorted(rest.filter { role(it) == 1 })),
-            Triple("common.members", builtin[SpaceModern.Builtin.Member]?.name ?: L10n.format("common.members"), sorted(rest.filter { role(it) == 2 })),
+        // A room with role tags groups people by its tags, highest first; an emoji icon leads the heading
+        val tagged = roomRoles.tags.named
+        val levelGroups = if (tagged != null) {
+            rest.groupBy { tagged.roleOf(it.userId) }
+                .toList()
+                .sortedByDescending { (role, _) -> role.level ?: Long.MAX_VALUE }
+                .map { (role, list) ->
+                    val icon = role.icon?.takeIf { !it.isImage }?.key
+                    Triple("tag-${role.level}-${role.exact}", listOfNotNull(icon, roleLabel(role)).joinToString(" "), sorted(list))
+                }
+        } else {
+            listOf(
+                Triple("room.members.admins", builtin[SpaceModern.Builtin.Admin]?.name ?: L10n.format("room.members.admins"), sorted(rest.filter { role(it) == 0 })),
+                Triple("room.members.moderators", builtin[SpaceModern.Builtin.Moderator]?.name ?: L10n.format("room.members.moderators"), sorted(rest.filter { role(it) == 1 })),
+                Triple("common.members", builtin[SpaceModern.Builtin.Member]?.name ?: L10n.format("common.members"), sorted(rest.filter { role(it) == 2 })),
+            )
+        }
+        (separate + levelGroups + listOf(
             Triple("room.members.invited", L10n.format("room.members.invited"), sorted(filtered.filter { it.isInvite })),
         )).filter { it.third.isNotEmpty() }
     }
@@ -189,6 +211,7 @@ internal fun MembersScreen(roomId: String, onBack: () -> Unit) {
                         MemberRow(
                             member,
                             roomRoles.colorOf(member.userId),
+                            roomRoles.tagRoleOf(member.userId).takeIf { !member.isInvite },
                             onAssign = if (management.canManage && management.modern && management.roles.roles.isNotEmpty() && !member.isInvite) ({ assigning = member }) else null,
                         ) { selected = member.userId }
                     }
@@ -216,7 +239,13 @@ internal fun MembersScreen(roomId: String, onBack: () -> Unit) {
 }
 
 @Composable
-private fun MemberRow(member: Member, nameColor: androidx.compose.ui.graphics.Color?, onAssign: (() -> Unit)? = null, onClick: () -> Unit) {
+private fun MemberRow(
+    member: Member,
+    nameColor: androidx.compose.ui.graphics.Color?,
+    tagRole: MemberRole?,
+    onAssign: (() -> Unit)? = null,
+    onClick: () -> Unit,
+) {
     val session = LocalSession.current
     val own = member.userId == session.userId
     // Other people's status comes from the same cached profile request the row's cosmetics use
@@ -231,7 +260,7 @@ private fun MemberRow(member: Member, nameColor: androidx.compose.ui.graphics.Co
         ProfileFields.activeStatus(status)?.let { listOf(it.emoji, it.text).filter(String::isNotEmpty).joinToString(" ") }
     }?.takeIf { it.isNotBlank() }
     PersonRow(member.displayName, member.userId, member.avatarUrl, onClick, nameColor = nameColor, subtitle = statusLine) {
-        RoleBadge(member.level)
+        if (tagRole != null) RoleBadge(tagRole) else RoleBadge(member.level)
         if (onAssign != null) {
             chat.mudrix.android.ui.BarButton("plus", tr("room.settings.roles.assign"), onAssign, size = WZ.SizeIcon.md)
         }
@@ -266,6 +295,7 @@ fun UserProfileSheet(
     var presenceState by remember { mutableStateOf<String?>(null) }
     var rights by remember { mutableStateOf(RoleRights(0, false)) }
     var level by remember { mutableStateOf(0L) }
+    val roleTags = rememberRoleTags(roomId).named
     var isMember by remember { mutableStateOf(false) }
     var canKick by remember { mutableStateOf(false) }
     var canBan by remember { mutableStateOf(false) }
@@ -547,7 +577,9 @@ fun UserProfileSheet(
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
-                                if (isMember) RoleBadge(level)
+                                if (isMember) {
+                                    if (roleTags != null) RoleBadge(roleTags.roleOf(userId)) else RoleBadge(level)
+                                }
                             }
                             statusText?.let {
                                 Text(it, style = wizardFont(WZ.FontSize.md), color = theme.textSecondary)
@@ -581,7 +613,7 @@ fun UserProfileSheet(
                     if (roomId != null && isMember && rights.canChange(level, isMe)) {
                         item {
                             GroupedSection {
-                                RoleMenu(roomId, userId, level, rights) {
+                                RoleMenu(roomId, userId, level, rights, roleTags) {
                                     reloads++
                                     onChanged()
                                 }
@@ -798,20 +830,29 @@ internal fun roleName(level: Long): String = when {
     else -> L10n.format("room.members.customLevel", "$level")
 }
 
-/** The role row in a profile; picking a level that can't be undone asks first */
+/** The role row in a profile; picking a level that can't be undone asks first. A room's role tags name the levels. */
 @Composable
-private fun RoleMenu(roomId: String, userId: String, currentLevel: Long, rights: RoleRights, onChanged: () -> Unit) {
+private fun RoleMenu(
+    roomId: String,
+    userId: String,
+    currentLevel: Long,
+    rights: RoleRights,
+    roleTags: chat.mudrix.core.RoomRoles?,
+    onChanged: () -> Unit,
+) {
     val session = LocalSession.current
     val scope = rememberCoroutineScope()
     var expanded by remember { mutableStateOf(false) }
-    var confirmLevel by remember { mutableStateOf<RoleLevel?>(null) }
+    var confirmLevel by remember { mutableStateOf<Long?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     val isSelf = userId == session.userId
+    val options = roleTags?.tags?.mapNotNull { tag -> tag.level?.let { Triple(it, tagLabel(tag), tag) } }?.takeIf { it.isNotEmpty() }
+        ?: RoleLevel.entries.map { Triple(it.value, L10n.format(it.titleKey), null) }
 
-    fun set(level: RoleLevel) {
+    fun set(level: Long) {
         scope.launch {
             try {
-                session.requireClient.setPowerLevel(roomId, userId, level.value.toDouble())
+                session.requireClient.setPowerLevel(roomId, userId, level.toDouble())
                 error = null
                 onChanged()
             } catch (e: Exception) {
@@ -822,15 +863,25 @@ private fun RoleMenu(roomId: String, userId: String, currentLevel: Long, rights:
 
     Box {
         GroupedRow(tr("room.members.role"), icon = "shield-check", iconTint = theme.control, onClick = { expanded = true }) {
-            Text(roleName(currentLevel), style = wizardFont(WZ.FontSize.lg), color = theme.textMuted)
+            Text(
+                roleTags?.let { roleLabel(it.roleOf(userId)) } ?: roleName(currentLevel),
+                style = wizardFont(WZ.FontSize.lg),
+                color = theme.textMuted,
+            )
         }
         PickMenu(
             expanded,
             { expanded = false },
-            RoleLevel.entries.map { level ->
-                PickItem(tr(level.titleKey), checked = currentLevel == level.value, enabled = rights.canAssign(level.value)) {
+            options.sortedByDescending { it.first }.map { (level, title, tag) ->
+                PickItem(
+                    title,
+                    checked = currentLevel == level,
+                    enabled = rights.canAssign(level),
+                    color = parseHexColor(tag?.color),
+                    icon = tag?.icon?.let { icon -> @Composable { RoleIconView(icon, WZ.FontSize.lg) } },
+                ) {
                     // Making someone your equal, or lowering yourself, can't be undone by you
-                    if ((level.value >= rights.ownLevel && !isSelf) || (isSelf && level.value < currentLevel)) {
+                    if ((level >= rights.ownLevel && !isSelf) || (isSelf && level < currentLevel)) {
                         confirmLevel = level
                     } else {
                         set(level)
