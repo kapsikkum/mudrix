@@ -1182,6 +1182,8 @@
     "audioFile": "Plik audio",
     "openInOpenStreetMap": "Zobacz w OpenStreetMap",
     "couldNotDecrypt": "Nie udało się odszyfrować tej wiadomości na tym urządzeniu",
+    "mediaLoadFailed": "Nie udało się wczytać tego pliku",
+    "mediaDecryptFailed": "Nie udało się odszyfrować tego pliku",
     "decrypting": "Odszyfrowywanie…",
     "decryptFailed": "Odszyfrowywanie nie powiodło się: {{error}}",
     "spoilerMedia": "Spoiler",

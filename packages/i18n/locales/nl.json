@@ -1158,6 +1158,8 @@
     "audioFile": "Audiobestand",
     "openInOpenStreetMap": "Bekijken in OpenStreetMap",
     "couldNotDecrypt": "Dit bericht kon op dit apparaat niet worden ontsleuteld",
+    "mediaLoadFailed": "Kan dit bestand niet laden",
+    "mediaDecryptFailed": "Kan dit bestand niet ontsleutelen",
     "decrypting": "Ontsleutelen…",
     "decryptFailed": "Ontsleutelen mislukt: {{error}}",
     "spoilerMedia": "Spoiler",

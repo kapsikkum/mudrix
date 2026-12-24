@@ -424,7 +424,8 @@ export const Message = memo(function Message({
   const {
     mediaSrc,
     thumbnailSrc,
-    hasFailed: mediaFailed,
+    failure: mediaFailure,
+    retry: retryMedia,
     loadPlainMedia,
     videoLoad,
     requestFullRes,
@@ -916,7 +917,8 @@ export const Message = memo(function Message({
         hideCaption={isEditing}
         mediaSrc={mediaSrc}
         thumbnailSrc={thumbnailSrc}
-        mediaFailed={mediaFailed}
+        mediaFailure={mediaFailure}
+        onRetryMedia={retryMedia}
         isRedacted={isRedacted}
         isEventDecrypting={isDecrypting}
         isUndecryptable={isUndecryptable}

@@ -1,8 +1,7 @@
-import { useState, useEffect } from 'react';
 import { useAtomValue } from 'jotai';
 import type { MudrixClient } from '@mudrix/core';
 import { useLinkPreview } from '@/app/hooks/useLinkPreview';
-import { fetchMediaBlobUrl } from '@/app/components/Avatar';
+import { useMediaBlobUrl } from '@/app/components/Avatar';
 import { Tooltip } from '@/app/components/Tooltip';
 import { linkEmbedModeAtoms } from '@/app/store/atoms';
 import { isDesktop } from '@/bridge/desktop';
@@ -25,34 +24,9 @@ interface LinkPreviewProps {
 
 function PlainLinkPreview({ url, client, isEncrypted }: LinkPreviewProps) {
   const { data } = useLinkPreview(client, url, isEncrypted);
-  const [imgSrc, setImgSrc] = useState<string | null>(null);
-  const [imgError, setImgError] = useState(false);
-
-  const ogImage = data?.imageUrl ?? undefined;
-
-  useEffect(() => {
-    if (!ogImage || imgError || !ogImage.startsWith('mxc://')) {
-      setImgSrc(null);
-      return;
-    }
-    // Authenticated media - must fetch with Bearer token, then use blob URL.
-    let revoked = false;
-    let currentBlobUrl: string | null = null;
-    fetchMediaBlobUrl(ogImage, client, 1).then((blobUrl) => {
-      if (!blobUrl) return;
-      if (revoked) {
-        URL.revokeObjectURL(blobUrl);
-        return;
-      }
-      currentBlobUrl = blobUrl;
-      setImgSrc(blobUrl);
-    });
-    return () => {
-      revoked = true;
-      const toRevoke = currentBlobUrl;
-      if (toRevoke) URL.revokeObjectURL(toRevoke);
-    };
-  }, [ogImage, client, imgError]);
+  // Authenticated media: fetched with the account's token into the shared blob cache.
+  const ogImage = data?.imageUrl?.startsWith('mxc://') ? data.imageUrl : null;
+  const { src: imgSrc, failed: imgFailed, refetch } = useMediaBlobUrl(client, ogImage);
 
   if (!data) return null;
 
@@ -73,9 +47,14 @@ function PlainLinkPreview({ url, client, isEncrypted }: LinkPreviewProps) {
 
   return (
     <div className={css.card}>
-      {imgSrc && (
-        <img src={imgSrc} alt="" className={css.image} onError={() => setImgError(true)} />
-      )}
+      {ogImage &&
+        !imgFailed &&
+        (imgSrc ? (
+          <img src={imgSrc} alt="" className={css.image} onError={refetch} />
+        ) : (
+          // Holds the picture's space while it loads, so the card does not grow under the reader.
+          <div className={css.imagePlaceholder} aria-hidden="true" />
+        ))}
       <div className={css.body}>
         <Tooltip content={url} placement="top">
           <a

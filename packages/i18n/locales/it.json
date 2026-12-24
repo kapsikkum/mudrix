@@ -1158,6 +1158,8 @@
     "audioFile": "File audio",
     "openInOpenStreetMap": "Visualizza su OpenStreetMap",
     "couldNotDecrypt": "Impossibile decifrare questo messaggio su questo dispositivo",
+    "mediaLoadFailed": "Impossibile caricare questo file",
+    "mediaDecryptFailed": "Impossibile decifrare questo file",
     "decrypting": "Decifratura in corso…",
     "decryptFailed": "Decifratura non riuscita: {{error}}",
     "spoilerMedia": "Spoiler",
