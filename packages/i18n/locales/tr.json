@@ -379,6 +379,7 @@
     },
     "joinVoice": "Sesli odaya katıl",
     "openChat": "Sohbeti aç",
+    "emptyWas": "(eskiden {{name}})",
     "name": "Oda adı",
     "namePlaceholder": "Genel",
     "topic": "Konu",

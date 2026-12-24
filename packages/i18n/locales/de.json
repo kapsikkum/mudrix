@@ -379,6 +379,7 @@
     },
     "joinVoice": "Sprachraum beitreten",
     "openChat": "Chat öffnen",
+    "emptyWas": "(war {{name}})",
     "name": "Raumname",
     "namePlaceholder": "allgemein",
     "topic": "Thema",

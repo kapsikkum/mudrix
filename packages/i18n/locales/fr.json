@@ -379,6 +379,7 @@
     },
     "joinVoice": "Rejoindre le salon vocal",
     "openChat": "Ouvrir la discussion",
+    "emptyWas": "(anciennement {{name}})",
     "name": "Nom du salon",
     "namePlaceholder": "Général",
     "topic": "Sujet",

@@ -379,6 +379,7 @@
     },
     "joinVoice": "ボイスルームに参加",
     "openChat": "チャットを開く",
+    "emptyWas": "（旧: {{name}}）",
     "name": "ルーム名",
     "namePlaceholder": "一般",
     "topic": "トピック",

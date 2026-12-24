@@ -379,6 +379,7 @@
     },
     "joinVoice": "Unirse a la sala de voz",
     "openChat": "Abrir chat",
+    "emptyWas": "(antes {{name}})",
     "name": "Nombre de la sala",
     "namePlaceholder": "General",
     "topic": "Tema",
