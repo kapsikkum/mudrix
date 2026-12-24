@@ -5,6 +5,7 @@ import WebKit
 struct YouTubeSyncPlayer: UIViewRepresentable {
     let watch: WatchTogether
     let state: WatchState
+    var volume: Double = 1
     var onFailed: (() -> Void)?
 
     func makeCoordinator() -> Coordinator { Coordinator(watch: watch) }
@@ -20,6 +21,7 @@ struct YouTubeSyncPlayer: UIViewRepresentable {
         webView.scrollView.isScrollEnabled = false
         context.coordinator.webView = webView
         context.coordinator.state = state
+        context.coordinator.volume = volume
         context.coordinator.onFailed = onFailed
         webView.loadHTMLString(Coordinator.html(videoId: state.videoId, autoplay: state.playing,
                                                 start: state.expectedPosition()),
@@ -30,6 +32,7 @@ struct YouTubeSyncPlayer: UIViewRepresentable {
 
     func updateUIView(_ webView: WKWebView, context: Context) {
         context.coordinator.onFailed = onFailed
+        if context.coordinator.volume != volume { context.coordinator.setVolume(volume) }
         if context.coordinator.state != state {
             context.coordinator.state = state
             context.coordinator.apply()
@@ -67,6 +70,7 @@ struct YouTubeSyncPlayer: UIViewRepresentable {
         weak var webView: WKWebView?
         var state: WatchState?
         var onFailed: (() -> Void)?
+        var volume: Double = 1
         private var ready = false
         private var lastState = YT.unstarted
         private var time: Double = 0
@@ -101,6 +105,11 @@ struct YouTubeSyncPlayer: UIViewRepresentable {
 
         private func run(_ command: String) {
             webView?.evaluateJavaScript("window.wz && wz.\(command)")
+        }
+
+        func setVolume(_ volume: Double) {
+            self.volume = volume
+            if ready { run("volume(\(Int((volume * 100).rounded())))") }
         }
 
         private func command(playing: Bool, seekTo: Double?) {
@@ -147,10 +156,14 @@ struct YouTubeSyncPlayer: UIViewRepresentable {
             switch message["type"] as? String {
             case "ready":
                 ready = true
+                setVolume(volume)
                 apply()
             case "status":
                 time = (message["time"] as? NSNumber)?.doubleValue ?? time
                 duration = (message["duration"] as? NSNumber)?.doubleValue ?? duration
+                if (message["videoId"] as? String) == state?.videoId, duration > 0, abs(watch.duration - duration) > 0.5 {
+                    watch.duration = duration
+                }
                 playerState = YT(rawValue: (message["state"] as? NSNumber)?.intValue ?? -1) ?? playerState
                 videoId = message["videoId"] as? String ?? videoId
                 if let rate = (message["rate"] as? NSNumber)?.doubleValue {
@@ -297,13 +310,14 @@ struct YouTubeSyncPlayer: UIViewRepresentable {
                 seek:function(s){ player.seekTo(s,true); },
                 rate:function(r){ player.setPlaybackRate(r); },
                 load:function(id,s){ player.loadVideoById({videoId:id,startSeconds:s}); },
-                cue:function(id,s){ player.cueVideoById({videoId:id,startSeconds:s}); }
+                cue:function(id,s){ player.cueVideoById({videoId:id,startSeconds:s}); },
+                volume:function(v){ player.setVolume(v); if(v>0) player.unMute(); else player.mute(); }
               };
               var ccOff=null; function captionsOff(){ var d=player.getVideoData?player.getVideoData():null, id=d&&d.video_id; if(!id||id===ccOff) return; ccOff=id; try{ player.unloadModule('captions'); player.unloadModule('cc'); }catch(e){} }
               window.onYouTubeIframeAPIReady=function(){
                 player=new YT.Player('player',{host:'https://www.youtube-nocookie.com',width:'100%',height:'100%',
                   videoId:'\(videoId)',
-                  playerVars:{autoplay:\(autoplay ? 1 : 0),start:\(Int(start)),playsinline:1,rel:0,cc_load_policy:0},
+                  playerVars:{autoplay:\(autoplay ? 1 : 0),start:\(Int(start)),playsinline:1,controls:0,disablekb:1,iv_load_policy:3,fs:0,rel:0,cc_load_policy:0},
                   events:{
                     onReady:function(){ ready=true; status(); post({type:'ready'}); },
                     onStateChange:function(e){ if(e.data===1) captionsOff(); post({type:'state',state:e.data,time:player.getCurrentTime()}); status(); },
@@ -331,131 +345,166 @@ struct YouTubeSyncPlayer: UIViewRepresentable {
     }
 }
 
-struct WatchTogetherStage: View {
-    @ObservedObject var watch: WatchTogether
-    let room: RoomSummary
+extension Color {
+    static let youtubeRed = Color(red: 1, green: 0x3d / 255, blue: 0x3d / 255)
+    fileprivate static let watchBase = Color(red: 0x0b / 255, green: 0x0b / 255, blue: 0x0f / 255)
+    fileprivate static let watchInviteTop = Color(red: 0x1b / 255, green: 0x1b / 255, blue: 0x22 / 255)
+}
 
-    @EnvironmentObject private var session: MatrixSession
-    @Environment(\.openURL) private var openURL
-    @Environment(\.theme) private var theme
-    @State private var starterName: String?
-    @State private var waitingName: String?
-    @State private var failed = false
-    @State private var confirmStop = false
-
-    var body: some View {
-        if let state = watch.state {
-            Group {
-                if watch.watchingVideoId == state.videoId {
-                    player(state)
-                } else {
-                    invite(state)
-                }
-            }
-            .task(id: state.startedBy) {
-                starterName = await session.memberProfile(state.startedBy, in: room.id).name
-            }
-            .task(id: state.waitingFor) {
-                waitingName = nil
-                guard let waitingFor = state.waitingFor else { return }
-                waitingName = await session.memberProfile(waitingFor, in: room.id).name
-            }
-        }
-    }
-
-    private func player(_ state: WatchState) -> some View {
-        VStack(alignment: .leading, spacing: WZ.Space.space4) {
-            ZStack {
-                YouTubeSyncPlayer(watch: watch, state: state, onFailed: { failed = true })
-                if failed {
-                    Text(String(localized: "call.watchTogether.videoUnplayable"))
-                        .font(.wizard(WZ.FontSize.md, .semibold))
-                        .foregroundStyle(theme.textOnAccent)
-                        .padding()
-                }
-                if let waitingFor = state.waitingFor, waitingFor != watch.ownUserId, !failed {
-                    Text(L10n.format("call.watchTogether.waitingFor", waitingName ?? waitingFor))
-                        .font(.wizard(WZ.FontSize.sm))
-                        .foregroundStyle(.white)
-                        .lineLimit(1)
-                        .padding(.horizontal, WZ.Space.space5)
-                        .padding(.vertical, WZ.Space.space3)
-                        .background(.black.opacity(0.7), in: Capsule())
-                        .frame(maxHeight: .infinity, alignment: .bottom)
-                        .padding(WZ.Space.space6)
-                        .allowsHitTesting(false)
-                }
-            }
-            .aspectRatio(16 / 9, contentMode: .fit)
-            .clipShape(RoundedRectangle(cornerRadius: WZ.Radius.xl, style: .continuous))
-            HStack(spacing: WZ.Space.space4) {
-                Label(L10n.format("call.watchTogether.startedBy", "\(starterName ?? state.startedBy)"), image: "ph-youtube-logo-fill")
-                    .font(.wizard(WZ.FontSize.sm, .semibold))
-                    .foregroundStyle(theme.textMuted)
-                    .lineLimit(1)
-                WatchViewersChip(viewers: watch.viewers, roomId: room.id)
-                Spacer()
-                smallButton("ph-arrow-square-out-regular", label: "call.watchTogether.openOnYouTube") {
-                    openURL(WatchTogether.watchURL(state.videoId, seconds: state.expectedPosition()))
-                }
-                smallButton("ph-eye-slash-regular", label: "call.watchTogether.stopJustMe") { watch.watchingVideoId = nil }
-                smallButton("ph-x-regular", label: "call.watchTogether.stopForEveryone", tint: theme.danger) { confirmStop = true }
-            }
-        }
-        .confirmationDialog(String(localized: "call.watchTogether.stopConfirm"), isPresented: $confirmStop, titleVisibility: .visible) {
-            Button(String(localized: "call.watchTogether.stopForEveryone"), role: .destructive) { watch.stop() }
-        }
-        .onChange(of: state.videoId) { _, _ in failed = false }
-    }
-
-    private func invite(_ state: WatchState) -> some View {
-        VStack(alignment: .leading, spacing: WZ.Space.space4) {
-            HStack(spacing: WZ.Space.space3) {
-                Label(L10n.format("call.watchTogether.isWatching", "\(starterName ?? state.startedBy)"),
-                      image: "ph-youtube-logo-fill")
-                    .font(.wizard(WZ.FontSize.md, .semibold))
-                    .foregroundStyle(theme.textPrimary)
-                Spacer(minLength: 0)
-                WatchViewersChip(viewers: watch.viewers, roomId: room.id)
-            }
-            if !watch.consent {
-                Text(String(localized: "call.watchTogether.consentNote"))
-                    .font(.wizard(WZ.FontSize.sm))
-                    .foregroundStyle(theme.textMuted)
-            }
-            Button {
-                watch.consent = true
-                watch.watchingVideoId = state.videoId
-            } label: {
-                Label(String(localized: "call.watchTogether.watch"), image: "ph-play-fill")
-            }
-            .buttonStyle(PrimaryButtonStyle())
-        }
-        .padding(WZ.Space.space5)
-        .background(theme.fill, in: RoundedRectangle(cornerRadius: WZ.Radius.xl, style: .continuous))
-    }
-
-    private func smallButton(_ icon: String, label: LocalizedStringKey, tint: Color? = nil,
-                             action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(icon)
-                .font(.system(size: WZ.SizeIcon.sm, weight: .semibold))
-                .foregroundStyle(tint ?? theme.textPrimary)
-                .frame(width: WZ.Space.space9, height: WZ.Space.space9)
-                .background(theme.fill, in: Circle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(label)
+extension WatchTogether {
+    func togglePlaying() {
+        guard let state else { return }
+        update(playing: !state.playing, position: state.expectedPosition())
     }
 }
 
-/// How many in the call watch the video; tap for their names
+enum WatchFormat {
+    static func time(_ seconds: Double) -> String {
+        guard seconds.isFinite, seconds >= 0 else { return "0:00" }
+        let total = Int(seconds)
+        let hours = total / 3600
+        let minutes = (total % 3600) / 60
+        let rest = total % 60
+        return hours > 0 ? String(format: "%d:%02d:%02d", hours, minutes, rest) : String(format: "%d:%02d", minutes, rest)
+    }
+}
+
+struct MarqueeText: View {
+    let text: String
+    var font: Font
+    var color: Color
+
+    @EnvironmentObject private var prefs: AppPreferences
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
+    @State private var textWidth: CGFloat = 0
+    @State private var boxWidth: CGFloat = 0
+    @State private var start = Date()
+
+    private static let speed = 30.0
+    private static let pause = 2.0
+    private static let hold = 0.15
+    private static let fade: CGFloat = 10
+
+    var body: some View {
+        let distance = max(0, textWidth - boxWidth)
+        let scrolling = distance > 1 && !prefs.reducesMotion(systemSetting: systemReduceMotion)
+        Text(text)
+            .font(font)
+            .foregroundStyle(color)
+            .lineLimit(1)
+            .truncationMode(.tail)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .opacity(scrolling ? 0 : 1)
+            .background(alignment: .leading) {
+                Text(text)
+                    .font(font)
+                    .lineLimit(1)
+                    .fixedSize()
+                    .hidden()
+                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { textWidth = $0 }
+            }
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { boxWidth = $0 }
+            .overlay(alignment: .leading) {
+                if scrolling {
+                    TimelineView(.animation(minimumInterval: 1.0 / 30)) { context in
+                        Text(text)
+                            .font(font)
+                            .foregroundStyle(color)
+                            .lineLimit(1)
+                            .fixedSize()
+                            .offset(x: offset(at: context.date, distance: distance))
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .mask {
+                        let edge = boxWidth > 0 ? min(0.5, Self.fade / boxWidth) : 0
+                        LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: edge),
+                                               .init(color: .black, location: 1 - edge), .init(color: .clear, location: 1)],
+                                       startPoint: .leading, endPoint: .trailing)
+                    }
+                }
+            }
+            .clipped()
+            .onChange(of: text) { _, _ in start = Date() }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(text)
+    }
+
+    private func offset(at date: Date, distance: CGFloat) -> CGFloat {
+        let leg = Double(distance) / Self.speed + Self.pause * 2
+        let elapsed = max(0, date.timeIntervalSince(start)).truncatingRemainder(dividingBy: leg * 2)
+        let phase = elapsed < leg ? elapsed / leg : 2 - elapsed / leg
+        let progress = min(1, max(0, (phase - Self.hold) / (1 - Self.hold * 2)))
+        return -distance * progress
+    }
+}
+
+private struct WatchBackdrop: View {
+    let videoId: String
+
+    var body: some View {
+        GeometryReader { geo in
+            ZStack {
+                Color.watchBase
+                AsyncImage(url: WatchTogether.artworkURL(videoId)) { image in
+                    image.resizable().scaledToFill()
+                } placeholder: {
+                    Color.clear
+                }
+                .frame(width: geo.size.width, height: geo.size.height)
+                .scaleEffect(1.15)
+                .blur(radius: 56, opaque: true)
+                .saturation(1.5)
+                .clipped()
+                Color.black.opacity(0.5)
+                LinearGradient(colors: [.black.opacity(0.2), .black.opacity(0.5)], startPoint: .top, endPoint: .bottom)
+            }
+        }
+        .clipped()
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+private struct WatchRoundIcon: View {
+    let icon: String
+    var size: CGFloat = 30
+    var iconSize: CGFloat = WZ.SizeIcon.sm
+    var background: Color = .white.opacity(0.1)
+
+    var body: some View {
+        Image(icon)
+            .font(.system(size: iconSize))
+            .foregroundStyle(.white)
+            .frame(width: size, height: size)
+            .background(background, in: Circle())
+            .contentShape(Circle())
+    }
+}
+
+private struct WatchLabelPill: View {
+    var body: some View {
+        HStack(spacing: WZ.Space.space3) {
+            Image("ph-youtube-logo-fill")
+                .font(.system(size: 14))
+                .foregroundStyle(Color.youtubeRed)
+            Text(String(localized: "call.watchTogether.name"))
+                .lineLimit(1)
+        }
+        .font(.wizard(WZ.FontSize.xs, .bold))
+        .foregroundStyle(.white)
+        .padding(.horizontal, 10)
+        .frame(height: 24)
+        .background(.white.opacity(0.14), in: Capsule())
+        .fixedSize()
+        .accessibilityElement(children: .combine)
+    }
+}
+
 private struct WatchViewersChip: View {
     let viewers: [String]
     let roomId: String
 
     @EnvironmentObject private var session: MatrixSession
-    @Environment(\.theme) private var theme
     @State private var names: [String: String] = [:]
 
     var body: some View {
@@ -465,15 +514,16 @@ private struct WatchViewersChip: View {
                     Label(names[userId] ?? userId, image: "ph-eye-regular")
                 }
             } label: {
-                HStack(spacing: 4) {
-                    Image("ph-eye-regular").font(.system(size: 14, weight: .bold))
-                    Text(verbatim: "\(viewers.count)")
+                HStack(spacing: WZ.Space.space2) {
+                    Image("ph-eye-bold").font(.system(size: 12))
+                    Text(verbatim: "\(viewers.count)").monospacedDigit()
                 }
-                .font(.wizard(WZ.FontSize.sm, .bold))
-                .foregroundStyle(theme.textPrimary)
+                .font(.wizard(WZ.FontSize.xs, .bold))
+                .foregroundStyle(.white)
                 .padding(.horizontal, WZ.Space.space4)
-                .frame(height: 28)
-                .background(theme.fill, in: Capsule())
+                .frame(height: 24)
+                .background(.white.opacity(0.14), in: Capsule())
+                .fixedSize()
             }
             .id(viewers.map { names[$0] ?? $0 })
             .accessibilityLabel(L10n.plural("call.streamViewers", count: viewers.count, viewers.count))
@@ -484,6 +534,364 @@ private struct WatchViewersChip: View {
             }
         }
     }
+}
+
+/// Watch Together on the call stage: the video with its own header and controls, or the invitation to watch
+struct WatchTogetherStage: View {
+    @ObservedObject var watch: WatchTogether
+    let room: RoomSummary
+
+    @Environment(\.theme) private var theme
+    @Environment(\.openURL) private var openURL
+    @State private var info: YouTubeVideoInfo.Info?
+    @State private var failed = false
+    @State private var confirmStop = false
+
+    private static let pad = WZ.Space.space4
+    private static let gap = WZ.Space.space4
+
+    var body: some View {
+        if let state = watch.state {
+            if watch.watchingVideoId == state.videoId {
+                player(state)
+            } else if !watch.inviteHidden {
+                WatchInviteCard(watch: watch, state: state, room: room)
+                    .clipShape(RoundedRectangle(cornerRadius: WZ.Radius.xl, style: .continuous))
+            }
+        }
+    }
+
+    private func player(_ state: WatchState) -> some View {
+        VStack(spacing: Self.gap) {
+            header(state)
+            MarqueeText(text: info?.title ?? "", font: .wizard(WZ.FontSize.sm, .semibold), color: .white)
+                .frame(height: 20)
+            YouTubeSyncPlayer(watch: watch, state: state, volume: watch.volume, onFailed: { failed = true })
+                .overlay {
+                    if failed {
+                        Text(String(localized: "call.watchTogether.videoUnplayable"))
+                            .font(.wizard(WZ.FontSize.sm, .semibold))
+                            .foregroundStyle(.white)
+                            .multilineTextAlignment(.center)
+                            .padding()
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .background(Color.black)
+                    }
+                }
+                .aspectRatio(16 / 9, contentMode: .fit)
+                .clipShape(RoundedRectangle(cornerRadius: WZ.Radius.md, style: .continuous))
+                .shadow(color: .black.opacity(0.45), radius: 24, y: 16)
+            WatchControlStrip(watch: watch, state: state, room: room)
+        }
+        .padding(Self.pad)
+        .background { WatchBackdrop(videoId: state.videoId) }
+        .clipShape(RoundedRectangle(cornerRadius: WZ.Radius.xl, style: .continuous))
+        .task(id: state.videoId) {
+            failed = false
+            info = YouTubeVideoInfo.cachedInfo(state.videoId)
+            if info == nil { info = await YouTubeVideoInfo.info(state.videoId) }
+        }
+        .alert(String(localized: "call.watchTogether.stopConfirm"), isPresented: $confirmStop) {
+            Button(String(localized: "common.cancel"), role: .cancel) {}
+            Button(String(localized: "call.watchTogether.stopForEveryone"), role: .destructive) { watch.stop() }
+        } message: {
+            Text(String(localized: "call.watchTogether.stopMessage"))
+        }
+    }
+
+    private func header(_ state: WatchState) -> some View {
+        HStack(spacing: WZ.Space.space4) {
+            WatchLabelPill()
+            WatchViewersChip(viewers: watch.viewers, roomId: room.id)
+            Spacer(minLength: 0)
+            Menu {
+                Button {
+                    openURL(WatchTogether.watchURL(state.videoId, seconds: state.expectedPosition()))
+                } label: {
+                    Label(menu: String(localized: "call.watchTogether.openOnYouTube"), icon: "ph-arrow-square-out-regular")
+                }
+                Button { watch.watchingVideoId = nil } label: {
+                    Label(menu: String(localized: "call.watchTogether.stopWatching"), icon: "ph-eye-slash-regular")
+                }
+                Button(role: .destructive) { confirmStop = true } label: {
+                    Label(menu: String(localized: "call.watchTogether.stopForEveryone"), icon: "ph-stop-fill", destructive: true)
+                }
+            } label: {
+                WatchRoundIcon(icon: "ph-dots-three-bold")
+            }
+            .menuOrder(.fixed)
+            .tint(theme.textPrimary)
+            .accessibilityLabel(String(localized: "common.moreOptions"))
+        }
+        .frame(height: 30)
+    }
+}
+
+private struct WatchControlStrip: View {
+    @ObservedObject var watch: WatchTogether
+    let state: WatchState
+    let room: RoomSummary
+
+    @EnvironmentObject private var session: MatrixSession
+    @Environment(\.theme) private var theme
+    @State private var waitingName: String?
+    @State private var showVolume = false
+
+    private var waitingFor: String? {
+        guard let waitingFor = state.waitingFor, waitingFor != watch.ownUserId else { return nil }
+        return waitingFor
+    }
+
+    var body: some View {
+        HStack(spacing: WZ.Space.space3) {
+            restartButton
+            playButton
+            WatchSeek(watch: watch, state: state, showTime: waitingFor == nil)
+                .padding(.leading, WZ.Space.space3)
+            if let waitingFor {
+                waiting(waitingFor)
+                    .frame(maxWidth: 140, alignment: .leading)
+                    .fixedSize(horizontal: true, vertical: false)
+            }
+            muteButton
+        }
+        .padding(.horizontal, WZ.Space.space3)
+        .frame(height: 40)
+        .background { stripBackground(Capsule()) }
+        .foregroundStyle(.white)
+        .task(id: state.waitingFor) {
+            guard let waitingFor = state.waitingFor else { return }
+            waitingName = await session.memberProfile(waitingFor, in: room.id).name
+        }
+    }
+
+    private func stripBackground<S: InsettableShape>(_ shape: S) -> some View {
+        shape
+            .fill(.black.opacity(0.32))
+            .background(.ultraThinMaterial, in: shape)
+            .environment(\.colorScheme, .dark)
+            .overlay { shape.strokeBorder(.white.opacity(0.08), lineWidth: 1) }
+    }
+
+    private func waiting(_ userId: String) -> some View {
+        Text(L10n.format("call.watchTogether.waitingFor", waitingName ?? userId))
+            .font(.wizard(WZ.FontSize.xs))
+            .foregroundStyle(.white.opacity(0.75))
+            .lineLimit(1)
+            .truncationMode(.tail)
+    }
+
+    private var restartButton: some View {
+        controlButton("ph-skip-back-fill", label: "call.watchTogether.restart") {
+            guard let current = watch.state else { return }
+            watch.update(playing: current.playing, position: 0, waitingFor: current.waitingFor)
+        }
+    }
+
+    private var playButton: some View {
+        Button { watch.togglePlaying() } label: {
+            Image(state.playing ? "ph-pause-fill" : "ph-play-fill")
+                .font(.system(size: WZ.SizeIcon.sm))
+                .foregroundStyle(Color.black)
+                .frame(width: 32, height: 32)
+                .background(.white, in: Circle())
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(String(localized: state.playing ? "call.watchTogether.pause" : "call.watchTogether.play"))
+    }
+
+    private var muteButton: some View {
+        controlButton(watch.volume > 0 ? "ph-speaker-high-regular" : "ph-speaker-x-regular",
+                      label: "call.watchTogether.volume") {
+            showVolume = true
+        }
+        .popover(isPresented: $showVolume, arrowEdge: .bottom) {
+            VStack(alignment: .leading, spacing: WZ.Space.space3) {
+                Text(String(localized: "call.watchTogether.volume"))
+                    .font(.wizard(WZ.FontSize.md, .semibold))
+                    .foregroundStyle(theme.textPrimary)
+                HStack(spacing: WZ.Space.space3) {
+                    Image("ph-speaker-none-regular").foregroundStyle(theme.textMuted)
+                    Slider(value: $watch.volume, in: 0...1)
+                        .tint(theme.accent)
+                        .accessibilityLabel(String(localized: "call.watchTogether.volume"))
+                    Image("ph-speaker-high-regular").foregroundStyle(theme.textMuted)
+                }
+            }
+            .padding(WZ.Space.space5)
+            .frame(width: 260)
+            .presentationCompactAdaptation(.popover)
+        }
+    }
+
+    private func controlButton(_ icon: String, label: String.LocalizationValue,
+                               action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(icon)
+                .font(.system(size: 18))
+                .foregroundStyle(.white)
+                .frame(width: 32, height: 32)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(String(localized: label))
+    }
+}
+
+private struct WatchSeek: View {
+    @ObservedObject var watch: WatchTogether
+    let state: WatchState
+    let showTime: Bool
+    @State private var drag: Double?
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 0.25, paused: !state.playing || drag != nil)) { _ in
+            let duration = watch.duration
+            let known = duration > 0
+            let live = state.expectedPosition()
+            let position = drag ?? (known ? min(live, duration) : live)
+            HStack(spacing: WZ.Space.space3) {
+                Slider(value: Binding(get: { known ? position : 0 }, set: { drag = $0 }),
+                       in: 0...(known ? duration : 1)) { editing in
+                    if !editing { commit() }
+                }
+                .disabled(!known)
+                .tint(.white)
+                .frame(minWidth: 60)
+                .accessibilityLabel(String(localized: "call.watchTogether.seek"))
+                .accessibilityValue("\(WatchFormat.time(position)) / \(WatchFormat.time(duration))")
+                if showTime {
+                    HStack(spacing: 0) {
+                        Text(verbatim: WatchFormat.time(position))
+                        if known {
+                            Text(verbatim: " / \(WatchFormat.time(duration))")
+                                .foregroundStyle(.white.opacity(0.6))
+                        }
+                    }
+                    .font(.wizard(WZ.FontSize.xs).monospacedDigit())
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .fixedSize()
+                    .accessibilityHidden(true)
+                }
+            }
+        }
+    }
+
+    private func commit() {
+        guard let drag else { return }
+        if let current = watch.state {
+            watch.update(playing: current.playing, position: drag, waitingFor: current.waitingFor)
+        }
+        self.drag = nil
+    }
+}
+
+struct WatchInviteCard: View {
+    @ObservedObject var watch: WatchTogether
+    let state: WatchState
+    let room: RoomSummary
+
+    @EnvironmentObject private var session: MatrixSession
+    @Environment(\.theme) private var theme
+    @Environment(\.openURL) private var openURL
+    @State private var starterName: String?
+
+    var body: some View {
+        ZStack {
+            LinearGradient(colors: [.watchInviteTop, .watchBase], startPoint: .topLeading, endPoint: .bottomTrailing)
+            VStack(spacing: WZ.Space.space5) {
+                Image("ph-youtube-logo-fill")
+                    .font(.system(size: 44))
+                    .foregroundStyle(Color.youtubeRed)
+                    .accessibilityHidden(true)
+                Text(L10n.format("call.watchTogether.startedVideo", starterName ?? state.startedBy))
+                    .font(.wizard(WZ.FontSize.md, .semibold))
+                    .foregroundStyle(.white)
+                    .multilineTextAlignment(.center)
+                if !watch.consent {
+                    Text(String(localized: "call.watchTogether.consentNote"))
+                        .font(.wizard(WZ.FontSize.sm))
+                        .foregroundStyle(.white.opacity(0.72))
+                        .multilineTextAlignment(.center)
+                }
+                Button {
+                    watch.consent = true
+                    watch.watchingVideoId = state.videoId
+                } label: {
+                    Text(String(localized: "call.watchTogether.name"))
+                        .font(.wizard(WZ.FontSize.md, .semibold))
+                        .foregroundStyle(theme.textOnAccent)
+                        .padding(.horizontal, WZ.Space.space6)
+                        .padding(.vertical, WZ.Space.space4)
+                        .background(theme.accent, in: Capsule())
+                }
+                .buttonStyle(.plain)
+                Button {
+                    openURL(WatchTogether.watchURL(state.videoId, seconds: state.expectedPosition()))
+                } label: {
+                    Label(String(localized: "call.watchTogether.openOnYouTube"), image: "ph-arrow-square-out-regular")
+                        .font(.wizard(WZ.FontSize.sm))
+                        .foregroundStyle(.white.opacity(0.72))
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(.horizontal, WZ.Space.space8)
+            .padding(.vertical, WZ.Space.space10)
+        }
+        .overlay(alignment: .topLeading) {
+            WatchViewersChip(viewers: watch.viewers, roomId: room.id)
+                .padding(WZ.Space.space4)
+        }
+        .overlay(alignment: .topTrailing) {
+            // Puts the invitation away; the YouTube button in the call bar brings it back
+            Button { watch.inviteHidden = true } label: {
+                WatchRoundIcon(icon: "ph-minus-bold", size: 26, iconSize: 14, background: .white.opacity(0.12))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(String(localized: "call.watchTogether.hide"))
+            .padding(WZ.Space.space4)
+        }
+        .task(id: state.startedBy) {
+            starterName = await session.memberProfile(state.startedBy, in: room.id).name
+        }
+    }
+}
+
+/// The video's title and channel from YouTube's oEmbed, cached for the session
+@MainActor
+enum YouTubeVideoInfo {
+    struct Info: Equatable {
+        let title: String
+        let author: String
+    }
+
+    private static var infos: [String: Info] = [:]
+    private static let urlSession = URLSession(configuration: .ephemeral)
+
+    static func cachedInfo(_ videoId: String) -> Info? { infos[videoId] }
+
+    static func info(_ videoId: String) async -> Info? {
+        if let info = infos[videoId] { return info }
+        guard let watch = WatchTogether.watchURL(videoId).absoluteString.addingPercentEncoding(withAllowedCharacters: .alphanumerics),
+              let url = URL(string: "https://www.youtube.com/oembed?url=\(watch)&format=json"),
+              let (data, response) = try? await urlSession.data(from: url),
+              (response as? HTTPURLResponse)?.statusCode == 200,
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let title = json["title"] as? String else { return nil }
+        let info = Info(title: title, author: json["author_name"] as? String ?? "")
+        infos[videoId] = info
+        return info
+    }
+}
+
+/// Redraws its content when the Watch Together session changes (views holding only the call manager miss those)
+struct WatchObserving<Content: View>: View {
+    @ObservedObject var watch: WatchTogether
+    @ViewBuilder let content: (WatchTogether) -> Content
+
+    var body: some View { content(watch) }
 }
 
 struct WatchTogetherStartSheet: View {

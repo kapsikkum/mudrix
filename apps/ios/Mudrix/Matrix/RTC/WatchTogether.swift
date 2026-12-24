@@ -62,6 +62,12 @@ final class WatchTogether: ObservableObject {
         return ids
     }
     @Published var consent: Bool { didSet { UserDefaults.standard.set(consent, forKey: "youtubeConsent") } }
+    /// You put the invitation away; it comes back when Watch Together stops and starts again
+    @Published var inviteHidden = false
+    /// The player's volume on this device, from 0 to 1
+    @Published var volume: Double { didSet { UserDefaults.standard.set(volume, forKey: "watch.volume") } }
+    /// The current video's length in seconds, once the player knows it
+    @Published var duration: Double = 0
 
     let ownUserId: String
     private let send: ([String: Any]) -> Void
@@ -78,6 +84,7 @@ final class WatchTogether: ObservableObject {
         self.send = send
         self.participants = participants
         consent = UserDefaults.standard.bool(forKey: "youtubeConsent")
+        volume = UserDefaults.standard.object(forKey: "watch.volume") as? Double ?? 1
         heartbeat = Timer.scheduledTimer(withTimeInterval: Self.heartbeatSeconds, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.beat() }
         }
@@ -130,6 +137,7 @@ final class WatchTogether: ObservableObject {
         let next = nextClock()
         clock = next
         state = nil
+        inviteHidden = false
         watchingVideoId = nil
         send(["t": "stop", "sentAt": Self.now, "version": next.version, "by": next.by])
     }
@@ -150,6 +158,8 @@ final class WatchTogether: ObservableObject {
     private func apply(_ next: WatchState?) {
         let previous = state
         state = next
+        if next == nil { inviteHidden = false }
+        if next?.videoId != previous?.videoId { duration = 0 }
         if let next, next.videoId != previous?.videoId, next.expectedPosition() < Self.startSoundWindow {
             Sounds.play(.watchTogetherStart)
         }
@@ -264,6 +274,10 @@ final class WatchTogether: ObservableObject {
         }
         guard let id, isVideoId(id) else { return nil }
         return id
+    }
+
+    static func artworkURL(_ videoId: String) -> URL {
+        URL(string: "https://i.ytimg.com/vi/\(videoId)/hqdefault.jpg")!
     }
 
     static func watchURL(_ videoId: String, seconds: Double = 0) -> URL {
