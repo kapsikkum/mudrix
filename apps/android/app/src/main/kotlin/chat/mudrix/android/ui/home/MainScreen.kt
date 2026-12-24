@@ -5,10 +5,17 @@ import kotlinx.coroutines.Dispatchers
 import chat.mudrix.android.matrix.SessionStore
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import chat.mudrix.android.ui.expressiveClickable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -26,7 +33,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutout
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -35,7 +41,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -54,6 +59,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.animation.core.snap
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
@@ -595,31 +603,50 @@ private fun TabIsland(roomList: RoomListModel, selected: Tab, onSelect: (Tab) ->
         UnreadState(state.unread || unread.unread, state.mention || unread.mention)
     }
     Surface(modifier.fillMaxWidth(), shape = CircleShape, color = theme.bgTertiary.copy(alpha = 0.96f), shadowElevation = 8.dp) {
-        Row(Modifier.padding(WZ.Space.space2)) {
-            TabItem(Tab.home, selected, tr("nav.home"), "house", roomList.unreadState(SidebarSelection.Home), onSelect)
-            TabItem(Tab.dms, selected, tr("search.switcher.prefixDms"), "chat-circle", roomList.unreadState(SidebarSelection.Dms), onSelect)
-            TabItem(Tab.spaces, selected, tr("room.settings.permissions.groups.spaces"), "stack", spacesUnread, onSelect)
-            val isSelected = selected == Tab.me
-            Column(
-                Modifier
-                    .weight(1f)
-                    .heightIn(min = WZ.Space.space11)
-                    .clip(CircleShape)
-                    .background(if (isSelected) theme.accent.copy(alpha = 0.14f) else androidx.compose.ui.graphics.Color.Transparent)
-                    .clickable { onSelect(Tab.me) }
-                    .padding(vertical = WZ.Space.space2),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(WZ.Space.space1),
-            ) {
-                chat.mudrix.android.ui.cosmetics.CosmeticAvatar(
-                    session.userId,
-                    session.displayName ?: session.userId ?: "",
-                    session.avatarUrl,
-                    WZ.SizeAvatar.sm,
-                    modifier = Modifier.border(WZ.BorderWidth.thick, if (isSelected) theme.accent else androidx.compose.ui.graphics.Color.Transparent, CircleShape),
-                    presence = prefs.presenceChoice.presence(true).name,
+        BoxWithConstraints(Modifier.padding(WZ.Space.space2)) {
+            val itemWidth = maxWidth / Tab.entries.size
+            val reducedMotion = chat.mudrix.android.ui.rememberReducedMotion()
+            val indicator by animateDpAsState(
+                itemWidth * Tab.entries.indexOf(selected),
+                if (reducedMotion) snap() else spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMediumLow),
+                label = "tab",
+            )
+            Box(Modifier.matchParentSize()) {
+                Box(
+                    Modifier
+                        .offset(x = indicator)
+                        .width(itemWidth)
+                        .fillMaxHeight()
+                        .clip(CircleShape)
+                        .background(theme.accent.copy(alpha = 0.14f)),
                 )
-                Text(tr("nav.you"), style = wizardFont(WZ.FontSize.xs, FontWeight.SemiBold), color = if (isSelected) theme.accent else theme.textMuted)
+            }
+            Row {
+                TabItem(Tab.home, selected, tr("nav.home"), "house", roomList.unreadState(SidebarSelection.Home), onSelect)
+                TabItem(Tab.dms, selected, tr("search.switcher.prefixDms"), "chat-circle", roomList.unreadState(SidebarSelection.Dms), onSelect)
+                TabItem(Tab.spaces, selected, tr("room.settings.permissions.groups.spaces"), "stack", spacesUnread, onSelect)
+                val isSelected = selected == Tab.me
+                val youLabel = tr("nav.you")
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .heightIn(min = WZ.Space.space11)
+                        .clip(CircleShape)
+                        .expressiveClickable({ onSelect(Tab.me) }, role = Role.Tab, pressedScale = 0.92f)
+                        .semantics { contentDescription = youLabel }
+                        .padding(vertical = WZ.Space.space2),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    chat.mudrix.android.ui.cosmetics.CosmeticAvatar(
+                        session.userId,
+                        session.displayName ?: session.userId ?: "",
+                        session.avatarUrl,
+                        WZ.SizeIcon.xl,
+                        modifier = Modifier.border(WZ.BorderWidth.thick, if (isSelected) theme.accent else androidx.compose.ui.graphics.Color.Transparent, CircleShape),
+                        presence = prefs.presenceChoice.presence(true).name,
+                    )
+                }
             }
         }
     }
@@ -635,14 +662,13 @@ private fun androidx.compose.foundation.layout.RowScope.TabItem(
     onSelect: (Tab) -> Unit,
 ) {
     val isSelected = selected == tab
-    val color = if (isSelected) theme.accent else theme.textMuted
+    val color by animateColorAsState(if (isSelected) theme.accent else theme.textMuted, label = "tabColor")
     Column(
         Modifier
             .weight(1f)
             .heightIn(min = WZ.Space.space11)
             .clip(CircleShape)
-            .background(if (isSelected) theme.accent.copy(alpha = 0.14f) else androidx.compose.ui.graphics.Color.Transparent)
-            .clickable { onSelect(tab) }
+            .expressiveClickable({ onSelect(tab) }, role = Role.Tab, pressedScale = 0.92f)
             .padding(vertical = WZ.Space.space2),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(WZ.Space.space1),

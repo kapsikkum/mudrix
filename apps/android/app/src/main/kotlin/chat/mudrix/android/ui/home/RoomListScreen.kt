@@ -42,6 +42,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -764,11 +765,14 @@ private fun SwipeableRoomRow(
     LaunchedEffect(menuOpen, modern, room.isVoice) {
         if (menuOpen && modern && !room.isVoice) canFlagVoice = session.canSendState(MudrixTypes.VOICE_CHANNEL, room.id)
     }
+    val currentUnread by rememberUpdatedState(unread)
+    val currentToggleRead by rememberUpdatedState(onToggleRead)
+    val currentLeave by rememberUpdatedState(onLeave)
     val state = rememberSwipeToDismissBoxState(
         confirmValueChange = { value ->
             when (value) {
-                SwipeToDismissBoxValue.StartToEnd -> onToggleRead(unread)
-                SwipeToDismissBoxValue.EndToStart -> onLeave()
+                SwipeToDismissBoxValue.StartToEnd -> currentToggleRead(currentUnread)
+                SwipeToDismissBoxValue.EndToStart -> currentLeave()
                 SwipeToDismissBoxValue.Settled -> {}
             }
             false
