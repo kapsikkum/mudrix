@@ -1572,6 +1572,7 @@
     "inVoice": "{{count}} в голосовом чате",
     "turnCameraOff": "Выключить камеру",
     "turnCameraOn": "Включить камеру",
+    "switchCamera": "Сменить камеру",
     "stopSharingScreen": "Прекратить показ экрана",
     "moreActionsHint": "Ещё: реакции, поднять руку, показать экран, смотреть вместе",
     "incomingFrom": "Входящий звонок от {{name}}",
@@ -1603,6 +1604,13 @@
     "outputDevice": "Устройство вывода",
     "noDevices": "Устройства не найдены",
     "audioSettings": "Настройки звука",
+    "audioRoute": {
+      "title": "Вывод звука",
+      "earpiece": "Телефон",
+      "speaker": "Динамик",
+      "headphones": "Наушники",
+      "bluetooth": "Bluetooth"
+    },
     "cameraSettings": "Настройки камеры",
     "inputVolume": "Громкость ввода",
     "outputVolume": "Громкость вывода",

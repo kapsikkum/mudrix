@@ -5,8 +5,10 @@ import android.content.Intent
 import android.media.projection.MediaProjectionManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -121,6 +123,7 @@ internal fun Modifier.floatingGlass(shape: Shape, background: Color): Modifier =
 internal fun Modifier.floatingGlass(shape: Shape = CircleShape): Modifier = floatingGlass(shape, theme.bgTertiary.copy(alpha = 0.96f))
 
 /** A round icon button: the call controls, the bar buttons, accept and decline */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun RoundIconButton(
     icon: String,
@@ -132,13 +135,21 @@ internal fun RoundIconButton(
     iconSize: Dp = WZ.SizeIcon.md,
     weight: PhWeight = PhWeight.regular,
     modifier: Modifier = Modifier,
+    onLongClick: (() -> Unit)? = null,
+    onLongClickLabel: String? = null,
 ) {
     Box(
         modifier
             .size(size)
             .clip(CircleShape)
             .background(background)
-            .clickable(onClick = onClick)
+            .then(
+                if (onLongClick == null) {
+                    Modifier.clickable(onClick = onClick)
+                } else {
+                    Modifier.combinedClickable(onLongClickLabel = onLongClickLabel, onLongClick = onLongClick, onClick = onClick)
+                },
+            )
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {

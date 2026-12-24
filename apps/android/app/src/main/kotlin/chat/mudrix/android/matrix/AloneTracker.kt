@@ -16,12 +16,19 @@ class AloneTracker(private val graceMs: Long = GRACE_MS, private val countdownMs
     private var hadOthers = false
     private var dismissed = false
 
-    /** Feeds what the call looks like now; call it whenever it changes */
-    fun update(isDirect: Boolean, joined: Boolean, others: Int, ring: CallManager.RingState?, now: Long) {
+    /**
+     * Feeds what the call looks like now; call it whenever it changes. While the connection is
+     * coming back ([reconnecting]) nobody looks connected, so nothing counts down until it's back.
+     */
+    fun update(isDirect: Boolean, joined: Boolean, others: Int, ring: CallManager.RingState?, now: Long, reconnecting: Boolean = false) {
         if (!isDirect || !joined) {
             phase = Phase.Idle
             hadOthers = false
             dismissed = false
+            return
+        }
+        if (reconnecting) {
+            phase = Phase.Idle
             return
         }
         if (others > 0) {

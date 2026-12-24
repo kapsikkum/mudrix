@@ -216,13 +216,28 @@ fun CallControls(onOpenChat: (() -> Unit)? = null, modifier: Modifier = Modifier
                 calls.toggleMic()
             }
         }
-        Control(
-            if (calls.deafened) "speaker-slash" else "speaker-high",
-            active = calls.deafened,
-                        label = tr(if (calls.deafened) "call.undeafen" else "call.deafen"),
-        ) {
-            light()
-            calls.toggleDeafen()
+        // Deafen; a long press picks where the sound comes out when there is more than one place
+        Box {
+            var showRoutes by remember { mutableStateOf(false) }
+            val routes = rememberAudioRoutes()
+            Control(
+                if (calls.deafened) "speaker-slash" else "speaker-high",
+                active = calls.deafened,
+                label = tr(if (calls.deafened) "call.undeafen" else "call.deafen"),
+                onLongClick = if (routes.size > 1) {
+                    {
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        showRoutes = true
+                    }
+                } else {
+                    null
+                },
+                onLongClickLabel = tr("call.audioRoute.title"),
+            ) {
+                light()
+                calls.toggleDeafen()
+            }
+            AudioRouteMenu(routes, showRoutes, onDismiss = { showRoutes = false })
         }
         Control(
             if (calls.cameraOn) "video-camera" else "video-camera-slash",
@@ -245,10 +260,10 @@ fun CallControls(onOpenChat: (() -> Unit)? = null, modifier: Modifier = Modifier
                     Modifier.padding(horizontal = WZ.Space.space4, vertical = WZ.Space.space2),
                     horizontalArrangement = Arrangement.spacedBy(WZ.Space.space2),
                 ) {
-                    CallReaction.all.take(6).forEach { reaction ->
+                    CallReaction.all.forEach { reaction ->
                         Box(
                             Modifier
-                                .size(WZ.Space.space10)
+                                .size(WZ.Space.space9)
                                 .clip(CircleShape)
                                 .clickable {
                                     showMenu = false
@@ -333,6 +348,8 @@ private fun Control(
     label: String,
     highlighted: Boolean = false,
     weight: PhWeight = PhWeight.regular,
+    onLongClick: (() -> Unit)? = null,
+    onLongClickLabel: String? = null,
     onClick: () -> Unit,
 ) {
     RoundIconButton(
@@ -342,6 +359,8 @@ private fun Control(
         tint = if (active || highlighted) theme.textOnAccent else theme.textPrimary,
         onClick = onClick,
         weight = weight,
+        onLongClick = onLongClick,
+        onLongClickLabel = onLongClickLabel,
     )
 }
 

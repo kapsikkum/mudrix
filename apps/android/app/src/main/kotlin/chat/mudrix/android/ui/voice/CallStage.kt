@@ -13,6 +13,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -50,6 +51,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -76,6 +78,7 @@ import chat.mudrix.android.ui.space.rememberRoomRoles
 import chat.mudrix.android.ui.theme.theme
 import chat.mudrix.android.ui.theme.wizardFont
 import chat.mudrix.android.ui.tr
+import chat.mudrix.android.ui.trPlural
 import chat.mudrix.core.RoomSummary
 import chat.mudrix.tokens.WZ
 import io.livekit.android.room.Room as LiveKitRoom
@@ -183,6 +186,7 @@ fun CallStageView(room: RoomSummary, modifier: Modifier = Modifier) {
 @Composable
 private fun ParticipantTile(roomId: String, participant: CallParticipantInfo, onTap: () -> Unit, onLongPress: () -> Unit) {
     val prefs = LocalPrefs.current
+    val calls = CallManager.shared
     val profile = rememberMemberProfile(participant.userId, roomId)
     val name = participant.displayName ?: profile.name ?: participant.userId
     val avatarUrl = participant.avatarUrl ?: profile.avatarUrl
@@ -211,12 +215,14 @@ private fun ParticipantTile(roomId: String, participant: CallParticipantInfo, on
         contentAlignment = Alignment.Center,
     ) {
         val camera = participant.cameraTrack
+        // Your own live camera gets a button to switch between the front and back camera
+        val canFlip = participant.isLocal && camera != null && !participant.cameraMuted
         if (camera != null) {
             CallVideoView(
                 camera,
                 participant.connection,
                 fill = true,
-                mirror = participant.isLocal,
+                mirror = participant.isLocal && !calls.cameraBack,
                 Modifier.fillMaxSize().alpha(if (participant.cameraMuted) 0.55f else 1f),
             )
             if (participant.cameraMuted) {
@@ -269,12 +275,30 @@ private fun ParticipantTile(roomId: String, participant: CallParticipantInfo, on
                 }
             }
         }
+        if (canFlip) {
+            val switchLabel = tr("call.switchCamera")
+            Box(
+                Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(WZ.Space.space4)
+                    .size(WZ.Space.space9)
+                    .clip(CircleShape)
+                    .background(theme.bgTertiary.copy(alpha = 0.85f))
+                    .clickable(onClickLabel = switchLabel) { calls.flipCamera() }
+                    .semantics { contentDescription = switchLabel },
+                contentAlignment = Alignment.Center,
+            ) {
+                PhIcon("camera-rotate", size = WZ.SizeIcon.md, tint = theme.textPrimary)
+            }
+        }
         if (participant.keyMissing) {
             val keyHint = tr(if (participant.isLocal) "call.keyMissingSelfHint" else "call.keyMissingHint")
             Row(
                 Modifier
                     .align(Alignment.BottomEnd)
                     .padding(WZ.Space.space4)
+                    // Sits above the camera switch when both show
+                    .padding(bottom = if (canFlip) WZ.Space.space9 + WZ.Space.space2 else 0.dp)
                     .clip(CircleShape)
                     .background(theme.warningColor.copy(alpha = 0.9f))
                     .semantics { contentDescription = keyHint }
@@ -343,6 +367,25 @@ private fun ScreenShareTile(roomId: String, participant: CallParticipantInfo, tr
                 .background(theme.bgTertiary.copy(alpha = 0.85f))
                 .padding(horizontal = WZ.Space.space4, vertical = WZ.Space.space2),
         )
+        // On your own share: how many people are watching it
+        val watchers = participant.screenWatchers.size
+        if (participant.isLocal && watchers > 0) {
+            val watchersLabel = trPlural("call.streamViewers", watchers, watchers)
+            Row(
+                Modifier
+                    .align(Alignment.TopStart)
+                    .padding(WZ.Space.space4)
+                    .clip(CircleShape)
+                    .background(theme.bgTertiary.copy(alpha = 0.85f))
+                    .clearAndSetSemantics { contentDescription = watchersLabel }
+                    .padding(horizontal = WZ.Space.space4, vertical = WZ.Space.space2),
+                horizontalArrangement = Arrangement.spacedBy(WZ.Space.space2),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                PhIcon("eye", size = WZ.SizeIcon.xs, tint = theme.textPrimary)
+                Text("$watchers", style = wizardFont(WZ.FontSize.sm, FontWeight.SemiBold), color = theme.textPrimary)
+            }
+        }
     }
 }
 

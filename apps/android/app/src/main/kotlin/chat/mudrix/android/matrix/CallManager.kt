@@ -30,6 +30,7 @@ import io.livekit.android.room.participant.VideoTrackPublishDefaults
 import io.livekit.android.room.track.CameraPosition
 import io.livekit.android.room.track.DataPublishReliability
 import io.livekit.android.room.track.LocalAudioTrackOptions
+import io.livekit.android.room.track.LocalVideoTrack
 import io.livekit.android.room.track.LocalVideoTrackOptions
 import io.livekit.android.room.track.RemoteAudioTrack
 import io.livekit.android.room.track.Track
@@ -52,12 +53,20 @@ import kotlinx.coroutines.plus
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
 import livekit.org.webrtc.FrameCryptorKeyDerivationAlgorithm
 import livekit.org.webrtc.RTCStatsCollectorCallback
 import livekit.org.webrtc.RtpParameters
 import chat.mudrix.android.MudrixApplication
 import chat.mudrix.android.matrix.rtc.CallActivityState
+import chat.mudrix.android.matrix.rtc.CallAudioRoutes
 import chat.mudrix.android.matrix.rtc.CallNotificationController
 import chat.mudrix.android.matrix.rtc.CallSounds
 import chat.mudrix.android.matrix.rtc.ConnectionStats
@@ -101,6 +110,8 @@ data class CallParticipantInfo(
     val reaction: String? = null,
     val volume: Double = 1.0,
     val locallyMuted: Boolean = false,
+    /** Who is watching your screen share (user IDs), on your own entry only */
+    val screenWatchers: List<String> = emptyList(),
 ) {
     val id: String get() = identity
 }
@@ -122,10 +133,10 @@ data class CallReaction(val emoji: String, val name: String) {
 
     companion object {
         val all = listOf(
-            CallReaction("👍", "thumbsup"), CallReaction("👎", "thumbsdown"),
-            CallReaction("👏", "clap"), CallReaction("😂", "laugh"),
-            CallReaction("😮", "wow"), CallReaction("❤️", "heart"),
-            CallReaction("🎉", "party"), CallReaction("🔥", "fire"),
+            CallReaction("👍", "thumbsup"), CallReaction("👏", "clap"),
+            CallReaction("😂", "laugh"), CallReaction("❤️", "heart"),
+            CallReaction("🎉", "party"), CallReaction("😮", "surprised"),
+            CallReaction("🤔", "thinking"), CallReaction("👎", "thumbsdown"),
         )
     }
 }
@@ -165,6 +176,10 @@ class CallManager {
     var incoming by mutableStateOf<RingingCall?>(null)
         private set
     var showCallScreen by mutableStateOf(false)
+    /** When the "you're the only one here" countdown ends the call, while it is counting */
+    var aloneEndsAt by mutableStateOf<Long?>(null)
+        private set
+    private val alone = AloneTracker()
 
     private val context: Context get() = MudrixApplication.instance
     private val defaults = MudrixApplication.instance.getSharedPreferences("calls", Context.MODE_PRIVATE)
@@ -187,9 +202,12 @@ class CallManager {
     private val micPublished: Boolean
         get() = if (pushToTalk) !micTesting && !deafened else micEnabled
     private val outputVolume: Double get() = defaults.getFloat("voice.outputVolume", 1f).toDouble()
+    /** The camera in use is the back one (starts from the camera chosen in settings) */
+    var cameraBack by mutableStateOf(defaults.getString("voice.cameraPosition", "front") == "back")
+        private set
     private val cameraOptions: LocalVideoTrackOptions
         get() = LocalVideoTrackOptions(
-            position = if (defaults.getString("voice.cameraPosition", "front") == "back") CameraPosition.BACK else CameraPosition.FRONT,
+            position = if (cameraBack) CameraPosition.BACK else CameraPosition.FRONT,
             captureParams = VideoPreset169.H720.capture,
         )
     private var deafenedState by mutableStateOf(defaults.getBoolean("voice.deafened", false))
@@ -239,6 +257,10 @@ class CallManager {
     private val appliedVolumes = mutableMapOf<String, Double>()
     private val reactions = mutableMapOf<String, String>()
     private val raisedHands = mutableSetOf<String>()
+    /** Screen shares on your screen, announced so their owners know who watches */
+    private var watchedScreens = setOf<String>()
+    /** Who told you they watch your screen share */
+    private val streamWatchers = mutableSetOf<String>()
     /** People whose media cannot be decrypted yet (the web's `keyIssues`) */
     private val keyIssues = mutableSetOf<String>()
 
@@ -408,6 +430,9 @@ class CallManager {
         stopRinging()
         ring = null
         showCallScreen = false
+        alone.update(isDirect = false, joined = false, others = 0, ring = null, now = 0)
+        aloneEndsAt = null
+        CallAudioRoutes.reset()
         knownOthers = emptySet()
         watch?.close()
         watch = null
@@ -430,6 +455,8 @@ class CallManager {
         participants = emptyList()
         reactions.clear()
         raisedHands.clear()
+        watchedScreens = emptySet()
+        streamWatchers.clear()
         keyIssues.clear()
         handRaised = false
         cameraOn = false
@@ -714,7 +741,21 @@ class CallManager {
         refresh()
     }
 
+    /** Switches between the front and back camera while it's on, and remembers the choice */
+    fun flipCamera() {
+        val back = !cameraBack
+        val track = publisher?.localParticipant?.getTrackPublication(Track.Source.CAMERA)?.track as? LocalVideoTrack ?: return
+        try {
+            track.switchCamera(position = if (back) CameraPosition.BACK else CameraPosition.FRONT)
+            cameraBack = back
+            defaults.edit().putString("voice.cameraPosition", if (back) "back" else "front").apply()
+        } catch (error: Exception) {
+            Log.w(TAG, "switching camera: $error")
+        }
+    }
+
     fun toggleCamera() {
+        cameraBack = defaults.getString("voice.cameraPosition", "front") == "back"
         val enabled = !cameraOn
         scope.launch {
             if (enabled) {
@@ -828,8 +869,26 @@ class CallManager {
             while (isActive) {
                 delay(250)
                 refresh()
+                updateAlone()
             }
         }
+    }
+
+    /** Tells each screen sharer when their share appears on or leaves your screen (the web's stream-watch) */
+    private fun announceWatchedScreens(list: List<CallParticipantInfo>) {
+        val shown = list.filter { !it.isLocal && it.screenTrack != null }.map { it.identity }.toSet()
+        if (shown == watchedScreens) return
+        for (owner in shown - watchedScreens) sendData(buildJsonObject { put("owner", owner); put("watching", true) }, STREAM_WATCH_TOPIC)
+        for (owner in watchedScreens - shown) sendData(buildJsonObject { put("owner", owner); put("watching", false) }, STREAM_WATCH_TOPIC)
+        watchedScreens = shown
+    }
+
+    private fun receiveStreamWatch(data: ByteArray, from: String) {
+        val message = runCatching { Json.parseToJsonElement(data.decodeToString()).jsonObject }.getOrNull() ?: return
+        val own = publisher?.localParticipant?.identity?.value
+        if (from.isEmpty() || own == null || message["owner"]?.jsonPrimitive?.contentOrNull != own) return
+        if (message["watching"]?.jsonPrimitive?.booleanOrNull == true) streamWatchers.add(from) else streamWatchers.remove(from)
+        refresh()
     }
 
     private fun refresh() {
@@ -844,6 +903,7 @@ class CallManager {
         val publisher = publisher
         val local = publisher?.localParticipant
         if (local != null && screenSharing && !local.isScreenShareEnabled) screenSharing = false
+        if (screenSharing) streamWatchers.retainAll(remotes.keys) else streamWatchers.clear()
         val list = mutableListOf<CallParticipantInfo>()
         val seen = mutableSetOf<String>()
         for (member in members) {
@@ -883,6 +943,7 @@ class CallManager {
                 volume = userVolumes[member.userId] ?: 1.0,
                 locallyMuted = member.userId in mutedUsers,
             )
+            if (isLocal) info = info.copy(screenWatchers = members.filter { it.identity in streamWatchers }.map { it.userId }.distinct())
             list.add(info)
 
             // Deafen and per-person volume, applied only when they change
@@ -899,6 +960,7 @@ class CallManager {
             }
         }
         if (list != participants) participants = list
+        announceWatchedScreens(list)
         notification.update(activityState)
     }
 
@@ -909,6 +971,7 @@ class CallManager {
             is RoomEvent.DataReceived -> {
                 val identity = event.participant?.identity?.value ?: ""
                 if (event.topic in WatchTogether.TOPICS) watch?.receive(event.data, identity)
+                if (event.topic in STREAM_WATCH_TOPICS) receiveStreamWatch(event.data, identity)
                 val topic = event.topic
                 if (topic != null && (topic == Soundboard.TOPIC || topic in Soundboard.PLAY_TYPES)) {
                     receiveSoundboard(identity, topic, event.data)
@@ -937,6 +1000,35 @@ class CallManager {
             }
             else -> {}
         }
+    }
+
+    /**
+     * The alone notice's clock: runs with the call (not the screen), so a direct call you were left
+     * alone in ends on time even when the app is in the background
+     */
+    private fun updateAlone() {
+        val now = System.currentTimeMillis()
+        alone.update(
+            isDirect = room?.isDirect == true,
+            joined = state == State.Joined,
+            others = participants.count { !it.isLocal && it.connected },
+            ring = ring,
+            now = now,
+            reconnecting = reconnecting,
+        )
+        if (alone.tick(now)) {
+            aloneEndsAt = null
+            leave()
+            return
+        }
+        val endsAt = (alone.phase as? AloneTracker.Phase.Counting)?.endsAt
+        if (aloneEndsAt != endsAt) aloneEndsAt = endsAt
+    }
+
+    /** "Stay" on the alone notice: no more notices until someone else joins */
+    fun stayAlone() {
+        alone.stay()
+        aloneEndsAt = null
     }
 
     /** What the ongoing-call notification shows */
@@ -1059,6 +1151,9 @@ class CallManager {
 
     companion object {
         private const val TAG = "WZCALL"
+        /** Sent under Mudrix's name; the upstream name is still accepted from older clients */
+        private val STREAM_WATCH_TOPIC = Namespace.mudrixKey("stream-watch")
+        private val STREAM_WATCH_TOPICS = setOf(STREAM_WATCH_TOPIC, Namespace.upstreamKey("stream-watch"))
         private const val REACTION_VISIBLE_MILLIS = 3000L
         private const val CONNECT_TIMEOUT_MILLIS = 30_000L
         private const val RECONNECT_GIVE_UP_MILLIS = 120_000L

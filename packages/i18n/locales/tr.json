@@ -1532,6 +1532,7 @@
     "inVoice": "Seste {{count}} kişi",
     "turnCameraOff": "Kamerayı kapat",
     "turnCameraOn": "Kamerayı aç",
+    "switchCamera": "Kamerayı değiştir",
     "stopSharingScreen": "Ekran paylaşımını durdur",
     "moreActionsHint": "Daha fazla: tepkiler, el kaldırma, ekran paylaşma, birlikte izleme",
     "incomingFrom": "{{name}} arıyor",
@@ -1563,6 +1564,13 @@
     "outputDevice": "Çıkış aygıtı",
     "noDevices": "Aygıt bulunamadı",
     "audioSettings": "Ses ayarları",
+    "audioRoute": {
+      "title": "Ses çıkışı",
+      "earpiece": "Telefon",
+      "speaker": "Hoparlör",
+      "headphones": "Kulaklık",
+      "bluetooth": "Bluetooth"
+    },
     "cameraSettings": "Kamera ayarları",
     "inputVolume": "Giriş ses düzeyi",
     "outputVolume": "Çıkış ses düzeyi",

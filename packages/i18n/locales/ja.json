@@ -1532,6 +1532,7 @@
     "inVoice": "{{count}}人が通話中",
     "turnCameraOff": "カメラをオフにする",
     "turnCameraOn": "カメラをオンにする",
+    "switchCamera": "カメラを切り替える",
     "stopSharingScreen": "画面共有を停止",
     "moreActionsHint": "その他: リアクション、挙手、画面共有、一緒に見る",
     "incomingFrom": "{{name}}さんからの着信",
@@ -1563,6 +1564,13 @@
     "outputDevice": "出力デバイス",
     "noDevices": "デバイスが見つかりません",
     "audioSettings": "オーディオ設定",
+    "audioRoute": {
+      "title": "音声出力",
+      "earpiece": "受話口",
+      "speaker": "スピーカー",
+      "headphones": "ヘッドホン",
+      "bluetooth": "Bluetooth"
+    },
     "cameraSettings": "カメラ設定",
     "inputVolume": "入力音量",
     "outputVolume": "出力音量",
