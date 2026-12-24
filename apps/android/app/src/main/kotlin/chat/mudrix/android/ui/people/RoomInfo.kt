@@ -1,20 +1,7 @@
 package chat.mudrix.android.ui.people
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -24,18 +11,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
 import chat.mudrix.android.LocalPrefs
@@ -43,24 +20,21 @@ import chat.mudrix.android.LocalSession
 import chat.mudrix.android.matrix.displayName
 import chat.mudrix.android.matrix.memberProfile
 import chat.mudrix.android.ui.Avatar
+import chat.mudrix.android.ui.BarButton
 import chat.mudrix.android.ui.BarTextButton
 import chat.mudrix.android.ui.ConfirmDialog
 import chat.mudrix.android.ui.GroupedRow
 import chat.mudrix.android.ui.GroupedSection
 import chat.mudrix.android.ui.L10n
-import chat.mudrix.android.ui.PhIcon
-import chat.mudrix.android.ui.PrimaryButton
 import chat.mudrix.android.ui.RowDivider
-import chat.mudrix.android.ui.Spinner
 import chat.mudrix.android.ui.WizardSheet
-import chat.mudrix.android.ui.home.LocalNavigator
 import chat.mudrix.android.ui.room.PinnedMessagesScreen
 import chat.mudrix.android.ui.room.RoomMediaScreen
 import chat.mudrix.android.ui.search.RoomSearchScreen
 import chat.mudrix.android.ui.settings.CopyRow as SettingsCopyRow
 import chat.mudrix.android.ui.theme.theme
-import chat.mudrix.android.ui.theme.wizardFont
 import chat.mudrix.android.ui.tr
+import chat.mudrix.core.RichBlock
 import chat.mudrix.core.RoomSummary
 import chat.mudrix.core.MudrixClient
 import chat.mudrix.tokens.WZ
@@ -81,6 +55,7 @@ internal sealed interface PeoplePage {
     data class Channels(val spaceId: String) : PeoplePage
     data class AuditLog(val roomId: String) : PeoplePage
     data class General(val roomId: String) : PeoplePage
+    data object Edit : PeoplePage
 }
 
 /** The pages shared by room info and space settings; false for pages the caller shows itself */
@@ -105,18 +80,15 @@ internal fun SharedPage(page: PeoplePage, push: (PeoplePage) -> Unit, pop: () ->
 /** Room details and settings; `onJump` opens a message */
 @Composable
 fun RoomInfoSheet(room: RoomSummary, client: MudrixClient, onDismiss: () -> Unit, onJump: (String) -> Unit) {
-    val context = LocalContext.current
     val session = LocalSession.current
     val prefs = LocalPrefs.current
     val scope = rememberCoroutineScope()
     var stack by remember { mutableStateOf(listOf<PeoplePage>()) }
     var name by remember { mutableStateOf("") }
     var topic by remember { mutableStateOf("") }
-    var originalName by remember { mutableStateOf("") }
-    var originalTopic by remember { mutableStateOf("") }
+    var topicBlocks by remember { mutableStateOf(emptyList<RichBlock>()) }
     var avatarUrl by remember { mutableStateOf<String?>(null) }
     var hasCustomAvatar by remember { mutableStateOf(false) }
-    var confirmResetAvatar by remember { mutableStateOf(false) }
     var memberCount by remember { mutableStateOf(0L) }
     var encrypted by remember { mutableStateOf(false) }
     var isFavourite by remember { mutableStateOf(false) }
@@ -136,21 +108,15 @@ fun RoomInfoSheet(room: RoomSummary, client: MudrixClient, onDismiss: () -> Unit
     var confirmLeave by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    var loaded by remember { mutableStateOf(false) }
     var reloads by remember { mutableIntStateOf(0) }
-    val hasChanges = name != originalName || topic != originalTopic
 
     // Coming back from a page refreshes the counts
     LaunchedEffect(reloads, stack.isEmpty()) {
         if (stack.isNotEmpty()) return@LaunchedEffect
         val info = runCatching { client.roomDetails(room.id) }.getOrNull()
-        if (!loaded) {
-            name = info?.name ?: room.name ?: ""
-            topic = info?.topic ?: ""
-            originalName = name
-            originalTopic = topic
-            loaded = true
-        }
+        name = info?.name ?: room.name ?: ""
+        topic = info?.topic ?: ""
+        topicBlocks = info?.topicBlocks.orEmpty()
         val custom = info?.avatarUrl
         hasCustomAvatar = custom != null
         val partner = room.dmUserId
@@ -178,40 +144,6 @@ fun RoomInfoSheet(room: RoomSummary, client: MudrixClient, onDismiss: () -> Unit
         bridges = loadBridges(session, room.id)
     }
 
-    fun save() {
-        scope.launch {
-            saving = true
-            try {
-                if (name != originalName) client.setRoomName(room.id, name)
-                if (topic != originalTopic) client.setRoomTopic(room.id, topic)
-                originalName = name
-                originalTopic = topic
-                error = null
-            } catch (e: Exception) {
-                error = errorText(e)
-            } finally {
-                saving = false
-            }
-        }
-    }
-
-    val pickAvatar = rememberImagePicker { uri ->
-        scope.launch {
-            saving = true
-            try {
-                val jpeg = avatarJpeg(context, uri) ?: return@launch
-                client.setRoomAvatar(room.id, jpeg, "image/jpeg")
-                delay(500)
-                avatarUrl = runCatching { client.roomDetails(room.id) }.getOrNull()?.avatarUrl
-                hasCustomAvatar = avatarUrl != null
-            } catch (e: Exception) {
-                error = errorText(e)
-            } finally {
-                saving = false
-            }
-        }
-    }
-
     val push = { page: PeoplePage -> stack = stack + page }
     val pop = { stack = stack.dropLast(1) }
 
@@ -219,7 +151,22 @@ fun RoomInfoSheet(room: RoomSummary, client: MudrixClient, onDismiss: () -> Unit
         CompositionLocalProvider(LocalCloseParents provides onDismiss) {
             BackHandler(enabled = stack.isNotEmpty()) { pop() }
             val page = stack.lastOrNull()
-            if (page != null) {
+            if (page == PeoplePage.Edit) {
+                RoomEditScreen(
+                    room.id,
+                    room.displayName,
+                    avatarUrl,
+                    name,
+                    topic,
+                    canEditName,
+                    canEditTopic,
+                    canEditAvatar,
+                    onSaved = { reloads++ },
+                    pop = pop,
+                    resetAvatarConfirm = if (room.isDirect && hasCustomAvatar) tr("room.dm.resetAvatarConfirm", room.dmUserName ?: room.displayName) else null,
+                    hasOwnAvatar = hasCustomAvatar,
+                )
+            } else if (page != null) {
                 if (!SharedPage(page, push, pop)) {
                     SheetPage {
                         when (page) {
@@ -239,67 +186,26 @@ fun RoomInfoSheet(room: RoomSummary, client: MudrixClient, onDismiss: () -> Unit
             SheetPage {
                 SheetBar(
                     tr(if (room.isDirect) "room.info.conversation" else "room.info.title"),
-                    trailing = { BarTextButton(tr("common.done"), onDismiss, bold = true) },
+                    trailing = {
+                        if (canEditName || canEditTopic || canEditAvatar) {
+                            BarButton("pencil-simple", tr("common.edit"), { push(PeoplePage.Edit) })
+                        }
+                        BarTextButton(tr("common.done"), onDismiss, bold = true)
+                    },
                 )
                 FormList(Modifier.weight(1f)) {
                     item {
-                        Column(
-                            Modifier.fillMaxWidth().padding(top = WZ.Space.space6, start = WZ.Space.space6, end = WZ.Space.space6),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(WZ.Space.space4),
-                        ) {
-                            AvatarWithBadge(room.displayName, avatarUrl, canEditAvatar, saving, pickAvatar)
-                            if (room.isDirect && canEditAvatar && hasCustomAvatar) {
-                                BarTextButton(tr("room.settings.general.resetAvatar"), { confirmResetAvatar = true }, enabled = !saving)
-                            }
-                            Text(
-                                name.ifEmpty { room.displayName },
-                                style = wizardFont(WZ.FontSize.xxl, FontWeight.Bold),
-                                color = theme.textPrimary,
-                                textAlign = TextAlign.Center,
-                            )
-                            alias?.let { Text(it, style = wizardFont(WZ.FontSize.md), color = theme.textMuted) }
-                        }
+                        RoomInfoHeader(
+                            { Avatar(room.displayName, avatarUrl, WZ.SizeAvatar.xl) },
+                            name.ifEmpty { room.displayName },
+                            alias,
+                            topicBlocks,
+                        )
                     }
-
-                    if (canEditName || canEditTopic || prefs.developerMode) {
+                    if (prefs.developerMode) {
                         item {
-                            GroupedSection(header = tr("settings.about.title")) {
-                                if (canEditName) {
-                                    LabeledFormField(tr("common.name")) { FormField(name, { name = it }, tr("common.name"), horizontalPadding = 0.dp, verticalPadding = WZ.Space.space1) }
-                                }
-                                if (canEditName && canEditTopic) RowDivider()
-                                if (canEditTopic) {
-                                    LabeledFormField(tr("room.topic")) {
-                                        FormField(topic, { topic = it }, tr("room.topicPlaceholder"), maxLines = 4, horizontalPadding = 0.dp, verticalPadding = WZ.Space.space1)
-                                    }
-                                }
-                                if (prefs.developerMode) {
-                                    if (canEditName || canEditTopic) RowDivider()
-                                    SettingsCopyRow(tr("room.settings.general.id"), room.id)
-                                }
-                            }
-                        }
-                        if (hasChanges) {
-                            item {
-                                PrimaryButton(
-                                    tr("common.save"),
-                                    ::save,
-                                    Modifier.padding(horizontal = WZ.Space.space6),
-                                    enabled = !saving,
-                                )
-                            }
-                        }
-                    }
-                    if (!canEditName && !canEditTopic && topic.isNotEmpty()) {
-                        item {
-                            GroupedSection(header = tr("room.topic")) {
-                                Text(
-                                    topic,
-                                    Modifier.padding(horizontal = WZ.Space.space5, vertical = WZ.Space.space5),
-                                    style = wizardFont(WZ.FontSize.lg),
-                                    color = theme.textPrimary,
-                                )
+                            GroupedSection {
+                                SettingsCopyRow(tr("room.settings.general.id"), room.id)
                             }
                         }
                     }
@@ -393,28 +299,6 @@ fun RoomInfoSheet(room: RoomSummary, client: MudrixClient, onDismiss: () -> Unit
                     onDismiss = { confirmEncryption = false },
                 )
             }
-            if (confirmResetAvatar) {
-                ConfirmDialog(
-                    title = tr("room.dm.resetAvatarConfirm", room.dmUserName ?: room.displayName),
-                    confirmLabel = tr("room.settings.general.resetAvatar"),
-                    onConfirm = {
-                        scope.launch {
-                            saving = true
-                            try {
-                                client.removeRoomAvatar(room.id)
-                                hasCustomAvatar = false
-                                val partner = room.dmUserId
-                                avatarUrl = if (partner != null) session.memberProfile(partner, room.id).avatarUrl ?: room.dmUserAvatar else null
-                            } catch (e: Exception) {
-                                error = errorText(e)
-                            } finally {
-                                saving = false
-                            }
-                        }
-                    },
-                    onDismiss = { confirmResetAvatar = false },
-                )
-            }
             if (confirmLeave) {
                 ConfirmDialog(
                     title = L10n.format("room.info.leaveConfirm", room.displayName),
@@ -432,57 +316,6 @@ fun RoomInfoSheet(room: RoomSummary, client: MudrixClient, onDismiss: () -> Unit
                 UserPickerSheet(UserPickerMode.Invite, { showInvite = false }, room.id, onDone = { reloads++ })
             }
             }
-        }
-    }
-}
-
-@Composable
-private fun LabeledFormField(label: String, field: @Composable () -> Unit) {
-    Column(Modifier.padding(horizontal = WZ.Space.space5, vertical = WZ.Space.space4)) {
-        Text(label, style = wizardFont(WZ.FontSize.sm, FontWeight.Medium), color = theme.textMuted)
-        field()
-    }
-}
-
-@Composable
-private fun RoomAvatar(name: String, url: String?, canEdit: Boolean, onPick: () -> Unit, cornerRadius: Dp?) {
-    if (!canEdit) {
-        Avatar(name, url, WZ.SizeAvatar.xl, cornerRadius)
-        return
-    }
-    val label = tr("room.info.changePicture")
-    Box(
-        Modifier
-            .clip(if (cornerRadius == null) CircleShape else RoundedCornerShape(cornerRadius))
-            .clickable(onClick = onPick)
-            .semantics { contentDescription = label },
-    ) {
-        Avatar(name, url, WZ.SizeAvatar.xl, cornerRadius)
-    }
-}
-
-/** A room or space picture with a camera badge when it can be changed */
-@Composable
-internal fun AvatarWithBadge(
-    name: String,
-    url: String?,
-    canEdit: Boolean,
-    saving: Boolean,
-    onPick: () -> Unit,
-    cornerRadius: Dp? = null,
-    badgeSize: Dp = WZ.Space.space9,
-    bordered: Boolean = true,
-) {
-    Box {
-        RoomAvatar(name, url, canEdit, onPick, cornerRadius)
-        if (canEdit) {
-            CameraBadge(
-                saving,
-                badgeSize,
-                Modifier
-                    .align(Alignment.BottomEnd)
-                    .then(if (bordered) Modifier.border(WZ.BorderWidth.thick, theme.bgSecondary, CircleShape) else Modifier),
-            )
         }
     }
 }
