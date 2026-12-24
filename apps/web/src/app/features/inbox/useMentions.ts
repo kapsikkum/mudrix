@@ -78,7 +78,8 @@ export function useMentions(enabled: boolean): UseMentionsResult {
           roomId: room.id,
           ...label,
           senderId: event.sender,
-          senderName: event.senderName || formatUserId(event.sender),
+          // A message sent with a persona is named after it, as in the timeline
+          senderName: event.persona?.displayName || event.senderName || formatUserId(event.sender),
           ts: event.timestamp,
           isCall: false,
         });

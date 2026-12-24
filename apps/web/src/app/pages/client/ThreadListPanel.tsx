@@ -31,6 +31,7 @@ import { PanelResizer } from '@/app/components/PanelResizer/PanelResizer';
 import * as css from './ThreadListPanel.css';
 import * as panelCss from './SidePanel.css';
 import { useUsernameColor } from '@/app/hooks/useUsernameColor';
+import { personaAvatar, personaColorId } from '@/app/features/timeline/message/entry';
 import { useRoleNameColor } from '@/app/features/space/spaceRoles';
 
 interface ThreadListPanelProps {
@@ -242,8 +243,11 @@ export function ThreadListPanel({
             const rootId = thread.rootEventId;
             const senderId = thread.sender;
             const member = memberById.get(senderId);
-            const senderName = member?.displayName ?? formatUserId(senderId);
-            const senderAvatar = member?.avatarUrl ?? null;
+            const persona = thread.persona;
+            const senderName =
+              persona?.displayName ?? member?.displayName ?? formatUserId(senderId);
+            const senderAvatar = personaAvatar(persona, member?.avatarUrl);
+            const colorId = personaColorId(persona, senderId);
             const body = thread.body;
             const rootIsUndecryptable = false;
             const lastTs = latestTs(thread);
@@ -277,8 +281,7 @@ export function ThreadListPanel({
                     <span
                       className={css.threadItemSender}
                       style={{
-                        color:
-                          roleColorFor(senderId, member?.powerLevel ?? 0) ?? colorFor(senderId),
+                        color: roleColorFor(senderId, member?.powerLevel ?? 0) ?? colorFor(colorId),
                       }}
                     >
                       {senderName}

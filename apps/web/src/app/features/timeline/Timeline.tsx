@@ -615,6 +615,7 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
               eventId: item.eventId,
               senderName: item.senderName,
               senderAvatar: item.senderAvatar,
+              personaAccountName: item.personaAccountName,
               body: entryBody(item.event),
               ts: item.event.timestamp,
             });
@@ -1094,6 +1095,7 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
       senderId: timelineItem.senderId,
       senderName: timelineItem.senderName,
       senderAvatar: timelineItem.senderAvatar,
+      personaAccountName: timelineItem.personaAccountName,
       isGrouped: isSearching || layout === 'compact' ? false : timelineItem.isGrouped,
       isLastOwn: !!eventId && eventId === lastOwnEventId,
       variant: layout,

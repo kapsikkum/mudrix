@@ -19,7 +19,13 @@ import {
   computeMessagePermissions,
   type RoomPermissions,
 } from '@/app/features/timeline/message/permissions';
-import { entryEventId, isEventEntry, type EventEntry } from '@/app/features/timeline/message/entry';
+import {
+  entryEventId,
+  isEventEntry,
+  personaAvatar,
+  personaKey,
+  type EventEntry,
+} from '@/app/features/timeline/message/entry';
 import { getGalleryTag, isPendingEcho } from '@/app/features/timeline/message/gallery';
 import { getMediaCaption } from '@/app/features/timeline/message/textContent';
 import type { ItemRange } from '@/app/hooks/useVirtualPaginator';
@@ -55,6 +61,8 @@ export interface TimelineItem {
   senderId: string;
   senderName: string;
   senderAvatar: string | null;
+  /** The account's own name, when the message shows a per-message profile's instead */
+  personaAccountName: string | null;
   isGrouped: boolean;
   showDateSep: boolean;
   dateSepLabel: string;
@@ -138,6 +146,7 @@ export function buildItems(
 
   const seedEvent = seed.prevEvent ?? null;
   let lastSenderId = seedEvent?.sender ?? '';
+  let lastPersonaKey = seedEvent ? personaKey(seedEvent) : '';
   let lastTs = seedEvent?.timestamp ?? 0;
   let lastDate = seedEvent ? formatDateLabel(seedEvent.timestamp, t, locale) : '';
 
@@ -164,8 +173,11 @@ export function buildItems(
     lastDate = dateLabel;
 
     const member = lookupMember?.(senderId);
-    const senderName = event.senderName ?? member?.name ?? formatUserId(senderId);
-    const senderAvatar = event.senderAvatar ?? member?.avatarUrl ?? null;
+    const accountName = event.senderName ?? member?.name ?? formatUserId(senderId);
+    // A per-message profile (persona) shows its own name and avatar
+    const persona = event.persona;
+    const senderName = persona?.displayName ?? accountName;
+    const senderAvatar = personaAvatar(persona, event.senderAvatar ?? member?.avatarUrl);
 
     const GROUP_MS = 5 * 60 * 1000;
     const isGrouped =
@@ -175,6 +187,8 @@ export function buildItems(
       !event.inReplyTo &&
       !showDateSep &&
       senderId === lastSenderId &&
+      // Another persona of the same sender starts a new row
+      personaKey(event) === lastPersonaKey &&
       ts - lastTs < GROUP_MS;
 
     const isOptimisticallyRedacted = optimisticRedactedIds.has(eventId);
@@ -195,7 +209,7 @@ export function buildItems(
         const next = events[j];
         if (!isTimelineRenderedEntry(next, hide)) continue;
         if (!isGalleryCandidate(next, optimisticRedactedIds)) break;
-        if (next.sender !== senderId) break;
+        if (next.sender !== senderId || personaKey(next) !== personaKey(event)) break;
         const nextTag = getGalleryTag(next)?.id;
         if (nextTag !== tagId && !(tagId && !nextTag && isPendingEcho(next))) break;
         const nextTs = next.timestamp;
@@ -218,6 +232,7 @@ export function buildItems(
       senderId,
       senderName,
       senderAvatar,
+      personaAccountName: persona?.displayName ? accountName : null,
       isGrouped,
       showDateSep,
       dateSepLabel: dateLabel,
@@ -246,13 +261,16 @@ export function buildItems(
         // always the group length further on.
         i = galleryEndIndex;
         lastSenderId = galleryLast.sender;
+        lastPersonaKey = personaKey(galleryLast);
         lastTs = galleryLast.timestamp;
       }
     } else if (isSystemMessage || isCallEvent) {
       lastSenderId = '';
+      lastPersonaKey = '';
       lastTs = 0;
     } else {
       lastSenderId = senderId;
+      lastPersonaKey = personaKey(event);
       lastTs = ts;
     }
   }
@@ -286,6 +304,7 @@ function itemsRenderEq(a: TimelineItem, b: TimelineItem): boolean {
     a.canReply === b.canReply &&
     a.senderName === b.senderName &&
     a.senderAvatar === b.senderAvatar &&
+    a.personaAccountName === b.personaAccountName &&
     a.isGrouped === b.isGrouped &&
     a.showDateSep === b.showDateSep &&
     a.dateSepLabel === b.dateSepLabel &&
