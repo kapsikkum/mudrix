@@ -303,7 +303,7 @@ private struct RoomCard: View {
 
 extension ExploreView {
     static func memberCountText(_ count: Int) -> String {
-        if count < 1000 { return L10n.format("explore.memberCount", count) }
+        if count < 1000 { return L10n.plural("room.settings.roles.memberCount", count: count, count) }
         let marker = 987654321
         let short = String(format: "%.1fk", locale: .current, Double(count) / 1000)
         return L10n.format("explore.memberCount", marker)

@@ -337,7 +337,7 @@ private fun formatCount(count: Long): String =
 
 /** "1.2k members": the translation takes a number, so the shortened count goes in its place */
 internal fun memberCountText(count: Long): String {
-    if (count < 1000) return L10n.format("explore.memberCount", count.toInt())
+    if (count < 1000) return L10n.plural("room.settings.roles.memberCount", count.toInt(), count.toInt())
     val marker = 987654321
     return L10n.format("explore.memberCount", marker).replace(String.format(Locale.getDefault(), "%d", marker), formatCount(count))
 }

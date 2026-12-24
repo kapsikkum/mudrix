@@ -1013,7 +1013,7 @@ export function SpaceOverview({ spaceId }: SpaceOverviewProps) {
                   <h2 className={css.spaceName}>{spaceName}</h2>
                   {typeof rootSection?.memberCount === 'number' && rootSection.memberCount > 0 && (
                     <div className={css.spaceMeta}>
-                      {rootSection.memberCount.toLocaleString()} {t('common.members').toLowerCase()}
+                      {t('room.settings.membersCount', { count: rootSection.memberCount })}
                     </div>
                   )}
                   {spaceTopic && <div className={css.spaceTopic}>{spaceTopic}</div>}
