@@ -86,6 +86,7 @@ import chat.mudrix.android.matrix.canMarkRead
 import chat.mudrix.android.matrix.isUnread
 import chat.mudrix.android.ui.Avatar
 import chat.mudrix.android.ui.avatarId
+import chat.mudrix.android.ui.TypeBadge
 import chat.mudrix.android.ui.BarButton
 import chat.mudrix.android.ui.BarTextButton
 import chat.mudrix.android.ui.ConfirmDialog
@@ -496,7 +497,17 @@ fun RoomListScreen(
                     }
                     if (matrixCategories && group.kind == RoomGroup.Kind.Rooms) {
                         if (!(headers && isClosed(group) && !reordering)) {
-                            matrixCategoryRooms(categories, group.rooms, categoryHeaders, roomsLabel) { room ->
+                            matrixCategoryRooms(
+                                categories,
+                                group.rooms,
+                                categoryHeaders,
+                                roomsLabel,
+                                spaceAvatarOf = if (prefs.showSpaceAvatars) {
+                                    { id -> (roomList.space(id) ?: roomList.allSpaces.firstOrNull { it.id == id })?.avatarUrl }
+                                } else {
+                                    null
+                                },
+                            ) { room ->
                                 SwipeableRoomRow(
                                     room,
                                     showsHashIcon = !prefs.showRoomAvatars && !room.isDirect,
@@ -1164,12 +1175,38 @@ private fun GroupHeader(
     }
 }
 
+/** A sub-space heading with the sub-space's rounded square avatar and a stack badge, as tall as a room row */
+@Composable
+private fun SpaceHeading(name: String, avatarUrl: String?, unread: Boolean, indent: androidx.compose.ui.unit.Dp) {
+    val prefs = LocalPrefs.current
+    val size = prefs.roomAvatarSize
+    Row(
+        Modifier.fillMaxWidth().padding(start = indent, end = WZ.Space.space5, top = WZ.Space.space3).padding(vertical = prefs.roomRowPadding),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(WZ.Space.space5),
+    ) {
+        TypeBadge("stack") {
+            Avatar(name, avatarUrl, size, cornerRadius = if (size > WZ.SizeAvatar.md) WZ.Radius.lg else WZ.Radius.md)
+        }
+        Text(
+            name,
+            Modifier.weight(1f).semantics { heading() },
+            style = wizardFont(WZ.FontSize.lg, FontWeight.SemiBold),
+            color = if (unread) theme.textPrimary else theme.textSecondary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
 /** The Matrix style's rooms of a space under each sub-space heading (empty ones skipped); rooms in no category come first, unheaded */
 private fun LazyListScope.matrixCategoryRooms(
     categories: List<SpaceModern.Category>,
     rooms: List<RoomSummary>,
     headers: Map<String, String>,
     generic: String,
+    /** With Show space avatars on: each sub-space heading shows this avatar, at room row size */
+    spaceAvatarOf: ((String) -> String?)? = null,
     row: @Composable (RoomSummary) -> Unit,
 ) {
     val byId = rooms.associateBy { it.id }
@@ -1180,12 +1217,17 @@ private fun LazyListScope.matrixCategoryRooms(
         if (listed.isEmpty()) continue
         category.spaceId?.let { id ->
             item(key = "matrix-category-$id", contentType = "category") {
-                Text(
-                    (headers[id] ?: generic),
-                    Modifier.fillMaxWidth().padding(start = WZ.Space.space6 + 12.dp * (category.depth - 1).coerceAtLeast(0), top = WZ.Space.space6, bottom = WZ.Space.space2),
-                    style = wizardFont(WZ.FontSize.sm, FontWeight.SemiBold),
-                    color = theme.textMuted,
-                )
+                val indent = WZ.Space.space6 + 12.dp * (category.depth - 1).coerceAtLeast(0)
+                if (spaceAvatarOf != null) {
+                    SpaceHeading(headers[id] ?: generic, spaceAvatarOf(id), listed.any { it.unreadCount > 0 || it.mentionCount > 0 }, indent)
+                } else {
+                    Text(
+                        (headers[id] ?: generic),
+                        Modifier.fillMaxWidth().padding(start = indent, top = WZ.Space.space6, bottom = WZ.Space.space2),
+                        style = wizardFont(WZ.FontSize.sm, FontWeight.SemiBold),
+                        color = theme.textMuted,
+                    )
+                }
             }
         }
         for (room in listed) {

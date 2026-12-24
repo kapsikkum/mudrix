@@ -2,7 +2,6 @@ package chat.mudrix.android.ui.home
 
 import chat.mudrix.android.ui.touchTarget
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -54,6 +53,7 @@ import chat.mudrix.android.ui.RowDivider
 import chat.mudrix.android.ui.SheetTopBar
 import chat.mudrix.android.ui.Spinner
 import chat.mudrix.android.ui.MentionBadge
+import chat.mudrix.android.ui.TypeBadge
 import chat.mudrix.android.ui.WizardSheet
 import chat.mudrix.android.ui.theme.theme
 import chat.mudrix.android.ui.theme.wizardFont
@@ -275,38 +275,31 @@ private fun Empty(text: String, icon: String) {
 /** The room's avatar with the same type badge the room list shows */
 @Composable
 private fun RoomAvatar(room: RoomSummary) {
-    Box {
+    @Composable
+    fun Picture() {
         if (room.dmUserId != null) {
-            val cosmetics = chat.mudrix.android.ui.cosmetics.rememberCosmetics(room.dmUserId)
-            Avatar(room.displayName, room.avatarUrl, WZ.SizeAvatar.md, initial = !room.isDirect, id = room.avatarId)
-            chat.mudrix.android.ui.cosmetics.DecorationOverlay(cosmetics?.decoration, WZ.SizeAvatar.md)
-            chat.mudrix.android.ui.cosmetics.CosmeticStatusDot(
-                cosmetics?.status,
-                WZ.SizeAvatar.md,
-                Modifier.align(Alignment.BottomEnd).offset(WZ.Space.space1, WZ.Space.space1),
-            )
-        } else {
-            Avatar(room.displayName, room.avatarUrl, WZ.SizeAvatar.md, initial = !room.isDirect, id = room.avatarId)
-        }
-        if (!room.isDirect) {
-            Box(
-                Modifier
-                    .align(Alignment.BottomEnd)
-                    .offset(WZ.Space.space2, WZ.Space.space2)
-                    .size(WZ.Space.space7)
-                    .clip(CircleShape)
-                    .background(theme.bgPrimary)
-                    .border(WZ.BorderWidth.thin, theme.border, CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                PhIcon(
-                    if (room.isSpace) "stack" else if (room.isVoice) "speaker-high" else "hash-straight",
-                    if (room.isSpace || room.isVoice) PhWeight.regular else PhWeight.bold,
-                    size = WZ.SizeIcon.xs,
-                    tint = theme.textMuted,
+            Box {
+                val cosmetics = chat.mudrix.android.ui.cosmetics.rememberCosmetics(room.dmUserId)
+                Avatar(room.displayName, room.avatarUrl, WZ.SizeAvatar.md, initial = !room.isDirect, id = room.avatarId)
+                chat.mudrix.android.ui.cosmetics.DecorationOverlay(cosmetics?.decoration, WZ.SizeAvatar.md)
+                chat.mudrix.android.ui.cosmetics.CosmeticStatusDot(
+                    cosmetics?.status,
+                    WZ.SizeAvatar.md,
+                    Modifier.align(Alignment.BottomEnd).offset(WZ.Space.space1, WZ.Space.space1),
                 )
             }
+        } else {
+            // Spaces have rounded square avatars, rooms round ones
+            Avatar(room.displayName, room.avatarUrl, WZ.SizeAvatar.md, cornerRadius = if (room.isSpace) WZ.Radius.md else null, initial = !room.isDirect, id = room.avatarId)
         }
+    }
+    if (room.isDirect) {
+        Picture()
+    } else {
+        TypeBadge(
+            if (room.isSpace) "stack" else if (room.isVoice) "speaker-high" else "hash-straight",
+            if (room.isVoice) PhWeight.regular else PhWeight.bold,
+        ) { Picture() }
     }
 }
 

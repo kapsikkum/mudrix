@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -682,4 +683,22 @@ internal fun timeAgoText(millis: Long): String = when (val ago = DisplayFormats.
     is TimeAgo.Hours -> L10n.plural("time.hoursAgo", ago.value.toInt(), ago.value.toInt())
     is TimeAgo.Days -> L10n.plural("time.daysAgo", ago.value.toInt(), ago.value.toInt())
     TimeAgo.Old -> Formats.abbreviatedDate(Instant.ofEpochMilli(millis))
+}
+
+/** An avatar with the small round badge the room list uses to say what it is: a room, a voice room or a space */
+@Composable
+fun TypeBadge(icon: String, weight: PhWeight = PhWeight.bold, active: Boolean = false, avatar: @Composable () -> Unit) {
+    Box {
+        avatar()
+        Box(
+            Modifier
+                .align(Alignment.BottomEnd)
+                .offset(WZ.Space.space2, WZ.Space.space2)
+                .size(WZ.Space.space7)
+                .clip(CircleShape)
+                .background(theme.bgPrimary)
+                .border(WZ.BorderWidth.thin, if (active) theme.success else theme.border, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) { PhIcon(icon, weight, size = WZ.SizeIcon.xs, tint = if (active) theme.success else theme.textMuted) }
+    }
 }

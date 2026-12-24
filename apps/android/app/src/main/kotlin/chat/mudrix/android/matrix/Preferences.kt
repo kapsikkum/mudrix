@@ -194,6 +194,8 @@ class AppPreferences(context: Context) {
     var avatarPlaceholder by pref(enumPref("avatarPlaceholder", AvatarPlaceholderStyle.logo), avatarPlaceholderCodec()) {
         putString("avatarPlaceholder", it.name)
     }
+    /** Sub-space headers in a space's room list show the sub-space's avatar */
+    var showSpaceAvatars by pref(defaults.getBoolean("showSpaceAvatars", false), boolCodec("showSpaceAvatars")) { putBoolean("showSpaceAvatars", it) }
     /** List direct chats in Home instead of a DMs tab (Classic navigation; the Modern Home pane always has them) */
     var mergeHomeAndDms by pref(defaults.getBoolean("mergeHomeAndDms", false), boolCodec("mergeHomeAndDms")) { putBoolean("mergeHomeAndDms", it) }
     var reducedMotion by pref(enumPref("reducedMotion", ReducedMotion.system), enumCodec<ReducedMotion>("reducedMotion")) { putString("reducedMotion", it.name) }
