@@ -982,6 +982,27 @@
     "joinHint": "Bir davet bağlantısı ya da alan veya oda adresi yapıştır."
   },
   "composer": {
+    "showKeyboard": "Klavyeyi göster",
+    "trending": "Trend",
+    "gifCategoriesLabel": "GIF kategorileri",
+    "gifCategories": {
+      "hello": "Merhaba",
+      "lol": "LOL",
+      "love": "Aşk",
+      "birthday": "İyi ki doğdun",
+      "thanks": "Teşekkürler",
+      "excited": "Heyecanlı",
+      "yes": "Evet",
+      "no": "Hayır",
+      "goodMorning": "Günaydın",
+      "goodNight": "İyi geceler",
+      "sad": "Üzgün",
+      "facepalm": "Facepalm",
+      "applause": "Alkış",
+      "hug": "Sarılma",
+      "sorry": "Özür dilerim",
+      "shrug": "Omuz silkme"
+    },
     "typeMessage": "Mesajını yaz…",
     "messageInput": "Mesaj",
     "enterUrl": "URL girin:",

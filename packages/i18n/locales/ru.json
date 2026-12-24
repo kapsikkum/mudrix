@@ -1006,6 +1006,27 @@
     "joinHint": "Вставьте ссылку-приглашение или адрес пространства либо комнаты."
   },
   "composer": {
+    "showKeyboard": "Показать клавиатуру",
+    "trending": "В тренде",
+    "gifCategoriesLabel": "Категории GIF",
+    "gifCategories": {
+      "hello": "Привет",
+      "lol": "LOL",
+      "love": "Любовь",
+      "birthday": "С днём рождения",
+      "thanks": "Спасибо",
+      "excited": "Восторг",
+      "yes": "Да",
+      "no": "Нет",
+      "goodMorning": "Доброе утро",
+      "goodNight": "Спокойной ночи",
+      "sad": "Грусть",
+      "facepalm": "Фейспалм",
+      "applause": "Аплодисменты",
+      "hug": "Обнимашки",
+      "sorry": "Извини",
+      "shrug": "Пожать плечами"
+    },
     "typeMessage": "Напишите сообщение…",
     "messageInput": "Сообщение",
     "enterUrl": "Введите URL:",

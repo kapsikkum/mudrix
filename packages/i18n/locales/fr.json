@@ -982,6 +982,27 @@
     "joinHint": "Collez un lien d'invitation ou l'adresse d'un espace ou d'un salon."
   },
   "composer": {
+    "showKeyboard": "Afficher le clavier",
+    "trending": "Tendances",
+    "gifCategoriesLabel": "Catégories de GIF",
+    "gifCategories": {
+      "hello": "Salut",
+      "lol": "MDR",
+      "love": "Amour",
+      "birthday": "Joyeux anniversaire",
+      "thanks": "Merci",
+      "excited": "Enthousiaste",
+      "yes": "Oui",
+      "no": "Non",
+      "goodMorning": "Bonjour",
+      "goodNight": "Bonne nuit",
+      "sad": "Triste",
+      "facepalm": "Facepalm",
+      "applause": "Applaudissements",
+      "hug": "Câlin",
+      "sorry": "Désolé",
+      "shrug": "Haussement d’épaules"
+    },
     "typeMessage": "Écrivez votre message…",
     "messageInput": "Message",
     "enterUrl": "Saisissez l'URL :",

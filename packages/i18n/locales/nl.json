@@ -982,6 +982,27 @@
     "joinHint": "Plak een uitnodigingslink of het adres van een space of kamer."
   },
   "composer": {
+    "showKeyboard": "Toetsenbord tonen",
+    "trending": "Trending",
+    "gifCategoriesLabel": "GIF-categorieën",
+    "gifCategories": {
+      "hello": "Hallo",
+      "lol": "LOL",
+      "love": "Liefde",
+      "birthday": "Gefeliciteerd",
+      "thanks": "Bedankt",
+      "excited": "Enthousiast",
+      "yes": "Ja",
+      "no": "Nee",
+      "goodMorning": "Goedemorgen",
+      "goodNight": "Welterusten",
+      "sad": "Verdrietig",
+      "facepalm": "Facepalm",
+      "applause": "Applaus",
+      "hug": "Knuffel",
+      "sorry": "Sorry",
+      "shrug": "Schouderophalen"
+    },
     "typeMessage": "Typ je bericht…",
     "messageInput": "Bericht",
     "enterUrl": "Voer URL in:",

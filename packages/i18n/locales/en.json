@@ -982,6 +982,27 @@
     "joinHint": "Paste an invite link or the address of a space or room."
   },
   "composer": {
+    "showKeyboard": "Show keyboard",
+    "trending": "Trending",
+    "gifCategoriesLabel": "GIF categories",
+    "gifCategories": {
+      "hello": "Hello",
+      "lol": "LOL",
+      "love": "Love",
+      "birthday": "Happy birthday",
+      "thanks": "Thank you",
+      "excited": "Excited",
+      "yes": "Yes",
+      "no": "No",
+      "goodMorning": "Good morning",
+      "goodNight": "Good night",
+      "sad": "Sad",
+      "facepalm": "Facepalm",
+      "applause": "Applause",
+      "hug": "Hug",
+      "sorry": "Sorry",
+      "shrug": "Shrug"
+    },
     "typeMessage": "Type your message…",
     "messageInput": "Message",
     "enterUrl": "Enter URL:",

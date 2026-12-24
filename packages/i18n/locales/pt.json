@@ -982,6 +982,27 @@
     "joinHint": "Cole um link de convite ou o endereço de um espaço ou sala."
   },
   "composer": {
+    "showKeyboard": "Mostrar teclado",
+    "trending": "Em alta",
+    "gifCategoriesLabel": "Categorias de GIF",
+    "gifCategories": {
+      "hello": "Olá",
+      "lol": "LOL",
+      "love": "Amor",
+      "birthday": "Feliz aniversário",
+      "thanks": "Obrigado",
+      "excited": "Animado",
+      "yes": "Sim",
+      "no": "Não",
+      "goodMorning": "Bom dia",
+      "goodNight": "Boa noite",
+      "sad": "Triste",
+      "facepalm": "Facepalm",
+      "applause": "Aplausos",
+      "hug": "Abraço",
+      "sorry": "Desculpa",
+      "shrug": "Dar de ombros"
+    },
     "typeMessage": "Escreva sua mensagem…",
     "messageInput": "Mensagem",
     "enterUrl": "Digite a URL:",

@@ -982,6 +982,27 @@
     "joinHint": "招待リンク、またはスペースやルームのアドレスを貼り付けてください。"
   },
   "composer": {
+    "showKeyboard": "キーボードを表示",
+    "trending": "トレンド",
+    "gifCategoriesLabel": "GIFのカテゴリ",
+    "gifCategories": {
+      "hello": "こんにちは",
+      "lol": "笑",
+      "love": "愛",
+      "birthday": "誕生日おめでとう",
+      "thanks": "ありがとう",
+      "excited": "ワクワク",
+      "yes": "はい",
+      "no": "いいえ",
+      "goodMorning": "おはよう",
+      "goodNight": "おやすみ",
+      "sad": "悲しい",
+      "facepalm": "やれやれ",
+      "applause": "拍手",
+      "hug": "ハグ",
+      "sorry": "ごめんね",
+      "shrug": "肩をすくめる"
+    },
     "typeMessage": "メッセージを入力…",
     "messageInput": "メッセージ",
     "enterUrl": "URLを入力:",

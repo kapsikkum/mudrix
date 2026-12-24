@@ -1006,6 +1006,27 @@
     "joinHint": "Wklej link z zaproszeniem lub adres przestrzeni albo pokoju."
   },
   "composer": {
+    "showKeyboard": "Pokaż klawiaturę",
+    "trending": "Popularne",
+    "gifCategoriesLabel": "Kategorie GIF-ów",
+    "gifCategories": {
+      "hello": "Cześć",
+      "lol": "LOL",
+      "love": "Miłość",
+      "birthday": "Wszystkiego najlepszego",
+      "thanks": "Dziękuję",
+      "excited": "Ekscytacja",
+      "yes": "Tak",
+      "no": "Nie",
+      "goodMorning": "Dzień dobry",
+      "goodNight": "Dobranoc",
+      "sad": "Smutek",
+      "facepalm": "Facepalm",
+      "applause": "Brawa",
+      "hug": "Przytulas",
+      "sorry": "Przepraszam",
+      "shrug": "Wzruszenie ramion"
+    },
     "typeMessage": "Napisz wiadomość…",
     "messageInput": "Wiadomość",
     "enterUrl": "Wpisz adres URL:",
