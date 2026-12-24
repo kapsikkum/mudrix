@@ -307,7 +307,7 @@ private fun Root() {
             val encryptionSetup = remember(session.userId) { EncryptionSetupState() }
             val prefs = LocalPrefs.current
             val verifyPending = session.needsVerification && prefs.verifySkippedDevice != session.deviceId
-            if (session.needsEncryptionSetup || encryptionSetup.recoveryKey != null || verifyPending) {
+            if (session.needsEncryptionSetup || encryptionSetup.busy || encryptionSetup.recoveryKey != null || verifyPending) {
                 EncryptionSetupScreen(encryptionSetup)
             }
             if (session.isAddingAccount) AddAccountScreen()
