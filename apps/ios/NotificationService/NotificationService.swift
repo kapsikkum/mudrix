@@ -85,6 +85,7 @@ final class NotificationService: UNNotificationServiceExtension {
             deliver()
         } catch {
             // What `didReceive` kept stands: the room's name over the generic text
+            Runtime.log("notifications", "push \(eventId) failed, showing the fallback: \(error)", warning: true)
         }
     }
 
