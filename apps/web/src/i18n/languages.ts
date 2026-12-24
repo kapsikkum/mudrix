@@ -1,29 +1,53 @@
-export const SUPPORTED_LANGUAGES = [
-  { code: 'en', labelKey: 'settings.language.languageEn' },
-  { code: 'de', labelKey: 'settings.language.languageDe' },
-  { code: 'es', labelKey: 'settings.language.languageEs' },
-  { code: 'fr', labelKey: 'settings.language.languageFr' },
-  { code: 'it', labelKey: 'settings.language.languageIt' },
-  { code: 'pt', labelKey: 'settings.language.languagePt' },
-  { code: 'ru', labelKey: 'settings.language.languageRu' },
-  { code: 'ja', labelKey: 'settings.language.languageJa' },
-  { code: 'tr', labelKey: 'settings.language.languageTr' },
-  { code: 'nl', labelKey: 'settings.language.languageNl' },
-  { code: 'pl', labelKey: 'settings.language.languagePl' },
-] as const;
+// The languages are the files in packages/i18n/locales, so adding one there is enough. English is
+// bundled with the app as the fallback (see ./index.ts); every other file becomes a chunk of its
+// own that loads only when someone picks that language.
+const SOURCE = 'en';
+
+const files = import.meta.glob<Record<string, unknown>>(
+  ['../../../../packages/i18n/locales/*.json', '!../../../../packages/i18n/locales/en.json'],
+  { import: 'default' }
+);
+
+/** Loads a language's strings, by language code; English is not in here */
+export const LOCALE_LOADERS: Record<string, () => Promise<Record<string, unknown>>> =
+  Object.fromEntries(
+    Object.entries(files).map(([path, load]) => [
+      path.slice(path.lastIndexOf('/') + 1, -'.json'.length),
+      load,
+    ])
+  );
+
+/** Language codes, English first and the rest by code */
+export const SUPPORTED_LANGUAGES: string[] = [
+  SOURCE,
+  ...Object.keys(LOCALE_LOADERS).sort((a, b) => a.localeCompare(b)),
+];
+
+export function isSupportedLanguage(code: string): boolean {
+  return SUPPORTED_LANGUAGES.includes(code);
+}
+
+/** A language's name in that language ("Deutsch", "日本語"), from the browser */
+export function languageLabel(code: string): string {
+  try {
+    const name = new Intl.DisplayNames([code], { type: 'language' }).of(code) ?? code;
+    return name.charAt(0).toLocaleUpperCase(code) + name.slice(1);
+  } catch {
+    return code;
+  }
+}
 
 export function detectBrowserLanguage(): string {
   const candidates =
     navigator.languages && navigator.languages.length > 0
       ? navigator.languages
       : [navigator.language];
-  const supported = SUPPORTED_LANGUAGES.map((l) => l.code) as readonly string[];
+  const byLowercase = new Map(SUPPORTED_LANGUAGES.map((code) => [code.toLowerCase(), code]));
   for (const candidate of candidates) {
     if (!candidate) continue;
     const lower = candidate.toLowerCase();
-    if (supported.includes(lower)) return lower;
-    const base = lower.split('-')[0];
-    if (supported.includes(base)) return base;
+    const match = byLowercase.get(lower) ?? byLowercase.get(lower.split('-')[0]);
+    if (match) return match;
   }
-  return 'en';
+  return SOURCE;
 }

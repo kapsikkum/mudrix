@@ -13,7 +13,7 @@ import {
 import { watchAccountData } from '@/app/data/accountData';
 import { useSyncReady } from '@/app/hooks/useSync';
 import i18n from '@/i18n';
-import { SUPPORTED_LANGUAGES } from '@/i18n/languages';
+import { isSupportedLanguage } from '@/i18n/languages';
 import {
   SETTINGS_READ_TYPES,
   SETTINGS_WRITE_TYPES,
@@ -43,7 +43,7 @@ export function useApplySettings(): (settings: Partial<SyncedSettings>) => void 
       if (settings.theme) setTheme(settings.theme);
       if (settings.messageLayout) setMessageLayout(settings.messageLayout);
       if (settings.messageLayoutMobile) setMessageLayoutMobile(settings.messageLayoutMobile);
-      if (settings.language && SUPPORTED_LANGUAGES.some((l) => l.code === settings.language)) {
+      if (settings.language && isSupportedLanguage(settings.language)) {
         setLanguage(settings.language);
         if (i18n.language !== settings.language) void i18n.changeLanguage(settings.language);
       }

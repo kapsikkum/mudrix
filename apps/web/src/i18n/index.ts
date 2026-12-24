@@ -2,37 +2,24 @@ import i18n, { type BackendModule } from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import en from '@mudrix/i18n/locales/en.json';
 import { STORAGE_KEY_LANGUAGE } from '@/const/storageKeys';
-import { detectBrowserLanguage } from '@/i18n/languages';
+import { LOCALE_LOADERS, detectBrowserLanguage } from '@/i18n/languages';
 
 const STORAGE_KEY = STORAGE_KEY_LANGUAGE;
 const savedLang = localStorage.getItem(STORAGE_KEY) ?? detectBrowserLanguage();
 
 // English comes with the app as the fallback; the others are files of their own, so nobody
-// downloads the ten languages they don't read.
-const LOCALES: Record<string, () => Promise<{ default: object }>> = {
-  de: () => import('@mudrix/i18n/locales/de.json'),
-  es: () => import('@mudrix/i18n/locales/es.json'),
-  fr: () => import('@mudrix/i18n/locales/fr.json'),
-  it: () => import('@mudrix/i18n/locales/it.json'),
-  pt: () => import('@mudrix/i18n/locales/pt.json'),
-  ru: () => import('@mudrix/i18n/locales/ru.json'),
-  ja: () => import('@mudrix/i18n/locales/ja.json'),
-  tr: () => import('@mudrix/i18n/locales/tr.json'),
-  nl: () => import('@mudrix/i18n/locales/nl.json'),
-  pl: () => import('@mudrix/i18n/locales/pl.json'),
-};
-
+// downloads the languages they don't read.
 const localeFiles: BackendModule = {
   type: 'backend',
   init: () => {},
   read: (language, _namespace, callback) => {
-    const load = LOCALES[language];
+    const load = LOCALE_LOADERS[language];
     if (!load) {
       callback(null, {});
       return;
     }
     load().then(
-      (file) => callback(null, { ...file.default }),
+      (strings) => callback(null, { ...strings }),
       (error: unknown) => callback(error instanceof Error ? error : String(error), null)
     );
   },
