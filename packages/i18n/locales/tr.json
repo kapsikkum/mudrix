@@ -875,7 +875,29 @@
     "unarchive": "Arşivden çıkar",
     "archived": "Arşivlenenler",
     "archiveFailed": "Oda arşivlenemedi: {{error}}",
-    "unarchiveFailed": "Oda arşivden çıkarılamadı: {{error}}"
+    "unarchiveFailed": "Oda arşivden çıkarılamadı: {{error}}",
+    "widgets": {
+      "headerTooltip_one": "{{count}} widget",
+      "headerTooltip_other": "{{count}} widget",
+      "allWidgets": "Tüm widget'lar",
+      "reload": "Yeniden yükle",
+      "openInBrowser": "Tarayıcıda aç",
+      "manage": "Widget'ları yönet",
+      "blankHint": "Boş mu kalıyor? Bazı siteler uygulamaların içinde gösterilemez. Bunun yerine tarayıcıda aç.",
+      "blocked": "Bu widget'ın adresi burada gösterilemiyor.",
+      "permissions": {
+        "title": "{{name}} izin istiyor",
+        "intro": "Bu widget bu odada senin adına işlem yapmak istiyor. Yalnızca güvendiğin şeylere izin ver.",
+        "remember": "Bu widget için seçimimi hatırla",
+        "allow": "İzin ver",
+        "deny": "Reddet"
+      },
+      "consent": {
+        "addedBy": "Widget'ı ekleyen",
+        "shares": "Bu widget'ı kullanmak kullanıcı kimliğini, görünen adını, avatarını ve bu odayı {{host}} ile paylaşabilir.",
+        "cookies": "Site çerez kullanabilir ve içinde yaptıkların uçtan uca şifreli değildir."
+      }
+    }
   },
   "developer": {
     "title": "Geliştirici",

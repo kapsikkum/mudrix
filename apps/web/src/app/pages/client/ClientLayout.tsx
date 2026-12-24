@@ -12,6 +12,7 @@ import {
   mobileYouOpenAtom,
   membersPanelOpenAtom,
   spaceMembersPanelOpenAtom,
+  widgetsPanelOpenAtom,
   threadsPanelViewAtom,
   threadPanelExpandedAtom,
   panelRoomIdAtom,
@@ -99,6 +100,7 @@ import * as sidePanelCss from './SidePanel.css';
 import { ThreadPanel } from './ThreadPanel';
 import { ThreadListPanel } from './ThreadListPanel';
 import { VoiceRoomChatPanel } from './VoiceRoomChatPanel';
+import { WidgetsPanel } from '@/app/features/widget/WidgetsPanel';
 import { VoiceRoomStage } from '@/app/features/calls/VoiceRoomStage';
 import { MobileHeader } from './MobileHeader';
 import { GlobalModals } from './GlobalModals';
@@ -452,6 +454,10 @@ export function ClientLayout() {
 
   // Voice-room chat panel (opened via the room list's "Open chat" action)
   const roomChatOpen = useAtomValue(roomChatPanelOpenAtom);
+  const [widgetsPanelOpen, setWidgetsPanelOpen] = useAtom(widgetsPanelOpenAtom);
+  // A room's widgets: not on a space overview or the home page
+  const widgetsPanelVisible = widgetsPanelOpen && !spaceOverviewSpaceId && !!currentRoomId;
+  const closeWidgetsPanel = useCallback(() => setWidgetsPanelOpen(false), [setWidgetsPanelOpen]);
   const roomChatRoomId = useAtomValue(roomChatRoomIdAtom);
   const closeRoomChat = useSetAtom(closeRoomChatAtom);
   const openRoomChat = useSetAtom(openRoomChatAtom);
@@ -581,7 +587,8 @@ export function ClientLayout() {
       !!sidebarRoomId &&
       !membersPanelVisible &&
       !threadsPanelView &&
-      !roomChatOpen,
+      !roomChatOpen &&
+      !widgetsPanelVisible,
     openRight: () => setMembersVisible(true),
     leftEdgeOwned: isMobile,
   });
@@ -602,6 +609,7 @@ export function ClientLayout() {
   useBackToClose(backCloses && membersPanelVisible, () => setMembersVisible(false));
   useBackToClose(backCloses && !!threadsPanelView, closeThreads);
   useBackToClose(backCloses && roomChatOpen, closeRoomChatPanel);
+  useBackToClose(backCloses && widgetsPanelVisible, closeWidgetsPanel);
   // Normal rooms and voice rooms keep separate side panels. Invites and rooms you are not in
   // show a normal room screen, so they count as normal rooms.
   const setSidePanelContext = useSetAtom(setSidePanelContextAtom);
@@ -615,6 +623,7 @@ export function ClientLayout() {
   useEscape(panelsOverlay && membersPanelVisible, () => setMembersVisible(false));
   useEscape(panelsOverlay && !!threadsPanelView && !threadsClosing, closeThreads);
   useEscape(panelsOverlay && roomChatOpen && !roomChatClosing, closeRoomChatPanel);
+  useEscape(panelsOverlay && widgetsPanelVisible, closeWidgetsPanel);
   useEscape(drawerOpen && !mobileListOpen, () => setDrawerOpen(false));
   const [listFromBack, setListFromBack] = useState(false);
   useEffect(() => {
@@ -740,6 +749,25 @@ export function ClientLayout() {
                 {...{ [SWIPE_SCRIM_ATTR]: 'right' }}
                 onClick={() => setMembersVisible(false)}
               />
+            )}
+
+            {widgetsPanelVisible && currentRoomId && client && (
+              <>
+                <WidgetsPanel
+                  key={currentRoomId}
+                  client={client}
+                  roomId={currentRoomId}
+                  className={sidePanelCss.sidePanelOpen}
+                  onClose={closeWidgetsPanel}
+                />
+                <div
+                  className={css.drawerOverlay}
+                  role="presentation"
+                  data-back-dismiss
+                  {...{ [SWIPE_SCRIM_ATTR]: 'right' }}
+                  onClick={closeWidgetsPanel}
+                />
+              </>
             )}
 
             {threadsPanelView && currentRoomId && client && (

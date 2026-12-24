@@ -51,17 +51,18 @@ function toRoomWidget(widget: Widget): RoomWidget {
 }
 
 export function useWidgets(client: MudrixClient | null, roomId: string | null) {
-  const [roomWidgets, setRoomWidgets] = useState<Widget[]>([]);
+  // null until the room's widgets have been read
+  const [roomWidgets, setRoomWidgets] = useState<Widget[] | null>(null);
 
   useEffect(() => {
-    setRoomWidgets([]);
+    setRoomWidgets(null);
     if (!client || !roomId) return;
     const subscription = client.watchWidgets(roomId, setRoomWidgets);
     return () => subscription.cancel();
   }, [client, roomId]);
 
   const widgets = useMemo(
-    () => roomWidgets.filter((w) => !!w.kind).map(toRoomWidget),
+    () => (roomWidgets ?? []).filter((w) => !!w.kind).map(toRoomWidget),
     [roomWidgets]
   );
 
@@ -80,30 +81,31 @@ export function useWidgets(client: MudrixClient | null, roomId: string | null) {
     [client, roomId]
   );
 
-  const updateWidget = useCallback(
-    async (
-      stateKey: string,
-      changes: { url?: string; data?: Record<string, unknown>; name?: string }
-    ) => {
+  /** Adds a widget from the gallery; `link` for the templates that need one. */
+  const addWidget = useCallback(
+    async (template: string, name: string, link: string | null) => {
       if (!client || !roomId) return;
-      const existing = widgets.find((w) => w.stateKey === stateKey);
-      if (!existing) throw new Error(`Widget not found: ${stateKey}`);
-      await client.setStateEvent(roomId, 'm.room.widget', stateKey, {
-        type: existing.type,
-        url: changes.url ?? existing.url,
-        name: changes.name ?? existing.name,
-        creatorUserId: existing.creatorUserId,
-        data: changes.data ?? existing.data,
-      });
+      await client.addWidget(roomId, template, name, link);
     },
-    [client, roomId, widgets]
+    [client, roomId]
+  );
+
+  /** Renames a widget and changes its address, keeping the rest of it. */
+  const editWidget = useCallback(
+    async (stateKey: string, name: string, url: string) => {
+      if (!client || !roomId) return;
+      await client.editWidget(roomId, stateKey, name, url);
+    },
+    [client, roomId]
   );
 
   return {
     widgets,
+    loaded: roomWidgets !== null,
     stickerWidget,
     hasSticker,
     removeWidget,
-    updateWidget,
+    addWidget,
+    editWidget,
   };
 }

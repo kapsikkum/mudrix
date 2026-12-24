@@ -13,7 +13,7 @@ import type {
 } from '@mudrix/core';
 import { isDeclaredEventType, validateCustomEventContent } from '../customEvents';
 import { mergeRoomEvents } from '../widgetEvents';
-import { resolveCapabilities } from '../widget';
+import { offeredCapabilityIds, resolveCapabilities } from '../widget';
 
 /** The one standard room event type a widget may send or read (besides its own declared types). */
 const MESSAGE_TYPE = 'm.room.message';
@@ -37,6 +37,12 @@ const MAX_UPLOADS = 20;
 /** Message types that point at media. */
 const MEDIA_MSGTYPES: readonly string[] = ['m.image', 'm.file', 'm.audio', 'm.video'];
 const MXC_URI = /^mxc:\/\/[^/\s]+\/[^/\s]+$/;
+
+/**
+ * Asks the person which of the offered catalogue ids to allow and resolves to the allowed ones.
+ * Used for room widgets, which have no manifest that was approved at install.
+ */
+export type CapabilityPrompt = (offered: readonly string[]) => Promise<readonly string[]>;
 
 const SEND_MESSAGE = WidgetEventCapability.forRoomEvent(EventDirection.Send, MESSAGE_TYPE).raw;
 const READ_MESSAGES = WidgetEventCapability.forRoomEvent(EventDirection.Receive, MESSAGE_TYPE).raw;
@@ -75,7 +81,10 @@ const toRaw = (ev: RoomEvent): IRoomEvent => ({
 });
 
 /**
- * The Widget API driver for an integration widget. It implements only what the capability
+ * The Widget API driver for integration widgets and for room widgets. An integration widget gets
+ * the capabilities its manifest declared and the person approved at install; a room widget gets
+ * what the person allows when it asks (see `CapabilityPrompt`), from the same catalogue.
+ * It implements only what the capability
  * catalogue can grant (send/read m.room.message, read m.room.name and m.room.topic, upload and
  * download files) plus send/read of the custom room event types the integration declared and the
  * person approved (never state events). Every method re-checks that the call is for the one room
@@ -97,7 +106,9 @@ export class IntegrationWidgetDriver extends WidgetDriver {
     /** The catalogue ids the integration declared (and the person approved). */
     private readonly approvedIds: readonly string[],
     /** The custom room event types the integration declared (and the person approved). */
-    private readonly approvedEvents: readonly string[] = []
+    private readonly approvedEvents: readonly string[] = [],
+    /** For room widgets: asks which catalogue ids to allow when the widget requests them. */
+    private readonly prompt?: CapabilityPrompt
   ) {
     super();
     this.subscription = client.watchRoomEvents([MESSAGE_TYPE, ...approvedEvents], (ev) => {
@@ -133,12 +144,13 @@ export class IntegrationWidgetDriver extends WidgetDriver {
   }
 
   async validateCapabilities(requested: Set<Capability>): Promise<Set<Capability>> {
-    this.granted = resolveCapabilities(
-      requested,
-      this.approvedIds,
-      this.roomId,
-      this.approvedEvents
-    );
+    let approvedIds = this.approvedIds;
+    if (this.prompt) {
+      const offered = offeredCapabilityIds(requested);
+      const allowed = offered.length > 0 ? await this.prompt(offered) : [];
+      approvedIds = allowed.filter((id) => offered.includes(id));
+    }
+    this.granted = resolveCapabilities(requested, approvedIds, this.roomId, this.approvedEvents);
     return new Set(this.granted);
   }
 

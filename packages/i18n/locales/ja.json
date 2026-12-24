@@ -875,7 +875,29 @@
     "unarchive": "アーカイブを解除",
     "archived": "アーカイブ済み",
     "archiveFailed": "ルームをアーカイブできませんでした: {{error}}",
-    "unarchiveFailed": "ルームのアーカイブを解除できませんでした: {{error}}"
+    "unarchiveFailed": "ルームのアーカイブを解除できませんでした: {{error}}",
+    "widgets": {
+      "headerTooltip_one": "ウィジェット {{count}} 件",
+      "headerTooltip_other": "ウィジェット {{count}} 件",
+      "allWidgets": "すべてのウィジェット",
+      "reload": "再読み込み",
+      "openInBrowser": "ブラウザーで開く",
+      "manage": "ウィジェットを管理",
+      "blankHint": "空白のままですか？アプリ内に表示できないサイトもあります。代わりにブラウザーで開いてください。",
+      "blocked": "このウィジェットのアドレスはここでは表示できません。",
+      "permissions": {
+        "title": "{{name}} が許可を求めています",
+        "intro": "このウィジェットはこのルームであなたの代わりに操作しようとしています。信頼できるものだけを許可してください。",
+        "remember": "このウィジェットへの選択を記憶する",
+        "allow": "許可",
+        "deny": "拒否"
+      },
+      "consent": {
+        "addedBy": "ウィジェットを追加したユーザー",
+        "shares": "このウィジェットを使うと、ユーザー ID、表示名、アバター、このルームが {{host}} と共有される場合があります。",
+        "cookies": "このサイトは Cookie を使用することがあり、サイト内での操作はエンドツーエンド暗号化されません。"
+      }
+    }
   },
   "developer": {
     "title": "開発者",

@@ -13,10 +13,11 @@ import {
   DotsThreeVerticalIcon,
   CalendarBlankIcon,
   MagnifyingGlassIcon,
+  PuzzlePieceIcon,
 } from '@phosphor-icons/react';
 import { useContextMenu } from '@/app/hooks/useContextMenu';
 import { useTranslation } from 'react-i18next';
-import { useAtomValue, useSetAtom } from 'jotai';
+import { useAtom, useAtomValue, useSetAtom } from 'jotai';
 import { Tooltip } from '@/app/components/Tooltip';
 import {
   membersPanelOpenAtom,
@@ -25,10 +26,12 @@ import {
   roomSettingsTabAtom,
   mobileDrawerOpenAtom,
   globalSearchOpenAtom,
+  widgetsPanelOpenAtom,
 } from '@/app/store/atoms';
 import { useEscape } from '@/app/hooks/useEscape';
 import { useMediaQuery } from '@/app/hooks/useMediaQuery';
 import { useCanSendState } from '@/app/hooks/useCanSendState';
+import { useWidgets } from '@/app/hooks/useWidgets';
 import { useHasUnreadThreads } from '@/app/hooks/useHasUnreadThreads';
 import { useRoom, useRoomDetails } from '@/app/data';
 import { FormattedTopic } from './FormattedTopic';
@@ -62,6 +65,11 @@ export function RoomHeader({
   const setThreadsPanelView = useSetAtom(threadsPanelViewAtom);
   const membersPanelOpen = useAtomValue(membersPanelOpenAtom);
   const threadsPanelView = useAtomValue(threadsPanelViewAtom);
+  const [widgetsPanelOpen, setWidgetsPanelOpen] = useAtom(widgetsPanelOpenAtom);
+  const { widgets } = useWidgets(client, roomId);
+  // Shown while the room has widgets, or while the panel is open (to close it again)
+  const showWidgets = widgets.length > 0 || widgetsPanelOpen;
+  const widgetsLabel = t('room.widgets.headerTooltip', { count: widgets.length });
   const setRoomSettingsId = useSetAtom(roomSettingsRoomIdAtom);
   const setRoomSettingsTab = useSetAtom(roomSettingsTabAtom);
   const hasUnreadThreads = useHasUnreadThreads(roomId);
@@ -318,6 +326,15 @@ export function RoomHeader({
                           },
                         ]
                       : []),
+                    ...(showWidgets
+                      ? [
+                          {
+                            label: widgetsLabel,
+                            icon: <PuzzlePieceIcon size={18} />,
+                            onClick: () => setWidgetsPanelOpen((v) => !v),
+                          },
+                        ]
+                      : []),
                     {
                       label: t('roomSwitcher.title'),
                       icon: <MagnifyingGlassIcon size={18} />,
@@ -349,6 +366,20 @@ export function RoomHeader({
               </span>
             </button>
           </Tooltip>
+
+          {showWidgets && (
+            <Tooltip content={widgetsLabel}>
+              <button
+                type="button"
+                className={widgetsPanelOpen ? css.headerBtnActive : css.headerBtn}
+                aria-label={widgetsLabel}
+                aria-pressed={widgetsPanelOpen}
+                onClick={() => setWidgetsPanelOpen((v) => !v)}
+              >
+                <PuzzlePieceIcon size={16} weight={widgetsPanelOpen ? 'fill' : 'regular'} />
+              </button>
+            </Tooltip>
+          )}
 
           {/* Members toggle button */}
           <Tooltip content={t('common.members')}>

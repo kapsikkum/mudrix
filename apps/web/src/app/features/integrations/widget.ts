@@ -2,7 +2,7 @@
 import { EventDirection, WidgetEventCapability } from 'matrix-widget-api';
 import { checkEventType } from './customEvents';
 import type { WidgetPermission } from './manifest';
-import { getWidgetCapabilityDef } from './widgetCapabilities';
+import { WIDGET_CAPABILITY_CATALOGUE, getWidgetCapabilityDef } from './widgetCapabilities';
 
 /**
  * The widget runs in an iframe with allow-same-origin, which only means "its OWN origin". If the
@@ -16,6 +16,15 @@ export const widgetSandbox = (saveFiles?: boolean): string =>
   saveFiles ? `${WIDGET_SANDBOX} allow-downloads` : WIDGET_SANDBOX;
 /** Permissions policy for the iframe: nothing (no camera, microphone, geolocation...). */
 export const WIDGET_ALLOW = '';
+/**
+ * Room widgets are ordinary sites (whiteboards, players, documents, maps), so they may also open
+ * links in a normal tab, show dialogs, go fullscreen and save files. The same origin rule applies:
+ * a room widget on the app's origin is never loaded.
+ */
+export const ROOM_WIDGET_SANDBOX = `${WIDGET_SANDBOX} allow-popups-to-escape-sandbox allow-modals allow-presentation allow-downloads`;
+/** Media playback and fullscreen for players; still no camera, microphone or location. */
+export const ROOM_WIDGET_ALLOW =
+  'autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture';
 
 /** The origin of the page the app runs on; the one place a widget may never be loaded from. */
 const appOrigin = (): string => (typeof window === 'undefined' ? '' : window.location.origin);
@@ -140,4 +149,12 @@ export function resolveCapabilities(
   const out = new Set<string>();
   for (const r of requested) if (allowed.has(r)) out.add(r);
   return out;
+}
+
+/** The catalogue ids that cover at least one of the requested capability strings. */
+export function offeredCapabilityIds(requested: Iterable<string>): string[] {
+  const wanted = new Set(requested);
+  return WIDGET_CAPABILITY_CATALOGUE.filter((def) =>
+    def.capabilities.some((c) => wanted.has(c))
+  ).map((def) => def.id);
 }

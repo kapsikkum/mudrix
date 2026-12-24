@@ -897,7 +897,31 @@
     "unarchive": "Przywróć z archiwum",
     "archived": "Zarchiwizowane",
     "archiveFailed": "Nie udało się zarchiwizować pokoju: {{error}}",
-    "unarchiveFailed": "Nie udało się przywrócić pokoju z archiwum: {{error}}"
+    "unarchiveFailed": "Nie udało się przywrócić pokoju z archiwum: {{error}}",
+    "widgets": {
+      "headerTooltip_one": "{{count}} widżet",
+      "headerTooltip_few": "{{count}} widżety",
+      "headerTooltip_many": "{{count}} widżetów",
+      "headerTooltip_other": "{{count}} widżetu",
+      "allWidgets": "Wszystkie widżety",
+      "reload": "Odśwież",
+      "openInBrowser": "Otwórz w przeglądarce",
+      "manage": "Zarządzaj widżetami",
+      "blankHint": "Nadal pusto? Niektórych stron nie da się pokazać w aplikacjach. Otwórz ją w przeglądarce.",
+      "blocked": "Adresu tego widżetu nie można tu wyświetlić.",
+      "permissions": {
+        "title": "{{name}} prosi o zgodę",
+        "intro": "Ten widżet chce działać w tym pokoju w Twoim imieniu. Zezwól tylko na to, co mu powierzasz.",
+        "remember": "Zapamiętaj mój wybór dla tego widżetu",
+        "allow": "Zezwól",
+        "deny": "Odmów"
+      },
+      "consent": {
+        "addedBy": "Widżet dodany przez",
+        "shares": "Korzystanie z tego widżetu może udostępnić {{host}} Twój identyfikator, nazwę wyświetlaną, awatar i ten pokój.",
+        "cookies": "Strona może używać plików cookie, a to, co w niej robisz, nie jest szyfrowane end-to-end."
+      }
+    }
   },
   "developer": {
     "title": "Dla programistów",

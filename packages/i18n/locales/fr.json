@@ -875,7 +875,29 @@
     "unarchive": "Désarchiver",
     "archived": "Archivés",
     "archiveFailed": "Impossible d'archiver le salon : {{error}}",
-    "unarchiveFailed": "Impossible de désarchiver le salon : {{error}}"
+    "unarchiveFailed": "Impossible de désarchiver le salon : {{error}}",
+    "widgets": {
+      "headerTooltip_one": "{{count}} widget",
+      "headerTooltip_other": "{{count}} widgets",
+      "allWidgets": "Tous les widgets",
+      "reload": "Recharger",
+      "openInBrowser": "Ouvrir dans le navigateur",
+      "manage": "Gérer les widgets",
+      "blankHint": "Ça reste vide ? Certains sites ne peuvent pas s’afficher dans les applis. Ouvrez-le plutôt dans le navigateur.",
+      "blocked": "L’adresse de ce widget ne peut pas être affichée ici.",
+      "permissions": {
+        "title": "{{name}} demande une autorisation",
+        "intro": "Ce widget veut agir dans ce salon à votre place. N’autorisez que ce que vous lui confiez.",
+        "remember": "Retenir mon choix pour ce widget",
+        "allow": "Autoriser",
+        "deny": "Refuser"
+      },
+      "consent": {
+        "addedBy": "Widget ajouté par",
+        "shares": "Utiliser ce widget peut partager votre identifiant, votre nom d’affichage, votre avatar et ce salon avec {{host}}.",
+        "cookies": "Le site peut utiliser des cookies, et ce que vous y faites n’est pas chiffré de bout en bout."
+      }
+    }
   },
   "developer": {
     "title": "Développeur",

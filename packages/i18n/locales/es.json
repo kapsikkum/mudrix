@@ -875,7 +875,29 @@
     "unarchive": "Desarchivar",
     "archived": "Archivados",
     "archiveFailed": "No se pudo archivar la sala: {{error}}",
-    "unarchiveFailed": "No se pudo desarchivar la sala: {{error}}"
+    "unarchiveFailed": "No se pudo desarchivar la sala: {{error}}",
+    "widgets": {
+      "headerTooltip_one": "{{count}} widget",
+      "headerTooltip_other": "{{count}} widgets",
+      "allWidgets": "Todos los widgets",
+      "reload": "Recargar",
+      "openInBrowser": "Abrir en el navegador",
+      "manage": "Gestionar widgets",
+      "blankHint": "¿Se queda en blanco? Algunos sitios no se pueden mostrar dentro de apps. Ábrelo en el navegador.",
+      "blocked": "La dirección de este widget no se puede mostrar aquí.",
+      "permissions": {
+        "title": "{{name}} pide permiso",
+        "intro": "Este widget quiere actuar en esta sala por ti. Permite solo aquello en lo que confíes.",
+        "remember": "Recordar mi elección para este widget",
+        "allow": "Permitir",
+        "deny": "Denegar"
+      },
+      "consent": {
+        "addedBy": "Widget añadido por",
+        "shares": "Usar este widget puede compartir tu ID de usuario, nombre visible, avatar y esta sala con {{host}}.",
+        "cookies": "El sitio puede usar cookies, y lo que hagas en él no está cifrado de extremo a extremo."
+      }
+    }
   },
   "developer": {
     "title": "Desarrollador",
