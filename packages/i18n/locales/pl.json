@@ -504,8 +504,6 @@
         "title": "Widżety",
         "stickers": "Naklejki",
         "stickerPicker": "Wybór naklejek",
-        "addedWidgets": "Dodane widżety",
-        "customWidgets": "Własne widżety",
         "addCustomWidget": "Dodaj własny widżet",
         "addWidgetBtn": "Dodaj widżet",
         "noWidgets": "Do tego pokoju nie dodano jeszcze żadnych widżetów",
@@ -528,7 +526,8 @@
         "urlHint": "Symbole zastępcze, takie jak $matrix_room_id i $matrix_user_id, są wypełniane automatycznie.",
         "addedBy": "Dodane przez {{user}}",
         "untitled": "Widżet bez nazwy",
-        "privacy": "Widżety to strony internetowe prowadzone przez innych. Otwarcie widżetu ujawnia mu Twój identyfikator, nazwę wyświetlaną i ten pokój."
+        "privacy": "Widżety to strony internetowe prowadzone przez innych. Otwarcie widżetu ujawnia mu Twój identyfikator, nazwę wyświetlaną i ten pokój.",
+        "description": "Aplikacje webowe przypięte do tego pokoju. Każdy może je otworzyć przyciskiem widżetów w nagłówku pokoju."
       },
       "security": {
         "title": "Bezpieczeństwo i prywatność",
@@ -920,6 +919,61 @@
         "addedBy": "Widżet dodany przez",
         "shares": "Korzystanie z tego widżetu może udostępnić {{host}} Twój identyfikator, nazwę wyświetlaną, awatar i ten pokój.",
         "cookies": "Strona może używać plików cookie, a to, co w niej robisz, nie jest szyfrowane end-to-end."
+      },
+      "addTitle": "Dodaj widżet",
+      "or": "lub",
+      "invalidLink": "Ten link nie działa dla {{name}}. Sprawdź go i spróbuj ponownie.",
+      "invalidUrl": "Wpisz adres strony zaczynający się od https://",
+      "editJson": "Edytuj JSON",
+      "addJson": "Dodaj z JSON",
+      "addJsonDescription": "Wklej surowe zdarzenie stanu widżetu",
+      "templates": {
+        "whiteboard": {
+          "name": "Tablica",
+          "description": "Nowa tablica Excalidraw do wspólnego rysowania"
+        },
+        "spotify": {
+          "name": "Spotify",
+          "description": "Utwór, album, playlista lub podcast",
+          "link": "Link do Spotify",
+          "placeholder": "https://open.spotify.com/playlist/…"
+        },
+        "googleCalendar": {
+          "name": "Kalendarz Google",
+          "description": "Publiczny lub udostępniony kalendarz",
+          "link": "Link lub ID kalendarza",
+          "placeholder": "https://calendar.google.com/calendar/…"
+        },
+        "googleDocs": {
+          "name": "Dokumenty Google",
+          "description": "Dokument, arkusz lub prezentacja",
+          "link": "Link do dokumentu",
+          "placeholder": "https://docs.google.com/document/d/…"
+        },
+        "etherpad": {
+          "name": "Etherpad",
+          "description": "Pad do wspólnego pisania",
+          "link": "Link do padu",
+          "placeholder": "https://pad.example.org/p/…"
+        },
+        "openStreetMap": {
+          "name": "OpenStreetMap",
+          "description": "Mapa miejsca lub punktu spotkania",
+          "link": "Link do mapy lub współrzędne",
+          "placeholder": "https://www.openstreetmap.org/#map=… lub 52.52, 13.40"
+        },
+        "tradingView": {
+          "name": "TradingView",
+          "description": "Wykres na żywo akcji, kryptowaluty lub pary walut",
+          "link": "Symbol lub link do wykresu",
+          "placeholder": "BTCUSD lub NASDAQ:AAPL"
+        },
+        "custom": {
+          "name": "Dowolna strona",
+          "description": "Dodaj stronę po jej adresie",
+          "link": "Adres strony",
+          "placeholder": "https://…"
+        }
       }
     }
   },

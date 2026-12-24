@@ -494,8 +494,6 @@
         "title": "Widgets",
         "stickers": "Stickers",
         "stickerPicker": "Stickerkiezer",
-        "addedWidgets": "Toegevoegde widgets",
-        "customWidgets": "Aangepaste widgets",
         "addCustomWidget": "Aangepaste widget toevoegen",
         "addWidgetBtn": "Widget toevoegen",
         "noWidgets": "Er zijn nog geen widgets aan deze kamer toegevoegd",
@@ -518,7 +516,8 @@
         "urlHint": "Plaatshouders zoals $matrix_room_id en $matrix_user_id worden automatisch ingevuld.",
         "addedBy": "Toegevoegd door {{user}}",
         "untitled": "Naamloze widget",
-        "privacy": "Widgets zijn webpagina's van anderen. Als je er een opent, krijgt die je gebruikers-ID, weergavenaam en deze kamer te zien."
+        "privacy": "Widgets zijn webpagina's van anderen. Als je er een opent, krijgt die je gebruikers-ID, weergavenaam en deze kamer te zien.",
+        "description": "Web-apps die aan deze kamer zijn vastgemaakt. Iedereen kan ze openen via de widgetknop in de kamerkop."
       },
       "security": {
         "title": "Beveiliging en privacy",
@@ -896,6 +895,61 @@
         "addedBy": "Widget toegevoegd door",
         "shares": "Deze widget gebruiken kan je gebruikers-ID, weergavenaam, avatar en deze kamer delen met {{host}}.",
         "cookies": "De site kan cookies gebruiken, en wat je erin doet is niet end-to-end versleuteld."
+      },
+      "addTitle": "Widget toevoegen",
+      "or": "of",
+      "invalidLink": "Deze link werkt niet voor {{name}}. Controleer hem en probeer het opnieuw.",
+      "invalidUrl": "Voer een webadres in dat begint met https://",
+      "editJson": "JSON bewerken",
+      "addJson": "Toevoegen vanuit JSON",
+      "addJsonDescription": "Plak de ruwe state-gebeurtenis van een widget",
+      "templates": {
+        "whiteboard": {
+          "name": "Whiteboard",
+          "description": "Een nieuw Excalidraw-bord om samen op te schetsen"
+        },
+        "spotify": {
+          "name": "Spotify",
+          "description": "Een nummer, album, afspeellijst of podcast",
+          "link": "Spotify-link",
+          "placeholder": "https://open.spotify.com/playlist/…"
+        },
+        "googleCalendar": {
+          "name": "Google Agenda",
+          "description": "Een openbare of gedeelde agenda",
+          "link": "Agendalink of ID",
+          "placeholder": "https://calendar.google.com/calendar/…"
+        },
+        "googleDocs": {
+          "name": "Google Docs",
+          "description": "Een document, spreadsheet of presentatie",
+          "link": "Documentlink",
+          "placeholder": "https://docs.google.com/document/d/…"
+        },
+        "etherpad": {
+          "name": "Etherpad",
+          "description": "Een pad om samen in te schrijven",
+          "link": "Padlink",
+          "placeholder": "https://pad.example.org/p/…"
+        },
+        "openStreetMap": {
+          "name": "OpenStreetMap",
+          "description": "Een kaart van een plek of ontmoetingspunt",
+          "link": "Kaartlink of coördinaten",
+          "placeholder": "https://www.openstreetmap.org/#map=… of 52.52, 13.40"
+        },
+        "tradingView": {
+          "name": "TradingView",
+          "description": "Een live grafiek voor een aandeel, crypto of valutapaar",
+          "link": "Symbool of grafieklink",
+          "placeholder": "BTCUSD of NASDAQ:AAPL"
+        },
+        "custom": {
+          "name": "Elke webpagina",
+          "description": "Voeg een website toe via het adres",
+          "link": "Webadres",
+          "placeholder": "https://…"
+        }
       }
     }
   },

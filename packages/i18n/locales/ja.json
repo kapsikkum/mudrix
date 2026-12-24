@@ -494,8 +494,6 @@
         "title": "ウィジェット",
         "stickers": "スタンプ",
         "stickerPicker": "スタンプピッカー",
-        "addedWidgets": "追加済みのウィジェット",
-        "customWidgets": "カスタムウィジェット",
         "addCustomWidget": "カスタムウィジェットを追加",
         "addWidgetBtn": "ウィジェットを追加",
         "noWidgets": "このルームにはまだウィジェットが追加されていません",
@@ -518,7 +516,8 @@
         "urlHint": "$matrix_room_id や $matrix_user_id などのプレースホルダーは自動で置き換えられます。",
         "addedBy": "追加: {{user}}",
         "untitled": "無題のウィジェット",
-        "privacy": "ウィジェットは第三者が運営するWebページです。開くと、あなたのユーザーID、表示名、このルームが相手に伝わります。"
+        "privacy": "ウィジェットは第三者が運営するWebページです。開くと、あなたのユーザーID、表示名、このルームが相手に伝わります。",
+        "description": "このルームに固定された Web アプリです。ルームヘッダーのウィジェットボタンから誰でも開けます。"
       },
       "security": {
         "title": "セキュリティとプライバシー",
@@ -896,6 +895,61 @@
         "addedBy": "ウィジェットを追加したユーザー",
         "shares": "このウィジェットを使うと、ユーザー ID、表示名、アバター、このルームが {{host}} と共有される場合があります。",
         "cookies": "このサイトは Cookie を使用することがあり、サイト内での操作はエンドツーエンド暗号化されません。"
+      },
+      "addTitle": "ウィジェットを追加",
+      "or": "または",
+      "invalidLink": "このリンクは {{name}} では使えません。確認してもう一度お試しください。",
+      "invalidUrl": "https:// で始まる Web アドレスを入力してください",
+      "editJson": "JSON を編集",
+      "addJson": "JSON から追加",
+      "addJsonDescription": "ウィジェットの生のステートイベントを貼り付け",
+      "templates": {
+        "whiteboard": {
+          "name": "ホワイトボード",
+          "description": "みんなで描ける新しい Excalidraw ボード"
+        },
+        "spotify": {
+          "name": "Spotify",
+          "description": "曲、アルバム、プレイリスト、ポッドキャスト",
+          "link": "Spotify のリンク",
+          "placeholder": "https://open.spotify.com/playlist/…"
+        },
+        "googleCalendar": {
+          "name": "Google カレンダー",
+          "description": "公開または共有されたカレンダー",
+          "link": "カレンダーのリンクまたは ID",
+          "placeholder": "https://calendar.google.com/calendar/…"
+        },
+        "googleDocs": {
+          "name": "Google ドキュメント",
+          "description": "ドキュメント、スプレッドシート、スライド",
+          "link": "ドキュメントのリンク",
+          "placeholder": "https://docs.google.com/document/d/…"
+        },
+        "etherpad": {
+          "name": "Etherpad",
+          "description": "みんなで書けるパッド",
+          "link": "パッドのリンク",
+          "placeholder": "https://pad.example.org/p/…"
+        },
+        "openStreetMap": {
+          "name": "OpenStreetMap",
+          "description": "場所や待ち合わせ場所の地図",
+          "link": "地図のリンクまたは座標",
+          "placeholder": "https://www.openstreetmap.org/#map=… または 52.52, 13.40"
+        },
+        "tradingView": {
+          "name": "TradingView",
+          "description": "株、暗号資産、通貨ペアのライブチャート",
+          "link": "シンボルまたはチャートのリンク",
+          "placeholder": "BTCUSD または NASDAQ:AAPL"
+        },
+        "custom": {
+          "name": "任意の Web ページ",
+          "description": "アドレスを指定してサイトを追加",
+          "link": "Web アドレス",
+          "placeholder": "https://…"
+        }
       }
     }
   },

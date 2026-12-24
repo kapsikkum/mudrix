@@ -494,8 +494,6 @@
         "title": "Widgets",
         "stickers": "Figurinhas",
         "stickerPicker": "Seletor de figurinhas",
-        "addedWidgets": "Widgets adicionados",
-        "customWidgets": "Widgets personalizados",
         "addCustomWidget": "Adicionar widget personalizado",
         "addWidgetBtn": "Adicionar widget",
         "noWidgets": "Nenhum widget adicionado a esta sala ainda",
@@ -518,7 +516,8 @@
         "urlHint": "Marcadores como $matrix_room_id e $matrix_user_id são preenchidos automaticamente.",
         "addedBy": "Adicionado por {{user}}",
         "untitled": "Widget sem título",
-        "privacy": "Widgets são páginas web mantidas por terceiros. Ao abrir um, ele recebe seu ID de usuário, seu nome de exibição e esta sala."
+        "privacy": "Widgets são páginas web mantidas por terceiros. Ao abrir um, ele recebe seu ID de usuário, seu nome de exibição e esta sala.",
+        "description": "Apps web fixadas nesta sala. Todos as podem abrir pelo botão de widgets no cabeçalho da sala."
       },
       "security": {
         "title": "Segurança e privacidade",
@@ -896,6 +895,61 @@
         "addedBy": "Widget adicionado por",
         "shares": "Usar este widget pode partilhar o seu ID de utilizador, nome de exibição, avatar e esta sala com {{host}}.",
         "cookies": "O site pode usar cookies, e o que fizer nele não é encriptado ponta a ponta."
+      },
+      "addTitle": "Adicionar um widget",
+      "or": "ou",
+      "invalidLink": "Este link não funciona para {{name}}. Verifique-o e tente de novo.",
+      "invalidUrl": "Introduza um endereço web começado por https://",
+      "editJson": "Editar JSON",
+      "addJson": "Adicionar a partir de JSON",
+      "addJsonDescription": "Cole o evento de estado bruto de um widget",
+      "templates": {
+        "whiteboard": {
+          "name": "Quadro branco",
+          "description": "Um quadro Excalidraw novo para desenhar em conjunto"
+        },
+        "spotify": {
+          "name": "Spotify",
+          "description": "Uma música, álbum, playlist ou podcast",
+          "link": "Link do Spotify",
+          "placeholder": "https://open.spotify.com/playlist/…"
+        },
+        "googleCalendar": {
+          "name": "Google Calendar",
+          "description": "Um calendário público ou partilhado",
+          "link": "Link ou ID do calendário",
+          "placeholder": "https://calendar.google.com/calendar/…"
+        },
+        "googleDocs": {
+          "name": "Google Docs",
+          "description": "Um documento, folha de cálculo ou apresentação",
+          "link": "Link do documento",
+          "placeholder": "https://docs.google.com/document/d/…"
+        },
+        "etherpad": {
+          "name": "Etherpad",
+          "description": "Um pad para escrever em conjunto",
+          "link": "Link do pad",
+          "placeholder": "https://pad.example.org/p/…"
+        },
+        "openStreetMap": {
+          "name": "OpenStreetMap",
+          "description": "Um mapa de um local ou ponto de encontro",
+          "link": "Link do mapa ou coordenadas",
+          "placeholder": "https://www.openstreetmap.org/#map=… ou 52.52, 13.40"
+        },
+        "tradingView": {
+          "name": "TradingView",
+          "description": "Um gráfico ao vivo de uma ação, cripto ou par de moedas",
+          "link": "Símbolo ou link do gráfico",
+          "placeholder": "BTCUSD ou NASDAQ:AAPL"
+        },
+        "custom": {
+          "name": "Qualquer página web",
+          "description": "Adicione um site pelo endereço",
+          "link": "Endereço web",
+          "placeholder": "https://…"
+        }
       }
     }
   },

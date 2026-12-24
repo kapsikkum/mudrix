@@ -494,8 +494,6 @@
         "title": "Widget'lar",
         "stickers": "Çıkartmalar",
         "stickerPicker": "Çıkartma seçici",
-        "addedWidgets": "Eklenen widget'lar",
-        "customWidgets": "Özel widget'lar",
         "addCustomWidget": "Özel widget ekle",
         "addWidgetBtn": "Widget ekle",
         "noWidgets": "Bu odaya henüz widget eklenmedi",
@@ -518,7 +516,8 @@
         "urlHint": "$matrix_room_id ve $matrix_user_id gibi yer tutucular otomatik doldurulur.",
         "addedBy": "Ekleyen: {{user}}",
         "untitled": "Adsız widget",
-        "privacy": "Widget'lar başkalarının işlettiği web sayfalarıdır. Birini açmak ona kullanıcı kimliğini, görünen adını ve bu odayı bildirir."
+        "privacy": "Widget'lar başkalarının işlettiği web sayfalarıdır. Birini açmak ona kullanıcı kimliğini, görünen adını ve bu odayı bildirir.",
+        "description": "Bu odaya sabitlenmiş web uygulamaları. Herkes oda başlığındaki widget düğmesinden açabilir."
       },
       "security": {
         "title": "Güvenlik ve gizlilik",
@@ -896,6 +895,61 @@
         "addedBy": "Widget'ı ekleyen",
         "shares": "Bu widget'ı kullanmak kullanıcı kimliğini, görünen adını, avatarını ve bu odayı {{host}} ile paylaşabilir.",
         "cookies": "Site çerez kullanabilir ve içinde yaptıkların uçtan uca şifreli değildir."
+      },
+      "addTitle": "Widget ekle",
+      "or": "veya",
+      "invalidLink": "Bu bağlantı {{name}} için çalışmıyor. Kontrol edip tekrar dene.",
+      "invalidUrl": "https:// ile başlayan bir web adresi gir",
+      "editJson": "JSON'u düzenle",
+      "addJson": "JSON'dan ekle",
+      "addJsonDescription": "Bir widget'ın ham durum olayını yapıştır",
+      "templates": {
+        "whiteboard": {
+          "name": "Beyaz tahta",
+          "description": "Birlikte çizmek için yeni bir Excalidraw tahtası"
+        },
+        "spotify": {
+          "name": "Spotify",
+          "description": "Bir şarkı, albüm, çalma listesi veya podcast",
+          "link": "Spotify bağlantısı",
+          "placeholder": "https://open.spotify.com/playlist/…"
+        },
+        "googleCalendar": {
+          "name": "Google Takvim",
+          "description": "Herkese açık veya paylaşılan bir takvim",
+          "link": "Takvim bağlantısı veya kimliği",
+          "placeholder": "https://calendar.google.com/calendar/…"
+        },
+        "googleDocs": {
+          "name": "Google Dokümanlar",
+          "description": "Bir belge, e-tablo veya sunum",
+          "link": "Belge bağlantısı",
+          "placeholder": "https://docs.google.com/document/d/…"
+        },
+        "etherpad": {
+          "name": "Etherpad",
+          "description": "Birlikte yazmak için bir not defteri",
+          "link": "Pad bağlantısı",
+          "placeholder": "https://pad.example.org/p/…"
+        },
+        "openStreetMap": {
+          "name": "OpenStreetMap",
+          "description": "Bir yerin veya buluşma noktasının haritası",
+          "link": "Harita bağlantısı veya koordinatlar",
+          "placeholder": "https://www.openstreetmap.org/#map=… veya 52.52, 13.40"
+        },
+        "tradingView": {
+          "name": "TradingView",
+          "description": "Bir hisse, kripto veya döviz çifti için canlı grafik",
+          "link": "Sembol veya grafik bağlantısı",
+          "placeholder": "BTCUSD veya NASDAQ:AAPL"
+        },
+        "custom": {
+          "name": "Herhangi bir web sayfası",
+          "description": "Bir siteyi adresiyle ekle",
+          "link": "Web adresi",
+          "placeholder": "https://…"
+        }
       }
     }
   },

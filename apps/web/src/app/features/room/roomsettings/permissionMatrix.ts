@@ -113,7 +113,7 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
       STATE('change_encryption', 'm.room.encryption', true),
       SCALAR('other_state_events', 'state_default', POWER_LEVEL_DEFAULTS.state_default),
       STATE('manage_emotes', 'im.ponies.room_emotes'),
-      STATE('modify_widgets', 'm.room.widget', true),
+      STATE('modify_widgets', 'im.vector.modular.widgets', true),
     ],
   },
   {
