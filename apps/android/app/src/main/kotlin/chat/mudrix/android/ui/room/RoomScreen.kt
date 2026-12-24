@@ -88,6 +88,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import chat.mudrix.android.ui.A11y
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -112,8 +113,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import chat.mudrix.android.LocalMedia
 import chat.mudrix.android.LocalPrefs
 import chat.mudrix.android.LocalSession
 import chat.mudrix.android.matrix.ChatEntry
@@ -213,6 +216,7 @@ class MessageActions(
     val report: (ChatEntry) -> Unit = {},
     val forward: (ChatEntry) -> Unit = {},
     val viewSource: (ChatEntry) -> Unit = {},
+    val selectText: (String) -> Unit = {},
     val onEditHistory: (ChatEntry) -> Unit = {},
     val openThread: ((ChatEntry) -> Unit)? = null,
     /** Scrolls to a message by event id, e.g. the one a reply quotes */
@@ -262,6 +266,7 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
     var deleting by remember { mutableStateOf<ChatEntry?>(null) }
     var replacementRoom by remember { mutableStateOf<String?>(null) }
     var sourceText by remember { mutableStateOf<String?>(null) }
+    var selectingText by remember { mutableStateOf<String?>(null) }
     var linkPreviews by remember { mutableStateOf<LinkPreviewLoader?>(null) }
     var profileUserId by remember { mutableStateOf<String?>(null) }
     var highlightedId by remember { mutableStateOf<String?>(null) }
@@ -494,6 +499,7 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
         report = { reporting = it },
         forward = { forwarding = it },
         viewSource = { entry -> scope.launch { sourceText = timeline.source(entry) } },
+        selectText = { selectingText = it },
         onEditHistory = { entry -> editHistoryFor = entry },
         openThread = if (threadRoot != null) null else ({ entry -> entry.eventId?.let { navigator.push(Route.Thread(room.id, it)) } }),
         jumpTo = { eventId -> scope.launch { jump(eventId) } },
@@ -682,6 +688,7 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
     }
     forwarding?.let { entry -> entry.eventId?.let { ForwardSheet(room.id, it) { forwarding = null } } }
     sourceText?.let { SourceSheet(it) { sourceText = null } }
+    selectingText?.let { SelectTextSheet(it) { selectingText = null } }
     stickerPack?.let { found ->
         StickerPackSheet(found.pack, onOpenRoom = { navigator.openRoom(it) }, onDismiss = { stickerPack = null })
     }
@@ -901,16 +908,6 @@ internal fun RoomTitle(room: RoomSummary) {
                 room.displayName,
                 style = wizardFont(WZ.FontSize.lg, FontWeight.SemiBold),
                 color = theme.textPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        if (prefs.developerMode) {
-            Text(
-                room.id,
-                Modifier.clickable { copyToClipboard(room.id) },
-                style = wizardFont(WZ.SizeIcon.xs.value.sp).copy(fontFamily = FontFamily.Monospace),
-                color = theme.textSecondary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -1391,7 +1388,8 @@ fun MessageRow(entry: ChatEntry, actions: MessageActions? = null, isPrivateRoom:
                 }
             }
             if (showMenu) {
-                MessageMenu(entry, actions, onDismiss = { showMenu = false }, onRemind = { showRemind = true })
+                // The row's scope: the menu's own would be cancelled when it closes, stopping a download midway
+                MessageMenu(entry, actions, scope, onDismiss = { showMenu = false }, onRemind = { showRemind = true })
             }
             if (showRemind && actions != null && entry.eventId != null) {
                 RemindDialog(actions.roomId, entry.eventId) { showRemind = false }
@@ -2053,10 +2051,9 @@ private fun UploadProgressRing(progress: Float?, compressing: Boolean = false) {
 
 /** The long-press menu of a message, with quick reactions on top */
 @Composable
-private fun MessageMenu(entry: ChatEntry, actions: MessageActions?, onDismiss: () -> Unit, onRemind: () -> Unit) {
+private fun MessageMenu(entry: ChatEntry, actions: MessageActions?, scope: CoroutineScope, onDismiss: () -> Unit, onRemind: () -> Unit) {
     val eventId = entry.eventId
     val session = LocalSession.current
-    val scope = rememberCoroutineScope()
     // A bottom sheet like the web's message sheet: the six quick reactions on top (yours lit), rows of at least 48 dp
     WizardSheet(onDismiss) {
       Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = WZ.Space.space4)) {
@@ -2077,8 +2074,8 @@ private fun MessageMenu(entry: ChatEntry, actions: MessageActions?, onDismiss: (
                 Text(label, style = wizardFont(WZ.FontSize.lg), color = color)
             }
         }
-        if (actions != null && actions.canReact && entry.itemKey != null) {
-            Row(
+        if (actions != null && entry.itemKey != null) {
+            if (actions.canReact) Row(
                 Modifier.fillMaxWidth().padding(horizontal = WZ.Space.space5, vertical = WZ.Space.space2),
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
@@ -2102,29 +2099,42 @@ private fun MessageMenu(entry: ChatEntry, actions: MessageActions?, onDismiss: (
                     }
                 }
             }
-            HorizontalDivider(color = theme.border)
-            item(tr("timeline.addReaction"), "smiley") { actions.moreReactions(entry) }
-        }
-        if (actions != null && actions.canPost && entry.itemKey != null) {
-            if (entry.canBeRepliedTo) item(tr("timeline.reply"), "arrow-bend-up-left") { actions.reply(entry) }
+            if (actions.canReact) HorizontalDivider(color = theme.border)
+            if (actions.canPost && entry.canBeRepliedTo) item(tr("timeline.reply"), "arrow-bend-up-left") { actions.reply(entry) }
             val openThread = actions.openThread
-            if (entry.canBeRepliedTo && openThread != null) item(tr("timeline.replyInThread"), "chat-dots") { openThread(entry) }
-            if (entry.isOwn && entry.isEditable && entry.editableText != null) {
-                item(tr("common.edit"), "pencil-simple") { actions.edit(entry) }
-            }
-        }
-        if (entry.summary.isNotEmpty() && entry.kind is ChatEntry.Kind.Message) {
-            item(tr("common.copy"), "copy") { copyToClipboard(entry.summary) }
-        }
-        if (actions != null && eventId != null) {
-            item(tr("common.copyLink"), "link-simple") {
-                copyToClipboard("https://matrix.to/#/${actions.roomId}/$eventId", L10n.format("timeline.linkCopied"))
-            }
-            if (actions.canPin) {
+            if (actions.canPost && entry.canBeRepliedTo && openThread != null) item(tr("timeline.replyInThread"), "chat-dots") { openThread(entry) }
+            if (actions.canReact) item(tr("timeline.addReaction"), "smiley") { actions.moreReactions(entry) }
+            if (eventId != null && actions.canPin) {
                 val pinned = eventId in actions.pinnedIds
                 item(if (pinned) tr("timeline.unpin") else tr("timeline.pin"), if (pinned) "push-pin-slash" else "push-pin") {
                     actions.togglePin(entry)
                 }
+            }
+            if (actions.canPost && entry.isOwn && entry.isEditable && entry.editableText != null) {
+                item(tr("common.edit"), "pencil-simple") { actions.edit(entry) }
+            }
+            // No divider under an empty top group, e.g. in a read-only room
+            if (actions.canReact || actions.canPost || (eventId != null && actions.canPin)) HorizontalDivider(color = theme.border)
+        }
+        val copyableText = entry.copyableText
+        if (copyableText != null) {
+            item(tr("timeline.copyText"), "copy") { copyToClipboard(copyableText) }
+            if (actions != null) item(tr("timeline.selectText"), "text-aa") { actions.selectText(copyableText) }
+        }
+        val attachment = entry.attachment
+        val loader = LocalMedia.current
+        if (attachment != null && loader != null && (canSaveToDownloads || entry.kind is ChatEntry.Kind.Image)) {
+            val context = LocalContext.current
+            item(tr("common.download"), "download-simple") {
+                scope.launch {
+                    val file = runCatching { loader.file(attachment.source, attachment.filename) }.getOrNull()
+                    if (file == null) CopyToast.show(L10n.format("common.somethingWentWrong")) else downloadMedia(context, attachment, file)
+                }
+            }
+        }
+        if (actions != null && eventId != null) {
+            item(tr("common.copyLink"), "link-simple") {
+                copyToClipboard("https://matrix.to/#/${actions.roomId}/$eventId", L10n.format("timeline.linkCopied"))
             }
             val isSaved = eventId in SavedMessages.shared.ids
             item(if (isSaved) tr("timeline.unsaveMessage") else tr("timeline.saveMessage"), "bookmark-simple") {
@@ -2147,10 +2157,12 @@ private fun MessageMenu(entry: ChatEntry, actions: MessageActions?, onDismiss: (
             }
             item(tr("timeline.remind.title"), "alarm", action = onRemind)
             if (entry.isEdited) item(tr("timeline.editHistory.open"), "clock-counter-clockwise") { actions.onEditHistory(entry) }
-            item(tr("timeline.viewSource"), "code") { actions.viewSource(entry) }
-            HorizontalDivider(color = theme.border)
-            if (!entry.isOwn) item(tr("timeline.reportShort"), "flag", destructive = true) { actions.report(entry) }
-            if ((entry.isOwn && actions.canRedactOwn) || actions.canRedactOthers) item(tr("common.delete"), "trash", destructive = true) { actions.delete(entry) }
+            if (!entry.isOwn) item(tr("timeline.reportShort"), "flag") { actions.report(entry) }
+            if (LocalPrefs.current.developerMode) item(tr("timeline.viewSource"), "code") { actions.viewSource(entry) }
+            if ((entry.isOwn && actions.canRedactOwn) || actions.canRedactOthers) {
+                HorizontalDivider(color = theme.border)
+                item(tr("common.delete"), "trash", destructive = true) { actions.delete(entry) }
+            }
         }
       }
     }

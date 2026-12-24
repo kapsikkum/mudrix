@@ -164,6 +164,20 @@ data class ChatEntry(
             ?: (kind as? Kind.Gallery)?.let { it.caption ?: "" }
             ?: editableMedia?.let { media -> media.caption?.takeIf { it.isNotBlank() && it != media.filename } ?: "" }
 
+    /** The text Copy and Select text act on: a message's text, or an attachment's caption */
+    val copyableText: String?
+        get() = if (kind is Kind.Message) summary.ifEmpty { null } else editableText?.ifEmpty { null }
+
+    /** The picture, video, audio or file a message carries, for Download in the message menu */
+    val attachment: MediaContent?
+        get() = when (val k = kind) {
+            is Kind.Image -> k.media
+            is Kind.Video -> k.media
+            is Kind.File -> k.media
+            is Kind.Audio -> k.media
+            else -> null
+        }
+
     /** `duration` is in seconds */
     data class MediaContent(
         val source: MediaSource,

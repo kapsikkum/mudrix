@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
+import chat.mudrix.android.LocalPrefs
 import chat.mudrix.android.LocalSession
 import chat.mudrix.android.matrix.displayName
 import chat.mudrix.android.matrix.memberProfile
@@ -56,6 +57,7 @@ import chat.mudrix.android.ui.home.LocalNavigator
 import chat.mudrix.android.ui.room.PinnedMessagesScreen
 import chat.mudrix.android.ui.room.RoomMediaScreen
 import chat.mudrix.android.ui.search.RoomSearchScreen
+import chat.mudrix.android.ui.settings.CopyRow as SettingsCopyRow
 import chat.mudrix.android.ui.theme.theme
 import chat.mudrix.android.ui.theme.wizardFont
 import chat.mudrix.android.ui.tr
@@ -105,6 +107,7 @@ internal fun SharedPage(page: PeoplePage, push: (PeoplePage) -> Unit, pop: () ->
 fun RoomInfoSheet(room: RoomSummary, client: MudrixClient, onDismiss: () -> Unit, onJump: (String) -> Unit) {
     val context = LocalContext.current
     val session = LocalSession.current
+    val prefs = LocalPrefs.current
     val scope = rememberCoroutineScope()
     var stack by remember { mutableStateOf(listOf<PeoplePage>()) }
     var name by remember { mutableStateOf("") }
@@ -259,7 +262,7 @@ fun RoomInfoSheet(room: RoomSummary, client: MudrixClient, onDismiss: () -> Unit
                         }
                     }
 
-                    if (canEditName || canEditTopic) {
+                    if (canEditName || canEditTopic || prefs.developerMode) {
                         item {
                             GroupedSection(header = tr("settings.about.title")) {
                                 if (canEditName) {
@@ -270,6 +273,10 @@ fun RoomInfoSheet(room: RoomSummary, client: MudrixClient, onDismiss: () -> Unit
                                     LabeledFormField(tr("room.topic")) {
                                         FormField(topic, { topic = it }, tr("room.topicPlaceholder"), maxLines = 4, horizontalPadding = 0.dp, verticalPadding = WZ.Space.space1)
                                     }
+                                }
+                                if (prefs.developerMode) {
+                                    if (canEditName || canEditTopic) RowDivider()
+                                    SettingsCopyRow(tr("room.settings.general.id"), room.id)
                                 }
                             }
                         }
@@ -283,7 +290,8 @@ fun RoomInfoSheet(room: RoomSummary, client: MudrixClient, onDismiss: () -> Unit
                                 )
                             }
                         }
-                    } else if (topic.isNotEmpty()) {
+                    }
+                    if (!canEditName && !canEditTopic && topic.isNotEmpty()) {
                         item {
                             GroupedSection(header = tr("room.topic")) {
                                 Text(
