@@ -120,6 +120,7 @@
     "continueWithIdp": "Doorgaan met {{name}}",
     "noLoginMethod": "Deze server ondersteunt in deze client geen inloggen met wachtwoord of SSO.",
     "customServer": "Aangepaste server…",
+    "whichServer": "Weet je niet welke server je moet kiezen?",
     "serverUrl": "your.server.org",
     "loggingIn": "Bezig met inloggen…",
     "registering": "Account aanmaken…",

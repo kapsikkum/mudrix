@@ -120,6 +120,7 @@
     "continueWithIdp": "Продолжить с {{name}}",
     "noLoginMethod": "Этот сервер не поддерживает вход по паролю или SSO в этом клиенте.",
     "customServer": "Другой сервер…",
+    "whichServer": "Не знаете, какой сервер выбрать?",
     "serverUrl": "your.server.org",
     "loggingIn": "Вход…",
     "registering": "Создание аккаунта…",

@@ -52,16 +52,23 @@ export function rememberHomeserver(url: string): void {
   }
 }
 
-/** Where the address box starts: the configured server, the last one used, or the default. */
+/**
+ * Where the address box starts: the configured server, the last one used, or the default. When
+ * the deployment only allows its own servers, a server outside that list is never picked.
+ */
 export function initialHomeserver(configured?: string): string {
-  if (configured) return displayHost(addressFromLink(configured));
+  const servers = presetServers();
+  const { allowCustomHomeservers } = clientConfig();
+  const allowed = (host: string) =>
+    allowCustomHomeservers || servers.some((s) => displayHost(s.value) === host);
+  const fromLink = configured ? displayHost(addressFromLink(configured)) : '';
+  if (fromLink && allowed(fromLink)) return fromLink;
   try {
     const last = localStorage.getItem(STORAGE_KEY_LAST_HOMESERVER);
-    if (last) return last;
+    if (last && allowed(last)) return last;
   } catch {
     // ignore
   }
-  const servers = presetServers();
   const index = clientConfig().defaultHomeserver;
   const chosen = index !== null ? servers[index] : undefined;
   return displayHost((chosen ?? servers[0]).value);

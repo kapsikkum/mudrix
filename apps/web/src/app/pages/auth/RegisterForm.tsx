@@ -18,6 +18,8 @@ import {
 } from '@/app/features/sso/sso';
 import { Spinner } from '@/app/components/Spinner';
 import { Button } from '@/app/components/Button';
+import { clientConfig } from '@/client/config';
+import { SERVER_LIST_URL } from '@/const/links';
 import { AuthField } from './AuthField';
 import { ServerPicker, type ServerPickerState } from './ServerPicker';
 import type { Homeserver } from './useHomeserver';
@@ -271,6 +273,16 @@ export function RegisterForm({
         {...picker}
         onAddressEntered={() => usernameRef.current?.focus()}
       />
+      {clientConfig().allowCustomHomeservers && (
+        <a
+          href={SERVER_LIST_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={css.textLink}
+        >
+          {t('auth.whichServer')}
+        </a>
+      )}
 
       {isChecking ? (
         <div className={css.checkingServer}>

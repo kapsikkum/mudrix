@@ -5,6 +5,7 @@ import { GlobeSimpleIcon, PencilSimpleIcon } from '@phosphor-icons/react';
 import { Input } from '@/app/components/Input';
 import { DiscoveryStatus } from '@/app/features/sso/sso';
 import { presetServers } from '@/app/features/sso/presetServers';
+import { clientConfig } from '@/client/config';
 import { displayHost } from './authInput';
 import type { Homeserver } from './useHomeserver';
 import * as css from './WelcomePage.css';
@@ -138,6 +139,9 @@ export function ServerPicker({ hs, label, open, onOpenChange, onAddressEntered, 
   const changeRef = useRef<HTMLButtonElement>(null);
   const focusAfter = useRef<'input' | 'change' | null>(null);
   const [touched, setTouched] = useState(false);
+  // A deployment can limit sign-in to its own servers; then only those are offered, no address box
+  const allowCustom = clientConfig().allowCustomHomeservers;
+  const canChange = allowCustom || presetServers().length > 1;
 
   useEffect(() => {
     if (focusAfter.current === 'input' && open) inputRef.current?.select();
@@ -160,7 +164,7 @@ export function ServerPicker({ hs, label, open, onOpenChange, onAddressEntered, 
   return (
     <div className={css.server} role="group" aria-labelledby={`${inputId}-label`}>
       <div className={css.labelRow}>
-        {open ? (
+        {open && allowCustom ? (
           <label id={`${inputId}-label`} className={css.label} htmlFor={inputId}>
             {t('welcome.serverAddress')}
           </label>
@@ -178,38 +182,40 @@ export function ServerPicker({ hs, label, open, onOpenChange, onAddressEntered, 
 
       {open ? (
         <div className={css.serverEditor}>
-          <Input
-            ref={inputRef}
-            id={inputId}
-            name="homeserver"
-            type="text"
-            inputMode="url"
-            autoComplete="off"
-            autoCorrect="off"
-            autoCapitalize="none"
-            spellCheck={false}
-            enterKeyHint="done"
-            placeholder={t('welcome.serverPlaceholder')}
-            leadingIcon={<GlobeSimpleIcon size={16} />}
-            aria-describedby={statusId}
-            aria-invalid={
-              (!!hs.current && hs.current.discoveryStatus !== DiscoveryStatus.Ok) || undefined
-            }
-            value={hs.input}
-            disabled={disabled}
-            onChange={(e) => {
-              setTouched(true);
-              hs.setInput(e.target.value);
-            }}
-            onKeyDown={(e) => {
-              if (e.key !== 'Enter') return;
-              // Enter here confirms the address; it must not submit the sign-in form.
-              e.preventDefault();
-              if (!hs.input.trim()) return;
-              closeEditor(false);
-              onAddressEntered?.();
-            }}
-          />
+          {allowCustom && (
+            <Input
+              ref={inputRef}
+              id={inputId}
+              name="homeserver"
+              type="text"
+              inputMode="url"
+              autoComplete="off"
+              autoCorrect="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              enterKeyHint="done"
+              placeholder={t('welcome.serverPlaceholder')}
+              leadingIcon={<GlobeSimpleIcon size={16} />}
+              aria-describedby={statusId}
+              aria-invalid={
+                (!!hs.current && hs.current.discoveryStatus !== DiscoveryStatus.Ok) || undefined
+              }
+              value={hs.input}
+              disabled={disabled}
+              onChange={(e) => {
+                setTouched(true);
+                hs.setInput(e.target.value);
+              }}
+              onKeyDown={(e) => {
+                if (e.key !== 'Enter') return;
+                // Enter here confirms the address; it must not submit the sign-in form.
+                e.preventDefault();
+                if (!hs.input.trim()) return;
+                closeEditor(false);
+                onAddressEntered?.();
+              }}
+            />
+          )}
           <StatusLine hs={hs} id={statusId} />
           <div className={css.presets} role="group" aria-label={t('welcome.serverPopular')}>
             {presetServers().map((p) => (
@@ -240,18 +246,20 @@ export function ServerPicker({ hs, label, open, onOpenChange, onAddressEntered, 
             </span>
             <StatusLine hs={hs} />
           </div>
-          <button
-            ref={changeRef}
-            type="button"
-            className={css.changeButton}
-            aria-label={t('welcome.serverChangeLabel', { server: hs.host })}
-            aria-expanded={false}
-            disabled={disabled}
-            onClick={openEditor}
-          >
-            <PencilSimpleIcon size={14} aria-hidden />
-            {t('welcome.serverChange')}
-          </button>
+          {canChange && (
+            <button
+              ref={changeRef}
+              type="button"
+              className={css.changeButton}
+              aria-label={t('welcome.serverChangeLabel', { server: hs.host })}
+              aria-expanded={false}
+              disabled={disabled}
+              onClick={openEditor}
+            >
+              <PencilSimpleIcon size={14} aria-hidden />
+              {t('welcome.serverChange')}
+            </button>
+          )}
         </div>
       )}
       <span className={css.srOnly} role="status">

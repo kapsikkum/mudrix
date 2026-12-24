@@ -120,6 +120,7 @@
     "continueWithIdp": "Continua con {{name}}",
     "noLoginMethod": "Questo server non supporta l'accesso con password o SSO in questo client.",
     "customServer": "Server personalizzato…",
+    "whichServer": "Non sai quale server scegliere?",
     "serverUrl": "your.server.org",
     "loggingIn": "Accesso in corso…",
     "registering": "Creazione account…",

@@ -120,6 +120,7 @@
     "continueWithIdp": "Kontynuuj przez {{name}}",
     "noLoginMethod": "Ten serwer nie obsługuje w tym kliencie logowania hasłem ani przez SSO.",
     "customServer": "Własny serwer…",
+    "whichServer": "Nie wiesz, który serwer wybrać?",
     "serverUrl": "your.server.org",
     "loggingIn": "Logowanie…",
     "registering": "Tworzenie konta…",

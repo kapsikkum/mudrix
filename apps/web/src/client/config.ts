@@ -5,6 +5,8 @@ export interface ClientConfig {
   /** Homeservers offered when signing in, and which is preselected */
   homeserverList: string[];
   defaultHomeserver: number | null;
+  /** Whether people may type a server that is not in the list; always on when the list is empty */
+  allowCustomHomeservers: boolean;
   featuredCommunities: FeaturedCommunities;
 }
 
@@ -20,6 +22,7 @@ export interface FeaturedCommunities {
 const DEFAULTS: ClientConfig = {
   homeserverList: [],
   defaultHomeserver: 0,
+  allowCustomHomeservers: true,
   featuredCommunities: { spaces: [], rooms: [], servers: null },
 };
 
@@ -75,14 +78,21 @@ export async function loadClientConfig(): Promise<void> {
       const list = stringList(values.homeserverList, isServerName, serverName);
       const index = values.defaultHomeserver;
       const count = list?.length ?? 0;
+      // Locking people to the list only makes sense when there is a list of the deployment's own
+      const allowCustom =
+        count === 0 ||
+        (typeof values.allowCustomHomeservers === 'boolean'
+          ? values.allowCustomHomeservers
+          : DEFAULTS.allowCustomHomeservers);
       config = {
         homeserverList: list ?? DEFAULTS.homeserverList,
         defaultHomeserver:
           Number.isInteger(index) && (index as number) >= 0 && (index as number) < count
             ? (index as number)
-            : index === null
+            : index === null && allowCustom
               ? null
               : DEFAULTS.defaultHomeserver,
+        allowCustomHomeservers: allowCustom,
         featuredCommunities: parseFeatured(values.featuredCommunities),
       };
     } else {
