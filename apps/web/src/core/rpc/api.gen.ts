@@ -799,7 +799,30 @@ export type Notification = {
    * When the message was sent, in milliseconds since the Unix epoch
    */
   ts: number;
+  /**
+   * A plain message, a file, a sticker, a poll or an invite
+   */
+  kind: NotificationKind;
+  /**
+   * The thread's root event when the message is a thread reply, so a tap opens the thread
+   */
+  threadId: string | null;
 };
+
+/**
+ * What a notification is about, so the apps can word it ("sent a photo") when there is no text
+ */
+export type NotificationKind =
+  | 'message'
+  | 'image'
+  | 'video'
+  | 'audio'
+  | 'voice'
+  | 'file'
+  | 'location'
+  | 'sticker'
+  | 'poll'
+  | 'invite';
 
 /**
  * How much a room notifies
@@ -909,6 +932,11 @@ export type Reaction = {
 };
 
 export type ReadReceiptView = { userId: string; timestamp: number | null };
+
+/**
+ * An event someone deleted, so its notification can go too
+ */
+export type RedactedEvent = { roomId: string; eventId: string };
 
 /**
  * What the server asks for when registering
@@ -3087,6 +3115,14 @@ export class MudrixClient extends Remote {
    */
   watchNotifications(listener: (value: Notification) => void): Subscription {
     return runtime.watch('MudrixClient.watchNotifications', this, [listener], Subscription);
+  }
+
+  /**
+   * Every redaction the sync sees, so the apps can take down notifications for
+   * messages that were deleted.
+   */
+  watchRedactions(listener: (value: RedactedEvent) => void): Subscription {
+    return runtime.watch('MudrixClient.watchRedactions', this, [listener], Subscription);
   }
 
   setPusher(config: PusherConfig): Promise<void> {

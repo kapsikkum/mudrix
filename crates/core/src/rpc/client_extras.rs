@@ -5,8 +5,8 @@ use serde_json::Value;
 use super::{Bytes, Handle, Listener, Obj, Subscription};
 use crate::{
     CallMember, CallSession, IncomingCall, IncomingCallEvent, MudrixClient, Notification,
-    PusherConfig, QrLoginControl, QrLoginStatus, ResolvedAlias, RoomSection, RoomSoundPacks,
-    RoomTag, ServerFeatures, ServerNotification, SfuConfig, SoundCredit, SoundPack,
+    PusherConfig, QrLoginControl, QrLoginStatus, RedactedEvent, ResolvedAlias, RoomSection,
+    RoomSoundPacks, RoomTag, ServerFeatures, ServerNotification, SfuConfig, SoundCredit, SoundPack,
     SoundboardSound, SpaceNode, SpaceSections, StateChange,
 };
 
@@ -274,6 +274,14 @@ rpc_methods! {
         watch fn watchNotifications(listener: Listener<Notification>) -> Subscription {
             Ok(listener.clone().watch(async move {
                 this.watch_notifications(|n| listener.emit(&n)).await
+            }))
+        }
+
+        /// Every redaction the sync sees, so the apps can take down notifications for
+        /// messages that were deleted.
+        watch fn watchRedactions(listener: Listener<RedactedEvent>) -> Subscription {
+            Ok(listener.clone().watch(async move {
+                this.watch_redactions(|r| listener.emit(&r)).await
             }))
         }
 

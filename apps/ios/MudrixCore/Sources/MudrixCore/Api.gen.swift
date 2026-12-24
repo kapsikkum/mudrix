@@ -1494,8 +1494,12 @@ public struct Notification: Codable, Hashable, Sendable {
     public var isDirect: Bool
     /// When the message was sent, in milliseconds since the Unix epoch
     public var ts: Int
+    /// A plain message, a file, a sticker, a poll or an invite
+    public var kind: NotificationKind
+    /// The thread's root event when the message is a thread reply, so a tap opens the thread
+    public var threadId: String?
 
-    public init(roomId: String, roomName: String? = nil, roomAvatarUrl: String? = nil, eventId: String, sender: String, senderName: String? = nil, body: String, spoiler: Bool, encrypted: Bool, highlight: Bool, sound: Bool, isDirect: Bool, ts: Int) {
+    public init(roomId: String, roomName: String? = nil, roomAvatarUrl: String? = nil, eventId: String, sender: String, senderName: String? = nil, body: String, spoiler: Bool, encrypted: Bool, highlight: Bool, sound: Bool, isDirect: Bool, ts: Int, kind: NotificationKind, threadId: String? = nil) {
         self.roomId = roomId
         self.roomName = roomName
         self.roomAvatarUrl = roomAvatarUrl
@@ -1509,7 +1513,23 @@ public struct Notification: Codable, Hashable, Sendable {
         self.sound = sound
         self.isDirect = isDirect
         self.ts = ts
+        self.kind = kind
+        self.threadId = threadId
     }
+}
+
+/// What a notification is about, so the apps can word it ("sent a photo") when there is no text
+public enum NotificationKind: String, Codable, Hashable, Sendable, CaseIterable {
+    case message = "message"
+    case image = "image"
+    case video = "video"
+    case audio = "audio"
+    case voice = "voice"
+    case file = "file"
+    case location = "location"
+    case sticker = "sticker"
+    case poll = "poll"
+    case invite = "invite"
 }
 
 /// How much a room notifies
@@ -1773,6 +1793,17 @@ public struct ReadReceiptView: Codable, Hashable, Sendable {
     public init(userId: String, timestamp: Int? = nil) {
         self.userId = userId
         self.timestamp = timestamp
+    }
+}
+
+/// An event someone deleted, so its notification can go too
+public struct RedactedEvent: Codable, Hashable, Sendable {
+    public var roomId: String
+    public var eventId: String
+
+    public init(roomId: String, eventId: String) {
+        self.roomId = roomId
+        self.eventId = eventId
     }
 }
 
@@ -4343,6 +4374,13 @@ public final class MudrixClient: Remote, @unchecked Sendable {
     @discardableResult
     public func watchNotifications(listener: @escaping @Sendable (Notification) -> Void) -> Subscription {
         watch("MudrixClient.watchNotifications", [.listener(Notification.self, listener)])
+    }
+
+    /// Every redaction the sync sees, so the apps can take down notifications for
+    /// messages that were deleted.
+    @discardableResult
+    public func watchRedactions(listener: @escaping @Sendable (RedactedEvent) -> Void) -> Subscription {
+        watch("MudrixClient.watchRedactions", [.listener(RedactedEvent.self, listener)])
     }
 
     public func setPusher(config: PusherConfig) async throws {

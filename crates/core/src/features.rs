@@ -7,13 +7,22 @@ use matrix_sdk::{
         api::client::{
             filter::RoomEventFilter,
             push::get_notifications::v3::Request as NotificationsRequest,
+            relations::get_relating_events_with_rel_type,
+            room::get_room_event,
             search::search_events::v3::{Categories, Criteria, Request as SearchRequest},
             state::get_state_events,
         },
         events::{
+            poll::{
+                start::OriginalSyncPollStartEvent,
+                unstable_start::OriginalSyncUnstablePollStartEvent,
+            },
+            relation::RelationType,
             room::{
                 encrypted::OriginalSyncRoomEncryptedEvent, message::OriginalSyncRoomMessageEvent,
+                redaction::OriginalSyncRoomRedactionEvent,
             },
+            sticker::OriginalSyncStickerEvent,
             AnySyncTimelineEvent,
         },
         push::{Action, HighlightTweakValue, RuleKind, Tweak},
@@ -74,6 +83,32 @@ pub struct PackImage {
     pub sticker: bool,
 }
 
+/// What a notification is about, so the apps can word it ("sent a photo") when there is no text
+#[derive(Clone, Copy, Debug, Serialize, PartialEq, Eq)]
+#[cfg_attr(feature = "typegen", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub enum NotificationKind {
+    Message,
+    Image,
+    Video,
+    Audio,
+    Voice,
+    File,
+    Location,
+    Sticker,
+    Poll,
+    Invite,
+}
+
+/// An event someone deleted, so its notification can go too
+#[derive(Clone, Debug, Serialize)]
+#[cfg_attr(feature = "typegen", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub struct RedactedEvent {
+    pub room_id: String,
+    pub event_id: String,
+}
+
 /// Something that should notify the user, decided by their push rules
 #[derive(Clone, Debug, Serialize)]
 #[cfg_attr(feature = "typegen", derive(specta::Type))]
@@ -97,6 +132,10 @@ pub struct Notification {
     pub is_direct: bool,
     /// When the message was sent, in milliseconds since the Unix epoch
     pub ts: u64,
+    /// A plain message, a file, a sticker, a poll or an invite
+    pub kind: NotificationKind,
+    /// The thread's root event when the message is a thread reply, so a tap opens the thread
+    pub thread_id: Option<String>,
 }
 
 /// A notification the server keeps for the user, read or not
@@ -359,6 +398,33 @@ impl MudrixClient {
         Ok(packs)
     }
 
+    /// Hands every redaction the sync sees to `on_redaction`.
+    pub async fn watch_redactions(&self, mut on_redaction: impl FnMut(RedactedEvent)) {
+        let (sender, mut receiver) = futures_channel::mpsc::unbounded::<RedactedEvent>();
+        let handle = self.sdk().add_event_handler(
+            move |_: OriginalSyncRoomRedactionEvent, room: Room, raw: RawEvent| {
+                let sender = sender.clone();
+                async move {
+                    let event: Value = serde_json::from_str(raw.0.get()).unwrap_or_default();
+                    let redacts = event
+                        .pointer("/content/redacts")
+                        .or_else(|| event.get("redacts"))
+                        .and_then(Value::as_str);
+                    if let Some(event_id) = redacts {
+                        let _ = sender.unbounded_send(RedactedEvent {
+                            room_id: room.room_id().to_string(),
+                            event_id: event_id.to_owned(),
+                        });
+                    }
+                }
+            },
+        );
+        let _guard = self.sdk().event_handler_drop_guard(handle);
+        while let Some(redaction) = receiver.next().await {
+            on_redaction(redaction);
+        }
+    }
+
     /// Hands every new message that should notify to `on_notification`: those the push rules
     /// say notify, and replies to the user's own messages in rooms that aren't muted. Encrypted
     /// messages whose keys arrive later notify once they can be decrypted.
@@ -370,6 +436,42 @@ impl MudrixClient {
                 let messages = messages.clone();
                 async move {
                     let _ = messages.unbounded_send(Incoming::Message(
+                        room,
+                        Raw::from_json(raw.0),
+                        None,
+                    ));
+                }
+            },
+        );
+        let stickers = sender.clone();
+        let sticker_handle = self.sdk().add_event_handler(
+            move |_: OriginalSyncStickerEvent, room: Room, raw: RawEvent| {
+                let stickers = stickers.clone();
+                async move {
+                    let _ = stickers.unbounded_send(Incoming::Message(
+                        room,
+                        Raw::from_json(raw.0),
+                        None,
+                    ));
+                }
+            },
+        );
+        let polls = sender.clone();
+        let poll_handle = self.sdk().add_event_handler(
+            move |_: OriginalSyncPollStartEvent, room: Room, raw: RawEvent| {
+                let polls = polls.clone();
+                async move {
+                    let _ =
+                        polls.unbounded_send(Incoming::Message(room, Raw::from_json(raw.0), None));
+                }
+            },
+        );
+        let unstable_polls = sender.clone();
+        let unstable_poll_handle = self.sdk().add_event_handler(
+            move |_: OriginalSyncUnstablePollStartEvent, room: Room, raw: RawEvent| {
+                let unstable_polls = unstable_polls.clone();
+                async move {
+                    let _ = unstable_polls.unbounded_send(Incoming::Message(
                         room,
                         Raw::from_json(raw.0),
                         None,
@@ -389,6 +491,9 @@ impl MudrixClient {
         let _guards = (
             self.sdk().event_handler_drop_guard(message_handle),
             self.sdk().event_handler_drop_guard(encrypted_handle),
+            self.sdk().event_handler_drop_guard(sticker_handle),
+            self.sdk().event_handler_drop_guard(poll_handle),
+            self.sdk().event_handler_drop_guard(unstable_poll_handle),
         );
         let keys = match self.sdk().encryption().room_keys_received_stream().await {
             Some(stream) => Box::pin(stream)
@@ -582,9 +687,12 @@ pub(crate) async fn notification_for(
     since: u64,
 ) -> Option<Notification> {
     let event: Value = raw.deserialize_as_unchecked().ok()?;
-    if event.get("type").and_then(Value::as_str) != Some("m.room.message") {
-        return None;
-    }
+    let kind = match event.get("type").and_then(Value::as_str)? {
+        "m.room.message" => message_kind(event.get("content")?),
+        "m.sticker" => NotificationKind::Sticker,
+        "m.poll.start" | "org.matrix.msc3381.poll.start" => NotificationKind::Poll,
+        _ => return None,
+    };
     let sender = event.get("sender")?.as_str()?;
     if sender == own_user.as_str() || sent_at(&event) < since {
         return None;
@@ -604,15 +712,35 @@ pub(crate) async fn notification_for(
             tweak(&|t| matches!(t, Tweak::Highlight(HighlightTweakValue::Yes))),
             tweak(&|t| matches!(t, Tweak::Sound(_))),
         )
+    } else if kind == NotificationKind::Sticker
+        && as_message_actions(room, &event)
+            .await
+            .is_some_and(|actions| actions.iter().any(Action::should_notify))
+    {
+        (false, true)
     } else if is_reply_to(room, content, own_user).await && !is_muted(room).await {
         (true, true)
     } else {
         return None;
     };
-    let spoiler = content
-        .get("formatted_body")
+    let thread_id = content
+        .get("m.relates_to")
+        .filter(|r| r.get("rel_type").and_then(Value::as_str) == Some("m.thread"))
+        .and_then(|r| r.get("event_id"))
         .and_then(Value::as_str)
-        .is_some_and(|html| html.contains("data-mx-spoiler"));
+        .and_then(|id| OwnedEventId::try_from(id).ok());
+    let is_direct = room.direct_targets_length() > 0;
+    // Busy threads in group rooms only notify the people taking part, unless it's a mention
+    if let Some(root) = thread_id.as_ref().filter(|_| !highlight && !is_direct) {
+        if !participates_in_thread(room, root).await {
+            return None;
+        }
+    }
+    let spoiler = kind == NotificationKind::Message
+        && content
+            .get("formatted_body")
+            .and_then(Value::as_str)
+            .is_some_and(|html| html.contains("data-mx-spoiler"));
     let sender_id = OwnedUserId::try_from(sender).ok()?;
     let sender_name = room
         .get_member_no_sync(&sender_id)
@@ -627,32 +755,173 @@ pub(crate) async fn notification_for(
         event_id: event.get("event_id")?.as_str()?.to_owned(),
         sender: sender.to_owned(),
         sender_name,
-        body: if spoiler {
-            String::new()
-        } else {
-            let text = |pointer: &str| {
-                content
-                    .pointer(pointer)
-                    .and_then(Value::as_str)
-                    .filter(|text| !text.is_empty())
-            };
-            // A gallery without a caption reads like a single photo does: as its file name
-            text("/body")
-                .or_else(|| text("/itemtypes/0/body"))
-                .unwrap_or_default()
-                .to_owned()
+        body: match kind {
+            _ if spoiler => String::new(),
+            NotificationKind::Message => {
+                let text = |pointer: &str| {
+                    content
+                        .pointer(pointer)
+                        .and_then(Value::as_str)
+                        .filter(|text| !text.is_empty())
+                };
+                // A gallery without a caption takes its first item's kind (see message_kind);
+                // if that item is not media either, it reads as the item's file name
+                text("/body")
+                    .or_else(|| text("/itemtypes/0/body"))
+                    .unwrap_or_default()
+                    .to_owned()
+            }
+            NotificationKind::Poll => poll_question(content).unwrap_or_default(),
+            _ => String::new(),
         },
         spoiler,
         encrypted: false,
         highlight,
         sound,
-        is_direct: room.direct_targets_length() > 0,
+        is_direct,
         ts: sent_at(&event),
+        kind,
+        thread_id: thread_id.map(String::from),
     })
+}
+
+/// Whether the user started the thread or replied in it. When the server can't tell, it says
+/// yes, so a notification is never lost to a failed request.
+async fn participates_in_thread(room: &Room, root: &OwnedEventId) -> bool {
+    const MAX_PAGES: usize = 5;
+    let client = room.client();
+    let own_user = room.own_user_id().as_str();
+    let request = get_room_event::v3::Request::new(room.room_id().to_owned(), root.clone());
+    let Ok(response) = client.send(request).await else {
+        return true;
+    };
+    let root_event: Value = response
+        .event
+        .deserialize_as_unchecked()
+        .unwrap_or_default();
+    if root_event.get("sender").and_then(Value::as_str) == Some(own_user) {
+        return true;
+    }
+    // Synapse caches `current_user_participated` without invalidating it on new replies, so only a
+    // `true` can be trusted; otherwise look for an own reply
+    if root_event
+        .pointer("/unsigned/m.relations/m.thread/current_user_participated")
+        .and_then(Value::as_bool)
+        .unwrap_or(true)
+    {
+        return true;
+    }
+    let mut from = None;
+    for _ in 0..MAX_PAGES {
+        let mut request = get_relating_events_with_rel_type::v1::Request::new(
+            room.room_id().to_owned(),
+            root.clone(),
+            RelationType::Thread,
+        );
+        request.from = from;
+        request.limit = Some(100u32.into());
+        let Ok(response) = client.send(request).await else {
+            return true;
+        };
+        if response.chunk.iter().any(|event| {
+            event
+                .get_field::<String>("sender")
+                .ok()
+                .flatten()
+                .as_deref()
+                == Some(own_user)
+        }) {
+            return true;
+        }
+        match response.next_batch {
+            Some(next) => from = Some(next),
+            None => return false,
+        }
+    }
+    true
+}
+
+fn message_kind(content: &Value) -> NotificationKind {
+    let msgtype = content.get("msgtype").and_then(Value::as_str);
+    if msgtype.is_some_and(|t| crate::content::GALLERY_MSGTYPES.contains(&t))
+        && content
+            .get("body")
+            .and_then(Value::as_str)
+            .is_none_or(str::is_empty)
+    {
+        // A gallery without a caption reads like its first item on its own
+        if let Some(item) = content.pointer("/itemtypes/0") {
+            return media_kind(item.get("itemtype").and_then(Value::as_str), item);
+        }
+    }
+    media_kind(msgtype, content)
+}
+
+/// The kind of a message, or of a gallery item, by its type
+fn media_kind(msgtype: Option<&str>, content: &Value) -> NotificationKind {
+    match msgtype {
+        Some("m.image") => NotificationKind::Image,
+        Some("m.video") => NotificationKind::Video,
+        Some("m.audio")
+            if content.get("org.matrix.msc3245.voice").is_some()
+                || content.get("m.voice").is_some() =>
+        {
+            NotificationKind::Voice
+        }
+        Some("m.audio") => NotificationKind::Audio,
+        Some("m.file") => NotificationKind::File,
+        Some("m.location") => NotificationKind::Location,
+        _ => NotificationKind::Message,
+    }
+}
+
+async fn as_message_actions(room: &Room, event: &Value) -> Option<Vec<Action>> {
+    let mut message = event.clone();
+    message["type"] = "m.room.message".into();
+    message["content"]["msgtype"] = "m.text".into();
+    let raw: Raw<AnySyncTimelineEvent> =
+        Raw::from_json(serde_json::value::to_raw_value(&message).ok()?);
+    room.event_push_actions(&raw).await.ok().flatten()
+}
+
+fn poll_question(content: &Value) -> Option<String> {
+    let question = content
+        .pointer("/m.poll/question/m.text/0/body")
+        .or_else(|| {
+            content.pointer("/org.matrix.msc3381.poll.start/question/org.matrix.msc1767.text")
+        })
+        .or_else(|| content.pointer("/org.matrix.msc3381.poll.start/question/body"))
+        .or_else(|| content.get("org.matrix.msc1767.text"))?;
+    question.as_str().map(ToOwned::to_owned)
 }
 
 impl From<serde_json::Error> for Error {
     fn from(error: serde_json::Error) -> Self {
         Error::Sdk(error.to_string())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::{message_kind, NotificationKind};
+
+    #[test]
+    fn uncaptioned_gallery_reads_like_its_first_item() {
+        for msgtype in crate::content::GALLERY_MSGTYPES {
+            let gallery = |body: &str| {
+                json!({
+                    "msgtype": msgtype,
+                    "body": body,
+                    "itemtypes": [
+                        { "itemtype": "m.video", "body": "clip.mp4" },
+                        { "itemtype": "m.image", "body": "photo.jpg" },
+                    ],
+                })
+            };
+            assert_eq!(message_kind(&gallery("")), NotificationKind::Video);
+            assert_eq!(message_kind(&gallery("Look")), NotificationKind::Message);
+        }
     }
 }

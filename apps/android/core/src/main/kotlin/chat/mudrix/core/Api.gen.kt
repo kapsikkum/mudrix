@@ -999,7 +999,26 @@ data class Notification(
     val isDirect: Boolean,
     /** When the message was sent, in milliseconds since the Unix epoch */
     val ts: Long,
+    /** A plain message, a file, a sticker, a poll or an invite */
+    val kind: NotificationKind,
+    /** The thread's root event when the message is a thread reply, so a tap opens the thread */
+    val threadId: String? = null,
 )
+
+/** What a notification is about, so the apps can word it ("sent a photo") when there is no text */
+@Serializable
+enum class NotificationKind {
+    @SerialName("message") message,
+    @SerialName("image") image,
+    @SerialName("video") video,
+    @SerialName("audio") audio,
+    @SerialName("voice") voice,
+    @SerialName("file") file,
+    @SerialName("location") location,
+    @SerialName("sticker") sticker,
+    @SerialName("poll") poll,
+    @SerialName("invite") invite,
+}
 
 /** How much a room notifies */
 @Serializable
@@ -1167,6 +1186,13 @@ data class Reaction(
 data class ReadReceiptView(
     val userId: String,
     val timestamp: Long? = null,
+)
+
+/** An event someone deleted, so its notification can go too */
+@Serializable
+data class RedactedEvent(
+    val roomId: String,
+    val eventId: String,
 )
 
 /** What the server asks for when registering */
@@ -3131,6 +3157,13 @@ class MudrixClient(handle: Long, props: JsonObject) : Remote(handle, props) {
      */
     fun watchNotifications(listener: (Notification) -> Unit): Subscription =
         Runtime.watch("MudrixClient.watchNotifications", handle, listOf(Arg.listener<Notification>(listener)), ::Subscription)
+
+    /**
+     * Every redaction the sync sees, so the apps can take down notifications for
+     * messages that were deleted.
+     */
+    fun watchRedactions(listener: (RedactedEvent) -> Unit): Subscription =
+        Runtime.watch("MudrixClient.watchRedactions", handle, listOf(Arg.listener<RedactedEvent>(listener)), ::Subscription)
 
     suspend fun setPusher(config: PusherConfig) {
         Runtime.callUnit("MudrixClient.setPusher", handle, listOf(Arg.value<PusherConfig>(config)))
