@@ -157,10 +157,6 @@ rpc_methods! {
             this.set_room_section(&room_id, tag).await
         }
 
-        call fn roomAccountData(room_id: String, event_type: String) -> Option<Value> {
-            this.room_account_data(&room_id, &event_type).await
-        }
-
         call fn setRoomAccountData(room_id: String, event_type: String, content: Value) -> () {
             this.set_room_account_data(&room_id, &event_type, content).await
         }
@@ -225,10 +221,6 @@ rpc_methods! {
         /// Whether calls can work on this server (lenient: unknown counts as yes)
         call fn rtcSupported() -> bool {
             Ok(this.rtc_supported().await)
-        }
-
-        call fn callMembers(room_id: String) -> Vec<CallMember> {
-            this.call_members(&room_id).await
         }
 
         /// Calls `listener` with the room's call members now and on every change.

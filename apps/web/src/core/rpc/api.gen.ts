@@ -3196,13 +3196,6 @@ export class MudrixClient extends Remote {
     return runtime.call('MudrixClient.setRoomSection', this, [roomId, tag]) as Promise<void>;
   }
 
-  roomAccountData(roomId: string, eventType: string): Promise<JsonValue | null> {
-    return runtime.call('MudrixClient.roomAccountData', this, [
-      roomId,
-      eventType,
-    ]) as Promise<JsonValue | null>;
-  }
-
   setRoomAccountData(roomId: string, eventType: string, content: JsonValue): Promise<void> {
     return runtime.call('MudrixClient.setRoomAccountData', this, [
       roomId,
@@ -3278,10 +3271,6 @@ export class MudrixClient extends Remote {
   /** Whether calls can work on this server (lenient: unknown counts as yes) */
   rtcSupported(): Promise<boolean> {
     return runtime.call('MudrixClient.rtcSupported', this, []) as Promise<boolean>;
-  }
-
-  callMembers(roomId: string): Promise<Array<CallMember>> {
-    return runtime.call('MudrixClient.callMembers', this, [roomId]) as Promise<Array<CallMember>>;
   }
 
   /** Calls `listener` with the room's call members now and on every change. */
