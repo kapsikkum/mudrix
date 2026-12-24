@@ -136,7 +136,12 @@ final class MessageNotifier: NSObject, ObservableObject, UNUserNotificationCente
         let roomAvatar = roomList?.room(id: notification.roomId)?.avatarUrl
         var avatar = roomAvatar
         if notification.isDirect, avatar == nil {
-            avatar = await MemberDirectory.shared.profile(notification.sender, in: notification.roomId, client: client).avatarUrl
+            // A message sent with a persona carries the persona's avatar
+            if let persona = notification.senderAvatarUrl {
+                avatar = persona
+            } else {
+                avatar = await MemberDirectory.shared.profile(notification.sender, in: notification.roomId, client: client).avatarUrl
+            }
         }
         guard let avatar, let data = try? await client.thumbnail(mxc: avatar, width: 192, height: 192, crop: true) else { return content }
         let file = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).png")

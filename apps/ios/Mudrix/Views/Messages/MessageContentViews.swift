@@ -731,7 +731,7 @@ struct ReplyQuoteView: View {
                 Text(quote.senderName)
                     .font(.wizard(WZ.FontSize.sm, .semibold))
                     .foregroundStyle(roomRoles.color(of: quote.sender)
-                                     ?? theme.nameColor(quote.sender, colored: prefs.colorUsernames))
+                                     ?? theme.nameColor(quote.colorId.isEmpty ? quote.sender : quote.colorId, colored: prefs.colorUsernames))
                 EmojiText(text: text, emotes: quote.emotes, size: WZ.FontSize.sm * 1.2)
                     .font(.wizard(WZ.FontSize.sm))
                     .foregroundStyle(theme.textMuted)
@@ -1055,7 +1055,7 @@ struct ThreadSummaryBadge: View {
         Button(action: onOpen) {
             HStack(spacing: WZ.Space.space3) {
                 if let sender = thread.latestSender {
-                    ReceiptAvatar(roomId: roomId, userId: sender, size: WZ.SizeAvatar.xs)
+                    ReceiptAvatar(roomId: roomId, userId: sender, size: WZ.SizeAvatar.xs, persona: thread.latestPersona)
                 }
                 Text(L10n.format("timeline.threadReplies", thread.replies))
                     .font(.wizard(WZ.FontSize.sm, .semibold))
@@ -1086,7 +1086,7 @@ struct ThreadSummaryBadge: View {
         if thread.latestRedacted { return String(localized: "timeline.messageDeleted") }
         let line = thread.latestSummary?.split(separator: "\n").first.map { $0.trimmingCharacters(in: .whitespaces) }
         if let line, !line.isEmpty {
-            return thread.latestSenderName.map { "\($0): \(line)" } ?? line
+            return (thread.latestPersona?.displayName ?? thread.latestSenderName).map { "\($0): \(line)" } ?? line
         }
         return thread.latestUndecryptable ? String(localized: "timeline.couldNotDecrypt") : nil
     }
@@ -1097,11 +1097,13 @@ private struct ReceiptAvatar: View {
     @EnvironmentObject private var session: MatrixSession
     let userId: String
     let size: CGFloat
+    /// The persona the message was sent with: its name and avatar instead of the member's
+    var persona: PersonaView?
     @State private var name: String?
     @State private var url: String?
 
     var body: some View {
-        AvatarView(name: name ?? userId, url: url, size: size)
+        AvatarView(name: persona?.displayName ?? name ?? userId, url: persona.avatar(or: url), size: size)
             .task(id: userId) {
                 let profile = await session.memberProfile(userId, in: roomId)
                 name = profile.name

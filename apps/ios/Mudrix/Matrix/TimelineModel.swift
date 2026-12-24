@@ -196,6 +196,8 @@ struct ChatEntry: Identifiable, Equatable {
         let senderName: String
         let text: String
         var sender = ""
+        /// What the name colour comes from: a persona's id, or the sender
+        var colorId = ""
         /// The replied-to picture, sticker, video, audio or file, for the quote's thumbnail and text
         var media: MediaContent?
         var mediaKind: MediaKind?
@@ -233,6 +235,12 @@ struct ChatEntry: Identifiable, Equatable {
     }
     var canBeRepliedTo: Bool { eventId != nil && allowsActions }
     var isGrouped = false
+    /// The account's own name when the message shows a per-message profile's (MSC4144)
+    var personaAccountName: String?
+    var personaId: String?
+    /// Messages from one sender with another persona don't group
+    var personaKey: String?
+    var colorId: String { personaId ?? sender }
     var spoilers: [String] = []
     var mentions: [MessageMention] = []
     var rich: [RichBlock]?
@@ -1017,6 +1025,7 @@ final class TimelineModel: ObservableObject {
             let current = entries[index]
             guard current.isContent, previous.isContent, current.replyTo == nil else { continue }
             entries[index].isGrouped = previous.sender == current.sender
+                && previous.personaKey == current.personaKey
                 && current.timestamp.timeIntervalSince(previous.timestamp) < Self.groupingInterval
         }
         self.entries = kind == .main && onlyTypes == nil && groupImages ? Self.collapseGalleries(entries) : entries
@@ -1150,13 +1159,14 @@ final class TimelineModel: ObservableObject {
             id: event.id,
             kind: kind,
             sender: event.sender,
-            senderName: event.senderName ?? event.sender,
-            senderAvatarUrl: event.senderAvatar,
+            senderName: displayName(event),
+            senderAvatarUrl: avatarUrl(event),
             isOwn: event.isOwn,
             timestamp: date(event.timestamp),
             isSending: event.sendState == .sending,
             isEdited: event.edited
         )
+        applyPersona(event, to: &entry)
         entry.itemKey = event.itemKey
         entry.eventId = event.eventId
         entry.contentType = contentType
@@ -1257,6 +1267,7 @@ final class TimelineModel: ObservableObject {
             var next = index + 1
             while next < entries.count, isCandidate(entries[next]),
                   entries[next].sender == entry.sender,
+                  entries[next].personaKey == entry.personaKey,
                   entries[next].timestamp.timeIntervalSince(group.last!.timestamp) < galleryInterval,
                   Calendar.current.isDate(entries[next].timestamp, inSameDayAs: entry.timestamp) {
                 group.append(entries[next])
@@ -1290,9 +1301,10 @@ final class TimelineModel: ObservableObject {
             case .file: (kind, contentType) = (.file(media), .file)
             }
             var entry = ChatEntry(id: "\(event.id)#\(index)", kind: kind, sender: event.sender,
-                                  senderName: event.senderName ?? event.sender, senderAvatarUrl: event.senderAvatar,
+                                  senderName: displayName(event), senderAvatarUrl: avatarUrl(event),
                                   isOwn: event.isOwn, timestamp: date(event.timestamp),
                                   isSending: event.sendState == .sending, isEdited: event.edited)
+            applyPersona(event, to: &entry)
             entry.itemKey = event.itemKey
             entry.eventId = event.eventId
             entry.contentType = contentType
@@ -1301,11 +1313,30 @@ final class TimelineModel: ObservableObject {
         }
     }
 
+    private static func displayName(_ event: TimelineEntry.Event) -> String {
+        event.persona?.displayName ?? event.senderName ?? event.sender
+    }
+
+    private static func avatarUrl(_ event: TimelineEntry.Event) -> String? {
+        event.persona.avatar(or: event.senderAvatar)
+    }
+
+    private static func applyPersona(_ event: TimelineEntry.Event, to entry: inout ChatEntry) {
+        guard let persona = event.persona else { return }
+        entry.personaKey = persona.key
+        if persona.displayName != nil {
+            entry.personaAccountName = event.senderName ?? event.sender
+            entry.personaId = persona.id
+        }
+    }
+
     private static func quote(_ reply: ReplyPreview) -> ChatEntry.ReplyQuote {
         switch reply {
         case .ready(let ready):
-            var quote = ChatEntry.ReplyQuote(eventId: ready.eventId, senderName: ready.senderName ?? ready.sender,
-                                             text: quoteText(ready.content) ?? ready.summary, sender: ready.sender)
+            var quote = ChatEntry.ReplyQuote(eventId: ready.eventId,
+                                             senderName: ready.persona?.displayName ?? ready.senderName ?? ready.sender,
+                                             text: quoteText(ready.content) ?? ready.summary, sender: ready.sender,
+                                             colorId: ready.persona.colorId(or: ready.sender))
             switch ready.content {
             case .text(let text):
                 quote.emotes = text.rich?.emoticons ?? [:]
@@ -1404,5 +1435,18 @@ extension [RichBlock] {
             }
         }
         return found
+    }
+}
+
+extension Optional where Wrapped == PersonaView {
+    /// A persona's avatar: its own, none when it clears the sender's, else the account's
+    func avatar(or account: String?) -> String? {
+        guard let persona = self else { return account }
+        return persona.clearsAvatar ? nil : persona.avatarUrl ?? account
+    }
+
+    /// The name colour of a message: a named persona gets its own
+    func colorId(or sender: String) -> String {
+        self?.displayName == nil ? sender : self?.id ?? sender
     }
 }
