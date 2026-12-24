@@ -74,10 +74,8 @@ import { PANEL_OVERLAY_QUERY } from '@/const/breakpoints';
 import { PanelResizer } from '@/app/components/PanelResizer/PanelResizer';
 import * as css from './RoomListPanel.css';
 import {
-  planSpaceReorder,
   saveFavouriteOrder,
   saveHomeOrder,
-  saveSpaceChildOrders,
   saveRoomSortMode,
   sortFavourites,
   applyPendingOrder,
@@ -90,7 +88,6 @@ import {
   sortRunsByMode,
   type RoomSortMode,
 } from '@/app/features/room/roomSort';
-import { isValidSpaceOrder } from '@/app/features/room/roomOrder';
 import {
   canSendState,
   childrenOf,
@@ -1556,13 +1553,8 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
         save = saveHomeOrder(client, orderedIds);
       } else {
         const spaceId = section.slice('space:'.length);
-        const children = childrenOf(spaceGraph, spaceId);
-        if (children.length === 0) return;
-        const orders = new Map(
-          children.map((c) => [c.roomId, isValidSpaceOrder(c.order) ? c.order : undefined])
-        );
-        const updates = planSpaceReorder(orderedIds, orders, movedId);
-        save = saveSpaceChildOrders(client, spaceId, updates);
+        if (childrenOf(spaceGraph, spaceId).length === 0) return;
+        save = client.reorderSpaceChildren(spaceId, orderedIds, movedId);
       }
       save.catch((err: unknown) => {
         setPendingOrder(null);

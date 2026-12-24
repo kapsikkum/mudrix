@@ -1,10 +1,5 @@
 import type { RoomSettings, SpaceNode, MudrixClient } from '@mudrix/core';
 import { canSendState } from '@/app/data';
-import {
-  getSpaceChildOrders,
-  planSpaceReorder,
-  saveSpaceChildOrders,
-} from '@/app/features/room/roomOrder';
 
 const SPACE_CHILD = 'm.space.child';
 
@@ -21,8 +16,7 @@ export function saveSpaceChildrenOrder(
   movedId: string
 ): Promise<void> {
   if (!space) return Promise.resolve();
-  const updates = planSpaceReorder(orderedIds, getSpaceChildOrders(space), movedId);
-  return saveSpaceChildOrders(client, space.spaceId, updates);
+  return client.reorderSpaceChildren(space.spaceId, orderedIds, movedId);
 }
 
 /**
