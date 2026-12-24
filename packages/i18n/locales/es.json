@@ -2503,7 +2503,8 @@
       "title": "Idioma",
       "languageDisplay": "Idioma de la interfaz",
       "languageSystem": "Sistema",
-      "restartHint": "Cierra y vuelve a abrir Mudrix para cambiar el idioma"
+      "restartHint": "Cierra y vuelve a abrir Mudrix para cambiar el idioma",
+      "mirrorRtl": "Reflejar el diseño en idiomas de derecha a izquierda"
     },
     "notifications": {
       "title": "Notificaciones",

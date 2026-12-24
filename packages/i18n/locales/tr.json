@@ -2503,7 +2503,8 @@
       "title": "Dil",
       "languageDisplay": "Görüntüleme dili",
       "languageSystem": "Sistem",
-      "restartHint": "Dili değiştirmek için Mudrix'i kapatıp yeniden aç"
+      "restartHint": "Dili değiştirmek için Mudrix'i kapatıp yeniden aç",
+      "mirrorRtl": "Sağdan sola diller için düzeni yansıt"
     },
     "notifications": {
       "title": "Bildirimler",

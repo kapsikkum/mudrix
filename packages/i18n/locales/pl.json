@@ -2583,7 +2583,8 @@
       "title": "Język",
       "languageDisplay": "Język wyświetlania",
       "languageSystem": "Systemowy",
-      "restartHint": "Zamknij i ponownie otwórz Mudrix, aby zmienić język"
+      "restartHint": "Zamknij i ponownie otwórz Mudrix, aby zmienić język",
+      "mirrorRtl": "Odwracaj układ dla języków pisanych od prawej do lewej"
     },
     "notifications": {
       "title": "Powiadomienia",

@@ -2503,7 +2503,8 @@
       "title": "Language",
       "languageDisplay": "Display language",
       "languageSystem": "System",
-      "restartHint": "Close and reopen Mudrix to switch the language"
+      "restartHint": "Close and reopen Mudrix to switch the language",
+      "mirrorRtl": "Mirror layout for right-to-left languages"
     },
     "notifications": {
       "title": "Notifications",

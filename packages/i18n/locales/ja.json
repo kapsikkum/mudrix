@@ -2503,7 +2503,8 @@
       "title": "言語",
       "languageDisplay": "表示言語",
       "languageSystem": "システム",
-      "restartHint": "言語を切り替えるには、Mudrixを閉じてもう一度開いてください"
+      "restartHint": "言語を切り替えるには、Mudrixを閉じてもう一度開いてください",
+      "mirrorRtl": "右から左に書く言語でレイアウトを反転する"
     },
     "notifications": {
       "title": "通知",
