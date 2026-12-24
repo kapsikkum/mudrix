@@ -134,6 +134,9 @@ pub enum SessionEvent {
     /// The server no longer accepts the session (signed out elsewhere)
     #[serde(rename_all = "camelCase")]
     Invalid { soft_logout: bool },
+    /// The server rejected tokens another process (the app or its notification extension) already
+    /// replaced: restore the session again instead of signing out
+    Superseded,
 }
 
 /// Whether a site that answered the .well-known request with this error status, and has no
@@ -571,6 +574,14 @@ impl MudrixClient {
                 }
                 Ok(SessionChange::UnknownToken(data)) => {
                     if invalid_reported {
+                        continue;
+                    }
+                    // Another process refreshed and stored tokens this one never loaded: they
+                    // are the only ones the server still accepts, and refreshing here with the
+                    // rotated-out refresh token would end the session for both
+                    if self.stored_tokens_differ() {
+                        invalid_reported = true;
+                        on_event(SessionEvent::Superseded);
                         continue;
                     }
                     let token = self.session().ok().map(|session| session.access_token);

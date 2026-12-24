@@ -2541,12 +2541,16 @@ public enum SessionEvent: Codable, Hashable, Sendable {
     case refreshed(Refreshed)
     /// The server no longer accepts the session (signed out elsewhere)
     case invalid(Invalid)
+    /// The server rejected tokens another process (the app or its notification extension) already
+    /// replaced: restore the session again instead of signing out
+    case superseded
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: AnyKey.self)
         switch try container.decode(String.self, forKey: AnyKey("type")) {
         case "refreshed": self = .refreshed(try Refreshed(from: decoder))
         case "invalid": self = .invalid(try Invalid(from: decoder))
+        case "superseded": self = .superseded
         case let other: throw DecodingError.dataCorruptedError(forKey: AnyKey("type"), in: container, debugDescription: "Unknown SessionEvent \(other)")
         }
     }
@@ -2560,6 +2564,8 @@ public enum SessionEvent: Codable, Hashable, Sendable {
         case .invalid(let value):
             try container.encode("invalid", forKey: AnyKey("type"))
             try value.encode(to: encoder)
+        case .superseded:
+            try container.encode("superseded", forKey: AnyKey("type"))
         }
     }
 }
@@ -2894,14 +2900,20 @@ public struct StoreConfig: Codable, Hashable, Sendable {
     /// For the notification extension: load only this room and keep memory use and request
     /// times low, so a push is handled within the extension's time and memory limits
     public var pushRoom: String?
+    /// Where the media and event caches go, on native platforms; omitted, they sit in
+    /// `location` with the rest of the store. Caches can be rebuilt, so they belong somewhere
+    /// the system may clear and that isn't shared with other processes (on iOS, the app's own
+    /// Caches folder rather than the app group). Ignored on the web.
+    public var cacheLocation: String?
 
-    public init(location: String, passphrase: String? = nil, excludeInsecureDevices: Bool? = nil, manualEncryptionSetup: Bool? = nil, processName: String? = nil, pushRoom: String? = nil) {
+    public init(location: String, passphrase: String? = nil, excludeInsecureDevices: Bool? = nil, manualEncryptionSetup: Bool? = nil, processName: String? = nil, pushRoom: String? = nil, cacheLocation: String? = nil) {
         self.location = location
         self.passphrase = passphrase
         self.excludeInsecureDevices = excludeInsecureDevices
         self.manualEncryptionSetup = manualEncryptionSetup
         self.processName = processName
         self.pushRoom = pushRoom
+        self.cacheLocation = cacheLocation
     }
 }
 
@@ -4770,6 +4782,12 @@ public final class MudrixClient: Remote, @unchecked Sendable {
 
     public func renameDevice(deviceId: String, name: String) async throws {
         _ = try await call("MudrixClient.renameDevice", [.value(deviceId), .value(name)]) as Empty
+    }
+
+    /// Names this device `name` unless it already has one of its own (not empty and not a
+    /// server's "Unknown Device" fallback), for after signing in.
+    public func ensureDeviceName(name: String) async throws {
+        _ = try await call("MudrixClient.ensureDeviceName", [.value(name)]) as Empty
     }
 
     /// Signs in with a password. `server` may be a server name or a homeserver URL;

@@ -1441,7 +1441,9 @@ export type Session = {
  * Something that changed about the signed-in session
  */
 export type SessionEvent =
-  { type: 'refreshed'; session: Session } | { type: 'invalid'; softLogout: boolean };
+  | { type: 'refreshed'; session: Session }
+  | { type: 'invalid'; softLogout: boolean }
+  | { type: 'superseded' };
 
 /**
  * What a platform needs to connect to a LiveKit SFU
@@ -1688,6 +1690,13 @@ export type StoreConfig = {
    * times low, so a push is handled within the extension's time and memory limits
    */
   pushRoom?: string | null;
+  /**
+   * Where the media and event caches go, on native platforms; omitted, they sit in
+   * `location` with the rest of the store. Caches can be rebuilt, so they belong somewhere
+   * the system may clear and that isn't shared with other processes (on iOS, the app's own
+   * Caches folder rather than the app group). Ignored on the web.
+   */
+  cacheLocation?: string | null;
 };
 
 /**
@@ -3680,6 +3689,14 @@ export class MudrixClient extends Remote {
 
   renameDevice(deviceId: string, name: string): Promise<void> {
     return runtime.call('MudrixClient.renameDevice', this, [deviceId, name]) as Promise<void>;
+  }
+
+  /**
+   * Names this device `name` unless it already has one of its own (not empty and not a
+   * server's "Unknown Device" fallback), for after signing in.
+   */
+  ensureDeviceName(name: string): Promise<void> {
+    return runtime.call('MudrixClient.ensureDeviceName', this, [name]) as Promise<void>;
   }
 
   /**

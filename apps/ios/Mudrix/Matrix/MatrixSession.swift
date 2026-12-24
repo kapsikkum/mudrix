@@ -464,6 +464,9 @@ final class MatrixSession: ObservableObject {
             SessionStore.save(stored)
         case .invalid:
             if let stored { Task { await forget(stored) } }
+        case .superseded:
+            // The notification extension refreshed first: restore with the tokens it stored
+            Task { await restart() }
         }
     }
 

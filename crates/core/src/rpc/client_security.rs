@@ -202,5 +202,11 @@ rpc_methods! {
             this.rename_device(&device_id, &name).await
         }
 
+        /// Names this device `name` unless it already has one of its own (not empty and not a
+        /// server's "Unknown Device" fallback), for after signing in.
+        call fn ensureDeviceName(name: String) -> () {
+            this.ensure_device_name(&name).await
+        }
+
     }
 }

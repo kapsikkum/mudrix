@@ -488,6 +488,8 @@ class MatrixSession(private val scope: CoroutineScope = MainScope()) {
                 scope.launch(Dispatchers.IO) { SessionStore.save(updated) }
             }
             is SessionEvent.Invalid -> stored?.let { scope.launch { forget(it) } }
+            // Another client on this store refreshed first: restore with the tokens it stored
+            SessionEvent.Superseded -> if (client != null) scope.launch { restart() }
         }
     }
 

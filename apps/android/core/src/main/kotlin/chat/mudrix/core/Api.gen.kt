@@ -1678,17 +1678,24 @@ sealed interface SessionEvent {
     data class Invalid(
         val softLogout: Boolean,
     ) : SessionEvent
+    /**
+     * The server rejected tokens another process (the app or its notification extension) already
+     * replaced: restore the session again instead of signing out
+     */
+    data object Superseded : SessionEvent
 
     object Serializer : JsonUnionSerializer<SessionEvent>("SessionEvent") {
         override fun read(json: JsonElement): SessionEvent = when (val tag = json.jsonObject["type"]?.jsonPrimitive?.content) {
             "refreshed" -> CoreJson.decodeFromJsonElement(Refreshed.serializer(), json)
             "invalid" -> CoreJson.decodeFromJsonElement(Invalid.serializer(), json)
+            "superseded" -> Superseded
             else -> throw SerializationException("Unknown SessionEvent $tag")
         }
 
         override fun write(value: SessionEvent): JsonElement = when (value) {
             is Refreshed -> tagged(CoreJson.encodeToJsonElement(Refreshed.serializer(), value), "type", "refreshed")
             is Invalid -> tagged(CoreJson.encodeToJsonElement(Invalid.serializer(), value), "type", "invalid")
+            Superseded -> tagged(JsonObject(emptyMap()), "type", "superseded")
         }
     }
 }
@@ -1924,6 +1931,13 @@ data class StoreConfig(
      * times low, so a push is handled within the extension's time and memory limits
      */
     val pushRoom: String? = null,
+    /**
+     * Where the media and event caches go, on native platforms; omitted, they sit in
+     * `location` with the rest of the store. Caches can be rebuilt, so they belong somewhere
+     * the system may clear and that isn't shared with other processes (on iOS, the app's own
+     * Caches folder rather than the app group). Ignored on the web.
+     */
+    val cacheLocation: String? = null,
 )
 
 /** The state of the background sync, as shown to the user. */
@@ -3531,6 +3545,14 @@ class MudrixClient(handle: Long, props: JsonObject) : Remote(handle, props) {
 
     suspend fun renameDevice(deviceId: String, name: String) {
         Runtime.callUnit("MudrixClient.renameDevice", handle, listOf(Arg.value<String>(deviceId), Arg.value<String>(name)))
+    }
+
+    /**
+     * Names this device `name` unless it already has one of its own (not empty and not a
+     * server's "Unknown Device" fallback), for after signing in.
+     */
+    suspend fun ensureDeviceName(name: String) {
+        Runtime.callUnit("MudrixClient.ensureDeviceName", handle, listOf(Arg.value<String>(name)))
     }
 
     /**
