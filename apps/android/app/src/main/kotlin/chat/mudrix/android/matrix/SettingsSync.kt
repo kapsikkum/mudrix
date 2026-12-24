@@ -15,8 +15,10 @@ import chat.mudrix.core.MudrixClient
 
 /**
  * Settings in Matrix account data, compatible with the web app (`client/settingsSync.ts`): one
- * nested event `{ theme, customThemes, messageLayout, language, preferences: { ... } }`. Only
- * non-secret appearance and behaviour choices belong here; the homeserver admin can read it.
+ * nested event `{ theme, customThemes, messageLayout, language, preferences: { ... } }`, plus one
+ * per form factor for the settings that suit a screen more than a person ([FORM_FACTOR_PREFERENCES]).
+ * Only non-secret appearance and behaviour choices belong here; the homeserver admin can read it.
+ * See docs/ACCOUNT-DATA-SYNC.md.
  */
 object SettingsSync {
     /** The current event */
@@ -34,12 +36,51 @@ object SettingsSync {
     /** The upstream base's older web app event */
     const val UPSTREAM_LEGACY_SETTINGS_TYPE = "io.gitlab.wizardchat.settings"
 
-    /** Every settings event, best source first */
-    val READ_TYPES = listOf(PREVIOUS_SETTINGS_TYPE, SETTINGS_TYPE, UPSTREAM_SETTINGS_TYPE, UPSTREAM_LEGACY_SETTINGS_TYPE)
+    /** Every account-wide settings event, best source first */
+    val ACCOUNT_READ_TYPES = listOf(PREVIOUS_SETTINGS_TYPE, SETTINGS_TYPE, UPSTREAM_SETTINGS_TYPE, UPSTREAM_LEGACY_SETTINGS_TYPE)
 
-    /** The first settings event the account has, in the order of [READ_TYPES] */
+    /** The settings shared by phones and tablets only (the web and desktop apps have `.desktop`) */
+    val FORM_FACTOR_TYPE = Namespace.mudrixKey("settings.mobile")
+
+    /** The upstream base's event for them, read only until the account has Mudrix settings */
+    val UPSTREAM_FORM_FACTOR_TYPE = Namespace.upstreamKey("settings.mobile")
+
+    /** Every settings event this device follows */
+    val READ_TYPES = ACCOUNT_READ_TYPES + listOf(FORM_FACTOR_TYPE, UPSTREAM_FORM_FACTOR_TYPE)
+
+    /** Preferences kept per form factor, the same keys as the web's `FORM_FACTOR_PREFERENCES` */
+    val FORM_FACTOR_PREFERENCES = setOf(
+        "groupImages", "chatDensity", "chatFontSize", "alignOwnRight", "uiDensity", "showLastMessage", "themedAppIcon",
+    )
+
+    /** The first account-wide settings event the account has, in the order of [ACCOUNT_READ_TYPES] */
     fun pick(contents: Map<String, JsonElement?>): JsonObject? =
-        READ_TYPES.firstNotNullOfOrNull { contents[it] as? JsonObject }
+        ACCOUNT_READ_TYPES.firstNotNullOfOrNull { contents[it] as? JsonObject }
+
+    /** This form factor's event: Mudrix's, or the upstream base's while the account has no Mudrix settings yet */
+    fun pickFormFactor(contents: Map<String, JsonElement?>): JsonObject? =
+        contents[FORM_FACTOR_TYPE] as? JsonObject
+            ?: (contents[UPSTREAM_FORM_FACTOR_TYPE] as? JsonObject)?.takeUnless { hasMudrixSettings(contents) }
+
+    /** [settings] without the form factor preferences, and those preferences on their own */
+    fun splitFormFactor(settings: JsonObject): Pair<JsonObject, JsonObject> {
+        val prefs = settings["preferences"] as? JsonObject ?: return settings to JsonObject(emptyMap())
+        val (own, shared) = prefs.entries.partition { it.key in FORM_FACTOR_PREFERENCES }
+        val account = JsonObject(LinkedHashMap(settings).apply { put("preferences", JsonObject(shared.associate { it.key to it.value })) })
+        return account to JsonObject(own.associate { it.key to it.value })
+    }
+
+    /**
+     * The account-wide settings with this form factor's preferences on top. One not saved for this
+     * form factor yet keeps following the account-wide copy (where earlier versions saved it), and
+     * the first save copies it over.
+     */
+    fun combineFormFactor(account: JsonObject, formFactor: JsonObject?): JsonObject {
+        val own = (formFactor?.get("preferences") as? JsonObject)?.filterKeys { it in FORM_FACTOR_PREFERENCES }.orEmpty()
+        if (own.isEmpty()) return account
+        val prefs = LinkedHashMap((account["preferences"] as? JsonObject).orEmpty()).apply { putAll(own) }
+        return JsonObject(LinkedHashMap(account).apply { put("preferences", JsonObject(prefs)) })
+    }
 
     /** Whether the account has saved Mudrix settings yet (as opposed to only the upstream base's) */
     fun hasMudrixSettings(contents: Map<String, JsonElement?>): Boolean =
@@ -98,6 +139,40 @@ object SettingsSync {
             base["preferences"] = JsonObject(prefs)
         }
         return JsonObject(base)
+    }
+
+    /** What to write to this form factor's event; with nothing stored yet ([writeAll]) every one of its preferences */
+    fun mergeFormFactorForWrite(stored: JsonObject?, next: JsonObject, current: JsonObject, writeAll: Boolean): JsonObject {
+        val base = LinkedHashMap<String, JsonElement>(stored.orEmpty())
+        val prefs = LinkedHashMap<String, JsonElement>((base["preferences"] as? JsonObject).orEmpty())
+        for ((key, value) in next) {
+            if (key in FORM_FACTOR_PREFERENCES && (writeAll || stable(value) != stable(current[key]))) prefs[key] = value
+        }
+        base["preferences"] = JsonObject(prefs)
+        return JsonObject(base)
+    }
+
+    /**
+     * The writes that bring the account in line with [next], this device's settings ([current] is
+     * the account's, as [SettingsSyncer] reads them): the account-wide events under both names when
+     * an account-wide setting changed, and this form factor's event when one of its settings changed.
+     * The first save writes everything, and so does the first one for this form factor.
+     */
+    fun planWrites(contents: Map<String, JsonElement?>, next: JsonObject, current: JsonObject): List<Pair<String, JsonObject>> {
+        // Until the first save there is no Mudrix event, only (maybe) the upstream base's copy to carry over
+        val hasSaved = hasMudrixSettings(contents)
+        val (nextAccount, nextOwn) = splitFormFactor(next)
+        val (currentAccount, currentOwn) = splitFormFactor(current)
+        val writes = ArrayList<Pair<String, JsonObject>>()
+        if (!hasSaved || stable(nextAccount) != stable(currentAccount)) {
+            // Under the current name and the one earlier versions read, so devices not updated yet keep following
+            WRITE_TYPES.mapTo(writes) { type -> type to mergeForWrite(contents, type, nextAccount, currentAccount, !hasSaved) }
+        }
+        val stored = contents[FORM_FACTOR_TYPE] as? JsonObject
+        if (stored == null || stable(nextOwn) != stable(currentOwn)) {
+            writes += FORM_FACTOR_TYPE to mergeFormFactorForWrite(stored, nextOwn, currentOwn, writeAll = stored == null)
+        }
+        return writes
     }
 }
 
@@ -180,9 +255,11 @@ class SettingsSyncer(
         subscriptions = emptyList()
     }
 
-    /** The account's settings as far as they are known here */
-    private fun accountSettings() =
-        SettingsSync.pick(contents)?.let(prefs::sanitizeSettings) ?: JsonObject(emptyMap())
+    /** The account's settings for this device as far as they are known here, this form factor's included */
+    private fun accountSettings() = SettingsSync.combineFormFactor(
+        SettingsSync.pick(contents)?.let(prefs::sanitizeSettings) ?: JsonObject(emptyMap()),
+        SettingsSync.pickFormFactor(contents)?.let(prefs::sanitizeSettings),
+    )
 
     private fun applyRemote(before: JsonObject) =
         prefs.applySettings(SettingsSync.changed(before, accountSettings()))
@@ -196,13 +273,8 @@ class SettingsSyncer(
     }
 
     private suspend fun push() {
-        val next = prefs.settingsSnapshot()
-        val current = accountSettings()
-        // Until the first save there is no Mudrix event, only (maybe) the upstream base's copy to carry over
-        val hasSaved = SettingsSync.hasMudrixSettings(contents)
-        if (hasSaved && SettingsSync.stable(next) == SettingsSync.stable(current)) return
-        // Under the current name and the one earlier versions read, so devices not updated yet keep following
-        val writes = SettingsSync.WRITE_TYPES.map { type -> type to SettingsSync.mergeForWrite(contents, type, next, current, !hasSaved) }
+        val writes = SettingsSync.planWrites(contents, prefs.settingsSnapshot(), accountSettings())
+        if (writes.isEmpty()) return
         // Counts as stored right away: the copies come back one after the other, and the first one
         // alone would look like the account still had the old settings
         val stored = HashMap(contents)
