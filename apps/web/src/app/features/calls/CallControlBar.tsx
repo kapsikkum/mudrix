@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useAtomValue, useSetAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
 import {
@@ -56,19 +56,6 @@ import * as css from './CallControlBar.css';
 const isMobileLayout = (poppedOut: boolean) =>
   isTauriMobile() || (!poppedOut && window.matchMedia(PANEL_OVERLAY_QUERY).matches);
 
-const JOINING_SLOW_MS = 8_000;
-
-function useJoiningSlow(awaiting: boolean): boolean {
-  const [slow, setSlow] = useState(false);
-  useEffect(() => {
-    setSlow(false);
-    if (!awaiting) return;
-    const timer = setTimeout(() => setSlow(true), JOINING_SLOW_MS);
-    return () => clearTimeout(timer);
-  }, [awaiting]);
-  return slow;
-}
-
 export function CallControlBar() {
   const { t } = useTranslation();
   const ui = useAtomValue(callUiAtom);
@@ -76,9 +63,7 @@ export function CallControlBar() {
   const view = useCallView();
   const isVoiceCall = useAtomValue(callIsVoiceRoomAtom);
   const callSnapshot = useCallSnapshot();
-  const reconnecting = callSnapshot?.reconnecting ?? false;
-  const awaitingMembership = !reconnecting && !!callSnapshot?.awaitingMembership;
-  const joiningSlow = useJoiningSlow(awaitingMembership);
+  const status = callSnapshot?.status ?? 'joiningMedia';
   const roomChatOpen = useAtomValue(roomChatPanelOpenAtom);
   const roomChatRoomId = useAtomValue(roomChatRoomIdAtom);
   const openRoomChat = useSetAtom(openRoomChatAtom);
@@ -115,12 +100,12 @@ export function CallControlBar() {
 
   return (
     <div ref={barRef} className={css.bar} role="group" aria-label={t('call.controls')}>
-      {(reconnecting || awaitingMembership) && (
+      {callSnapshot && status !== 'connected' && (
         <div className={css.reconnecting} role="status" aria-live="polite">
           <span className={css.reconnectingSpinner} aria-hidden="true" />
-          {reconnecting
-            ? t('banner.offline')
-            : joiningSlow
+          {status === 'reconnecting'
+            ? t('call.reconnecting')
+            : status === 'joiningSlow'
               ? t('call.joiningSlow')
               : t('call.joining')}
         </div>
