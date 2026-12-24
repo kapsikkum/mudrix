@@ -3150,6 +3150,8 @@
   },
   "share": {
     "sentTo": "Enviado a {{room}}",
+    "sentToRooms_one": "Enviado a {{count}} sala",
+    "sentToRooms_other": "Enviado a {{count}} salas",
     "fileCount": "{{count}} archivo(s)",
     "messagePlaceholder": "Añade un mensaje",
     "sendTo": "Enviar a",

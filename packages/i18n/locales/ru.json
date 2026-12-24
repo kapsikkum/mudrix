@@ -3236,6 +3236,10 @@
   },
   "share": {
     "sentTo": "Отправлено в {{room}}",
+    "sentToRooms_one": "Отправлено в {{count}} комнату",
+    "sentToRooms_other": "Отправлено в {{count}} комнаты",
+    "sentToRooms_few": "Отправлено в {{count}} комнаты",
+    "sentToRooms_many": "Отправлено в {{count}} комнат",
     "fileCount": "Файлов: {{count}}",
     "messagePlaceholder": "Добавьте сообщение",
     "sendTo": "Отправить в",

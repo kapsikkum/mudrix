@@ -3150,6 +3150,8 @@
   },
   "share": {
     "sentTo": "An {{room}} gesendet",
+    "sentToRooms_one": "An {{count}} Raum gesendet",
+    "sentToRooms_other": "An {{count}} Räume gesendet",
     "fileCount": "{{count}} Datei(en)",
     "messagePlaceholder": "Nachricht hinzufügen",
     "sendTo": "Senden an",

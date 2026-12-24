@@ -236,6 +236,12 @@ fun MainScreen(roomList: RoomListModel) {
         }
     }
 
+    val recentRooms = roomList.joinedRooms.take(8)
+    LaunchedEffect(recentRooms, session.media) {
+        val userId = session.userId ?: return@LaunchedEffect
+        if (roomList.isLoaded) chat.mudrix.android.matrix.ShareShortcuts.publish(context, userId, recentRooms, session.media)
+    }
+
     LaunchedEffect(session.client) {
         val client = session.client ?: return@LaunchedEffect
         syncer = SettingsSyncer(client, prefs, this).also { it.start() }

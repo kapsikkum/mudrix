@@ -3150,6 +3150,8 @@
   },
   "share": {
     "sentTo": "{{room}} に送信しました",
+    "sentToRooms_one": "{{count}} 件のルームに送信しました",
+    "sentToRooms_other": "{{count}} 件のルームに送信しました",
     "fileCount": "{{count}} 件のファイル",
     "messagePlaceholder": "メッセージを追加",
     "sendTo": "送信先",
