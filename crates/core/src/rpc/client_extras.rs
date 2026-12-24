@@ -38,6 +38,17 @@ rpc_methods! {
             }))
         }
 
+        /// Moves a top-level space to `index` in the space rail (saved as `space_order`).
+        call fn moveSpace(space_id: String, index: u32) -> () {
+            this.move_space(&space_id, index as usize).await
+        }
+
+        /// Saves the `space_order` values that put `ordered` (top-level spaces) in that order
+        /// after `moved` changed place, and returns the `(spaceId, order)` pairs it wrote.
+        call fn reorderSpaces(ordered: Vec<String>, moved: String) -> Vec<(String, String)> {
+            this.reorder_spaces(&ordered, &moved).await
+        }
+
         call fn roomTags(room_id: String) -> Vec<RoomTag> {
             this.room_tags(&room_id).await
         }
@@ -52,6 +63,16 @@ rpc_methods! {
             Ok(listener.clone().watch(async move {
                 if let Err(error) = this.watch_room_sections(|s| listener.emit(&s)).await {
                     tracing::error!("room sections stream failed: {error}");
+                }
+            }))
+        }
+
+        /// Calls `listener` with the whole room list order (section tags, `chats` and
+        /// `im.vector.fake.direct`), now and on every change.
+        watch fn watchRoomSectionOrder(listener: Listener<Vec<String>>) -> Subscription {
+            Ok(listener.clone().watch(async move {
+                if let Err(error) = this.watch_room_section_order(|o| listener.emit(&o)).await {
+                    tracing::error!("room section order stream failed: {error}");
                 }
             }))
         }

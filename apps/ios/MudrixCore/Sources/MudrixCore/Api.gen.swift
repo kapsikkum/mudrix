@@ -3512,6 +3512,16 @@ public final class MudrixClient: Remote, @unchecked Sendable {
         try await call("MudrixClient.roomDetails", [.value(roomId)])
     }
 
+    /// Whether the user may send a state event of `event_type` in the room.
+    public func canSendState(roomId: String, eventType: String) async throws -> Bool {
+        try await call("MudrixClient.canSendState", [.value(roomId), .value(eventType)])
+    }
+
+    /// Whether the user may send a message-like event of `event_type` in the room.
+    public func canSendEvent(roomId: String, eventType: String) async throws -> Bool {
+        try await call("MudrixClient.canSendEvent", [.value(roomId), .value(eventType)])
+    }
+
     /// Calls `listener` with the room's details now and on every change.
     @discardableResult
     public func watchRoomDetails(roomId: String, listener: @escaping @Sendable (RoomDetails) -> Void) -> Subscription {
@@ -4050,6 +4060,17 @@ public final class MudrixClient: Remote, @unchecked Sendable {
         watch("MudrixClient.watchAccountData", [.value(eventType), .listener(JSONValue?.self, listener)])
     }
 
+    /// Moves a top-level space to `index` in the space rail (saved as `space_order`).
+    public func moveSpace(spaceId: String, index: Int) async throws {
+        _ = try await call("MudrixClient.moveSpace", [.value(spaceId), .value(index)]) as Empty
+    }
+
+    /// Saves the `space_order` values that put `ordered` (top-level spaces) in that order
+    /// after `moved` changed place, and returns the `(spaceId, order)` pairs it wrote.
+    public func reorderSpaces(ordered: [String], moved: String) async throws -> [[String]] {
+        try await call("MudrixClient.reorderSpaces", [.value(ordered), .value(moved)])
+    }
+
     public func roomTags(roomId: String) async throws -> [RoomTag] {
         try await call("MudrixClient.roomTags", [.value(roomId)])
     }
@@ -4063,6 +4084,13 @@ public final class MudrixClient: Remote, @unchecked Sendable {
     @discardableResult
     public func watchRoomSections(listener: @escaping @Sendable ([RoomSection]) -> Void) -> Subscription {
         watch("MudrixClient.watchRoomSections", [.listener([RoomSection].self, listener)])
+    }
+
+    /// Calls `listener` with the whole room list order (section tags, `chats` and
+    /// `im.vector.fake.direct`), now and on every change.
+    @discardableResult
+    public func watchRoomSectionOrder(listener: @escaping @Sendable ([String]) -> Void) -> Subscription {
+        watch("MudrixClient.watchRoomSectionOrder", [.listener([String].self, listener)])
     }
 
     /// Adds a room list section (Element compatible); returns its tag.
@@ -4487,6 +4515,12 @@ public final class MudrixClient: Remote, @unchecked Sendable {
     /// Sets a child's `suggested` flag and/or `order` (pass `clearOrder` to remove it).
     public func updateSpaceChild(spaceId: String, childId: String, suggested: Bool?, order: String?, clearOrder: Bool) async throws {
         _ = try await call("MudrixClient.updateSpaceChild", [.value(spaceId), .value(childId), .value(suggested), .value(order), .value(clearOrder)]) as Empty
+    }
+
+    /// Saves the `order` fields that put `ordered` (some of the space's children) in that
+    /// order after `moved` changed place.
+    public func reorderSpaceChildren(spaceId: String, ordered: [String], moved: String) async throws {
+        _ = try await call("MudrixClient.reorderSpaceChildren", [.value(spaceId), .value(ordered), .value(moved)]) as Empty
     }
 
     /// A page of a server's room directory; `kind` narrows to `spaces` or `rooms`.
