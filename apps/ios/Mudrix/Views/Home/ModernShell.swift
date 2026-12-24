@@ -37,6 +37,7 @@ struct ModernShell: View {
     @EnvironmentObject private var calls: CallManager
     @Environment(\.theme) private var theme
     @Environment(\.roomPreview) private var roomPreview
+    @Environment(\.voiceOpener) private var voiceOpener
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @State private var dockHeight: CGFloat = 0
     @State private var showOwnProfile = false
@@ -148,7 +149,11 @@ struct ModernShell: View {
     }
 
     private func openRoom(_ roomId: String) {
-        nav.open(.room(roomId))
+        if roomList.room(id: roomId)?.isVoice == true, let voiceOpener {
+            voiceOpener(roomId)
+        } else {
+            nav.open(.room(roomId))
+        }
     }
 
     /// A room that never turns up in the list (one this account isn't in) goes back and shows its preview instead

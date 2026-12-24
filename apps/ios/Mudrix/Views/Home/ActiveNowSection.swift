@@ -7,6 +7,7 @@ struct ActiveNowSection: View {
     @EnvironmentObject private var calls: CallManager
     @Environment(\.theme) private var theme
     @Environment(\.roomOpener) private var roomOpener
+    @Environment(\.voiceOpener) private var voiceOpener
     @State private var switchTo: Card?
 
     private struct Card: Identifiable {
@@ -112,6 +113,13 @@ struct ActiveNowSection: View {
             if !card.includesMe, calls.isInCall {
                 // Joining would leave the current call, so ask first
                 Button { switchTo = card } label: { joinLabel(card) }
+                    .buttonStyle(.plain)
+            } else if let voiceOpener {
+                // The room's sheet shows while joining, and opens the call once it connects
+                Button {
+                    if !card.includesMe { Task { await calls.join(card.room, session: session) } }
+                    voiceOpener(card.room.id)
+                } label: { joinLabel(card) }
                     .buttonStyle(.plain)
             } else {
                 NavigationLink(value: Route.room(card.room.id)) { joinLabel(card) }
