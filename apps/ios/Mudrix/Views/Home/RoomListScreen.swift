@@ -358,7 +358,7 @@ struct RoomListScreen: View {
         .listRowBackground(theme.bgPrimary)
         .listRowSeparator(.hidden)
         .swipeActions(edge: .leading) {
-            let unread = room.unreadCount > 0 || mentions > 0
+            let unread = room.canMarkRead || mentions > 0
             Button {
                 Task { await roomList.setRead(room, read: unread) }
             } label: {
@@ -379,7 +379,7 @@ struct RoomListScreen: View {
             .tint(theme.danger)
         }
         .contextMenu {
-            let readActions = RoomMenu.actions(readCount: room.unreadCount, mentionCount: mentions)
+            let readActions = RoomMenu.actions(readCount: room.canMarkRead ? 1 : 0, mentionCount: mentions)
             if readActions.markRead {
                 Button { Task { await roomList.setRead(room, read: true) } } label: {
                     Label(menu: String(localized: "common.markRead"), icon: "ph-envelope-open-regular")
@@ -558,9 +558,8 @@ struct RoomListScreen: View {
                 .frame(minWidth: WZ.Space.space6)
                 .background(theme.fill, in: Capsule())
         } else {
-            let unread = group.rooms.reduce(0) { $0 + max($1.unreadCount, roomList.mentionCount(of: $1)) }
-            if unread > 0 {
-                UnreadBadge(count: unread, isMention: group.rooms.contains { roomList.mentionCount(of: $0) > 0 })
+            if group.rooms.contains(where: { $0.isUnread || roomList.mentionCount(of: $0) > 0 }) {
+                UnreadDot(mention: group.rooms.contains { roomList.mentionCount(of: $0) > 0 })
             }
         }
     }
@@ -735,7 +734,7 @@ private struct InboxButton: View {
                 .overlay(alignment: .topTrailing) {
                     if badge {
                         Circle()
-                            .fill(mentions ? theme.mention : theme.accent)
+                            .fill(mentions ? theme.danger : theme.accent)
                             .frame(width: WZ.Space.space4, height: WZ.Space.space4)
                             .offset(x: WZ.Space.space2, y: -WZ.Space.space1)
                     }
@@ -803,7 +802,8 @@ struct RoomRow: View {
             .foregroundStyle(inCall ? theme.success : theme.textMuted)
     }
     private var mentions: Int { mentionCount ?? room.mentionCount }
-    private var hasUnread: Bool { room.unreadCount > 0 || mentions > 0 }
+    /// Notification settings don't change it: a muted room's new messages still show
+    private var hasUnread: Bool { room.isUnread || mentions > 0 }
 
     /// The latest message, left out in the compact density as on Android
     private var preview: String? {
@@ -907,11 +907,7 @@ struct RoomRow: View {
                     .foregroundStyle(theme.textMuted)
                     .accessibilityLabel(String(localized: "room.notifications.mute"))
             }
-            if mentions > 0 {
-                UnreadBadge(count: max(room.unreadCount, mentions), isMention: true)
-            } else if room.unreadCount > 0 {
-                UnreadBadge(count: room.unreadCount, isMention: false)
-            }
+            UnreadIndicator(unread: UnreadState(unread: hasUnread, mentions: mentions))
         }
         // A DM card's own edges are the list's row inset, which is where a plain row's content starts,
         // so neither kind adds horizontal padding inside it. A DM row's avatar always fits its 64pt

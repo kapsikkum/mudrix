@@ -255,7 +255,7 @@ struct InboxView: View {
             }
             .lineLimit(1)
             Spacer(minLength: WZ.Space.space4)
-            UnreadBadge(count: count, isMention: true)
+            MentionBadge(count: count)
         }
         .contentShape(Rectangle())
         .onTapGesture {

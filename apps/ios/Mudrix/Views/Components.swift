@@ -273,19 +273,43 @@ struct LineDivider: View {
     }
 }
 
-struct UnreadBadge: View {
+/// Unread mentions: a red badge with their number
+struct MentionBadge: View {
     let count: Int
-    let isMention: Bool
     @Environment(\.theme) private var theme
 
     var body: some View {
         Text(count > 99 ? "99+" : "\(count)")
             .font(.wizard(WZ.FontSize.xs, .bold))
-            .foregroundStyle(theme.textOnAccent)
+            .foregroundStyle(.white)
             .padding(.horizontal, WZ.Space.space3)
             .padding(.vertical, WZ.Space.space0)
             .frame(minWidth: WZ.Space.space6)
-            .background(isMention ? theme.mention : theme.accent, in: Capsule())
+            .background(theme.danger, in: Capsule())
+    }
+}
+
+/// A small round dot where a number doesn't fit: accent, or red when someone mentioned the user
+struct UnreadDot: View {
+    var mention = false
+    var size: CGFloat = WZ.Space.space4
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        Circle().fill(mention ? theme.danger : theme.accent).frame(width: size, height: size)
+    }
+}
+
+/// A room's or a group's unread: a red badge with the mentions, else an accent dot when something is new
+struct UnreadIndicator: View {
+    let unread: UnreadState
+
+    var body: some View {
+        if unread.mention {
+            MentionBadge(count: unread.mentions)
+        } else if unread.unread {
+            UnreadDot()
+        }
     }
 }
 
