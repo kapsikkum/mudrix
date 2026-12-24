@@ -8,6 +8,7 @@ import {
   applyCustomThemeVars,
   isCustomThemeName,
   isLightTheme,
+  resolveCustomTheme,
   resolveThemeColors,
   setCustomThemeRegistry,
 } from '@/theme/customThemes';
@@ -32,7 +33,10 @@ export function SharePickerWindow() {
       : (THEMES[theme] ?? THEMES[DEFAULT_THEME]);
     Object.values(THEMES).forEach((cls) => document.documentElement.classList.remove(cls));
     document.documentElement.classList.add(themeClass);
-    applyCustomThemeVars(custom ? resolveThemeColors(theme) : null);
+    applyCustomThemeVars(
+      custom ? resolveThemeColors(theme) : null,
+      custom ? resolveCustomTheme(theme)?.backdrop : null
+    );
   }, [theme, customThemes]);
 
   useEffect(() => load(), [load]);

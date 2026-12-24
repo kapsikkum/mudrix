@@ -1,5 +1,6 @@
 import { style } from '@vanilla-extract/css';
 import { SIDE_PANEL_OVERLAY_QUERY } from '@/const/breakpoints';
+import { backdrop } from '@/theme/backdrop';
 import { vars } from '@/theme/vars.css';
 import { med, slideInUp } from '@/theme/animations.css';
 import { zIndex } from '@/theme/zIndex';
@@ -9,7 +10,7 @@ import { THREAD_PANEL_WIDTH_DEFAULT, THREAD_PANEL_WIDTH_MIN } from '@/const/pane
 const base = {
   width: `${THREAD_PANEL_WIDTH_DEFAULT}px`,
   position: 'relative',
-  backgroundColor: vars.color.bgSecondary,
+  ...backdrop('secondary'),
   borderLeft: `1px solid ${vars.color.border}`,
   display: 'flex',
   flexDirection: 'column',
@@ -198,5 +199,5 @@ export const threadEmpty = style({
 });
 
 export const threadComposerBg = style({
-  backgroundColor: vars.color.bgSecondary,
+  ...backdrop('secondary'),
 });

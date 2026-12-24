@@ -14,12 +14,21 @@ import {
   type ThemeSpec,
 } from './themeTokens';
 import { DEFAULT_THEME } from './themes.css';
+import {
+  backdropVars,
+  sanitizeBackdrop,
+  specFromBackdrop,
+  type ThemeBackdrop,
+  type ThemeMode,
+} from './themeBackdrop';
 
 /** A theme made by the user: a name and a handful of colours (the rest is derived). */
 export interface CustomTheme {
   id: string;
   name: string;
   colors: ThemeSpec;
+  /** An optional gradient behind the panels */
+  backdrop?: ThemeBackdrop;
 }
 
 export const CUSTOM_THEME_PREFIX = 'custom:';
@@ -52,6 +61,13 @@ let registry: CustomTheme[] = [];
 
 export function setCustomThemeRegistry(list: CustomTheme[]): void {
   registry = list;
+}
+
+/** A custom theme by its theme name (`custom:<id>`), if it exists. */
+export function resolveCustomTheme(name: string): CustomTheme | undefined {
+  if (!isCustomThemeName(name)) return undefined;
+  const id = name.slice(CUSTOM_THEME_PREFIX.length);
+  return registry.find((t) => t.id === id);
 }
 
 const colorCache = new Map<string, ThemeColors>();
@@ -117,31 +133,70 @@ export function sanitizeCustomThemes(raw: unknown): CustomTheme[] {
   for (const entry of raw) {
     if (out.length >= MAX_CUSTOM_THEMES) break;
     if (!entry || typeof entry !== 'object') continue;
-    const { id, name, colors } = entry as Record<string, unknown>;
+    const { id, name, colors, backdrop } = entry as Record<string, unknown>;
     if (typeof id !== 'string' || !/^[a-z0-9]{6,32}$/.test(id) || seen.has(id)) continue;
     const parsed = parseColors(colors);
     const cleaned = cleanName(name);
     if (!parsed || !cleaned) continue;
     seen.add(id);
-    out.push({ id, name: cleaned, colors: parsed });
+    const gradient = sanitizeBackdrop(backdrop);
+    out.push({ id, name: cleaned, colors: parsed, ...(gradient ? { backdrop: gradient } : {}) });
   }
   return out;
 }
 
-/** A theme pasted from another person: `{ "name": "...", "colors": { ... } }`. */
-export function parseSharedTheme(text: string): { name: string; colors: ThemeSpec } | null {
+/** The `type` of a theme file or shared theme text written by Mudrix */
+export const THEME_FILE_TYPE = 'io.github.kapsikkum.mudrix.theme';
+/** Theme files from WizardChat: a gradient and a light or dark mode, no colour set of their own */
+const WIZARDCHAT_THEME_FILE_TYPE = 'org.wizardchat.theme';
+
+export type SharedTheme = Omit<CustomTheme, 'id'>;
+
+/**
+ * A theme from another person, pasted or read from a file: Mudrix's
+ * `{ "type": "io.github.kapsikkum.mudrix.theme", "name": "...", "colors": { ... }, "backdrop": { ... } }`
+ * (older shares have no type or backdrop), or a WizardChat theme file, whose colours are derived from
+ * its gradient.
+ */
+export function parseSharedTheme(text: string): SharedTheme | null {
+  let data: Record<string, unknown>;
   try {
-    const data = JSON.parse(text) as { name?: unknown; colors?: unknown };
-    const colors = parseColors(data?.colors);
-    const name = cleanName(data?.name);
-    return colors && name ? { name, colors } : null;
+    data = JSON.parse(text) as Record<string, unknown>;
   } catch {
     return null;
   }
+  if (!data || typeof data !== 'object') return null;
+  const name = cleanName(data.name);
+  if (!name) return null;
+  if (data.type === WIZARDCHAT_THEME_FILE_TYPE) {
+    const backdrop = sanitizeBackdrop(data);
+    const mode = data.mode === 'light' || data.mode === 'dark' ? (data.mode as ThemeMode) : null;
+    if (!backdrop || !mode) return null;
+    return { name, colors: specFromBackdrop(backdrop, mode), backdrop };
+  }
+  if (data.type !== undefined && data.type !== THEME_FILE_TYPE) return null;
+  const colors = parseColors(data.colors);
+  if (!colors) return null;
+  const backdrop = sanitizeBackdrop(data.backdrop);
+  return { name, colors, ...(backdrop ? { backdrop } : {}) };
 }
 
 export function serializeTheme(theme: CustomTheme): string {
-  return JSON.stringify({ name: theme.name, colors: theme.colors }, null, 2);
+  const { name, colors, backdrop } = theme;
+  return JSON.stringify(
+    { type: THEME_FILE_TYPE, version: 1, name, colors, ...(backdrop ? { backdrop } : {}) },
+    null,
+    2
+  );
+}
+
+/** A theme as a JSON file to save (the same text as copying it to share). */
+export function exportThemeFile(theme: CustomTheme): { blob: Blob; filename: string } {
+  const safe = theme.name.replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'theme';
+  return {
+    blob: new Blob([serializeTheme(theme)], { type: 'application/json' }),
+    filename: `${safe}.json`,
+  };
 }
 
 // --- Applying a custom theme ---------------------------------------------------------------------
@@ -150,14 +205,22 @@ const appliedProps = new Set<string>();
 
 /**
  * Paints a custom theme by overriding the theme variables on the root element (built-in themes
- * are static classes). Passing null removes the overrides again.
+ * are static classes), with its gradient behind the panels if it has one. Passing null removes the
+ * overrides again.
  */
-export function applyCustomThemeVars(colors: ThemeColors | null): void {
+export function applyCustomThemeVars(
+  colors: ThemeColors | null,
+  backdrop?: ThemeBackdrop | null
+): void {
   const root = document.documentElement;
   appliedProps.forEach((prop) => root.style.removeProperty(prop));
   appliedProps.clear();
   if (!colors) return;
-  for (const [prop, value] of Object.entries(themeVars(colors))) {
+  const values = {
+    ...themeVars(colors),
+    ...(backdrop ? backdropVars(backdrop, colors.bg.app, colors.bg.surface) : {}),
+  };
+  for (const [prop, value] of Object.entries(values)) {
     root.style.setProperty(prop, value);
     appliedProps.add(prop);
   }

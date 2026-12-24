@@ -1,4 +1,5 @@
 import { style } from '@vanilla-extract/css';
+import { backdrop } from '@/theme/backdrop';
 import { vars } from '@/theme/vars.css';
 import { fast } from '@/theme/animations.css';
 import { zIndex } from '@/theme/zIndex';
@@ -34,7 +35,7 @@ export const mobileHeader = style({
       height: 'calc(48px + var(--safe-top))',
       boxSizing: 'border-box',
       flexShrink: 0,
-      backgroundColor: vars.color.bgSecondary,
+      ...backdrop('secondary'),
       borderBottom: `1px solid ${vars.color.border}`,
       position: 'sticky',
       top: 0,

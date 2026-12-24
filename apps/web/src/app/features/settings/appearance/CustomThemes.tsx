@@ -1,7 +1,14 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useAtom, useAtomValue } from 'jotai';
 import { useTranslation } from 'react-i18next';
-import { CopyIcon, PlusIcon, TrashIcon, PencilSimpleIcon } from '@phosphor-icons/react';
+import {
+  CopyIcon,
+  DownloadSimpleIcon,
+  PlusIcon,
+  TrashIcon,
+  PencilSimpleIcon,
+  UploadSimpleIcon,
+} from '@phosphor-icons/react';
 import { customThemesAtom, effectiveThemeAtom, themeAtom } from '@/app/store/atoms';
 import { Button } from '@/app/components/Button';
 import { Input, Textarea } from '@/app/components/Input';
@@ -10,12 +17,16 @@ import { DEFAULT_THEME } from '@/theme/themes.css';
 import {
   MAX_CUSTOM_THEMES,
   customThemeName,
+  exportThemeFile,
   newCustomThemeId,
   parseSharedTheme,
   resolveThemeTokens,
   serializeTheme,
   type CustomTheme,
+  type SharedTheme,
 } from '@/theme/customThemes';
+import { gradientOf } from '@/theme/themeBackdrop';
+import { downloadBlob } from '@/util/nativeApp';
 import { THEME_SPEC_KEYS, specFromTokens, type ThemeSpec } from '@/theme/themeTokens';
 import * as css from './Appearance.css';
 import * as layoutCss from '../Settings.css';
@@ -42,13 +53,19 @@ export function CustomThemesSection() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [importOpen, setImportOpen] = useState(false);
   const [importText, setImportText] = useState('');
+  const fileInput = useRef<HTMLInputElement>(null);
 
-  const addTheme = (name: string, colors: ThemeSpec) => {
+  const addTheme = (name: string, colors: ThemeSpec, backdrop?: SharedTheme['backdrop']) => {
     if (customs.length >= MAX_CUSTOM_THEMES) {
       toast.error(t('settings.appearance.customTheme.limit', { max: MAX_CUSTOM_THEMES }));
       return;
     }
-    const created: CustomTheme = { id: newCustomThemeId(), name, colors };
+    const created: CustomTheme = {
+      id: newCustomThemeId(),
+      name,
+      colors,
+      ...(backdrop ? { backdrop } : {}),
+    };
     setCustoms([...customs, created]);
     setTheme(customThemeName(created.id));
     setEditingId(created.id);
@@ -66,9 +83,19 @@ export function CustomThemesSection() {
       toast.error(t('settings.appearance.customTheme.importInvalid'));
       return;
     }
-    addTheme(shared.name, shared.colors);
+    addTheme(shared.name, shared.colors, shared.backdrop);
     setImportText('');
     setImportOpen(false);
+  };
+
+  const importFile = async (file: File | undefined) => {
+    if (!file) return;
+    const shared = file.size <= 64 * 1024 ? parseSharedTheme(await file.text()) : null;
+    if (!shared) {
+      toast.error(t('settings.appearance.customTheme.importFileInvalid'));
+      return;
+    }
+    addTheme(shared.name, shared.colors, shared.backdrop);
   };
 
   const update = (id: string, patch: Partial<CustomTheme>) =>
@@ -106,7 +133,9 @@ export function CustomThemesSection() {
               <span
                 className={css.customThemeSwatch}
                 style={{
-                  background: `linear-gradient(135deg, ${colors.bgSecondary} 50%, ${colors.accent} 50%)`,
+                  background: custom.backdrop
+                    ? gradientOf(custom.backdrop)
+                    : `linear-gradient(135deg, ${colors.bgSecondary} 50%, ${colors.accent} 50%)`,
                 }}
               />
               <span className={css.customThemeName}>{custom.name}</span>
@@ -170,6 +199,17 @@ export function CustomThemesSection() {
                   <Button variant="secondary" size="sm" onClick={() => copy(custom)}>
                     <CopyIcon size={14} /> {t('settings.appearance.customTheme.export')}
                   </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      const { blob, filename } = exportThemeFile(custom);
+                      downloadBlob(blob, filename);
+                    }}
+                  >
+                    <DownloadSimpleIcon size={14} />{' '}
+                    {t('settings.appearance.customTheme.exportFile')}
+                  </Button>
                   <Button variant="danger" size="sm" onClick={() => remove(custom.id)}>
                     <TrashIcon size={14} /> {t('settings.appearance.customTheme.delete')}
                   </Button>
@@ -187,6 +227,19 @@ export function CustomThemesSection() {
         <Button variant="ghost" size="sm" onClick={() => setImportOpen((open) => !open)}>
           {t('settings.appearance.customTheme.import')}
         </Button>
+        <Button variant="ghost" size="sm" onClick={() => fileInput.current?.click()}>
+          <UploadSimpleIcon size={14} /> {t('settings.appearance.customTheme.importFile')}
+        </Button>
+        <input
+          ref={fileInput}
+          type="file"
+          accept=".json,application/json"
+          hidden
+          onChange={(e) => {
+            void importFile(e.target.files?.[0]);
+            e.target.value = '';
+          }}
+        />
       </div>
 
       {importOpen && (
