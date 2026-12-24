@@ -33,6 +33,7 @@ import chat.mudrix.android.ui.Avatar
 import chat.mudrix.android.ui.BarTextButton
 import chat.mudrix.android.ui.Chip
 import chat.mudrix.android.ui.Spinner
+import chat.mudrix.android.ui.UnreadDot
 import chat.mudrix.android.ui.WizardSheet
 import chat.mudrix.android.ui.space.LocalRoomRoles
 import chat.mudrix.android.ui.theme.theme
@@ -42,11 +43,18 @@ import chat.mudrix.android.ui.trPlural
 import chat.mudrix.android.ui.timeAgoText
 import chat.mudrix.core.RoomSummary
 import chat.mudrix.core.ThreadInfo
+import chat.mudrix.core.ThreadUnread
 import chat.mudrix.core.MudrixClient
 import chat.mudrix.tokens.WZ
 
 @Composable
-fun ThreadListSheet(room: RoomSummary, client: MudrixClient, onDismiss: () -> Unit, onOpen: (String) -> Unit) {
+fun ThreadListSheet(
+    room: RoomSummary,
+    client: MudrixClient,
+    unreads: Map<String, ThreadUnread>,
+    onDismiss: () -> Unit,
+    onOpen: (String) -> Unit,
+) {
     val scope = rememberCoroutineScope()
     var mine by remember { mutableStateOf(false) }
     var threads by remember { mutableStateOf<List<ThreadInfo>>(emptyList()) }
@@ -106,7 +114,7 @@ fun ThreadListSheet(room: RoomSummary, client: MudrixClient, onDismiss: () -> Un
                     }
                 }
                 items(threads, key = { it.rootEventId }) { thread ->
-                    ThreadRow(thread, room.id) { onOpen(thread.rootEventId) }
+                    ThreadRow(thread, room.id, unreads[thread.rootEventId]) { onOpen(thread.rootEventId) }
                     if (thread.rootEventId == threads.lastOrNull()?.rootEventId && next != null && !loading) {
                         LaunchedEffect(thread.rootEventId) { scope.launch { load(more = true) } }
                     }
@@ -122,7 +130,7 @@ fun ThreadListSheet(room: RoomSummary, client: MudrixClient, onDismiss: () -> Un
 }
 
 @Composable
-private fun ThreadRow(thread: ThreadInfo, roomId: String, onClick: () -> Unit) {
+private fun ThreadRow(thread: ThreadInfo, roomId: String, unread: ThreadUnread?, onClick: () -> Unit) {
     val session = LocalSession.current
     val roles = LocalRoomRoles.current
     val roleColor = remember(roles, thread.sender) { roles.colorOf(thread.sender) }
@@ -159,6 +167,8 @@ private fun ThreadRow(thread: ThreadInfo, roomId: String, onClick: () -> Unit) {
                     style = wizardFont(WZ.FontSize.xs),
                     color = theme.textMuted,
                 )
+                // Unread replies: an accent dot, red when one mentions the user
+                if (unread != null) UnreadDot(unread.mentions > 0, Modifier.padding(start = WZ.Space.space3))
             }
             Text(thread.body, style = wizardFont(WZ.FontSize.md), color = theme.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Row(horizontalArrangement = Arrangement.spacedBy(WZ.Space.space2)) {
