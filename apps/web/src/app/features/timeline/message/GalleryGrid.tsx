@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { PlayIcon } from '@phosphor-icons/react';
 import type { MudrixClient as MatrixClient } from '@mudrix/core';
 import { useDecryptedMedia, type ManualVideoLoad } from './encryption';
-import { getMediaBlobUrl, getMediaAnimates, plainMediaUrl } from './media';
+import { getMediaAnimates, plainMediaUrl } from './media';
 import { getMediaInfoSpoiler } from './spoiler';
 import {
   entryEventId,
@@ -48,6 +48,8 @@ interface GalleryImageProps {
   hidden?: boolean;
   coverLabel?: string;
   onRevealCover?: (index: number) => void;
+  /** Load at once instead of when the tile nears the viewport (hidden tiles the viewer pages to). */
+  eager?: boolean;
 }
 
 function GalleryImage({
@@ -64,20 +66,23 @@ function GalleryImage({
   hidden = false,
   coverLabel,
   onRevealCover,
+  eager = false,
 }: GalleryImageProps) {
   const { t } = useTranslation();
   const media = entryMedia(event);
   const mediaSpoiler = getMediaInfoSpoiler(media);
   const isCovered = hidden || (!revealed && (forceCovered || mediaSpoiler.isSpoiler));
-  const { mediaSrc, thumbnailSrc, setMediaSrc, requestFullRes, videoLoad, onMediaError } =
-    useDecryptedMedia(event, client, !isCovered);
+  const tileRef = useRef<HTMLButtonElement>(null);
+  const { mediaSrc, thumbnailSrc, loadPlainMedia, requestFullRes, videoLoad, onMediaError } =
+    useDecryptedMedia(event, client, {
+      enabled: !isCovered,
+      targetRef: eager ? undefined : tileRef,
+    });
 
   const mxcUrl = plainMediaUrl(media?.source);
   // A video that waits for a click, or that the desktop shell streams, has no blob to fetch here
   const ownSource = videoLoad?.needsClick === true || videoLoad?.streaming === true;
-  const src =
-    mediaSrc ??
-    (!isCovered && !ownSource && mxcUrl ? getMediaBlobUrl(mxcUrl, client, setMediaSrc) : null);
+  const src = mediaSrc ?? (!isCovered && !ownSource && mxcUrl ? loadPlainMedia(mxcUrl) : null);
   const poster = videoLoad ? (thumbnailSrc ?? blurhashDataUrl(media?.blurhash ?? null)) : null;
   const body = media?.caption ?? media?.filename ?? 'image';
 
@@ -117,6 +122,7 @@ function GalleryImage({
 
   return (
     <button
+      ref={tileRef}
       type="button"
       className={className ?? css.galleryTile}
       style={style}
@@ -421,6 +427,7 @@ export function MessageGallery({
                 hidden={events[i] ? hiddenEventIds?.has(entryEventId(events[i])) === true : false}
                 coverLabel={coverLabel}
                 onRevealCover={handleRevealTile}
+                eager
               />
             </span>
           ))}

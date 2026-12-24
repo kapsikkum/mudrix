@@ -32,7 +32,7 @@ import {
   getMediaCaption,
   textRenderContent,
 } from './textContent';
-import { getMediaBlobUrl, getMediaAnimates, gifSourceRef, plainMediaUrl } from './media';
+import { getMediaAnimates, gifSourceRef, plainMediaUrl } from './media';
 import { MediaSpoiler } from './MediaSpoiler';
 import { VideoPlaceholder } from './VideoPlaceholder';
 import { GifLinkEmbed } from './GifLinkEmbed';
@@ -457,7 +457,8 @@ interface MessageContentProps {
   searchQuery: string;
   myId: string;
   senderName: string;
-  onMediaLoad: (url: string) => void;
+  /** Unencrypted media by its mxc URL: cached blob URL, or null while it loads (into `mediaSrc`). */
+  loadPlainMedia: (mxcUrl: string) => string | null;
   onMediaClick?: (src: string, type?: 'image' | 'video', opts?: { currentTime?: number }) => void;
   roomId?: string;
   onMentionClick?: (userId: string, rect: DOMRect) => void;
@@ -522,7 +523,7 @@ export function MessageContent({
   searchQuery,
   myId,
   senderName,
-  onMediaLoad,
+  loadPlainMedia,
   onMediaClick,
   onMentionClick,
   roomId,
@@ -579,6 +580,8 @@ export function MessageContent({
   );
 
   const videoRef = useRef<HTMLVideoElement>(null);
+  // Play was pressed on a poster-only video: it starts once the file has loaded.
+  const [playWhenLoaded, setPlayWhenLoaded] = useState(false);
   const [revealedSpoilers, setRevealedSpoilers] = useState<ReadonlySet<number>>(() => new Set());
   const handleRevealSpoiler = useCallback((index: number) => {
     setRevealedSpoilers((prev) => new Set(prev).add(index));
@@ -645,9 +648,7 @@ export function MessageContent({
   if (content.type === 'sticker') {
     const { media } = content;
     const mxcUrl = plainMediaUrl(media.source);
-    const src =
-      mediaSrc ??
-      (mxcUrl && mxcUrl.startsWith('mxc://') ? getMediaBlobUrl(mxcUrl, client, onMediaLoad) : null);
+    const src = mediaSrc ?? (mxcUrl && mxcUrl.startsWith('mxc://') ? loadPlainMedia(mxcUrl) : null);
     const gifUrl = media.mimetype === 'image/gif' ? gifSourceRef(media.source) : null;
     return (
       <StickerContent
@@ -684,8 +685,7 @@ export function MessageContent({
     }
 
     const isCovered = mediaCover != null;
-    const src =
-      mediaSrc ?? (!isCovered && mxcUrl ? getMediaBlobUrl(mxcUrl, client, onMediaLoad) : null);
+    const src = mediaSrc ?? (!isCovered && mxcUrl ? loadPlainMedia(mxcUrl) : null);
 
     const imgW = media.width;
     const imgH = media.height;
@@ -763,7 +763,7 @@ export function MessageContent({
   if (content.type === 'audio') {
     const { media } = content;
     const mxcUrl = plainMediaUrl(media.source);
-    const src = mediaSrc ?? (mxcUrl ? getMediaBlobUrl(mxcUrl, client, onMediaLoad) : null);
+    const src = mediaSrc ?? (mxcUrl ? loadPlainMedia(mxcUrl) : null);
     const durationMs = media.durationMs ?? undefined;
     const waveform = media.waveform ?? undefined;
     const isVoiceMessage = media.voice || media.waveform !== null;
@@ -806,10 +806,7 @@ export function MessageContent({
     // that happens to be cached would take over and play the wrong (or undecrypted) bytes.
     const src = videoLoad?.streaming
       ? mediaSrc
-      : (mediaSrc ??
-        (!isCovered && !awaitsClick && mxcUrl
-          ? getMediaBlobUrl(mxcUrl, client, onMediaLoad)
-          : null));
+      : (mediaSrc ?? (!isCovered && !awaitsClick && mxcUrl ? loadPlainMedia(mxcUrl) : null));
     const vidW = media.width;
     const vidH = media.height;
     const hasDimensions =
@@ -873,13 +870,16 @@ export function MessageContent({
     ) : src || thumbnailSrc ? (
       <div className={css.mediaBox} style={blurStyle}>
         <video
+          key={src ? 'loaded' : 'loading'}
           ref={videoRef}
           src={src ?? undefined}
           poster={thumbnailSrc ?? undefined}
           controls={!useCustomControls}
           playsInline
           preload={isLinuxDesktop ? 'none' : undefined}
-          autoPlay={videoLoad?.autoPlay}
+          autoPlay={(!!src && playWhenLoaded) || videoLoad?.autoPlay}
+          onPlay={src ? undefined : () => setPlayWhenLoaded(true)}
+          onPause={src ? undefined : () => setPlayWhenLoaded(false)}
           className={css.mediaFill}
           onError={(e) => {
             // A poster-only video has no `src` to fail: the error is the poster's, not the player's
@@ -940,9 +940,7 @@ export function MessageContent({
     // Text files (up to 5 MB) show their start in a card instead of a plain file row. The card
     // reads only that start (the whole file is fetched on demand), so nothing is downloaded here.
     const textPreview = isTextCardFile(filename, mimetype, size);
-    const src = textPreview
-      ? null
-      : (mediaSrc ?? (mxcUrl ? getMediaBlobUrl(mxcUrl, client, onMediaLoad) : null));
+    const src = textPreview ? null : (mediaSrc ?? (mxcUrl ? loadPlainMedia(mxcUrl) : null));
     if (isDecrypting && !textPreview) {
       return (
         <MediaSkeleton className={css.fileSkeleton}>
@@ -1049,7 +1047,7 @@ export function MessageContent({
               mediaSrc={media.mediaSrc}
               isDecrypting={media.isDecrypting}
               mediaFailed={media.hasFailed}
-              onMediaLoad={media.setMediaSrc}
+              loadPlainMedia={media.loadPlainMedia}
               requestFullRes={media.requestFullRes}
               isRedacted={false}
               isEventDecrypting={false}

@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MudrixClient } from '@mudrix/core';
 import type { DownloadProgress, MediaInfo, MediaSource } from '@mudrix/core';
@@ -15,10 +15,16 @@ import {
   setCachedBlobUrl,
   deleteCachedBlobUrl,
   isMediaCacheScopeCurrent,
-  onMediaCacheCleared,
   type MediaCacheScope,
 } from './mediaCache';
-import { getMediaBlobUrl, plainMediaUrl } from './media';
+import { getMediaBlobUrl, plainMediaUrl, registerMediaQueueClear } from './media';
+import {
+  isMediaLoadAborted,
+  queueMediaLoad,
+  type MediaLoadOptions,
+  type MediaPriority,
+} from './mediaQueue';
+import { isInViewport, useNearViewport } from './nearViewport';
 import { fetchMediaBlobUrl, mediaBlobCacheKey } from '@/app/components/Avatar';
 import { entryMedia, type EventEntry } from './entry';
 import { DownloadStalledError, downloadMedia, isCancelled } from './mediaDownload';
@@ -99,41 +105,35 @@ async function storeDecrypted(
   return blobUrl;
 }
 
-// Downloads in flight, by cache key and session. The same media is often mounted twice at once
-// (the message itself and a reply quote or gallery tile of it); without sharing, each mount
-// downloaded and decrypted the whole file separately.
-const inFlightEncrypted = new Map<string, Promise<string>>();
-let inFlightEncryptedClearRegistered = false;
-
-function registerInFlightEncryptedClear(): void {
-  if (inFlightEncryptedClearRegistered) return;
-  inFlightEncryptedClearRegistered = true;
-  onMediaCacheCleared(() => inFlightEncrypted.clear());
-}
-
-async function resolveEncrypted(client: MudrixClient, target: MediaTarget): Promise<string> {
-  registerInFlightEncryptedClear();
+// Downloads go through the media queue, by cache key and session: the same media is often
+// mounted twice at once (the message itself and a reply quote or gallery tile of it), and both
+// mounts share one download and decryption. The queue also caps how many run at once, so a
+// room full of media loads what is on screen first.
+async function resolveEncrypted(
+  client: MudrixClient,
+  target: MediaTarget,
+  options: MediaLoadOptions = {}
+): Promise<string> {
+  registerMediaQueueClear();
   const scope = captureMediaCacheScope();
   const cachedUrl = await resolveCached(target.key, scope);
   if (cachedUrl) return cachedUrl;
 
-  const flightKey = `${scope.userId ?? ''}\0${scope.generation}\0${target.key}`;
-  const pending = inFlightEncrypted.get(flightKey);
-  if (pending) return pending;
-
+  const flightKey = `enc\0${scope.userId ?? ''}\0${scope.generation}\0${target.key}`;
   // downloadMedia (not client.media) so a stall actually cancels the core download: a timer
-  // that only rejects this promise would leave the transfer running and a retry would start a
+  // that only rejects the promise would leave the transfer running and a retry would start a
   // second one beside it.
-  const request = (async () => {
-    const bytes = await downloadMedia(client, target.source, {});
-    return storeDecrypted(target, bytes, scope);
-  })();
-  inFlightEncrypted.set(flightKey, request);
-  try {
-    return await request;
-  } finally {
-    if (inFlightEncrypted.get(flightKey) === request) inFlightEncrypted.delete(flightKey);
-  }
+  return queueMediaLoad(
+    flightKey,
+    async () => {
+      // Another mount may have loaded it while this one waited in the queue.
+      const loaded = isMediaCacheScopeCurrent(scope) ? getCachedBlobUrl(target.key) : null;
+      if (loaded) return loaded;
+      const bytes = await downloadMedia(client, target.source, {});
+      return storeDecrypted(target, bytes, scope);
+    },
+    options
+  );
 }
 
 interface ProgressOptions {
@@ -176,17 +176,34 @@ async function resolvePlainWithProgress(
   return blobUrl;
 }
 
+export interface DecryptedMediaOptions {
+  /** False while the media is covered or hidden: nothing loads. */
+  enabled?: boolean;
+  showErrors?: boolean;
+  /**
+   * Loading waits until this element nears the viewport, and media on screen loads first.
+   * Without it, media loads right away.
+   */
+  targetRef?: RefObject<Element | null>;
+  /** Only what a reply preview shows: pictures and posters, never a video, audio or other file. */
+  previewOnly?: boolean;
+}
+
 export function useDecryptedMedia(
   event: EventEntry,
   client: MudrixClient,
-  enabled = true,
-  showErrors = true
+  options: DecryptedMediaOptions = {}
 ): {
   mediaSrc: string | null;
   thumbnailSrc: string | null;
   isDecrypting: boolean;
   hasFailed: boolean;
   setMediaSrc: (url: string) => void;
+  /**
+   * The blob URL of unencrypted media by its `mxc://` URL: the cached one, or null while it
+   * loads (once the element nears the viewport); the result arrives as `mediaSrc`.
+   */
+  loadPlainMedia: (mxcUrl: string) => string | null;
   /** Click-to-download state for videos; null for everything else. */
   videoLoad: ManualVideoLoad | null;
   /** `force` skips the in-memory blob URL cache (its URL may have been revoked). */
@@ -194,6 +211,7 @@ export function useDecryptedMedia(
   /** The streamed video failed to play: fall back to loading the whole file */
   onMediaError: () => void;
 } {
+  const { enabled = true, showErrors = true, targetRef, previewOnly = false } = options;
   const { t } = useTranslation();
   const toast = useToast();
   const syncState = useSyncState();
@@ -234,6 +252,12 @@ export function useDecryptedMedia(
     );
   const fullTarget = encryptedTarget(media?.source ?? null, fullMimeType);
   const mxcUrl = plainMediaUrl(media?.source);
+  const near = useNearViewport(targetRef, enabled && !textCard && media !== null);
+  // On screen first, then what is only near it; without a target the media is shown right away.
+  const loadPriority = useCallback(
+    (): MediaPriority => (!targetRef || isInViewport(targetRef.current) ? 'high' : 'low'),
+    [targetRef]
+  );
 
   const videoSize =
     isVideo && typeof media?.size === 'number' && media.size >= 0 ? media.size : undefined;
@@ -320,7 +344,12 @@ export function useDecryptedMedia(
   const thumbTarget = encryptedTarget(thumbSource, fullMimeType);
   const thumbUrl = plainMediaUrl(thumbSource);
 
-  const primaryTarget: MediaTarget | null = isImage && thumbTarget ? thumbTarget : fullTarget;
+  const primaryTarget: MediaTarget | null =
+    isImage && thumbTarget
+      ? thumbTarget
+      : previewOnly && !isImage && type !== 'sticker'
+        ? null
+        : fullTarget;
   const primaryCacheKey = primaryTarget?.key ?? null;
   const posterTarget: MediaTarget | null = isVideo ? thumbTarget : null;
   const posterCacheKey = posterTarget?.key ?? null;
@@ -331,11 +360,11 @@ export function useDecryptedMedia(
   posterRef.current = posterTarget;
 
   useEffect(() => {
-    if (!enabled || textCard || streaming) return;
+    if (!enabled || textCard || streaming || !near) return;
     const target = primaryRef.current;
     if (!target) {
       if (isImage && thumbUrl) {
-        const cached = getMediaBlobUrl(thumbUrl, client, setMediaSrc);
+        const cached = getMediaBlobUrl(thumbUrl, client, setMediaSrc, loadPriority());
         if (cached) setMediaSrc(cached);
       }
       return;
@@ -346,17 +375,21 @@ export function useDecryptedMedia(
     if (failedRef.current) return;
 
     let cancelled = false;
+    const controller = new AbortController();
     (async () => {
       try {
         setIsDecrypting(true);
         setHasFailed(false);
         primaryTimeoutRef.current = false;
-        const url = await resolveEncrypted(client, target);
+        const url = await resolveEncrypted(client, target, {
+          priority: loadPriority(),
+          signal: controller.signal,
+        });
         if (cancelled) return;
         primaryTimeoutRef.current = false;
         setMediaSrc(url);
       } catch (err) {
-        if (cancelled) return;
+        if (cancelled || isMediaLoadAborted(err)) return;
         if (isMediaDownloadTimeout(err)) primaryTimeoutRef.current = true;
         else failedRef.current = true;
         setHasFailed(true);
@@ -370,6 +403,7 @@ export function useDecryptedMedia(
 
     return () => {
       cancelled = true;
+      controller.abort();
     };
   }, [
     eventId,
@@ -377,6 +411,8 @@ export function useDecryptedMedia(
     enabled,
     textCard,
     streaming,
+    near,
+    loadPriority,
     primaryCacheKey,
     isImage,
     deferVideo,
@@ -395,7 +431,15 @@ export function useDecryptedMedia(
 
   // A deferred encrypted video that is already in the persistent cache needs no click.
   useEffect(() => {
-    if (!enabled || streaming || isLinuxDesktop || !deferVideo || !fullTargetKey || mediaSrc)
+    if (
+      !enabled ||
+      !near ||
+      streaming ||
+      isLinuxDesktop ||
+      !deferVideo ||
+      !fullTargetKey ||
+      mediaSrc
+    )
       return;
     let cancelled = false;
     resolveCached(fullTargetKey)
@@ -410,7 +454,7 @@ export function useDecryptedMedia(
     return () => {
       cancelled = true;
     };
-  }, [enabled, streaming, deferVideo, fullTargetKey, mediaSrc, setMediaSrc]);
+  }, [enabled, near, streaming, deferVideo, fullTargetKey, mediaSrc, setMediaSrc]);
 
   // The click-to-download of a deferred video; cancelling or leaving drops the result.
   useEffect(() => {
@@ -469,10 +513,11 @@ export function useDecryptedMedia(
       setThumbnailSrc(null);
       return;
     }
+    if (!near) return;
     const target = posterRef.current;
     if (!target) {
       if (thumbUrl) {
-        const cached = getMediaBlobUrl(thumbUrl, client, setThumbnailSrc);
+        const cached = getMediaBlobUrl(thumbUrl, client, setThumbnailSrc, loadPriority());
         if (cached) setThumbnailSrc(cached);
       }
       return;
@@ -481,17 +526,21 @@ export function useDecryptedMedia(
     if (thumbFailedRef.current) return;
 
     let cancelled = false;
+    const controller = new AbortController();
     (async () => {
       try {
         setIsDecrypting(true);
         setHasFailed(false);
         thumbTimeoutRef.current = false;
-        const url = await resolveEncrypted(client, target);
+        const url = await resolveEncrypted(client, target, {
+          priority: loadPriority(),
+          signal: controller.signal,
+        });
         if (cancelled) return;
         thumbTimeoutRef.current = false;
         setThumbnailSrc(url);
       } catch (err) {
-        if (cancelled) return;
+        if (cancelled || isMediaLoadAborted(err)) return;
         if (isMediaDownloadTimeout(err)) thumbTimeoutRef.current = true;
         else thumbFailedRef.current = true;
         setHasFailed(true);
@@ -505,12 +554,15 @@ export function useDecryptedMedia(
 
     return () => {
       cancelled = true;
+      controller.abort();
     };
   }, [
     eventId,
     client,
     enabled,
     isVideo,
+    near,
+    loadPriority,
     posterCacheKey,
     thumbUrl,
     thumbnailSrc,
@@ -549,7 +601,7 @@ export function useDecryptedMedia(
       if (target && fullCacheKey) {
         if (force) deleteCachedBlobUrl(fullCacheKey);
         try {
-          return await resolveEncrypted(client, target);
+          return await resolveEncrypted(client, target, { priority: 'high' });
         } catch {
           return null;
         }
@@ -575,6 +627,15 @@ export function useDecryptedMedia(
   // blob URL for the sender's own media when the local echo is replaced by
   // the confirmed remote echo.
 
+  const loadPlainMedia = useCallback(
+    (url: string): string | null => {
+      const cached = getCachedBlobUrl(mediaBlobCacheKey(url));
+      if (cached || !near) return cached;
+      return getMediaBlobUrl(url, client, setMediaSrc, loadPriority());
+    },
+    [client, near, setMediaSrc, loadPriority]
+  );
+
   const startVideo = useCallback(() => setManualRequested(true), []);
   const cancelVideo = useCallback(() => setManualRequested(false), []);
   const videoLoad: ManualVideoLoad | null = isVideo
@@ -596,6 +657,7 @@ export function useDecryptedMedia(
     isDecrypting,
     hasFailed,
     setMediaSrc,
+    loadPlainMedia,
     videoLoad,
     requestFullRes,
     onMediaError,

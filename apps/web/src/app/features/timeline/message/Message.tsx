@@ -425,11 +425,11 @@ export const Message = memo(function Message({
     thumbnailSrc,
     isDecrypting: isFileDecrypting,
     hasFailed: mediaFailed,
-    setMediaSrc,
+    loadPlainMedia,
     videoLoad,
     requestFullRes,
     onMediaError,
-  } = useDecryptedMedia(event, client, mediaEnabled);
+  } = useDecryptedMedia(event, client, { enabled: mediaEnabled, targetRef: msgRowRef });
 
   const handleRevealMedia = useCallback(() => {
     setMediaRevealed(true);
@@ -912,7 +912,7 @@ export const Message = memo(function Message({
         searchQuery={searchQuery}
         myId={myId}
         senderName={senderName}
-        onMediaLoad={setMediaSrc}
+        loadPlainMedia={loadPlainMedia}
         onMediaClick={handleMediaClick}
         roomId={roomId}
         optimisticBody={optimisticBody}

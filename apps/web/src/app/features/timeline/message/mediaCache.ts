@@ -1,4 +1,5 @@
 import { getStoredUserId } from '@/const/accountStorage';
+import { getSafeMimeType } from '@/util/safeMimeType';
 
 export function mediaCacheDbName(userId: string | null = getStoredUserId()): string {
   return `wz-media-cache-${userId ?? 'anon'}`;
@@ -164,6 +165,35 @@ function openDb(name: string): Promise<IDBDatabase> {
 
 export function getMediaCacheKey(file: { url: string; iv: string }): string {
   return `enc:${file.url}:${file.iv}`;
+}
+
+/** The in-memory cache key of a media source: `{ url }` or an encrypted `{ file }`. */
+export function mediaSourceCacheKey(source: unknown): string | null {
+  const { url, file } = (source ?? {}) as {
+    url?: unknown;
+    file?: { url?: unknown; iv?: unknown };
+  };
+  if (file && typeof file.url === 'string') {
+    return getMediaCacheKey({ url: file.url, iv: typeof file.iv === 'string' ? file.iv : '' });
+  }
+  return typeof url === 'string' ? `mxc:${url}` : null;
+}
+
+/**
+ * Keeps what the user just uploaded in the in-memory cache under the uploaded source, so their
+ * own message shows it at once instead of downloading (and decrypting) it again.
+ */
+export function cacheOwnUpload(source: unknown, blob: Blob, mimeType: string): void {
+  try {
+    const key = mediaSourceCacheKey(source);
+    if (!key) return;
+    // Never trust the declared type: an SVG/HTML blob opened in a tab would run as the app
+    const type = getSafeMimeType(mimeType);
+    const safe = blob.type === type ? blob : new Blob([blob], { type });
+    setCachedBlobUrl(key, URL.createObjectURL(safe), type);
+  } catch {
+    // Caching is best-effort
+  }
 }
 
 export async function getCachedMedia(
