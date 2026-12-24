@@ -310,6 +310,10 @@ final class TimelineModel: ObservableObject {
     @Published var loadFailed = false
     @Published private(set) var firstUnreadId: String?
     @Published private(set) var pinnedIds: Set<String> = []
+    /// False while it shows the messages around the read marker instead of the latest ones
+    @Published private(set) var isLive = true
+    /// The first unread entry to open at, from the first update of a timeline opened at unread
+    @Published private(set) var openAt: String?
     @Published private(set) var uploads: [PendingUpload] = []
 
     let client: MudrixClient
@@ -355,10 +359,11 @@ final class TimelineModel: ObservableObject {
     }
 
     init(client: MudrixClient, roomId: String, threadRoot: String? = nil, pinnedOnly: Bool = false,
-         onlyTypes: Set<ChatEntry.ContentType>? = nil) {
+         onlyTypes: Set<ChatEntry.ContentType>? = nil, opensAtUnread: Bool = false) {
         self.client = client
         self.roomId = roomId
-        self.kind = threadRoot.map { .thread(.init(rootEventId: $0)) } ?? (pinnedOnly ? .pinned : .main)
+        self.kind = threadRoot.map { .thread(.init(rootEventId: $0)) }
+            ?? (pinnedOnly ? .pinned : opensAtUnread ? .unread : .main)
         self.onlyTypes = onlyTypes
     }
 
@@ -389,10 +394,24 @@ final class TimelineModel: ObservableObject {
                 ? try await client.timeline(roomId: roomId)
                 : try await client.timelineOf(roomId: roomId, kind: kind)
             self.timeline = timeline
-            subscriptions.append(timeline.watch { [weak self] diffs in
-                MainActor.assumeIsolated { self?.apply(diffs) }
-            })
-            if kind == .main {
+            if kind == .unread {
+                subscriptions.append(timeline.watchShown { [weak self] update in
+                    MainActor.assumeIsolated {
+                        guard let self else { return }
+                        if update.live != isLive {
+                            isLive = update.live
+                            reachedStart = false
+                        }
+                        if let openAt = update.openAt { self.openAt = openAt }
+                        apply(update.diffs)
+                    }
+                })
+            } else {
+                subscriptions.append(timeline.watch { [weak self] diffs in
+                    MainActor.assumeIsolated { self?.apply(diffs) }
+                })
+            }
+            if kind == .main || kind == .unread {
                 subscriptions.append(timeline.watchTyping { [weak self] users in
                     MainActor.assumeIsolated {
                         self?.typingNames = users.map { $0.displayName ?? Self.localpart($0.userId) }
@@ -403,6 +422,17 @@ final class TimelineModel: ObservableObject {
         } catch {
             sendError = readableError(error)
         }
+    }
+
+    /// Shows the latest messages instead of the ones around the read marker
+    func goLive() async {
+        try? await timeline?.goLive()
+    }
+
+    /// Loads newer messages while opened at the first unread one; true once it shows the latest
+    func paginateForwards() async -> Bool {
+        guard !isLive, let timeline else { return true }
+        return (try? await timeline.paginateForward(events: 30)) ?? false
     }
 
     func loadPinned() async {
@@ -451,16 +481,6 @@ final class TimelineModel: ObservableObject {
         }
     }
 
-    func loadUntilReadMarker(maxPages: Int = 6) async -> String? {
-        for _ in 0..<maxPages {
-            if let firstUnreadId { return firstUnreadId }
-            guard !reachedStart else { return nil }
-            await paginateBackwards()
-            try? await Task.sleep(for: .milliseconds(50))
-        }
-        return firstUnreadId
-    }
-
     func loadUntil(eventId: String, maxPages: Int = 15) async -> Bool {
         for _ in 0..<maxPages {
             if entries.contains(where: { $0.eventId == eventId || $0.galleryItems.contains { $0.eventId == eventId } }) {
@@ -486,7 +506,7 @@ final class TimelineModel: ObservableObject {
         let known = Set(entries.map(\.id))
         // A page that fails or takes longer than 25 seconds shows a retry instead of loading forever
         let result: Bool? = await withTaskGroup(of: Bool?.self) { group in
-            group.addTask { try? await timeline.paginateBack(events: 80) }
+            group.addTask { try? await timeline.paginateBack(events: 30) }
             group.addTask { try? await Task.sleep(for: .seconds(25)); return nil }
             let first = await group.next() ?? nil
             group.cancelAll()
@@ -1019,7 +1039,7 @@ final class TimelineModel: ObservableObject {
             entries[index].isGrouped = previous.sender == current.sender
                 && current.timestamp.timeIntervalSince(previous.timestamp) < Self.groupingInterval
         }
-        self.entries = kind == .main && onlyTypes == nil && groupImages ? Self.collapseGalleries(entries) : entries
+        self.entries = (kind == .main || kind == .unread) && onlyTypes == nil && groupImages ? Self.collapseGalleries(entries) : entries
         dropShownUploads()
     }
 
