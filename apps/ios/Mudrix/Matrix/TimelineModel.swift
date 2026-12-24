@@ -1272,7 +1272,9 @@ final class TimelineModel: ObservableObject {
             let name = decodeEntities(ns.substring(with: match.range(at: 2))
                 .replacingOccurrences(of: "<[^>]+>", with: "", options: .regularExpression))
                 .trimmingCharacters(in: .whitespaces)
-            let label = name.hasPrefix("@") ? name : "@" + (name.isEmpty ? userId : name)
+            // A link whose text is the link itself shows the user ID, not "@https://matrix.to/..."
+            let bare = name.isEmpty || name.hasPrefix("http") || name.hasPrefix("matrix:")
+            let label = bare ? userId : name.hasPrefix("@") ? name : "@" + name
             mentions.insert(MessageMention(label: label, userId: userId, isOwn: userId == ownUserId), at: 0)
             let escaped = label.replacingOccurrences(of: "&", with: "&amp;")
                 .replacingOccurrences(of: "<", with: "&lt;").replacingOccurrences(of: ">", with: "&gt;")

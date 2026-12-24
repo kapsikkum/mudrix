@@ -111,6 +111,8 @@ final class RoomListModel: ObservableObject {
     private var upstreamHomeOrder: [String]?
 
     let client: MudrixClient
+    /// Names of rooms the user isn't in, for links to them
+    let linkNames: RoomLinkNames
     private var rooms: [RoomSummary] = []
     /// rooms(for:) runs for every space in the sidebar and again for the open list on each evaluation;
     /// it only changes with the rooms or the space graph
@@ -125,6 +127,7 @@ final class RoomListModel: ObservableObject {
 
     init(client: MudrixClient) {
         self.client = client
+        linkNames = RoomLinkNames(client: client)
     }
 
     func start() {

@@ -208,26 +208,16 @@ struct LinkPreviewCard: View {
 extension MessageText {
     /// The first web link as typed, for attaching its preview (MSC4095 matches it in the body)
     static func firstTypedLink(in text: String) -> String? {
-        guard let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue) else { return nil }
-        let ns = text as NSString
-        for match in detector.matches(in: text, range: NSRange(location: 0, length: ns.length)) {
-            let typed = ns.substring(with: match.range)
-            guard let url = URL(string: typed), ["http", "https"].contains(url.scheme?.lowercased() ?? ""),
-                  url.host?.lowercased() != "matrix.to" else { continue }
-            return typed
-        }
-        return nil
+        firstWebLink(in: text).map { (text as NSString).substring(with: $0.range) }
     }
 
+    /// The first typed http(s) link outside code that isn't a matrix.to link, for the link preview
     static func firstPreviewURL(in text: String) -> URL? {
-        guard let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue) else { return nil }
-        let ns = text as NSString
-        for match in detector.matches(in: text, range: NSRange(location: 0, length: ns.length)) {
-            guard let url = match.url, ["http", "https"].contains(url.scheme?.lowercased() ?? ""),
-                  url.host?.lowercased() != "matrix.to" else { continue }
-            return url
-        }
-        return nil
+        firstWebLink(in: text)?.url
+    }
+
+    private static func firstWebLink(in text: String) -> (range: NSRange, url: URL)? {
+        webLinks(in: text).first { ["http", "https"].contains($0.url.scheme?.lowercased() ?? "") && $0.url.host?.lowercased() != "matrix.to" }
     }
 }
 
