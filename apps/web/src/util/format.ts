@@ -5,10 +5,17 @@ export type DateFormatSetting = 'long' | 'dmy' | 'mdy' | 'ymd';
 // non-React formatting call sites don't each need to read them.
 let timeFormatSetting: TimeFormatSetting = 'auto';
 let dateFormatSetting: DateFormatSetting = 'long';
+/** The system's own 12-hour choice (from the desktop app); null leaves 'auto' to the locale */
+let systemHour12: boolean | null = null;
 
-export function setDisplayFormats(time: TimeFormatSetting, date: DateFormatSetting): void {
+export function setDisplayFormats(
+  time: TimeFormatSetting,
+  date: DateFormatSetting,
+  system: boolean | null = null
+): void {
   timeFormatSetting = time;
   dateFormatSetting = date;
+  systemHour12 = system;
 }
 
 const pad2 = (n: number) => String(n).padStart(2, '0');
@@ -25,6 +32,7 @@ function formatNumericDate(date: Date, format: Exclude<DateFormatSetting, 'long'
 export function formatTime(ts: number, locale?: string): string {
   const options: Intl.DateTimeFormatOptions = { hour: '2-digit', minute: '2-digit' };
   if (timeFormatSetting !== 'auto') options.hour12 = timeFormatSetting === '12h';
+  else if (systemHour12 !== null) options.hour12 = systemHour12;
   return new Date(ts).toLocaleTimeString(locale ? [locale] : [], options);
 }
 

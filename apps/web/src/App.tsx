@@ -15,6 +15,7 @@ import {
   alignOwnRightAtom,
 } from '@/app/store/atoms';
 import { useSystemAccent } from '@/app/hooks/useSystemAccent';
+import { useSystemHour12 } from '@/app/hooks/useSystemHour12';
 import { withAccent } from '@/theme/themeTokens';
 import { setDisplayFormats } from '@/util/format';
 import { applyEmojiOnlySize, applyEmojiStyle } from '@/util/emojiStyle';
@@ -55,11 +56,13 @@ export function App() {
   const alignOwnRight = useAtomValue(alignOwnRightAtom);
   const timeFormat = useAtomValue(timeFormatAtom);
   const dateFormat = useAtomValue(dateFormatAtom);
+  // On desktop, 'auto' follows the system's 12/24-hour choice, which the webview can't see
+  const systemHour12 = useSystemHour12();
   const emojiStyle = useAtomValue(emojiStyleAtom);
   const emojiOnlySize = useAtomValue(emojiOnlySizeAtom);
   // Synchronous on purpose: descendants resolve custom themes by name during the same render pass.
   setCustomThemeRegistry(customThemes);
-  setDisplayFormats(timeFormat, dateFormat);
+  setDisplayFormats(timeFormat, dateFormat, systemHour12);
   useReducedMotionSync();
   useChatDisplaySync();
   useUiDensitySync();
