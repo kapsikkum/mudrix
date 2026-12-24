@@ -3,13 +3,17 @@ package chat.mudrix.android.ui.room
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -28,7 +32,7 @@ import chat.mudrix.android.ui.Avatar
 import chat.mudrix.android.ui.BarTextButton
 import chat.mudrix.android.ui.CopyToast
 import chat.mudrix.android.ui.L10n
-import chat.mudrix.android.ui.PhIcon
+import chat.mudrix.android.ui.PrimaryButton
 import chat.mudrix.android.ui.Spinner
 import chat.mudrix.android.ui.WizardSheet
 import chat.mudrix.android.ui.WizardTextField
@@ -48,40 +52,53 @@ internal fun forwardTargets(rooms: List<RoomSummary>, query: String): List<RoomS
         .sortedByDescending { it.lastActivity ?: 0L }
 }
 
-/** "Forward message": picks a room or chat and sends the message there */
+/** "Forward message": picks rooms or chats and sends the message there, with an optional message of your own */
 @Composable
-fun ForwardSheet(fromRoomId: String, eventId: String, onDismiss: () -> Unit) {
+fun ForwardSheet(fromRoomId: String, eventId: String, preview: String, onDismiss: () -> Unit) {
     val session = LocalSession.current
     val scope = rememberCoroutineScope()
     var query by remember { mutableStateOf("") }
-    var sendingTo by remember { mutableStateOf<String?>(null) }
+    var selected by remember { mutableStateOf(listOf<String>()) }
+    var message by remember { mutableStateOf("") }
+    var sending by remember { mutableStateOf(false) }
     val targets = remember(session.roomList?.joinedRooms, query) { forwardTargets(session.roomList?.joinedRooms.orEmpty(), query) }
+
+    fun toggle(roomId: String) {
+        selected = if (roomId in selected) selected - roomId else selected + roomId
+    }
+
+    fun send() {
+        if (sending || selected.isEmpty()) return
+        val client = session.client ?: return
+        val text = message.trim().ifEmpty { null }
+        val rooms = selected
+        sending = true
+        scope.launch {
+            try {
+                for (roomId in rooms) client.forwardEvent(fromRoomId, eventId, roomId, text)
+                val names = rooms.map { id -> session.roomList?.joinedRooms?.firstOrNull { it.id == id }?.displayName ?: id }
+                CopyToast.show(L10n.format("timeline.forwarded", names.joinToString(", ")))
+                onDismiss()
+            } catch (e: Exception) {
+                CopyToast.show(L10n.format("timeline.forwardFailed", e.message ?: ""))
+            } finally {
+                sending = false
+            }
+        }
+    }
 
     WizardSheet(onDismiss) {
         SheetBar(tr("timeline.forwardPickerTitle"), trailing = { BarTextButton(tr("common.cancel"), onDismiss) })
         Box(Modifier.padding(horizontal = WZ.Space.space5, vertical = WZ.Space.space3)) {
             WizardTextField(query, { query = it }, tr("timeline.forwardSearchPlaceholder"))
         }
-        LazyColumn(Modifier.fillMaxWidth().navigationBarsPadding().height(WZ.Size.sidebar + WZ.Size.sidebar)) {
+        LazyColumn(Modifier.fillMaxWidth().height(WZ.Size.sidebar + WZ.Size.sidebar)) {
             items(targets, key = { it.id }) { room ->
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .clickable(enabled = sendingTo == null) {
-                            val client = session.client ?: return@clickable
-                            sendingTo = room.id
-                            scope.launch {
-                                try {
-                                    client.forwardEvent(fromRoomId, eventId, room.id)
-                                    CopyToast.show(L10n.format("mobile.forwarded", room.displayName))
-                                    onDismiss()
-                                } catch (e: Exception) {
-                                    CopyToast.show(L10n.format("timeline.forwardFailed", e.message ?: ""))
-                                    sendingTo = null
-                                }
-                            }
-                        }
-                        .padding(horizontal = WZ.Space.space6, vertical = WZ.Space.space3),
+                        .clickable(enabled = !sending) { toggle(room.id) }
+                        .padding(start = WZ.Space.space6, end = WZ.Space.space3, top = WZ.Space.space2, bottom = WZ.Space.space2),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(WZ.Space.space5),
                 ) {
@@ -94,8 +111,32 @@ fun ForwardSheet(fromRoomId: String, eventId: String, onDismiss: () -> Unit) {
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    if (sendingTo == room.id) Spinner() else PhIcon("arrow-circle-right", tint = theme.textMuted)
+                    Checkbox(
+                        room.id in selected,
+                        onCheckedChange = null,
+                        colors = CheckboxDefaults.colors(checkedColor = theme.accent, uncheckedColor = theme.textMuted),
+                    )
                 }
+            }
+        }
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .imePadding()
+                .navigationBarsPadding()
+                .padding(WZ.Space.space6),
+            verticalArrangement = Arrangement.spacedBy(WZ.Space.space4),
+        ) {
+            if (preview.isNotEmpty()) {
+                ForwardedFrame(true) {
+                    Text(preview, style = wizardFont(WZ.FontSize.md), color = theme.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            WizardTextField(message, { message = it }, tr("timeline.forwardMessagePlaceholder"), singleLine = false, enabled = !sending)
+            if (sending) {
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { Spinner() }
+            } else {
+                PrimaryButton(tr("common.send"), ::send, enabled = selected.isNotEmpty())
             }
         }
     }

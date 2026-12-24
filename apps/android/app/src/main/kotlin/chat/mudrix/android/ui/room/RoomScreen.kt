@@ -100,6 +100,7 @@ import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
@@ -111,6 +112,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -170,6 +172,7 @@ import chat.mudrix.android.ui.composer.ComposerSuggestions
 import chat.mudrix.android.ui.composer.ComposerView
 import chat.mudrix.android.ui.composer.MediaPicker
 import chat.mudrix.android.ui.composer.MediaPickerTab
+import chat.mudrix.android.ui.composer.PackThumb
 import chat.mudrix.android.ui.copyToClipboard
 import chat.mudrix.android.ui.cosmetics.CosmeticAvatar
 import chat.mudrix.android.ui.home.LocalCalls
@@ -701,7 +704,7 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
             }
         }
     }
-    forwarding?.let { entry -> entry.eventId?.let { ForwardSheet(room.id, it) { forwarding = null } } }
+    forwarding?.let { entry -> entry.eventId?.let { ForwardSheet(room.id, it, entry.summary) { forwarding = null } } }
     sourceText?.let { SourceSheet(it) { sourceText = null } }
     selectingText?.let { SelectTextSheet(it) { selectingText = null } }
     stickerPack?.let { found ->
@@ -1349,15 +1352,17 @@ fun MessageRow(entry: ChatEntry, actions: MessageActions? = null, isPrivateRoom:
                             Modifier.weight(1f, fill = !ownTextBubble && rowWarning == null).alpha(if (sending && isText) 0.5f else 1f),
                             contentAlignment = if (ownBubble) Alignment.CenterEnd else Alignment.CenterStart,
                         ) {
-                            MessageContent(
-                                entry,
-                                actions,
-                                isPrivateRoom,
-                                isText,
-                                hiddenMedia,
-                                onRevealMedia = { HiddenMedia.reveal(mediaEventIds) },
-                                warning = if (isBubble) bubbleWarning(entry) else null,
-                            )
+                            ForwardedFrame(entry.isForwarded && entry.allowsActions, scale) {
+                                MessageContent(
+                                    entry,
+                                    actions,
+                                    isPrivateRoom,
+                                    isText,
+                                    hiddenMedia,
+                                    onRevealMedia = { HiddenMedia.reveal(mediaEventIds) },
+                                    warning = if (isBubble) bubbleWarning(entry) else null,
+                                )
+                            }
                             if (sending && !isText) UploadProgressRing(null)
                         }
                         // Modern and compact: like the web, only a real warning (unverified sender, sent in clear),
@@ -1581,7 +1586,7 @@ private fun MessageContent(
         val emojiBody = (entry.kind as? ChatEntry.Kind.Message)?.takeIf { !it.isEmote }?.body
         val jumbo = emojiBody != null &&
             prefs.emojiOnlySize != EmojiOnlySize.normal &&
-            remember(emojiBody) { DisplayFormats.isOnlyEmoji(emojiBody) }
+            remember(emojiBody, entry.rich) { isOnlyEmoji(emojiBody, entry.rich) }
         // Bubble layout: at most 78% of the column (and 620 dp), your own text on the accent colour
         BoxWithConstraints(
             if (entry.isOwn) Modifier.fillMaxWidth() else Modifier,
@@ -1743,7 +1748,7 @@ private fun TextContent(
     val scale = prefs.chatScale
     var spoilersRevealed by remember { mutableStateOf(false) }
     val kindBody = (entry.kind as? ChatEntry.Kind.Message)?.takeIf { !it.isEmote }?.body
-    val emojiOnlySize = if (kindBody != null && DisplayFormats.isOnlyEmoji(kindBody)) {
+    val emojiOnlySize = if (kindBody != null && isOnlyEmoji(kindBody, entry.rich)) {
         when (prefs.emojiOnlySize) {
             EmojiOnlySize.normal -> null
             EmojiOnlySize.large -> 40f
@@ -1892,7 +1897,12 @@ private fun RichBlocks(blocks: List<RichBlock>, style: RichStyle) {
 @Composable
 private fun RichBlockView(block: RichBlock, style: RichStyle) {
     when (block) {
-        is RichBlock.Paragraph -> Text(richText(block.spans, style), style = style.text, color = style.color)
+        is RichBlock.Paragraph -> Text(
+            richText(block.spans, style),
+            style = style.text,
+            color = style.color,
+            inlineContent = emojiContent(block.spans),
+        )
         is RichBlock.Heading -> {
             val size = when (block.level) {
                 1L -> WZ.FontSize.xxl
@@ -1903,6 +1913,7 @@ private fun RichBlockView(block: RichBlock, style: RichStyle) {
                 richText(block.spans, style),
                 style = style.text.copy(fontSize = size, lineHeight = size * 1.3f, fontWeight = FontWeight.Bold),
                 color = style.color,
+                inlineContent = emojiContent(block.spans),
             )
         }
         is RichBlock.Quote -> Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4)) {
@@ -1936,7 +1947,57 @@ private fun RichBlockView(block: RichBlock, style: RichStyle) {
     }
 }
 
-/** Styled runs as one annotated string: bold, italic, strikethrough, code, links, mention pills and hidden spoilers */
+/** Whether a message is only emoji, its custom emoji included, so it can be shown large */
+private fun isOnlyEmoji(body: String, rich: List<RichBlock>?): Boolean {
+    val spans = (rich?.singleOrNull() as? RichBlock.Paragraph)?.spans
+    if (spans == null || spans.none { it.emoticon != null }) return DisplayFormats.isOnlyEmoji(body)
+    return spans.all { it.emoticon != null || it.text.isBlank() || DisplayFormats.isOnlyEmoji(it.text) }
+}
+
+/** One line of [text] with the custom emoji in [emotes] (":shortcode:" to image) drawn as their images */
+@Composable
+internal fun EmojiText(text: String, emotes: Map<String, String>, style: TextStyle, color: Color, maxLines: Int = Int.MAX_VALUE) {
+    val annotated = remember(text, emotes) { buildAnnotatedString { appendWithEmotes(text, emotes) } }
+    Text(annotated, style = style, color = color, maxLines = maxLines, overflow = TextOverflow.Ellipsis, inlineContent = emojiContent(emotes.values))
+}
+
+/** Appends [text], putting the images of the shortcodes in [emotes] in place of their ":shortcode:" */
+internal fun AnnotatedString.Builder.appendWithEmotes(text: String, emotes: Map<String, String>) {
+    if (emotes.isEmpty()) {
+        append(text)
+        return
+    }
+    var plain = 0
+    var from = 0
+    while (from < text.length) {
+        val match = emojiShortcode.find(text, from) ?: break
+        val url = emotes[match.value]
+        if (url == null) {
+            // The closing colon may open the next shortcode
+            from = match.range.last
+            continue
+        }
+        append(text.substring(plain, match.range.first))
+        appendInlineContent(url, match.value)
+        plain = match.range.last + 1
+        from = plain
+    }
+    append(text.substring(plain))
+}
+
+private val emojiShortcode = Regex(":[^\\s:]+:")
+
+private fun emojiContent(spans: List<RichSpan>): Map<String, InlineTextContent> = emojiContent(spans.mapNotNull { it.emoticon })
+
+/** Custom emoji images for [appendInlineContent], keyed by their URL; sized with the text around them */
+internal fun emojiContent(urls: Collection<String>): Map<String, InlineTextContent> =
+    urls.distinct().associateWith { url ->
+        InlineTextContent(Placeholder(1.2.em, 1.2.em, PlaceholderVerticalAlign.Center)) {
+            PackThumb(url, Modifier.fillMaxSize(), rounded = false)
+        }
+    }
+
+/** Styled runs as one annotated string: bold, italic, strikethrough, code, links, mention pills, custom emoji and hidden spoilers */
 private fun richText(spans: List<RichSpan>, style: RichStyle): AnnotatedString = buildAnnotatedString {
     for (span in spans) {
         val decorations = listOfNotNull(
@@ -1954,8 +2015,10 @@ private fun richText(spans: List<RichSpan>, style: RichStyle): AnnotatedString =
         if (hidden) spanStyle = spanStyle.copy(color = Color.Transparent, background = style.cover)
         val mention = span.mention
         val link = span.link
+        val emoticon = span.emoticon
         when {
             hidden -> withStyle(spanStyle) { append(span.text) }
+            emoticon != null -> appendInlineContent(emoticon, span.text)
             mention != null -> {
                 val pill = TextLinkStyles(style.mentionColors.pill(style.mentions.any { it.userId == mention && it.isOwn }))
                 val onMention = style.onMention

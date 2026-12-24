@@ -1181,6 +1181,31 @@ fun PollMessageView(poll: ChatEntry.PollContent, isOwn: Boolean, onVote: (String
 internal fun bubbleFill(own: Boolean): Color =
     if (own) lerp(Color.Black, theme.accent, 0.78f) else lerp(theme.bgTertiary, theme.accent, 0.14f)
 
+/** A forwarded message: a bar down the side and "Forwarded" above it */
+@Composable
+fun ForwardedFrame(forwarded: Boolean, scale: Float = 1f, content: @Composable () -> Unit) {
+    if (!forwarded) return content()
+    Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4)) {
+        Box(Modifier.width(WZ.Space.space1).fillMaxHeight().background(theme.accent, CircleShape))
+        Column(verticalArrangement = Arrangement.spacedBy(WZ.Space.space1)) {
+            ForwardedLabel(scale)
+            content()
+        }
+    }
+}
+
+@Composable
+private fun ForwardedLabel(scale: Float) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(WZ.Space.space2)) {
+        PhIcon("arrow-bend-up-right", tint = theme.textMuted, size = WZ.SizeIcon.xs * scale)
+        Text(
+            tr("timeline.forwardedLabel"),
+            style = wizardFont(WZ.FontSize.sm * scale).copy(fontStyle = FontStyle.Italic),
+            color = theme.textMuted,
+        )
+    }
+}
+
 /** A quoted message on one line: the sender's colour, then the text. Tapping it jumps to the original. */
 @Composable
 fun ReplyQuoteView(
@@ -1202,6 +1227,8 @@ fun ReplyQuoteView(
         quote.undecryptable -> tr("timeline.couldNotDecrypt")
         media != null && (kind == ChatEntry.ReplyQuote.MediaKind.image || kind == ChatEntry.ReplyQuote.MediaKind.video) -> media.caption ?: quote.text
         media != null && kind == ChatEntry.ReplyQuote.MediaKind.sticker -> media.body
+        // Voice messages read "Voice message" rather than their file name
+        kind == ChatEntry.ReplyQuote.MediaKind.audio -> quote.text
         media != null && kind != null -> media.filename
         else -> quote.text
     }
@@ -1227,7 +1254,7 @@ fun ReplyQuoteView(
                 if (quote.undecryptable) {
                     withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append(text) }
                 } else {
-                    append(text.ifEmpty { tr("timeline.originalMessage") })
+                    appendWithEmotes(text.ifEmpty { tr("timeline.originalMessage") }, quote.emotes)
                 }
             },
             style = wizardFont((if (bubble) WZ.FontSize.sm else WZ.FontSize.md) * scale),
@@ -1235,6 +1262,7 @@ fun ReplyQuoteView(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             textAlign = if (end) TextAlign.End else TextAlign.Start,
+            inlineContent = emojiContent(quote.emotes.values),
         )
         if (end) Box(Modifier.width(bar).fillMaxHeight().background(theme.accent, RoundedCornerShape(2.dp)))
     }

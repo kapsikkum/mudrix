@@ -103,11 +103,13 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.io.File
@@ -147,6 +149,7 @@ import chat.mudrix.android.matrix.UploadState
 import chat.mudrix.android.matrix.UploadStatus
 import chat.mudrix.android.matrix.canPreupload
 import chat.mudrix.android.matrix.displayName
+import chat.mudrix.android.matrix.emoticons
 import chat.mudrix.android.matrix.imageWillProcess
 import chat.mudrix.android.matrix.readableError
 import chat.mudrix.android.matrix.text
@@ -164,12 +167,15 @@ import chat.mudrix.android.ui.theme.nameColor
 import chat.mudrix.android.ui.theme.theme
 import chat.mudrix.android.ui.theme.withNameColors
 import chat.mudrix.android.ui.theme.wizardFont
+import chat.mudrix.android.ui.room.EmojiText
 import chat.mudrix.android.ui.room.MentionColors
 import chat.mudrix.android.ui.room.RoomLinks
 import chat.mudrix.android.ui.room.ScheduleSheet
 import chat.mudrix.android.ui.tr
 import chat.mudrix.core.Member
+import chat.mudrix.core.Mentions
 import chat.mudrix.core.PackImage
+import chat.mudrix.core.RichBlock
 import chat.mudrix.core.RoomSummary
 import chat.mudrix.core.MudrixClient
 import chat.mudrix.tokens.WZ
@@ -230,7 +236,7 @@ fun ComposerView(
     val draft = rememberTextFieldState()
     val attachments = remember { mutableStateListOf<PendingAttachment>() }
     val packStore = remember { PacksStore() }
-    val usedEmotes = remember { HashMap<String, PackImage>() }
+    val usedEmotes = remember { mutableStateMapOf<String, PackImage>() }
     val mentions = remember { HashMap<String, String>() }
     val roomLinks = remember { HashMap<String, String>() }
     var members by remember { mutableStateOf(listOf<Member>()) }
@@ -622,7 +628,13 @@ fun ComposerView(
         editing?.let { entry ->
             onEditingChange(null)
             setDraft("")
-            timeline.edit(entry, message.withoutEmoteMarks())
+            // Sent as HTML too, so custom emoji and mention links survive the edit
+            val html = richHtml(message, usedEmotes, mentions, timeline.client)
+            val mentioned = mentions.filterKeys { message.contains(it) }.values.filter { it != session.userId }.toSet().sorted()
+            val edited = Mentions(mentioned, if (RoomMention.isIn(message)) true else null)
+            usedEmotes.clear()
+            mentions.clear()
+            timeline.edit(entry, message.withoutEmoteMarks(), html, edited)
             return
         }
 
@@ -705,8 +717,15 @@ fun ComposerView(
         }
     }
     LaunchedEffect(editing?.id) {
-        val text = editing?.editableText ?: return@LaunchedEffect
-        setDraft(text)
+        val entry = editing ?: return@LaunchedEffect
+        val text = entry.editableText ?: return@LaunchedEffect
+        // The message's custom emoji and mentions stay what they were, not plain text
+        val emotes = emotesIn(entry.rich.orEmpty())
+        usedEmotes.clear()
+        usedEmotes.putAll(emotes)
+        mentions.clear()
+        entry.mentions.forEach { mentions.putIfAbsent(it.label, it.userId) }
+        setDraft(emotes.keys.fold(text) { draft, code -> draft.replace(":$code:", markedEmote(code)) })
         focus(true)
     }
     LaunchedEffect(replyTo?.id) { if (replyTo != null) focus(true) }
@@ -816,12 +835,12 @@ fun ComposerView(
                 }
                 Column(Modifier.weight(1f).floatingGlass(RoundedCornerShape(WZ.Radius.xl), theme.bgTertiary)) {
                     replyTo?.let { entry ->
-                        ContextBar("arrow-bend-up-left", L10n.format("composer.replyingToName", entry.senderName), entry.summary, entry.senderName to nameColor(entry.sender)) {
+                        ContextBar("arrow-bend-up-left", L10n.format("composer.replyingToName", entry.senderName), entry.summary, entry.rich?.emoticons().orEmpty(), entry.senderName to nameColor(entry.sender)) {
                             onReplyToChange(null)
                         }
                     }
                     editing?.let { entry ->
-                        ContextBar("pencil-simple", tr("timeline.editing"), entry.summary) {
+                        ContextBar("pencil-simple", tr("timeline.editing"), entry.summary, entry.rich?.emoticons().orEmpty()) {
                             onEditingChange(null)
                             setDraft("")
                         }
@@ -856,6 +875,7 @@ fun ComposerView(
                     InputField(
                         draft,
                         mentions = mentions,
+                        emotes = usedEmotes,
                         ownUserId = session.userId,
                         placeholder = when {
                             editing != null -> tr("composer.editMessage")
@@ -1017,6 +1037,18 @@ internal fun markedEmote(code: String) = "$EMOTE_MARK:$code:"
 
 internal fun String.withoutEmoteMarks() = replace(EMOTE_MARK, "")
 
+/** A message's custom emoji as pack images, by shortcode, to send again when it is edited */
+internal fun emotesIn(blocks: List<RichBlock>): Map<String, PackImage> =
+    blocks.emoticons().entries.associate { (text, url) ->
+        val code = text.trim(':')
+        code to PackImage(shortcode = code, url = url, emoticon = true, sticker = false)
+    }
+
+private val markedEmotePattern = Regex("$EMOTE_MARK:([^\\s:]+):")
+
+/** Where a picked custom emoji's image is drawn over the composer text */
+private const val EMOJI_SPACE = "\u2003"
+
 private val linkUrlPattern = Regex("^https?://[^\\s<>\"()]+$", RegexOption.IGNORE_CASE)
 
 /** `[label](url)` when [url] is a web link and [label] is plain text on one line (not a link itself) */
@@ -1067,13 +1099,23 @@ private fun Bubble(icon: String, label: String, iconSize: Dp = WZ.SizeIcon.md, o
     }
 }
 
-/** Shows picked mentions and @room, @everyone or @all as pills while typing, like sent messages */
+/**
+ * Shows picked mentions and @room, @everyone or @all as pills while typing, like sent messages, and
+ * leaves a gap for the image of each picked custom emoji
+ */
 private class MentionOutput(
     private val mentions: Map<String, String>,
+    private val emotes: Set<String>,
     private val ownUserId: String?,
     private val colors: MentionColors,
 ) : OutputTransformation {
     override fun TextFieldBuffer.transformOutput() {
+        if (emotes.isNotEmpty()) {
+            val original = asCharSequence().toString()
+            for (match in markedEmotePattern.findAll(original).toList().asReversed()) {
+                if (match.groupValues[1] in emotes) replace(match.range.first, match.range.last + 1, EMOJI_SPACE)
+            }
+        }
         val text = asCharSequence().toString()
         val taken = BooleanArray(text.length)
         fun pill(range: IntRange, isOwn: Boolean) {
@@ -1097,12 +1139,16 @@ private class MentionOutput(
 private fun InputField(
     state: TextFieldState,
     mentions: Map<String, String>,
+    emotes: Map<String, PackImage>,
     ownUserId: String?,
     placeholder: String,
     modifier: Modifier = Modifier,
 ) {
     val colors = MentionColors(theme.mention, theme.accent)
-    val output = remember(mentions, ownUserId, colors) { MentionOutput(mentions, ownUserId, colors) }
+    val emoteCodes = emotes.keys.toSet()
+    val output = remember(mentions, emoteCodes, ownUserId, colors) { MentionOutput(mentions, emoteCodes, ownUserId, colors) }
+    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+    val density = LocalDensity.current
     BasicTextField(
         state,
         modifier
@@ -1113,6 +1159,7 @@ private fun InputField(
         lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 6),
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
         outputTransformation = output,
+        onTextLayout = { result -> layout = result() },
         cursorBrush = SolidColor(theme.accent),
         decorator = { inner ->
             Box {
@@ -1120,6 +1167,26 @@ private fun InputField(
                     Text(placeholder, style = wizardFont(WZ.FontSize.lg), color = theme.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 inner()
+                // Each picked custom emoji's image, over the gap the output left for it
+                val result = layout
+                if (result != null && emotes.isNotEmpty()) {
+                    val shown = result.layoutInput.text.text
+                    val codes = markedEmotePattern.findAll(state.text).map { it.groupValues[1] }.filter { it in emotes }.toList()
+                    var offset = 0
+                    for (code in codes) {
+                        val index = shown.indexOf(EMOJI_SPACE, offset).takeIf { it >= 0 } ?: break
+                        offset = index + 1
+                        val box = result.getBoundingBox(index)
+                        val size = with(density) { minOf(box.width, box.height).toDp() }
+                        PackThumb(
+                            emotes.getValue(code).url,
+                            Modifier
+                                .offset { IntOffset(box.left.toInt(), (box.top + (box.height - size.toPx()) / 2).toInt()) }
+                                .size(size),
+                            rounded = false,
+                        )
+                    }
+                }
             }
         },
     )
@@ -1165,7 +1232,7 @@ private fun FormatButton(icon: String, label: String, tint: Color = theme.textPr
 }
 
 @Composable
-private fun ContextBar(icon: String, title: String, text: String, name: Pair<String, Color>? = null, onClose: () -> Unit) {
+private fun ContextBar(icon: String, title: String, text: String, emotes: Map<String, String>, name: Pair<String, Color>? = null, onClose: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -1183,7 +1250,7 @@ private fun ContextBar(icon: String, title: String, text: String, name: Pair<Str
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Text(text, style = wizardFont(WZ.FontSize.sm), color = theme.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            EmojiText(text, emotes, wizardFont(WZ.FontSize.sm), theme.textMuted, maxLines = 1)
         }
         Box(Modifier.clip(CircleShape).clickable(onClick = onClose)) {
             PhIcon("x-circle", size = WZ.SizeIcon.md, tint = theme.textMuted, contentDescription = tr("common.cancel"))
