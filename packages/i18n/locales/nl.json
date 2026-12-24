@@ -80,6 +80,7 @@
     "exitFullscreen": "Volledig scherm verlaten",
     "verified": "Geverifieerd",
     "name": "Naam",
+    "connectionFailed": "Kan de server niet bereiken. Controleer je verbinding en probeer het opnieuw.",
     "loadPartFailed": "Dit deel van de app kon niet worden geladen. Controleer je verbinding en probeer het opnieuw."
   },
   "auth": {

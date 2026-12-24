@@ -61,6 +61,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.OutputTransformation
+import androidx.compose.foundation.text.input.TextFieldBuffer
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -77,6 +80,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -100,6 +105,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -120,6 +126,8 @@ import kotlinx.serialization.json.put
 import chat.mudrix.android.LocalPrefs
 import chat.mudrix.android.LocalSession
 import chat.mudrix.android.matrix.Emoticons
+import chat.mudrix.android.matrix.RecentEmoji
+import chat.mudrix.android.matrix.RoomMention
 import chat.mudrix.android.matrix.ChatEntry
 import chat.mudrix.android.matrix.Emoji
 import chat.mudrix.android.matrix.MediaMetadata
@@ -139,8 +147,10 @@ import chat.mudrix.android.matrix.UploadStatus
 import chat.mudrix.android.matrix.canPreupload
 import chat.mudrix.android.matrix.displayName
 import chat.mudrix.android.matrix.imageWillProcess
+import chat.mudrix.android.matrix.readableError
 import chat.mudrix.android.matrix.text
 import chat.mudrix.android.ui.Avatar
+import chat.mudrix.android.ui.ConfirmDialog
 import chat.mudrix.android.ui.L10n
 import chat.mudrix.android.integrations.IntegrationMatching
 import chat.mudrix.android.integrations.IntegrationStore
@@ -153,6 +163,7 @@ import chat.mudrix.android.ui.theme.nameColor
 import chat.mudrix.android.ui.theme.theme
 import chat.mudrix.android.ui.theme.withNameColors
 import chat.mudrix.android.ui.theme.wizardFont
+import chat.mudrix.android.ui.room.MentionColors
 import chat.mudrix.android.ui.room.RoomLinks
 import chat.mudrix.android.ui.room.ScheduleSheet
 import chat.mudrix.android.ui.tr
@@ -175,8 +186,9 @@ class PendingAttachment(val file: File, val thumbnail: Bitmap?, val isVideo: Boo
     }
 }
 
-private sealed interface Suggestion {
+internal sealed interface Suggestion {
     data class MemberItem(val member: Member) : Suggestion
+    data class RoomMentionItem(val label: String) : Suggestion
     data class RoomItem(val name: String, val avatarUrl: String?, val detail: String?, val link: String) : Suggestion
     data class EmojiItem(val emoji: Emoji) : Suggestion
     data class Custom(val image: PackImage) : Suggestion
@@ -201,6 +213,7 @@ fun ComposerView(
     onEditingChange: (ChatEntry?) -> Unit,
     onTyping: (Boolean) -> Unit,
     threadRoot: String? = null,
+    overlay: ComposerOverlay? = null,
 ) {
     val session = LocalSession.current
     val prefs = LocalPrefs.current
@@ -226,6 +239,7 @@ fun ComposerView(
     var showPoll by remember { mutableStateOf(false) }
     var showLocation by remember { mutableStateOf(false) }
     var showSchedule by remember { mutableStateOf(false) }
+    var confirmingLeave by remember { mutableStateOf(false) }
     val recorder = remember { VoiceRecorder(context.applicationContext, scope) }
     var focused by remember { mutableStateOf(false) }
     // The formatting bar stays open, picked from the + menu (it also shows while text is selected)
@@ -385,7 +399,10 @@ fun ComposerView(
         for (index in 0 until clip.itemCount) clip.getItemAt(index).uri?.let { addUri(it, keepName = false) }
     }
 
-    val currentToken = text.split(" ").lastOrNull()?.takeIf { it.isNotEmpty() && !it.contains("\n") }
+    // "(@name" still mentions, like the web
+    fun tokenOf(value: String) = value.split(" ").lastOrNull()?.takeIf { it.isNotEmpty() && !it.contains("\n") }
+        ?.let { if (it.startsWith("(@")) it.drop(1) else it }
+    val currentToken = tokenOf(text)
     val suggestions: List<Suggestion> = when {
         text.startsWith("/") && !text.contains(" ") -> {
             val query = text.drop(1).lowercase()
@@ -394,9 +411,13 @@ fun ComposerView(
                     .map { Suggestion.Command(it.name, L10n.format("integrations.command.description", it.description, it.integrationName)) }
         }
         currentToken == null -> emptyList()
-        currentToken.startsWith("@") && currentToken.length >= 2 -> {
-            val query = currentToken.drop(1)
-            members.filter {
+        currentToken.startsWith("@") -> {
+            val query = currentToken.drop(1).lowercase()
+            val roomMentions = if (room.isDirect || room.isInvite) emptyList() else RoomMention.options
+                .filter { query.isEmpty() || it.drop(1).startsWith(query) }
+                .take(if (query.isEmpty()) 1 else 3)
+                .map { Suggestion.RoomMentionItem(it) }
+            roomMentions + members.filter {
                 (it.displayName ?: "").contains(query, ignoreCase = true) || it.userId.contains(query, ignoreCase = true)
             }.take(6).map { Suggestion.MemberItem(it) }
         }
@@ -414,11 +435,15 @@ fun ComposerView(
                 .sortedByDescending { it.name.startsWith(query, ignoreCase = true) }
                 .take(6)
         }
-        currentToken.startsWith(":") && currentToken.length >= 3 && !currentToken.drop(1).contains(":") -> {
-            val query = currentToken.drop(1)
-            val custom = packStore.packs.flatMap { pack -> pack.images.filter { it.emoticon && it.shortcode.contains(query, ignoreCase = true) } }
+        currentToken.startsWith(":") && currentToken.length >= 2 && !currentToken.drop(1).contains(":") -> {
+            val query = currentToken.drop(1).lowercase()
+            val uses = RecentEmoji.shared.entries.groupBy { it.url ?: it.emoji }.mapValues { (_, list) -> list.maxOf { it.total ?: 0L } }
+            val custom = packStore.packs.flatMap { pack -> pack.images.filter { it.emoticon && shortcodeMatches(it.shortcode, query) } }
+                .rankedFor(query, { it.shortcode }, { uses[it.url] ?: 0L })
                 .take(4).map { Suggestion.Custom(it) }
-            val emoji = Emoji.all.filter { emoji -> emoji.s.any { it.startsWith(query.lowercase()) } }.take(6).map { Suggestion.EmojiItem(it) }
+            val emoji = Emoji.all.filter { it.hasKey(query) }
+                .rankedFor(query, { it.s.firstOrNull() ?: it.label }, { uses[it.e] ?: 0L })
+                .take(6).map { Suggestion.EmojiItem(it) }
             custom + emoji
         }
         else -> emptyList()
@@ -429,26 +454,41 @@ fun ComposerView(
             setDraft("/${suggestion.name} ")
             return
         }
-        val token = currentToken ?: return
-        val base = text.dropLast(token.length)
+        val current = draft.text.toString()
+        val token = tokenOf(current) ?: return
+        val base = current.dropLast(token.length)
         when (suggestion) {
             is Suggestion.MemberItem -> {
-                val name = suggestion.member.displayName ?: suggestion.member.userId
+                val name = suggestion.member.displayName?.let { "@$it" } ?: suggestion.member.userId
                 mentions[name] = suggestion.member.userId
                 setDraft("$base$name ")
             }
+            is Suggestion.RoomMentionItem -> setDraft("$base${suggestion.label} ")
             is Suggestion.RoomItem -> {
                 val label = "#${suggestion.name}"
                 roomLinks[label] = suggestion.link
                 setDraft("$base$label ")
             }
-            is Suggestion.EmojiItem -> setDraft("$base${suggestion.emoji.e} ")
+            is Suggestion.EmojiItem -> {
+                RecentEmoji.shared.use(suggestion.emoji.e, Emoji.labelOf(suggestion.emoji.e))
+                setDraft("$base${suggestion.emoji.e} ")
+            }
             is Suggestion.Custom -> {
+                RecentEmoji.shared.use(":${suggestion.image.shortcode}:", suggestion.image.shortcode, suggestion.image.url)
                 usedEmotes[suggestion.image.shortcode] = suggestion.image
-                setDraft("$base:${suggestion.image.shortcode}: ")
+                setDraft("$base${markedEmote(suggestion.image.shortcode)} ")
             }
             is Suggestion.Command -> Unit
         }
+    }
+
+    // In a room screen the suggestions float over the timeline instead of pushing the composer up
+    if (overlay != null) {
+        SideEffect {
+            overlay.suggestions = suggestions
+            overlay.onPick = ::apply
+        }
+        DisposableEffect(overlay) { onDispose { overlay.suggestions = emptyList() } }
     }
 
     fun wrap(open: String, close: String, block: Boolean) {
@@ -496,7 +536,7 @@ fun ComposerView(
         usedEmotes.clear()
         mentions.clear()
         roomLinks.clear()
-        timeline.send(body, html = html, replyTo = reply)
+        timeline.send(body.withoutEmoteMarks(), html = html, replyTo = reply)
     }
 
     /** Has the homeserver send the draft after [delayMs] (send later); throws when it can't, leaving the draft alone */
@@ -508,9 +548,9 @@ fun ComposerView(
         val links = roomLinks.filterKeys { prepared.contains(it) }.entries.sortedByDescending { it.key.length }
         val body = links.fold(prepared) { text, (label, link) -> text.replace(label, RoomLinks.target(link) ?: link) }
         val html = richHtml(body, usedEmotes, mentions, timeline.client, links.associate { (_, link) -> (RoomLinks.target(link) ?: link) to link })
-            ?: runCatching { timeline.client.markdownToHtml(body) }.getOrNull()
+            ?: runCatching { timeline.client.markdownToHtml(body.withoutEmoteMarks()) }.getOrNull()
         val mentioned = mentions.filterKeys { body.contains(it) }.values.toList()
-        val content = ScheduledMessages.content(body, html, mentioned, replyTo?.eventId, threadRoot)
+        val content = ScheduledMessages.content(body.withoutEmoteMarks(), html, mentioned, replyTo?.eventId, threadRoot)
         timeline.client.sendDelayedEvent(room.id, "m.room.message", content, delayMs, null)
         usedEmotes.clear()
         mentions.clear()
@@ -581,7 +621,7 @@ fun ComposerView(
         editing?.let { entry ->
             onEditingChange(null)
             setDraft("")
-            timeline.edit(entry, message)
+            timeline.edit(entry, message.withoutEmoteMarks())
             return
         }
 
@@ -599,7 +639,7 @@ fun ComposerView(
             val image = ImagePrep.Options(prefs.photoStripMetadata, prefs.photoUploadSize.maxSide).takeIf { it.stripMetadata || it.maxSide != null }
             timeline.sendFiles(
                 pending.map { OutgoingFile(Uri.fromFile(it.file), it.thumbnail, it.id) },
-                caption = message.ifEmpty { null },
+                caption = message.withoutEmoteMarks().ifEmpty { null },
                 replyTo = reply,
                 prep = TimelineModel.SendPrep(image, videoTargets, session.knownUploadLimit),
                 asGallery = prefs.sendAsGallery,
@@ -610,8 +650,9 @@ fun ComposerView(
         setDraft("")
         onReplyToChange(null)
         if (message.startsWith("/") && !message.startsWith("//")) {
-            val typed = message.drop(1).takeWhile { !it.isWhitespace() }.lowercase()
-            val args = message.drop(1 + typed.length).trim(' ', '\t')
+            val command = message.withoutEmoteMarks()
+            val typed = command.drop(1).takeWhile { !it.isWhitespace() }.lowercase()
+            val args = command.drop(1 + typed.length).trim(' ', '\t')
             val custom = integrationCommands.firstOrNull { it.name.lowercase() == typed }
             if (custom != null) {
                 if (custom.api != null) {
@@ -622,9 +663,13 @@ fun ComposerView(
                 }
                 return
             }
-            val result = SlashCommand.run(message, timeline, session, reply)
+            val result = SlashCommand.run(command, timeline, session, reply)
             if (result != null) {
-                if (result == SlashCommand.Result.unknown) send(message, reply)
+                when (result) {
+                    SlashCommand.Result.unknown -> send(message, reply)
+                    SlashCommand.Result.confirmLeave -> confirmingLeave = true
+                    SlashCommand.Result.handled -> {}
+                }
                 return
             }
         }
@@ -643,7 +688,7 @@ fun ComposerView(
 
     fun insertEmoji(emoji: String, image: PackImage?) {
         if (image != null) usedEmotes[image.shortcode] = image
-        setDraft(draft.text.toString() + emoji)
+        setDraft(draft.text.toString() + if (image != null) markedEmote(image.shortcode) else emoji)
     }
 
     LaunchedEffect(room.id) { packStore.load(session, room.id) }
@@ -697,17 +742,15 @@ fun ComposerView(
             .then(if (docked) Modifier else Modifier.windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime)))
             .padding(horizontal = WZ.Space.space4)
             .padding(top = WZ.Space.space2, bottom = if (docked) 0.dp else WZ.Space.space4)
-            .animateContentSize(tween(WZ.MotionDuration.slow)),
+            .animateContentSize(tween(WZ.MotionDuration.slow), alignment = Alignment.BottomStart),
         verticalArrangement = Arrangement.spacedBy(WZ.Space.space3),
     ) {
-        if (suggestions.isNotEmpty()) SuggestionList(suggestions, ::apply)
+        if (overlay == null && suggestions.isNotEmpty()) SuggestionList(suggestions, room, ::apply)
+        if (timeline.loadFailed) {
+            Notice(tr("timeline.loadFailed"), tr("common.retry")) { scope.launch { timeline.paginateBackwards(manual = true) } }
+        }
         timeline.sendError?.let { error ->
-            Text(
-                error,
-                Modifier.padding(horizontal = WZ.Space.space6).clickable { timeline.sendError = null },
-                style = wizardFont(WZ.FontSize.sm),
-                color = theme.error,
-            )
+            Notice(error, modifier = Modifier.clickable { timeline.sendError = null })
         }
         if (isRecording) {
             RecordingBar(
@@ -811,6 +854,8 @@ fun ComposerView(
                     }
                     InputField(
                         draft,
+                        mentions = mentions,
+                        ownUserId = session.userId,
                         placeholder = when {
                             editing != null -> tr("composer.editMessage")
                             threadRoot != null -> tr("timeline.threadComposerPlaceholder")
@@ -820,7 +865,12 @@ fun ComposerView(
                             .focusRequester(focusRequester)
                             .onFocusChanged { focused = it.isFocused }
                             .contentReceiver { content ->
-                                if (content.hasMediaType(MediaType.Text) && !content.hasMediaType(MediaType.Image)) return@contentReceiver content
+                                if (content.hasMediaType(MediaType.Text) && !content.hasMediaType(MediaType.Image)) {
+                                    // A link pasted over selected text makes a Markdown link
+                                    val clip = content.clipEntry.clipData
+                                    val pasted = clip.takeIf { it.itemCount == 1 }?.getItemAt(0)?.text?.toString()
+                                    return@contentReceiver if (pasted != null && linkSelection(draft, pasted)) null else content
+                                }
                                 content.consume { item ->
                                     val uri = item.uri ?: return@consume false
                                     addUri(uri, keepName = false)
@@ -911,6 +961,20 @@ fun ComposerView(
             onDismiss = { showLocation = false },
         )
     }
+    if (confirmingLeave) {
+        ConfirmDialog(
+            title = L10n.format("room.info.leaveConfirm", room.displayName),
+            confirmLabel = tr("common.leave"),
+            onConfirm = {
+                confirmingLeave = false
+                scope.launch {
+                    runCatching { timeline.client.leave(room.id) }
+                        .onFailure { timeline.sendError = readableError(it) }
+                }
+            },
+            onDismiss = { confirmingLeave = false },
+        )
+    }
 }
 
 /**
@@ -924,7 +988,7 @@ internal suspend fun richHtml(
     client: MudrixClient,
     roomLinks: Map<String, String> = emptyMap(),
 ): String? {
-    val usedEmotes = emotes.filter { text.contains(":${it.key}:") }
+    val usedEmotes = emotes.filter { text.contains(markedEmote(it.key)) }
     val usedMentions = mentions.filter { text.contains(it.key) }
     val usedRooms = roomLinks.filter { text.contains(it.key) }
     if (usedEmotes.isEmpty() && usedMentions.isEmpty() && usedRooms.isEmpty()) return null
@@ -938,11 +1002,40 @@ internal suspend fun richHtml(
     }
     for ((code, image) in usedEmotes) {
         html = html.replace(
-            ":$code:",
+            markedEmote(code),
             "<img data-mx-emoticon height=\"32\" src=\"${image.url}\" alt=\":$code:\" title=\":$code:\">",
         )
     }
-    return html
+    return html.withoutEmoteMarks()
+}
+
+/** Picked custom emoji are prefixed with a word joiner, so shortcodes typed by hand stay text */
+private const val EMOTE_MARK = "\u2060"
+
+internal fun markedEmote(code: String) = "$EMOTE_MARK:$code:"
+
+internal fun String.withoutEmoteMarks() = replace(EMOTE_MARK, "")
+
+private val linkUrlPattern = Regex("^https?://[^\\s<>\"()]+$", RegexOption.IGNORE_CASE)
+
+/** `[label](url)` when [url] is a web link and [label] is plain text on one line (not a link itself) */
+internal fun markdownLink(label: String, url: String): String? {
+    val link = url.trim()
+    if (!linkUrlPattern.matches(link) || label.isBlank() || linkUrlPattern.matches(label.trim())) return null
+    if (label.any { it == '[' || it == ']' || it == '\n' || it == '\r' }) return null
+    return "[$label]($link)"
+}
+
+/** Turns the selected text into a link to [pasted]; false (nothing changed) when that doesn't apply */
+private fun linkSelection(state: TextFieldState, pasted: String): Boolean {
+    val selection = state.selection
+    if (selection.collapsed) return false
+    val link = markdownLink(state.text.substring(selection.min, selection.max), pasted) ?: return false
+    state.edit {
+        replace(selection.min, selection.max, link)
+        this.selection = TextRange(selection.min + link.length)
+    }
+    return true
 }
 
 private fun ByteArray.startsWith(vararg bytes: Int) = size >= bytes.size && bytes.indices.all { this[it] == bytes[it].toByte() }
@@ -955,11 +1048,8 @@ private fun displayName(context: Context, uri: Uri): String? = runCatching {
 
 /** A small preview of an image for the attachment tray */
 private suspend fun thumbnail(data: ByteArray): Bitmap? = withContext(Dispatchers.Default) {
-    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    BitmapFactory.decodeByteArray(data, 0, data.size, bounds)
-    var sample = 1
-    while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= 320) sample *= 2
-    BitmapFactory.decodeByteArray(data, 0, data.size, BitmapFactory.Options().apply { inSampleSize = sample })
+    // Follows the photo's EXIF orientation, so camera shots are not shown sideways
+    MediaMetadata.decodeImage(data, 320)
 }
 
 @Composable
@@ -976,8 +1066,42 @@ private fun Bubble(icon: String, label: String, iconSize: Dp = WZ.SizeIcon.md, o
     }
 }
 
+/** Shows picked mentions and @room, @everyone or @all as pills while typing, like sent messages */
+private class MentionOutput(
+    private val mentions: Map<String, String>,
+    private val ownUserId: String?,
+    private val colors: MentionColors,
+) : OutputTransformation {
+    override fun TextFieldBuffer.transformOutput() {
+        val text = asCharSequence().toString()
+        val taken = BooleanArray(text.length)
+        fun pill(range: IntRange, isOwn: Boolean) {
+            if (range.any { taken[it] }) return
+            range.forEach { taken[it] = true }
+            addStyle(colors.pill(isOwn), range.first, range.last + 1)
+        }
+        for ((label, userId) in mentions.entries.sortedByDescending { it.key.length }) {
+            if (label.isEmpty()) continue
+            var start = text.indexOf(label)
+            while (start >= 0) {
+                pill(start until start + label.length, userId == ownUserId)
+                start = text.indexOf(label, start + label.length)
+            }
+        }
+        for (range in RoomMention.ranges(text)) pill(range, isOwn = true)
+    }
+}
+
 @Composable
-private fun InputField(state: TextFieldState, placeholder: String, modifier: Modifier = Modifier) {
+private fun InputField(
+    state: TextFieldState,
+    mentions: Map<String, String>,
+    ownUserId: String?,
+    placeholder: String,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MentionColors(theme.mention, theme.accent)
+    val output = remember(mentions, ownUserId, colors) { MentionOutput(mentions, ownUserId, colors) }
     BasicTextField(
         state,
         modifier
@@ -986,6 +1110,8 @@ private fun InputField(state: TextFieldState, placeholder: String, modifier: Mod
             .padding(vertical = WZ.Space.space5, horizontal = WZ.Space.space6),
         textStyle = wizardFont(WZ.FontSize.lg).copy(color = theme.textPrimary),
         lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 6),
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+        outputTransformation = output,
         cursorBrush = SolidColor(theme.accent),
         decorator = { inner ->
             Box {
@@ -1246,8 +1372,60 @@ private fun VideoQualityChip(attachment: PendingAttachment, prefs: VideoPlan.Upl
     }
 }
 
+/** A small card above the composer for errors, with an optional action such as retry */
 @Composable
-private fun SuggestionList(suggestions: List<Suggestion>, onPick: (Suggestion) -> Unit) {
+private fun Notice(text: String, action: String? = null, modifier: Modifier = Modifier, onAction: () -> Unit = {}) {
+    Row(
+        modifier
+            .fillMaxWidth()
+            .floatingGlass(RoundedCornerShape(WZ.Radius.xl), theme.bgTertiary)
+            .padding(horizontal = WZ.Space.space5, vertical = WZ.Space.space4),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4),
+    ) {
+        PhIcon("warning-circle", size = WZ.SizeIcon.sm, tint = theme.danger)
+        Text(text, Modifier.weight(1f), style = wizardFont(WZ.FontSize.sm), color = theme.textPrimary)
+        if (action != null) {
+            Text(
+                action,
+                Modifier.clickable(onClick = onAction),
+                style = wizardFont(WZ.FontSize.sm, FontWeight.SemiBold),
+                color = theme.accent,
+            )
+        }
+    }
+}
+
+/** A shortcode matches when it, or one of its words (split on _, - and camelCase), starts with [query] */
+internal fun shortcodeMatches(code: String, query: String): Boolean {
+    val parts = code.replace(Regex("([a-z0-9])([A-Z])"), "$1 $2").split('_', '-', ' ').map { it.lowercase() }
+    return code.lowercase().startsWith(query) || parts.any { it.startsWith(query) }
+}
+
+/** Exact matches first, then prefix and word matches, shorter codes, then the most used */
+private fun <T> List<T>.rankedFor(query: String, code: (T) -> String, uses: (T) -> Long): List<T> =
+    sortedWith(
+        compareByDescending<T> { code(it).lowercase() == query }
+            .thenByDescending { code(it).lowercase().startsWith(query) }
+            .thenByDescending { shortcodeMatches(code(it), query) }
+            .thenBy { code(it).length }
+            .thenByDescending { uses(it) },
+    )
+
+/** Lets a screen show the composer's suggestions above it (see [ComposerSuggestions]) */
+class ComposerOverlay {
+    internal var suggestions by mutableStateOf<List<Suggestion>>(emptyList())
+    internal var onPick: (Suggestion) -> Unit = {}
+}
+
+@Composable
+fun ComposerSuggestions(overlay: ComposerOverlay, room: RoomSummary, modifier: Modifier = Modifier) {
+    if (overlay.suggestions.isEmpty()) return
+    Box(modifier) { SuggestionList(overlay.suggestions, room) { overlay.onPick(it) } }
+}
+
+@Composable
+private fun SuggestionList(suggestions: List<Suggestion>, room: RoomSummary, onPick: (Suggestion) -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
@@ -1277,6 +1455,25 @@ private fun SuggestionList(suggestions: List<Suggestion>, onPick: (Suggestion) -
                         )
                         Text(
                             member.userId,
+                            Modifier.weight(1f, fill = false),
+                            style = wizardFont(WZ.FontSize.sm),
+                            color = theme.textMuted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    is Suggestion.RoomMentionItem -> {
+                        val name = suggestion.label.drop(1)
+                        Avatar(name, room.avatarUrl, WZ.SizeAvatar.sm)
+                        Text(
+                            name,
+                            style = wizardFont(WZ.FontSize.md, FontWeight.Medium),
+                            color = theme.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            tr("timeline.roomMentionNotify"),
                             Modifier.weight(1f, fill = false),
                             style = wizardFont(WZ.FontSize.sm),
                             color = theme.textMuted,

@@ -2,11 +2,13 @@ package chat.mudrix.android.ui.composer
 
 import chat.mudrix.android.matrix.MatrixSession
 import chat.mudrix.android.matrix.TimelineModel
+import chat.mudrix.android.matrix.readableError
 import chat.mudrix.android.ui.L10n
 
 /** A `/command` the composer understands */
 data class SlashCommand(val name: String, val description: String) {
-    enum class Result { handled, unknown }
+    /** [confirmLeave]: /part, the composer asks before leaving */
+    enum class Result { handled, unknown, confirmLeave }
 
     companion object {
         val all: List<SlashCommand>
@@ -62,7 +64,7 @@ data class SlashCommand(val name: String, val description: String) {
                         timeline.send(message, html = span, replyTo = replyTo)
                     }
                     "join" -> joinTarget(args).let { (target, via) -> client.join(target, via) }
-                    "part" -> client.leave(roomId)
+                    "part" -> return Result.confirmLeave
                     "invite" -> client.invite(roomId, firstWord().first)
                     "kick" -> firstWord().let { (user, reason) -> client.kick(roomId, user, reason) }
                     "ban" -> firstWord().let { (user, reason) -> client.ban(roomId, user, reason) }
@@ -76,7 +78,7 @@ data class SlashCommand(val name: String, val description: String) {
                     else -> return Result.unknown
                 }
             } catch (e: Exception) {
-                timeline.sendError = e.message
+                timeline.sendError = readableError(e)
             }
             return Result.handled
         }
