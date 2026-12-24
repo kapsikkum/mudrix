@@ -106,6 +106,9 @@ class MainActivity : AppCompatActivity() {
             val screen = pipWatching(calls) || pipFeatured(calls.participants)?.screen == true
             // Devices without picture-in-picture refuse the parameters
             LaunchedEffect(joined, screen, pipEnabled) { runCatching { setPictureInPictureParams(pipParams(joined, screen)) } }
+            // A call answered from the lock screen stays over it while its screen shows
+            val overLockScreen = inCall && CallManager.shared.showCallScreen
+            LaunchedEffect(overLockScreen) { showWhenLocked(overLockScreen) }
             CompositionLocalProvider(LocalSession provides app.session, LocalPrefs provides app.prefs, LocalInPip provides inPip) {
                 MudrixThemeRoot(resolved) {
                     Box(Modifier.fillMaxSize()) {
@@ -117,7 +120,9 @@ class MainActivity : AppCompatActivity() {
         }
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onStop(owner: LifecycleOwner) {
-                lifecycleScope.launch { app.session.pauseSync(keepRunning = CallManager.shared.isInCall || app.prefs.keepAlive) }
+                val calls = CallManager.shared
+                calls.leftApp()
+                lifecycleScope.launch { app.session.pauseSync(keepRunning = calls.isInCall || calls.isRinging || app.prefs.keepAlive) }
             }
 
             override fun onStart(owner: LifecycleOwner) {
@@ -149,6 +154,18 @@ class MainActivity : AppCompatActivity() {
         val room = calls.room
         if (!isInPictureInPictureMode && calls.isInCall && room != null) {
             if (room.isVoice) MessageNotifier.shared.roomToOpen = room.id else calls.showCallScreen = true
+        }
+    }
+
+    private fun showWhenLocked(on: Boolean) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            setShowWhenLocked(on)
+        } else if (on) {
+            @Suppress("DEPRECATION")
+            window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED)
+        } else {
+            @Suppress("DEPRECATION")
+            window.clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED)
         }
     }
 

@@ -510,8 +510,9 @@ object Soundboard {
         }.getOrNull()
     }
 
+    // The call's own stream: its volume and output, and not muted with the ringer like signalling tones
     private fun attributes() = AudioAttributes.Builder()
-        .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION_SIGNALLING)
+        .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
         .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
         .build()
 

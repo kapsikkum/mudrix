@@ -1630,6 +1630,7 @@
     "reactions": "Reacties",
     "incomingVoiceCall": "Inkomende spraakoproep",
     "incomingVideoCall": "Inkomende video-oproep",
+    "incomingCallsChannel": "Inkomende oproepen",
     "moreParticipants": "Nog {{count}}",
     "watchTogether": {
       "play": "Afspelen",
@@ -2531,7 +2532,8 @@
       "notificationBannersNoteTouch": "Meldingen op dit apparaat tonen",
       "bannerNote": "Een banner tonen wanneer er een bericht binnenkomt",
       "systemDisabledIos": "Meldingen voor Mudrix staan uit in de Instellingen-app van iOS.",
-      "systemDisabledAndroid": "Meldingen voor Mudrix staan uit in de instellingen van Android."
+      "systemDisabledAndroid": "Meldingen voor Mudrix staan uit in de instellingen van Android.",
+      "fullScreenCallsAndroid": "Mudrix kan inkomende oproepen niet schermvullend of op het vergrendelscherm tonen. Sta schermvullende meldingen toe in de instellingen van Android."
     },
     "voiceVideo": {
       "title": "Audio & video",

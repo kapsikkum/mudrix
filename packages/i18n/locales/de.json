@@ -1630,6 +1630,7 @@
     "reactions": "Reaktionen",
     "incomingVoiceCall": "Eingehender Sprachanruf",
     "incomingVideoCall": "Eingehender Videoanruf",
+    "incomingCallsChannel": "Eingehende Anrufe",
     "moreParticipants": "{{count}} weitere",
     "watchTogether": {
       "play": "Abspielen",
@@ -2531,7 +2532,8 @@
       "notificationBannersNoteTouch": "Benachrichtigungen auf diesem Gerät anzeigen",
       "bannerNote": "Zeige ein Banner, wenn eine Nachricht eintrifft",
       "systemDisabledIos": "Benachrichtigungen für Mudrix sind in der iOS-Einstellungen-App ausgeschaltet.",
-      "systemDisabledAndroid": "Benachrichtigungen für Mudrix sind in den Android-Einstellungen ausgeschaltet."
+      "systemDisabledAndroid": "Benachrichtigungen für Mudrix sind in den Android-Einstellungen ausgeschaltet.",
+      "fullScreenCallsAndroid": "Mudrix kann eingehende Anrufe nicht im Vollbild oder auf dem Sperrbildschirm zeigen. Erlaube Vollbild-Benachrichtigungen dafür in den Android-Einstellungen."
     },
     "voiceVideo": {
       "title": "Audio & Video",

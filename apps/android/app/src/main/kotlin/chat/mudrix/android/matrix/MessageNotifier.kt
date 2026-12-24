@@ -42,6 +42,7 @@ import chat.mudrix.android.matrix.rtc.Sounds
 import chat.mudrix.android.ui.L10n
 import chat.mudrix.android.ui.PhIcons
 import chat.mudrix.android.ui.theme.MudrixTheme
+import chat.mudrix.core.IncomingCall
 import chat.mudrix.core.Notification
 import chat.mudrix.core.NotificationKind
 import chat.mudrix.core.NotificationMode
@@ -413,6 +414,34 @@ class MessageNotifier {
             .setContentIntent(openIntent(roomId, userId))
         try {
             manager.notify("$userId|$roomId", eventId.hashCode(), builder.build())
+        } catch (_: SecurityException) {
+        }
+        refreshSummary(userId)
+    }
+
+    /**
+     * A pushed call that doesn't ring here: another account's ring, or a call in a large room. A
+     * plain notification that goes away when the ring would end.
+     */
+    fun incomingCall(userId: String, call: IncomingCall) {
+        val prefs = prefs ?: MudrixApplication.instance.prefs
+        if (!(prefs.notificationBanners || prefs.notificationSounds) || !canPost()) return
+        createChannels()
+        val sound = prefs.notificationSounds
+        val caller = call.senderName ?: call.sender
+        val builder = NotificationCompat.Builder(context, if (sound) CHANNEL_MESSAGES else CHANNEL_SILENT)
+            .setSmallIcon(smallIcon())
+            .setColor(brandColor)
+            .setContentTitle(call.roomName ?: caller)
+            .setContentText(L10n.format("call.isCalling", caller))
+            .setCategory(NotificationCompat.CATEGORY_CALL)
+            .setSilent(!sound)
+            .setAutoCancel(true)
+            .setTimeoutAfter((call.expiresAt - System.currentTimeMillis()).coerceAtLeast(1000))
+            .setGroup(group(userId))
+            .setContentIntent(openIntent(call.roomId, userId))
+        try {
+            manager.notify("$userId|${call.roomId}", "ring|${call.roomId}".hashCode(), builder.build())
         } catch (_: SecurityException) {
         }
         refreshSummary(userId)

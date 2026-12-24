@@ -1630,6 +1630,7 @@
     "reactions": "Reazioni",
     "incomingVoiceCall": "Chiamata vocale in arrivo",
     "incomingVideoCall": "Videochiamata in arrivo",
+    "incomingCallsChannel": "Chiamate in arrivo",
     "moreParticipants": "Altri {{count}}",
     "watchTogether": {
       "play": "Riproduci",
@@ -2531,7 +2532,8 @@
       "notificationBannersNoteTouch": "Mostra le notifiche su questo dispositivo",
       "bannerNote": "Mostra un banner quando arriva un messaggio",
       "systemDisabledIos": "Le notifiche di Mudrix sono disattivate nelle Impostazioni di iOS.",
-      "systemDisabledAndroid": "Le notifiche di Mudrix sono disattivate nelle impostazioni di Android."
+      "systemDisabledAndroid": "Le notifiche di Mudrix sono disattivate nelle impostazioni di Android.",
+      "fullScreenCallsAndroid": "Mudrix non può mostrare le chiamate in arrivo a schermo intero o sulla schermata di blocco. Consenti le notifiche a schermo intero nelle impostazioni di Android."
     },
     "voiceVideo": {
       "title": "Audio e video",

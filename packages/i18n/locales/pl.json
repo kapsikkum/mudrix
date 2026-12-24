@@ -1678,6 +1678,7 @@
     "reactions": "Reakcje",
     "incomingVoiceCall": "Przychodzące połączenie głosowe",
     "incomingVideoCall": "Przychodzące połączenie wideo",
+    "incomingCallsChannel": "Połączenia przychodzące",
     "moreParticipants": "Jeszcze {{count}}",
     "watchTogether": {
       "play": "Odtwórz",
@@ -2609,7 +2610,8 @@
       "notificationBannersNoteTouch": "Pokazuj powiadomienia na tym urządzeniu",
       "bannerNote": "Pokaż baner, gdy nadejdzie wiadomość",
       "systemDisabledIos": "Powiadomienia Mudrix są wyłączone w Ustawieniach iOS.",
-      "systemDisabledAndroid": "Powiadomienia Mudrix są wyłączone w ustawieniach Androida."
+      "systemDisabledAndroid": "Powiadomienia Mudrix są wyłączone w ustawieniach Androida.",
+      "fullScreenCallsAndroid": "Mudrix nie może pokazywać połączeń przychodzących na pełnym ekranie ani na ekranie blokady. Zezwól na powiadomienia pełnoekranowe w ustawieniach Androida."
     },
     "voiceVideo": {
       "title": "Dźwięk i wideo",
