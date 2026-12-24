@@ -146,6 +146,7 @@ import chat.mudrix.android.media.VideoPlan
 import chat.mudrix.android.media.VideoQuality
 import chat.mudrix.android.matrix.OutgoingFile
 import chat.mudrix.android.matrix.PacksStore
+import chat.mudrix.android.ui.people.RoomPacksSheet
 import chat.mudrix.android.matrix.ScheduledMessages
 import chat.mudrix.android.matrix.TimelineModel
 import chat.mudrix.android.matrix.UploadState
@@ -248,6 +249,9 @@ fun ComposerView(
     val roomLinks = remember { HashMap<String, String>() }
     var members by remember { mutableStateOf(listOf<Member>()) }
     var pickerTab by remember { mutableStateOf<MediaPickerTab?>(null) }
+    // The docked picker's own search field has the keyboard, so the picker sits above it
+    var pickerSearchFocused by remember { mutableStateOf(false) }
+    var showPacks by remember { mutableStateOf(false) }
     var plusMenu by remember { mutableStateOf(false) }
     var clipboardHasImages by remember { mutableStateOf(false) }
     var showPoll by remember { mutableStateOf(false) }
@@ -726,6 +730,18 @@ fun ComposerView(
         setDraft(draft.text.toString() + if (image != null) markedEmote(image.shortcode) else emoji)
     }
 
+    /** The picker's backspace: removes the last character, or the whole custom emoji picked last */
+    fun deleteBackward() {
+        val current = draft.text.toString()
+        if (current.isEmpty()) return
+        val emote = Regex(Regex.escape(EMOTE_MARK) + ":[^:\\s]+:$").find(current)
+        val cut = emote?.range?.first ?: android.icu.text.BreakIterator.getCharacterInstance().run {
+            setText(current)
+            preceding(current.length).coerceAtLeast(0)
+        }
+        setDraft(current.substring(0, cut))
+    }
+
     LaunchedEffect(room.id) { packStore.load(session, room.id) }
     LaunchedEffect(room.id) { members = timeline.members() }
     LaunchedEffect(room.id) {
@@ -967,7 +983,12 @@ fun ComposerView(
             }
         }
         if (docked) {
-            Box(Modifier.fillMaxWidth().height(pickerHeight)) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .then(if (pickerSearchFocused) Modifier.windowInsetsPadding(WindowInsets.ime) else Modifier)
+                    .height(pickerHeight),
+            ) {
                 pickerTab?.let { tab ->
                     DockedMediaPicker(
                         tab = tab,
@@ -976,9 +997,18 @@ fun ComposerView(
                         onSticker = { sticker -> scope.launch { sendSticker(sticker) } },
                         onGif = { gif -> sendGif(gif) },
                         onDismiss = { closePicker(showKeyboard = false) },
+                        onBackspace = ::deleteBackward,
+                        onManage = { showPacks = true },
+                        onSearchFocus = { pickerSearchFocused = it },
                     )
                 }
             }
+        }
+    }
+    if (showPacks) {
+        RoomPacksSheet(room.id) {
+            showPacks = false
+            scope.launch { packStore.load(session, room.id) }
         }
     }
     apiRequest?.let { request ->
