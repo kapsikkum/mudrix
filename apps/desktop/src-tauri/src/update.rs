@@ -313,7 +313,15 @@ pub async fn install_update(
             .await
             .map_err(|e| e.to_string())?;
             match result {
-                Ok(()) => app.restart(),
+                Ok(()) => {
+                    // Reopening through Launch Services keeps the app on its pinned Dock icon
+                    #[cfg(target_os = "macos")]
+                    if relaunch_after_exit() {
+                        app.exit(0);
+                        return Ok(());
+                    }
+                    app.restart()
+                }
                 Err(error) => {
                     let mut slot = pending.0.lock().unwrap();
                     if slot.is_none() {
@@ -333,6 +341,37 @@ pub async fn install_update(
         }
         None => Err("no update".into()),
     }
+}
+
+/// Opens the app bundle again once this process has exited (waiting up to 30 s), from a shell in
+/// its own process group so it outlives the app. false when the app isn't running from a bundle.
+#[cfg(target_os = "macos")]
+fn relaunch_after_exit() -> bool {
+    use std::os::unix::process::CommandExt;
+    use std::path::Path;
+    use std::process::{Command, Stdio};
+    let Some(bundle) = std::env::current_exe().ok().and_then(|exe| {
+        exe.ancestors()
+            .nth(3)
+            .filter(|dir| dir.extension().is_some_and(|ext| ext == "app"))
+            .map(Path::to_path_buf)
+    }) else {
+        return false;
+    };
+    Command::new("/bin/sh")
+        .args([
+            "-c",
+            r#"n=0; while kill -0 "$1" 2>/dev/null && [ $n -lt 300 ]; do n=$((n + 1)); sleep 0.1; done; exec /usr/bin/open "$2""#,
+            "sh",
+        ])
+        .arg(std::process::id().to_string())
+        .arg(bundle)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .process_group(0)
+        .spawn()
+        .is_ok()
 }
 
 #[cfg(test)]
