@@ -64,8 +64,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -130,6 +128,7 @@ import chat.mudrix.android.ui.PhWeight
 import chat.mudrix.android.ui.Spinner
 import chat.mudrix.android.ui.WizardMenu
 import chat.mudrix.android.ui.WizardSheet
+import chat.mudrix.android.ui.WizardSwitch
 import chat.mudrix.android.ui.cosmetics.CosmeticAvatar
 import chat.mudrix.android.ui.rememberReducedMotion
 import chat.mudrix.android.ui.unless
@@ -1183,11 +1182,7 @@ private fun VolumeSheet(roomId: String, userId: String) {
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(tr("call.muteForMe"), Modifier.weight(1f), style = wizardFont(WZ.FontSize.md, FontWeight.Medium), color = theme.textPrimary)
-            Switch(
-                checked = participant?.locallyMuted ?: false,
-                onCheckedChange = { calls.toggleLocalMute(userId) },
-                colors = SwitchDefaults.colors(checkedTrackColor = theme.accent),
-            )
+            WizardSwitch(participant?.locallyMuted ?: false, { calls.toggleLocalMute(userId) })
         }
     }
 }

@@ -29,6 +29,7 @@ import chat.mudrix.android.ui.GroupedSection
 import chat.mudrix.android.ui.L10n
 import chat.mudrix.android.ui.RowDivider
 import chat.mudrix.android.ui.WizardSheet
+import chat.mudrix.android.ui.WizardSwitch
 import chat.mudrix.android.ui.room.PinnedMessagesScreen
 import chat.mudrix.android.ui.room.RoomMediaScreen
 import chat.mudrix.android.ui.search.RoomSearchScreen

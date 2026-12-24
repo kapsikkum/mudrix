@@ -24,8 +24,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -56,6 +54,7 @@ import chat.mudrix.android.ui.PhWeight
 import chat.mudrix.android.ui.RowDivider
 import chat.mudrix.android.ui.SheetTopBar
 import chat.mudrix.android.ui.WizardMenu
+import chat.mudrix.android.ui.WizardSwitch
 import chat.mudrix.android.ui.WizardTopBar
 import chat.mudrix.android.ui.copyToClipboard
 import chat.mudrix.android.ui.sensitive
@@ -202,14 +201,14 @@ internal fun ActionRow(
 }
 
 @Composable
-internal fun EditRow(label: String, value: String, placeholder: String = "", enabled: Boolean = true, onClick: () -> Unit) {
+internal fun EditRow(label: String, value: String, enabled: Boolean = true, onClick: () -> Unit) {
     RowFrame(onClick = onClick, enabled = enabled) {
         Text(label, style = wizardFont(WZ.FontSize.lg), color = theme.textPrimary)
         Text(
-            value.ifEmpty { placeholder },
+            value.ifEmpty { tr("common.notSet") },
             Modifier.weight(1f),
             style = wizardFont(WZ.FontSize.lg),
-            color = theme.textMuted,
+            color = if (value.isEmpty()) theme.textDisabled else theme.textSecondary,
             textAlign = TextAlign.End,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -223,25 +222,6 @@ internal fun ValueRow(label: String, value: @Composable RowScope.() -> Unit) {
         RowLabel(label, null, Modifier.weight(1f))
         value()
     }
-}
-
-@Composable
-internal fun WizardSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, enabled: Boolean = true, color: Color = theme.accent) {
-    Switch(
-        checked = checked,
-        onCheckedChange = onCheckedChange,
-        enabled = enabled,
-        colors = SwitchDefaults.colors(
-            checkedTrackColor = color,
-            checkedThumbColor = Color.White,
-            checkedBorderColor = color,
-            uncheckedTrackColor = theme.fill,
-            uncheckedThumbColor = Color.White,
-            uncheckedBorderColor = theme.fill,
-            disabledCheckedTrackColor = color.copy(alpha = 0.4f),
-            disabledUncheckedTrackColor = theme.fill,
-        ),
-    )
 }
 
 @Composable

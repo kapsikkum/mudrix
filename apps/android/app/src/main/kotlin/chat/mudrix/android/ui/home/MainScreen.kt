@@ -2,11 +2,11 @@ package chat.mudrix.android.ui.home
 
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.only
+import chat.mudrix.android.ui.PredictiveBackStack
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import chat.mudrix.android.matrix.SessionStore
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedContent
 import chat.mudrix.android.ui.expressiveClickable
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.width
@@ -18,6 +18,7 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -361,13 +362,12 @@ fun MainScreen(roomList: RoomListModel) {
         showSpace(target.id)
     }
 
-    BackHandler(enabled = paths[tab].orEmpty().isNotEmpty()) {
-        val leavingSpaceRoot = modern && tab == Tab.spaces && paths[tab].orEmpty().size == 1 && paths[tab]?.lastOrNull() is Route.Space
-        paths[tab] = paths[tab].orEmpty().dropLast(1)
-        if (leavingSpaceRoot) {
-            tab = Tab.home
-            RailSelectionStore.save(context, null)
-        }
+    // Other pops follow the back gesture (PredictiveBackStack); leaving a space's root in Modern also goes Home
+    val leavingSpaceRoot = modern && tab == Tab.spaces && paths[tab].orEmpty().size == 1 && paths[tab]?.lastOrNull() is Route.Space
+    BackHandler(enabled = leavingSpaceRoot) {
+        paths[tab] = emptyList()
+        tab = Tab.home
+        RailSelectionStore.save(context, null)
     }
     BackHandler(enabled = paths[tab].orEmpty().isEmpty() && tab != Tab.home) {
         if (modern && tab == Tab.me) closeYou() else tab = Tab.home
@@ -439,6 +439,7 @@ fun MainScreen(roomList: RoomListModel) {
                                         onCreateSpace = { showCreateSpace = true },
                                         onExplore = { showExplore = true },
                                         onCloseYou = ::closeYou,
+                                        backEnabled = !leavingSpaceRoot,
                                     )
                                 }
                             }
@@ -557,6 +558,7 @@ private fun TabContent(
     onCreateSpace: () -> Unit,
     onExplore: () -> Unit,
     onCloseYou: () -> Unit = {},
+    backEnabled: Boolean = true,
 ) {
     val modernHeader = LocalPrefs.current.navigationStyle == NavigationStyle.rail
     if (tab == Tab.me) {
@@ -567,31 +569,30 @@ private fun TabContent(
     val navigator = LocalNavigator.current
     val stateHolder = rememberSaveableStateHolder()
     val reducedMotion = rememberReducedMotion()
-    AnimatedContent(
-        targetState = path,
-        transitionSpec = {
-            val chat = initialState.lastOrNull().isChatRoute() || targetState.lastOrNull().isChatRoute()
-            // Swapping one conversation for another is not a push: a short crossfade with the panes
-            // barely shifting reads as a switch, where a full slide reads as going somewhere new.
-            val switchingRooms = initialState.lastOrNull().isChatRoute() && targetState.lastOrNull().isChatRoute()
-            val settle = spring<IntOffset>(stiffness = Spring.StiffnessMediumLow)
-            when {
-                reducedMotion -> EnterTransition.None togetherWith ExitTransition.None
-                // Rail switches swap in place; only moving into or out of a chat slides
-                modernHeader && !chat -> fadeIn(tween(120)) togetherWith fadeOut(tween(120))
-                switchingRooms -> (fadeIn(tween(180, easing = FastOutSlowInEasing)) +
-                    slideInHorizontally(animationSpec = settle) { it / 8 }) togetherWith
-                    (fadeOut(tween(140, easing = FastOutSlowInEasing)) +
-                        slideOutHorizontally(animationSpec = tween(140, easing = FastOutSlowInEasing)) { -it / 8 })
-                targetState.size >= initialState.size -> slideInHorizontally(animationSpec = settle) { it } togetherWith
-                    slideOutHorizontally(animationSpec = tween(220, easing = FastOutSlowInEasing)) { -it / 3 }
-                else -> slideInHorizontally(animationSpec = settle) { -it / 3 } togetherWith
-                    slideOutHorizontally(animationSpec = tween(220, easing = FastOutSlowInEasing)) { it }
-            }
-        },
-        contentKey = { it.size to it.lastOrNull() },
-        label = "navigation",
-    ) { stack ->
+    PredictiveBackStack(path, navigator.pop, "navigation", enabled = backEnabled, transitionSpec = { dragging ->
+        val chat = initialState.lastOrNull().isChatRoute() || targetState.lastOrNull().isChatRoute()
+        // Swapping one conversation for another is not a push: a short crossfade with the panes
+        // barely shifting reads as a switch, where a full slide reads as going somewhere new.
+        val switchingRooms = initialState.lastOrNull().isChatRoute() && targetState.lastOrNull().isChatRoute()
+        val settle = spring<IntOffset>(stiffness = Spring.StiffnessMediumLow)
+        // Seeking a spring runs ahead of the finger, so a back gesture gets a linear slide
+        val linear = tween<IntOffset>(300, easing = LinearEasing)
+        when {
+            reducedMotion -> EnterTransition.None togetherWith ExitTransition.None
+            // Rail switches swap in place; only moving into or out of a chat slides
+            modernHeader && !chat -> fadeIn(tween(120)) togetherWith fadeOut(tween(120))
+            switchingRooms -> (fadeIn(tween(180, easing = FastOutSlowInEasing)) +
+                slideInHorizontally(animationSpec = settle) { it / 8 }) togetherWith
+                (fadeOut(tween(140, easing = FastOutSlowInEasing)) +
+                    slideOutHorizontally(animationSpec = tween(140, easing = FastOutSlowInEasing)) { -it / 8 })
+            targetState.size >= initialState.size -> slideInHorizontally(animationSpec = settle) { it } togetherWith
+                slideOutHorizontally(animationSpec = tween(220, easing = FastOutSlowInEasing)) { -it / 3 }
+            // The page underneath stays below the one sliding away
+            else -> (slideInHorizontally(animationSpec = if (dragging) linear else settle) { -it / 3 } togetherWith
+                slideOutHorizontally(animationSpec = if (dragging) linear else tween(220, easing = FastOutSlowInEasing)) { it })
+                .apply { targetContentZIndex = -1f }
+        }
+    }) { stack ->
         val route = stack.lastOrNull()
         val key = route?.toString() ?: "root-$tab"
         stateHolder.SaveableStateProvider(key) {

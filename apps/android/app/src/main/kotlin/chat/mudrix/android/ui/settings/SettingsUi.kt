@@ -1,15 +1,8 @@
 package chat.mudrix.android.ui.settings
 
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import chat.mudrix.android.ui.rememberReducedMotion
+import chat.mudrix.android.ui.PredictiveBackStack
 import androidx.compose.runtime.LaunchedEffect
 import chat.mudrix.android.matrix.SessionStore
-import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -107,24 +100,9 @@ fun SettingsScreen(isTab: Boolean, onDismiss: (() -> Unit)? = null) {
             SettingsRequest.page = null
         }
     }
-    BackHandler(enabled = stack.isNotEmpty()) { stack = stack.dropLast(1) }
     val pop = { stack = stack.dropLast(1) }
 
-    val reducedMotion = rememberReducedMotion()
-    AnimatedContent(
-        targetState = stack,
-        transitionSpec = {
-            if (reducedMotion) {
-                EnterTransition.None togetherWith ExitTransition.None
-            } else if (targetState.size >= initialState.size) {
-                slideInHorizontally { it } togetherWith slideOutHorizontally { -it / 3 }
-            } else {
-                slideInHorizontally { -it / 3 } togetherWith slideOutHorizontally { it }
-            }
-        },
-        contentKey = { it.size to it.lastOrNull() },
-        label = "settings",
-    ) { path ->
+    PredictiveBackStack(stack, pop, "settings") { path ->
         when (path.lastOrNull()) {
             null -> SettingsRoot(isTab, onDismiss) { stack = stack + it }
             SettingsPageId.profile -> ProfileSettings(pop)

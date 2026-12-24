@@ -1,5 +1,21 @@
 package chat.mudrix.android.ui
 
+import androidx.activity.compose.PredictiveBackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedContentScope
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.SeekableTransitionState
+import androidx.compose.animation.core.VisibilityThreshold
+import androidx.compose.animation.core.rememberTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -26,7 +42,13 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
@@ -38,6 +60,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogWindowProvider
@@ -45,6 +68,8 @@ import androidx.core.view.WindowCompat
 import chat.mudrix.android.ui.theme.theme
 import chat.mudrix.android.ui.theme.wizardFont
 import chat.mudrix.tokens.WZ
+import kotlinx.coroutines.launch
+import kotlin.coroutines.cancellation.CancellationException
 
 /** Room the floating tab bar (and call bar) takes at the bottom */
 val LocalBottomBarInset = compositionLocalOf { 0.dp }
@@ -321,4 +346,57 @@ fun ConfirmDialog(
 @Composable
 fun ScreenColumn(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Column(modifier.fillMaxSize().background(theme.bgPrimary), verticalArrangement = Arrangement.Top, content = content)
+}
+
+/**
+ * A push/pop page stack whose pop follows the system back gesture as it's dragged. [transitionSpec] can replace the
+ * default slide; it is told whether a back gesture is being dragged, when a linear spec keeps up with the finger.
+ */
+@Composable
+fun <T> PredictiveBackStack(
+    stack: List<T>,
+    onPop: () -> Unit,
+    label: String,
+    enabled: Boolean = true,
+    transitionSpec: (AnimatedContentTransitionScope<List<T>>.(dragging: Boolean) -> ContentTransform)? = null,
+    content: @Composable AnimatedContentScope.(List<T>) -> Unit,
+) {
+    val state = remember { SeekableTransitionState(stack) }
+    val scope = rememberCoroutineScope()
+    val reducedMotion = rememberReducedMotion()
+    var dragging by remember { mutableStateOf(false) }
+    LaunchedEffect(stack) { state.animateTo(stack) }
+    PredictiveBackHandler(enabled = enabled && stack.isNotEmpty()) { progress ->
+        val previous = stack.dropLast(1)
+        dragging = true
+        try {
+            progress.collect { state.seekTo(it.progress, previous) }
+            onPop()
+        } catch (e: CancellationException) {
+            scope.launch { state.animateTo(stack) }
+            throw e
+        } finally {
+            dragging = false
+        }
+    }
+    rememberTransition(state, label).AnimatedContent(
+        transitionSpec = {
+            when {
+                transitionSpec != null -> transitionSpec.invoke(this, dragging)
+                reducedMotion -> EnterTransition.None togetherWith ExitTransition.None
+                else -> {
+                    // Seeking a spring runs ahead of the finger, so a drag gets a linear slide
+                    val spec = if (dragging) tween<IntOffset>(300, easing = LinearEasing) else spring(visibilityThreshold = IntOffset.VisibilityThreshold)
+                    if (targetState.size >= initialState.size) {
+                        slideInHorizontally(spec) { it } togetherWith slideOutHorizontally(spec) { -it / 3 }
+                    } else {
+                        // The page underneath stays below the one sliding away
+                        (slideInHorizontally(spec) { -it / 3 } togetherWith slideOutHorizontally(spec) { it }).apply { targetContentZIndex = -1f }
+                    }
+                }
+            }
+        },
+        contentKey = { it.size to it.lastOrNull() },
+        content = content,
+    )
 }

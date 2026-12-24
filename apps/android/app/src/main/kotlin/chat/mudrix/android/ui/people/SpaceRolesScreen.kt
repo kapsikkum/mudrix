@@ -42,6 +42,7 @@ import chat.mudrix.android.ui.GroupedRow
 import chat.mudrix.android.ui.GroupedSection
 import chat.mudrix.android.ui.L10n
 import chat.mudrix.android.ui.RowDivider
+import chat.mudrix.android.ui.WizardSwitch
 import chat.mudrix.android.ui.WizardTopBar
 import chat.mudrix.android.ui.space.LocalSpaceGraph
 import chat.mudrix.android.ui.space.parseHexColor
@@ -348,7 +349,7 @@ private fun RoleDialog(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(tr("room.settings.roles.separate"), Modifier.weight(1f), style = wizardFont(WZ.FontSize.md), color = theme.textPrimary)
-                        WizardSwitch(separate) { separate = it }
+                        WizardSwitch(separate, { separate = it })
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(WZ.Space.space2)) {
@@ -396,7 +397,7 @@ internal fun AssignRolesDialog(spaceId: String, userId: String, name: String, ma
                     ) {
                         Box(Modifier.size(WZ.Space.space7).clip(CircleShape).background(parseHexColor(role.color) ?: theme.fill))
                         Text(role.name, Modifier.weight(1f), style = wizardFont(WZ.FontSize.md), color = theme.textPrimary)
-                        WizardSwitch(role.id in held) { on -> held = if (on) held + role.id else held - role.id }
+                        WizardSwitch(role.id in held, { on -> held = if (on) held + role.id else held - role.id })
                     }
                 }
             }

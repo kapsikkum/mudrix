@@ -46,6 +46,7 @@ import chat.mudrix.android.integrations.RepositoryRecord
 import chat.mudrix.android.integrations.has
 import chat.mudrix.android.ui.ConfirmDialog
 import chat.mudrix.android.ui.PhIcon
+import chat.mudrix.android.ui.WizardSwitch
 import chat.mudrix.android.ui.WizardTextField
 import chat.mudrix.android.ui.theme.theme
 import chat.mudrix.android.ui.theme.wizardFont

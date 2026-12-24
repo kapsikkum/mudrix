@@ -37,8 +37,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -80,6 +78,7 @@ import chat.mudrix.android.ui.SheetTopBar
 import chat.mudrix.android.ui.GroupedRow
 import chat.mudrix.android.ui.PhIcon
 import chat.mudrix.android.ui.PhWeight
+import chat.mudrix.android.ui.WizardSwitch
 import chat.mudrix.android.ui.copyToClipboard
 import chat.mudrix.android.ui.theme.theme
 import chat.mudrix.android.ui.theme.wizardFont
@@ -187,21 +186,6 @@ internal fun ToggleRow(title: String, checked: Boolean, onChange: (Boolean) -> U
     GroupedRow(title, icon = icon, iconTint = theme.control, subtitle = subtitle, onClick = { onChange(!checked) }) {
         WizardSwitch(checked, onChange)
     }
-}
-
-@Composable
-internal fun WizardSwitch(checked: Boolean, onChange: (Boolean) -> Unit) {
-    Switch(
-        checked,
-        onChange,
-        colors = SwitchDefaults.colors(
-            checkedTrackColor = theme.accent,
-            checkedThumbColor = theme.textOnAccent,
-            uncheckedTrackColor = theme.fill,
-            uncheckedBorderColor = theme.border,
-            uncheckedThumbColor = theme.textMuted,
-        ),
-    )
 }
 
 /** Copies `value` and briefly shows "Copied" */

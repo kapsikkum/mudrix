@@ -63,9 +63,9 @@ import chat.mudrix.android.ui.SecondaryButton
 import chat.mudrix.android.ui.SheetTopBar
 import chat.mudrix.android.ui.Spinner
 import chat.mudrix.android.ui.WizardSheet
+import chat.mudrix.android.ui.WizardSwitch
 import chat.mudrix.android.ui.WizardTextField
 import chat.mudrix.android.ui.people.UserProfileSheet
-import chat.mudrix.android.ui.settings.WizardSwitch
 import chat.mudrix.android.ui.theme.theme
 import chat.mudrix.android.ui.theme.wizardFont
 import chat.mudrix.android.ui.tr
