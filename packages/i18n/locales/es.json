@@ -1036,6 +1036,8 @@
     "pinToSidebar": "Fijar en la barra lateral",
     "unpinFromSidebar": "Desfijar de la barra lateral",
     "overview": "Resumen del espacio",
+    "manageRooms": "Gestionar salas",
+    "browseRooms": "Explorar salas",
     "setSuggested": "Marcar como sugerida",
     "unsetSuggested": "Quitar de sugeridas",
     "chooseCreateJoin": "Crear o unirse",

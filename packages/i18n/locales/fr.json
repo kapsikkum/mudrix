@@ -1036,6 +1036,8 @@
     "pinToSidebar": "Épingler dans la barre latérale",
     "unpinFromSidebar": "Désépingler de la barre latérale",
     "overview": "Aperçu de l'espace",
+    "manageRooms": "Gérer les salons",
+    "browseRooms": "Parcourir les salons",
     "setSuggested": "Marquer comme suggéré",
     "unsetSuggested": "Ne plus suggérer",
     "chooseCreateJoin": "Créer ou rejoindre",
