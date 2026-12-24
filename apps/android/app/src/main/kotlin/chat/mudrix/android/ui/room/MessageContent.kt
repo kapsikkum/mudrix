@@ -150,6 +150,9 @@ import chat.mudrix.android.ui.theme.wizardFont
 import chat.mudrix.android.ui.tr
 import chat.mudrix.android.ui.trPlural
 import chat.mudrix.core.ThreadSummaryView
+import chat.mudrix.core.ThreadUnread
+import chat.mudrix.android.ui.UnreadDot
+import androidx.compose.runtime.compositionLocalOf
 import chat.mudrix.tokens.WZ
 
 /** Whether media should start covered: spoilers always, otherwise by the "Show media" setting */
@@ -1526,8 +1529,12 @@ fun ReadReceiptsView(roomId: String, userIds: List<String>, readAt: Map<String, 
     }
 }
 
+/** The room's threads with unread replies, by root event id, for the dots on thread pills */
+val LocalThreadUnreads = compositionLocalOf { emptyMap<String, ThreadUnread>() }
+
 @Composable
-fun ThreadSummaryBadge(thread: ThreadSummaryView, roomId: String, bubble: Boolean = false, onOpen: () -> Unit) {
+fun ThreadSummaryBadge(thread: ThreadSummaryView, roomId: String, rootId: String?, bubble: Boolean = false, onOpen: () -> Unit) {
+    val unread = rootId?.let { LocalThreadUnreads.current[it] }
     val latest = thread.latestSummary?.lineSequence()?.firstOrNull()?.trim()?.takeIf { it.isNotEmpty() }
     val preview = when {
         thread.latestRedacted -> tr("timeline.messageDeleted")
@@ -1548,7 +1555,21 @@ fun ThreadSummaryBadge(thread: ThreadSummaryView, roomId: String, bubble: Boolea
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3),
     ) {
-        thread.latestSender?.let { ReceiptAvatar(roomId, it, WZ.SizeAvatar.xs) }
+        thread.latestSender?.let {
+            Box {
+                ReceiptAvatar(roomId, it, WZ.SizeAvatar.xs)
+                // Unread replies: an accent dot, red when one mentions the user
+                if (unread != null) {
+                    UnreadDot(
+                        unread.mentions > 0,
+                        Modifier
+                            .align(Alignment.BottomEnd)
+                            .offset(x = WZ.Space.space1, y = WZ.Space.space1)
+                            .border(WZ.BorderWidth.thick, theme.fill, CircleShape),
+                    )
+                }
+            }
+        }
         Text(
             trPlural("timeline.threadReplies", thread.replies.toInt(), thread.replies.toInt()),
             style = wizardFont(WZ.FontSize.sm, FontWeight.SemiBold),

@@ -157,7 +157,6 @@ import chat.mudrix.android.matrix.displayName
 import chat.mudrix.android.matrix.mentionCount
 import chat.mudrix.android.matrix.profile
 import chat.mudrix.android.matrix.title
-import chat.mudrix.android.matrix.unreadCount
 import chat.mudrix.android.ui.Avatar
 import chat.mudrix.android.ui.BarButton
 import chat.mudrix.android.ui.MenuItem
@@ -207,6 +206,9 @@ import chat.mudrix.core.Presence
 import chat.mudrix.core.RichBlock
 import chat.mudrix.core.RichSpan
 import chat.mudrix.core.RoomSummary
+import chat.mudrix.core.ThreadUnread
+import chat.mudrix.android.matrix.UnreadState
+import chat.mudrix.android.ui.UnreadDot
 import chat.mudrix.core.UserProfile
 import chat.mudrix.core.MudrixClient
 import chat.mudrix.tokens.WZ
@@ -592,15 +594,24 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
     }
 
     val composerOverlay = remember { ComposerOverlay() }
+    // The threads with unread replies, read again when a thread or the room's unread counts change
+    var threadUnreads by remember(room.id) { mutableStateOf(emptyMap<String, ThreadUnread>()) }
+    val threadSignature = timeline.entries.mapNotNull { e -> e.thread?.let { "${e.id}|${it.replies}|${it.latestEventId}" } } +
+        listOf("${room.unreadMessages}|${room.unreadMentions}|${room.unreadThreads}|$showThreads")
+    LaunchedEffect(threadSignature) {
+        if (threadRoot != null) return@LaunchedEffect
+        runCatching { client.threadUnreads(room.id) }.onSuccess { list -> threadUnreads = list.associateBy { it.rootEventId } }
+    }
     Box(Modifier.fillMaxSize()) {
     ChatBackground(Modifier.matchParentSize())
     Column(Modifier.fillMaxSize()) {
         RoomTopBar(room, onBack, onShowInfo = { showInfo = true }, onCall = ::startCall,
             inCall = room.inCall || calls.isInCall(room.id),
             inThread = threadRoot != null, onShowThreads = { showThreads = true },
-            onJumpToDate = { showJumpToDate = true }, onSearch = { showSearch = true })
+            onJumpToDate = { showJumpToDate = true }, onSearch = { showSearch = true },
+            threadsUnread = threadUnreads.values.fold(UnreadState()) { s, t -> s + UnreadState(t.unread > 0, t.mentions.toInt()) })
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            CompositionLocalProvider(LocalRoomRoles provides roomRoles, LocalMediaViewerActions provides viewerActions) {
+            CompositionLocalProvider(LocalRoomRoles provides roomRoles, LocalMediaViewerActions provides viewerActions, LocalThreadUnreads provides threadUnreads) {
             LazyColumn(
                 Modifier.fillMaxSize().alpha(if (positioned && opening) 0f else 1f),
                 state = listState,
@@ -788,7 +799,7 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
     if (showThreads) {
         // The thread list shows senders' role colours like the timeline does
         CompositionLocalProvider(LocalRoomRoles provides roomRoles) {
-            ThreadListSheet(room, client, onDismiss = { showThreads = false }) { root ->
+            ThreadListSheet(room, client, threadUnreads, onDismiss = { showThreads = false }) { root ->
                 showThreads = false
                 navigator.push(Route.Thread(room.id, root))
             }
@@ -865,6 +876,8 @@ private fun RoomTopBar(
     onShowThreads: () -> Unit,
     onJumpToDate: () -> Unit,
     onSearch: () -> Unit,
+    /** The room's threads together, for a dot on the menu that opens them */
+    threadsUnread: UnreadState = UnreadState(),
 ) {
     val session = LocalSession.current
     val prefs = LocalPrefs.current
@@ -955,7 +968,10 @@ private fun RoomTopBar(
             BarButton("magnifying-glass", tr("common.search"), onSearch, tint = theme.textPrimary)
             Box {
                 var moreMenu by remember { mutableStateOf(false) }
-                BarButton("dots-three", tr("common.more"), { moreMenu = true }, weight = PhWeight.bold, tint = theme.textPrimary)
+                BarButton(
+                    "dots-three", tr("common.more"), { moreMenu = true }, weight = PhWeight.bold, tint = theme.textPrimary,
+                    badge = if (threadsUnread.unread) ({ UnreadDot(threadsUnread.mention) }) else null,
+                )
                 WizardMenu(
                     moreMenu,
                     { moreMenu = false },
@@ -1591,7 +1607,7 @@ fun MessageRow(entry: ChatEntry, actions: MessageActions? = null, isPrivateRoom:
                     val thread = entry.thread
                     val openThread = actions?.openThread
                     if (thread != null && thread.replies > 0 && actions != null && openThread != null) {
-                        ThreadSummaryBadge(thread, actions.roomId, bubble = isBubble) { openThread(entry) }
+                        ThreadSummaryBadge(thread, actions.roomId, entry.eventId, bubble = isBubble) { openThread(entry) }
                     }
                     val roomId = actions?.roomId
                     // Bubble layout: only your last message shows who has read it
