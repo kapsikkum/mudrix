@@ -91,7 +91,10 @@ pub use features::{
     ServerNotification,
 };
 pub use homeserver::HomeserverSoftware;
-pub use image_groups::{GroupedImage, ImageGroup, TimelineDisplay};
+pub use image_groups::{
+    GroupedImage, ImageGroup, MemberChange, MemberChangeKind, MemberRef, MemberSummary,
+    MemberSummaryPart, TimelineDisplay,
+};
 pub use key_export::KeyImportResult;
 pub use key_recovery::KeyRestoreProgress;
 pub use link_embed::{
