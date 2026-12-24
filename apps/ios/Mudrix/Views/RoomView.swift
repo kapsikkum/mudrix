@@ -12,7 +12,8 @@ struct RoomView: View {
     init(room: RoomSummary, client: MudrixClient, threadRoot: String? = nil) {
         self.room = room
         self.threadRoot = threadRoot
-        _timeline = StateObject(wrappedValue: TimelineModel(client: client, roomId: room.id, threadRoot: threadRoot))
+        _timeline = StateObject(wrappedValue: TimelineModel(client: client, roomId: room.id, threadRoot: threadRoot,
+                                                            laidOutByCore: true))
     }
 
     @State private var openThread: IdentifiedString?
