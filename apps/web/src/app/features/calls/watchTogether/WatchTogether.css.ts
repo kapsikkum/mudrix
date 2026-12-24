@@ -99,6 +99,23 @@ export const YOUTUBE_RED = '#ff3d3d';
 
 export const inviteIcon = style({ color: vars.color.danger });
 
+export const inviteHide = style({
+  position: 'absolute',
+  top: '8px',
+  right: '8px',
+  display: 'inline-flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  width: '26px',
+  height: '26px',
+  border: 'none',
+  borderRadius: '50%',
+  backgroundColor: 'rgba(255, 255, 255, 0.12)',
+  color: '#fff',
+  cursor: 'pointer',
+  ':hover': { backgroundColor: 'rgba(255, 255, 255, 0.22)' },
+});
+
 export const inviteTitle = style({
   fontSize: fontSize.md,
   fontWeight: 600,
@@ -173,6 +190,12 @@ export const layer = style({
   overflow: 'hidden',
   borderRadius: vars.radius.md,
 });
+
+// Above the floating box it sits in (WatchTile.css miniBase)
+export const layerMini = style([
+  layer,
+  { zIndex: 86, borderRadius: `0 0 ${vars.radius.md} ${vars.radius.md}` },
+]);
 
 export const layerSelect = style({
   position: 'absolute',

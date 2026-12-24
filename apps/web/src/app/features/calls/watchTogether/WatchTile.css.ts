@@ -8,6 +8,10 @@ import { menuItem } from '../CallControlBar.css';
 const MIN_VIDEO_WIDTH = 356;
 const MIN_VIDEO_HEIGHT = 200;
 const CONTROLS_HEIGHT = 40;
+const MINI_HEADER_HEIGHT = 30;
+// Room for the call's control bar under the floating video
+const CONTROL_BAR_SPACE = 76;
+const MINI_INSET = '12px';
 
 export const root = style({
   position: 'relative',
@@ -142,6 +146,52 @@ export const slot = style({
   boxShadow: '0 16px 48px rgba(0, 0, 0, 0.45)',
 });
 
+// The floating video, in a corner of the stage while something else is focused
+const miniBase = style({
+  position: 'absolute',
+  zIndex: 85,
+  touchAction: 'none',
+  display: 'flex',
+  flexDirection: 'column',
+  width: `${MIN_VIDEO_WIDTH}px`,
+  overflow: 'hidden',
+  borderRadius: vars.radius.md,
+  backgroundColor: '#0b0b0f',
+  boxShadow: '0 12px 36px rgba(0, 0, 0, 0.5)',
+});
+
+export const mini = {
+  tl: style([miniBase, { top: MINI_INSET, left: MINI_INSET }]),
+  tr: style([miniBase, { top: '56px', right: MINI_INSET }]),
+  bl: style([miniBase, { bottom: `${CONTROL_BAR_SPACE}px`, left: MINI_INSET }]),
+  br: style([miniBase, { bottom: `${CONTROL_BAR_SPACE}px`, right: MINI_INSET }]),
+};
+
+export const miniHeader = style({
+  display: 'flex',
+  alignItems: 'center',
+  gap: '8px',
+  height: `${MINI_HEADER_HEIGHT}px`,
+  padding: '0 10px',
+  border: 'none',
+  backgroundColor: '#17171d',
+  color: '#fff',
+  textAlign: 'left',
+  cursor: 'grab',
+  transition: `background-color ${fast}`,
+  ':hover': { backgroundColor: '#22222a' },
+  ':active': { cursor: 'grabbing' },
+});
+
+export const miniIcon = style({ flexShrink: 0, color: YOUTUBE_RED });
+
+export const miniSlot = style({
+  position: 'relative',
+  width: `${MIN_VIDEO_WIDTH}px`,
+  height: `${MIN_VIDEO_HEIGHT}px`,
+  backgroundColor: '#000',
+});
+
 export const menuItemDanger = style([
   menuItem,
   { color: vars.color.danger, ':hover': { color: vars.color.danger } },
@@ -191,6 +241,13 @@ export const playButton = style({
   color: '#111',
   ':hover': { transform: 'scale(1.06)' },
   ':active': { transform: 'scale(0.95)' },
+});
+
+export const miniButton = style({
+  ...roundButton,
+  width: '22px',
+  height: '22px',
+  ':hover': { backgroundColor: 'rgba(255, 255, 255, 0.16)' },
 });
 
 const rangeTrack = {

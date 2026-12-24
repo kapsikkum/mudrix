@@ -1534,7 +1534,8 @@
       "waitingFor": "{{name}} を待っています…",
       "name": "一緒に見る",
       "restart": "最初から再生",
-      "stopMessage": "通話中の全員の動画が終了します。"
+      "stopMessage": "通話中の全員の動画が終了します。",
+      "hide": "非表示"
     },
     "volumeHint": "タップして音量を変更",
     "userScreen": "{{name}}さんの画面",

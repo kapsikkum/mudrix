@@ -1534,7 +1534,8 @@
       "waitingFor": "Wachten op {{name}}…",
       "name": "Samen kijken",
       "restart": "Vanaf het begin afspelen",
-      "stopMessage": "De video stopt dan voor iedereen in het gesprek."
+      "stopMessage": "De video stopt dan voor iedereen in het gesprek.",
+      "hide": "Verbergen"
     },
     "volumeHint": "Tik om het volume te wijzigen",
     "userScreen": "Scherm van {{name}}",

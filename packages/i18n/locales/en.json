@@ -1534,7 +1534,8 @@
       "waitingFor": "Waiting for {{name}}…",
       "name": "Watch together",
       "restart": "Play from the start",
-      "stopMessage": "This ends the video for everyone in the call."
+      "stopMessage": "This ends the video for everyone in the call.",
+      "hide": "Hide"
     },
     "volumeHint": "Tap to change their volume",
     "userScreen": "{{name}}'s screen",

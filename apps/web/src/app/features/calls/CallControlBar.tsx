@@ -6,6 +6,7 @@ import {
   ArrowSquareOutIcon,
   ArrowsInIcon,
   ArrowsOutIcon,
+  ArrowsOutSimpleIcon,
   ChatTextIcon,
   DotsThreeVerticalIcon,
   MicrophoneIcon,
@@ -45,7 +46,11 @@ import { PANEL_OVERLAY_QUERY } from '@/const/breakpoints';
 import {
   watchActionsAtom,
   watchDialogOpenAtom,
+  watchFocusRequestAtom,
+  watchFocusedAtom,
+  watchInviteHiddenAtom,
   watchStateAtom,
+  watchingVideoIdAtom,
 } from './watchTogether/watchTogether';
 import * as css from './CallControlBar.css';
 
@@ -73,9 +78,15 @@ export function CallControlBar() {
   const popOut = useToggleCallPopout();
   const menuBtnRef = useRef<HTMLSpanElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
-  const watching = !!useAtomValue(watchStateAtom);
+  const watchState = useAtomValue(watchStateAtom);
+  const watching = !!watchState;
   const watchActions = useAtomValue(watchActionsAtom);
   const openWatchDialog = useSetAtom(watchDialogOpenAtom);
+  const watchingVideoId = useAtomValue(watchingVideoIdAtom);
+  const participating = !!watchState && watchingVideoId === watchState.videoId;
+  const watchFocused = useAtomValue(watchFocusedAtom);
+  const setInviteHidden = useSetAtom(watchInviteHiddenAtom);
+  const requestWatchFocus = useSetAtom(watchFocusRequestAtom);
 
   const barRef = useRef<HTMLDivElement>(null);
   // Then the buttons that also fit in the menu are only there, and hanging up stays on screen
@@ -333,6 +344,22 @@ export function CallControlBar() {
               {ui.isScreenSharing ? t('call.stopShare') : t('call.shareScreen')}
             </span>
           </button>
+
+          {watchActions && watching && view !== 'docked' && (!participating || !watchFocused) && (
+            <button
+              type="button"
+              role="menuitem"
+              className={css.menuItem}
+              onClick={() => {
+                setInviteHidden(false);
+                requestWatchFocus((n) => n + 1);
+                closeMenu();
+              }}
+            >
+              <ArrowsOutSimpleIcon size={16} />
+              <span className={css.menuItemLabel}>{t('call.watchTogether.focus')}</span>
+            </button>
+          )}
 
           {watchActions && (
             <button

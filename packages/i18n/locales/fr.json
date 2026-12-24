@@ -1534,7 +1534,8 @@
       "waitingFor": "En attente de {{name}}…",
       "name": "Regarder ensemble",
       "restart": "Lire depuis le début",
-      "stopMessage": "La vidéo s'arrêtera pour tout le monde dans l'appel."
+      "stopMessage": "La vidéo s'arrêtera pour tout le monde dans l'appel.",
+      "hide": "Masquer"
     },
     "volumeHint": "Appuyez pour changer son volume",
     "userScreen": "Écran de {{name}}",

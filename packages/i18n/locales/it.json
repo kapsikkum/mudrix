@@ -1534,7 +1534,8 @@
       "waitingFor": "In attesa di {{name}}…",
       "name": "Guarda insieme",
       "restart": "Riproduci dall'inizio",
-      "stopMessage": "Il video terminerà per tutti nella chiamata."
+      "stopMessage": "Il video terminerà per tutti nella chiamata.",
+      "hide": "Nascondi"
     },
     "volumeHint": "Tocca per cambiare il suo volume",
     "userScreen": "Schermo di {{name}}",
