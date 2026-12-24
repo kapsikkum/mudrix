@@ -38,7 +38,7 @@ import { useVerification } from '@/app/hooks/useVerification';
 import { useSessionVerification } from '@/app/hooks/useSessionVerification';
 import { useSignInVerificationPrompt } from '@/app/hooks/useSignInVerificationPrompt';
 import { isEditableTarget, isModOnly } from '@/app/features/keyboardShortcuts/keyEvents';
-import { useVoiceKeybinds } from '@/app/hooks/useKeybinds';
+import { useGlobalKeysPermissionWatch, useVoiceKeybinds } from '@/app/hooks/useKeybinds';
 import { IS_MAC } from '@/app/util/platform';
 import { getMatrixClientOrNull, logout, onSessionInvalid } from '@/client/initMatrix';
 import { useEnsureMudrixUserFlag } from '@/app/hooks/useExtendedProfile';
@@ -521,6 +521,7 @@ export function ClientLayout() {
     if (spaceOverviewSpaceId) setSpaceMembersPanelOpen(false);
   }, [spaceOverviewSpaceId, setSpaceMembersPanelOpen]);
 
+  useGlobalKeysPermissionWatch();
   useVoiceKeybinds(isInCall, {
     toggleMute: callToggleMute ?? (() => {}),
     toggleDeafen: callToggleDeafen ?? (() => {}),

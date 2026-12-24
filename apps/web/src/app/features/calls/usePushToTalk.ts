@@ -4,13 +4,16 @@ import { keybindsAtom } from '@/app/store/atoms';
 import {
   callUiAtom,
   globalKeyStatusAtom,
+  globalKeysGrantedAtom,
   pushToTalkHeldAtom,
   pushToTalkModeAtom,
 } from '@/app/store/atoms/call';
 import {
   isComboKeyUp,
+  isComboMouseUp,
   keybindCapture,
   matchesComboDown,
+  matchesMouseDown,
   parseCombo,
 } from '@/app/features/keyboardShortcuts/keyCombo';
 import { callPopoutRootAtom } from './CallPopoutWindow';
@@ -25,6 +28,7 @@ export function usePushToTalk(setTransmitting: ((on: boolean) => unknown) | null
   const setHeld = useSetAtom(pushToTalkHeldAtom);
   const setStatus = useSetAtom(globalKeyStatusAtom);
   const popoutRoot = useAtomValue(callPopoutRootAtom);
+  const granted = useAtomValue(globalKeysGrantedAtom);
   const releaseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -84,6 +88,26 @@ export function usePushToTalk(setTransmitting: ((on: boolean) => unknown) | null
     const windows = [window];
     const popout = popoutRoot?.ownerDocument.defaultView;
     if (popout) windows.push(popout);
+    let mouseHeld = false;
+    let swallowClick = false;
+    const onMouseDown = (e: MouseEvent) => {
+      if (keybindCapture.active || !matchesMouseDown(e, combo)) return;
+      e.preventDefault();
+      mouseHeld = true;
+      if (useLocalKeys) press();
+    };
+    const onMouseUp = (e: MouseEvent) => {
+      if (!mouseHeld || !isComboMouseUp(e, combo)) return;
+      e.preventDefault();
+      mouseHeld = false;
+      swallowClick = true;
+      if (useLocalKeys) release();
+    };
+    const onAuxClick = (e: MouseEvent) => {
+      if (!swallowClick || !isComboMouseUp(e, combo)) return;
+      e.preventDefault();
+      swallowClick = false;
+    };
     const onBlur = () => {
       if (!useLocalKeys) return;
       setTimeout(() => {
@@ -95,6 +119,9 @@ export function usePushToTalk(setTransmitting: ((on: boolean) => unknown) | null
       win.addEventListener('keydown', onKeyDown);
       win.addEventListener('keyup', onKeyUp);
       win.addEventListener('blur', onBlur);
+      win.addEventListener('mousedown', onMouseDown, true);
+      win.addEventListener('mouseup', onMouseUp, true);
+      win.addEventListener('auxclick', onAuxClick, true);
     });
 
     return () => {
@@ -102,6 +129,9 @@ export function usePushToTalk(setTransmitting: ((on: boolean) => unknown) | null
         win.removeEventListener('keydown', onKeyDown);
         win.removeEventListener('keyup', onKeyUp);
         win.removeEventListener('blur', onBlur);
+        win.removeEventListener('mousedown', onMouseDown, true);
+        win.removeEventListener('mouseup', onMouseUp, true);
+        win.removeEventListener('auxclick', onAuxClick, true);
       });
       cleanupGlobal?.();
       void desktop?.setGlobalKey?.('pushToTalk', null);
@@ -110,5 +140,5 @@ export function usePushToTalk(setTransmitting: ((on: boolean) => unknown) | null
       releaseTimer.current = null;
       setHeld(false);
     };
-  }, [active, setTransmitting, keyCode, setHeld, setStatus, popoutRoot]);
+  }, [active, setTransmitting, keyCode, setHeld, setStatus, popoutRoot, granted]);
 }
