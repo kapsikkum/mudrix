@@ -55,6 +55,7 @@ import chat.mudrix.android.ui.WizardSheet
 import chat.mudrix.android.ui.WizardTextField
 import chat.mudrix.android.ui.WizardTopBar
 import chat.mudrix.android.ui.copyToClipboard
+import chat.mudrix.android.ui.cosmetics.ProfileCosmeticsCache
 import chat.mudrix.android.ui.home.LocalNavigator
 import chat.mudrix.android.ui.theme.theme
 import chat.mudrix.android.ui.theme.wizardFont
@@ -199,7 +200,20 @@ internal fun MembersScreen(roomId: String, onBack: () -> Unit) {
 
 @Composable
 private fun MemberRow(member: Member, nameColor: androidx.compose.ui.graphics.Color?, onAssign: (() -> Unit)? = null, onClick: () -> Unit) {
-    PersonRow(member.displayName, member.userId, member.avatarUrl, onClick, nameColor = nameColor) {
+    val session = LocalSession.current
+    val own = member.userId == session.userId
+    // Other people's status comes from the same cached profile request the row's cosmetics use
+    var status by remember(member.userId) { mutableStateOf(ProfileCosmeticsCache.peek(member.userId)?.status) }
+    LaunchedEffect(member.userId, session.client) {
+        val client = session.client ?: return@LaunchedEffect
+        if (!own && !member.isInvite) status = ProfileCosmeticsCache.get(client, member.userId)?.status
+    }
+    val statusLine = if (own) {
+        session.customStatus?.takeIf { (it.expiresAt ?: Long.MAX_VALUE) > System.currentTimeMillis() }?.text
+    } else {
+        ProfileFields.activeStatus(status)?.let { listOf(it.emoji, it.text).filter(String::isNotEmpty).joinToString(" ") }
+    }?.takeIf { it.isNotBlank() }
+    PersonRow(member.displayName, member.userId, member.avatarUrl, onClick, nameColor = nameColor, subtitle = statusLine) {
         RoleBadge(member.level)
         if (onAssign != null) {
             chat.mudrix.android.ui.BarButton("plus", tr("room.settings.roles.assign"), onAssign, size = WZ.SizeIcon.md)
