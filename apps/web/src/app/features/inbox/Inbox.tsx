@@ -8,6 +8,7 @@ import {
   StackIcon,
   EnvelopeSimpleOpenIcon,
   ProhibitIcon,
+  SpinnerGapIcon,
 } from '@phosphor-icons/react';
 import { Tooltip } from '@/app/components/Tooltip';
 import { Avatar } from '@/app/components/Avatar';
@@ -28,6 +29,7 @@ import { getRoomUnreadCount } from '@/util/mentions';
 import { markRoomsAsRead } from '@/app/pages/client/markAsRead';
 import { savedMessagesAtom, toggleSavedMessage } from '@/util/savedMessages';
 import { useAllRooms } from '@/app/data';
+import { useOpenRoomPreview } from '@/app/features/roomPreview/roomPreviewAtom';
 import { useInvites, type Invite } from './useInvites';
 import { useMentions, useHasUnreadMentions } from './useMentions';
 import { useInboxCounts } from './useInboxCounts';
@@ -55,6 +57,7 @@ function InboxContent({ mobile = false }: { mobile?: boolean }) {
   const setDrawerOpen = useSetAtom(mobileDrawerOpenAtom);
   const [pickedTab, setTab] = useState<Tab | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [acceptingId, setAcceptingId] = useState<string | null>(null);
   const sendReadReceipts = useAtomValue(sendReadReceiptsAtom);
 
   const invites = useInvites();
@@ -63,6 +66,7 @@ function InboxContent({ mobile = false }: { mobile?: boolean }) {
   const saved = useAtomValue(savedMessagesAtom);
   const setPendingJump = useSetAtom(pendingEventJumpAtom);
   const openRoomThread = useSetAtom(openRoomThreadAtom);
+  const openRoomPreview = useOpenRoomPreview();
   const allRooms = useAllRooms();
   const unreadList = useMemo(() => unreadRooms(allRooms), [allRooms]);
   // Opens on the first tab with something in it until a tab is picked
@@ -110,6 +114,11 @@ function InboxContent({ mobile = false }: { mobile?: boolean }) {
     if (mobile) setDrawerOpen(false);
   };
 
+  const previewInvite = (invite: Invite) => {
+    closeForRoom();
+    openRoomPreview({ idOrAlias: invite.roomId });
+  };
+
   const handleOpenSaved = (entry: { roomId: string; eventId: string }, kind: RowKind) => {
     closeForRoom();
     setPendingJump({ roomId: entry.roomId, eventId: entry.eventId });
@@ -132,6 +141,7 @@ function InboxContent({ mobile = false }: { mobile?: boolean }) {
   const handleAccept = async (invite: Invite) => {
     if (!client || busyId) return;
     setBusyId(invite.roomId);
+    setAcceptingId(invite.roomId);
     try {
       await client.acceptInvite(invite.roomId);
       openRoom(invite.kind, invite.roomId);
@@ -139,6 +149,7 @@ function InboxContent({ mobile = false }: { mobile?: boolean }) {
       toast.error(t('common.joinFailed', { error: getErrorMessage(err) }));
     } finally {
       setBusyId(null);
+      setAcceptingId(null);
     }
   };
 
@@ -289,7 +300,20 @@ function InboxContent({ mobile = false }: { mobile?: boolean }) {
             const KindIcon = invite.kind === 'space' ? StackIcon : HashStraightIcon;
             const when = invite.ts != null ? formatRelativeTime(invite.ts, t, i18n.language) : '';
             return (
-              <div key={invite.roomId} className={css.inviteItem}>
+              <div
+                key={invite.roomId}
+                className={css.item}
+                role="button"
+                tabIndex={0}
+                onClick={() => previewInvite(invite)}
+                onKeyDown={(e) => {
+                  if (e.target !== e.currentTarget) return;
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    previewInvite(invite);
+                  }
+                }}
+              >
                 <Avatar
                   name={invite.name}
                   mxcUrl={invite.avatarMxc}
@@ -313,11 +337,15 @@ function InboxContent({ mobile = false }: { mobile?: boolean }) {
                     type="button"
                     className={css.acceptButton}
                     disabled={busyId === invite.roomId}
+                    aria-busy={acceptingId === invite.roomId || undefined}
                     onClick={(e) => {
                       e.stopPropagation();
                       void handleAccept(invite);
                     }}
                   >
+                    {acceptingId === invite.roomId && (
+                      <SpinnerGapIcon size={12} className="icon-spin" aria-hidden />
+                    )}
                     {t('common.accept')}
                   </button>
                   <button

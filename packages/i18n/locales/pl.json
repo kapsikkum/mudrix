@@ -3457,5 +3457,20 @@
     "quit": "Zakończ {{name}}",
     "unread": "Nieprzeczytane: {{number}}",
     "mentions": "Ze wzmiankami: {{number}}"
+  },
+  "roomPreview": {
+    "declineInvite": "Odrzuć zaproszenie",
+    "declineIgnore": "Ignoruj użytkownika",
+    "declineIgnoreDesc": "Nie zobaczysz wiadomości ani zaproszeń od {{name}}.",
+    "inviteMessage": "Wiadomość od {{name}}",
+    "spaceRooms": "Pokoje w tej przestrzeni",
+    "noRooms": "Nie ma jeszcze pokoi, które możesz zobaczyć",
+    "noPreview": "Ten pokój nie ma podglądu. Nadal możesz spróbować dołączyć.",
+    "directMessage": "Wiadomość prywatna",
+    "alreadyJoined": "Jesteś członkiem",
+    "declined": "Zaproszenie odrzucone",
+    "noMutualRooms": "Nie masz z tą osobą żadnych wspólnych pokoi",
+    "reportsFailed": "Nie udało się zgłosić użytkownika i pokoju: {{error}}",
+    "knockBody": "Administrator musi zatwierdzić twoją prośbę, zanim dołączysz."
   }
 }

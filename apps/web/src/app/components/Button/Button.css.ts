@@ -18,6 +18,10 @@ const base = style({
   whiteSpace: 'nowrap',
   flexShrink: 0,
   ':disabled': { opacity: 0.5, cursor: 'not-allowed' },
+  selectors: {
+    // Busy (joining, accepting) rather than unavailable: keep it at full strength
+    '&[aria-busy="true"]:disabled': { opacity: 1, cursor: 'progress' },
+  },
 });
 
 export const sizes = styleVariants({

@@ -22,6 +22,7 @@ import { WhatsNewModal } from '@/app/features/whatsNew';
 import { DesktopSourcePicker } from '@/app/features/calls/desktopPicker/DesktopSourcePicker';
 import { GetAppsModal } from '@/app/features/getApps';
 import { CustomStatusDialog } from '@/app/features/status/CustomStatusDialog';
+import { RoomPreviewModal } from '@/app/features/roomPreview';
 import { lazyModal } from '@/app/components/LazyModal';
 import { useSyncReady } from '@/app/hooks/useSync';
 import { loadEmojiData } from '@/app/features/timeline/emojiData';
@@ -95,6 +96,7 @@ export function GlobalModals() {
       <RoomSwitcher />
       <GlobalSearch />
       <ExploreModal />
+      <RoomPreviewModal />
       <GetAppsModal />
     </>
   );

@@ -46,7 +46,14 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     .join(' ');
 
   const button = (
-    <button ref={ref} className={classes} disabled={disabled || loading} type="button" {...rest}>
+    <button
+      ref={ref}
+      className={classes}
+      disabled={disabled || loading}
+      aria-busy={loading || undefined}
+      type="button"
+      {...rest}
+    >
       {loading ? (
         <>
           <SpinnerGapIcon size={14} className="icon-spin" />

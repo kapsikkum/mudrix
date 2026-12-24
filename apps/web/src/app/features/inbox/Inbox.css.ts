@@ -225,13 +225,6 @@ export const item = style({
   },
 });
 
-export const inviteItem = style([
-  item,
-  {
-    cursor: 'default',
-  },
-]);
-
 export const info = style({
   flex: 1,
   minWidth: 0,
@@ -317,6 +310,9 @@ export const actions = style({
 });
 
 export const acceptButton = style({
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: '6px',
   border: 'none',
   borderRadius: vars.radius.sm,
   backgroundColor: vars.color.accent,
@@ -351,6 +347,9 @@ export const blockButton = style({
   ':disabled': {
     opacity: 0.5,
     cursor: 'default',
+  },
+  selectors: {
+    '&[aria-busy="true"]:disabled': { opacity: 1, cursor: 'progress' },
   },
 });
 

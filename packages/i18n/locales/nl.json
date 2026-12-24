@@ -3365,5 +3365,20 @@
     "quit": "{{name}} afsluiten",
     "unread": "{{number}} ongelezen",
     "mentions": "{{number}} met vermeldingen"
+  },
+  "roomPreview": {
+    "declineInvite": "Uitnodiging weigeren",
+    "declineIgnore": "Gebruiker negeren",
+    "declineIgnoreDesc": "Je ziet geen berichten of uitnodigingen meer van {{name}}.",
+    "inviteMessage": "Bericht van {{name}}",
+    "spaceRooms": "Kamers in deze space",
+    "noRooms": "Nog geen kamers die je kunt zien",
+    "noPreview": "Er is geen voorbeeld van deze kamer. Je kunt toch proberen deel te nemen.",
+    "directMessage": "Direct bericht",
+    "alreadyJoined": "Je bent lid",
+    "declined": "Uitnodiging geweigerd",
+    "noMutualRooms": "Je deelt geen kamers met deze persoon",
+    "reportsFailed": "Kan gebruiker en kamer niet melden: {{error}}",
+    "knockBody": "Een beheerder moet je verzoek goedkeuren voordat je kunt deelnemen."
   }
 }
