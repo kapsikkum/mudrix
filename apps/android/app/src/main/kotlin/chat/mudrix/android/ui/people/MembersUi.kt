@@ -269,6 +269,8 @@ fun UserProfileSheet(
     var isMember by remember { mutableStateOf(false) }
     var canKick by remember { mutableStateOf(false) }
     var canBan by remember { mutableStateOf(false) }
+    var canRemoveMessages by remember { mutableStateOf(false) }
+    var messagesToRemove by remember { mutableStateOf(listOf<String>()) }
     var canInviteHere by remember { mutableStateOf(false) }
     var canReject by remember { mutableStateOf(false) }
     var knocking by remember { mutableStateOf(false) }
@@ -303,6 +305,7 @@ fun UserProfileSheet(
                 runCatching { client.roomDetails(roomId) }.getOrNull()?.permissions?.let { permissions ->
                     canKick = permissions.kick && level < rights.ownLevel
                     canBan = permissions.ban && level < rights.ownLevel
+                    canRemoveMessages = permissions.redactOthers && level < rights.ownLevel
                 }
             }
         }
@@ -385,6 +388,28 @@ fun UserProfileSheet(
         }
     }
 
+    fun prepareRemoval() {
+        val roomId = roomId ?: return
+        scope.launch {
+            val ids = runCatching { session.requireClient.recentUserMessages(roomId, userId) }.getOrDefault(emptyList())
+            if (ids.isEmpty()) CopyToast.show(L10n.format("profile.noMessagesToRemove")) else messagesToRemove = ids
+        }
+    }
+
+    fun removeMessages(ids: List<String>) {
+        val roomId = roomId ?: return
+        scope.launch {
+            busy = true
+            try {
+                session.requireClient.redactEvents(roomId, ids)
+            } catch (e: Exception) {
+                error = L10n.format("profile.removeMessagesFailed", errorText(e))
+            } finally {
+                busy = false
+            }
+        }
+    }
+
     fun unban() {
         val roomId = roomId ?: return
         scope.launch {
@@ -436,6 +461,7 @@ fun UserProfileSheet(
         val cosmetics = chat.mudrix.android.ui.cosmetics.resolveCosmetics(extended)
         val moderation = buildList {
             if (!isMe) {
+                if (canRemoveMessages) add(MenuItem(tr("profile.removeMessages"), "eraser", destructive = true) { if (!busy) prepareRemoval() })
                 if (canKick) add(MenuItem(tr("profile.kick"), "user-minus", destructive = true) { confirm = ProfileAction.Kick })
                 if (canBan) add(MenuItem(tr("room.members.ban"), "prohibit", destructive = true) { confirm = ProfileAction.Ban })
                 add(MenuItem(tr("profile.ignoreUser"), "eye-slash", destructive = true) { confirm = ProfileAction.Ignore })
@@ -616,6 +642,18 @@ fun UserProfileSheet(
         // No bar of its own: the sheet closes by swipe, outside tap or back, and the banner starts
         // directly under the drag handle
         WizardSheet(onDismiss) { body() }
+    }
+
+    if (messagesToRemove.isNotEmpty()) {
+        val who = name ?: userId
+        val ids = messagesToRemove
+        ConfirmDialog(
+            title = L10n.format("profile.removeMessagesConfirmTitle", who),
+            confirmLabel = L10n.plural("profile.removeMessagesConfirmButton", ids.size, ids.size),
+            onConfirm = { removeMessages(ids) },
+            onDismiss = { messagesToRemove = emptyList() },
+            message = L10n.plural("profile.removeMessagesConfirmBody", ids.size, ids.size, who),
+        )
     }
 
     if (confirmUnban) {
