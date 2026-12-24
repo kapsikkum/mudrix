@@ -236,36 +236,14 @@ struct GifPicker: View {
         .accessibilityAddTraits(active ? [.isButton, .isSelected] : .isButton)
     }
 
+    /// Two columns, each GIF going under the shorter one, so tiles of any shape leave no gaps
     private func grid(_ gifs: [GiphyGif]) -> some View {
         ScrollView {
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: WZ.Space.space3), GridItem(.flexible(), spacing: WZ.Space.space3)], spacing: WZ.Space.space3) {
-                ForEach(gifs) { gif in
-                    RemoteAnimatedImage(url: gif.previewUrl)
-                        .aspectRatio(gif.width > 0 && gif.height > 0 ? CGFloat(gif.width) / CGFloat(gif.height) : 1, contentMode: .fit)
-                        .frame(maxWidth: .infinity)
-                        .clipShape(RoundedRectangle(cornerRadius: WZ.Radius.lg, style: .continuous))
-                        // A Button around the UIKit image view misses taps, so the cell takes them
-                        .allowsHitTesting(false)
-                        .contentShape(RoundedRectangle(cornerRadius: WZ.Radius.lg, style: .continuous))
-                        .onTapGesture {
-                            send(gif)
-                        }
-                        .accessibilityAddTraits(.isButton)
-                        .overlay(alignment: .topTrailing) {
-                            let isFavourite = favourites.isFavourite(gif.url)
-                            Button {
-                                Task { await favourites.toggle(gif.url) }
-                            } label: {
-                                Image(isFavourite ? "ph-star-fill" : "ph-star-regular")
-                                    .font(.system(size: WZ.SizeIcon.xs, weight: .semibold))
-                                    .foregroundStyle(isFavourite ? theme.warningColor : theme.textOnAccent)
-                                    .frame(width: WZ.Space.space9, height: WZ.Space.space9)
-                                    .background(theme.overlay, in: Circle())
-                            }
-                            .padding(WZ.Space.space2)
-                            .accessibilityLabel(isFavourite ? String(localized: "room.removeFavourite") : String(localized: "room.addFavourite"))
-                        }
-                        .accessibilityLabel(gif.title)
+            HStack(alignment: .top, spacing: WZ.Space.space3) {
+                ForEach(Array(columns(gifs).enumerated()), id: \.offset) { _, column in
+                    LazyVStack(spacing: WZ.Space.space3) {
+                        ForEach(column) { gif in cell(gif) }
+                    }
                 }
             }
             .padding(.horizontal, WZ.Space.space5)
@@ -274,43 +252,65 @@ struct GifPicker: View {
 
     /// The starred GIFs: square tiles drawn from their URL alone, since only the URL is kept
     private var favouritesGrid: some View {
-        ScrollView {
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: WZ.Space.space3), GridItem(.flexible(), spacing: WZ.Space.space3)], spacing: WZ.Space.space3) {
-                ForEach(favouriteGifs) { gif in
-                    RemoteAnimatedImage(url: gif.previewUrl)
-                        .aspectRatio(1, contentMode: .fit)
-                        .frame(maxWidth: .infinity)
-                        .clipShape(RoundedRectangle(cornerRadius: WZ.Radius.lg, style: .continuous))
-                        // A Button around the UIKit image view misses taps, so the cell takes them
-                        .allowsHitTesting(false)
-                        .contentShape(RoundedRectangle(cornerRadius: WZ.Radius.lg, style: .continuous))
-                        .onTapGesture {
-                            send(gif)
-                        }
-                        .accessibilityAddTraits(.isButton)
-                        .overlay(alignment: .topTrailing) {
-                            Button {
-                                Task { await favourites.toggle(gif.url) }
-                            } label: {
-                                Image("ph-star-fill")
-                                    .font(.system(size: WZ.SizeIcon.xs, weight: .semibold))
-                                    .foregroundStyle(theme.warningColor)
-                                    .frame(width: WZ.Space.space9, height: WZ.Space.space9)
-                                    .background(theme.overlay, in: Circle())
-                            }
-                            .padding(WZ.Space.space2)
-                            .accessibilityLabel(String(localized: "room.removeFavourite"))
-                        }
-                        .accessibilityLabel(gif.title)
-                }
-            }
-            .padding(.horizontal, WZ.Space.space5)
+        grid(favouriteGifs)
+    }
+
+    private func columns(_ gifs: [GiphyGif]) -> [[GiphyGif]] {
+        var columns: [[GiphyGif]] = [[], []]
+        var heights: [CGFloat] = [0, 0]
+        for gif in gifs {
+            let shortest = heights[0] <= heights[1] ? 0 : 1
+            columns[shortest].append(gif)
+            heights[shortest] += 1 / aspect(gif)
         }
+        return columns
+    }
+
+    /// Width over height, square when the size isn't known
+    private func aspect(_ gif: GiphyGif) -> CGFloat {
+        gif.width > 0 && gif.height > 0 ? CGFloat(gif.width) / CGFloat(gif.height) : 1
+    }
+
+    /// A tap sends the GIF; a long press opens a menu to star or unstar it, send it or copy its link
+    private func cell(_ gif: GiphyGif) -> some View {
+        let shape = RoundedRectangle(cornerRadius: WZ.Radius.lg, style: .continuous)
+        let isFavourite = favourites.isFavourite(gif.url)
+        let favouriteLabel = String(localized: isFavourite ? "room.removeFavourite" : "room.addFavourite")
+        return RemoteAnimatedImage(url: gif.previewUrl)
+            .aspectRatio(aspect(gif), contentMode: .fit)
+            .frame(maxWidth: .infinity)
+            .clipShape(shape)
+            // A Button around the UIKit image view misses taps, so the cell takes them
+            .allowsHitTesting(false)
+            .contentShape(shape)
+            .contentShape(.contextMenuPreview, shape)
+            .onTapGesture { send(gif) }
+            .accessibilityAddTraits(.isButton)
+            .accessibilityLabel(gif.title)
+            .accessibilityAction(named: Text(favouriteLabel)) { Task { await favourites.toggle(gif.url) } }
+            .contextMenu {
+                Button { Task { await favourites.toggle(gif.url) } } label: {
+                    Label(menu: favouriteLabel, icon: isFavourite ? "ph-star-fill" : "ph-star-regular")
+                }
+                Button { send(gif) } label: {
+                    Label(menu: String(localized: "common.send"), icon: "ph-paper-plane-right-regular")
+                }
+                // A favourite kept on the homeserver (`mxc://`) has no link to share
+                if !gif.url.hasPrefix("mxc://") {
+                    Button { UIPasteboard.general.string = gif.url } label: {
+                        Label(menu: String(localized: "common.copyLink"), icon: "ph-link-regular")
+                    }
+                }
+            } preview: {
+                RemoteAnimatedImage(url: gif.previewUrl)
+                    .aspectRatio(aspect(gif), contentMode: .fit)
+                    .frame(width: WZ.Size.sidebar)
+            }
     }
 
     private func send(_ gif: GiphyGif) {
         guard !sending else { return }
-        // Recorded before it is sent: picking closes the picker
+        // Recorded before it is sent, so it is first in the recents right away
         recent = GifRecent.record(gif, userId: session.userId ?? "")
         Task {
             sending = true

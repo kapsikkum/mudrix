@@ -337,6 +337,12 @@ struct ComposerView: View {
         focused = !searching
     }
 
+    /// After a sticker or GIF is sent the picker goes back to its keyboard height, and out of search
+    private func shrinkPicker() {
+        if pickerSearching { setSearching(false) }
+        pickerKeyboard.collapse()
+    }
+
     /// The picker's backspace: removes the last character, or the whole custom emoji picked last
     private func deleteBackward() {
         if let match = draft.firstMatch(of: #/\u{2060}:[^:\s]+:$/#) {
@@ -521,7 +527,9 @@ struct ComposerView: View {
             customInput: pickerTab != nil && !pickerSearching ? pickerKeyboard.view : nil,
             updateCustomInput: {
                 guard let pickerTab else { return }
-                pickerKeyboard.setContent(key: "\(pickerTab)|\(theme.id)|\(colorScheme)") { keyboardPanel(pickerTab) }
+                pickerKeyboard.setContent(key: "\(pickerTab)|\(theme.id)|\(colorScheme)", style: UIUserInterfaceStyle(colorScheme)) {
+                    keyboardPanel(pickerTab)
+                }
             },
             onTapWithCustomInput: { pickerTab = nil },
             onPaste: addPasted)
@@ -1299,6 +1307,7 @@ struct ComposerView: View {
     static func withoutEmoteMarks(_ text: String) -> String { text.replacingOccurrences(of: emoteMark, with: "") }
 
     private func sendSticker(_ sticker: PackImage) async {
+        shrinkPicker()
         var info: [String: JSONValue] = [:]
         let source: MediaSource = .object(["url": .string(sticker.url)])
         if let data = try? await timeline.client.media(source: source),
@@ -1319,6 +1328,7 @@ struct ComposerView: View {
     }
 
     private func sendGif(_ gif: GiphyGif) async {
+        shrinkPicker()
         // A favourite is only its URL: it may live on the homeserver (`mxc://`) or be an ordinary link
         let data: Data?
         if gif.url.hasPrefix("mxc://") {
