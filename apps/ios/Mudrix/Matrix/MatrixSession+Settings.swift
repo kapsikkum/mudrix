@@ -200,12 +200,9 @@ extension MatrixSession {
         try await requireClient.setStateEvent(roomId: roomId, eventType: eventType, stateKey: key, content: JSONValue(any: content))
     }
 
+    /// Whether the user may send a state event of `eventType` in the room, as the core reads the power levels
     func canSendState(_ eventType: String, in roomId: String) async -> Bool {
-        guard let client, let details = try? await client.roomDetails(roomId: roomId) else { return false }
-        guard let own = details.ownPowerLevel else { return true }
-        let levels = (try? await client.stateEvent(roomId: roomId, eventType: "m.room.power_levels", stateKey: "")) ?? nil
-        let needed = levels?["events"]?[eventType]?.number ?? levels?["state_default"]?.number ?? 50
-        return Double(own) >= needed
+        (try? await client?.canSendState(roomId: roomId, eventType: eventType)) ?? false
     }
 }
 
