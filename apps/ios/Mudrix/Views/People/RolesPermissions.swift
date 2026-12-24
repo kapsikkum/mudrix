@@ -53,34 +53,51 @@ struct RoleMenu: View {
     let onChanged: () -> Void
 
     @EnvironmentObject private var session: MatrixSession
+    @ObservedObject private var roleTags = RoleTagStore.shared
     @Environment(\.theme) private var theme
-    @State private var confirmLevel: RoleLevel?
+    @State private var confirmLevel: Int64?
     @State private var error: String?
 
     private var isSelf: Bool { userId == session.userId }
 
+    /// The levels to pick from: the room's role tags (an emoji icon leads the name), or Admin, Moderator and Member
+    private var options: [(level: Int64, title: String)] {
+        let tagged = (roleTags.named(in: roomId)?.tags ?? []).compactMap { tag -> (level: Int64, title: String)? in
+            guard let level = tag.level else { return nil }
+            let emoji = tag.icon.flatMap { $0.isImage ? nil : $0.key }
+            return (Int64(level), [emoji, tag.label].compactMap { $0 }.joined(separator: " "))
+        }
+        let shown = tagged.isEmpty ? RoleLevel.allCases.map { (level: $0.rawValue, title: Self.defaultTitle($0)) } : tagged
+        return shown.sorted { $0.level > $1.level }
+    }
+
+    private var currentTitle: String {
+        roleTags.named(in: roomId)?.role(of: userId).label ?? Self.defaultName(for: currentLevel)
+    }
+
     var body: some View {
         Menu {
-            ForEach(RoleLevel.allCases) { level in
+            ForEach(options, id: \.level) { option in
                 Button {
+                    guard option.level != currentLevel else { return }
                     // Making someone your equal, or lowering yourself, can't be undone by you.
-                    if (level.rawValue >= rights.ownLevel && !isSelf) || (isSelf && level.rawValue < currentLevel) {
-                        confirmLevel = level
+                    if (option.level >= rights.ownLevel && !isSelf) || (isSelf && option.level < currentLevel) {
+                        confirmLevel = option.level
                     } else {
-                        Task { await set(level) }
+                        Task { await set(option.level) }
                     }
                 } label: {
-                    if currentLevel == level.rawValue {
-                        Label(menu: level.title, icon: "ph-check-bold")
+                    if currentLevel == option.level {
+                        Label(menu: option.title, icon: "ph-check-bold")
                     } else {
-                        Text(level.title)
+                        Text(verbatim: option.title)
                     }
                 }
-                .disabled(!rights.canAssign(level.rawValue))
+                .disabled(!rights.canAssign(option.level))
             }
         } label: {
             LabeledContent {
-                Text(Self.name(for: currentLevel)).foregroundStyle(theme.textMuted)
+                Text(verbatim: currentTitle).foregroundStyle(theme.textMuted)
             } label: {
                 Label(String(localized: "room.members.role"), image: "ph-shield-check-regular")
             }
@@ -101,19 +118,27 @@ struct RoleMenu: View {
         isSelf ? String(localized: "room.members.selfDemoteTitle") : String(localized: "room.members.equalLevelTitle")
     }
 
-    static func name(for level: Int64) -> LocalizedStringKey {
+    static func defaultName(for level: Int64) -> String {
         switch level {
-        case .max: return "room.members.owner"
-        case 100...: return "room.members.admin"
-        case 50..<100: return "room.members.moderator"
-        case 0: return "room.members.member"
-        default: return LocalizedStringKey(L10n.format("room.members.customLevel", "\(level)"))
+        case .max: return String(localized: "room.members.owner")
+        case 100...: return String(localized: "room.members.admin")
+        case 50..<100: return String(localized: "room.members.moderator")
+        case 0: return String(localized: "room.members.member")
+        default: return L10n.format("room.members.customLevel", "\(level)")
         }
     }
 
-    private func set(_ level: RoleLevel) async {
+    private static func defaultTitle(_ level: RoleLevel) -> String {
+        switch level {
+        case .member: return String(localized: "room.members.member")
+        case .moderator: return String(localized: "room.members.moderator")
+        case .admin: return String(localized: "room.members.admin")
+        }
+    }
+
+    private func set(_ level: Int64) async {
         do {
-            try await session.requireClient.setPowerLevel(roomId: roomId, userId: userId, level: Double(level.rawValue))
+            try await session.requireClient.setPowerLevel(roomId: roomId, userId: userId, level: Double(level))
             error = nil
             onChanged()
         } catch {
@@ -126,6 +151,7 @@ struct RolesPermissionsView: View {
     let roomId: String
 
     @EnvironmentObject private var session: MatrixSession
+    @ObservedObject private var roleTags = RoleTagStore.shared
     @Environment(\.theme) private var theme
     @State private var levels: [String: JSONValue]?
     @State private var isSpace = false
@@ -148,7 +174,8 @@ struct RolesPermissionsView: View {
 
     /// The named levels and every level someone in the room has, highest first
     private var knownLevels: [Int64] {
-        Array(memberLevels.union([0, 50, 100])).sorted(by: >)
+        let tagLevels = (roleTags.named(in: roomId)?.tags ?? []).compactMap { $0.level.map(Int64.init) }.filter { $0 >= 0 }
+        return Array(memberLevels.union([0, 50, 100]).union(tagLevels)).sorted(by: >)
     }
 
     var body: some View {
@@ -168,7 +195,7 @@ struct RolesPermissionsView: View {
                                 .foregroundStyle(theme.textPrimary)
                                 .lineLimit(1)
                             Spacer()
-                            Text(RoleMenu.name(for: member.level))
+                            Text(verbatim: roleTags.named(in: roomId)?.role(of: member.userId).label ?? RoleMenu.defaultName(for: member.level))
                                 .font(.wizard(WZ.FontSize.sm))
                                 .foregroundStyle(theme.textMuted)
                         }
@@ -244,7 +271,7 @@ struct RolesPermissionsView: View {
                 if level != current { pending = (row, level) }
             })) {
                 ForEach(options, id: \.self) { level in
-                    Text(Self.label(for: level)).tag(level)
+                    Text(verbatim: levelLabel(level)).tag(level)
                         .selectionDisabled(level > rights.ownLevel)
                 }
             } label: {
@@ -261,7 +288,7 @@ struct RolesPermissionsView: View {
                     .multilineTextAlignment(.leading)
                 Spacer(minLength: WZ.Space.space4)
                 HStack(spacing: WZ.Space.space2) {
-                    Text(Self.label(for: current))
+                    Text(verbatim: levelLabel(current))
                     Image("ph-caret-up-down-regular").font(.system(size: WZ.SizeIcon.xs))
                 }
                 .foregroundStyle(theme.textMuted)
@@ -270,6 +297,11 @@ struct RolesPermissionsView: View {
             .contentShape(Rectangle())
         }
         .disabled(!rights.canEditLevels)
+    }
+
+    /// A level by name: the room's role tags when it has some
+    private func levelLabel(_ level: Int64) -> String {
+        roleTags.named(in: roomId)?.levelName(level) ?? Self.label(for: level)
     }
 
     /// A level by name, with the number when it sits between the named ones

@@ -1,15 +1,27 @@
 import SwiftUI
 import MudrixCore
 
-/// The cosmetic roles of the Modern space a room is in, with what is needed to tell which look a person gets
+/// The cosmetic roles of the Modern space a room is in, with what is needed to tell which look a person gets, and the
+/// room's own role tags (`tags`, when it has some)
 struct RoomRoles {
     var roles = SpaceModern.noRoles
     var powerLevels: [String: JSONValue]?
     var creators: Set<String> = []
+    var tags: RoleTags?
 
     static let none = RoomRoles()
 
+    /// Someone's role from the room's role tags
+    func tagRole(of userId: String) -> MemberRole? {
+        tags.flatMap { $0.hasEvent ? $0.role(of: userId) : nil }
+    }
+
+    /// A space role's colour first, then a role tag's; nil for the normal name colour
     func color(of userId: String) -> Color? {
+        spaceColor(of: userId) ?? tagRole(of: userId)?.shownColor
+    }
+
+    private func spaceColor(of userId: String) -> Color? {
         guard !roles.isEmpty else { return nil }
         let level = SpaceModern.powerLevel(of: userId, in: powerLevels)
         let builtin = SpaceModern.builtin(creators: creators, userId: userId, powerLevel: level)
@@ -85,10 +97,17 @@ private struct RoomRolesProvider: ViewModifier {
     @EnvironmentObject private var session: MatrixSession
     @StateObject private var loader = RoomRolesLoader()
     @ObservedObject private var states = MudrixRoomStates.shared
+    @ObservedObject private var roleTags = RoleTagStore.shared
+
+    private var current: RoomRoles {
+        var roles = loader.current
+        roles.tags = roleTags.named(in: roomId)
+        return roles
+    }
 
     func body(content: Content) -> some View {
         content
-            .environment(\.roomRoles, loader.current)
+            .environment(\.roomRoles, current)
             .task(id: roomId) {
                 guard let client = session.client else { return }
                 await loader.load(roomId: roomId, client: client, graph: session.roomList?.graph ?? [])
@@ -100,7 +119,7 @@ private struct RoomRolesProvider: ViewModifier {
 }
 
 extension View {
-    /// Makes the roles of `roomId`'s space available to names below (`\.roomRoles`)
+    /// Makes the roles of `roomId`'s space, and its role tags, available to names below (`\.roomRoles`)
     func roomRoles(for roomId: String) -> some View {
         modifier(RoomRolesProvider(roomId: roomId))
     }

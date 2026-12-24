@@ -143,6 +143,7 @@ struct MudrixApp: App {
         verificationRequests.stop()
         MemberDirectory.shared.reset()
         PresenceCache.shared.reset()
+        RoleTagStore.shared.start(session.state == .loggedIn ? session.client : nil)
         syncer?.stop()
         syncer = nil
         guard session.state == .loggedIn, session.client != nil else { return }
