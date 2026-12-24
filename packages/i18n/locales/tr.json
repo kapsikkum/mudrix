@@ -428,7 +428,7 @@
       "aliasCreateFailed": "Oda oluşturuldu ancak adres ayarlanamadı: {{error}}",
       "insufficientSpacePermission": "Bu alanda oda oluşturmak için yeterli izniniz yok",
       "founders": "Kurucular",
-      "foundersNote": "Kurucular odanın tam denetimine sahiptir. Rütbeleri düşürülemez ve odadan çıkarılamaz, siz bile yapamazsınız.",
+      "foundersNote": "Kurucular tam denetime sahiptir. Rütbeleri düşürülemez ve çıkarılamazlar, siz bile yapamazsınız.",
       "type": "Tür",
       "accessPublicNote": "Herkes bu odayı bulup katılabilir",
       "topicOptional": "Konu (isteğe bağlı)"

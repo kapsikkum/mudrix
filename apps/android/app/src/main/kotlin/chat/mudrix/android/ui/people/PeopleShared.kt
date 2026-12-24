@@ -323,6 +323,8 @@ internal fun RoleBadge(level: Long) {
         tr(key),
         Modifier
             .clip(CircleShape)
+            // Opaque below the tint, to read over any nameplate
+            .background(theme.bgSecondary)
             .background(color.copy(alpha = 0.15f))
             .padding(horizontal = WZ.Space.space3, vertical = WZ.Space.space1),
         style = wizardFont(WZ.FontSize.xs, FontWeight.SemiBold),
@@ -337,6 +339,8 @@ internal fun RoleBadge(role: MemberRole) {
     Row(
         Modifier
             .clip(CircleShape)
+            // Opaque below the tint, to read over any nameplate
+            .background(theme.bgSecondary)
             .background(color.copy(alpha = 0.15f))
             .padding(horizontal = WZ.Space.space3, vertical = WZ.Space.space1),
         verticalAlignment = Alignment.CenterVertically,

@@ -428,7 +428,7 @@
       "aliasCreateFailed": "Stanza creata, ma impossibile impostare l'indirizzo: {{error}}",
       "insufficientSpacePermission": "Non hai i permessi necessari per creare una stanza in questo spazio",
       "founders": "Fondatori",
-      "foundersNote": "I fondatori hanno il controllo completo della stanza. Non possono essere retrocessi né rimossi, nemmeno da te.",
+      "foundersNote": "I fondatori hanno il controllo completo. Non possono essere retrocessi né rimossi, nemmeno da te.",
       "type": "Tipo",
       "accessPublicNote": "Chiunque può trovare questa stanza ed entrare",
       "topicOptional": "Argomento (facoltativo)"

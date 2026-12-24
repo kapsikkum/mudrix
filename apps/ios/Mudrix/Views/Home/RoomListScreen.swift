@@ -108,13 +108,22 @@ struct RoomListScreen: View {
                     SkeletonRow().listRowBackground(Color.clear).listRowSeparator(.hidden)
                 }
             } else if groups.allSatisfy({ $0.rooms.isEmpty }) {
-                Text(search.isEmpty ? emptyText : "nav.noMatches")
-                    .font(.wizard(WZ.FontSize.md))
-                    .foregroundStyle(theme.textMuted)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, WZ.Space.space9)
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
+                VStack(spacing: WZ.Space.space7) {
+                    Text(search.isEmpty ? emptyText : "nav.noMatches")
+                        .font(.wizard(WZ.FontSize.md))
+                        .foregroundStyle(theme.textMuted)
+                    if spaceId != nil, search.isEmpty {
+                        HStack(spacing: WZ.Space.space4) {
+                            Button(String(localized: "space.browseRooms")) { showBrowseRooms = true }
+                            Button(String(localized: "nav.newRoom")) { showNewRoom = true }
+                        }
+                        .buttonStyle(SecondaryButtonStyle())
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, WZ.Space.space9)
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
             }
             if let spaceId, isModern, roomList.isLoaded {
                 modernRows(spaceId)
@@ -122,7 +131,7 @@ struct RoomListScreen: View {
                 ForEach(groups[0].rooms) { roomRow($0) }
                     .onMove(perform: selection == .home && reordering ? { moveRooms(groups[0], from: $0, to: $1) } : nil)
             } else {
-                ForEach(groups) { group in
+                ForEach(groups.filter { !isEmptyRooms($0, in: groups) }) { group in
                     Section {
                         if !isCollapsed(group) || reordering {
                             ForEach(group.rooms) { roomRow($0) }
@@ -735,6 +744,12 @@ struct RoomListScreen: View {
                 sectionError = L10n.format(failed, error.localizedDescription)
             }
         }
+    }
+
+    /// The plain "Rooms" group without a room: the note above the list says so, a heading adds nothing
+    private func isEmptyRooms(_ group: RoomGroup, in groups: [RoomGroup]) -> Bool {
+        guard case .rooms = group.kind else { return false }
+        return group.rooms.isEmpty && groups.allSatisfy(\.rooms.isEmpty)
     }
 
     private var emptyText: LocalizedStringKey {

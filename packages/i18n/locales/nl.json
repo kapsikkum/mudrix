@@ -428,7 +428,7 @@
       "aliasCreateFailed": "Kamer aangemaakt, maar het adres instellen is mislukt: {{error}}",
       "insufficientSpacePermission": "Je hebt onvoldoende rechten om een kamer in deze space aan te maken",
       "founders": "Oprichters",
-      "foundersNote": "Oprichters hebben volledige controle over de kamer. Ze kunnen niet worden gedegradeerd of verwijderd, ook niet door jou.",
+      "foundersNote": "Oprichters hebben volledige controle. Ze kunnen niet worden gedegradeerd of verwijderd, ook niet door jou.",
       "type": "Type",
       "accessPublicNote": "Iedereen kan deze kamer vinden en eraan deelnemen",
       "topicOptional": "Onderwerp (optioneel)"

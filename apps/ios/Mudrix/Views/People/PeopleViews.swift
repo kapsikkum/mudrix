@@ -318,6 +318,8 @@ struct RoleBadge: View {
             .padding(.horizontal, WZ.Space.space3)
             .padding(.vertical, WZ.Space.space1)
             .background(role.color.opacity(0.15), in: Capsule())
+            // Opaque below the tint, to read over any nameplate
+            .background(theme.bgSecondary, in: Capsule())
     }
 }
 

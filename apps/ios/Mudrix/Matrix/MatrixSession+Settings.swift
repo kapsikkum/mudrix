@@ -126,7 +126,7 @@ extension MatrixSession {
                     alias: String?, spaceId: String?, federate: Bool = true, spaceMembers: Bool = false,
                     founders: [String] = [], roomVersion: String? = nil, isSpace: Bool = false,
                     listStyle: RoomListStyle? = nil) async throws -> String {
-        try await requireClient.createRoom(options: CreateRoomOptions(
+        let roomId = try await requireClient.createRoom(options: CreateRoomOptions(
             name: name, topic: topic, isPublic: isPublic, alias: isPublic ? alias : nil,
             isSpace: isSpace, isVoice: isVoice, parentSpaceId: spaceId, invite: founders, encrypted: encrypted && !isPublic && !isSpace,
             federate: federate, access: spaceMembers && spaceId != nil ? "restricted" : nil,
@@ -134,6 +134,16 @@ extension MatrixSession {
             powerLevels: isSpace ? SpaceModern.newSpacePowerLevels : nil,
             initialState: isSpace && spaceId == nil ? listStyle.map(SpaceModern.creationState) : nil
         ))
+        if let spaceId { roomList?.noteCreated(roomId, in: spaceId) }
+        return roomId
+    }
+
+    /// The rooms a new space can start with: a chat and a voice room its members may join
+    func createStarterRooms(in spaceId: String, federate: Bool) async throws {
+        for (name, isVoice) in [(String(localized: "space.create.starterChat"), false), (String(localized: "space.create.starterVoice"), true)] {
+            _ = try await createRoom(name: name, topic: nil, isPublic: false, encrypted: true, isVoice: isVoice,
+                                     alias: nil, spaceId: spaceId, federate: federate, spaceMembers: true)
+        }
     }
 
     func foundersRoomVersion() async -> String? {

@@ -10,14 +10,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import kotlinx.coroutines.launch
 import chat.mudrix.android.LocalSession
+import chat.mudrix.android.matrix.RoomListStyle
 import chat.mudrix.android.matrix.createRoom
+import chat.mudrix.android.matrix.createStarterRooms
 import chat.mudrix.android.matrix.foundersRoomVersion
 import chat.mudrix.android.ui.BarButton
 import chat.mudrix.android.ui.BarTextButton
+import chat.mudrix.android.ui.CloseButton
+import chat.mudrix.android.ui.CopyToast
 import chat.mudrix.android.ui.GroupedRow
 import chat.mudrix.android.ui.GroupedSection
+import chat.mudrix.android.ui.L10n
+import chat.mudrix.android.ui.RadioMark
 import chat.mudrix.android.ui.RowDivider
 import chat.mudrix.android.ui.Spinner
 import chat.mudrix.android.ui.WizardSheet
@@ -26,8 +31,7 @@ import chat.mudrix.android.ui.theme.theme
 import chat.mudrix.android.ui.tr
 import chat.mudrix.core.UserResult
 import chat.mudrix.tokens.WZ
-import chat.mudrix.android.ui.RadioMark
-import chat.mudrix.android.ui.CloseButton
+import kotlinx.coroutines.launch
 
 private enum class RoomAccess(
     val label: String,
@@ -66,6 +70,8 @@ fun CreateRoomSheet(
     var access by remember { mutableStateOf(if (spaceId == null) RoomAccess.Invite else RoomAccess.SpaceMembers) }
     var encrypted by remember { mutableStateOf(true) }
     var federate by remember { mutableStateOf(true) }
+    var starterRooms by remember { mutableStateOf(true) }
+    var listStyle by remember { mutableStateOf(RoomListStyle.matrix) }
     var alias by remember { mutableStateOf("") }
     var foundersVersion by remember { mutableStateOf<String?>(null) }
     var founders by remember { mutableStateOf(listOf<UserResult>()) }
@@ -95,7 +101,15 @@ fun CreateRoomSheet(
                     founders = founders.map { it.userId },
                     roomVersion = foundersVersion,
                     isSpace = isSpace,
+                    listStyle = listStyle,
                 )
+                if (isSpace && starterRooms) {
+                    try {
+                        session.createStarterRooms(roomId, L10n.format("space.create.starterChat"), L10n.format("space.create.starterVoice"), federate)
+                    } catch (e: Exception) {
+                        CopyToast.show(L10n.format("room.create.failed", errorText(e)))
+                    }
+                }
                 onDismiss()
                 if (onSpaceCreated != null) {
                     onSpaceCreated(roomId)
@@ -171,7 +185,28 @@ fun CreateRoomSheet(
                             ToggleRow(tr("room.create.e2ee"), encrypted, { encrypted = it }, subtitle = tr("room.create.e2eeNote"))
                             RowDivider()
                         }
+                        if (isSpace) {
+                            ToggleRow(tr("space.create.starterRooms"), starterRooms, { starterRooms = it }, subtitle = tr("space.create.starterRoomsNote"))
+                            RowDivider()
+                        }
                         ToggleRow(tr("room.create.federation"), federate, { federate = it }, subtitle = tr("room.create.federationNote"))
+                    }
+                }
+                if (isSpace && spaceId == null) {
+                    item {
+                        GroupedSection(
+                            header = tr("settings.appearance.roomListStyle"),
+                            footer = tr("settings.appearance.roomListStyleNote") +
+                                if (listStyle == RoomListStyle.modern) "\n\n" + tr("room.settings.general.autoJoinNote") else "",
+                        ) {
+                            GroupedRow(tr("settings.appearance.roomListStyleMatrix"), icon = "list-bullets", onClick = { listStyle = RoomListStyle.matrix }) {
+                                SelectedCheck(listStyle == RoomListStyle.matrix)
+                            }
+                            RowDivider()
+                            GroupedRow(tr("settings.appearance.roomListStyleModern"), icon = "hash-straight", onClick = { listStyle = RoomListStyle.modern }) {
+                                SelectedCheck(listStyle == RoomListStyle.modern)
+                            }
+                        }
                     }
                 }
                 if (foundersVersion != null) {

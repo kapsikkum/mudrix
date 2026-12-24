@@ -320,6 +320,7 @@ struct CreateRoomView: View {
     @State private var encrypted = true
     @State private var federate = true
     @State private var listStyle = RoomListStyle.matrix
+    @State private var starterRooms = true
     @State private var alias = ""
     @State private var foundersVersion: String?
     @State private var founders: [UserResult] = []
@@ -389,17 +390,31 @@ struct CreateRoomView: View {
                 } footer: {
                     Text(String(localized: "room.create.federationNote")).settingsFootnote()
                 }
-                if isSpace && spaceId == nil {
-                Section {
-                    optionRow(String(localized: "settings.appearance.roomListStyleMatrix"), note: String(localized: "settings.appearance.roomListStyleNote"),
-                              icon: "ph-list-bullets-regular", selected: listStyle == .matrix) { listStyle = .matrix }
-                    optionRow(String(localized: "settings.appearance.roomListStyleModern"), note: String(localized: "room.settings.general.autoJoinNote"),
-                              icon: "ph-hash-straight-regular", selected: listStyle == .modern) { listStyle = .modern }
-                } header: {
-                    Text(String(localized: "settings.appearance.roomListStyle")).settingsFootnote()
+                if isSpace {
+                    Section {
+                        toggleRow(String(localized: "space.create.starterRooms"), isOn: $starterRooms)
+                    } footer: {
+                        Text(String(localized: "space.create.starterRoomsNote")).settingsFootnote()
+                    }
                 }
-            }
-            if foundersVersion != nil {
+                if isSpace && spaceId == nil {
+                    Section {
+                        optionRow(String(localized: "settings.appearance.roomListStyleMatrix"),
+                                  icon: "ph-list-bullets-regular", selected: listStyle == .matrix) { listStyle = .matrix }
+                        optionRow(String(localized: "settings.appearance.roomListStyleModern"),
+                                  icon: "ph-hash-straight-regular", selected: listStyle == .modern) { listStyle = .modern }
+                    } header: {
+                        Text(String(localized: "settings.appearance.roomListStyle")).settingsFootnote()
+                    } footer: {
+                        VStack(alignment: .leading, spacing: WZ.Space.space4) {
+                            Text(String(localized: "settings.appearance.roomListStyleNote")).settingsFootnote()
+                            if listStyle == .modern {
+                                Text(String(localized: "room.settings.general.autoJoinNote")).settingsFootnote()
+                            }
+                        }
+                    }
+                }
+                if foundersVersion != nil {
                     Section {
                         founderRow(name: session.displayName ?? session.userId ?? "", userId: session.userId ?? "",
                                    avatarUrl: session.avatarUrl, onRemove: nil)
@@ -452,7 +467,7 @@ struct CreateRoomView: View {
     }
 
     /// A choice with its explanation right under it, ticked when selected
-    private func optionRow(_ title: String, note: String, icon: String, selected: Bool, action: @escaping () -> Void) -> some View {
+    private func optionRow(_ title: String, note: String? = nil, icon: String, selected: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: WZ.Space.space5) {
                 Image(icon)
@@ -461,7 +476,7 @@ struct CreateRoomView: View {
                     .frame(width: WZ.SizeIcon.lg)
                 VStack(alignment: .leading, spacing: WZ.Space.space0) {
                     Text(title).foregroundStyle(theme.textPrimary)
-                    Text(note).font(.wizard(WZ.FontSize.sm)).foregroundStyle(theme.textMuted)
+                    if let note { Text(note).font(.wizard(WZ.FontSize.sm)).foregroundStyle(theme.textMuted) }
                 }
                 Spacer(minLength: WZ.Space.space4)
                 if selected {
@@ -544,6 +559,11 @@ struct CreateRoomView: View {
                 alias: alias.isEmpty ? nil : alias, spaceId: spaceId, federate: federate,
                 spaceMembers: access == .spaceMembers, founders: founders.map(\.userId), roomVersion: foundersVersion,
                 isSpace: isSpace, listStyle: isSpace && spaceId == nil ? listStyle : nil)
+            if isSpace, starterRooms {
+                do { try await session.createStarterRooms(in: roomId, federate: federate) } catch {
+                    CopyToast.shared.show(L10n.format("room.create.failed", error.localizedDescription))
+                }
+            }
             dismiss()
             if let onSpaceCreated { onSpaceCreated(roomId) } else { openRoom(roomId, notifier: notifier) }
         } catch {

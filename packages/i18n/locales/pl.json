@@ -432,7 +432,7 @@
       "aliasCreateFailed": "Pokój został utworzony, ale nie udało się ustawić adresu: {{error}}",
       "insufficientSpacePermission": "Nie masz wystarczających uprawnień, aby tworzyć pokoje w tej przestrzeni",
       "founders": "Założyciele",
-      "foundersNote": "Założyciele mają pełną kontrolę nad pokojem. Nie można ich zdegradować ani usunąć, nawet tobie.",
+      "foundersNote": "Założyciele mają pełną kontrolę. Nie można ich zdegradować ani usunąć, nawet tobie.",
       "type": "Typ",
       "accessPublicNote": "Każdy może znaleźć ten pokój i do niego dołączyć",
       "topicOptional": "Temat (opcjonalnie)"

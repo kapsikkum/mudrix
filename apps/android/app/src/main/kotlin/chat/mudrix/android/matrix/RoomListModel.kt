@@ -299,7 +299,15 @@ class RoomListModel(val client: MudrixClient, private val scope: CoroutineScope)
         generic = generic,
     )
 
-    fun spaceContaining(roomId: String): SpaceSummary? = spaces.firstOrNull { spaceRooms[it.id]?.contains(roomId) == true }
+    fun spaceContaining(roomId: String): SpaceSummary? =
+        spaces.firstOrNull { spaceRooms[it.id]?.contains(roomId) == true } ?: createdIn[roomId]?.let(::space)
+
+    /** The space of each room made here, which opens before the space's own list has it */
+    private val createdIn = HashMap<String, String>()
+
+    fun noteCreated(roomId: String, spaceId: String) {
+        createdIn[roomId] = spaceId
+    }
 
     /** The room's dot or mention badge, with the server's mention count when that is higher */
     fun unreadStateOf(room: RoomSummary): UnreadState {

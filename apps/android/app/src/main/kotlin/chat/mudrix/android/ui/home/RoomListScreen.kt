@@ -133,6 +133,7 @@ import chat.mudrix.core.RoomSection
 import chat.mudrix.core.RoomSummary
 import chat.mudrix.tokens.WZ
 import chat.mudrix.android.ui.RadioMark
+import chat.mudrix.android.ui.SecondaryButton
 import chat.mudrix.android.ui.WizardSearchField
 
 @Composable
@@ -447,20 +448,31 @@ fun RoomListScreen(
                     item(key = "welcome") { HomeWelcome(roomList, onOpenInbox) }
                     item(key = "active-now") { ActiveNowSection(roomList) }
                 }
+                val isEmpty = groups.all { it.rooms.isEmpty() }
                 // The Modern rail's Home slot is both homes: the groups now carry the DMs, favourites and pins too
                 if (!roomList.isLoaded) {
                     items(8) { Box(Modifier.padding(horizontal = WZ.Space.space6)) { SkeletonRow() } }
-                } else if (groups.all { it.rooms.isEmpty() }) {
+                } else if (isEmpty) {
                     item(key = "empty") {
-                        Note(
-                            tr(if (selection == SidebarSelection.Dms) "nav.noDirectMessagesYet" else "nav.noRoomsHereYet"),
-                            Modifier.padding(vertical = WZ.Space.space9),
-                        )
+                        Column(
+                            Modifier.padding(horizontal = WZ.Space.space6, vertical = WZ.Space.space9),
+                            verticalArrangement = Arrangement.spacedBy(WZ.Space.space7),
+                        ) {
+                            Note(tr(if (selection == SidebarSelection.Dms) "nav.noDirectMessagesYet" else "nav.noRoomsHereYet"))
+                            if (spaceId != null) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4)) {
+                                    SecondaryButton(tr("space.browseRooms"), { showBrowseRooms = true }, Modifier.weight(1f))
+                                    SecondaryButton(tr("nav.newRoom"), { showNewRoom = true }, Modifier.weight(1f))
+                                }
+                            }
+                        }
                     }
                 }
                 val headers = selection != SidebarSelection.Dms || groups.size > 1 ||
                     groups.any { it.kind == RoomGroup.Kind.Archived }
                 groups.forEach { group ->
+                    // The note above the list says there are no rooms, a "Rooms" heading adds nothing
+                    if (isEmpty && group.kind == RoomGroup.Kind.Rooms) return@forEach
                     val isModernGroup = modern && group.kind == RoomGroup.Kind.Rooms
                     // The Modern list has no "Rooms" heading unless favourites or sections above it need one
                     if (headers && !(isModernGroup && groups.size == 1)) {

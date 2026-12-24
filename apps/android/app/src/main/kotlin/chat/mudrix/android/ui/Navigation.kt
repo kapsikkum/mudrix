@@ -109,7 +109,7 @@ fun WizardTopBar(
                 Text(
                     title,
                     Modifier.weight(1f).padding(horizontal = WZ.Space.space3).graphicsLayer { alpha = smallTitleAlpha },
-                    style = wizardFont(WZ.FontSize.lg, FontWeight.SemiBold),
+                    style = wizardFont(WZ.FontSize.xl, FontWeight.Normal),
                     color = theme.textPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

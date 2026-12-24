@@ -428,7 +428,7 @@
       "aliasCreateFailed": "Le salon a été créé, mais l'adresse n'a pas pu être définie : {{error}}",
       "insufficientSpacePermission": "Vous n'avez pas les autorisations nécessaires pour créer un salon dans cet espace",
       "founders": "Fondateurs",
-      "foundersNote": "Les fondateurs ont le contrôle total du salon. Ils ne peuvent être ni rétrogradés ni retirés, pas même par vous.",
+      "foundersNote": "Les fondateurs ont le contrôle total. Ils ne peuvent être ni rétrogradés ni retirés, pas même par vous.",
       "type": "Type",
       "accessPublicNote": "Tout le monde peut trouver et rejoindre ce salon",
       "topicOptional": "Sujet (facultatif)"

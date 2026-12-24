@@ -428,7 +428,7 @@
       "aliasCreateFailed": "ルームは作成されましたが、アドレスの設定に失敗しました: {{error}}",
       "insufficientSpacePermission": "このスペースでルームを作成する権限がありません",
       "founders": "創設者",
-      "foundersNote": "創設者はルームを完全に管理できます。あなたでも、創設者の権限を下げたり削除したりすることはできません。",
+      "foundersNote": "創設者は完全に管理できます。あなたでも、創設者の権限を下げたり削除したりすることはできません。",
       "type": "種類",
       "accessPublicNote": "誰でもこのルームを見つけて参加できます",
       "topicOptional": "トピック（任意）"

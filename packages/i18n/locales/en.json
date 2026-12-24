@@ -428,7 +428,7 @@
       "aliasCreateFailed": "Room created but failed to set address: {{error}}",
       "insufficientSpacePermission": "You don't have sufficient permissions to create a room in this space",
       "founders": "Founders",
-      "foundersNote": "Founders have full control over the room. They can't be demoted or removed, not even by you.",
+      "foundersNote": "Founders have full control. They can't be demoted or removed, not even by you.",
       "type": "Type",
       "accessPublicNote": "Anyone can find and join this room",
       "topicOptional": "Topic (optional)"

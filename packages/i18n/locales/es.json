@@ -428,7 +428,7 @@
       "aliasCreateFailed": "La sala se ha creado, pero no se pudo asignar la dirección: {{error}}",
       "insufficientSpacePermission": "No tienes permisos suficientes para crear una sala en este espacio",
       "founders": "Fundadores",
-      "foundersNote": "Los fundadores tienen control total de la sala. No se les puede degradar ni quitar, ni siquiera tú.",
+      "foundersNote": "Los fundadores tienen control total. No se les puede degradar ni quitar, ni siquiera tú.",
       "type": "Tipo",
       "accessPublicNote": "Cualquiera puede encontrar esta sala y unirse",
       "topicOptional": "Tema (opcional)"

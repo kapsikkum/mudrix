@@ -96,6 +96,8 @@ final class RoomListModel: ObservableObject {
     /// The space tree (children with their `order`), for the Modern list and the roles chain
     @Published private(set) var graph: [SpaceNode] = []
     @Published private(set) var spaceRooms: [String: Set<String>] = [:] { didSet { roomsCache = [:] } }
+    /// The space of each room made here, which opens before the space's own list has it
+    private var createdIn: [String: String] = [:]
     /// Each space's room list split by subspace (the space itself first), from the core
     @Published private(set) var spaceSections: [String: [SpaceSection]] = [:]
     /// Every joined space, subspaces included
@@ -326,7 +328,11 @@ final class RoomListModel: ObservableObject {
     }
 
     func space(containing roomId: String) -> SpaceSummary? {
-        spaces.first { spaceRooms[$0.id]?.contains(roomId) == true }
+        spaces.first { spaceRooms[$0.id]?.contains(roomId) == true } ?? createdIn[roomId].flatMap { space(id: $0) }
+    }
+
+    func noteCreated(_ roomId: String, in spaceId: String) {
+        createdIn[roomId] = spaceId
     }
 
     /// The room's dot or mention badge, with the server's mention count when that is higher

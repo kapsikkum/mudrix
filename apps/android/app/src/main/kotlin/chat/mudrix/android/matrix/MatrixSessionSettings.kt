@@ -117,6 +117,7 @@ suspend fun MatrixSession.createRoom(
     founders: List<String> = emptyList(),
     roomVersion: String? = null,
     isSpace: Boolean = false,
+    listStyle: RoomListStyle? = null,
 ): String = requireClient.createRoom(
     CreateRoomOptions(
         name = name,
@@ -132,8 +133,18 @@ suspend fun MatrixSession.createRoom(
         access = if (spaceMembers && spaceId != null) "restricted" else null,
         founders = founders,
         roomVersion = if (founders.isEmpty()) null else roomVersion,
+        powerLevels = if (isSpace) SpaceModern.newSpacePowerLevels else null,
+        // A sub-space follows the list style of the space it is in
+        initialState = if (isSpace && spaceId == null) listStyle?.let(SpaceModern::creationState) else null,
     ),
-)
+).also { roomId -> if (spaceId != null) roomList?.noteCreated(roomId, spaceId) }
+
+/** The rooms a new space can start with: a chat and a voice room its members may join */
+suspend fun MatrixSession.createStarterRooms(spaceId: String, chat: String, voice: String, federate: Boolean) {
+    for ((name, isVoice) in listOf(chat to false, voice to true)) {
+        createRoom(name, null, isPublic = false, encrypted = true, isVoice, null, spaceId, federate = federate, spaceMembers = true)
+    }
+}
 
 suspend fun MatrixSession.foundersRoomVersion(): String? {
     val capabilities = runCatching { client?.serverCapabilities() }.getOrNull() ?: return null

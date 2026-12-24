@@ -22,6 +22,26 @@ class SpaceModernTest {
     private fun link(id: String, order: String? = null, timestamp: Long = 0) = SpaceLink(id, order, false, timestamp, emptyList())
 
     @Test
+    fun `a new space starts with its style, and a Modern one with auto-join`() {
+        val matrix = SpaceModern.creationState(RoomListStyle.matrix)
+        assertEquals(listOf(MudrixTypes.SPACE_LIST_STYLE), matrix.map { (it["type"] as JsonPrimitive).content })
+        assertEquals("""{"style":"matrix"}""", matrix[0]["content"].toString())
+        val modern = SpaceModern.creationState(RoomListStyle.modern)
+        assertEquals(listOf(MudrixTypes.SPACE_LIST_STYLE, MudrixTypes.SPACE_AUTO_JOIN), modern.map { (it["type"] as JsonPrimitive).content })
+        assertEquals("""{"enabled":true}""", modern[1]["content"].toString())
+        assertTrue((matrix + modern).all { (it["state_key"] as JsonPrimitive).content.isEmpty() })
+    }
+
+    @Test
+    fun `only admins invite to a new space`() {
+        val levels = SpaceModern.newSpacePowerLevels
+        assertEquals("100", levels["invite"].toString())
+        assertEquals("50", levels["state_default"].toString())
+        assertEquals("0", levels["users_default"].toString())
+        assertEquals("100", (levels["events"] as JsonObject)["m.room.power_levels"].toString())
+    }
+
+    @Test
     fun `state is read under the current name first and the legacy name as a fallback`() {
         val current = MudrixTypes.SPACE_LIST_STYLE
         val legacy = Namespace.legacyMudrixKey("space_list_style")

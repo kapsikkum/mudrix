@@ -2,9 +2,13 @@ package chat.mudrix.android.matrix
 
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonObject
 import chat.mudrix.core.SpaceLink
 import chat.mudrix.core.SpaceNode
 
@@ -54,6 +58,47 @@ object SpaceModern {
         val url = (content["url"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it.isNotEmpty() }
         val color = (content["color"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { id -> BANNER_PRESETS.any { it.first == id } }
         return if (url != null || color != null) Banner(url, color) else null
+    }
+
+    // --- a new space ----------------------------------------------------------------------------
+
+    /**
+     * The state a new top-level space starts with: its list style, and for Modern the auto-join that lists its
+     * rooms from the start (the web's `CreateSpaceModal`)
+     */
+    fun creationState(style: RoomListStyle): List<JsonObject> = buildList {
+        add(stateEvent(MudrixTypes.SPACE_LIST_STYLE) { put("style", style.name) })
+        if (style == RoomListStyle.modern) add(stateEvent(MudrixTypes.SPACE_AUTO_JOIN) { put("enabled", true) })
+    }
+
+    private fun stateEvent(type: String, content: JsonObjectBuilder.() -> Unit) = buildJsonObject {
+        put("type", type)
+        put("state_key", "")
+        putJsonObject("content", content)
+    }
+
+    /**
+     * The power levels a new space is made with: only moderators send messages and change the name, only admins
+     * invite, kick and ban (the web's `SPACE_POWER_LEVELS`)
+     */
+    val newSpacePowerLevels: JsonObject = buildJsonObject {
+        put("invite", 100)
+        put("kick", 100)
+        put("ban", 100)
+        put("redact", 50)
+        put("state_default", 50)
+        put("events_default", 50)
+        put("users_default", 0)
+        putJsonObject("events") {
+            put("m.room.power_levels", 100)
+            put("m.room.history_visibility", 100)
+            put("m.room.tombstone", 100)
+            put("m.room.encryption", 100)
+            put("m.room.name", 50)
+            put("m.room.message", 50)
+            put("m.room.encrypted", 50)
+            put("m.sticker", 50)
+        }
     }
 
     // --- auto-join and voice flag ----------------------------------------------------------------

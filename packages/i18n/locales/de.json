@@ -428,7 +428,7 @@
       "aliasCreateFailed": "Raum erstellt, aber Adresse konnte nicht gesetzt werden: {{error}}",
       "insufficientSpacePermission": "Du hast nicht die erforderlichen Berechtigungen, um einen Raum in diesem Space zu erstellen",
       "founders": "Gründer",
-      "foundersNote": "Gründer haben volle Kontrolle über den Raum. Sie können nicht herabgestuft oder entfernt werden, auch nicht von dir.",
+      "foundersNote": "Gründer haben volle Kontrolle. Sie können nicht herabgestuft oder entfernt werden, auch nicht von dir.",
       "type": "Art",
       "accessPublicNote": "Alle können diesen Raum finden und beitreten",
       "topicOptional": "Thema (optional)"
