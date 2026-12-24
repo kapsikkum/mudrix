@@ -94,6 +94,10 @@ interface Props {
 
 const EMPTY_RECEIPTS: ReceiptUser[] = [];
 const PAGINATION_LIMIT = 80;
+/** Pages in a row that may load without adding a message before the timeline stops refilling */
+const MAX_EMPTY_REFILLS = 5;
+/** How close to the bottom of older messages scrolling loads newer ones */
+const AT_SCROLL_END_PX = 16;
 const INITIAL_SKELETON_ROWS = 14;
 const BACK_SKELETON_ROWS = 4;
 const FRONT_SKELETON_ROWS = 4;
@@ -169,6 +173,8 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
     range,
     eventsLength,
     liveTimelineLinked,
+    jumped,
+    openAtIndex,
     canPaginateBack,
     rangeAtStart,
     rangeAtEnd,
@@ -194,13 +200,17 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
     optimisticRedactedIds,
     optimisticEditBodies,
     isAtBottom: () => pinStateRef.current.pinned,
+    isAtScrollEnd: () => {
+      const el = scrollRef.current;
+      return !!el && el.scrollHeight - el.scrollTop - el.clientHeight <= AT_SCROLL_END_PX;
+    },
   });
 
   // After a jump the window shows older messages; sending and arrow-up editing stay on the
-  // live timeline
+  // live timeline. Around the read marker the room's own timeline sends, and goes live doing so.
   const live = useLiveTimeline(client, roomId, LIVE_KIND, !liveTimelineLinked);
   const liveEntries = liveTimelineLinked ? entries : live.entries;
-  const sendTimeline = liveTimelineLinked ? timeline : live.timeline;
+  const sendTimeline = jumped ? live.timeline : timeline;
   useEffect(() => publishTimelineEntries(roomId, null, liveEntries), [roomId, liveEntries]);
 
   const entriesById = useMemo(() => {
@@ -330,6 +340,8 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
   const [atBottom, setAtBottom] = useState(true);
   const atLiveEndRef = useRef(liveTimelineLinked && rangeAtEnd);
   atLiveEndRef.current = liveTimelineLinked && rangeAtEnd;
+  const handlePaginateRef = useRef(handlePaginate);
+  handlePaginateRef.current = handlePaginate;
 
   // Keeps the view steady while row heights settle after first paint (images and previews
   // loading, replies fetched, decryption finishing): stays at the bottom at the live end, and
@@ -353,25 +365,43 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
     smooth: false,
   });
 
-  const { getItems, scrollToItem, observeBackAnchor, observeFrontAnchor } = useVirtualPaginator({
-    count: eventsLength,
-    limit: PAGINATION_LIMIT,
-    range,
-    onRangeChange: setRange,
-    getScrollElement: useCallback(() => scrollRef.current, []),
-    getItemElement: useCallback(
-      (index: number) =>
-        (scrollRef.current?.querySelector(`[data-message-item="${index}"]`) as HTMLElement) ??
-        undefined,
-      []
-    ),
-    onEnd: useCallback(
-      (back: boolean) => {
-        handlePaginate(back);
-      },
-      [handlePaginate]
-    ),
-  });
+  const { getItems, scrollToItem, observeBackAnchor, observeFrontAnchor, checkAnchors } =
+    useVirtualPaginator({
+      count: eventsLength,
+      limit: PAGINATION_LIMIT,
+      range,
+      onRangeChange: setRange,
+      getScrollElement: useCallback(() => scrollRef.current, []),
+      getItemElement: useCallback(
+        (index: number) =>
+          (scrollRef.current?.querySelector(`[data-message-item="${index}"]`) as HTMLElement) ??
+          undefined,
+        []
+      ),
+      onEnd: useCallback(
+        (back: boolean) => {
+          handlePaginate(back);
+        },
+        [handlePaginate]
+      ),
+    });
+
+  // A page of thread replies or hidden events can add nothing to the screen, leaving the end
+  // anchor in view without a scroll to notice it: keep loading until messages show, a few times
+  const refillRef = useRef({ roomId, length: 0, empty: 0 });
+  useEffect(() => {
+    const refill = refillRef.current;
+    if (refill.roomId !== roomId) Object.assign(refill, { roomId, length: 0, empty: 0 });
+    if (isPaginating) {
+      refill.length = eventsLength;
+      return undefined;
+    }
+    refill.empty = eventsLength > refill.length ? 0 : refill.empty + 1;
+    refill.length = eventsLength;
+    if (refill.empty > MAX_EMPTY_REFILLS) return undefined;
+    const frame = requestAnimationFrame(checkAnchors);
+    return () => cancelAnimationFrame(frame);
+  }, [roomId, isPaginating, eventsLength, checkAnchors]);
 
   const latestEventId = useMemo(() => {
     for (let i = events.length - 1; i >= 0; i--) {
@@ -617,8 +647,11 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
     if (!scrollEl) return;
     if (eventsLength === 0) return;
     initialScrollDoneRef.current = true;
-    if (readUpToEventId) {
-      const absIndex = getEventIndex(readUpToEventId);
+    // The core says where to open: at the first unread message when enough of them wait, else at
+    // the bottom
+    if (openAtIndex !== null) {
+      const readIndex = readUpToEventId ? getEventIndex(readUpToEventId) : undefined;
+      const absIndex = readIndex ?? (openAtIndex === -1 ? undefined : openAtIndex);
       if (typeof absIndex === 'number') {
         releasePin();
         scrollToItem(absIndex, {
@@ -631,7 +664,40 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
     }
     markPinned();
     scrollToBottom(scrollEl, 'instant');
-  }, [epoch, eventsLength, readUpToEventId, scrollToItem, getEventIndex, markPinned, releasePin]);
+  }, [
+    epoch,
+    eventsLength,
+    openAtIndex,
+    readUpToEventId,
+    scrollToItem,
+    getEventIndex,
+    markPinned,
+    releasePin,
+  ]);
+
+  // Reading on past the messages around the read marker reaches the live timeline: show its
+  // newest messages
+  const showsLiveRef = useRef(liveTimelineLinked);
+  useEffect(() => {
+    const wasLive = showsLiveRef.current;
+    showsLiveRef.current = liveTimelineLinked;
+    if (liveTimelineLinked && !wasLive && !jumped) handleJumpToLatest();
+  }, [liveTimelineLinked, jumped, handleJumpToLatest]);
+
+  // At the very bottom of older messages the end anchor can stay in view, so scrolling there
+  // loads newer ones too
+  const hasEvents = eventsLength > 0;
+  useEffect(() => {
+    const scrollEl = scrollRef.current;
+    if (!scrollEl || !hasEvents) return;
+    const onScroll = () => {
+      if (atLiveEndRef.current) return;
+      const distance = scrollEl.scrollHeight - scrollEl.scrollTop - scrollEl.clientHeight;
+      if (distance <= AT_SCROLL_END_PX) void handlePaginateRef.current(false);
+    };
+    scrollEl.addEventListener('scroll', onScroll, { passive: true });
+    return () => scrollEl.removeEventListener('scroll', onScroll);
+  }, [hasEvents]);
 
   const scrollToBottomCount = scrollToBottomRef.current.count;
   const forceScrollToBottom = forceScrollToBottomRef.current.count > 0;

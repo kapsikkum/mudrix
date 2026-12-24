@@ -27,6 +27,7 @@ import { useConfirm } from '@/app/hooks/useConfirm';
 import { getErrorMessage } from '@/util/error';
 import type { ReceiptUser } from '@/app/hooks/useRoomReceipts';
 import { isThreadInfoUnread } from '@/app/hooks/useHasUnreadThreads';
+import { prefetchThreadOnHover } from '@/app/features/timeline/prefetchThread';
 import { CallHistoryDisplay } from './callEvents';
 import { SystemMessageDisplay } from './systemMessages';
 import {
@@ -1454,7 +1455,12 @@ export const Message = memo(function Message({
 
           {!isEditing && threadBadge && (
             <Tooltip content={t('timeline.threadReplies', { count: threadBadge.count })}>
-              <button type="button" className={css.threadBadge} onClick={handleThreadClick}>
+              <button
+                type="button"
+                className={css.threadBadge}
+                onClick={handleThreadClick}
+                {...(event.eventId ? prefetchThreadOnHover(client, roomId, event.eventId) : {})}
+              >
                 <span className={css.threadBadgeIconWrap}>
                   <ChatDotsIcon size={16} />
                   {threadBadge.hasNewReplies && <span className={css.threadBadgeDot} />}
