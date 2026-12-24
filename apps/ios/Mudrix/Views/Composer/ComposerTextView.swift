@@ -9,6 +9,8 @@ struct ComposerTextView: UIViewRepresentable {
     @Binding var text: String
     @Binding var selection: NSRange
     @Binding var isFocused: Bool
+    /// Focus changes without the keyboard's slide, while it swaps places with the docked picker
+    var instantFocus = false
     let placeholder: String
     let font: UIFont
     let textColor: UIColor
@@ -97,8 +99,16 @@ struct ComposerTextView: UIViewRepresentable {
             context.coordinator.requestedFocus = isFocused
             guard isFocused != view.isFirstResponder else { return }
             let coordinator = context.coordinator
+            let instant = instantFocus
             DispatchQueue.main.async {
+                guard instant else {
+                    if coordinator.requestedFocus { view.becomeFirstResponder() } else { view.resignFirstResponder() }
+                    return
+                }
+                // The keyboard animates in on a later pass, so animations stay off until it's up
+                UIView.setAnimationsEnabled(false)
                 if coordinator.requestedFocus { view.becomeFirstResponder() } else { view.resignFirstResponder() }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { UIView.setAnimationsEnabled(true) }
             }
         }
     }

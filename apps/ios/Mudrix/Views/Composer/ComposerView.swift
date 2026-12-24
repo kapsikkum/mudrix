@@ -43,6 +43,14 @@ struct ComposerView: View {
     @AppStorage("composer.keyboardHeight") private var keyboardHeight: Double = 0
     @State private var keyboardShown = false
     @State private var showPacks = false
+    /// Set while the keyboard and the picker swap places, both ways in the same frame so nothing moves
+    @State private var switchingInput = false
+    /// The tab to open once the keyboard has gone
+    @State private var pendingTab: MediaPicker.Tab?
+    /// The tab still drawn under the keyboard coming up over it, at the height it had
+    @State private var coveredTab: MediaPicker.Tab?
+    @State private var coveredHeight: CGFloat = 0
+    @State private var coveredInset: CGFloat = 0
     @State private var showPhotos = false
     @State private var photoItems: [PhotosPickerItem] = []
     @State private var showCamera = false
@@ -75,13 +83,12 @@ struct ComposerView: View {
                 panel.alignmentGuide(.bottom) { $0[.top] }
             }
             .preference(key: ComposerLift.self, value: pickerTab != nil ? panelHeight : 0)
-            .animation(.spring(duration: WZ.MotionDuration.slow), value: pickerTab == nil)
     }
 
     /// The docked picker, hanging under the composer; the room lifts the composer by its height (`ComposerLift`)
     @ViewBuilder private var panel: some View {
         let shape = UnevenRoundedRectangle(topLeadingRadius: WZ.Space.space9, topTrailingRadius: WZ.Space.space9, style: .continuous)
-        if let tab = pickerTab {
+        if let tab = pickerTab ?? coveredTab {
             MediaPickerPanel(tab: Binding(get: { tab }, set: { pickerTab = $0 }), store: packStore,
                              onEmoji: insertEmoji,
                              onSticker: { sticker in
@@ -96,11 +103,11 @@ struct ComposerView: View {
                              onClose: closePanels,
                              onManage: { showPacks = true })
                 .safeAreaInset(edge: .top, spacing: WZ.Space.space0) { grabber }
-                .safeAreaPadding(.bottom, bottomSafeInset)
-                .frame(height: panelHeight + bottomSafeInset)
+                .safeAreaPadding(.bottom, pickerTab == nil ? coveredInset : bottomSafeInset)
+                .frame(height: pickerTab == nil ? coveredHeight : panelHeight + bottomSafeInset)
                 .clipShape(shape)
                 .background { Rectangle().fill(.clear).floatingGlass(in: shape) }
-                .transition(.move(edge: .bottom))
+                .allowsHitTesting(pickerTab != nil)
         }
     }
 
@@ -188,14 +195,22 @@ struct ComposerView: View {
         .animation(.easeOut(duration: WZ.MotionDuration.fast), value: formatting || (focused && hasSelection))
         .animation(.spring(duration: WZ.MotionDuration.slow), value: isRecording)
         // Typing again puts the keyboard back in the picker's place
-        .onChange(of: focused) { _, isFocused in if isFocused { closePanels() } }
+        .onChange(of: focused) { _, isFocused in
+            if isFocused && !switchingInput { closePanels() }
+        }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
             guard let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect,
                   frame.height > 200, frame.minY < UIScreen.main.bounds.height else { return }
             keyboardHeight = frame.height
         }
-        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardShown = true }
-        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardShown = false }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
+            keyboardShown = true
+            finishSwitch()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+            keyboardShown = false
+            finishSwitch()
+        }
         .sensoryFeedback(.impact(weight: .light), trigger: sent)
         .task { await packStore.load(session: session, roomId: room.id) }
         .task(id: typedLink) {
@@ -317,8 +332,37 @@ struct ComposerView: View {
     }
 
     private func openPicker(_ tab: MediaPicker.Tab) {
-        focused = false
-        pickerTab = tab
+        guard focused else {
+            pickerTab = tab
+            return
+        }
+        pendingTab = tab
+        startSwitch(focus: false)
+    }
+
+    /// The picker takes the keyboard's place in the same frame the keyboard goes or comes, so nothing moves
+    private func startSwitch(focus: Bool) {
+        if focus {
+            coveredHeight = panelHeight + bottomSafeInset
+            coveredInset = bottomSafeInset
+        }
+        switchingInput = true
+        focused = focus
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { finishSwitch() }
+    }
+
+    private func finishSwitch() {
+        guard switchingInput else { return }
+        switchingInput = false
+        if let pendingTab {
+            pickerTab = pendingTab
+            self.pendingTab = nil
+        } else if focused {
+            // Stays drawn under the keyboard until the keyboard has drawn over it
+            coveredTab = pickerTab
+            closePanels()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { coveredTab = nil }
+        }
     }
 
     private func closePanels() {
@@ -344,7 +388,7 @@ struct ComposerView: View {
             if sends {
                 Task { await submit() }
             } else if pickerOpen {
-                focused = true
+                startSwitch(focus: true)
             } else {
                 openPicker(.stickers)
             }
@@ -493,7 +537,7 @@ struct ComposerView: View {
 
     private var inputField: some View {
         ComposerTextView(
-            text: $draft, selection: $selection, isFocused: $focused,
+            text: $draft, selection: $selection, isFocused: $focused, instantFocus: switchingInput,
             placeholder: editing != nil ? String(localized: "composer.editMessage")
                 : threadRoot != nil ? String(localized: "timeline.replyInThread")
                 : L10n.format("composer.messageRoom", "\(room.displayName)"),
@@ -510,6 +554,12 @@ struct ComposerView: View {
             .padding(.vertical, WZ.Space.space5)
             .padding(.horizontal, WZ.Space.space6)
             .frame(minHeight: WZ.Space.space10)
+            // A tap on the text while the picker is open swaps them without the keyboard sliding
+            .overlay {
+                if pickerTab != nil && !focused {
+                    Color.clear.contentShape(Rectangle()).onTapGesture { startSwitch(focus: true) }
+                }
+            }
     }
 
     private var formatBar: some View {
