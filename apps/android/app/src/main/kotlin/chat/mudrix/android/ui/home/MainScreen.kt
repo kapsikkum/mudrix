@@ -111,6 +111,7 @@ import chat.mudrix.android.ui.Spinner
 import chat.mudrix.android.ui.MentionBadge
 import chat.mudrix.android.ui.UnreadDot
 import chat.mudrix.android.ui.room.RoomScreen
+import chat.mudrix.android.ui.settings.AccountSwitchSheet
 import chat.mudrix.android.ui.settings.SettingsScreen
 import chat.mudrix.android.ui.settings.VerificationRequests
 import chat.mudrix.android.ui.settings.VerificationSheet
@@ -711,12 +712,19 @@ private fun TabIsland(roomList: RoomListModel, selected: Tab, onSelect: (Tab) ->
                 TabItem(Tab.spaces, selected, tr("room.settings.permissions.groups.spaces"), "stack", spacesUnread, onSelect)
                 val isSelected = selected == Tab.me
                 val youLabel = tr("nav.you")
+                var accountSheet by remember { mutableStateOf(false) }
                 Column(
                     Modifier
                         .weight(1f)
                         .heightIn(min = WZ.Space.space11)
                         .clip(CircleShape)
-                        .expressiveClickable({ onSelect(Tab.me) }, role = Role.Tab, pressedScale = 0.92f)
+                        .expressiveClickable(
+                            { onSelect(Tab.me) },
+                            role = Role.Tab,
+                            pressedScale = 0.92f,
+                            onLongClick = { accountSheet = true },
+                            onLongClickLabel = tr("settings.accounts.switch"),
+                        )
                         .semantics { contentDescription = youLabel }
                         .padding(vertical = WZ.Space.space2),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -731,6 +739,7 @@ private fun TabIsland(roomList: RoomListModel, selected: Tab, onSelect: (Tab) ->
                         presence = prefs.presenceChoice.presence(true).name,
                     )
                 }
+                if (accountSheet) AccountSwitchSheet(onDismiss = { accountSheet = false })
             }
         }
     }

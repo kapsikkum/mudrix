@@ -345,6 +345,18 @@ class MatrixSession(private val scope: CoroutineScope = MainScope()) {
         stored?.let { forget(it) }
     }
 
+    /** Signs out of a saved account; the open one goes through [logout] so the next one takes over */
+    suspend fun logout(userId: String) {
+        if (userId == this.userId) return logout()
+        val other = SessionStore.all().firstOrNull { it.session.userId == userId } ?: return
+        SessionClients.remove(userId)
+        runCatching { MudrixClient.logoutSession(other.session) }
+        Push.forget(userId)
+        SessionStore.remove(userId)
+        MessageNotifier.shared.removeDelivered(userId)
+        reloadAccounts()
+    }
+
     suspend fun applyPresence(visible: Boolean, choice: PresenceChoice = PresenceChoice.auto) {
         presence = choice.presence(visible)
         runCatching { client?.setPresence(presence, customStatus?.text) }
