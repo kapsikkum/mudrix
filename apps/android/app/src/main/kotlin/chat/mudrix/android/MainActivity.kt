@@ -36,8 +36,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
@@ -109,7 +111,13 @@ class MainActivity : AppCompatActivity() {
             // A call answered from the lock screen stays over it while its screen shows
             val overLockScreen = inCall && CallManager.shared.showCallScreen
             LaunchedEffect(overLockScreen) { showWhenLocked(overLockScreen) }
-            CompositionLocalProvider(LocalSession provides app.session, LocalPrefs provides app.prefs, LocalInPip provides inPip) {
+            val layoutDirection = if (app.prefs.mirrorRtl) LocalLayoutDirection.current else LayoutDirection.Ltr
+            CompositionLocalProvider(
+                LocalSession provides app.session,
+                LocalPrefs provides app.prefs,
+                LocalInPip provides inPip,
+                LocalLayoutDirection provides layoutDirection,
+            ) {
                 MudrixThemeRoot(resolved) {
                     Box(Modifier.fillMaxSize()) {
                         Root()
