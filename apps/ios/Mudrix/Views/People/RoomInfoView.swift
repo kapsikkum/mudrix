@@ -1,5 +1,4 @@
 import MudrixCore
-import PhotosUI
 import SwiftUI
 
 struct RoomInfoView: View {
@@ -15,9 +14,10 @@ struct RoomInfoView: View {
     @Environment(\.theme) private var theme
     @State private var name = ""
     @State private var topic = ""
+    @State private var topicBlocks: [RichBlock] = []
     @State private var avatarUrl: String?
     @State private var hasCustomAvatar = false
-    @State private var confirmResetAvatar = false
+    @State private var editing = false
     @State private var memberCount = 0
     @State private var encrypted = false
     @State private var isFavourite = false
@@ -38,69 +38,33 @@ struct RoomInfoView: View {
     @State private var confirmLeave = false
     @State private var reporting = false
     @State private var reportReason = ""
-    @State private var photo: PhotosPickerItem?
-    @State private var pickingPhoto = false
     @State private var saving = false
     @State private var error: String?
-    @State private var loaded = false
 
     var body: some View {
         NavigationStack {
             ThemedForm {
                 Section {
-                    VStack(spacing: WZ.Space.space4) {
-                        avatar
-                        if room.isDirect && canEditAvatar && hasCustomAvatar {
-                            Button(String(localized: "room.settings.general.resetAvatar")) { confirmResetAvatar = true }
-                                .font(.wizard(WZ.FontSize.sm, .semibold))
-                                .buttonStyle(.plain)
-                                .foregroundStyle(theme.control)
-                                .disabled(saving)
-                        }
+                    VStack(spacing: WZ.Space.space1) {
+                        AvatarView(name: room.displayName, url: avatarUrl, size: WZ.SizeAvatar.xl)
+                            .padding(.bottom, WZ.Space.space3)
                         Text(name.isEmpty ? room.displayName : name)
                             .font(.wizard(WZ.FontSize.xxl, .bold))
                             .foregroundStyle(theme.textPrimary)
                             .multilineTextAlignment(.center)
                         if let alias { Text(alias).font(.wizard(WZ.FontSize.md)).foregroundStyle(theme.textMuted) }
+                        if !topicBlocks.isEmpty {
+                            RoomTopicView(blocks: topicBlocks)
+                        }
                     }
                     .frame(maxWidth: .infinity)
                     .listRowBackground(Color.clear)
                 }
 
-                if canEditName || canEditTopic || prefs.developerMode {
-                    Section(String(localized: "room.settings.general.title")) {
-                        if canEditName {
-                            labeledField(String(localized: "common.name")) {
-                                TextField(String(localized: "common.name"), text: $name)
-                            }
-                        }
-                        if canEditTopic {
-                            labeledField(String(localized: "room.topic")) {
-                                TextField(String(localized: "room.topicPlaceholder"), text: $topic, axis: .vertical).lineLimit(1...4)
-                            }
-                        }
-                        if prefs.developerMode {
-                            CopyRow(label: "room.settings.general.id", value: room.id)
-                        }
+                if prefs.developerMode {
+                    Section {
+                        CopyRow(label: "room.settings.general.id", value: room.id)
                     }
-                    if hasChanges {
-                        Section {
-                            Button { Task { await save() } } label: {
-                                Text(String(localized: "common.save"))
-                                    .font(.wizard(WZ.FontSize.lg, .semibold))
-                                    .foregroundStyle(theme.textOnAccent)
-                                    .frame(maxWidth: .infinity, minHeight: WZ.Space.space11)
-                                    .background(theme.accent, in: Capsule())
-                            }
-                            .buttonStyle(.plain)
-                            .disabled(saving)
-                            .listRowBackground(Color.clear)
-                            .listRowInsets(EdgeInsets())
-                        }
-                    }
-                }
-                if !canEditName && !canEditTopic && !topic.isEmpty {
-                    Section(String(localized: "room.topic")) { Text(topic).foregroundStyle(theme.textPrimary) }
                 }
 
                 RoomMemberProfileSection(roomId: room.id, client: client) { error = $0 }
@@ -218,7 +182,21 @@ struct RoomInfoView: View {
             .navigationTitle(room.isDirect ? String(localized: "room.info.conversation") : String(localized: "room.settingsTitle"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                if canEditName || canEditTopic || canEditAvatar {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button(String(localized: "common.edit")) { editing = true }
+                    }
+                }
                 ToolbarItem(placement: .confirmationAction) { Button(String(localized: "common.done")) { dismiss() } }
+            }
+            .sheet(isPresented: $editing) {
+                RoomEditView(roomId: room.id, displayName: room.displayName, avatarUrl: avatarUrl,
+                             originalName: name, originalTopic: topic,
+                             canEditName: canEditName, canEditTopic: canEditTopic, canEditAvatar: canEditAvatar,
+                             resetAvatarConfirm: room.isDirect && hasCustomAvatar
+                                 ? L10n.format("room.dm.resetAvatarConfirm", room.dmUserName ?? room.displayName) : nil,
+                             hasOwnAvatar: hasCustomAvatar,
+                             onSaved: load)
             }
             .confirmationDialog(L10n.format("room.info.leaveConfirm", "\(room.displayName)"), isPresented: $confirmLeave, titleVisibility: .visible) {
                 Button(String(localized: "common.leave"), role: .destructive) {
@@ -238,21 +216,10 @@ struct RoomInfoView: View {
                      ? String(localized: "room.settings.general.encryptionPublicRoomWarning") + "\n\n" + String(localized: "room.settings.general.encryptionConfirm")
                      : String(localized: "room.settings.general.encryptionConfirm"))
             }
-            .confirmationDialog(L10n.format("room.dm.resetAvatarConfirm", room.dmUserName ?? room.displayName),
-                                isPresented: $confirmResetAvatar, titleVisibility: .visible) {
-                Button(String(localized: "room.settings.general.resetAvatar"), role: .destructive) {
-                    Task { await resetAvatar() }
-                }
-            }
             .sheet(isPresented: $showInvite) {
                 UserPickerView(mode: .invite(room.id)) { Task { await load() } }
             }
             .overlay(alignment: .top) { CopyToastView().padding(.top, WZ.Space.space2) }
-            .photosPicker(isPresented: $pickingPhoto, selection: $photo, matching: .images)
-            .onChange(of: photo) { _, item in
-                guard let item else { return }
-                Task { await setAvatar(item) }
-            }
         }
         .alert(String(localized: "room.report.title"), isPresented: $reporting) {
             TextField(String(localized: "common.reasonOptional"), text: $reportReason)
@@ -263,31 +230,6 @@ struct RoomInfoView: View {
         }
         .task { await load() }
     }
-
-    @ViewBuilder
-    private var avatar: some View {
-        let picture = AvatarView(name: room.displayName, url: avatarUrl, size: WZ.SizeAvatar.xl)
-        if canEditAvatar {
-            Button { pickingPhoto = true } label: {
-                picture.overlay(alignment: .bottomTrailing) {
-                    Image(saving ? "ph-hourglass-regular" : "ph-camera-regular")
-                        .font(.system(size: WZ.SizeIcon.xs, weight: .semibold))
-                        .foregroundStyle(theme.accent)
-                        .frame(width: WZ.Space.space9, height: WZ.Space.space9)
-                        .background(theme.bgTertiary, in: Circle())
-                        .overlay(Circle().stroke(theme.bgSecondary, lineWidth: WZ.BorderWidth.thick))
-                }
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(String(localized: "room.info.changePicture"))
-        } else {
-            picture
-        }
-    }
-
-    @State private var originalName = ""
-    @State private var originalTopic = ""
-    private var hasChanges: Bool { name != originalName || topic != originalTopic }
 
     /// Archives or restores the room; the core keeps it joined and restores it when a newer message comes
     private func setArchived(_ archived: Bool) {
@@ -304,13 +246,9 @@ struct RoomInfoView: View {
 
     private func load() async {
         let info = try? await client.roomDetails(roomId: room.id)
-        if !loaded {
-            name = info?.name ?? room.name ?? ""
-            topic = info?.topic ?? ""
-            originalName = name
-            originalTopic = topic
-            loaded = true
-        }
+        name = info?.name ?? room.name ?? ""
+        topic = info?.topic ?? ""
+        topicBlocks = info?.topicBlocks ?? []
         hasCustomAvatar = info?.avatarUrl != nil
         if let custom = info?.avatarUrl {
             avatarUrl = custom
@@ -338,37 +276,6 @@ struct RoomInfoView: View {
         bridges = await RoomBridge.load(client: client, roomId: room.id)
     }
 
-    private func save() async {
-        saving = true
-        defer { saving = false }
-        do {
-            if name != originalName { try await client.setRoomName(roomId: room.id, name: name) }
-            if topic != originalTopic { try await client.setRoomTopic(roomId: room.id, topic: topic) }
-            originalName = name
-            originalTopic = topic
-            error = nil
-        } catch {
-            self.error = error.localizedDescription
-        }
-    }
-
-    private func setAvatar(_ item: PhotosPickerItem) async {
-        saving = true
-        defer { saving = false; photo = nil }
-        guard let data = try? await item.loadTransferable(type: Data.self),
-              let image = AnimatedImage.image(from: data, animated: false),
-              let jpeg = image.preparingThumbnail(of: CGSize(width: WZ.SizeDialog.md, height: WZ.SizeDialog.md * image.size.height / max(image.size.width, 1)))?
-                .jpegData(compressionQuality: 0.85) else { return }
-        do {
-            try await client.setRoomAvatar(roomId: room.id, data: jpeg, mimetype: "image/jpeg")
-            try? await Task.sleep(for: .milliseconds(500))
-            avatarUrl = (try? await client.roomDetails(roomId: room.id))?.avatarUrl
-            hasCustomAvatar = avatarUrl != nil
-        } catch {
-            self.error = error.localizedDescription
-        }
-    }
-
     private func enableEncryption() async {
         saving = true
         defer { saving = false }
@@ -388,30 +295,6 @@ struct RoomInfoView: View {
             CopyToast.shared.show(String(localized: "room.report.sent"))
         } catch {
             CopyToast.shared.show(L10n.format("room.report.failed", error.localizedDescription))
-        }
-    }
-
-    private func labeledField<Field: View>(_ label: String, @ViewBuilder field: () -> Field) -> some View {
-        VStack(alignment: .leading, spacing: WZ.Space.space1) {
-            Text(label).font(.wizard(WZ.FontSize.sm, .medium)).foregroundStyle(theme.textMuted)
-            field().foregroundStyle(theme.textPrimary)
-        }
-        .padding(.vertical, WZ.Space.space1)
-    }
-
-    private func resetAvatar() async {
-        saving = true
-        defer { saving = false }
-        do {
-            try await client.removeRoomAvatar(roomId: room.id)
-            hasCustomAvatar = false
-            if let partner = room.dmUserId {
-                avatarUrl = await session.memberProfile(partner, in: room.id).avatarUrl ?? room.dmUserAvatar
-            } else {
-                avatarUrl = nil
-            }
-        } catch {
-            self.error = error.localizedDescription
         }
     }
 }

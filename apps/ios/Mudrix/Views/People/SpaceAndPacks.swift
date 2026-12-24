@@ -1,5 +1,4 @@
 import MudrixCore
-import PhotosUI
 import SwiftUI
 
 struct SpaceSettingsView: View {
@@ -11,54 +10,39 @@ struct SpaceSettingsView: View {
     @Environment(\.theme) private var theme
     @State private var name = ""
     @State private var topic = ""
-    @State private var original = ("", "")
+    @State private var topicBlocks: [RichBlock] = []
+    @State private var alias: String?
     @State private var avatarUrl: String?
-    @State private var canEdit = false
+    @State private var canEditName = false
+    @State private var canEditTopic = false
+    @State private var canEditAvatar = false
+    @State private var editing = false
     @State private var canManageRooms = false
     @State private var childIds: [String] = []
     @State private var hierarchy: [String: (name: String, avatar: String?)] = [:]
-    @State private var photo: PhotosPickerItem?
-    @State private var pickingPhoto = false
     @State private var showAddRooms = false
     @State private var showCreateRoom = false
     @State private var confirmLeave = false
-    @State private var saving = false
     @State private var error: String?
 
     var body: some View {
         NavigationStack {
             ThemedForm {
                 Section {
-                    VStack(spacing: WZ.Space.space4) {
-                        Button { pickingPhoto = true } label: {
-                            AvatarView(name: space.name, url: avatarUrl, size: WZ.SizeAvatar.xl, cornerRadius: WZ.Radius.xl)
-                                .overlay(alignment: .bottomTrailing) {
-                                    if canEdit {
-                                        Image(saving ? "ph-hourglass-regular" : "ph-camera-regular")
-                                            .font(.system(size: WZ.SizeIcon.xs, weight: .semibold))
-                                            .foregroundStyle(theme.accent)
-                                            .frame(width: WZ.Space.space8, height: WZ.Space.space8)
-                                            .background(theme.bgTertiary, in: Circle())
-                                    }
-                                }
-                        }
-                        .buttonStyle(.plain)
-                        .disabled(!canEdit)
+                    VStack(spacing: WZ.Space.space1) {
+                        AvatarView(name: space.name, url: avatarUrl, size: WZ.SizeAvatar.xl, cornerRadius: WZ.Radius.xl)
+                            .padding(.bottom, WZ.Space.space3)
                         Text(name.isEmpty ? space.name : name)
                             .font(.wizard(WZ.FontSize.xxl, .bold))
                             .foregroundStyle(theme.textPrimary)
+                            .multilineTextAlignment(.center)
+                        if let alias { Text(alias).font(.wizard(WZ.FontSize.md)).foregroundStyle(theme.textMuted) }
+                        if !topicBlocks.isEmpty {
+                            RoomTopicView(blocks: topicBlocks)
+                        }
                     }
                     .frame(maxWidth: .infinity)
                     .listRowBackground(Color.clear)
-                }
-
-                if canEdit {
-                    Section(String(localized: "room.settings.general.title")) {
-                        TextField(String(localized: "common.name"), text: $name)
-                        TextField(String(localized: "room.topic"), text: $topic, axis: .vertical).lineLimit(1...4)
-                        Button(String(localized: "common.save")) { Task { await save() } }
-                            .disabled(saving || (name, topic) == original)
-                    }
                 }
 
                 Section {
@@ -106,7 +90,20 @@ struct SpaceSettingsView: View {
             .tint(theme.control)
             .navigationTitle(String(localized: "space.settingsTitle"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(String(localized: "common.done")) { dismiss() } } }
+            .toolbar {
+                if canEditName || canEditTopic || canEditAvatar {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button(String(localized: "common.edit")) { editing = true }
+                    }
+                }
+                ToolbarItem(placement: .confirmationAction) { Button(String(localized: "common.done")) { dismiss() } }
+            }
+            .sheet(isPresented: $editing) {
+                RoomEditView(roomId: space.id, displayName: space.name, avatarUrl: avatarUrl,
+                             cornerRadius: WZ.Radius.xl, originalName: name, originalTopic: topic,
+                             canEditName: canEditName, canEditTopic: canEditTopic, canEditAvatar: canEditAvatar,
+                             onSaved: load)
+            }
             .confirmationDialog(L10n.format("room.info.leaveConfirm", "\(space.name)"), isPresented: $confirmLeave, titleVisibility: .visible) {
                 Button(String(localized: "common.leave"), role: .destructive) {
                     Task { try? await session.client?.leave(roomId: space.id); dismiss() }
@@ -117,11 +114,6 @@ struct SpaceSettingsView: View {
             }
             .sheet(isPresented: $showCreateRoom, onDismiss: { Task { await load() } }) {
                 CreateRoomView(spaceId: space.id)
-            }
-            .photosPicker(isPresented: $pickingPhoto, selection: $photo, matching: .images)
-            .onChange(of: photo) { _, item in
-                guard let item else { return }
-                Task { await setAvatar(item) }
             }
         }
         .task { await load() }
@@ -143,13 +135,14 @@ struct SpaceSettingsView: View {
     private func load() async {
         guard let client = session.client else { return }
         let info = try? await client.roomDetails(roomId: space.id)
-        if original == ("", "") {
-            name = info?.name ?? space.name
-            topic = info?.topic ?? ""
-            original = (name, topic)
-        }
+        name = info?.name ?? space.name
+        topic = info?.topic ?? ""
+        topicBlocks = info?.topicBlocks ?? []
+        alias = info?.canonicalAlias
         avatarUrl = info?.avatarUrl ?? space.avatarUrl
-        canEdit = info?.permissions.changeName ?? false
+        canEditName = info?.permissions.changeName ?? false
+        canEditTopic = info?.permissions.changeTopic ?? false
+        canEditAvatar = info?.permissions.changeAvatar ?? false
         canManageRooms = await session.canSendState("m.space.child", in: space.id)
         let children = (try? await client.spaceChildren(spaceId: space.id)) ?? []
         for child in children {
@@ -159,35 +152,10 @@ struct SpaceSettingsView: View {
             .sorted { (roomList.room(id: $0)?.displayName ?? $0).localizedCaseInsensitiveCompare(roomList.room(id: $1)?.displayName ?? $1) == .orderedAscending }
     }
 
-    private func save() async {
-        saving = true
-        defer { saving = false }
-        do {
-            if name != original.0 { try await session.requireClient.setRoomName(roomId: space.id, name: name) }
-            if topic != original.1 { try await session.requireClient.setRoomTopic(roomId: space.id, topic: topic) }
-            original = (name, topic)
-            error = nil
-        } catch { self.error = error.localizedDescription }
-    }
-
     private func remove(_ roomId: String) async {
         do {
             try await session.requireClient.removeFromSpace(spaceId: space.id, childId: roomId)
             childIds.removeAll { $0 == roomId }
-        } catch { self.error = error.localizedDescription }
-    }
-
-    private func setAvatar(_ item: PhotosPickerItem) async {
-        saving = true
-        defer { saving = false; photo = nil }
-        guard let data = try? await item.loadTransferable(type: Data.self),
-              let image = AnimatedImage.image(from: data, animated: false),
-              let jpeg = image.preparingThumbnail(of: CGSize(width: WZ.SizeDialog.md, height: WZ.SizeDialog.md * image.size.height / max(image.size.width, 1)))?
-                .jpegData(compressionQuality: 0.85) else { return }
-        do {
-            try await session.requireClient.setRoomAvatar(roomId: space.id, data: jpeg, mimetype: "image/jpeg")
-            try? await Task.sleep(for: .milliseconds(500))
-            avatarUrl = (try? await session.client?.roomDetails(roomId: space.id))?.avatarUrl
         } catch { self.error = error.localizedDescription }
     }
 }
