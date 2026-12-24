@@ -19,6 +19,11 @@ extension RoomSummary: @retroactive Identifiable {
     /// Messages that notify under the room's notification setting (as on the web), or 1 when marked unread
     var unreadCount: Int { unreadNotifications > 0 ? unreadNotifications : markedUnread ? 1 : 0 }
     var mentionCount: Int { unreadMentions }
+    /// Something new to read: unread main-timeline messages, a mention (threads included) or the
+    /// marked-unread flag. Notification settings don't change it.
+    var isUnread: Bool { unreadMentions > 0 || unreadMessages > 0 || markedUnread }
+    /// "Mark as read" has something to do: the room or one of the user's threads in it is unread
+    var canMarkRead: Bool { isUnread || unreadThreads > 0 }
 }
 
 extension SpaceSummary: @retroactive Identifiable {}
@@ -62,9 +67,17 @@ struct RoomGroup: Identifiable {
     }
 }
 
+/// What a room or a group of rooms shows: a red badge with the unread mentions, else an accent dot
+/// when `unread`
 struct UnreadState {
     var unread = false
-    var mention = false
+    var mentions = 0
+    var mention: Bool { mentions > 0 }
+
+    mutating func add(_ other: UnreadState) {
+        unread = unread || other.unread
+        mentions += other.mentions
+    }
 }
 
 @MainActor
@@ -308,12 +321,14 @@ final class RoomListModel: ObservableObject {
         spaces.first { spaceRooms[$0.id]?.contains(roomId) == true }
     }
 
+    /// The room's dot or mention badge, with the server's mention count when that is higher
+    func unreadState(of room: RoomSummary) -> UnreadState {
+        let mentions = mentionCount(of: room)
+        return UnreadState(unread: room.isUnread || mentions > 0, mentions: mentions)
+    }
+
     func unreadState(of selection: SidebarSelection) -> UnreadState {
-        rooms(for: selection).reduce(into: UnreadState()) { state, room in
-            let mentions = mentionCount(of: room)
-            if mentions > 0 { state.mention = true }
-            if room.unreadCount > 0 || mentions > 0 { state.unread = true }
-        }
+        rooms(for: selection).reduce(into: UnreadState()) { $0.add(unreadState(of: $1)) }
     }
 
     /// The rooms the selection covers, archived ones left out; the list's Archived group holds those

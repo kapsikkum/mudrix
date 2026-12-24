@@ -53,7 +53,7 @@ struct ModernShell: View {
     private var railSlots: [RailSlot] {
         let rooms = roomList.joinedRooms.filter { !$0.isSpace }.map { room in
             RailRoom(spaceIds: Set(roomList.spaces.map(\.id).filter { roomList.spaceRooms[$0]?.contains(room.id) == true }),
-                     unread: room.unreadCount > 0, mentions: room.mentionCount)
+                     unread: roomList.unreadState(of: room).unread, mentions: roomList.mentionCount(of: room))
         }
         return SpaceRail.slots(spaces: railSpaces, rooms: rooms)
     }
@@ -333,11 +333,11 @@ private struct RailSlotView<Content: View>: View {
                     if let text = SpaceRail.badge(mentions) {
                         Text(text)
                             .font(.wizard(WZ.FontSize.xs, .bold))
-                            .foregroundStyle(theme.textOnAccent)
+                            .foregroundStyle(.white)
                             .lineLimit(1)
                             .padding(.horizontal, WZ.Space.space2)
                             .frame(minWidth: 18, minHeight: 18)
-                            .background(theme.mention, in: Capsule())
+                            .background(theme.danger, in: Capsule())
                             .overlay(Capsule().stroke(theme.bgSecondary, lineWidth: WZ.BorderWidth.thick))
                             .offset(x: WZ.Space.space1, y: WZ.Space.space1)
                     }

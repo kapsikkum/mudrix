@@ -203,7 +203,7 @@ struct MainTabView: View {
 
     private var tabView: some View {
         TabView(selection: Binding(get: { tab }, set: select)) {
-            tabItem(.home, title: "nav.home", icon: "house", unread: roomList.unreadState(of: .home))
+            tabItem(.home, title: "nav.home", icon: "house", unread: homeUnread)
             // With direct messages shown in Home there is no DMs tab
             if !prefs.mergeHomeAndDms {
                 tabItem(.dms, title: "nav.dms", icon: "chat-circle", unread: roomList.unreadState(of: .dms))
@@ -232,27 +232,22 @@ struct MainTabView: View {
             // selection lens slides over makes the icon jump in size
             Label { Text(title) } icon: { Image.ph(icon, .fill) }
         }
-        // The tab bar only shows counts; this counts the rooms with something new
-        .badge(unreadRooms(item))
+        // The tab bar only shows counts, so it shows the unread mentions (no dot)
+        .badge(unread.mentions)
     }
 
-    private func unreadRooms(_ item: Tab) -> Int {
-        let rooms: [RoomSummary]
-        switch item {
-        case .home: rooms = roomList.rooms(for: .home) + (prefs.mergeHomeAndDms ? roomList.rooms(for: .dms) : [])
-        case .dms: rooms = roomList.rooms(for: .dms)
-        case .spaces: rooms = roomList.spaces.flatMap { roomList.rooms(for: .space($0.id)) }
-        case .me: return 0
-        }
-        return Set(rooms.filter { $0.unreadCount > 0 || $0.mentionCount > 0 }.map(\.id)).count
+    /// Home's rooms, and the direct messages too when Home shows them
+    private var homeUnread: UnreadState {
+        var state = roomList.unreadState(of: .home)
+        if prefs.mergeHomeAndDms { state.add(roomList.unreadState(of: .dms)) }
+        return state
     }
 
+    /// Every space's rooms together, a room in more than one space counted once
     private var spacesUnread: UnreadState {
-        roomList.spaces.reduce(into: UnreadState()) { state, space in
-            let unread = roomList.unreadState(of: .space(space.id))
-            state.unread = state.unread || unread.unread
-            state.mention = state.mention || unread.mention
-        }
+        let rooms = Dictionary(roomList.spaces.flatMap { roomList.rooms(for: .space($0.id)) }.map { ($0.id, $0) },
+                               uniquingKeysWith: { first, _ in first })
+        return rooms.values.reduce(into: UnreadState()) { $0.add(roomList.unreadState(of: $1)) }
     }
 
     /// The tab bar takes only an image and tints it, so the avatar is drawn round and kept in colour

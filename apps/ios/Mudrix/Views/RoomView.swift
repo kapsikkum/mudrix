@@ -977,7 +977,7 @@ private struct MentionCountBadge: View {
     var body: some View {
         let count = roomList.mentionRooms.filter { $0.id != roomId }.reduce(0) { $0 + $1.mentionCount }
         if count > 0 {
-            UnreadBadge(count: count, isMention: true)
+            MentionBadge(count: count)
                 .offset(x: WZ.Space.space2, y: -WZ.Space.space2)
         }
     }

@@ -84,7 +84,8 @@ struct HomeWelcome: View {
                 ForEach(recent) { room in
                     roomLink(room.id) {
                         card(title: room.displayName, subtitle: label(room), avatar: room.avatarUrl,
-                             unread: room.mentionCount > 0 ? room.mentionCount : room.unreadCount,
+                             // A muted room's new messages still show, whatever the notification setting
+                             unread: room.mentionCount > 0 ? room.mentionCount : max(room.unreadCount, room.unreadMessages),
                              mention: room.mentionCount > 0, showsUnreadText: true)
                     }
                     .welcomeRow()
@@ -180,7 +181,11 @@ struct HomeWelcome: View {
             }
             .lineLimit(1)
             Spacer(minLength: 4)
-            if unread > 0 { UnreadBadge(count: unread, isMention: mention) }
+            if mention {
+                MentionBadge(count: unread)
+            } else if unread > 0 {
+                UnreadDot()
+            }
         }
         .padding(WZ.Space.space4)
         .background(theme.fill, in: RoundedRectangle(cornerRadius: WZ.Radius.lg, style: .continuous))
