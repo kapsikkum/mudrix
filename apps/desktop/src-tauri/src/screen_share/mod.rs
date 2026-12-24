@@ -13,7 +13,7 @@ use base64::Engine;
 use serde::Serialize;
 use tauri::{
     ipc::{Channel, InvokeResponseBody},
-    State,
+    AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder, WindowEvent,
 };
 
 #[cfg(target_os = "macos")]
@@ -181,9 +181,13 @@ impl Capture {
     }
 
     fn stop_slot(slot: &CaptureSlot) {
-        let Some((session, frame)) = slot.lock().unwrap().take() else {
+        let Some(taken) = slot.lock().unwrap().take() else {
             return;
         };
+        Self::end(taken);
+    }
+
+    fn end((session, frame): (Box<dyn Session>, FrameSlot)) {
         session.stop();
         let (state, ready) = &*frame;
         state.lock().unwrap().stopped = true;
@@ -221,6 +225,7 @@ pub async fn desktop_sources(width: u32, height: u32) -> Result<Vec<Source>, Str
 /// would otherwise freeze the window for seconds.
 #[tauri::command]
 pub async fn start_screen_capture(
+    app: AppHandle,
     capture: State<'_, Capture>,
     id: String,
     audio: bool,
@@ -229,6 +234,7 @@ pub async fn start_screen_capture(
     audio_out: Channel<InvokeResponseBody>,
 ) -> Result<(), String> {
     let slot = capture.0.clone();
+    let window: Option<usize> = id.strip_prefix("window:").and_then(|n| n.parse().ok());
     tauri::async_runtime::spawn_blocking(move || {
         Capture::stop_slot(&slot);
         let frame = Arc::new((
@@ -246,11 +252,42 @@ pub async fn start_screen_capture(
         let encoder_frame = frame.clone();
         let encoder_capture = slot.clone();
         std::thread::spawn(move || encode_frames(encoder_frame, encoder_capture, frames));
-        *slot.lock().unwrap() = Some((session, frame));
+        *slot.lock().unwrap() = Some((session, frame.clone()));
+        if let Some(window) = window {
+            std::thread::spawn(move || watch_window(app, slot, window, frame));
+        }
         Ok(())
     })
     .await
     .map_err(|e| e.to_string())?
+}
+
+pub const CAPTURE_ENDED_EVENT: &str = "screen-capture-ended";
+const WINDOW_CHECK_INTERVAL: Duration = Duration::from_secs(1);
+
+/// Ends the capture once the shared window is closed; a minimized window still exists
+fn watch_window(app: AppHandle, slot: CaptureSlot, window: usize, frame: FrameSlot) {
+    loop {
+        std::thread::sleep(WINDOW_CHECK_INTERVAL);
+        if frame.0.lock().unwrap().stopped {
+            return;
+        }
+        if !platform::window_exists(window) {
+            break;
+        }
+    }
+    // Only end this capture, not one started since
+    let taken = {
+        let mut current = slot.lock().unwrap();
+        match &*current {
+            Some((_, f)) if Arc::ptr_eq(f, &frame) => current.take(),
+            _ => None,
+        }
+    };
+    if let Some(taken) = taken {
+        Capture::end(taken);
+        let _ = app.emit(CAPTURE_ENDED_EVENT, ());
+    }
 }
 
 /// Changes the frame rate of the running capture
@@ -265,5 +302,52 @@ pub fn set_screen_capture_fps(capture: State<'_, Capture>, fps: u32) {
 pub async fn stop_screen_capture(capture: State<'_, Capture>) -> Result<(), String> {
     let slot = capture.0.clone();
     let _ = tauri::async_runtime::spawn_blocking(move || Capture::stop_slot(&slot)).await;
+    Ok(())
+}
+
+/// Label of the share picker window. Also on the window-state denylist (see `lib.rs`).
+pub const PICKER_WINDOW: &str = "share-picker";
+const PICKER_SIZE: (f64, f64) = (760.0, 520.0);
+
+/// Opens the picker in a small window of its own, over the app in front (the shortcut can start
+/// a share while Mudrix is in the background). Closing it without a choice sends `null`.
+#[tauri::command]
+pub async fn open_share_picker(app: AppHandle, title: String) -> Result<(), String> {
+    if let Some(window) = app.get_webview_window(PICKER_WINDOW) {
+        let _ = window.set_focus();
+        return Ok(());
+    }
+    let url = WebviewUrl::App("index.html?window=share-picker".into());
+    let (width, height) = PICKER_SIZE;
+    let builder = WebviewWindowBuilder::new(&app, PICKER_WINDOW, url)
+        .title(title)
+        .inner_size(width, height)
+        .min_inner_size(480.0, 360.0)
+        .always_on_top(true)
+        .focused(true);
+    let monitor = app
+        .cursor_position()
+        .ok()
+        .and_then(|p| app.monitor_from_point(p.x, p.y).ok().flatten());
+    let builder = match monitor {
+        Some(monitor) => {
+            let scale = monitor.scale_factor();
+            let origin = monitor.position().to_logical::<f64>(scale);
+            let size = monitor.size().to_logical::<f64>(scale);
+            builder.position(
+                origin.x + (size.width - width) / 2.0,
+                origin.y + (size.height - height) / 2.0,
+            )
+        }
+        None => builder.center(),
+    };
+    let window = builder.build().map_err(|e| e.to_string())?;
+    let handle = app.clone();
+    window.on_window_event(move |event| {
+        if let WindowEvent::Destroyed = event {
+            let _ = handle.emit("share-picker-choice", None::<()>);
+        }
+    });
+    let _ = window.set_focus();
     Ok(())
 }
