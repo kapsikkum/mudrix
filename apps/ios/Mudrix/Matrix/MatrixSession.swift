@@ -95,6 +95,7 @@ final class MatrixSession: ObservableObject {
                 SessionStore.remove(stored.session.userId)
                 MessageNotifier.removeDelivered(userId: stored.session.userId)
                 Self.discardAccountData(stored.session.userId)
+                AppPreferences.forgetChatBackground(stored.session.userId)
                 reloadAccounts()
             } catch {
                 state = .restoreFailed(error.localizedDescription)
@@ -476,6 +477,8 @@ final class MatrixSession: ObservableObject {
     private func forget(_ stored: StoredSession) async {
         await close()
         Self.discardAccountData(stored.session.userId)
+        // Only a real sign-out drops the chat background, not switching away from the account
+        AppPreferences.forgetChatBackground(stored.session.userId)
         SessionStore.remove(stored.session.userId)
         MessageNotifier.removeDelivered(userId: stored.session.userId)
         reloadAccounts()

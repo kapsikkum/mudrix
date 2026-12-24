@@ -23,8 +23,12 @@ struct AppearanceSettings: View {
 
     var body: some View {
         SettingsPage(title: "settings.appearance.title") {
-            ChatPreview()
-                .settingsCard()
+            SettingsSection {
+                ChatPreview()
+                    .listRowBackground(ChatBackgroundView())
+            }
+
+            ChatBackgroundSection()
 
             SettingsSection {
                 ToggleRow(label: "settings.appearance.followSystemTheme",
@@ -181,7 +185,8 @@ struct ThemeMenuRow: View {
     }
 }
 
-private struct ChatPreview: View {
+/// Two sample messages in the current theme, text size, density and layout
+struct ChatPreview: View {
     @EnvironmentObject private var session: MatrixSession
 
     private static let otherId = "@muddy:example.org"

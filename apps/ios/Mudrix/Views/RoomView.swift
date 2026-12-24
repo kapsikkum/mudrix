@@ -247,7 +247,7 @@ struct RoomView: View {
             .background { BottomFade(color: theme.bgSecondary) }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { barWidth = $0 }
-        .background(theme.bgSecondary.ignoresSafeArea())
+        .background(ChatBackgroundView().ignoresSafeArea())
         // Swapping the message layout (or its size and density) changes every row's height and
         // width. Animating those frames is what leaves ghosted, duplicated text behind, so the
         // swap is a clean cut: opacity and small transforms stay the only animated properties.
