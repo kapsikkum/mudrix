@@ -34,8 +34,8 @@ extension String {
         let start = index(range.lowerBound, offsetBy: -radius, limitedBy: startIndex) ?? startIndex
         let end = index(range.upperBound, offsetBy: radius, limitedBy: endIndex) ?? endIndex
         var piece = String(self[start..<end]).replacingOccurrences(of: "\n", with: " ")
-        if start > startIndex { piece = "..." + piece }
-        if end < endIndex { piece += "..." }
+        if start > startIndex { piece = "…" + piece }
+        if end < endIndex { piece += "…" }
         return piece
     }
 }

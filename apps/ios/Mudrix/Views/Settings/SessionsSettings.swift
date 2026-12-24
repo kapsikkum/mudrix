@@ -376,7 +376,7 @@ struct RecoveryKeyEntrySheet: View {
                     .autocorrectionDisabled()
                     .lineLimit(2...4)
                     .wizardField()
-                Button(busy ? "..." : String(localized: "settings.keyBackup.restoreBtn")) {
+                Button(busy ? "…" : String(localized: "settings.keyBackup.restoreBtn")) {
                     Task {
                         busy = true; defer { busy = false }
                         do {

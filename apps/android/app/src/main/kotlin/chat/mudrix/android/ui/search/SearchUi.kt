@@ -116,8 +116,8 @@ fun String.snippet(query: String, radius: Int = 60): String {
     val start = maxOf(0, index - radius)
     val end = minOf(length, index + query.length + radius)
     var piece = substring(start, end).replace("\n", " ")
-    if (start > 0) piece = "...$piece"
-    if (end < length) piece += "..."
+    if (start > 0) piece = "…$piece"
+    if (end < length) piece += "…"
     return piece
 }
 

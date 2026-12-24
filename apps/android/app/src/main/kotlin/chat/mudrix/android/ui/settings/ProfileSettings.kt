@@ -107,7 +107,7 @@ internal fun ProfileSettings(onBack: () -> Unit) {
                     WizardTextField(displayName, { displayName = it }, tr("settings.account.displayNamePlaceholder"), Modifier.weight(1f))
                     val trimmed = displayName.trim()
                     PrimaryButton(
-                        if (savingName) "..." else tr("common.save"),
+                        if (savingName) "…" else tr("common.save"),
                         {
                             scope.launch {
                                 savingName = true

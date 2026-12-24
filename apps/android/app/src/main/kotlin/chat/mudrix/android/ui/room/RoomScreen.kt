@@ -199,7 +199,7 @@ class MessageActions(
     val reply: (ChatEntry) -> Unit,
     val react: (String, ChatEntry) -> Unit,
     val moreReactions: (ChatEntry) -> Unit,
-    /** Opens the reaction details of a message (a tap on one of its reactions) */
+    /** Opens the reaction details of a message (a long press on one of its reactions) */
     val showReactions: ((ChatEntry) -> Unit)? = null,
     val edit: (ChatEntry) -> Unit,
     val delete: (ChatEntry) -> Unit,
@@ -1393,7 +1393,6 @@ fun MessageRow(entry: ChatEntry, actions: MessageActions? = null, isPrivateRoom:
                     if (entry.reactions.isNotEmpty() && entry.allowsActions) {
                         ReactionsBar(
                             entry.reactions,
-                            actions?.roomId,
                             bubble = isBubble,
                             own = ownBubble,
                             onDetails = actions?.showReactions?.let { show -> { show(entry) } },

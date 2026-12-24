@@ -447,7 +447,7 @@ internal fun RecoveryKeyEntrySheet(onDismiss: () -> Unit) {
             ),
         )
         PrimaryButton(
-            if (busy) "..." else tr("settings.keyBackup.restoreBtn"),
+            if (busy) "…" else tr("settings.keyBackup.restoreBtn"),
             {
                 scope.launch {
                     busy = true

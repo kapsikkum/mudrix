@@ -1283,21 +1283,16 @@ fun ReactionGlyph(key: String, size: Dp = WZ.SizeIcon.sm) {
     }
 }
 
-/**
- * The reaction chips under a message. A tap opens the reaction details ([onDetails]) when given, otherwise it adds or
- * removes your reaction ([onToggle]); a long press lists who reacted with that one.
- */
+/** The reaction chips under a message. A tap adds or removes your reaction, a long press opens the details ([onDetails]). */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ReactionsBar(
     reactions: List<ChatEntry.ReactionGroup>,
-    roomId: String? = null,
     bubble: Boolean = false,
     own: Boolean = false,
     onDetails: (() -> Unit)? = null,
     onToggle: (String) -> Unit,
 ) {
-    var reactors by remember { mutableStateOf<ChatEntry.ReactionGroup?>(null) }
     val chipShape = if (bubble) RoundedCornerShape(WZ.Radius.lg) else CircleShape
     FlowRow(
         Modifier
@@ -1321,9 +1316,9 @@ fun ReactionsBar(
                     .combinedClickable(
                         interactionSource = null,
                         indication = null,
-                        // A long press lists who reacted; a chip without known senders keeps opening the message menu
-                        onLongClick = if (roomId != null && reaction.senders.isNotEmpty()) ({ reactors = reaction }) else messageLongPress,
-                        onClick = { if (onDetails != null) onDetails() else onToggle(reaction.key) },
+                        onLongClickLabel = tr("timeline.reactions"),
+                        onLongClick = onDetails ?: messageLongPress,
+                        onClick = { onToggle(reaction.key) },
                     )
                     .semantics { contentDescription = "${reaction.key} ${reaction.count}" },
                 contentAlignment = Alignment.Center,
@@ -1345,42 +1340,6 @@ fun ReactionsBar(
                         style = wizardFont(WZ.FontSize.sm, FontWeight.SemiBold),
                         color = if (mine) theme.accent else theme.textMuted,
                     )
-                }
-            }
-        }
-    }
-    reactors?.let { group -> ReactorsSheet(roomId ?: "", group) { reactors = null } }
-}
-
-/** Who reacted with one emoji (a long press on its chip) */
-@Composable
-private fun ReactorsSheet(roomId: String, group: ChatEntry.ReactionGroup, onDismiss: () -> Unit) {
-    WizardSheet(onDismiss) {
-        Row(
-            Modifier.fillMaxWidth().padding(bottom = WZ.Space.space4),
-            horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3, Alignment.CenterHorizontally),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (group.key.startsWith("mxc://")) {
-                PackThumb(group.key, Modifier.size(WZ.Space.space9))
-            } else {
-                Text(group.key, fontSize = WZ.SizeIcon.xl.value.sp)
-            }
-            Text(
-                L10n.format("timeline.reactions"),
-                style = wizardFont(WZ.FontSize.lg, FontWeight.SemiBold),
-                color = theme.textPrimary,
-            )
-        }
-        LazyColumn(Modifier.fillMaxWidth().heightIn(max = 560.dp).navigationBarsPadding()) {
-            items(group.senders, key = { it }) { userId ->
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = WZ.Space.space6, vertical = WZ.Space.space3),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(WZ.Space.space5),
-                ) {
-                    ReceiptAvatar(roomId, userId, 32.dp)
-                    ReceiptName(roomId, userId, Modifier.weight(1f))
                 }
             }
         }

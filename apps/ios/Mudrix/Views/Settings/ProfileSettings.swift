@@ -33,7 +33,7 @@ struct ProfileSettings: View {
                     TextField("", text: $displayName,
                               prompt: Text(String(localized: "settings.account.displayNamePlaceholder")).foregroundColor(theme.textMuted))
                         .wizardField()
-                    Button(savingName ? "..." : String(localized: "common.save")) {
+                    Button(savingName ? "…" : String(localized: "common.save")) {
                         Task {
                             savingName = true
                             await run { try await session.setDisplayName(displayName.trimmingCharacters(in: .whitespaces)) }
