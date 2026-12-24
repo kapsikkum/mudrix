@@ -1045,6 +1045,8 @@ export type RoomDetails = {
   id: string;
   name: string | null;
   topic: string | null;
+  topicHtml: string | null;
+  topicBlocks: Array<RichBlock>;
   avatarUrl: string | null;
   canonicalAlias: string | null;
   isEncrypted: boolean;
@@ -2149,6 +2151,13 @@ export class MudrixClient extends Remote {
     return runtime.call('MudrixClient.setRoomTopic', this, [roomId, topic]) as Promise<void>;
   }
 
+  setRoomTopicMarkdown(roomId: string, topic: string): Promise<void> {
+    return runtime.call('MudrixClient.setRoomTopicMarkdown', this, [
+      roomId,
+      topic,
+    ]) as Promise<void>;
+  }
+
   searchPublicRooms(
     query: string,
     server?: string | null,
@@ -3037,6 +3046,10 @@ export class MudrixClient extends Remote {
    */
   markdownToHtml(body: string): Promise<string | null> {
     return runtime.call('MudrixClient.markdownToHtml', this, [body]) as Promise<string | null>;
+  }
+
+  topicPreview(markdown: string): Promise<Array<RichBlock>> {
+    return runtime.call('MudrixClient.topicPreview', this, [markdown]) as Promise<Array<RichBlock>>;
   }
 
   /** The LiveKit service the homeserver offers for calls, if any */
