@@ -1555,8 +1555,7 @@
       "inCall_other": "{{count}} Personen im Anruf",
       "friendsHeading": "Aktivität deiner Freunde",
       "whatsNewHeading": "Neuigkeiten",
-      "readAll": "Alles lesen",
-      "searchHintTouch": "Tippe auf das Suchsymbol, um Räume und Nachrichten zu finden"
+      "readAll": "Alles lesen"
     },
     "undecryptable": {
       "group_one": "{{count}} Nachricht konnte nicht entschlüsselt werden",

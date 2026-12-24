@@ -1555,8 +1555,7 @@
       "inCall_other": "Aramada {{count}} kişi",
       "friendsHeading": "Arkadaş etkinliği",
       "whatsNewHeading": "Yenilikler",
-      "readAll": "Tümünü oku",
-      "searchHintTouch": "Odaları ve mesajları bulmak için arama simgesine dokunun"
+      "readAll": "Tümünü oku"
     },
     "undecryptable": {
       "group_one": "{{count}} mesajın şifresi çözülemedi",

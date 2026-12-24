@@ -1601,8 +1601,7 @@
       "inCall_many": "{{count}} osób w rozmowie",
       "friendsHeading": "Aktywność znajomych",
       "whatsNewHeading": "Nowości",
-      "readAll": "Czytaj wszystko",
-      "searchHintTouch": "Dotknij ikony wyszukiwania, aby znaleźć pokoje i wiadomości"
+      "readAll": "Czytaj wszystko"
     },
     "undecryptable": {
       "group_one": "{{count}} wiadomość nie została odszyfrowana",

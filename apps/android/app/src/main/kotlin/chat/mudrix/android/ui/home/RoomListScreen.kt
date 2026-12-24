@@ -442,8 +442,9 @@ fun RoomListScreen(
                         SpaceBannerView(banner, Modifier.padding(horizontal = WZ.Space.space6, vertical = WZ.Space.space2))
                     }
                 }
-                if (selection == SidebarSelection.Home && search.isBlank() && roomList.isLoaded && !modernHeader) {
-                    item(key = "welcome") { HomeWelcome(roomList, onOpenInbox, { showNewMessage = true }, onCreateSpace, onExplore) }
+                val showsWelcome = selection == SidebarSelection.Home && search.isBlank() && roomList.isLoaded && !modernHeader
+                if (showsWelcome) {
+                    item(key = "welcome") { HomeWelcome(roomList, onOpenInbox) }
                     item(key = "active-now") { ActiveNowSection(roomList) }
                 }
                 // The Modern rail's Home slot is both homes: the groups now carry the DMs, favourites and pins too
@@ -585,6 +586,9 @@ fun RoomListScreen(
                             },
                         )
                     }
+                }
+                if (showsWelcome) {
+                    item(key = "home-footer") { HomeFooter({ showNewMessage = true }, onCreateSpace, onExplore) }
                 }
             }
             if (search.isNotBlank()) {

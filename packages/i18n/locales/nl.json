@@ -1555,8 +1555,7 @@
       "inCall_other": "{{count}} personen in het gesprek",
       "friendsHeading": "Activiteit van vrienden",
       "whatsNewHeading": "Nieuw",
-      "readAll": "Alles lezen",
-      "searchHintTouch": "Tik op het zoekpictogram om kamers en berichten te vinden"
+      "readAll": "Alles lezen"
     },
     "undecryptable": {
       "group_one": "{{count}} bericht kon niet worden ontsleuteld",

@@ -85,17 +85,9 @@ internal fun noteHighlights(markdown: String, limit: Int = NOTES_SHOWN): List<St
 fun HomeWelcome(
     roomList: RoomListModel,
     onOpenInbox: (() -> Unit)?,
-    onNewMessage: () -> Unit = {},
-    onCreateSpace: (() -> Unit)? = null,
-    onExplore: (() -> Unit)? = null,
 ) {
     val session = LocalSession.current
     val navigator = LocalNavigator.current
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val whatsNew = remember { WhatsNew.latest(context) }
-    val highlights = remember(whatsNew) { whatsNew?.let { noteHighlights(it.markdown) }.orEmpty() }
-    var readingNotes by remember { mutableStateOf(false) }
-    if (readingNotes && whatsNew != null) WhatsNewSheet(whatsNew) { readingNotes = false }
     val invites = roomList.invites
     val mentions = roomList.mentionRooms
     val recent = recentRooms(roomList.joinedRooms)
@@ -154,30 +146,8 @@ fun HomeWelcome(
                 CardRow(invite.displayName, invite.avatarUrl, tr("timeline.home.invitation"), 0, false, initial = !invite.isDirect, avatarId = invite.avatarId) { onOpenInbox() }
             }
             mentions.take(3).forEach { room ->
-                CardRow(room.displayName, room.avatarUrl, tr("inbox.youWereMentioned"), room.mentionCount, true, initial = !room.isDirect, avatarId = room.avatarId) { navigator.openRoom(room.id) }
+                CardRow(room.displayName, room.avatarUrl, tr("inbox.youWereMentioned"), roomList.mentionCountOf(room), true, initial = !room.isDirect, avatarId = room.avatarId) { navigator.openRoom(room.id) }
             }
-        }
-        if (recent.isNotEmpty()) {
-            Heading(tr("timeline.home.recentHeading"), null, null)
-            recent.forEach { room ->
-                val label = when {
-                    room.isDirect -> tr("timeline.home.dmLabel")
-                    room.isVoice -> tr("timeline.home.voiceLabel")
-                    else -> tr("timeline.home.roomLabel")
-                }
-                // A muted room's new messages still show, whatever the notification setting
-                val unread = if (room.mentionCount > 0) room.mentionCount else maxOf(room.unreadCount, room.unreadMessages.toInt())
-                CardRow(room.displayName, room.avatarUrl, label, unread, room.mentionCount > 0, initial = !room.isDirect, avatarId = room.avatarId) { navigator.openRoom(room.id) }
-            }
-        }
-        // "Get started": a new message, a new or joined space and the directory
-        Heading(tr("timeline.home.startHeading"), null, null)
-        CardRow(tr("timeline.startDm"), null, tr("timeline.home.dmDesc"), 0, false, icon = "chat-circle") { onNewMessage() }
-        if (onCreateSpace != null) {
-            CardRow(tr("space.chooseCreateJoin"), null, tr("timeline.home.spaceDesc"), 0, false, icon = "stack") { onCreateSpace() }
-        }
-        if (onExplore != null) {
-            CardRow(tr("timeline.home.exploreTitle"), null, tr("timeline.home.exploreDesc"), 0, false, icon = "compass") { onExplore() }
         }
         // People we have a direct chat with who are playing or listening to something right now
         if (friends.isNotEmpty() && friendRows.isNotEmpty()) {
@@ -215,6 +185,44 @@ fun HomeWelcome(
                 }
             }
         }
+        if (recent.isNotEmpty()) {
+            Heading(tr("timeline.home.recentHeading"), null, null)
+            recent.forEach { room ->
+                val label = when {
+                    room.isDirect -> tr("timeline.home.dmLabel")
+                    room.isVoice -> tr("timeline.home.voiceLabel")
+                    else -> tr("timeline.home.roomLabel")
+                }
+                val mentioned = roomList.mentionCountOf(room)
+                // Counts what the room list's dot shows: muted rooms too, but not thread replies
+                val unread = if (mentioned > 0) mentioned else maxOf(room.unreadMessages.toInt(), if (room.markedUnread) 1 else 0)
+                CardRow(room.displayName, room.avatarUrl, label, unread, mentioned > 0, initial = !room.isDirect, avatarId = room.avatarId) { navigator.openRoom(room.id) }
+            }
+        }
+    }
+}
+
+/** The end of the Home list, below the rooms: ways to start something and what the last update brought */
+@Composable
+fun HomeFooter(onNewMessage: () -> Unit, onCreateSpace: (() -> Unit)?, onExplore: (() -> Unit)?) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val whatsNew = remember { WhatsNew.latest(context) }
+    val highlights = remember(whatsNew) { whatsNew?.let { noteHighlights(it.markdown) }.orEmpty() }
+    var readingNotes by remember { mutableStateOf(false) }
+    if (readingNotes && whatsNew != null) WhatsNewSheet(whatsNew) { readingNotes = false }
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = WZ.Space.space6, vertical = WZ.Space.space4),
+        verticalArrangement = Arrangement.spacedBy(WZ.Space.space4),
+    ) {
+        // "Get started": a new message, a new or joined space and the directory
+        Heading(tr("timeline.home.startHeading"), null, null)
+        CardRow(tr("timeline.startDm"), null, tr("timeline.home.dmDesc"), 0, false, icon = "chat-circle") { onNewMessage() }
+        if (onCreateSpace != null) {
+            CardRow(tr("space.chooseCreateJoin"), null, tr("timeline.home.spaceDesc"), 0, false, icon = "stack") { onCreateSpace() }
+        }
+        if (onExplore != null) {
+            CardRow(tr("timeline.home.exploreTitle"), null, tr("timeline.home.exploreDesc"), 0, false, icon = "compass") { onExplore() }
+        }
         if (whatsNew != null) {
             Row(Modifier.fillMaxWidth().padding(top = WZ.Space.space3), verticalAlignment = Alignment.CenterVertically) {
                 Text(tr("timeline.home.whatsNewHeading"), Modifier.weight(1f), style = wizardFont(WZ.FontSize.sm, FontWeight.SemiBold), color = theme.textMuted)
@@ -239,19 +247,6 @@ fun HomeWelcome(
                     color = theme.accent,
                 )
             }
-        }
-        // The phone's hint: the search icon in the top bar, not the desktop's keyboard shortcut
-        Row(
-            Modifier.fillMaxWidth().padding(vertical = WZ.Space.space3),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3),
-        ) {
-            PhIcon("magnifying-glass", size = WZ.SizeIcon.sm, tint = theme.textMuted)
-            Text(
-                tr("timeline.home.searchHintTouch"),
-                style = wizardFont(WZ.FontSize.sm),
-                color = theme.textMuted,
-            )
         }
     }
 }

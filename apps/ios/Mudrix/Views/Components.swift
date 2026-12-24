@@ -175,6 +175,8 @@ struct WizardFieldStyle: ViewModifier {
             .font(.wizard(WZ.FontSize.lg))
             .foregroundStyle(theme.textPrimary)
             .padding(.horizontal, WZ.Space.space5)
+            // Only fields with several lines are high enough to need it
+            .padding(.vertical, WZ.Space.space4)
             .frame(minHeight: WZ.Space.space11)
             .background(theme.fill, in: RoundedRectangle(cornerRadius: WZ.Radius.lg, style: .continuous))
     }

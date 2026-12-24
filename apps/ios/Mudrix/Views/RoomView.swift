@@ -326,11 +326,11 @@ struct RoomView: View {
                         }
                     } label: {
                         Image("ph-dots-three-bold").foregroundStyle(theme.textPrimary)
-                            .overlay(alignment: .bottomTrailing) {
+                            .overlay(alignment: .topTrailing) {
                                 // The threads it opens have unread replies
                                 if !threadUnreads.isEmpty {
                                     UnreadDot(mention: threadUnreads.values.contains { $0.mentions > 0 })
-                                        .offset(x: WZ.Space.space1, y: WZ.Space.space1)
+                                        .offset(x: WZ.Space.space2, y: -WZ.Space.space4)
                                 }
                             }
                     }

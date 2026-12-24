@@ -64,7 +64,7 @@ struct HomeWelcome: View {
                 ForEach(mentions.prefix(3)) { room in
                     roomLink(room.id) {
                         card(title: room.displayName, subtitle: String(localized: "inbox.youWereMentioned"),
-                             avatar: room.avatarUrl, avatarId: room.avatarId, initial: !room.isDirect, unread: room.mentionCount,
+                             avatar: room.avatarUrl, avatarId: room.avatarId, initial: !room.isDirect, unread: roomList.mentionCount(of: room),
                              mention: true)
                     }
                     .welcomeRow()
@@ -83,12 +83,13 @@ struct HomeWelcome: View {
             if !recent.isEmpty {
                 heading(String(localized: "timeline.home.recentHeading"))
                 ForEach(recent) { room in
+                    let mentions = roomList.mentionCount(of: room)
                     roomLink(room.id) {
                         card(title: room.displayName, subtitle: label(room), avatar: room.avatarUrl,
                              avatarId: room.avatarId, initial: !room.isDirect,
-                             // A muted room's new messages still show, whatever the notification setting
-                             unread: room.mentionCount > 0 ? room.mentionCount : max(room.unreadCount, room.unreadMessages),
-                             mention: room.mentionCount > 0, showsUnreadText: true)
+                             // Counts what the room list's dot shows: muted rooms too, but not thread replies
+                             unread: mentions > 0 ? mentions : max(room.unreadMessages, room.markedUnread ? 1 : 0),
+                             mention: mentions > 0, showsUnreadText: true)
                     }
                     .welcomeRow()
                 }

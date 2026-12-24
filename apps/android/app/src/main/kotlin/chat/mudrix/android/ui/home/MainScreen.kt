@@ -37,7 +37,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.material3.NavigationBarItemDefaults
@@ -57,7 +56,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
@@ -693,9 +691,11 @@ private fun TabBar(roomList: RoomListModel, selected: Tab, onSelect: (Tab) -> Un
                     session.displayName ?: session.userId ?: "",
                     session.avatarUrl,
                     WZ.SizeIcon.lg,
+                    // No clip or ripple: a decoration may stand out over the circle
                     modifier = Modifier
-                        .clip(CircleShape)
                         .combinedClickable(
+                            interactionSource = null,
+                            indication = null,
                             onClick = { onSelect(Tab.me) },
                             onLongClick = { accountSheet = true },
                             onLongClickLabel = switchLabel,
