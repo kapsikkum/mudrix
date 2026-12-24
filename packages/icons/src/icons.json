@@ -155,6 +155,7 @@
   ["shield-warning", "regular"],
   ["sign-out", "regular"],
   ["skip-back", "fill"],
+  ["skip-forward", "fill"],
   ["sliders", "regular"],
   ["smiley", "fill"],
   ["smiley", "regular"],
