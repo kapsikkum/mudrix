@@ -1527,8 +1527,12 @@ data class RoomSummary(
     val isDirect: Boolean,
     val isInvite: Boolean,
     val isFavourite: Boolean,
+    /** Unread messages in the main timeline; thread replies show on their thread instead */
     val unreadMessages: Long,
+    /** Unread mentions of the user, in the main timeline and in every thread */
     val unreadMentions: Long,
+    /** Threads the user started, replied in or is mentioned in that have unread replies */
+    val unreadThreads: Long,
     val unreadNotifications: Long,
     val markedUnread: Boolean,
     val isVoice: Boolean,
@@ -2015,6 +2019,14 @@ data class ThreadSummaryView(
     val latestTimestamp: Long? = null,
     val latestRedacted: Boolean,
     val latestUndecryptable: Boolean,
+)
+
+/** A thread's unread replies, for the dot on its summary, the threads button and the thread list */
+@Serializable
+data class ThreadUnread(
+    val rootEventId: String,
+    val unread: Long,
+    val mentions: Long,
 )
 
 /** One row of a room's timeline. */
@@ -2874,6 +2886,10 @@ class MudrixClient(handle: Long, props: JsonObject) : Remote(handle, props) {
      */
     suspend fun unreadMentions(roomId: String, limit: Long): List<UnreadMention> =
         Runtime.call("MudrixClient.unreadMentions", handle, listOf(Arg.value<String>(roomId), Arg.value<Long>(limit)))
+
+    /** Every thread in the room with unread replies, and how many of them mention the user. */
+    suspend fun threadUnreads(roomId: String): List<ThreadUnread> =
+        Runtime.call("MudrixClient.threadUnreads", handle, listOf(Arg.value<String>(roomId)))
 
     /** Calls `listener` with diffs of every joined space, subspaces included. */
     fun watchAllSpaces(listener: (List<ListDiff<SpaceSummary>>) -> Unit): Subscription =

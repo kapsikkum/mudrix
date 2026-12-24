@@ -66,8 +66,12 @@ pub struct RoomSummary {
     pub is_direct: bool,
     pub is_invite: bool,
     pub is_favourite: bool,
+    /// Unread messages in the main timeline; thread replies show on their thread instead
     pub unread_messages: u64,
+    /// Unread mentions of the user, in the main timeline and in every thread
     pub unread_mentions: u64,
+    /// Threads the user started, replied in or is mentioned in that have unread replies
+    pub unread_threads: u64,
     pub unread_notifications: u64,
     pub marked_unread: bool,
     pub is_voice: bool,
@@ -196,6 +200,7 @@ pub(crate) struct RoomExtras {
     dm_user_name: Option<String>,
     dm_user_avatar: Option<String>,
     unread: Option<UnreadCounts>,
+    unread_threads: u64,
     last_activity: Option<u64>,
     latest_event_ts: Option<u64>,
     created_at: Option<u64>,
@@ -246,6 +251,7 @@ impl RoomSummary {
             is_favourite: room.is_favourite(),
             unread_messages: unread.map_or(room.num_unread_messages(), |u| u.messages),
             unread_mentions: unread.map_or(room.num_unread_mentions(), |u| u.mentions),
+            unread_threads: extras.map_or(0, |e| e.unread_threads),
             unread_notifications: unread
                 .map_or(room.num_unread_notifications(), |u| u.notifications),
             marked_unread: room.is_marked_unread(),
@@ -1436,7 +1442,7 @@ async fn scan_unread(room: &Room, mention_limit: usize) -> Option<UnreadScan> {
     }
     let boundary = events.iter().rposition(|(e, _)| {
         str_at(e, "/event_id").is_some_and(|id| receipt_ids.contains(id))
-            || str_at(e, "/sender") == Some(own.as_str())
+            || (str_at(e, "/sender") == Some(own.as_str()) && !is_thread_reply(e))
     });
 
     let own_event = |id: &str| {
@@ -1487,31 +1493,234 @@ async fn scan_unread(room: &Room, mention_limit: usize) -> Option<UnreadScan> {
                     .unwrap_or_default()
             }
         };
-        if event_type == "m.room.message"
-            && rel_type != Some("m.replace")
-            && scan.mentions.len() < mention_limit
+        if scan.mentions.len() < mention_limit
+            && is_mention(event, &actions, own.as_str(), &own_event)
         {
-            let mentioned = actions.iter().any(|a| a.is_highlight())
-                || event
-                    .pointer("/content/m.mentions/user_ids")
-                    .and_then(Value::as_array)
-                    .is_some_and(|ids| ids.iter().any(|id| id.as_str() == Some(own.as_str())))
-                || (event
-                    .pointer("/content/m.relates_to/is_falling_back")
-                    .and_then(Value::as_bool)
-                    != Some(true)
-                    && str_at(event, "/content/m.relates_to/m.in_reply_to/event_id")
-                        .is_some_and(own_event));
-            if mentioned {
-                scan.mentions
-                    .push((event.clone(), ts_of(event).unwrap_or_default()));
-            }
+            scan.mentions
+                .push((event.clone(), ts_of(event).unwrap_or_default()));
         }
         if NOTIFYING_TYPES.contains(&event_type) && actions.iter().any(|a| a.should_notify()) {
             scan.count += 1;
         }
     }
     Some(scan)
+}
+
+/// A highlight from the push rules, an intentional mention or a reply to one of the user's
+/// messages
+fn is_mention(
+    event: &Value,
+    actions: &[matrix_sdk::ruma::push::Action],
+    own: &str,
+    own_event: &dyn Fn(&str) -> bool,
+) -> bool {
+    str_at(event, "/type") == Some("m.room.message")
+        && str_at(event, "/content/m.relates_to/rel_type") != Some("m.replace")
+        && (actions.iter().any(|a| a.is_highlight())
+            || event
+                .pointer("/content/m.mentions/user_ids")
+                .and_then(Value::as_array)
+                .is_some_and(|ids| ids.iter().any(|id| id.as_str() == Some(own)))
+            || (event
+                .pointer("/content/m.relates_to/is_falling_back")
+                .and_then(Value::as_bool)
+                != Some(true)
+                && str_at(event, "/content/m.relates_to/m.in_reply_to/event_id")
+                    .is_some_and(own_event)))
+}
+
+/// A thread's unread replies, for the dot on its summary, the threads button and the thread list
+#[derive(Clone, Debug, Serialize)]
+#[cfg_attr(feature = "typegen", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub struct ThreadUnread {
+    pub root_event_id: String,
+    pub unread: u64,
+    pub mentions: u64,
+}
+
+/// One thread with unread replies among the loaded events
+struct ThreadScan {
+    root: String,
+    unread: u64,
+    /// The unread replies that mention the user, with their timestamps
+    mention_events: Vec<(Value, u64)>,
+    /// Unread replies that notify under the push rules, for the app icon
+    notifying: u64,
+    /// The user started the thread or replied in it
+    participated: bool,
+}
+
+impl ThreadScan {
+    fn mentions(&self) -> u64 {
+        self.mention_events.len() as u64
+    }
+
+    /// Threads the user takes part in or is mentioned in, as the room's thread count lists them
+    fn involves_user(&self) -> bool {
+        self.participated || !self.mention_events.is_empty()
+    }
+}
+
+/// Walks the loaded thread replies and finds the threads with replies the user hasn't read: newer
+/// than the thread's own receipt, an unthreaded receipt ("mark as read" reads every thread) and
+/// the user's own latest reply in it.
+async fn scan_threads(room: &Room) -> Vec<ThreadScan> {
+    use matrix_sdk::ruma::events::receipt::{ReceiptThread, ReceiptType};
+    let own = room.own_user_id().to_owned();
+    let Ok((cache, _handles)) = event_cache_of(room).await else {
+        return Vec::new();
+    };
+    let Ok(loaded) = cache.events().await else {
+        return Vec::new();
+    };
+    let events: Vec<(Value, Option<Vec<matrix_sdk::ruma::push::Action>>)> = loaded
+        .iter()
+        .filter_map(|event| {
+            let actions = event.push_actions().map(<[_]>::to_vec);
+            Some((
+                event.raw().deserialize_as_unchecked::<Value>().ok()?,
+                actions,
+            ))
+        })
+        .collect();
+    let ts_of = |event: &Value| {
+        event
+            .get("origin_server_ts")
+            .and_then(Value::as_u64)
+            .unwrap_or(0)
+    };
+    let own_event = |id: &str| {
+        events.iter().any(|(e, _)| {
+            str_at(e, "/event_id") == Some(id) && str_at(e, "/sender") == Some(own.as_str())
+        })
+    };
+    // A receipt's position: its event's timestamp when loaded, else the time it was sent
+    let receipt_ts = |event_id: &str, receipt: &matrix_sdk::ruma::events::receipt::Receipt| {
+        events
+            .iter()
+            .find(|(e, _)| str_at(e, "/event_id") == Some(event_id))
+            .map(|(e, _)| ts_of(e))
+            .or_else(|| receipt.ts.map(|ts| u64::from(ts.0)))
+            .unwrap_or(0)
+    };
+
+    let mut threads: Vec<(String, Vec<usize>)> = Vec::new();
+    for (index, (event, _)) in events.iter().enumerate() {
+        if !is_thread_reply(event)
+            || event.pointer("/unsigned/redacted_because").is_some()
+            || !NOTIFYING_TYPES.contains(&str_at(event, "/type").unwrap_or_default())
+        {
+            continue;
+        }
+        let Some(root) = str_at(event, "/content/m.relates_to/event_id") else {
+            continue;
+        };
+        match threads.iter_mut().find(|(id, _)| id == root) {
+            Some((_, replies)) => replies.push(index),
+            None => threads.push((root.to_owned(), vec![index])),
+        }
+    }
+    if threads.is_empty() {
+        return Vec::new();
+    }
+
+    let mut unthreaded_ts = 0;
+    for receipt_type in [ReceiptType::Read, ReceiptType::ReadPrivate] {
+        if let Ok(Some((event_id, receipt))) = room
+            .load_user_receipt(receipt_type, &ReceiptThread::Unthreaded, &own)
+            .await
+        {
+            unthreaded_ts = unthreaded_ts.max(receipt_ts(event_id.as_str(), &receipt));
+        }
+    }
+
+    let mut found = Vec::new();
+    for (root, replies) in threads {
+        let Ok(root_id) = matrix_sdk::ruma::EventId::parse(&root) else {
+            continue;
+        };
+        let root_event = match events
+            .iter()
+            .find(|(e, _)| str_at(e, "/event_id") == Some(root.as_str()))
+        {
+            Some((event, _)) => Some(event.clone()),
+            None => cache
+                .find_event(&root_id)
+                .await
+                .ok()
+                .flatten()
+                .and_then(|event| event.raw().deserialize_as_unchecked::<Value>().ok()),
+        };
+        let participated = replies
+            .iter()
+            .any(|&i| str_at(&events[i].0, "/sender") == Some(own.as_str()))
+            || root_event.as_ref().is_some_and(|root| {
+                str_at(root, "/sender") == Some(own.as_str())
+                    || root
+                        .pointer("/unsigned/m.relations/m.thread/current_user_participated")
+                        .and_then(Value::as_bool)
+                        == Some(true)
+            });
+        let mut read_ts = unthreaded_ts;
+        for receipt_type in [ReceiptType::Read, ReceiptType::ReadPrivate] {
+            if let Ok(Some((event_id, receipt))) = room
+                .load_user_receipt(receipt_type, &ReceiptThread::Thread(root_id.clone()), &own)
+                .await
+            {
+                read_ts = read_ts.max(receipt_ts(event_id.as_str(), &receipt));
+            }
+        }
+        if let Some(own_reply) = replies
+            .iter()
+            .filter(|&&i| str_at(&events[i].0, "/sender") == Some(own.as_str()))
+            .map(|&i| ts_of(&events[i].0))
+            .max()
+        {
+            read_ts = read_ts.max(own_reply);
+        }
+        let unread: Vec<usize> = replies
+            .into_iter()
+            .filter(|&i| {
+                str_at(&events[i].0, "/sender") != Some(own.as_str())
+                    && ts_of(&events[i].0) > read_ts
+            })
+            .collect();
+        if unread.is_empty() {
+            continue;
+        }
+        let mut mention_events = Vec::new();
+        let mut notifying = 0;
+        for &i in &unread {
+            let (event, actions) = &events[i];
+            let actions = match actions {
+                Some(actions) => actions.clone(),
+                None => match Raw::<Value>::new(event) {
+                    Ok(raw) => room
+                        .event_push_actions(&raw)
+                        .await
+                        .ok()
+                        .flatten()
+                        .unwrap_or_default(),
+                    Err(_) => Vec::new(),
+                },
+            };
+            if is_mention(event, &actions, own.as_str(), &own_event) {
+                mention_events.push((event.clone(), ts_of(event)));
+            }
+            if actions.iter().any(|a| a.should_notify()) {
+                notifying += 1;
+            }
+        }
+        found.push(ThreadScan {
+            root,
+            unread: unread.len() as u64,
+            mention_events,
+            notifying,
+            participated,
+        });
+    }
+    found
 }
 
 fn is_muted(room: &Room) -> bool {
@@ -1521,25 +1730,32 @@ fn is_muted(room: &Room) -> bool {
     )
 }
 
-/// Unread counts the way the room list shows them: messages and notifying messages after the read
-/// marker, no notifications for muted rooms. Thread replies are left out. The server's counts
-/// include them, and the SDK doesn't ask the server to split them out, so the server's counts
-/// aren't used.
-async fn unread_counts(room: &Room) -> Option<UnreadCounts> {
+/// Unread counts the way the room list shows them: main-timeline messages and notifying messages
+/// after the read marker, plus mentions of the user in the main timeline and in every thread
+/// (`threads`). The notification mode only changes notifications (the app icon): a muted room
+/// counts none, but its messages and mentions still show. Thread replies that notify count as
+/// notifications too. The server's counts include thread replies, and the SDK doesn't ask the
+/// server to split them out, so the server's counts aren't used.
+async fn unread_counts(room: &Room, threads: &[ThreadScan]) -> Option<UnreadCounts> {
     if room.state() != RoomState::Joined {
         return None;
     }
-    if is_muted(room) {
+    let muted = is_muted(room);
+    let thread_mentions: u64 = threads.iter().map(ThreadScan::mentions).sum();
+    let thread_notifying: u64 = if muted {
+        0
+    } else {
+        threads.iter().map(|thread| thread.notifying).sum()
+    };
+    if room.num_unread_messages() == 0 && room.read_receipts().latest_active.is_some() {
         return Some(UnreadCounts {
-            messages: room.num_unread_messages(),
-            ..UnreadCounts::default()
+            messages: 0,
+            notifications: thread_notifying,
+            mentions: thread_mentions,
         });
     }
-    if room.num_unread_messages() == 0 && room.read_receipts().latest_active.is_some() {
-        return Some(UnreadCounts::default());
-    }
     let scan = scan_unread(room, MAX_SCANNED_EVENTS).await?;
-    Some(unread_counts_from(
+    let counts = unread_counts_from(
         scan.boundary_found,
         UnreadCounts {
             messages: scan.messages,
@@ -1551,7 +1767,16 @@ async fn unread_counts(room: &Room) -> Option<UnreadCounts> {
             notifications: room.num_unread_notifications(),
             mentions: room.num_unread_mentions(),
         },
-    ))
+    );
+    Some(UnreadCounts {
+        messages: counts.messages,
+        notifications: if muted {
+            0
+        } else {
+            counts.notifications + thread_notifying
+        },
+        mentions: counts.mentions + thread_mentions,
+    })
 }
 
 /// The unread counts from the scan of the loaded timeline (`scanned`: messages, notifications and
@@ -1903,14 +2128,40 @@ pub(crate) async fn event_cache_of(
 }
 
 /// Forwards every room whose read receipts changed to `sender`, until dropped: its unread counts
-/// may have changed. After a lag, every room is forwarded, as any of them may have changed.
+/// may have changed. After a lag, every room is forwarded, as any of them may have changed. The
+/// SDK only reports receipts that move the room's own read state, so the user's thread and
+/// unthreaded receipts (reading a thread, here or on another device) are watched as well.
 fn watch_read_receipts(
     client: matrix_sdk::Client,
     sender: futures_channel::mpsc::UnboundedSender<OwnedRoomId>,
-) -> matrix_sdk::executor::AbortOnDrop<()> {
+) -> (
+    matrix_sdk::executor::AbortOnDrop<()>,
+    matrix_sdk::event_handler::EventHandlerDropGuard,
+) {
+    use matrix_sdk::ruma::events::receipt::{ReceiptThread, SyncReceiptEvent};
     use tokio::sync::broadcast::error::RecvError;
+    let thread_sender = sender.clone();
+    let handle = client.add_event_handler(move |event: SyncReceiptEvent, room: Room| {
+        let sender = thread_sender.clone();
+        async move {
+            let own = room.own_user_id();
+            let ours = event
+                .content
+                .values()
+                .flat_map(|types| types.values())
+                .any(|users| {
+                    users
+                        .get(own)
+                        .is_some_and(|receipt| receipt.thread != ReceiptThread::Main)
+                });
+            if ours {
+                let _ = sender.unbounded_send(room.room_id().to_owned());
+            }
+        }
+    });
+    let guard = client.event_handler_drop_guard(handle);
     let mut updates = client.room_info_notable_update_receiver();
-    matrix_sdk::executor::AbortOnDrop::new(matrix_sdk::executor::spawn(async move {
+    let task = matrix_sdk::executor::AbortOnDrop::new(matrix_sdk::executor::spawn(async move {
         loop {
             let room_ids: Vec<OwnedRoomId> = match updates.recv().await {
                 Ok(update)
@@ -1934,7 +2185,8 @@ fn watch_read_receipts(
                 }
             }
         }
-    }))
+    }));
+    (task, guard)
 }
 
 /// Forwards every room woken through `row_changed` (archived, marked read) to `sender`, until
@@ -2070,7 +2322,16 @@ pub(crate) async fn room_extras(client: &MudrixClient, room: &Room) -> RoomExtra
         }
     }
     extras.dm_user_id = partner;
-    extras.unread = unread_counts(room).await;
+    let threads = if room.state() == RoomState::Joined {
+        scan_threads(room).await
+    } else {
+        Vec::new()
+    };
+    extras.unread = unread_counts(room, &threads).await;
+    extras.unread_threads = threads
+        .iter()
+        .filter(|thread| thread.involves_user())
+        .count() as u64;
     extras.last_message = last_message(room).await;
     extras.created_at = room_created_at(room).await;
     extras.call = crate::calls::room_call_state(room).await;
@@ -2168,18 +2429,21 @@ fn latest_event_activity(room: &Room, is_direct: bool) -> Option<u64> {
 }
 
 impl MudrixClient {
-    /// The unread messages in a room that mention the user, newest first (from the loaded
-    /// events; nothing for muted rooms).
+    /// The unread messages in a room that mention the user, in the main timeline and in its
+    /// threads, newest first (from the loaded events).
     pub async fn unread_mentions(&self, room_id: &str, limit: u32) -> Result<Vec<UnreadMention>> {
         let room = self.room(room_id)?;
-        if is_muted(&room) {
-            return Ok(Vec::new());
-        }
         let Some(scan) = scan_unread(&room, limit as usize).await else {
             return Ok(Vec::new());
         };
-        let mut mentions = Vec::with_capacity(scan.mentions.len());
-        for (event, timestamp) in scan.mentions {
+        let mut found = scan.mentions;
+        for thread in scan_threads(&room).await {
+            found.extend(thread.mention_events);
+        }
+        found.sort_by_key(|(_, ts)| std::cmp::Reverse(*ts));
+        found.truncate(limit as usize);
+        let mut mentions = Vec::with_capacity(found.len());
+        for (event, timestamp) in found {
             let sender = str_at(&event, "/sender").unwrap_or_default().to_owned();
             let sender_name = match parse_user_id(&sender) {
                 Ok(id) => room
@@ -2198,6 +2462,25 @@ impl MudrixClient {
             });
         }
         Ok(mentions)
+    }
+}
+
+impl MudrixClient {
+    /// Every thread in the room with unread replies, and how many of them mention the user
+    pub async fn thread_unreads(&self, room_id: &str) -> Result<Vec<ThreadUnread>> {
+        let room = self.room(room_id)?;
+        if room.state() != RoomState::Joined {
+            return Ok(Vec::new());
+        }
+        Ok(scan_threads(&room)
+            .await
+            .into_iter()
+            .map(|thread| ThreadUnread {
+                mentions: thread.mentions(),
+                root_event_id: thread.root,
+                unread: thread.unread,
+            })
+            .collect())
     }
 }
 
@@ -2264,8 +2547,9 @@ mod tests {
     use serde_json::Value;
 
     use super::{
-        is_thread_reply, preview_of_content, preview_of_event, preview_text, replacement_content,
-        strip_reply_fallback, unread_counts_from, LastMessageKind, UnreadCounts,
+        is_mention, is_thread_reply, preview_of_content, preview_of_event, preview_text,
+        replacement_content, strip_reply_fallback, unread_counts_from, LastMessageKind,
+        UnreadCounts,
     };
 
     /// Messages, notifications and mentions, in that order
@@ -2614,5 +2898,29 @@ mod tests {
             preview_of_event(&message, replacement_content(&edit)),
             Some((LastMessageKind::Text, "old text".to_owned()))
         );
+    }
+
+    #[test]
+    fn mentions_count_in_threads_but_not_in_edits() {
+        let own = "@me:x";
+        let mine = |id: &str| id == "$mine";
+        let event = |content: Value| json!({ "type": "m.room.message", "content": content });
+        let pill = json!({ "body": "hi", "m.mentions": { "user_ids": [own] } });
+        assert!(is_mention(&event(pill), &[], own, &mine));
+        let in_thread = json!({ "body": "hi", "m.mentions": { "user_ids": [own] },
+            "m.relates_to": { "rel_type": "m.thread", "event_id": "$root" } });
+        assert!(is_mention(&event(in_thread), &[], own, &mine));
+        let reply =
+            json!({ "body": "hi", "m.relates_to": { "m.in_reply_to": { "event_id": "$mine" } } });
+        assert!(is_mention(&event(reply), &[], own, &mine));
+        // A thread reply falls back to replying to the latest message; that isn't a reply to it
+        let fallback = json!({ "body": "hi", "m.relates_to": { "rel_type": "m.thread",
+            "event_id": "$root", "is_falling_back": true, "m.in_reply_to": { "event_id": "$mine" } } });
+        assert!(!is_mention(&event(fallback), &[], own, &mine));
+        let edit = json!({ "body": "hi", "m.mentions": { "user_ids": [own] },
+            "m.relates_to": { "rel_type": "m.replace", "event_id": "$x" } });
+        assert!(!is_mention(&event(edit), &[], own, &mine));
+        let plain = json!({ "body": "hi" });
+        assert!(!is_mention(&event(plain), &[], own, &mine));
     }
 }
