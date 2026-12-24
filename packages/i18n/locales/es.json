@@ -2213,6 +2213,7 @@
         "copied": "Tema copiado al portapapeles",
         "copyFailed": "No se pudo copiar el tema",
         "create": "Crear tema",
+        "customise": "Personalizar",
         "delete": "Eliminar",
         "edit": "Editar tema",
         "export": "Copiar para compartir",
@@ -3416,5 +3417,27 @@
     "noMutualRooms": "No compartes ninguna sala con esta persona",
     "reportsFailed": "No se pudo denunciar al usuario y la sala: {{error}}",
     "knockBody": "Un administrador tiene que aprobar tu solicitud antes de que puedas unirte."
+  },
+  "themeEditor": {
+    "title": "Personaliza tu tema",
+    "name": "Nombre",
+    "appearance": "Apariencia",
+    "dark": "Oscuro",
+    "light": "Claro",
+    "gradient": "Fondo degradado",
+    "matchColors": "Ajustar los colores del tema al degradado",
+    "colors": "Colores",
+    "colorNumber": "Color {{number}}",
+    "hue": "Tono",
+    "hex": "Color hexadecimal",
+    "removeColor": "Quitar color",
+    "addColor": "Añadir color",
+    "direction": "Dirección del degradado",
+    "intensity": "Intensidad del color",
+    "surprise": "Sorpréndeme",
+    "reset": "Restablecer",
+    "export": "Guardar en archivo",
+    "delete": "Eliminar tema",
+    "backToSettings": "Volver a los ajustes"
   }
 }

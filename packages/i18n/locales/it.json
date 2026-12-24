@@ -2213,6 +2213,7 @@
         "copied": "Tema copiato negli appunti",
         "copyFailed": "Impossibile copiare il tema",
         "create": "Crea tema",
+        "customise": "Personalizza",
         "delete": "Elimina",
         "edit": "Modifica tema",
         "export": "Copia per condividere",
@@ -3416,5 +3417,27 @@
     "noMutualRooms": "Non condividi nessuna stanza con questa persona",
     "reportsFailed": "Impossibile segnalare l'utente e la stanza: {{error}}",
     "knockBody": "Un amministratore deve approvare la tua richiesta prima che tu possa entrare."
+  },
+  "themeEditor": {
+    "title": "Personalizza il tuo tema",
+    "name": "Nome",
+    "appearance": "Aspetto",
+    "dark": "Scuro",
+    "light": "Chiaro",
+    "gradient": "Sfondo sfumato",
+    "matchColors": "Adatta i colori del tema alla sfumatura",
+    "colors": "Colori",
+    "colorNumber": "Colore {{number}}",
+    "hue": "Tonalità",
+    "hex": "Colore esadecimale",
+    "removeColor": "Rimuovi colore",
+    "addColor": "Aggiungi colore",
+    "direction": "Direzione della sfumatura",
+    "intensity": "Intensità del colore",
+    "surprise": "Sorprendimi",
+    "reset": "Ripristina",
+    "export": "Salva su file",
+    "delete": "Elimina tema",
+    "backToSettings": "Torna alle impostazioni"
   }
 }

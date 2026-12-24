@@ -102,6 +102,8 @@ export const promptModalAtom = atom<PromptState>({
 
 // Active modals
 export const settingsOpenAtom = atom(false);
+/** The custom theme open in the theme editor side panel, by id */
+export const themeEditorAtom = atom<string | null>(null);
 
 export interface CreateRoomState {
   open: boolean;

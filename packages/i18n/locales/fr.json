@@ -2213,6 +2213,7 @@
         "copied": "Thème copié dans le presse-papiers",
         "copyFailed": "Impossible de copier le thème",
         "create": "Créer un thème",
+        "customise": "Personnaliser",
         "delete": "Supprimer",
         "edit": "Modifier le thème",
         "export": "Copier pour partager",
@@ -3416,5 +3417,27 @@
     "noMutualRooms": "Vous n'avez aucun salon en commun avec cette personne",
     "reportsFailed": "Impossible de signaler l'utilisateur et le salon : {{error}}",
     "knockBody": "Un administrateur doit approuver votre demande avant que vous puissiez rejoindre."
+  },
+  "themeEditor": {
+    "title": "Personnaliser votre thème",
+    "name": "Nom",
+    "appearance": "Apparence",
+    "dark": "Sombre",
+    "light": "Clair",
+    "gradient": "Arrière-plan en dégradé",
+    "matchColors": "Accorder les couleurs du thème au dégradé",
+    "colors": "Couleurs",
+    "colorNumber": "Couleur {{number}}",
+    "hue": "Teinte",
+    "hex": "Couleur hexadécimale",
+    "removeColor": "Retirer la couleur",
+    "addColor": "Ajouter une couleur",
+    "direction": "Direction du dégradé",
+    "intensity": "Intensité des couleurs",
+    "surprise": "Surprends-moi",
+    "reset": "Réinitialiser",
+    "export": "Enregistrer dans un fichier",
+    "delete": "Supprimer le thème",
+    "backToSettings": "Retour aux paramètres"
   }
 }

@@ -1,9 +1,19 @@
-import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import {
+  Suspense,
+  lazy,
+  memo,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { Routes, Route, Navigate, useParams, useLocation, useNavigate } from 'react-router-dom';
 import { useAtom, useAtomValue, useSetAtom } from 'jotai';
 import {
   currentSpaceIdAtom,
   currentRoomIdAtom,
+  themeEditorAtom,
   sidebarViewAtom,
   mobileDrawerOpenAtom,
   globalSearchOpenAtom,
@@ -109,6 +119,13 @@ import { HomeWelcome } from './HomeWelcome';
 import { NotJoinedScreen } from './NotJoinedScreen';
 import { useNotJoined } from './hooks/useNotJoined';
 import * as css from './ClientLayout.css';
+
+// Small and rarely opened: loaded the first time someone edits a theme.
+const ThemeEditorPanel = lazy(() =>
+  import('@/app/features/themeEditor/ThemeEditorPanel').then((m) => ({
+    default: m.ThemeEditorPanel,
+  }))
+);
 
 function HomePage() {
   const client = getMatrixClientOrNull();
@@ -602,6 +619,9 @@ export function ClientLayout() {
   useBackToClose(backCloses && membersPanelVisible, () => setMembersVisible(false));
   useBackToClose(backCloses && !!threadsPanelView, closeThreads);
   useBackToClose(backCloses && roomChatOpen, closeRoomChatPanel);
+  const [themeEditorId, setThemeEditorId] = useAtom(themeEditorAtom);
+  const closeThemeEditor = useCallback(() => setThemeEditorId(null), [setThemeEditorId]);
+  useBackToClose(backCloses && themeEditorId !== null, closeThemeEditor);
   // Normal rooms and voice rooms keep separate side panels. Invites and rooms you are not in
   // show a normal room screen, so they count as normal rooms.
   const setSidePanelContext = useSetAtom(setSidePanelContextAtom);
@@ -772,6 +792,13 @@ export function ClientLayout() {
                   onClick={closeThreads}
                 />
               </>
+            )}
+
+            {themeEditorId !== null && (
+              // No scrim: the app behind stays undimmed so the edits show as they are.
+              <Suspense fallback={null}>
+                <ThemeEditorPanel key={themeEditorId} />
+              </Suspense>
             )}
 
             {roomChatOpen && roomChatRoomId && client && (

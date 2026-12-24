@@ -2281,6 +2281,7 @@
         "copied": "Skopiowano motyw do schowka",
         "copyFailed": "Nie udało się skopiować motywu",
         "create": "Utwórz motyw",
+        "customise": "Dostosuj",
         "delete": "Usuń",
         "edit": "Edytuj motyw",
         "export": "Kopiuj, aby udostępnić",
@@ -3508,5 +3509,27 @@
     "noMutualRooms": "Nie masz z tą osobą żadnych wspólnych pokoi",
     "reportsFailed": "Nie udało się zgłosić użytkownika i pokoju: {{error}}",
     "knockBody": "Administrator musi zatwierdzić twoją prośbę, zanim dołączysz."
+  },
+  "themeEditor": {
+    "title": "Dostosuj swój motyw",
+    "name": "Nazwa",
+    "appearance": "Wygląd",
+    "dark": "Ciemny",
+    "light": "Jasny",
+    "gradient": "Tło z gradientem",
+    "matchColors": "Dopasuj kolory motywu do gradientu",
+    "colors": "Kolory",
+    "colorNumber": "Kolor {{number}}",
+    "hue": "Odcień",
+    "hex": "Kolor szesnastkowy",
+    "removeColor": "Usuń kolor",
+    "addColor": "Dodaj kolor",
+    "direction": "Kierunek gradientu",
+    "intensity": "Intensywność koloru",
+    "surprise": "Zaskocz mnie",
+    "reset": "Resetuj",
+    "export": "Zapisz do pliku",
+    "delete": "Usuń motyw",
+    "backToSettings": "Wróć do ustawień"
   }
 }
