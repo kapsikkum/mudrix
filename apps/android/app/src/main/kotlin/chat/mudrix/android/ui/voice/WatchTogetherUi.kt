@@ -25,9 +25,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -697,7 +699,33 @@ private fun WatchHeader(watch: WatchTogether, state: WatchState, roomId: String,
         Box(Modifier.weight(1f)) {
             Marquee(rememberVideoTitle(state.videoId).orEmpty(), wizardFont(WZ.FontSize.sm, FontWeight.SemiBold), Color.White)
         }
+        QueueButton(state.queue.size)
         WatchMenu(watch, state)
+    }
+}
+
+/** Opens the queue; the badge counts the videos waiting */
+@Composable
+private fun QueueButton(count: Int) {
+    Box {
+        WatchIconButton("queue", tr("call.watchTogether.queue.title")) { WatchQueueUi.open = true }
+        if (count > 0) {
+            Text(
+                "$count",
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .offset(x = 6.dp, y = (-4).dp)
+                    .widthIn(min = 16.dp)
+                    .clip(CircleShape)
+                    .background(theme.accent)
+                    .padding(horizontal = 4.dp)
+                    .clearAndSetSemantics {},
+                style = wizardFont(WZ.FontSize.xs, FontWeight.Bold).copy(fontFeatureSettings = "tnum"),
+                color = theme.textOnAccent,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+            )
+        }
     }
 }
 
@@ -1109,6 +1137,7 @@ internal fun WatchTogetherStartSheet(watch: WatchTogether, onDismiss: () -> Unit
         if (videoIds.isEmpty()) return
         watch.start(videoIds.take(WatchTogether.QUEUE_LIMIT + 1))
         onDismiss()
+        WatchQueueUi.open = true
     }
 
     /** A video starts right away; a playlist is read first, and its first video plays with the rest queued */
