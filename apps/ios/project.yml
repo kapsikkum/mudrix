@@ -77,7 +77,6 @@ targets:
         # an empty key turns that provider off
         WZGiphyApiKey: $(GIPHY_API_KEY)
         WZKlipyApiKey: $(KLIPY_API_KEY)
-        CFBundleLocalizations: [en, de, es, fr, it, pt, ru, ja, tr, nl, pl]
         # End-to-end encryption uses standard algorithms in open-source code, which is exempt
         ITSAppUsesNonExemptEncryption: false
     dependencies:

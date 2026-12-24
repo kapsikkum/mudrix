@@ -381,21 +381,10 @@ struct LanguageSettings: View {
     @Environment(\.theme) private var theme
     @State private var changed = false
 
-    /// The languages in `AppPreferences.languages` order, each under its own name
-    static let options: [(String, LocalizedStringKey)] = [
-        ("", "settings.language.languageSystem"),
-        ("en", "settings.language.languageEn"),
-        ("de", "settings.language.languageDe"),
-        ("es", "settings.language.languageEs"),
-        ("fr", "settings.language.languageFr"),
-        ("it", "settings.language.languageIt"),
-        ("pt", "settings.language.languagePt"),
-        ("ru", "settings.language.languageRu"),
-        ("ja", "settings.language.languageJa"),
-        ("tr", "settings.language.languageTr"),
-        ("nl", "settings.language.languageNl"),
-        ("pl", "settings.language.languagePl"),
-    ]
+    /// "System", then the languages in `AppPreferences.languages` order, each under its own name
+    static let options: [(String, LocalizedStringKey)] =
+        [("", "settings.language.languageSystem")]
+        + AppPreferences.languages.map { code -> (String, LocalizedStringKey) in (code, "\(LanguageSettings.label(code))") }
 
     var body: some View {
         SettingsPage(title: "settings.language.title") {
@@ -408,6 +397,13 @@ struct LanguageSettings: View {
             }
         }
         .onChange(of: prefs.language) { _, _ in changed = true }
+    }
+
+    /// A language's name in that language ("Deutsch", "日本語"), from the system
+    private static func label(_ code: String) -> String {
+        let locale = Locale(identifier: code)
+        let name = locale.localizedString(forIdentifier: code) ?? code
+        return name.prefix(1).uppercased(with: locale) + name.dropFirst()
     }
 }
 
