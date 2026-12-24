@@ -130,13 +130,13 @@ export const itemBadges = style({
   alignItems: 'center',
   gap: '8px',
   flexShrink: 0,
-  marginLeft: '8px',
+  marginInlineStart: '8px',
   maxWidth: '64px',
   overflow: 'hidden',
   transition: `opacity ${fast}, max-width ${fast}, margin-left ${fast}`,
   selectors: {
     '&:not(:has(*))': {
-      marginLeft: 0,
+      marginInlineStart: 0,
     },
   },
 });
@@ -165,7 +165,7 @@ export const avatarWrap = style({
   width: uiSize('roomAvatar'),
   height: uiSize('roomAvatar'),
   flexShrink: 0,
-  marginRight: '8px',
+  marginInlineEnd: '8px',
   selectors: {
     [`${roomItem}[data-fixed-height="true"] &`]: {
       width: dmAvatar,
@@ -173,7 +173,7 @@ export const avatarWrap = style({
     },
     // Inside the banner the avatar keeps a thin dark ring so it separates from the art
     [`${roomItem}[data-nameplate="true"] &`]: {
-      marginRight: '12px',
+      marginInlineEnd: '12px',
       borderRadius: '50%',
       boxShadow: `0 0 0 1px ${vars.scrim.base}`,
     },
@@ -182,7 +182,7 @@ export const avatarWrap = style({
 
 export const roomTypeBadge = style({
   position: 'absolute',
-  right: '-4px',
+  insetInlineEnd: '-4px',
   bottom: '-4px',
   width: '18px',
   height: '18px',
@@ -214,7 +214,7 @@ export const roomTypeIcon = style({
   width: uiSize('roomAvatar'),
   height: uiSize('roomAvatar'),
   flexShrink: 0,
-  marginRight: '8px',
+  marginInlineEnd: '8px',
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'center',
@@ -262,7 +262,7 @@ export const badgeBump = style({
 });
 
 export const roomBadge = style({
-  marginLeft: 'auto',
+  marginInlineStart: 'auto',
   backgroundColor: vars.color.accent,
   color: vars.color.onAccent,
   borderRadius: '8px',
@@ -276,7 +276,7 @@ export const roomBadge = style({
 export const roomBadgeNotif = style([roomBadge, { backgroundColor: vars.color.mention }]);
 
 export const activityDot = style({
-  marginLeft: 'auto',
+  marginInlineStart: 'auto',
   width: '8px',
   height: '8px',
   borderRadius: '50%',
@@ -291,7 +291,7 @@ export const itemMenuButton = style({
   flexShrink: 0,
   width: '0px',
   height: '18px',
-  marginLeft: '0px',
+  marginInlineStart: '0px',
   padding: 0,
   overflow: 'hidden',
   borderRadius: vars.radius.sm,
@@ -305,7 +305,7 @@ export const itemMenuButton = style({
   selectors: {
     [`${roomItem}:hover &, ${roomItem}[data-active="true"] &`]: {
       width: '18px',
-      marginLeft: '8px',
+      marginInlineStart: '8px',
       opacity: '1',
       pointerEvents: 'auto',
     },
@@ -314,7 +314,7 @@ export const itemMenuButton = style({
     },
     '&:focus-visible': {
       width: '18px',
-      marginLeft: '8px',
+      marginInlineStart: '8px',
       opacity: '1',
       pointerEvents: 'auto',
       outline: `1px solid ${vars.color.accent}`,
@@ -327,7 +327,7 @@ export const itemMenuButton = style({
       // A finger-sized target: the full row height, and wide enough to tap without hitting the room.
       width: '44px',
       height: '40px',
-      marginLeft: '0px',
+      marginInlineStart: '0px',
       opacity: '1',
       pointerEvents: 'auto',
     },
@@ -396,7 +396,7 @@ export const chatPreview = style({
 export const presenceDot = style({
   position: 'absolute',
   // Tucked into the avatar's corner, 12px with a 2px page-coloured ring so it reads over art
-  right: 0,
+  insetInlineEnd: 0,
   bottom: 0,
   width: '12px',
   height: '12px',
@@ -417,6 +417,6 @@ export const callTimer = style({
   color: vars.color.success,
   fontSize: fontSize.rem75,
   fontVariantNumeric: 'tabular-nums',
-  marginRight: '4px',
+  marginInlineEnd: '4px',
   flexShrink: 0,
 });

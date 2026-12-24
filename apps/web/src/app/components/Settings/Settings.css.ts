@@ -20,7 +20,7 @@ export const dialogBody = style({
 export const nav = style({
   width: '220px',
   backgroundColor: vars.color.bgPrimary,
-  borderRight: `1px solid ${vars.color.border}`,
+  borderInlineEnd: `1px solid ${vars.color.border}`,
   display: 'flex',
   flexDirection: 'column',
   padding: '12px 8px',
@@ -50,7 +50,7 @@ export const navItem = style({
   fontSize: fontSize.rem90,
   fontWeight: 500,
   transition: `background-color ${fast}, color ${fast}`,
-  textAlign: 'left',
+  textAlign: 'start',
   width: '100%',
   ':hover': {
     backgroundColor: vars.color.bgHover,
@@ -93,7 +93,7 @@ export const closeBtn = style({
   position: 'absolute',
   zIndex: zIndex.above,
   top: '16px',
-  right: '20px',
+  insetInlineEnd: '20px',
   width: '32px',
   height: '32px',
   borderRadius: vars.radius.sm,
@@ -121,7 +121,8 @@ export const panelTitle = style({
   alignItems: 'center',
   minHeight: '64px',
   margin: '-32px -40px 12px',
-  padding: '0 72px 0 40px',
+  paddingBlock: '0',
+  paddingInline: '40px 72px',
   fontSize: fontSize.rem160,
   fontWeight: 600,
   color: vars.color.textPrimary,
@@ -130,7 +131,12 @@ export const panelTitle = style({
   borderBottom: `1px solid ${vars.color.border}`,
   cursor: 'text',
   '@media': {
-    [PANEL_OVERLAY_QUERY]: { top: '-16px', margin: '-16px -16px 12px', padding: '0 64px 0 16px' },
+    [PANEL_OVERLAY_QUERY]: {
+      top: '-16px',
+      margin: '-16px -16px 12px',
+      paddingBlock: '0',
+      paddingInline: '16px 64px',
+    },
   },
 });
 
@@ -385,7 +391,7 @@ export const permShowMore = style({
   border: 'none',
   background: 'none',
   width: '100%',
-  textAlign: 'left',
+  textAlign: 'start',
   borderRadius: vars.radius.sm,
   ':hover': { backgroundColor: vars.color.bgHover },
 });
@@ -412,7 +418,7 @@ export const permRowName = style({
 
 /** The role at the end of a member row. */
 export const permRowRole = style({
-  marginLeft: 'auto',
+  marginInlineStart: 'auto',
   flexShrink: 0,
   fontSize: fontSize.rem80,
   color: vars.color.textMuted,
@@ -449,7 +455,8 @@ export const navListHeader = style({
   alignItems: 'center',
   justifyContent: 'space-between',
   minHeight: '56px',
-  padding: '8px 8px 8px 16px',
+  paddingBlock: '8px',
+  paddingInline: '16px 8px',
 });
 
 export const navListTitle = style({
@@ -478,7 +485,7 @@ export const navRow = style({
   fontFamily: 'inherit',
   fontSize: fontSize.md,
   fontWeight: 500,
-  textAlign: 'left',
+  textAlign: 'start',
   cursor: 'pointer',
   transition: `background-color ${fast}`,
   ':hover': { backgroundColor: vars.color.bgHover },
@@ -501,7 +508,7 @@ export const accountCard = style({
   backgroundColor: vars.color.bgSecondary,
   color: vars.color.textPrimary,
   fontFamily: 'inherit',
-  textAlign: 'left',
+  textAlign: 'start',
   cursor: 'pointer',
   transition: `background-color ${fast}`,
   ':hover': { backgroundColor: vars.color.bgHover },
@@ -620,7 +627,7 @@ export const navResult = style({
   alignItems: 'flex-start',
   gap: '1px',
   minWidth: 0,
-  textAlign: 'left',
+  textAlign: 'start',
 });
 
 export const navResultPage = style({

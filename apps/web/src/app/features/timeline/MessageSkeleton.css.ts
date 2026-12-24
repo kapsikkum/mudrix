@@ -2,14 +2,15 @@ import { keyframes, style } from '@vanilla-extract/css';
 import { vars } from '@/theme/vars.css';
 import { fadeIn } from '@/theme/animations.css';
 import { msgRow, msgRowGrouped, msgAvatarCol, msgBody } from './Timeline.css';
+import { flipX } from '@/theme/direction';
 
 // Every skeleton block carries one light band that sweeps across it. The band is a pseudo-element
 // moved with transform, so the shimmer runs on the compositor (animating a background position
 // would repaint every block each frame); backgroundColor is the static look when motion is reduced
 // (global.css.ts collapses animation durations).
 const sweep = keyframes({
-  from: { transform: 'translateX(-100%)' },
-  to: { transform: 'translateX(100%)' },
+  from: { transform: `translateX(${flipX('-100%')})` },
+  to: { transform: `translateX(${flipX('100%')})` },
 });
 
 const shimmerBlock = {
@@ -22,7 +23,7 @@ const shimmerBlock = {
       position: 'absolute',
       inset: 0,
       backgroundImage: `linear-gradient(90deg, transparent, ${vars.color.bgHover}, transparent)`,
-      transform: 'translateX(-100%)',
+      transform: `translateX(${flipX('-100%')})`,
       animation: `${sweep} 1.4s linear infinite`,
     },
   },

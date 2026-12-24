@@ -21,7 +21,7 @@ export const row = style({
   backgroundColor: 'transparent',
   color: vars.color.textPrimary,
   fontSize: fontSize.rem88,
-  textAlign: 'left',
+  textAlign: 'start',
   cursor: 'pointer',
   transition: `background-color ${fast}`,
   selectors: {

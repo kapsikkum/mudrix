@@ -11,8 +11,8 @@ export const tabBar = style({
     '(max-width: 768px)': {
       display: 'flex',
       position: 'fixed',
-      left: 0,
-      right: 0,
+      insetInlineStart: 0,
+      insetInlineEnd: 0,
       bottom: 0,
       zIndex: 5001,
       height: `calc(${TAB_BAR_HEIGHT}px + env(safe-area-inset-bottom))`,
@@ -61,7 +61,7 @@ export const tabIcon = style({
 const dot = {
   position: 'absolute',
   top: '-2px',
-  right: '-5px',
+  insetInlineEnd: '-5px',
   width: '10px',
   height: '10px',
   borderRadius: '50%',
@@ -74,7 +74,7 @@ export const notifDotMention = style({ ...dot, backgroundColor: vars.color.menti
 export const callBadge = style({
   position: 'absolute',
   bottom: '-3px',
-  right: '-8px',
+  insetInlineEnd: '-8px',
   display: 'flex',
   color: vars.color.success,
 });

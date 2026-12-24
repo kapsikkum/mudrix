@@ -128,7 +128,7 @@ globalStyle('#root', {
 globalStyle('html.tauri-mobile', {
   position: 'fixed',
   top: 0,
-  left: 0,
+  left: 0, // eslint-disable-line rtl/logical-properties -- the visual viewport's physical origin
   width: 'var(--vvw, 100%)',
   height: 'var(--vvh, 100%)',
   overscrollBehavior: 'none',

@@ -47,8 +47,8 @@ export const sheetBackdrop = style({
 // Bottom sheet used instead of a floating popover on phones. The sheet wins over any inline
 // position because the positioning code is skipped in this mode.
 export const popoverSheet = style({
-  left: 0,
-  right: 0,
+  insetInlineStart: 0,
+  insetInlineEnd: 0,
   bottom: 0,
   top: 'auto',
   width: 'auto',

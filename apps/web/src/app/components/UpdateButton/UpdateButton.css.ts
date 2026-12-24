@@ -33,7 +33,7 @@ export const percent = style({
 /** The download's progress, a thin line along the bottom of the button. */
 export const bar = style({
   position: 'absolute',
-  left: 0,
+  insetInlineStart: 0,
   bottom: 0,
   height: '3px',
   backgroundColor: vars.color.accent,

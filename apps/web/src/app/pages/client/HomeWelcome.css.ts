@@ -387,7 +387,7 @@ export const rowTag = style({
 });
 
 export const inlineIcon = style({
-  marginRight: '6px',
+  marginInlineEnd: '6px',
   verticalAlign: '-1px',
   color: vars.color.success,
 });
@@ -520,11 +520,11 @@ export const stackItem = style({
   display: 'flex',
   borderRadius: '50%',
   boxShadow: `0 0 0 2px ${vars.color.bgPrimary}`,
-  selectors: { '& + &': { marginLeft: '-8px' } },
+  selectors: { '& + &': { marginInlineStart: '-8px' } },
 });
 
 export const stackMore = style({
-  marginLeft: '6px',
+  marginInlineStart: '6px',
   fontSize: fontSize.xs,
   fontWeight: 600,
   color: vars.color.textMuted,

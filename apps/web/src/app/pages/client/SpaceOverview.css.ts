@@ -105,7 +105,7 @@ export const roomRowDivider = style({
   height: '20px',
   backgroundColor: vars.color.border,
   flexShrink: 0,
-  marginLeft: '4px',
+  marginInlineStart: '4px',
 });
 
 export const roomRowActions = style({
@@ -422,7 +422,7 @@ export const spaceSectionTitle = style({
   minWidth: 0,
   display: 'flex',
   flexDirection: 'column',
-  textAlign: 'left',
+  textAlign: 'start',
 });
 
 export const spaceSectionName = style({
@@ -456,7 +456,8 @@ export const spaceSectionRoomsNested = style([
     display: 'flex',
     flexDirection: 'column',
     gap: '4px',
-    padding: '2px 0 4px 16px',
+    paddingBlock: '2px 4px',
+    paddingInline: '16px 0',
   },
 ]);
 

@@ -10,7 +10,7 @@ const triggerBase = style({
   gap: '8px',
   borderRadius: vars.radius.sm,
   fontFamily: vars.font.body,
-  textAlign: 'left',
+  textAlign: 'start',
   cursor: 'pointer',
   flexShrink: 0,
   transition: `border-color ${fast}`,
@@ -46,7 +46,8 @@ export const triggerPill = style([
   triggerBase,
   {
     gap: '6px',
-    padding: '2px 8px 2px 6px',
+    paddingBlock: '2px',
+    paddingInline: '6px 8px',
     fontSize: fontSize.xs,
     fontWeight: 600,
     textTransform: 'capitalize',

@@ -5,6 +5,7 @@ import tsParser from '@typescript-eslint/parser';
 import reactPlugin from 'eslint-plugin-react';
 import reactHooksPlugin from 'eslint-plugin-react-hooks';
 import jsxA11y from 'eslint-plugin-jsx-a11y';
+import logicalProperties from './eslint-rules/logical-properties.js';
 
 export default [
   {
@@ -165,6 +166,13 @@ export default [
         { object: 'navigator', property: 'sendBeacon', message: 'Use fetchIntegration.' },
       ],
     },
+  },
+  // Styles use start/end (logical) properties so the layout mirrors in right-to-left languages
+  {
+    files: ['apps/web/src/**/*.css.ts'],
+    ignores: ['apps/web/src/app/features/**', '!apps/web/src/app/features/timeline/**'],
+    plugins: { rtl: { rules: { 'logical-properties': logicalProperties } } },
+    rules: { 'rtl/logical-properties': 'error' },
   },
   {
     files: ['**/*.{js,mjs,cjs}'],

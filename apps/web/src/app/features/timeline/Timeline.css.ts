@@ -195,21 +195,21 @@ export const replyLineRow = style({
   flex: '0 0 100%',
   minWidth: 0,
   // The avatar column is 36px wide: the connector starts at its centre.
-  paddingLeft: '54px',
+  paddingInlineStart: '54px',
   marginBottom: '2px',
   minHeight: '22px',
 });
 
 export const replyConnector = style({
   position: 'absolute',
-  left: '18px',
+  insetInlineStart: '18px',
   top: '50%',
   width: '30px',
   height: '60%',
   boxSizing: 'border-box',
-  borderLeft: `2px solid ${vars.color.border}`,
+  borderInlineStart: `2px solid ${vars.color.border}`,
   borderTop: `2px solid ${vars.color.border}`,
-  borderTopLeftRadius: '8px',
+  borderStartStartRadius: '8px',
   pointerEvents: 'none',
 });
 
@@ -219,7 +219,7 @@ export const replyLineButton = style({
   gap: '6px',
   minWidth: 0,
   maxWidth: '100%',
-  textAlign: 'left',
+  textAlign: 'start',
   background: 'none',
   border: 'none',
   padding: 0,
@@ -276,7 +276,7 @@ export const msgBody = style({
   gap: '1px',
   flex: 1,
   minWidth: 0,
-  paddingRight: '12px',
+  paddingInlineEnd: '12px',
 });
 
 export const msgContent = style({
@@ -455,7 +455,7 @@ export const stickerBox = style({
 export const gifFavouriteBtn = style({
   position: 'absolute',
   top: '8px',
-  right: '8px',
+  insetInlineEnd: '8px',
   display: 'inline-flex',
   alignItems: 'center',
   justifyContent: 'center',
@@ -527,7 +527,7 @@ export const mediaClickable = style({
 export const videoExpandBtn = style({
   position: 'absolute',
   top: '8px',
-  right: '8px',
+  insetInlineEnd: '8px',
   display: 'inline-flex',
   alignItems: 'center',
   justifyContent: 'center',
@@ -588,7 +588,7 @@ export const videoPlayCircle = style({
 
 export const videoMetaChip = style({
   position: 'absolute',
-  left: '8px',
+  insetInlineStart: '8px',
   bottom: '8px',
   padding: '2px 8px',
   borderRadius: '999px',
@@ -601,8 +601,8 @@ export const videoMetaChip = style({
 
 export const videoProgressPanel = style({
   position: 'absolute',
-  left: '8px',
-  right: '8px',
+  insetInlineStart: '8px',
+  insetInlineEnd: '8px',
   bottom: '8px',
   display: 'flex',
   alignItems: 'center',
@@ -883,7 +883,7 @@ export const animatedImageFill = style({
 export const animatedImageBadge = style({
   position: 'absolute',
   top: '6px',
-  left: '6px',
+  insetInlineStart: '6px',
   zIndex: 1,
   padding: '0 6px',
   lineHeight: '18px',
@@ -1148,7 +1148,7 @@ const scopedContentSelectors = (children: string): string =>
 
 globalStyle(scopedContentSelectors('ol, ul'), {
   margin: '6px 0',
-  paddingLeft: '1.6em',
+  paddingInlineStart: '1.6em',
   listStylePosition: 'outside',
 });
 globalStyle(scopedContentSelectors('ol'), {
@@ -1227,7 +1227,7 @@ globalStyle(scopedContentSelectors('table'), {
 globalStyle(scopedContentSelectors('th, td'), {
   border: `1px solid ${vars.color.border}`,
   padding: '4px 8px',
-  textAlign: 'left',
+  textAlign: 'start',
 });
 globalStyle(scopedContentSelectors('th'), {
   backgroundColor: vars.color.bgTertiary,
@@ -1237,7 +1237,7 @@ globalStyle(scopedContentSelectors('caption'), {
   fontSize: '0.85em',
   color: vars.color.textMuted,
   padding: '4px 0',
-  textAlign: 'left',
+  textAlign: 'start',
 });
 
 globalStyle(scopedContentSelectors('details'), {
@@ -1288,14 +1288,14 @@ export const forwardedLabel = style({
 export const replyQuote = style({
   display: 'block',
   width: '100%',
-  textAlign: 'left',
+  textAlign: 'start',
   background: 'none',
   border: 'none',
   padding: 0,
   font: 'inherit',
   color: vars.color.textMuted,
-  borderLeft: `3px solid ${vars.color.accent}`,
-  paddingLeft: '8px',
+  borderInlineStart: `3px solid ${vars.color.accent}`,
+  paddingInlineStart: '8px',
   marginBottom: '4px',
   fontSize: chatSize(0.95),
   borderRadius: '2px',
@@ -1458,7 +1458,8 @@ export const reactionsBar = style({
 export const reactionsBarBubble = style({
   alignSelf: 'flex-start',
   width: 'fit-content',
-  margin: '-15px 0 0 10px',
+  marginBlock: '-15px 0',
+  marginInline: '10px 0',
   position: 'relative',
   zIndex: 1,
   padding: '0 2px',
@@ -1466,8 +1467,8 @@ export const reactionsBarBubble = style({
 
 export const reactionsBarBubbleOwn = style({
   alignSelf: 'flex-end',
-  marginLeft: 0,
-  marginRight: '10px',
+  marginInlineStart: 0,
+  marginInlineEnd: '10px',
 });
 
 export const reactionChip = style({
@@ -1567,7 +1568,7 @@ export const reactionQuickAdd = style([
 
 export const msgActions = style({
   position: 'absolute',
-  right: '48px',
+  insetInlineEnd: '48px',
   top: '-30px',
   gap: '3px',
   backgroundColor: vars.color.bgSecondary,
@@ -1577,7 +1578,7 @@ export const msgActions = style({
   zIndex: 10,
   '@container': {
     '(max-width: 420px)': {
-      right: '12px',
+      insetInlineEnd: '12px',
     },
   },
   '@media': {
@@ -1619,7 +1620,7 @@ export const msgActionsBeside = style({
     '&&': {
       position: 'relative',
       top: 'auto',
-      right: 'auto',
+      insetInlineEnd: 'auto',
       flexShrink: 0,
       marginInlineStart: '-32px',
       marginInlineEnd: 'auto',
@@ -1628,7 +1629,7 @@ export const msgActionsBeside = style({
     [`:root[data-own-right] ${msgBubbleRowOwn} &&`]: {
       position: 'absolute',
       top: 0,
-      right: 0,
+      insetInlineEnd: 0,
       margin: 0,
     },
   },
@@ -1636,7 +1637,7 @@ export const msgActionsBeside = style({
 
 export const swipeReplyIcon = style({
   position: 'absolute',
-  right: '16px',
+  insetInlineEnd: '16px',
   top: '50%',
   width: '32px',
   height: '32px',
@@ -1708,8 +1709,8 @@ globalStyle(`${editRichEditor} p`, { margin: 0 });
 globalStyle(`${editRichEditor} p + p`, { marginTop: '2px' });
 globalStyle(`${editRichEditor} blockquote`, {
   margin: '2px 0',
-  paddingLeft: '10px',
-  borderLeft: `3px solid ${vars.color.accent}`,
+  paddingInlineStart: '10px',
+  borderInlineStart: `3px solid ${vars.color.accent}`,
   color: vars.color.textMuted,
 });
 globalStyle(`${editRichEditor} pre`, {
@@ -1849,7 +1850,7 @@ export const scrollToBottomAnchor = style({
 export const scrollToBottomBtn = style({
   position: 'absolute',
   bottom: '12px',
-  right: '20px',
+  insetInlineEnd: '20px',
   width: '36px',
   height: '36px',
   borderRadius: '50%',
@@ -1967,7 +1968,7 @@ export const systemMsgInlineName = style({
   display: 'inline-flex',
   alignItems: 'center',
   gap: '4px',
-  marginLeft: '4px',
+  marginInlineStart: '4px',
   verticalAlign: 'middle',
 });
 
@@ -2065,8 +2066,8 @@ export const searchEmpty = style({
 });
 
 globalStyle('blockquote', {
-  borderLeft: `2px solid ${vars.color.accent}`,
-  paddingLeft: '12px',
+  borderInlineStart: `2px solid ${vars.color.accent}`,
+  paddingInlineStart: '12px',
   margin: '8px 0',
   color: vars.color.textMuted,
 });
@@ -2338,7 +2339,8 @@ export const threadBadge = style({
   maxWidth: '100%',
   minWidth: 0,
   marginTop: '4px',
-  padding: '3px 10px 3px 7px',
+  paddingBlock: '3px',
+  paddingInline: '7px 10px',
   border: `1px solid ${vars.color.border}`,
   borderRadius: vars.radius.lg,
   background: vars.color.bgSecondary,
@@ -2346,7 +2348,7 @@ export const threadBadge = style({
   fontSize: chatSize(0.8125),
   fontFamily: 'inherit',
   lineHeight: 1.35,
-  textAlign: 'left',
+  textAlign: 'start',
   cursor: 'pointer',
   transition: `background-color ${fast}`,
   ':hover': { backgroundColor: vars.color.bgTertiary },
@@ -2362,7 +2364,7 @@ export const threadBadgeIconWrap = style({
 
 export const threadBadgeDot = style({
   position: 'absolute',
-  right: '-2px',
+  insetInlineEnd: '-2px',
   bottom: '-2px',
   width: '8px',
   height: '8px',
@@ -2415,8 +2417,8 @@ export const readReceiptAvatar = style({
   overflow: 'hidden',
   userSelect: 'none',
   border: `1px solid ${vars.color.bgPrimary}`,
-  marginLeft: '-6px',
-  ':first-child': { marginLeft: 0 },
+  marginInlineStart: '-6px',
+  ':first-child': { marginInlineStart: 0 },
   cursor: 'default',
 });
 
@@ -2446,8 +2448,8 @@ export const readReceiptAvatarBtn = style({
 export const readReceiptOverflowBtn = style({
   fontSize: chatSize(0.6),
   color: vars.color.textMuted,
-  marginLeft: '3px',
-  marginRight: '2px',
+  marginInlineStart: '3px',
+  marginInlineEnd: '2px',
   whiteSpace: 'nowrap',
   userSelect: 'none',
   padding: 0,
@@ -2485,7 +2487,7 @@ export const receiptPopoverRow = style({
   cursor: 'pointer',
   color: vars.color.textPrimary,
   fontFamily: 'inherit',
-  textAlign: 'left',
+  textAlign: 'start',
   transition: `background-color ${fast}`,
   ':hover': { backgroundColor: vars.color.bgHover },
 });
@@ -2611,8 +2613,8 @@ globalStyle(`:root[data-compact-layout] ${msgBody}`, {
   flexWrap: 'wrap',
   alignItems: 'baseline',
   position: 'relative',
-  paddingLeft: '76px',
-  paddingRight: '8px',
+  paddingInlineStart: '76px',
+  paddingInlineEnd: '8px',
 });
 // Everything except the name and the text (replies, reactions, threads, ...) takes its own line.
 globalStyle(`:root[data-compact-layout] ${msgBody} > *`, { flex: '0 0 100%' });
@@ -2625,15 +2627,15 @@ globalStyle(`:root[data-compact-layout] ${msgBody} > ${msgContent}`, {
 globalStyle(`:root[data-compact-layout] ${msgMeta}`, {
   display: 'block',
   marginBottom: '0',
-  marginRight: '6px',
+  marginInlineEnd: '6px',
 });
 // Compact keeps the old app's own sizes: the type-scale merge must not fatten its narrow rows.
 globalStyle(`:root[data-compact-layout] ${msgTime}`, {
   position: 'absolute',
-  left: 0,
+  insetInlineStart: 0,
   top: 0,
   width: '64px',
-  textAlign: 'right',
+  textAlign: 'end',
   opacity: 1,
   fontSize: '0.68rem',
   lineHeight: 'calc(0.95rem * 1.375)',
@@ -2667,7 +2669,7 @@ globalStyle(`:root[data-bubble-layout][data-own-right] ${msgRowOwn} ${msgMeta}`,
 });
 globalStyle(`:root[data-bubble-layout][data-own-right] ${msgRowOwn} ${msgBody}`, {
   alignItems: 'flex-end',
-  paddingRight: '16px',
+  paddingInlineEnd: '16px',
 });
 globalStyle(`:root[data-bubble-layout] ${msgBody}`, { gap: '2px' });
 
@@ -2702,7 +2704,7 @@ export const bubbleMetaRow = style({
 // A media-only bubble is the picture itself: no frame, the time and any warning sit over it.
 export const bubbleMediaOverlay = style({
   position: 'absolute',
-  right: '8px',
+  insetInlineEnd: '8px',
   bottom: '8px',
   display: 'flex',
   alignItems: 'center',
@@ -2741,7 +2743,7 @@ globalStyle(`:root[data-bubble-layout] ${bubbleStatusRow} ${readReceiptRow}`, {
 
 export const bubbleGroupedTime = style({
   display: 'inline-block',
-  textAlign: 'right',
+  textAlign: 'end',
   fontSize: fontSize.rem66,
   opacity: 0.65,
 });
@@ -2752,11 +2754,11 @@ globalStyle(`:root[data-bubble-layout][data-own-right] ${msgRowOwn} ${replyQuote
   width: 'auto',
   maxWidth: 'min(78%, 620px)',
   alignSelf: 'flex-end',
-  textAlign: 'right',
-  borderLeft: 'none',
-  borderRight: `3px solid ${vars.color.accent}`,
-  paddingLeft: 0,
-  paddingRight: '8px',
+  textAlign: 'end',
+  borderInlineStart: 'none',
+  borderInlineEnd: `3px solid ${vars.color.accent}`,
+  paddingInlineStart: 0,
+  paddingInlineEnd: '8px',
 });
 globalStyle(`:root[data-bubble-layout][data-own-right] ${msgRowOwn} ${replyQuoteSkeleton}`, {
   alignSelf: 'flex-end',

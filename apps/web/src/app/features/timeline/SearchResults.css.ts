@@ -13,7 +13,7 @@ export const item = style({
   flexDirection: 'column',
   gap: '2px',
   padding: '10px 16px',
-  textAlign: 'left',
+  textAlign: 'start',
   background: 'none',
   border: 'none',
   borderBottom: `1px solid ${vars.color.border}`,
@@ -45,7 +45,7 @@ export const itemSender = style({
 });
 
 export const itemTime = style({
-  marginLeft: 'auto',
+  marginInlineStart: 'auto',
   flexShrink: 0,
   fontSize: fontSize.rem75,
   color: vars.color.textMuted,
