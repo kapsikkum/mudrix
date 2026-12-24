@@ -50,6 +50,14 @@ pub(crate) fn register_encrypted_avatar(file: &Value) -> Option<String> {
     Some(url.to_owned())
 }
 
+/// Keeps the encrypted copy of a persona avatar this device uploaded for `mxc`
+pub(crate) fn remember_encrypted_avatar(mxc: &str, file: &Value) {
+    ENCRYPTED_AVATARS
+        .lock()
+        .expect("avatars")
+        .insert(mxc.to_owned(), file.clone());
+}
+
 pub(crate) fn encrypted_avatar(mxc: &str) -> Option<Value> {
     ENCRYPTED_AVATARS.lock().expect("avatars").get(mxc).cloned()
 }

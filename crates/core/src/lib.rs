@@ -39,6 +39,7 @@ mod media_stream;
 mod member_profile;
 mod net;
 mod persona;
+mod personas;
 mod profile;
 mod push;
 mod qr_login;
@@ -103,6 +104,7 @@ pub use media_download::DownloadProgress;
 pub use media_stream::MediaStream;
 pub use member_profile::RoomMemberProfile;
 pub use persona::PersonaView;
+pub use personas::{DraftPersona, PersonaCatalog, PersonaTrigger, RoomPersona, SavedPersona};
 pub use profile::{
     CustomStatus, Presence, PresenceInfo, UserProfile, MAX_STATUS_LENGTH, STATUS_FIELD,
 };

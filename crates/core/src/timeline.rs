@@ -263,6 +263,18 @@ async fn load_outside_personas(
     }
 }
 
+/// The body of a message, to find the persona a local echo was sent with
+fn local_body(event: &EventTimelineItem) -> Option<&str> {
+    match event.content() {
+        TimelineItemContent::MsgLike(msg_like) => match &msg_like.kind {
+            MsgLikeKind::Message(message) => Some(message.body()),
+            MsgLikeKind::Sticker(sticker) => Some(sticker.content().body.as_str()),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
 fn event_entry(
     id: String,
     event: &EventTimelineItem,
@@ -331,7 +343,11 @@ fn event_entry(
         Some(EventSendState::SendingFailed { error, .. }) => Some(send_error_text(error)),
         _ => None,
     };
-    let persona = raw.as_ref().and_then(|raw| persona_in(raw.get("content")));
+    let persona = match &raw {
+        Some(raw) => persona_in(raw.get("content")),
+        // A local echo has no event yet: use the persona this device sent it with
+        None => local_body(event).and_then(crate::personas::sent_persona),
+    };
     let content = content_with_fallback(
         event.content(),
         own_user.map(|u| u.as_ref()),
@@ -2031,6 +2047,10 @@ impl RoomTimeline {
             ruma::events::room::message::{AddMentions, MessageType, ReplyWithinThread},
         };
         self.go_live();
+        let room = self.timeline().room().clone();
+        // A trigger picks a persona and comes off the text; otherwise the defaults apply
+        let (persona, body, html) = crate::personas::outgoing_text(&room, body, html).await;
+        let (body, html) = (body.as_str(), html.as_deref());
         let msgtype = match (kind, html) {
             (MessageKind::Text, Some(html)) => MessageType::text_html(body, html),
             (MessageKind::Text, None) => MessageType::text_markdown(body),
@@ -2039,16 +2059,24 @@ impl RoomTimeline {
             (MessageKind::Notice, Some(html)) => MessageType::notice_html(body, html),
             (MessageKind::Notice, None) => MessageType::notice_markdown(body),
         };
+        let mut extra = None;
+        let msgtype = match persona {
+            Some(persona) => {
+                let outgoing = crate::personas::Outgoing::new(&room, &persona, true).await;
+                let map = extra.get_or_insert_with(Default::default);
+                crate::personas::stamped(msgtype, None, &outgoing, map)?
+            }
+            None => msgtype,
+        };
         let mut content = RoomMessageEventContentWithoutRelation::new(msgtype);
         if let Some(input) = mentions {
             content = content.add_mentions(mentions_of(input));
         }
-        let timeline = self.timeline();
-        let room = timeline.room();
-        let extra = match link_preview {
-            Some(choice) => crate::link_previews::content_for(room, choice).await,
-            None => None,
-        };
+        if let Some(choice) = link_preview {
+            if let Some(fields) = crate::link_previews::content_for(&room, choice).await {
+                extra.get_or_insert_with(Default::default).extend(fields);
+            }
+        }
         let content: RoomMessageEventContent = match reply_to {
             // Built here rather than with `send_reply`, which can't carry extra fields
             Some(event_id) => {
@@ -2067,7 +2095,7 @@ impl RoomTimeline {
             }
             None => content.with_relation(None),
         };
-        timeline
+        self.timeline()
             .send_with_extra_content(content.into(), extra)
             .await?;
         Ok(())
@@ -2077,12 +2105,35 @@ impl RoomTimeline {
     /// Relations (`m.relates_to`) in the content are kept as given.
     pub async fn send_event(&self, event_type: &str, content: serde_json::Value) -> Result<()> {
         use matrix_sdk::ruma::events::EventContentFromType;
-        let raw =
-            serde_json::value::to_raw_value(&content).map_err(|e| Error::Sdk(e.to_string()))?;
+        let mut content = content;
         let is_edit = content
             .pointer("/m.relates_to/rel_type")
             .and_then(serde_json::Value::as_str)
             == Some("m.replace");
+        let room = self.timeline().room().clone();
+        if is_edit && event_type == "m.room.message" {
+            // An edit keeps the persona the message was sent with
+            let original = content
+                .pointer("/m.relates_to/event_id")
+                .and_then(serde_json::Value::as_str)
+                .map(ToOwned::to_owned);
+            if let Some(outgoing) = match original {
+                Some(id) => self.kept_persona(&id).await,
+                None => None,
+            } {
+                crate::personas::stamp_edit(&mut content, &outgoing);
+            }
+        } else if matches!(event_type, "m.room.message" | "m.sticker") {
+            if let Some(persona) = crate::personas::outgoing_default(&room).await {
+                let outgoing = crate::personas::Outgoing::new(&room, &persona, true).await;
+                crate::personas::stamp_content(&mut content, &outgoing);
+                if let Some(body) = content.get("body").and_then(serde_json::Value::as_str) {
+                    crate::personas::remember_sent(body, outgoing.view());
+                }
+            }
+        }
+        let raw =
+            serde_json::value::to_raw_value(&content).map_err(|e| Error::Sdk(e.to_string()))?;
         if is_edit {
             // Sent as given: typed contents drop the fallback text and stable blocks of edits
             self.timeline()
@@ -2154,40 +2205,14 @@ impl RoomTimeline {
     }
 
     pub async fn send_text(&self, body: &str, reply_to: Option<&str>) -> Result<()> {
-        self.go_live();
-        match reply_to {
-            Some(event_id) => {
-                let content = RoomMessageEventContentWithoutRelation::text_markdown(body);
-                self.timeline()
-                    .send_reply(content, parse_event_id(event_id)?)
-                    .await?;
-            }
-            None => {
-                self.timeline()
-                    .send(RoomMessageEventContent::text_markdown(body).into())
-                    .await?;
-            }
-        }
-        Ok(())
+        self.send_message(MessageKind::Text, body, None, reply_to, None)
+            .await
     }
 
     /// Sends a message with ready-made HTML (custom emoji). The HTML is sanitised by receivers.
     pub async fn send_html(&self, body: &str, html: &str, reply_to: Option<&str>) -> Result<()> {
-        self.go_live();
-        match reply_to {
-            Some(event_id) => {
-                let content = RoomMessageEventContentWithoutRelation::text_html(body, html);
-                self.timeline()
-                    .send_reply(content, parse_event_id(event_id)?)
-                    .await?;
-            }
-            None => {
-                self.timeline()
-                    .send(RoomMessageEventContent::text_html(body, html).into())
-                    .await?;
-            }
-        }
-        Ok(())
+        self.send_message(MessageKind::Text, body, Some(html), reply_to, None)
+            .await
     }
 
     /// Sends a sticker from a pack.
@@ -2195,7 +2220,18 @@ impl RoomTimeline {
         self.go_live();
         use matrix_sdk::ruma::events::{room::ImageInfo, sticker::StickerEventContent};
         let content = StickerEventContent::new(body.to_owned(), ImageInfo::new(), url.into());
-        self.timeline().send(content.into()).await?;
+        let room = self.timeline().room().clone();
+        let extra = match crate::personas::outgoing_default(&room).await {
+            Some(persona) => {
+                let outgoing = crate::personas::Outgoing::new(&room, &persona, false).await;
+                crate::personas::remember_sent(body, outgoing.view());
+                Some(outgoing.extra())
+            }
+            None => None,
+        };
+        self.timeline()
+            .send_with_extra_content(content.into(), extra)
+            .await?;
         Ok(())
     }
 
@@ -2213,6 +2249,14 @@ impl RoomTimeline {
         };
         if let Some(mentions) = mentions {
             content = content.add_mentions(mentions_of(mentions));
+        }
+        // The SDK's edit would drop the persona: send the edit with it kept
+        if let Some((event_id, _, outgoing)) = self.persona_edit(item_key).await {
+            let new_content =
+                serde_json::to_value(&content).map_err(|e| Error::Sdk(e.to_string()))?;
+            return self
+                .send_persona_edit(&event_id, new_content, &outgoing)
+                .await;
         }
         self.shown()
             .edit(
@@ -2265,6 +2309,41 @@ impl RoomTimeline {
             Some(html) => Some(FormattedBody::html(html)),
             None => FormattedBody::markdown(c),
         });
+        if let Some((event_id, current, outgoing)) = self.persona_edit(item_key).await {
+            let mut new_content = current;
+            let map = new_content
+                .as_object_mut()
+                .ok_or_else(|| Error::InvalidId("message".into()))?;
+            for key in ["m.relates_to", "m.new_content", "format", "formatted_body"] {
+                map.remove(key);
+            }
+            let filename = map
+                .get("filename")
+                .or_else(|| map.get("body"))
+                .cloned()
+                .unwrap_or_default();
+            map.insert("filename".into(), filename.clone());
+            match caption {
+                Some(caption) => {
+                    map.insert("body".into(), serde_json::json!(caption));
+                    if let Some(formatted) = formatted_caption {
+                        map.insert("format".into(), serde_json::json!("org.matrix.custom.html"));
+                        map.insert("formatted_body".into(), serde_json::json!(formatted.body));
+                    }
+                }
+                None => {
+                    map.insert("body".into(), filename);
+                }
+            }
+            if let Some(mentions) = mentions {
+                let mentions = serde_json::to_value(mentions_of(mentions))
+                    .map_err(|e| Error::Sdk(e.to_string()))?;
+                map.insert("m.mentions".into(), mentions);
+            }
+            return self
+                .send_persona_edit(&event_id, new_content, &outgoing)
+                .await;
+        }
         self.shown()
             .edit(
                 &parse_item_key(item_key)?,
@@ -2276,6 +2355,99 @@ impl RoomTimeline {
             )
             .await?;
         Ok(())
+    }
+
+    /// The persona an edit of `event_id` keeps, when the message was sent with one
+    async fn kept_persona(&self, event_id: &str) -> Option<crate::personas::Outgoing> {
+        let item = self
+            .shown()
+            .item_by_event_id(&parse_event_id(event_id).ok()?)
+            .await?;
+        let original: serde_json::Value = item.original_json()?.deserialize_as_unchecked().ok()?;
+        let profile = crate::personas::profile_of(original.get("content")?)?;
+        Some(crate::personas::Outgoing::kept(profile))
+    }
+
+    /// The event ID, current content and persona of a message sent with a persona
+    async fn persona_edit(
+        &self,
+        item_key: &str,
+    ) -> Option<(String, serde_json::Value, crate::personas::Outgoing)> {
+        let TimelineEventItemId::EventId(event_id) = parse_item_key(item_key).ok()? else {
+            return None;
+        };
+        let item = self.shown().item_by_event_id(&event_id).await?;
+        let original: serde_json::Value = item.original_json()?.deserialize_as_unchecked().ok()?;
+        let profile = crate::personas::profile_of(original.get("content")?)?;
+        let latest: Option<serde_json::Value> = item
+            .latest_json()
+            .and_then(|raw| raw.deserialize_as_unchecked().ok());
+        let current = latest
+            .as_ref()
+            .and_then(|l| l.pointer("/content/m.new_content"))
+            .or_else(|| original.get("content"))?
+            .clone();
+        Some((
+            event_id.to_string(),
+            current,
+            crate::personas::Outgoing::kept(profile),
+        ))
+    }
+
+    async fn send_persona_edit(
+        &self,
+        event_id: &str,
+        new_content: serde_json::Value,
+        outgoing: &crate::personas::Outgoing,
+    ) -> Result<()> {
+        let mut content = serde_json::json!({
+            "msgtype": new_content.get("msgtype").cloned().unwrap_or_default(),
+            "m.new_content": new_content,
+            "m.relates_to": { "rel_type": "m.replace", "event_id": event_id },
+        });
+        if let Some(format) = content.pointer("/m.new_content/format").cloned() {
+            content["format"] = format;
+        }
+        crate::personas::stamp_edit(&mut content, outgoing);
+        let raw =
+            serde_json::value::to_raw_value(&content).map_err(|e| Error::Sdk(e.to_string()))?;
+        self.timeline()
+            .room()
+            .send_queue()
+            .send_raw(Raw::from_json(raw), "m.room.message".to_owned())
+            .await
+            .map_err(|e| Error::Sdk(e.to_string()))?;
+        Ok(())
+    }
+
+    /// The persona a captioned upload goes out with: a trigger in the caption (which comes off
+    /// it), otherwise the defaults
+    async fn caption_persona(
+        &self,
+        caption: &mut Option<String>,
+        caption_html: &mut Option<String>,
+    ) -> Option<crate::SavedPersona> {
+        let room = self.timeline().room().clone();
+        match caption.clone().filter(|c| !c.trim().is_empty()) {
+            Some(text) => {
+                let (persona, text, html) =
+                    crate::personas::outgoing_text(&room, &text, caption_html.as_deref()).await;
+                *caption = Some(text);
+                *caption_html = html;
+                persona
+            }
+            None => crate::personas::outgoing_default(&room).await,
+        }
+    }
+
+    /// Adds the persona to message content about to be sent
+    async fn stamp_persona(&self, json: &mut serde_json::Value, persona: crate::SavedPersona) {
+        let room = self.timeline().room().clone();
+        let outgoing = crate::personas::Outgoing::new(&room, &persona, true).await;
+        crate::personas::stamp_content(json, &outgoing);
+        if let Some(body) = json.get("body").and_then(serde_json::Value::as_str) {
+            crate::personas::remember_sent(body, outgoing.view());
+        }
     }
 
     /// Deletes (redacts) a message.
@@ -2411,14 +2583,35 @@ impl RoomTimeline {
                 blurhash: attachment.blurhash.clone(),
             }));
         }
-        if let Some(caption) = attachment.caption.filter(|c| !c.trim().is_empty()) {
+        let room = self.timeline().room().clone();
+        let mut caption = attachment.caption.filter(|c| !c.trim().is_empty());
+        let mut caption_html = attachment.caption_html;
+        let persona = self.caption_persona(&mut caption, &mut caption_html).await;
+        let outgoing = match &persona {
+            Some(persona) => {
+                Some(crate::personas::Outgoing::new(&room, persona, caption.is_some()).await)
+            }
+            None => None,
+        };
+        if let Some(caption) = caption {
             use matrix_sdk::ruma::events::room::message::TextMessageEventContent;
-            config.caption = Some(
-                match attachment.caption_html.filter(|h| !h.trim().is_empty()) {
-                    Some(html) => TextMessageEventContent::html(caption, html),
-                    None => TextMessageEventContent::markdown(caption),
-                },
-            );
+            let text = match caption_html.filter(|h| !h.trim().is_empty()) {
+                Some(html) => TextMessageEventContent::html(caption, html),
+                None => TextMessageEventContent::markdown(caption),
+            };
+            config.caption = Some(match &outgoing {
+                Some(outgoing) => {
+                    let extra = config.extra_content.get_or_insert_with(Default::default);
+                    crate::personas::stamped(text, Some("m.text"), outgoing, extra)?
+                }
+                None => text,
+            });
+        } else if let Some(outgoing) = &outgoing {
+            crate::personas::remember_sent(&attachment.filename, outgoing.view());
+            config
+                .extra_content
+                .get_or_insert_with(Default::default)
+                .extend(outgoing.extra());
         }
         config.in_reply_to = reply_to.map(parse_event_id).transpose()?;
         let source = AttachmentSource::Data {
@@ -2471,10 +2664,17 @@ impl RoomTimeline {
     /// Sends a file uploaded with `upload_file`, optionally as a reply (threads are kept).
     pub async fn send_uploaded(
         &self,
-        attachment: UploadedAttachment,
+        mut attachment: UploadedAttachment,
         reply_to: Option<&str>,
     ) -> Result<()> {
-        self.send_content(attachment.content(), reply_to).await
+        let persona = self
+            .caption_persona(&mut attachment.caption, &mut attachment.caption_html)
+            .await;
+        let mut json = attachment.content();
+        if let Some(persona) = persona {
+            self.stamp_persona(&mut json, persona).await;
+        }
+        self.send_content(json, reply_to).await
     }
 
     /// Sends files uploaded with `upload_file` as one gallery message (MSC4274), optionally as a
@@ -2487,7 +2687,15 @@ impl RoomTimeline {
         if gallery.items.is_empty() {
             return Err(Error::Sdk("a gallery needs at least one item".into()));
         }
-        self.send_content(gallery.content(), reply_to).await
+        let mut gallery = gallery;
+        let persona = self
+            .caption_persona(&mut gallery.caption, &mut gallery.caption_html)
+            .await;
+        let mut json = gallery.content();
+        if let Some(persona) = persona {
+            self.stamp_persona(&mut json, persona).await;
+        }
+        self.send_content(json, reply_to).await
     }
 
     /// Sends message content with a local echo, optionally as a reply (threads are kept).

@@ -268,6 +268,8 @@ export type DownloadProgress = {
   total: number | null;
 };
 
+export type DraftPersona = { persona: SavedPersona | null; text: string; triggered: boolean };
+
 /**
  * An emoji/sticker pack (MSC2545: the user's own, or one shared in a room)
  */
@@ -875,6 +877,10 @@ export type PackImage = {
   info: JsonValue | null;
 };
 
+export type PersonaCatalog = { personas: Array<SavedPersona>; defaultId: string | null };
+
+export type PersonaTrigger = { prefix: string | null; suffix: string | null; keepTrigger: boolean };
+
 /**
  * The name and avatar a single message was sent with (MSC4144), shown instead of the sender's
  */
@@ -1194,6 +1200,8 @@ export type RoomPermissions = {
   enableEncryption: boolean;
 };
 
+export type RoomPersona = { roomDefault: string | null; active: SavedPersona | null };
+
 /**
  * A user-made section of the room list
  */
@@ -1357,6 +1365,13 @@ export type RoomSummary = {
  * A room tag with its sort order (favourites, low priority, custom `u.*` tags)
  */
 export type RoomTag = { name: string; order: number | null };
+
+export type SavedPersona = {
+  id: string;
+  displayName: string | null;
+  avatarUrl: string | null;
+  triggers: Array<PersonaTrigger>;
+};
 
 /**
  * Which way `timestampToEvent` looks from the date
@@ -3067,6 +3082,56 @@ export class MudrixClient extends Remote {
       [eventType, listener],
       Subscription
     );
+  }
+
+  /** The account's saved personas (MSC4461 per-message profiles) and its default one. */
+  personaCatalog(): Promise<PersonaCatalog> {
+    return runtime.call('MudrixClient.personaCatalog', this, []) as Promise<PersonaCatalog>;
+  }
+
+  /** Calls `listener` with the saved personas now and on every change. */
+  watchPersonas(listener: (value: PersonaCatalog) => void): Subscription {
+    return runtime.watch('MudrixClient.watchPersonas', this, [listener], Subscription);
+  }
+
+  /** Adds a persona, or replaces the saved one with the same id. */
+  savePersona(persona: SavedPersona): Promise<PersonaCatalog> {
+    return runtime.call('MudrixClient.savePersona', this, [persona]) as Promise<PersonaCatalog>;
+  }
+
+  deletePersona(id: string): Promise<PersonaCatalog> {
+    return runtime.call('MudrixClient.deletePersona', this, [id]) as Promise<PersonaCatalog>;
+  }
+
+  /** Moves a saved persona to `index` in the list. */
+  movePersona(id: string, index: number): Promise<PersonaCatalog> {
+    return runtime.call('MudrixClient.movePersona', this, [id, index]) as Promise<PersonaCatalog>;
+  }
+
+  /** The persona messages are sent with when no room default or trigger picks one. */
+  setDefaultPersona(id?: string | null): Promise<PersonaCatalog> {
+    return runtime.call('MudrixClient.setDefaultPersona', this, [id]) as Promise<PersonaCatalog>;
+  }
+
+  /** The room's default persona and the one a message would be sent with now. */
+  roomPersona(roomId: string): Promise<RoomPersona> {
+    return runtime.call('MudrixClient.roomPersona', this, [roomId]) as Promise<RoomPersona>;
+  }
+
+  /**
+   * Sets the room's default persona; an empty id sends as the account, `None` follows
+   * the account default.
+   */
+  setRoomPersona(roomId: string, id?: string | null): Promise<RoomPersona> {
+    return runtime.call('MudrixClient.setRoomPersona', this, [roomId, id]) as Promise<RoomPersona>;
+  }
+
+  /**
+   * The persona a draft would be sent with (a trigger or the defaults), and its text
+   * without the trigger.
+   */
+  draftPersona(roomId: string, text: string): Promise<DraftPersona> {
+    return runtime.call('MudrixClient.draftPersona', this, [roomId, text]) as Promise<DraftPersona>;
   }
 
   /** Moves a top-level space to `index` in the space rail (saved as `space_order`). */
