@@ -1738,6 +1738,10 @@
     "daysAgo_one": "il y a {{count}} j",
     "daysAgo_other": "il y a {{count}} j"
   },
+  "calendar": {
+    "previousMonth": "Mois précédent",
+    "nextMonth": "Mois suivant"
+  },
   "inbox": {
     "title": "Boîte de réception",
     "tabInvites": "Invitations",

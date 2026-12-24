@@ -1738,6 +1738,10 @@
     "daysAgo_one": "{{count}}日前",
     "daysAgo_other": "{{count}}日前"
   },
+  "calendar": {
+    "previousMonth": "前の月",
+    "nextMonth": "次の月"
+  },
   "inbox": {
     "title": "受信トレイ",
     "tabInvites": "招待",

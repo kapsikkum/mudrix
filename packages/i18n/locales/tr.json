@@ -1738,6 +1738,10 @@
     "daysAgo_one": "{{count}} gün önce",
     "daysAgo_other": "{{count}} gün önce"
   },
+  "calendar": {
+    "previousMonth": "Önceki ay",
+    "nextMonth": "Sonraki ay"
+  },
   "inbox": {
     "title": "Gelen kutusu",
     "tabInvites": "Davetler",
