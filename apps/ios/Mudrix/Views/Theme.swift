@@ -75,6 +75,7 @@ struct MudrixTheme {
     var textPrimary: Color { colors.textPrimary }
     var textSecondary: Color { colors.textSecondary }
     var textMuted: Color { colors.textMuted }
+    var textDisabled: Color { colors.textDisabled }
     var textOnAccent: Color { colors.textOnAccent }
     var control: Color { colors.textPrimary }
     var border: Color { colors.borderDefault }
