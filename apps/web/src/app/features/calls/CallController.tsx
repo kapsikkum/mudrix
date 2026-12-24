@@ -23,7 +23,8 @@ import { settingsHighlightAtom, settingsOpenAtom, settingsPageAtom } from '@/app
 import {
   deafenedAtom,
   micMutedAtom,
-  noiseSuppressionAtom,
+  noiseFilterAtom,
+  noiseFilterOf,
   echoCancellationAtom,
   autoGainControlAtom,
   screenShareQualityAtom,
@@ -46,7 +47,7 @@ const LEAVE_CONFIRM_TIMEOUT_MS = 30_000;
 
 function audioProcessingOf(prefs: Partial<Preferences>) {
   return {
-    noiseSuppression: prefs.noiseSuppression ?? DEFAULT_PREFERENCES.noiseSuppression,
+    noiseFilter: noiseFilterOf(prefs),
     echoCancellation: prefs.echoCancellation ?? DEFAULT_PREFERENCES.echoCancellation,
     autoGainControl: prefs.autoGainControl ?? DEFAULT_PREFERENCES.autoGainControl,
   };
@@ -503,12 +504,12 @@ export function CallController() {
   useScreenWakeLock(!!session);
 
   // A change in Settings > Voice & Audio reaches the microphone of the running call
-  const noiseSuppression = useAtomValue(noiseSuppressionAtom);
+  const noiseFilter = useAtomValue(noiseFilterAtom);
   const echoCancellation = useAtomValue(echoCancellationAtom);
   const autoGainControl = useAtomValue(autoGainControlAtom);
   useEffect(() => {
-    void session?.setAudioProcessing({ noiseSuppression, echoCancellation, autoGainControl });
-  }, [session, noiseSuppression, echoCancellation, autoGainControl]);
+    void session?.setAudioProcessing({ noiseFilter, echoCancellation, autoGainControl });
+  }, [session, noiseFilter, echoCancellation, autoGainControl]);
 
   const roomId = useAtomValue(callUiAtom).roomId;
   const isScreenSharing = useAtomValue(callUiAtom).isScreenSharing;

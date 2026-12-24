@@ -6,7 +6,8 @@ import {
   autoGainControlAtom,
   echoCancellationAtom,
   keybindsAtom,
-  noiseSuppressionAtom,
+  NOISE_FILTERS,
+  noiseFilterAtom,
   notificationSoundPackAtom,
   notificationSoundVolumeAtom,
   pushToTalkEnabledAtom,
@@ -176,21 +177,36 @@ function PushToTalk() {
   );
 }
 
+function NoiseFilterField() {
+  const { t } = useTranslation();
+  const [filter, setFilter] = useAtom(noiseFilterAtom);
+  const label = t('settings.voiceVideo.noiseFilter.title');
+  return (
+    <div className={css.field}>
+      <span className={layoutCss.fieldLabel}>{label}</span>
+      <Select
+        label={label}
+        value={filter}
+        options={NOISE_FILTERS.map((value) => ({
+          value,
+          label: t(`settings.voiceVideo.noiseFilter.${value}`),
+        }))}
+        onChange={setFilter}
+      />
+      <span className={layoutCss.settingNote}>{t('settings.voiceVideo.noiseFilter.hint')}</span>
+    </div>
+  );
+}
+
 /** Microphone processing that applies to calls and voice messages. */
 function InputProcessing() {
   const { t } = useTranslation();
-  const [noiseSuppression, setNoiseSuppression] = useAtom(noiseSuppressionAtom);
   const [echoCancellation, setEchoCancellation] = useAtom(echoCancellationAtom);
   const [autoGainControl, setAutoGainControl] = useAtom(autoGainControlAtom);
 
   return (
     <>
-      <ToggleRow
-        label={t('settings.voice.noiseSuppression')}
-        description={t('settings.voice.noiseSuppressionNote')}
-        checked={noiseSuppression}
-        onChange={setNoiseSuppression}
-      />
+      <NoiseFilterField />
       <ToggleRow
         label={t('settings.voice.echoCancellation')}
         description={t('settings.voice.echoCancellationNote')}
@@ -382,6 +398,7 @@ export function VoiceVideo() {
   const devices = useDevices(AUDIO_KINDS);
   const { select, current } = useSelectDevice();
   const [inputVolume] = useCallVolume('input');
+  const noiseFilter = useAtomValue(noiseFilterAtom);
   const soundPack = useAtomValue(notificationSoundPackAtom);
   const soundVolume = useAtomValue(notificationSoundVolumeAtom);
   const choices = Object.fromEntries(
@@ -403,7 +420,11 @@ export function VoiceVideo() {
               onSelect={(id) => select('audioinput', id)}
             />
             <VolumeField kind="input" />
-            <MicTest deviceId={choices.audioinput.selected} volume={inputVolume} />
+            <MicTest
+              deviceId={choices.audioinput.selected}
+              volume={inputVolume}
+              noiseFilter={noiseFilter}
+            />
           </div>
           <div>
             <DeviceSelect

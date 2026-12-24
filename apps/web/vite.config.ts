@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { createReadStream, existsSync, readFileSync, readdirSync } from 'node:fs';
 import { basename, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -77,6 +78,62 @@ function soundsPlugin(): Plugin {
           type: 'asset',
           fileName: `assets/sounds/${file}`,
           source: readFileSync(join(soundsDir, file)),
+        });
+      }
+    },
+  };
+}
+
+// The enhanced noise filter (crates/denoise built to wasm, and its AudioWorklet) at
+// <base>assets/denoise/: built with cargo and served in dev, copied into builds
+const repoRoot = fileURLToPath(new URL('../../', import.meta.url));
+const denoiseFiles: Record<string, string> = {
+  'denoise.wasm': join(
+    process.env.CARGO_TARGET_DIR ?? join(repoRoot, 'target'),
+    'wasm32-unknown-unknown/release/mudrix_denoise.wasm'
+  ),
+  'worklet.js': fileURLToPath(new URL('./src/call/denoise/worklet.js', import.meta.url)),
+};
+function denoisePlugin(): Plugin {
+  let serve = false;
+  let base = '/';
+  return {
+    name: 'denoise',
+    configResolved(config) {
+      serve = config.command === 'serve';
+      base = config.base;
+    },
+    buildStart() {
+      const args = ['build', '-q', '-p', 'mudrix-denoise', '--release'];
+      const result = spawnSync('cargo', [...args, '--target', 'wasm32-unknown-unknown'], {
+        cwd: repoRoot,
+        stdio: 'inherit',
+      });
+      if (result.status === 0) return;
+      if (serve) this.warn('crates/denoise did not build, so the enhanced noise filter is off');
+      else this.error('crates/denoise did not build (rustup target add wasm32-unknown-unknown?)');
+    },
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        const path = decodeURIComponent((req.url ?? '').split('?')[0]);
+        const prefix = `${base}assets/denoise/`;
+        if (!path.startsWith(prefix)) return next();
+        const name = path.slice(prefix.length);
+        const file = Object.hasOwn(denoiseFiles, name) ? denoiseFiles[name] : undefined;
+        if (!file || !existsSync(file)) return next();
+        res.setHeader(
+          'Content-Type',
+          name.endsWith('.wasm') ? 'application/wasm' : 'text/javascript'
+        );
+        createReadStream(file).pipe(res);
+      });
+    },
+    generateBundle() {
+      for (const [name, file] of Object.entries(denoiseFiles)) {
+        this.emitFile({
+          type: 'asset',
+          fileName: `assets/denoise/${name}`,
+          source: readFileSync(file),
         });
       }
     },
@@ -172,6 +229,7 @@ export default defineConfig(({ mode }) => {
       versionFilePlugin(),
       soundsPlugin(),
       spellcheckDictionariesPlugin(),
+      denoisePlugin(),
       livekitDataEncryptionPlugin(),
       ...(desktop ? [] : [contentSecurityPolicyPlugin()]),
     ],

@@ -82,7 +82,7 @@ export const SETTINGS_INDEX: SettingsIndexEntry[] = [
   ['voice-video', 'settings.voiceVideo.inputMode'],
   ['voice-video', 'settings.voiceVideo.pushToTalkKey'],
   ['voice-video', 'settings.voiceVideo.sounds'],
-  ['voice-video', 'settings.voice.noiseSuppression', 'settings.voice.noiseSuppressionNote'],
+  ['voice-video', 'settings.voiceVideo.noiseFilter.title', 'settings.voiceVideo.noiseFilter.hint'],
   ['voice-video', 'settings.voice.echoCancellation', 'settings.voice.echoCancellationNote'],
   ['voice-video', 'settings.voice.autoGainControl', 'settings.voice.autoGainControlNote'],
   ['voice-video', 'settings.voice.hearYourself', 'settings.voice.hearYourselfNote'],

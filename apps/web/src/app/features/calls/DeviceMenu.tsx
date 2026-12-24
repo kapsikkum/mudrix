@@ -8,10 +8,11 @@ import {
   MicrophoneIcon,
   SpeakerHighIcon,
 } from '@phosphor-icons/react';
-import type { DeviceKind } from '@/call/media';
+import type { DeviceKind, NoiseFilter } from '@/call/media';
 import { Popover } from '@/app/components/Popover';
 import { Tooltip } from '@/app/components/Tooltip';
 import { callDevicesAtom, callSessionAtom, callVolumesAtom } from '@/app/store/atoms/call';
+import { NOISE_FILTERS, noiseFilterAtom } from '@/app/store/atoms/settings';
 import { VolumeSlider } from './VolumeSlider';
 import * as css from './DeviceMenu.css';
 
@@ -111,32 +112,33 @@ export function deviceChoices(all: MediaDeviceInfo[], active: string | undefined
   return { list, selected };
 }
 
-function DeviceRow({
-  kind,
-  devices,
+interface Choice {
+  value: string;
+  label: string;
+}
+
+function ChoiceRow({
+  heading,
+  options,
   selected,
   open,
   onOpen,
   onLeave,
   onSelect,
 }: {
-  kind: DeviceKind;
-  devices: MediaDeviceInfo[];
+  heading: string;
+  options: Choice[];
   selected: string | undefined;
   open: boolean;
   onOpen: () => void;
   onLeave: () => void;
-  onSelect: (deviceId: string) => void;
+  onSelect: (value: string) => void;
 }) {
   const { t } = useTranslation();
   const rowRef = useRef<HTMLButtonElement>(null);
   const flyoutRef = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState<{ left: number; top: number } | null>(null);
-  const nameOf = (device: MediaDeviceInfo, i: number) =>
-    device.label || `${t(HEADINGS[kind])} ${i + 1}`;
-  const selectedIndex = devices.findIndex((d) => d.deviceId === selected);
-  const currentName =
-    selectedIndex >= 0 ? nameOf(devices[selectedIndex], selectedIndex) : t('call.noDevices');
+  const currentName = options.find((o) => o.value === selected)?.label ?? t('call.noDevices');
 
   useLayoutEffect(() => {
     if (!open || !rowRef.current || !flyoutRef.current) {
@@ -155,7 +157,7 @@ function DeviceRow({
       Math.min(row.top - 6, window.innerHeight - height - FLYOUT_EDGE)
     );
     setPosition({ left, top });
-  }, [open, devices.length]);
+  }, [open, options.length]);
 
   return (
     <div className={css.rowWrap} onMouseEnter={onOpen} onMouseLeave={onLeave}>
@@ -166,37 +168,37 @@ function DeviceRow({
         aria-haspopup="menu"
         aria-expanded={open}
         className={open ? `${css.item} ${css.itemOpen}` : css.item}
-        disabled={devices.length === 0}
+        disabled={options.length === 0}
         onClick={onOpen}
         onKeyDown={(e) => {
           if (e.key === 'ArrowRight') onOpen();
         }}
       >
         <span className={css.rowText}>
-          <span className={css.itemLabel}>{t(HEADINGS[kind])}</span>
+          <span className={css.itemLabel}>{heading}</span>
           <span className={css.rowCurrent}>{currentName}</span>
         </span>
         <CaretRightIcon size={14} weight="bold" className={css.rowArrow} />
       </button>
-      {open && devices.length > 0 && (
+      {open && options.length > 0 && (
         <div
           ref={flyoutRef}
           className={css.flyout}
           role="menu"
-          aria-label={t(HEADINGS[kind])}
+          aria-label={heading}
           style={position ?? { visibility: 'hidden' }}
         >
-          {devices.map((device, i) => (
+          {options.map((option) => (
             <button
-              key={device.deviceId}
+              key={option.value}
               type="button"
               role="menuitemradio"
-              aria-checked={device.deviceId === selected}
+              aria-checked={option.value === selected}
               className={css.item}
-              onClick={() => onSelect(device.deviceId)}
+              onClick={() => onSelect(option.value)}
             >
-              <span className={css.itemLabel}>{nameOf(device, i)}</span>
-              {device.deviceId === selected ? (
+              <span className={css.itemLabel}>{option.label}</span>
+              {option.value === selected ? (
                 <CheckIcon size={16} weight="bold" className={css.check} />
               ) : (
                 <span className={css.checkSpacer} />
@@ -209,16 +211,52 @@ function DeviceRow({
   );
 }
 
-function DeviceList({ kinds, onDone }: { kinds: DeviceKind[]; onDone: () => void }) {
-  const devices = useDevices(kinds);
-  const { select, current } = useSelectDevice();
-  const [openKind, setOpenKind] = useState<DeviceKind | null>(null);
+/** Which row's flyout is open: one at a time, closing a moment after the pointer leaves it */
+function useFlyout() {
+  const [openKey, setOpenKey] = useState<string | null>(null);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cancelClose = () => {
     if (closeTimer.current) clearTimeout(closeTimer.current);
     closeTimer.current = null;
   };
   useEffect(() => cancelClose, []);
+  return (key: string) => ({
+    open: openKey === key,
+    onOpen: () => {
+      cancelClose();
+      setOpenKey(key);
+    },
+    onLeave: () => {
+      cancelClose();
+      closeTimer.current = setTimeout(() => setOpenKey((k) => (k === key ? null : k)), 200);
+    },
+  });
+}
+
+type FlyoutProps = ReturnType<ReturnType<typeof useFlyout>>;
+
+function NoiseFilterRow({ flyout }: { flyout: FlyoutProps }) {
+  const { t } = useTranslation();
+  const [filter, setFilter] = useAtom(noiseFilterAtom);
+  return (
+    <ChoiceRow
+      heading={t('settings.voiceVideo.noiseFilter.title')}
+      options={NOISE_FILTERS.map((value) => ({
+        value,
+        label: t(`settings.voiceVideo.noiseFilter.${value}`),
+      }))}
+      selected={filter}
+      {...flyout}
+      onSelect={(value) => setFilter(value as NoiseFilter)}
+    />
+  );
+}
+
+function DeviceList({ kinds, onDone }: { kinds: DeviceKind[]; onDone: () => void }) {
+  const { t } = useTranslation();
+  const devices = useDevices(kinds);
+  const { select, current } = useSelectDevice();
+  const flyout = useFlyout();
 
   return (
     <div className={css.menu}>
@@ -229,29 +267,26 @@ function DeviceList({ kinds, onDone }: { kinds: DeviceKind[]; onDone: () => void
           <Fragment key={kind}>
             {index > 0 && <div className={css.divider} role="separator" />}
             {showRow && (
-              <DeviceRow
-                kind={kind}
-                devices={list}
+              <ChoiceRow
+                heading={t(HEADINGS[kind])}
+                options={list.map((device, i) => ({
+                  value: device.deviceId,
+                  label: device.label || `${t(HEADINGS[kind])} ${i + 1}`,
+                }))}
                 selected={selected}
-                open={openKind === kind}
-                onOpen={() => {
-                  cancelClose();
-                  setOpenKind(kind);
-                }}
-                onLeave={() => {
-                  cancelClose();
-                  closeTimer.current = setTimeout(
-                    () => setOpenKind((k) => (k === kind ? null : k)),
-                    200
-                  );
-                }}
+                {...flyout(kind)}
                 onSelect={(deviceId) => {
                   select(kind, deviceId);
                   onDone();
                 }}
               />
             )}
-            {kind === 'audioinput' && <VolumeRow kind="input" />}
+            {kind === 'audioinput' && (
+              <>
+                <VolumeRow kind="input" />
+                <NoiseFilterRow flyout={flyout('noiseFilter')} />
+              </>
+            )}
             {kind === 'audiooutput' && <VolumeRow kind="output" />}
           </Fragment>
         );
