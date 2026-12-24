@@ -1455,6 +1455,13 @@ async fn scan_unread(room: &Room, mention_limit: usize) -> Option<UnreadScan> {
         }
         let rel_type = str_at(event, "/content/m.relates_to/rel_type");
         let event_type = str_at(event, "/type").unwrap_or_default();
+        // References and annotations (poll votes, reactions) aren't messages, even undecrypted.
+        // A poll's end refers to its start but still counts, as the SDK counts it
+        if matches!(rel_type, Some("m.reference" | "m.annotation"))
+            && !event_type.ends_with("poll.end")
+        {
+            continue;
+        }
         if UNREAD_TYPES.contains(&event_type) && rel_type != Some("m.replace") {
             scan.messages += 1;
         }

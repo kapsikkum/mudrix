@@ -3,18 +3,30 @@
 
 #![recursion_limit = "256"]
 
+mod log_sink;
+
 use js_sys::{Array, Function, Uint8Array};
 use mudrix_core::rpc::Rpc;
+use tracing_subscriber::{filter::LevelFilter, prelude::*};
 use wasm_bindgen::prelude::*;
 
+/// Warnings and errors go to the browser console; the app's logs get what `LOG_FILTER` lets
+/// through once the app sets a sink
 #[wasm_bindgen(start)]
 pub fn start() {
     console_error_panic_hook::set_once();
-    tracing_wasm::set_as_global_default_with_config(
-        tracing_wasm::WASMLayerConfigBuilder::new()
-            .set_max_level(tracing::Level::WARN)
-            .build(),
-    );
+    let _ = tracing_subscriber::registry()
+        .with(tracing_wasm::WASMLayer::default().with_filter(LevelFilter::WARN))
+        .with(log_sink::LogSink.with_filter(log_sink::filter()))
+        .try_init();
+}
+
+/// `sink(line)` receives the lines that go into the app's logs
+#[wasm_bindgen(js_name = setLogSink)]
+pub fn set_log_sink(
+    #[wasm_bindgen(unchecked_param_type = "(line: string) => void")] sink: Function,
+) {
+    log_sink::set(sink);
 }
 
 #[wasm_bindgen]

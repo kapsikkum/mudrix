@@ -31,6 +31,7 @@ mod joining;
 mod key_export;
 mod key_recovery;
 mod link_embed;
+pub mod logging;
 mod media_download;
 #[cfg(not(target_arch = "wasm32"))]
 mod media_stream;

@@ -4,7 +4,7 @@ use std::{ffi::CStr, ffi::CString, io};
 
 use ndk_sys::android_LogPriority;
 use tracing::{Level, Metadata};
-use tracing_subscriber::{fmt::MakeWriter, EnvFilter};
+use tracing_subscriber::{fmt::MakeWriter, prelude::*, EnvFilter, Layer, Registry};
 
 const TAG: &CStr = c"MudrixCore";
 
@@ -13,19 +13,23 @@ const CHUNK: usize = 4000;
 
 /// Info in release builds; debug builds add the core and the timelines (the SDK's own timers are
 /// left out, they flood logcat). `MUDRIX_LOG` takes a tracing filter
-pub fn init() {
+pub fn layer() -> impl Layer<Registry> + Send + Sync + 'static {
     let default = if cfg!(debug_assertions) {
         "info,mudrix_core=debug,matrix_sdk_ui=debug"
     } else {
         "info"
     };
     let filter = std::env::var("MUDRIX_LOG").unwrap_or_else(|_| default.into());
-    let _ = tracing_subscriber::fmt()
-        .with_env_filter(EnvFilter::new(filter))
+    tracing_subscriber::fmt::layer()
         .with_writer(Logcat)
         .with_ansi(false)
         .without_time()
-        .try_init();
+        .with_filter(EnvFilter::new(filter))
+}
+
+/// Logcat only, for when the app hasn't started the log file
+pub fn init() {
+    let _ = tracing_subscriber::registry().with(layer()).try_init();
 }
 
 #[derive(Clone, Copy)]
