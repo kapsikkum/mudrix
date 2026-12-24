@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useAtomValue, useSetAtom } from 'jotai';
 import type { MudrixClient } from '@mudrix/core';
@@ -23,6 +23,7 @@ import { CallControlBar } from './CallControlBar';
 import { CallReactionsRail } from './CallReactionsRail';
 import { ScreenShareNotice } from './ScreenShareNotice';
 import { CallStage } from './stage/CallStage';
+import { WatchPlayerHost } from './watchTogether/WatchStage';
 import { CallPopoutWindow, CallWindowProvider, callPopoutRootAtom } from './CallPopoutWindow';
 import { hasEscapeLayer } from '@/app/hooks/escapeLayers';
 import * as css from './CallLayer.css';
@@ -379,6 +380,9 @@ export function CallLayer({ client }: Props) {
       ),
       uiEl
     );
+  // The Watch Together player lives beside the stage, not in it, so it keeps playing (out of sight)
+  // while the call view is hidden. It is placed over the stage's slot, measured from the same root.
+  const watchRootRef = useMemo(() => ({ current: uiEl }), [uiEl]);
 
   return (
     <>
@@ -442,6 +446,10 @@ export function CallLayer({ client }: Props) {
         )}
 
       {inCall && callSession && showUi && inUi(<CallStage />)}
+
+      {inCall &&
+        callSession &&
+        inUi(<WatchPlayerHost roomId={callSession.roomId} rootRef={watchRootRef} />)}
 
       {inCall && joined && showUi && inUi(<CallControlBar />)}
 
