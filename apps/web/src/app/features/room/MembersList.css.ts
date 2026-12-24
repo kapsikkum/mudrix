@@ -1,6 +1,6 @@
 import { style, keyframes } from '@vanilla-extract/css';
 import { vars } from '@/theme/vars.css';
-import { uiSize } from '@/theme/uiDensity';
+import { sidebarZoom, uiSize } from '@/theme/uiDensity';
 import { fontSize } from '@/theme/typeScale';
 
 export const membersListContainer = style({
@@ -18,6 +18,7 @@ export const membersScrollArea = style({
 });
 
 export const memberRow = style({
+  zoom: sidebarZoom,
   position: 'relative',
   isolation: 'isolate',
   boxSizing: 'border-box',
@@ -149,6 +150,7 @@ export const roleHeader = style({
 });
 
 export const roleHeaderLabel = style({
+  zoom: sidebarZoom,
   fontSize: fontSize.rem75,
   fontWeight: 600,
   color: vars.color.textMuted,
@@ -158,6 +160,7 @@ export const roleHeaderLabel = style({
 });
 
 export const roleHeaderCount = style({
+  zoom: sidebarZoom,
   fontSize: fontSize.rem75,
   fontWeight: 600,
   color: vars.color.textMuted,

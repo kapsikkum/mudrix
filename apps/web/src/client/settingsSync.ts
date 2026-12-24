@@ -1,5 +1,10 @@
 import type { Keybinds, MessageLayout, Preferences, ThemeName } from '@/app/store/atoms';
-import { DEFAULT_KEYBINDS, DEFAULT_PREFERENCES } from '@/app/store/atoms/settings';
+import {
+  DEFAULT_KEYBINDS,
+  DEFAULT_PREFERENCES,
+  legacySidebarZoom,
+} from '@/app/store/atoms/settings';
+import { isSidebarZoom } from '@/theme/uiDensity';
 import { THEMES } from '@/theme/themes.css';
 import { EMOJI_ONLY_SIZES, EMOJI_STYLES } from '@/util/emojiStyle';
 import { isCustomThemeId, sanitizeCustomThemes, type CustomTheme } from '@/theme/customThemes';
@@ -73,7 +78,6 @@ export type SettingsContents = Partial<Record<string, unknown>>;
 
 /** Preferences that describe this device (screen size, ...) and so are not synced. */
 const DEVICE_ONLY_PREFERENCES: ReadonlySet<keyof Preferences> = new Set([
-  'uiScale',
   'uiZoom',
   // Whether this computer is being streamed is a fact about this computer.
   'streamerMode',
@@ -129,7 +133,6 @@ const ENUM_VALUES: Partial<Record<keyof Preferences, readonly string[]>> = {
   gifProvider: ['giphy', 'klipy'],
   reducedMotion: ['system', 'on', 'off'],
   chatDensity: ['compact', 'default', 'spacious'],
-  uiDensity: ['compact', 'default', 'spacious'],
   streamerMode: ['off', 'on', 'auto'],
   noiseFilter: ['off', 'standard', 'enhanced'],
   timeFormat: ['auto', '12h', '24h'],
@@ -179,6 +182,7 @@ export function sanitizePreferences(raw: unknown): Partial<Preferences> {
       !PACK_ID.test(value as string)
     )
       continue;
+    if (key === 'sidebarZoom' && !isSidebarZoom(value)) continue;
     if (key === 'notificationSoundVolume' && ((value as number) < 0 || (value as number) > 100))
       continue;
     const allowed = ENUM_VALUES[key];
@@ -247,7 +251,12 @@ export function parseSettings(raw: unknown): Partial<SyncedSettings> {
   // The upstream base keeps the preferences next to the theme instead of in a `preferences` object
   const nested =
     content.preferences && typeof content.preferences === 'object' ? content.preferences : {};
-  const preferences = sanitizePreferences({ ...content, ...nested });
+  const merged: Record<string, unknown> = { ...content, ...nested };
+  const preferences = sanitizePreferences(merged);
+  // Devices from before the sidebar zoom still send their interface density instead.
+  if (preferences.sidebarZoom === undefined && typeof merged.uiDensity === 'string') {
+    preferences.sidebarZoom = legacySidebarZoom(merged.uiDensity);
+  }
   if (Object.keys(preferences).length > 0) settings.preferences = preferences;
 
   const keybinds = sanitizeKeybinds(content.keybinds);
