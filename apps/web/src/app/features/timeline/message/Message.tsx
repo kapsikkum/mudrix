@@ -814,6 +814,7 @@ export const Message = memo(function Message({
       readBy: [],
       mentions: null,
       sendError: null,
+      linkPreviews: null,
       customContent: null,
       shield: null,
     });

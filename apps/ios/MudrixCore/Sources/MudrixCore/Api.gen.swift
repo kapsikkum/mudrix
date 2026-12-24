@@ -1171,6 +1171,41 @@ public enum LinkEmbedMediaKind: String, Codable, Hashable, Sendable, CaseIterabl
     case audio = "audio"
 }
 
+/// What a text message says about previews of its links (MSC4095)
+public enum LinkPreviewChoice: Codable, Hashable, Sendable {
+    public struct Attach: Codable, Hashable, Sendable {
+        public var url: String
+
+        public init(url: String) {
+            self.url = url
+        }
+    }
+    /// Attach the homeserver's preview of `url`; sent without one if it can't be made
+    case attach(Attach)
+    /// The sender removed the preview: nobody should preview the message's links
+    case hide
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: AnyKey.self)
+        switch try container.decode(String.self, forKey: AnyKey("type")) {
+        case "attach": self = .attach(try Attach(from: decoder))
+        case "hide": self = .hide
+        case let other: throw DecodingError.dataCorruptedError(forKey: AnyKey("type"), in: container, debugDescription: "Unknown LinkPreviewChoice \(other)")
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: AnyKey.self)
+        switch self {
+        case .attach(let value):
+            try container.encode("attach", forKey: AnyKey("type"))
+            try value.encode(to: encoder)
+        case .hide:
+            try container.encode("hide", forKey: AnyKey("type"))
+        }
+    }
+}
+
 /// A change to an ordered list (room list, timeline), mirroring `eyeball_im::VectorDiff` with
 /// plain values so apps can apply it to their own list type.
 public enum ListDiff<T: Codable & Hashable & Sendable>: Codable, Hashable, Sendable {
@@ -3029,6 +3064,9 @@ public enum TimelineEntry: Codable, Hashable, Sendable {
         public var mentions: MentionsView?
         /// Why sending failed, when `sendState` is `failed`
         public var sendError: String?
+        /// Previews the sender attached (MSC4095); empty when the sender hid them, missing when
+        /// the message has none
+        public var linkPreviews: [UrlPreview]?
         /// The event content's namespaced keys other apps added (`xyz.mudrix.gif`, a gallery tag),
         /// as an object; null when there are none or the content is not at hand (a local echo)
         public var customContent: JSONValue?
@@ -3036,7 +3074,7 @@ public enum TimelineEntry: Codable, Hashable, Sendable {
         /// the room isn't encrypted
         public var shield: ShieldView?
 
-        public init(id: String, itemKey: String, eventId: String? = nil, sender: String, senderName: String? = nil, senderAvatar: String? = nil, timestamp: Int, isOwn: Bool, isEditable: Bool, content: EntryContent, inReplyTo: ReplyPreview? = nil, threadRoot: String? = nil, thread: ThreadSummaryView? = nil, edited: Bool, forwarded: Bool, reactions: [Reaction], sendState: SendState? = nil, readBy: [ReadReceiptView], mentions: MentionsView? = nil, sendError: String? = nil, customContent: JSONValue? = nil, shield: ShieldView? = nil) {
+        public init(id: String, itemKey: String, eventId: String? = nil, sender: String, senderName: String? = nil, senderAvatar: String? = nil, timestamp: Int, isOwn: Bool, isEditable: Bool, content: EntryContent, inReplyTo: ReplyPreview? = nil, threadRoot: String? = nil, thread: ThreadSummaryView? = nil, edited: Bool, forwarded: Bool, reactions: [Reaction], sendState: SendState? = nil, readBy: [ReadReceiptView], mentions: MentionsView? = nil, sendError: String? = nil, linkPreviews: [UrlPreview]? = nil, customContent: JSONValue? = nil, shield: ShieldView? = nil) {
             self.id = id
             self.itemKey = itemKey
             self.eventId = eventId
@@ -3057,6 +3095,7 @@ public enum TimelineEntry: Codable, Hashable, Sendable {
             self.readBy = readBy
             self.mentions = mentions
             self.sendError = sendError
+            self.linkPreviews = linkPreviews
             self.customContent = customContent
             self.shield = shield
         }
@@ -3392,17 +3431,20 @@ public struct UrlPreview: Codable, Hashable, Sendable {
     public var title: String?
     public var description: String?
     public var siteName: String?
-    /// `mxc://`
+    /// `mxc://`, for images that aren't encrypted
     public var imageUrl: String?
+    /// Opaque media source for `media` (`{ url }` or `{ file }`)
+    public var imageSource: JSONValue?
     public var imageWidth: Int?
     public var imageHeight: Int?
 
-    public init(url: String, title: String? = nil, description: String? = nil, siteName: String? = nil, imageUrl: String? = nil, imageWidth: Int? = nil, imageHeight: Int? = nil) {
+    public init(url: String, title: String? = nil, description: String? = nil, siteName: String? = nil, imageUrl: String? = nil, imageSource: JSONValue? = nil, imageWidth: Int? = nil, imageHeight: Int? = nil) {
         self.url = url
         self.title = title
         self.description = description
         self.siteName = siteName
         self.imageUrl = imageUrl
+        self.imageSource = imageSource
         self.imageWidth = imageWidth
         self.imageHeight = imageHeight
     }
@@ -4995,9 +5037,10 @@ public final class RoomTimeline: Remote, @unchecked Sendable {
         _ = try await call("RoomTimeline.loadReplyDetails", [.value(eventId)]) as Empty
     }
 
-    /// Sends a text, emote or notice; without `html` the body is Markdown.
-    public func sendMessage(kind: MessageKind, body: String, html: String? = nil, replyTo: String? = nil, mentions: Mentions? = nil) async throws {
-        _ = try await call("RoomTimeline.sendMessage", [.value(kind), .value(body), .value(html), .value(replyTo), .value(mentions)]) as Empty
+    /// Sends a text, emote or notice; without `html` the body is Markdown. `linkPreview`
+    /// attaches a preview of a link (or hides them) for readers (MSC4095).
+    public func sendMessage(kind: MessageKind, body: String, html: String? = nil, replyTo: String? = nil, mentions: Mentions? = nil, linkPreview: LinkPreviewChoice? = nil) async throws {
+        _ = try await call("RoomTimeline.sendMessage", [.value(kind), .value(body), .value(html), .value(replyTo), .value(mentions), .value(linkPreview)]) as Empty
     }
 
     /// Sends any message-like event content with a local echo; `m.relates_to` is kept.

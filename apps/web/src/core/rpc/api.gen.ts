@@ -667,6 +667,11 @@ export type LinkEmbedMedia = {
 export type LinkEmbedMediaKind = 'image' | 'video' | 'audio';
 
 /**
+ * What a text message says about previews of its links (MSC4095)
+ */
+export type LinkPreviewChoice = { type: 'attach'; url: string } | { type: 'hide' };
+
+/**
  * A change to an ordered list (room list, timeline), mirroring `eyeball_im::VectorDiff` with
  * plain values so apps can apply it to their own list type.
  */
@@ -1797,6 +1802,11 @@ export type TimelineEntry =
        */
       sendError: string | null;
       /**
+       * Previews the sender attached (MSC4095); empty when the sender hid them, missing when
+       * the message has none
+       */
+      linkPreviews: Array<UrlPreview> | null;
+      /**
        * The event content's namespaced keys other apps added (`xyz.mudrix.gif`, a gallery tag),
        * as an object; null when there are none or the content is not at hand (a local echo)
        */
@@ -1938,9 +1948,13 @@ export type UrlPreview = {
   description: string | null;
   siteName: string | null;
   /**
-   * `mxc://`
+   * `mxc://`, for images that aren't encrypted
    */
   imageUrl: string | null;
+  /**
+   * Opaque media source for `media` (`{ url }` or `{ file }`)
+   */
+  imageSource: JsonValue | null;
   imageWidth: number | null;
   imageHeight: number | null;
 };
@@ -4034,13 +4048,17 @@ export class RoomTimeline extends Remote {
     return runtime.call('RoomTimeline.loadReplyDetails', this, [eventId]) as Promise<void>;
   }
 
-  /** Sends a text, emote or notice; without `html` the body is Markdown. */
+  /**
+   * Sends a text, emote or notice; without `html` the body is Markdown. `linkPreview`
+   * attaches a preview of a link (or hides them) for readers (MSC4095).
+   */
   sendMessage(
     kind: MessageKind,
     body: string,
     html?: string | null,
     replyTo?: string | null,
-    mentions?: Mentions | null
+    mentions?: Mentions | null,
+    linkPreview?: LinkPreviewChoice | null
   ): Promise<void> {
     return runtime.call('RoomTimeline.sendMessage', this, [
       kind,
@@ -4048,6 +4066,7 @@ export class RoomTimeline extends Remote {
       html,
       replyTo,
       mentions,
+      linkPreview,
     ]) as Promise<void>;
   }
 
