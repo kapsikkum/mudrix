@@ -6,7 +6,7 @@ import {
   GearIcon,
   UserPlusIcon,
   SignOutIcon,
-  ChecksIcon,
+  EnvelopeSimpleOpenIcon,
   ChatTextIcon,
   BellIcon,
   BellSimpleIcon,
@@ -328,14 +328,14 @@ export const RoomListItem = memo(function RoomListItem({
           : []),
         {
           label: t('common.markRead'),
-          icon: <ChecksIcon size={14} />,
-          disabled: entry.unreadCount === 0 && !entry.hasNotif,
+          icon: <EnvelopeSimpleOpenIcon size={14} />,
+          disabled: entry.unreadCount === 0 && !entry.hasNotif && entry.room.unreadMessages === 0,
           onClick: handleMarkAsRead,
         },
         {
           label: t('room.markUnread'),
           icon: <EnvelopeSimpleIcon size={14} />,
-          disabled: entry.unreadCount > 0 || entry.hasNotif,
+          disabled: entry.unreadCount > 0 || entry.hasNotif || entry.room.unreadMessages > 0,
           onClick: handleMarkAsUnread,
         },
         {
@@ -426,6 +426,7 @@ export const RoomListItem = memo(function RoomListItem({
       entry.hasVoiceRoom,
       entry.unreadCount,
       entry.hasNotif,
+      entry.room.unreadMessages,
       favourite,
       t,
       level,
@@ -441,6 +442,7 @@ export const RoomListItem = memo(function RoomListItem({
       isActive={isActive}
       unread={entry.unreadCount}
       hasNotif={entry.hasNotif}
+      hasActivity={entry.room.unreadMessages > 0}
       hasVoiceRoom={entry.hasVoiceRoom}
       hasActiveCall={hasActiveCall}
       isInCall={isInCall}
@@ -531,14 +533,14 @@ export const DmListItem = memo(function DmListItem({
       openContextMenu(e, [
         {
           label: t('common.markRead'),
-          icon: <ChecksIcon size={14} />,
-          disabled: entry.unreadCount === 0 && !entry.hasNotif,
+          icon: <EnvelopeSimpleOpenIcon size={14} />,
+          disabled: entry.unreadCount === 0 && !entry.hasNotif && entry.room.unreadMessages === 0,
           onClick: handleMarkAsRead,
         },
         {
           label: t('room.markUnread'),
           icon: <EnvelopeSimpleIcon size={14} />,
-          disabled: entry.unreadCount > 0 || entry.hasNotif,
+          disabled: entry.unreadCount > 0 || entry.hasNotif || entry.room.unreadMessages > 0,
           onClick: handleMarkAsUnread,
         },
         {
@@ -584,6 +586,7 @@ export const DmListItem = memo(function DmListItem({
       entry.partnerName,
       entry.unreadCount,
       entry.hasNotif,
+      entry.room.unreadMessages,
       handleMarkAsRead,
       handleMarkAsUnread,
       handleToggleArchive,
@@ -602,6 +605,7 @@ export const DmListItem = memo(function DmListItem({
       isActive={isActive}
       unread={entry.unreadCount}
       hasNotif={entry.hasNotif}
+      hasActivity={entry.room.unreadMessages > 0}
       hasActiveCall={hasActiveCall}
       isInCall={isInCall}
       isMuted={level === 'mute'}
