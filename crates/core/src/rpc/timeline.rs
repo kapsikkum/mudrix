@@ -203,6 +203,7 @@ rpc_methods! {
             this.paginate_forward(events).await
         }
 
+        /// Loads older events until a few more items show (or the start); `events` is the page size.
         call fn paginateBack(events: u16) -> bool {
             this.paginate_back(events).await
         }
@@ -221,8 +222,8 @@ rpc_methods! {
             this.send_sticker(&body, &url).await
         }
 
-        call fn editText(item_key: String, body: String) -> () {
-            this.edit_text(&item_key, &body).await
+        call fn editText(item_key: String, body: String, html: Option<String>, mentions: Option<MentionsInput>) -> () {
+            this.edit_text(&item_key, &body, html.as_deref(), mentions).await
         }
 
         call fn editCaption(item_key: String, caption: String, html: Option<String>, mentions: Option<MentionsInput>) -> () {

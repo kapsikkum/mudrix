@@ -1,5 +1,5 @@
 use std::{
-    collections::{HashMap, HashSet},
+    collections::{HashMap, HashSet, VecDeque},
     future::IntoFuture,
     sync::{Arc, Mutex, PoisonError},
     time::Duration,
@@ -18,7 +18,7 @@ use matrix_sdk::{
     ruma::{
         api::client::receipt::create_receipt::v3::ReceiptType,
         events::room::message::{RoomMessageEventContent, RoomMessageEventContentWithoutRelation},
-        EventId, OwnedEventId, OwnedTransactionId, OwnedUserId, UInt,
+        EventId, OwnedEventId, OwnedRoomId, OwnedTransactionId, OwnedUserId, RoomId, UInt,
     },
 };
 use matrix_sdk_ui::timeline::{
@@ -459,12 +459,88 @@ impl TimelineEntry {
 pub struct RoomTimeline {
     /// Replaced by a fresh SDK timeline when its updates end (see `watch`)
     current: Mutex<Arc<Timeline>>,
+    /// Held while paginating, so two loads of older history don't race (shared with the cached
+    /// thread timeline the view reuses)
+    paginating: Arc<tokio::sync::Mutex<()>>,
     room: matrix_sdk::Room,
     kind: TimelineKind,
     own_user: Option<OwnedUserId>,
     thread_root: Option<OwnedEventId>,
     /// Wakes the room's row in the room list after it was marked read here
     row_changed: tokio::sync::broadcast::Sender<matrix_sdk::ruma::OwnedRoomId>,
+}
+
+/// Each `paginate_back` loads until at least this many more items show, or the start
+const MIN_NEW_ITEMS: usize = 10;
+const MAIN_ROUNDS: usize = 10;
+const MAX_MAIN_BATCH: u16 = 200;
+const THREAD_ROUNDS: usize = 40;
+const THREAD_PAGE: u16 = 30;
+/// A prefetched thread loads a page when fewer items than this are already there
+const PREFETCHED_ITEMS: usize = 20;
+/// Recently opened or prefetched threads kept, so reopening one shows it at once
+const CACHED_THREADS: usize = 4;
+const PREFETCHING_THREADS: usize = 3;
+
+struct CachedThread {
+    room_id: OwnedRoomId,
+    root: OwnedEventId,
+    timeline: Arc<Timeline>,
+    paginating: Arc<tokio::sync::Mutex<()>>,
+}
+
+/// The SDK timelines of the last few threads, newest first
+pub(crate) struct ThreadTimelines {
+    recent: Mutex<VecDeque<CachedThread>>,
+    prefetching: tokio::sync::Semaphore,
+}
+
+impl Default for ThreadTimelines {
+    fn default() -> Self {
+        Self {
+            recent: Mutex::new(VecDeque::new()),
+            prefetching: tokio::sync::Semaphore::new(PREFETCHING_THREADS),
+        }
+    }
+}
+
+impl ThreadTimelines {
+    fn get(
+        &self,
+        room_id: &RoomId,
+        root: &EventId,
+    ) -> Option<(Arc<Timeline>, Arc<tokio::sync::Mutex<()>>)> {
+        let mut recent = self.recent.lock().unwrap_or_else(PoisonError::into_inner);
+        let index = recent
+            .iter()
+            .position(|cached| cached.room_id == room_id && cached.root == root)?;
+        let cached = recent.remove(index)?;
+        let found = (cached.timeline.clone(), cached.paginating.clone());
+        recent.push_front(cached);
+        Some(found)
+    }
+
+    fn insert(
+        &self,
+        room_id: &RoomId,
+        root: &EventId,
+        timeline: Timeline,
+    ) -> (Arc<Timeline>, Arc<tokio::sync::Mutex<()>>) {
+        if let Some(found) = self.get(room_id, root) {
+            return found;
+        }
+        let cached = CachedThread {
+            room_id: room_id.to_owned(),
+            root: root.to_owned(),
+            timeline: Arc::new(timeline),
+            paginating: Arc::default(),
+        };
+        let found = (cached.timeline.clone(), cached.paginating.clone());
+        let mut recent = self.recent.lock().unwrap_or_else(PoisonError::into_inner);
+        recent.push_front(cached);
+        recent.truncate(CACHED_THREADS);
+        found
+    }
 }
 
 /// Which part of a room a timeline shows
@@ -497,19 +573,52 @@ impl MudrixClient {
                     .await;
             }
         }
-        let thread_root = match &kind {
-            TimelineKind::Thread { root_event_id } => Some(parse_event_id(root_event_id)?),
-            _ => None,
+        let (timeline, paginating, thread_root) = match &kind {
+            TimelineKind::Thread { root_event_id } => {
+                let root = parse_event_id(root_event_id)?;
+                let cached = self.thread_timelines.get(room.room_id(), &root);
+                let (timeline, paginating) = match cached {
+                    Some(found) => found,
+                    None => {
+                        let timeline = build_timeline(&room, &kind).await?;
+                        self.thread_timelines
+                            .insert(room.room_id(), &root, timeline)
+                    }
+                };
+                (timeline, paginating, Some(root))
+            }
+            _ => (
+                Arc::new(build_timeline(&room, &kind).await?),
+                Arc::default(),
+                None,
+            ),
         };
-        let timeline = build_timeline(&room, &kind).await?;
         Ok(RoomTimeline {
-            current: Mutex::new(Arc::new(timeline)),
+            current: Mutex::new(timeline),
+            paginating,
             room,
             kind,
             own_user: self.sdk().user_id().map(ToOwned::to_owned),
             thread_root,
             row_changed: self.row_changed.clone(),
         })
+    }
+
+    /// Loads a thread's newest replies ahead of opening it, e.g. while its summary is hovered.
+    pub async fn prefetch_thread(&self, room_id: &str, root_event_id: &str) -> Result<()> {
+        let _permit = self.thread_timelines.prefetching.acquire().await;
+        let timeline = self
+            .timeline_of(
+                room_id,
+                TimelineKind::Thread {
+                    root_event_id: root_event_id.to_owned(),
+                },
+            )
+            .await?;
+        if timeline.shown_count().await < PREFETCHED_ITEMS {
+            timeline.paginate_back(THREAD_PAGE).await?;
+        }
+        Ok(())
     }
 
     /// Moves the read receipt (unthreaded) and the fully-read marker to the room's latest
@@ -627,6 +736,15 @@ async fn seed_thread_info(room: &matrix_sdk::Room, root: &EventId) {
     if let Err(error) = guard.update_thread_info(room.room_id(), root, &info).await {
         tracing::warn!("couldn't seed the thread summary: {error}");
     }
+}
+
+async fn shown_count(timeline: &Timeline) -> usize {
+    timeline
+        .items()
+        .await
+        .iter()
+        .filter(|item| item.as_event().is_some())
+        .count()
 }
 
 /// What the SDK hides by default but should be shown: custom msgtypes and stable polls
@@ -1430,9 +1548,33 @@ impl RoomTimeline {
         crate::call_history::call_tiles(&calls, live, &own.0)
     }
 
-    /// Loads older events. Returns `true` once the start of the room has been reached.
+    /// Loads older events until a few more items show. Returns `true` once the start has been
+    /// reached.
     pub async fn paginate_back(&self, events: u16) -> Result<bool> {
-        Ok(self.timeline().paginate_backwards(events).await?)
+        let _paginating = self.paginating.lock().await;
+        let timeline = self.timeline();
+        let wanted = shown_count(&timeline).await + MIN_NEW_ITEMS;
+        let (rounds, max_batch) = if self.thread_root.is_some() {
+            (THREAD_ROUNDS, events.max(1))
+        } else {
+            (MAIN_ROUNDS, MAX_MAIN_BATCH.max(events))
+        };
+        let mut batch = events.max(1);
+        for _ in 0..rounds {
+            if timeline.paginate_backwards(batch).await? {
+                return Ok(true);
+            }
+            if shown_count(&timeline).await >= wanted {
+                return Ok(false);
+            }
+            batch = batch.saturating_mul(2).min(max_batch);
+        }
+        Ok(false)
+    }
+
+    /// How many events the timeline holds now
+    async fn shown_count(&self) -> usize {
+        shown_count(&self.timeline()).await
     }
 
     /// Loads newer messages in a timeline opened at an event; true once it reached the latest.
@@ -1501,7 +1643,7 @@ impl RoomTimeline {
         let typed = AnyMessageLikeEventContent::from_parts(event_type, &raw)
             .map_err(|e| Error::Sdk(e.to_string()))?;
         let extra = match content {
-            serde_json::Value::Object(map) => Some(map),
+            serde_json::Value::Object(map) => unshadowed(&typed, map),
             _ => None,
         };
         self.timeline()
@@ -1599,8 +1741,20 @@ impl RoomTimeline {
     }
 
     /// Replaces the text of one of the user's own messages.
-    pub async fn edit_text(&self, item_key: &str, body: &str) -> Result<()> {
-        let content = RoomMessageEventContentWithoutRelation::text_markdown(body);
+    pub async fn edit_text(
+        &self,
+        item_key: &str,
+        body: &str,
+        html: Option<&str>,
+        mentions: Option<MentionsInput>,
+    ) -> Result<()> {
+        let mut content = match html.filter(|h| !h.trim().is_empty()) {
+            Some(html) => RoomMessageEventContentWithoutRelation::text_html(body, html),
+            None => RoomMessageEventContentWithoutRelation::text_markdown(body),
+        };
+        if let Some(mentions) = mentions {
+            content = content.add_mentions(mentions_of(mentions));
+        }
         self.timeline()
             .edit(
                 &parse_item_key(item_key)?,
@@ -1689,7 +1843,9 @@ impl RoomTimeline {
         Ok(())
     }
 
-    /// Uploads and sends a file; images, video and audio are shown inline by clients.
+    /// Sends a file through the send queue: its local echo shows at once from the media cache
+    /// while it uploads, and it is retried like text when the upload fails. Images, video and
+    /// audio are shown inline by clients.
     pub async fn send_attachment(
         &self,
         mut attachment: Attachment,
@@ -1699,7 +1855,32 @@ impl RoomTimeline {
             .mimetype
             .parse()
             .unwrap_or(mime::APPLICATION_OCTET_STREAM);
-        let mut config = AttachmentConfig::default();
+        if mimetype.type_() == mime::IMAGE && mimetype.subtype() == mime::SVG {
+            // The send queue would make it an `m.image`; SVGs go out as plain files
+            let size = attachment.bytes.len() as u64;
+            let source = self
+                .upload_file(attachment.bytes, &attachment.mimetype, |_| {})
+                .await?;
+            let uploaded = UploadedAttachment {
+                source,
+                size,
+                filename: attachment.filename,
+                mimetype: attachment.mimetype,
+                caption: attachment.caption,
+                caption_html: attachment.caption_html,
+                spoiler: attachment.spoiler,
+                spoiler_reason: attachment.spoiler_reason,
+                mentions: attachment.mentions,
+                ..Default::default()
+            };
+            return self.send_uploaded(uploaded, reply_to).await;
+        }
+        let mut config = AttachmentConfig {
+            info: Some(AttachmentInfo::File(matrix_sdk::attachment::BaseFileInfo {
+                size: UInt::new(attachment.bytes.len() as u64),
+            })),
+            ..Default::default()
+        };
         if attachment.voice || mimetype.type_() == mime::AUDIO {
             let audio = matrix_sdk::attachment::BaseAudioInfo {
                 duration: attachment.duration_ms.map(std::time::Duration::from_millis),
@@ -1786,6 +1967,7 @@ impl RoomTimeline {
         };
         self.timeline()
             .send_attachment(source, mimetype, config)
+            .use_send_queue()
             .await?;
         Ok(())
     }
@@ -1892,6 +2074,7 @@ impl RoomTimeline {
             }
             None => typed.with_relation(None),
         };
+        let extra = extra.and_then(|map| unshadowed(&content, map));
         self.timeline()
             .send_with_extra_content(content.into(), extra)
             .await?;
@@ -2060,6 +2243,32 @@ pub(crate) fn mentions_of(input: MentionsInput) -> matrix_sdk::ruma::events::Men
     );
     mentions.room = input.room;
     mentions
+}
+
+fn unshadowed(
+    content: &impl serde::Serialize,
+    extra: serde_json::Map<String, serde_json::Value>,
+) -> Option<serde_json::Map<String, serde_json::Value>> {
+    let own = serde_json::to_value(content).ok()?;
+    let rest = without_fields_of(&own, extra);
+    (!rest.is_empty()).then_some(rest)
+}
+
+fn without_fields_of(
+    own: &serde_json::Value,
+    extra: serde_json::Map<String, serde_json::Value>,
+) -> serde_json::Map<String, serde_json::Value> {
+    extra
+        .into_iter()
+        .filter_map(|(key, value)| match (own.get(&key), value) {
+            (None, value) => Some((key, value)),
+            (Some(nested @ serde_json::Value::Object(_)), serde_json::Value::Object(map)) => {
+                let rest = without_fields_of(nested, map);
+                (!rest.is_empty()).then_some((key, serde_json::Value::Object(rest)))
+            }
+            _ => None,
+        })
+        .collect()
 }
 
 #[cfg(test)]
@@ -2381,5 +2590,45 @@ mod tests {
         assert_eq!(again["m.new_content"]["body"], "");
         assert!(again["m.new_content"].get("formatted_body").is_none());
         assert_eq!(again["m.new_content"]["itemtypes"], current["itemtypes"]);
+    }
+}
+
+#[cfg(test)]
+mod unshadowed_tests {
+    use super::unshadowed;
+
+    #[test]
+    fn keeps_only_fields_the_content_lacks() {
+        let content = serde_json::json!({
+            "msgtype": "m.image",
+            "body": "a.png",
+            "info": { "mimetype": "image/png", "w": 10 },
+        });
+        let extra = serde_json::json!({
+            "msgtype": "m.image",
+            "body": "a.png",
+            "info": { "mimetype": "image/png", "xyz.amorgan.blurhash": "LEHV6n" },
+            "m.spoiler": true,
+        });
+        let serde_json::Value::Object(extra) = extra else {
+            unreachable!()
+        };
+        let rest = unshadowed(&content, extra).unwrap();
+        assert_eq!(
+            serde_json::Value::Object(rest),
+            serde_json::json!({
+                "info": { "xyz.amorgan.blurhash": "LEHV6n" },
+                "m.spoiler": true,
+            })
+        );
+    }
+
+    #[test]
+    fn nothing_left_is_none() {
+        let content = serde_json::json!({ "body": "hi" });
+        let serde_json::Value::Object(extra) = serde_json::json!({ "body": "hi" }) else {
+            unreachable!()
+        };
+        assert!(unshadowed(&content, extra).is_none());
     }
 }

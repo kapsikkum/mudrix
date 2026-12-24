@@ -20,6 +20,7 @@ pub struct RichSpan {
     /// A mentioned user's ID; `text` is "@name", as the plain body shows mentions
     pub mention: Option<String>,
     pub spoiler: bool,
+    pub emoticon: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize, PartialEq)]
@@ -138,6 +139,9 @@ fn attr(node: &NodeRef, key: &str) -> Option<String> {
 fn has_formatting(node: &NodeRef) -> bool {
     let tag = name(node);
     if tag.as_deref().is_some_and(|n| FORMATTING.contains(&n)) {
+        return true;
+    }
+    if tag.as_deref() == Some("img") && emoticon_url(node).is_some() {
         return true;
     }
     // A named link ("[text](url)"); mentions are links too but the plain body shows them
@@ -260,7 +264,16 @@ fn inlines(node: &NodeRef, style: &RichSpan, out: &mut Vec<RichSpan>) {
     let mut style = style.clone();
     match tag.as_str() {
         "br" => return push(out, &style, "\n".to_owned()),
-        "img" => return push(out, &style, attr(node, "alt").unwrap_or_default()),
+        "img" => {
+            style.emoticon = emoticon_url(node);
+            let alt = attr(node, "alt").unwrap_or_default();
+            let text = if style.emoticon.is_some() && alt.is_empty() {
+                ":emoji:".to_owned()
+            } else {
+                alt
+            };
+            return push(out, &style, text);
+        }
         "b" | "strong" => style.bold = true,
         "i" | "em" => style.italic = true,
         "del" | "s" | "strike" => style.strike = true,
@@ -274,10 +287,14 @@ fn inlines(node: &NodeRef, style: &RichSpan, out: &mut Vec<RichSpan>) {
             let href = attr(node, "href").unwrap_or_default();
             if let Some(user_id) = mentioned_user(&href) {
                 let name = text_of(node).trim().to_owned();
-                let label = if name.starts_with('@') {
-                    name
-                } else if name.is_empty() {
+                let bare = name.is_empty()
+                    || name.starts_with("http://")
+                    || name.starts_with("https://")
+                    || name.starts_with("matrix:");
+                let label = if bare {
                     user_id.clone()
+                } else if name.starts_with('@') {
+                    name
                 } else {
                     format!("@{name}")
                 };
@@ -295,8 +312,21 @@ fn inlines(node: &NodeRef, style: &RichSpan, out: &mut Vec<RichSpan>) {
     }
 }
 
-/// `https://matrix.to/#/@user:server` links name users
+fn emoticon_url(node: &NodeRef) -> Option<String> {
+    attr(node, "data-mx-emoticon")?;
+    attr(node, "src").filter(|src| src.starts_with("mxc://"))
+}
+
+/// `https://matrix.to/#/@user:server` and `matrix:u/user:server` links name users
 fn mentioned_user(href: &str) -> Option<String> {
+    if let Some(rest) = href
+        .strip_prefix("matrix:u/")
+        .or_else(|| href.strip_prefix("matrix:user/"))
+    {
+        let id = percent_decode(rest.split(['?', '/', '#']).next()?);
+        let id = id.trim_start_matches('@');
+        return (!id.is_empty()).then(|| format!("@{id}"));
+    }
     let rest = href.strip_prefix("https://matrix.to/#/")?;
     let id = rest.split(['?', '/']).next()?;
     let id = percent_decode(id);
@@ -335,7 +365,7 @@ fn push(out: &mut Vec<RichSpan>, style: &RichSpan, text: String) {
             text: String::new(),
             ..style.clone()
         };
-        if same && style.mention.is_none() {
+        if same && style.mention.is_none() && style.emoticon.is_none() {
             last.text.push_str(&text);
             return;
         }
@@ -485,5 +515,31 @@ mod tests {
         };
         assert_eq!(spans[2].text, "@Ann");
         assert_eq!(spans[2].mention.as_deref(), Some("@a:x"));
+    }
+
+    #[test]
+    fn mention_links_showing_their_url_read_as_the_user_id() {
+        let html = r#"<strong>hi</strong> <a href="https://matrix.to/#/@a:x">https://matrix.to/#/@a:x</a> <a href="matrix:u/b%3Ax">matrix:u/b%3Ax</a>"#;
+        let blocks = rich_blocks(html).unwrap();
+        let RichBlock::Paragraph { spans } = &blocks[0] else {
+            panic!("{blocks:?}")
+        };
+        assert_eq!(spans[2].text, "@a:x");
+        assert_eq!(spans[4].text, "@b:x");
+        assert_eq!(spans[4].mention.as_deref(), Some("@b:x"));
+    }
+
+    #[test]
+    fn custom_emoji_keep_their_image() {
+        let html = r#"hi <img data-mx-emoticon src="mxc://x/a" alt=":a:"><img data-mx-emoticon src="mxc://x/a" alt=":a:">"#;
+        let blocks = rich_blocks(html).unwrap();
+        let RichBlock::Paragraph { spans } = &blocks[0] else {
+            panic!("{blocks:?}")
+        };
+        assert_eq!(spans.len(), 3);
+        assert_eq!(spans[1].text, ":a:");
+        assert_eq!(spans[1].emoticon.as_deref(), Some("mxc://x/a"));
+        assert_eq!(spans[2].emoticon.as_deref(), Some("mxc://x/a"));
+        assert_eq!(rich_blocks(r#"<img src="mxc://x/a" alt="pic">"#), None);
     }
 }

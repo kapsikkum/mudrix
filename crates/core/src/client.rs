@@ -194,6 +194,8 @@ pub struct MudrixClient {
     /// Fires when a room's row changes locally, without a sync event to tell the room list: it
     /// was archived or unarchived, or marked read
     pub(crate) row_changed: tokio::sync::broadcast::Sender<OwnedRoomId>,
+    /// The last few threads' timelines, so reopening or prefetching one is instant
+    pub(crate) thread_timelines: crate::timeline::ThreadTimelines,
 }
 
 impl MudrixClient {
@@ -285,6 +287,7 @@ impl MudrixClient {
             archived_loaded: Default::default(),
             archived_op: tokio::sync::Mutex::new(()),
             row_changed: tokio::sync::broadcast::channel(16).0,
+            thread_timelines: Default::default(),
         }
     }
 
