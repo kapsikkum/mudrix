@@ -1707,6 +1707,16 @@ data class ShieldView(
     val code: ShieldCode,
 )
 
+/** What `watch_shown` streams: the diffs of whichever timeline is shown */
+@Serializable
+data class ShownUpdate(
+    val diffs: List<ListDiff<TimelineEntry>>,
+    /** False while it shows the messages around the read marker */
+    val live: Boolean,
+    /** In the first update: the first unread entry to open at; without it, open at the bottom */
+    val openAt: String? = null,
+)
+
 @Serializable
 data class SoundCredit(
     val title: String,
@@ -1968,6 +1978,8 @@ sealed interface TimelineEntry {
         /** Set on messages that started a thread */
         val thread: ThreadSummaryView? = null,
         val edited: Boolean,
+        /** Sent with "Forward" */
+        val forwarded: Boolean,
         val reactions: List<Reaction>,
         val sendState: SendState? = null,
         /** Who has read up to here (their latest receipt is on this message) */
@@ -2033,6 +2045,8 @@ sealed interface TimelineKind {
     data class Event(
         val eventId: String,
     ) : TimelineKind
+    /** The main timeline, opened at the first unread message (see `watchShown`) */
+    data object Unread : TimelineKind
 
     object Serializer : JsonUnionSerializer<TimelineKind>("TimelineKind") {
         override fun read(json: JsonElement): TimelineKind = when (val tag = json.jsonObject["type"]?.jsonPrimitive?.content) {
@@ -2040,6 +2054,7 @@ sealed interface TimelineKind {
             "thread" -> CoreJson.decodeFromJsonElement(Thread.serializer(), json)
             "pinned" -> Pinned
             "event" -> CoreJson.decodeFromJsonElement(Event.serializer(), json)
+            "unread" -> Unread
             else -> throw SerializationException("Unknown TimelineKind $tag")
         }
 
@@ -2048,6 +2063,7 @@ sealed interface TimelineKind {
             is Thread -> tagged(CoreJson.encodeToJsonElement(Thread.serializer(), value), "type", "thread")
             Pinned -> tagged(JsonObject(emptyMap()), "type", "pinned")
             is Event -> tagged(CoreJson.encodeToJsonElement(Event.serializer(), value), "type", "event")
+            Unread -> tagged(JsonObject(emptyMap()), "type", "unread")
         }
     }
 }
@@ -2914,8 +2930,9 @@ class MudrixClient(handle: Long, props: JsonObject) : Remote(handle, props) {
     suspend fun eventSource(roomId: String, eventId: String): EventSource =
         Runtime.call("MudrixClient.eventSource", handle, listOf(Arg.value<String>(roomId), Arg.value<String>(eventId)))
 
-    suspend fun forwardEvent(fromRoomId: String, eventId: String, toRoomId: String) {
-        Runtime.callUnit("MudrixClient.forwardEvent", handle, listOf(Arg.value<String>(fromRoomId), Arg.value<String>(eventId), Arg.value<String>(toRoomId)))
+    /** Forwards a message (as last edited), then sends `message` after it when given. */
+    suspend fun forwardEvent(fromRoomId: String, eventId: String, toRoomId: String, message: String? = null) {
+        Runtime.callUnit("MudrixClient.forwardEvent", handle, listOf(Arg.value<String>(fromRoomId), Arg.value<String>(eventId), Arg.value<String>(toRoomId), Arg.value<String?>(message)))
     }
 
     suspend fun emailAddresses(): List<ThirdPartyId> =
@@ -3529,12 +3546,21 @@ class RoomTimeline(handle: Long, props: JsonObject) : Remote(handle, props) {
     fun watch(listener: (List<ListDiff<TimelineEntry>>) -> Unit): Subscription =
         Runtime.watch("RoomTimeline.watch", handle, listOf(Arg.listener<List<ListDiff<TimelineEntry>>>(listener)), ::Subscription)
 
+    /** Like `watch`, and says which timeline shows and where to open it. */
+    fun watchShown(listener: (ShownUpdate) -> Unit): Subscription =
+        Runtime.watch("RoomTimeline.watchShown", handle, listOf(Arg.listener<ShownUpdate>(listener)), ::Subscription)
+
     /**
-     * Loads older events; resolves `true` once the start of the room is reached.
-     * Loads newer messages in a timeline opened at an event; true once at the latest.
+     * Loads newer messages in a timeline opened at an event or at the first unread one;
+     * resolves `true` once at the latest (the unread one then shows the live timeline).
      */
     suspend fun paginateForward(events: Long): Boolean =
         Runtime.call("RoomTimeline.paginateForward", handle, listOf(Arg.value<Long>(events)))
+
+    /** Shows the live timeline instead of the messages around the read marker. */
+    suspend fun goLive() {
+        Runtime.callUnit("RoomTimeline.goLive", handle, listOf())
+    }
 
     /** Loads older events until a few more items show (or the start); `events` is the page size. */
     suspend fun paginateBack(events: Long): Boolean =

@@ -809,6 +809,7 @@ export const Message = memo(function Message({
       threadRoot: null,
       thread: null,
       edited: false,
+      forwarded: false,
       reactions: [],
       sendState: null,
       readBy: [],

@@ -1446,6 +1446,21 @@ export type ShieldColor = 'red' | 'grey';
  */
 export type ShieldView = { color: ShieldColor; code: ShieldCode };
 
+/**
+ * What `watch_shown` streams: the diffs of whichever timeline is shown
+ */
+export type ShownUpdate = {
+  diffs: Array<ListDiff<TimelineEntry>>;
+  /**
+   * False while it shows the messages around the read marker
+   */
+  live: boolean;
+  /**
+   * In the first update: the first unread entry to open at; without it, open at the bottom
+   */
+  openAt: string | null;
+};
+
 export type SoundCredit = { title: string; author: string; url: string };
 
 export type SoundPack = {
@@ -1721,6 +1736,10 @@ export type TimelineEntry =
        */
       thread: ThreadSummaryView | null;
       edited: boolean;
+      /**
+       * Sent with "Forward"
+       */
+      forwarded: boolean;
       reactions: Array<Reaction>;
       sendState: SendState | null;
       /**
@@ -1757,7 +1776,8 @@ export type TimelineKind =
   | { type: 'main' }
   | { type: 'thread'; rootEventId: string }
   | { type: 'pinned' }
-  | { type: 'event'; eventId: string };
+  | { type: 'event'; eventId: string }
+  | { type: 'unread' };
 
 /**
  * The event `timestampToEvent` found
@@ -2759,11 +2779,18 @@ export class MudrixClient extends Remote {
     ]) as Promise<EventSource>;
   }
 
-  forwardEvent(fromRoomId: string, eventId: string, toRoomId: string): Promise<void> {
+  /** Forwards a message (as last edited), then sends `message` after it when given. */
+  forwardEvent(
+    fromRoomId: string,
+    eventId: string,
+    toRoomId: string,
+    message?: string | null
+  ): Promise<void> {
     return runtime.call('MudrixClient.forwardEvent', this, [
       fromRoomId,
       eventId,
       toRoomId,
+      message,
     ]) as Promise<void>;
   }
 
@@ -3816,12 +3843,22 @@ export class RoomTimeline extends Remote {
     return runtime.watch('RoomTimeline.watch', this, [listener], Subscription);
   }
 
+  /** Like `watch`, and says which timeline shows and where to open it. */
+  watchShown(listener: (value: ShownUpdate) => void): Subscription {
+    return runtime.watch('RoomTimeline.watchShown', this, [listener], Subscription);
+  }
+
   /**
-   * Loads older events; resolves `true` once the start of the room is reached.
-   * Loads newer messages in a timeline opened at an event; true once at the latest.
+   * Loads newer messages in a timeline opened at an event or at the first unread one;
+   * resolves `true` once at the latest (the unread one then shows the live timeline).
    */
   paginateForward(events: number): Promise<boolean> {
     return runtime.call('RoomTimeline.paginateForward', this, [events]) as Promise<boolean>;
+  }
+
+  /** Shows the live timeline instead of the messages around the read marker. */
+  goLive(): Promise<void> {
+    return runtime.call('RoomTimeline.goLive', this, []) as Promise<void>;
   }
 
   /** Loads older events until a few more items show (or the start); `events` is the page size. */

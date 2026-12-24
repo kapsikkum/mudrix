@@ -7,7 +7,7 @@ use serde_json::Value;
 use super::{Bytes, Listener, Subscription};
 use crate::{
     timeline::{UploadProgress, UploadedAttachment, UploadedGallery},
-    Attachment, ListDiff, MentionsInput, MessageKind, TimelineEntry, TypingUser,
+    Attachment, ListDiff, MentionsInput, MessageKind, ShownUpdate, TimelineEntry, TypingUser,
 };
 
 /// How `sendFile` uploads and sends a file
@@ -197,10 +197,24 @@ rpc_methods! {
             }))
         }
 
-        /// Loads older events; resolves `true` once the start of the room is reached.
-        /// Loads newer messages in a timeline opened at an event; true once at the latest.
+        /// Like `watch`, and says which timeline shows and where to open it.
+        watch fn watchShown(listener: Listener<ShownUpdate>) -> Subscription {
+            let updates = listener.clone();
+            Ok(listener.watch(async move {
+                this.watch_shown(|update| updates.emit(&update)).await
+            }))
+        }
+
+        /// Loads newer messages in a timeline opened at an event or at the first unread one;
+        /// resolves `true` once at the latest (the unread one then shows the live timeline).
         call fn paginateForward(events: u16) -> bool {
             this.paginate_forward(events).await
+        }
+
+        /// Shows the live timeline instead of the messages around the read marker.
+        call fn goLive() -> () {
+            this.go_live();
+            Ok(())
         }
 
         /// Loads older events until a few more items show (or the start); `events` is the page size.
