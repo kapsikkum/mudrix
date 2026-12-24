@@ -1,15 +1,22 @@
 import { useRef, useState } from 'react';
-import { useAtom, useAtomValue } from 'jotai';
+import { useAtom, useAtomValue, useSetAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
 import {
   CopyIcon,
   DownloadSimpleIcon,
+  PaintBrushIcon,
   PlusIcon,
   TrashIcon,
   PencilSimpleIcon,
   UploadSimpleIcon,
 } from '@phosphor-icons/react';
-import { customThemesAtom, effectiveThemeAtom, themeAtom } from '@/app/store/atoms';
+import {
+  customThemesAtom,
+  effectiveThemeAtom,
+  settingsOpenAtom,
+  themeAtom,
+  themeEditorAtom,
+} from '@/app/store/atoms';
 import { Button } from '@/app/components/Button';
 import { Input, Textarea } from '@/app/components/Input';
 import { useToast } from '@/app/hooks/useToast';
@@ -54,6 +61,8 @@ export function CustomThemesSection() {
   const [importOpen, setImportOpen] = useState(false);
   const [importText, setImportText] = useState('');
   const fileInput = useRef<HTMLInputElement>(null);
+  const setThemeEditor = useSetAtom(themeEditorAtom);
+  const setSettingsOpen = useSetAtom(settingsOpenAtom);
 
   const addTheme = (name: string, colors: ThemeSpec, backdrop?: SharedTheme['backdrop']) => {
     if (customs.length >= MAX_CUSTOM_THEMES) {
@@ -96,6 +105,13 @@ export function CustomThemesSection() {
       return;
     }
     addTheme(shared.name, shared.colors, shared.backdrop);
+  };
+
+  /** Opens the side-panel editor on the theme, with the theme in use so edits show live. */
+  const customise = (custom: CustomTheme) => {
+    setTheme(customThemeName(custom.id));
+    setThemeEditor(custom.id);
+    setSettingsOpen(false);
   };
 
   const update = (id: string, patch: Partial<CustomTheme>) =>
@@ -152,6 +168,15 @@ export function CustomThemesSection() {
                   {t('settings.appearance.customTheme.use')}
                 </Button>
               )}
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => customise(custom)}
+                aria-label={t('settings.appearance.customTheme.customise')}
+                tooltip={t('settings.appearance.customTheme.customise')}
+              >
+                <PaintBrushIcon size={14} />
+              </Button>
               <Button
                 variant="ghost"
                 size="sm"

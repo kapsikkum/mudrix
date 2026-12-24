@@ -2344,6 +2344,7 @@
         "copied": "Design in die Zwischenablage kopiert",
         "copyFailed": "Design konnte nicht kopiert werden",
         "create": "Design erstellen",
+        "customise": "Anpassen",
         "delete": "Löschen",
         "edit": "Design bearbeiten",
         "export": "Zum Teilen kopieren",
@@ -3570,5 +3571,27 @@
     "noMutualRooms": "Ihr habt keine gemeinsamen Räume",
     "reportsFailed": "Benutzer und Raum konnten nicht gemeldet werden: {{error}}",
     "knockBody": "Ein Admin muss deine Anfrage bestätigen, bevor du beitreten kannst."
+  },
+  "themeEditor": {
+    "title": "Design anpassen",
+    "name": "Name",
+    "appearance": "Darstellung",
+    "dark": "Dunkel",
+    "light": "Hell",
+    "gradient": "Farbverlauf im Hintergrund",
+    "matchColors": "Designfarben an den Verlauf anpassen",
+    "colors": "Farben",
+    "colorNumber": "Farbe {{number}}",
+    "hue": "Farbton",
+    "hex": "Hex-Farbe",
+    "removeColor": "Farbe entfernen",
+    "addColor": "Farbe hinzufügen",
+    "direction": "Verlaufsrichtung",
+    "intensity": "Farbintensität",
+    "surprise": "Überrasch mich",
+    "reset": "Zurücksetzen",
+    "export": "Als Datei speichern",
+    "delete": "Design löschen",
+    "backToSettings": "Zurück zu den Einstellungen"
   }
 }

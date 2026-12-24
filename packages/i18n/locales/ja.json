@@ -2344,6 +2344,7 @@
         "copied": "テーマをクリップボードにコピーしました",
         "copyFailed": "テーマをコピーできませんでした",
         "create": "テーマを作成",
+        "customise": "カスタマイズ",
         "delete": "削除",
         "edit": "テーマを編集",
         "export": "共有用にコピー",
@@ -3570,5 +3571,27 @@
     "noMutualRooms": "この人と共通のルームはありません",
     "reportsFailed": "ユーザーとルームを報告できませんでした: {{error}}",
     "knockBody": "参加するには管理者がリクエストを承認する必要があります。"
+  },
+  "themeEditor": {
+    "title": "テーマをカスタマイズ",
+    "name": "名前",
+    "appearance": "外観",
+    "dark": "ダーク",
+    "light": "ライト",
+    "gradient": "グラデーション背景",
+    "matchColors": "テーマの色をグラデーションに合わせる",
+    "colors": "色",
+    "colorNumber": "色 {{number}}",
+    "hue": "色相",
+    "hex": "16 進カラー",
+    "removeColor": "色を削除",
+    "addColor": "色を追加",
+    "direction": "グラデーションの向き",
+    "intensity": "色の強さ",
+    "surprise": "おまかせ",
+    "reset": "リセット",
+    "export": "ファイルに保存",
+    "delete": "テーマを削除",
+    "backToSettings": "設定に戻る"
   }
 }

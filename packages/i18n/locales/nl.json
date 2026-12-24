@@ -2344,6 +2344,7 @@
         "copied": "Thema naar het klembord gekopieerd",
         "copyFailed": "Thema kon niet worden gekopieerd",
         "create": "Thema maken",
+        "customise": "Aanpassen",
         "delete": "Verwijderen",
         "edit": "Thema bewerken",
         "export": "Kopiëren om te delen",
@@ -3570,5 +3571,27 @@
     "noMutualRooms": "Je deelt geen kamers met deze persoon",
     "reportsFailed": "Kan gebruiker en kamer niet melden: {{error}}",
     "knockBody": "Een beheerder moet je verzoek goedkeuren voordat je kunt deelnemen."
+  },
+  "themeEditor": {
+    "title": "Pas je thema aan",
+    "name": "Naam",
+    "appearance": "Weergave",
+    "dark": "Donker",
+    "light": "Licht",
+    "gradient": "Verloop als achtergrond",
+    "matchColors": "Themakleuren afstemmen op het verloop",
+    "colors": "Kleuren",
+    "colorNumber": "Kleur {{number}}",
+    "hue": "Tint",
+    "hex": "Hexkleur",
+    "removeColor": "Kleur verwijderen",
+    "addColor": "Kleur toevoegen",
+    "direction": "Richting van het verloop",
+    "intensity": "Kleurintensiteit",
+    "surprise": "Verras me",
+    "reset": "Herstellen",
+    "export": "Opslaan als bestand",
+    "delete": "Thema verwijderen",
+    "backToSettings": "Terug naar instellingen"
   }
 }

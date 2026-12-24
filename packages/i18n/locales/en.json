@@ -2347,6 +2347,7 @@
         "copied": "Theme copied to the clipboard",
         "copyFailed": "Could not copy the theme",
         "create": "Create theme",
+        "customise": "Customise",
         "delete": "Delete",
         "edit": "Edit theme",
         "export": "Copy to share",
@@ -3570,5 +3571,27 @@
     "noMutualRooms": "You don't share any rooms with this person",
     "reportsFailed": "Failed to report user and room: {{error}}",
     "knockBody": "An admin has to approve your request before you can join."
+  },
+  "themeEditor": {
+    "title": "Customise your theme",
+    "name": "Name",
+    "appearance": "Appearance",
+    "dark": "Dark",
+    "light": "Light",
+    "gradient": "Gradient backdrop",
+    "matchColors": "Match theme colours to the gradient",
+    "colors": "Colours",
+    "colorNumber": "Colour {{number}}",
+    "hue": "Hue",
+    "hex": "Hex colour",
+    "removeColor": "Remove colour",
+    "addColor": "Add colour",
+    "direction": "Gradient direction",
+    "intensity": "Colour intensity",
+    "surprise": "Surprise me",
+    "reset": "Reset",
+    "export": "Save to file",
+    "delete": "Delete theme",
+    "backToSettings": "Back to settings"
   }
 }

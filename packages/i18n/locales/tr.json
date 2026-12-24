@@ -2344,6 +2344,7 @@
         "copied": "Tema panoya kopyalandı",
         "copyFailed": "Tema kopyalanamadı",
         "create": "Tema oluştur",
+        "customise": "Özelleştir",
         "delete": "Sil",
         "edit": "Temayı düzenle",
         "export": "Paylaşmak için kopyala",
@@ -3570,5 +3571,27 @@
     "noMutualRooms": "Bu kişiyle ortak odanız yok",
     "reportsFailed": "Kullanıcı ve oda bildirilemedi: {{error}}",
     "knockBody": "Katılabilmeniz için bir yöneticinin isteğinizi onaylaması gerekiyor."
+  },
+  "themeEditor": {
+    "title": "Temanı özelleştir",
+    "name": "Ad",
+    "appearance": "Görünüm",
+    "dark": "Koyu",
+    "light": "Açık",
+    "gradient": "Gradyan arka plan",
+    "matchColors": "Tema renklerini gradyana uydur",
+    "colors": "Renkler",
+    "colorNumber": "Renk {{number}}",
+    "hue": "Ton",
+    "hex": "Onaltılık renk",
+    "removeColor": "Rengi kaldır",
+    "addColor": "Renk ekle",
+    "direction": "Gradyan yönü",
+    "intensity": "Renk yoğunluğu",
+    "surprise": "Beni şaşırt",
+    "reset": "Sıfırla",
+    "export": "Dosyaya kaydet",
+    "delete": "Temayı sil",
+    "backToSettings": "Ayarlara dön"
   }
 }
