@@ -25,6 +25,10 @@ struct MainTabView: View {
     @State private var showCallServer = false
     @State private var settingsInitialPage: SettingsView.Page?
     @State private var rail = RailNavigator()
+    /// A voice room you aren't in opens as a sheet to join from, instead of a page
+    @State private var voiceSheet: IdentifiedString?
+    /// Where the voice room's sheet asked to go, opened once the sheet is gone
+    @State private var routeAfterVoiceSheet: Route?
     @State private var whatsNew: WhatsNew.Entry?
     @State private var preview: RoomPreviewRequest?
     /// Shown once the Add Space sheet has gone, since a sheet can't open over one that is closing
@@ -56,6 +60,15 @@ struct MainTabView: View {
             } else {
                 tabView
             }
+        }
+        .environment(\.voiceOpener, openVoiceSheet)
+        .sheet(item: $voiceSheet, onDismiss: {
+            if let route = routeAfterVoiceSheet {
+                routeAfterVoiceSheet = nil
+                openVoiceRoute(route)
+            }
+        }) { item in
+            VoiceRoomSheet(roomId: item.id, roomList: roomList) { routeAfterVoiceSheet = $0 }
         }
         .task(id: "\(session.avatarUrl ?? "")|\(session.displayName ?? session.userId ?? "")") {
             profileIcon = await AvatarImage.circular(session.avatarUrl, name: session.displayName ?? session.userId ?? "",
@@ -143,7 +156,7 @@ struct MainTabView: View {
                 if loaded, whatsNew == nil { whatsNew = WhatsNew.unseen }
             }
             .sheet(isPresented: $showInbox, onDismiss: { inboxInvite = nil }) {
-                InboxView(roomList: roomList, onOpenRoom: show, onOpenSpace: showSpace, invite: inboxInvite)
+                InboxView(roomList: roomList, onOpenRoom: { show($0) }, onOpenSpace: showSpace, invite: inboxInvite)
             }
             .sheet(isPresented: $showCreateSpace, onDismiss: {
                 guard let pendingPreview else { return }
@@ -282,11 +295,11 @@ struct MainTabView: View {
                     case .home:
                         RoomListScreen(roomList: roomList, selection: .home,
                                        onOpenInbox: { showInbox = true },
-                                       onOpenRoom: { paths[item, default: []].append(.room($0)) })
+                                       onOpenRoom: { open($0, in: item) })
                     case .dms:
                         RoomListScreen(roomList: roomList, selection: .dms,
                                        onOpenInbox: { showInbox = true },
-                                       onOpenRoom: { paths[item, default: []].append(.room($0)) })
+                                       onOpenRoom: { open($0, in: item) })
                     default: SpacesScreen(roomList: roomList, onCreateSpace: { showCreateSpace = true },
                                           onExplore: { showExplore = true })
                     }
@@ -309,7 +322,7 @@ struct MainTabView: View {
                         .toolbar(.hidden, for: .tabBar)
                     case .space(let id):
                         RoomListScreen(roomList: roomList, selection: .space(id),
-                                       onOpenRoom: { paths[item, default: []].append(.room($0)) })
+                                       onOpenRoom: { open($0, in: item) })
                     }
                 }
             }
@@ -372,29 +385,64 @@ struct MainTabView: View {
         if item == .me { settingsPopToRoot += 1 }
     }
 
-    private func show(_ roomId: String) {
+    private func isVoiceSheet(_ roomId: String) -> Bool {
+        roomList.room(id: roomId)?.isVoice == true && !calls.isInCall(roomId: roomId)
+    }
+
+    /// A room picked in a Classic tab's list: pushed, or a voice room's sheet
+    private func open(_ roomId: String, in item: Tab) {
+        if isVoiceSheet(roomId) {
+            voiceSheet = IdentifiedString(id: roomId)
+        } else {
+            paths[item, default: []].append(.room(roomId))
+        }
+    }
+
+    private func openVoiceSheet(_ roomId: String) {
+        if calls.isInCall(roomId: roomId) { openVoiceRoute(.room(roomId)) } else { voiceSheet = IdentifiedString(id: roomId) }
+    }
+
+    /// Opens the call or chat the voice room's sheet asked for, over what's open
+    private func openVoiceRoute(_ route: Route) {
+        if prefs.navigationStyle == .rail {
+            rail.open(route)
+        } else if tab == .me, case .chat(let id) = route {
+            show(id, chat: true)
+        } else if tab == .me, case .room(let id) = route {
+            show(id, sheet: false)
+        } else if paths[tab]?.last != route {
+            paths[tab, default: []].append(route)
+        }
+    }
+
+    private func show(_ roomId: String, chat: Bool = false, sheet: Bool = true) {
+        if sheet, !chat, isVoiceSheet(roomId) {
+            voiceSheet = IdentifiedString(id: roomId)
+            return
+        }
         let room = roomList.room(id: roomId)
+        let route: Route = chat ? .chat(roomId) : .room(roomId)
         if prefs.navigationStyle == .rail {
             if room?.isDirect != true, let space = roomList.space(containing: roomId) {
                 rail.selection = .space(space.id)
             } else {
                 rail.selection = .home
             }
-            rail.open(.room(roomId))
+            rail.open(route)
             return
         }
         if room?.isDirect == true, prefs.mergeHomeAndDms {
             tab = .home
-            paths[.home] = [.room(roomId)]
+            paths[.home] = [route]
         } else if room?.isDirect == true {
             tab = .dms
-            paths[.dms] = [.room(roomId)]
+            paths[.dms] = [route]
         } else if let space = roomList.space(containing: roomId) {
             tab = .spaces
-            paths[.spaces] = [.space(space.id), .room(roomId)]
+            paths[.spaces] = [.space(space.id), route]
         } else {
             tab = .home
-            paths[.home] = [.room(roomId)]
+            paths[.home] = [route]
         }
     }
 
@@ -443,7 +491,8 @@ struct MainTabView: View {
             return
         }
         showInbox = false
-        show(roomId)
+        // A notification for a message opens the chat, also in a voice room
+        show(roomId, chat: notifier.eventToFocus?.roomId == roomId || notifier.threadToOpen?.roomId == roomId)
     }
 
     private func openNotificationSpace() {

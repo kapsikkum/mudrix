@@ -106,6 +106,8 @@ struct RailRoomActions {
 
 extension EnvironmentValues {
     @Entry var railRoom: RailRoomActions?
+    /// Opens a voice room: its sheet to join from, or its call when you're in it
+    @Entry var voiceOpener: ((String) -> Void)?
 }
 
 /// Moves the room's card. It is the only view that reads the offset, so a drag re-evaluates nothing else.
