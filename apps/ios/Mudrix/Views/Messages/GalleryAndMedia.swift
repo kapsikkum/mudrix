@@ -61,6 +61,7 @@ struct GalleryGridView: View {
     @State private var openIndex: Int?
     @Environment(\.galleryTileFrames) private var tileFrames
     @Environment(\.mediaViewerActions) private var viewerActions
+    @Environment(\.mediaTimeline) private var mediaTimeline
     private static let maxVisible = 8
     /// The web's gallery is at most 400 wide
     static let maxWidth: CGFloat = 400
@@ -96,8 +97,9 @@ struct GalleryGridView: View {
         .frame(maxWidth: Self.maxWidth, alignment: .leading)
         .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
         .fullScreenCover(item: Binding(get: { openIndex.map(IdentifiedInt.init) }, set: { openIndex = $0?.id })) { start in
-            MediaViewer(items: all.map { MediaViewerItem(media: $0.media, entry: $0.entry, isVideo: $0.isVideo) },
-                        startIndex: start.id, actions: viewerActions)
+            MediaViewer(items: all.map { MediaViewerItem(media: $0.media, entry: $0.entry, isVideo: $0.isVideo,
+                                                         spoiler: $0.entry.mediaSpoiler, covered: $0.entry.mediaSpoiler != nil) },
+                        startIndex: start.id, actions: viewerActions, model: mediaTimeline, isPrivateRoom: isPrivateRoom)
         }
         // The group has the count; without this every tile would read it out instead of its own label
         .accessibilityElement(children: .contain)
@@ -129,6 +131,8 @@ extension EnvironmentValues {
     @Entry var galleryTileFrames: GalleryTileFrames?
     /// The actions of the room a picture is opened from
     @Entry var mediaViewerActions: MediaViewerActions?
+    /// The timeline a picture is opened from, so the viewer can page through all of the room's media
+    @Entry var mediaTimeline: TimelineModel?
 }
 
 /// The arrangement of a gallery's tiles: two columns of squares, three from five tiles
@@ -340,7 +344,7 @@ private struct MediaBackdrop: View {
 }
 
 /// One page of the full-screen viewer; `entry` is the message it belongs to, for the actions
-struct MediaViewerItem {
+struct MediaViewerItem: Identifiable {
     let media: ChatEntry.MediaContent
     var entry: ChatEntry?
     var isVideo = false
@@ -348,6 +352,33 @@ struct MediaViewerItem {
     var placeholder: UIImage?
     /// Plays a GIF the timeline shows still, as the full-size picture
     var animates = false
+    var spoiler: String?
+    /// Covered until tapped: a spoiler, media hidden from the message menu, or media this room doesn't show
+    var covered = false
+
+    var id: String { entry?.id ?? "\(media.filename)|\(media.source)" }
+
+    /// Every picture and video of `entries`, oldest first, with galleries taken apart
+    static func roomMedia(_ entries: [ChatEntry]) -> [MediaViewerItem] {
+        var seen = Set<String>()
+        return entries.flatMap { entry -> [MediaViewerItem] in
+            if entry.galleryItems.count >= 2 { return entry.galleryItems.compactMap(item) }
+            if case .gallery(_, let items) = entry.kind { return items.compactMap(item) }
+            return item(entry).map { [$0] } ?? []
+        }
+        .filter { seen.insert($0.id).inserted }
+    }
+
+    private static func item(_ entry: ChatEntry) -> MediaViewerItem? {
+        switch entry.kind {
+        case .image(let media):
+            MediaViewerItem(media: media, entry: entry, spoiler: entry.mediaSpoiler, covered: entry.mediaSpoiler != nil)
+        case .video(let media):
+            MediaViewerItem(media: media, entry: entry, isVideo: true, spoiler: entry.mediaSpoiler, covered: entry.mediaSpoiler != nil)
+        default:
+            nil
+        }
+    }
 }
 
 /// What the viewer can do with a picture's message; each one left nil is not offered
@@ -365,18 +396,91 @@ struct MediaViewerActions {
 }
 
 /// Swipes through pictures (and videos) full screen; with `actions`, the picture's message can be replied to,
-/// reacted to and forwarded
+/// reacted to and forwarded. With `model`, it pages through all of that timeline's pictures and videos when
+/// the one opened is in it, loading older ones as you near the oldest; otherwise through `items`.
 struct MediaViewer: View {
     let items: [MediaViewerItem]
     let startIndex: Int
     var actions: MediaViewerActions?
+    var model: TimelineModel?
+    var isPrivateRoom = true
+
+    var body: some View {
+        if let model, items.indices.contains(startIndex) {
+            LiveMediaViewer(model: model, fallback: items, start: items[startIndex], actions: actions, isPrivateRoom: isPrivateRoom)
+        } else {
+            MediaViewerContent(items: items, startIndex: startIndex, actions: actions)
+        }
+    }
+}
+
+/// The room's media as the timeline loads it, or `fallback` when the picture opened isn't in it
+private struct LiveMediaViewer: View {
+    @ObservedObject var model: TimelineModel
+    let fallback: [MediaViewerItem]
+    let start: MediaViewerItem
+    let actions: MediaViewerActions?
+    let isPrivateRoom: Bool
+    @EnvironmentObject private var prefs: AppPreferences
+    @ObservedObject private var hiddenMedia = HiddenMedia.shared
+
+    private var roomHides: Bool {
+        switch prefs.mediaVisibility {
+        case .always: return false
+        case .private: return !isPrivateRoom
+        case .never: return true
+        }
+    }
+
+    var body: some View {
+        let live = MediaViewerItem.roomMedia(model.entries)
+        if let startIndex = live.firstIndex(where: { $0.id == start.id }) {
+            let items = live.map { item -> MediaViewerItem in
+                var item = item
+                if item.id == start.id {
+                    item.placeholder = start.placeholder
+                    item.animates = start.animates
+                } else {
+                    item.covered = item.covered || roomHides || hiddenMedia.isHidden(item.entry?.eventId)
+                }
+                return item
+            }
+            // Saving all stays with the gallery that was opened, not the whole room
+            MediaViewerContent(items: items, startIndex: startIndex, actions: actions,
+                               saveAllItems: fallback.count > 1 ? fallback : [],
+                               loadOlder: model.reachedStart ? nil : loadOlder)
+        } else {
+            MediaViewerContent(items: fallback, startIndex: fallback.firstIndex { $0.id == start.id } ?? 0, actions: actions)
+        }
+    }
+
+    private func loadOlder() async {
+        let oldest = MediaViewerItem.roomMedia(model.entries).first?.id
+        for _ in 0..<10 {
+            guard !Task.isCancelled, !model.reachedStart else { return }
+            await model.paginateBackwards()
+            if MediaViewerItem.roomMedia(model.entries).first?.id != oldest { return }
+            try? await Task.sleep(for: .milliseconds(150))
+        }
+    }
+}
+
+private struct MediaViewerContent: View {
+    let items: [MediaViewerItem]
+    var actions: MediaViewerActions?
+    /// The photos "Save all" saves; nil saves every photo of `items`
+    var saveAllItems: [MediaViewerItem]?
+    /// Loads older pictures in front of `items`; nil when there are none to load
+    var loadOlder: (() async -> Void)?
+    private let startId: String?
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.theme) private var theme
     @Environment(\.mediaLoader) private var mediaLoader
     @EnvironmentObject private var prefs: AppPreferences
     @EnvironmentObject private var recentEmoji: RecentEmoji
-    @State private var scrollId: Int?
+    @State private var scrollId: String?
+    @State private var revealed: Set<String>
     @State private var placed = false
     @State private var isZoomed = false
     @State private var barsHidden = false
@@ -385,13 +489,23 @@ struct MediaViewer: View {
     @State private var saveResult: String?
     @StateObject private var dismissProgress = MediaDismissProgress()
 
-    init(items: [MediaViewerItem], startIndex: Int, actions: MediaViewerActions? = nil) {
+    init(items: [MediaViewerItem], startIndex: Int, actions: MediaViewerActions? = nil,
+         saveAllItems: [MediaViewerItem]? = nil, loadOlder: (() async -> Void)? = nil) {
         self.items = items
-        self.startIndex = startIndex
         self.actions = actions
+        self.saveAllItems = saveAllItems
+        self.loadOlder = loadOlder
+        let startId = items.indices.contains(startIndex) ? items[startIndex].id : nil
+        self.startId = startId
+        // The picture you opened was already uncovered in the chat
+        _revealed = State(initialValue: startId.map { [$0] } ?? [])
     }
 
-    private var index: Int { scrollId ?? startIndex }
+    private var index: Int { (scrollId ?? startId).flatMap { id in items.firstIndex { $0.id == id } } ?? 0 }
+
+    private var nearOldest: Bool { loadOlder != nil && index < 3 }
+
+    private var savedPhotos: [MediaViewerItem] { (saveAllItems ?? items).filter { !$0.isVideo } }
 
     private var entry: ChatEntry? { items.indices.contains(index) ? items[index].entry : nil }
 
@@ -399,22 +513,22 @@ struct MediaViewer: View {
         items.indices.contains(position) && items[position].isVideo
     }
 
-    private var photoCount: Int {
-        items.indices.filter { !isVideoItem($0) }.count
-    }
+    private var photoCount: Int { savedPhotos.count }
 
     var body: some View {
         NavigationStack {
             // A paging scroll view rather than a TabView, so paging can be switched off while zoomed
             ScrollView(.horizontal) {
                 LazyHStack(spacing: 0) {
-                    ForEach(items.indices, id: \.self) { i in
-                        MediaPage(item: items[i], isZoomed: $isZoomed, progress: dismissProgress,
+                    ForEach(items) { item in
+                        MediaPage(item: item, covered: item.covered && !revealed.contains(item.id),
+                                  isZoomed: $isZoomed, progress: dismissProgress,
+                                  onReveal: { revealed.insert(item.id) },
                                   onTap: { withAnimation(.easeInOut(duration: 0.2)) { barsHidden.toggle() } },
                                   onLongPress: { menuOpen = true },
                                   onDismiss: { dismiss() })
                             .containerRelativeFrame([.horizontal, .vertical])
-                            .id(i)
+                            .id(item.id)
                     }
                 }
                 .scrollTargetLayout()
@@ -427,11 +541,21 @@ struct MediaViewer: View {
             .onScrollGeometryChange(for: Bool.self) { $0.contentSize.width > 0 && $0.containerSize.width > 0 } action: { _, laidOut in
                 guard laidOut, !placed else { return }
                 Task {
-                    scrollId = startIndex
+                    scrollId = startId
                     placed = true
                 }
             }
             .scrollDisabled(isZoomed)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if items.count > 1 && !barsHidden {
+                    ThumbnailStrip(items: items, selection: $scrollId, current: items.indices.contains(index) ? items[index].id : nil,
+                                   revealed: revealed, loadOlder: loadOlder)
+                        .background(.bar)
+                }
+            }
+            .task(id: nearOldest ? items.first?.id : nil) {
+                if nearOldest { await loadOlder?() }
+            }
             .scrollIndicators(.hidden)
             .background { MediaBackdrop(progress: dismissProgress) }
             .navigationBarTitleDisplayMode(.inline)
@@ -632,7 +756,7 @@ struct MediaViewer: View {
         }
         var failed = 0
         var total = 0
-        for item in items where !item.isVideo {
+        for item in savedPhotos {
             total += 1
             do {
                 try await addToLibrary(item.media, isVideo: false)
@@ -646,10 +770,106 @@ struct MediaViewer: View {
     }
 }
 
+/// Small previews of every page under the viewer, the current one centred and outlined
+private struct ThumbnailStrip: View {
+    static let size: CGFloat = 44
+    static let height: CGFloat = size + 2 * WZ.Space.space3
+    let items: [MediaViewerItem]
+    @Binding var selection: String?
+    let current: String?
+    let revealed: Set<String>
+    let loadOlder: (() async -> Void)?
+
+    var body: some View {
+        GeometryReader { geo in
+            let inset = max(0, (geo.size.width - Self.size) / 2)
+            ScrollViewReader { proxy in
+                ScrollView(.horizontal) {
+                    LazyHStack(spacing: WZ.Space.space1) {
+                        Color.clear.frame(width: max(0, inset - WZ.Space.space1))
+                        if loadOlder != nil {
+                            ProgressView()
+                                .frame(width: Self.size, height: Self.size)
+                                .task { await loadOlder?() }
+                        }
+                        ForEach(items) { item in
+                            Button { withAnimation(.snappy) { selection = item.id } } label: {
+                                StripThumb(item: item, isCurrent: item.id == current,
+                                           covered: item.covered && !revealed.contains(item.id))
+                            }
+                            .buttonStyle(.plain)
+                            .id(item.id)
+                        }
+                        Color.clear.frame(width: max(0, inset - WZ.Space.space1))
+                    }
+                }
+                .scrollIndicators(.hidden)
+                .onAppear { if let current { proxy.scrollTo(current, anchor: .center) } }
+                .onChange(of: current) { _, id in
+                    guard let id else { return }
+                    withAnimation(.snappy) { proxy.scrollTo(id, anchor: .center) }
+                }
+                .onChange(of: items.first?.id) { _, _ in
+                    if let current { proxy.scrollTo(current, anchor: .center) }
+                }
+            }
+        }
+        .frame(height: Self.height)
+    }
+}
+
+private struct StripThumb: View {
+    let item: MediaViewerItem
+    let isCurrent: Bool
+    let covered: Bool
+    @Environment(\.mediaLoader) private var mediaLoader
+    @State private var image: UIImage?
+
+    var body: some View {
+        ZStack {
+            Color.white.opacity(0.12)
+            if covered {
+                Image("ph-eye-slash-regular")
+                    .font(.system(size: WZ.SizeIcon.sm, weight: .semibold))
+                    .foregroundStyle(.white)
+            } else {
+                if let image { Image(uiImage: image).resizable().scaledToFill() }
+                if item.isVideo {
+                    Image("ph-play-fill")
+                        .font(.system(size: WZ.SizeIcon.xs, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .shadow(radius: 2)
+                        .padding(WZ.Space.space1)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+                }
+            }
+        }
+        .frame(width: ThumbnailStrip.size, height: ThumbnailStrip.size)
+        .clipShape(RoundedRectangle(cornerRadius: WZ.Radius.sm, style: .continuous))
+        .overlay {
+            if isCurrent {
+                RoundedRectangle(cornerRadius: WZ.Radius.sm, style: .continuous).strokeBorder(.white, lineWidth: 2)
+            }
+        }
+        .opacity(isCurrent ? 1 : 0.6)
+        .contentShape(Rectangle())
+        .task(id: covered) {
+            guard !covered, image == nil, let mediaLoader,
+                  let source = item.isVideo ? item.media.thumbnail : (item.media.thumbnail ?? item.media.source) else { return }
+            image = await mediaLoader.image(for: source, thumbnailSize: 300, animated: false)
+        }
+        .accessibilityLabel(item.isVideo ? String(localized: "timeline.summary.video") : String(localized: "timeline.photo"))
+        .accessibilityAddTraits(isCurrent ? .isSelected : [])
+    }
+}
+
 private struct MediaPage: View {
     let item: MediaViewerItem
+    /// Shows a cover instead of the picture, which isn't loaded until it's tapped
+    let covered: Bool
     @Binding var isZoomed: Bool
     let progress: MediaDismissProgress
+    let onReveal: () -> Void
     let onTap: () -> Void
     let onLongPress: () -> Void
     let onDismiss: () -> Void
@@ -669,7 +889,21 @@ private struct MediaPage: View {
 
     var body: some View {
         ZStack {
-            if let image = image ?? item.placeholder {
+            if covered {
+                ZStack {
+                    theme.fill
+                    Rectangle().fill(.thinMaterial)
+                    if let spoiler = item.spoiler {
+                        SpoilerCover(reason: spoiler)
+                    } else {
+                        Label(String(localized: "timeline.showMedia"), image: "ph-eye-regular")
+                            .font(.wizard(WZ.FontSize.md, .semibold))
+                            .foregroundStyle(theme.textPrimary)
+                    }
+                }
+                .contentShape(Rectangle())
+                .onTapGesture(perform: onReveal)
+            } else if let image = image ?? item.placeholder {
                 ZoomableImage(image: image, isZoomed: $isZoomed, progress: progress,
                               onTap: onTap, onLongPress: onLongPress, onDismiss: onDismiss)
                     .transition(.opacity)
@@ -682,7 +916,7 @@ private struct MediaPage: View {
             } else {
                 ProgressView().tint(theme.textOnAccent)
             }
-            if isVideo {
+            if isVideo && !covered {
                 Button { Task { await playVideo() } } label: {
                     VideoPlayButton(download: download)
                 }
@@ -695,8 +929,8 @@ private struct MediaPage: View {
                 }
             }
         }
-        .task(id: attempt) {
-            guard let mediaLoader else { return }
+        .task(id: "\(attempt)-\(covered)") {
+            guard let mediaLoader, !covered else { return }
             if isVideo {
                 if let thumbnail = media.thumbnail {
                     let loaded = await mediaLoader.image(for: thumbnail, thumbnailSize: 800, animated: false)
@@ -969,7 +1203,7 @@ private struct MediaGrid: View {
         }
         .fullScreenCover(item: Binding(get: { openIndex.map(IdentifiedInt.init) }, set: { openIndex = $0?.id })) { start in
             MediaViewer(items: items.map { MediaViewerItem(media: $0.media, entry: $0.entry, isVideo: $0.isVideo) },
-                        startIndex: start.id, actions: actions)
+                        startIndex: start.id, actions: actions, model: model)
         }
     }
 }

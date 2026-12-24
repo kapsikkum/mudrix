@@ -115,6 +115,7 @@ struct RoomView: View {
             ScrollViewReader { proxy in
                 timelineScroll(proxy, width: outer.size.width)
                     .environment(\.mediaViewerActions, viewerActions)
+                    .environment(\.mediaTimeline, timeline)
                     // Flipped (newest first, at the visual bottom), so history and images
                     // loading in above can't move what you're reading. Safe areas are flipped
                     // too, so they're applied by hand: the composer at the visual bottom, the

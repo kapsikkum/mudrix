@@ -26,6 +26,7 @@ struct ImageMessageView: View {
     @Environment(\.animatesMedia) private var animatesMedia
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @Environment(\.mediaViewerActions) private var viewerActions
+    @Environment(\.mediaTimeline) private var mediaTimeline
     @ObservedObject private var hiddenMedia = HiddenMedia.shared
     @State private var image: UIImage?
     @State private var revealed = false
@@ -156,8 +157,9 @@ struct ImageMessageView: View {
             }
         }
         .fullScreenCover(isPresented: $showViewer) {
-            MediaViewer(items: [MediaViewerItem(media: media, entry: entry, placeholder: shown, animates: canAnimate)],
-                        startIndex: 0, actions: isSticker ? nil : viewerActions)
+            MediaViewer(items: [MediaViewerItem(media: media, entry: entry, placeholder: shown, animates: canAnimate, spoiler: spoiler)],
+                        startIndex: 0, actions: isSticker ? nil : viewerActions,
+                        model: isSticker || entry == nil ? nil : mediaTimeline, isPrivateRoom: isPrivateRoom)
         }
         .sheet(item: $stickerPack) { pack in
             StickerPackSheet(pack: pack)
