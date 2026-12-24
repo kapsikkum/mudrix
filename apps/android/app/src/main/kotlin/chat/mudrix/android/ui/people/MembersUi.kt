@@ -42,6 +42,7 @@ import chat.mudrix.android.ui.Avatar
 import chat.mudrix.android.ui.BarButton
 import chat.mudrix.android.ui.BarTextButton
 import chat.mudrix.android.ui.ConfirmDialog
+import chat.mudrix.android.ui.CopyToast
 import chat.mudrix.android.ui.GroupedRow
 import chat.mudrix.android.ui.GroupedSection
 import chat.mudrix.android.ui.L10n
@@ -221,7 +222,7 @@ private fun MemberRow(member: Member, nameColor: androidx.compose.ui.graphics.Co
     }
 }
 
-private enum class ProfileAction { Kick, Ban, Ignore }
+private enum class ProfileAction { Kick, Ban, Ignore, Report }
 
 /**
  * A user's profile and actions. [fullScreen] shows the same content as a page with no sheet handle or bar,
@@ -358,12 +359,25 @@ fun UserProfileSheet(
     fun perform(action: ProfileAction) {
         val why = reason.ifEmpty { null }
         reason = ""
+        if (action == ProfileAction.Report) {
+            // Goes to the reporter's homeserver admins; the profile stays open
+            scope.launch {
+                try {
+                    session.requireClient.reportUser(userId, why.orEmpty())
+                    CopyToast.show(L10n.format("settings.account.reportUserSuccess"))
+                } catch (e: Exception) {
+                    error = L10n.format("settings.account.reportUserFailed", errorText(e))
+                }
+            }
+            return
+        }
         scope.launch {
             try {
                 when (action) {
                     ProfileAction.Kick -> if (roomId != null) session.requireClient.kick(roomId, userId, why)
                     ProfileAction.Ban -> if (roomId != null) session.requireClient.ban(roomId, userId, why)
                     ProfileAction.Ignore -> session.ignore(userId)
+                    ProfileAction.Report -> Unit
                 }
                 onChanged()
                 onDismiss()
@@ -380,6 +394,7 @@ fun UserProfileSheet(
                 if (canKick) add(MenuItem(tr("profile.kick"), "user-minus", destructive = true) { confirm = ProfileAction.Kick })
                 if (canBan) add(MenuItem(tr("room.members.ban"), "prohibit", destructive = true) { confirm = ProfileAction.Ban })
                 add(MenuItem(tr("profile.ignoreUser"), "eye-slash", destructive = true) { confirm = ProfileAction.Ignore })
+                add(MenuItem(tr("settings.account.reportUser"), "flag", destructive = true) { confirm = ProfileAction.Report })
             }
         }
         val menuItems = listOf(
@@ -557,11 +572,13 @@ fun UserProfileSheet(
             ProfileAction.Kick -> L10n.format("room.members.removeConfirm", who)
             ProfileAction.Ban -> L10n.format("room.members.banConfirm", who)
             ProfileAction.Ignore -> L10n.format("room.members.ignoreConfirm", who)
+            ProfileAction.Report -> L10n.format("settings.account.reportUserTitle")
         }
         val label = when (action) {
             ProfileAction.Kick -> tr("common.remove")
             ProfileAction.Ban -> tr("room.members.ban")
             ProfileAction.Ignore -> tr("profile.ignoreUser")
+            ProfileAction.Report -> tr("timeline.reportShort")
         }
         TextFieldDialog(
             title,
@@ -573,6 +590,7 @@ fun UserProfileSheet(
             onDismiss = { confirm = null },
             destructive = true,
             showField = action != ProfileAction.Ignore,
+            message = if (action == ProfileAction.Report) tr("settings.account.reportUserDesc") else null,
         )
     }
 }
