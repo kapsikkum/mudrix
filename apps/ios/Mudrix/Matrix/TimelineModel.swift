@@ -164,10 +164,10 @@ struct ChatEntry: Identifiable, Equatable {
         /// The colours to show while the picture or video loads
         let blurhash: String?
 
-        init(_ media: MediaInfo, body: String? = nil) {
+        init(_ media: MediaInfo, body: String? = nil, caption: String? = nil) {
             source = media.source
             self.body = body ?? media.caption ?? media.filename
-            caption = media.caption
+            self.caption = caption ?? media.caption
             filename = media.filename
             mimetype = media.mimetype
             width = media.width.map { CGFloat($0) }
@@ -1132,11 +1132,16 @@ final class TimelineModel: ObservableObject {
             spoilers = Self.spoilers(in: emote.html)
             mentions = mentioned?.mentions ?? []
         case .image(let image):
-            kind = .image(.init(image.media))
+            // Mentions in a formatted caption read as names, like in a text message
+            let mentioned = Self.mentionText(image.media.captionHtml, ownUserId: ownUserId)
+            kind = .image(.init(image.media, caption: mentioned?.text))
+            mentions = mentioned?.mentions ?? []
             contentType = .image
             mediaSpoiler = image.media.spoiler ? image.media.spoilerReason ?? "" : nil
         case .video(let video):
-            kind = .video(.init(video.media))
+            let mentioned = Self.mentionText(video.media.captionHtml, ownUserId: ownUserId)
+            kind = .video(.init(video.media, caption: mentioned?.text))
+            mentions = mentioned?.mentions ?? []
             contentType = .video
             mediaSpoiler = video.media.spoiler ? video.media.spoilerReason ?? "" : nil
         case .audio(let audio):
@@ -1144,7 +1149,9 @@ final class TimelineModel: ObservableObject {
             kind = .audio(.init(audio.media), isVoice: audio.media.voice, waveform: waveform)
             contentType = .audio
         case .file(let file):
-            kind = .file(.init(file.media))
+            let mentioned = Self.mentionText(file.media.captionHtml, ownUserId: ownUserId)
+            kind = .file(.init(file.media, caption: mentioned?.text))
+            mentions = mentioned?.mentions ?? []
             contentType = .file
         case .sticker(let sticker):
             kind = .sticker(.init(sticker.media, body: sticker.body))
@@ -1299,7 +1306,7 @@ final class TimelineModel: ObservableObject {
 
     private static func collapseGalleries(_ entries: [ChatEntry]) -> [ChatEntry] {
         func isCandidate(_ entry: ChatEntry) -> Bool {
-            guard entry.replyTo == nil, case .image(let media) = entry.kind else { return false }
+            guard entry.replyTo == nil, !entry.sendFailed, case .image(let media) = entry.kind else { return false }
             // GIFs and other animated images are usually reactions sent one at a time, not part of a set
             return media.mimetype != "image/svg+xml" && media.caption == nil
                 && media.mimetype != "image/gif" && !media.isAnimated
