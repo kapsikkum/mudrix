@@ -41,7 +41,7 @@ import type { RoomMessageMatch } from '@/app/store/atoms';
 import { useRoomReceipts } from '@/app/hooks/useRoomReceipts';
 import { placeReceipts } from './placeReceipts';
 import type { ReceiptUser } from '@/app/hooks/useRoomReceipts';
-import { useTimeline, itemContainsEvent, buildItems } from '@/app/hooks/useTimeline';
+import { useTimeline, itemContainsEvent, buildItems, rowEvents } from '@/app/hooks/useTimeline';
 import type { TimelineItem } from '@/app/hooks/useTimeline';
 import { isServerEventId, roomHasUnread } from './readReceipt';
 import { useTimelineReadReceipts } from './useTimelineReadReceipts';
@@ -215,7 +215,10 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
 
   const entriesById = useMemo(() => {
     const map = new Map<string, EventEntry>();
-    for (const event of events) map.set(entryEventId(event), event);
+    // Images grouped into a grid stay findable by their own id (replies, deletes)
+    for (const event of events) {
+      for (const shown of rowEvents(event)) map.set(entryEventId(shown), shown);
+    }
     return map;
   }, [events]);
   const eventsRef = useRef(entriesById);
@@ -405,10 +408,14 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
 
   const latestEventId = useMemo(() => {
     for (let i = events.length - 1; i >= 0; i--) {
-      const id = events[i].eventId;
-      // A local echo has no server id yet; a receipt for it is refused, and the previous event is
-      // the newest one the server can be read up to.
-      if (isServerEventId(id)) return id;
+      // A grid's newest image is its last one, not the first that carries the grid
+      const shown = rowEvents(events[i]);
+      for (let j = shown.length - 1; j >= 0; j--) {
+        const id = shown[j].eventId;
+        // A local echo has no server id yet; a receipt for it is refused, and the previous event
+        // is the newest one the server can be read up to.
+        if (isServerEventId(id)) return id;
+      }
     }
     return null;
   }, [events]);
@@ -726,13 +733,17 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
   const lastEventRef = useRef<string | null>(null);
   const liveArrival = useMemo(() => {
     const prevLast = lastEventRef.current;
-    const last = events[events.length - 1]?.id ?? null;
+    // An image added to the grid at the bottom arrives inside it, not as a row of its own
+    const lastRow = events[events.length - 1];
+    const lastShown = lastRow ? rowEvents(lastRow) : [];
+    const newest = lastShown[lastShown.length - 1];
+    const last = newest?.id ?? null;
     lastEventRef.current = last;
-    if (!prevLast || !last || prevLast === last) return null;
-    const prevIndex = events.findIndex((e) => e.id === prevLast);
+    if (!prevLast || !last || !newest || prevLast === last) return null;
+    const prevIndex = events.findIndex((e) => rowEvents(e).some((shown) => shown.id === prevLast));
     if (prevIndex === -1) return null;
     for (let i = prevIndex + 1; i < events.length; i++) liveIdsRef.current.add(events[i].id);
-    return events[events.length - 1];
+    return newest;
   }, [events]);
 
   useLayoutEffect(() => {
@@ -1071,17 +1082,8 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
     const isLive = liveIdsRef.current.has(timelineItem.event.id);
     const isFlashing = flashEventId === eventId;
 
-    let receiptUsers = effectiveReceiptMap.get(eventId) ?? EMPTY_RECEIPTS;
-    if (timelineItem.galleryEvents) {
-      for (const galleryEvent of timelineItem.galleryEvents) {
-        const galleryEventId = entryEventId(galleryEvent);
-        if (galleryEventId === eventId) continue;
-        const galleryReceipts = effectiveReceiptMap.get(galleryEventId);
-        if (galleryReceipts && galleryReceipts !== receiptUsers) {
-          receiptUsers = [...receiptUsers, ...galleryReceipts];
-        }
-      }
-    }
+    // A gallery's receipts all sit on its first image: the core groups them with it
+    const receiptUsers = effectiveReceiptMap.get(eventId) ?? EMPTY_RECEIPTS;
 
     const animateIn = isLive && !timelineItem.isOwn;
     const itemClass = isActiveMatch ? css.searchMatchActive : animateIn ? css.msgLive : undefined;

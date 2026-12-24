@@ -7,7 +7,14 @@ import {
   hideMembershipEventsAtom,
   hideProfileEventsAtom,
 } from '@/app/store/atoms/settings';
-import type { RoomTimeline, TimelineEntry, TimelineKind, MudrixClient } from '@mudrix/core';
+import type {
+  ImageGroup,
+  RoomTimeline,
+  TimelineDisplay,
+  TimelineEntry,
+  TimelineKind,
+  MudrixClient,
+} from '@mudrix/core';
 import { useMembers, useRoomDetails, useTimeline as useCoreTimeline } from '@/app/data';
 import { useIgnoredUsers } from '@/app/hooks/useIgnoredUsers';
 import { useAutoKeyBackupRestore } from '@/app/hooks/useAutoKeyBackupRestore';
@@ -20,8 +27,6 @@ import {
   type RoomPermissions,
 } from '@/app/features/timeline/message/permissions';
 import { entryEventId, isEventEntry, type EventEntry } from '@/app/features/timeline/message/entry';
-import { getGalleryTag, isPendingEcho } from '@/app/features/timeline/message/gallery';
-import { getMediaCaption } from '@/app/features/timeline/message/textContent';
 import type { ItemRange } from '@/app/hooks/useVirtualPaginator';
 import {
   isReceiptAnchorEntry,
@@ -82,6 +87,12 @@ export function itemContainsEvent(item: TimelineItem, eventId: string): boolean 
   return item.galleryEvents?.some((e) => entryEventId(e) === eventId) ?? false;
 }
 
+/** Whether `eventId` is this entry or one of the images the core grouped into it */
+function entryHoldsEvent(entry: EventEntry, eventId: string): boolean {
+  if (entryEventId(entry) === eventId) return true;
+  return entry.group?.images.some((image) => (image.eventId ?? image.id) === eventId) ?? false;
+}
+
 export function indexOfEvent(items: TimelineItem[], eventId: string): number {
   return items.findIndex((item) => itemContainsEvent(item, eventId));
 }
@@ -106,21 +117,48 @@ const DEFAULT_HIDE: TimelineHidePrefs = { hideMembership: false, hideProfile: tr
 
 export type BuildItemsSeed = { prevEvent?: EventEntry | null };
 
-/** GIFs and other animated images are usually reactions sent one at a time, not part of a set. */
-function isAnimatedImage(e: EventEntry): boolean {
-  if (e.content.type !== 'image') return false;
-  return e.content.media.mimetype === 'image/gif' || e.content.media.isAnimated;
+const galleryCache = new WeakMap<ImageGroup, EventEntry[]>();
+
+/** The images the core grouped into `host` (the first of them), each as an entry of its own */
+function galleryEntries(host: EventEntry, group: ImageGroup): EventEntry[] {
+  const cached = galleryCache.get(group);
+  if (cached) return cached;
+  const entries = group.images.map<EventEntry>((image) => ({
+    ...host,
+    id: image.id,
+    itemKey: image.itemKey,
+    eventId: image.eventId,
+    timestamp: image.timestamp,
+    content: { type: 'image', media: image.media },
+    sendState: image.sendState,
+    sendError: image.sendError,
+    edited: image.edited,
+    isEditable: image.isEditable,
+    reactions: image.reactions,
+    readBy: image.readBy,
+    group: null,
+    grouped: false,
+  }));
+  galleryCache.set(group, entries);
+  return entries;
 }
 
-function isGalleryCandidate(e: EventEntry, redacted: ReadonlySet<string>): boolean {
-  if (e.content.type !== 'image') return false;
-  if (redacted.has(entryEventId(e))) return false;
-  if (e.threadRoot) return false;
-  // A failed send keeps its own row, so its retry and cancel buttons stay reachable.
-  if (e.sendState === 'failed') return false;
-  // A captioned photo shows its caption under itself; a gallery would hide it.
-  if (getMediaCaption(e.content.media) !== undefined) return false;
-  return e.content.media.mimetype !== 'image/svg+xml';
+/** The events a row stands for: the entry, or every image of a grid the core grouped into it */
+export function rowEvents(entry: EventEntry): EventEntry[] {
+  return entry.group ? galleryEntries(entry, entry.group) : [entry];
+}
+
+/** What the core is told to show, from the appearance settings */
+export function timelineDisplay(
+  groupImages: boolean,
+  hide: TimelineHidePrefs = DEFAULT_HIDE
+): TimelineDisplay {
+  return {
+    groupImages,
+    showJoinLeave: !hide.hideMembership,
+    showProfileChanges: !hide.hideProfile,
+    showStateEvents: hide.showState === true,
+  };
 }
 
 export function buildItems(
@@ -137,13 +175,7 @@ export function buildItems(
   const events = entries.filter(isEventEntry);
 
   const seedEvent = seed.prevEvent ?? null;
-  let lastSenderId = seedEvent?.sender ?? '';
-  let lastTs = seedEvent?.timestamp ?? 0;
   let lastDate = seedEvent ? formatDateLabel(seedEvent.timestamp, t, locale) : '';
-
-  // Images sent together are posted back to back; anything further apart is not one set.
-  const GALLERY_GAP_MS = 60 * 1000;
-  const groupImages = ctx.groupImages !== false;
   const hide = ctx.hide ?? DEFAULT_HIDE;
 
   for (let i = 0; i < events.length; i++) {
@@ -167,48 +199,20 @@ export function buildItems(
     const senderName = event.senderName ?? member?.name ?? formatUserId(senderId);
     const senderAvatar = event.senderAvatar ?? member?.avatarUrl ?? null;
 
-    const GROUP_MS = 5 * 60 * 1000;
-    const isGrouped =
-      !isSystemMessage &&
-      !isCallEvent &&
-      // A reply always starts a new row, so the line that quotes the message it answers has a place.
-      !event.inReplyTo &&
-      !showDateSep &&
-      senderId === lastSenderId &&
-      ts - lastTs < GROUP_MS;
+    // The core marks a message that continues the one above (same sender, a few minutes apart,
+    // not a reply); the first row of the window has nothing above it to continue.
+    const isGrouped = !!event.grouped && !showDateSep && (items.length > 0 || seedEvent !== null);
 
     const isOptimisticallyRedacted = optimisticRedactedIds.has(eventId);
     const optimisticBody = optimisticEditBodies.get(eventId) ?? null;
 
-    // Collapse images sent together into a gallery. Images Mudrix tagged as one send group by that
-    // tag alone; untagged ones (older messages, other clients) fall back to consecutive still
-    // images from the same sender, under a minute apart. The two never mix, except that our own
-    // message still on its way (no tag at hand yet) joins the tagged group it follows.
+    // Images sent together, as the core grouped them; one deleted here and now leaves the grid.
     let galleryEvents: EventEntry[] | null = null;
-    let galleryEndIndex = i;
-    const isCandidate = isGalleryCandidate(event, optimisticRedactedIds);
-    const tagId = isCandidate ? getGalleryTag(event)?.id : undefined;
-    if (groupImages && isCandidate && (tagId || !isAnimatedImage(event))) {
-      const group = [event];
-      let prevTs = ts;
-      for (let j = i + 1; j < events.length; j++) {
-        const next = events[j];
-        if (!isTimelineRenderedEntry(next, hide)) continue;
-        if (!isGalleryCandidate(next, optimisticRedactedIds)) break;
-        if (next.sender !== senderId) break;
-        const nextTag = getGalleryTag(next)?.id;
-        if (nextTag !== tagId && !(tagId && !nextTag && isPendingEcho(next))) break;
-        const nextTs = next.timestamp;
-        if (!tagId) {
-          if (isAnimatedImage(next)) break;
-          if (nextTs - prevTs >= GALLERY_GAP_MS) break;
-          if (formatDateLabel(nextTs, t, locale) !== dateLabel) break;
-        }
-        group.push(next);
-        galleryEndIndex = j;
-        prevTs = nextTs;
-      }
-      if (group.length >= 2) galleryEvents = group;
+    if (event.group) {
+      const images = galleryEntries(event, event.group).filter(
+        (e) => !optimisticRedactedIds.has(entryEventId(e))
+      );
+      if (images.length >= 2) galleryEvents = images;
     }
 
     items.push({
@@ -227,7 +231,9 @@ export function buildItems(
         0
       ),
       isEdited: event.edited || optimisticBody !== null,
-      isRedacted: event.content.type === 'redacted' || isOptimisticallyRedacted,
+      // A deleted first image leaves the rest of its grid showing
+      isRedacted:
+        event.content.type === 'redacted' || (isOptimisticallyRedacted && galleryEvents === null),
       isPinned: isPinnedEvent(pinnedIds, eventId),
       ...computeMessagePermissions(event, roomPerms),
       isDecrypting: event.content.type === 'unableToDecrypt' && !!decryptingIds?.has(eventId),
@@ -238,23 +244,6 @@ export function buildItems(
       optimisticBody,
       galleryEvents,
     });
-
-    if (galleryEvents !== null) {
-      const galleryLast = galleryEvents[galleryEvents.length - 1];
-      if (galleryLast) {
-        // Skip to the last image itself: hidden events between the images mean it is not
-        // always the group length further on.
-        i = galleryEndIndex;
-        lastSenderId = galleryLast.sender;
-        lastTs = galleryLast.timestamp;
-      }
-    } else if (isSystemMessage || isCallEvent) {
-      lastSenderId = '';
-      lastTs = 0;
-    } else {
-      lastSenderId = senderId;
-      lastTs = ts;
-    }
   }
 
   return items;
@@ -412,7 +401,7 @@ interface PendingJump {
 }
 
 function indexOfEventId(events: EventEntry[], eventId: string): number {
-  return events.findIndex((e) => entryEventId(e) === eventId);
+  return events.findIndex((e) => entryHoldsEvent(e, eventId));
 }
 
 interface WindowState {
@@ -540,7 +529,12 @@ export function useTimeline(
   const optionsRef = useRef(options);
   optionsRef.current = options;
 
-  const core = useCoreTimeline(client, roomId, kind);
+  const baseContext = useBuildContext(client, roomId);
+  const display = useMemo(
+    () => timelineDisplay(baseContext.groupImages !== false, baseContext.hide),
+    [baseContext.groupImages, baseContext.hide]
+  );
+  const core = useCoreTimeline(client, roomId, kind, true, display);
   const { entries, timeline } = core;
   const liveRef = useRef(core.live);
   liveRef.current = core.live;
@@ -552,7 +546,6 @@ export function useTimeline(
     (event) => event.content.type === 'unableToDecrypt' && !decryptingIds.has(entryEventId(event))
   );
   useAutoKeyBackupRestore(client, hasUnreadable);
-  const baseContext = useBuildContext(client, roomId);
   const buildContext = useMemo(
     () => ({ ...baseContext, decryptingIds }),
     [baseContext, decryptingIds]
@@ -801,7 +794,7 @@ export function useTimeline(
 
   const getEventAtIndex = useCallback((index: number) => windowRef.current.events[index], []);
   const getEventIndex = useCallback((eventId: string) => {
-    const index = windowRef.current.events.findIndex((e) => entryEventId(e) === eventId);
+    const index = indexOfEventId(windowRef.current.events, eventId);
     return index === -1 ? undefined : index;
   }, []);
 
