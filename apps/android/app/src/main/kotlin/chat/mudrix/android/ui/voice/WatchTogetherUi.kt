@@ -418,7 +418,7 @@ internal fun WatchTogetherTile(watch: WatchTogether, room: RoomSummary, compact:
     val starterName = rememberMemberProfile(state.startedBy, room.id).name ?: state.startedBy
     Box(modifier.clip(RoundedCornerShape(WZ.Radius.xl))) {
         if (watch.watchingVideoId == state.videoId) {
-            WatchPlayer(watch, state, starterName, room.id, compact, onFocus)
+            if (!LocalInPip.current) WatchPlayer(watch, state, starterName, room.id, compact, onFocus)
         } else {
             WatchInvite(watch, state, starterName, room.id, compact)
         }
@@ -426,7 +426,7 @@ internal fun WatchTogetherTile(watch: WatchTogether, room: RoomSummary, compact:
 }
 
 @Composable
-private fun WatchPlayer(watch: WatchTogether, state: WatchState, starterName: String, roomId: String, compact: Boolean, onFocus: () -> Unit) {
+internal fun WatchPlayer(watch: WatchTogether, state: WatchState, starterName: String, roomId: String, compact: Boolean, onFocus: () -> Unit) {
     val uriHandler = LocalUriHandler.current
     var failed by remember(state.videoId) { mutableStateOf(false) }
     var confirmStop by remember { mutableStateOf(false) }
