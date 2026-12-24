@@ -33,6 +33,11 @@ import chat.mudrix.android.ui.L10n
 import chat.mudrix.android.ui.PhIcon
 import chat.mudrix.android.ui.RowDivider
 import chat.mudrix.android.ui.WizardTopBar
+import chat.mudrix.android.ui.space.levelName
+import chat.mudrix.android.ui.space.named
+import chat.mudrix.android.ui.space.rememberRoleTags
+import chat.mudrix.android.ui.space.roleLabel
+import chat.mudrix.android.ui.space.roleOf
 import chat.mudrix.android.ui.theme.theme
 import chat.mudrix.android.ui.theme.wizardFont
 import chat.mudrix.android.ui.tr
@@ -166,6 +171,7 @@ internal fun RolesPermissionsScreen(roomId: String, onBack: () -> Unit) {
     var pending by remember { mutableStateOf<Pair<PermissionRow, Long>?>(null) }
     var customRow by remember { mutableStateOf<PermissionRow?>(null) }
     var customText by remember { mutableStateOf("") }
+    val roleTags = rememberRoleTags(roomId).named
 
     suspend fun load() {
         val client = session.client ?: return
@@ -193,7 +199,10 @@ internal fun RolesPermissionsScreen(roomId: String, onBack: () -> Unit) {
     }
 
     // The named levels and every level someone in the room has, highest first
-    val known = (memberLevels + setOf(0L, 50L, 100L)).sortedDescending()
+    val tagLevels = roleTags?.tags?.mapNotNull { it.level }?.filter { it >= 0 }.orEmpty()
+    val known = (memberLevels + setOf(0L, 50L, 100L) + tagLevels).distinct().sortedDescending()
+    // A room's role tags name its levels
+    val label: (Long) -> String = { level -> roleTags?.levelName(level) ?: levelLabel(level) }
     val groups = permissionGroups.mapNotNull { (id, rows) ->
         val shown = rows.filter { it.scope == RowPlace.Both || (it.scope == RowPlace.Space) == isSpace }
         if (shown.isEmpty()) null else id to shown
@@ -205,6 +214,7 @@ internal fun RolesPermissionsScreen(roomId: String, onBack: () -> Unit) {
             row,
             row.effective(current),
             known,
+            label,
             rights.ownLevel,
             rights.canEditLevels,
             onPick = { pending = row to it },
@@ -247,7 +257,11 @@ internal fun RolesPermissionsScreen(roomId: String, onBack: () -> Unit) {
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
-                            Text(roleName(member.level), style = wizardFont(WZ.FontSize.sm), color = theme.textMuted)
+                            Text(
+                                roleTags?.let { roleLabel(it.roleOf(member.userId)) } ?: roleName(member.level),
+                                style = wizardFont(WZ.FontSize.sm),
+                                color = theme.textMuted,
+                            )
                         }
                     }
                 }
@@ -308,6 +322,7 @@ private fun PermissionRowView(
     row: PermissionRow,
     current: Long,
     known: List<Long>,
+    labelOf: (Long) -> String,
     ownLevel: Long,
     enabled: Boolean,
     onPick: (Long) -> Unit,
@@ -320,14 +335,14 @@ private fun PermissionRowView(
             tr("room.settings.permissions.rows.${row.id}"),
             onClick = if (enabled) ({ expanded = true }) else null,
         ) {
-            Text(levelLabel(current), style = wizardFont(WZ.FontSize.lg), color = theme.textMuted)
+            Text(labelOf(current), style = wizardFont(WZ.FontSize.lg), color = theme.textMuted)
             PhIcon("caret-up-down", size = WZ.SizeIcon.sm, tint = theme.textMuted)
         }
         PickMenu(
             expanded,
             { expanded = false },
             options.map { level ->
-                PickItem(levelLabel(level), checked = level == current, enabled = level <= ownLevel) { if (level != current) onPick(level) }
+                PickItem(labelOf(level), checked = level == current, enabled = level <= ownLevel) { if (level != current) onPick(level) }
             } + PickItem(tr("room.settings.permissions.custom"), onClick = onCustom),
         )
     }
