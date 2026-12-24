@@ -3,6 +3,7 @@ import { initReactI18next } from 'react-i18next';
 import en from '@mudrix/i18n/locales/en.json';
 import { STORAGE_KEY_LANGUAGE } from '@/const/storageKeys';
 import { LOCALE_LOADERS, detectBrowserLanguage } from '@/i18n/languages';
+import { isSharePickerWindow } from '@/bridge/sharePicker';
 
 const STORAGE_KEY = STORAGE_KEY_LANGUAGE;
 const savedLang = localStorage.getItem(STORAGE_KEY) ?? detectBrowserLanguage();
@@ -30,8 +31,12 @@ const setDocumentLanguage = (language: string) => {
 };
 i18n.on('languageChanged', setDocumentLanguage);
 
-/** The desktop app's tray speaks the same language; it fills in `{name}` and `{count}` itself */
+/**
+ * The desktop app's tray speaks the same language; it fills in `{name}` and `{count}` itself. Only
+ * the main window sets it, not the share picker window.
+ */
 const setTrayLanguage = () => {
+  if (isSharePickerWindow) return;
   const { t } = i18n;
   window.desktopAPI?.setTrayLabels?.({
     open: t('tray.open', { name: '{name}' }),

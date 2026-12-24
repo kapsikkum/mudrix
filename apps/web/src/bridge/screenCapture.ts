@@ -5,7 +5,9 @@
  * (48 kHz stereo float samples) plays through an audio worklet into the audio track.
  */
 import { Channel, invoke } from '@tauri-apps/api/core';
+import { listen } from '@tauri-apps/api/event';
 import i18n from '@/i18n';
+import { SHARE_PICKER_EVENT } from './sharePicker';
 
 interface NativeSource {
   id: string;
@@ -22,6 +24,8 @@ type Choice = {
   fps?: number;
   cursor?: boolean;
 } | null;
+
+const CAPTURE_ENDED_EVENT = 'screen-capture-ended';
 
 const pickerListeners = new Set<() => void>();
 let pendingChoice: ((choice: Choice) => void) | null = null;
@@ -52,12 +56,26 @@ export function selectDesktopSource(source: Record<string, unknown> | null) {
   resolve?.(source ? (source as Choice) : null);
 }
 
-/** Opens the in-app picker; resolves with the chosen source, or null if cancelled */
+/**
+ * Opens the picker, in the app or (when another app is in front, after the shortcut) in a small
+ * window of its own; resolves with the chosen source, or null if cancelled
+ */
 function pickSource(): Promise<Choice> {
   selectDesktopSource(null);
   return new Promise((resolve) => {
     pendingChoice = resolve;
-    pickerListeners.forEach((listener) => listener());
+    if (document.hasFocus()) {
+      pickerListeners.forEach((listener) => listener());
+      return;
+    }
+    const listening = listen<Choice>(SHARE_PICKER_EVENT, ({ payload }) => {
+      void listening.then((stop) => stop());
+      if (pendingChoice === resolve) selectDesktopSource(payload);
+    });
+    invoke('open_share_picker', { title: i18n.t('desktopPicker.title') }).catch(() => {
+      void listening.then((stop) => stop());
+      pickerListeners.forEach((listener) => listener());
+    });
   });
 }
 
@@ -174,6 +192,11 @@ export async function startScreenShare(settings: {
     audioOut: audioChunks,
   });
   let stopped = false;
+  // The desktop app ends the capture itself when the shared window is closed
+  const unlisten = listen(CAPTURE_ENDED_EVENT, () => {
+    if (stopped) return;
+    video.dispatchEvent(new Event('ended'));
+  });
   return {
     video,
     audio: audio?.track ?? null,
@@ -184,6 +207,7 @@ export async function startScreenShare(settings: {
     stop() {
       if (stopped) return;
       stopped = true;
+      void unlisten.then((stop) => stop());
       void invoke('stop_screen_capture');
       video.stop();
       audio?.track.stop();

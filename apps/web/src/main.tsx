@@ -15,6 +15,7 @@ import { installCompositionGuard } from '@/util/composition';
 import { installContextMenuGuard } from '@/util/contextMenuGuard';
 import { printConsoleWelcome } from '@/util/consoleWelcome';
 import { installDesktopHooks } from '@/bridge/desktop';
+import { isSharePickerWindow } from '@/bridge/sharePicker';
 import { ROUTER_BASENAME } from '@/util/publicUrl';
 import { installLogCapture } from '@/util/appLog';
 
@@ -49,8 +50,25 @@ window.addEventListener('vite:preloadError', () => {
 // config.json only feeds startup defaults (the homeserver list and featured communities); the
 // fetch gives up after 1.5 s, so a missing or slow file costs at most that before the app starts.
 
-// The sign-in popup only hands its URL back and closes
-if (!handleAuthCallbackPopup()) {
+// The desktop app's share picker window shows only the picker (it starts no client of its own)
+if (isSharePickerWindow) {
+  const root = document.getElementById('root');
+  if (!root) throw new Error('Root element not found');
+  void Promise.all([
+    import('@/bridge/desktopApi'),
+    import('@/app/features/calls/desktopPicker/SharePickerWindow'),
+    i18nReady,
+  ]).then(([{ desktopApi }, { SharePickerWindow }]) => {
+    window.desktopAPI = desktopApi;
+    installCompositionGuard();
+    createRoot(root).render(
+      <StrictMode>
+        <SharePickerWindow />
+      </StrictMode>
+    );
+  });
+  // The sign-in popup only hands its URL back and closes
+} else if (!handleAuthCallbackPopup()) {
   // First, so the core's start and the lazy translations are in the logs
   installLogCapture();
   void loadCore();
