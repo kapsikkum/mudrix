@@ -76,7 +76,7 @@
         }
       },
       "rpm": {
-        "depends": ["gstreamer1-libav"],
+        "depends": ["libgstlibav.so()(64bit)"],
         "files": {
           "/usr/share/applications/chat.mudrix.desktop.desktop": "linux/chat.mudrix.desktop.desktop"
         }

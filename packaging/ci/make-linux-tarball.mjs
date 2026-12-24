@@ -22,6 +22,9 @@ import { join } from 'node:path';
 const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
 // The CI passes the profile directory it built (target/debug or target/release); a local run defaults to debug.
 const bundle = process.env.MUDRIX_BUNDLE_DIR ?? 'target/debug/bundle';
+// The PKGBUILD's pkgrel: 1 for a new version, raised when the same version is packaged again
+const pkgrel = process.env.PKGREL || '1';
+if (!/^[1-9]\d*$/.test(pkgrel)) throw new Error(`PKGREL must be a positive number, got ${pkgrel}`);
 
 const deb = join(bundle, 'deb');
 const debDir =
@@ -79,6 +82,7 @@ const pkgbuild = readFileSync('packaging/aur/mudrix-bin/PKGBUILD', 'utf8')
   )
   .replace(/^_version=.*$/m, `_version=${version}`)
   .replace(/^pkgver=.*$/m, `pkgver=${version.replaceAll('-', '_')}`)
+  .replace(/^pkgrel=.*$/m, `pkgrel=${pkgrel}`)
   .replace(/^source=.*$/m, `source=("${tarball}")`)
   .replace(/^sha256sums=.*$/m, `sha256sums=('${sha256}')`);
 writeFileSync(join(out, 'PKGBUILD'), pkgbuild);
