@@ -627,7 +627,7 @@ impl MudrixClient {
                 .state_event(space_id, "m.space.child", id)
                 .await?
                 .and_then(|content| content.get("order")?.as_str().map(str::to_owned))
-                .filter(|order| valid_order(order));
+                .filter(|order| is_valid_space_order(order));
             current.insert(id.clone(), order);
         }
         for (id, order) in plan_child_reorder(ordered, &current, moved) {
@@ -673,6 +673,19 @@ async fn state_events_json(room: &Room, event_type: StateEventType) -> Vec<serde
             RawAnySyncOrStrippedState::Stripped(_) => None,
         })
         .collect()
+}
+
+/// Where the user dragged a space to in the rail (MSC3230)
+async fn space_order(room: &Room) -> Option<String> {
+    let raw = room.account_data(SPACE_ORDER_EVENT.into()).await.ok()??;
+    let event: serde_json::Value = raw.deserialize_as_unchecked().ok()?;
+    let order = event.get("content")?.get("order")?.as_str()?;
+    is_valid_space_order(order).then(|| order.to_owned())
+}
+
+/// 1 to 50 printable ASCII characters, as the specification asks
+fn is_valid_space_order(order: &str) -> bool {
+    (1..=50).contains(&order.len()) && order.bytes().all(|b| (0x20..=0x7e).contains(&b))
 }
 
 /// Spaces with an order come first, the rest follow by room ID (`(order, room ID)` pairs)
@@ -758,25 +771,6 @@ const SPACE_ORDER_EVENT: &str = "org.matrix.msc3230.space_order";
 const ORDER_MIN: u8 = 0x20;
 const ORDER_BASE: u32 = 0x7e - 0x20 + 1;
 const ORDER_MAX_LENGTH: usize = 50;
-
-/// Whether `order` is a usable `space_order` or `m.space.child` order: 1 to 50 printable ASCII
-/// characters
-pub(crate) fn valid_order(order: &str) -> bool {
-    (1..=ORDER_MAX_LENGTH).contains(&order.len())
-        && order.bytes().all(|b| (ORDER_MIN..=0x7e).contains(&b))
-}
-
-/// The space's `space_order`, if it is valid
-async fn space_order(room: &Room) -> Option<String> {
-    use matrix_sdk::ruma::events::RoomAccountDataEventType;
-    let raw = room
-        .account_data(RoomAccountDataEventType::from(SPACE_ORDER_EVENT))
-        .await
-        .ok()??;
-    let event = raw.deserialize_as_unchecked::<serde_json::Value>().ok()?;
-    let order = event.get("content")?.get("order")?.as_str()?;
-    valid_order(order).then(|| order.to_owned())
-}
 
 /// An order string sorting between `a` and `b` (either end open), if one fits in 50 characters
 fn order_between(a: Option<&str>, b: Option<&str>) -> Option<String> {
@@ -994,7 +988,11 @@ mod order_tests {
         assert!(first.as_str() < "a");
         let last = order_between(Some("~"), None).unwrap();
         assert!(last.as_str() > "~");
-        assert!(valid_order(&mid) && valid_order(&first) && valid_order(&last));
+        assert!(
+            is_valid_space_order(&mid)
+                && is_valid_space_order(&first)
+                && is_valid_space_order(&last)
+        );
     }
 
     #[test]
