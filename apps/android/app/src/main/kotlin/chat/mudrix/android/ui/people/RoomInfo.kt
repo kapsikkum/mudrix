@@ -49,6 +49,7 @@ internal sealed interface PeoplePage {
     data object Search : PeoplePage
     data object Media : PeoplePage
     data class Pinned(val canPin: Boolean) : PeoplePage
+    data class Widgets(val canManage: Boolean) : PeoplePage
     data object Bridges : PeoplePage
     data class SpaceRoles(val spaceId: String) : PeoplePage
     data class Channels(val spaceId: String) : PeoplePage
@@ -97,6 +98,7 @@ fun RoomInfoSheet(room: RoomSummary, client: MudrixClient, onDismiss: () -> Unit
     var canEditAvatar by remember { mutableStateOf(false) }
     var canInvite by remember { mutableStateOf(false) }
     var canPin by remember { mutableStateOf(false) }
+    var canManageWidgets by remember { mutableStateOf(false) }
     var canEnableEncryption by remember { mutableStateOf(false) }
     var isPublic by remember { mutableStateOf(false) }
     var confirmEncryption by remember { mutableStateOf(false) }
@@ -135,6 +137,7 @@ fun RoomInfoSheet(room: RoomSummary, client: MudrixClient, onDismiss: () -> Unit
             canEditAvatar = permissions.changeAvatar
             canInvite = permissions.invite
             canPin = permissions.pin
+            canManageWidgets = permissions.manageWidgets
             canEnableEncryption = permissions.enableEncryption
         }
         isPublic = info?.isPublic ?: false
@@ -173,6 +176,7 @@ fun RoomInfoSheet(room: RoomSummary, client: MudrixClient, onDismiss: () -> Unit
                             }, pop)
                             PeoplePage.Media -> RoomMediaScreen(room, client, pop)
                             is PeoplePage.Pinned -> PinnedMessagesScreen(room, client, page.canPin, pop)
+                            is PeoplePage.Widgets -> RoomWidgetsScreen(room.id, client, page.canManage, pop)
                             PeoplePage.Bridges -> RoomBridgesScreen(room.id, bridges, pop)
                             else -> {}
                         }
@@ -238,6 +242,8 @@ fun RoomInfoSheet(room: RoomSummary, client: MudrixClient, onDismiss: () -> Unit
                                 NavRow(tr("room.settings.permissions.title"), "shield-check", { push(PeoplePage.Roles(room.id)) })
                                 RowDivider()
                                 NavRow(tr("room.settings.emojis.title"), "smiley", { push(PeoplePage.Packs(room.id)) })
+                                RowDivider()
+                                NavRow(tr("room.settings.widgets.title"), "puzzle-piece", { push(PeoplePage.Widgets(canManageWidgets)) })
                                 if (bridges.isNotEmpty()) {
                                     RowDivider()
                                     NavRow(tr("room.settings.bridges.title"), "plugs-connected", { push(PeoplePage.Bridges) }, value = "${bridges.size}")

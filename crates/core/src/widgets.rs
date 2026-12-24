@@ -126,6 +126,13 @@ fn web_url(link: &str) -> Option<Url> {
     (matches!(url.scheme(), "https" | "http") && url.host_str().is_some()).then_some(url)
 }
 
+/// The address comes from a room event and the apps hand it to the system, so only web pages may be opened
+fn openable_url(url: &str) -> Result<String> {
+    web_url(url)
+        .map(|_| url.to_owned())
+        .ok_or(Error::InvalidWidgetLink)
+}
+
 fn segments(url: &Url) -> Vec<&str> {
     url.path_segments()
         .map(|s| s.filter(|p| !p.is_empty()).collect())
@@ -524,7 +531,7 @@ impl MudrixClient {
             .and_then(|p| p.display_name.clone())
             .unwrap_or_default();
         let avatar_url = profile.and_then(|p| p.avatar_url).unwrap_or_default();
-        Ok(fill_url(
+        let url = fill_url(
             widget,
             &[
                 ("matrix_user_id", &user_id),
@@ -536,7 +543,8 @@ impl MudrixClient {
                 ("org.matrix.msc2873.client_theme", theme),
                 ("org.matrix.msc2873.client_language", language),
             ],
-        ))
+        );
+        openable_url(&url)
     }
 }
 
@@ -564,6 +572,20 @@ mod tests {
         assert!(parse_widget(&json!({ "state_key": "w3", "content": {} })).is_none());
         let untyped = json!({ "state_key": "w4", "content": { "url": "https://w.example/" } });
         assert!(parse_widget(&untyped).is_none());
+    }
+
+    #[test]
+    fn only_opens_web_pages() {
+        assert!(openable_url("https://w.example/?a=1").is_ok());
+        for url in [
+            "javascript:alert(1)",
+            "file:///etc/passwd",
+            "intent://x#Intent;end",
+            "tel:123",
+            "data:text/html,x",
+        ] {
+            assert!(openable_url(url).is_err(), "{url}");
+        }
     }
 
     #[test]
