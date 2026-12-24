@@ -2417,6 +2417,8 @@
         "reaction": "Réaction",
         "watchTogether": "Début d'une séance à plusieurs"
       },
+      "pictureInPicture": "Image dans l'image (expérimental)",
+      "pictureInPictureNote": "Gardez l'appel dans une petite fenêtre quand vous quittez l'app.",
       "pushToTalkNote": "En appel, maintenez le bouton du micro pour parler. Le reste du temps, vous êtes muet.",
       "callServer": {
         "title": "Serveur d'appel",

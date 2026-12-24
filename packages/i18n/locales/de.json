@@ -2417,6 +2417,8 @@
         "reaction": "Reaktion",
         "watchTogether": "Watch together gestartet"
       },
+      "pictureInPicture": "Bild-in-Bild (experimentell)",
+      "pictureInPictureNote": "Zeigt einen Anruf in einem kleinen Fenster, wenn du die App verlässt.",
       "pushToTalkNote": "Halte in Anrufen die Mikrofontaste gedrückt, um zu sprechen. Sonst bist du still.",
       "callServer": {
         "title": "Anrufserver",

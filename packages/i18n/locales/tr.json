@@ -2417,6 +2417,8 @@
         "reaction": "Tepki",
         "watchTogether": "Birlikte izleme başladı"
       },
+      "pictureInPicture": "Resim içinde resim (deneysel)",
+      "pictureInPictureNote": "Uygulamadan çıktığında aramayı küçük bir pencerede tut.",
       "pushToTalkNote": "Aramalarda konuşmak için mikrofon düğmesini basılı tut. Diğer zamanlarda sesin duyulmaz.",
       "callServer": {
         "title": "Arama sunucusu",
