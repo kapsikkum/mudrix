@@ -26,6 +26,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import chat.mudrix.android.LocalSession
 import chat.mudrix.android.ui.Avatar
 import chat.mudrix.android.ui.GroupedRow
+import chat.mudrix.android.ui.ConfirmDialog
 import chat.mudrix.android.ui.GroupedSection
 import chat.mudrix.android.ui.PhIcon
 import chat.mudrix.android.ui.RowDivider
@@ -73,6 +74,7 @@ internal fun RolesPermissionsScreen(roomId: String, onBack: () -> Unit) {
     var rights by remember { mutableStateOf(RoleRights(0, false)) }
     var selected by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
+    var pending by remember { mutableStateOf<Pair<Permission, Long>?>(null) }
 
     suspend fun load() {
         val client = session.client ?: return
@@ -146,7 +148,7 @@ internal fun RolesPermissionsScreen(roomId: String, onBack: () -> Unit) {
                     ) {
                         permissions.forEachIndexed { index, permission ->
                             if (index > 0) RowDivider()
-                            PermissionRow(permission, value(permission, current), rights.canEditLevels) { apply(permission, it) }
+                            PermissionRow(permission, value(permission, current), rights.canEditLevels) { pending = permission to it }
                         }
                     }
                 }
@@ -157,6 +159,15 @@ internal fun RolesPermissionsScreen(roomId: String, onBack: () -> Unit) {
 
     selected?.let { userId ->
         UserProfileSheet(userId, roomId, onDismiss = { selected = null }, onChanged = { scope.launch { load() } })
+    }
+    pending?.let { (permission, level) ->
+        ConfirmDialog(
+            title = tr("room.settings.permissions.confirmTitle"),
+            confirmLabel = tr("room.settings.permissions.confirmDanger"),
+            onConfirm = { apply(permission, level) },
+            onDismiss = { pending = null },
+            message = tr("room.settings.permissions.confirmMessage"),
+        )
     }
 }
 

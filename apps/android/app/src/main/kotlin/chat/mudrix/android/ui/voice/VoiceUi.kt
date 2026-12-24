@@ -79,6 +79,7 @@ import chat.mudrix.android.matrix.MessageNotifier
 import chat.mudrix.android.matrix.RingingCall
 import chat.mudrix.android.matrix.displayName
 import chat.mudrix.android.ui.Avatar
+import chat.mudrix.android.ui.ConfirmDialog
 import chat.mudrix.android.ui.BarButton
 import chat.mudrix.android.ui.PhIcon
 import chat.mudrix.android.ui.PhWeight
@@ -131,6 +132,8 @@ fun VoiceRoomScreen(room: RoomSummary, onBack: () -> Unit, onOpenChat: () -> Uni
 private fun Lobby(room: RoomSummary, onOpenChat: () -> Unit, modifier: Modifier = Modifier) {
     val calls = CallManager.shared
     val session = LocalSession.current
+    var confirmSwitch by remember { mutableStateOf(false) }
+    if (confirmSwitch) SwitchCallDialog({ calls.launchJoin(room, session) }) { confirmSwitch = false }
     Column(
         modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding(),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -179,10 +182,23 @@ private fun Lobby(room: RoomSummary, onOpenChat: () -> Unit, modifier: Modifier 
                 Text(failed.message, style = wizardFont(WZ.FontSize.sm), color = theme.error, textAlign = TextAlign.Center)
             }
 
-            LabelButton(tr("call.joinVoice"), "speaker-high", { calls.launchJoin(room, session) })
+            LabelButton(tr("call.joinVoice"), "speaker-high", { if (calls.isInCall) confirmSwitch = true else calls.launchJoin(room, session) })
             LabelButton(tr("room.openChat"), "chat-text", onOpenChat, primary = false)
         }
     }
+}
+
+/** Asks before leaving the current call for another voice room */
+@Composable
+fun SwitchCallDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    ConfirmDialog(
+        title = tr("room.switchVoiceRoom"),
+        confirmLabel = tr("room.switch"),
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
+        message = tr("room.switchVoiceRoomMessage"),
+        destructive = false,
+    )
 }
 
 /** Mute, deafen, camera, more (reactions, hand, screen, Watch Together) and leave */

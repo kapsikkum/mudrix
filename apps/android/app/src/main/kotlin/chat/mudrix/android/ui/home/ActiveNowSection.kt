@@ -39,6 +39,7 @@ import chat.mudrix.android.ui.theme.theme
 import chat.mudrix.android.ui.theme.wizardFont
 import chat.mudrix.android.ui.tr
 import chat.mudrix.android.ui.trPlural
+import chat.mudrix.android.ui.voice.SwitchCallDialog
 import chat.mudrix.core.RoomSummary
 import chat.mudrix.tokens.WZ
 
@@ -54,6 +55,7 @@ fun ActiveNowSection(roomList: RoomListModel) {
     val calls = LocalCalls.current
     val navigator = LocalNavigator.current
     val me = session.userId
+    var switchTo by remember { mutableStateOf<ActiveCard?>(null) }
     val known = roomList.joinedRooms.filter { it.isDirect }.mapNotNull { room -> room.dmUserId?.let { it to room } }.toMap()
     val cards = roomList.joinedRooms
         .filter { it.isVoice && it.callParticipants.isNotEmpty() }
@@ -67,6 +69,12 @@ fun ActiveNowSection(roomList: RoomListModel) {
         }
         .sortedByDescending { it.knownCount }
     if (cards.isEmpty()) return
+
+    fun join(card: ActiveCard) {
+        if (!card.includesMe) calls.launchJoin(card.room, session)
+        navigator.push(Route.Room(card.room.id))
+    }
+    switchTo?.let { card -> SwitchCallDialog({ join(card) }) { switchTo = null } }
 
     Column(
         Modifier.fillMaxWidth().padding(start = WZ.Space.space6, top = WZ.Space.space2, bottom = WZ.Space.space4),
@@ -116,8 +124,7 @@ fun ActiveNowSection(roomList: RoomListModel) {
                             .clip(CircleShape)
                             .background(if (card.includesMe) theme.fill else theme.accent)
                             .clickable {
-                                if (!card.includesMe) calls.launchJoin(card.room, session)
-                                navigator.push(Route.Room(card.room.id))
+                                if (!card.includesMe && calls.isInCall) switchTo = card else join(card)
                             }
                             .padding(vertical = WZ.Space.space3),
                         style = wizardFont(WZ.FontSize.sm, FontWeight.SemiBold),
