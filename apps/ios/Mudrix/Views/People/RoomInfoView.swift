@@ -8,6 +8,8 @@ struct RoomInfoView: View {
     /// Gets the new room after an upgrade
     var onRoomReplaced: ((String) -> Void)?
     var onJump: ((String) -> Void)?
+    /// Replies to a picture from the room's media; nil where you can't post
+    var onMediaReply: ((ChatEntry) -> Void)?
 
     @EnvironmentObject private var session: MatrixSession
     @EnvironmentObject private var prefs: AppPreferences
@@ -138,7 +140,8 @@ struct RoomInfoView: View {
                         }
                     }
                     NavigationLink {
-                        RoomMediaView(room: room, client: client)
+                        RoomMediaView(room: room, client: client, onReply: onMediaReply,
+                                      onShowInChat: onJump.map { jump in { entry in entry.eventId.map(jump) } })
                     } label: {
                         Label(String(localized: "timeline.mediaLinksAndDocs"), image: "ph-images-regular")
                     }

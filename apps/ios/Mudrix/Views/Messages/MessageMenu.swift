@@ -301,7 +301,7 @@ struct MessageMenuOverlay: View {
 
 /// The system share sheet over whatever is on top, for actions that run after a menu has closed
 @MainActor
-private enum ShareSheet {
+enum ShareSheet {
     static func present(items: [Any]) {
         guard let scene = UIApplication.shared.connectedScenes
             .compactMap({ $0 as? UIWindowScene }).first(where: { $0.activationState == .foregroundActive }),
