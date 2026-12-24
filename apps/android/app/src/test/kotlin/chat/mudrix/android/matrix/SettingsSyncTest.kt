@@ -109,4 +109,55 @@ class SettingsSyncTest {
         assertFalse(saves.isOutdated("a", second))
         assertFalse(saves.isOutdated("a", first))
     }
+
+    @Test
+    fun phonesShareTheMobileEvent() {
+        assertEquals("io.github.kapsikkum.mudrix.settings.mobile", SettingsSync.FORM_FACTOR_TYPE)
+        assertEquals("org.wizardchat.settings.mobile", SettingsSync.UPSTREAM_FORM_FACTOR_TYPE)
+        assertTrue(SettingsSync.FORM_FACTOR_TYPE in SettingsSync.READ_TYPES)
+        assertNull(SettingsSync.pick(mapOf(SettingsSync.FORM_FACTOR_TYPE to obj { put("language", "de") })))
+    }
+
+    @Test
+    fun theUpstreamFormFactorEventCountsOnlyUntilMudrixHasSettings() {
+        val upstream = obj { put("chatDensity", "compact") }
+        val own = obj { put("preferences", obj { put("chatDensity", "spacious") }) }
+        val onlyUpstream = mapOf(SettingsSync.UPSTREAM_FORM_FACTOR_TYPE to upstream)
+        assertEquals(upstream, SettingsSync.pickFormFactor(onlyUpstream))
+        assertNull(SettingsSync.pickFormFactor(onlyUpstream + (SettingsSync.SETTINGS_TYPE to obj {})))
+        assertEquals(own, SettingsSync.pickFormFactor(onlyUpstream + (SettingsSync.FORM_FACTOR_TYPE to own)))
+    }
+
+    @Test
+    fun formFactorPreferencesReplaceTheAccountWideCopies() {
+        val account = obj { put("theme", "Nord"); put("preferences", obj { put("chatDensity", "default"); put("groupImages", false); put("markdown", true) }) }
+        val formFactor = obj { put("preferences", obj { put("chatDensity", "compact"); put("markdown", false) }) }
+        val combined = SettingsSync.combineFormFactor(account, formFactor)
+        assertEquals(
+            obj { put("chatDensity", "compact"); put("groupImages", false); put("markdown", true) },
+            combined["preferences"],
+        )
+        assertEquals(account, SettingsSync.combineFormFactor(account, null))
+    }
+
+    @Test
+    fun theFirstSaveForAFormFactorCopiesItsSettingsAndLeavesTheAccountEventAlone() {
+        val stored = obj { put("theme", "Nord"); put("preferences", obj { put("chatDensity", "compact"); put("markdown", true) }) }
+        val contents = mapOf(SettingsSync.SETTINGS_TYPE to stored, SettingsSync.PREVIOUS_SETTINGS_TYPE to stored)
+        val writes = SettingsSync.planWrites(contents, stored, stored)
+        assertEquals(listOf(SettingsSync.FORM_FACTOR_TYPE), writes.map { it.first })
+        assertEquals(obj { put("preferences", obj { put("chatDensity", "compact") }) }, writes.single().second)
+    }
+
+    @Test
+    fun aFormFactorChangeOnlyWritesTheFormFactorEvent() {
+        val account = obj { put("theme", "Nord"); put("preferences", obj { put("chatDensity", "compact"); put("markdown", true) }) }
+        val own = obj { put("preferences", obj { put("chatDensity", "compact"); put("uiDensity", "default") }) }
+        val contents = mapOf(SettingsSync.SETTINGS_TYPE to account, SettingsSync.PREVIOUS_SETTINGS_TYPE to account, SettingsSync.FORM_FACTOR_TYPE to own)
+        val current = obj { put("theme", "Nord"); put("preferences", obj { put("chatDensity", "compact"); put("markdown", true); put("uiDensity", "default") }) }
+        val next = obj { put("theme", "Nord"); put("preferences", obj { put("chatDensity", "spacious"); put("markdown", true); put("uiDensity", "default") }) }
+        val writes = SettingsSync.planWrites(contents, next, current)
+        assertEquals(listOf(SettingsSync.FORM_FACTOR_TYPE), writes.map { it.first })
+        assertEquals(obj { put("chatDensity", "spacious"); put("uiDensity", "default") }, writes.single().second["preferences"])
+    }
 }
