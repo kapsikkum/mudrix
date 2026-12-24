@@ -3,6 +3,7 @@ package chat.mudrix.android.ui.settings
 import chat.mudrix.android.ui.PredictiveBackStack
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,6 +29,7 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -57,6 +59,7 @@ internal enum class SettingsPageId(val titleKey: String, val icon: String) {
     emojis("settings.emojisStickers.title", "smiley-sticker"),
     cosmetics("settings.cosmetics.title", "sparkle"),
     soundboard("settings.soundboard.title", "speaker-high"),
+    personas("settings.personas.title", "mask-happy"),
     media("settings.media.title", "film-strip"),
     activity("settings.activity.title", "waveform"),
     integrations("settings.integrations.title", "plugs-connected"),
@@ -70,6 +73,10 @@ internal enum class SettingsPageId(val titleKey: String, val icon: String) {
     developer("developer.title", "wrench"),
     about("settings.about.title", "info"),
     accounts("settings.accounts.switch", "users"),
+    ;
+
+    /** Still being worked on: marked "Beta" in the list */
+    val beta get() = this == personas
 }
 
 /** A page another screen wants Settings to open on (the streamer indicator opens Privacy) */
@@ -108,6 +115,7 @@ fun SettingsScreen(isTab: Boolean, onDismiss: (() -> Unit)? = null) {
             SettingsPageId.emojis -> EmojisSettings(pop)
             SettingsPageId.cosmetics -> CosmeticsSettings(pop)
             SettingsPageId.soundboard -> SoundboardSettings(pop)
+            SettingsPageId.personas -> PersonasSettings(pop)
             SettingsPageId.media -> MediaSettings(pop)
             SettingsPageId.activity -> ActivitySettings(pop)
             SettingsPageId.integrations -> IntegrationsSettings(pop)
@@ -175,7 +183,7 @@ private fun SettingsRoot(isTab: Boolean, onDismiss: (() -> Unit)?, open: (Settin
                     Chevron()
                 }
             }
-            PageRows(listOf(SettingsPageId.account, SettingsPageId.privacy, SettingsPageId.notifications, SettingsPageId.emojis, SettingsPageId.cosmetics, SettingsPageId.soundboard, SettingsPageId.media, SettingsPageId.activity, SettingsPageId.integrations), open)
+            PageRows(listOf(SettingsPageId.account, SettingsPageId.privacy, SettingsPageId.notifications, SettingsPageId.emojis, SettingsPageId.cosmetics, SettingsPageId.soundboard, SettingsPageId.personas, SettingsPageId.media, SettingsPageId.activity, SettingsPageId.integrations), open)
             PageRows(listOf(SettingsPageId.voiceVideo, SettingsPageId.appearance, SettingsPageId.accessibility, SettingsPageId.language), open)
             PageRows(listOf(SettingsPageId.sessions, SettingsPageId.encryption, SettingsPageId.developer, SettingsPageId.about), open)
             }
@@ -218,11 +226,31 @@ private fun PageRows(pages: List<SettingsPageId>, open: (SettingsPageId) -> Unit
                 horizontalArrangement = Arrangement.spacedBy(WZ.Space.space5),
             ) {
                 PhIcon(page.icon, size = WZ.SizeIcon.md, tint = theme.textMuted)
-                Text(tr(page.titleKey), Modifier.weight(1f), style = wizardFont(WZ.FontSize.lg), color = theme.textPrimary)
+                Row(
+                    Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4),
+                ) {
+                    Text(tr(page.titleKey), style = wizardFont(WZ.FontSize.lg), color = theme.textPrimary)
+                    if (page.beta) BetaBadge()
+                }
                 Chevron()
             }
         }
     }
+}
+
+@Composable
+private fun BetaBadge() {
+    Text(
+        tr("common.beta"),
+        Modifier
+            .clip(CircleShape)
+            .background(theme.accent.copy(alpha = 0.15f))
+            .padding(horizontal = WZ.Space.space3, vertical = WZ.Space.space1),
+        style = wizardFont(WZ.FontSize.xs, FontWeight.SemiBold),
+        color = theme.accent,
+    )
 }
 
 @Composable
