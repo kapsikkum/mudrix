@@ -1,0 +1,84 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import type { EventEntry } from '../src/app/features/timeline/message/entry.ts';
+import { collectRoomMedia, mediaKeysOf } from '../src/app/features/timeline/message/roomMedia.ts';
+
+const media = (mimetype: string) => ({ filename: 'f', mimetype }) as never;
+
+let n = 0;
+function entry(content: unknown, extra: Partial<EventEntry> = {}): EventEntry {
+  n += 1;
+  return {
+    kind: 'event',
+    id: `id${n}`,
+    itemKey: `id${n}`,
+    eventId: `$e${n}`,
+    sender: '@alice:example.org',
+    senderName: 'Alice',
+    senderAvatar: null,
+    timestamp: n,
+    sendState: null,
+    content,
+    ...extra,
+  } as EventEntry;
+}
+
+const ctx = { myId: '@me:example.org', ignoredUsers: new Set<string>() };
+
+test('pictures and videos are collected in order, other messages are skipped', () => {
+  const photo = entry({ type: 'image', media: media('image/png') });
+  const text = entry({ type: 'text', body: 'hi' });
+  const video = entry({ type: 'video', media: media('video/mp4') });
+  const items = collectRoomMedia([photo, text, video], ctx, new Set());
+  assert.deepEqual(
+    items.map((i) => [i.key, i.kind]),
+    [
+      [photo.id, 'image'],
+      [video.id, 'video'],
+    ]
+  );
+});
+
+test('SVGs, failed sends, redacted events and ignored senders are left out', () => {
+  const svg = entry({ type: 'image', media: media('image/svg+xml') });
+  const failed = entry({ type: 'image', media: media('image/png') }, { sendState: 'failed' });
+  const redacted = entry({ type: 'image', media: media('image/png') });
+  const ignored = entry({ type: 'image', media: media('image/png') }, { sender: '@troll:x' });
+  const kept = entry({ type: 'image', media: media('image/png') });
+  const items = collectRoomMedia(
+    [svg, failed, redacted, ignored, kept],
+    { ...ctx, ignoredUsers: new Set(['@troll:x']) },
+    new Set([redacted.eventId as string])
+  );
+  assert.deepEqual(
+    items.map((i) => i.key),
+    [kept.id]
+  );
+});
+
+test('a gallery message gives one item per picture or video, keyed by its index', () => {
+  const gallery = entry({
+    type: 'gallery',
+    body: '',
+    html: null,
+    rich: null,
+    items: [
+      { kind: 'image', media: media('image/jpeg') },
+      { kind: 'file', media: media('application/pdf') },
+      { kind: 'video', media: media('video/mp4') },
+    ],
+  });
+  const items = collectRoomMedia([gallery], ctx, new Set());
+  assert.deepEqual(
+    items.map((i) => [i.key, i.kind, i.eventId]),
+    [
+      [`${gallery.id}#0`, 'image', gallery.eventId],
+      [`${gallery.id}#2`, 'video', gallery.eventId],
+    ]
+  );
+  assert.deepEqual(mediaKeysOf([gallery]), [
+    `${gallery.id}#0`,
+    `${gallery.id}#1`,
+    `${gallery.id}#2`,
+  ]);
+});

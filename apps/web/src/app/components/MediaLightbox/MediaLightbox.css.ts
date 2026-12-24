@@ -16,6 +16,11 @@ export const overlay = style({
   animation: `${fadeIn} ${fast} ease`,
 });
 
+// The room viewer's thumbnail strip takes the bottom of the screen: the picture and toolbar move up.
+export const overlayWithStrip = style({});
+const STRIP_HEIGHT = 'calc(68px + env(safe-area-inset-bottom))';
+const withStrip = `${overlayWithStrip} &`;
+
 // The dimming behind the picture; on phones it is solid black and fades as the picture is dragged away.
 export const backdrop = style({
   position: 'absolute',
@@ -36,6 +41,9 @@ export const dragLayer = style({
   justifyContent: 'center',
   // Touches belong to the viewer's own pinch, pan and swipe handling.
   touchAction: 'none',
+  selectors: {
+    [withStrip]: { bottom: STRIP_HEIGHT },
+  },
 });
 
 // The close button and toolbar; a tap on the picture hides them.
@@ -65,6 +73,7 @@ export const mediaWrap = style({
     // The zoomed picture is laid out against the window (position: fixed), and `will-change: transform`
     // would make this wrapper its reference instead, sending the picture to the wrapper's corner.
     '&[data-zoomed="true"]': { willChange: 'auto' },
+    [withStrip]: { maxHeight: `calc(100dvh - ${STRIP_HEIGHT} - 10vh)` },
   },
   '@media': {
     [PANEL_OVERLAY_QUERY]: { maxWidth: '100vw', maxHeight: '100dvh' },
@@ -97,6 +106,9 @@ export const image = style({
   userSelect: 'none',
   cursor: 'zoom-in',
   willChange: 'transform',
+  selectors: {
+    [withStrip]: { maxHeight: `calc(100dvh - ${STRIP_HEIGHT} - 10vh)` },
+  },
   '@media': {
     // Edge to edge on phones, like a photo viewer.
     [PANEL_OVERLAY_QUERY]: { maxWidth: '100vw', maxHeight: '100dvh', borderRadius: 0 },
@@ -125,6 +137,9 @@ export const video = style({
   borderRadius: vars.radius.sm,
   backgroundColor: '#000',
   outline: 'none',
+  selectors: {
+    [withStrip]: { maxHeight: `calc(100dvh - ${STRIP_HEIGHT} - 10vh)` },
+  },
 });
 
 export const fullResLoading = style({
@@ -190,6 +205,9 @@ export const toolbar = style({
   fontSize: fontSize.sm,
   userSelect: 'none',
   pointerEvents: 'auto',
+  selectors: {
+    [withStrip]: { bottom: `calc(${STRIP_HEIGHT} + 12px)` },
+  },
   '@media': {
     // A bar across the bottom that wraps; swiping replaces the previous and next buttons.
     [PANEL_OVERLAY_QUERY]: {

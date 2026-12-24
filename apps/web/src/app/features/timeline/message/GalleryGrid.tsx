@@ -21,6 +21,7 @@ import { isLinuxDesktop } from '@/bridge/desktop';
 import { blurhashDataUrl } from '@/util/blurhash';
 import { formatDuration } from '@/util/format';
 import { galleryFileName, saveGalleryImages } from './galleryDownload';
+import { useRoomMediaViewer } from './RoomMediaViewer';
 import * as css from '../Timeline.css';
 
 const MAX_VISIBLE = 8;
@@ -204,14 +205,16 @@ export function MessageGallery({
     setRevealedIndices((prev) => new Set(prev).add(index));
   }, []);
 
+  const mediaViewer = useRoomMediaViewer();
   const handleRevealTile = useCallback(
     (index: number) => {
       const ev = events[index];
       const id = ev ? entryEventId(ev) : '';
       setRevealedIndices((prev) => (prev.has(index) ? prev : new Set(prev).add(index)));
+      if (ev) mediaViewer?.markRevealed([ev.id]);
       if (id !== '') onRevealTile?.(id);
     },
-    [events, onRevealTile]
+    [events, onRevealTile, mediaViewer]
   );
 
   const isTileCovered = useCallback(
@@ -265,11 +268,18 @@ export function MessageGallery({
   const [lightboxTick, setLightboxTick] = useState(0);
   const [loadingFullIndex, setLoadingFullIndex] = useState<number | null>(null);
 
-  const openLightbox = useCallback((index: number) => {
-    setRevealedIndices((prev) => (prev.has(index) ? prev : new Set(prev).add(index)));
-    setLightboxIndex(index);
-    srcsRef.current[index]?.videoLoad?.start();
-  }, []);
+  const openLightbox = useCallback(
+    (index: number) => {
+      setRevealedIndices((prev) => (prev.has(index) ? prev : new Set(prev).add(index)));
+      // In a room timeline the room's viewer pages on through the rest of the room's media
+      const ev = events[index];
+      const src = srcsRef.current[index]?.src ?? undefined;
+      if (ev && mediaViewer?.open(ev.id, { src })) return;
+      setLightboxIndex(index);
+      srcsRef.current[index]?.videoLoad?.start();
+    },
+    [events, mediaViewer]
+  );
 
   // Moving on from a video that is still downloading stops the download
   useEffect(() => {
@@ -305,11 +315,11 @@ export function MessageGallery({
   }, [lightboxIndex, lightboxTick, tick]);
 
   const goPrev = useCallback(() => {
-    setLightboxIndex((i) => (i === null ? i : (i - 1 + count) % count));
-  }, [count]);
+    setLightboxIndex((i) => (i === null ? i : Math.max(i - 1, 0)));
+  }, []);
 
   const goNext = useCallback(() => {
-    setLightboxIndex((i) => (i === null ? i : (i + 1) % count));
+    setLightboxIndex((i) => (i === null ? i : Math.min(i + 1, count - 1)));
   }, [count]);
 
   const closeLightbox = useCallback(() => setLightboxIndex(null), []);
@@ -398,8 +408,8 @@ export function MessageGallery({
         <MediaLightbox
           items={items}
           itemIndex={lightboxIndex}
-          onPrev={goPrev}
-          onNext={goNext}
+          onPrev={lightboxIndex > 0 ? goPrev : undefined}
+          onNext={lightboxIndex < count - 1 ? goNext : undefined}
           name={senderName}
           avatarMxc={senderAvatar}
           client={client}

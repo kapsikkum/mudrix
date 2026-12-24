@@ -49,6 +49,8 @@ import { TOUCH_FIRST_QUERY } from '@/theme/uiDensity';
 import type { ImagePackImage } from '@/app/hooks/useImagePacks';
 import { MessageContent } from './content';
 import { MessageGallery } from './GalleryGrid';
+import { useRoomMediaViewer } from './RoomMediaViewer';
+import { mediaKeysOf } from './roomMedia';
 import { useDecryptedMedia } from './encryption';
 import { getMediaInfoSpoiler } from './spoiler';
 import type { MediaCover } from './MediaSpoiler';
@@ -432,15 +434,17 @@ export const Message = memo(function Message({
     onMediaError,
   } = useDecryptedMedia(event, client, { enabled: mediaEnabled, targetRef: msgRowRef });
 
+  const mediaViewer = useRoomMediaViewer();
   const handleRevealMedia = useCallback(() => {
     setMediaRevealed(true);
+    mediaViewer?.markRevealed(mediaKeysOf(isGallery ? (galleryEvents ?? []) : [event]));
     setHiddenMedia((prev) => {
       if (!mediaEventIds.some((id) => prev[id] === true)) return prev;
       const next = { ...prev };
       for (const id of mediaEventIds) delete next[id];
       return next;
     });
-  }, [mediaEventIds, setHiddenMedia]);
+  }, [mediaEventIds, setHiddenMedia, mediaViewer, isGallery, galleryEvents, event]);
 
   const handleRevealMediaEvent = useCallback(
     (eventId: string) => {

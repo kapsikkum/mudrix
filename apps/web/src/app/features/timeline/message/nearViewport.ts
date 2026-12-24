@@ -1,7 +1,7 @@
 import { useEffect, useState, type RefObject } from 'react';
 
 /** How far outside its scroll container an element already counts as near. */
-const ROOT_MARGIN = '1000px 0px';
+const ROOT_MARGIN = '1000px';
 
 type Listener = () => void;
 
@@ -23,8 +23,11 @@ function handleEntries(entries: IntersectionObserverEntry[], observer: Intersect
 // container would be clipped by it and never count as near.
 function scrollParent(el: Element): Element | null {
   for (let node = el.parentElement; node; node = node.parentElement) {
-    const { overflowY } = getComputedStyle(node);
-    if (overflowY === 'auto' || overflowY === 'scroll' || overflowY === 'overlay') return node;
+    // Sideways too: the media viewer's thumbnail strip scrolls across
+    const { overflowX, overflowY } = getComputedStyle(node);
+    if ([overflowX, overflowY].some((o) => o === 'auto' || o === 'scroll' || o === 'overlay')) {
+      return node;
+    }
   }
   return null;
 }

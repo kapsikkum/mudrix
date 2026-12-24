@@ -22,12 +22,21 @@ import { isLinuxDesktop } from '@/bridge/desktop';
 import { useBackToClose } from '@/app/hooks/useBackToClose';
 import { useEscape } from '@/app/hooks/useEscape';
 import { useLocalMediaMenu } from '@/app/features/contextMenu/LocalMediaMenu';
+import { formatShortDateLabel, formatTime } from '@/util/format';
 import * as css from './MediaLightbox.css';
 import { useLightboxTouch } from './useLightboxTouch';
 
-interface LightboxMedia {
+export interface LightboxMedia {
+  /** Tells items apart when the list around them changes (the room viewer loading more). */
+  key?: string;
   src: string | null;
   type?: 'image' | 'video';
+  /** A video's still, shown while the video itself loads */
+  poster?: string | null;
+  /** Where a video starts playing */
+  initialTime?: number;
+  /** The full-size picture is still on its way */
+  loadingFull?: boolean;
   /** Shown while there is no `src`, in place of the loading box */
   placeholder?: ReactNode;
   onError?: () => void;
@@ -36,6 +45,10 @@ interface LightboxMedia {
   spoilerReason?: string;
   label?: string;
   revealed?: boolean;
+  /** Who sent this item, when the items come from different messages */
+  senderName?: string;
+  senderAvatar?: string | null;
+  timestamp?: number;
 }
 
 interface MediaLightboxProps {
@@ -60,6 +73,8 @@ interface MediaLightboxProps {
   /** A picture from a third-party site: no referrer is sent, and there is nothing to save. */
   remote?: boolean;
   loadingFull?: boolean;
+  /** A strip of thumbnails along the bottom, under the toolbar */
+  thumbnails?: ReactNode;
 }
 
 interface WebKitGestureEvent extends UIEvent {
@@ -106,6 +121,7 @@ export function MediaLightbox({
   saveAllBusy = false,
   remote = false,
   loadingFull = false,
+  thumbnails,
 }: MediaLightboxProps) {
   // Click the image to zoom in on the spot you clicked; drag to move around, scroll to change the
   // zoom, and click without dragging to zoom back out. A trackpad's two-finger pan moves the
@@ -140,15 +156,23 @@ export function MediaLightbox({
   const curSrc = isCarousel ? (current?.src ?? '') : src;
   const type = isCarousel ? (current?.type ?? 'image') : singleType;
   const curFilename = isCarousel ? (current?.filename ?? '') : (filename ?? '');
+  const curKey = current?.key ?? String(curIndex);
+  const curInitialTime = current?.initialTime ?? initialTime;
+  const curLoadingFull = current?.loadingFull ?? loadingFull;
+  const curPoster = current?.poster ?? null;
+  // Items from different messages carry their own sender; a gallery's share the message's.
+  const curName = current?.senderName ?? name;
+  const curAvatar = current?.senderName !== undefined ? (current.senderAvatar ?? null) : avatarMxc;
 
   useEffect(() => {
     pointers.current.clear();
     pinchPair.current = null;
+    hasStartedPlayback.current = false;
     setZoomed(false);
     setZoomFactor(DEFAULT_ZOOM);
     setFitW(0);
     setFitH(0);
-  }, [curIndex, src]);
+  }, [curKey, src]);
 
   useBackToClose(true, onClose);
   useEscape(true, onClose);
@@ -171,7 +195,7 @@ export function MediaLightbox({
     chromeRef,
     canZoom: showsImage,
     canSwipe: !!isCarousel && (items?.length ?? 0) > 1,
-    resetKey: `${curIndex}:${src ?? ''}`,
+    resetKey: `${curKey}:${src ?? ''}`,
     onTap: () => setChromeHidden((hidden) => !hidden),
     onClose,
     onPrev: () => onPrev?.(),
@@ -491,19 +515,28 @@ export function MediaLightbox({
     imgStyle.transform = `translate(${offset.x}px, ${offset.y}px)`;
   }
 
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const curTimestamp = current?.timestamp;
+  const curMeta = [
+    curTimestamp !== undefined
+      ? `${formatShortDateLabel(curTimestamp, t, i18n.language)}, ${formatTime(curTimestamp, i18n.language)}`
+      : null,
+    curFilename || null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
   const zoomPercent = isZoomed ? `${Math.round(zoomFactor * 100)}%` : t('mediaLightbox.fit');
   const canZoomIn = showsImage && fitW > 0 && (!zoomed || zoomFactor < MAX_ZOOM);
   const canZoomOut = zoomed;
 
   const toolbarContent = (
     <div className={css.toolbar}>
-      {name ? (
+      {curName ? (
         <>
-          <Avatar name={name} mxcUrl={avatarMxc} client={client} size="xs" placeholder="logo" />
+          <Avatar name={curName} mxcUrl={curAvatar} client={client} size="xs" placeholder="logo" />
           <div className={css.toolbarMeta}>
-            <span className={css.senderName}>{name}</span>
-            {curFilename && <span className={css.imageName}>{curFilename}</span>}
+            <span className={css.senderName}>{curName}</span>
+            {curMeta && <span className={css.imageName}>{curMeta}</span>}
           </div>
         </>
       ) : (
@@ -523,6 +556,7 @@ export function MediaLightbox({
             type="button"
             className={css.navBtn}
             onClick={onPrev}
+            disabled={!onPrev}
             aria-label={t('mediaLightbox.previous')}
           >
             <CaretLeftIcon size={18} weight="bold" />
@@ -531,6 +565,7 @@ export function MediaLightbox({
             type="button"
             className={css.navBtn}
             onClick={onNext}
+            disabled={!onNext}
             aria-label={t('mediaLightbox.next')}
           >
             <CaretRightIcon size={18} weight="bold" />
@@ -609,7 +644,7 @@ export function MediaLightbox({
   return createPortal(
     <div
       ref={overlayRef}
-      className={css.overlay}
+      className={thumbnails ? `${css.overlay} ${css.overlayWithStrip}` : css.overlay}
       role="presentation"
       data-back-escape
       onPointerDown={handleOverlayPointerDown}
@@ -633,6 +668,7 @@ export function MediaLightbox({
                 key={curSrc}
                 ref={videoRef}
                 src={curSrc}
+                poster={curPoster ?? undefined}
                 className={css.video}
                 controls={!isLinuxDesktop}
                 autoPlay
@@ -642,8 +678,8 @@ export function MediaLightbox({
                 }}
                 onLoadedMetadata={() => {
                   const el = videoRef.current;
-                  if (el && initialTime > 0 && !hasStartedPlayback.current) {
-                    el.currentTime = initialTime;
+                  if (el && curInitialTime > 0 && !hasStartedPlayback.current) {
+                    el.currentTime = curInitialTime;
                   }
                 }}
                 onError={current?.onError}
@@ -672,10 +708,12 @@ export function MediaLightbox({
             />
           ) : current?.placeholder ? (
             <div className={css.placeholder}>{current.placeholder}</div>
+          ) : type === 'video' && curPoster ? (
+            <img src={curPoster} alt="" className={css.video} draggable={false} />
           ) : (
             <div className={css.loading} />
           )}
-          {loadingFull && showsImage && (
+          {((curLoadingFull && showsImage) || (type === 'video' && !curSrc && !!curPoster)) && (
             <div className={css.fullResLoading} role="status" aria-label={t('common.loading')}>
               <Spinner size="sm" className={css.fullResSpinner} />
             </div>
@@ -696,6 +734,7 @@ export function MediaLightbox({
             <XIcon size={20} />
           </button>
           {toolbarContent}
+          {thumbnails}
         </div>
       </div>
     </div>,
