@@ -93,6 +93,9 @@ pub struct RoomSummary {
     /// Milliseconds since the Unix epoch of the latest message, sticker, poll or call (not a
     /// reaction, an edit or a state change), for sorting and "5 min ago"
     pub last_activity: Option<u64>,
+    /// The `origin_server_ts` of the latest loaded event, as the server sent it (not clamped to
+    /// this device's clock), for comparing against read receipts
+    pub latest_event_ts: Option<u64>,
     /// Milliseconds since the Unix epoch of the room's `m.room.create` event, for sorting the
     /// room list by age; `null` for an invite whose stripped state carries no timestamp
     pub created_at: Option<u64>,
@@ -105,6 +108,8 @@ pub struct RoomSummary {
     /// The latest message, for a one-line preview in the room list; `null` for a room with
     /// nothing to show yet (an invite, or a latest event that isn't a message)
     pub last_message: Option<LastMessage>,
+    /// Everyone else left; `name` is what the room was called before
+    pub is_empty: bool,
 }
 
 /// What the latest message of a room is, so the app can show a localized label when [`body`] is
@@ -192,6 +197,7 @@ pub(crate) struct RoomExtras {
     dm_user_avatar: Option<String>,
     unread: Option<UnreadCounts>,
     last_activity: Option<u64>,
+    latest_event_ts: Option<u64>,
     created_at: Option<u64>,
     last_message: Option<LastMessage>,
     call: crate::calls::RoomCallState,
@@ -263,12 +269,17 @@ impl RoomSummary {
             last_activity: extras
                 .and_then(|e| e.last_activity)
                 .or_else(|| latest_event_activity(room, is_direct)),
+            latest_event_ts: extras.and_then(|e| e.latest_event_ts),
             created_at: extras.and_then(|e| e.created_at),
             is_space: room.is_space(),
             is_knocked: room.state() == RoomState::Knocked,
             dm_user_name: extras.and_then(|e| e.dm_user_name.clone()),
             dm_user_avatar: extras.and_then(|e| e.dm_user_avatar.clone()),
             last_message: extras.and_then(|e| e.last_message.clone()),
+            is_empty: matches!(
+                room.cached_display_name(),
+                Some(RoomDisplayName::EmptyWas(_))
+            ),
         }
     }
 }
@@ -838,7 +849,20 @@ impl MudrixClient {
     }
 
     pub async fn accept_invite(&self, room_id: &str) -> Result<()> {
-        Ok(self.room(room_id)?.join().await?)
+        let room = self.room(room_id)?;
+        // The crypto layer drops a verification request from a sender whose devices it doesn't
+        // know yet, and the join can sync before it would fetch the inviter's
+        if let Some(inviter) = room.invite_details().await.ok().and_then(|i| i.inviter) {
+            if let Err(e) = self
+                .sdk()
+                .encryption()
+                .request_user_identity(inviter.user_id())
+                .await
+            {
+                tracing::warn!("Couldn't fetch the inviter's keys: {e}");
+            }
+        }
+        Ok(room.join().await?)
     }
 
     pub async fn decline_invite(&self, room_id: &str) -> Result<()> {
@@ -1941,6 +1965,17 @@ pub(crate) async fn room_extras(client: &MudrixClient, room: &Room) -> RoomExtra
             .ok()
             .flatten()
             .map(|ts| u64::from(ts.0));
+        extras.latest_event_ts = cache
+            .rfind_map_event_in_memory_by(|event| {
+                event
+                    .raw()
+                    .get_field::<u64>("origin_server_ts")
+                    .ok()
+                    .flatten()
+            })
+            .await
+            .ok()
+            .flatten();
     }
     extras
 }
