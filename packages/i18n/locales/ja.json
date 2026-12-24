@@ -1599,7 +1599,7 @@
     "errorAuth": "通話サーバーが参加を拒否しました",
     "errorConnection": "通話サーバーに接続できません",
     "errorMembership": "ホームサーバーが通話への参加を受け付けませんでした",
-    "reconnecting": "通話に再接続しています...",
+    "reconnecting": "通話に再接続しています…",
     "replaced": "別のウィンドウでこの通話に参加したため、ここでは終了しました。",
     "removed": "通話から削除されました。",
     "micFailed": "マイクをオンにできませんでした: {{error}}",

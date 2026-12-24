@@ -1599,7 +1599,7 @@
     "errorAuth": "de oproepserver weigerde je toegang",
     "errorConnection": "de oproepserver is niet bereikbaar",
     "errorMembership": "je homeserver accepteerde het deelnemen aan de oproep niet",
-    "reconnecting": "Opnieuw verbinden met het gesprek...",
+    "reconnecting": "Opnieuw verbinden met het gesprek…",
     "replaced": "Je bent dit gesprek in een ander venster gestart, dus hier is het beëindigd.",
     "removed": "Je bent uit het gesprek verwijderd.",
     "micFailed": "Kon je microfoon niet inschakelen: {{error}}",

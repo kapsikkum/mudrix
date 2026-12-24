@@ -1645,7 +1645,7 @@
     "errorAuth": "serwer połączeń nie wpuścił Cię",
     "errorConnection": "nie można połączyć się z serwerem połączeń",
     "errorMembership": "Twój serwer domowy nie zaakceptował dołączenia do połączenia",
-    "reconnecting": "Ponowne łączenie z rozmową...",
+    "reconnecting": "Ponowne łączenie z rozmową…",
     "replaced": "Dołączono do tej rozmowy w innym oknie, więc tutaj się zakończyła.",
     "removed": "Usunięto cię z rozmowy.",
     "micFailed": "Nie udało się włączyć mikrofonu: {{error}}",

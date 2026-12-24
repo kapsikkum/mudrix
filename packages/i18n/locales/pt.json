@@ -1599,7 +1599,7 @@
     "errorAuth": "o servidor de chamadas recusou sua entrada",
     "errorConnection": "não é possível contactar o servidor de chamadas",
     "errorMembership": "seu servidor não aceitou a entrada na chamada",
-    "reconnecting": "Reconectando à chamada...",
+    "reconnecting": "Reconectando à chamada…",
     "replaced": "Você entrou nesta chamada em outra janela, então ela terminou aqui.",
     "removed": "Você foi removido da chamada.",
     "micFailed": "Não foi possível ligar seu microfone: {{error}}",
