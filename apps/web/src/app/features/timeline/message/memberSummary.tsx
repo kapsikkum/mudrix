@@ -75,6 +75,7 @@ export function MemberSummaryLine({ summary, client, roomId, onExpand }: MemberS
             <span key={user.userId} className={css.memberSummaryAvatar}>
               <Avatar
                 name={nameOf(user, members)}
+                id={user.userId}
                 mxcUrl={members.get(user.userId)?.avatarUrl ?? user.avatarUrl}
                 client={client}
                 size="xs"

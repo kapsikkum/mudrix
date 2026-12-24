@@ -2525,7 +2525,7 @@
       "alwaysShowTimeNote": "Pokazuje godzinę obok nazwy nadawcy bez najeżdżania kursorem.",
       "theme": "Motyw",
       "previewOtherMessage": "hej {{mention}}, oto link: https://example.org",
-      "previewOwnMessage": "rzucam wiadomość dla {{mention}}",
+      "previewOwnMessage": "dzięki {{mention}}, wygląda świetnie!",
       "themedAppIcon": "Motywowa ikona aplikacji",
       "colorUsernames": "Koloruj nazwy użytkowników",
       "prettifyLinks": "Upiększ linki",

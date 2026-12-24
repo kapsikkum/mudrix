@@ -2415,7 +2415,7 @@
       "alwaysShowTimeNote": "カーソルを合わせなくても送信者名の横に時刻を表示します。",
       "theme": "テーマ",
       "previewOtherMessage": "やあ {{mention}}、リンクはこちら: https://example.org",
-      "previewOwnMessage": "{{mention}} にメッセージを送信中",
+      "previewOwnMessage": "{{mention}} ありがとう、いい感じです！",
       "themedAppIcon": "テーマに合わせたアプリアイコン",
       "colorUsernames": "ユーザー名に色を付ける",
       "prettifyLinks": "リンクを見やすく表示",

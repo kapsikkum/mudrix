@@ -2415,7 +2415,7 @@
       "alwaysShowTimeNote": "Mostra o horário ao lado do nome de cada remetente sem passar o cursor.",
       "theme": "Tema",
       "previewOtherMessage": "olá {{mention}}, aqui tens uma ligação: https://example.org",
-      "previewOwnMessage": "a lançar uma mensagem para {{mention}}",
+      "previewOwnMessage": "obrigado {{mention}}, está ótimo!",
       "themedAppIcon": "Ícone do app com tema",
       "colorUsernames": "Colorir nomes de utilizador",
       "prettifyLinks": "Simplificar links",

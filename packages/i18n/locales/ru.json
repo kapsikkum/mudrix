@@ -2525,7 +2525,7 @@
       "alwaysShowTimeNote": "Показывает время рядом с именем отправителя без наведения курсора.",
       "theme": "Тема",
       "previewOtherMessage": "привет, {{mention}}, вот ссылка: https://example.org",
-      "previewOwnMessage": "отправляю сообщение для {{mention}}",
+      "previewOwnMessage": "спасибо, {{mention}}, отлично выглядит!",
       "themedAppIcon": "Иконка приложения в цвете темы",
       "colorUsernames": "Цветные имена пользователей",
       "prettifyLinks": "Красивые ссылки",

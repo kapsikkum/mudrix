@@ -2415,7 +2415,7 @@
       "alwaysShowTimeNote": "Affiche l'heure à côté du nom de chaque expéditeur sans survol.",
       "theme": "Thème",
       "previewOtherMessage": "salut {{mention}}, voici un lien : https://example.org",
-      "previewOwnMessage": "j'envoie un message pour {{mention}}",
+      "previewOwnMessage": "merci {{mention}}, c'est très joli !",
       "themedAppIcon": "Icône d'application assortie au thème",
       "colorUsernames": "Colorer les noms d'utilisateur",
       "prettifyLinks": "Embellir les liens",

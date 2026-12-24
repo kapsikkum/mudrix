@@ -125,7 +125,7 @@ private fun InlineAvatarText(
                                 .size(size)
                                 .border(WZ.BorderWidth.thin, ring, CircleShape),
                         ) {
-                            Avatar(person.name, person.avatarUrl, size)
+                            Avatar(person.name, person.avatarUrl, size, id = person.userId)
                         }
                     }
                 }

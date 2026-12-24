@@ -103,7 +103,7 @@ private struct InlineAvatarText: View {
             if !users.isEmpty {
                 HStack(spacing: -Self.overlap) {
                     ForEach(users, id: \.id) { user in
-                        AvatarView(name: user.name, url: user.url, size: size)
+                        AvatarView(name: user.name, url: user.url, id: user.id, size: size)
                             .overlay(Circle().stroke(theme.bgPrimary, lineWidth: WZ.BorderWidth.thin))
                     }
                 }

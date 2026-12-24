@@ -2415,7 +2415,7 @@
       "alwaysShowTimeNote": "Saati, üzerine gelmeden her gönderenin adının yanında gösterir.",
       "theme": "Tema",
       "previewOtherMessage": "hey {{mention}}, şu bir bağlantı: https://example.org",
-      "previewOwnMessage": "{{mention}} için bir mesaj büyülüyorum",
+      "previewOwnMessage": "teşekkürler {{mention}}, güzel görünüyor!",
       "themedAppIcon": "Temalı uygulama simgesi",
       "colorUsernames": "Kullanıcı adlarını renklendir",
       "prettifyLinks": "Bağlantıları düzenle",
