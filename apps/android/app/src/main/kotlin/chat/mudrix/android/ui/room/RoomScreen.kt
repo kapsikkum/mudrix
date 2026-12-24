@@ -29,6 +29,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import chat.mudrix.android.ui.settings.ChatBackground
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -544,7 +545,9 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
     }
 
     val composerOverlay = remember { ComposerOverlay() }
-    Column(Modifier.fillMaxSize().background(theme.bgSecondary)) {
+    Box(Modifier.fillMaxSize()) {
+    ChatBackground(Modifier.matchParentSize())
+    Column(Modifier.fillMaxSize()) {
         RoomTopBar(room, onBack, onShowInfo = { showInfo = true }, onCall = ::startCall,
             inCall = room.inCall || calls.isInCall(room.id),
             inThread = threadRoot != null, onShowThreads = { showThreads = true },
@@ -663,6 +666,7 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
                 )
             }
         }
+    }
     }
 
     if (showInfo) {

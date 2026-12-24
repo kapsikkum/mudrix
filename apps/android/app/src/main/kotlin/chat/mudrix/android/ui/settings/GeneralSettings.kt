@@ -110,7 +110,14 @@ internal fun AppearanceSettings(onBack: () -> Unit) {
     val themeOptions = themeNames.map { name -> name to Themes.label(name, customs) }
 
     SettingsPage(tr("settings.appearance.title"), onBack) {
-        SettingsSection { ChatPreview() }
+        SettingsSection {
+            Box {
+                ChatBackground(Modifier.matchParentSize())
+                ChatPreview()
+            }
+        }
+
+        ChatBackgroundSection()
 
         SettingsSection {
             ToggleRow(
@@ -345,7 +352,7 @@ private fun swatch(name: String, customs: List<CustomTheme>): Brush {
 
 /** Two sample messages in the current theme, text size, density and layout */
 @Composable
-private fun ChatPreview() {
+internal fun ChatPreview() {
     val session = LocalSession.current
     val now = remember { System.currentTimeMillis() }
     val ownName = session.displayName ?: session.userId ?: tr("nav.you")
