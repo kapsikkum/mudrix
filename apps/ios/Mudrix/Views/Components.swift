@@ -479,8 +479,13 @@ extension Label where Title == Text, Icon == Image {
 }
 
 extension Image {
+    /// A bundled icon, or the SF Symbol of that name when there is none
+    static func icon(_ name: String) -> Image {
+        UIImage(named: name) == nil ? Image(systemName: name) : Image(name)
+    }
+
     static func menuIcon(_ name: String, destructive: Bool = false) -> Image {
-        guard let image = UIImage(named: name) else { return Image(name) }
+        guard let image = UIImage(named: name) ?? UIImage(systemName: name) else { return Image(name) }
         return Image(uiImage: image.withTintColor(destructive ? .systemRed : .label, renderingMode: .alwaysOriginal))
     }
 }
