@@ -6,8 +6,8 @@ Android release APK is signed with the old app's release key (so it does replace
 themselves stay unsigned. See [docs/SIGNING.md](docs/SIGNING.md).
 
 Builds are produced by GitHub Actions: [.github/workflows](.github/workflows/), explained in
-[docs/CI.md](docs/CI.md). Android and Desktop rebuild on every relevant push to `web-look` (and on
-pull requests); Check and iOS run on pull requests and pushes to `main`; every workflow can be
+[docs/CI.md](docs/CI.md). Android and Desktop rebuild on every relevant push to `next` (and on
+pull requests); Check and iOS run on pull requests and pushes to `main` and `next`; every workflow can be
 started by hand from **Actions → the workflow → Run workflow**. Artifacts stay available for
 **14 days**; if one expired, re-run the workflow or push again.
 
@@ -44,10 +44,10 @@ You need `gh`, signed in to an account that can read the repository (`gh auth lo
 
 ```sh
 # What ran last, newest first
-gh run list -R kapsikkum/mudrix -b web-look -L 30
+gh run list -R kapsikkum/mudrix -b next -L 30
 
 # The newest successful run of one workflow
-gh run list -R kapsikkum/mudrix -w android.yml -b web-look -L 30 \
+gh run list -R kapsikkum/mudrix -w android.yml -b next -L 30 \
   --json databaseId,conclusion --jq 'map(select(.conclusion=="success"))[0].databaseId'
 ```
 

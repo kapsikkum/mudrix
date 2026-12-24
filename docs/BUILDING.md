@@ -1,16 +1,14 @@
 # Building
 
-| App     | Command                 | Result                                                                                     |
-| ------- | ----------------------- | ------------------------------------------------------------------------------------------ |
-| Web     | `npm run build`         | `apps/web/dist/` (or `docker build -t mudrix .`)                                           |
-| Desktop | `npm run desktop:build` | `target/release/bundle/`, for the platform you build on                                    |
-| iOS     | `npm run ios:build`     | `apps/ios/build/Build/Products/Release-iphoneos/WizardChat.app` (shown as "Mudrix" on iOS) |
-| Android | `npm run android:build` | `apps/android/app/build/outputs/apk/gplay/release/app-gplay-release.apk`                   |
+| App     | Command                 | Result                                                                   |
+| ------- | ----------------------- | ------------------------------------------------------------------------ |
+| Web     | `npm run build`         | `apps/web/dist/` (or `docker build -t mudrix .`)                         |
+| Desktop | `npm run desktop:build` | `target/release/bundle/`, for the platform you build on                  |
+| iOS     | `npm run ios:build`     | `apps/ios/build/Build/Products/Release-iphoneos/Mudrix.app`              |
+| Android | `npm run android:build` | `apps/android/app/build/outputs/apk/gplay/release/app-gplay-release.apk` |
 
 `npm run desktop:release` builds the desktop app with updater artifacts (it needs `TAURI_SIGNING_PRIVATE_KEY` and its
-password in the environment, see [SIGNING.md](SIGNING.md)). The iOS product keeps its upstream target name
-`WizardChat`, so the bundle on disk is still `WizardChat.app`; the name people see, the bundle id and the URL scheme are
-Mudrix's.
+password in the environment, see [SIGNING.md](SIGNING.md)).
 
 On macOS the disk image is a separate step: `npm run desktop:dmg` (after `desktop:build` or `desktop:release`) builds
 `target/release/bundle/dmg/Mudrix_<version>_<arch>.dmg` with [dmgbuild](https://pypi.org/project/dmgbuild/)
@@ -26,9 +24,7 @@ The Android app has two flavours: `gplay` (push notifications through Firebase; 
 How versions, tags and signing work, and which parts of the release process are not automated yet, is in
 [SIGNING.md](SIGNING.md). The GitHub Actions workflows in `.github/workflows/` check the code and build test builds; the
 Android release APK and desktop updater artifacts are signed with the old apps' keys when the secrets exist.
-[docs/CI.md](CI.md) describes them. `.gitlab-ci.yml` and `apps/desktop/scripts/publish-update.mjs` are
-upstream's GitLab release pipeline (GitLab package registry, Cloudflare Pages, `mudrix-desktop` feed); they are not used
-here and will be replaced.
+[docs/CI.md](CI.md) describes them.
 
 The "What's new" notes in the apps come from `whatsnew/<version>.md`.
 

@@ -11,15 +11,12 @@ and creates the GitHub release with the notes in `whatsnew/`. The web client is 
 - GitHub Actions workflows live in `.github/workflows/` (`check.yml`, `android.yml`, `ios.yml`, `desktop.yml`,
   `flatpak.yml`, `release.yml`, `branding-gate.yml`, `pages.yml`). All but `pages.yml` and `release.yml` check the
   code and build test builds. A release-profile `desktop.yml` run and an `android.yml` run **started from the version
-  tag** sign with the old apps' keys; every other run — a branch push (including `next` and `web-look`), a debug
+  tag** sign with the old apps' keys; every other run — a branch push (including `next`), a debug
   build, a pull request — is unsigned. Only `release.yml`, on a `v*` tag, publishes a GitHub release; `pages.yml`
   publishes the web client. `desktop.yml` also builds Arch, Fedora and Nix packages (from the Linux tarball,
   unsigned, nothing published; see [docs/BUILDING.md](docs/BUILDING.md#distribution-packages)).
   [docs/CI.md](docs/CI.md) describes every workflow, [TESTING.md](TESTING.md) what to do with the builds. Signing is
   in [docs/SIGNING.md](docs/SIGNING.md).
-- `.gitlab-ci.yml` (and `.gitlab/issue_templates/`) are the upstream project's GitLab pipeline. They are kept for
-  reference only, they are not used here, and they still point at the GitLab package registry, Cloudflare Pages and
-  `wizardchat.org`. The GitHub Actions workflows replace them; delete the GitLab files when nothing needs the reference.
 - A release is published by `release.yml` on the version tag. It calls `desktop.yml` with `profile=release`
   (Windows, Linux and macOS installers plus the signed updater bundles), `android.yml` (the signed APK, built from a
   release core), `ios.yml` with `device-ipa=true` (the unsigned IPA) and `flatpak.yml`, downloads their artifacts,
@@ -121,7 +118,7 @@ The pieces can still be run by hand when `release.yml` cannot: dispatch the thre
 (`gh workflow run desktop.yml --ref v26.12.0 -f profile=release`, `android.yml`, `ios.yml -f device-ipa=true`) and
 `flatpak.yml`, then
 `node tools/ci/assemble-release.mjs --artifacts <downloaded artifacts> --out release --version 26.12.0 --tag v26.12.0`
-and `gh release create`. A dispatch without `--ref`, or with `--ref web-look`, runs from a branch, where the desktop
+and `gh release create`. A dispatch without `--ref`, or with `--ref next`, runs from a branch, where the desktop
 release config refuses to sign and the Android build stays unsigned; those files are not a release.
 
 Rollback: delete the GitHub release and its tag (`git push origin :refs/tags/v26.12.0-next.1`); settings and the web
@@ -158,10 +155,10 @@ No secret values belong in this repository or in this file.
 
 `.github/workflows/pages.yml` publishes one Pages site with two builds of the web app:
 
-| URL                                      | What                                                                                     | Built when                     |
-| ---------------------------------------- | ---------------------------------------------------------------------------------------- | ------------------------------ |
-| `https://<owner>.github.io/<repo>/`      | the **stable** channel: the newest `v*` tag without a `-` (the tag itself on a tag push) | a stable tag is pushed         |
-| `https://<owner>.github.io/<repo>/next/` | the **next** channel: the head of `web-look` or `main`, whichever was pushed             | a push to `web-look` or `main` |
+| URL                                      | What                                                                                     | Built when                 |
+| ---------------------------------------- | ---------------------------------------------------------------------------------------- | -------------------------- |
+| `https://<owner>.github.io/<repo>/`      | the **stable** channel: the newest `v*` tag without a `-` (the tag itself on a tag push) | a stable tag is pushed     |
+| `https://<owner>.github.io/<repo>/next/` | the **next** channel: the head of `next` or `main`, whichever was pushed                 | a push to `next` or `main` |
 
 - Pages replaces the whole site on each deploy, so every run builds both: a branch push rebuilds `/next/` and keeps the
   stable build of the newest stable tag, a tag push rebuilds stable and `/next/` from the branch heads. Only tags and
@@ -183,10 +180,10 @@ No secret values belong in this repository or in this file.
   site's session until site data is cleared.
 
 One-time setup: **Settings → Pages → Source = "GitHub Actions"**, and let the `github-pages` environment deploy from
-`web-look`, `main` and `v*` tags (Settings → Environments → github-pages → deployment branches and tags). This
+`next`, `main` and `v*` tags (Settings → Environments → github-pages → deployment branches and tags). This
 repository is already configured: the site is live at <https://kapsikkum.github.io/mudrix/>. A private
 repository needs a plan that has Pages for private repositories. Run it by hand from Actions → Pages → Run workflow;
-a manual run builds both channels from the newest stable tag and `web-look`.
+a manual run builds both channels from the newest stable tag and `next`.
 
 The `Dockerfile` builds the web app served by nginx; publishing an image (for example to GHCR) is future work.
 

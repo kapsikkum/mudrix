@@ -37,8 +37,8 @@ iOS shows and hands to the `NotificationService` extension in `apps/ios/Notifica
 the account over the app's store in a second process and asks the core for the message itself, so a force-quit no
 longer means a generic alert. What the owner must do:
 
-- **Push Notifications capability** on the app target: build with `WZ_ENTITLEMENTS = WizardChat/WizardChat-Push.entitlements`
-  (the default `WizardChat/WizardChat.entitlements` has no `aps-environment`, so no device token arrives).
+- **Push Notifications capability** on the app target: build with `WZ_ENTITLEMENTS = Mudrix/Mudrix-Push.entitlements`
+  (the default `Mudrix/Mudrix.entitlements` has no `aps-environment`, so no device token arrives).
 - **App Group on all four bundle ids** (`...mobile`, `...mobile.widgets`, `...mobile.share`, `...mobile.notifications`):
   the account stores live in the app group container, and `NotificationService` needs the same `$(WZ_APP_GROUP)` as the
   app, the widget and the share extension.
@@ -92,6 +92,12 @@ iOS delivered for the same event, so there is only ever one entry.
   `packages/sounds/LICENSES.md`.
 - **Embedded widgets (I5) are in scope**, with a security review of the sandbox.
 
+## Help and privacy pages
+
+- **The help button opens `https://kapsikkum.github.io/mudrix/help/`** (December 2026). The pages are written in
+  `docs/help`, turned into HTML by `tools/help/build.mjs` and published by the Pages workflow. They are updated together
+  with the feature they describe. The privacy page has to name every outside service an app contacts.
+
 ## Desktop shell
 
 - **Only `tauri dev` shows a console window** (owner report, 2026-11-16): the debug-profile test
@@ -122,13 +128,13 @@ Things that stay undone on purpose, with the reason a user would be given:
 - **N1, iOS reminders with the app closed.** iOS schedules the reminder as a local notification, but a suspended app
   cannot learn that another device already delivered the event. That ceiling is the platform's, so this stays
   **won't-do**; reminders still work while the app runs.
-- **X1, native sheet stretch/wobble and docked emoji picker.** These are web-only effects. Android and iOS use their
-  platform sheets and pickers, which users already know; copying the web animation would fight those gestures.
+- **X1, native sheet stretch and wobble.** A web-only effect; Android and iOS use their platform sheets. The emoji
+  picker does take the keyboard's place on both phones.
 - **X2, swipe right from anywhere to open the room list (web).** Swiping a message to the right is swipe-to-reply on
   every platform. Two meanings for one gesture would break replies, so this stays **won't-do**.
 - **S1, the Ogg-only iOS sound packs (Cinny, Commet).** iOS cannot decode Ogg on the system banner-sound path. The
   packs are left out in Settings rather than shown as silent; that part is **won't-do**.
-- **K8, room-key file export on web.** matrix-rust-sdk 0.19 exports key files by file path and wasm has no file path.
+- **K8, room-key file export on web.** matrix-rust-sdk exports key files by file path and wasm has no file path.
   Desktop and mobile offer export/import; web offers server key backup and recovery only.
 - **K5, reset sync cache.** The core keeps sync state and the crypto keys in one store, so clearing the sync cache
   would wipe the encryption keys. It is not offered on any platform; clear-media-cache remains.
@@ -139,9 +145,6 @@ Things that stay undone on purpose, with the reason a user would be given:
   auto-join runner; a panel duplicating the room list adds no capability, so the rest of the row is **won't-do**.
 - **S5, editing a space's own soundboard from the call sheet (iOS).** Room boards are editable on both phones; a space
   board is edited from the space settings, which avoids a second editor in the call sheet.
-- **E3, the hosted web build needs one repository setting.** The Pages workflow is in `.github/workflows/pages.yml`
-  (stable on tags, `/next/` on `web-look`/`main`); it cannot deploy until Pages is switched to "GitHub Actions" in the
-  repository settings, which is an owner action. The row stays partial until that is done.
 
 ## Parity: kept web deviations from the old app
 
@@ -162,6 +165,9 @@ Things that stay undone on purpose, with the reason a user would be given:
   ignored.
 
 ## Rooms, threads and room lists
+
+- **Dots and mention badges, not message counts** (December 2026, all platforms): something new shows a dot, and only
+  mentions show a number, also in muted rooms. See [UNREAD-INDICATORS.md](UNREAD-INDICATORS.md).
 
 - **The DM screen's order is the user's choice** (owner request, 2026-11-16; Android and iOS): most recent activity
   (the old app's order, default), newest first, oldest first, or categorised. Newest/oldest use the room's

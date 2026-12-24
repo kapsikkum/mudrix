@@ -84,7 +84,8 @@ The core has to compile for native targets and for `wasm32-unknown-unknown`; `np
 
 ## Checking a change
 
-There are no test suites. Build, run `npm run check`, and use the app: the web app in a browser, `npm run desktop`,
+Run `npm run check`, the tests of what you changed (`npm test -w @mudrix/web`, `cargo test -p mudrix-core`,
+`./gradlew :app:testFdroidDebugUnitTest` in `apps/android`, the `MudrixTests` scheme in Xcode), and use the app: the web app in a browser, `npm run desktop`,
 `npm run android` on an emulator (it reaches a server on your machine at `http://10.0.2.2:8008`), `npm run ios` in the
 simulator. For core changes, also run the example for the area you changed (see [DEVELOPMENT.md](DEVELOPMENT.md)).
 
@@ -129,8 +130,6 @@ compatibility decision.
   `wizardchat` sound pack id (the base's own alert sound) and the YouTube player host
   `*.wizardchat.org/youtube-player.html`, which is still upstream's. The `chat.mudrix.theme` extension key in
   `packages/design-tokens/src/themes/*.json` is an older Mudrix name and stays for existing theme files.
-- **Packaging and CI:** `packaging/aur/mudrix-bin` is renamed; `apps/desktop/scripts/package-linux.mjs` and
-  `publish-update.mjs` keep their generic names, and `.gitlab-ci.yml` / `.gitlab/` are upstream's GitLab-era release
-  tooling, unused here (see [RELEASING.md](../RELEASING.md)); the live workflows are in `.github/workflows/`.
+- **Packaging and CI:** `packaging/aur/mudrix-bin` is renamed; `apps/desktop/scripts/package-linux.mjs` keeps its generic name; the live workflows are in `.github/workflows/`.
 - **Porting research:** the fork's port reports and parity matrices are kept in the project memory, outside the
   repository.

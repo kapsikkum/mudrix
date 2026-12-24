@@ -27,14 +27,18 @@ The installers are not code-signed, so your system warns the first time:
 
 ## Features
 
-- End-to-end encryption, with device verification and key backup
-- Direct messages and Spaces
-- Voice and video calls with screen sharing
-- Threads, replies, reactions, edits and pinned messages
-- Stickers, emojis and GIFs, files, images, video, voice messages, polls and location sharing
-- Profiles with a bio, avatar decorations and frames
-- Sign in with SSO, OAuth or a QR code, and multiple accounts
-- 34 themes, custom themes, and 11 languages
+- **Private by default:** end-to-end encryption, device verification, key backup, streamer mode, and no tracking
+- **Conversations:** threads, replies, reactions, edits, forwarding, pinned and saved messages, reminders, polls, voice
+  messages, galleries, location sharing, stickers, emoji and GIFs
+- **Calls:** voice and video, voice rooms, screen sharing with sound, noise suppression, soundboards and watching videos
+  together
+- **Communities:** spaces with sub-spaces, roles and permissions, public room directory, bridges and widgets
+- **Your style:** 34 themes and a theme editor, message layouts, avatar decorations, frames, banners and personas
+- **Everywhere:** several accounts at once, sign-in with a password, SSO, OAuth or a QR code, 11 languages, and
+  right-to-left layout support
+
+New here? The [help pages](https://kapsikkum.github.io/mudrix/help/) explain how it all works, and the
+[privacy policy](https://kapsikkum.github.io/mudrix/help/privacy.html) says what Mudrix sends where.
 
 ## Screenshots
 
@@ -51,21 +55,25 @@ npm run core:web:dev   # builds the core for the browser once
 npm run dev            # web app on http://localhost:5180
 ```
 
-Rust (rustup), wasm-pack and Node 22+ are needed. More in [Development](docs/DEVELOPMENT.md),
-[Building](docs/BUILDING.md), [Self-hosting](docs/SELFHOSTING.md), [Releasing](RELEASING.md),
-[Unread indicators](docs/UNREAD-INDICATORS.md) and [Contributing](CONTRIBUTING.md).
+You need Rust (via rustup), wasm-pack and Node 22+.
 
-## Based on WizardChat
-
-Mudrix is a fork of [WizardChat](https://gitlab.com/wizardchat/wizardchat)'s Rust-core rewrite and keeps its
-AGPL-3.0 licence. The core, the native iOS and Android apps and much of the web client come from WizardChat, (c) its
-authors; Mudrix adds its own features on top.
+| Guide                                          | What it covers                               |
+| ---------------------------------------------- | -------------------------------------------- |
+| [Development](docs/DEVELOPMENT.md)             | Setting up and running every app             |
+| [Working on the codebase](docs/CODEBASE.md)    | Where code goes, and the conventions         |
+| [Contributing](CONTRIBUTING.md)                | Bug reports, ideas and pull requests         |
+| [Building](docs/BUILDING.md)                   | Release builds and distribution packages     |
+| [Testing](TESTING.md)                          | Test builds and the manual checklist         |
+| [Self-hosting](docs/SELFHOSTING.md)            | Running the web app on your own server       |
+| [Releasing](RELEASING.md) and [CI](docs/CI.md) | How releases and the workflows work          |
+| [Unread indicators](docs/UNREAD-INDICATORS.md) | What dots and badges mean, and how they work |
+| [Account data](docs/ACCOUNT-DATA-SYNC.md)      | Which settings sync between devices          |
 
 ## License
 
 - **Code:** [AGPL-3.0](LICENSE). Forks and modified versions must stay under the AGPL, and if you host a modified version,
   its users must be able to get the source code.
-- **Logo and app icons:** the Mudrix logo is original Mudrix artwork. Upstream's own logo and icons are
-  [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), (c) WizardChat; the few places that still use them are
-  listed in [docs/BRANDING.md](docs/BRANDING.md) and are being replaced.
-- **Name:** the licences don't cover the WizardChat name, and Mudrix is not the official WizardChat app.
+- **Logo and app icons:** original Mudrix artwork, see [docs/BRANDING.md](docs/BRANDING.md).
+- **Credits:** Mudrix is an independent fork of [WizardChat](https://gitlab.com/wizardchat/wizardchat) (AGPL-3.0, (c) its
+  authors), which much of the core and the apps come from. It is not affiliated with that project. Sounds, icons and
+  libraries are credited in **Settings → About** and in the notices beside them.
