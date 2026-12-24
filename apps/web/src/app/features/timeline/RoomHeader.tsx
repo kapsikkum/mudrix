@@ -29,7 +29,7 @@ import {
 import { useEscape } from '@/app/hooks/useEscape';
 import { useMediaQuery } from '@/app/hooks/useMediaQuery';
 import { useCanSendState } from '@/app/hooks/useCanSendState';
-import { useHasUnreadThreads } from '@/app/hooks/useHasUnreadThreads';
+import { useRoomThreadsUnread } from '@/app/hooks/useHasUnreadThreads';
 import { useRoom, useRoomDetails } from '@/app/data';
 import { FormattedTopic } from './FormattedTopic';
 import { getRoomDisplayName, isVoiceRoom } from '@/util/matrix';
@@ -64,7 +64,7 @@ export function RoomHeader({
   const threadsPanelView = useAtomValue(threadsPanelViewAtom);
   const setRoomSettingsId = useSetAtom(roomSettingsRoomIdAtom);
   const setRoomSettingsTab = useSetAtom(roomSettingsTabAtom);
-  const hasUnreadThreads = useHasUnreadThreads(roomId);
+  const threadsUnread = useRoomThreadsUnread(roomId);
   const room = useRoom(roomId);
   const encrypted = room?.isEncrypted ?? false;
   const [showPinned, setShowPinned] = useState(false);
@@ -279,7 +279,13 @@ export function RoomHeader({
             >
               <span className={css.headerThreadIconWrap}>
                 <ChatDotsIcon size={18} weight={threadsPanelView ? 'fill' : 'regular'} />
-                {hasUnreadThreads && <span className={css.headerThreadDot} />}
+                {threadsUnread.unread && (
+                  <span
+                    className={
+                      threadsUnread.mentions > 0 ? css.headerThreadDotMention : css.headerThreadDot
+                    }
+                  />
+                )}
               </span>
             </button>
             <button
@@ -345,7 +351,13 @@ export function RoomHeader({
             >
               <span className={css.headerThreadIconWrap}>
                 <ChatDotsIcon size={16} weight={threadsPanelView ? 'fill' : 'regular'} />
-                {hasUnreadThreads && <span className={css.headerThreadDot} />}
+                {threadsUnread.unread && (
+                  <span
+                    className={
+                      threadsUnread.mentions > 0 ? css.headerThreadDotMention : css.headerThreadDot
+                    }
+                  />
+                )}
               </span>
             </button>
           </Tooltip>

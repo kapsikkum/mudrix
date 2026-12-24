@@ -222,6 +222,12 @@ export const headerThreadDot = style({
   pointerEvents: 'none',
 });
 
+/** A thread reply mentions the user */
+export const headerThreadDotMention = style([
+  headerThreadDot,
+  { backgroundColor: vars.color.danger },
+]);
+
 const slideDown = keyframes({
   from: { opacity: 0, transform: 'translateY(-8px)' },
   to: { opacity: 1, transform: 'translateY(0)' },

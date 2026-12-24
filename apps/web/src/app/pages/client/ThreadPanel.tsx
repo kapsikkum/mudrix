@@ -1,6 +1,7 @@
 import { useState, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { useAtom, useAtomValue, useSetAtom } from 'jotai';
+import { useQueryClient } from '@tanstack/react-query';
 import type { TimelineEntry, MudrixClient } from '@mudrix/core';
 import {
   XIcon,
@@ -14,6 +15,7 @@ import { Tooltip } from '@/app/components/Tooltip';
 import { formatUserId } from '@/util/matrix';
 import { useToast } from '@/app/hooks/useToast';
 import { useConfirm } from '@/app/hooks/useConfirm';
+import { threadUnreadsKey } from '@/app/hooks/useHasUnreadThreads';
 import { getErrorMessage } from '@/util/error';
 import { useMembers, useRoomDetails, useTimeline } from '@/app/data';
 import { Composer } from '@/app/features/timeline';
@@ -184,12 +186,16 @@ export function ThreadPanel({
 
   const { stickerWidget } = useWidgets(client, roomId);
 
+  const queryClient = useQueryClient();
   const markRead = useCallback(
     (entry: EventEntry) => {
       setThreadLastSeen((prev) => ({ ...prev, [rootId]: String(entry.timestamp) }));
-      timeline?.markAsRead(!sendReadReceipts).catch(() => {});
+      timeline
+        ?.markAsRead(!sendReadReceipts)
+        .then(() => queryClient.invalidateQueries({ queryKey: threadUnreadsKey(roomId) }))
+        .catch(() => {});
     },
-    [timeline, rootId, sendReadReceipts, setThreadLastSeen]
+    [timeline, rootId, sendReadReceipts, setThreadLastSeen, queryClient, roomId]
   );
 
   const lastReadRef = useRef<{ eventId: string; at: number } | null>(null);
