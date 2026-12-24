@@ -83,6 +83,7 @@ internal fun MembersScreen(roomId: String, onBack: () -> Unit) {
     var canKick by remember { mutableStateOf(false) }
     var knockers by remember { mutableStateOf(listOf<MemberEntry>()) }
     var knockError by remember { mutableStateOf<String?>(null) }
+    var banned by remember { mutableStateOf(listOf<MemberEntry>()) }
 
     suspend fun load() {
         val client = session.client ?: return
@@ -91,6 +92,7 @@ internal fun MembersScreen(roomId: String, onBack: () -> Unit) {
         canInvite = permissions?.invite ?: false
         canKick = permissions?.kick ?: false
         knockers = if (canInvite || canKick) runCatching { client.membersInState(roomId, "knock") }.getOrDefault(emptyList()) else emptyList()
+        banned = if (permissions?.ban == true) runCatching { client.membersInState(roomId, "ban") }.getOrDefault(emptyList()) else emptyList()
         loaded = true
     }
     LaunchedEffect(roomId) { load() }
@@ -124,6 +126,14 @@ internal fun MembersScreen(roomId: String, onBack: () -> Unit) {
             Triple("common.members", builtin[SpaceModern.Builtin.Member]?.name ?: L10n.format("common.members"), sorted(rest.filter { role(it) == 2 })),
             Triple("room.members.invited", L10n.format("room.members.invited"), sorted(filtered.filter { it.isInvite })),
         )).filter { it.third.isNotEmpty() }
+    }
+    val bannedMatches = remember(banned, search) {
+        val filtered = if (search.isEmpty()) {
+            banned
+        } else {
+            banned.filter { (it.displayName ?: "").contains(search, ignoreCase = true) || it.userId.contains(search, ignoreCase = true) }
+        }
+        filtered.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.displayName ?: it.userId })
     }
 
     SheetPage {
@@ -181,6 +191,12 @@ internal fun MembersScreen(roomId: String, onBack: () -> Unit) {
                             roomRoles.colorOf(member.userId),
                             onAssign = if (management.canManage && management.modern && management.roles.roles.isNotEmpty() && !member.isInvite) ({ assigning = member }) else null,
                         ) { selected = member.userId }
+                    }
+                }
+                // Only for people who may ban: they can open someone here and unban them
+                if (bannedMatches.isNotEmpty()) {
+                    lazyGroupedSection("ban", "${L10n.format("room.members.banned")}  ${bannedMatches.size}", bannedMatches, { it.userId }) { entry ->
+                        PersonRow(entry.displayName, entry.userId, entry.avatarUrl, { selected = entry.userId }, subtitle = entry.reason?.takeIf { it.isNotBlank() })
                     }
                 }
             }
@@ -256,6 +272,9 @@ fun UserProfileSheet(
     var canInviteHere by remember { mutableStateOf(false) }
     var canReject by remember { mutableStateOf(false) }
     var knocking by remember { mutableStateOf(false) }
+    var ban by remember { mutableStateOf<MemberEntry?>(null) }
+    var canUnban by remember { mutableStateOf(false) }
+    var confirmUnban by remember { mutableStateOf(false) }
     var confirm by remember { mutableStateOf<ProfileAction?>(null) }
     var reason by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
@@ -294,6 +313,16 @@ fun UserProfileSheet(
                     canInviteHere = it.invite
                     canReject = it.kick
                 }
+            }
+            ban = if (member == null && !knocking) {
+                runCatching { client.membersInState(roomId, "ban") }.getOrNull()?.firstOrNull { it.userId == userId }
+            } else {
+                null
+            }
+            ban?.let { entry ->
+                name = name ?: entry.displayName
+                avatarUrl = avatarUrl ?: entry.avatarUrl
+                canUnban = runCatching { client.roomDetails(roomId) }.getOrNull()?.permissions?.ban == true
             }
         }
         // The whole profile in one request; a server without extended profiles just has nothing extra
@@ -350,6 +379,22 @@ fun UserProfileSheet(
                 onDismiss()
             } catch (e: Exception) {
                 error = errorText(e)
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    fun unban() {
+        val roomId = roomId ?: return
+        scope.launch {
+            busy = true
+            try {
+                session.requireClient.unban(roomId, userId)
+                onChanged()
+                onDismiss()
+            } catch (e: Exception) {
+                error = L10n.format("room.members.unbanFailed", errorText(e))
             } finally {
                 busy = false
             }
@@ -545,6 +590,13 @@ fun UserProfileSheet(
                             }
                         }
                     }
+                    ban?.takeIf { roomId != null && canUnban }?.let { entry ->
+                        item {
+                            GroupedSection(header = tr("room.members.banned"), footer = entry.reason?.takeIf { it.isNotBlank() }) {
+                                ActionRow(tr("room.members.unban"), "arrow-counter-clockwise", { confirmUnban = true }, enabled = !busy)
+                            }
+                        }
+                    }
                 }
                 ProfileTab.Activity -> item { Column(Modifier.padding(horizontal = WZ.Space.space6)) { ProfileActivities(ProfileFields.live(extended.activities)) } }
                 ProfileTab.Mutual -> item {
@@ -564,6 +616,18 @@ fun UserProfileSheet(
         // No bar of its own: the sheet closes by swipe, outside tap or back, and the banner starts
         // directly under the drag handle
         WizardSheet(onDismiss) { body() }
+    }
+
+    if (confirmUnban) {
+        val who = name ?: userId
+        ConfirmDialog(
+            title = L10n.format("room.members.unbanConfirm", who),
+            confirmLabel = tr("room.members.unban"),
+            onConfirm = ::unban,
+            onDismiss = { confirmUnban = false },
+            message = L10n.format("room.members.unbanConfirmMessage", who),
+            destructive = false,
+        )
     }
 
     confirm?.let { action ->
