@@ -3296,6 +3296,7 @@
     "messagePlaceholder": "Dodaj wiadomość",
     "sendTo": "Wyślij do",
     "noRoomsHint": "Otwórz Mudrix jeden raz, aby Twoje pokoje pojawiły się tutaj",
+    "noAppGroup": "Udostępnianie wymaga grupy aplikacji, a certyfikat, którym podpisano Mudrix, jej nie ma",
     "searchRooms": "Szukaj pokoi"
   },
   "soundboard": {

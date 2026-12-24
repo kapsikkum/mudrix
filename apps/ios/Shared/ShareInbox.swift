@@ -1,8 +1,29 @@
 import Foundation
 
 enum ShareInbox {
-    // Per build (Config/Signing.xcconfig), since app groups belong to one Apple team
-    static let group = Bundle.main.object(forInfoDictionaryKey: "WZAppGroup") as? String ?? "group.chat.mudrix.mobile"
+    // Per build (Config/Signing.xcconfig), since app groups belong to one Apple team. Sideloading renames the group
+    // to <group>.<TEAMID>: AltStore lists it in ALTAppGroups, SideStore only in the bundle's provisioning profile,
+    // so the first of those this process can open wins. Every target compiles this file, so it is the one lookup.
+    static let group: String = {
+        let configured = Bundle.main.object(forInfoDictionaryKey: "WZAppGroup") as? String ?? "group.chat.mudrix.mobile"
+        let renamed = Bundle.main.object(forInfoDictionaryKey: "ALTAppGroups") as? [String] ?? []
+        return ([configured] + renamed + profileGroups).first {
+            FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: $0) != nil
+        } ?? configured
+    }()
+
+    /// The app groups the embedded provisioning profile grants; empty on App Store builds, which have none
+    private static var profileGroups: [String] {
+        guard let url = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision"),
+              let data = try? Data(contentsOf: url),
+              let start = data.range(of: Data("<?xml".utf8)),
+              let end = data.range(of: Data("</plist>".utf8), in: start.lowerBound..<data.endIndex),
+              let plist = try? PropertyListSerialization.propertyList(
+                  from: data[start.lowerBound..<end.upperBound], format: nil) as? [String: Any],
+              let entitlements = plist["Entitlements"] as? [String: Any]
+        else { return [] }
+        return entitlements["com.apple.security.application-groups"] as? [String] ?? []
+    }
 
     /// How long a share waits for the app before it is dropped (nobody sent it)
     static let outboxLifetime: TimeInterval = 7 * 24 * 60 * 60
@@ -56,6 +77,10 @@ enum ShareInbox {
     private static var container: URL? {
         FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)
     }
+
+    /// Whether this build has an app group at all: a sideloading certificate without one can't share the
+    /// store, the room list or the outbox between the app and its extensions
+    static var isAvailable: Bool { container != nil }
 
     private static var outbox: URL? { container?.appendingPathComponent("Outbox", isDirectory: true) }
 

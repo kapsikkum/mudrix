@@ -3204,6 +3204,7 @@
     "messagePlaceholder": "Bericht toevoegen",
     "sendTo": "Versturen naar",
     "noRoomsHint": "Open Mudrix één keer zodat je kamers hier verschijnen",
+    "noAppGroup": "Delen heeft een appgroep nodig, en het certificaat waarmee Mudrix is ondertekend heeft er geen",
     "searchRooms": "Kamers zoeken"
   },
   "soundboard": {

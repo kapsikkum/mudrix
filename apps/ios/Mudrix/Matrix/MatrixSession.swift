@@ -221,8 +221,9 @@ final class MatrixSession: ObservableObject {
         SessionStore.removeStore(pending.folder)
     }
 
-    /// Leaving the app: stop syncing so coming back starts a fresh connection (iOS freezes the
-    /// app and its open connection goes stale). Calls keep syncing, they need room events.
+    /// Leaving the app (after `BackgroundSync` kept it going a little longer): stop syncing so coming
+    /// back starts a fresh connection (iOS freezes the app and its open connection goes stale). Calls
+    /// keep syncing, they need room events.
     func pauseSync(keepRunning: Bool) async {
         // Nothing typed just before backgrounding should be lost to the draft store's write delay
         DraftStore.shared.flush()
@@ -452,6 +453,8 @@ final class MatrixSession: ObservableObject {
             await refreshProfile()
         }
         Task { [weak self] in await self?.refreshProfile() }
+        // OAuth sign-ins often leave the session unnamed; a name the user chose is kept
+        Task { try? await client.ensureDeviceName(name: Self.deviceName) }
         state = .loggedIn
     }
 

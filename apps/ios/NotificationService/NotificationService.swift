@@ -64,7 +64,7 @@ final class NotificationService: UNNotificationServiceExtension {
         // However this ends, the fallback that `didReceive` kept is already a valid answer
         defer { deliver() }
         do {
-            guard let restored = try await Self.client(for: payload) else { return }
+            guard let restored = try await Self.client(for: payload, roomId: roomId) else { return }
             let (client, userId) = restored
             // Earlier skipped pushes were only shown because iOS had to: they go now
             await Self.removeQuiet()
@@ -162,7 +162,10 @@ final class NotificationService: UNNotificationServiceExtension {
     }
 
     /// The account's client over the app's store, or nil when this process can't open it
-    private static func client(for payload: PushPayload) async throws -> (MudrixClient, String)? {
+    private static func client(for payload: PushPayload, roomId: String) async throws -> (MudrixClient, String)? {
+        // Without a shared app group this process can't open the app's store, and restoring over a store of
+        // its own could refresh the tokens and sign the app out
+        guard ShareInbox.isAvailable else { return nil }
         guard let userId = payload.userId, let stored = SharedSessionStore.account(userId: userId) else { return nil }
         var store = stored.store
         // The app moves the store on its first launch: opening the path here would create an empty
@@ -170,6 +173,8 @@ final class NotificationService: UNNotificationServiceExtension {
         guard FileManager.default.fileExists(atPath: store.location) else { return nil }
         // Keeps this process's store writes apart from the running app's
         store.processName = Self.processName
+        // Loads only the pushed room, with low-memory store settings, to stay within the extension's limits
+        store.pushRoom = roomId
         return (try await MudrixClient.restore(session: stored.session, store: store), userId)
     }
 

@@ -3204,6 +3204,7 @@
     "messagePlaceholder": "Mesaj ekle",
     "sendTo": "Şuraya gönder",
     "noRoomsHint": "Odalarının burada görünmesi için Mudrix'i bir kez aç",
+    "noAppGroup": "Paylaşım için bir uygulama grubu gerekir, ancak Mudrix'in imzalandığı sertifikada yok",
     "searchRooms": "Odalarda ara"
   },
   "soundboard": {

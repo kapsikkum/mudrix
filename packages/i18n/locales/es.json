@@ -3204,6 +3204,7 @@
     "messagePlaceholder": "Añade un mensaje",
     "sendTo": "Enviar a",
     "noRoomsHint": "Abre Mudrix una vez para que tus salas aparezcan aquí",
+    "noAppGroup": "Compartir necesita un grupo de apps, y el certificado con el que se firmó Mudrix no tiene ninguno",
     "searchRooms": "Buscar salas"
   },
   "soundboard": {
