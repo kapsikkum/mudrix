@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CoroutineScope
@@ -36,6 +37,7 @@ import kotlinx.serialization.serializer
 import uniffi.mudrix_core_ffi.Core
 import uniffi.mudrix_core_ffi.CoreException
 import uniffi.mudrix_core_ffi.EventSink
+import uniffi.mudrix_core_ffi.startLogging
 
 /** How the generated API reads and writes the core's JSON */
 val CoreJson = Json {
@@ -53,8 +55,12 @@ object CoreInit {
         if (loaded) return
         System.loadLibrary("mudrix_core_ffi")
         init(context.applicationContext)
+        startLogging(logDirectory(context).path, "mudrix")
         loaded = true
     }
+
+    /** The core's log file, `mudrix.log`, lives here (logcat still gets the same lines) */
+    fun logDirectory(context: Context): File = File(context.applicationContext.filesDir, "logs")
 
     @JvmStatic
     private external fun init(context: Context)

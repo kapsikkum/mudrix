@@ -761,6 +761,7 @@ internal fun AboutSettings(onBack: () -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(WZ.Space.space7),
         ) {
             if (whatsNew != null) FooterLink(tr("whatsNew.title"), "sparkle") { showWhatsNew = true }
+            FooterLink(tr("settings.about.shareLogs"), "file") { scope.launch { shareLogs(context) } }
             FooterLink(tr("settings.about.privacyPolicy"), "shield-check") { uriHandler.openUri("https://github.com/kapsikkum/mudrix") }
         }
     }
