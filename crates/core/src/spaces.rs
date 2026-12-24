@@ -684,7 +684,7 @@ async fn space_order(room: &Room) -> Option<String> {
 }
 
 /// 1 to 50 printable ASCII characters, as the specification asks
-fn is_valid_space_order(order: &str) -> bool {
+pub(crate) fn is_valid_space_order(order: &str) -> bool {
     (1..=50).contains(&order.len()) && order.bytes().all(|b| (0x20..=0x7e).contains(&b))
 }
 

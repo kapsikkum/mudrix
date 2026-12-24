@@ -8,7 +8,7 @@ use serde::Serialize;
 
 use crate::{
     rooms::room_display_name,
-    spaces::{child_links, valid_order},
+    spaces::{child_links, is_valid_space_order},
     MudrixClient, Result, SpaceLink,
 };
 
@@ -55,7 +55,7 @@ struct Section {
 /// Space child order: valid `order`s first (lexically), then by when the link was made, then id
 fn compare_links(a: &SpaceLink, b: &SpaceLink) -> Ordering {
     fn order(link: &SpaceLink) -> Option<&str> {
-        link.order.as_deref().filter(|o| valid_order(o))
+        link.order.as_deref().filter(|o| is_valid_space_order(o))
     }
     match (order(a), order(b)) {
         (Some(x), Some(y)) if x != y => x.cmp(y),
