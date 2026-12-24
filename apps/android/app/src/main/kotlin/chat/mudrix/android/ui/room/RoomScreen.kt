@@ -89,6 +89,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import chat.mudrix.android.ui.A11y
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
@@ -107,11 +108,13 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -163,6 +166,7 @@ import chat.mudrix.android.ui.ConfirmDialog
 import chat.mudrix.android.ui.L10n
 import chat.mudrix.android.ui.LocalBottomBarInset
 import chat.mudrix.android.ui.PhIcon
+import chat.mudrix.android.ui.readsAgainstLayout
 import chat.mudrix.android.ui.shimmer
 import chat.mudrix.android.ui.space.LocalRoomRoles
 import chat.mudrix.android.ui.space.rememberRoomRoles
@@ -1290,6 +1294,7 @@ fun MessageRow(entry: ChatEntry, actions: MessageActions? = null, isPrivateRoom:
                                     crossed = over
                                 },
                                 Orientation.Horizontal,
+                                reverseDirection = LocalLayoutDirection.current == LayoutDirection.Rtl,
                                 onDragStopped = {
                                     if (swipe <= -replyThreshold) actions?.reply?.invoke(entry)
                                     crossed = false
@@ -1827,7 +1832,12 @@ private fun TextContent(
     }
     val size = if (emojiOnlySize == null) (if (bubble) WZ.FontSize.md else MODERN_BODY_SIZE) * scale else (emojiOnlySize * scale).sp
     val textColor = if (ownBubble) theme.textOnAccent else theme.textPrimary
-    val style = wizardFont(size).copy(lineHeight = if (bubble && emojiOnlySize == null) (23.5f * scale).sp else (size.value + 3 * scale + 4).sp)
+    val style = wizardFont(size).copy(
+        lineHeight = if (bubble && emojiOnlySize == null) (23.5f * scale).sp else (size.value + 3 * scale + 4).sp,
+        textDirection = TextDirection.Content,
+    )
+    // Text in the other direction than the layout takes the row, so it can line up on its own side
+    val fillWidth = !bubble
     val rich = entry.rich
     val message = entry.kind as? ChatEntry.Kind.Message
     if (rich != null && message != null && !message.isEmote) {
@@ -1835,6 +1845,7 @@ private fun TextContent(
         val hint = if (entry.spoilers.isEmpty() || spoilersRevealed) null else tr("timeline.containsASpoilerTap")
         Column(
             Modifier
+                .then(if (fillWidth && rich.any { readsAgainstLayout(it.plainText) }) Modifier.fillMaxWidth() else Modifier)
                 .then(if (entry.spoilers.isNotEmpty()) Modifier.messageTap { spoilersRevealed = !spoilersRevealed } else Modifier)
                 .then(if (hint != null) Modifier.semantics { contentDescription = "${kind.body} $hint" } else Modifier),
             verticalArrangement = Arrangement.spacedBy(WZ.Space.space3),
@@ -1936,6 +1947,7 @@ private fun TextContent(
                 Text(
                     full,
                     Modifier
+                        .then(if (fillWidth && readsAgainstLayout(body)) Modifier.fillMaxWidth() else Modifier)
                         .then(if (entry.spoilers.isNotEmpty()) Modifier.messageTap { spoilersRevealed = !spoilersRevealed } else Modifier)
                         .then(if (hint != null) Modifier.semantics { contentDescription = "${text.text} $hint" } else Modifier),
                     style = textStyle,
@@ -1972,15 +1984,35 @@ internal data class RichStyle(
 @Composable
 internal fun RichBlocks(blocks: List<RichBlock>, style: RichStyle, horizontalAlignment: Alignment.Horizontal = Alignment.Start) {
     Column(verticalArrangement = Arrangement.spacedBy(WZ.Space.space3), horizontalAlignment = horizontalAlignment) {
-        blocks.forEach { RichBlockView(it, style) }
+        blocks.forEach { block ->
+            // A block in the other direction than the layout lines up on the far side (centred stays centred)
+            if (horizontalAlignment == Alignment.Start && readsAgainstLayout(block.plainText)) {
+                val opposite = if (LocalLayoutDirection.current == LayoutDirection.Ltr) LayoutDirection.Rtl else LayoutDirection.Ltr
+                val end = Modifier.align(Alignment.End)
+                CompositionLocalProvider(LocalLayoutDirection provides opposite) { RichBlockView(block, style, end) }
+            } else {
+                RichBlockView(block, style)
+            }
+        }
     }
 }
 
+/** The text a block's direction is read from: its own, or its first paragraph's */
+private val RichBlock.plainText: String
+    get() = when (this) {
+        is RichBlock.Paragraph -> spans.joinToString("") { it.text }
+        is RichBlock.Heading -> spans.joinToString("") { it.text }
+        is RichBlock.Quote -> blocks.firstOrNull()?.plainText.orEmpty()
+        is RichBlock.ItemList -> items.firstOrNull()?.firstOrNull()?.plainText.orEmpty()
+        else -> ""
+    }
+
 @Composable
-private fun RichBlockView(block: RichBlock, style: RichStyle) {
+private fun RichBlockView(block: RichBlock, style: RichStyle, modifier: Modifier = Modifier) {
     when (block) {
         is RichBlock.Paragraph -> Text(
             richText(block.spans, style),
+            modifier,
             style = style.text,
             color = style.color,
             inlineContent = emojiContent(block.spans),
@@ -1993,16 +2025,17 @@ private fun RichBlockView(block: RichBlock, style: RichStyle) {
             } * style.scale
             Text(
                 richText(block.spans, style),
+                modifier,
                 style = style.text.copy(fontSize = size, lineHeight = size * 1.3f, fontWeight = FontWeight.Bold),
                 color = style.color,
                 inlineContent = emojiContent(block.spans),
             )
         }
-        is RichBlock.Quote -> Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4)) {
+        is RichBlock.Quote -> Row(modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4)) {
             Box(Modifier.width(WZ.Space.space1).fillMaxHeight().clip(RoundedCornerShape(WZ.Radius.xs)).background(theme.border))
             RichBlocks(block.blocks, style.copy(color = theme.textSecondary))
         }
-        is RichBlock.ItemList -> Column(verticalArrangement = Arrangement.spacedBy(WZ.Space.space2)) {
+        is RichBlock.ItemList -> Column(modifier, verticalArrangement = Arrangement.spacedBy(WZ.Space.space2)) {
             block.items.forEachIndexed { index, item ->
                 Row(horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3)) {
                     Text(if (block.ordered) "${block.start + index}." else "•", style = style.text, color = theme.textMuted)
@@ -2040,7 +2073,7 @@ private fun isOnlyEmoji(body: String, rich: List<RichBlock>?): Boolean {
 @Composable
 internal fun EmojiText(text: String, emotes: Map<String, String>, style: TextStyle, color: Color, modifier: Modifier = Modifier, maxLines: Int = Int.MAX_VALUE) {
     val annotated = remember(text, emotes) { buildAnnotatedString { appendWithEmotes(text, emotes) } }
-    Text(annotated, modifier, style = style, color = color, maxLines = maxLines, overflow = TextOverflow.Ellipsis, inlineContent = emojiContent(emotes.values))
+    Text(annotated, modifier, style = style.copy(textDirection = TextDirection.Content), color = color, maxLines = maxLines, overflow = TextOverflow.Ellipsis, inlineContent = emojiContent(emotes.values))
 }
 
 /** Appends [text], putting the images of the shortcodes in [emotes] in place of their ":shortcode:" */

@@ -103,6 +103,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -606,6 +607,8 @@ private fun FloatingPip(
     content: @Composable () -> Unit,
 ) {
     val density = LocalDensity.current
+    // The offset counts from the start side, so a drag moves the other way in right-to-left
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val haptics = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     val reducedMotion = rememberReducedMotion()
@@ -636,13 +639,14 @@ private fun FloatingPip(
             .size(pipW, pipH)
             .shadow(12.dp, RoundedCornerShape(WZ.Radius.xl))
             .clip(RoundedCornerShape(WZ.Radius.xl))
-            .pointerInput(width, height, insets) {
+            .pointerInput(width, height, insets, rtl) {
                 detectDragGestures(
                     onDragStart = { dragging = true },
                     onDrag = { change, amount ->
                         change.consume()
-                        lastDelta = amount
-                        scope.launch { offset.snapTo(offset.value + amount) }
+                        val delta = if (rtl) amount.copy(x = -amount.x) else amount
+                        lastDelta = delta
+                        scope.launch { offset.snapTo(offset.value + delta) }
                     },
                     onDragEnd = {
                         val projected = offset.value + lastDelta * 12f

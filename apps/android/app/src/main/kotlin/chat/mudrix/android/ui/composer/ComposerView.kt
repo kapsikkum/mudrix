@@ -110,6 +110,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -1157,7 +1158,7 @@ private fun InputField(
             .fillMaxWidth()
             .heightIn(min = WZ.Space.space10)
             .padding(vertical = WZ.Space.space5, horizontal = WZ.Space.space6),
-        textStyle = wizardFont(WZ.FontSize.lg).copy(color = theme.textPrimary),
+        textStyle = wizardFont(WZ.FontSize.lg).copy(color = theme.textPrimary, textDirection = TextDirection.Content),
         lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 6),
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
         outputTransformation = output,
@@ -1168,7 +1169,8 @@ private fun InputField(
                 if (state.text.isEmpty()) {
                     Text(placeholder, style = wizardFont(WZ.FontSize.lg), color = theme.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                inner()
+                // Full width, so text typed in the other direction lines up on its own side
+                Box(Modifier.fillMaxWidth(), propagateMinConstraints = true) { inner() }
                 // Each picked custom emoji's image, over the gap the output left for it
                 val result = layout
                 if (result != null && emotes.isNotEmpty()) {

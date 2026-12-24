@@ -29,6 +29,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
@@ -214,7 +215,15 @@ private val bubbleTail = 5.dp
 /** A speech bubble pointing at the avatar */
 private object StatusBubbleShape : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density) =
-        Outline.Generic(Path().apply { bubble(size, density.density) })
+        Outline.Generic(
+            Path().apply {
+                bubble(size, density.density)
+                // The tail points at the avatar, which sits on the other side in right-to-left
+                if (layoutDirection == LayoutDirection.Rtl) {
+                    transform(Matrix().apply { scale(x = -1f); translate(x = -size.width) })
+                }
+            },
+        )
 }
 
 private fun Path.bubble(size: Size, density: Float) {
