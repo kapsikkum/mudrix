@@ -872,7 +872,29 @@
     "unarchive": "Aus dem Archiv holen",
     "archived": "Archiviert",
     "archiveFailed": "Raum konnte nicht archiviert werden: {{error}}",
-    "unarchiveFailed": "Raum konnte nicht aus dem Archiv geholt werden: {{error}}"
+    "unarchiveFailed": "Raum konnte nicht aus dem Archiv geholt werden: {{error}}",
+    "widgets": {
+      "headerTooltip_one": "{{count}} Widget",
+      "headerTooltip_other": "{{count}} Widgets",
+      "allWidgets": "Alle Widgets",
+      "reload": "Neu laden",
+      "openInBrowser": "Im Browser öffnen",
+      "manage": "Widgets verwalten",
+      "blankHint": "Bleibt es leer? Manche Seiten lassen sich nicht in Apps anzeigen. Öffne sie stattdessen im Browser.",
+      "blocked": "Die Adresse dieses Widgets kann hier nicht angezeigt werden.",
+      "permissions": {
+        "title": "{{name}} bittet um Erlaubnis",
+        "intro": "Dieses Widget möchte in diesem Raum für dich handeln. Erlaube nur, was du ihm anvertraust.",
+        "remember": "Meine Wahl für dieses Widget merken",
+        "allow": "Erlauben",
+        "deny": "Ablehnen"
+      },
+      "consent": {
+        "addedBy": "Widget hinzugefügt von",
+        "shares": "Wenn du dieses Widget nutzt, können deine Benutzer-ID, dein Anzeigename, dein Avatar und dieser Raum mit {{host}} geteilt werden.",
+        "cookies": "Die Seite kann Cookies verwenden, und was du darin tust, ist nicht Ende-zu-Ende-verschlüsselt."
+      }
+    }
   },
   "developer": {
     "title": "Entwickler",

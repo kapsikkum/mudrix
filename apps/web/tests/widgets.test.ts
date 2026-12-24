@@ -8,6 +8,8 @@ import {
   validateCustomEventContent,
 } from '../src/app/features/integrations/customEvents.ts';
 import {
+  ROOM_WIDGET_ALLOW,
+  ROOM_WIDGET_SANDBOX,
   WIDGET_ALLOW,
   WIDGET_SANDBOX,
   assertViewerUrlAllowed,
@@ -15,6 +17,7 @@ import {
   buildWidgetUrl,
   customEventCapabilities,
   hostOf,
+  offeredCapabilityIds,
   resolveCapabilities,
   widgetSandbox,
 } from '../src/app/features/integrations/widget.ts';
@@ -174,4 +177,24 @@ test('hosts are read for display only', () => {
   assert.equal(hostOf('nope'), '');
   assert.equal(hostOf('nope', { fallback: '?' }), '?');
   assert.equal(MAX_WIDGET_EVENTS, 3);
+});
+
+test('a room widget is offered only the catalogue entries it asked for', () => {
+  const send = 'org.matrix.msc2762.send.event:m.room.message';
+  const readName = 'org.matrix.msc2762.receive.state_event:m.room.name';
+  assert.deepEqual(offeredCapabilityIds([send, readName]), ['send.message', 'read.room']);
+  assert.deepEqual(
+    offeredCapabilityIds([
+      'org.matrix.msc2762.send.state_event:m.room.power_levels',
+      'org.matrix.msc2762.receive.room_account_data:m.anything',
+    ]),
+    []
+  );
+});
+
+test('room widgets keep the sandbox and get no camera, microphone or location', () => {
+  assert.ok(ROOM_WIDGET_SANDBOX.startsWith(WIDGET_SANDBOX));
+  assert.ok(!ROOM_WIDGET_SANDBOX.includes('allow-top-navigation'));
+  for (const feature of ['camera', 'microphone', 'geolocation', 'clipboard-read'])
+    assert.ok(!ROOM_WIDGET_ALLOW.includes(feature));
 });

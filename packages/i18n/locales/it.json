@@ -872,7 +872,29 @@
     "unarchive": "Ripristina",
     "archived": "Archiviate",
     "archiveFailed": "Impossibile archiviare la stanza: {{error}}",
-    "unarchiveFailed": "Impossibile ripristinare la stanza: {{error}}"
+    "unarchiveFailed": "Impossibile ripristinare la stanza: {{error}}",
+    "widgets": {
+      "headerTooltip_one": "{{count}} widget",
+      "headerTooltip_other": "{{count}} widget",
+      "allWidgets": "Tutti i widget",
+      "reload": "Ricarica",
+      "openInBrowser": "Apri nel browser",
+      "manage": "Gestisci widget",
+      "blankHint": "Resta vuoto? Alcuni siti non possono essere mostrati nelle app. Aprilo invece nel browser.",
+      "blocked": "L'indirizzo di questo widget non può essere mostrato qui.",
+      "permissions": {
+        "title": "{{name}} chiede un permesso",
+        "intro": "Questo widget vuole agire in questa stanza per te. Consenti solo ciò di cui ti fidi.",
+        "remember": "Ricorda la mia scelta per questo widget",
+        "allow": "Consenti",
+        "deny": "Nega"
+      },
+      "consent": {
+        "addedBy": "Widget aggiunto da",
+        "shares": "Usare questo widget può condividere il tuo ID utente, nome visualizzato, avatar e questa stanza con {{host}}.",
+        "cookies": "Il sito può usare cookie, e ciò che fai al suo interno non è cifrato end-to-end."
+      }
+    }
   },
   "developer": {
     "title": "Sviluppatore",

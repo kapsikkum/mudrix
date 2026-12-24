@@ -872,7 +872,29 @@
     "unarchive": "Uit archief halen",
     "archived": "Gearchiveerd",
     "archiveFailed": "Kamer archiveren mislukt: {{error}}",
-    "unarchiveFailed": "Kamer uit archief halen mislukt: {{error}}"
+    "unarchiveFailed": "Kamer uit archief halen mislukt: {{error}}",
+    "widgets": {
+      "headerTooltip_one": "{{count}} widget",
+      "headerTooltip_other": "{{count}} widgets",
+      "allWidgets": "Alle widgets",
+      "reload": "Opnieuw laden",
+      "openInBrowser": "Openen in browser",
+      "manage": "Widgets beheren",
+      "blankHint": "Blijft het leeg? Sommige sites kunnen niet in apps worden getoond. Open het dan in de browser.",
+      "blocked": "Het adres van deze widget kan hier niet worden getoond.",
+      "permissions": {
+        "title": "{{name}} vraagt toestemming",
+        "intro": "Deze widget wil in deze kamer namens jou handelen. Sta alleen toe wat je hem toevertrouwt.",
+        "remember": "Mijn keuze voor deze widget onthouden",
+        "allow": "Toestaan",
+        "deny": "Weigeren"
+      },
+      "consent": {
+        "addedBy": "Widget toegevoegd door",
+        "shares": "Deze widget gebruiken kan je gebruikers-ID, weergavenaam, avatar en deze kamer delen met {{host}}.",
+        "cookies": "De site kan cookies gebruiken, en wat je erin doet is niet end-to-end versleuteld."
+      }
+    }
   },
   "developer": {
     "title": "Ontwikkelaar",

@@ -45,6 +45,11 @@ export const STORAGE_KEY_HIDDEN_MEDIA = 'wz_hidden_media';
 export const STORAGE_KEY_THREAD_PANEL_WIDTH = 'wz_thread_panel_width';
 export const STORAGE_KEY_ROOM_LIST_WIDTH = 'wz_room_list_width';
 export const STORAGE_KEY_MEMBERS_PANEL_WIDTH = 'wz_members_panel_width';
+export const STORAGE_KEY_WIDGETS_PANEL_WIDTH = 'wz_widgets_panel_width';
+/** Per account, room and widget: what a room widget was allowed to do. */
+export const STORAGE_KEY_WIDGET_PERMISSIONS = 'wz_widget_permissions';
+/** Room widgets the person agreed to open (per account, room, widget and URL). */
+export const STORAGE_KEY_WIDGET_CONSENT = 'wz_widget_consent';
 export const STORAGE_KEY_GIF_FAVOURITES = 'wz_gif_favourites';
 /** Descriptors of encrypted favourite GIFs; they carry decryption keys, so they stay on this device. */
 export const STORAGE_KEY_GIF_FAVOURITE_FILES = 'wz_gif_favourite_files';

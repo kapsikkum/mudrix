@@ -872,7 +872,29 @@
     "unarchive": "Unarchive",
     "archived": "Archived",
     "archiveFailed": "Couldn't archive the room: {{error}}",
-    "unarchiveFailed": "Couldn't unarchive the room: {{error}}"
+    "unarchiveFailed": "Couldn't unarchive the room: {{error}}",
+    "widgets": {
+      "headerTooltip_one": "{{count}} widget",
+      "headerTooltip_other": "{{count}} widgets",
+      "allWidgets": "All widgets",
+      "reload": "Reload",
+      "openInBrowser": "Open in browser",
+      "manage": "Manage widgets",
+      "blankHint": "Stays blank? Some sites can't be shown inside apps. Open it in the browser instead.",
+      "blocked": "This widget's address can't be shown here.",
+      "permissions": {
+        "title": "{{name}} wants permission",
+        "intro": "This widget wants to act in this room for you. Only allow what you trust it with.",
+        "remember": "Remember my choice for this widget",
+        "allow": "Allow",
+        "deny": "Deny"
+      },
+      "consent": {
+        "addedBy": "Widget added by",
+        "shares": "Using this widget may share your user ID, display name, avatar and this room with {{host}}.",
+        "cookies": "The site may use cookies, and anything you do in it isn't end-to-end encrypted."
+      }
+    }
   },
   "developer": {
     "title": "Developer",
