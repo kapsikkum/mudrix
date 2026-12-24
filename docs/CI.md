@@ -92,7 +92,8 @@ Matrix `windows-latest`, `ubuntu-latest`, `macos-latest` (`fail-fast: false`). E
 `npm run tokens`, then `npm run tauri -w @mudrix/desktop -- build --debug --bundles <list>` (Tauri's
 `beforeBuildCommand` runs `tsc` and `vite build --mode desktop`). The bundle list is per runner, because Tauri rejects a
 target it cannot build there: `nsis,msi` on Windows (`nsis` alone for a pre-release, because WiX rejects a
-pre-release version), `appimage,deb` on Linux, `app,dmg` on macOS. A release run
+pre-release version), `appimage,deb` on Linux, `app` on macOS, where `make-dmg.sh` then builds the disk image
+with dmgbuild (installed into a venv on the runner). A release run
 (`--ref v<version> -f profile=release`) builds the optimised profile, runs `release-config.mjs` to require that tag, and
 passes `--config src-tauri/tauri.release.conf.json`, which makes Tauri write the minisign-signed updater bundles
 (`.sig` files) into the bundle directory; the signing key is only exposed on that tag-and-release path. Debug builds,
@@ -101,7 +102,7 @@ branch pushes and pull requests stay unsigned. The updater bundles are uploaded 
 `upload-artifact` loses a bundle's symlinks and file modes) and `mudrix-desktop-<label>-<OS>` (the raw
 `target/<dir>/mudrix-desktop[.exe]`, plus `.pdb` on Windows), where `<label>` is `debug` or `release` and `<dir>` is the
 matching profile directory. The Linux leg also uploads `mudrix-linux-tarball` (the tarball with its filled `PKGBUILD` and
-`mudrix.spec`, which the Arch, Fedora and Nix jobs install). The installers themselves are not code-signed, so
+`mudrix.spec`, which the Arch, Fedora and Nix jobs install); the `pkgrel` input (default 1) sets the PKGBUILD's `pkgrel`. The installers themselves are not code-signed, so
 SmartScreen and Gatekeeper complain.
 Ubuntu installs `libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev
 librsvg2-dev libx11-dev libxi-dev libxtst-dev libxdo-dev libssl-dev patchelf`.

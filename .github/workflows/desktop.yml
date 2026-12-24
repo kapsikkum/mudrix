@@ -57,6 +57,10 @@ on:
         options:
           - debug
           - release
+      pkgrel:
+        description: 'pkgrel of the PKGBUILD next to the Linux tarball; raise it to repackage a version already released'
+        default: '1'
+        type: string
   # Called by release.yml on a version tag; the same inputs keep that path identical to a dispatch.
   workflow_call:
     inputs:
@@ -71,6 +75,10 @@ on:
       profile:
         description: 'Build profile: debug or release (release only runs from the version tag)'
         default: 'debug'
+        type: string
+      pkgrel:
+        description: 'pkgrel of the PKGBUILD next to the Linux tarball'
+        default: '1'
         type: string
     secrets:
       TAURI_SIGNING_PRIVATE_KEY:
@@ -204,7 +212,8 @@ jobs:
               if [ "${version%%-*}" = "$version" ]; then list="nsis,msi"; else list="nsis"; fi
               ;;
             Linux)   list="appimage,deb" ;;
-            macOS)   list="app,dmg" ;;
+            # The disk image is made by dmgbuild after the build (make-dmg.sh), not by Tauri
+            macOS)   list="app" ;;
           esac
           echo "list=$list" >> "$GITHUB_OUTPUT"
 
@@ -245,6 +254,18 @@ jobs:
           app="${apps[0]}"
           ditto -c -k --sequesterRsrc --keepParent "$app" \
             "target/${{ steps.profile.outputs.dir }}/bundle/macos/$(basename "$app" .app)-unsigned-${GITHUB_SHA::7}.zip"
+
+      # Tauri lays out its own dmg window by scripting Finder, which does not work on a headless runner;
+      # dmgbuild writes the layout (background, app and Applications link) into the image itself.
+      - name: macOS disk image
+        if: runner.os == 'macOS' && inputs.bundles != 'false'
+        shell: bash
+        env:
+          MUDRIX_BUNDLE_DIR: target/${{ steps.profile.outputs.dir }}/bundle
+        run: |
+          python3 -m venv "$RUNNER_TEMP/dmgbuild"
+          "$RUNNER_TEMP/dmgbuild/bin/pip" install --quiet "dmgbuild>=1.6.7"
+          DMGBUILD="$RUNNER_TEMP/dmgbuild/bin/dmgbuild" apps/desktop/scripts/make-dmg.sh
 
       - name: Checksums
         if: inputs.bundles != 'false'
@@ -310,6 +331,8 @@ jobs:
         if: runner.os == 'Linux' && inputs.bundles != 'false'
         env:
           MUDRIX_BUNDLE_DIR: target/${{ steps.profile.outputs.dir }}/bundle
+          # make-linux-tarball.mjs refuses anything but a positive number
+          PKGREL: ${{ inputs.pkgrel || '1' }}
         run: node packaging/ci/make-linux-tarball.mjs
 
       - name: Upload the Linux tarball

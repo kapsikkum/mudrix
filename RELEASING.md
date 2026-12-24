@@ -78,6 +78,10 @@ These names are the old Mudrix convention and are kept so that installs of the o
 out. The CI builds described in [TESTING.md](TESTING.md) are test builds; the Android release APK and updater
 signatures are signed, the rest is not.
 
+The tarball's PKGBUILD says `pkgrel=1`. To package a version that is already released again (a packaging fix, not a
+new release), raise it: `PKGREL=2 node apps/desktop/scripts/package-linux.mjs` by hand, or
+`gh workflow run desktop.yml --ref v<version> -f profile=release -f pkgrel=2` on CI.
+
 ## Cutting a release
 
 1. Develop on `next`. `check.yml`, `android.yml` and `desktop.yml` build test artifacts on every push there, and
