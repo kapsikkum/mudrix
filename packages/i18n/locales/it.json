@@ -1341,6 +1341,8 @@
     "mediaTabMedia": "Multimediali",
     "mediaTabDocs": "Doc",
     "mediaTabLinks": "Link",
+    "allMedia": "Tutti i media",
+    "showInChat": "Mostra nella chat",
     "selectText": "Seleziona testo",
     "video": {
       "play": "Scarica e riproduci il video",
