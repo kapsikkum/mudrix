@@ -197,7 +197,7 @@ internal fun EmojisSettings(onBack: () -> Unit) {
         }
         SettingsSection(
             tr("settings.emojisStickers.defaultPack"),
-            tr("settings.emojisStickers.defaultPackNote") + " " + tr("settings.emojisStickers.imageActionsHint"),
+            tr("settings.emojisStickers.defaultPackNote") + "\n" + tr("settings.emojisStickers.imageActionsHint"),
         ) {
             SettingsItem(verticalArrangement = Arrangement.spacedBy(WZ.Space.space5)) {
                 Text(

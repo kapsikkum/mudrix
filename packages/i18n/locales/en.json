@@ -2576,7 +2576,7 @@
         "auto": "While sharing my screen",
         "indicator": "Streamer mode is on. Click to change it.",
         "mode": "Streamer mode",
-        "note": "Blurs private details (your email, user ID, room IDs, session IPs and recovery keys) and hides message text in desktop notifications, so they don't end up on a stream or screen share.",
+        "note": "Blurs private details (your email, user ID, room IDs, session IPs and recovery keys) and hides message text in notifications, so they don't end up on a stream or screen share.",
         "notificationBody": "New message",
         "off": "Off",
         "on": "Always on",

@@ -2576,7 +2576,7 @@
         "auto": "Mientras comparto pantalla",
         "indicator": "El modo streamer está activado. Haz clic para cambiarlo.",
         "mode": "Modo streamer",
-        "note": "Difumina los datos privados (tu correo, ID de usuario, ID de salas, IP de las sesiones y claves de recuperación) y oculta el texto de los mensajes en las notificaciones de escritorio, para que no acaben en un directo o al compartir pantalla.",
+        "note": "Difumina los datos privados (tu correo, ID de usuario, ID de salas, IP de las sesiones y claves de recuperación) y oculta el texto de los mensajes en las notificaciones, para que no acaben en un directo o al compartir pantalla.",
         "notificationBody": "Mensaje nuevo",
         "off": "Desactivado",
         "on": "Siempre activado",

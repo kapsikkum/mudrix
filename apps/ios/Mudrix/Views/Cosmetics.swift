@@ -204,7 +204,6 @@ struct CosmeticNameplate<Content: View>: View {
     @ViewBuilder let content: () -> Content
 
     @EnvironmentObject private var session: MatrixSession
-    @Environment(\.theme) private var theme
     @State private var packPalette: String?
 
     var body: some View {
@@ -214,20 +213,19 @@ struct CosmeticNameplate<Content: View>: View {
                 .padding(.horizontal, fullBleed ? 0 : WZ.Space.space3)
                 .padding(.vertical, fullBleed ? 0 : WZ.Space.space1)
                 .background {
-                    ZStack {
-                        LinearGradient(colors: [palette.opacity(0.2), palette.opacity(0.55)], startPoint: .leading,
-                                       endPoint: .trailing)
-                        if let url = CosmeticPacks.mediaURL(value) {
-                            CosmeticImage(url: url, contentMode: .fill)
-                        } else if let image = builtinArt(value) {
-                            Image(image).resizable().scaledToFill()
+                    LinearGradient(colors: [palette.opacity(0.2), palette.opacity(0.55)], startPoint: .leading, endPoint: .trailing)
+                        .overlay {
+                            if let url = CosmeticPacks.mediaURL(value) {
+                                CosmeticImage(url: url, contentMode: .fill)
+                            } else if let image = builtinArt(value) {
+                                Image(image).resizable().scaledToFill()
+                            }
                         }
-                        if fullBleed { scrim }
-                    }
-                    // Only the art is clipped: an avatar's frame or decoration may reach past the card
-                    .clipShape(RoundedRectangle(cornerRadius: fullBleed ? WZ.Radius.md : WZ.Radius.sm, style: .continuous))
-                    // The card reaches into the list's margins, so its avatar lines up with the plain rows
-                    .padding(.horizontal, fullBleed ? -WZ.Space.space4 : 0)
+                        .mask { if fullBleed { fade } else { Color.black } }
+                        // Only the art is clipped: an avatar's frame or decoration may reach past the card
+                        .clipShape(RoundedRectangle(cornerRadius: fullBleed ? WZ.Radius.md : WZ.Radius.sm, style: .continuous))
+                        // The card reaches into the list's margins, so its avatar lines up with the plain rows
+                        .padding(.horizontal, fullBleed ? -WZ.Space.space4 : 0)
                 }
                 .environment(\.onNameplate, fullBleed)
                 .task(id: "\(value.url)|\(CosmeticPacks.nameplatePalette(value) ?? "")") {
@@ -241,14 +239,14 @@ struct CosmeticNameplate<Content: View>: View {
         }
     }
 
-    /// Keeps the name and preview readable on the left and lets the artwork show on the right. It is a
-    /// surface wash over the art, not a lower opacity on the art itself.
-    private var scrim: some View {
+    /// Keeps the name and preview readable on the left and lets the artwork show on the right. The art
+    /// fades by its own alpha: a solid wash over it would leave a coloured hairline at the rounded corners.
+    private var fade: some View {
         LinearGradient(stops: [
-            .init(color: theme.bgPrimary, location: 0),
-            .init(color: theme.bgPrimary.opacity(0.92), location: 0.40),
-            .init(color: theme.bgPrimary.opacity(0.35), location: 0.74),
-            .init(color: theme.bgPrimary.opacity(0), location: 1),
+            .init(color: .clear, location: 0),
+            .init(color: .black.opacity(0.08), location: 0.40),
+            .init(color: .black.opacity(0.65), location: 0.74),
+            .init(color: .black, location: 1),
         ], startPoint: .leading, endPoint: .trailing)
     }
 

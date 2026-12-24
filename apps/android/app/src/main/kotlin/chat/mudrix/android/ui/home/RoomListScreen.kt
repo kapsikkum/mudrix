@@ -5,6 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,6 +34,7 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.ripple
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
@@ -810,6 +813,7 @@ private fun SwipeableRoomRow(
     // Every DM row is one card, with or without a nameplate, so it shares the box and the radius
     val dmRow = room.dmUserId != null
     val rowShape = RoundedCornerShape(WZ.Radius.md)
+    val presses = remember { MutableInteractionSource() }
     SwipeToDismissBox(
         state,
         modifier = Modifier.clip(rowShape),
@@ -841,11 +845,13 @@ private fun SwipeableRoomRow(
                 // the card takes that inset, and RoomRow below adds no further padding, so the art
                 // starts on the avatar column and stops on the badges column, clear of the scrollbar
                 .padding(horizontal = if (dmRow) WZ.Space.space6 else WZ.Space.space0)
-                .clip(rowShape)
-                .background(theme.bgPrimary)
-                .combinedClickable(onClick = onOpen, onLongClick = { menuOpen = true }),
+                .background(theme.bgPrimary, rowShape)
+                .combinedClickable(presses, indication = null, onClick = onOpen, onLongClick = { menuOpen = true }),
             fullBleed = cosmosNameplate != null,
+            shape = rowShape,
         ) {
+            // The press highlight keeps the card's corners without cutting off an avatar decoration
+            Box(Modifier.matchParentSize().clip(rowShape).indication(presses, ripple()))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 RoomRow(
                     room,
@@ -907,8 +913,8 @@ private fun SwipeableRoomRow(
                     )
                     onMoveToSection?.let { add(MenuItem(tr("room.sections.moveTo"), "list-bullets", onClick = it)) }
                     onMoveBy?.let { move ->
-                        add(MenuItem(tr("room.moveUp"), "arrow-circle-up") { move(-1) })
-                        add(MenuItem(tr("room.moveDown"), "arrow-line-down") { move(1) })
+                        add(MenuItem(tr("room.moveUp"), "arrow-up") { move(-1) })
+                        add(MenuItem(tr("room.moveDown"), "arrow-down") { move(1) })
                     }
                     add(MenuItem(tr("common.invite"), "user-plus", onClick = onInvite))
                     add(
@@ -1171,8 +1177,8 @@ private fun GroupHeader(
                     { menuOpen = false },
                     listOfNotNull(
                         section?.let { MenuItem(tr("common.rename"), "pencil-simple") { onRename(it) } },
-                        MenuItem(tr("room.sections.moveUp"), "caret-up-down") { onMove(-1) }.takeIf { index > 0 },
-                        MenuItem(tr("room.sections.moveDown"), "caret-up-down") { onMove(1) }.takeIf { index < anchors.size - 1 },
+                        MenuItem(tr("room.sections.moveUp"), "arrow-up") { onMove(-1) }.takeIf { index > 0 },
+                        MenuItem(tr("room.sections.moveDown"), "arrow-down") { onMove(1) }.takeIf { index < anchors.size - 1 },
                         section?.let { MenuItem(tr("room.sections.delete"), "trash", destructive = true, divider = true) { onDelete(it) } },
                     ),
                 )

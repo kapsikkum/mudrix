@@ -496,7 +496,7 @@ private fun StageHeader(
         Row(Modifier.height(WZ.Space.space12), verticalAlignment = Alignment.CenterVertically) {
             when {
                 onMinimize != null -> BarButton("caret-down", tr("call.minimize"), onMinimize, tint = theme.textPrimary)
-                onBack != null -> BarButton("caret-left", tr("common.back"), onBack, tint = theme.textPrimary)
+                onBack != null -> BarButton("arrow-left", tr("common.back"), onBack, tint = theme.textPrimary)
             }
             Box(
                 Modifier

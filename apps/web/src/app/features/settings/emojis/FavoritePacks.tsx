@@ -22,9 +22,9 @@ interface Props {
   client: MatrixClient;
   /** Which kind of pack to list; emoji and sticker packs unless told otherwise. */
   kind?: PackKind;
-  /** Heading, note and empty text for kinds other than emoji. */
+  /** Heading, note (null for none) and empty text for kinds other than emoji. */
   title?: string;
-  note?: string;
+  note?: string | null;
   empty?: string;
 }
 
@@ -113,9 +113,11 @@ export function FavoritePacks({ client, kind = 'emoji', title, note, empty }: Pr
           <h3 className={panelCss.sectionTitle}>
             {title ?? t('settings.emojisStickers.favoritePacks')}
           </h3>
-          <p className={panelCss.settingNote} style={{ marginBottom: 4 }}>
-            {note ?? t('settings.emojisStickers.favoritePacksNote')}
-          </p>
+          {note !== null && (
+            <p className={panelCss.settingNote} style={{ marginBottom: 4 }}>
+              {note ?? t('settings.emojisStickers.favoritePacksNote')}
+            </p>
+          )}
         </div>
         <div className={css.headerButton}>
           <FavoritePacksSelect

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -528,8 +529,13 @@ fun UserProfileSheet(
                                 modMenu,
                                 { modMenu = it },
                                 menuItems,
-                                // Inside the banner, clear of the sheet's rounded top corner that used to clip it
-                                Modifier.align(Alignment.TopEnd).padding(top = WZ.Space.space8, end = WZ.Space.space4),
+                                if (fullScreen) {
+                                    // Level with the page's back button
+                                    Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(WZ.Space.space3)
+                                } else {
+                                    // Inside the banner, clear of the sheet's rounded top corner that used to clip it
+                                    Modifier.align(Alignment.TopEnd).padding(top = WZ.Space.space8, end = WZ.Space.space4)
+                                },
                             )
                             Box(
                                 Modifier.align(Alignment.BottomStart).padding(start = WZ.Space.space6).offset(y = WZ.SizeAvatar.xl / 2),

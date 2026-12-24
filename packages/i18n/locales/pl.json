@@ -2686,7 +2686,7 @@
         "auto": "Gdy udostępniam ekran",
         "indicator": "Tryb streamera jest włączony. Kliknij, aby go zmienić.",
         "mode": "Tryb streamera",
-        "note": "Rozmywa prywatne dane (e-mail, identyfikator użytkownika, identyfikatory pokoi, adresy IP sesji i klucze odzyskiwania) i ukrywa treść wiadomości w powiadomieniach na pulpicie, aby nie trafiły do transmisji ani udostępnionego ekranu.",
+        "note": "Rozmywa prywatne dane (e-mail, identyfikator użytkownika, identyfikatory pokoi, adresy IP sesji i klucze odzyskiwania) i ukrywa treść wiadomości w powiadomieniach, aby nie trafiły do transmisji ani udostępnionego ekranu.",
         "notificationBody": "Nowa wiadomość",
         "off": "Wyłączony",
         "on": "Zawsze włączony",

@@ -436,11 +436,11 @@ struct RoomListScreen: View {
             if selection != .dms { sectionMenu(for: room) }
             if let move = roomMove(room) {
                 Button { applyMove(move, by: -1) } label: {
-                    Label(menu: String(localized: "room.sections.moveUp"), icon: "ph-caret-up-down-regular")
+                    Label(menu: String(localized: "room.sections.moveUp"), icon: "ph-arrow-up-regular")
                 }
                 .disabled(move.index == 0)
                 Button { applyMove(move, by: 1) } label: {
-                    Label(menu: String(localized: "room.sections.moveDown"), icon: "ph-caret-up-down-regular")
+                    Label(menu: String(localized: "room.sections.moveDown"), icon: "ph-arrow-down-regular")
                 }
                 .disabled(move.index >= move.ids.count - 1)
             }
@@ -539,11 +539,11 @@ struct RoomListScreen: View {
                         }
                     }
                     Button { moveGroup(group, by: -1, in: groups) } label: {
-                        Label(menu: String(localized: "room.sections.moveUp"), icon: "ph-caret-up-down-regular")
+                        Label(menu: String(localized: "room.sections.moveUp"), icon: "ph-arrow-up-regular")
                     }
                     .disabled(index == 0)
                     Button { moveGroup(group, by: 1, in: groups) } label: {
-                        Label(menu: String(localized: "room.sections.moveDown"), icon: "ph-caret-up-down-regular")
+                        Label(menu: String(localized: "room.sections.moveDown"), icon: "ph-arrow-down-regular")
                     }
                     .disabled(index == anchors.count - 1)
                     if case .section(let section) = group.kind {

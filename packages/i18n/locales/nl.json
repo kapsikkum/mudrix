@@ -2576,7 +2576,7 @@
         "auto": "Terwijl ik mijn scherm deel",
         "indicator": "Streamermodus staat aan. Klik om te wijzigen.",
         "mode": "Streamermodus",
-        "note": "Maakt privégegevens onscherp (je e-mailadres, gebruikers-ID, kamer-ID's, sessie-IP's en herstelsleutels) en verbergt berichttekst in bureaubladmeldingen, zodat ze niet in een stream of schermdeling terechtkomen.",
+        "note": "Maakt privégegevens onscherp (je e-mailadres, gebruikers-ID, kamer-ID's, sessie-IP's en herstelsleutels) en verbergt berichttekst in meldingen, zodat ze niet in een stream of schermdeling terechtkomen.",
         "notificationBody": "Nieuw bericht",
         "off": "Uit",
         "on": "Altijd aan",

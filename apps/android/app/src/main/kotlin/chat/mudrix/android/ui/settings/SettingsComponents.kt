@@ -109,7 +109,7 @@ internal fun SettingsSection(
 @Composable
 internal fun SettingsItem(
     modifier: Modifier = Modifier,
-    verticalArrangement: Arrangement.Vertical = Arrangement.spacedBy(WZ.Space.space4),
+    verticalArrangement: Arrangement.Vertical = Arrangement.spacedBy(WZ.Space.space4, Alignment.CenterVertically),
     horizontalAlignment: Alignment.Horizontal = Alignment.Start,
     content: @Composable ColumnScope.() -> Unit,
 ) {

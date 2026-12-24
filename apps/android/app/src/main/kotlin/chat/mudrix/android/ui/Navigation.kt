@@ -48,6 +48,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -341,7 +342,15 @@ fun <T> PredictiveBackStack(
     val scope = rememberCoroutineScope()
     val reducedMotion = rememberReducedMotion()
     var dragging by remember { mutableStateOf(false) }
-    LaunchedEffect(stack) { state.animateTo(stack) }
+    // A page keeps its scroll position while others are open on top of it, and forgets it once closed
+    val pages = rememberSaveableStateHolder()
+    var opened by remember { mutableStateOf(emptySet<String>()) }
+    LaunchedEffect(stack) {
+        val open = (0..stack.size).mapTo(mutableSetOf()) { pageKey(stack.take(it)) }
+        (opened - open).forEach(pages::removeState)
+        opened = open
+        state.animateTo(stack)
+    }
     PredictiveBackHandler(enabled = enabled && stack.isNotEmpty()) { progress ->
         val previous = stack.dropLast(1)
         dragging = true
@@ -373,6 +382,9 @@ fun <T> PredictiveBackStack(
             }
         },
         contentKey = { it.size to it.lastOrNull() },
-        content = content,
-    )
+    ) { path ->
+        pages.SaveableStateProvider(pageKey(path)) { content(path) }
+    }
 }
+
+private fun pageKey(path: List<*>) = "${path.size}:${path.lastOrNull()}"

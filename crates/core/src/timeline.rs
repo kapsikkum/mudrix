@@ -7,7 +7,7 @@ use std::{
 
 use eyeball_im::{Vector, VectorDiff};
 
-use futures_util::{pin_mut, StreamExt};
+use futures_util::{pin_mut, stream::FuturesUnordered, StreamExt};
 use matrix_sdk::ruma::{
     events::{room::message::Relation, AnyMessageLikeEventContent, AnySyncTimelineEvent},
     serde::Raw,
@@ -16,7 +16,7 @@ use matrix_sdk::{
     attachment::{AttachmentInfo, BaseImageInfo},
     room::edit::EditedContent,
     ruma::{
-        api::client::receipt::create_receipt::v3::ReceiptType,
+        api::client::{receipt::create_receipt::v3::ReceiptType, room::get_room_event},
         events::room::message::{RoomMessageEventContent, RoomMessageEventContentWithoutRelation},
         EventId, OwnedEventId, OwnedRoomId, OwnedTransactionId, OwnedUserId, RoomId, UInt,
     },
@@ -224,6 +224,107 @@ fn bundled_replies(event: &EventTimelineItem) -> u32 {
 fn replies_in(unsigned: &serde_json::Value) -> Option<u32> {
     let count = unsigned.pointer("/m.relations/m.thread/count")?.as_u64()?;
     u32::try_from(count).ok()
+}
+
+/// How many replies a thread has when this device only stored some of them: it was offline for the
+/// middle of the thread, or stored the first message before anyone replied.
+#[derive(Default)]
+struct ThreadCounts {
+    asked: HashMap<OwnedEventId, AskedThread>,
+}
+
+struct AskedThread {
+    /// The server's answer; `None` until it came
+    server: Option<u32>,
+    /// What this device counted when it asked
+    stored: u32,
+    latest: Option<OwnedEventId>,
+}
+
+impl AskedThread {
+    /// A thread this device has all replies of is never asked about again
+    fn is_outdated(&self, stored: u32, latest: Option<&OwnedEventId>) -> bool {
+        let Some(server) = self.server else {
+            return false;
+        };
+        stored < self.stored || (stored < server && latest != self.latest.as_ref())
+    }
+}
+
+fn thread_summary(event: &EventTimelineItem) -> Option<(u32, Option<&OwnedEventId>)> {
+    let TimelineItemContent::MsgLike(msg_like) = event.content() else {
+        return None;
+    };
+    let summary = msg_like.thread_summary.as_ref()?;
+    let latest = match &summary.latest_event {
+        TimelineDetails::Ready(latest) => match &latest.identifier {
+            TimelineEventItemId::EventId(id) => Some(id),
+            TimelineEventItemId::TransactionId(_) => None,
+        },
+        _ => None,
+    };
+    Some((summary.num_replies, latest))
+}
+
+impl ThreadCounts {
+    /// The threads to ask the server about now
+    fn outdated(&mut self, shown: &Vector<Arc<TimelineItem>>) -> Vec<OwnedEventId> {
+        let mut ask = vec![];
+        for event in shown.iter().filter_map(|item| item.as_event()) {
+            let (Some(id), Some((stored, latest))) = (event.event_id(), thread_summary(event))
+            else {
+                continue;
+            };
+            let known = self.asked.get(id);
+            if match known {
+                Some(known) => known.is_outdated(stored, latest),
+                None => stored != bundled_replies(event),
+            } {
+                let server = known.and_then(|known| known.server);
+                self.asked.insert(
+                    id.to_owned(),
+                    AskedThread {
+                        server,
+                        stored,
+                        latest: latest.cloned(),
+                    },
+                );
+                ask.push(id.to_owned());
+            }
+        }
+        ask
+    }
+
+    fn answered(&mut self, id: &EventId, count: u32) {
+        if let Some(asked) = self.asked.get_mut(id) {
+            asked.server = Some(count);
+        }
+    }
+
+    fn replies(&self, item: &TimelineItem) -> Option<u32> {
+        let event = item.as_event()?;
+        let server = self.asked.get(event.event_id()?)?.server?;
+        Some(thread_summary(event)?.0.max(server))
+    }
+}
+
+/// Asks the server how many replies these threads have
+async fn load_thread_counts(
+    room: matrix_sdk::Room,
+    roots: Vec<OwnedEventId>,
+) -> Vec<(OwnedEventId, u32)> {
+    let room = &room;
+    futures_util::stream::iter(roots)
+        .map(|root| async move {
+            let request = get_room_event::v3::Request::new(room.room_id().to_owned(), root.clone());
+            let response = room.client().send(request).await.ok()?;
+            let unsigned = response.event.get_field("unsigned").ok().flatten()?;
+            Some((root, replies_in(&unsigned)?))
+        })
+        .buffer_unordered(4)
+        .filter_map(std::future::ready)
+        .collect()
+        .await
 }
 
 /// Personas of replied-to and latest thread events that aren't in the timeline's items
@@ -803,6 +904,20 @@ impl TimelineEntry {
     fn with_call(mut self, tile: Option<&crate::call_history::CallHistoryView>) -> Self {
         if let (TimelineEntry::Event { content, .. }, Some(tile)) = (&mut self, tile) {
             *content = EntryContent::Call { call: tile.clone() };
+        }
+        self
+    }
+
+    fn with_replies(mut self, count: Option<u32>) -> Self {
+        if let (
+            TimelineEntry::Event {
+                thread: Some(thread),
+                ..
+            },
+            Some(count),
+        ) = (&mut self, count)
+        {
+            thread.replies = count;
         }
         self
     }
@@ -2081,6 +2196,12 @@ impl RoomTimeline {
             let personas = persona_lookup(&items, &outside);
             let mut echoes = Echoes::default();
             echoes.pair(&shown, own, &personas);
+            let mut threads = ThreadCounts::default();
+            let mut thread_counts = FuturesUnordered::new();
+            let outdated = threads.outdated(&shown);
+            if !outdated.is_empty() {
+                thread_counts.push(load_thread_counts(self.room.clone(), outdated));
+            }
             on_update(
                 shaper.reset(
                     items
@@ -2106,10 +2227,39 @@ impl RoomTimeline {
                 // `None` when the app changed what it shows
                 let next = {
                     let display_changed = std::pin::pin!(display_changes.changed());
-                    match select(stream.next(), display_changed).await {
+                    let counted = std::pin::pin!(async {
+                        match thread_counts.next().await {
+                            Some(counts) => counts,
+                            None => std::future::pending().await,
+                        }
+                    });
+                    match select(stream.next(), select(display_changed, counted)).await {
                         Either::Left((Some(diffs), _)) => Some(diffs),
                         Either::Left((None, _)) => break,
-                        Either::Right(_) => None,
+                        Either::Right((Either::Left(_), _)) => None,
+                        Either::Right((Either::Right((counts, _)), _)) => {
+                            for (id, count) in counts {
+                                threads.answered(&id, count);
+                                let Some(index) = shown.iter().position(|item| {
+                                    item.as_event().and_then(|event| event.event_id()) == Some(&*id)
+                                }) else {
+                                    continue;
+                                };
+                                let item = &shown[index];
+                                let personas = persona_lookup(&shown, &outside);
+                                let update = shaper.apply(vec![ListDiff::Set {
+                                    index,
+                                    value: echoes
+                                        .entry(item, own, &personas)
+                                        .with_call(calls.get(item_id(item)))
+                                        .with_replies(threads.replies(item)),
+                                }]);
+                                if !update.is_empty() {
+                                    on_update(update);
+                                }
+                            }
+                            continue;
+                        }
                     }
                 };
                 let Some(diffs) = next else {
@@ -2132,11 +2282,17 @@ impl RoomTimeline {
                 load_outside_personas(&self.room, &shown, &mut outside).await;
                 let personas = persona_lookup(&shown, &outside);
                 let paired = echoes.pair(&shown, own, &personas);
+                let outdated = threads.outdated(&shown);
+                if !outdated.is_empty() {
+                    thread_counts.push(load_thread_counts(self.room.clone(), outdated));
+                }
                 let mut mapped: Vec<ListDiff<TimelineEntry>> = diffs
                     .into_iter()
                     .map(|diff| {
                         ListDiff::map(diff, |item: &Arc<TimelineItem>| {
-                            echoes.entry(item, own, &personas)
+                            echoes
+                                .entry(item, own, &personas)
+                                .with_replies(threads.replies(item))
                         })
                     })
                     .collect();
@@ -2147,7 +2303,10 @@ impl RoomTimeline {
                     touched.insert(id.to_owned());
                     mapped.push(ListDiff::Set {
                         index,
-                        value: echoes.entry(item, own, &personas).with_call(calls.get(id)),
+                        value: echoes
+                            .entry(item, own, &personas)
+                            .with_call(calls.get(id))
+                            .with_replies(threads.replies(item)),
                     });
                 }
                 // The diffs go out first; the call tiles are worked out after and sent as their
@@ -2165,7 +2324,10 @@ impl RoomTimeline {
                         if tile != calls.get(id) || (tile.is_some() && touched.contains(id)) {
                             tiles.push(ListDiff::Set {
                                 index,
-                                value: echoes.entry(item, own, &personas).with_call(tile),
+                                value: echoes
+                                    .entry(item, own, &personas)
+                                    .with_call(tile)
+                                    .with_replies(threads.replies(item)),
                             });
                         }
                     }
@@ -3270,6 +3432,25 @@ mod tests {
         let unsigned = json!({ "m.relations": { "m.thread": { "count": 130 } } });
         assert_eq!(replies_in(&unsigned), Some(130));
         assert_eq!(replies_in(&json!({ "m.relations": {} })), None);
+    }
+
+    #[test]
+    fn a_thread_is_asked_about_again_only_while_replies_are_missing() {
+        let first = OwnedEventId::try_from("$first").unwrap();
+        let next = OwnedEventId::try_from("$next").unwrap();
+        let asked = |server| AskedThread {
+            server,
+            stored: 19,
+            latest: Some(first.clone()),
+        };
+        // Nothing new, or the answer is still on its way
+        assert!(!asked(Some(61)).is_outdated(19, Some(&first)));
+        assert!(!asked(None).is_outdated(20, Some(&next)));
+        // A new reply in a thread with a gap, and one in a complete thread
+        assert!(asked(Some(61)).is_outdated(20, Some(&next)));
+        assert!(!asked(Some(19)).is_outdated(20, Some(&next)));
+        // A reply was deleted
+        assert!(asked(Some(19)).is_outdated(18, Some(&first)));
     }
 
     fn member(id: &str) -> serde_json::Value {

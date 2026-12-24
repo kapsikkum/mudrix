@@ -2576,7 +2576,7 @@
         "auto": "Ekranımı paylaşırken",
         "indicator": "Yayıncı modu açık. Değiştirmek için tıklayın.",
         "mode": "Yayıncı modu",
-        "note": "Özel bilgileri (e-postanız, kullanıcı kimliğiniz, oda kimlikleri, oturum IP adresleri ve kurtarma anahtarları) bulanıklaştırır ve masaüstü bildirimlerindeki mesaj metnini gizler; böylece bunlar yayına ya da ekran paylaşımına yansımaz.",
+        "note": "Özel bilgileri (e-postanız, kullanıcı kimliğiniz, oda kimlikleri, oturum IP adresleri ve kurtarma anahtarları) bulanıklaştırır ve bildirimlerdeki mesaj metnini gizler; böylece bunlar yayına ya da ekran paylaşımına yansımaz.",
         "notificationBody": "Yeni mesaj",
         "off": "Kapalı",
         "on": "Her zaman açık",

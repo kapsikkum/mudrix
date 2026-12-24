@@ -556,7 +556,13 @@ internal fun OwnProfilePage(userId: String, onClose: () -> Unit, onOpenSettings:
     BackHandler(onBack = onClose)
     Box(Modifier.fillMaxSize().background(theme.bgPrimary)) {
         UserProfileSheet(userId, null, onDismiss = onClose, onOpenSettings = onOpenSettings, fullScreen = true)
-        BarButton("caret-left", tr("common.back"), onClose, Modifier.align(Alignment.TopStart).statusBarsPadding().padding(WZ.Space.space3), weight = PhWeight.bold, tint = Color.White)
+        // On the same round shade as the menu button across, so it reads over any banner
+        Box(
+            Modifier.align(Alignment.TopStart).statusBarsPadding().padding(WZ.Space.space3)
+                .clip(CircleShape).background(theme.bgPrimary.copy(alpha = 0.6f)),
+        ) {
+            BarButton("arrow-left", tr("common.back"), onClose, tint = theme.textPrimary)
+        }
     }
 }
 

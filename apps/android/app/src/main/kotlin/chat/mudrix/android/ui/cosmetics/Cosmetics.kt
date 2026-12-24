@@ -1,5 +1,7 @@
 package chat.mudrix.android.ui.cosmetics
 
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
 import chat.mudrix.android.ui.rememberReducedMotion
 import android.graphics.Bitmap
 import android.graphics.drawable.Drawable
@@ -286,63 +288,45 @@ fun NameplateBox(
     nameplate: NameplateArt?,
     modifier: Modifier = Modifier,
     fullBleed: Boolean = false,
+    shape: Shape = RectangleShape,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val rgb = CosmeticCatalog.PALETTES[nameplate?.palette] ?: "0, 0, 0"
-    val tint = numberList(rgb)
-    Box(
-        if (nameplate == null) {
-            modifier
-        } else {
-            modifier.background(
-                Brush.horizontalGradient(
-                    listOf(Color(tint[0] / 255f, tint[1] / 255f, tint[2] / 255f, 0.2f), Color(tint[0] / 255f, tint[1] / 255f, tint[2] / 255f, 0.55f)),
-                ),
-            )
-        },
-    ) {
+    val tint = numberList(CosmeticCatalog.PALETTES[nameplate?.palette] ?: "0, 0, 0").let { Color(it[0] / 255f, it[1] / 255f, it[2] / 255f) }
+    val tintBrush = Brush.horizontalGradient(listOf(tint.copy(alpha = 0.2f), tint.copy(alpha = 0.55f)))
+    Box(modifier) {
         if (nameplate != null) {
-            CosmeticImage(
-                nameplate.image,
-                if (fullBleed) {
-                    Modifier.matchParentSize()
-                } else {
+            // Only the art is clipped: an avatar decoration may reach over the card's edge
+            Box(Modifier.matchParentSize().clip(shape).then(if (fullBleed) Modifier else Modifier.background(tintBrush))) {
+                // The art fades out by its own alpha. A solid scrim over it would leave dark hairlines at the rounded corners
+                Box(
                     Modifier
                         .matchParentSize()
                         .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
                         .drawWithContent {
                             drawContent()
-                            drawRect(Brush.horizontalGradient(0f to Color.Transparent, 0.55f to Color.Black), blendMode = BlendMode.DstIn)
-                        }
-                },
-                contentScale = ContentScale.Crop,
-                animate = true,
-            )
-            if (fullBleed) {
-                // A quiet dim that carries a long name's last characters over a bright patch of art
-                Box(
-                    Modifier
-                        .matchParentSize()
-                        .background(
-                            Brush.horizontalGradient(
-                                0f to Color.Black.copy(alpha = 0.30f),
-                                0.66f to Color.Black.copy(alpha = 0.30f),
-                                1f to Color.Transparent,
+                            val mask = if (fullBleed) {
+                                Brush.horizontalGradient(0.48f to Color.Transparent, 0.80f to Color.Black)
+                            } else {
+                                Brush.horizontalGradient(0f to Color.Transparent, 0.55f to Color.Black)
+                            }
+                            drawRect(mask, blendMode = BlendMode.DstIn)
+                        },
+                ) {
+                    if (fullBleed) Box(Modifier.matchParentSize().background(tintBrush))
+                    CosmeticImage(nameplate.image, Modifier.matchParentSize(), contentScale = ContentScale.Crop, animate = true)
+                    if (fullBleed) {
+                        // A quiet dim that carries a long name's last characters over a bright patch of art
+                        Box(
+                            Modifier.matchParentSize().background(
+                                Brush.horizontalGradient(
+                                    0f to Color.Black.copy(alpha = 0.30f),
+                                    0.66f to Color.Black.copy(alpha = 0.30f),
+                                    1f to Color.Transparent,
+                                ),
                             ),
-                        ),
-                )
-                // Solid at the left where the avatar and name sit, clear by the middle so the art shows
-                Box(
-                    Modifier
-                        .matchParentSize()
-                        .background(
-                            Brush.horizontalGradient(
-                                0f to theme.bgPrimary,
-                                0.48f to theme.bgPrimary,
-                                0.80f to Color.Transparent,
-                            ),
-                        ),
-                )
+                        )
+                    }
+                }
             }
         }
         content()

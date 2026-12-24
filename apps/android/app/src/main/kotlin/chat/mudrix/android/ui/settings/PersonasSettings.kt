@@ -123,9 +123,9 @@ internal fun PersonasSettings(onBack: (() -> Unit)?) {
     SettingsPage(tr("settings.personas.title"), onBack) {
         SettingsSection(tr("settings.personas.yours"), tr("settings.personas.note")) {
             if (catalog == null) {
-                SettingsItem { Text(tr("common.loading"), color = theme.textMuted) }
+                SettingsItem { Text(tr("common.loading"), style = wizardFont(WZ.FontSize.sm), color = theme.textMuted) }
             } else if (personas.isEmpty()) {
-                SettingsItem { Text(tr("settings.personas.empty"), color = theme.textMuted) }
+                SettingsItem { Text(tr("settings.personas.empty"), style = wizardFont(WZ.FontSize.sm), color = theme.textMuted) }
             }
             personas.forEachIndexed { index, persona ->
                 if (index > 0) SettingsDivider()

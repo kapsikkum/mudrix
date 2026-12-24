@@ -1,7 +1,11 @@
 package chat.mudrix.android.ui.settings
 
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
+import chat.mudrix.android.ui.theme.theme
+import chat.mudrix.android.ui.theme.wizardFont
+import chat.mudrix.tokens.WZ
 import java.text.DateFormat
 import java.util.Date
 import kotlinx.coroutines.launch
@@ -18,7 +22,7 @@ internal fun RemindersSection() {
     val reminders = Reminders.shared.items
     SettingsSection(tr("settings.notifications.reminders.title")) {
         if (reminders.isEmpty()) {
-            SettingsItem { StatusText(tr("settings.notifications.reminders.empty"), isError = false) }
+            SettingsItem { Text(tr("settings.notifications.reminders.empty"), style = wizardFont(WZ.FontSize.sm), color = theme.textMuted) }
         }
         reminders.forEachIndexed { index, reminder ->
             if (index > 0) SettingsDivider()

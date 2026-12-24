@@ -380,7 +380,7 @@ internal fun SpaceOverviewScreen(
             tr(if (editing) "space.manageRooms" else "space.overview"),
             leading = {
                 when {
-                    onBack != null -> BarButton("caret-left", tr("common.back"), onBack, weight = PhWeight.bold, tint = theme.textPrimary)
+                    onBack != null -> BarButton("arrow-left", tr("common.back"), onBack, tint = theme.textPrimary)
                     onClose != null -> BarTextButton(tr("common.close"), onClose)
                 }
             },

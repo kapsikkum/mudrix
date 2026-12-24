@@ -2576,7 +2576,7 @@
         "auto": "Enquanto compartilho a tela",
         "indicator": "O modo streamer está ativado. Clique para alterá-lo.",
         "mode": "Modo streamer",
-        "note": "Desfoca dados privados (seu e-mail, ID de usuário, IDs de salas, IPs das sessões e chaves de recuperação) e oculta o texto das mensagens nas notificações da área de trabalho, para que não apareçam em uma transmissão ou compartilhamento de tela.",
+        "note": "Desfoca dados privados (seu e-mail, ID de usuário, IDs de salas, IPs das sessões e chaves de recuperação) e oculta o texto das mensagens nas notificações, para que não apareçam em uma transmissão ou compartilhamento de tela.",
         "notificationBody": "Nova mensagem",
         "off": "Desativado",
         "on": "Sempre ativado",

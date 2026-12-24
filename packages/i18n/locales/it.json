@@ -2576,7 +2576,7 @@
         "auto": "Mentre condivido lo schermo",
         "indicator": "La modalità streamer è attiva. Clicca per cambiarla.",
         "mode": "Modalità streamer",
-        "note": "Sfoca i dati privati (la tua email, l'ID utente, gli ID delle stanze, gli IP delle sessioni e le chiavi di recupero) e nasconde il testo dei messaggi nelle notifiche del desktop, così non finiscono in uno stream o in una condivisione dello schermo.",
+        "note": "Sfoca i dati privati (la tua email, l'ID utente, gli ID delle stanze, gli IP delle sessioni e le chiavi di recupero) e nasconde il testo dei messaggi nelle notifiche, così non finiscono in uno stream o in una condivisione dello schermo.",
         "notificationBody": "Nuovo messaggio",
         "off": "Disattivata",
         "on": "Sempre attiva",

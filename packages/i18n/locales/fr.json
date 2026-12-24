@@ -2576,7 +2576,7 @@
         "auto": "Pendant le partage d'écran",
         "indicator": "Le mode streamer est activé. Cliquez pour le modifier.",
         "mode": "Mode streamer",
-        "note": "Floute les informations privées (votre e-mail, identifiant, identifiants de salons, adresses IP des sessions et clés de récupération) et masque le texte des messages dans les notifications du bureau, pour qu'ils n'apparaissent pas dans un stream ou un partage d'écran.",
+        "note": "Floute les informations privées (votre e-mail, identifiant, identifiants de salons, adresses IP des sessions et clés de récupération) et masque le texte des messages dans les notifications, pour qu'ils n'apparaissent pas dans un stream ou un partage d'écran.",
         "notificationBody": "Nouveau message",
         "off": "Désactivé",
         "on": "Toujours activé",

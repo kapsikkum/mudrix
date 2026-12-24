@@ -21,7 +21,7 @@ export function Cosmetics() {
     <div>
       <h2 className={panelCss.panelTitle}>{t('settings.cosmetics.title')}</h2>
       <p className={panelCss.settingNote} style={{ marginBottom: 16 }}>
-        {t('settings.cosmetics.note')}
+        {t('settings.cosmetics.note')} {t('settings.cosmetics.hint')}
       </p>
 
       <ToggleRow
@@ -45,7 +45,7 @@ export function Cosmetics() {
               client={client}
               kind={kind}
               title={t(`settings.cosmetics.kindPlural.${kind}`)}
-              note={t('settings.cosmetics.hint')}
+              note={null}
               empty={t('settings.cosmetics.empty')}
             />
           </div>

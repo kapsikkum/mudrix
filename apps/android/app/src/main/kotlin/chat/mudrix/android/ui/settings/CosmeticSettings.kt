@@ -327,7 +327,7 @@ internal fun CosmeticsSettings(onBack: () -> Unit) {
         if (showPacks) {
             for (kind in KINDS) {
                 val ofKind = packs.filter { CosmeticPacks.itemsOfKind(it, kind).isNotEmpty() }
-                SettingsSection(tr("settings.cosmetics.kindPlural.${kind.name}"), note = tr("settings.cosmetics.hint")) {
+                SettingsSection(tr("settings.cosmetics.kindPlural.${kind.name}")) {
                     if (ofKind.isEmpty()) {
                         SettingsItem { Text(tr("settings.cosmetics.empty"), style = wizardFont(WZ.FontSize.sm), color = theme.textMuted) }
                     } else {
