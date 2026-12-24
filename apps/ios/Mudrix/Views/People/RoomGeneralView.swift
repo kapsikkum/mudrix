@@ -92,7 +92,7 @@ struct RoomGeneralView: View {
             }
             .disabled(busy)
         } header: {
-            Text(String(localized: "room.settings.security.title"))
+            Text(String(localized: "room.settings.security.title")).settingsFootnote()
         }
     }
 
@@ -164,7 +164,7 @@ struct RoomGeneralView: View {
                 .disabled(busy)
             }
         } header: {
-            Text(String(localized: "room.settings.addresses.title"))
+            Text(String(localized: "room.settings.addresses.title")).settingsFootnote()
         }
         .textEntryAlert("room.settings.addresses.addAddress", isPresented: $addingAlias, text: $newAlias,
                         placeholder: String(localized: "room.settings.addresses.addressPlaceholder")) { _ in
@@ -231,7 +231,7 @@ struct RoomGeneralView: View {
                                       options: [(0, "soundboard.room.everyone"), (SoundboardEdit.moderatorLevel, "soundboard.room.moderators")])
                 }
             } header: {
-                Text(String(localized: "soundboard.room.title"))
+                Text(String(localized: "soundboard.room.title")).settingsFootnote()
             }
         }
     }
@@ -252,7 +252,7 @@ struct RoomGeneralView: View {
                 }
                 .disabled(busy)
             } header: {
-                Text(String(localized: "room.upgrade.title"))
+                Text(String(localized: "room.upgrade.title")).settingsFootnote()
             } footer: {
                 Text(L10n.format("room.upgrade.currentVersion", settings.roomVersion)).font(.wizard(WZ.FontSize.sm))
             }
@@ -308,7 +308,7 @@ struct RoomGeneralView: View {
                 .disabled(busy)
             }
         } header: {
-            Text(String(localized: "room.settings.spaces.title"))
+            Text(String(localized: "room.settings.spaces.title")).settingsFootnote()
         } footer: {
             Text(parents.isEmpty ? String(localized: "room.settings.spaces.none") : "").font(.wizard(WZ.FontSize.sm))
         }

@@ -210,7 +210,7 @@ struct ProfileNoteSection: View {
                     if was, !now { Task { await save() } }
                 }
         } header: {
-            Text(String(localized: "profile.notes"))
+            Text(String(localized: "profile.notes")).settingsFootnote()
         } footer: {
             if saved { Text(String(localized: "profile.notesSaved")).font(.wizard(WZ.FontSize.sm)) }
         }

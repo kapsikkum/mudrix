@@ -38,7 +38,7 @@ struct SpaceRolesView: View {
                 }
             } header: {
                 Text(management.canManage ? String(localized: "room.settings.roles.note") : String(localized: "room.settings.roles.readOnly"))
-                    .textCase(nil)
+                    .settingsFootnote().textCase(nil)
             }
             Section {
                 ForEach(management.roles.roles, id: \.id) { role in

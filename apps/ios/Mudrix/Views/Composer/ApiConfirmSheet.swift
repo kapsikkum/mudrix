@@ -55,7 +55,7 @@ struct ApiConfirmSheet: View {
                             Text(String(localized: "integrations.api.noBody")).foregroundStyle(theme.textMuted)
                         }
                     } header: {
-                        Text(String(localized: "integrations.api.body"))
+                        Text(String(localized: "integrations.api.body")).settingsFootnote()
                     } footer: {
                         Text(L10n.format("integrations.api.onlyThis", host)).font(.wizard(WZ.FontSize.sm))
                     }

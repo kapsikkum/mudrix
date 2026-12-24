@@ -37,7 +37,7 @@ struct RoomMemberProfileSection: View {
                 editing = true
             } label: {
                 HStack {
-                    Text(String(localized: "room.settings.general.myProfile.name")).foregroundStyle(theme.textPrimary)
+                    Label(String(localized: "room.settings.general.myProfile.name"), image: "ph-user-regular").foregroundStyle(theme.textPrimary)
                     Spacer()
                     Text(profile?.displayname ?? String(localized: "room.settings.general.myProfile.namePlaceholder"))
                         .foregroundStyle(theme.textMuted)
@@ -45,18 +45,20 @@ struct RoomMemberProfileSection: View {
             }
             .disabled(busy)
             Button { pickingPhoto = true } label: {
-                Text(String(localized: "room.settings.permissions.changePicture")).foregroundStyle(theme.textPrimary)
+                Label(String(localized: "room.settings.permissions.changePicture"), image: "ph-camera-regular").foregroundStyle(theme.textPrimary)
             }
             .disabled(busy)
             if profile?.avatarUrl != nil {
-                Button(String(localized: "room.settings.general.myProfile.removeAvatar")) {
+                Button {
                     Task { await run { try await client.setRoomMemberAvatar(roomId: roomId, data: nil, mimetype: nil) } }
+                } label: {
+                    Label(String(localized: "room.settings.general.myProfile.removeAvatar"), image: "ph-arrow-counter-clockwise-regular")
                 }
                 .foregroundStyle(theme.textMuted)
                 .disabled(busy)
             }
         } header: {
-            Text(String(localized: "room.settings.general.myProfile.title"))
+            Text(String(localized: "room.settings.general.myProfile.title")).settingsFootnote()
         } footer: {
             Text(String(localized: "room.settings.general.myProfile.note")).font(.wizard(WZ.FontSize.sm))
         }

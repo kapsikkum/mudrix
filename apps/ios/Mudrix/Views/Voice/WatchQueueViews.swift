@@ -88,9 +88,9 @@ struct WatchQueueSheet: View {
                 }
             } footer: {
                 if let notice {
-                    Text(notice.text).foregroundStyle(notice.error ? theme.error : theme.textMuted)
+                    Text(notice.text).font(.wizard(WZ.FontSize.sm)).foregroundStyle(notice.error ? theme.error : theme.textMuted)
                 } else if full {
-                    Text(String(localized: "call.watchTogether.queue.full")).foregroundStyle(theme.textMuted)
+                    Text(String(localized: "call.watchTogether.queue.full")).settingsFootnote()
                 }
             }
 

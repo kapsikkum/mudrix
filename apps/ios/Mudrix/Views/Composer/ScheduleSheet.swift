@@ -43,7 +43,7 @@ struct ScheduleSheet: View {
                     Text(hasDraft ? draft : String(localized: "composer.schedule.noDraft"))
                         .foregroundStyle(hasDraft ? theme.textPrimary : theme.textMuted)
                 } header: {
-                    Text(String(localized: "composer.schedule.messageLabel"))
+                    Text(String(localized: "composer.schedule.messageLabel")).settingsFootnote()
                 }
                 Section {
                     DatePicker(String(localized: "composer.schedule.whenLabel"), selection: $sendAt, displayedComponents: [.date, .hourAndMinute])
@@ -80,7 +80,7 @@ struct ScheduleSheet: View {
                         ProgressView()
                     }
                 } header: {
-                    Text(String(localized: "composer.schedule.listTitle"))
+                    Text(String(localized: "composer.schedule.listTitle")).settingsFootnote()
                 }
             }
             .scrollContentBackground(.hidden)

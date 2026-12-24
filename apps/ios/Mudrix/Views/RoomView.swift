@@ -278,7 +278,7 @@ struct RoomView: View {
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
                 if threadRoot != nil {
-                    ThreadTitle(room: room)
+                    ThreadTitle(room: room, width: RoomTitle.maxWidth(barWidth: barWidth, buttons: 1))
                         .padding(.horizontal, WZ.Space.space2)
                 } else {
                     HStack(spacing: WZ.Space.space2) {
@@ -1050,6 +1050,7 @@ private struct TimelinePlaceholder: View {
 
 private struct ThreadTitle: View {
     let room: RoomSummary
+    let width: CGFloat
     @Environment(\.theme) private var theme
 
     var body: some View {
@@ -1062,7 +1063,8 @@ private struct ThreadTitle: View {
                 .foregroundStyle(theme.textMuted)
         }
         .lineLimit(1)
-        .frame(maxWidth: WZ.Size.sidebar)
+        // A fixed width, as in RoomChatTitle: a flexible bar item is cut down to its first letter
+        .frame(width: width, alignment: .leading)
     }
 }
 

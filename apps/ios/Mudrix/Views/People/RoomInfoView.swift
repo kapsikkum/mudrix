@@ -80,6 +80,7 @@ struct RoomInfoView: View {
                 } footer: {
                     Text(encrypted ? String(localized: "room.settings.general.encryptionEnabledNote")
                                    : String(localized: "room.settings.general.encryptionNote"))
+                        .settingsFootnote()
                 }
 
                 Section {
@@ -350,7 +351,7 @@ struct CreateRoomView: View {
                     optionRow(String(localized: "room.create.typeVoice"), note: String(localized: "room.create.typeVoiceNote"),
                               icon: "ph-speaker-high-regular", selected: isVoice) { isVoice = true }
                 } header: {
-                    Text(String(localized: "room.create.type"))
+                    Text(String(localized: "room.create.type")).settingsFootnote()
                 }
                 }
                 Section {
@@ -361,7 +362,7 @@ struct CreateRoomView: View {
                         }
                     }
                 } header: {
-                    Text(String(localized: isSpace ? "space.create.access" : "room.create.access"))
+                    Text(String(localized: isSpace ? "space.create.access" : "room.create.access")).settingsFootnote()
                 }
                 if access == .public {
                     Section {
@@ -373,20 +374,20 @@ struct CreateRoomView: View {
                             Text(":\(server)").foregroundStyle(theme.textMuted).lineLimit(1)
                         }
                     } header: {
-                        Text(String(localized: isSpace ? "space.create.roomAddress" : "room.create.roomAddress"))
+                        Text(String(localized: isSpace ? "space.create.roomAddress" : "room.create.roomAddress")).settingsFootnote()
                     }
                 }
                 if access != .public && !isSpace {
                     Section {
                         toggleRow(String(localized: "room.create.e2ee"), isOn: $encrypted)
                     } footer: {
-                        Text(String(localized: "room.create.e2eeNote"))
+                        Text(String(localized: "room.create.e2eeNote")).settingsFootnote()
                     }
                 }
                 Section {
                     toggleRow(String(localized: "room.create.federation"), isOn: $federate)
                 } footer: {
-                    Text(String(localized: "room.create.federationNote"))
+                    Text(String(localized: "room.create.federationNote")).settingsFootnote()
                 }
                 if isSpace && spaceId == nil {
                 Section {
@@ -395,7 +396,7 @@ struct CreateRoomView: View {
                     optionRow(String(localized: "settings.appearance.roomListStyleModern"), note: String(localized: "room.settings.general.autoJoinNote"),
                               icon: "ph-hash-straight-regular", selected: listStyle == .modern) { listStyle = .modern }
                 } header: {
-                    Text(String(localized: "settings.appearance.roomListStyle"))
+                    Text(String(localized: "settings.appearance.roomListStyle")).settingsFootnote()
                 }
             }
             if foundersVersion != nil {
@@ -412,7 +413,7 @@ struct CreateRoomView: View {
                             Label(String(localized: "common.add"), image: "ph-user-plus-regular")
                         }
                     } header: {
-                        Text(String(localized: "room.create.founders"))
+                        Text(String(localized: "room.create.founders")).settingsFootnote()
                     } footer: {
                         Text(String(localized: "room.create.foundersNote")).font(.wizard(WZ.FontSize.sm))
                     }

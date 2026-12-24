@@ -388,7 +388,7 @@ struct PersonalPackSheet: View {
                         }
                         .disabled(pack.sounds.count >= SoundboardFormat.maxSounds)
                     } header: {
-                        Text(verbatim: "\(String(localized: "settings.soundboard.sounds")) (\(pack.sounds.count))")
+                        Text(verbatim: "\(String(localized: "settings.soundboard.sounds")) (\(pack.sounds.count))").settingsFootnote()
                     } footer: {
                         Text(String(localized: "settings.soundboard.limits")).font(.wizard(WZ.FontSize.sm))
                     }
@@ -540,7 +540,7 @@ struct SoundPackSelectionSheet: View {
                         Section {
                             ForEach(group.packs, id: \.id) { pack in row(pack) }
                         } header: {
-                            Text(group.room).foregroundStyle(theme.textMuted)
+                            Text(group.room).foregroundStyle(theme.textMuted).settingsFootnote()
                         }
                     }
                 }

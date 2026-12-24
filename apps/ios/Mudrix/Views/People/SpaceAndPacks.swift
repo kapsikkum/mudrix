@@ -70,7 +70,7 @@ struct SpaceSettingsView: View {
                         Button { showAddRooms = true } label: { Label(String(localized: "space.addExistingRooms"), image: "ph-stack-plus-regular") }
                     }
                 } header: {
-                    Text(String(localized: "nav.rooms"))
+                    Text(String(localized: "nav.rooms")).settingsFootnote()
                 } footer: {
                     if canManageRooms { Text(String(localized: "space.swipeToRemoveHint")).font(.wizard(WZ.FontSize.sm)) }
                 }
@@ -416,7 +416,7 @@ private struct PackEditorView: View {
                     }
                 }
             } header: {
-                Text(L10n.format("settings.emojisStickers.imageCount", images.count))
+                Text(L10n.format("settings.emojisStickers.imageCount", images.count)).settingsFootnote()
             } footer: {
                 if canEdit { Text(String(localized: "room.settings.emojis.imageActionsHint")).font(.wizard(WZ.FontSize.sm)) }
             }

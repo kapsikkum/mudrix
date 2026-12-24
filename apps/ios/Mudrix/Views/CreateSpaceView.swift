@@ -84,7 +84,7 @@ struct CreateSpaceView: View {
                 .autocorrectionDisabled()
                 .onSubmit(join)
         } header: {
-            Text(String(localized: "space.join.spaceId"))
+            Text(String(localized: "space.join.spaceId")).settingsFootnote()
         } footer: {
             Text(String(localized: "space.joinHint")).font(.wizard(WZ.FontSize.sm))
         }

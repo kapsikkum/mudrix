@@ -234,7 +234,7 @@ struct GlobalSearchResults: View {
                         Text(String(localized: "search.noResults")).font(.wizard(WZ.FontSize.md)).foregroundStyle(theme.textMuted)
                     }
                 } header: {
-                    Text(String(localized: "room.settings.permissions.groups.messages"))
+                    Text(String(localized: "room.settings.permissions.groups.messages")).settingsFootnote()
                 } footer: {
                     Text(String(localized: "search.encryptedRoomsHint")).font(.wizard(WZ.FontSize.sm))
                 }

@@ -178,7 +178,7 @@ struct PersonaEditor: View {
                     }
                     .foregroundStyle(theme.control)
                 } header: {
-                    Text(String(localized: "settings.personas.triggers"))
+                    Text(String(localized: "settings.personas.triggers")).settingsFootnote()
                 } footer: {
                     footnote("settings.personas.triggersNote")
                 }

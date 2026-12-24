@@ -115,7 +115,7 @@ private struct AuditLogList: View {
                         .frame(maxWidth: .infinity)
                 }
             } header: {
-                Text(String(localized: "room.settings.auditLog.note")).textCase(nil)
+                Text(String(localized: "room.settings.auditLog.note")).textCase(nil).settingsFootnote()
             }
         }
         .tint(theme.control)

@@ -48,7 +48,7 @@ struct SpaceModernSettingsSections: View {
                 .disabled(!manager.canSend(MudrixTypes.spaceAutoJoin))
             }
         } header: {
-            Text(String(localized: "settings.appearance.roomListStyle"))
+            Text(String(localized: "settings.appearance.roomListStyle")).settingsFootnote()
                 .task(id: space.id) { await manager.load(spaceId: space.id, session: session) }
                 .onChange(of: states.revision) { _, _ in manager.rebuild(graph: session.roomList?.graph ?? []) }
         } footer: {

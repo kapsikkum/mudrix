@@ -48,7 +48,7 @@ struct MutualRoomsSection: View {
                             Button { onOpenSpace(entry.id) } label: { row(entry) }
                         }
                     } header: {
-                        Text(String(localized: "profile.mutualSpacesHeading"))
+                        Text(String(localized: "profile.mutualSpacesHeading")).settingsFootnote()
                     }
                 }
                 if !mutual.rooms.isEmpty {
@@ -57,7 +57,7 @@ struct MutualRoomsSection: View {
                             Button { onOpenRoom(entry.id) } label: { row(entry) }
                         }
                     } header: {
-                        Text(String(localized: "profile.mutualRoomsHeading"))
+                        Text(String(localized: "profile.mutualRoomsHeading")).settingsFootnote()
                     }
                 }
             }

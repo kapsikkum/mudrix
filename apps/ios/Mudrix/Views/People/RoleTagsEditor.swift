@@ -76,7 +76,7 @@ struct RoleTagsSections: View {
                 ProgressView().tint(theme.accent).frame(maxWidth: .infinity)
             }
         } header: {
-            Text(String(localized: "room.settings.permissions.groups.roles"))
+            Text(String(localized: "room.settings.permissions.groups.roles")).settingsFootnote()
         } footer: {
             VStack(alignment: .leading, spacing: WZ.Space.space3) {
                 Text(String(localized: "room.settings.roleTags.description"))
@@ -84,6 +84,7 @@ struct RoleTagsSections: View {
                 if let notice = model.notice { Text(notice) }
                 if let error = model.error { Text(error).foregroundStyle(theme.error) }
             }
+            .settingsFootnote()
         }
     }
 
@@ -270,7 +271,7 @@ private struct RoleTagEditor: View {
                         }
                     if let nameError { Text(nameError).font(.wizard(WZ.FontSize.sm)).foregroundStyle(theme.error) }
                 } header: {
-                    Text(String(localized: "room.settings.roleTags.name"))
+                    Text(String(localized: "room.settings.roleTags.name")).settingsFootnote()
                 }
                 Section {
                     if draft.isNew {
@@ -283,7 +284,7 @@ private struct RoleTagEditor: View {
                             .foregroundStyle(theme.textMuted)
                     }
                 } header: {
-                    Text(String(localized: "room.settings.roleTags.level"))
+                    Text(String(localized: "room.settings.roleTags.level")).settingsFootnote()
                 }
                 Section {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: WZ.Space.space9), spacing: WZ.Space.space4)],
@@ -311,7 +312,7 @@ private struct RoleTagEditor: View {
                         }
                     }
                 } header: {
-                    Text(String(localized: "room.settings.roleTags.color"))
+                    Text(String(localized: "room.settings.roleTags.color")).settingsFootnote()
                 }
                 Section {
                     HStack(spacing: WZ.Space.space4) {
@@ -341,7 +342,7 @@ private struct RoleTagEditor: View {
                         }
                     }
                 } header: {
-                    Text(String(localized: "room.settings.roleTags.icon"))
+                    Text(String(localized: "room.settings.roleTags.icon")).settingsFootnote()
                 }
                 if !draft.isNew {
                     Section {

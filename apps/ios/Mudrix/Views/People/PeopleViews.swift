@@ -112,7 +112,7 @@ struct MembersView: View {
                         Text(knockError).font(.wizard(WZ.FontSize.sm)).foregroundStyle(theme.error)
                     }
                 } header: {
-                    Text("room.members.pending") + Text("  \(knockers.count)").foregroundStyle(theme.textMuted.opacity(0.7))
+                    (Text("room.members.pending") + Text("  \(knockers.count)").foregroundStyle(theme.textMuted.opacity(0.7))).settingsFootnote()
                 }
             }
             ForEach(groups) { group in
@@ -140,7 +140,7 @@ struct MembersView: View {
                             .buttonStyle(.plain)
                     }
                 } header: {
-                    Text("room.members.banned") + Text("  \(bannedMatches.count)").foregroundStyle(theme.textMuted.opacity(0.7))
+                    (Text("room.members.banned") + Text("  \(bannedMatches.count)").foregroundStyle(theme.textMuted.opacity(0.7))).settingsFootnote()
                 }
             }
         }
@@ -567,7 +567,7 @@ struct UserProfileSheet: View {
                             }
                             .disabled(busy)
                         } header: {
-                            Text("room.members.banned")
+                            Text("room.members.banned").settingsFootnote()
                         } footer: {
                             if let reason = ban.reason, !reason.isEmpty { Text(verbatim: reason) }
                         }

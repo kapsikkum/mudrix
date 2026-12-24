@@ -280,7 +280,7 @@ struct NewPackFromImagesSheet: View {
                 Section {
                     TextField(String(localized: "room.settings.emojis.packNamePlaceholder"), text: $name)
                 } header: {
-                    Text(String(localized: "room.settings.emojis.packName"))
+                    Text(String(localized: "room.settings.emojis.packName")).settingsFootnote()
                 }
                 Section {
                     PackBatchControls(uploader: uploader, taken: { [] }) { results in

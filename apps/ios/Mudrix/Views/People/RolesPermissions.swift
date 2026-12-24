@@ -214,7 +214,7 @@ struct RolesPermissionsView: View {
                             permissionRow(row, current: row.effective(in: levels))
                         }
                     } header: {
-                        Text(L10n.format("room.settings.permissions.groups.\(group.id)"))
+                        Text(L10n.format("room.settings.permissions.groups.\(group.id)")).settingsFootnote()
                     } footer: {
                         if !rights.canEditLevels && group.id == groups.last?.id {
                             Text(String(localized: "room.settings.permissions.editHint")).font(.wizard(WZ.FontSize.sm))

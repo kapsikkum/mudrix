@@ -962,7 +962,7 @@ struct WatchTogetherStartSheet: View {
                         }
                     }
                 } header: {
-                    Text(String(localized: "call.watchTogether.linkLabel"))
+                    Text(String(localized: "call.watchTogether.linkLabel")).settingsFootnote()
                 } footer: {
                     if let error {
                         Text(error).font(.wizard(WZ.FontSize.sm)).foregroundStyle(theme.error)

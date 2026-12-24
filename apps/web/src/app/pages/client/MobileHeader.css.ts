@@ -60,7 +60,6 @@ export const mobileMenuBtn = style([
 export const mobileSearch = style({
   flex: 1,
   minWidth: 0,
-  marginInlineStart: '8px',
 });
 
 export const mobileActions = style({

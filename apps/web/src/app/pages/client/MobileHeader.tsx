@@ -59,7 +59,8 @@ export function MobileHeader() {
 
   return (
     <div className={css.mobileHeader}>
-      {listOpen ? (
+      {/* The room header below the search field has the menu button */}
+      {searchingRoom ? null : listOpen ? (
         <span className={css.mobileHeaderSpacer} />
       ) : (
         <button
