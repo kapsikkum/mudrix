@@ -18,12 +18,17 @@ struct MainTabView: View {
     @State private var settingsPopToRoot = 0
     @State private var showCreateSpace = false
     @State private var showInbox = false
+    /// The invite whose notification opened the inbox
+    @State private var inboxInvite: String?
     @State private var showExplore = false
     @State private var showSettings = false
     @State private var showCallServer = false
     @State private var settingsInitialPage: SettingsView.Page?
     @State private var rail = RailNavigator()
     @State private var whatsNew: WhatsNew.Entry?
+    @State private var preview: RoomPreviewRequest?
+    /// Shown once the Add Space sheet has gone, since a sheet can't open over one that is closing
+    @State private var pendingPreview: RoomPreviewRequest?
     /// Set on coming back to the foreground, until the room list has updated
     @State private var clearReadOnUpdate = false
     @SwiftUI.Namespace private var callTransition
@@ -113,6 +118,7 @@ struct MainTabView: View {
             .environment(\.roomOpener, RoomOpener { id, isSpace in
                 if isSpace { showSpace(id) } else { show(id) }
             })
+            .roomPreviewHost($preview, roomList: roomList, onOpen: open(_:isSpace:))
             .onOpenURL { url in
                 guard let scheme = url.scheme, MatrixSession.shareSchemes.contains(scheme) else { return }
                 sendShared()
@@ -136,16 +142,19 @@ struct MainTabView: View {
             .onChange(of: roomList.isLoaded, initial: true) { _, loaded in
                 if loaded, whatsNew == nil { whatsNew = WhatsNew.unseen }
             }
-            .sheet(isPresented: $showInbox) {
-                InboxView(roomList: roomList, onOpenRoom: show, onOpenSpace: showSpace)
+            .sheet(isPresented: $showInbox, onDismiss: { inboxInvite = nil }) {
+                InboxView(roomList: roomList, onOpenRoom: show, onOpenSpace: showSpace, invite: inboxInvite)
             }
-            .sheet(isPresented: $showCreateSpace) {
-                CreateSpaceView { spaceId in showSpace(spaceId) }
+            .sheet(isPresented: $showCreateSpace, onDismiss: {
+                guard let pendingPreview else { return }
+                self.pendingPreview = nil
+                preview = pendingPreview
+            }) {
+                CreateSpaceView(onDone: { spaceId in showSpace(spaceId) },
+                                onPreview: { pendingPreview = RoomPreviewRequest($0) })
             }
             .sheet(isPresented: $showExplore) {
-                ExploreView(roomList: roomList) { roomId in
-                    if roomList.room(id: roomId) != nil { show(roomId) } else { showSpace(roomId) }
-                }
+                ExploreView(roomList: roomList, onOpen: open(_:isSpace:))
             }
             // Presented here, above the Modern/Classic switch, so changing the navigation in Settings keeps it open
             .fullScreenCover(isPresented: $showSettings, onDismiss: { settingsInitialPage = nil }) {
@@ -294,6 +303,7 @@ struct MainTabView: View {
                                 }
                             } else {
                                 ProgressView().tint(theme.accent)
+                                    .task { await previewIfUnknown(id, route: route, in: item) }
                             }
                         }
                         .toolbar(.hidden, for: .tabBar)
@@ -388,6 +398,19 @@ struct MainTabView: View {
         }
     }
 
+    private func open(_ id: String, isSpace: Bool) {
+        if isSpace { showSpace(id) } else { show(id) }
+    }
+
+    /// A room that never turns up in the list (one this account isn't in) goes back and shows its preview instead
+    private func previewIfUnknown(_ id: String, route: Route, in item: Tab) async {
+        try? await Task.sleep(for: .seconds(8))
+        guard !Task.isCancelled, roomList.isLoaded, roomList.room(id: id) == nil,
+              let index = paths[item]?.lastIndex(of: route) else { return }
+        paths[item]?.removeSubrange(index...)
+        preview = RoomPreviewRequest(id)
+    }
+
     private func showSpace(_ spaceId: String) {
         if prefs.navigationStyle == .rail {
             rail.selection = .space(spaceId)
@@ -408,13 +431,14 @@ struct MainTabView: View {
     private func openNotificationRoom() {
         guard let roomId = notifier.roomToOpen, notifier.accountToOpen == nil, roomList.isLoaded else { return }
         notifier.roomToOpen = nil
-        showCreateSpace = false; showExplore = false
+        showCreateSpace = false; showExplore = false; preview = nil
         let invite = notifier.inviteToOpen
         notifier.inviteToOpen = false
-        // An invite opens the inbox, on its invites, where it can be accepted or declined
+        // An invite opens the inbox, on its invites, with its preview, where it can be accepted or declined
         if invite || roomList.invites.contains(where: { $0.id == roomId }) {
             notifier.threadToOpen = nil
             notifier.eventToFocus = nil
+            inboxInvite = roomId
             showInbox = true
             return
         }
@@ -425,7 +449,7 @@ struct MainTabView: View {
     private func openNotificationSpace() {
         guard let spaceId = notifier.spaceToOpen else { return }
         notifier.spaceToOpen = nil
-        showInbox = false; showCreateSpace = false; showExplore = false
+        showInbox = false; showCreateSpace = false; showExplore = false; preview = nil
         showSpace(spaceId)
     }
 }

@@ -5,6 +5,8 @@ struct InboxView: View {
     @ObservedObject var roomList: RoomListModel
     let onOpenRoom: (String) -> Void
     let onOpenSpace: (String) -> Void
+    /// An invite to show the preview of, on the invites tab, when the inbox opens from its notification
+    var invite: String?
 
     @Environment(\.theme) private var theme
     @Environment(\.dismiss) private var dismiss
@@ -13,7 +15,9 @@ struct InboxView: View {
 
     @State private var tab = Tab.invites
     @State private var busyId: String?
+    @State private var acceptingId: String?
     @State private var errorMessage: String?
+    @State private var preview: RoomPreviewRequest?
     @State private var inviters: [String: String] = [:]
     @State private var inviterIds: [String: String] = [:]
     @State private var blocking: RoomSummary?
@@ -86,6 +90,15 @@ struct InboxView: View {
                 }
             }
             .tint(theme.control)
+        }
+        .onChange(of: invite, initial: true) { _, invite in
+            guard let invite else { return }
+            tab = .invites
+            preview = RoomPreviewRequest(invite)
+        }
+        .roomPreviewHost($preview, roomList: roomList) { id, isSpace in
+            if isSpace { onOpenSpace(id) } else { onOpenRoom(id) }
+            dismiss()
         }
         .presentationDetents([.medium, .large])
         .task { await roomList.refreshNotifications() }
@@ -171,14 +184,20 @@ struct InboxView: View {
     }
 
     private func roundButton(_ icon: String, label: String, background: Color, foreground: Color,
-                             action: @escaping () -> Void) -> some View {
+                             loading: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(icon)
-                .font(.system(size: WZ.SizeIcon.sm, weight: .bold))
-                .foregroundStyle(foreground)
-                .frame(width: WZ.Space.space10, height: WZ.Space.space10)
-                .background(background, in: Circle())
-                .minTouchTarget()
+            Group {
+                if loading {
+                    ProgressView().tint(foreground)
+                } else {
+                    Image(icon)
+                        .font(.system(size: WZ.SizeIcon.sm, weight: .bold))
+                        .foregroundStyle(foreground)
+                }
+            }
+            .frame(width: WZ.Space.space10, height: WZ.Space.space10)
+            .background(background, in: Circle())
+            .minTouchTarget()
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
@@ -202,20 +221,24 @@ struct InboxView: View {
             if inviterIds[invite.id] != nil {
                 roundButton("ph-prohibit-regular", label: String(localized: "invite.declineAndBlock"),
                             background: theme.fill, foreground: theme.danger) { blocking = invite }
+                    .opacity(acceptingId == invite.id ? 0.4 : 1)
             }
             roundButton("ph-x-bold", label: String(localized: "common.decline"), background: theme.fill,
                         foreground: theme.textPrimary) { Task { await decline(invite) } }
+                .opacity(acceptingId == invite.id ? 0.4 : 1)
             roundButton("ph-check-bold", label: String(localized: "common.accept"), background: theme.accent,
-                        foreground: theme.textOnAccent) { Task { await accept(invite) } }
+                        foreground: theme.textOnAccent, loading: acceptingId == invite.id) { Task { await accept(invite) } }
         }
+        .contentShape(Rectangle())
+        .onTapGesture { preview = RoomPreviewRequest(invite.id) }
         .task(id: invite.id) {
             if let info = try? await session.client?.inviteInfo(roomId: invite.id) {
                 inviters[invite.id] = info.inviterName ?? info.inviterId
                 inviterIds[invite.id] = info.inviterId
             }
         }
-        .disabled(busyId == invite.id)
-        .opacity(busyId == invite.id ? 0.5 : 1)
+        .allowsHitTesting(busyId != invite.id)
+        .opacity(busyId == invite.id && acceptingId != invite.id ? 0.5 : 1)
     }
 
     private func mentionRow(_ room: RoomSummary) -> some View {
@@ -249,8 +272,12 @@ struct InboxView: View {
 
     private func accept(_ invite: RoomSummary) async {
         busyId = invite.id
+        acceptingId = invite.id
         errorMessage = nil
-        defer { busyId = nil }
+        defer {
+            busyId = nil
+            acceptingId = nil
+        }
         do {
             try await roomList.accept(invite)
             if roomList.spaces.contains(where: { $0.id == invite.id }) { onOpenSpace(invite.id) } else { onOpenRoom(invite.id) }

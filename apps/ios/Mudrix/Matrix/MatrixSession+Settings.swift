@@ -144,6 +144,12 @@ extension MatrixSession {
     }
 
     func join(_ idOrAliasOrLink: String, via servers: [String] = []) async throws -> String {
+        let (target, via) = Self.joinTarget(idOrAliasOrLink, via: servers)
+        return try await requireClient.join(idOrAlias: target, via: via)
+    }
+
+    /// The room ID or alias a pasted ID, alias or matrix.to link points at, with the servers to go through
+    nonisolated static func joinTarget(_ idOrAliasOrLink: String, via servers: [String] = []) -> (String, [String]) {
         var target = idOrAliasOrLink.trimmingCharacters(in: .whitespacesAndNewlines)
         if let range = target.range(of: "matrix.to/#/") {
             target = String(target[range.upperBound...])
@@ -155,7 +161,7 @@ extension MatrixSession {
             target = String(target[..<query])
         }
         target = target.removingPercentEncoding ?? target
-        return try await requireClient.join(idOrAlias: target, via: via)
+        return (target, via)
     }
 
     func addChild(_ roomId: String, to spaceId: String) async throws {

@@ -124,29 +124,35 @@ struct ShadedWizardMark: View {
 }
 
 struct PrimaryButtonStyle: ButtonStyle {
+    /// Shows a spinner beside the label and keeps the button at full strength while it is disabled
+    var loading = false
     @Environment(\.theme) private var theme
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.wizard(WZ.FontSize.lg, .semibold))
-            .foregroundStyle(theme.textOnAccent)
-            .frame(maxWidth: .infinity, minHeight: WZ.Space.space11)
-            .background(configuration.isPressed ? theme.accentHover : theme.accent, in: Capsule())
-            .opacity(isEnabled ? 1 : 0.4)
-            .scaleEffect(configuration.isPressed ? 0.98 : 1)
-            .animation(.easeOut(duration: WZ.MotionDuration.fast), value: configuration.isPressed)
+        HStack(spacing: WZ.Space.space2) {
+            if loading { ProgressView().tint(theme.textOnAccent) }
+            configuration.label
+        }
+        .font(.wizard(WZ.FontSize.lg, .semibold))
+        .foregroundStyle(theme.textOnAccent)
+        .frame(maxWidth: .infinity, minHeight: WZ.Space.space11)
+        .background(configuration.isPressed ? theme.accentHover : theme.accent, in: Capsule())
+        .opacity(isEnabled || loading ? 1 : 0.4)
+        .scaleEffect(configuration.isPressed ? 0.98 : 1)
+        .animation(.easeOut(duration: WZ.MotionDuration.fast), value: configuration.isPressed)
     }
 }
 
 struct SecondaryButtonStyle: ButtonStyle {
+    var destructive = false
     @Environment(\.theme) private var theme
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.wizard(WZ.FontSize.lg, .medium))
-            .foregroundStyle(theme.control)
+            .foregroundStyle(destructive ? theme.danger : theme.control)
             .frame(maxWidth: .infinity, minHeight: WZ.Space.space11)
             .background(configuration.isPressed ? theme.bgActive : theme.fill, in: Capsule())
             .opacity(isEnabled ? 1 : 0.4)

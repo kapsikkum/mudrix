@@ -2,8 +2,9 @@ import SwiftUI
 
 struct CreateSpaceView: View {
     let onDone: (String) -> Void
+    /// Shows what the entered ID, alias or link points at, to join it from there
+    var onPreview: ((String) -> Void)?
 
-    @EnvironmentObject private var session: MatrixSession
     @Environment(\.theme) private var theme
     @Environment(\.dismiss) private var dismiss
 
@@ -11,8 +12,6 @@ struct CreateSpaceView: View {
 
     @State private var mode = Mode.choose
     @State private var joinTarget = ""
-    @State private var isWorking = false
-    @State private var errorMessage: String?
 
     var body: some View {
         if mode == .create {
@@ -24,11 +23,6 @@ struct CreateSpaceView: View {
                     case .join: joinForm
                     default: chooser
                     }
-                    if let errorMessage {
-                        Text(errorMessage)
-                            .font(.wizard(WZ.FontSize.sm))
-                            .foregroundStyle(theme.error)
-                    }
                 }
                 .navigationTitle(mode == .join ? String(localized: "space.join.title") : String(localized: "space.addSpace"))
                 .navigationBarTitleDisplayMode(.inline)
@@ -37,18 +31,13 @@ struct CreateSpaceView: View {
                         if mode == .choose {
                             Button(String(localized: "common.cancel")) { dismiss() }
                         } else {
-                            Button(String(localized: "common.back")) {
-                                errorMessage = nil
-                                mode = .choose
-                            }
+                            Button(String(localized: "common.back")) { mode = .choose }
                         }
                     }
                     if mode == .join {
                         ToolbarItem(placement: .confirmationAction) {
-                            if isWorking { ProgressView() } else {
-                                Button(String(localized: "common.join")) { Task { await join() } }
-                                    .disabled(joinTarget.trimmingCharacters(in: .whitespaces).isEmpty)
-                            }
+                            Button(String(localized: "common.join"), action: join)
+                                .disabled(joinTarget.trimmingCharacters(in: .whitespaces).isEmpty)
                         }
                     }
                 }
@@ -93,7 +82,7 @@ struct CreateSpaceView: View {
             TextField("#spacename:server.org", text: $joinTarget)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
-                .onSubmit { Task { await join() } }
+                .onSubmit(join)
         } header: {
             Text(String(localized: "space.join.spaceId"))
         } footer: {
@@ -101,17 +90,10 @@ struct CreateSpaceView: View {
         }
     }
 
-    private func join() async {
-        guard !joinTarget.trimmingCharacters(in: .whitespaces).isEmpty else { return }
-        isWorking = true
-        errorMessage = nil
-        defer { isWorking = false }
-        do {
-            let spaceId = try await session.join(joinTarget)
-            onDone(spaceId)
-            dismiss()
-        } catch {
-            errorMessage = L10n.format("common.joinFailed", "\(error)")
-        }
+    private func join() {
+        let target = joinTarget.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !target.isEmpty else { return }
+        onPreview?(target)
+        dismiss()
     }
 }
