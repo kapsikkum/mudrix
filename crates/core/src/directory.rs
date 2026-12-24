@@ -76,19 +76,37 @@ impl MudrixClient {
 
     /// What a room or space looks like before joining, from its ID or address.
     pub async fn room_preview(&self, id_or_alias: &str, via: &[String]) -> Result<PublicRoom> {
-        use matrix_sdk::ruma::{OwnedServerName, RoomOrAliasId};
+        use matrix_sdk::{
+            ruma::{OwnedServerName, RoomId, RoomOrAliasId},
+            RoomState,
+        };
         let target =
             <&RoomOrAliasId>::try_from(id_or_alias).map_err(|e| Error::InvalidId(e.to_string()))?;
         let mut servers: Vec<OwnedServerName> = via
             .iter()
             .filter_map(|s| s.as_str().try_into().ok())
             .collect();
+        let known = <&RoomId>::try_from(target)
+            .ok()
+            .and_then(|id| self.sdk().get_room(id));
         if servers.is_empty() {
             if let Some(server) = target.server_name() {
                 servers.push(server.to_owned());
+            } else if let Some(room) = known.as_ref().filter(|r| r.state() == RoomState::Invited) {
+                // Room IDs have no server name since room version 12, so ask the inviter's
+                if let Ok(invite) = room.invite_details().await {
+                    servers.push(invite.inviter_id.server_name().to_owned());
+                }
             }
         }
-        let preview = self.sdk().get_room_preview(target, servers).await?;
+        let invite = match known.as_ref().filter(|r| r.state() == RoomState::Invited) {
+            Some(room) => Some(self.local_preview(room).await),
+            None => None,
+        };
+        let preview = match self.sdk().get_room_preview(target, servers).await {
+            Ok(preview) => preview,
+            Err(e) => return invite.ok_or(e.into()),
+        };
         let local = self.sdk().get_room(&preview.room_id);
         let membership = local
             .as_ref()
@@ -97,12 +115,13 @@ impl MudrixClient {
             Some(room) => room.is_direct().await.unwrap_or(false),
             None => preview.is_direct.unwrap_or(false),
         };
+        let (invite_name, invite_avatar) = invite.map_or((None, None), |i| (i.name, i.avatar_url));
         Ok(PublicRoom {
             id: preview.room_id.to_string(),
             alias: preview.canonical_alias.map(|a| a.to_string()),
-            name: preview.name,
+            name: preview.name.or(invite_name),
             topic: preview.topic,
-            avatar_url: preview.avatar_url.map(|u| u.to_string()),
+            avatar_url: preview.avatar_url.map(|u| u.to_string()).or(invite_avatar),
             member_count: preview.num_joined_members,
             is_space: preview.room_type == Some(RoomType::Space),
             join_rule: preview.join_rule.map(|r| r.as_str().to_owned()),
@@ -110,6 +129,25 @@ impl MudrixClient {
             membership,
             is_direct,
         })
+    }
+
+    /// An invite's preview from what the invite showed, for what the server can't preview
+    async fn local_preview(&self, room: &matrix_sdk::Room) -> PublicRoom {
+        let extras = crate::rooms::room_extras(self, room).await;
+        let summary = crate::rooms::RoomSummary::with_extras(room, Some(&extras));
+        PublicRoom {
+            id: summary.id,
+            alias: summary.canonical_alias,
+            name: summary.name.or(summary.dm_user_name),
+            topic: summary.topic,
+            avatar_url: summary.avatar_url.or(summary.dm_user_avatar),
+            member_count: summary.member_count,
+            is_space: summary.is_space,
+            join_rule: room.join_rule().map(|r| r.as_str().to_owned()),
+            world_readable: false,
+            membership: Some(membership_name(room.state()).to_owned()),
+            is_direct: summary.is_direct,
+        }
     }
 
     /// Searches the user directory, for starting chats and inviting.

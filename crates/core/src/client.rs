@@ -198,6 +198,8 @@ pub struct MudrixClient {
     pub(crate) thread_timelines: crate::timeline::ThreadTimelines,
     /// Avatar colours already worked out, by `mxc://` URL; `None` when it has none
     avatar_colors: Mutex<HashMap<String, Option<String>>>,
+    /// Rooms joined on this device whose state hasn't synced yet
+    pub(crate) joined_here: crate::joining::JoinedHereState,
 }
 
 impl MudrixClient {
@@ -291,6 +293,7 @@ impl MudrixClient {
             row_changed: tokio::sync::broadcast::channel(16).0,
             thread_timelines: Default::default(),
             avatar_colors: Mutex::new(HashMap::new()),
+            joined_here: Default::default(),
         }
     }
 
