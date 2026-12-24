@@ -31,7 +31,7 @@ use serde::Serialize;
 
 use crate::{
     content::{content_of, reply_preview, EntryContent, ReplyPreview},
-    image_groups::{self, ImageGroup, Shaper, TimelineDisplay},
+    image_groups::{self, ImageGroup, MemberSummary, Shaper, TimelineDisplay},
     Error, ListDiff, MudrixClient, Result,
 };
 
@@ -85,6 +85,14 @@ pub enum TimelineEntry {
         /// (once the app called `setDisplay`)
         #[cfg_attr(feature = "typegen", specta(optional))]
         grouped: bool,
+        /// Set on each of a run of membership and profile changes shown collapsed: the id of the
+        /// run's first entry (once the app called `setDisplay`)
+        #[cfg_attr(feature = "typegen", specta(optional))]
+        member_group: Option<String>,
+        /// Set on a run's first entry: what the run is about, for its summary line (once the app
+        /// called `setDisplay`)
+        #[cfg_attr(feature = "typegen", specta(optional))]
+        member_summary: Option<MemberSummary>,
     },
     DateDivider {
         id: String,
@@ -315,6 +323,8 @@ fn event_entry(
         shield: ShieldView::of(event.get_shield(false)),
         group: None,
         grouped: false,
+        member_group: None,
+        member_summary: None,
     }
 }
 
