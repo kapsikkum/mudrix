@@ -22,11 +22,14 @@ struct MembersView: View {
     @State private var knockError: String?
     @State private var banned: [MemberEntry] = []
     @StateObject private var roleManager = SpaceRoleManager()
+    @ObservedObject private var roleTags = RoleTagStore.shared
 
     private struct Group: Identifiable {
         let id: String
         let title: LocalizedStringKey
         let members: [Member]
+        /// A role tag's heading, in place of `title`
+        var role: MemberRole?
     }
 
     private var groups: [Group] {
@@ -40,11 +43,21 @@ struct MembersView: View {
         let sorted = { (list: [Member]) in
             list.sorted { ($0.displayName ?? $0.userId).localizedCaseInsensitiveCompare($1.displayName ?? $1.userId) == .orderedAscending }
         }
+        let invited = Group(id: "invited", title: "room.members.invited", members: sorted(filtered.filter(\.isInvite)))
+        // A room with role tags groups people by its tags, highest first
+        if let tags = roleTags.named(in: roomId) {
+            let byRole = Dictionary(grouping: joined) { tags.role(of: $0.userId) }
+            let tagged = byRole.keys.sorted { ($0.level ?? .max) > ($1.level ?? .max) }.map { role in
+                Group(id: "role-\(role.level.map(String.init) ?? "founder")-\(role.exact)", title: "",
+                      members: sorted(byRole[role] ?? []), role: role)
+            }
+            return (tagged + [invited]).filter { !$0.members.isEmpty }
+        }
         return [
             Group(id: "admins", title: "room.members.admins", members: sorted(joined.filter { role($0) == 0 })),
             Group(id: "mods", title: "room.members.moderators", members: sorted(joined.filter { role($0) == 1 })),
             Group(id: "members", title: "common.members", members: sorted(joined.filter { role($0) == 2 })),
-            Group(id: "invited", title: "room.members.invited", members: sorted(filtered.filter(\.isInvite))),
+            invited,
         ].filter { !$0.members.isEmpty }
     }
 
@@ -110,7 +123,14 @@ struct MembersView: View {
                             .memberRolesMenu(roleManager, spaceId: roomId, member: member)
                     }
                 } header: {
-                    Text(group.title) + Text("  \(group.members.count)").foregroundStyle(theme.textMuted.opacity(0.7))
+                    if let role = group.role {
+                        HStack(spacing: WZ.Space.space2) {
+                            RoleIconView(icon: role.icon, size: WZ.FontSize.sm)
+                            Text(verbatim: role.label) + Text("  \(group.members.count)").foregroundStyle(theme.textMuted.opacity(0.7))
+                        }
+                    } else {
+                        Text(group.title) + Text("  \(group.members.count)").foregroundStyle(theme.textMuted.opacity(0.7))
+                    }
                 }
             }
             if !bannedMatches.isEmpty {
@@ -248,7 +268,11 @@ private struct MemberRow: View {
             }
             .lineLimit(1)
             Spacer()
-            RoleBadge(level: member.level)
+            if let role = member.isInvite ? nil : roomRoles.tagRole(of: member.userId) {
+                RoleTagBadge(role: role)
+            } else {
+                RoleBadge(level: member.level)
+            }
         }
         .contentShape(Rectangle())
         .task(id: "\(member.userId)|\(prefs.showPresenceDots)") {
@@ -310,6 +334,7 @@ struct UserProfileSheet: View {
     @EnvironmentObject private var notifier: MessageNotifier
     @EnvironmentObject private var prefs: AppPreferences
     @Environment(\.dismiss) private var dismiss
+    @ObservedObject private var roleTags = RoleTagStore.shared
     @Environment(\.theme) private var theme
     @State private var name: String?
     @State private var avatarUrl: String?
@@ -465,7 +490,13 @@ struct UserProfileSheet: View {
                     .foregroundStyle(theme.textMuted)
                     .lineLimit(1)
                     .textSelection(.enabled)
-                if isMember { RoleBadge(level: level) }
+                if isMember {
+                    if let role = roleTags.named(in: roomId)?.role(of: userId) {
+                        RoleTagBadge(role: role)
+                    } else {
+                        RoleBadge(level: level)
+                    }
+                }
             }
             if let statusText {
                 Text(statusText)
