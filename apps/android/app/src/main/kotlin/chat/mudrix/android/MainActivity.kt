@@ -1,10 +1,14 @@
 package chat.mudrix.android
 
 import chat.mudrix.android.matrix.deviceId
+import android.app.PictureInPictureParams
 import android.content.Intent
+import android.content.SharedPreferences
+import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.util.Rational
 import chat.mudrix.android.matrix.StreamerSignals
 import android.view.WindowManager
 import androidx.activity.compose.setContent
@@ -57,13 +61,26 @@ import chat.mudrix.android.ui.theme.rememberAppTheme
 import chat.mudrix.android.ui.theme.theme
 import chat.mudrix.android.ui.theme.wizardFont
 import chat.mudrix.android.ui.tr
+import chat.mudrix.android.ui.voice.CallPipContent
+import chat.mudrix.android.ui.voice.LocalInPip
+import chat.mudrix.android.ui.voice.PIP_PREF
+import chat.mudrix.android.ui.voice.pipFeatured
+import chat.mudrix.android.ui.voice.pipWatching
 import chat.mudrix.tokens.WZ
 
 class MainActivity : AppCompatActivity() {
     private val app get() = application as MudrixApplication
+    private var inPip by mutableStateOf(false)
+    private var pipEnabled by mutableStateOf(false)
+    private val pipPrefs by lazy { getSharedPreferences("calls", MODE_PRIVATE) }
+    private val pipListener = SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
+        if (key == PIP_PREF) pipEnabled = prefs.getBoolean(PIP_PREF, false)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        pipEnabled = pipPrefs.getBoolean(PIP_PREF, false)
+        pipPrefs.registerOnSharedPreferenceChangeListener(pipListener)
         enableEdgeToEdge()
         handle(intent)
         followReducedMotion()
@@ -84,8 +101,18 @@ class MainActivity : AppCompatActivity() {
                 if (inCall) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             }
-            CompositionLocalProvider(LocalSession provides app.session, LocalPrefs provides app.prefs) {
-                MudrixThemeRoot(resolved) { Root() }
+            val calls = CallManager.shared
+            val joined = calls.state == CallManager.State.Joined
+            val screen = pipWatching(calls) || pipFeatured(calls.participants)?.screen == true
+            // Devices without picture-in-picture refuse the parameters
+            LaunchedEffect(joined, screen, pipEnabled) { runCatching { setPictureInPictureParams(pipParams(joined, screen)) } }
+            CompositionLocalProvider(LocalSession provides app.session, LocalPrefs provides app.prefs, LocalInPip provides inPip) {
+                MudrixThemeRoot(resolved) {
+                    Box(Modifier.fillMaxSize()) {
+                        Root()
+                        if (inPip && inCall) CallPipContent()
+                    }
+                }
             }
         }
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
@@ -99,9 +126,40 @@ class MainActivity : AppCompatActivity() {
         })
     }
 
+    private fun pipParams(joined: Boolean, landscape: Boolean): PictureInPictureParams =
+        PictureInPictureParams.Builder()
+            .setAspectRatio(if (landscape) Rational(16, 9) else Rational(9, 16))
+            .apply { if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) setAutoEnterEnabled(joined && pipEnabled) }
+            .build()
+
+    // Android 12+ enters picture-in-picture by itself (setAutoEnterEnabled); older versions need the leave hint
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        val calls = CallManager.shared
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S && calls.state == CallManager.State.Joined && pipEnabled) {
+            runCatching { enterPictureInPictureMode(pipParams(true, pipWatching(calls) || pipFeatured(calls.participants)?.screen == true)) }
+        }
+    }
+
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        inPip = isInPictureInPictureMode
+        // Back from the small window: to the call, the voice room's stage or the full-screen call
+        val calls = CallManager.shared
+        val room = calls.room
+        if (!isInPictureInPictureMode && calls.isInCall && room != null) {
+            if (room.isVoice) MessageNotifier.shared.roomToOpen = room.id else calls.showCallScreen = true
+        }
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handle(intent)
+    }
+
+    override fun onDestroy() {
+        pipPrefs.unregisterOnSharedPreferenceChangeListener(pipListener)
+        super.onDestroy()
     }
 
     private val recordingWatcher = java.util.function.Consumer<Int> { StreamerSignals.recording = StreamerSignals.recordingFrom(it) }
