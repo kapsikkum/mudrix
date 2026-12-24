@@ -700,21 +700,9 @@ export const filePreviewMarkdown = style({
 
 globalStyle(`${filePreviewMarkdown} > :first-child`, { marginTop: 0 });
 
-globalStyle(`${filePreviewMarkdown} :is(h1, h2, h3, h4, h5, h6)`, {
-  margin: '1em 0 0.4em',
-  lineHeight: 1.25,
-});
-
-globalStyle(`${filePreviewMarkdown} :is(p, ul, ol, pre, blockquote, table)`, {
+globalStyle(`${filePreviewMarkdown} :is(p, pre, blockquote)`, {
   margin: '0 0 0.75em',
 });
-
-globalStyle(`${filePreviewMarkdown} :is(th, td)`, {
-  border: `1px solid ${vars.color.border}`,
-  padding: '4px 8px',
-});
-
-globalStyle(`${filePreviewMarkdown} table`, { borderCollapse: 'collapse' });
 
 /** Wrapper for a text file card plus caption: spans the whole chat column. */
 export const textFileWrap = style({ display: 'block', width: '100%' });
@@ -1146,6 +1134,7 @@ const markdownContentClasses = [
   emoteMsg,
   noticeMsg,
   formattedTopic,
+  filePreviewMarkdown,
 ];
 
 const scopedContentSelectors = (children: string): string =>
@@ -1340,7 +1329,7 @@ globalStyle(`${replyText} br`, { display: 'none' });
 // chips of their own (mention and room pills, prettified links, file cards, the map chip) carry a
 // class and keep their own treatment. Own bubbles swap to the on-accent colour, where the raw
 // link role would vanish.
-const messageLinkRoots = [msgContent, mediaCaption, replyText];
+const messageLinkRoots = [msgContent, mediaCaption, replyText, filePreviewMarkdown];
 const linkSelector = (roots: string[], state = '') =>
   roots.map((root) => `${root} a:not([class])${state}`).join(', ');
 const messageLinkSelector = linkSelector(messageLinkRoots);

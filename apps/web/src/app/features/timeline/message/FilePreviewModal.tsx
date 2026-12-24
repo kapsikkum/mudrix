@@ -28,6 +28,14 @@ function hasPdfMagic(bytes: Uint8Array): boolean {
   return PDF_MAGIC.every((byte, i) => bytes[i] === byte);
 }
 
+/** Its images are never loaded, so their descriptions stand in for them instead of broken icons. */
+function imagesToAltText(html: string): string {
+  const template = document.createElement('template');
+  template.innerHTML = html;
+  template.content.querySelectorAll('img').forEach((img) => img.replaceWith(img.alt));
+  return template.innerHTML;
+}
+
 /** Whether a text file is Markdown, so its preview can show it rendered. */
 export function isMarkdownFile(filename: string, mimetype?: string): boolean {
   const type = mimetype?.split(';')[0].trim().toLowerCase();
@@ -115,7 +123,7 @@ export function FilePreviewModal({ load: loadSrc, filename, kind, mimetype, onCl
   const markdownHtml = useMemo(
     () =>
       preview.status === 'text' && preview.markdown
-        ? markdownToHtml(preview.text, undefined, false)
+        ? imagesToAltText(markdownToHtml(preview.text, undefined, false))
         : '',
     [preview]
   );

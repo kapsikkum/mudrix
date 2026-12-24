@@ -42,7 +42,7 @@ export function Calendar({ value, onChange, onSubmit, max, autoFocus }: Props) {
   const { t, i18n } = useTranslation();
   const [month, setMonth] = useState(() => new Date(value.getFullYear(), value.getMonth(), 1));
   const dayRefs = useRef(new Map<string, HTMLButtonElement>());
-  const focusPending = useRef(false);
+  const focusPending = useRef(!!autoFocus);
   const limit = max ? startOfDay(max) : undefined;
   const today = startOfDay(new Date());
 
@@ -159,7 +159,6 @@ export function Calendar({ value, onChange, onSubmit, max, autoFocus }: Props) {
               className={classes}
               tabIndex={isSelected || (!valueShown && sameDay(date, month)) ? 0 : -1}
               aria-selected={isSelected}
-              data-dialog-autofocus={autoFocus && isSelected ? '' : undefined}
               aria-current={sameDay(date, today) ? 'date' : undefined}
               aria-label={date.toLocaleDateString(i18n.language, { dateStyle: 'full' })}
               disabled={isDisabled(date)}
