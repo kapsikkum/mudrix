@@ -4,8 +4,9 @@ use serde_json::Value;
 
 use super::{Bytes, Listener, Subscription};
 use crate::{
-    EventSource, ListDiff, MemberEntry, MudrixClient, RoomSettings, ServerCapabilities,
-    SpaceHierarchy, SpaceSummary, ThirdPartyId, ThreadUnread, UnreadMention,
+    EventSource, ListDiff, MemberEntry, MudrixClient, RoleTagChange, RoleTagCopy, RoomRoles,
+    RoomSettings, ServerCapabilities, SpaceHierarchy, SpaceSummary, ThirdPartyId, ThreadUnread,
+    UnreadMention,
 };
 
 rpc_methods! {
@@ -131,6 +132,31 @@ rpc_methods! {
 
         call fn setPowerLevels(room_id: String, content: Value) -> () {
             this.set_power_levels(&room_id, content).await
+        }
+
+        /// The room's cosmetic roles (`in.cinny.room.power_level_tags`) and who holds which
+        call fn roomRoles(room_id: String) -> RoomRoles {
+            this.room_roles(&room_id).await
+        }
+
+        /// Adds, changes or removes role tags, keeping what other clients stored
+        call fn setRoleTags(room_id: String, changes: Vec<RoleTagChange>) -> () {
+            this.set_role_tags(&room_id, changes).await
+        }
+
+        /// Copies one room's role tags into other rooms where they may be changed
+        call fn copyRoleTags(from_room_id: String, to_room_ids: Vec<String>) -> RoleTagCopy {
+            this.copy_role_tags(&from_room_id, &to_room_ids).await
+        }
+
+        /// Copies a space's role tags into its joined child rooms
+        call fn copyRoleTagsToChildren(space_id: String) -> RoleTagCopy {
+            this.copy_role_tags_to_children(&space_id).await
+        }
+
+        /// The joined spaces that list the room as a child
+        call fn roleTagParentSpaces(room_id: String) -> Vec<String> {
+            this.role_tag_parent_spaces(&room_id).await
         }
 
         /// Moves the room to a new version; returns the new room's id.
