@@ -20,7 +20,7 @@ import { useClient, useMembers, useRoom } from '@/app/data';
 import { isDmRoom } from '@/util/matrix';
 import { useUsernameColor } from '@/app/hooks/useUsernameColor';
 import { useRoleNameColor } from '@/app/features/space/spaceRoles';
-import { Avatar, useAvatarBlobUrl } from '@/app/components/Avatar';
+import { Avatar } from '@/app/components/Avatar';
 import { SoundboardTileChip } from '@/app/features/soundboard/SoundboardPersonUi';
 import { useBannerGradient } from '@/app/hooks/useBannerGradient';
 import { Tooltip } from '@/app/components/Tooltip';
@@ -89,8 +89,7 @@ interface WatchTile {
 type StageTile = ParticipantTile | WatchTile;
 
 function UserBackdrop({ name, mxc }: { name: string; mxc: string | null }) {
-  const { data: avatarSrc } = useAvatarBlobUrl(mxc, useClient());
-  const gradient = useBannerGradient(avatarSrc, name);
+  const gradient = useBannerGradient(useClient(), mxc, name);
   return <span className={css.backdrop} style={{ backgroundImage: gradient }} />;
 }
 

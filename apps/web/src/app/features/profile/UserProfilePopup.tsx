@@ -134,7 +134,7 @@ export function UserProfilePopup() {
   const software = useHomeserverSoftware(client, profileState?.userId ?? '');
   const badgeCount = (extFields?.isMudrixUser ? 1 : 0) + (software ? 1 : 0);
   const { data: avatarBlob } = useAvatarBlobUrl(profile?.avatarMxc, client);
-  const bannerGradient = useBannerGradient(avatarBlob, profile?.displayName ?? '');
+  const bannerGradient = useBannerGradient(client, profile?.avatarMxc, profile?.displayName ?? '');
   const fileRef = useRef<HTMLInputElement>(null);
   const [bannerLightboxOpen, setBannerLightboxOpen] = useState(false);
   const isPhone = useMediaQuery(PROFILE_SHEET_QUERY);
