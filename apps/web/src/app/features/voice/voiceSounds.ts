@@ -1,6 +1,6 @@
 import { STORAGE_KEY_PREFERENCES } from '@/const/storageKeys';
 import { publicUrl } from '@/util/publicUrl';
-import { playSoundKind } from '@/util/notificationSounds';
+import { playSoundKind, playUrl } from '@/util/notificationSounds';
 
 /**
  * Sounds the sound packs do not replace (those are in util/notificationSounds): a call ending
@@ -75,11 +75,6 @@ export function playVoiceSound(type: VoiceSound): void {
     playSoundKind(PACK_SOUNDS[type]);
     return;
   }
-  try {
-    const audio = new Audio(SOUND_MAP[type]);
-    audio.volume = VOLUME;
-    audio.play().catch(() => {});
-  } catch {
-    // ignore
-  }
+  // Retries through a blob URL so these also play in WebKitGTK (the Linux desktop app)
+  playUrl(SOUND_MAP[type], VOLUME);
 }

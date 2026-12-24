@@ -211,6 +211,8 @@ export function EmojiStickerPanel({ client, roomId, scope = 'emoji' }: Props) {
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [newPackName, setNewPackName] = useState('');
   const [newPackUsage, setNewPackUsage] = useState(defaultUsage);
+  const [creating, setCreating] = useState(false);
+  const creatingRef = useRef(false);
 
   const [uploadModalOpen, setUploadModalOpen] = useState(false);
   const [uploadPackName, setUploadPackName] = useState('');
@@ -269,7 +271,9 @@ export function EmojiStickerPanel({ client, roomId, scope = 'emoji' }: Props) {
   const canCreatePack = newPackName.trim().length > 0 && canManage;
 
   const handleCreate = useCallback(async () => {
-    if (!canCreatePack) return;
+    if (!canCreatePack || creatingRef.current) return;
+    creatingRef.current = true;
+    setCreating(true);
     const name = newPackName.trim();
     const stateKey = crypto.randomUUID();
     try {
@@ -285,6 +289,9 @@ export function EmojiStickerPanel({ client, roomId, scope = 'emoji' }: Props) {
       setNewPackUsage(defaultUsage);
     } catch (err) {
       toast.error(t('room.settings.emojis.createFailed', { error: getErrorMessage(err) }));
+    } finally {
+      creatingRef.current = false;
+      setCreating(false);
     }
   }, [canCreatePack, newPackName, newPackUsage, defaultUsage, client, roomId, reload, toast, t]);
 
@@ -669,7 +676,12 @@ export function EmojiStickerPanel({ client, roomId, scope = 'emoji' }: Props) {
             >
               {t('common.cancel')}
             </Button>
-            <Button variant="primary" onClick={handleCreate} disabled={!canCreatePack}>
+            <Button
+              variant="primary"
+              onClick={handleCreate}
+              disabled={!canCreatePack}
+              loading={creating}
+            >
               {t('room.settings.emojis.createPack')}
             </Button>
           </div>
