@@ -18,6 +18,7 @@ struct RoomView: View {
     }
 
     @State private var openThread: IdentifiedString?
+    @State private var threadUnreads: [String: ThreadUnread] = [:]
     @State private var showThreads = false
     @State private var showJumpToDate = false
     @State private var showMembers = false
@@ -93,6 +94,14 @@ struct RoomView: View {
     @State private var unreadDividerId: String?
 
     private static let bottomId = "timeline-bottom"
+
+    /// Changes when a thread or the room's unread counts change, so the thread unreads are read again
+    private var threadSignature: [String] {
+        timeline.entries.compactMap { entry in
+            entry.thread.map { "\(entry.id)|\($0.replies)|\($0.latestEventId ?? "")" }
+        } + [openThread?.id ?? "", showThreads ? "list" : "",
+             "\(room.unreadMessages)|\(room.unreadMentions)|\(room.unreadThreads)"]
+    }
 
     private var showsJumpButton: Bool {
         !isAtBottom && (!timeline.isLive || (userScrolledAway && (farFromBottom || newWhileAway > 0)))
@@ -309,11 +318,24 @@ struct RoomView: View {
                         }
                     } label: {
                         Image("ph-dots-three-bold").foregroundStyle(theme.textPrimary)
+                            .overlay(alignment: .bottomTrailing) {
+                                // The threads it opens have unread replies
+                                if !threadUnreads.isEmpty {
+                                    UnreadDot(mention: threadUnreads.values.contains { $0.mentions > 0 })
+                                        .offset(x: WZ.Space.space1, y: WZ.Space.space1)
+                                }
+                            }
                     }
                     .accessibilityLabel(String(localized: "common.more"))
                 }
                 .glassBackgroundHidden()
             }
+        }
+        .environment(\.threadUnreads, threadUnreads)
+        .task(id: threadSignature) {
+            guard threadRoot == nil,
+                  let unreads = try? await timeline.client.threadUnreads(roomId: room.id) else { return }
+            threadUnreads = Dictionary(unreads.map { ($0.rootEventId, $0) }, uniquingKeysWith: { first, _ in first })
         }
         .navigationDestination(item: $openThread) { root in
             RoomView(room: room, client: timeline.client, threadRoot: root.id)
@@ -334,7 +356,7 @@ struct RoomView: View {
             }
         }
         .sheet(isPresented: $showThreads) {
-            ThreadListView(room: room, client: timeline.client) { root in
+            ThreadListView(room: room, client: timeline.client, unreads: threadUnreads) { root in
                 showThreads = false
                 openThread = IdentifiedString(id: root)
             }
@@ -1468,7 +1490,7 @@ struct MessageRow: View {
                                  }
                 }
                 if let thread = entry.thread, thread.replies > 0, let actions, let openThread = actions.openThread {
-                    ThreadSummaryBadge(thread: thread, roomId: actions.roomId) { openThread(entry) }
+                    ThreadSummaryBadge(thread: thread, roomId: actions.roomId, rootId: entry.eventId) { openThread(entry) }
                 }
                 if !entry.readBy.isEmpty, let roomId = actions?.roomId {
                     ReadReceiptsView(roomId: roomId, userIds: entry.readBy, readAt: entry.readAt)
