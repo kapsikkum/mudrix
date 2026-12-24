@@ -35,6 +35,14 @@ final class ComposerUploadsTests: XCTestCase {
         XCTAssertEqual(uploads.plan(one), .reuse)
     }
 
+    func testProgressAfterTheEndIsIgnored() {
+        let token = uploads.start(one)
+        uploads.finish(one, token: token)
+        uploads.progress(one, token: token, fraction: 1)
+        XCTAssertEqual(uploads.state(one), UploadState(status: .done, progress: 1))
+        XCTAssertEqual(uploads.plan(one), .reuse)
+    }
+
     func testFailureIsUploadedAtSendOrRetried() throws {
         let token = uploads.start(one)
         uploads.fail(one, token: token)

@@ -43,9 +43,9 @@ final class ComposerUploads {
         return start(id)
     }
 
-    /// Records how far an upload got; a late call from an older attempt is ignored
+    /// Records how far an upload got; a late call from an older attempt or after the end is ignored
     func progress(_ id: UUID, token: Int, fraction: Double) {
-        guard tokens[id] == token else { return }
+        guard tokens[id] == token, states[id]?.status == .uploading else { return }
         states[id] = UploadState(status: .uploading, progress: min(max(fraction, 0), 1))
     }
 

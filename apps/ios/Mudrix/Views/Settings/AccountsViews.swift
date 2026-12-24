@@ -71,8 +71,8 @@ struct AccountsEditToggle: View {
     }
 }
 
-/// The saved accounts, the open one first. Tapping one switches to it; in edit mode each gets a log out
-/// button and an "Add account" row shows.
+/// The saved accounts, the open one first, and an "Add account" row. Tapping an account switches to it; in
+/// edit mode each gets a log out button.
 struct AccountsEditor: View {
     let editing: Bool
     @Binding var adding: Bool
@@ -108,19 +108,17 @@ struct AccountsEditor: View {
                 }
                 .buttonStyle(.plain)
             }
-            if editing {
-                Button { adding = true } label: {
-                    HStack(spacing: WZ.Space.space5) {
-                        Image("ph-plus-regular")
-                            .font(.system(size: WZ.SizeIcon.md))
-                            .frame(width: WZ.SizeAvatar.sm)
-                        Text(String(localized: "settings.accounts.add"))
-                        Spacer(minLength: 0)
-                    }
-                    .contentShape(Rectangle())
+            Button { adding = true } label: {
+                HStack(spacing: WZ.Space.space5) {
+                    Image("ph-plus-regular")
+                        .font(.system(size: WZ.SizeIcon.md))
+                        .frame(width: WZ.SizeAvatar.sm)
+                    Text(String(localized: "settings.accounts.add"))
+                    Spacer(minLength: 0)
                 }
-                .foregroundStyle(theme.control)
+                .contentShape(Rectangle())
             }
+            .foregroundStyle(theme.control)
         }
         .listRowBackground(theme.groupedRow)
         .confirmationDialog(L10n.format("settings.accounts.logoutOf", loggingOut?.displayName ?? loggingOut?.userId ?? ""),

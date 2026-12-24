@@ -107,8 +107,8 @@ internal fun AccountsEditToggle(editing: Boolean, onChange: (Boolean) -> Unit) {
 }
 
 /**
- * The saved accounts, the open one first. Tapping one switches to it; in edit mode each gets a log out
- * button and an "Add account" row shows.
+ * The saved accounts, the open one first, and an "Add account" row. Tapping an account switches to it; in
+ * edit mode each gets a log out button.
  */
 @Composable
 internal fun AccountsEditor(editing: Boolean, onSwitch: (String) -> Unit, onAdd: () -> Unit = {}) {
@@ -140,25 +140,23 @@ internal fun AccountsEditor(editing: Boolean, onSwitch: (String) -> Unit, onAdd:
                 }
             }
         }
-        if (editing) {
-            RowDivider()
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = WZ.Space.space11)
-                    .clickable {
-                        onAdd()
-                        session.isAddingAccount = true
-                    }
-                    .padding(horizontal = WZ.Space.space5, vertical = WZ.Space.space4),
-                horizontalArrangement = Arrangement.spacedBy(WZ.Space.space5),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(Modifier.width(WZ.SizeAvatar.sm), contentAlignment = Alignment.Center) {
-                    PhIcon("plus", size = WZ.SizeIcon.md, tint = theme.control)
+        RowDivider()
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = WZ.Space.space11)
+                .clickable {
+                    onAdd()
+                    session.isAddingAccount = true
                 }
-                Text(tr("settings.accounts.add"), style = wizardFont(WZ.FontSize.lg), color = theme.control)
+                .padding(horizontal = WZ.Space.space5, vertical = WZ.Space.space4),
+            horizontalArrangement = Arrangement.spacedBy(WZ.Space.space5),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.width(WZ.SizeAvatar.sm), contentAlignment = Alignment.Center) {
+                PhIcon("plus", size = WZ.SizeIcon.md, tint = theme.control)
             }
+            Text(tr("settings.accounts.add"), style = wizardFont(WZ.FontSize.lg), color = theme.control)
         }
     }
     loggingOut?.let { account ->

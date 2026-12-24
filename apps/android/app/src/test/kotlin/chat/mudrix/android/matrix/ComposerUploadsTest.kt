@@ -43,6 +43,15 @@ class ComposerUploadsTest {
     }
 
     @Test
+    fun progressAfterTheEndIsIgnored() {
+        val token = uploads.start(1)
+        uploads.finish(1, token)
+        uploads.progress(1, token, 1f)
+        assertEquals(UploadState(UploadStatus.Done, 1f), uploads.state(1))
+        assertEquals(ComposerUploads.SendPlan.Reuse, uploads.plan(1))
+    }
+
+    @Test
     fun failureIsUploadedAtSendOrRetried() {
         val token = uploads.start(1)
         uploads.fail(1, token)

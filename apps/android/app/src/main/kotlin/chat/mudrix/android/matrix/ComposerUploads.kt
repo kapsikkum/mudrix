@@ -29,9 +29,9 @@ class ComposerUploads {
     /** Starts a failed upload again; null when it never failed or is still running */
     fun retry(id: Long): Long? = if (states[id]?.status == UploadStatus.Failed) start(id) else null
 
-    /** Records how far an upload got; a late call from an older attempt is ignored */
+    /** Records how far an upload got; a late call from an older attempt or after the end is ignored */
     fun progress(id: Long, token: Long, fraction: Float) {
-        if (tokens[id] != token) return
+        if (tokens[id] != token || states[id]?.status != UploadStatus.Uploading) return
         states[id] = UploadState(UploadStatus.Uploading, fraction.coerceIn(0f, 1f))
     }
 
