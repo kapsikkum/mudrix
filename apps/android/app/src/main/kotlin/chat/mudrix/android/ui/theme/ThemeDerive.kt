@@ -48,7 +48,7 @@ object ThemeDerive {
 
     /** Text for a filled accent button: white, or near-black where white would be hard to read */
     fun onAccentColor(accent: String) =
-        if (1.05 / (luminance(accent) + 0.05) >= 3) "#ffffff" else "#0b0d12"
+        if (1.05 / (luminance(accent) + 0.05) >= 2.5) "#ffffff" else "#0b0d12"
 
     /** `#rrggbb` or `#rrggbbaa` as a colour */
     fun parse(hex: String): Color {

@@ -5,7 +5,7 @@
       "id": "rose",
       "name": "Rose",
       "scheme": "dark",
-      "order": 19
+      "order": 20
     }
   },
   "color": {
@@ -51,7 +51,7 @@
         "$value": "#66637b"
       },
       "onAccent": {
-        "$value": "#0b0d12"
+        "$value": "#ffffff"
       },
       "link": {
         "$value": "#4EA8FF"

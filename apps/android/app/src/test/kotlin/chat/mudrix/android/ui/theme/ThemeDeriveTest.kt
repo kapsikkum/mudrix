@@ -99,7 +99,7 @@ class ThemeDeriveTest {
 
     @Test
     fun allBuiltInThemesAreThereInTheSharedOrder() {
-        assertEquals(29, WZ.Theme.entries.size)
+        assertEquals(30, WZ.Theme.entries.size)
         assertEquals(WZ.Theme.default, WZ.Theme.entries.first())
     }
 

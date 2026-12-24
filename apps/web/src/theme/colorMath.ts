@@ -40,10 +40,10 @@ export function isLightColor(hex: string): boolean {
   return luminance(hex) > 0.4;
 }
 
-/** Text for a filled accent button: white, or near-black where white would be hard to read. */
+/** Text for a filled accent button: white, or near-black on accents too light for it (a strong orange still gets white). */
 export function onAccentColor(accent: string): string {
   const whiteContrast = 1.05 / (luminance(accent) + 0.05);
-  return whiteContrast >= 3 ? '#ffffff' : '#0b0d12';
+  return whiteContrast >= 2.5 ? '#ffffff' : '#0b0d12';
 }
 
 /**

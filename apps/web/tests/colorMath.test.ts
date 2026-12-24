@@ -26,6 +26,7 @@ test('mixing and alpha', () => {
 test('text on the accent stays readable', () => {
   assert.equal(onAccentColor('#5865f2'), '#ffffff');
   assert.equal(onAccentColor('#88c0d0'), '#0b0d12');
+  assert.equal(onAccentColor('#ff7800'), '#ffffff');
 });
 
 test('a very light accent is darkened until white text reads on it', () => {

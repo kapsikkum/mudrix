@@ -34,7 +34,7 @@ The installers are not code-signed, so your system warns the first time:
 - Stickers, emojis and GIFs, files, images, video, voice messages, polls and location sharing
 - Profiles with a bio, avatar decorations and frames
 - Sign in with SSO, OAuth or a QR code, and multiple accounts
-- 29 themes, custom themes, and 11 languages
+- 30 themes, custom themes, and 11 languages
 
 ## Screenshots
 

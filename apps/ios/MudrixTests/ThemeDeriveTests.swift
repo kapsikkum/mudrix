@@ -85,7 +85,7 @@ final class ThemeDeriveTests: XCTestCase {
             textSecondary: "#cdecd8",
             textMuted: "#a8d8b9",
             textDisabled: "#72b78d",
-            textOnAccent: "#0b0d12",
+            textOnAccent: "#ffffff",
             textLink: "#4ea8ff",
             accentDefault: "#ff6b9d",
             accentHover: "#d15881",

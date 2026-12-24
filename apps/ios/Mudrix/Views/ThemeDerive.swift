@@ -87,9 +87,9 @@ enum ThemeDerive {
         luminance(hex) > 0.4
     }
 
-    /// Text for a filled accent button: white, or near-black where white would be hard to read
+    /// Text for a filled accent button: white, or near-black on accents too light for it
     static func onAccentColor(_ accent: String) -> String {
-        1.05 / (luminance(accent) + 0.05) >= 3 ? "#ffffff" : "#0b0d12"
+        1.05 / (luminance(accent) + 0.05) >= 2.5 ? "#ffffff" : "#0b0d12"
     }
 
     /// `#rrggbb` or `#rrggbbaa` as a colour

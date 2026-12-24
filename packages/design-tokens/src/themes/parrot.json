@@ -5,7 +5,7 @@
       "id": "parrot",
       "name": "Parrot",
       "scheme": "dark",
-      "order": 12
+      "order": 13
     }
   },
   "color": {
@@ -51,7 +51,7 @@
         "$value": "#6e7681"
       },
       "onAccent": {
-        "$value": "#0b0d12"
+        "$value": "#ffffff"
       },
       "link": {
         "$value": "#4EA8FF"

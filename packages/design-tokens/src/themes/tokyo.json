@@ -5,7 +5,7 @@
       "id": "tokyo",
       "name": "Tokyo",
       "scheme": "dark",
-      "order": 7
+      "order": 8
     }
   },
   "color": {
@@ -51,7 +51,7 @@
         "$value": "#5e6380"
       },
       "onAccent": {
-        "$value": "#0b0d12"
+        "$value": "#ffffff"
       },
       "link": {
         "$value": "#4EA8FF"

@@ -5,7 +5,7 @@
       "id": "hallow",
       "name": "Hallow",
       "scheme": "dark",
-      "order": 14
+      "order": 15
     }
   },
   "color": {
@@ -51,7 +51,7 @@
         "$value": "#7d6455"
       },
       "onAccent": {
-        "$value": "#0b0d12"
+        "$value": "#ffffff"
       },
       "link": {
         "$value": "#4EA8FF"
