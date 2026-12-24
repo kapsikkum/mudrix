@@ -81,7 +81,9 @@ import chat.mudrix.android.matrix.canSendState
 import chat.mudrix.android.matrix.displayName
 import chat.mudrix.android.matrix.title
 import chat.mudrix.android.matrix.mentionCount
-import chat.mudrix.android.matrix.unreadCount
+import chat.mudrix.android.matrix.UnreadState
+import chat.mudrix.android.matrix.canMarkRead
+import chat.mudrix.android.matrix.isUnread
 import chat.mudrix.android.ui.Avatar
 import chat.mudrix.android.ui.BarButton
 import chat.mudrix.android.ui.BarTextButton
@@ -94,7 +96,7 @@ import chat.mudrix.android.ui.Note
 import chat.mudrix.android.ui.PhIcon
 import chat.mudrix.android.ui.PhWeight
 import chat.mudrix.android.ui.SkeletonRow
-import chat.mudrix.android.ui.UnreadBadge
+import chat.mudrix.android.ui.UnreadIndicator
 import chat.mudrix.android.ui.UnreadDot
 import chat.mudrix.android.ui.VerificationBanner
 import chat.mudrix.android.ui.WizardMenu
@@ -758,13 +760,13 @@ private fun SwipeableRoomRow(
     pinned: Boolean = false,
     onTogglePin: (() -> Unit)? = null,
 ) {
-    val unread = room.unreadCount > 0 || mentionCount > 0 || room.unreadMessages > 0
+    val unread = room.canMarkRead || mentionCount > 0
     val session = chat.mudrix.android.LocalSession.current
     var menuOpen by remember { mutableStateOf(false) }
     var notificationsOpen by remember { mutableStateOf(false) }
     var canFlagVoice by remember(room.id) { mutableStateOf(false) }
     // A quiet room's new messages count too, so the menu offers Mark read like the swipe does
-    val actions = RoomMenu.actions(if (unread) maxOf(room.unreadCount, 1) else 0, mentionCount)
+    val actions = RoomMenu.actions(if (unread) 1 else 0, mentionCount)
     val cosmetics = room.dmUserId?.let { chat.mudrix.android.ui.cosmetics.rememberCosmetics(it) }
     LaunchedEffect(menuOpen, modern, room.isVoice) {
         if (menuOpen && modern && !room.isVoice) canFlagVoice = session.canSendState(MudrixTypes.VOICE_CHANNEL, room.id)
@@ -952,9 +954,8 @@ fun RoomRow(
     val dmRow = room.dmUserId != null
     val avatarSize = prefs.roomAvatarSize
     val inCall = voiceChannel && room.callParticipants.isNotEmpty()
-    val hasUnread = room.unreadCount > 0 || mentionCount > 0
-    // New messages that don't notify (a quiet room) still bold the name and show a plain dot
-    val hasActivity = !muted && !hasUnread && room.unreadMessages > 0
+    // Notification settings don't change it: a muted room's new messages still show
+    val hasUnread = room.isUnread || mentionCount > 0
     val preview = if (prefs.uiDensity == Density.compact) null else room.lastMessage?.let {
         RoomPreview.line(it, room.isDirect, previewLabels())
     }
@@ -1022,9 +1023,9 @@ fun RoomRow(
                     room.title,
                     Modifier.weight(1f, fill = false),
                     fontStyle = if (room.isEmpty) FontStyle.Italic else null,
-                    style = wizardFont(WZ.FontSize.md, if (nameplate || hasUnread || hasActivity) FontWeight.SemiBold else FontWeight.Normal)
+                    style = wizardFont(WZ.FontSize.md, if (nameplate || hasUnread) FontWeight.SemiBold else FontWeight.Normal)
                         .copy(shadow = plateHalo),
-                    color = if (nameplate || hasUnread || hasActivity) theme.textPrimary else theme.textSecondary,
+                    color = if (nameplate || hasUnread) theme.textPrimary else theme.textSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -1059,13 +1060,9 @@ fun RoomRow(
         Spacer(Modifier.width(6.dp))
         if (muted) {
             PhIcon("bell-slash", size = WZ.SizeIcon.sm, tint = theme.textMuted, contentDescription = tr("room.notifications.mute"))
-            if (mentionCount > 0 || room.unreadCount > 0) Spacer(Modifier.width(WZ.Space.space3))
+            if (hasUnread) Spacer(Modifier.width(WZ.Space.space3))
         }
-        when {
-            mentionCount > 0 -> UnreadBadge(maxOf(room.unreadCount, mentionCount), isMention = true)
-            room.unreadCount > 0 -> UnreadBadge(room.unreadCount, isMention = false)
-            hasActivity -> Box(Modifier.size(WZ.Space.space4).clip(CircleShape).background(theme.textPrimary))
-        }
+        UnreadIndicator(UnreadState(hasUnread, mentionCount))
     }
 }
 
@@ -1141,8 +1138,7 @@ private fun GroupHeader(
             PhIcon("caret-right", PhWeight.bold, WZ.SizeIcon.xs, tint = theme.textMuted, modifier = Modifier.rotate(rotation))
             Text(title, style = wizardFont(WZ.FontSize.md, FontWeight.SemiBold), color = theme.textSecondary, maxLines = 1)
             if (closed) {
-                val unread = group.rooms.sumOf { maxOf(it.unreadCount, mentionCountOf(it)) }
-                if (unread > 0) UnreadBadge(unread, group.rooms.any { mentionCountOf(it) > 0 })
+                if (group.rooms.any { it.isUnread || mentionCountOf(it) > 0 }) UnreadDot(group.rooms.any { mentionCountOf(it) > 0 })
             }
         }
         if (index >= 0 && (anchors.size > 1 || section != null)) {

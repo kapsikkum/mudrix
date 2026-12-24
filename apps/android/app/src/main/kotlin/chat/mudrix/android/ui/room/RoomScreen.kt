@@ -168,7 +168,7 @@ import chat.mudrix.android.ui.space.LocalRoomRoles
 import chat.mudrix.android.ui.space.rememberRoomRoles
 import chat.mudrix.android.ui.PhWeight
 import chat.mudrix.android.ui.Spinner
-import chat.mudrix.android.ui.UnreadBadge
+import chat.mudrix.android.ui.MentionBadge
 import chat.mudrix.android.ui.WizardTextField
 import chat.mudrix.android.ui.composer.ComposerOverlay
 import chat.mudrix.android.ui.composer.ComposerSuggestions
@@ -805,7 +805,7 @@ private fun RoomTopBar(
         else -> room.topic?.takeIf { it.isNotBlank() }
     }
     val hint = if (partnerId != null) tr("call.viewProfile") else tr("timeline.showsRoomSettingsMembers")
-    val badge: (@Composable () -> Unit)? = if (mentions > 0) ({ UnreadBadge(mentions, isMention = true) }) else null
+    val badge: (@Composable () -> Unit)? = if (mentions > 0) ({ MentionBadge(mentions) }) else null
     var profileUserId by remember { mutableStateOf<String?>(null) }
     var showMembers by remember { mutableStateOf(false) }
     Row(
@@ -911,7 +911,7 @@ internal fun RoomHeader(
     val hint = tr("timeline.showsRoomSettingsMembers")
     val session = LocalSession.current
     val mentions = session.roomList?.mentionRooms.orEmpty().filter { it.id != room.id }.sumOf { it.mentionCount }
-    val badge: (@Composable () -> Unit)? = if (mentions > 0) ({ UnreadBadge(mentions, isMention = true) }) else null
+    val badge: (@Composable () -> Unit)? = if (mentions > 0) ({ MentionBadge(mentions) }) else null
     Box(Modifier.fillMaxWidth().background(theme.bgSecondary).statusBarsPadding().height(WZ.Space.space11).padding(horizontal = WZ.Space.space3)) {
         Box(Modifier.align(Alignment.CenterStart)) {
             BarButton("caret-left", tr("common.back"), onBack, weight = PhWeight.bold, badge = badge, badgeInset = WZ.Space.space0)

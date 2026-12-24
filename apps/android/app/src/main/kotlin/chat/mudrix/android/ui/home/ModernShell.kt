@@ -80,8 +80,6 @@ import chat.mudrix.android.matrix.RoomListModel
 import chat.mudrix.android.matrix.SidebarSelection
 import chat.mudrix.android.matrix.SpaceRail
 import chat.mudrix.android.matrix.UnreadState
-import chat.mudrix.android.matrix.mentionCount
-import chat.mudrix.android.matrix.unreadCount
 import chat.mudrix.android.ui.Avatar
 import chat.mudrix.android.ui.L10n
 import chat.mudrix.android.ui.MenuItem
@@ -128,8 +126,8 @@ private fun railRooms(roomList: RoomListModel): List<RailRoom> {
     return roomList.joinedRooms.filter { !it.isSpace }.map { room ->
         RailRoom(
             spaceIds = memberships.filterValues { room.id in it }.keys,
-            unread = room.unreadCount > 0,
-            mentions = room.mentionCount,
+            unread = roomList.unreadStateOf(room).unread,
+            mentions = roomList.mentionCountOf(room),
         )
     }
 }
@@ -223,7 +221,7 @@ private fun RailSpaceItem(
     onMarkRead: () -> Unit,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
-    val unreadState = UnreadState(unread, mentions > 0)
+    val unreadState = UnreadState(unread, mentions)
     Box {
         RailSlotItem(
             label = railLabel(name, unread, mentions),
@@ -308,12 +306,12 @@ private fun RailSlotItem(
                         .widthIn(min = 18.dp)
                         .height(18.dp)
                         .clip(CircleShape)
-                        .background(theme.mention)
+                        .background(theme.danger)
                         .border(2.dp, theme.bgSecondary, CircleShape)
                         .padding(horizontal = 3.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(text, style = wizardFont(WZ.FontSize.xs, FontWeight.Bold), color = theme.textOnAccent, maxLines = 1)
+                    Text(text, style = wizardFont(WZ.FontSize.xs, FontWeight.Bold), color = androidx.compose.ui.graphics.Color.White, maxLines = 1)
                 }
             }
         }
