@@ -14,6 +14,7 @@ import {
   LinkSimpleIcon,
   ArrowBendUpRightIcon,
   CopyIcon,
+  DownloadSimpleIcon,
   BookmarkSimpleIcon,
   AlarmIcon,
 } from '@phosphor-icons/react';
@@ -21,7 +22,8 @@ import type { useContextMenu, MenuOpenEvent } from '@/app/hooks/useContextMenu';
 import type { QuickReactions } from '@/app/features/contextMenu/contextMenuAtom';
 import { createElement } from 'react';
 import { makeEventPermalink } from '@/util/matrix';
-import { entryText, type EventEntry as MatrixEvent } from './entry';
+import { entryMedia, entryText, type EventEntry as MatrixEvent } from './entry';
+import { getMediaCaption } from './textContent';
 import { REMINDER_PRESETS, reminderTime, type ReminderPreset } from '@/util/reminders';
 
 type ContextMenuController = ReturnType<typeof useContextMenu>;
@@ -41,6 +43,10 @@ export interface ContextMenuCallbacks {
   onHideMedia: () => void;
   onViewSource: (event: MatrixEvent) => void;
   onForward?: (event: MatrixEvent) => void;
+  /** Saves the message's file; only set for a single attachment. */
+  onSaveMedia?: () => void;
+  /** Copies the message's picture to the clipboard; only set for a single image or sticker. */
+  onCopyImage?: () => void;
 }
 
 export function clickedLinkHref(target: EventTarget | null, container: Node | null): string | null {
@@ -55,6 +61,7 @@ export function openMessageContextMenu(
   event: MatrixEvent,
   {
     roomId,
+    isOwn,
     canEdit,
     canRedact,
     canPin,
@@ -75,6 +82,7 @@ export function openMessageContextMenu(
     callbacks,
   }: {
     roomId: string;
+    isOwn: boolean;
     canEdit: boolean;
     canRedact: boolean;
     canPin: boolean;
@@ -181,7 +189,8 @@ export function openMessageContextMenu(
       : []),
   ];
 
-  const copyableText = entryText(event)?.body ?? null;
+  const media = entryMedia(event);
+  const copyableText = entryText(event)?.body || (media && getMediaCaption(media)) || null;
   const eventId = event.eventId;
 
   const middleItems = [
@@ -207,6 +216,24 @@ export function openMessageContextMenu(
           },
         ]
       : []),
+    ...(callbacks.onCopyImage
+      ? [
+          {
+            label: t('common.copyImage'),
+            icon: createElement(CopyIcon, { size: 14 }),
+            onClick: callbacks.onCopyImage,
+          },
+        ]
+      : []),
+    ...(callbacks.onSaveMedia
+      ? [
+          {
+            label: t('common.download'),
+            icon: createElement(DownloadSimpleIcon, { size: 14 }),
+            onClick: callbacks.onSaveMedia,
+          },
+        ]
+      : []),
     ...(roomId && eventId
       ? [
           {
@@ -227,11 +254,15 @@ export function openMessageContextMenu(
           },
         ]
       : []),
-    {
-      label: t('timeline.report'),
-      icon: createElement(FlagIcon, { size: 14 }),
-      onClick: () => callbacks.onReport(event),
-    },
+    ...(!isOwn
+      ? [
+          {
+            label: t('timeline.report'),
+            icon: createElement(FlagIcon, { size: 14 }),
+            onClick: () => callbacks.onReport(event),
+          },
+        ]
+      : []),
     ...(devModeEnabled
       ? [
           {

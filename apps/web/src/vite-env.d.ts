@@ -101,6 +101,8 @@ interface DesktopAPI {
   restartApp?: () => void;
   /** Saves bytes into the Downloads folder and resolves with the saved path; needs a native command. */
   saveDownload?: (bytes: Uint8Array, filename: string) => Promise<string>;
+  /** Opens the file manager at a saved file, with the file selected. */
+  revealFile?: (path: string) => Promise<void>;
   /**
    * Saves several files from one action into a folder the shell asks for once, resolving with
    * their paths; null when the folder dialog was cancelled.

@@ -2,6 +2,7 @@
 import { getVersion } from '@tauri-apps/api/app';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
+import { revealItemInDir } from '@tauri-apps/plugin-opener';
 import { getCurrentWindow, UserAttentionType } from '@tauri-apps/api/window';
 import {
   getDesktopSources,
@@ -80,6 +81,7 @@ export const desktopApi: DesktopAPI = {
     invoke<string>('save_download', bytes, {
       headers: { 'x-filename': encodeURIComponent(filename) },
     }),
+  revealFile: (path) => revealItemInDir(path),
   // Several files from one action: one folder dialog, then every file is written there
   saveFiles: (files) => invoke<string[] | null>('save_files', { files }),
   pickKeyFileToSave: (defaultName) =>

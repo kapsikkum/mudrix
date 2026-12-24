@@ -41,6 +41,7 @@ import { togglePin } from './pinning';
 import { addReminder, formatReminderTime } from '@/util/reminders';
 import { savedEventIdsAtom, toggleSavedMessage } from '@/util/savedMessages';
 import { clickedLinkHref, openMessageContextMenu } from './contextMenu';
+import { copyMediaImage, saveMedia } from './mediaActions';
 import { useSwipeToReply } from '@/app/hooks/useTouchGestures';
 import { useMediaQuery } from '@/app/hooks/useMediaQuery';
 import { TOUCH_FIRST_QUERY } from '@/theme/uiDensity';
@@ -662,6 +663,31 @@ export const Message = memo(function Message({
     [client, roomId, event.eventId, toast, t, i18n.language]
   );
 
+  // Save or copy the message's file
+  const canSaveMedia = media != null && !isGallery;
+  const canCopyImage = canSaveMedia && (contentType === 'image' || contentType === 'sticker');
+
+  const handleSaveMedia = useCallback(() => {
+    if (!media) return;
+    saveMedia(client, media)
+      .then(({ name, path }) => {
+        const reveal = window.desktopAPI?.revealFile;
+        if (!path || !reveal) return;
+        toast.success(t('timeline.mediaSaved', { name }), {
+          actionLabel: t('timeline.showInFolder'),
+          onClick: () => void reveal(path).catch(() => {}),
+        });
+      })
+      .catch((err) => toast.error(t('timeline.saveMediaFailed', { error: getErrorMessage(err) })));
+  }, [client, media, toast, t]);
+
+  const handleCopyImage = useCallback(() => {
+    if (!media) return;
+    copyMediaImage(client, media)
+      .then(() => toast.success(t('timeline.imageCopied')))
+      .catch(() => toast.error(t('common.copyImageFailed')));
+  }, [client, media, toast, t]);
+
   // View Source
   const handleViewSource = useCallback((ev: MatrixEvent) => {
     setViewSourceEvent(ev);
@@ -695,6 +721,7 @@ export const Message = memo(function Message({
     openMessageContextMenu(e, event, {
       roomId,
       linkHref: clickedLinkHref(e.target, e.currentTarget),
+      isOwn,
       canEdit: canEdit && canEditMessageType,
       canRedact,
       canPin,
@@ -734,6 +761,8 @@ export const Message = memo(function Message({
         onHideMedia: handleHideMedia,
         onViewSource: handleViewSource,
         onForward: isPollEvent ? undefined : handleForward,
+        onSaveMedia: canSaveMedia ? handleSaveMedia : undefined,
+        onCopyImage: canCopyImage ? handleCopyImage : undefined,
       },
     });
   };
