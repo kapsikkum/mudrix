@@ -1418,6 +1418,8 @@
     "mediaTabMedia": "Media",
     "mediaTabDocs": "Documenten",
     "mediaTabLinks": "Links",
+    "allMedia": "Alle media",
+    "showInChat": "Tonen in chat",
     "selectText": "Tekst selecteren",
     "video": {
       "play": "Video downloaden en afspelen",

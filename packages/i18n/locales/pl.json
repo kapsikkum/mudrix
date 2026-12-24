@@ -1452,6 +1452,8 @@
     "mediaTabMedia": "Multimedia",
     "mediaTabDocs": "Dokumenty",
     "mediaTabLinks": "Linki",
+    "allMedia": "Wszystkie multimedia",
+    "showInChat": "Pokaż na czacie",
     "selectText": "Zaznacz tekst",
     "video": {
       "play": "Pobierz i odtwórz wideo",

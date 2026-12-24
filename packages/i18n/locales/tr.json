@@ -1418,6 +1418,8 @@
     "mediaTabMedia": "Medya",
     "mediaTabDocs": "Belgeler",
     "mediaTabLinks": "Bağlantılar",
+    "allMedia": "Tüm medya",
+    "showInChat": "Sohbette göster",
     "selectText": "Metni seç",
     "video": {
       "play": "Videoyu indir ve oynat",
