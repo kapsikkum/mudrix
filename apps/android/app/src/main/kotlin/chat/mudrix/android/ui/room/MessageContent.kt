@@ -234,22 +234,7 @@ internal fun shareFile(context: Context, file: File, mimetype: String) {
 
 internal suspend fun saveToPhotos(context: Context, file: File, mimetype: String) {
     val saved = withContext(Dispatchers.IO) {
-        runCatching {
-            val values = ContentValues().apply {
-                put(MediaStore.Images.Media.DISPLAY_NAME, file.name)
-                put(MediaStore.Images.Media.MIME_TYPE, mimetype)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/Mudrix")
-                    put(MediaStore.Images.Media.IS_PENDING, 1)
-                }
-            }
-            val resolver = context.contentResolver
-            val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: error("insert failed")
-            resolver.openOutputStream(uri)?.use { out -> file.inputStream().use { it.copyTo(out) } }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                resolver.update(uri, ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }, null, null)
-            }
-        }.isSuccess
+        saveShared(context, file, mimetype, MediaStore.Images.Media.EXTERNAL_CONTENT_URI, Environment.DIRECTORY_PICTURES)
     }
     CopyToast.show(L10n.format(if (saved) "common.savedToPhotos" else "common.somethingWentWrong"))
 }
@@ -259,20 +244,32 @@ val canSaveToDownloads get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
 
 internal suspend fun saveToDownloads(context: Context, file: File, mimetype: String?) {
     val saved = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && withContext(Dispatchers.IO) {
-        runCatching {
-            val values = ContentValues().apply {
-                put(MediaStore.Downloads.DISPLAY_NAME, file.name)
-                put(MediaStore.Downloads.MIME_TYPE, mimetype ?: "application/octet-stream")
-                put(MediaStore.Downloads.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/Mudrix")
-                put(MediaStore.Downloads.IS_PENDING, 1)
-            }
-            val resolver = context.contentResolver
-            val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: error("insert failed")
-            resolver.openOutputStream(uri)?.use { out -> file.inputStream().use { it.copyTo(out) } }
-            resolver.update(uri, ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }, null, null)
-        }.isSuccess
+        saveShared(context, file, mimetype ?: "application/octet-stream", MediaStore.Downloads.EXTERNAL_CONTENT_URI, Environment.DIRECTORY_DOWNLOADS)
     }
-    if (!saved) CopyToast.show(L10n.format("common.somethingWentWrong"))
+    CopyToast.show(
+        if (saved) L10n.format("common.downloadSaved", "${Environment.DIRECTORY_DOWNLOADS}/Mudrix") else L10n.format("common.downloadFailed"),
+    )
+}
+
+/** Copies [file] into a shared folder; a copy that fails halfway leaves nothing behind */
+private fun saveShared(context: Context, file: File, mimetype: String, collection: Uri, folder: String): Boolean {
+    val resolver = context.contentResolver
+    val values = ContentValues().apply {
+        put(MediaStore.MediaColumns.DISPLAY_NAME, file.name)
+        put(MediaStore.MediaColumns.MIME_TYPE, mimetype)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            put(MediaStore.MediaColumns.RELATIVE_PATH, "$folder/Mudrix")
+            put(MediaStore.MediaColumns.IS_PENDING, 1)
+        }
+    }
+    val target = runCatching { resolver.insert(collection, values) }.getOrNull() ?: return false
+    return runCatching {
+        val out = resolver.openOutputStream(target) ?: error("The file could not be opened")
+        out.use { stream -> file.inputStream().use { it.copyTo(stream) } }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            resolver.update(target, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
+        }
+    }.onFailure { runCatching { resolver.delete(target, null, null) } }.isSuccess
 }
 
 /** Pictures go to Photos, everything else to Downloads */

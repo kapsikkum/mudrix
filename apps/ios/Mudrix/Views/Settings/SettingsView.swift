@@ -56,7 +56,7 @@ struct SettingsView: View {
             case .emojis: return "ph-smiley-sticker-regular"
             case .cosmetics: return "ph-sparkle-regular"
             case .soundboard: return "ph-speaker-high-regular"
-            case .activity: return "ph-play-fill"
+            case .activity: return "ph-game-controller-regular"
             case .notifications: return "ph-bell-regular"
             case .voiceVideo: return "ph-microphone-regular"
             case .appearance: return "ph-palette-regular"

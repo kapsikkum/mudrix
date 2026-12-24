@@ -278,7 +278,7 @@ export function RegisterForm({
           href={SERVER_LIST_URL}
           target="_blank"
           rel="noopener noreferrer"
-          className={css.textLink}
+          className={css.serverHelp}
         >
           {t('auth.whichServer')}
         </a>

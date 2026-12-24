@@ -110,6 +110,7 @@ function GlobalSearchPanel({ onClose }: { onClose: () => void }) {
   const [highlighted, setHighlighted] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
 
   const [position, setPosition] = useState<CSSProperties>({});
   useLayoutEffect(() => {
@@ -132,9 +133,19 @@ function GlobalSearchPanel({ onClose }: { onClose: () => void }) {
     return () => window.removeEventListener('resize', place);
   }, []);
 
+  const returnFocusRef = useRef<HTMLElement | null>(null);
+
   useEffect(() => {
     setRoomSearch(null);
+    returnFocusRef.current = document.activeElement as HTMLElement | null;
     inputRef.current?.focus();
+    // A selection update the composer still had pending takes the focus back a moment later, and
+    // the search text would be typed, and sent, there
+    const keepFocus = (e: FocusEvent) => {
+      if (!panelRef.current?.contains(e.target as Node)) inputRef.current?.focus();
+    };
+    document.addEventListener('focusin', keepFocus);
+    return () => document.removeEventListener('focusin', keepFocus);
   }, [setRoomSearch]);
 
   const messageRoom = searcher && searcher.roomId === currentRoomId ? searcher : null;
@@ -296,6 +307,7 @@ function GlobalSearchPanel({ onClose }: { onClose: () => void }) {
     if (e.key === 'Escape') {
       e.preventDefault();
       onClose();
+      setTimeout(() => returnFocusRef.current?.focus());
     } else if (e.key === 'ArrowDown') {
       e.preventDefault();
       setHighlighted((i) => Math.min(i + 1, flatItems.length - 1));
@@ -418,7 +430,13 @@ function GlobalSearchPanel({ onClose }: { onClose: () => void }) {
   return createPortal(
     <>
       <div className={css.backdrop} onMouseDown={onClose} />
-      <div className={css.panel} style={position} role="dialog" aria-label={t('titleBar.search')}>
+      <div
+        ref={panelRef}
+        className={css.panel}
+        style={position}
+        role="dialog"
+        aria-label={t('titleBar.search')}
+      >
         <div className={css.inputRow}>
           <div className={css.inputField}>
             <MagnifyingGlassIcon size={16} />

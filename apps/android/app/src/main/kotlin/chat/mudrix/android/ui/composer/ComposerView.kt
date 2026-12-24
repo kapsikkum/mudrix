@@ -111,6 +111,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.io.File
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.debounce
@@ -202,7 +203,7 @@ private val keyboardHeights = mutableStateMapOf<Int, Dp>()
  * The message bar under the timeline: draft (saved per room), mention, emoji and command
  * suggestions, reply/edit banners, attachments, formatting, voice messages, stickers and GIFs.
  */
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, FlowPreview::class)
 @Composable
 fun ComposerView(
     timeline: TimelineModel,

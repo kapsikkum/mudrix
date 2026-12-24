@@ -183,6 +183,15 @@ export const server = style({
   marginBottom: '28px',
 });
 
+/** The link under the server box: close to the box it is about, then the form's usual space */
+export const serverHelp = style([
+  textLink,
+  {
+    margin: '-24px 0 16px',
+    '@media': { [TOUCH]: { margin: '-30px 0 10px' } },
+  },
+]);
+
 export const serverChip = style({
   display: 'flex',
   alignItems: 'center',
