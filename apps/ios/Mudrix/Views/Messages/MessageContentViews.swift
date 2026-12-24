@@ -684,40 +684,125 @@ struct PollMessageView: View {
 
 struct ReplyQuoteView: View {
     let quote: ChatEntry.ReplyQuote
+    var isPrivateRoom = true
     @EnvironmentObject private var prefs: AppPreferences
     @Environment(\.theme) private var theme
     @Environment(\.roomRoles) private var roomRoles
+    @Environment(\.mediaLoader) private var mediaLoader
+    @ObservedObject private var hiddenMedia = HiddenMedia.shared
+    @State private var thumb: UIImage?
+
+    /// A spoiler, "Hide media" or the media visibility setting covers the quoted picture too
+    private var mediaHidden: Bool {
+        if quote.spoiler || hiddenMedia.isHidden(quote.eventId) { return true }
+        switch prefs.mediaVisibility {
+        case .always: return false
+        case .private: return !isPrivateRoom
+        case .never: return true
+        }
+    }
+
+    private var text: String {
+        if quote.undecryptable { return String(localized: "timeline.couldNotDecrypt") }
+        if let media = quote.media, let kind = quote.mediaKind {
+            switch kind {
+            case .image, .video: return media.caption ?? quote.text
+            case .sticker: return media.body
+            case .audio, .file: return media.filename
+            }
+        }
+        return quote.text.isEmpty ? String(localized: "timeline.originalMessage") : quote.text
+    }
+
+    private var thumbSource: MediaSource? {
+        guard let media = quote.media, !mediaHidden else { return nil }
+        switch quote.mediaKind {
+        case .image, .sticker: return media.source
+        case .video: return media.thumbnail
+        default: return nil
+        }
+    }
 
     var body: some View {
         HStack(spacing: WZ.Space.space4) {
             Capsule().fill(theme.accent).frame(width: WZ.Space.space1)
+            if quote.mediaKind != nil { mediaTile }
             VStack(alignment: .leading, spacing: WZ.Space.space0) {
                 Text(quote.senderName)
                     .font(.wizard(WZ.FontSize.sm, .semibold))
                     .foregroundStyle(roomRoles.color(of: quote.sender)
                                      ?? theme.nameColor(quote.sender, colored: prefs.colorUsernames))
-                Text(quote.text.isEmpty ? String(localized: "timeline.originalMessage") : quote.text)
+                Text(text)
                     .font(.wizard(WZ.FontSize.sm))
                     .foregroundStyle(theme.textMuted)
+                    .italic(quote.undecryptable)
             }
             .lineLimit(1)
         }
         .fixedSize(horizontal: false, vertical: true)
         .padding(.bottom, WZ.Space.space2)
+        .task(id: "\(quote.eventId)-\(mediaHidden)") {
+            guard let thumbSource, let mediaLoader else {
+                thumb = nil
+                return
+            }
+            thumb = await mediaLoader.image(for: thumbSource, thumbnailSize: 96, animated: false)
+        }
+    }
+
+    private var mediaTile: some View {
+        ZStack {
+            if let thumb, !mediaHidden {
+                Image(uiImage: thumb)
+                    .resizable()
+                    .aspectRatio(contentMode: quote.mediaKind == .sticker ? .fit : .fill)
+            } else {
+                RoundedRectangle(cornerRadius: WZ.Radius.sm, style: .continuous).fill(theme.fill)
+                Image(mediaHidden ? "ph-eye-slash-regular" : icon)
+                    .font(.system(size: WZ.SizeIcon.sm))
+                    .foregroundStyle(theme.textMuted)
+            }
+        }
+        .frame(width: 36, height: 36)
+        .clipShape(RoundedRectangle(cornerRadius: quote.mediaKind == .sticker ? 0 : WZ.Radius.sm, style: .continuous))
+        .accessibilityHidden(true)
+    }
+
+    private var icon: String {
+        switch quote.mediaKind {
+        case .video: return "ph-video-camera-regular"
+        case .audio: return "ph-waveform-regular"
+        case .file: return "ph-file-regular"
+        default: return "ph-image-regular"
+        }
     }
 }
 
+/// A reaction's emoji, or its custom image
+struct ReactionGlyph: View {
+    let key: String
+    var size: CGFloat = WZ.SizeIcon.sm
+
+    var body: some View {
+        if key.hasPrefix("mxc://") {
+            PackThumb(url: key).frame(width: size * 1.2, height: size * 1.2)
+        } else {
+            Text(key).font(.system(size: size)).lineLimit(1)
+        }
+    }
+}
+
+/// The reaction chips under a message. A tap adds or removes your reaction, a long press opens the details
+/// (`onDetails`). The last chip picks another reaction (`onAdd`).
 struct ReactionsBar: View {
     let reactions: [ChatEntry.ReactionGroup]
-    var roomId: String?
     /// Bubble layout: the chips hang on the bubble's bottom edge, half over it, on the bubble's own side
     var bubble = false
     var own = false
-    /// Opens the picker from the chip after the last reaction
     var onAdd: (() -> Void)?
+    var onDetails: (() -> Void)?
     let onToggle: (String) -> Void
     @Environment(\.theme) private var theme
-    @State private var reactors: ChatEntry.ReactionGroup?
 
     private static let chipHeight: CGFloat = 30
     private static let glyphSize: CGFloat = 19
@@ -738,21 +823,16 @@ struct ReactionsBar: View {
         WrapLayout(spacing: WZ.Space.space2) {
             ForEach(reactions) { reaction in
                 chip(mine: reaction.reactedByMe) {
-                    if reaction.key.hasPrefix("mxc://") {
-                        PackThumb(url: reaction.key).frame(width: Self.glyphSize, height: Self.glyphSize)
-                    } else {
-                        Text(reaction.key).font(.system(size: Self.glyphSize))
-                    }
+                    ReactionGlyph(key: reaction.key, size: Self.glyphSize)
                     Text("\(reaction.count)")
                         .font(.wizard(WZ.FontSize.md, .semibold).monospacedDigit())
                         .foregroundStyle(reaction.reactedByMe ? theme.textPrimary : theme.textMuted)
                 }
-                    // A long press lists who reacted instead of toggling
                     .onTapGesture { onToggle(reaction.key) }
                     .onLongPressGesture(minimumDuration: 0.4) {
-                        guard roomId != nil, !reaction.senders.isEmpty else { return }
+                        guard let onDetails else { return }
                         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                        reactors = reaction
+                        onDetails()
                     }
                     .accessibilityElement(children: .ignore)
                     .accessibilityAddTraits(.isButton)
@@ -775,32 +855,136 @@ struct ReactionsBar: View {
         // Half of the chip hangs below the bubble's edge
         .offset(y: bubble ? -(Self.chipHeight / 2) : 0)
         .frame(maxWidth: .infinity, alignment: bubble && own ? .trailing : .leading)
-        .sheet(item: $reactors) { reaction in
-            if let roomId { ReactorsSheet(roomId: roomId, reaction: reaction) }
-        }
     }
 }
 
-/// Who reacted with one emoji (long press on a reaction chip)
-struct ReactorsSheet: View {
+/// Every reaction on a message: a row of pills (tap one to add or remove your reaction, the first to pick
+/// another) and everyone who reacted, you first; tapping your own row removes that reaction
+struct ReactionDetailsSheet: View {
+    let reactions: [ChatEntry.ReactionGroup]
     let roomId: String
-    let reaction: ChatEntry.ReactionGroup
+    var canReact = true
+    let onToggle: (String) -> Void
+    let onAdd: () -> Void
+    @EnvironmentObject private var session: MatrixSession
     @Environment(\.theme) private var theme
 
+    private struct Reactor: Identifiable {
+        let userId: String
+        let key: String
+        var id: String { "\(userId)\u{0}\(key)" }
+    }
+
     var body: some View {
-        NavigationStack {
-            List(reaction.senders, id: \.self) { userId in
-                HStack(spacing: WZ.Space.space5) {
-                    ReceiptAvatar(roomId: roomId, userId: userId, size: 32)
-                    ReceiptName(roomId: roomId, userId: userId)
-                    Spacer()
+        let me = session.userId
+        let total = reactions.reduce(0) { $0 + $1.count }
+        let all = reactions.flatMap { group in group.senders.map { Reactor(userId: $0, key: group.key) } }
+        let reactors = all.filter { $0.userId == me } + all.filter { $0.userId != me }
+        VStack(alignment: .leading, spacing: WZ.Space.space5) {
+            Text(L10n.format("timeline.reactionCount", total))
+                .font(.wizard(WZ.FontSize.xl, .bold))
+                .foregroundStyle(theme.textPrimary)
+                .padding(.horizontal, WZ.Space.space6)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: WZ.Space.space3) {
+                    if canReact {
+                        pill(selected: false, label: String(localized: "timeline.addReaction"), action: onAdd) {
+                            Image("ph-smiley-regular")
+                                .font(.system(size: WZ.SizeIcon.md))
+                                .foregroundStyle(theme.textMuted)
+                                .overlay(alignment: .topTrailing) {
+                                    Image("ph-plus-bold")
+                                        .font(.system(size: WZ.SizeIcon.xs * 0.7))
+                                        .foregroundStyle(theme.textMuted)
+                                        .offset(x: WZ.Space.space2, y: -WZ.Space.space1)
+                                }
+                        }
+                    }
+                    ForEach(reactions) { group in
+                        pill(selected: group.reactedByMe, label: "\(group.key) \(group.count)",
+                             action: { onToggle(group.key) }) {
+                            HStack(spacing: WZ.Space.space2) {
+                                ReactionGlyph(key: group.key, size: WZ.SizeIcon.md)
+                                Text("\(group.count)").font(.wizard(WZ.FontSize.md, .semibold).monospacedDigit())
+                            }
+                        }
+                        .disabled(!canReact)
+                    }
                 }
-                .frame(minHeight: WZ.Size.touchTarget)
+                .padding(.horizontal, WZ.Space.space6)
             }
-            .navigationTitle(reaction.key.hasPrefix("mxc://") ? "" : "\(reaction.key) \(reaction.count)")
-            .navigationBarTitleDisplayMode(.inline)
+            ScrollView {
+                LazyVStack(spacing: WZ.Space.space0) {
+                    ForEach(reactors) { reactor in
+                        ReactorRow(roomId: roomId, userId: reactor.userId, key: reactor.key,
+                                   isMe: reactor.userId == me, canRemove: reactor.userId == me && canReact) {
+                            onToggle(reactor.key)
+                        }
+                    }
+                }
+            }
         }
+        .padding(.top, WZ.Space.space8)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(theme.bgSecondary.ignoresSafeArea())
         .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+    }
+
+    private func pill<Content: View>(selected: Bool, label: String, action: @escaping () -> Void,
+                                     @ViewBuilder content: () -> Content) -> some View {
+        Button(action: action) {
+            content()
+                .foregroundStyle(selected ? theme.accent : theme.textPrimary)
+                .padding(.horizontal, WZ.Space.space5)
+                .frame(minWidth: WZ.Space.space12, minHeight: WZ.Space.space10)
+                .background(selected ? theme.accent.opacity(0.18) : theme.fill, in: Capsule())
+                .overlay(Capsule().stroke(selected ? theme.accent : theme.border, lineWidth: WZ.BorderWidth.thin))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+/// One person's reaction in the reaction details; your own row says a tap removes it
+private struct ReactorRow: View {
+    let roomId: String
+    let userId: String
+    let key: String
+    let isMe: Bool
+    /// Your own reaction, in a room where you may react: a tap removes it
+    let canRemove: Bool
+    let onRemove: () -> Void
+    @EnvironmentObject private var session: MatrixSession
+    @Environment(\.theme) private var theme
+    @State private var name: String?
+
+    var body: some View {
+        Button(action: onRemove) {
+            HStack(spacing: WZ.Space.space5) {
+                ReceiptAvatar(roomId: roomId, userId: userId, size: WZ.SizeAvatar.md)
+                VStack(alignment: .leading, spacing: WZ.Space.space0) {
+                    Text(isMe ? String(localized: "nav.you") : (name ?? userId))
+                        .font(.wizard(WZ.FontSize.lg, .medium))
+                        .foregroundStyle(theme.textPrimary)
+                    if canRemove {
+                        Text(String(localized: "timeline.reactionTapToRemove"))
+                            .font(.wizard(WZ.FontSize.sm))
+                            .foregroundStyle(theme.textMuted)
+                    }
+                }
+                .lineLimit(1)
+                Spacer(minLength: WZ.Space.space4)
+                ReactionGlyph(key: key, size: WZ.SizeIcon.lg)
+            }
+            .padding(.horizontal, WZ.Space.space6)
+            .padding(.vertical, WZ.Space.space3)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .allowsHitTesting(canRemove)
+        .task(id: userId) { if !isMe { name = await session.memberProfile(userId, in: roomId).name } }
     }
 }
 
@@ -814,14 +998,17 @@ struct ReadReceiptsView: View {
     @State private var showList = false
 
     var body: some View {
+        // Up to four faces; with more, three and a "+N" for the rest
+        let visible = userIds.prefix(userIds.count > 4 ? 3 : 4)
+        let overflow = userIds.count - visible.count
         Button { showList = true } label: {
             HStack(spacing: -WZ.Space.space2) {
-                ForEach(userIds.prefix(4), id: \.self) { userId in
+                ForEach(visible, id: \.self) { userId in
                     ReceiptAvatar(roomId: roomId, userId: userId, size: 16)
                         .overlay(Circle().stroke(theme.bgPrimary, lineWidth: WZ.BorderWidth.thin))
                 }
-                if userIds.count > 4 {
-                    Text("+\(userIds.count - 4)")
+                if overflow > 0 {
+                    Text("+\(overflow)")
                         .font(.wizard(WZ.FontSize.xs, .semibold))
                         .foregroundStyle(theme.textMuted)
                         .padding(.leading, WZ.Space.space4)
@@ -891,6 +1078,7 @@ struct ThreadSummaryBadge: View {
             .contentShape(RoundedRectangle(cornerRadius: WZ.Radius.lg, style: .continuous))
         }
         .buttonStyle(.plain)
+        .padding(.top, WZ.Space.space2)
         .accessibilityHint(String(localized: "timeline.openThread"))
     }
 
