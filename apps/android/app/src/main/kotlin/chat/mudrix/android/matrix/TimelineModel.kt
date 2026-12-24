@@ -603,7 +603,7 @@ class TimelineModel(
             groupImages = prefs.groupImages,
             showJoinLeave = !prefs.hideMembershipEvents,
             showProfileChanges = !prefs.hideProfileEvents,
-            showStateEvents = false,
+            showStateEvents = prefs.developerMode,
         )
         if (display == sentDisplay) return
         sentDisplay = display

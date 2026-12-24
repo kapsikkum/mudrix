@@ -364,36 +364,53 @@ final class TimelineModel: ObservableObject {
     @Published private(set) var preuploadStates: [UUID: UploadState] = [:]
 
     private static let groupingInterval: TimeInterval = 5 * 60
-    /// Images sent together are posted back to back; anything further apart is not one set
-    private static let galleryInterval: TimeInterval = 60
 
     /// Whether images sent together are shown as one gallery (the "Group images" setting)
     var groupImages = true {
-        didSet { if groupImages != oldValue { apply([]) } }
+        didSet { if groupImages != oldValue { displayChanged() } }
     }
 
     /// Whether join, leave, kick and ban notices are shown (the "Hide joins and leaves" setting)
     var hideMembershipEvents = false {
-        didSet { if hideMembershipEvents != oldValue { apply([]) } }
+        didSet { if hideMembershipEvents != oldValue { displayChanged() } }
     }
 
     /// Whether display name and picture changes are shown (the "Hide profile changes" setting)
     var hideProfileEvents = true {
-        didSet { if hideProfileEvents != oldValue { apply([]) } }
+        didSet { if hideProfileEvents != oldValue { displayChanged() } }
     }
 
     /// Whether other state changes are shown, so their source can be read (developer mode)
     var showStateEvents = false {
-        didSet { if showStateEvents != oldValue { apply([]) } }
+        didSet { if showStateEvents != oldValue { displayChanged() } }
     }
 
+    /// A chat screen's timeline: the core groups images, leaves hidden events out and marks messages that continue
+    /// the one above, as on every platform
+    private let laidOutByCore: Bool
+
     init(client: MudrixClient, roomId: String, threadRoot: String? = nil, pinnedOnly: Bool = false,
-         onlyTypes: Set<ChatEntry.ContentType>? = nil, opensAtUnread: Bool = false) {
+         onlyTypes: Set<ChatEntry.ContentType>? = nil, opensAtUnread: Bool = false,
+         laidOutByCore: Bool = false) {
         self.client = client
         self.roomId = roomId
         self.kind = threadRoot.map { .thread(.init(rootEventId: $0)) }
             ?? (pinnedOnly ? .pinned : opensAtUnread ? .unread : .main)
         self.onlyTypes = onlyTypes
+        self.laidOutByCore = laidOutByCore
+    }
+
+    /// What the core is told the chat shows
+    private var display: TimelineDisplay {
+        TimelineDisplay(groupImages: groupImages, showJoinLeave: !hideMembershipEvents,
+                        showProfileChanges: !hideProfileEvents, showStateEvents: showStateEvents)
+    }
+
+    private func displayChanged() {
+        apply([])
+        guard laidOutByCore, let timeline else { return }
+        let display = self.display
+        Task { try? await timeline.setDisplay(display: display) }
     }
 
     deinit {
@@ -423,6 +440,8 @@ final class TimelineModel: ObservableObject {
                 ? try await client.timeline(roomId: roomId)
                 : try await client.timelineOf(roomId: roomId, kind: kind)
             self.timeline = timeline
+            // Before watching, so the first rows already come laid out
+            if laidOutByCore { try? await timeline.setDisplay(display: display) }
             if kind == .unread {
                 subscriptions.append(timeline.watchShown { [weak self] update in
                     MainActor.assumeIsolated {
@@ -594,11 +613,13 @@ final class TimelineModel: ObservableObject {
     /// On a gallery, taking a reaction back takes it off every picture you gave it to; adding one reacts to the first
     func toggleReaction(_ key: String, on entry: ChatEntry) async {
         guard let timeline else { return }
-        let own = entry.galleryItems.filter { $0.reactions.contains { $0.key == key && $0.reactedByMe } }
-        for target in own.isEmpty ? [entry] : own {
-            guard let itemKey = target.itemKey else { continue }
-            await report { try await timeline.toggleReaction(itemKey: itemKey, key: key) }
+        if !entry.galleryItems.isEmpty {
+            let itemKeys = entry.galleryItems.compactMap(\.itemKey)
+            await report { try await timeline.toggleGroupReaction(itemKeys: itemKeys, key: key) }
+            return
         }
+        guard let itemKey = entry.itemKey else { return }
+        await report { try await timeline.toggleReaction(itemKey: itemKey, key: key) }
     }
 
     func sendFile(at url: URL, caption: String? = nil, replyTo: String? = nil, spoiler: Bool = false,
@@ -1069,15 +1090,18 @@ final class TimelineModel: ObservableObject {
             if case .dateDivider = entries[index + 1].kind { return false }
             return true
         }.map(\.element)
-        for index in entries.indices.dropFirst() {
-            let previous = entries[index - 1]
-            let current = entries[index]
-            guard current.isContent, previous.isContent, current.replyTo == nil else { continue }
-            entries[index].isGrouped = previous.sender == current.sender
-                && previous.personaKey == current.personaKey
-                && current.timestamp.timeIntervalSince(previous.timestamp) < Self.groupingInterval
+        // Laid out by the core, the rows come grouped already (`isGrouped`, galleries)
+        if !laidOutByCore {
+            for index in entries.indices.dropFirst() {
+                let previous = entries[index - 1]
+                let current = entries[index]
+                guard current.isContent, previous.isContent, current.replyTo == nil else { continue }
+                entries[index].isGrouped = previous.sender == current.sender
+                    && previous.personaKey == current.personaKey
+                    && current.timestamp.timeIntervalSince(previous.timestamp) < Self.groupingInterval
+            }
         }
-        self.entries = (kind == .main || kind == .unread) && onlyTypes == nil && groupImages ? Self.collapseGalleries(entries) : entries
+        self.entries = entries
         dropShownUploads()
     }
 
@@ -1253,10 +1277,35 @@ final class TimelineModel: ObservableObject {
         entry.replyTo = event.inReplyTo.map(Self.quote)
         entry.isForwarded = event.forwarded
         entry.linkPreviews = event.linkPreviews
-        entry.reactions = event.reactions.map {
+        entry.isGrouped = event.grouped == true
+        // A group of images shows every picture's reactions and receipts together
+        entry.reactions = (event.group?.reactions ?? event.reactions).map {
             .init(key: $0.key, count: $0.count, reactedByMe: $0.mine, senders: $0.senders)
         }
-        entry.addReceipts(event.readBy, ownUserId: ownUserId)
+        entry.galleryItems = (event.group?.images ?? []).map { groupedImage($0, of: event, ownUserId: ownUserId) }
+        entry.addReceipts(event.group?.readBy ?? event.readBy, ownUserId: ownUserId)
+        return entry
+    }
+
+    /// One picture of the images the core grouped into `host` (the first of them)
+    private static func groupedImage(_ image: GroupedImage, of host: TimelineEntry.Event,
+                                     ownUserId: String) -> ChatEntry {
+        var entry = ChatEntry(id: image.id, kind: .image(ChatEntry.MediaContent(image.media)), sender: host.sender,
+                              senderName: displayName(host), senderAvatarUrl: avatarUrl(host),
+                              isOwn: host.isOwn, timestamp: date(image.timestamp),
+                              isSending: image.sendState == .sending, isEdited: image.edited)
+        applyPersona(host, to: &entry)
+        entry.itemKey = image.itemKey
+        entry.eventId = image.eventId
+        entry.contentType = .image
+        entry.sendFailed = image.sendState == .failed
+        entry.mediaSpoiler = image.media.spoiler ? image.media.spoilerReason ?? "" : nil
+        entry.isEditable = image.isEditable
+        entry.shield = host.shield
+        entry.reactions = image.reactions.map {
+            .init(key: $0.key, count: $0.count, reactedByMe: $0.mine, senders: $0.senders)
+        }
+        entry.addReceipts(image.readBy, ownUserId: ownUserId)
         return entry
     }
 
@@ -1324,63 +1373,6 @@ final class TimelineModel: ObservableObject {
         text.replacingOccurrences(of: "&lt;", with: "<").replacingOccurrences(of: "&gt;", with: ">")
             .replacingOccurrences(of: "&quot;", with: "\"").replacingOccurrences(of: "&#39;", with: "'")
             .replacingOccurrences(of: "&amp;", with: "&")
-    }
-
-    private static func collapseGalleries(_ entries: [ChatEntry]) -> [ChatEntry] {
-        func isCandidate(_ entry: ChatEntry) -> Bool {
-            guard entry.replyTo == nil, !entry.sendFailed, case .image(let media) = entry.kind else { return false }
-            // GIFs and other animated images are usually reactions sent one at a time, not part of a set
-            return media.mimetype != "image/svg+xml" && media.caption == nil
-                && media.mimetype != "image/gif" && !media.isAnimated
-        }
-        var result: [ChatEntry] = []
-        var index = 0
-        while index < entries.count {
-            var entry = entries[index]
-            guard isCandidate(entry) else { result.append(entry); index += 1; continue }
-            var group = [entry]
-            var next = index + 1
-            while next < entries.count, isCandidate(entries[next]),
-                  entries[next].sender == entry.sender,
-                  entries[next].personaKey == entry.personaKey,
-                  entries[next].timestamp.timeIntervalSince(group.last!.timestamp) < galleryInterval,
-                  Calendar.current.isDate(entries[next].timestamp, inSameDayAs: entry.timestamp) {
-                group.append(entries[next])
-                next += 1
-            }
-            if group.count >= 2 {
-                entry.galleryItems = group
-                entry.readBy = []
-                entry.readAt = [:]
-                for image in group {
-                    entry.mergeReceipts(readBy: image.readBy, readAt: image.readAt)
-                }
-                entry.reactions = mergedReactions(group)
-            }
-            result.append(entry)
-            index = group.count >= 2 ? next : index + 1
-        }
-        return result
-    }
-
-    /// A gallery shows the reactions of all its pictures together, each person counted once per key
-    private static func mergedReactions(_ group: [ChatEntry]) -> [ChatEntry.ReactionGroup] {
-        var order: [String] = []
-        var senders: [String: [String]] = [:]
-        var mine: Set<String> = []
-        for image in group {
-            for reaction in image.reactions {
-                if senders[reaction.key] == nil { order.append(reaction.key) }
-                var list = senders[reaction.key] ?? []
-                for sender in reaction.senders where !list.contains(sender) { list.append(sender) }
-                senders[reaction.key] = list
-                if reaction.reactedByMe { mine.insert(reaction.key) }
-            }
-        }
-        return order.compactMap { key in
-            let list = senders[key] ?? []
-            return list.isEmpty ? nil : .init(key: key, count: list.count, reactedByMe: mine.contains(key), senders: list)
-        }
     }
 
     private static func galleryItems(_ items: [GalleryItem], of event: TimelineEntry.Event) -> [ChatEntry] {

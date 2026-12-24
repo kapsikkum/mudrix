@@ -13,7 +13,8 @@ struct RoomView: View {
         self.room = room
         self.threadRoot = threadRoot
         _timeline = StateObject(wrappedValue: TimelineModel(
-            client: client, roomId: room.id, threadRoot: threadRoot, opensAtUnread: threadRoot == nil
+            client: client, roomId: room.id, threadRoot: threadRoot, opensAtUnread: threadRoot == nil,
+            laidOutByCore: true
         ))
     }
 
