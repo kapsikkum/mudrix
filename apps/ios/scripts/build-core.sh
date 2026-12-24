@@ -37,11 +37,11 @@ for target in "${TARGETS[@]}"; do
   IPHONEOS_DEPLOYMENT_TARGET=18.0 cargo build -p mudrix-core-ffi --lib --profile "$PROFILE" --target "$target"
 done
 
-# The bindings come from the library's metadata, read from a host build
-cargo build -p mudrix-core-ffi --lib
+# The bindings come from the metadata in the simulator library that was just built, so the core
+# isn't built a second time for the host
 rm -rf "$OUT" && mkdir -p "$OUT/bindings" "$OUT/headers"
-cargo run -q -p mudrix-core-ffi --features bindgen --bin uniffi-bindgen -- \
-  generate --library "$ROOT/target/debug/libmudrix_core_ffi.dylib" --language swift --out-dir "$OUT/bindings"
+cargo run -q -p uniffi-bindgen -- \
+  generate --library "$ROOT/target/aarch64-apple-ios-sim/$PROFILE_DIR/libmudrix_core_ffi.a" --language swift --out-dir "$OUT/bindings"
 cp "$OUT/bindings/"*.h "$OUT/headers/"
 cp "$OUT/bindings/mudrix_core_ffiFFI.modulemap" "$OUT/headers/module.modulemap"
 cp "$OUT/bindings/mudrix_core_ffi.swift" "$PKG/Sources/MudrixCore/Bridge.gen.swift"

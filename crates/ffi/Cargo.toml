@@ -10,11 +10,6 @@ publish = false
 crate-type = ["staticlib", "cdylib", "rlib"]
 name = "mudrix_core_ffi"
 
-[[bin]]
-name = "uniffi-bindgen"
-path = "uniffi-bindgen.rs"
-required-features = ["bindgen"]
-
 [dependencies]
 mudrix-core = { path = "../core" }
 uniffi = "0.32.2"
@@ -31,6 +26,3 @@ rustls-platform-verifier = "0.7"
 jni = "0.22"
 # logcat, for the core's logs
 ndk-sys = "0.6"
-
-[features]
-bindgen = ["uniffi/cli"]
