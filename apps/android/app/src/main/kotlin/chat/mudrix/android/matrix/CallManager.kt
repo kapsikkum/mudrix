@@ -70,6 +70,7 @@ import livekit.org.webrtc.RtpParameters
 import chat.mudrix.android.MudrixApplication
 import chat.mudrix.android.matrix.rtc.CallActivityState
 import chat.mudrix.android.matrix.rtc.CallAudioRoutes
+import chat.mudrix.android.matrix.rtc.CallKeyProvider
 import chat.mudrix.android.matrix.rtc.CallNotificationController
 import chat.mudrix.android.matrix.rtc.CallSounds
 import chat.mudrix.android.matrix.rtc.ConnectionStats
@@ -111,6 +112,8 @@ data class CallParticipantInfo(
     /** Their media cannot be decrypted yet (waiting for the call's encryption key) */
     val keyMissing: Boolean = false,
     val screenShared: Boolean = false,
+    val screenAudio: Boolean = false,
+    val streamVolume: Double = 1.0,
     val watchingScreen: Boolean = false,
     /** The LiveKit room the tracks come from (video views render with its EGL context) */
     val connection: LiveKitRoom? = null,
@@ -174,6 +177,7 @@ class CallManager {
         private set
     var screenSharing by mutableStateOf(false)
         private set
+    var showOwnScreen by mutableStateOf(false)
     var handRaised by mutableStateOf(false)
         private set
     /** The connection status the core reports while the call is up */
@@ -260,7 +264,7 @@ class CallManager {
     private var members by mutableStateOf(listOf<CallMember>())
     private var mutedBeforeDeafen = false
     private var client: MudrixClient? = null
-    private var keyProvider: BaseKeyProvider? = null
+    private var keyProvider: CallKeyProvider? = null
     /** By call service; services leading to the same LiveKit room share one connection */
     private val connections = mutableMapOf<String, LiveKitRoom>()
     private val connectionRooms = mutableMapOf<LiveKitRoom, String>()
@@ -278,6 +282,7 @@ class CallManager {
     /** Bumped on every join and leave, so a join that was left halfway stops */
     private var attempt = 0
     private val userVolumes = mutableMapOf<String, Double>()
+    private val streamVolumes = mutableMapOf<String, Double>()
     private val mutedUsers = mutableSetOf<String>()
     private val appliedVolumes = mutableMapOf<String, Double>()
     private val reactions = mutableMapOf<String, String>()
@@ -325,6 +330,7 @@ class CallManager {
         val current = ++attempt
         this.room = room
         this.client = client
+        showOwnScreen = false
         status = CallStatus.joiningMedia
         state = State.Joining
         var call: CallSession? = null
@@ -345,11 +351,13 @@ class CallManager {
             if (joined.encrypted()) {
                 // The key provider calls into WebRTC, which only LiveKit.init or the first connection loads
                 LiveKit.init(context)
-                keyProvider = BaseKeyProvider(
-                    ratchetWindowSize = 10,
-                    enableSharedKey = false,
-                    keyRingSize = 256,
-                    keyDerivationAlgorithm = FrameCryptorKeyDerivationAlgorithm.HKDF,
+                keyProvider = CallKeyProvider(
+                    BaseKeyProvider(
+                        ratchetWindowSize = 10,
+                        enableSharedKey = false,
+                        keyRingSize = 256,
+                        keyDerivationAlgorithm = FrameCryptorKeyDerivationAlgorithm.HKDF,
+                    ),
                 )
             }
             run = joined.run { handle(it) }
@@ -572,8 +580,7 @@ class CallManager {
             is CallEvent.Members -> membersChanged(event.members)
             is CallEvent.Key -> {
                 val data = runCatching { Base64.decode(event.key, Base64.DEFAULT) }.getOrNull() ?: return
-                // The provider's own setKey takes text; the core hands out raw key bytes
-                keyProvider?.rtcKeyProvider?.setKey(event.identity, event.index.toInt(), data)
+                keyProvider?.setRawKey(event.identity, event.index.toInt(), data)
             }
             is CallEvent.Declined -> if (ring == RingState.ringing) endRinging(RingState.declined)
             CallEvent.Unanswered -> if (ring == RingState.ringing) endRinging(RingState.unanswered)
@@ -901,6 +908,11 @@ class CallManager {
         refresh()
     }
 
+    fun setStreamVolume(volume: Double, userId: String) {
+        streamVolumes[userId] = volume.coerceIn(0.0, 1.0)
+        refresh()
+    }
+
     fun toggleLocalMute(userId: String) {
         if (!mutedUsers.remove(userId)) mutedUsers.add(userId)
         refresh()
@@ -1040,6 +1052,7 @@ class CallManager {
                     cameraMuted = camera?.muted == true,
                     screenTrack = screen?.track as? VideoTrack,
                     screenShared = screen != null,
+                    screenAudio = participant.trackPublications.values.any { it.source == Track.Source.SCREEN_SHARE_AUDIO },
                     keyMissing = member.identity in keyIssues,
                     connection = if (isLocal) publisher else remote?.second,
                 )
@@ -1052,6 +1065,7 @@ class CallManager {
                 handRaised = member.identity in raisedHands,
                 reaction = reactions[member.identity],
                 volume = userVolumes[member.userId] ?: 1.0,
+                streamVolume = streamVolumes[member.userId] ?: 1.0,
                 locallyMuted = member.userId in mutedUsers,
                 watchingScreen = isLocal || member.identity in watchedScreens,
             )
@@ -1060,9 +1074,14 @@ class CallManager {
 
             // Deafen and per-person volume, applied only when they change
             if (participant is RemoteParticipant) {
-                val target = if (deafened || info.locallyMuted) 0.0 else info.volume * outputVolume
                 for (publication in participant.trackPublications.values) {
                     val track = publication.track as? RemoteAudioTrack ?: continue
+                    val target = when {
+                        deafened -> 0.0
+                        publication.source == Track.Source.SCREEN_SHARE_AUDIO -> info.streamVolume * outputVolume
+                        info.locallyMuted -> 0.0
+                        else -> info.volume * outputVolume
+                    }
                     val key = "${member.identity}|${publication.sid}"
                     if (appliedVolumes[key] != target) {
                         appliedVolumes[key] = target

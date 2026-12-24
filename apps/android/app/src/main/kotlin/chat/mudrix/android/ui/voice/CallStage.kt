@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -62,6 +63,8 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
@@ -398,6 +401,28 @@ fun InCallView(
     }
     volumeFor?.let { userId ->
         WizardSheet(onDismiss = { volumeFor = null }) { VolumeSheet(room.id, userId) }
+    }
+}
+
+@Composable
+internal fun TileMenuButton(modifier: Modifier = Modifier, menu: @Composable ColumnScope.(close: () -> Unit) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val label = tr("common.moreOptions")
+    Box(modifier) {
+        Box(
+            Modifier
+                .size(28.dp)
+                .clip(CircleShape)
+                .background(Color.Black.copy(alpha = 0.6f))
+                .clickable { open = true }
+                .semantics { contentDescription = label },
+            contentAlignment = Alignment.Center,
+        ) {
+            PhIcon("dots-three-vertical", PhWeight.bold, size = 16.dp, tint = Color.White)
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = theme.bgTertiary) {
+            menu { open = false }
+        }
     }
 }
 
@@ -945,7 +970,6 @@ private fun NameLabel(participant: CallParticipantInfo, label: String, color: Co
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ScreenTile(
     roomId: String,
@@ -960,20 +984,18 @@ private fun ScreenTile(
     val name = participant.displayName ?: profile.name ?: participant.userId
     val avatarUrl = participant.avatarUrl ?: profile.avatarUrl
     val watching = !participant.isLocal && participant.watchingScreen
-    var showMenu by remember { mutableStateOf(false) }
     Box(
         modifier
             .clip(RoundedCornerShape(WZ.Radius.xl))
-            .combinedClickable(
+            .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
                 onClick = onTap,
-                onLongClick = if (watching) ({ showMenu = true }) else null,
             ),
         contentAlignment = Alignment.Center,
     ) {
         when {
-            participant.isLocal -> {
+            participant.isLocal && !calls.showOwnScreen -> {
                 Backdrop(name, avatarUrl)
                 Column(
                     Modifier.padding(WZ.Space.space6),
@@ -1055,27 +1077,59 @@ private fun ScreenTile(
                     .padding(horizontal = WZ.Space.space4, vertical = WZ.Space.space2),
             )
         }
-        if (!compact && watching) {
-            val stopLabel = tr("call.stopWatching")
-            Box(
-                Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(WZ.Space.space4)
-                    .size(WZ.Space.space9)
-                    .clip(CircleShape)
-                    .background(Color.Black.copy(alpha = 0.45f))
-                    .clickable { calls.setWatchingScreen(participant.identity, false) }
-                    .semantics { contentDescription = stopLabel },
-                contentAlignment = Alignment.Center,
-            ) {
-                PhIcon("eye-slash", size = WZ.SizeIcon.sm, tint = Color.White)
+        if (!compact && (participant.isLocal || watching)) {
+            TileMenuButton(Modifier.align(Alignment.BottomEnd).padding(WZ.Space.space4)) { close ->
+                ScreenMenu(participant, watching, close)
             }
         }
-        WizardMenu(
-            showMenu,
-            { showMenu = false },
-            listOf(MenuItem(tr("call.stopWatching"), "eye-slash") { calls.setWatchingScreen(participant.identity, false) }),
-        )
+    }
+}
+
+@Composable
+private fun ScreenMenu(participant: CallParticipantInfo, watching: Boolean, close: () -> Unit) {
+    val calls = CallManager.shared
+    if (participant.isLocal) {
+        MenuRow(
+            tr("call.showOwnScreen"),
+            "monitor",
+            trailing = {
+                Switch(
+                    checked = calls.showOwnScreen,
+                    onCheckedChange = { calls.showOwnScreen = it },
+                    colors = SwitchDefaults.colors(checkedTrackColor = theme.accent),
+                )
+            },
+        ) { calls.showOwnScreen = !calls.showOwnScreen }
+        HorizontalDivider(color = theme.border)
+        MenuRow(tr("call.stopShare"), "monitor-arrow-up", color = theme.danger) {
+            close()
+            if (calls.screenSharing) calls.toggleScreenShare()
+        }
+        return
+    }
+    if (watching && participant.screenAudio) {
+        val streamVolume = tr("call.streamVolume")
+        Row(
+            Modifier.padding(horizontal = WZ.Space.space6, vertical = WZ.Space.space2),
+            horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            PhIcon("speaker-high", PhWeight.regular, tint = theme.textPrimary)
+            Slider(
+                value = participant.streamVolume.toFloat(),
+                onValueChange = { calls.setStreamVolume(it.toDouble(), participant.userId) },
+                valueRange = 0f..1f,
+                modifier = Modifier.width(180.dp).semantics { contentDescription = streamVolume },
+                colors = SliderDefaults.colors(thumbColor = theme.accent, activeTrackColor = theme.accent, inactiveTrackColor = theme.fill),
+            )
+        }
+        HorizontalDivider(color = theme.border)
+    }
+    if (watching) {
+        MenuRow(tr("call.stopWatching"), "eye-slash") {
+            close()
+            calls.setWatchingScreen(participant.identity, false)
+        }
     }
 }
 

@@ -55,6 +55,7 @@
   ["devices", "regular"],
   ["dots-three", "bold"],
   ["dots-three", "regular"],
+  ["dots-three-vertical", "bold"],
   ["download-simple", "regular"],
   ["envelope-open", "regular"],
   ["envelope-simple", "regular"],

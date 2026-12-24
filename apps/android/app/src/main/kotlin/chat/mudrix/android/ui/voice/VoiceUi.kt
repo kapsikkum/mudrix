@@ -366,10 +366,18 @@ fun CallControls(onOpenChat: (() -> Unit)? = null, onInteraction: () -> Unit = {
 }
 
 @Composable
-private fun MenuRow(text: String, icon: String, weight: PhWeight = PhWeight.regular, color: Color = theme.textPrimary, onClick: () -> Unit) {
+internal fun MenuRow(
+    text: String,
+    icon: String,
+    weight: PhWeight = PhWeight.regular,
+    color: Color = theme.textPrimary,
+    trailing: (@Composable () -> Unit)? = null,
+    onClick: () -> Unit,
+) {
     DropdownMenuItem(
         text = { Text(text, style = wizardFont(WZ.FontSize.lg), color = color) },
         leadingIcon = { PhIcon(icon, weight, tint = color) },
+        trailingIcon = trailing,
         onClick = onClick,
     )
 }
