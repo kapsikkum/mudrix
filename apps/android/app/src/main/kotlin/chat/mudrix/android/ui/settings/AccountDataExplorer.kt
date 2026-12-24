@@ -38,6 +38,8 @@ import chat.mudrix.android.ui.theme.theme
 import chat.mudrix.android.ui.theme.wizardFont
 import chat.mudrix.android.ui.tr
 import chat.mudrix.tokens.WZ
+import chat.mudrix.android.ui.BarButton
+import chat.mudrix.android.ui.CloseButton
 
 private val prettyJson = Json { prettyPrint = true }
 
@@ -62,7 +64,7 @@ internal fun AccountDataSheet(onDismiss: () -> Unit) {
             } else {
                 SheetTopBar(
                     tr("developer.accountData.title"),
-                    leading = { BarTextButton(tr("common.done"), onDismiss) },
+                    leading = { CloseButton(onDismiss) },
                     trailing = { BarTextButton(tr("common.add"), { editing = "" }, bold = true) },
                 )
                 LazyColumn(Modifier.fillMaxWidth().weight(1f).navigationBarsPadding()) {
@@ -133,7 +135,7 @@ private fun AccountDataEditor(type: String?, onBack: () -> Unit, onSaved: suspen
 
     SheetTopBar(
         type ?: tr("developer.accountData.new"),
-        leading = { BarTextButton(tr("common.back"), onBack) },
+        leading = { BarButton("arrow-left", tr("common.back"), onBack, tint = theme.textPrimary) },
         trailing = {
             BarTextButton(tr("common.save"), ::save, enabled = !saving && (type != null || newType.isNotBlank()), bold = true)
         },

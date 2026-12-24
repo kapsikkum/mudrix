@@ -24,8 +24,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -55,6 +53,8 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
+import androidx.compose.material3.RadioButtonDefaults
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -272,17 +272,14 @@ fun PrimaryButton(
     /** Busy (joining, accepting): a spinner, at full strength though it can't be tapped */
     loading: Boolean = false,
 ) {
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
     Box(
         modifier
             .fillMaxWidth()
             .heightIn(min = WZ.Space.space11)
-            .scale(if (pressed) 0.98f else 1f)
             .alpha(if (enabled || loading) 1f else 0.4f)
             .clip(CircleShape)
-            .background(if (pressed) theme.accentHover else color)
-            .clickable(interaction, null, enabled = enabled, onClick = onClick),
+            .background(color)
+            .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(WZ.Space.space2), verticalAlignment = Alignment.CenterVertically) {
@@ -301,22 +298,14 @@ fun SecondaryButton(
     enabled: Boolean = true,
     color: Color = theme.control,
 ) {
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
     Box(
         modifier
             .fillMaxWidth()
             .heightIn(min = WZ.Space.space11)
             .alpha(if (enabled) 1f else 0.4f)
             .clip(CircleShape)
-            .background(
-                when {
-                    color != theme.control -> color.copy(alpha = if (pressed) 0.24f else 0.14f)
-                    pressed -> theme.bgActive
-                    else -> theme.fill
-                },
-            )
-            .clickable(interaction, null, enabled = enabled, onClick = onClick),
+            .background(if (color != theme.control) color.copy(alpha = 0.14f) else theme.fill)
+            .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Text(text, style = wizardFont(WZ.FontSize.lg, FontWeight.Medium), color = color)
@@ -351,14 +340,55 @@ fun WizardTextField(
             imeAction = if (onSubmit != null) ImeAction.Done else if (singleLine) ImeAction.Next else ImeAction.Default,
         ),
         keyboardActions = KeyboardActions(onDone = { onSubmit?.invoke() }, onGo = { onSubmit?.invoke() }),
-        shape = RoundedCornerShape(WZ.Radius.lg),
         colors = TextFieldDefaults.colors(
             focusedContainerColor = theme.fill,
             unfocusedContainerColor = theme.fill,
             disabledContainerColor = theme.fill,
+            focusedIndicatorColor = theme.control,
+            unfocusedIndicatorColor = theme.textMuted,
+            disabledIndicatorColor = theme.textMuted.copy(alpha = 0.38f),
+            cursorColor = theme.control,
+        ),
+    )
+}
+
+/** The radio button of a single-choice row (the row handles the tap) */
+@Composable
+fun RadioMark(selected: Boolean) {
+    RadioButton(selected, onClick = null, colors = RadioButtonDefaults.colors(selectedColor = theme.accent, unselectedColor = theme.textMuted))
+}
+
+/** A Material search bar: a full pill with the search icon and a clear button */
+@Composable
+fun WizardSearchField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    modifier: Modifier = Modifier,
+    keyboardType: KeyboardType = KeyboardType.Text,
+    onSearch: (() -> Unit)? = null,
+) {
+    TextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = modifier.fillMaxWidth().heightIn(min = 56.dp),
+        placeholder = { Text(placeholder, color = theme.textMuted, style = wizardFont(WZ.FontSize.lg), maxLines = 1) },
+        leadingIcon = { PhIcon("magnifying-glass", tint = theme.textSecondary) },
+        trailingIcon = if (value.isNotEmpty()) ({
+            Box(Modifier.clip(CircleShape).clickable { onValueChange("") }.padding(WZ.Space.space3)) {
+                PhIcon("x", tint = theme.textSecondary, contentDescription = tr("common.clear"))
+            }
+        }) else null,
+        textStyle = wizardFont(WZ.FontSize.lg).copy(color = theme.textPrimary),
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = ImeAction.Search, autoCorrectEnabled = false),
+        keyboardActions = KeyboardActions(onSearch = { onSearch?.invoke() }),
+        shape = CircleShape,
+        colors = TextFieldDefaults.colors(
+            focusedContainerColor = theme.fill,
+            unfocusedContainerColor = theme.fill,
             focusedIndicatorColor = Color.Transparent,
             unfocusedIndicatorColor = Color.Transparent,
-            disabledIndicatorColor = Color.Transparent,
             cursorColor = theme.control,
         ),
     )

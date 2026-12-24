@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -27,6 +26,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,15 +42,12 @@ import chat.mudrix.android.matrix.SidebarSelection
 import chat.mudrix.android.matrix.UnreadState
 import chat.mudrix.android.ui.Avatar
 import chat.mudrix.android.ui.BarButton
-import chat.mudrix.android.ui.BarTextButton
 import chat.mudrix.android.ui.GroupedRow
 import chat.mudrix.android.ui.GroupedSection
 import chat.mudrix.android.ui.L10n
 import chat.mudrix.android.ui.LocalBottomBarInset
 import chat.mudrix.android.ui.MenuItem
 import chat.mudrix.android.ui.MentionBadge
-import chat.mudrix.android.ui.PhIcon
-import chat.mudrix.android.ui.PhWeight
 import chat.mudrix.android.ui.PrimaryButton
 import chat.mudrix.android.ui.RowDivider
 import chat.mudrix.android.ui.SheetTopBar
@@ -64,6 +62,8 @@ import chat.mudrix.android.ui.theme.wizardFont
 import chat.mudrix.android.ui.tr
 import chat.mudrix.core.SpaceSummary
 import chat.mudrix.tokens.WZ
+import chat.mudrix.android.ui.CloseButton
+import chat.mudrix.android.ui.WizardSearchField
 
 /** The Spaces tab: a grid of the joined spaces, plus "Create or join" and "Explore" */
 @Composable
@@ -73,11 +73,13 @@ fun SpacesScreen(roomList: RoomListModel, onCreateSpace: () -> Unit, onExplore: 
     val spaces = if (search.isEmpty()) roomList.spaces else roomList.spaces.filter { it.name.contains(search, ignoreCase = true) }
 
     Column(Modifier.fillMaxSize().background(theme.bgPrimary)) {
-        WizardTopBar(tr("room.settings.permissions.groups.spaces"), large = true) {
+        val gridState = rememberLazyGridState()
+        val scrolled by remember { derivedStateOf { gridState.firstVisibleItemIndex > 0 || gridState.firstVisibleItemScrollOffset > 0 } }
+        WizardTopBar(tr("room.settings.permissions.groups.spaces"), large = true, collapsed = scrolled) {
             BarButton("plus", tr("space.chooseCreateJoin"), onCreateSpace)
             BarButton("compass", tr("explore.title"), onExplore)
         }
-        WizardTextField(
+        WizardSearchField(
             search,
             { search = it },
             tr("common.search"),
@@ -86,6 +88,7 @@ fun SpacesScreen(roomList: RoomListModel, onCreateSpace: () -> Unit, onExplore: 
         LazyVerticalGrid(
             GridCells.Adaptive(92.dp),
             Modifier.fillMaxSize(),
+            state = gridState,
             contentPadding = PaddingValues(
                 start = WZ.Space.space6,
                 end = WZ.Space.space6,
@@ -200,9 +203,9 @@ fun CreateSpaceSheet(onDismiss: () -> Unit, onCreated: (String) -> Unit, onPrevi
             tr(if (mode == CreateSpaceMode.join) "space.join.title" else "space.addSpace"),
             leading = {
                 if (mode == CreateSpaceMode.choose) {
-                    BarTextButton(tr("common.cancel"), onDismiss)
+                    CloseButton(onDismiss)
                 } else {
-                    BarTextButton(tr("common.back"), { mode = CreateSpaceMode.choose })
+                    BarButton("arrow-left", tr("common.back"), { mode = CreateSpaceMode.choose }, tint = theme.textPrimary)
                 }
             },
         )
@@ -243,9 +246,7 @@ fun CreateSpaceSheet(onDismiss: () -> Unit, onCreated: (String) -> Unit, onPrevi
 /** A choice with its explanation under it, opening the next step */
 @Composable
 private fun Choice(icon: String, title: String, note: String, onClick: () -> Unit) {
-    GroupedRow(title, icon = icon, subtitle = note, onClick = onClick) {
-        PhIcon("caret-right", PhWeight.bold, size = WZ.SizeIcon.xs, tint = theme.textMuted)
-    }
+    GroupedRow(title, icon = icon, subtitle = note, onClick = onClick)
 }
 
 @Composable

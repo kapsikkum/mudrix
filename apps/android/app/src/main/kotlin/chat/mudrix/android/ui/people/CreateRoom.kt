@@ -1,10 +1,7 @@
 package chat.mudrix.android.ui.people
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -12,9 +9,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextOverflow
 import kotlinx.coroutines.launch
 import chat.mudrix.android.LocalSession
 import chat.mudrix.android.matrix.createRoom
@@ -23,17 +18,16 @@ import chat.mudrix.android.ui.BarButton
 import chat.mudrix.android.ui.BarTextButton
 import chat.mudrix.android.ui.GroupedRow
 import chat.mudrix.android.ui.GroupedSection
-import chat.mudrix.android.ui.PhIcon
-import chat.mudrix.android.ui.PhWeight
 import chat.mudrix.android.ui.RowDivider
 import chat.mudrix.android.ui.Spinner
 import chat.mudrix.android.ui.WizardSheet
 import chat.mudrix.android.ui.home.LocalNavigator
 import chat.mudrix.android.ui.theme.theme
-import chat.mudrix.android.ui.theme.wizardFont
 import chat.mudrix.android.ui.tr
 import chat.mudrix.core.UserResult
 import chat.mudrix.tokens.WZ
+import chat.mudrix.android.ui.RadioMark
+import chat.mudrix.android.ui.CloseButton
 
 private enum class RoomAccess(
     val label: String,
@@ -121,7 +115,7 @@ fun CreateRoomSheet(
         SheetPage {
             SheetBar(
                 tr(if (isSpace) "space.create.title" else if (spaceId == null) "nav.newRoom" else "space.newRoom"),
-                leading = { if (onBack != null) BarTextButton(tr("common.back"), onBack) else BarTextButton(tr("common.cancel"), onDismiss) },
+                leading = { if (onBack != null) BarButton("arrow-left", tr("common.back"), onBack, tint = theme.textPrimary) else CloseButton(onDismiss) },
                 trailing = {
                     if (busy) {
                         Box(Modifier.padding(horizontal = WZ.Space.space6)) { Spinner(size = WZ.SizeIcon.md) }
@@ -141,11 +135,11 @@ fun CreateRoomSheet(
                 if (!isSpace) item {
                     GroupedSection(header = tr("room.create.type")) {
                         GroupedRow(tr("room.create.typeChat"), icon = "hash-straight", subtitle = tr("room.create.typeChatNote"), onClick = { isVoice = false }) {
-                            if (!isVoice) SelectedCheck()
+                            SelectedCheck(!isVoice)
                         }
                         RowDivider()
                         GroupedRow(tr("room.create.typeVoice"), icon = "speaker-high", subtitle = tr("room.create.typeVoiceNote"), onClick = { isVoice = true }) {
-                            if (isVoice) SelectedCheck()
+                            SelectedCheck(isVoice)
                         }
                     }
                 }
@@ -159,7 +153,7 @@ fun CreateRoomSheet(
                                 access = option
                                 encrypted = option != RoomAccess.Public
                             }) {
-                                if (option == access) SelectedCheck()
+                                SelectedCheck(option == access)
                             }
                         }
                     }
@@ -167,17 +161,7 @@ fun CreateRoomSheet(
                 if (isPublic) {
                     item {
                         GroupedSection(header = tr(if (isSpace) "space.create.roomAddress" else "room.create.roomAddress")) {
-                            Row(
-                                Modifier.padding(start = WZ.Space.space5, end = WZ.Space.space5),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(WZ.Space.space1),
-                            ) {
-                                Text("#", style = wizardFont(WZ.FontSize.lg), color = theme.textMuted)
-                                Box(Modifier.weight(1f)) {
-                                    FormField(alias, { alias = it }, tr("room.create.addressPlaceholder"), plain = true, horizontalPadding = WZ.Space.space0)
-                                }
-                                Text(":$server", style = wizardFont(WZ.FontSize.lg), color = theme.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
+                            FormField(alias, { alias = it }, tr("room.create.addressPlaceholder"), plain = true, prefix = "#", suffix = ":$server")
                         }
                     }
                 }
@@ -228,6 +212,4 @@ fun CreateRoomSheet(
 }
 
 @Composable
-private fun SelectedCheck() {
-    PhIcon("check", PhWeight.bold, size = WZ.SizeIcon.md, tint = theme.accent)
-}
+private fun SelectedCheck(selected: Boolean) = RadioMark(selected)

@@ -7,15 +7,10 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import chat.mudrix.android.matrix.SessionStore
 import androidx.activity.compose.BackHandler
-import chat.mudrix.android.ui.expressiveClickable
-import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -23,12 +18,11 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,8 +30,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
@@ -46,7 +38,11 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Surface
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -61,19 +57,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.animation.core.snap
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import chat.mudrix.android.LocalPrefs
 import chat.mudrix.android.LocalSession
-import chat.mudrix.android.MudrixApplication
 import chat.mudrix.android.matrix.CallManager
 import chat.mudrix.android.matrix.ListeningSharing
 import chat.mudrix.android.matrix.GifFavourites
@@ -100,7 +91,6 @@ import chat.mudrix.android.matrix.mentionCount
 import chat.mudrix.android.matrix.unreadCount
 import chat.mudrix.android.ui.composer.GIF_FAVOURITES_LEGACY_KEY
 import chat.mudrix.android.ui.composer.composerDefaults
-import chat.mudrix.android.ui.Avatar
 import chat.mudrix.android.ui.ConnectionBanner
 import chat.mudrix.android.ui.CopyToastView
 import chat.mudrix.android.ui.LocalBottomBarInset
@@ -150,7 +140,7 @@ val LocalNavigator = staticCompositionLocalOf<Navigator> { error("no navigator")
 val LocalCalls = staticCompositionLocalOf<CallManager> { error("no call manager") }
 val LocalNotifier = staticCompositionLocalOf<MessageNotifier> { error("no notifier") }
 
-private val islandHeight = WZ.Size.tabBar + WZ.Space.space5 + WZ.Space.space1
+private val tabBarHeight = 80.dp
 private val callBarHeight = WZ.Size.callControl + WZ.Space.space5
 
 @Composable
@@ -466,7 +456,8 @@ fun MainScreen(roomList: RoomListModel) {
                     }
                 }
             } else {
-                val inset = (if (showsIsland(tab)) islandHeight else 0.dp) + (if (showsCallBar(tab)) callBarHeight else 0.dp)
+                val navBarInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                val inset = (if (showsIsland(tab)) tabBarHeight + navBarInset else 0.dp) + (if (showsCallBar(tab)) callBarHeight else 0.dp)
                 CompositionLocalProvider(LocalBottomBarInset provides inset) {
                     stateHolder.SaveableStateProvider(tab) {
                         TabContent(
@@ -481,14 +472,14 @@ fun MainScreen(roomList: RoomListModel) {
                 }
 
                 Column(
-                    Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = WZ.Space.space1),
+                    Modifier.align(Alignment.BottomCenter).then(if (showsIsland(tab)) Modifier else Modifier.navigationBarsPadding()),
                     verticalArrangement = Arrangement.spacedBy(WZ.Space.space4),
                 ) {
                     AnimatedVisibility(showsCallBar(tab), enter = riseIn(), exit = riseOut()) {
                         callBar()
                     }
                     AnimatedVisibility(showsIsland(tab), enter = riseIn(), exit = riseOut()) {
-                        TabIsland(roomList, tab, ::select, Modifier.padding(horizontal = WZ.Space.space6))
+                        TabBar(roomList, tab, ::select)
                     }
                 }
             }
@@ -668,8 +659,9 @@ private fun RouteView(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun TabIsland(roomList: RoomListModel, selected: Tab, onSelect: (Tab) -> Unit, modifier: Modifier = Modifier) {
+private fun TabBar(roomList: RoomListModel, selected: Tab, onSelect: (Tab) -> Unit) {
     val session = LocalSession.current
     val prefs = LocalPrefs.current
     // A room in more than one space counts once
@@ -677,70 +669,55 @@ private fun TabIsland(roomList: RoomListModel, selected: Tab, onSelect: (Tab) ->
         .flatMap { roomList.rooms(SidebarSelection.Space(it.id)) }
         .distinctBy { it.id }
         .fold(UnreadState()) { state, room -> state + roomList.unreadStateOf(room) }
-    Surface(modifier.fillMaxWidth(), shape = CircleShape, color = theme.bgTertiary.copy(alpha = 0.96f), shadowElevation = 8.dp) {
-        BoxWithConstraints(Modifier.padding(WZ.Space.space2)) {
-            // Without its own tab, Home carries the direct messages and their unread dot
-            val tabs = if (prefs.mergeHomeAndDms) Tab.entries - Tab.dms else Tab.entries
-            val itemWidth = maxWidth / tabs.size
-            val reducedMotion = chat.mudrix.android.ui.rememberReducedMotion()
-            val indicator by animateDpAsState(
-                itemWidth * tabs.indexOf(selected).coerceAtLeast(0),
-                if (reducedMotion) snap() else spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMediumLow),
-                label = "tab",
-            )
-            Box(Modifier.matchParentSize()) {
-                Box(
-                    Modifier
-                        .offset(x = indicator)
-                        .width(itemWidth)
-                        .fillMaxHeight()
-                        .clip(CircleShape)
-                        .background(theme.control.copy(alpha = 0.12f)),
-                )
-            }
-            Row {
-                val homeUnread = roomList.unreadState(SidebarSelection.Home)
-                val dmsUnread = roomList.unreadState(SidebarSelection.Dms)
-                if (prefs.mergeHomeAndDms) {
-                    val merged = homeUnread + dmsUnread
-                    TabItem(Tab.home, selected, tr("nav.home"), "house", merged, onSelect)
-                } else {
-                    TabItem(Tab.home, selected, tr("nav.home"), "house", homeUnread, onSelect)
-                    TabItem(Tab.dms, selected, tr("search.switcher.prefixDms"), "chat-circle", dmsUnread, onSelect)
-                }
-                TabItem(Tab.spaces, selected, tr("room.settings.permissions.groups.spaces"), "stack", spacesUnread, onSelect)
-                val youLabel = tr("nav.you")
-                var accountSheet by remember { mutableStateOf(false) }
-                Column(
-                    Modifier
-                        .weight(1f)
-                        .heightIn(min = WZ.Space.space11)
-                        .clip(CircleShape)
-                        .expressiveClickable(
-                            { onSelect(Tab.me) },
-                            role = Role.Tab,
-                            pressedScale = 0.92f,
-                            onLongClick = { accountSheet = true },
-                            onLongClickLabel = tr("settings.accounts.switch"),
-                        )
-                        .semantics { contentDescription = youLabel }
-                        .padding(vertical = WZ.Space.space2),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    chat.mudrix.android.ui.cosmetics.CosmeticAvatar(
-                        session.userId,
-                        session.displayName ?: session.userId ?: "",
-                        session.avatarUrl,
-                        WZ.SizeIcon.xl,
-                        presence = prefs.presenceChoice.presence(true).name,
-                    )
-                }
-                if (accountSheet) AccountSwitchSheet(onDismiss = { accountSheet = false })
-            }
+    NavigationBar(containerColor = theme.bgSecondary, tonalElevation = 0.dp) {
+        val homeUnread = roomList.unreadState(SidebarSelection.Home)
+        val dmsUnread = roomList.unreadState(SidebarSelection.Dms)
+        // Without its own tab, Home carries the direct messages and their unread dot
+        if (prefs.mergeHomeAndDms) {
+            val merged = homeUnread + dmsUnread
+            TabItem(Tab.home, selected, tr("nav.home"), "house", merged, onSelect)
+        } else {
+            TabItem(Tab.home, selected, tr("nav.home"), "house", homeUnread, onSelect)
+            TabItem(Tab.dms, selected, tr("search.switcher.prefixDms"), "chat-circle", dmsUnread, onSelect)
         }
+        TabItem(Tab.spaces, selected, tr("room.settings.permissions.groups.spaces"), "stack", spacesUnread, onSelect)
+        var accountSheet by remember { mutableStateOf(false) }
+        val switchLabel = tr("settings.accounts.switch")
+        NavigationBarItem(
+            selected = selected == Tab.me,
+            onClick = { onSelect(Tab.me) },
+            icon = {
+                // The avatar keeps the long press that opens the account switcher
+                chat.mudrix.android.ui.cosmetics.CosmeticAvatar(
+                    session.userId,
+                    session.displayName ?: session.userId ?: "",
+                    session.avatarUrl,
+                    WZ.SizeIcon.lg,
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .combinedClickable(
+                            onClick = { onSelect(Tab.me) },
+                            onLongClick = { accountSheet = true },
+                            onLongClickLabel = switchLabel,
+                        ),
+                    presence = prefs.presenceChoice.presence(true).name,
+                )
+            },
+            label = { Text(tr("nav.you"), style = wizardFont(WZ.FontSize.xs, FontWeight.SemiBold)) },
+            colors = tabColors(),
+        )
+        if (accountSheet) AccountSwitchSheet(onDismiss = { accountSheet = false })
     }
 }
+
+@Composable
+private fun tabColors() = NavigationBarItemDefaults.colors(
+    selectedIconColor = theme.control,
+    selectedTextColor = theme.control,
+    indicatorColor = theme.control.copy(alpha = 0.14f),
+    unselectedIconColor = theme.textMuted,
+    unselectedTextColor = theme.textMuted,
+)
 
 @Composable
 private fun androidx.compose.foundation.layout.RowScope.TabItem(
@@ -752,25 +729,20 @@ private fun androidx.compose.foundation.layout.RowScope.TabItem(
     onSelect: (Tab) -> Unit,
 ) {
     val isSelected = selected == tab
-    val color by animateColorAsState(if (isSelected) theme.control else theme.textMuted, label = "tabColor")
-    Column(
-        Modifier
-            .weight(1f)
-            .heightIn(min = WZ.Space.space11)
-            .clip(CircleShape)
-            .expressiveClickable({ onSelect(tab) }, role = Role.Tab, pressedScale = 0.92f)
-            .padding(vertical = WZ.Space.space2),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(WZ.Space.space1),
-    ) {
-        Box {
-            PhIcon(icon, if (isSelected) PhWeight.fill else PhWeight.regular, size = WZ.SizeIcon.lg, tint = color)
-            when {
-                unread.mention -> MentionBadge(unread.mentions, Modifier.align(Alignment.TopEnd).offset(x = WZ.Space.space6, y = -WZ.Space.space2))
-                unread.unread -> UnreadDot(modifier = Modifier.align(Alignment.TopEnd).offset(x = WZ.Space.space3))
+    NavigationBarItem(
+        selected = isSelected,
+        onClick = { onSelect(tab) },
+        icon = {
+            Box {
+                PhIcon(icon, if (isSelected) PhWeight.fill else PhWeight.regular, size = WZ.SizeIcon.lg)
+                when {
+                    unread.mention -> MentionBadge(unread.mentions, Modifier.align(Alignment.TopEnd).offset(x = WZ.Space.space6, y = -WZ.Space.space2))
+                    unread.unread -> UnreadDot(modifier = Modifier.align(Alignment.TopEnd).offset(x = WZ.Space.space3))
+                }
             }
-        }
-        Text(title, style = wizardFont(WZ.FontSize.xs, FontWeight.SemiBold), color = color, maxLines = 1)
-    }
+        },
+        label = { Text(title, style = wizardFont(WZ.FontSize.xs, FontWeight.SemiBold), maxLines = 1) },
+        colors = tabColors(),
+    )
 }
 

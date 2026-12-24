@@ -31,7 +31,6 @@ import chat.mudrix.android.LocalSession
 import chat.mudrix.android.matrix.avatar
 import chat.mudrix.android.matrix.memberProfile
 import chat.mudrix.android.ui.Avatar
-import chat.mudrix.android.ui.BarTextButton
 import chat.mudrix.android.ui.SegmentedPicker
 import chat.mudrix.android.ui.Spinner
 import chat.mudrix.android.ui.UnreadDot
@@ -47,6 +46,7 @@ import chat.mudrix.core.ThreadInfo
 import chat.mudrix.core.ThreadUnread
 import chat.mudrix.core.MudrixClient
 import chat.mudrix.tokens.WZ
+import chat.mudrix.android.ui.CloseButton
 
 @Composable
 fun ThreadListSheet(
@@ -86,11 +86,11 @@ fun ThreadListSheet(
             Box(Modifier.fillMaxWidth().height(WZ.Space.space11).padding(horizontal = WZ.Space.space3)) {
                 Text(
                     tr("timeline.threads"),
-                    Modifier.align(Alignment.Center),
-                    style = wizardFont(WZ.FontSize.lg, FontWeight.SemiBold),
+                    Modifier.align(Alignment.CenterStart).padding(start = WZ.Space.space11 + WZ.Space.space2),
+                    style = wizardFont(WZ.FontSize.xl),
                     color = theme.textPrimary,
                 )
-                Box(Modifier.align(Alignment.CenterEnd)) { BarTextButton(tr("common.done"), onDismiss, bold = true) }
+                Box(Modifier.align(Alignment.CenterStart)) { CloseButton(onDismiss) }
             }
             SegmentedPicker(
                 listOf(false to tr("timeline.threadsAll"), true to tr("timeline.threadsMy")),

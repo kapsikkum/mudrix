@@ -63,7 +63,6 @@ import chat.mudrix.android.ui.PhIcon
 import chat.mudrix.android.ui.PhWeight
 import chat.mudrix.android.ui.RowDivider
 import chat.mudrix.android.ui.Spinner
-import chat.mudrix.android.ui.WizardTextField
 import chat.mudrix.android.ui.WizardTopBar
 import chat.mudrix.android.ui.home.LocalNavigator
 import chat.mudrix.android.ui.home.Route
@@ -78,6 +77,7 @@ import chat.mudrix.core.Subscription
 import chat.mudrix.core.TimelineEntry
 import chat.mudrix.core.MudrixClient
 import chat.mudrix.tokens.WZ
+import chat.mudrix.android.ui.WizardSearchField
 
 /** Folds case and accents one character at a time, so indices match the original text */
 private fun fold(text: String): String = buildString(text.length) {
@@ -399,7 +399,7 @@ fun RoomSearchScreen(room: RoomSummary, client: MudrixClient, onJump: (String) -
 
     Column(Modifier.fillMaxSize().background(theme.bgSecondary)) {
         WizardTopBar(tr("common.search"), onBack = onBack)
-        WizardTextField(
+        WizardSearchField(
             query,
             { query = it },
             tr("search.thisRoom"),

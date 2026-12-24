@@ -41,6 +41,7 @@ import chat.mudrix.android.matrix.startDirectMessage
 import chat.mudrix.android.ui.Avatar
 import chat.mudrix.android.ui.BarButton
 import chat.mudrix.android.ui.BarTextButton
+import chat.mudrix.android.ui.WizardSearchField
 import chat.mudrix.android.ui.ConfirmDialog
 import chat.mudrix.android.ui.CopyToast
 import chat.mudrix.android.ui.GroupedRow
@@ -53,7 +54,6 @@ import chat.mudrix.android.ui.SecondaryButton
 import chat.mudrix.android.ui.Spinner
 import chat.mudrix.android.ui.WizardMenu
 import chat.mudrix.android.ui.WizardSheet
-import chat.mudrix.android.ui.WizardTextField
 import chat.mudrix.android.ui.WizardTopBar
 import chat.mudrix.android.ui.copyToClipboard
 import chat.mudrix.android.ui.cosmetics.ProfileCosmeticsCache
@@ -160,7 +160,7 @@ internal fun MembersScreen(roomId: String, onBack: () -> Unit) {
 
     SheetPage {
         WizardTopBar(tr("common.members"), onBack = onBack)
-        WizardTextField(
+        WizardSearchField(
             search,
             { search = it },
             tr("room.settings.members.searchMembers"),

@@ -76,6 +76,7 @@ import chat.mudrix.android.matrix.displayName
 import chat.mudrix.android.ui.Avatar
 import chat.mudrix.android.ui.avatarId
 import chat.mudrix.android.ui.BarTextButton
+import chat.mudrix.android.ui.CloseButton
 import chat.mudrix.android.ui.GroupedSection
 import chat.mudrix.android.ui.PhIcon
 import chat.mudrix.android.ui.PhWeight
@@ -261,7 +262,7 @@ private fun ShareScreen(
                 .padding(horizontal = WZ.Space.space3),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            BarTextButton(tr("common.cancel"), onCancel)
+            CloseButton(onCancel)
             Text(
                 tr("app.name"),
                 Modifier.weight(1f),

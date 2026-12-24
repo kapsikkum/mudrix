@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -50,7 +49,6 @@ import chat.mudrix.android.LocalSession
 import chat.mudrix.android.matrix.ExploreModel
 import chat.mudrix.android.matrix.RoomListModel
 import chat.mudrix.android.ui.Avatar
-import chat.mudrix.android.ui.BarTextButton
 import chat.mudrix.android.ui.L10n
 import chat.mudrix.android.ui.PhIcon
 import chat.mudrix.android.ui.PhWeight
@@ -62,6 +60,8 @@ import chat.mudrix.android.ui.theme.wizardFont
 import chat.mudrix.android.ui.tr
 import chat.mudrix.core.PublicRoom
 import chat.mudrix.tokens.WZ
+import chat.mudrix.android.ui.WizardSearchField
+import chat.mudrix.android.ui.CloseButton
 
 private enum class ExploreTab { featured, home, other }
 
@@ -143,7 +143,7 @@ fun ExploreSheet(roomList: RoomListModel, onDismiss: () -> Unit, onPreview: (Roo
     WizardSheet(onDismiss) {
         SheetTopBar(
             tr("explore.title"),
-            trailing = { BarTextButton(tr("common.done"), onDismiss, bold = true) },
+            leading = { CloseButton(onDismiss) },
         )
         Column(
             Modifier
@@ -193,27 +193,7 @@ fun ExploreSheet(roomList: RoomListModel, onDismiss: () -> Unit, onPreview: (Roo
                 }
             }
             if (tab != ExploreTab.featured) {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = WZ.Space.space11)
-                        .clip(RoundedCornerShape(WZ.Radius.lg))
-                        .background(theme.fill)
-                        .padding(horizontal = WZ.Space.space5),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3),
-                ) {
-                    PhIcon("magnifying-glass", size = WZ.SizeIcon.xs, tint = theme.textMuted)
-                    InlineField(
-                        search,
-                        { search = it },
-                        tr("explore.searchPlaceholder"),
-                        wizardFont(WZ.FontSize.md),
-                        KeyboardType.Text,
-                        Modifier.weight(1f),
-                        onSubmit = ::reload,
-                    )
-                }
+                WizardSearchField(search, { search = it }, tr("explore.searchPlaceholder"), onSearch = ::reload)
             }
             if (model != null) Box(Modifier.weight(1f)) {
                 Results(
@@ -380,7 +360,7 @@ private fun RoomCard(room: PublicRoom, isJoined: Boolean, isKnocked: Boolean, is
                 Modifier
                     .height(WZ.Space.space9)
                     .alpha(if (isJoining || isKnocked) 0.6f else 1f)
-                    .clip(RoundedCornerShape(WZ.Radius.sm))
+                    .clip(CircleShape)
                     .background(if (isJoined || isKnocked) theme.bgTertiary else theme.accent)
                     .clickable(enabled = !isJoining && !isKnocked, onClick = onJoin)
                     .padding(horizontal = WZ.Space.space5),

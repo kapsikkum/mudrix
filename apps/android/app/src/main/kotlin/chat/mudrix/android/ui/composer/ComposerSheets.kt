@@ -9,6 +9,9 @@ import android.graphics.BitmapFactory
 import android.location.Location
 import android.location.LocationManager
 import android.os.CancellationSignal
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.TextField
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
@@ -21,13 +24,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -44,7 +45,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
@@ -82,13 +82,14 @@ import chat.mudrix.android.ui.theme.theme
 import chat.mudrix.android.ui.theme.wizardFont
 import chat.mudrix.android.ui.tr
 import chat.mudrix.tokens.WZ
+import chat.mudrix.android.ui.CloseButton
 
 /** A sheet's bar: Cancel, the title, and the confirming action */
 @Composable
 private fun SheetBar(title: String, onCancel: () -> Unit, confirm: String, enabled: Boolean, onConfirm: () -> Unit) =
     SheetTopBar(
         title,
-        leading = { BarTextButton(tr("common.cancel"), onCancel) },
+        leading = { CloseButton(onCancel) },
         trailing = { BarTextButton(confirm, onConfirm, enabled = enabled, bold = true) },
     )
 
@@ -102,18 +103,24 @@ private fun FormField(
     singleLine: Boolean = true,
     keyboardType: KeyboardType = KeyboardType.Text,
 ) {
-    Box(modifier.heightIn(min = WZ.Space.space11).padding(horizontal = WZ.Space.space5, vertical = WZ.Space.space4), contentAlignment = Alignment.CenterStart) {
-        if (value.isEmpty()) Text(placeholder, style = wizardFont(WZ.FontSize.lg), color = theme.textMuted)
-        BasicTextField(
-            value,
-            onChange,
-            Modifier.fillMaxWidth(),
-            textStyle = wizardFont(WZ.FontSize.lg).copy(color = theme.textPrimary),
-            singleLine = singleLine,
-            cursorBrush = SolidColor(theme.control),
-            keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
-        )
-    }
+    TextField(
+        value,
+        onChange,
+        modifier.fillMaxWidth().padding(horizontal = WZ.Space.space2, vertical = WZ.Space.space1),
+        label = { Text(placeholder, style = wizardFont(WZ.FontSize.md)) },
+        textStyle = wizardFont(WZ.FontSize.lg).copy(color = theme.textPrimary),
+        singleLine = singleLine,
+        keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+        colors = TextFieldDefaults.colors(
+            focusedContainerColor = Color.Transparent,
+            unfocusedContainerColor = Color.Transparent,
+            focusedIndicatorColor = theme.control,
+            unfocusedIndicatorColor = theme.border,
+            focusedLabelColor = theme.control,
+            unfocusedLabelColor = theme.textMuted,
+            cursorColor = theme.control,
+        ),
+    )
 }
 
 /** Creates a poll */

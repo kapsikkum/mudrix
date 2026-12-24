@@ -55,6 +55,7 @@ import chat.mudrix.core.RichBlock
 import chat.mudrix.core.SpaceChild
 import chat.mudrix.core.SpaceSummary
 import chat.mudrix.tokens.WZ
+import chat.mudrix.android.ui.CloseButton
 
 /** A space's details, rooms and settings */
 @Composable
@@ -171,11 +172,11 @@ fun SpaceSettingsSheet(space: SpaceSummary, roomList: RoomListModel, onDismiss: 
                 SheetPage {
                     SheetBar(
                         tr("space.settingsTitle"),
+                        leading = { CloseButton(onDismiss) },
                         trailing = {
                             if (canEditName || canEditTopic || canEditAvatar) {
                                 BarButton("pencil-simple", tr("common.edit"), { push(PeoplePage.Edit) })
                             }
-                            BarTextButton(tr("common.done"), onDismiss, bold = true)
                         },
                     )
                     FormList(Modifier.weight(1f)) {
@@ -366,7 +367,7 @@ private fun AddRoomsToSpaceSheet(space: SpaceSummary, roomList: RoomListModel, e
         SheetPage {
             SheetBar(
                 tr("space.addRooms"),
-                leading = { BarTextButton(tr("common.cancel"), onDismiss) },
+                leading = { CloseButton(onDismiss) },
                 trailing = { BarTextButton(tr("common.add"), ::add, enabled = selected.isNotEmpty() && !busy, bold = true) },
             )
             Box(Modifier.weight(1f)) {

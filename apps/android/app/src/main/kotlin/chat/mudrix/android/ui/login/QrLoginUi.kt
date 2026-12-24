@@ -41,7 +41,7 @@ import kotlinx.coroutines.launch
 import chat.mudrix.android.LocalSession
 import chat.mudrix.android.matrix.MatrixSession
 import chat.mudrix.android.matrix.QrLogin
-import chat.mudrix.android.ui.BarTextButton
+import chat.mudrix.android.ui.CloseButton
 import chat.mudrix.android.ui.PhIcon
 import chat.mudrix.android.ui.PrimaryButton
 import chat.mudrix.android.ui.SecondaryButton
@@ -188,7 +188,7 @@ private fun QrSheet(
     var mode by remember { mutableStateOf<QrMode?>(if (introSteps == null) QrMode.Scan else null) }
     // Both screens are rebuilt when the mode changes, so a half-done attempt never leaks into the next
     WizardSheet(onDismiss = {}) {
-        SheetTopBar(title, leading = {}, trailing = { BarTextButton(tr("common.cancel"), onDismiss) })
+        SheetTopBar(title, leading = { CloseButton(onDismiss) })
         Box(
             Modifier
                 .fillMaxWidth()

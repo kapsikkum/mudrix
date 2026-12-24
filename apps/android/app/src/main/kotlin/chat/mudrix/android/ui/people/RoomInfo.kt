@@ -23,7 +23,7 @@ import chat.mudrix.android.matrix.memberProfile
 import chat.mudrix.android.ui.Avatar
 import chat.mudrix.android.ui.BarButton
 import chat.mudrix.android.ui.avatarId
-import chat.mudrix.android.ui.BarTextButton
+import chat.mudrix.android.ui.CloseButton
 import chat.mudrix.android.ui.ConfirmDialog
 import chat.mudrix.android.ui.GroupedRow
 import chat.mudrix.android.ui.GroupedSection
@@ -199,11 +199,11 @@ fun RoomInfoSheet(
             SheetPage {
                 SheetBar(
                     tr(if (room.isDirect) "room.info.conversation" else "room.settingsTitle"),
+                    leading = { CloseButton(onDismiss) },
                     trailing = {
                         if (canEditName || canEditTopic || canEditAvatar) {
                             BarButton("pencil-simple", tr("common.edit"), { push(PeoplePage.Edit) })
                         }
-                        BarTextButton(tr("common.done"), onDismiss, bold = true)
                     },
                 )
                 FormList(Modifier.weight(1f)) {

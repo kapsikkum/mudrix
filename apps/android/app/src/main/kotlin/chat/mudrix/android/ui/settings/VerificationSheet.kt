@@ -27,7 +27,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
 import chat.mudrix.android.LocalSession
-import chat.mudrix.android.ui.BarTextButton
 import chat.mudrix.android.ui.L10n
 import chat.mudrix.android.ui.PhIcon
 import chat.mudrix.android.ui.PrimaryButton
@@ -44,6 +43,7 @@ import chat.mudrix.core.VerificationFlow
 import chat.mudrix.core.VerificationStatus
 import chat.mudrix.core.MudrixClient
 import chat.mudrix.tokens.WZ
+import chat.mudrix.android.ui.CloseButton
 
 internal class VerificationModel(val start: Start) {
     sealed interface Start {
@@ -174,10 +174,10 @@ internal fun VerificationSheet(model: VerificationModel, onDismiss: () -> Unit) 
         SheetTopBar(
             "",
             leading = {
-                BarTextButton(tr("common.cancel"), {
+                CloseButton {
                     scope.launch { model.cancel() }
                     onDismiss()
-                })
+                }
             },
         )
         Column(

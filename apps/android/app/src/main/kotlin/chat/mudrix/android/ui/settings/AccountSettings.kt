@@ -65,6 +65,7 @@ import chat.mudrix.android.ui.theme.theme
 import chat.mudrix.android.ui.theme.wizardFont
 import chat.mudrix.android.ui.tr
 import chat.mudrix.tokens.WZ
+import chat.mudrix.android.ui.CloseButton
 
 /** Reads a picked image as bytes (off the main thread) */
 internal suspend fun readBytes(context: Context, uri: Uri): ByteArray? = withContext(Dispatchers.IO) {
@@ -176,7 +177,7 @@ private fun ChangePasswordSheet(onChanged: () -> Unit, onDismiss: () -> Unit) {
     WizardSheet(onDismiss) {
         SheetTopBar(
             tr("settings.account.changePassword"),
-            leading = { BarTextButton(tr("common.cancel"), onDismiss) },
+            leading = { CloseButton(onDismiss) },
             trailing = {
                 BarTextButton(
                     tr("common.save"),
@@ -350,7 +351,7 @@ private fun DeactivateSheet(onDismiss: () -> Unit) {
     WizardSheet(onDismiss) {
         SheetTopBar(
             tr("settings.account.deactivateAccount"),
-            leading = { BarTextButton(tr("common.cancel"), onDismiss) },
+            leading = { CloseButton(onDismiss) },
         )
         Column(
             Modifier
@@ -441,7 +442,7 @@ internal fun CustomStatusSheet(onDismiss: () -> Unit) {
     WizardSheet(onDismiss) {
         SheetTopBar(
             tr("status.setCustomStatus"),
-            leading = { BarTextButton(tr("common.cancel"), onDismiss) },
+            leading = { CloseButton(onDismiss) },
         )
         Column(
             Modifier.fillMaxWidth().padding(WZ.Space.space6).imePadding().navigationBarsPadding(),

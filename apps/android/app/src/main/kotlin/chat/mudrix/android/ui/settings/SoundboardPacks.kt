@@ -20,6 +20,7 @@ import chat.mudrix.android.LocalPrefs
 import chat.mudrix.android.matrix.rtc.Soundboard
 import chat.mudrix.android.matrix.rtc.SoundboardSound
 import chat.mudrix.android.ui.BarTextButton
+import chat.mudrix.android.ui.CloseButton
 import chat.mudrix.android.ui.CopyToast
 import chat.mudrix.android.ui.GroupedSection
 import chat.mudrix.android.ui.L10n
@@ -157,7 +158,7 @@ private fun PackDetailsSheet(client: MudrixClient, pack: SoundPack, onDismiss: (
     WizardSheet(onDismiss) {
         SheetTopBar(
             tr("settings.soundboard.defaultPack"),
-            leading = { BarTextButton(tr("common.cancel"), onDismiss) },
+            leading = { CloseButton(onDismiss) },
             trailing = { BarTextButton(tr("common.save"), ::save, enabled = !busy && name.isNotBlank(), bold = true) },
         )
         FormList {
@@ -254,7 +255,7 @@ private fun SelectPacksSheet(client: MudrixClient, onToggle: (SoundPack, Boolean
     }
 
     WizardSheet(onDismiss) {
-        SheetTopBar(tr("settings.soundboard.selectPacks"), trailing = { BarTextButton(tr("common.done"), onDismiss, bold = true) })
+        SheetTopBar(tr("settings.soundboard.selectPacks"), leading = { CloseButton(onDismiss) })
         FormList {
             val list = all
             if (list == null) {

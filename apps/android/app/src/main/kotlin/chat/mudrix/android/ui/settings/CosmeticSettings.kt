@@ -49,6 +49,7 @@ import chat.mudrix.android.matrix.ProfileFields
 import chat.mudrix.android.matrix.writeProfileField
 import chat.mudrix.android.ui.Avatar
 import chat.mudrix.android.ui.BarTextButton
+import chat.mudrix.android.ui.CloseButton
 import chat.mudrix.android.ui.L10n
 import chat.mudrix.android.ui.PhIcon
 import chat.mudrix.android.ui.PhWeight
@@ -568,7 +569,7 @@ private fun SelectPacksSheet(onDismiss: () -> Unit, onToggle: (CosmeticPacks.Pac
     LaunchedEffect(Unit) { load() }
 
     WizardSheet(onDismiss) {
-        SheetBar(tr("settings.emojisStickers.selectPacks"), trailing = { BarTextButton(tr("common.done"), onDismiss, bold = true) })
+        SheetBar(tr("settings.emojisStickers.selectPacks"), leading = { CloseButton(onDismiss) })
         LazyColumn(Modifier.fillMaxWidth().fillMaxHeight(0.85f).background(theme.bgSecondary).navigationBarsPadding()) {
             if (loading) {
                 item {

@@ -55,7 +55,6 @@ import chat.mudrix.android.matrix.displayName
 import chat.mudrix.android.matrix.setAccountDataJSON
 import chat.mudrix.android.matrix.stateEvents
 import chat.mudrix.android.matrix.uploadMedia
-import chat.mudrix.android.ui.BarTextButton
 import chat.mudrix.android.ui.L10n
 import chat.mudrix.android.ui.MenuItem
 import chat.mudrix.android.ui.PhIcon
@@ -70,6 +69,7 @@ import chat.mudrix.android.ui.tr
 import chat.mudrix.android.ui.people.TextFieldDialog
 import chat.mudrix.android.ui.trPlural
 import chat.mudrix.tokens.WZ
+import chat.mudrix.android.ui.CloseButton
 
 private const val USER_PACK_TYPE = "im.ponies.user_emotes"
 private val EMOTE_ROOMS_TYPES = listOf("im.ponies.emote_rooms", "m.image_pack.rooms")
@@ -410,7 +410,7 @@ private fun SelectPacksSheet(
     }
 
     WizardSheet(onDismiss) {
-        SheetTopBar(tr("settings.emojisStickers.selectPacks"), trailing = { BarTextButton(tr("common.done"), onDismiss, bold = true) })
+        SheetTopBar(tr("settings.emojisStickers.selectPacks"), leading = { CloseButton(onDismiss) })
         LazyColumn(Modifier.fillMaxWidth().fillMaxHeight(0.85f).background(theme.bgSecondary).navigationBarsPadding()) {
             if (loading) {
                 item { Box(Modifier.fillMaxWidth().padding(WZ.Space.space6), contentAlignment = Alignment.Center) { Spinner() } }

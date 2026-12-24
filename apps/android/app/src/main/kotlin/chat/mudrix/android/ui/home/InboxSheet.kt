@@ -43,7 +43,6 @@ import chat.mudrix.android.matrix.displayName
 import chat.mudrix.android.matrix.ignore
 import chat.mudrix.android.ui.Avatar
 import chat.mudrix.android.ui.avatarId
-import chat.mudrix.android.ui.BarTextButton
 import chat.mudrix.android.ui.GroupedRow
 import chat.mudrix.android.ui.GroupedSection
 import chat.mudrix.android.ui.L10n
@@ -60,6 +59,7 @@ import chat.mudrix.android.ui.theme.wizardFont
 import chat.mudrix.android.ui.tr
 import chat.mudrix.core.RoomSummary
 import chat.mudrix.tokens.WZ
+import chat.mudrix.android.ui.CloseButton
 
 private enum class InboxTab { invites, mentions, threads, saved }
 
@@ -134,7 +134,7 @@ fun InboxSheet(
     WizardSheet(onDismiss) {
         SheetTopBar(
             tr("inbox.title"),
-            trailing = { BarTextButton(tr("common.done"), onDismiss, bold = true) },
+            leading = { CloseButton(onDismiss) },
         )
         Column(Modifier.fillMaxWidth().background(theme.bgSecondary)) {
             Row(
