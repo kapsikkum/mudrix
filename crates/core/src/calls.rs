@@ -2854,6 +2854,11 @@ impl CallSession {
         Ok(())
     }
 
+    /// Whether this session has left the call
+    pub fn has_left(&self) -> bool {
+        self.state.lock().unwrap().left
+    }
+
     /// Leaves the call (the delayed leave goes out right away).
     /// A session replaced by another window (same device) leaves nothing: the membership is the
     /// other window's now.
