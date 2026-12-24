@@ -342,7 +342,9 @@ fn last_timestamp(entries: &[TimelineEntry], row: &Row) -> Option<u64> {
 /// Which persona a message was sent with (MSC4144); two personas of one account are two people
 fn persona_key(entry: &TimelineEntry) -> Option<&str> {
     match entry {
-        TimelineEntry::Event { persona, .. } => persona.as_ref().map(|persona| persona.key.as_str()),
+        TimelineEntry::Event { persona, .. } => {
+            persona.as_ref().map(|persona| persona.key.as_str())
+        }
         _ => None,
     }
 }
@@ -738,8 +740,8 @@ impl Shaper {
 
 #[cfg(test)]
 mod tests {
-    use crate::persona::PersonaView;
     use super::*;
+    use crate::persona::PersonaView;
     use crate::{
         content::{DisplayNameChange, ReplyPreview},
         timeline::ThreadSummaryView,
@@ -1073,6 +1075,7 @@ mod tests {
                 *thread = Some(ThreadSummaryView {
                     replies: 1,
                     latest_sender: None,
+                    latest_persona: None,
                     latest_sender_name: None,
                     latest_summary: None,
                     latest_event_id: None,

@@ -199,6 +199,25 @@ fn event_persona(event: &EventTimelineItem) -> Option<PersonaView> {
     persona_in(raw.get("content"))
 }
 
+/// The thread replies the server counted when it sent the event. After new replies the SDK counts
+/// the ones it has instead, which in a long thread is only the newest few.
+fn bundled_replies(event: &EventTimelineItem) -> u32 {
+    event
+        .original_json()
+        .and_then(|raw| {
+            raw.get_field::<serde_json::Value>("unsigned")
+                .ok()
+                .flatten()
+        })
+        .and_then(|unsigned| replies_in(&unsigned))
+        .unwrap_or_default()
+}
+
+fn replies_in(unsigned: &serde_json::Value) -> Option<u32> {
+    let count = unsigned.pointer("/m.relations/m.thread/count")?.as_u64()?;
+    u32::try_from(count).ok()
+}
+
 /// Personas of replied-to and latest thread events that aren't in the timeline's items
 type OutsidePersonas = HashMap<OwnedEventId, Option<PersonaView>>;
 
@@ -413,7 +432,7 @@ fn event_entry(
                     TimelineEventItemId::TransactionId(_) => None,
                 });
                 ThreadSummaryView {
-                    replies: summary.num_replies,
+                    replies: summary.num_replies.max(bundled_replies(event)),
                     latest_sender: latest.map(|e| e.sender.to_string()),
                     latest_sender_name: latest_persona
                         .as_ref()
@@ -673,8 +692,12 @@ impl Echoes {
 
     /// Pairs pending local echoes with own remote events that arrived after them with the same
     /// content; returns the indices of the items whose entries changed
-    fn pair(&mut self, shown: &Vector<Arc<TimelineItem>>, own: Option<&OwnedUserId>,
- personas: PersonaLookup<'_>) -> Vec<usize> {
+    fn pair(
+        &mut self,
+        shown: &Vector<Arc<TimelineItem>>,
+        own: Option<&OwnedUserId>,
+        personas: PersonaLookup<'_>,
+    ) -> Vec<usize> {
         let mut index_of = HashMap::with_capacity(shown.len());
         for (index, item) in shown.iter().enumerate() {
             index_of.insert(item_id(item), index);
@@ -2114,8 +2137,7 @@ impl RoomTimeline {
                     touched.insert(id.to_owned());
                     mapped.push(ListDiff::Set {
                         index,
-                        value: echoes
-.entry(item, own, &personas).with_call(calls.get(id)),
+                        value: echoes.entry(item, own, &personas).with_call(calls.get(id)),
                     });
                 }
                 // The diffs go out first; the call tiles are worked out after and sent as their
@@ -3231,6 +3253,13 @@ mod tests {
         json!({ "type": "m.room.message", "event_id": id, "sender": "@a:x", "origin_server_ts": 1,
             "content": { "msgtype": "m.text", "body": "hi",
                 "m.relates_to": { "rel_type": "m.thread", "event_id": "$root" } } })
+    }
+
+    #[test]
+    fn the_server_count_of_thread_replies_is_read() {
+        let unsigned = json!({ "m.relations": { "m.thread": { "count": 130 } } });
+        assert_eq!(replies_in(&unsigned), Some(130));
+        assert_eq!(replies_in(&json!({ "m.relations": {} })), None);
     }
 
     fn member(id: &str) -> serde_json::Value {

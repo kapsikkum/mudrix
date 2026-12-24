@@ -364,6 +364,13 @@ public struct CustomStatus: Codable, Hashable, Sendable {
     }
 }
 
+public enum DefaultRole: String, Codable, Hashable, Sendable, CaseIterable {
+    case founder = "founder"
+    case admin = "admin"
+    case moderator = "moderator"
+    case member = "member"
+}
+
 /// A delayed event the homeserver holds for the user
 public struct DelayedEvent: Codable, Hashable, Sendable {
     /// What `cancelDelayedEvent` and `sendDelayedEventNow` take
@@ -870,6 +877,34 @@ public enum GalleryItemKind: String, Codable, Hashable, Sendable, CaseIterable {
     case file = "file"
 }
 
+public struct GroupedImage: Codable, Hashable, Sendable {
+    public var id: String
+    public var itemKey: String
+    public var eventId: String?
+    public var timestamp: Int
+    public var media: MediaInfo
+    public var sendState: SendState?
+    public var sendError: String?
+    public var edited: Bool
+    public var isEditable: Bool
+    public var reactions: [Reaction]
+    public var readBy: [ReadReceiptView]
+
+    public init(id: String, itemKey: String, eventId: String? = nil, timestamp: Int, media: MediaInfo, sendState: SendState? = nil, sendError: String? = nil, edited: Bool, isEditable: Bool, reactions: [Reaction], readBy: [ReadReceiptView]) {
+        self.id = id
+        self.itemKey = itemKey
+        self.eventId = eventId
+        self.timestamp = timestamp
+        self.media = media
+        self.sendState = sendState
+        self.sendError = sendError
+        self.edited = edited
+        self.isEditable = isEditable
+        self.reactions = reactions
+        self.readBy = readBy
+    }
+}
+
 /// Who may read a room's history
 public typealias HistoryVisibility = String
 
@@ -908,6 +943,22 @@ public struct IdentityProvider: Codable, Hashable, Sendable {
         self.id = id
         self.name = name
         self.icon = icon
+    }
+}
+
+/// Consecutive images from one sender, shown as one grid. The entry carrying it is the first
+/// image.
+public struct ImageGroup: Codable, Hashable, Sendable {
+    public var images: [GroupedImage]
+    /// Every image's reactions together
+    public var reactions: [Reaction]
+    /// Every image's read receipts together
+    public var readBy: [ReadReceiptView]
+
+    public init(images: [GroupedImage], reactions: [Reaction], readBy: [ReadReceiptView]) {
+        self.images = images
+        self.reactions = reactions
+        self.readBy = readBy
     }
 }
 
@@ -1497,6 +1548,24 @@ public struct MemberEntry: Codable, Hashable, Sendable {
         self.displayName = displayName
         self.avatarUrl = avatarUrl
         self.reason = reason
+    }
+}
+
+public struct MemberRole: Codable, Hashable, Sendable {
+    public var level: Int?
+    public var name: String?
+    public var defaultRole: DefaultRole?
+    public var exact: Bool
+    public var color: String?
+    public var icon: RoleIcon?
+
+    public init(level: Int? = nil, name: String? = nil, defaultRole: DefaultRole? = nil, exact: Bool, color: String? = nil, icon: RoleIcon? = nil) {
+        self.level = level
+        self.name = name
+        self.defaultRole = defaultRole
+        self.exact = exact
+        self.color = color
+        self.icon = icon
     }
 }
 
@@ -2141,6 +2210,66 @@ public enum RingEnd: String, Codable, Hashable, Sendable, CaseIterable {
     case expired = "expired"
 }
 
+public struct RoleIcon: Codable, Hashable, Sendable {
+    public var key: String
+    public var isImage: Bool
+
+    public init(key: String, isImage: Bool) {
+        self.key = key
+        self.isImage = isImage
+    }
+}
+
+public struct RoleTag: Codable, Hashable, Sendable {
+    public var level: Int?
+    public var name: String?
+    public var defaultRole: DefaultRole?
+    public var color: String?
+    public var icon: RoleIcon?
+
+    public init(level: Int? = nil, name: String? = nil, defaultRole: DefaultRole? = nil, color: String? = nil, icon: RoleIcon? = nil) {
+        self.level = level
+        self.name = name
+        self.defaultRole = defaultRole
+        self.color = color
+        self.icon = icon
+    }
+}
+
+public struct RoleTagChange: Codable, Hashable, Sendable {
+    public var level: Int?
+    public var tag: RoleTagInput?
+
+    public init(level: Int? = nil, tag: RoleTagInput? = nil) {
+        self.level = level
+        self.tag = tag
+    }
+}
+
+public struct RoleTagCopy: Codable, Hashable, Sendable {
+    public var updated: [String]
+    public var skipped: [String]
+    public var failed: [String]
+
+    public init(updated: [String], skipped: [String], failed: [String]) {
+        self.updated = updated
+        self.skipped = skipped
+        self.failed = failed
+    }
+}
+
+public struct RoleTagInput: Codable, Hashable, Sendable {
+    public var name: String
+    public var color: String?
+    public var icon: String?
+
+    public init(name: String, color: String? = nil, icon: String? = nil) {
+        self.name = name
+        self.color = color
+        self.icon = icon
+    }
+}
+
 public struct RoomDetails: Codable, Hashable, Sendable {
     public var id: String
     public var name: String?
@@ -2297,6 +2426,24 @@ public struct RoomPersona: Codable, Hashable, Sendable {
     public init(roomDefault: String? = nil, active: SavedPersona? = nil) {
         self.roomDefault = roomDefault
         self.active = active
+    }
+}
+
+public struct RoomRoles: Codable, Hashable, Sendable {
+    public var tags: [RoleTag]
+    public var hasEvent: Bool
+    public var canEdit: Bool
+    public var hasCreators: Bool
+    public var users: [UserRole]
+    public var defaultRole: MemberRole
+
+    public init(tags: [RoleTag], hasEvent: Bool, canEdit: Bool, hasCreators: Bool, users: [UserRole], defaultRole: MemberRole) {
+        self.tags = tags
+        self.hasEvent = hasEvent
+        self.canEdit = canEdit
+        self.hasCreators = hasCreators
+        self.users = users
+        self.defaultRole = defaultRole
     }
 }
 
@@ -3144,6 +3291,26 @@ public struct ThreadUnread: Codable, Hashable, Sendable {
     }
 }
 
+/// What the app shows in a room's timeline, so the core lays it out the same way on every
+/// platform: hidden events don't split a group of images.
+public struct TimelineDisplay: Codable, Hashable, Sendable {
+    /// Images sent together show as one grid
+    public var groupImages: Bool?
+    /// Joins and leaves (kicks and bans count as leaves)
+    public var showJoinLeave: Bool?
+    /// Display name and picture changes
+    public var showProfileChanges: Bool?
+    /// Other state events (topic, power levels, ...), as developer mode shows them
+    public var showStateEvents: Bool?
+
+    public init(groupImages: Bool? = nil, showJoinLeave: Bool? = nil, showProfileChanges: Bool? = nil, showStateEvents: Bool? = nil) {
+        self.groupImages = groupImages
+        self.showJoinLeave = showJoinLeave
+        self.showProfileChanges = showProfileChanges
+        self.showStateEvents = showStateEvents
+    }
+}
+
 /// One row of a room's timeline.
 public enum TimelineEntry: Codable, Hashable, Sendable {
     public struct Event: Codable, Hashable, Sendable {
@@ -3186,8 +3353,14 @@ public enum TimelineEntry: Codable, Hashable, Sendable {
         /// A warning about the message's authenticity; null when it is fine (verified sender) or
         /// the room isn't encrypted
         public var shield: ShieldView?
+        /// Set when this image starts a group of images shown as one grid (once the app called
+        /// `setDisplay`)
+        public var group: ImageGroup?
+        /// Continues the message above: same sender within a few minutes, so no name or avatar
+        /// (once the app called `setDisplay`)
+        public var grouped: Bool?
 
-        public init(id: String, itemKey: String, eventId: String? = nil, sender: String, senderName: String? = nil, senderAvatar: String? = nil, persona: PersonaView? = nil, timestamp: Int, isOwn: Bool, isEditable: Bool, content: EntryContent, inReplyTo: ReplyPreview? = nil, threadRoot: String? = nil, thread: ThreadSummaryView? = nil, edited: Bool, forwarded: Bool, reactions: [Reaction], sendState: SendState? = nil, readBy: [ReadReceiptView], mentions: MentionsView? = nil, sendError: String? = nil, linkPreviews: [UrlPreview]? = nil, customContent: JSONValue? = nil, shield: ShieldView? = nil) {
+        public init(id: String, itemKey: String, eventId: String? = nil, sender: String, senderName: String? = nil, senderAvatar: String? = nil, persona: PersonaView? = nil, timestamp: Int, isOwn: Bool, isEditable: Bool, content: EntryContent, inReplyTo: ReplyPreview? = nil, threadRoot: String? = nil, thread: ThreadSummaryView? = nil, edited: Bool, forwarded: Bool, reactions: [Reaction], sendState: SendState? = nil, readBy: [ReadReceiptView], mentions: MentionsView? = nil, sendError: String? = nil, linkPreviews: [UrlPreview]? = nil, customContent: JSONValue? = nil, shield: ShieldView? = nil, group: ImageGroup? = nil, grouped: Bool? = nil) {
             self.id = id
             self.itemKey = itemKey
             self.eventId = eventId
@@ -3212,6 +3385,8 @@ public enum TimelineEntry: Codable, Hashable, Sendable {
             self.linkPreviews = linkPreviews
             self.customContent = customContent
             self.shield = shield
+            self.group = group
+            self.grouped = grouped
         }
     }
     public struct DateDivider: Codable, Hashable, Sendable {
@@ -3595,6 +3770,16 @@ public struct UserResult: Codable, Hashable, Sendable {
         self.userId = userId
         self.displayName = displayName
         self.avatarUrl = avatarUrl
+    }
+}
+
+public struct UserRole: Codable, Hashable, Sendable {
+    public var userId: String
+    public var role: MemberRole
+
+    public init(userId: String, role: MemberRole) {
+        self.userId = userId
+        self.role = role
     }
 }
 
@@ -4294,6 +4479,31 @@ public final class MudrixClient: Remote, @unchecked Sendable {
 
     public func setPowerLevels(roomId: String, content: JSONValue) async throws {
         _ = try await call("MudrixClient.setPowerLevels", [.value(roomId), .value(content)]) as Empty
+    }
+
+    /// The room's cosmetic roles (`in.cinny.room.power_level_tags`) and who holds which
+    public func roomRoles(roomId: String) async throws -> RoomRoles {
+        try await call("MudrixClient.roomRoles", [.value(roomId)])
+    }
+
+    /// Adds, changes or removes role tags, keeping what other clients stored
+    public func setRoleTags(roomId: String, changes: [RoleTagChange]) async throws {
+        _ = try await call("MudrixClient.setRoleTags", [.value(roomId), .value(changes)]) as Empty
+    }
+
+    /// Copies one room's role tags into other rooms where they may be changed
+    public func copyRoleTags(fromRoomId: String, toRoomIds: [String]) async throws -> RoleTagCopy {
+        try await call("MudrixClient.copyRoleTags", [.value(fromRoomId), .value(toRoomIds)])
+    }
+
+    /// Copies a space's role tags into its joined child rooms
+    public func copyRoleTagsToChildren(spaceId: String) async throws -> RoleTagCopy {
+        try await call("MudrixClient.copyRoleTagsToChildren", [.value(spaceId)])
+    }
+
+    /// The joined spaces that list the room as a child
+    public func roleTagParentSpaces(roomId: String) async throws -> [String] {
+        try await call("MudrixClient.roleTagParentSpaces", [.value(roomId)])
     }
 
     /// Moves the room to a new version; returns the new room's id.
@@ -5148,6 +5358,13 @@ public final class RoomTimeline: Remote, @unchecked Sendable {
         watch("RoomTimeline.watchShown", [.listener(ShownUpdate.self, listener)])
     }
 
+    /// Tells the core what the app shows, so it lays the timeline out to match (image groups,
+    /// hidden events, `grouped`). Call it before watching and whenever one of these settings
+    /// changes; until then entries go out as the timeline has them.
+    public func setDisplay(display: TimelineDisplay) async throws {
+        _ = try await call("RoomTimeline.setDisplay", [.value(display)]) as Empty
+    }
+
     /// Loads newer messages in a timeline opened at an event or at the first unread one;
     /// resolves `true` once at the latest (the unread one then shows the live timeline).
     public func paginateForward(events: Int) async throws -> Bool {
@@ -5192,6 +5409,12 @@ public final class RoomTimeline: Remote, @unchecked Sendable {
 
     public func toggleReaction(itemKey: String, key: String) async throws {
         _ = try await call("RoomTimeline.toggleReaction", [.value(itemKey), .value(key)]) as Empty
+    }
+
+    /// Toggles a reaction on a group of images: removes the user's own reactions with `key`
+    /// from them, or else adds it to the first image.
+    public func toggleGroupReaction(itemKeys: [String], key: String) async throws {
+        _ = try await call("RoomTimeline.toggleGroupReaction", [.value(itemKeys), .value(key)]) as Empty
     }
 
     public func loadReplyDetails(eventId: String) async throws {
