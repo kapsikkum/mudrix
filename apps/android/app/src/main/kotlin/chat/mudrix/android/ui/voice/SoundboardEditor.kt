@@ -36,6 +36,7 @@ import chat.mudrix.android.matrix.rtc.Soundboard
 import chat.mudrix.android.matrix.rtc.SoundboardEdit
 import chat.mudrix.android.matrix.rtc.SoundboardSound
 import chat.mudrix.android.ui.BarTextButton
+import chat.mudrix.android.ui.CloseButton
 import chat.mudrix.android.ui.ConfirmDialog
 import chat.mudrix.android.ui.GroupedRow
 import chat.mudrix.android.ui.GroupedSection
@@ -178,7 +179,7 @@ fun SoundEditorSheet(target: BoardTarget, existing: SoundboardSound?, onDismiss:
     WizardSheet(onDismiss) {
         SheetTopBar(
             tr(if (existing == null) "soundboard.panel.addSound" else "soundboard.panel.editTitle"),
-            leading = { BarTextButton(tr("common.cancel"), onDismiss) },
+            leading = { CloseButton(onDismiss) },
             trailing = {
                 BarTextButton(
                     tr(if (existing == null) "soundboard.panel.add" else "common.save"),

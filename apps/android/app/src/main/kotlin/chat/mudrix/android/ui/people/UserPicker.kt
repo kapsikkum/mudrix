@@ -37,13 +37,14 @@ import chat.mudrix.android.ui.PhIcon
 import chat.mudrix.android.ui.PhWeight
 import chat.mudrix.android.ui.RowDivider
 import chat.mudrix.android.ui.WizardSheet
-import chat.mudrix.android.ui.WizardTextField
 import chat.mudrix.android.ui.home.LocalNavigator
 import chat.mudrix.android.ui.theme.theme
 import chat.mudrix.android.ui.theme.wizardFont
 import chat.mudrix.android.ui.tr
 import chat.mudrix.core.UserResult
 import chat.mudrix.tokens.WZ
+import chat.mudrix.android.ui.CloseButton
+import chat.mudrix.android.ui.WizardSearchField
 
 enum class UserPickerMode { DirectMessage, Invite, Select }
 
@@ -185,7 +186,7 @@ fun UserPickerSheet(
         SheetPage {
             SheetBar(
                 title ?: tr(if (isInvite) "room.members.invite" else "common.newDm"),
-                leading = { BarTextButton(tr("common.cancel"), onDismiss) },
+                leading = { CloseButton(onDismiss) },
                 trailing = {
                     if (mode == UserPickerMode.Select) {
                         BarTextButton(tr("common.add"), { onSelect(selected); onDismiss() }, enabled = selected.isNotEmpty(), bold = true)
@@ -194,7 +195,7 @@ fun UserPickerSheet(
                     }
                 },
             )
-            WizardTextField(
+            WizardSearchField(
                 query,
                 { query = it },
                 tr("room.members.searchPlaceholder"),

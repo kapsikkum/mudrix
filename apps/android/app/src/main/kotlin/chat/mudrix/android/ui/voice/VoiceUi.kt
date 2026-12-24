@@ -280,7 +280,7 @@ fun CallControls(onOpenChat: (() -> Unit)? = null, onInteraction: () -> Unit = {
         ) { calls.toggleCamera() }
         Box {
             RoundIconButton(
-                if (calls.handRaised) "hand" else "dots-three",
+                if (calls.handRaised) "hand" else "dots-three-vertical",
                 tr("call.moreActionsHint"),
                 background = if (moreHighlighted) theme.accent else theme.fill,
                 tint = if (moreHighlighted) theme.textOnAccent else theme.textPrimary,

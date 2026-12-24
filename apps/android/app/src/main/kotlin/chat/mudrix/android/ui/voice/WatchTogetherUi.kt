@@ -66,6 +66,7 @@ import kotlinx.serialization.json.jsonObject
 import chat.mudrix.android.matrix.rtc.WatchState
 import chat.mudrix.android.matrix.rtc.WatchTogether
 import chat.mudrix.android.ui.BarTextButton
+import chat.mudrix.android.ui.CloseButton
 import chat.mudrix.android.ui.ConfirmDialog
 import chat.mudrix.android.ui.GroupedRow
 import chat.mudrix.android.ui.GroupedSection
@@ -623,11 +624,11 @@ internal fun WatchTogetherStartSheet(watch: WatchTogether, onDismiss: () -> Unit
 
     WizardSheet(onDismiss) {
         Box(Modifier.fillMaxWidth().height(WZ.Space.space11).padding(horizontal = WZ.Space.space3)) {
-            Box(Modifier.align(Alignment.CenterStart)) { BarTextButton(tr("common.cancel"), onDismiss) }
+            Box(Modifier.align(Alignment.CenterStart)) { CloseButton(onDismiss) }
             Text(
                 tr("call.watchTogether.watch"),
-                Modifier.align(Alignment.Center),
-                style = wizardFont(WZ.FontSize.lg, FontWeight.SemiBold),
+                Modifier.align(Alignment.CenterStart).padding(start = WZ.Space.space11 + WZ.Space.space2),
+                style = wizardFont(WZ.FontSize.xl),
                 color = theme.textPrimary,
             )
             Box(Modifier.align(Alignment.CenterEnd)) {

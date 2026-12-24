@@ -1,6 +1,7 @@
 package chat.mudrix.android.ui.settings
 
 import chat.mudrix.android.ui.PredictiveBackStack
+import chat.mudrix.android.ui.CloseButton
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -34,20 +35,18 @@ import androidx.compose.ui.text.style.TextOverflow
 import kotlinx.coroutines.launch
 import chat.mudrix.android.LocalSession
 import chat.mudrix.android.ui.Avatar
-import chat.mudrix.android.ui.BarTextButton
 import chat.mudrix.android.ui.LocalBottomBarInset
 import chat.mudrix.android.ui.PhIcon
-import chat.mudrix.android.ui.PhWeight
 import chat.mudrix.android.ui.WizardSheet
 import chat.mudrix.android.ui.WizardTopBar
 import chat.mudrix.android.ui.L10n
-import chat.mudrix.android.ui.WizardTextField
 import chat.mudrix.android.ui.login.LoginScreen
 import chat.mudrix.android.ui.room.FullScreenDialog
 import chat.mudrix.android.ui.theme.theme
 import chat.mudrix.android.ui.theme.wizardFont
 import chat.mudrix.android.ui.tr
 import chat.mudrix.tokens.WZ
+import chat.mudrix.android.ui.WizardSearchField
 
 /** The settings pages */
 internal enum class SettingsPageId(val titleKey: String, val icon: String) {
@@ -129,17 +128,18 @@ fun SettingsScreen(isTab: Boolean, onDismiss: (() -> Unit)? = null) {
 private fun SettingsRoot(isTab: Boolean, onDismiss: (() -> Unit)?, open: (SettingsPageId) -> Unit) {
     val session = LocalSession.current
     var search by remember { mutableStateOf("") }
+    val scroll = rememberScrollState()
     Column(Modifier.fillMaxSize().background(theme.groupedBackground)) {
-        WizardTopBar(tr("common.settings"), large = true) {
-            if (!isTab && onDismiss != null) BarTextButton(tr("common.done"), onDismiss, bold = true)
+        WizardTopBar(tr("common.settings"), large = true, collapsed = scroll.value > 0, background = theme.groupedBackground) {
+            if (!isTab && onDismiss != null) CloseButton(onDismiss)
         }
-        WizardTextField(
+        WizardSearchField(
             search,
             { search = it },
             tr("settings.search"),
             Modifier.padding(horizontal = WZ.Space.space6, vertical = WZ.Space.space2),
         )
-        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll)) {
             val query = search.trim()
             if (query.isNotEmpty()) {
                 val matches = SettingsPageId.entries.filter { L10n.format(it.titleKey).contains(query, ignoreCase = true) }
@@ -172,7 +172,6 @@ private fun SettingsRoot(isTab: Boolean, onDismiss: (() -> Unit)?, open: (Settin
                             Text(it, style = wizardFont(WZ.FontSize.sm), color = theme.textSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         }
                     }
-                    Chevron()
                 }
             }
             PageRows(listOf(SettingsPageId.account, SettingsPageId.privacy, SettingsPageId.notifications, SettingsPageId.emojis, SettingsPageId.cosmetics, SettingsPageId.soundboard, SettingsPageId.media, SettingsPageId.activity, SettingsPageId.integrations), open)
@@ -195,9 +194,7 @@ fun AddAccountScreen() {
     }
     FullScreenDialog(close) {
         Column(Modifier.fillMaxSize().background(theme.bgPrimary)) {
-            WizardTopBar(tr("auth.addAccountTitle")) {
-                BarTextButton(tr("common.cancel"), close)
-            }
+            WizardTopBar(tr("auth.addAccountTitle"), onBack = close)
             Box(Modifier.weight(1f)) { LoginScreen() }
         }
     }
@@ -219,15 +216,9 @@ private fun PageRows(pages: List<SettingsPageId>, open: (SettingsPageId) -> Unit
             ) {
                 PhIcon(page.icon, size = WZ.SizeIcon.md, tint = theme.textMuted)
                 Text(tr(page.titleKey), Modifier.weight(1f), style = wizardFont(WZ.FontSize.lg), color = theme.textPrimary)
-                Chevron()
             }
         }
     }
-}
-
-@Composable
-internal fun Chevron() {
-    PhIcon("caret-right", PhWeight.bold, size = WZ.SizeIcon.xs, tint = theme.textMuted.copy(alpha = 0.6f))
 }
 
 /** Sessions and verification in a sheet, opened from the verification banner */

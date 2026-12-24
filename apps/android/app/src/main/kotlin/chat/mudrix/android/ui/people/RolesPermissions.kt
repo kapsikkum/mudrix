@@ -30,7 +30,6 @@ import chat.mudrix.android.ui.GroupedRow
 import chat.mudrix.android.ui.ConfirmDialog
 import chat.mudrix.android.ui.GroupedSection
 import chat.mudrix.android.ui.L10n
-import chat.mudrix.android.ui.PhIcon
 import chat.mudrix.android.ui.RowDivider
 import chat.mudrix.android.ui.WizardTopBar
 import chat.mudrix.android.ui.theme.theme
@@ -318,11 +317,9 @@ private fun PermissionRowView(
     Box(Modifier.alpha(if (enabled) 1f else WZ.Opacity.disabled)) {
         GroupedRow(
             tr("room.settings.permissions.rows.${row.id}"),
+            subtitle = levelLabel(current),
             onClick = if (enabled) ({ expanded = true }) else null,
-        ) {
-            Text(levelLabel(current), style = wizardFont(WZ.FontSize.lg), color = theme.textMuted)
-            PhIcon("caret-up-down", size = WZ.SizeIcon.sm, tint = theme.textMuted)
-        }
+        )
         PickMenu(
             expanded,
             { expanded = false },

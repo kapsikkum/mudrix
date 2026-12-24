@@ -52,7 +52,6 @@ import chat.mudrix.android.matrix.RoomListModel
 import chat.mudrix.android.matrix.displayName
 import chat.mudrix.android.matrix.ignore
 import chat.mudrix.android.ui.Avatar
-import chat.mudrix.android.ui.BarTextButton
 import chat.mudrix.android.ui.CopyToast
 import chat.mudrix.android.ui.GroupedSection
 import chat.mudrix.android.ui.L10n
@@ -74,6 +73,7 @@ import chat.mudrix.core.PublicRoom
 import chat.mudrix.core.RoomSummary
 import chat.mudrix.core.SpaceChild
 import chat.mudrix.tokens.WZ
+import chat.mudrix.android.ui.CloseButton
 
 /** A room or space to show before joining it, from a link, Explore, the inbox or an address */
 data class RoomPreviewRequest(val idOrAlias: String, val via: List<String> = emptyList(), val initial: PublicRoom? = null) {
@@ -243,7 +243,7 @@ fun RoomPreviewSheet(
         }
 
     WizardSheet(onDismiss) {
-        SheetTopBar("", leading = { BarTextButton(tr("common.close"), onDismiss) })
+        SheetTopBar("", leading = { CloseButton(onDismiss) })
         Column(Modifier.fillMaxWidth()) {
             Column(
                 Modifier

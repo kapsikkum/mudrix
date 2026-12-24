@@ -29,11 +29,12 @@ import kotlinx.coroutines.launch
 import chat.mudrix.android.LocalSession
 import chat.mudrix.android.matrix.displayName
 import chat.mudrix.android.ui.Avatar
-import chat.mudrix.android.ui.BarTextButton
+import chat.mudrix.android.ui.CloseButton
 import chat.mudrix.android.ui.CopyToast
 import chat.mudrix.android.ui.L10n
 import chat.mudrix.android.ui.PrimaryButton
 import chat.mudrix.android.ui.Spinner
+import chat.mudrix.android.ui.WizardSearchField
 import chat.mudrix.android.ui.WizardSheet
 import chat.mudrix.android.ui.WizardTextField
 import chat.mudrix.android.ui.people.SheetBar
@@ -88,9 +89,9 @@ fun ForwardSheet(fromRoomId: String, eventId: String, preview: String, onDismiss
     }
 
     WizardSheet(onDismiss) {
-        SheetBar(tr("timeline.forwardPickerTitle"), trailing = { BarTextButton(tr("common.cancel"), onDismiss) })
+        SheetBar(tr("timeline.forwardPickerTitle"), leading = { CloseButton(onDismiss) })
         Box(Modifier.padding(horizontal = WZ.Space.space5, vertical = WZ.Space.space3)) {
-            WizardTextField(query, { query = it }, tr("timeline.forwardSearchPlaceholder"))
+            WizardSearchField(query, { query = it }, tr("timeline.forwardSearchPlaceholder"))
         }
         LazyColumn(Modifier.fillMaxWidth().height(WZ.Size.sidebar + WZ.Size.sidebar)) {
             items(targets, key = { it.id }) { room ->

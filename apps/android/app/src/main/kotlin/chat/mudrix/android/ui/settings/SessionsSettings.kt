@@ -30,6 +30,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import chat.mudrix.android.ui.CloseButton
 import androidx.compose.ui.text.withStyle
 import kotlinx.coroutines.launch
 import chat.mudrix.android.LocalSession
@@ -41,10 +42,8 @@ import chat.mudrix.android.matrix.enableRecovery
 import chat.mudrix.android.matrix.isOAuthAccount
 import chat.mudrix.android.matrix.recover
 import chat.mudrix.android.matrix.resetRecoveryKey
-import chat.mudrix.android.ui.BarTextButton
 import chat.mudrix.android.ui.L10n
 import chat.mudrix.android.ui.PhIcon
-import chat.mudrix.android.ui.PhWeight
 import chat.mudrix.android.ui.PrimaryButton
 import chat.mudrix.android.ui.SheetTopBar
 import chat.mudrix.android.ui.Spinner
@@ -258,7 +257,6 @@ private fun DeviceSummaryRow(device: DeviceInfo, verified: Boolean, onClick: () 
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        PhIcon("caret-right", PhWeight.bold, size = WZ.SizeIcon.xs, tint = theme.textMuted)
     }
 }
 
@@ -341,7 +339,7 @@ private fun DetailValue(value: String, sensitive: Boolean = true) {
 @Composable
 private fun SmallSheet(title: String, onDismiss: () -> Unit, onCancel: () -> Unit = onDismiss, content: @Composable () -> Unit) {
     WizardSheet(onDismiss) {
-        SheetTopBar("", leading = { BarTextButton(tr("common.cancel"), onCancel) })
+        SheetTopBar("", leading = { CloseButton(onCancel) })
         Column(
             Modifier
                 .fillMaxWidth()

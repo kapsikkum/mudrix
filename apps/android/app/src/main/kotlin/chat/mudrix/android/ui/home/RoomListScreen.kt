@@ -40,8 +40,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -122,6 +123,8 @@ import chat.mudrix.core.NotificationMode
 import chat.mudrix.core.RoomSection
 import chat.mudrix.core.RoomSummary
 import chat.mudrix.tokens.WZ
+import chat.mudrix.android.ui.RadioMark
+import chat.mudrix.android.ui.WizardSearchField
 
 @Composable
 fun RoomListScreen(
@@ -293,11 +296,14 @@ fun RoomListScreen(
         )
     }
 
+    val listState = rememberLazyListState()
+    val scrolled by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0 } }
     Column(Modifier.fillMaxSize().background(theme.bgPrimary)) {
         val space = spaceId?.let { roomList.space(it) }
         WizardTopBar(
             title,
             large = !modernHeader,
+            collapsed = scrolled,
             titleContent = if (modernHeader) {
                 {
                     Row(
@@ -393,7 +399,7 @@ fun RoomListScreen(
             }
         } else {
             // Typing searches everything, not just this list
-            WizardTextField(
+            WizardSearchField(
                 search,
                 { search = it },
                 tr("nav.searchPlaceholder"),
@@ -403,6 +409,7 @@ fun RoomListScreen(
         Box(Modifier.weight(1f)) {
             LazyColumn(
                 Modifier.fillMaxSize(),
+                state = listState,
                 contentPadding = PaddingValues(bottom = LocalBottomBarInset.current + WZ.Space.space2),
                 // A hair of air between rows: nameplates fill a whole row, so without it the list reads as one block
                 verticalArrangement = Arrangement.spacedBy(WZ.Space.space1),
@@ -670,7 +677,7 @@ private fun RoomListSortSheet(
             }
             RowFrame(onClick = { onChange(options.copy(pickedSort = mode)) }) {
                 RowLabel(label, null, Modifier.weight(1f))
-                if (options.sort == mode) PhIcon("check", PhWeight.bold, WZ.SizeIcon.sm, tint = theme.control)
+                RadioMark(options.sort == mode)
             }
         }
         SettingsDivider()
@@ -1146,7 +1153,7 @@ private fun GroupHeader(
         }
         if (index >= 0 && (anchors.size > 1 || section != null)) {
             Box {
-                BarButton("dots-three", tr("room.sections.options"), { menuOpen = true }, weight = PhWeight.bold, size = WZ.SizeIcon.sm, tint = theme.textMuted)
+                BarButton("dots-three-vertical", tr("room.sections.options"), { menuOpen = true }, weight = PhWeight.bold, size = WZ.SizeIcon.sm, tint = theme.textMuted)
                 WizardMenu(
                     menuOpen,
                     { menuOpen = false },
@@ -1208,7 +1215,7 @@ private fun SectionPickerDialog(
             Column {
                 sections.forEach { section ->
                     GroupedRow(section.name, onClick = { onPick(section.tag) }) {
-                        if (section.tag == current) PhIcon("check", PhWeight.bold, WZ.SizeIcon.sm, tint = theme.control)
+                        RadioMark(section.tag == current)
                     }
                 }
                 GroupedRow(tr("room.sections.new"), icon = "plus", onClick = onNew)

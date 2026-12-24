@@ -32,8 +32,6 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -46,13 +44,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -67,7 +63,6 @@ import chat.mudrix.android.matrix.ImagePack
 import chat.mudrix.android.matrix.PacksStore
 import chat.mudrix.android.matrix.RecentEmoji
 import chat.mudrix.android.matrix.text
-import chat.mudrix.android.ui.BarTextButton
 import chat.mudrix.android.ui.PhIcon
 import chat.mudrix.android.ui.SegmentedPicker
 import chat.mudrix.android.ui.Spinner
@@ -78,6 +73,8 @@ import chat.mudrix.android.ui.theme.wizardFont
 import chat.mudrix.android.ui.tr
 import chat.mudrix.core.PackImage
 import chat.mudrix.tokens.WZ
+import chat.mudrix.android.ui.WizardSearchField
+import chat.mudrix.android.ui.CloseButton
 
 enum class MediaPickerTab { emoji, stickers, gif }
 
@@ -196,8 +193,8 @@ private fun ColumnScope.PickerBody(
                 selectedColor = theme.bgPrimary,
             )
         }
-        Box(Modifier.align(Alignment.CenterEnd)) {
-            BarTextButton(tr("common.done"), onDone, bold = true)
+        Box(Modifier.align(Alignment.CenterStart)) {
+            CloseButton(onDone)
         }
     }
     Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -444,34 +441,5 @@ fun PackThumb(url: String, modifier: Modifier = Modifier, animated: Boolean = fa
 /** The search field at the top of the pickers */
 @Composable
 internal fun SearchBar(text: String, onChange: (String) -> Unit, prompt: String, modifier: Modifier = Modifier) {
-    Row(
-        modifier
-            .padding(horizontal = WZ.Space.space5, vertical = WZ.Space.space4)
-            .fillMaxWidth()
-            .height(WZ.Space.space10)
-            .clip(RoundedCornerShape(WZ.Radius.lg))
-            .background(theme.fill)
-            .padding(horizontal = WZ.Space.space4),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3),
-    ) {
-        PhIcon("magnifying-glass", tint = theme.textMuted)
-        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-            if (text.isEmpty()) Text(prompt, style = wizardFont(WZ.FontSize.lg), color = theme.textMuted, maxLines = 1)
-            BasicTextField(
-                text,
-                onChange,
-                Modifier.fillMaxWidth(),
-                textStyle = wizardFont(WZ.FontSize.lg).copy(color = theme.textPrimary),
-                singleLine = true,
-                cursorBrush = SolidColor(theme.accent),
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false),
-            )
-        }
-        if (text.isNotEmpty()) {
-            Box(Modifier.clip(CircleShape).clickable { onChange("") }) {
-                PhIcon("x-circle", tint = theme.textMuted, contentDescription = tr("common.clear"))
-            }
-        }
-    }
+    WizardSearchField(text, onChange, prompt, modifier.padding(horizontal = WZ.Space.space5, vertical = WZ.Space.space4))
 }
