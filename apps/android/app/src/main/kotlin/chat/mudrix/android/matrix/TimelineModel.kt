@@ -123,6 +123,9 @@ data class ChatEntry(
     /** The encryption warning the core found on this message; null when it is fine or the room isn't encrypted */
     val shield: ShieldView? = null,
 ) {
+    /** A name in a system row that opens the person's profile; [start] and [end] are offsets in the text */
+    data class SystemLink(val start: Int, val end: Int, val userId: String)
+
     sealed interface Kind {
         data class Message(val body: String, val isEmote: Boolean, val isNotice: Boolean) : Kind
         data class Image(val media: MediaContent) : Kind
@@ -139,7 +142,14 @@ data class ChatEntry(
         }
         data object Redacted : Kind
         data class Undecryptable(val text: String, val reason: String) : Kind
-        data class System(val text: String) : Kind
+        /** A membership, profile or (in developer mode) state change, with the person it is about */
+        data class System(
+            val text: String,
+            val userId: String? = null,
+            val name: String? = null,
+            val avatarUrl: String? = null,
+            val links: List<SystemLink> = emptyList(),
+        ) : Kind
         data class Call(val call: CallHistoryView) : Kind
         data class DateDivider(val date: Instant) : Kind
     }
@@ -1150,12 +1160,26 @@ class TimelineModel(
                 is EntryContent.UnableToDecrypt -> ChatEntry.Kind.Undecryptable(decryptionMessage(content.reason), content.reason)
                 is EntryContent.Membership -> {
                     if (MudrixApplication.instance.prefs.hideMembershipEvents) return null
-                    val text = describe(content, event.senderName ?: event.sender) ?: return null
-                    ChatEntry.Kind.System(text)
+                    val (text, links) = describe(content, event.senderName ?: event.sender, event.sender) ?: return null
+                    val avatar = content.avatarUrl ?: event.senderAvatar.takeIf { event.sender == content.userId }
+                    ChatEntry.Kind.System(text, content.userId, content.displayName ?: content.userId, avatar, links)
                 }
                 is EntryContent.ProfileChange -> {
                     if (MudrixApplication.instance.prefs.hideProfileEvents) return null
-                    ChatEntry.Kind.System(L10n.format("mobile.profileChanged", event.senderName ?: content.userId))
+                    val name = content.currentDisplayName ?: event.senderName ?: content.userId
+                    val text = L10n.format("mobile.profileChanged", name)
+                    val start = text.indexOf(name)
+                    val links = if (start >= 0) listOf(ChatEntry.SystemLink(start, start + name.length, content.userId)) else emptyList()
+                    val avatar = content.avatarUrl ?: event.senderAvatar.takeIf { event.sender == content.userId && content.avatar == null }
+                    ChatEntry.Kind.System(text, content.userId, name, avatar, links)
+                }
+                is EntryContent.State -> {
+                    // Only developer mode shows the other state changes, so their source can be read
+                    if (!MudrixApplication.instance.prefs.developerMode) return null
+                    val type = if (content.stateKey.isEmpty()) content.eventType else "${content.eventType} ${content.stateKey}"
+                    val name = event.senderName ?: event.sender
+                    val (text, links) = linked("timeline.stateEventChanged", mapOf("name" to event.sender), name, type)
+                    ChatEntry.Kind.System(text, event.sender, name, event.senderAvatar, links)
                 }
                 is EntryContent.Call -> ChatEntry.Kind.Call(content.call)
                 EntryContent.CallPart -> return null
@@ -1347,21 +1371,35 @@ class TimelineModel(
             else -> L10n.format("timeline.couldNotDecrypt")
         }
 
-        private fun describe(membership: EntryContent.Membership, sender: String): String? {
+        private fun describe(membership: EntryContent.Membership, sender: String, senderId: String): Pair<String, List<ChatEntry.SystemLink>>? {
             val name = membership.displayName ?: membership.userId
+            val subject = mapOf("name" to membership.userId)
             // The core passes the SDK's membership change names through
             return when (membership.change) {
-                "Joined", "InvitationAccepted" -> plain("timeline.userJoined", name)
-                "Left" -> plain("timeline.userLeft", name)
-                "KickedAndBanned" -> plain("timeline.userBanned", name)
-                "Kicked" -> plain("timeline.userKicked", name, sender)
+                "Joined", "InvitationAccepted" -> linked("timeline.userJoined", subject, name)
+                "Left" -> linked("timeline.userLeft", subject, name)
+                "KickedAndBanned" -> linked("timeline.userBanned", subject, name)
+                "Kicked" -> linked("timeline.userKicked", mapOf("user" to membership.userId, "kicker" to senderId), name, sender)
                 else -> null
             }
         }
 
-        /** The text without its rich-text tags (`<name>...</name>`) */
-        private fun plain(key: String, vararg args: Any): String =
-            L10n.format(key, *args).replace(Regex("</?(name|user|kicker)>"), "")
+        /** The text without its rich-text tags (`<name>...</name>`), and where each tagged name is, for [users] (tag to user ID) */
+        private fun linked(key: String, users: Map<String, String>, vararg args: Any): Pair<String, List<ChatEntry.SystemLink>> {
+            val raw = L10n.format(key, *args)
+            val text = StringBuilder()
+            val links = mutableListOf<ChatEntry.SystemLink>()
+            var last = 0
+            for (match in Regex("<(name|user|kicker)>(.*?)</\\1>").findAll(raw)) {
+                text.append(raw, last, match.range.first)
+                val start = text.length
+                text.append(match.groupValues[2])
+                users[match.groupValues[1]]?.let { links += ChatEntry.SystemLink(start, text.length, it) }
+                last = match.range.last + 1
+            }
+            text.append(raw, last, raw.length)
+            return text.toString() to links
+        }
     }
 }
 

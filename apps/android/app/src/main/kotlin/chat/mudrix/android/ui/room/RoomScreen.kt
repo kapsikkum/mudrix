@@ -1099,6 +1099,7 @@ private fun TimelineStart(room: RoomSummary) {
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun TimelineRow(entry: ChatEntry, actions: MessageActions, isPrivateRoom: Boolean, joinCall: (() -> Unit)?, seen: SeenBy? = null) {
     when (val kind = entry.kind) {
@@ -1120,13 +1121,43 @@ private fun TimelineRow(entry: ChatEntry, actions: MessageActions, isPrivateRoom
             )
             HorizontalDivider(Modifier.weight(1f), thickness = 1.dp, color = theme.border)
         }
-        is ChatEntry.Kind.System -> Text(
-            kind.text,
-            Modifier.fillMaxWidth().padding(horizontal = WZ.Space.space9, vertical = WZ.Space.space1),
-            style = wizardFont(WZ.FontSize.sm),
-            color = theme.textMuted,
-            textAlign = TextAlign.Center,
-        )
+        is ChatEntry.Kind.System -> Row(
+            Modifier
+                .fillMaxWidth()
+                .then(
+                    // Developer mode reads a state or member event's source with a long press
+                    if (LocalPrefs.current.developerMode && entry.eventId != null) {
+                        Modifier.combinedClickable(onLongClick = { actions.viewSource(entry) }, onClick = {})
+                    } else {
+                        Modifier
+                    },
+                )
+                .padding(horizontal = WZ.Space.space9, vertical = WZ.Space.space1),
+            horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            kind.userId?.let { userId ->
+                Avatar(kind.name ?: userId, kind.avatarUrl, WZ.SizeAvatar.xs, modifier = Modifier.clickable { actions.openProfile(userId) })
+            }
+            Text(
+                buildAnnotatedString {
+                    append(kind.text)
+                    kind.links.forEach { link ->
+                        addLink(
+                            LinkAnnotation.Clickable("profile", TextLinkStyles(SpanStyle(color = theme.textMuted, textDecoration = TextDecoration.None))) {
+                                actions.openProfile(link.userId)
+                            },
+                            link.start,
+                            link.end,
+                        )
+                    }
+                },
+                Modifier.weight(1f, fill = false),
+                style = wizardFont(WZ.FontSize.sm),
+                color = theme.textMuted,
+                textAlign = TextAlign.Center,
+            )
+        }
         is ChatEntry.Kind.Call -> CallRow(kind.call, actions.roomId, joinCall, actions.openProfile)
         else -> MessageRow(entry, actions, isPrivateRoom, seen = seen)
     }
