@@ -9,8 +9,6 @@ struct ComposerTextView: UIViewRepresentable {
     @Binding var text: String
     @Binding var selection: NSRange
     @Binding var isFocused: Bool
-    /// Focus changes without the keyboard's slide, while it swaps places with the docked picker
-    var instantFocus = false
     let placeholder: String
     let font: UIFont
     let textColor: UIColor
@@ -23,6 +21,10 @@ struct ComposerTextView: UIViewRepresentable {
     var roomMentionColor: UIColor?
     /// The images of picked custom emoji by shortcode, shown in place of their marked ":shortcode:"
     var emotes: [String: UIImage] = [:]
+    /// The docked picker, shown in the keyboard's place as the input view (none: the keyboard)
+    var customInput: UIView?
+    var updateCustomInput: () -> Void = {}
+    var onTapWithCustomInput: () -> Void = {}
     let onPaste: ([NSItemProvider]) -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
@@ -37,6 +39,9 @@ struct ComposerTextView: UIViewRepresentable {
         view.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         view.onPasteItems = { providers in context.coordinator.parent.onPaste(providers) }
         view.addSubview(view.placeholderLabel)
+        let tap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.tapped(_:)))
+        tap.delegate = context.coordinator
+        view.addGestureRecognizer(tap)
         return view
     }
 
@@ -93,22 +98,19 @@ struct ComposerTextView: UIViewRepresentable {
         context.coordinator.shownMentionColors = mentionColors
         context.coordinator.shownRoomMentionColor = roomMentionColor
         view.placeholderLabel.isHidden = !text.isEmpty
+        if customInput != nil { updateCustomInput() }
+        if view.inputView !== customInput {
+            view.inputView = customInput
+            if isFocused && view.isFirstResponder { view.reloadInputViews() }
+        }
         // Only when the parent changed its mind: right after a tap the view already has the
-        // cursor while `isFocused` is still false, and acting on that would close the keyboard
+        // cursor while `isFocused` is still false, and acting on it would close the keyboard
         if isFocused != context.coordinator.requestedFocus {
             context.coordinator.requestedFocus = isFocused
             guard isFocused != view.isFirstResponder else { return }
             let coordinator = context.coordinator
-            let instant = instantFocus
             DispatchQueue.main.async {
-                guard instant else {
-                    if coordinator.requestedFocus { view.becomeFirstResponder() } else { view.resignFirstResponder() }
-                    return
-                }
-                // The keyboard animates in on a later pass, so animations stay off until it's up
-                UIView.setAnimationsEnabled(false)
                 if coordinator.requestedFocus { view.becomeFirstResponder() } else { view.resignFirstResponder() }
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { UIView.setAnimationsEnabled(true) }
             }
         }
     }
@@ -135,7 +137,7 @@ struct ComposerTextView: UIViewRepresentable {
         return CGSize(width: width, height: height)
     }
 
-    final class Coordinator: NSObject, UITextViewDelegate {
+    final class Coordinator: NSObject, UITextViewDelegate, UIGestureRecognizerDelegate {
         var parent: ComposerTextView
         var requestedFocus = false
         var pendingSelection: NSRange?
@@ -164,6 +166,19 @@ struct ComposerTextView: UIViewRepresentable {
         func textViewDidEndEditing(_ view: UITextView) {
             if parent.isFocused { parent.isFocused = false }
         }
+
+        // A tap on the field while the picker is up brings the keyboard back, like on the toggle
+        @objc func tapped(_ tap: UITapGestureRecognizer) {
+            parent.onTapWithCustomInput()
+        }
+
+        func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
+            guard let view = recognizer.view else { return false }
+            return view.isFirstResponder && view.inputView != nil
+        }
+
+        func gestureRecognizer(_ recognizer: UIGestureRecognizer,
+                               shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool { true }
     }
 }
 

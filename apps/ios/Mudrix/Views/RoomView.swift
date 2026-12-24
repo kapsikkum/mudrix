@@ -36,8 +36,8 @@ struct RoomView: View {
     @State private var positioned = false
     @State private var stickToBottomForKeyboard = false
     @State private var composerTop: CGFloat = .infinity
-    /// How far the docked emoji picker lifts the composer (it hangs under it, in the keyboard's place)
-    @State private var composerLift: CGFloat = 0
+    /// Follows the docked emoji picker while it is dragged, so the newest message moves with the composer
+    @State private var pickerLift = PickerLift()
     @State private var listBottom: CGFloat = 0
     /// Space under the newest message: the list runs under the composer, down to the bottom of
     /// the window or the top of the keyboard. Both ends are measured, because dragging the
@@ -104,9 +104,8 @@ struct RoomView: View {
                     // too, so they're applied by hand: the composer at the visual bottom, the
                     // navigation bar at the visual top.
                     // Measured on screen (the keyboard moves the composer, not the list).
-                    .contentMargins(.top, visualBottomMargin + 8, for: .scrollContent)
+                    .modifier(PickerLiftMargin(lift: pickerLift, margin: visualBottomMargin))
                     .contentMargins(.bottom, visualTopMargin + 8, for: .scrollContent)
-                    .contentMargins(.top, visualBottomMargin, for: .scrollIndicators)
                     .contentMargins(.bottom, visualTopMargin, for: .scrollIndicators)
                     .hidingScrollEdgeEffects()
                     .flippedVertically()
@@ -220,6 +219,7 @@ struct RoomView: View {
                     ComposerView(timeline: timeline, room: room, replyTo: $replyTo, editing: $editing, threadRoot: threadRoot) { typing in
                         if prefs.typingIndicators { timeline.setTyping(typing) }
                     }
+                    .environment(pickerLift)
                     // The composer's own 8pt inset plus this 8 gives it the same 16pt gutter as the
                     // message rows and the call/typing bars above it.
                     .padding(.horizontal, WZ.Space.space4)
@@ -236,9 +236,6 @@ struct RoomView: View {
             .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { composerTop = $0 }
             // Messages scroll on behind the composer; without the fade their text shows around it
             .background { BottomFade(color: theme.bgSecondary) }
-            .offset(y: -composerLift)
-            // Not animated: the picker and the keyboard swap in the same frame, so the composer stays put
-            .onPreferenceChange(ComposerLift.self) { composerLift = $0 }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { barWidth = $0 }
         .background(theme.bgSecondary.ignoresSafeArea())
