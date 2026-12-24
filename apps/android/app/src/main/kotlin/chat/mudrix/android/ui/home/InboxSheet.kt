@@ -51,6 +51,7 @@ import chat.mudrix.android.ui.PhIcon
 import chat.mudrix.android.ui.PhWeight
 import chat.mudrix.android.ui.RowDivider
 import chat.mudrix.android.ui.SheetTopBar
+import chat.mudrix.android.ui.Spinner
 import chat.mudrix.android.ui.UnreadBadge
 import chat.mudrix.android.ui.WizardSheet
 import chat.mudrix.android.ui.theme.theme
@@ -63,11 +64,18 @@ private enum class InboxTab { invites, mentions, threads, saved }
 
 /** Invites and rooms that mention you */
 @Composable
-fun InboxSheet(roomList: RoomListModel, onDismiss: () -> Unit, onOpenRoom: (String) -> Unit, onOpenSpace: (String) -> Unit) {
+fun InboxSheet(
+    roomList: RoomListModel,
+    onDismiss: () -> Unit,
+    onOpenRoom: (String) -> Unit,
+    onOpenSpace: (String) -> Unit,
+    onPreview: (RoomPreviewRequest) -> Unit,
+) {
     val session = LocalSession.current
     val scope = rememberCoroutineScope()
     var tab by remember { mutableStateOf(InboxTab.invites) }
     var busyId by remember { mutableStateOf<String?>(null) }
+    var acceptingId by remember { mutableStateOf<String?>(null) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     val inviters = remember { mutableStateMapOf<String, String>() }
     val inviterIds = remember { mutableStateMapOf<String, String>() }
@@ -93,6 +101,7 @@ fun InboxSheet(roomList: RoomListModel, onDismiss: () -> Unit, onOpenRoom: (Stri
     fun accept(invite: RoomSummary) {
         scope.launch {
             busyId = invite.id
+            acceptingId = invite.id
             errorMessage = null
             try {
                 roomList.accept(invite)
@@ -102,6 +111,7 @@ fun InboxSheet(roomList: RoomListModel, onDismiss: () -> Unit, onOpenRoom: (Stri
                 errorMessage = L10n.format("inbox.failedToAcceptInvite", e.message ?: e.toString())
             } finally {
                 busyId = null
+                acceptingId = null
             }
         }
     }
@@ -162,10 +172,11 @@ fun InboxSheet(roomList: RoomListModel, onDismiss: () -> Unit, onOpenRoom: (Stri
                                         invite,
                                         inviters[invite.id],
                                         busyId == invite.id,
+                                        acceptingId == invite.id,
                                         { accept(invite) },
                                         { decline(invite) },
                                         if (invite.id in inviterIds) ({ blocking = invite }) else null,
-                                    )
+                                    ) { onPreview(RoomPreviewRequest(invite.id)) }
                                 }
                             }
                         }
@@ -321,12 +332,18 @@ private fun InviteRow(
     invite: RoomSummary,
     inviterName: String?,
     busy: Boolean,
+    accepting: Boolean,
     onAccept: () -> Unit,
     onDecline: () -> Unit,
     onBlock: (() -> Unit)?,
+    onClick: () -> Unit,
 ) {
     Column(
-        Modifier.fillMaxWidth().alpha(if (busy) 0.5f else 1f).padding(horizontal = WZ.Space.space5, vertical = WZ.Space.space4),
+        Modifier
+            .fillMaxWidth()
+            .alpha(if (busy && !accepting) 0.5f else 1f)
+            .clickable(enabled = !busy, onClick = onClick)
+            .padding(horizontal = WZ.Space.space5, vertical = WZ.Space.space4),
         verticalArrangement = Arrangement.spacedBy(WZ.Space.space3),
     ) {
         Row(
@@ -358,21 +375,32 @@ private fun InviteRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.End,
         ) {
+            // While accepting, the row stays at full strength with only the other buttons dimmed
+            val others = Modifier.alpha(if (accepting) 0.4f else 1f)
             if (onBlock != null) {
-                RoundButton("prohibit", tr("invite.declineAndBlock"), theme.fill, theme.danger, !busy, onBlock, PhWeight.regular)
+                Box(others) { RoundButton("prohibit", tr("invite.declineAndBlock"), theme.fill, theme.danger, !busy, onBlock, PhWeight.regular) }
                 Spacer(Modifier.width(WZ.Space.space2))
             }
-            LabelledButton("x", tr("common.decline"), theme.fill, theme.textPrimary, !busy, onDecline)
+            LabelledButton("x", tr("common.decline"), theme.fill, theme.textPrimary, !busy, onDecline, others)
             Spacer(Modifier.width(WZ.Space.space2))
-            LabelledButton("check", tr("common.accept"), theme.accent, theme.textOnAccent, !busy, onAccept)
+            LabelledButton("check", tr("common.accept"), theme.accent, theme.textOnAccent, !busy, onAccept, loading = accepting)
         }
     }
 }
 
 @Composable
-private fun LabelledButton(icon: String, label: String, background: Color, tint: Color, enabled: Boolean, onClick: () -> Unit) {
+private fun LabelledButton(
+    icon: String,
+    label: String,
+    background: Color,
+    tint: Color,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    loading: Boolean = false,
+) {
     Row(
-        Modifier
+        modifier
             .height(WZ.Space.space10)
             .clip(CircleShape)
             .background(background)
@@ -381,7 +409,11 @@ private fun LabelledButton(icon: String, label: String, background: Color, tint:
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(WZ.Space.space2),
     ) {
-        PhIcon(icon, PhWeight.bold, size = WZ.SizeIcon.sm, tint = tint)
+        if (loading) {
+            Spinner(size = WZ.SizeIcon.sm, color = tint)
+        } else {
+            PhIcon(icon, PhWeight.bold, size = WZ.SizeIcon.sm, tint = tint)
+        }
         Text(label, style = wizardFont(WZ.FontSize.md, FontWeight.SemiBold), color = tint)
     }
 }

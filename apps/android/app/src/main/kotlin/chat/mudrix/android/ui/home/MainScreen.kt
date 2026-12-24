@@ -67,6 +67,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import chat.mudrix.android.LocalPrefs
 import chat.mudrix.android.LocalSession
@@ -136,6 +137,8 @@ class Navigator(
     val openSpace: (String) -> Unit,
     val push: (Route) -> Unit,
     val pop: () -> Unit,
+    /** Shows a room or space the user isn't in, to join from */
+    val preview: (RoomPreviewRequest) -> Unit,
 )
 
 val LocalNavigator = staticCompositionLocalOf<Navigator> { error("no navigator") }
@@ -162,6 +165,7 @@ fun MainScreen(roomList: RoomListModel) {
     val railListState = rememberLazyListState()
     var showCreateSpace by remember { mutableStateOf(false) }
     var showExplore by remember { mutableStateOf(false) }
+    var preview by remember { mutableStateOf<RoomPreviewRequest?>(null) }
     val context = androidx.compose.ui.platform.LocalContext.current
     var whatsNew by remember { mutableStateOf<chat.mudrix.android.ui.settings.WhatsNew.Entry?>(null) }
     LaunchedEffect(roomList.isLoaded) {
@@ -241,6 +245,7 @@ fun MainScreen(roomList: RoomListModel) {
             openSpace = ::showSpace,
             push = { route -> paths[tab] = paths[tab].orEmpty() + route },
             pop = { paths[tab] = paths[tab].orEmpty().dropLast(1) },
+            preview = { preview = it },
         )
     }
 
@@ -312,12 +317,14 @@ fun MainScreen(roomList: RoomListModel) {
         notifier.threadToOpen = null
         val invite = notifier.inviteToOpen
         notifier.inviteToOpen = false
-        // An invite opens the inbox, on its invites, where it can be accepted or declined
+        // An invite opens the inbox, on its invites, with its preview to accept or decline it from
         if (invite || roomList.invites.any { it.id == roomId }) {
             showInbox = true
+            preview = RoomPreviewRequest(roomId)
             return@LaunchedEffect
         }
         showInbox = false
+        preview = null
         show(roomId)
         // A thread reply's notification opens its thread, over the room
         if (thread != null) paths[tab] = paths[tab].orEmpty() + Route.Thread(roomId, thread)
@@ -495,11 +502,18 @@ fun MainScreen(roomList: RoomListModel) {
                 whatsNew = null
             }
         }
-        if (showInbox) InboxSheet(roomList, { showInbox = false }, onOpenRoom = ::show, onOpenSpace = ::showSpace)
-        if (showCreateSpace) CreateSpaceSheet({ showCreateSpace = false }, onCreated = ::showSpace)
+        if (showInbox) InboxSheet(roomList, { showInbox = false }, onOpenRoom = ::show, onOpenSpace = ::showSpace, onPreview = { preview = it })
+        if (showCreateSpace) CreateSpaceSheet({ showCreateSpace = false }, onCreated = ::showSpace, onPreview = { preview = it })
         if (showExplore) {
-            ExploreSheet(roomList, { showExplore = false }) { roomId ->
+            ExploreSheet(roomList, { showExplore = false }, onPreview = { preview = it }) { roomId ->
                 if (roomList.room(roomId) != null) show(roomId) else showSpace(roomId)
+            }
+        }
+        preview?.let { request ->
+            RoomPreviewSheet(request, roomList, onDismiss = { preview = null }) { id, isSpace ->
+                showInbox = false
+                showExplore = false
+                if (isSpace) showSpace(id) else show(id)
             }
         }
         VerificationRequests.shared.presented?.let { model ->
@@ -598,6 +612,15 @@ private fun RouteView(
         is Route.Room, is Route.Chat -> {
             val id = if (route is Route.Room) route.id else (route as Route.Chat).id
             val room = roomList.room(id)
+            // A room that never arrives (left elsewhere, or an old address) shows its preview instead
+            if (room == null) {
+                LaunchedEffect(id, roomList.isLoaded) {
+                    if (!roomList.isLoaded) return@LaunchedEffect
+                    delay(5000)
+                    navigator.pop()
+                    navigator.preview(RoomPreviewRequest(id))
+                }
+            }
             when {
                 room == null -> Box(Modifier.fillMaxSize().background(theme.bgPrimary), contentAlignment = Alignment.Center) { Spinner() }
                 room.isVoice && route is Route.Room -> VoiceRoomScreen(room, onBack = navigator.pop, onOpenChat = { navigator.push(Route.Chat(id)) })

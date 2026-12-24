@@ -86,6 +86,7 @@ object MessageText {
         mentions: List<MessageMention> = emptyList(),
         mentionColors: MentionColors? = null,
         onMention: ((String) -> Unit)? = null,
+        onRoomLink: ((String) -> Unit)? = null,
     ): AnnotatedString {
         val parts = mutableListOf<Pair<String, String?>>()
         var cursor = 0
@@ -105,13 +106,14 @@ object MessageText {
                 val range = offset until offset + part.length
                 if (url != null && hidden.none { it.overlaps(range) }) {
                     // The underline is the affordance: the colour alone is never the only signal.
+                    val styles = TextLinkStyles(SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline))
+                    // A room link opens in the app (its preview when not joined) instead of the browser
                     pushLink(
-                        LinkAnnotation.Url(
-                            url,
-                            TextLinkStyles(
-                                SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline)
-                            )
-                        )
+                        if (onRoomLink != null && RoomLinks.target(url) != null) {
+                            LinkAnnotation.Clickable(url, styles) { onRoomLink(url) }
+                        } else {
+                            LinkAnnotation.Url(url, styles)
+                        },
                     )
                     append(part)
                     pop()

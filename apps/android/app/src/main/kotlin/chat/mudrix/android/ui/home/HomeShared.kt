@@ -21,6 +21,20 @@ import chat.mudrix.tokens.WZ
 
 /** Joins a room or space by ID, alias or matrix.to link */
 internal suspend fun MatrixSession.joinTarget(idOrAliasOrLink: String, via: List<String> = emptyList()): String {
+    val (target, servers) = parseJoinTarget(idOrAliasOrLink, via)
+    return requireClient.join(target, servers)
+}
+
+/** Asks to join a room or space by ID, alias or matrix.to link */
+internal suspend fun MatrixSession.knockTarget(idOrAliasOrLink: String, via: List<String> = emptyList()): String {
+    val (target, servers) = parseJoinTarget(idOrAliasOrLink, via)
+    return requireClient.knock(target, null, servers)
+}
+
+internal fun needsKnock(joinRule: String?) = joinRule == "knock" || joinRule == "knock_restricted"
+
+/** The room ID or alias in an ID, alias or matrix.to link, and the servers to reach it through */
+internal fun parseJoinTarget(idOrAliasOrLink: String, via: List<String>): Pair<String, List<String>> {
     var target = idOrAliasOrLink.trim()
     target.indexOf("matrix.to/#/").takeIf { it >= 0 }?.let { target = target.substring(it + "matrix.to/#/".length) }
     val servers = via.toMutableList()
@@ -32,6 +46,8 @@ internal suspend fun MatrixSession.joinTarget(idOrAliasOrLink: String, via: List
         }
         target = target.substring(0, query)
     }
+    // A link to a message carries its event after the room: /#/!room:server/$event
+    if (idOrAliasOrLink.contains("matrix.to/#/")) target = target.substringBefore('/')
     target = Uri.decode(target)
-    return requireClient.join(target, servers)
+    return target to servers
 }
