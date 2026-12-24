@@ -1397,6 +1397,7 @@
     "decryptUnverifiedSender": "Enviada de um dispositivo não verificado",
     "decryptSenderIdentityReset": "A identidade verificada do remetente foi reposta",
     "decryptBeforeJoined": "Enviada antes de entrares",
+    "decryptMalformed": "Esta mensagem está danificada e não pode ser mostrada",
     "decryptHistoryVerify": "Enviada antes de esta sessão existir. Verifique esta sessão para ler seu histórico",
     "decryptHistoryNoKey": "Enviada antes de esta sessão existir, e a chave não está no seu backup",
     "decryptWaitingForKey": "A aguardar a chave desta mensagem",

@@ -1397,6 +1397,7 @@
     "decryptUnverifiedSender": "未検証のデバイスから送信されました",
     "decryptSenderIdentityReset": "送信者の検証済みアイデンティティがリセットされました",
     "decryptBeforeJoined": "参加する前に送信されました",
+    "decryptMalformed": "このメッセージは壊れているため表示できません",
     "decryptHistoryVerify": "このセッションが作成される前に送信されました。履歴を読むには、このセッションを検証してください",
     "decryptHistoryNoKey": "このセッションが作成される前に送信され、鍵がバックアップにありません",
     "decryptWaitingForKey": "このメッセージの鍵を待っています",

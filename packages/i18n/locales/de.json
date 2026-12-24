@@ -1397,6 +1397,7 @@
     "decryptUnverifiedSender": "Von einem nicht verifizierten Gerät gesendet",
     "decryptSenderIdentityReset": "Die verifizierte Identität des Absenders wurde zurückgesetzt",
     "decryptBeforeJoined": "Gesendet, bevor du beigetreten bist",
+    "decryptMalformed": "Diese Nachricht ist beschädigt und kann nicht angezeigt werden",
     "decryptHistoryVerify": "Gesendet, bevor es diese Sitzung gab. Verifiziere diese Sitzung, um deinen Verlauf zu lesen",
     "decryptHistoryNoKey": "Gesendet, bevor es diese Sitzung gab, und der Schlüssel ist nicht in deinem Backup",
     "decryptWaitingForKey": "Warte auf den Schlüssel für diese Nachricht",

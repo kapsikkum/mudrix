@@ -1397,6 +1397,7 @@
     "decryptUnverifiedSender": "Doğrulanmamış bir cihazdan gönderildi",
     "decryptSenderIdentityReset": "Göndericinin doğrulanmış kimliği sıfırlandı",
     "decryptBeforeJoined": "Sen katılmadan önce gönderildi",
+    "decryptMalformed": "Bu mesaj bozuk ve gösterilemiyor",
     "decryptHistoryVerify": "Bu oturum oluşturulmadan önce gönderildi. Geçmişini okumak için bu oturumu doğrula",
     "decryptHistoryNoKey": "Bu oturum oluşturulmadan önce gönderildi ve anahtar yedeğinde yok",
     "decryptWaitingForKey": "Bu mesajın anahtarı bekleniyor",
