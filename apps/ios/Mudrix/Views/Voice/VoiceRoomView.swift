@@ -13,6 +13,7 @@ struct VoiceRoomView: View {
     @Environment(\.theme) private var theme
     @Environment(\.railRoom) private var railRoom
     @State private var showInfo = false
+    @State private var confirmSwitch = false
     @State private var barWidth: CGFloat = 0
 
     private var inThisCall: Bool { calls.isInCall(roomId: room.id) }
@@ -75,6 +76,12 @@ struct VoiceRoomView: View {
                 onOpenChat()
             }
         }
+        .alert(String(localized: "room.switchVoiceRoom"), isPresented: $confirmSwitch) {
+            Button(String(localized: "common.cancel"), role: .cancel) {}
+            Button(String(localized: "room.switch")) { Task { await calls.join(room, session: session) } }
+        } message: {
+            Text(String(localized: "room.switchVoiceRoomMessage"))
+        }
     }
 
     private var lobby: some View {
@@ -122,7 +129,7 @@ struct VoiceRoomView: View {
                 }
 
                 Button {
-                    Task { await calls.join(room, session: session) }
+                    if calls.isInCall { confirmSwitch = true } else { Task { await calls.join(room, session: session) } }
                 } label: {
                     Label(room.inCallElsewhere ? String(localized: "call.joinHere") : String(localized: "call.joinVoice"),
                           image: "ph-speaker-high-regular")

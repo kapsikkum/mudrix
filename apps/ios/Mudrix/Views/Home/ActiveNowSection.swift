@@ -6,6 +6,8 @@ struct ActiveNowSection: View {
     @EnvironmentObject private var session: MatrixSession
     @EnvironmentObject private var calls: CallManager
     @Environment(\.theme) private var theme
+    @Environment(\.roomOpener) private var roomOpener
+    @State private var switchTo: Card?
 
     private struct Card: Identifiable {
         let room: RoomSummary
@@ -62,6 +64,16 @@ struct ActiveNowSection: View {
             .listRowBackground(Color.clear)
             .listRowSeparator(.hidden)
             .listRowInsets(EdgeInsets(top: WZ.Space.space2, leading: WZ.Space.space6, bottom: WZ.Space.space4, trailing: 0))
+            .alert(String(localized: "room.switchVoiceRoom"), isPresented: Binding(get: { switchTo != nil }, set: { if !$0 { switchTo = nil } })) {
+                Button(String(localized: "common.cancel"), role: .cancel) {}
+                Button(String(localized: "room.switch")) {
+                    guard let card = switchTo else { return }
+                    Task { await calls.join(card.room, session: session) }
+                    roomOpener.open(card.room.id, false)
+                }
+            } message: {
+                Text(String(localized: "room.switchVoiceRoomMessage"))
+            }
         }
     }
 
@@ -97,22 +109,30 @@ struct ActiveNowSection: View {
                 }
             }
             Spacer(minLength: WZ.Space.space0)
-            NavigationLink(value: Route.room(card.room.id)) {
-                Text(String(localized: card.includesMe ? "common.open" : "common.join"))
-                    .font(.wizard(WZ.FontSize.sm, .semibold))
-                    .foregroundStyle(card.includesMe ? theme.textPrimary : theme.textOnAccent)
-                    .frame(maxWidth: .infinity, minHeight: WZ.SizeControl.md)
-                    .background(card.includesMe ? theme.fill : theme.accent, in: Capsule())
+            if !card.includesMe, calls.isInCall {
+                // Joining would leave the current call, so ask first
+                Button { switchTo = card } label: { joinLabel(card) }
+                    .buttonStyle(.plain)
+            } else {
+                NavigationLink(value: Route.room(card.room.id)) { joinLabel(card) }
+                    .simultaneousGesture(TapGesture().onEnded {
+                        guard !card.includesMe else { return }
+                        Task { await calls.join(card.room, session: session) }
+                    })
             }
-            .simultaneousGesture(TapGesture().onEnded {
-                guard !card.includesMe else { return }
-                Task { await calls.join(card.room, session: session) }
-            })
         }
         .padding(WZ.Space.space5)
         .frame(width: WZ.Size.sidebar * 0.75, alignment: .topLeading)
         .frame(minHeight: WZ.Size.sidebar * 0.75)
         .background(theme.bgSecondary, in: RoundedRectangle(cornerRadius: WZ.Radius.xl, style: .continuous))
+    }
+
+    private func joinLabel(_ card: Card) -> some View {
+        Text(String(localized: card.includesMe ? "common.open" : "common.join"))
+            .font(.wizard(WZ.FontSize.sm, .semibold))
+            .foregroundStyle(card.includesMe ? theme.textPrimary : theme.textOnAccent)
+            .frame(maxWidth: .infinity, minHeight: WZ.SizeControl.md)
+            .background(card.includesMe ? theme.fill : theme.accent, in: Capsule())
     }
 }
 

@@ -14,6 +14,7 @@ struct SpaceModernSettingsSections: View {
     @StateObject private var manager = SpaceRoleManager()
     @State private var error: String?
     @State private var photo: PhotosPickerItem?
+    @State private var pickingPhoto = false
     @State private var uploadingBanner = false
 
     private var state: MudrixRoomState? { states.state(space.id) }
@@ -76,14 +77,10 @@ struct SpaceModernSettingsSections: View {
                     .padding(.vertical, WZ.Space.space2)
                 }
                 if manager.canSend(MudrixTypes.spaceBanner) {
-                PhotosPicker(selection: $photo, matching: .images) {
+                Button { pickingPhoto = true } label: {
                     Label(String(localized: "room.space.banner.upload"), image: "ph-images-regular")
                 }
                 .disabled(uploadingBanner)
-                .onChange(of: photo) { _, item in
-                    guard let item else { return }
-                    Task { await uploadBanner(item) }
-                }
             }
             if banner != nil, manager.canSend(MudrixTypes.spaceBanner) {
                     Button(role: .destructive) {
@@ -92,6 +89,11 @@ struct SpaceModernSettingsSections: View {
                         Label(String(localized: "room.space.banner.remove"), image: "ph-trash-regular").foregroundStyle(theme.danger)
                     }
                 }
+            }
+            .photosPicker(isPresented: $pickingPhoto, selection: $photo, matching: .images)
+            .onChange(of: photo) { _, item in
+                guard let item else { return }
+                Task { await uploadBanner(item) }
             }
 
         }
