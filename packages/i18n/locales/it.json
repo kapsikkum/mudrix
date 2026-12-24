@@ -423,6 +423,7 @@
       "federation": "Consenti federazione",
       "federationNote": "Gli utenti di altri server possono entrare. Questa opzione non potrà essere modificata in seguito.",
       "roomAddress": "Indirizzo della stanza (facoltativo)",
+      "addressPlaceholder": "indirizzo",
       "failed": "Creazione della stanza non riuscita: {{error}}",
       "aliasCreateFailed": "Stanza creata, ma impossibile impostare l'indirizzo: {{error}}",
       "insufficientSpacePermission": "Non hai i permessi necessari per creare una stanza in questo spazio",
@@ -560,6 +561,7 @@
         "noImages": "Nessuna immagine in questo pacchetto",
         "removeImage": "Rimuovi immagine",
         "editShortcode": "Modifica shortcode",
+        "shortcodePlaceholder": "shortcode",
         "shortcodeTaken": "Questo shortcode è già in uso",
         "shortcodeInvalid": "Gli shortcode possono contenere solo lettere, numeri, trattini e trattini bassi (massimo 100 caratteri).",
         "noStickers": "Nessun adesivo in questa stanza. Aggiungine dalle Impostazioni stanza.",
@@ -839,6 +841,7 @@
     "moveUp": "Sposta su",
     "noCategory": "Nessuna categoria",
     "voiceChannelFailed": "Impossibile cambiare il tipo di canale: {{error}}",
+    "settingsTitle": "Impostazioni della stanza",
     "info": {
       "leaveConfirm": "Uscire da {{name}}?",
       "copyLink": "Copia link della stanza",
@@ -1297,6 +1300,7 @@
       "video": "Video"
     },
     "showsRoomInfoMembers": "Mostra info della stanza, membri e messaggi fissati",
+    "showsRoomSettingsMembers": "Mostra impostazioni della stanza, membri e messaggi fissati",
     "voiceCall": "Chiamata vocale",
     "videoCall": "Videochiamata",
     "reportMessage": "Segnalare il messaggio?",
@@ -2830,7 +2834,7 @@
     "thisRoom": "Cerca in questa stanza",
     "searchingOlder": "Ricerca nei messaggi più vecchi…",
     "roomsAndDms": "Stanze e DM",
-    "encryptedRoomsHint": "Le stanze cifrate non possono essere cercate dal server. Usa invece Cerca nelle info di una stanza."
+    "encryptedRoomsHint": "Le stanze cifrate non possono essere cercate dal server. Usa invece Cerca nelle impostazioni di una stanza."
   },
   "explore": {
     "title": "Esplora",

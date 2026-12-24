@@ -423,6 +423,7 @@
       "federation": "フェデレーションを許可",
       "federationNote": "他のサーバーのユーザーも参加できます。後から変更することはできません。",
       "roomAddress": "ルームアドレス（任意）",
+      "addressPlaceholder": "アドレス",
       "failed": "ルームの作成に失敗しました: {{error}}",
       "aliasCreateFailed": "ルームは作成されましたが、アドレスの設定に失敗しました: {{error}}",
       "insufficientSpacePermission": "このスペースでルームを作成する権限がありません",
@@ -560,6 +561,7 @@
         "noImages": "このパックにはまだ画像がありません",
         "removeImage": "画像を削除",
         "editShortcode": "ショートコードを編集",
+        "shortcodePlaceholder": "ショートコード",
         "shortcodeTaken": "このショートコードはすでに使用されています",
         "shortcodeInvalid": "ショートコードには英字、数字、ハイフン、アンダースコアのみ使用できます（最大100文字）。",
         "noStickers": "このルームにはスタンプがありません。ルーム設定から追加してください。",
@@ -839,6 +841,7 @@
     "moveUp": "上へ移動",
     "noCategory": "カテゴリなし",
     "voiceChannelFailed": "チャンネルの種類を変更できませんでした: {{error}}",
+    "settingsTitle": "ルームの設定",
     "info": {
       "leaveConfirm": "{{name}}から退出しますか？",
       "copyLink": "ルームのリンクをコピー",
@@ -1297,6 +1300,7 @@
       "video": "動画"
     },
     "showsRoomInfoMembers": "ルーム情報、メンバー、ピン留めされたメッセージを表示します",
+    "showsRoomSettingsMembers": "ルームの設定、メンバー、ピン留めされたメッセージを表示します",
     "voiceCall": "音声通話",
     "videoCall": "ビデオ通話",
     "reportMessage": "メッセージを報告しますか？",
@@ -2830,7 +2834,7 @@
     "thisRoom": "このルームを検索",
     "searchingOlder": "古いメッセージを検索しています…",
     "roomsAndDms": "ルームとDM",
-    "encryptedRoomsHint": "暗号化されたルームはサーバーで検索できません。代わりにルーム情報の検索を使ってください。"
+    "encryptedRoomsHint": "暗号化されたルームはサーバーで検索できません。代わりにルームの設定の検索を使ってください。"
   },
   "explore": {
     "title": "探索",

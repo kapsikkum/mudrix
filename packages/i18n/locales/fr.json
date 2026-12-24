@@ -423,6 +423,7 @@
       "federation": "Autoriser la fédération",
       "federationNote": "Les utilisateurs d'autres serveurs peuvent rejoindre le salon. Ce paramètre ne pourra pas être modifié ultérieurement.",
       "roomAddress": "Adresse du salon (facultatif)",
+      "addressPlaceholder": "adresse",
       "failed": "Échec de la création du salon : {{error}}",
       "aliasCreateFailed": "Le salon a été créé, mais l'adresse n'a pas pu être définie : {{error}}",
       "insufficientSpacePermission": "Vous n'avez pas les autorisations nécessaires pour créer un salon dans cet espace",
@@ -560,6 +561,7 @@
         "noImages": "Aucune image dans ce pack pour le moment",
         "removeImage": "Retirer l'image",
         "editShortcode": "Modifier le raccourci",
+        "shortcodePlaceholder": "raccourci",
         "shortcodeTaken": "Ce raccourci est déjà utilisé",
         "shortcodeInvalid": "Les raccourcis ne peuvent contenir que des lettres, des chiffres, des tirets et des tirets bas (100 caractères maximum).",
         "noStickers": "Aucun autocollant dans ce salon. Ajoutez-en dans les paramètres du salon.",
@@ -839,6 +841,7 @@
     "moveUp": "Monter",
     "noCategory": "Aucune catégorie",
     "voiceChannelFailed": "Impossible de changer le type de salon : {{error}}",
+    "settingsTitle": "Paramètres du salon",
     "info": {
       "leaveConfirm": "Quitter {{name}} ?",
       "copyLink": "Copier le lien du salon",
@@ -1297,6 +1300,7 @@
       "video": "Vidéo"
     },
     "showsRoomInfoMembers": "Affiche les infos du salon, les membres et les messages épinglés",
+    "showsRoomSettingsMembers": "Affiche les paramètres du salon, les membres et les messages épinglés",
     "voiceCall": "Appel vocal",
     "videoCall": "Appel vidéo",
     "reportMessage": "Signaler le message ?",
@@ -2830,7 +2834,7 @@
     "thisRoom": "Rechercher dans ce salon",
     "searchingOlder": "Recherche dans les messages plus anciens…",
     "roomsAndDms": "Salons et MP",
-    "encryptedRoomsHint": "Les salons chiffrés ne peuvent pas être recherchés par le serveur. Utilise plutôt Rechercher dans les infos d'un salon."
+    "encryptedRoomsHint": "Les salons chiffrés ne peuvent pas être recherchés par le serveur. Utilise plutôt Rechercher dans les paramètres d'un salon."
   },
   "explore": {
     "title": "Explorer",
