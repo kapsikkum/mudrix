@@ -16,7 +16,7 @@ use tokio::{
 };
 
 /// How long a connection may take to send its request
-const REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
+pub(crate) const REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
 const MAX_REQUEST: usize = 16 * 1024;
 
 /// What the browser tab shows afterwards, in the app's language and theme
@@ -104,8 +104,9 @@ pub async fn loopback_listen(page: Page) -> Result<u16, String> {
     Ok(port)
 }
 
-/// The path and query of a request, or `None` when it never arrives in full
-async fn read_target(stream: &mut TcpStream) -> Option<String> {
+/// A request's line and headers, or `None` when they never arrive in full or run past
+/// `MAX_REQUEST`. Shared with the browser call server (src/browser_call.rs).
+pub(crate) async fn read_head(stream: &mut TcpStream) -> Option<String> {
     let mut request = Vec::new();
     let mut chunk = [0; 2048];
     while !request.windows(4).any(|end| end == b"\r\n\r\n") {
@@ -115,7 +116,12 @@ async fn read_target(stream: &mut TcpStream) -> Option<String> {
         }
         request.extend_from_slice(&chunk[..n]);
     }
-    let request = String::from_utf8_lossy(&request);
+    Some(String::from_utf8_lossy(&request).into_owned())
+}
+
+/// The path and query of a request, or `None` when it never arrives in full
+async fn read_target(stream: &mut TcpStream) -> Option<String> {
+    let request = read_head(stream).await?;
     let target = request.lines().next()?.split_whitespace().nth(1)?;
     Some(target.to_owned())
 }

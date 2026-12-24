@@ -34,10 +34,13 @@ impl Core {
 // Async so it runs on the Tokio runtime: `reset` stops the old clients' sync in the background
 #[tauri::command]
 pub async fn rpc_connect(
+    app: tauri::AppHandle,
     core: tauri::State<'_, Core>,
     streams: tauri::State<'_, crate::media_stream::Streams>,
     events: Channel<String>,
 ) -> Result<(), String> {
+    // A call the old page opened in the browser belonged to its handles
+    crate::browser_call::end(&app);
     core.rpc.reset();
     // A new page holds new handles: the old page's streams would download forever otherwise
     streams.retain_clients(|handle| core.client(handle).is_some());
@@ -58,37 +61,29 @@ fn read_u32(bytes: &[u8], at: usize) -> Option<usize> {
     Some(u32::from_le_bytes(bytes.get(at..at + 4)?.try_into().ok()?) as usize)
 }
 
-/// Body: header length, header JSON, blobs. Reply: JSON length, JSON, blob count, blobs with lengths.
-#[tauri::command]
-pub async fn rpc_call(
-    core: tauri::State<'_, Core>,
-    keyfiles: tauri::State<'_, keyfile::KeyFiles>,
-    request: Request<'_>,
-) -> Result<Response, String> {
-    let InvokeBody::Raw(body) = request.body() else {
-        return Err(r#"{"code":"sdk","message":"expected a binary body"}"#.into());
-    };
+pub(crate) struct Framed {
+    method: String,
+    this: Option<u64>,
+    args: Vec<serde_json::Value>,
+    blobs: Vec<Vec<u8>>,
+}
+
+impl Framed {
+    pub(crate) fn method(&self) -> &str {
+        &self.method
+    }
+}
+
+/// Body: header length, header JSON, blobs
+pub(crate) fn unframe(body: &[u8]) -> Result<Framed, String> {
     let malformed = || r#"{"code":"sdk","message":"malformed call"}"#.to_string();
     let length = read_u32(body, 0).ok_or_else(malformed)?;
-    let header: Header = serde_json::from_slice(body.get(4..4 + length).ok_or_else(malformed)?)
+    let header_end = length.checked_add(4).ok_or_else(malformed)?;
+    let header: Header = serde_json::from_slice(body.get(4..header_end).ok_or_else(malformed)?)
         .map_err(|_| malformed())?;
     let args: Vec<serde_json::Value> =
         serde_json::from_str(&header.args).map_err(|_| malformed())?;
-    // The core writes and reads key files itself, so its two file methods only run for a path a
-    // native dialog returned, and only once.
-    if let Some(kind) = keyfile::Kind::for_method(&header.method) {
-        let path = args
-            .first()
-            .and_then(|arg| arg.as_str())
-            .unwrap_or_default();
-        if !keyfiles.take(path, kind) {
-            return Err(RpcError::invalid(
-                "key file paths must be chosen with the file dialog first",
-            )
-            .to_json());
-        }
-    }
-    let mut offset = 4 + length;
+    let mut offset = header_end;
     let mut blobs = Vec::with_capacity(header.blobs.len());
     for size in header.blobs {
         // The sizes come from the page, so a huge one must not overflow
@@ -96,9 +91,18 @@ pub async fn rpc_call(
         blobs.push(body.get(offset..end).ok_or_else(malformed)?.to_vec());
         offset = end;
     }
-    let rpc = core.rpc.clone();
+    Ok(Framed {
+        method: header.method,
+        this: header.this,
+        args,
+        blobs,
+    })
+}
+
+/// Reply: JSON length, JSON, blob count, blobs with lengths
+pub(crate) async fn call(rpc: &Rpc, framed: Framed) -> Result<Vec<u8>, String> {
     let reply = rpc
-        .call(&header.method, header.this, args, blobs)
+        .call(&framed.method, framed.this, framed.args, framed.blobs)
         .await
         .map_err(|e| e.to_json())?;
     let mut out = Vec::with_capacity(
@@ -111,7 +115,36 @@ pub async fn rpc_call(
         out.extend((blob.len() as u32).to_le_bytes());
         out.extend(blob);
     }
-    Ok(Response::new(out))
+    Ok(out)
+}
+
+#[tauri::command]
+pub async fn rpc_call(
+    core: tauri::State<'_, Core>,
+    keyfiles: tauri::State<'_, keyfile::KeyFiles>,
+    request: Request<'_>,
+) -> Result<Response, String> {
+    let InvokeBody::Raw(body) = request.body() else {
+        return Err(r#"{"code":"sdk","message":"expected a binary body"}"#.into());
+    };
+    let framed = unframe(body)?;
+    // The core writes and reads key files itself, so its two file methods only run for a path a
+    // native dialog returned, and only once.
+    if let Some(kind) = keyfile::Kind::for_method(&framed.method) {
+        let path = framed
+            .args
+            .first()
+            .and_then(|arg| arg.as_str())
+            .unwrap_or_default();
+        if !keyfiles.take(path, kind) {
+            return Err(RpcError::invalid(
+                "key file paths must be chosen with the file dialog first",
+            )
+            .to_json());
+        }
+    }
+    let rpc = core.rpc.clone();
+    Ok(Response::new(call(&rpc, framed).await?))
 }
 
 #[tauri::command]
@@ -122,4 +155,38 @@ pub fn rpc_release(core: tauri::State<'_, Core>, handle: u64) {
 #[tauri::command]
 pub fn rpc_cancel(core: tauri::State<'_, Core>, listener: u64) {
     core.rpc.cancel(listener);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::unframe;
+
+    fn body(header: &str, blobs: &[u8]) -> Vec<u8> {
+        let mut body = (header.len() as u32).to_le_bytes().to_vec();
+        body.extend(header.as_bytes());
+        body.extend(blobs);
+        body
+    }
+
+    #[test]
+    fn a_call_and_its_blobs_unframe() {
+        let framed = unframe(&body(
+            r#"{"method":"A.b","self":3,"args":"[1]","blobs":[2,1]}"#,
+            b"xyz",
+        ))
+        .unwrap();
+        assert_eq!(framed.method(), "A.b");
+        assert_eq!(framed.this, Some(3));
+        assert_eq!(framed.blobs, vec![b"xy".to_vec(), b"z".to_vec()]);
+    }
+
+    #[test]
+    fn sizes_past_the_body_are_malformed() {
+        assert!(unframe(&[0xff, 0xff, 0xff, 0xff]).is_err());
+        let huge = format!(
+            r#"{{"method":"A.b","self":null,"args":"[]","blobs":[1,{}]}}"#,
+            usize::MAX
+        );
+        assert!(unframe(&body(&huge, b"x")).is_err());
+    }
 }

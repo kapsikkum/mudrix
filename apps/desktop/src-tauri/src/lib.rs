@@ -4,6 +4,7 @@ mod activity;
 #[cfg(windows)]
 mod audio_session;
 mod badge;
+mod browser_call;
 mod clipboard;
 mod dev;
 mod downloads;
@@ -330,6 +331,7 @@ pub fn run() {
         .manage(update::PendingUpdate::default())
         .manage(screen_share::Capture::default())
         .manage(media_stream::Streams::default())
+        .manage(browser_call::BrowserCall::default())
         // Calls, screen sharing, location sharing and what WebView2 asks the host for. Only the
         // app's own pages may ask: a page that somehow loaded elsewhere gets nothing.
         .on_permission_request(|webview, kind| {
@@ -508,6 +510,9 @@ pub fn run() {
             screen_share::set_screen_capture_fps,
             screen_share::stop_screen_capture,
             screen_share::open_share_picker,
+            browser_call::browser_call_open,
+            browser_call::browser_call_send,
+            browser_call::browser_call_close,
             screenshare::show_screen_share_bar,
             screenshare::hide_screen_share_bar,
             screenshare::screen_share_bar_stop,
