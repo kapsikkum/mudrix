@@ -180,7 +180,6 @@
       "cameraDenied": "Zezwól Mudrix na dostęp do aparatu w Ustawieniach, aby zeskanować kod QR.",
       "scanIntroTitle": "Otwórz Mudrix na innym urządzeniu, aby uzyskać kod QR",
       "scanIntroNote": "Dostępne tylko wtedy, gdy obsługuje to dostawca Twojego konta.",
-      "scanStep1": "Otwórz Mudrix na urządzeniu, na którym jesteś już zalogowany.",
       "scanStep2": "Przejdź do Ustawienia -> Sesje",
       "scanStep3": "Wybierz „Połącz nowe urządzenie”",
       "scanStep4": "Zeskanuj kod QR tym urządzeniem",
@@ -301,7 +300,6 @@
     "new": "Nowe",
     "noDirectMessagesYet": "Nie ma jeszcze wiadomości bezpośrednich",
     "noRoomsHereYet": "Nie ma tu jeszcze pokojów",
-    "createOrJoin": "Utwórz lub dołącz",
     "reorderRooms": "Zmień kolejność pokoi",
     "dms": "DMs",
     "spaces": "Przestrzenie",
@@ -375,8 +373,6 @@
       "admins": "Administratorzy",
       "moderators": "Moderatorzy",
       "ignoreHint": "Ignorowanie ukrywa wszędzie wiadomości i zaproszenia tej osoby.",
-      "removeConfirm": "Usunąć użytkownika {{name}}?",
-      "ignoreConfirm": "Ignorować użytkownika {{name}}?",
       "searchHint": "Szukaj po nazwie lub wpisz pełny identyfikator, np. @nazwa:serwer.org",
       "noOneFound": "Nikogo nie znaleziono",
       "searchPlaceholder": "Nazwa lub Matrix ID",
@@ -866,9 +862,7 @@
     "info": {
       "leaveConfirm": "Opuścić {{name}}?",
       "copyLink": "Kopiuj link do pokoju",
-      "leaveConversation": "Opuść rozmowę",
       "conversation": "Rozmowa",
-      "title": "Informacje o pokoju",
       "changePicture": "Zmień obraz pokoju"
     },
     "jumpToDate": {
@@ -1410,7 +1404,6 @@
       "image": "Obraz",
       "video": "Film"
     },
-    "showsRoomInfoMembers": "Pokazuje informacje o pokoju, członków i przypięte wiadomości",
     "showsRoomSettingsMembers": "Pokazuje ustawienia pokoju, członków i przypięte wiadomości",
     "voiceCall": "Połączenie głosowe",
     "videoCall": "Połączenie wideo",
@@ -1553,7 +1546,6 @@
       "retryFailed": "Nie udało się spróbować ponownie: {{error}}"
     },
     "openThread": "Otwórz wątek",
-    "threadComposerPlaceholder": "Odpowiedz w wątku",
     "pinnedEmpty": "Brak przypiętych wiadomości",
     "addReaction": "Dodaj reakcję",
     "editHistory": {
@@ -1741,10 +1733,7 @@
     "userScreen": "Ekran użytkownika {{name}}",
     "empty": "Nikogo tu jeszcze nie ma",
     "inVoice": "Na kanale głosowym: {{count}}",
-    "turnCameraOff": "Wyłącz kamerę",
-    "turnCameraOn": "Włącz kamerę",
     "switchCamera": "Przełącz kamerę",
-    "stopSharingScreen": "Przestań udostępniać ekran",
     "moreActionsHint": "Więcej: reakcje, podnieś rękę, udostępnij ekran, oglądajcie razem",
     "incomingFrom": "Połączenie przychodzące od {{name}}",
     "minimize": "Zminimalizuj połączenie",
@@ -2547,7 +2536,6 @@
         "on": "Zawsze włączony",
         "title": "Tryb streamera"
       },
-      "readReceipts": "Wysyłaj potwierdzenia odczytu",
       "readReceiptsNote": "Inni zobaczą, że ich wiadomości zostały przeczytane.",
       "ignoredUsersNote": "Ich wiadomości, zaproszenia i wiadomości prywatne są przed tobą ukryte.",
       "ignoredUsersEmpty": "Nikogo nie ignorujesz",
@@ -2884,7 +2872,6 @@
       "changeRecoveryKeyConfirm": "Obecny klucz odzyskiwania przestanie działać, a Ty otrzymasz nowy do zapisania.",
       "enterRecoveryKeyNote": "Wpisz klucz odzyskiwania, aby przywrócić historię zaszyfrowanych wiadomości na tym urządzeniu, lub zweryfikuj się za pomocą innej sesji.",
       "verifyWithDevice": "Zweryfikuj innym urządzeniem",
-      "resetKeys": "Zresetuj klucze szyfrowania",
       "wrongKey": "Nieprawidłowy klucz odszyfrowywania. Sprawdź klucz odzyskiwania i spróbuj ponownie.",
       "recoveryKeySaveHint": "Zapisz ten klucz w bezpiecznym miejscu. Jest potrzebny do czytania zaszyfrowanych wiadomości na nowych urządzeniach.\n\n{{key}}"
     },
@@ -3169,7 +3156,6 @@
     "unignoreUserConfirmTitle": "Przestań ignorować {{name}}",
     "unignoreUserConfirmBody": "Ponownie zaczniesz otrzymywać wiadomości i zaproszenia od tego użytkownika.",
     "ignoreFailed": "Nie udało się ignorować użytkownika: {{error}}",
-    "kick": "Usuń z pokoju",
     "copyId": "Kopiuj ID użytkownika",
     "sameTime": "ta sama godzina co u Ciebie",
     "hoursAhead": "{{hours}} godz. przed Tobą",

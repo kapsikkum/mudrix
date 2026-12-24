@@ -180,7 +180,6 @@
       "cameraDenied": "Consenti a Mudrix di usare la fotocamera nelle Impostazioni per scansionare un codice QR.",
       "scanIntroTitle": "Apri Mudrix su un altro dispositivo per ottenere il codice QR",
       "scanIntroNote": "Disponibile solo se il fornitore del tuo account lo supporta.",
-      "scanStep1": "Apri Mudrix su un dispositivo in cui hai già effettuato l'accesso.",
       "scanStep2": "Vai in Impostazioni -> Sessioni",
       "scanStep3": "Scegli \"Collega un nuovo dispositivo\"",
       "scanStep4": "Scansiona il codice QR con questo dispositivo",
@@ -299,7 +298,6 @@
     "new": "Nuovo",
     "noDirectMessagesYet": "Ancora nessun messaggio diretto",
     "noRoomsHereYet": "Ancora nessuna stanza qui",
-    "createOrJoin": "Crea o unisciti",
     "reorderRooms": "Riordina stanze",
     "dms": "DMs",
     "spaces": "Spazi",
@@ -371,8 +369,6 @@
       "admins": "Amministratori",
       "moderators": "Moderatori",
       "ignoreHint": "Ignorare qualcuno nasconde ovunque i suoi messaggi e inviti.",
-      "removeConfirm": "Rimuovere {{name}}?",
-      "ignoreConfirm": "Ignorare {{name}}?",
       "searchHint": "Cerca per nome o scrivi un ID completo come @nome:server.org",
       "noOneFound": "Nessuno trovato",
       "searchPlaceholder": "Nome o ID Matrix",
@@ -844,9 +840,7 @@
     "info": {
       "leaveConfirm": "Uscire da {{name}}?",
       "copyLink": "Copia link della stanza",
-      "leaveConversation": "Lascia la conversazione",
       "conversation": "Conversazione",
-      "title": "Info sulla stanza",
       "changePicture": "Cambia immagine della stanza"
     },
     "jumpToDate": {
@@ -1376,7 +1370,6 @@
       "image": "Immagine",
       "video": "Video"
     },
-    "showsRoomInfoMembers": "Mostra info della stanza, membri e messaggi fissati",
     "showsRoomSettingsMembers": "Mostra impostazioni della stanza, membri e messaggi fissati",
     "voiceCall": "Chiamata vocale",
     "videoCall": "Videochiamata",
@@ -1513,7 +1506,6 @@
       "retryFailed": "Impossibile riprovare: {{error}}"
     },
     "openThread": "Apri conversazione",
-    "threadComposerPlaceholder": "Rispondi nel thread",
     "pinnedEmpty": "Nessun messaggio fissato",
     "addReaction": "Aggiungi reazione",
     "editHistory": {
@@ -1687,10 +1679,7 @@
     "userScreen": "Schermo di {{name}}",
     "empty": "Non c'è ancora nessuno",
     "inVoice": "{{count}} in vocale",
-    "turnCameraOff": "Disattiva videocamera",
-    "turnCameraOn": "Attiva videocamera",
     "switchCamera": "Cambia fotocamera",
-    "stopSharingScreen": "Interrompi condivisione schermo",
     "moreActionsHint": "Altro: reazioni, alza la mano, condividi schermo, guarda insieme",
     "incomingFrom": "Chiamata in arrivo da {{name}}",
     "minimize": "Riduci a icona la chiamata",
@@ -2471,7 +2460,6 @@
         "on": "Sempre attiva",
         "title": "Modalità streamer"
       },
-      "readReceipts": "Invia conferme di lettura",
       "readReceiptsNote": "Fai sapere agli altri quando hai letto i loro messaggi.",
       "ignoredUsersNote": "I loro messaggi, inviti e DM ti vengono nascosti.",
       "ignoredUsersEmpty": "Non stai ignorando nessuno",
@@ -2802,7 +2790,6 @@
       "changeRecoveryKeyConfirm": "La chiave di recupero attuale smetterà di funzionare e ne riceverai una nuova da salvare.",
       "enterRecoveryKeyNote": "Inserisci la chiave di recupero per ripristinare la cronologia dei messaggi crittografati su questo dispositivo, oppure verifica con un'altra sessione.",
       "verifyWithDevice": "Verifica con un altro dispositivo",
-      "resetKeys": "Reimposta chiavi di crittografia",
       "wrongKey": "Chiave di decrittazione errata. Controlla la chiave di recupero e riprova.",
       "recoveryKeySaveHint": "Salva questa chiave in un luogo sicuro. Ti serve per leggere i messaggi crittografati sui nuovi dispositivi.\n\n{{key}}"
     },
@@ -3083,7 +3070,6 @@
     "unignoreUserConfirmTitle": "Smetti di ignorare {{name}}",
     "unignoreUserConfirmBody": "Tornerai a ricevere messaggi e inviti da questo utente.",
     "ignoreFailed": "Impossibile ignorare l'utente: {{error}}",
-    "kick": "Rimuovi dalla stanza",
     "copyId": "Copia ID utente",
     "sameTime": "stesso orario di te",
     "hoursAhead": "{{hours}} h avanti a te",

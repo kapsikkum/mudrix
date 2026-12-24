@@ -180,7 +180,6 @@
       "cameraDenied": "QR kodu taramak için Ayarlar'da Mudrix'e kamera izni ver.",
       "scanIntroTitle": "QR kodunu almak için Mudrix'i başka bir cihazda aç",
       "scanIntroNote": "Yalnızca hesap sağlayıcın destekliyorsa kullanılabilir.",
-      "scanStep1": "Mudrix'i zaten giriş yaptığın bir cihazda aç.",
       "scanStep2": "Ayarlar -> Oturumlar bölümüne git",
       "scanStep3": "\"Yeni cihaz bağla\" seçeneğini seç",
       "scanStep4": "QR kodunu bu cihazla tara",
@@ -299,7 +298,6 @@
     "new": "Yeni",
     "noDirectMessagesYet": "Henüz doğrudan mesaj yok",
     "noRoomsHereYet": "Henüz burada oda yok",
-    "createOrJoin": "Oluştur veya katıl",
     "reorderRooms": "Odaları yeniden sırala",
     "dms": "DMs",
     "spaces": "Alanlar",
@@ -371,8 +369,6 @@
       "admins": "Yöneticiler",
       "moderators": "Moderatörler",
       "ignoreHint": "Yok saymak, kişinin mesajlarını ve davetlerini her yerde gizler.",
-      "removeConfirm": "{{name}} çıkarılsın mı?",
-      "ignoreConfirm": "{{name}} yok sayılsın mı?",
       "searchHint": "Ada göre ara veya @ad:sunucu.org gibi tam bir kimlik yaz",
       "noOneFound": "Kimse bulunamadı",
       "searchPlaceholder": "Ad veya Matrix kimliği",
@@ -844,9 +840,7 @@
     "info": {
       "leaveConfirm": "{{name}} odasından ayrılınsın mı?",
       "copyLink": "Oda bağlantısını kopyala",
-      "leaveConversation": "Sohbetten ayrıl",
       "conversation": "Sohbet",
-      "title": "Oda bilgisi",
       "changePicture": "Oda resmini değiştir"
     },
     "jumpToDate": {
@@ -1376,7 +1370,6 @@
       "image": "Görsel",
       "video": "Video"
     },
-    "showsRoomInfoMembers": "Oda bilgisini, üyeleri ve sabitlenmiş mesajları gösterir",
     "showsRoomSettingsMembers": "Oda ayarlarını, üyeleri ve sabitlenmiş mesajları gösterir",
     "voiceCall": "Sesli arama",
     "videoCall": "Görüntülü arama",
@@ -1513,7 +1506,6 @@
       "retryFailed": "Tekrar denenemedi: {{error}}"
     },
     "openThread": "Konu zincirini aç",
-    "threadComposerPlaceholder": "Konu zincirinde yanıtla",
     "pinnedEmpty": "Sabitlenmiş mesaj yok",
     "addReaction": "Tepki ekle",
     "editHistory": {
@@ -1687,10 +1679,7 @@
     "userScreen": "{{name}} ekranı",
     "empty": "Henüz kimse yok",
     "inVoice": "Seste {{count}} kişi",
-    "turnCameraOff": "Kamerayı kapat",
-    "turnCameraOn": "Kamerayı aç",
     "switchCamera": "Kamerayı değiştir",
-    "stopSharingScreen": "Ekran paylaşımını durdur",
     "moreActionsHint": "Daha fazla: tepkiler, el kaldırma, ekran paylaşma, birlikte izleme",
     "incomingFrom": "{{name}} arıyor",
     "minimize": "Aramayı küçült",
@@ -2471,7 +2460,6 @@
         "on": "Her zaman açık",
         "title": "Yayıncı modu"
       },
-      "readReceipts": "Okundu bilgisi gönder",
       "readReceiptsNote": "Mesajlarını okuduğunda diğer kullanıcılar bunu görsün.",
       "ignoredUsersNote": "Mesajları, davetleri ve DM’leri sizden gizlenir.",
       "ignoredUsersEmpty": "Kimseyi yok saymıyorsunuz",
@@ -2802,7 +2790,6 @@
       "changeRecoveryKeyConfirm": "Mevcut kurtarma anahtarın çalışmaz olur ve kaydetmen için yeni bir tane verilir.",
       "enterRecoveryKeyNote": "Bu cihazda şifreli mesaj geçmişini geri yüklemek için kurtarma anahtarını gir veya başka bir oturumla doğrula.",
       "verifyWithDevice": "Başka bir cihazla doğrula",
-      "resetKeys": "Şifreleme anahtarlarını sıfırla",
       "wrongKey": "Şifre çözme anahtarı yanlış. Kurtarma anahtarını kontrol edip tekrar dene.",
       "recoveryKeySaveHint": "Bu anahtarı güvenli bir yere kaydet. Yeni cihazlarda şifreli mesajlarını okumak için gerekir.\n\n{{key}}"
     },
@@ -3083,7 +3070,6 @@
     "unignoreUserConfirmTitle": "{{name}} kişisinin yok sayılmasını kaldır",
     "unignoreUserConfirmBody": "Bu kullanıcıdan yeniden mesaj ve davet almaya başlayacaksınız.",
     "ignoreFailed": "Kullanıcı yoksayılamadı: {{error}}",
-    "kick": "Odadan çıkar",
     "copyId": "Kullanıcı kimliğini kopyala",
     "sameTime": "sizinle aynı saat",
     "hoursAhead": "sizden {{hours}} saat ileride",

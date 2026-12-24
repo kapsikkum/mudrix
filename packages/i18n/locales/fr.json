@@ -180,7 +180,6 @@
       "cameraDenied": "Autorisez Mudrix à utiliser l'appareil photo dans les Réglages pour scanner un code QR.",
       "scanIntroTitle": "Ouvrez Mudrix sur un autre appareil pour obtenir le code QR",
       "scanIntroNote": "Disponible uniquement si votre fournisseur de compte le prend en charge.",
-      "scanStep1": "Ouvrez Mudrix sur un appareil où vous êtes déjà connecté.",
       "scanStep2": "Allez dans Paramètres -> Sessions",
       "scanStep3": "Choisissez « Associer un nouvel appareil »",
       "scanStep4": "Scannez le code QR avec cet appareil",
@@ -299,7 +298,6 @@
     "new": "Nouveau",
     "noDirectMessagesYet": "Aucun message privé pour l'instant",
     "noRoomsHereYet": "Aucun salon ici pour le moment",
-    "createOrJoin": "Créer ou rejoindre",
     "reorderRooms": "Réorganiser les salons",
     "dms": "DMs",
     "spaces": "Espaces",
@@ -371,8 +369,6 @@
       "admins": "Administrateurs",
       "moderators": "Modérateurs",
       "ignoreHint": "Ignorer une personne masque ses messages et ses invitations partout.",
-      "removeConfirm": "Expulser {{name}} ?",
-      "ignoreConfirm": "Ignorer {{name}} ?",
       "searchHint": "Recherchez par nom ou saisissez un identifiant complet comme @nom:serveur.org",
       "noOneFound": "Aucune personne trouvée",
       "searchPlaceholder": "Nom ou identifiant Matrix",
@@ -844,9 +840,7 @@
     "info": {
       "leaveConfirm": "Quitter {{name}} ?",
       "copyLink": "Copier le lien du salon",
-      "leaveConversation": "Quitter la conversation",
       "conversation": "Conversation",
-      "title": "Infos du salon",
       "changePicture": "Changer l'image du salon"
     },
     "jumpToDate": {
@@ -1376,7 +1370,6 @@
       "image": "Image",
       "video": "Vidéo"
     },
-    "showsRoomInfoMembers": "Affiche les infos du salon, les membres et les messages épinglés",
     "showsRoomSettingsMembers": "Affiche les paramètres du salon, les membres et les messages épinglés",
     "voiceCall": "Appel vocal",
     "videoCall": "Appel vidéo",
@@ -1513,7 +1506,6 @@
       "retryFailed": "Impossible de réessayer : {{error}}"
     },
     "openThread": "Ouvrir le fil",
-    "threadComposerPlaceholder": "Répondre dans le fil",
     "pinnedEmpty": "Aucun message épinglé",
     "addReaction": "Ajouter une réaction",
     "editHistory": {
@@ -1687,10 +1679,7 @@
     "userScreen": "Écran de {{name}}",
     "empty": "Il n'y a encore personne",
     "inVoice": "{{count}} en vocal",
-    "turnCameraOff": "Désactiver la caméra",
-    "turnCameraOn": "Activer la caméra",
     "switchCamera": "Changer de caméra",
-    "stopSharingScreen": "Arrêter le partage d'écran",
     "moreActionsHint": "Plus : réactions, lever la main, partager l'écran, regarder ensemble",
     "incomingFrom": "Appel entrant de {{name}}",
     "minimize": "Réduire l'appel",
@@ -2471,7 +2460,6 @@
         "on": "Toujours activé",
         "title": "Mode streamer"
       },
-      "readReceipts": "Envoyer les accusés de lecture",
       "readReceiptsNote": "Permet aux autres de savoir quand vous avez lu leurs messages.",
       "ignoredUsersNote": "Leurs messages, invitations et MP vous sont masqués.",
       "ignoredUsersEmpty": "Vous n’ignorez personne",
@@ -2802,7 +2790,6 @@
       "changeRecoveryKeyConfirm": "Votre clé de récupération actuelle cessera de fonctionner et vous en recevrez une nouvelle à conserver.",
       "enterRecoveryKeyNote": "Saisissez votre clé de récupération pour restaurer l'historique de vos messages chiffrés sur cet appareil, ou vérifiez avec une autre session.",
       "verifyWithDevice": "Vérifier avec un autre appareil",
-      "resetKeys": "Réinitialiser les clés de chiffrement",
       "wrongKey": "Clé de déchiffrement incorrecte. Vérifiez votre clé de récupération et réessayez.",
       "recoveryKeySaveHint": "Conservez cette clé en lieu sûr. Vous en avez besoin pour lire vos messages chiffrés sur de nouveaux appareils.\n\n{{key}}"
     },
@@ -3083,7 +3070,6 @@
     "unignoreUserConfirmTitle": "Ne plus ignorer {{name}}",
     "unignoreUserConfirmBody": "Vous recommencerez à recevoir les messages et invitations de cet utilisateur.",
     "ignoreFailed": "Échec pour ignorer l'utilisateur : {{error}}",
-    "kick": "Expulser du salon",
     "copyId": "Copier l'ID utilisateur",
     "sameTime": "même heure que vous",
     "hoursAhead": "{{hours}} h d'avance sur vous",

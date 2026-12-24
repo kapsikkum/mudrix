@@ -180,7 +180,6 @@
       "cameraDenied": "Erlaube Mudrix in den Einstellungen den Kamerazugriff, um einen QR-Code zu scannen.",
       "scanIntroTitle": "Öffne Mudrix auf einem anderen Gerät, um den QR-Code zu erhalten",
       "scanIntroNote": "Nur verfügbar, wenn dein Kontoanbieter das unterstützt.",
-      "scanStep1": "Öffne Mudrix auf einem Gerät, auf dem du schon angemeldet bist.",
       "scanStep2": "Gehe zu Einstellungen -> Sitzungen",
       "scanStep3": "Wähle \"Neues Gerät verbinden\"",
       "scanStep4": "Scanne den QR-Code mit diesem Gerät",
@@ -299,7 +298,6 @@
     "new": "Neu",
     "noDirectMessagesYet": "Noch keine Direktnachrichten",
     "noRoomsHereYet": "Hier gibt es noch keine Räume",
-    "createOrJoin": "Erstellen oder beitreten",
     "reorderRooms": "Räume anordnen",
     "dms": "Nachrichten",
     "spaces": "Spaces",
@@ -371,8 +369,6 @@
       "admins": "Admins",
       "moderators": "Moderatoren",
       "ignoreHint": "Ignorieren blendet ihre Nachrichten und Einladungen überall aus.",
-      "removeConfirm": "{{name}} entfernen?",
-      "ignoreConfirm": "{{name}} ignorieren?",
       "searchHint": "Suche nach Namen oder gib eine vollständige ID wie @name:server.org ein",
       "noOneFound": "Niemand gefunden",
       "searchPlaceholder": "Name oder Matrix-ID",
@@ -844,9 +840,7 @@
     "info": {
       "leaveConfirm": "{{name}} verlassen?",
       "copyLink": "Raumlink kopieren",
-      "leaveConversation": "Unterhaltung verlassen",
       "conversation": "Unterhaltung",
-      "title": "Rauminfo",
       "changePicture": "Raumbild ändern"
     },
     "jumpToDate": {
@@ -1376,7 +1370,6 @@
       "image": "Bild",
       "video": "Video"
     },
-    "showsRoomInfoMembers": "Zeigt Rauminfo, Mitglieder und angeheftete Nachrichten",
     "showsRoomSettingsMembers": "Zeigt Raumeinstellungen, Mitglieder und angeheftete Nachrichten",
     "voiceCall": "Sprachanruf",
     "videoCall": "Videoanruf",
@@ -1513,7 +1506,6 @@
       "retryFailed": "Erneuter Versuch fehlgeschlagen: {{error}}"
     },
     "openThread": "Thread öffnen",
-    "threadComposerPlaceholder": "Im Thread antworten",
     "pinnedEmpty": "Keine angehefteten Nachrichten",
     "addReaction": "Reaktion hinzufügen",
     "editHistory": {
@@ -1687,10 +1679,7 @@
     "userScreen": "Bildschirm von {{name}}",
     "empty": "Noch niemand hier",
     "inVoice": "{{count}} im Sprachkanal",
-    "turnCameraOff": "Kamera ausschalten",
-    "turnCameraOn": "Kamera einschalten",
     "switchCamera": "Kamera wechseln",
-    "stopSharingScreen": "Bildschirmfreigabe beenden",
     "moreActionsHint": "Mehr: Reaktionen, Hand heben, Bildschirm teilen, gemeinsam schauen",
     "incomingFrom": "Eingehender Anruf von {{name}}",
     "minimize": "Anruf minimieren",
@@ -2471,7 +2460,6 @@
         "on": "Immer an",
         "title": "Streamer-Modus"
       },
-      "readReceipts": "Lesebestätigungen senden",
       "readReceiptsNote": "Zeige anderen, wenn du ihre Nachrichten gelesen hast.",
       "ignoredUsersNote": "Ihre Nachrichten, Einladungen und DMs werden vor dir verborgen.",
       "ignoredUsersEmpty": "Du ignorierst niemanden",
@@ -2802,7 +2790,6 @@
       "changeRecoveryKeyConfirm": "Dein aktueller Wiederherstellungsschlüssel funktioniert dann nicht mehr, und du bekommst einen neuen zum Speichern.",
       "enterRecoveryKeyNote": "Gib deinen Wiederherstellungsschlüssel ein, um deinen verschlüsselten Nachrichtenverlauf auf diesem Gerät wiederherzustellen, oder verifiziere mit einer anderen Sitzung.",
       "verifyWithDevice": "Mit einem anderen Gerät verifizieren",
-      "resetKeys": "Verschlüsselungsschlüssel zurücksetzen",
       "wrongKey": "Falscher Entschlüsselungsschlüssel. Bitte prüfe deinen Wiederherstellungsschlüssel und versuche es erneut.",
       "recoveryKeySaveHint": "Bewahre diesen Schlüssel sicher auf. Du brauchst ihn, um deine verschlüsselten Nachrichten auf neuen Geräten zu lesen.\n\n{{key}}"
     },
@@ -3083,7 +3070,6 @@
     "unignoreUserConfirmTitle": "{{name}} nicht mehr ignorieren",
     "unignoreUserConfirmBody": "Du wirst wieder Nachrichten und Einladungen von diesem Benutzer erhalten.",
     "ignoreFailed": "Benutzer konnte nicht ignoriert werden: {{error}}",
-    "kick": "Aus dem Raum entfernen",
     "copyId": "Nutzer-ID kopieren",
     "sameTime": "gleiche Zeit wie bei dir",
     "hoursAhead": "{{hours}} Std. vor dir",

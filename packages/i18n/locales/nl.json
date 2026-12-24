@@ -180,7 +180,6 @@
       "cameraDenied": "Geef Mudrix in Instellingen toegang tot de camera om een QR-code te scannen.",
       "scanIntroTitle": "Open Mudrix op een ander apparaat om de QR-code te krijgen",
       "scanIntroNote": "Alleen beschikbaar als je accountprovider het ondersteunt.",
-      "scanStep1": "Open Mudrix op een apparaat waarop je al bent ingelogd.",
       "scanStep2": "Ga naar Instellingen -> Sessies",
       "scanStep3": "Kies \"Nieuw apparaat koppelen\"",
       "scanStep4": "Scan de QR-code met dit apparaat",
@@ -299,7 +298,6 @@
     "new": "Nieuw",
     "noDirectMessagesYet": "Nog geen directe berichten",
     "noRoomsHereYet": "Hier zijn nog geen kamers",
-    "createOrJoin": "Aanmaken of deelnemen",
     "reorderRooms": "Kamers herschikken",
     "dms": "DMs",
     "spaces": "Spaces",
@@ -371,8 +369,6 @@
       "admins": "Beheerders",
       "moderators": "Moderators",
       "ignoreHint": "Als je iemand negeert, worden diens berichten en uitnodigingen overal verborgen.",
-      "removeConfirm": "{{name}} verwijderen?",
-      "ignoreConfirm": "{{name}} negeren?",
       "searchHint": "Zoek op naam of typ een volledige ID zoals @naam:server.org",
       "noOneFound": "Niemand gevonden",
       "searchPlaceholder": "Naam of Matrix-ID",
@@ -844,9 +840,7 @@
     "info": {
       "leaveConfirm": "{{name}} verlaten?",
       "copyLink": "Kamerlink kopiëren",
-      "leaveConversation": "Gesprek verlaten",
       "conversation": "Gesprek",
-      "title": "Kamerinfo",
       "changePicture": "Kamerafbeelding wijzigen"
     },
     "jumpToDate": {
@@ -1376,7 +1370,6 @@
       "image": "Afbeelding",
       "video": "Video"
     },
-    "showsRoomInfoMembers": "Toont kamerinfo, leden en vastgemaakte berichten",
     "showsRoomSettingsMembers": "Toont kamerinstellingen, leden en vastgemaakte berichten",
     "voiceCall": "Spraakoproep",
     "videoCall": "Video-oproep",
@@ -1513,7 +1506,6 @@
       "retryFailed": "Opnieuw proberen is mislukt: {{error}}"
     },
     "openThread": "Thread openen",
-    "threadComposerPlaceholder": "Antwoorden in thread",
     "pinnedEmpty": "Geen vastgezette berichten",
     "addReaction": "Reactie toevoegen",
     "editHistory": {
@@ -1687,10 +1679,7 @@
     "userScreen": "Scherm van {{name}}",
     "empty": "Er is nog niemand",
     "inVoice": "{{count}} in spraak",
-    "turnCameraOff": "Camera uitzetten",
-    "turnCameraOn": "Camera aanzetten",
     "switchCamera": "Camera wisselen",
-    "stopSharingScreen": "Stoppen met scherm delen",
     "moreActionsHint": "Meer: reacties, hand opsteken, scherm delen, samen kijken",
     "incomingFrom": "Inkomende oproep van {{name}}",
     "minimize": "Gesprek minimaliseren",
@@ -2471,7 +2460,6 @@
         "on": "Altijd aan",
         "title": "Streamermodus"
       },
-      "readReceipts": "Leesbevestigingen versturen",
       "readReceiptsNote": "Laat anderen weten wanneer je hun berichten hebt gelezen.",
       "ignoredUsersNote": "Hun berichten, uitnodigingen en DM’s zijn voor jou verborgen.",
       "ignoredUsersEmpty": "Je negeert niemand",
@@ -2802,7 +2790,6 @@
       "changeRecoveryKeyConfirm": "Je huidige herstelsleutel werkt dan niet meer en je krijgt een nieuwe om te bewaren.",
       "enterRecoveryKeyNote": "Voer je herstelsleutel in om je versleutelde berichtgeschiedenis op dit apparaat te herstellen, of verifieer met een andere sessie.",
       "verifyWithDevice": "Verifiëren met een ander apparaat",
-      "resetKeys": "Versleutelingssleutels resetten",
       "wrongKey": "Onjuiste ontsleutelingssleutel. Controleer je herstelsleutel en probeer het opnieuw.",
       "recoveryKeySaveHint": "Bewaar deze sleutel op een veilige plek. Je hebt hem nodig om je versleutelde berichten op nieuwe apparaten te lezen.\n\n{{key}}"
     },
@@ -3083,7 +3070,6 @@
     "unignoreUserConfirmTitle": "Negeren van {{name}} opheffen",
     "unignoreUserConfirmBody": "Je ontvangt weer berichten en uitnodigingen van deze gebruiker.",
     "ignoreFailed": "Gebruiker negeren mislukt: {{error}}",
-    "kick": "Uit kamer verwijderen",
     "copyId": "Gebruikers-ID kopiëren",
     "sameTime": "dezelfde tijd als jij",
     "hoursAhead": "{{hours}} u voor op jou",
