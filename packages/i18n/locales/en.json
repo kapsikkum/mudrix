@@ -2054,6 +2054,10 @@
       "switch": "Switch accounts",
       "add": "Add account"
     },
+    "profile": {
+      "title": "Profile",
+      "changeAvatar": "Change avatar"
+    },
     "account": {
       "title": "Account",
       "username": "Username",
@@ -3121,6 +3125,7 @@
     "setCustomStatus": "Set a custom status",
     "editCustomStatus": "Edit custom status",
     "clearStatus": "Clear status",
+    "addStatus": "Add status",
     "whatsUp": "What's up?",
     "placeholder": "Out for lunch, in the zone, …",
     "clearAfter": "Clear after",

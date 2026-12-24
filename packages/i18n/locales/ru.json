@@ -2118,6 +2118,10 @@
       "switch": "Сменить аккаунт",
       "add": "Добавить аккаунт"
     },
+    "profile": {
+      "title": "Профиль",
+      "changeAvatar": "Сменить аватар"
+    },
     "account": {
       "title": "Аккаунт",
       "username": "Имя пользователя",
@@ -3203,6 +3207,7 @@
     "setCustomStatus": "Задать свой статус",
     "editCustomStatus": "Изменить свой статус",
     "clearStatus": "Очистить статус",
+    "addStatus": "Добавить статус",
     "whatsUp": "Как дела?",
     "placeholder": "На обеде, в потоке, …",
     "clearAfter": "Очистить через",

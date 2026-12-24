@@ -2054,6 +2054,10 @@
       "switch": "Account wisselen",
       "add": "Account toevoegen"
     },
+    "profile": {
+      "title": "Profiel",
+      "changeAvatar": "Avatar wijzigen"
+    },
     "account": {
       "title": "Account",
       "username": "Gebruikersnaam",
@@ -3121,6 +3125,7 @@
     "setCustomStatus": "Aangepaste status instellen",
     "editCustomStatus": "Aangepaste status bewerken",
     "clearStatus": "Status wissen",
+    "addStatus": "Status toevoegen",
     "whatsUp": "Hoe gaat het?",
     "placeholder": "Lunchen, in de zone, …",
     "clearAfter": "Wissen na",

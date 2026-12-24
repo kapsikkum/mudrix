@@ -2054,6 +2054,10 @@
       "switch": "アカウント切替",
       "add": "アカウントを追加"
     },
+    "profile": {
+      "title": "プロフィール",
+      "changeAvatar": "アバターを変更"
+    },
     "account": {
       "title": "アカウント",
       "username": "ユーザー名",
@@ -3121,6 +3125,7 @@
     "setCustomStatus": "カスタムステータスを設定",
     "editCustomStatus": "カスタムステータスを編集",
     "clearStatus": "ステータスをクリア",
+    "addStatus": "ステータスを追加",
     "whatsUp": "調子はどうですか？",
     "placeholder": "ランチ中、集中中、…",
     "clearAfter": "自動クリアまでの時間",

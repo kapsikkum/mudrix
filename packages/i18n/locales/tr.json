@@ -2054,6 +2054,10 @@
       "switch": "Hesap değiştir",
       "add": "Hesap ekle"
     },
+    "profile": {
+      "title": "Profil",
+      "changeAvatar": "Avatarı değiştir"
+    },
     "account": {
       "title": "Hesap",
       "username": "Kullanıcı adı",
@@ -3121,6 +3125,7 @@
     "setCustomStatus": "Özel durum ayarla",
     "editCustomStatus": "Özel durumu düzenle",
     "clearStatus": "Durumu temizle",
+    "addStatus": "Durum ekle",
     "whatsUp": "Ne var ne yok?",
     "placeholder": "Yemeğe çıktım, odaklandım, …",
     "clearAfter": "Şu süre sonra temizle",

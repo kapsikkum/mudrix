@@ -2054,6 +2054,10 @@
       "switch": "Changer de compte",
       "add": "Ajouter un compte"
     },
+    "profile": {
+      "title": "Profil",
+      "changeAvatar": "Changer d'avatar"
+    },
     "account": {
       "title": "Compte",
       "username": "Nom d'utilisateur",
@@ -3121,6 +3125,7 @@
     "setCustomStatus": "Définir un statut personnalisé",
     "editCustomStatus": "Modifier le statut personnalisé",
     "clearStatus": "Effacer le statut",
+    "addStatus": "Ajouter un statut",
     "whatsUp": "Quoi de neuf ?",
     "placeholder": "Parti manger, dans ma bulle, …",
     "clearAfter": "Effacer après",

@@ -3,9 +3,6 @@ package chat.mudrix.android.ui.settings
 import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -13,11 +10,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -28,10 +24,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -45,22 +42,24 @@ import chat.mudrix.android.matrix.changePassword
 import chat.mudrix.android.matrix.deactivateAccount
 import chat.mudrix.android.matrix.emailAddresses
 import chat.mudrix.android.matrix.isOAuthAccount
-import chat.mudrix.android.matrix.removeAvatar
 import chat.mudrix.android.matrix.removeEmail
 import chat.mudrix.android.matrix.requestEmailToken
-import chat.mudrix.android.matrix.setAvatar
-import chat.mudrix.android.matrix.setDisplayName
 import chat.mudrix.android.matrix.ProfileFields
 import chat.mudrix.android.matrix.writeStatusMode
-import chat.mudrix.android.ui.Avatar
 import chat.mudrix.android.ui.Chip
 import chat.mudrix.android.ui.BarTextButton
+import chat.mudrix.android.ui.ConfirmDialog
+import chat.mudrix.android.ui.GroupedSection
 import chat.mudrix.android.ui.L10n
 import chat.mudrix.android.ui.PhIcon
 import chat.mudrix.android.ui.PrimaryButton
+import chat.mudrix.android.ui.RowDivider
 import chat.mudrix.android.ui.SheetTopBar
 import chat.mudrix.android.ui.WizardSheet
 import chat.mudrix.android.ui.WizardTextField
+import chat.mudrix.android.ui.people.ErrorText
+import chat.mudrix.android.ui.people.FormField
+import chat.mudrix.android.ui.people.TextFieldDialog
 import chat.mudrix.android.ui.sensitive
 import chat.mudrix.android.ui.theme.theme
 import chat.mudrix.android.ui.theme.wizardFont
@@ -84,33 +83,10 @@ internal suspend fun reencode(data: ByteArray, format: Bitmap.CompressFormat, qu
 @Composable
 internal fun AccountSettings(onBack: () -> Unit) {
     val session = LocalSession.current
-    val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
     val scope = rememberCoroutineScope()
-
-    var displayName by remember { mutableStateOf(session.displayName ?: "") }
-    var savingName by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
     var showDeactivate by remember { mutableStateOf(false) }
-    var editingStatus by remember { mutableStateOf(false) }
-
-    fun run(work: suspend () -> Unit) = scope.launch {
-        status = null
-        try {
-            work()
-        } catch (error: Exception) {
-            status = error.text to true
-        }
-    }
-
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        run {
-            val data = readBytes(context, uri) ?: return@run
-            val jpeg = reencode(data, Bitmap.CompressFormat.JPEG, 85) ?: return@run
-            session.setAvatar(jpeg, "image/jpeg")
-        }
-    }
 
     fun open() = scope.launch {
         val url = session.accountManagementUrl()
@@ -122,166 +98,110 @@ internal fun AccountSettings(onBack: () -> Unit) {
     }
 
     SettingsPage(tr("settings.account.title"), onBack) {
-        SettingsSection {
-            SettingsItem {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(WZ.Space.space5)) {
-                    val name = session.displayName ?: session.userId ?: ""
-                    Avatar(name, session.avatarUrl, size = WZ.SizeAvatar.lg)
-                    Column(verticalArrangement = Arrangement.spacedBy(WZ.Space.space4)) {
-                        Text(
-                            tr("settings.emojisStickers.upload"),
-                            Modifier.clickable {
-                                picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                            },
-                            style = wizardFont(WZ.FontSize.md, FontWeight.SemiBold),
-                            color = theme.accent,
-                        )
-                        if (session.avatarUrl != null) {
-                            Text(
-                                tr("common.remove"),
-                                Modifier.clickable { run { session.removeAvatar() } },
-                                style = wizardFont(WZ.FontSize.md, FontWeight.SemiBold),
-                                color = theme.error,
-                            )
-                        }
-                    }
-                }
-            }
-            SettingsDivider()
-            BannerSettingsItem { status = it to true }
-            SettingsDivider()
-            SettingsItem {
-                Text(tr("settings.account.displayName"), style = wizardFont(WZ.FontSize.sm, FontWeight.SemiBold), color = theme.textMuted)
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4)) {
-                    WizardTextField(displayName, { displayName = it }, tr("settings.account.displayNamePlaceholder"), Modifier.weight(1f))
-                    val trimmed = displayName.trim()
-                    PrimaryButton(
-                        if (savingName) "..." else tr("common.save"),
-                        {
-                            scope.launch {
-                                savingName = true
-                                status = null
-                                try {
-                                    session.setDisplayName(trimmed)
-                                } catch (error: Exception) {
-                                    status = error.text to true
-                                }
-                                savingName = false
-                            }
-                        },
-                        Modifier.width(WZ.SizeAvatar.xl),
-                        enabled = !savingName && trimmed.isNotEmpty() && displayName != session.displayName,
-                    )
-                }
-            }
-            SettingsDivider()
-            CopyRow(tr("auth.username"), session.userId ?: "", sensitive = true)
-        }
-        AboutMeSection()
-        CosmeticsSection()
-
-        SettingsSection(title = tr("status.title")) {
-            SettingsItem {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(WZ.Space.space1)) {
-                        Text(tr("status.customStatus"), style = wizardFont(WZ.FontSize.md), color = theme.textPrimary)
-                        Text(session.customStatus?.text ?: tr("status.none"), style = wizardFont(WZ.FontSize.sm), color = theme.textMuted)
-                    }
-                    Text(
-                        tr(if (session.customStatus == null) "status.setCustomStatus" else "status.editCustomStatus"),
-                        Modifier.clickable { editingStatus = true },
-                        style = wizardFont(WZ.FontSize.md, FontWeight.SemiBold),
-                        color = theme.accent,
-                    )
-                }
-            }
-            if (session.customStatus != null) {
-                SettingsDivider()
-                ActionRow(tr("status.clearStatus"), "x", destructive = true) { run { session.setCustomStatus("", null) } }
-            }
-        }
-        if (editingStatus) CustomStatusSheet(onDismiss = { editingStatus = false })
-
-        status?.let { StatusText(it.first, it.second) }
-
         if (session.isOAuthAccount) {
             SettingsSection(note = tr("settings.account.externalManagement")) {
                 ActionRow(tr("settings.account.manageAccount"), "arrow-square-out") { open() }
                 SettingsDivider()
-                ActionRow(tr("settings.account.deactivateAccount"), "user-minus", destructive = true) { open() }
+                ActionRow(tr("settings.account.deactivateAccount"), "trash", destructive = true) { open() }
             }
         } else {
             PasswordSection()
             EmailSection()
             SettingsSection {
-                ActionRow(tr("settings.account.deactivateAccount"), "user-minus", destructive = true) { showDeactivate = true }
+                ActionRow(tr("settings.account.deactivateAccount"), "trash", destructive = true) { showDeactivate = true }
             }
         }
+        status?.let { StatusText(it.first, it.second) }
     }
 
     if (showDeactivate) DeactivateSheet { showDeactivate = false }
 }
 
 @Composable
-private fun ActionRow(title: String, icon: String, destructive: Boolean = false, onClick: () -> Unit) {
+private fun ActionRow(title: String, icon: String? = null, destructive: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
     val color = if (destructive) theme.error else theme.textPrimary
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .heightIn(min = WZ.Space.space11)
-            .clickable(onClick = onClick)
-            .padding(horizontal = WZ.Space.space5, vertical = WZ.Space.space4),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+    RowFrame(onClick = onClick, enabled = enabled) {
         Text(title, Modifier.weight(1f), style = wizardFont(WZ.FontSize.md), color = color)
-        PhIcon(icon, size = WZ.SizeIcon.sm, tint = color)
+        if (icon != null) PhIcon(icon, size = WZ.SizeIcon.sm, tint = color)
     }
 }
 
 @Composable
 private fun PasswordSection() {
+    var changing by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
+
+    SettingsSection(tr("auth.password")) {
+        ActionRow(tr("settings.account.changePassword")) {
+            status = null
+            changing = true
+        }
+    }
+    status?.let { StatusText(it.first, it.second) }
+
+    if (changing) {
+        ChangePasswordSheet(
+            onChanged = { status = L10n.format("settings.account.passwordChanged") to false },
+            onDismiss = { changing = false },
+        )
+    }
+}
+
+@Composable
+private fun ChangePasswordSheet(onChanged: () -> Unit, onDismiss: () -> Unit) {
     val session = LocalSession.current
     val scope = rememberCoroutineScope()
     var current by remember { mutableStateOf("") }
     var new by remember { mutableStateOf("") }
     var confirm by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
-    var status by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
 
     fun change() = scope.launch {
         if (new.length < 8) {
-            status = L10n.format("settings.account.passwordTooShort") to true
+            error = L10n.format("settings.account.passwordTooShort")
             return@launch
         }
         if (new != confirm) {
-            status = L10n.format("common.passwordMismatch") to true
+            error = L10n.format("common.passwordMismatch")
             return@launch
         }
         busy = true
+        error = null
         try {
             session.changePassword(current, new)
-            current = ""
-            new = ""
-            confirm = ""
-            status = L10n.format("settings.account.passwordChanged") to false
-        } catch (error: Exception) {
-            status = error.text to true
+            onChanged()
+            onDismiss()
+        } catch (failure: Exception) {
+            error = failure.text
         } finally {
             busy = false
         }
     }
 
-    SettingsSection(tr("auth.password")) {
-        SettingsItem {
-            WizardTextField(current, { current = it }, tr("auth.password"), password = true)
-            WizardTextField(new, { new = it }, tr("settings.account.newPassword"), password = true)
-            WizardTextField(confirm, { confirm = it }, tr("settings.account.confirmNewPassword"), password = true)
-            PrimaryButton(
-                tr("settings.account.changePassword"),
-                { change() },
-                enabled = !busy && current.isNotEmpty() && new.isNotEmpty() && confirm.isNotEmpty(),
-            )
-            status?.let { InlineStatus(it.first, it.second) }
+    WizardSheet(onDismiss) {
+        SheetTopBar(
+            tr("settings.account.changePassword"),
+            leading = { BarTextButton(tr("common.cancel"), onDismiss) },
+            trailing = {
+                BarTextButton(
+                    tr("common.save"),
+                    { change() },
+                    enabled = !busy && current.isNotEmpty() && new.isNotEmpty() && confirm.isNotEmpty(),
+                    bold = true,
+                )
+            },
+        )
+        Column(Modifier.fillMaxWidth().imePadding().navigationBarsPadding().padding(bottom = WZ.Space.space6)) {
+            GroupedSection {
+                FormField(current, { current = it }, tr("auth.password"), password = true)
+            }
+            GroupedSection {
+                FormField(new, { new = it }, tr("settings.account.newPassword"), password = true)
+                RowDivider()
+                FormField(confirm, { confirm = it }, tr("settings.account.confirmNewPassword"), password = true)
+            }
+            ErrorText(error)
         }
     }
 }
@@ -296,13 +216,16 @@ private fun EmailSection() {
     var password by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
+    var adding by remember { mutableStateOf(false) }
+    var verifying by remember { mutableStateOf(false) }
+    var removing by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) { emails = runCatching { session.emailAddresses() }.getOrDefault(emptyList()) }
 
     fun requestToken() = scope.launch {
         busy = true
         try {
-            pending = session.requestEmailToken(newEmail)
+            pending = session.requestEmailToken(newEmail.trim())
             status = null
         } catch (error: Exception) {
             status = error.text to true
@@ -338,46 +261,80 @@ private fun EmailSection() {
         }
     }
 
-    SettingsSection(tr("settings.account.emailTitle")) {
-        SettingsItem {
-            if (emails.isEmpty()) {
-                Text(tr("settings.account.noEmails"), style = wizardFont(WZ.FontSize.sm), color = theme.textMuted)
+    val note = when {
+        pending != null -> tr("settings.account.checkEmail")
+        emails.isEmpty() -> tr("settings.account.noEmails")
+        else -> null
+    }
+    SettingsSection(tr("settings.account.emailTitle"), note) {
+        emails.forEach { email ->
+            RowFrame {
+                Text(email, Modifier.weight(1f).sensitive(), style = wizardFont(WZ.FontSize.md), color = theme.textPrimary)
+                Text(
+                    tr("settings.account.removeEmail"),
+                    Modifier.clickable { removing = email },
+                    style = wizardFont(WZ.FontSize.sm, FontWeight.SemiBold),
+                    color = theme.error,
+                )
             }
-            emails.forEach { email ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(email, Modifier.weight(1f).sensitive(), style = wizardFont(WZ.FontSize.md), color = theme.textPrimary)
-                    Text(
-                        tr("settings.account.removeEmail"),
-                        Modifier.clickable { remove(email) },
-                        style = wizardFont(WZ.FontSize.sm, FontWeight.SemiBold),
-                        color = theme.error,
-                    )
-                }
-            }
-            if (pending == null) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4)) {
-                    WizardTextField(
-                        newEmail,
-                        { newEmail = it },
-                        tr("settings.account.emailPlaceholder"),
-                        Modifier.weight(1f),
-                        keyboardType = KeyboardType.Email,
-                    )
-                    PrimaryButton(
-                        tr("settings.account.addEmail"),
-                        { requestToken() },
-                        Modifier.width(WZ.SizeAvatar.xxl),
-                        enabled = !busy && newEmail.contains("@"),
-                    )
-                }
-            } else {
-                Text(tr("settings.account.checkEmail"), style = wizardFont(WZ.FontSize.sm), color = theme.textMuted)
-                Text(tr("settings.account.emailLinkHint"), style = wizardFont(WZ.FontSize.sm), color = theme.textMuted)
-                WizardTextField(password, { password = it }, tr("auth.password"), password = true)
-                PrimaryButton(tr("settings.account.verify"), { finish() }, enabled = !busy)
-            }
-            status?.let { InlineStatus(it.first, it.second) }
+            SettingsDivider()
         }
+        if (pending == null) {
+            ActionRow(tr("settings.account.addEmail"), "plus", enabled = !busy) {
+                newEmail = ""
+                status = null
+                adding = true
+            }
+        } else {
+            ActionRow(tr("settings.account.verify"), enabled = !busy) {
+                password = ""
+                verifying = true
+            }
+            SettingsDivider()
+            ActionRow(tr("common.cancel"), enabled = !busy) {
+                pending = null
+                newEmail = ""
+            }
+        }
+    }
+    status?.let { StatusText(it.first, it.second) }
+
+    if (adding) {
+        TextFieldDialog(
+            title = tr("settings.account.addEmail"),
+            value = newEmail,
+            onValueChange = { newEmail = it },
+            placeholder = tr("settings.account.emailPlaceholder"),
+            confirmLabel = tr("settings.account.addEmail"),
+            onConfirm = { requestToken() },
+            onDismiss = { adding = false },
+            plain = true,
+            confirmEnabled = newEmail.contains("@"),
+            keyboardType = KeyboardType.Email,
+        )
+    }
+    if (verifying) {
+        TextFieldDialog(
+            title = tr("settings.account.verify"),
+            value = password,
+            onValueChange = { password = it },
+            placeholder = tr("auth.password"),
+            confirmLabel = tr("settings.account.verify"),
+            onConfirm = { finish() },
+            onDismiss = { verifying = false },
+            confirmEnabled = password.isNotEmpty(),
+            message = tr("settings.account.emailLinkHint"),
+            password = true,
+        )
+    }
+    removing?.let { email ->
+        ConfirmDialog(
+            title = tr("settings.account.removeEmail"),
+            confirmLabel = tr("common.remove"),
+            onConfirm = { remove(email) },
+            onDismiss = { removing = null },
+            message = L10n.format("settings.account.removeEmailConfirm", email),
+        )
     }
 }
 
@@ -444,7 +401,7 @@ private suspend fun deactivate(session: MatrixSession, password: String, erase: 
 private enum class ClearAfter { Today, FourHours, OneHour, ThirtyMinutes, Never }
 
 @Composable
-private fun CustomStatusSheet(onDismiss: () -> Unit) {
+internal fun CustomStatusSheet(onDismiss: () -> Unit) {
     val session = LocalSession.current
     val scope = rememberCoroutineScope()
     var text by remember { mutableStateOf(session.customStatus?.text ?: "") }
@@ -534,6 +491,30 @@ private fun CustomStatusSheet(onDismiss: () -> Unit) {
                     saving = false
                 }
             }, enabled = !saving)
+            if (session.customStatus != null) {
+                Text(
+                    tr("status.clearStatus"),
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(WZ.Radius.md))
+                        .clickable(enabled = !saving) {
+                            saving = true
+                            scope.launch {
+                                try {
+                                    session.setCustomStatus("", null)
+                                    onDismiss()
+                                } catch (e: Exception) {
+                                    error = e.text
+                                }
+                                saving = false
+                            }
+                        }
+                        .padding(vertical = WZ.Space.space4),
+                    style = wizardFont(WZ.FontSize.md, FontWeight.SemiBold),
+                    color = theme.error,
+                    textAlign = TextAlign.Center,
+                )
+            }
         }
     }
 }
