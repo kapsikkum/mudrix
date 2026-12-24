@@ -11,6 +11,11 @@ struct AccountSettings: View {
 
     var body: some View {
         SettingsPage(title: "settings.account.title") {
+            SettingsSection {
+                NavigationLink(value: SettingsView.Page.accounts) {
+                    Text(String(localized: "settings.accounts.switch"))
+                }
+            }
             if session.isOAuthAccount {
                 SettingsSection(note: "settings.account.externalManagement") {
                     AccountActionRow(title: "settings.account.manageAccount", icon: "ph-arrow-square-out-regular") {

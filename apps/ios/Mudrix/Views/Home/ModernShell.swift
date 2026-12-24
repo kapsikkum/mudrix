@@ -391,7 +391,8 @@ private struct RailAddButton: View {
     }
 }
 
-/// Your card floating over the bottom: tapping your avatar opens the presence menu, tapping your name opens your profile, and the cog opens Settings
+/// Your card floating over the bottom: tapping your avatar opens the presence menu, tapping your name opens your profile
+/// (holding it also offers switching accounts), and the cog opens Settings
 private struct ModernUserCard: View {
     let onProfile: () -> Void
     let onEditProfile: () -> Void
@@ -403,6 +404,7 @@ private struct ModernUserCard: View {
     @Environment(\.theme) private var theme
     /// The account's own custom-status mode, kept in `StatusModeStore` so an edit follows at once
     @ObservedObject private var statusStore = StatusModeStore.shared
+    @State private var showAccounts = false
 
     private var name: String { session.displayName ?? session.userId ?? "" }
 
@@ -461,7 +463,13 @@ private struct ModernUserCard: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .contextMenu { presenceMenuItems }
+            .contextMenu {
+                presenceMenuItems
+                Divider()
+                Button { showAccounts = true } label: {
+                    Label(menu: String(localized: "settings.accounts.switch"), icon: "ph-users-regular")
+                }
+            }
             StreamerIndicatorButton(action: onPrivacy)
             Button(action: onSettings) {
                 Icon("gear", size: WZ.SizeIcon.md)
@@ -482,6 +490,7 @@ private struct ModernUserCard: View {
             guard let client = session.client else { return }
             await statusStore.load(client: client)
         }
+        .sheet(isPresented: $showAccounts) { AccountSwitchSheet() }
     }
 
     @ViewBuilder

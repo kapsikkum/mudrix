@@ -57,9 +57,6 @@ struct MudrixApp: App {
                         MainTabView(roomList: roomList)
                             .id(session.userId)
                             .sheet(item: $verificationRequests.presented) { VerificationSheet(model: $0) }
-                            .sheet(isPresented: $session.isAddingAccount, onDismiss: {
-                                Task { await session.cancelBrowserLogin() }
-                            }) { AddAccountSheet() }
                     }
                 }
             }
