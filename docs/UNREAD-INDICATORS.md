@@ -1,0 +1,58 @@
+# Unread indicators
+
+What the dots and badges in Mudrix mean, on web, desktop, Android and iOS.
+
+## Two indicators
+
+| Indicator                       | Meaning                                     |
+| ------------------------------- | ------------------------------------------- |
+| Accent dot, no number           | Something new to read                       |
+| Red (`danger`) badge with count | Someone mentioned you (the unread mentions) |
+
+Red always wins over the accent dot. Where there is no room for a number (section headers, the
+inbox button, thread pills, the threads button) the red version is a dot.
+
+Notification settings (all messages, mentions only, mute, keywords) only decide what alerts you:
+system notifications, sounds and the app icon, tray and tab badges. They don't change the dots and
+badges in the app. A muted room shows the same indicators as any other room, plus its bell-slash
+icon.
+
+## What counts as a mention
+
+- An intentional mention of you (`m.mentions` or a pill)
+- A reply to one of your messages
+- A push-rule highlight: `@room` or one of your keywords (the mute rule switches these off, so not
+  in muted rooms)
+
+## Rooms and threads are separate
+
+- A room's dot only counts messages in its main timeline.
+- Thread replies show on the thread itself: its pill in the timeline and the threads button in the
+  room header (web).
+- A mention in any thread also counts on the room's red badge, so it can't be missed.
+- Opening a room sends a main-timeline receipt and leaves its threads unread; reading a thread sends
+  only that thread's receipt.
+- "Mark as read" (room menu, swipe, space menu, inbox) sends an unthreaded receipt, which reads the
+  room and all its threads. It is offered whenever the room, or a thread you take part in, is
+  unread.
+- The accent dot comes from unread main-timeline messages, mentions or the marked-unread flag, never
+  from the notification count.
+
+"Taking part in" a thread means you started it, replied in it or are mentioned in it.
+
+## App icon, tray and tab badges
+
+These follow the notification rules instead: messages that notify you (thread replies included),
+plus rooms marked unread. Muted rooms don't count, unless they are marked unread.
+
+## Where it lives
+
+- Core: `unread_counts`, `scan_unread` (main timeline), `scan_threads` (each thread) and
+  `thread_unreads` in `crates/core/src/rooms.rs`; the read receipts in `crates/core/src/timeline.rs`
+  (`mark_room_read`, `RoomTimeline::mark_as_read`).
+- Web: `apps/web/src/util/mentions.ts` (`roomUnreadState`, `sumUnread`, `getRoomUnreadCount` for the
+  app icon and tray) and `apps/web/src/app/hooks/useHasUnreadThreads.ts` (thread unreads).
+- Android: `RoomSummary.isUnread` and `RoomListModel.unreadStateOf` in `matrix/RoomListModel.kt`;
+  `MentionBadge`, `UnreadDot` and `UnreadIndicator` in `ui/Components.kt`.
+- iOS: `RoomSummary.isUnread` and `RoomListModel.unreadState(of:)` in `Matrix/RoomListModel.swift`;
+  `MentionBadge`, `UnreadDot` and `UnreadIndicator` in `Views/Components.swift`.
