@@ -269,3 +269,41 @@ export const scrollSentinel = style({
   height: '1px',
   width: '100%',
 });
+
+export const categoryBar = style({
+  display: 'flex',
+  alignItems: 'center',
+  gap: '4px',
+  padding: '6px 8px 2px',
+  flexShrink: 0,
+  overflowX: 'auto',
+  scrollbarWidth: 'none',
+  selectors: { '&::-webkit-scrollbar': { display: 'none' } },
+});
+
+export const categoryChip = style({
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: '4px',
+  flexShrink: 0,
+  padding: '3px 8px',
+  borderRadius: vars.radius.pill,
+  border: `1px solid ${vars.color.border}`,
+  background: 'none',
+  color: vars.color.textMuted,
+  fontSize: fontSize.rem78,
+  whiteSpace: 'nowrap',
+  cursor: 'pointer',
+  ':hover': { backgroundColor: vars.color.bgHover, color: vars.color.textPrimary },
+  ':focus-visible': {
+    outline: `2px solid ${vars.color.accent}`,
+    outlineOffset: 1,
+  },
+  selectors: {
+    '&[aria-pressed="true"]': {
+      backgroundColor: vars.color.bgPrimary,
+      borderColor: vars.color.accent,
+      color: vars.color.textPrimary,
+    },
+  },
+});
