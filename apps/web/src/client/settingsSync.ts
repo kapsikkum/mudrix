@@ -10,6 +10,15 @@ import {
   UPSTREAM_LEGACY_SETTINGS_TYPE,
   upstreamKey,
 } from '@/util/namespace';
+import {
+  FORM_FACTOR_SETTINGS_TYPE,
+  UPSTREAM_FORM_FACTOR_SETTINGS_TYPE,
+  combineFormFactor,
+  mergeFormFactorForWrite,
+  pickFormFactorContent,
+  splitFormFactor,
+  stableJson,
+} from '@/client/formFactorSettings';
 
 /**
  * Privacy model: this is Matrix *account data*. Other users can never read it (it is not part of
@@ -41,15 +50,22 @@ export const UPSTREAM_SETTINGS_ACCOUNT_DATA_TYPE = upstreamKey('settings');
 export const LEGACY_SETTINGS_ACCOUNT_DATA_TYPE = UPSTREAM_LEGACY_SETTINGS_TYPE;
 
 /**
- * Every settings event, best source first. The upstream ones are only a fallback until the first
- * save writes a Mudrix event, and are never written: an account signed in to both apps must not
- * have one overwrite the other's settings.
+ * Every account-wide settings event, best source first. The upstream ones are only a fallback
+ * until the first save writes a Mudrix event, and are never written: an account signed in to both
+ * apps must not have one overwrite the other's settings.
  */
-export const SETTINGS_READ_TYPES = [
+export const ACCOUNT_SETTINGS_READ_TYPES = [
   PREVIOUS_SETTINGS_ACCOUNT_DATA_TYPE,
   SETTINGS_ACCOUNT_DATA_TYPE,
   UPSTREAM_SETTINGS_ACCOUNT_DATA_TYPE,
   LEGACY_SETTINGS_ACCOUNT_DATA_TYPE,
+] as const;
+
+/** Every settings event this device follows: the account-wide ones and its form factor's. */
+export const SETTINGS_READ_TYPES = [
+  ...ACCOUNT_SETTINGS_READ_TYPES,
+  FORM_FACTOR_SETTINGS_TYPE,
+  UPSTREAM_FORM_FACTOR_SETTINGS_TYPE,
 ] as const;
 
 /** The content of each settings event the account has, by event type. */
@@ -238,16 +254,22 @@ export function parseSettings(raw: unknown): Partial<SyncedSettings> {
   return settings;
 }
 
-/** The first settings event the account has, in the order of `SETTINGS_READ_TYPES`. */
+/** The first account-wide settings event the account has, in the order of `ACCOUNT_SETTINGS_READ_TYPES`. */
 export function pickSettingsContent(contents: SettingsContents): unknown {
-  return SETTINGS_READ_TYPES.map((type) => contents[type]).find(
+  return ACCOUNT_SETTINGS_READ_TYPES.map((type) => contents[type]).find(
     (content) => content && typeof content === 'object'
   );
 }
 
-/** The settings the account has saved (empty when it has none). */
+/**
+ * The settings the account has saved for this device (empty when it has none): the account-wide
+ * ones, with this form factor's in place of the account-wide copies.
+ */
 export function readSettings(contents: SettingsContents): Partial<SyncedSettings> {
-  return parseSettings(pickSettingsContent(contents));
+  const formFactor = parseSettings(
+    pickFormFactorContent(contents, hasMudrixSettings(contents))
+  ).preferences;
+  return combineFormFactor(parseSettings(pickSettingsContent(contents)), formFactor);
 }
 
 /** Whether this account has saved Mudrix settings yet (as opposed to only the upstream base's). */
@@ -255,17 +277,8 @@ export function hasMudrixSettings(contents: SettingsContents): boolean {
   return SETTINGS_WRITE_TYPES.some((type) => contents[type] && typeof contents[type] === 'object');
 }
 
-function stable(value: unknown): string {
-  if (!value || typeof value !== 'object') return JSON.stringify(value ?? null);
-  const obj = value as Record<string, unknown>;
-  return `{${Object.keys(obj)
-    .sort()
-    .map((k) => `${JSON.stringify(k)}:${stable(obj[k])}`)
-    .join(',')}}`;
-}
-
 export function settingsEqual(a: Partial<SyncedSettings>, b: Partial<SyncedSettings>): boolean {
-  return stable(a) === stable(b);
+  return stableJson(a) === stableJson(b);
 }
 
 /**
@@ -276,7 +289,7 @@ export function changedSettings(
   before: Partial<SyncedSettings>,
   after: Partial<SyncedSettings>
 ): Partial<SyncedSettings> {
-  const differs = (a: unknown, b: unknown) => stable(a) !== stable(b);
+  const differs = (a: unknown, b: unknown) => stableJson(a) !== stableJson(b);
   const pick = <T extends object>(from: T, old: Partial<T>): Partial<T> =>
     Object.fromEntries(
       Object.entries(from).filter(([key, value]) => differs(value, old[key as keyof T]))
@@ -296,12 +309,12 @@ export class OwnSaves {
   private readonly pending = new Map<string, string[]>();
 
   add(type: string, content: unknown): void {
-    this.pending.set(type, [...(this.pending.get(type) ?? []), stable(content)]);
+    this.pending.set(type, [...(this.pending.get(type) ?? []), stableJson(content)]);
   }
 
   /** The save did not reach the server. */
   remove(type: string, content: unknown): void {
-    const text = stable(content);
+    const text = stableJson(content);
     this.pending.set(
       type,
       (this.pending.get(type) ?? []).filter((saved) => saved !== text)
@@ -311,7 +324,7 @@ export class OwnSaves {
   /** Whether `content`, just received, is one of our saves with a newer one still on its way. */
   isOutdated(type: string, content: unknown): boolean {
     const saves = this.pending.get(type) ?? [];
-    const index = saves.indexOf(stable(content));
+    const index = saves.indexOf(stableJson(content));
     if (index < 0) return false;
     const newer = saves.slice(index + 1);
     this.pending.set(type, newer);
@@ -338,7 +351,7 @@ export function mergeSettingsForWrite(
     .find((content) => content && typeof content === 'object');
   const base: Record<string, unknown> =
     stored && typeof stored === 'object' ? { ...(stored as Record<string, unknown>) } : {};
-  const isChanged = (a: unknown, b: unknown) => writeAll || stable(a) !== stable(b);
+  const isChanged = (a: unknown, b: unknown) => writeAll || stableJson(a) !== stableJson(b);
 
   for (const key of Object.keys(next) as (keyof SyncedSettings)[]) {
     if (key === 'preferences') continue;
@@ -355,4 +368,58 @@ export function mergeSettingsForWrite(
   }
   if (next.preferences) base.preferences = prefs;
   return base;
+}
+
+/** One account data write: the event and its whole new content. */
+export interface SettingsWrite {
+  type: string;
+  content: Record<string, unknown>;
+}
+
+/**
+ * The writes that bring the account in line with `next`, this device's settings: the account-wide
+ * events (under both names, see `SETTINGS_WRITE_TYPES`) when an account-wide setting changed, and
+ * this form factor's event when one of its settings changed. Each carries only the keys that
+ * changed. The first save writes everything, and so does the first one for this form factor.
+ */
+export function planSettingsWrites(
+  contents: SettingsContents,
+  next: Partial<SyncedSettings>
+): SettingsWrite[] {
+  const current = readSettings(contents);
+  const hasSaved = hasMudrixSettings(contents);
+  const nextParts = splitFormFactor(next);
+  const currentParts = splitFormFactor(current);
+  const writes: SettingsWrite[] = [];
+  if (!hasSaved || !settingsEqual(nextParts.account, currentParts.account)) {
+    for (const type of SETTINGS_WRITE_TYPES) {
+      writes.push({
+        type,
+        content: mergeSettingsForWrite(
+          contents,
+          type,
+          nextParts.account,
+          currentParts.account,
+          !hasSaved
+        ),
+      });
+    }
+  }
+  const stored = contents[FORM_FACTOR_SETTINGS_TYPE];
+  const hasFormFactor = !!stored && typeof stored === 'object';
+  if (
+    next.preferences &&
+    (!hasFormFactor || stableJson(nextParts.formFactor) !== stableJson(currentParts.formFactor))
+  ) {
+    writes.push({
+      type: FORM_FACTOR_SETTINGS_TYPE,
+      content: mergeFormFactorForWrite(
+        stored,
+        nextParts.formFactor,
+        currentParts.formFactor,
+        !hasFormFactor
+      ),
+    });
+  }
+  return writes;
 }

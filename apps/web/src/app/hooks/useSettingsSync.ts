@@ -16,13 +16,10 @@ import i18n from '@/i18n';
 import { isSupportedLanguage } from '@/i18n/languages';
 import {
   SETTINGS_READ_TYPES,
-  SETTINGS_WRITE_TYPES,
   OwnSaves,
   changedSettings,
-  hasMudrixSettings,
-  mergeSettingsForWrite,
+  planSettingsWrites,
   readSettings,
-  settingsEqual,
   syncablePreferences,
   type SettingsContents,
   type SyncedSettings,
@@ -77,7 +74,8 @@ export async function loadSettingsContents(client: MatrixClient): Promise<Settin
 
 /**
  * Mirrors theme, layout, language, every preference and keybinds to private account data (see
- * settingsSync.ts for what is deliberately left out and who can read it).
+ * settingsSync.ts for what is deliberately left out and who can read it). Settings that suit a
+ * screen more than a person are shared by this form factor's devices only (formFactorSettings.ts).
  */
 export function useSettingsSync(client: MatrixClient | null): void {
   const [theme] = useAtom(themeAtom);
@@ -139,16 +137,11 @@ export function useSettingsSync(client: MatrixClient | null): void {
         preferences: syncablePreferences(preferences),
         keybinds,
       };
-      const current = readSettings(contents);
-      // Until the first save there is no Mudrix event, only (maybe) the upstream base's copy to carry over.
-      const hasSaved = hasMudrixSettings(contents);
-      if (hasSaved && settingsEqual(next, current)) return;
-      // Under the current name and the one earlier versions read, so devices not updated yet
-      // keep following the account.
-      const saves = SETTINGS_WRITE_TYPES.map((type) => ({
-        type,
-        content: mergeSettingsForWrite(contents, type, next, current, !hasSaved),
-      }));
+      // Account-wide changes go to the settings event under the current name and the one earlier
+      // versions read (so devices not updated yet keep following the account), form factor ones to
+      // this form factor's event; until the first save there is nothing to compare with.
+      const saves = planSettingsWrites(contents, next);
+      if (saves.length === 0) return;
       // Counts as stored right away: the copies come back one after the other, and the first one
       // alone would look like the account still had the old settings.
       const ownSaves = ownSavesRef.current;
