@@ -201,6 +201,17 @@ extension MudrixTheme {
     var groupedRow: Color { colorScheme == .dark ? bgSecondary : bgPrimary }
 }
 
+/// The system switch with its title in the theme's text colour and its accent when on
+struct ThemedToggleStyle: ToggleStyle {
+    @Environment(\.theme) private var theme
+
+    func makeBody(configuration: Configuration) -> some View {
+        Toggle(configuration)
+            .toggleStyle(SwitchToggleStyle(tint: theme.accent))
+            .foregroundStyle(theme.textPrimary)
+    }
+}
+
 struct ThemedForm<Content: View>: View {
     @ViewBuilder let content: () -> Content
     @Environment(\.theme) private var theme
@@ -276,6 +287,8 @@ struct UnreadBadge: View {
 final class CopyToast: ObservableObject {
     static let shared = CopyToast()
     @Published private(set) var message: String?
+    /// The screens that can show it, the topmost last: only that one does, not also the ones behind a sheet
+    var hosts: [UUID] = []
     private var hideTask: Task<Void, Never>?
 
     func show(_ message: String) {
@@ -299,11 +312,14 @@ func copyToClipboard(_ text: String, message: String = String(localized: "common
 struct CopyToastView: View {
     @ObservedObject private var toast = CopyToast.shared
     @Environment(\.theme) private var theme
+    @State private var id = UUID()
 
     var body: some View {
         ZStack {
-            if let message = toast.message { label(message) }
+            if let message = toast.message, toast.hosts.last == id { label(message) }
         }
+        .onAppear { toast.hosts.append(id) }
+        .onDisappear { toast.hosts.removeAll { $0 == id } }
         .animation(.spring(duration: WZ.MotionDuration.slow), value: toast.message)
         .allowsHitTesting(false)
     }

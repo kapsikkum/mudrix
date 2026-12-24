@@ -27,7 +27,7 @@ struct SpaceRolesView: View {
     private var management: RoleManagement { manager.management }
 
     var body: some View {
-        Form {
+        ThemedForm {
             Section {
                 ForEach(SpaceModern.Builtin.allCases, id: \.rawValue) { key in
                     let look = management.roles.builtin[key]

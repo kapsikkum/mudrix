@@ -67,7 +67,7 @@ struct RoomKeysSection: View {
             }
             .sheet(item: Binding(get: { exported.map { IdentifiedString(id: $0.path) } }, set: { if $0 == nil { cleanExport() } })) { item in
                 ShareLink(item: URL(fileURLWithPath: item.id)) {
-                    Label(String(localized: "settings.roomKeys.exportBtn"), systemImage: "square.and.arrow.up")
+                    Label(String(localized: "settings.roomKeys.exportBtn"), image: "ph-export-regular")
                 }
                 .padding(WZ.Space.space7)
                 .presentationDetents([.height(160)])

@@ -159,13 +159,16 @@ struct RoomGeneralView: View {
                     .keyboardType(.URL)
                 Button { Task { await addAddress(canonical: canonical, settings: settings) } } label: {
                     Label(String(localized: "room.settings.addresses.addAddress"), image: "ph-plus-regular")
+                        .foregroundStyle(canAddAlias ? theme.control : theme.textMuted)
                 }
-                .disabled(busy || newAlias.trimmingCharacters(in: .whitespaces).isEmpty)
+                .disabled(!canAddAlias)
             }
         } header: {
             Text(String(localized: "room.settings.addresses.title"))
         }
     }
+
+    private var canAddAlias: Bool { !busy && !newAlias.trimmingCharacters(in: .whitespaces).isEmpty }
 
     private func addAddress(canonical: String?, settings: RoomSettings) async {
         let alias = newAlias.trimmingCharacters(in: .whitespaces)

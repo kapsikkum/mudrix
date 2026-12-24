@@ -133,7 +133,7 @@ private struct CustomThemeEditor: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            ThemedForm {
                 Section {
                     TextField(String(localized: "settings.appearance.customTheme.name"), text: $draft.name)
                 }
@@ -244,7 +244,7 @@ private struct ImportThemeSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            ThemedForm {
                 Section {
                     TextEditor(text: $text)
                         .font(.system(.footnote, design: .monospaced))

@@ -220,6 +220,7 @@ internal fun AuditLogScreen(roomId: String, onBack: () -> Unit) {
     val client: MudrixClient? = session.client
     val timeline = remember(roomId, client) { client?.let { TimelineModel(it, roomId) } }
     androidx.compose.runtime.DisposableEffect(timeline) { onDispose { timeline?.close() } }
+    var searching by remember(timeline) { mutableStateOf(true) }
     LaunchedEffect(timeline) {
         val model = timeline ?: return@LaunchedEffect
         model.start()
@@ -230,6 +231,7 @@ internal fun AuditLogScreen(roomId: String, onBack: () -> Unit) {
             kotlinx.coroutines.delay(150)
             pages++
         }
+        searching = false
     }
     var roleEvents by remember(roomId) { mutableStateOf(listOf<chat.mudrix.core.StateEventView>()) }
     LaunchedEffect(roomId, client) {
@@ -258,7 +260,7 @@ internal fun AuditLogScreen(roomId: String, onBack: () -> Unit) {
             if (entries.isEmpty()) {
                 item {
                     Box(Modifier.fillMaxWidth().padding(WZ.Space.space8), contentAlignment = Alignment.Center) {
-                        if (timeline?.reachedStart == true) {
+                        if (timeline?.reachedStart == true || !(searching || loadingMore)) {
                             Text(tr("room.settings.auditLog.empty"), style = wizardFont(WZ.FontSize.md), color = theme.textMuted)
                         } else {
                             Spinner()
@@ -307,7 +309,7 @@ internal fun AuditLogScreen(roomId: String, onBack: () -> Unit) {
                             repeat(3) { timeline.paginateBackwards() }
                             loadingMore = false
                         }
-                    }, enabled = !loadingMore)
+                    }, enabled = !loadingMore && !searching)
                 } else if (entries.isNotEmpty()) {
                     Text(
                         tr("room.settings.auditLog.start"),

@@ -123,7 +123,7 @@ struct RoomInfoView: View {
                     NavigationLink {
                         MembersView(roomId: room.id)
                     } label: {
-                        LabeledContent { Text("\(memberCount)") } label: { Label(String(localized: "common.members"), image: "ph-users-regular") }
+                        LabeledContent { Text("\(memberCount)").foregroundStyle(theme.textMuted) } label: { Label(String(localized: "common.members"), image: "ph-users-regular") }
                     }
                     NavigationLink {
                         RoomGeneralView(roomId: room.id, onUpgraded: onRoomReplaced)
@@ -145,7 +145,7 @@ struct RoomInfoView: View {
                     NavigationLink {
                         PinnedMessagesView(room: room, client: client, canPin: canPin)
                     } label: {
-                        LabeledContent { Text("\(pinnedCount)") } label: { Label(String(localized: "room.header.pinnedMessages"), image: "ph-push-pin-regular") }
+                        LabeledContent { Text("\(pinnedCount)").foregroundStyle(theme.textMuted) } label: { Label(String(localized: "room.header.pinnedMessages"), image: "ph-push-pin-regular") }
                     }
                     if !room.isDirect {
                         NavigationLink {

@@ -38,6 +38,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import chat.mudrix.android.ui.DialogSystemBars
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import chat.mudrix.android.LocalSession
@@ -200,6 +201,7 @@ fun EncryptionSetupScreen(state: EncryptionSetupState) {
             decorFitsSystemWindows = false,
         ),
     ) {
+        DialogSystemBars()
         Box(
             Modifier
                 .fillMaxSize()

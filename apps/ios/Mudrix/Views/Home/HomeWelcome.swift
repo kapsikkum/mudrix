@@ -1,8 +1,8 @@
 import MudrixCore
 import SwiftUI
 
-/// How many of the latest rooms "Jump back in" lists
-private let recentRoomCount = 6
+/// How many of the latest rooms "Jump back in" lists: few, as the room list itself follows right below
+private let recentRoomCount = 3
 
 /// The rooms to jump back into: joined, not spaces, newest activity first
 func recentRooms(_ rooms: [RoomSummary]) -> [RoomSummary] {
@@ -90,7 +90,6 @@ struct HomeWelcome: View {
                     .welcomeRow()
                 }
             }
-            searchTip
         }
         .task(id: roomList.joinedRooms.count) { await loadFriends() }
         .sheet(isPresented: $showAccount) {
@@ -135,20 +134,6 @@ struct HomeWelcome: View {
                                        avatar: room.dmUserAvatar, activity: activity))
         }
         friends = Array(rows.prefix(20))
-    }
-
-    /// A quiet hint at the bottom of Home: the phone's search icon instead of the desktop's keyboard shortcut
-    private var searchTip: some View {
-        HStack(spacing: WZ.Space.space3) {
-            Image("ph-magnifying-glass-regular")
-                .font(.system(size: WZ.SizeIcon.sm))
-                .foregroundStyle(theme.textMuted)
-            Text(String(localized: "timeline.home.searchHintTouch"))
-                .font(.wizard(WZ.FontSize.sm))
-                .foregroundStyle(theme.textMuted)
-        }
-        .padding(.vertical, WZ.Space.space3)
-        .welcomeRow()
     }
 
     private func label(_ room: RoomSummary) -> String {

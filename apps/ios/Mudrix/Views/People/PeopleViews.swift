@@ -232,7 +232,7 @@ private struct MemberRow: View {
                 }
                 if let line = activityLine {
                     HStack(spacing: WZ.Space.space2) {
-                        Image(systemName: line.isMusic ? "music.note" : "gamecontroller.fill")
+                        Image(line.isMusic ? "ph-music-note-regular" : "ph-game-controller-regular")
                             .font(.system(size: WZ.SizeIcon.xs))
                         Text(verbatim: line.text).lineLimit(1)
                         if line.more > 0 { Text(verbatim: "+\(line.more)").foregroundStyle(theme.textMuted) }

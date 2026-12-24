@@ -289,7 +289,7 @@ fun MediaPagerView(
     var dim by remember { mutableFloatStateOf(0f) }
     var bars by remember { mutableStateOf(true) }
     var menuFor by remember { mutableStateOf<Int?>(null) }
-    FullScreenDialog(onDismiss) {
+    FullScreenDialog(onDismiss, dark = true) {
         // The black fades as a picture is dragged away; `dim` is read while drawing only
         Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black.copy(alpha = 1f - dim * 0.85f)) }) {
             HorizontalPager(

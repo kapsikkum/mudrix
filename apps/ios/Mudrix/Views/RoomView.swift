@@ -852,7 +852,7 @@ private struct NewMessagesDivider: View {
                 .fixedSize()
             Rectangle().fill(theme.accent).frame(height: WZ.BorderWidth.thin)
             Button(action: onDismiss) {
-                Image(systemName: "xmark")
+                Image("ph-x-regular")
                     .font(.system(size: 8, weight: .bold))
                     .foregroundStyle(theme.textOnAccent)
                     .frame(width: 16, height: 16)

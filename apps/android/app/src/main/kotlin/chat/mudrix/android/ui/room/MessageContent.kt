@@ -1,5 +1,6 @@
 package chat.mudrix.android.ui.room
 
+import chat.mudrix.android.ui.DialogSystemBars
 import chat.mudrix.android.ui.touchTarget
 import chat.mudrix.android.ui.rememberReducedMotion
 import android.content.ActivityNotFoundException
@@ -204,14 +205,16 @@ internal fun Modifier.messageTap(
     onClick = onClick,
 )
 
-/** A full-screen page over everything */
+/** A full-screen page over everything; [dark] is what is behind the status bar, black for media */
 @Composable
-internal fun FullScreenDialog(onDismiss: () -> Unit, content: @Composable () -> Unit) {
+internal fun FullScreenDialog(onDismiss: () -> Unit, dark: Boolean = theme.isDark, content: @Composable () -> Unit) {
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
-        content = content,
-    )
+    ) {
+        DialogSystemBars(dark)
+        content()
+    }
 }
 
 /** A `content://` URI other apps can read */
@@ -480,7 +483,7 @@ fun ImageViewer(
     var dim by remember { mutableFloatStateOf(0f) }
     var bars by remember { mutableStateOf(true) }
     var menu by remember { mutableStateOf(false) }
-    FullScreenDialog(onDismiss) {
+    FullScreenDialog(onDismiss, dark = true) {
         // The black fades as the picture is dragged away; `dim` is read while drawing only
         Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black.copy(alpha = 1f - dim * 0.85f)) }) {
             ZoomableBox(
@@ -689,7 +692,7 @@ fun VideoPlayer(file: File, onDismiss: () -> Unit) {
         }
     }
     DisposableEffect(player) { onDispose { player.release() } }
-    FullScreenDialog(onDismiss) {
+    FullScreenDialog(onDismiss, dark = true) {
         Box(Modifier.fillMaxSize().background(Color.Black)) {
             AndroidView(
                 factory = { PlayerView(it).apply { this.player = player } },

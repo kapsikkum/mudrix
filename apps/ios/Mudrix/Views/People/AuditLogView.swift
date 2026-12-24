@@ -10,11 +10,12 @@ struct AuditLogView: View {
     @EnvironmentObject private var session: MatrixSession
     @State private var model: TimelineModel?
     @State private var roleEvents: [StateEventView] = []
+    @State private var searching = true
 
     var body: some View {
         Group {
             if let model {
-                AuditLogList(model: model, roleEvents: roleEvents)
+                AuditLogList(model: model, roleEvents: roleEvents, searching: searching)
             } else {
                 ProgressView()
             }
@@ -34,6 +35,7 @@ struct AuditLogView: View {
                 try? await Task.sleep(for: .milliseconds(150))
                 pages += 1
             }
+            searching = false
         }
     }
 
@@ -48,6 +50,8 @@ struct AuditLogView: View {
 private struct AuditLogList: View {
     @ObservedObject var model: TimelineModel
     let roleEvents: [StateEventView]
+    /// Still paging back on its own; after that "Load older changes" goes on
+    let searching: Bool
 
     @EnvironmentObject private var prefs: AppPreferences
     @Environment(\.theme) private var theme
@@ -65,7 +69,7 @@ private struct AuditLogList: View {
 
     var body: some View {
         let rows = shown
-        List {
+        ThemedList {
             Section {
                 filterRow
                     .listRowInsets(EdgeInsets())
@@ -73,7 +77,7 @@ private struct AuditLogList: View {
                 if rows.isEmpty {
                     HStack {
                         Spacer()
-                        if model.reachedStart {
+                        if model.reachedStart || !(searching || loadingMore) {
                             Text(String(localized: "room.settings.auditLog.empty")).foregroundStyle(theme.textMuted)
                         } else {
                             ProgressView().tint(theme.accent)
@@ -101,9 +105,9 @@ private struct AuditLogList: View {
                             loadingMore = false
                         }
                     } label: {
-                        Label(String(localized: "room.settings.auditLog.loadOlder"), systemImage: "arrow.up")
+                        Label(String(localized: "room.settings.auditLog.loadOlder"), image: "ph-arrow-up-regular")
                     }
-                    .disabled(loadingMore || model.isPaginating)
+                    .disabled(searching || loadingMore || model.isPaginating)
                 } else if !rows.isEmpty {
                     Text(String(localized: "room.settings.auditLog.start"))
                         .font(.wizard(WZ.FontSize.sm))

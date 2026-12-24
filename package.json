@@ -50,7 +50,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "prepare": "husky",
-    "test:ci": "node --test tools/ci/assemble-release.test.mjs"
+    "test:ci": "node tools/ci/icons-gate.mjs && node --test tools/ci/assemble-release.test.mjs"
   },
   "engines": {
     "node": ">=22"

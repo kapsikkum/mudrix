@@ -48,7 +48,7 @@ import chat.mudrix.core.RoomSummary
 import chat.mudrix.tokens.WZ
 
 /** How many of the latest rooms "Jump back in" lists */
-private const val RECENT_ROOMS = 6
+private const val RECENT_ROOMS = 3
 
 /** How often the friends panel looks for a new activity, like the web's `REFRESH_MS` */
 private const val FRIEND_REFRESH_MS = 2 * 60_000L

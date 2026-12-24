@@ -33,7 +33,7 @@ struct ApiConfirmSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            ThemedForm {
                 switch preview {
                 case .error(let message):
                     Text(message).foregroundStyle(theme.danger)

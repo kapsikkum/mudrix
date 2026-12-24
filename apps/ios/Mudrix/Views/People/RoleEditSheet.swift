@@ -35,7 +35,7 @@ struct RoleEditSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            ThemedForm {
                 Section {
                     TextField(namePlaceholder, text: $name)
                 }
@@ -62,22 +62,22 @@ struct RoleEditSheet: View {
                     Section {
                         if canMoveUp {
                             Button { onMove(-1); dismiss() } label: {
-                                Label(String(localized: "room.settings.roles.moveUp"), systemImage: "chevron.up")
+                                Label(String(localized: "room.settings.roles.moveUp"), image: "ph-caret-up-regular")
                             }
                         }
                         if canMoveDown {
                             Button { onMove(1); dismiss() } label: {
-                                Label(String(localized: "room.settings.roles.moveDown"), systemImage: "chevron.down")
+                                Label(String(localized: "room.settings.roles.moveDown"), image: "ph-caret-down-regular")
                             }
                         }
                         if canReset {
                             Button { onReset(); dismiss() } label: {
-                                Label(String(localized: "room.settings.roles.reset"), systemImage: "arrow.uturn.backward")
+                                Label(String(localized: "room.settings.roles.reset"), image: "ph-arrow-counter-clockwise-regular")
                             }
                         }
                         if canDelete {
                             Button(role: .destructive) { onDelete(); dismiss() } label: {
-                                Label(String(localized: "room.settings.roles.delete"), systemImage: "trash")
+                                Label(String(localized: "room.settings.roles.delete"), image: "ph-trash-regular")
                             }
                         }
                     }

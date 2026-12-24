@@ -382,7 +382,7 @@ private fun EmbedImage(
 @Composable
 private fun EmbedMediaViewer(items: List<LinkEmbedMedia>, start: Int, onDismiss: () -> Unit) {
     val pager = rememberPagerState(initialPage = start) { items.size }
-    FullScreenDialog(onDismiss) {
+    FullScreenDialog(onDismiss, dark = true) {
         Box(Modifier.fillMaxSize().background(Color.Black)) {
             HorizontalPager(pager, Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) { page ->
                 val item = items[page]

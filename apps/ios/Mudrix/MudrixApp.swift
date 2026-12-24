@@ -217,7 +217,7 @@ private struct ThemedRoot<Content: View>: View {
         content(theme)
             .environment(\.theme, theme)
             .tint(theme.control)
-            .toggleStyle(SwitchToggleStyle(tint: theme.accent))
+            .toggleStyle(ThemedToggleStyle())
             .preferredColorScheme(prefs.followSystemTheme ? nil : theme.colorScheme)
             .background(theme.bgPrimary.ignoresSafeArea())
             // The switcher thumbnail is taken while the app is inactive: cover everything before that

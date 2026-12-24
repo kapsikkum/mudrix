@@ -32,7 +32,7 @@ struct SpaceChannelsView: View {
 
     var body: some View {
         let categories = SpaceModern.categories(in: graph, of: spaceId)
-        List {
+        ThemedList {
             ForEach(Array(categories.enumerated()), id: \.offset) { _, category in
                 Section {
                     ForEach(category.roomIds, id: \.self) { roomId in
@@ -60,9 +60,9 @@ struct SpaceChannelsView: View {
             Text(categoryName(category)).lineLimit(1)
             Spacer()
             if canManage, let categoryId = category.spaceId {
-                Button { moveCategory(categoryId, -1) } label: { Image(systemName: "chevron.up") }
+                Button { moveCategory(categoryId, -1) } label: { Image("ph-caret-up-regular") }
                     .accessibilityLabel(String(localized: "room.settings.roles.moveUp"))
-                Button { moveCategory(categoryId, 1) } label: { Image(systemName: "chevron.down") }
+                Button { moveCategory(categoryId, 1) } label: { Image("ph-caret-down-regular") }
                     .accessibilityLabel(String(localized: "room.settings.roles.moveDown"))
             }
         }
@@ -72,15 +72,15 @@ struct SpaceChannelsView: View {
     private func channelRow(_ roomId: String, in category: SpaceModern.Category, categories: [SpaceModern.Category]) -> some View {
         let room = roomList.room(id: roomId)
         return HStack(spacing: WZ.Space.space4) {
-            Image(systemName: room?.isVoice == true ? "speaker.wave.2" : "number").foregroundStyle(theme.textMuted)
+            Image(room?.isVoice == true ? "ph-speaker-high-regular" : "ph-hash-straight-regular").foregroundStyle(theme.textMuted)
             Text(room?.displayName ?? roomId)
                 .foregroundStyle(room != nil ? theme.textPrimary : theme.textMuted)
                 .lineLimit(1)
             Spacer()
             if canManage {
-                Button { moveRoom(roomId, in: category, delta: -1) } label: { Image(systemName: "chevron.up") }
+                Button { moveRoom(roomId, in: category, delta: -1) } label: { Image("ph-caret-up-regular") }
                     .accessibilityLabel(String(localized: "room.settings.roles.moveUp"))
-                Button { moveRoom(roomId, in: category, delta: 1) } label: { Image(systemName: "chevron.down") }
+                Button { moveRoom(roomId, in: category, delta: 1) } label: { Image("ph-caret-down-regular") }
                     .accessibilityLabel(String(localized: "room.settings.roles.moveDown"))
                 Menu {
                     Section(String(localized: "room.settings.channels.moveTo")) {
@@ -93,7 +93,7 @@ struct SpaceChannelsView: View {
                         }
                     }
                 } label: {
-                    Image(systemName: "ellipsis")
+                    Image("ph-dots-three-bold")
                 }
                 .accessibilityLabel(String(localized: "common.more"))
             }

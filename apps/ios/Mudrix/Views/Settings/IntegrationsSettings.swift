@@ -285,7 +285,7 @@ struct IntegrationInstalledSection: View {
                             .font(.wizard(WZ.FontSize.lg))
                             .foregroundStyle(theme.textPrimary)
                         Spacer(minLength: 8)
-                        Image(systemName: showSettings ? "chevron.up" : "chevron.down")
+                        Image(showSettings ? "ph-caret-up-regular" : "ph-caret-down-regular")
                             .foregroundStyle(theme.textMuted)
                     }
                 }

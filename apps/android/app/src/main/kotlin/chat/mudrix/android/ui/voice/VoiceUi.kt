@@ -16,6 +16,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInVertically
+import chat.mudrix.android.ui.DialogSystemBars
 import chat.mudrix.android.ui.dropIn
 import chat.mudrix.android.ui.dropOut
 import chat.mudrix.android.ui.rememberReducedMotion
@@ -643,6 +644,7 @@ fun DMCallScreen(onDismiss: () -> Unit, onOpenChat: (String) -> Unit) {
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
+        DialogSystemBars()
         BackHandler(onBack = onDismiss)
         val shown = remember { MutableTransitionState(false).apply { targetState = true } }
         AnimatedVisibility(
