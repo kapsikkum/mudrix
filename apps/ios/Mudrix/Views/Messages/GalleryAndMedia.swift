@@ -247,7 +247,6 @@ private struct GalleryTile: View {
                 Image("ph-warning-circle-regular")
                     .font(.system(size: WZ.SizeIcon.md))
                     .foregroundStyle(theme.warningColor)
-                    .accessibilityLabel(String(localized: "timeline.mediaRetry"))
             }
             if hidden {
                 Rectangle().fill(.thinMaterial)
@@ -260,7 +259,6 @@ private struct GalleryTile: View {
                     .foregroundStyle(theme.textOnAccent)
                     .frame(width: WZ.Space.space10, height: WZ.Space.space10)
                     .background(theme.overlay, in: Circle())
-                    .accessibilityLabel(String(localized: "timeline.summary.video"))
             }
         }
         .overlay(alignment: .bottomLeading) {
@@ -293,6 +291,15 @@ private struct GalleryTile: View {
             if let loaded { fadeIn(loaded) }
             failed = loaded == nil && image == nil
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(spokenLabel)
+        .accessibilityAddTraits(.isButton)
+    }
+
+    private var spokenLabel: String {
+        if hidden { return String(localized: "timeline.showMedia") }
+        if failed, shown == nil { return String(localized: "timeline.mediaRetry") }
+        return isVideo ? String(localized: "timeline.summary.video") : String(localized: "timeline.photo")
     }
 }
 

@@ -220,15 +220,7 @@ struct RoomView: View {
             }
             .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { composerTop = $0 }
             // Messages scroll on behind the composer; without the fade their text shows around it
-            .background {
-                LinearGradient(stops: [
-                    .init(color: theme.bgSecondary.opacity(0), location: 0),
-                    .init(color: theme.bgSecondary.opacity(0.9), location: 0.5),
-                    .init(color: theme.bgSecondary, location: 1),
-                ], startPoint: .top, endPoint: .bottom)
-                .ignoresSafeArea(edges: .bottom)
-                .allowsHitTesting(false)
-            }
+            .background { BottomFade(color: theme.bgSecondary) }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { barWidth = $0 }
         .background(theme.bgSecondary.ignoresSafeArea())

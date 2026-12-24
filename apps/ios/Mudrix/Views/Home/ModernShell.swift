@@ -195,6 +195,13 @@ struct ModernShell: View {
             }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { dockHeight = $0 }
+        .frame(maxWidth: .infinity)
+        .background {
+            HStack(spacing: WZ.Space.space0) {
+                BottomFade(color: theme.bgSecondary).frame(width: ModernRail.width)
+                BottomFade(color: theme.bgPrimary)
+            }
+        }
     }
 
     private func choose(_ next: SidebarSelection) {
@@ -219,6 +226,8 @@ struct ModernShell: View {
 
 /// The rail: Direct messages above a divider, then each top-level space, then the add and explore menu
 private struct ModernRail: View {
+    static let width: CGFloat = 72
+
     let spaces: [SpaceSummary]
     let slots: [RailSlot]
     let selection: SidebarSelection
@@ -247,7 +256,7 @@ private struct ModernRail: View {
             }
             .contentMargins(.bottom, bottomInset, for: .scrollContent)
         }
-        .frame(width: 72)
+        .frame(width: Self.width)
         .frame(maxHeight: .infinity)
         .background(theme.bgSecondary.ignoresSafeArea())
     }

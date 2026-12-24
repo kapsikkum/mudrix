@@ -458,3 +458,18 @@ private struct TabTitle: ViewModifier {
 extension View {
     func tabTitle(_ title: String) -> some View { modifier(TabTitle(title: title)) }
 }
+
+/// Goes behind a bar that floats over a list, so rows fade out instead of showing around the bar
+struct BottomFade: View {
+    let color: Color
+
+    var body: some View {
+        LinearGradient(stops: [
+            .init(color: color.opacity(0), location: 0),
+            .init(color: color.opacity(0.9), location: 0.5),
+            .init(color: color, location: 1),
+        ], startPoint: .top, endPoint: .bottom)
+        .ignoresSafeArea(edges: .bottom)
+        .allowsHitTesting(false)
+    }
+}
