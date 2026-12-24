@@ -1483,6 +1483,7 @@ final class TimelineModel: ObservableObject {
     static func decryptionMessage(_ reason: UtdReason) -> String {
         switch reason {
         case "sentBeforeWeJoined": return String(localized: "timeline.decryptBeforeJoined")
+        case "malformed": return String(localized: "timeline.decryptMalformed")
         case "verificationViolation": return String(localized: "timeline.decryptSenderIdentityReset")
         case "unsignedDevice", "unknownDevice": return String(localized: "timeline.decryptUnverifiedSender")
         case "withheldForUnverifiedOrInsecureDevice", "withheldBySender": return String(localized: "timeline.decryptWithheld")

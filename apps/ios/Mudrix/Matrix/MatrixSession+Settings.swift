@@ -78,8 +78,11 @@ extension MatrixSession {
         try await requireClient.uploadMedia(data: data, mimetype: mimeType)
     }
 
-    func recover(with recoveryKey: String) async throws {
-        try await requireClient.recover(recoveryKey: recoveryKey.trimmingCharacters(in: .whitespacesAndNewlines))
+    /// Returns whether the key also verified this device; false means it held only the message backup.
+    func recover(with recoveryKey: String) async throws -> Bool {
+        let client = try requireClient
+        try await client.recover(recoveryKey: recoveryKey.trimmingCharacters(in: .whitespacesAndNewlines))
+        return try await client.encryptionStatus().deviceVerified
     }
 
     func hasEncryptionIdentity() async -> Bool? {
