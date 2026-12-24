@@ -2190,6 +2190,8 @@
       "modern": "Modern",
       "compact": "Kompakt",
       "alignOwnRight": "Eigene Nachrichten rechts anzeigen",
+      "alwaysShowTime": "Nachrichtenzeiten immer anzeigen",
+      "alwaysShowTimeNote": "Zeigt die Uhrzeit neben dem Namen des Absenders, ohne darüberzufahren.",
       "theme": "Thema",
       "previewOtherMessage": "hey {{mention}}, hier ist ein Link: https://example.org",
       "previewOwnMessage": "Nachricht für {{mention}} wird gezaubert",
@@ -2302,6 +2304,7 @@
       "systemAccent": "Systemakzentfarbe verwenden",
       "systemAccentNote": "Übernimmt die Akzentfarbe von Windows, macOS oder deinem Linux-Desktop. Nur in der Desktop-App und im Carbon-Design.",
       "showLastMessage": "Nachrichtenvorschau anzeigen",
+      "showLastMessageNote": "Zeigt die neueste Nachricht unter dem Namen jedes Raums.",
       "mergeHomeAndDms": "Direktnachrichten in Home anzeigen"
     },
     "accessibility": {

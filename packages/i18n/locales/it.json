@@ -2190,6 +2190,8 @@
       "modern": "Moderno",
       "compact": "Compatto",
       "alignOwnRight": "Mostra i miei messaggi a destra",
+      "alwaysShowTime": "Mostra sempre l'orario dei messaggi",
+      "alwaysShowTimeNote": "Mostra l'orario accanto al nome di ogni mittente senza passarci sopra.",
       "theme": "Tema",
       "previewOtherMessage": "ehi {{mention}}, ecco un link: https://example.org",
       "previewOwnMessage": "sto lanciando un messaggio per {{mention}}",
@@ -2302,6 +2304,7 @@
       "systemAccent": "Usa il colore di accento di sistema",
       "systemAccentNote": "Prende il colore di accento da Windows, macOS o dal desktop Linux. Solo nell’app desktop e con il tema Carbon.",
       "showLastMessage": "Mostra anteprime dei messaggi",
+      "showLastMessageNote": "Mostra l'ultimo messaggio sotto il nome di ogni stanza.",
       "mergeHomeAndDms": "Mostra i messaggi diretti in Home"
     },
     "accessibility": {

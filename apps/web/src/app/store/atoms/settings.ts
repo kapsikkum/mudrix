@@ -155,6 +155,8 @@ export interface Preferences {
   emojiOnlySize: EmojiOnlySize;
   /** Turn plain-text emoticons like :) into emoji when sending */
   emoticonsToEmoji: boolean;
+  /** Shows message times in the modern layout without hovering. */
+  alwaysShowTime: boolean;
   /** Fade new messages in as they arrive */
   messageSendAnimation: boolean;
   streamerMode: StreamerMode;
@@ -278,6 +280,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   emojiStyle: DEFAULT_EMOJI_STYLE,
   emojiOnlySize: DEFAULT_EMOJI_ONLY_SIZE,
   emoticonsToEmoji: true,
+  alwaysShowTime: false,
   messageSendAnimation: false,
   streamerMode: 'auto',
   showPresence: false,
@@ -410,6 +413,7 @@ export const profileEffectsAtom = preferenceFieldAtom('profileEffects');
 export const emojiStyleAtom = preferenceFieldAtom('emojiStyle');
 export const emojiOnlySizeAtom = preferenceFieldAtom('emojiOnlySize');
 export const emoticonsToEmojiAtom = preferenceFieldAtom('emoticonsToEmoji');
+export const alwaysShowTimeAtom = preferenceFieldAtom('alwaysShowTime');
 export const messageSendAnimationAtom = preferenceFieldAtom('messageSendAnimation');
 export const streamerModeAtom = preferenceFieldAtom('streamerMode');
 export const showPresenceAtom = preferenceFieldAtom('showPresence');

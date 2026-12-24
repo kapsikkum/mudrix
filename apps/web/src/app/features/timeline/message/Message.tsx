@@ -118,6 +118,7 @@ import {
   threadLastSeenAtom,
   hiddenMediaAtom,
   forwardMessageAtom,
+  alwaysShowTimeAtom,
   type MessageLayout,
 } from '@/app/store/atoms';
 import { PollCreatorModal } from '@/app/features/timeline/composer/PollCreatorModal';
@@ -236,6 +237,7 @@ export const Message = memo(function Message({
   const toast = useToast();
   const emojiPicker = useAtomValue(emojiPickerAtom);
   const contextMenu = useAtomValue(contextMenuAtom);
+  const alwaysShowTime = useAtomValue(alwaysShowTimeAtom);
   const pickerOpenForThisRow =
     emojiPicker?.anchor != null && msgRowRef.current?.contains(emojiPicker.anchor) === true;
   const menuOpenForThisRow =
@@ -1398,7 +1400,9 @@ export const Message = memo(function Message({
               {/* A media-only bubble carries its time in the overlay pill instead; bubble layout
                   carries it at the bottom of every bubble, so the header has the name alone. */}
               {!bubbleMediaOnly && variant !== 'classic' && (
-                <span className={css.msgTime}>{formatTime(ts, i18n.language)}</span>
+                <span className={alwaysShowTime ? css.msgTimeShown : css.msgTime}>
+                  {formatTime(ts, i18n.language)}
+                </span>
               )}
               {isEdited && (
                 <button

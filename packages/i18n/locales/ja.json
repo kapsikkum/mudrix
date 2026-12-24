@@ -2190,6 +2190,8 @@
       "modern": "モダン",
       "compact": "コンパクト",
       "alignOwnRight": "自分のメッセージを右側に表示",
+      "alwaysShowTime": "メッセージの時刻を常に表示",
+      "alwaysShowTimeNote": "カーソルを合わせなくても送信者名の横に時刻を表示します。",
       "theme": "テーマ",
       "previewOtherMessage": "やあ {{mention}}、リンクはこちら: https://example.org",
       "previewOwnMessage": "{{mention}} にメッセージを送信中",
@@ -2302,6 +2304,7 @@
       "systemAccent": "システムのアクセントカラーを使う",
       "systemAccentNote": "Windows、macOS、Linuxデスクトップのアクセントカラーを使います。デスクトップアプリのCarbonテーマでのみ有効です。",
       "showLastMessage": "メッセージのプレビューを表示",
+      "showLastMessageNote": "各ルーム名の下に最新のメッセージを表示します。",
       "mergeHomeAndDms": "ダイレクトメッセージをホームに表示"
     },
     "accessibility": {

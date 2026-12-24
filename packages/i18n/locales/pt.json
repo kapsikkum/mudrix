@@ -2190,6 +2190,8 @@
       "modern": "Moderno",
       "compact": "Compacto",
       "alignOwnRight": "Mostrar minhas mensagens à direita",
+      "alwaysShowTime": "Mostrar sempre o horário das mensagens",
+      "alwaysShowTimeNote": "Mostra o horário ao lado do nome de cada remetente sem passar o cursor.",
       "theme": "Tema",
       "previewOtherMessage": "olá {{mention}}, aqui tens uma ligação: https://example.org",
       "previewOwnMessage": "a lançar uma mensagem para {{mention}}",
@@ -2302,6 +2304,7 @@
       "systemAccent": "Usar a cor de destaque do sistema",
       "systemAccentNote": "Usa a cor de destaque do Windows, macOS ou do ambiente de trabalho Linux. Apenas na aplicação de ambiente de trabalho e no tema Carbon.",
       "showLastMessage": "Mostrar prévias de mensagens",
+      "showLastMessageNote": "Mostra a mensagem mais recente abaixo do nome de cada sala.",
       "mergeHomeAndDms": "Mostrar mensagens diretas no Início"
     },
     "accessibility": {
