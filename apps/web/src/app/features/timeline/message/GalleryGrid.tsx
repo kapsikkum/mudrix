@@ -10,6 +10,7 @@ import {
   entryEventId,
   entryMedia,
   galleryItemEntries,
+  personaAvatar,
   type EventEntry as MatrixEvent,
 } from './entry';
 import { MediaSpoiler, type MediaCover } from './MediaSpoiler';
@@ -481,7 +482,7 @@ export function GalleryItems({
           events={visual}
           client={client}
           senderName={senderName}
-          senderAvatar={event.senderAvatar}
+          senderAvatar={personaAvatar(event.persona, event.senderAvatar)}
           forceCovered={mediaCover != null}
           coverLabel={mediaCover?.label}
           onRevealTile={onRevealMedia}

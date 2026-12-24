@@ -1118,6 +1118,8 @@
     }
   },
   "timeline": {
+    "personaVia": "via {{name}}",
+    "personaViaLabel": "Envoyé par {{user}} avec un persona",
     "copyText": "Copier le texte",
     "copyLinkAddress": "Copier l'adresse du lien",
     "copyMessageLink": "Copier le lien du message",

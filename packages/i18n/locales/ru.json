@@ -1142,6 +1142,8 @@
     }
   },
   "timeline": {
+    "personaVia": "через {{name}}",
+    "personaViaLabel": "Отправлено {{user}} от имени персоны",
     "copyText": "Копировать текст",
     "copyLinkAddress": "Копировать адрес ссылки",
     "copyMessageLink": "Копировать ссылку на сообщение",

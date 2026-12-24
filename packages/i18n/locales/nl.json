@@ -1118,6 +1118,8 @@
     }
   },
   "timeline": {
+    "personaVia": "via {{name}}",
+    "personaViaLabel": "Verzonden door {{user}} met een persona",
     "copyText": "Tekst kopiëren",
     "copyLinkAddress": "Linkadres kopiëren",
     "copyMessageLink": "Link naar bericht kopiëren",

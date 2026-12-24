@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react';
-import type { EntryContent, MediaInfo, TimelineEntry } from '@mudrix/core';
+import type { EntryContent, MediaInfo, PersonaView, TimelineEntry } from '@mudrix/core';
 
 export type EventEntry = Extract<TimelineEntry, { kind: 'event' }>;
 export type TextEntryContent = Extract<EntryContent, { type: 'text' | 'notice' | 'emote' }>;
@@ -10,6 +10,23 @@ export type MediaEntryContent = Extract<
 
 export function isEventEntry(entry: TimelineEntry): entry is EventEntry {
   return entry.kind === 'event';
+}
+
+export function personaAvatar(
+  persona: PersonaView | null | undefined,
+  account: string | null | undefined
+): string | null {
+  if (!persona) return account ?? null;
+  return persona.clearsAvatar ? null : (persona.avatarUrl ?? account ?? null);
+}
+
+/** Messages with the same key from the same sender share a row */
+export function personaKey(entry: EventEntry): string {
+  return entry.persona?.key ?? '';
+}
+
+export function personaColorId(persona: PersonaView | null | undefined, senderId: string): string {
+  return (persona?.displayName && persona.id) || senderId;
 }
 
 export function entryEventId(entry: EventEntry): string {
