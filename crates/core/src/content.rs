@@ -83,7 +83,7 @@ pub enum EntryContent {
     },
     /// `reason`: unknown, sentBeforeWeJoined, verificationViolation, unsignedDevice,
     /// unknownDevice, historicalMessageAndBackupIsDisabled, withheldForUnverifiedOrInsecureDevice,
-    /// withheldBySender, historicalMessageAndDeviceIsUnverified
+    /// withheldBySender, historicalMessageAndDeviceIsUnverified, malformed
     UnableToDecrypt {
         #[cfg_attr(feature = "typegen", specta(type = crate::rpc::types::UtdReason))]
         reason: String,
@@ -545,6 +545,7 @@ fn utd_reason(cause: UtdCause) -> &'static str {
         UtdCause::HistoricalMessageAndBackupIsDisabled => "historicalMessageAndBackupIsDisabled",
         UtdCause::WithheldForUnverifiedOrInsecureDevice => "withheldForUnverifiedOrInsecureDevice",
         UtdCause::WithheldBySender => "withheldBySender",
+        UtdCause::Malformed => "malformed",
         UtdCause::HistoricalMessageAndDeviceIsUnverified => {
             "historicalMessageAndDeviceIsUnverified"
         }

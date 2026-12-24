@@ -261,6 +261,24 @@ impl MudrixClient {
         }
     }
 
+    // Without the new private keys the server holds an identity no device can sign with, and a
+    // recovery key made now would store none of them
+    async fn keep_new_identity(&self) -> Result<()> {
+        let complete = self
+            .sdk()
+            .encryption()
+            .cross_signing_status()
+            .await
+            .is_some_and(|status| status.is_complete());
+        if complete {
+            return Ok(());
+        }
+        tracing::warn!("identity reset lost its private keys");
+        Err(Error::Sdk(
+            "the new identity's keys were lost, please reset again".into(),
+        ))
+    }
+
     async fn reset_identity_inner(
         &self,
         auth: Option<UiaAuth>,
@@ -268,6 +286,7 @@ impl MudrixClient {
     ) -> Result<UiaOutcome> {
         let recovery = self.sdk().encryption().recovery();
         let Some(handle) = recovery.reset_identity().await? else {
+            self.keep_new_identity().await?;
             return Ok(UiaOutcome::Done);
         };
         let auth = match handle.auth_type() {
@@ -294,7 +313,10 @@ impl MudrixClient {
             matrix_sdk::ruma::api::client::uiaa::AuthData::Password(_)
         );
         match handle.reset(auth).await {
-            Ok(()) => Ok(UiaOutcome::Done),
+            Ok(()) => {
+                self.keep_new_identity().await?;
+                Ok(UiaOutcome::Done)
+            }
             Err(RecoveryError::Sdk(error)) => match error.as_uiaa_response() {
                 Some(_) if password => Err(Error::InvalidCredentials),
                 Some(info) => Ok(self.uia_challenge(info)),

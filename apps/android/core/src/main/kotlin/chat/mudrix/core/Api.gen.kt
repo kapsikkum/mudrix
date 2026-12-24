@@ -413,7 +413,7 @@ sealed interface EntryContent {
     /**
      * `reason`: unknown, sentBeforeWeJoined, verificationViolation, unsignedDevice,
      * unknownDevice, historicalMessageAndBackupIsDisabled, withheldForUnverifiedOrInsecureDevice,
-     * withheldBySender, historicalMessageAndDeviceIsUnverified
+     * withheldBySender, historicalMessageAndDeviceIsUnverified, malformed
      */
     @Serializable
     data class UnableToDecrypt(
