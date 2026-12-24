@@ -12,7 +12,6 @@ import androidx.compose.runtime.setValue
 import java.io.File
 import java.net.URLDecoder
 import java.time.Instant
-import java.time.ZoneId
 import kotlin.math.roundToLong
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -50,6 +49,7 @@ import chat.mudrix.core.GalleryFiles
 import chat.mudrix.core.GalleryItem
 import chat.mudrix.core.GalleryItemKind
 import chat.mudrix.core.LinkPreviewChoice
+import chat.mudrix.core.GroupedImage
 import chat.mudrix.core.ListDiff
 import chat.mudrix.core.MediaInfo
 import chat.mudrix.core.MediaSource
@@ -64,6 +64,7 @@ import chat.mudrix.core.SendState
 import chat.mudrix.core.ShieldView
 import chat.mudrix.core.Subscription
 import chat.mudrix.core.ThreadSummaryView
+import chat.mudrix.core.TimelineDisplay
 import chat.mudrix.core.TimelineEntry
 import chat.mudrix.core.TimelineKind
 import chat.mudrix.core.UploadedFile
@@ -301,7 +302,10 @@ data class ChatEntry(
     }
 }
 
-/** A room's timeline. Call [close] when the screen goes away. */
+/**
+ * A room's timeline. Call [close] when the screen goes away. A chat screen passes [laidOutByCore]: the core then
+ * groups images, leaves hidden events out and marks messages that continue the one above, as on every platform.
+ */
 class TimelineModel(
     val client: MudrixClient,
     val roomId: String,
@@ -309,6 +313,7 @@ class TimelineModel(
     pinnedOnly: Boolean = false,
     private val onlyTypes: Set<ChatEntry.ContentType>? = null,
     opensAtUnread: Boolean = false,
+    private val laidOutByCore: Boolean = false,
 ) {
     var entries by mutableStateOf<List<ChatEntry>>(emptyList())
         private set
@@ -395,6 +400,8 @@ class TimelineModel(
             val timeline = if (kind == TimelineKind.Main) client.timeline(roomId) else client.timelineOf(roomId, kind)
             this.timeline = timeline
             if (closed) return@withLock
+            // Before watching, so the first rows already come laid out
+            if (laidOutByCore) updateDisplay(timeline)
             // The core calls back on the main thread; rebuilding the rows is O(n) and must not run there
             subscriptions += if (kind == TimelineKind.Unread) {
                 timeline.watchShown { update ->
@@ -578,11 +585,29 @@ class TimelineModel(
     /** On a gallery, taking a reaction back takes it off every picture you gave it to; adding one reacts to the first */
     suspend fun toggleReaction(key: String, entry: ChatEntry) {
         val timeline = timeline ?: return
-        val own = entry.galleryItems.filter { item -> item.reactions.any { it.key == key && it.reactedByMe } }
-        for (target in own.ifEmpty { listOf(entry) }) {
-            val itemKey = target.itemKey ?: continue
-            report { timeline.toggleReaction(itemKey, key) }
+        if (entry.galleryItems.isNotEmpty()) {
+            val itemKeys = entry.galleryItems.mapNotNull { it.itemKey }
+            report { timeline.toggleGroupReaction(itemKeys, key) }
+            return
         }
+        val itemKey = entry.itemKey ?: return
+        report { timeline.toggleReaction(itemKey, key) }
+    }
+
+    private var sentDisplay: TimelineDisplay? = null
+
+    /** Tells the core what the chat shows now, when a setting changed since it was last told */
+    private suspend fun updateDisplay(timeline: RoomTimeline) {
+        val prefs = MudrixApplication.instance.prefs
+        val display = TimelineDisplay(
+            groupImages = prefs.groupImages,
+            showJoinLeave = !prefs.hideMembershipEvents,
+            showProfileChanges = !prefs.hideProfileEvents,
+            showStateEvents = false,
+        )
+        if (display == sentDisplay) return
+        sentDisplay = display
+        runCatching { timeline.setDisplay(display) }
     }
 
     /** Uploads a picked file (`content://` or `file://`) */
@@ -1057,17 +1082,22 @@ class TimelineModel(
             if (index + 1 >= withDividers.size) return@filterIndexed false
             withDividers[index + 1].kind !is ChatEntry.Kind.DateDivider
         }.toMutableList()
-        for (index in 1 until entries.size) {
-            val previous = entries[index - 1]
-            val current = entries[index]
-            if (!current.isContent || !previous.isContent || current.replyTo != null) continue
-            entries[index] = current.copy(
-                isGrouped = previous.sender == current.sender &&
-                    previous.personaKey == current.personaKey &&
-                    current.timestamp.toEpochMilli() - previous.timestamp.toEpochMilli() < GROUPING_INTERVAL_MS,
-            )
+        // Laid out by the core, the rows come grouped already (`isGrouped`, galleries)
+        if (!laidOutByCore) {
+            for (index in 1 until entries.size) {
+                val previous = entries[index - 1]
+                val current = entries[index]
+                if (!current.isContent || !previous.isContent || current.replyTo != null) continue
+                entries[index] = current.copy(
+                    isGrouped = previous.sender == current.sender &&
+                        previous.personaKey == current.personaKey &&
+                        current.timestamp.toEpochMilli() - previous.timestamp.toEpochMilli() < GROUPING_INTERVAL_MS,
+                )
+            }
         }
-        this.entries = if ((kind == TimelineKind.Main || kind == TimelineKind.Unread) && onlyTypes == null && MudrixApplication.instance.prefs.groupImages) collapseGalleries(entries) else entries
+        this.entries = entries
+        // A setting changed in the meantime lays the timeline out again
+        if (laidOutByCore) timeline?.let { scope.launch { updateDisplay(it) } }
     }
 
     private fun displayName(uri: Uri): String? = runCatching {
@@ -1078,9 +1108,6 @@ class TimelineModel(
 
     companion object {
         private const val GROUPING_INTERVAL_MS = 5 * 60 * 1000L
-
-        // Images sent together are posted back to back; anything further apart is not one set
-        private const val GALLERY_INTERVAL_MS = 60 * 1000L
 
         private val prettyJson = Json { prettyPrint = true }
 
@@ -1244,10 +1271,13 @@ class TimelineModel(
                 replyTo = event.inReplyTo?.let(::quote),
                 isForwarded = event.forwarded,
                 linkPreviews = event.linkPreviews,
-                reactions = event.reactions.map {
+                isGrouped = event.grouped == true,
+                // A group of images shows every picture's reactions and receipts together
+                reactions = (event.group?.reactions ?: event.reactions).map {
                     ChatEntry.ReactionGroup(it.key, it.count.toInt(), it.mine, it.senders)
                 },
-            ).addReceipts(event.readBy, ownUserId)
+                galleryItems = event.group?.images.orEmpty().map { groupedImage(it, event, ownUserId) },
+            ).addReceipts(event.group?.readBy ?: event.readBy, ownUserId)
         }
 
         private fun displayName(event: TimelineEntry.Event): String =
@@ -1257,6 +1287,31 @@ class TimelineModel(
 
         private fun personaAccountName(event: TimelineEntry.Event): String? =
             event.persona?.displayName?.let { event.senderName ?: event.sender }
+        /** One picture of the images the core grouped into [host] (the first of them) */
+        private fun groupedImage(image: GroupedImage, host: TimelineEntry.Event, ownUserId: String): ChatEntry =
+            ChatEntry(
+                id = image.id,
+                kind = ChatEntry.Kind.Image(ChatEntry.MediaContent(image.media)),
+                sender = host.sender,
+                senderName = displayName(host),
+                senderAvatarUrl = avatarUrl(host),
+                personaKey = host.persona?.key,
+                personaAccountName = personaAccountName(host),
+                isOwn = host.isOwn,
+                timestamp = Instant.ofEpochMilli(image.timestamp),
+                isSending = image.sendState == SendState.sending,
+                isEdited = image.edited,
+                itemKey = image.itemKey,
+                eventId = image.eventId,
+                contentType = ChatEntry.ContentType.image,
+                sendFailed = image.sendState == SendState.failed,
+                mediaSpoiler = if (image.media.spoiler) image.media.spoilerReason ?: "" else null,
+                isEditable = image.isEditable,
+                shield = host.shield,
+                reactions = image.reactions.map {
+                    ChatEntry.ReactionGroup(it.key, it.count.toInt(), it.mine, it.senders)
+                },
+            ).addReceipts(image.readBy, ownUserId)
 
         private fun galleryItems(items: List<GalleryItem>, event: TimelineEntry.Event): List<ChatEntry> =
             items.mapIndexed { index, item ->
@@ -1339,59 +1394,6 @@ class TimelineModel(
         private fun decodeEntities(text: String): String =
             text.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&#39;", "'")
                 .replace("&amp;", "&")
-
-        private fun collapseGalleries(entries: List<ChatEntry>): List<ChatEntry> {
-            fun isCandidate(entry: ChatEntry): Boolean {
-                val image = entry.kind as? ChatEntry.Kind.Image ?: return false
-                // GIFs and other animated images are usually reactions sent one at a time, not part of a set
-                return entry.replyTo == null && !entry.sendFailed && image.media.mimetype != "image/svg+xml" && image.media.caption == null &&
-                    image.media.mimetype != "image/gif" && !image.media.isAnimated
-            }
-            fun day(instant: Instant) = instant.atZone(ZoneId.systemDefault()).toLocalDate()
-            val result = mutableListOf<ChatEntry>()
-            var index = 0
-            while (index < entries.size) {
-                var entry = entries[index]
-                if (!isCandidate(entry)) {
-                    result += entry
-                    index++
-                    continue
-                }
-                val group = mutableListOf(entry)
-                var next = index + 1
-                while (next < entries.size && isCandidate(entries[next]) &&
-                    entries[next].sender == entry.sender &&
-                    entries[next].personaKey == entry.personaKey &&
-                    entries[next].timestamp.toEpochMilli() - group.last().timestamp.toEpochMilli() < GALLERY_INTERVAL_MS &&
-                    day(entries[next].timestamp) == day(entry.timestamp)
-                ) {
-                    group += entries[next]
-                    next++
-                }
-                if (group.size >= 2) {
-                    entry = entry.copy(galleryItems = group, readBy = emptyList(), readAt = emptyMap())
-                    for (image in group) entry = entry.mergeReceipts(image.readBy, image.readAt)
-                    entry = entry.copy(reactions = mergedReactions(group))
-                }
-                result += entry
-                index = if (group.size >= 2) next else index + 1
-            }
-            return result
-        }
-
-        /** A gallery shows the reactions of all its pictures together, each person counted once per key */
-        private fun mergedReactions(group: List<ChatEntry>): List<ChatEntry.ReactionGroup> {
-            val senders = linkedMapOf<String, LinkedHashSet<String>>()
-            val mine = mutableSetOf<String>()
-            for (image in group) {
-                for (reaction in image.reactions) {
-                    senders.getOrPut(reaction.key) { linkedSetOf() } += reaction.senders
-                    if (reaction.reactedByMe) mine += reaction.key
-                }
-            }
-            return senders.filterValues { it.isNotEmpty() }
-                .map { (key, users) -> ChatEntry.ReactionGroup(key, users.size, key in mine, users.toList()) }
-        }
 
         private fun quote(reply: ReplyPreview): ChatEntry.ReplyQuote = when (reply) {
             is ReplyPreview.Ready -> {
