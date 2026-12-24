@@ -776,6 +776,31 @@ enum class LinkEmbedMediaKind {
     @SerialName("audio") audio,
 }
 
+/** What a text message says about previews of its links (MSC4095) */
+@Serializable(with = LinkPreviewChoice.Serializer::class)
+sealed interface LinkPreviewChoice {
+    /** Attach the homeserver's preview of `url`; sent without one if it can't be made */
+    @Serializable
+    data class Attach(
+        val url: String,
+    ) : LinkPreviewChoice
+    /** The sender removed the preview: nobody should preview the message's links */
+    data object Hide : LinkPreviewChoice
+
+    object Serializer : JsonUnionSerializer<LinkPreviewChoice>("LinkPreviewChoice") {
+        override fun read(json: JsonElement): LinkPreviewChoice = when (val tag = json.jsonObject["type"]?.jsonPrimitive?.content) {
+            "attach" -> CoreJson.decodeFromJsonElement(Attach.serializer(), json)
+            "hide" -> Hide
+            else -> throw SerializationException("Unknown LinkPreviewChoice $tag")
+        }
+
+        override fun write(value: LinkPreviewChoice): JsonElement = when (value) {
+            is Attach -> tagged(CoreJson.encodeToJsonElement(Attach.serializer(), value), "type", "attach")
+            Hide -> tagged(JsonObject(emptyMap()), "type", "hide")
+        }
+    }
+}
+
 /**
  * A change to an ordered list (room list, timeline), mirroring `eyeball_im::VectorDiff` with
  * plain values so apps can apply it to their own list type.
@@ -2026,6 +2051,11 @@ sealed interface TimelineEntry {
         /** Why sending failed, when `sendState` is `failed` */
         val sendError: String? = null,
         /**
+         * Previews the sender attached (MSC4095); empty when the sender hid them, missing when
+         * the message has none
+         */
+        val linkPreviews: List<UrlPreview>? = null,
+        /**
          * The event content's namespaced keys other apps added (`xyz.mudrix.gif`, a gallery tag),
          * as an object; null when there are none or the content is not at hand (a local echo)
          */
@@ -2250,8 +2280,10 @@ data class UrlPreview(
     val title: String? = null,
     val description: String? = null,
     val siteName: String? = null,
-    /** `mxc://` */
+    /** `mxc://`, for images that aren't encrypted */
     val imageUrl: String? = null,
+    /** Opaque media source for `media` (`{ url }` or `{ file }`) */
+    val imageSource: JsonElement? = null,
     val imageWidth: Long? = null,
     val imageHeight: Long? = null,
 )
@@ -3670,9 +3702,12 @@ class RoomTimeline(handle: Long, props: JsonObject) : Remote(handle, props) {
         Runtime.callUnit("RoomTimeline.loadReplyDetails", handle, listOf(Arg.value<String>(eventId)))
     }
 
-    /** Sends a text, emote or notice; without `html` the body is Markdown. */
-    suspend fun sendMessage(kind: MessageKind, body: String, html: String? = null, replyTo: String? = null, mentions: Mentions? = null) {
-        Runtime.callUnit("RoomTimeline.sendMessage", handle, listOf(Arg.value<MessageKind>(kind), Arg.value<String>(body), Arg.value<String?>(html), Arg.value<String?>(replyTo), Arg.value<Mentions?>(mentions)))
+    /**
+     * Sends a text, emote or notice; without `html` the body is Markdown. `linkPreview`
+     * attaches a preview of a link (or hides them) for readers (MSC4095).
+     */
+    suspend fun sendMessage(kind: MessageKind, body: String, html: String? = null, replyTo: String? = null, mentions: Mentions? = null, linkPreview: LinkPreviewChoice? = null) {
+        Runtime.callUnit("RoomTimeline.sendMessage", handle, listOf(Arg.value<MessageKind>(kind), Arg.value<String>(body), Arg.value<String?>(html), Arg.value<String?>(replyTo), Arg.value<Mentions?>(mentions), Arg.value<LinkPreviewChoice?>(linkPreview)))
     }
 
     /** Sends any message-like event content with a local echo; `m.relates_to` is kept. */

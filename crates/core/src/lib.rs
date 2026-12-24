@@ -31,6 +31,7 @@ mod joining;
 mod key_export;
 mod key_recovery;
 mod link_embed;
+mod link_previews;
 pub mod logging;
 mod media_download;
 #[cfg(not(target_arch = "wasm32"))]
@@ -95,6 +96,7 @@ pub use key_recovery::KeyRestoreProgress;
 pub use link_embed::{
     link_embed, LinkEmbedBlock, LinkEmbedButton, LinkEmbedCard, LinkEmbedMedia, LinkEmbedMediaKind,
 };
+pub use link_previews::LinkPreviewChoice;
 pub use media_download::DownloadProgress;
 #[cfg(not(target_arch = "wasm32"))]
 pub use media_stream::MediaStream;

@@ -70,6 +70,9 @@ pub enum TimelineEntry {
         mentions: Option<MentionsView>,
         /// Why sending failed, when `sendState` is `failed`
         send_error: Option<String>,
+        /// Previews the sender attached (MSC4095); empty when the sender hid them, missing when
+        /// the message has none
+        link_previews: Option<Vec<crate::UrlPreview>>,
         /// The event content's namespaced keys other apps added (`xyz.mudrix.gif`, a gallery tag),
         /// as an object; null when there are none or the content is not at hand (a local echo)
         custom_content: Option<serde_json::Value>,
@@ -239,6 +242,22 @@ fn event_entry(
         _ => None,
     };
     let content = content_of(event.content(), own_user.map(|u| u.as_ref()), raw.as_ref());
+    let link_previews = match &content {
+        EntryContent::Text { .. } | EntryContent::Notice { .. } | EntryContent::Emote { .. }
+            if event.is_local_echo() =>
+        {
+            Some(vec![])
+        }
+        EntryContent::Text { body, .. }
+        | EntryContent::Notice { body, .. }
+        | EntryContent::Emote { body, .. } => {
+            let original: Option<serde_json::Value> = event
+                .original_json()
+                .and_then(|raw| raw.deserialize_as_unchecked().ok());
+            crate::link_previews::bundled(raw.as_ref(), original.as_ref(), body)
+        }
+        _ => None,
+    };
     TimelineEntry::Event {
         id,
         item_key: item_key(&event.identifier()),
@@ -298,6 +317,7 @@ fn event_entry(
         read_by,
         mentions,
         send_error,
+        link_previews,
         custom_content: event
             .original_json()
             .or_else(|| event.latest_json())
@@ -1834,8 +1854,12 @@ impl RoomTimeline {
         html: Option<&str>,
         reply_to: Option<&str>,
         mentions: Option<MentionsInput>,
+        link_preview: Option<crate::LinkPreviewChoice>,
     ) -> Result<()> {
-        use matrix_sdk::ruma::events::room::message::MessageType;
+        use matrix_sdk::{
+            room::reply::{EnforceThread, Reply},
+            ruma::events::room::message::{AddMentions, MessageType, ReplyWithinThread},
+        };
         self.go_live();
         let msgtype = match (kind, html) {
             (MessageKind::Text, Some(html)) => MessageType::text_html(body, html),
@@ -1849,18 +1873,33 @@ impl RoomTimeline {
         if let Some(input) = mentions {
             content = content.add_mentions(mentions_of(input));
         }
-        match reply_to {
+        let timeline = self.timeline();
+        let room = timeline.room();
+        let extra = match link_preview {
+            Some(choice) => crate::link_previews::content_for(room, choice).await,
+            None => None,
+        };
+        let content: RoomMessageEventContent = match reply_to {
+            // Built here rather than with `send_reply`, which can't carry extra fields
             Some(event_id) => {
-                self.timeline()
-                    .send_reply(content, parse_event_id(event_id)?)
-                    .await?;
+                let reply = Reply {
+                    event_id: parse_event_id(event_id)?,
+                    enforce_thread: if self.thread_root.is_some() {
+                        EnforceThread::Threaded(ReplyWithinThread::Yes)
+                    } else {
+                        EnforceThread::MaybeThreaded
+                    },
+                    add_mentions: AddMentions::Yes,
+                };
+                room.make_reply_event(content, reply)
+                    .await
+                    .map_err(|e| Error::Sdk(e.to_string()))?
             }
-            None => {
-                self.timeline()
-                    .send(content.with_relation(None).into())
-                    .await?;
-            }
-        }
+            None => content.with_relation(None),
+        };
+        timeline
+            .send_with_extra_content(content.into(), extra)
+            .await?;
         Ok(())
     }
 
