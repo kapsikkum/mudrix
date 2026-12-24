@@ -217,6 +217,27 @@ fn disable_broken_fullscreen(window: &tauri::WebviewWindow) -> tauri::Result<()>
     })
 }
 
+// WebKitGTK ships with WebRTC and getUserMedia turned off, so calls could not connect. This turns
+// them on. The WebKitGTK build has to have WebRTC compiled in, which not every distribution or
+// Flatpak runtime does; without it the web app still says that calls need WebRTC.
+// `reload`: the page already loaded without them, and only a reload lets it see them.
+#[cfg(target_os = "linux")]
+pub(crate) fn enable_calls(window: &tauri::WebviewWindow, reload: bool) -> tauri::Result<()> {
+    window.with_webview(move |webview| {
+        use webkit2gtk::{SettingsExt, WebViewExt};
+        let view = webview.inner();
+        if let Some(settings) = view.settings() {
+            if !settings.enables_webrtc() || !settings.enables_media_stream() {
+                settings.set_enable_webrtc(true);
+                settings.set_enable_media_stream(true);
+                if reload {
+                    view.reload();
+                }
+            }
+        }
+    })
+}
+
 // WebKit's watchdog kills a hung web process after ~10 s; nothing would put a page back on screen
 #[cfg(target_os = "linux")]
 fn recover_dead_web_process(window: &tauri::WebviewWindow) -> tauri::Result<()> {
@@ -410,6 +431,8 @@ pub fn run() {
                 disable_broken_fullscreen(&window)?;
                 #[cfg(target_os = "linux")]
                 recover_dead_web_process(&window)?;
+                #[cfg(target_os = "linux")]
+                enable_calls(&window, true)?;
                 #[cfg(target_os = "linux")]
                 file_drop::install(&window)?;
                 if let Some(icon) = dev::window_icon() {
