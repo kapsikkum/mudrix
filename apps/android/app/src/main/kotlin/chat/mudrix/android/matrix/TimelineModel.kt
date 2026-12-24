@@ -127,6 +127,9 @@ data class ChatEntry(
     /** Previews the sender attached (MSC4095); empty when they removed them, null when there are none */
     val linkPreviews: List<UrlPreview>? = null,
 ) {
+    /** A name in a system row that opens the person's profile; [start] and [end] are offsets in the text */
+    data class SystemLink(val start: Int, val end: Int, val userId: String)
+
     sealed interface Kind {
         data class Message(val body: String, val isEmote: Boolean, val isNotice: Boolean) : Kind
         data class Image(val media: MediaContent) : Kind
@@ -143,7 +146,14 @@ data class ChatEntry(
         }
         data object Redacted : Kind
         data class Undecryptable(val text: String, val reason: String) : Kind
-        data class System(val text: String) : Kind
+        /** A membership, profile or (in developer mode) state change, with the person it is about */
+        data class System(
+            val text: String,
+            val userId: String? = null,
+            val name: String? = null,
+            val avatarUrl: String? = null,
+            val links: List<SystemLink> = emptyList(),
+        ) : Kind
         data class Call(val call: CallHistoryView) : Kind
         data class DateDivider(val date: Instant) : Kind
     }
@@ -200,10 +210,10 @@ data class ChatEntry(
         /** The colours to show while the picture or video loads */
         val blurhash: String? = null,
     ) {
-        constructor(media: MediaInfo, body: String? = null) : this(
+        constructor(media: MediaInfo, body: String? = null, caption: String? = null) : this(
             source = media.source,
             body = body ?: media.caption ?: media.filename,
-            caption = media.caption,
+            caption = caption ?: media.caption,
             filename = media.filename,
             mimetype = media.mimetype,
             width = media.width?.toFloat(),
@@ -289,6 +299,7 @@ class TimelineModel(
     threadRoot: String? = null,
     pinnedOnly: Boolean = false,
     private val onlyTypes: Set<ChatEntry.ContentType>? = null,
+    opensAtUnread: Boolean = false,
 ) {
     var entries by mutableStateOf<List<ChatEntry>>(emptyList())
         private set
@@ -307,6 +318,12 @@ class TimelineModel(
         private set
     var pinnedIds by mutableStateOf<Set<String>>(emptySet())
         private set
+    /** False while it shows the messages around the read marker instead of the latest ones */
+    var isLive by mutableStateOf(true)
+        private set
+    /** The first unread entry to open at, from the first update of a timeline opened at unread */
+    var openAt by mutableStateOf<String?>(null)
+        private set
     var uploads by mutableStateOf<List<PendingUpload>>(emptyList())
         private set
     /** Where each composer attachment's background upload is, for its chip in the tray */
@@ -317,7 +334,7 @@ class TimelineModel(
         private set
 
     private val kind: TimelineKind = threadRoot?.let { TimelineKind.Thread(it) }
-        ?: if (pinnedOnly) TimelineKind.Pinned else TimelineKind.Main
+        ?: if (pinnedOnly) TimelineKind.Pinned else if (opensAtUnread) TimelineKind.Unread else TimelineKind.Main
     private val scope = MainScope()
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -370,8 +387,21 @@ class TimelineModel(
             this.timeline = timeline
             if (closed) return@withLock
             // The core calls back on the main thread; rebuilding the rows is O(n) and must not run there
-            subscriptions += timeline.watch { diffs -> scope.launch(worker) { apply(diffs) } }
-            if (kind == TimelineKind.Main) {
+            subscriptions += if (kind == TimelineKind.Unread) {
+                timeline.watchShown { update ->
+                    scope.launch(worker) {
+                        if (update.live != isLive) {
+                            isLive = update.live
+                            reachedStart = false
+                        }
+                        update.openAt?.let { openAt = it }
+                        apply(update.diffs)
+                    }
+                }
+            } else {
+                timeline.watch { diffs -> scope.launch(worker) { apply(diffs) } }
+            }
+            if (kind == TimelineKind.Main || kind == TimelineKind.Unread) {
                 subscriptions += timeline.watchTyping { users ->
                     typingNames = users.map { it.displayName ?: localpart(it.userId) }
                     typingIds = users.map { it.userId }
@@ -381,6 +411,24 @@ class TimelineModel(
             throw e
         } catch (e: Exception) {
             sendError = readableError(e)
+        }
+    }
+
+    /** Shows the latest messages instead of the ones around the read marker */
+    suspend fun goLive() {
+        runCatching { timeline?.goLive() }
+    }
+
+    /** Loads newer messages while opened at the first unread one; true once it shows the latest */
+    suspend fun paginateForwards(): Boolean {
+        val timeline = timeline ?: return true
+        if (isLive) return true
+        return try {
+            timeline.paginateForward(30)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            false
         }
     }
 
@@ -430,16 +478,6 @@ class TimelineModel(
         for (entry in entries.filter { it.sendFailed }) scope.launch { retry(entry) }
     }
 
-    suspend fun loadUntilReadMarker(maxPages: Int = 6): String? {
-        repeat(maxPages) {
-            firstUnreadId?.let { return it }
-            if (reachedStart) return null
-            paginateBackwards()
-            delay(50)
-        }
-        return firstUnreadId
-    }
-
     suspend fun loadUntil(eventId: String, maxPages: Int = 15): Boolean {
         repeat(maxPages) {
             if (entries.any { e -> e.eventId == eventId || e.galleryItems.any { it.eventId == eventId } }) return true
@@ -464,7 +502,7 @@ class TimelineModel(
         isPaginating = true
         try {
             val known = entries.mapTo(HashSet()) { it.id }
-            val atStart = withTimeoutOrNull(25_000) { timeline.paginateBack(80) }
+            val atStart = withTimeoutOrNull(25_000) { timeline.paginateBack(30) }
             if (atStart == null) {
                 loadFailed = true
                 return
@@ -1015,7 +1053,7 @@ class TimelineModel(
                     current.timestamp.toEpochMilli() - previous.timestamp.toEpochMilli() < GROUPING_INTERVAL_MS,
             )
         }
-        this.entries = if (kind == TimelineKind.Main && onlyTypes == null && MudrixApplication.instance.prefs.groupImages) collapseGalleries(entries) else entries
+        this.entries = if ((kind == TimelineKind.Main || kind == TimelineKind.Unread) && onlyTypes == null && MudrixApplication.instance.prefs.groupImages) collapseGalleries(entries) else entries
     }
 
     private fun displayName(uri: Uri): String? = runCatching {
@@ -1085,12 +1123,17 @@ class TimelineModel(
                 is EntryContent.Image -> {
                     contentType = ChatEntry.ContentType.image
                     mediaSpoiler = if (content.media.spoiler) content.media.spoilerReason ?: "" else null
-                    ChatEntry.Kind.Image(ChatEntry.MediaContent(content.media))
+                    // Mentions in a formatted caption read as names, like in a text message
+                    val mentioned = mentionText(content.media.captionHtml, ownUserId)
+                    mentions = mentioned?.second ?: emptyList()
+                    ChatEntry.Kind.Image(ChatEntry.MediaContent(content.media, caption = mentioned?.first))
                 }
                 is EntryContent.Video -> {
                     contentType = ChatEntry.ContentType.video
                     mediaSpoiler = if (content.media.spoiler) content.media.spoilerReason ?: "" else null
-                    ChatEntry.Kind.Video(ChatEntry.MediaContent(content.media))
+                    val mentioned = mentionText(content.media.captionHtml, ownUserId)
+                    mentions = mentioned?.second ?: emptyList()
+                    ChatEntry.Kind.Video(ChatEntry.MediaContent(content.media, caption = mentioned?.first))
                 }
                 is EntryContent.Audio -> {
                     contentType = ChatEntry.ContentType.audio
@@ -1099,7 +1142,9 @@ class TimelineModel(
                 }
                 is EntryContent.File -> {
                     contentType = ChatEntry.ContentType.file
-                    ChatEntry.Kind.File(ChatEntry.MediaContent(content.media))
+                    val mentioned = mentionText(content.media.captionHtml, ownUserId)
+                    mentions = mentioned?.second ?: emptyList()
+                    ChatEntry.Kind.File(ChatEntry.MediaContent(content.media, caption = mentioned?.first))
                 }
                 is EntryContent.Sticker -> ChatEntry.Kind.Sticker(ChatEntry.MediaContent(content.media, content.body))
                 is EntryContent.Location -> {
@@ -1133,12 +1178,26 @@ class TimelineModel(
                 is EntryContent.UnableToDecrypt -> ChatEntry.Kind.Undecryptable(decryptionMessage(content.reason), content.reason)
                 is EntryContent.Membership -> {
                     if (MudrixApplication.instance.prefs.hideMembershipEvents) return null
-                    val text = describe(content, event.senderName ?: event.sender) ?: return null
-                    ChatEntry.Kind.System(text)
+                    val (text, links) = describe(content, event.senderName ?: event.sender, event.sender) ?: return null
+                    val avatar = content.avatarUrl ?: event.senderAvatar.takeIf { event.sender == content.userId }
+                    ChatEntry.Kind.System(text, content.userId, content.displayName ?: content.userId, avatar, links)
                 }
                 is EntryContent.ProfileChange -> {
                     if (MudrixApplication.instance.prefs.hideProfileEvents) return null
-                    ChatEntry.Kind.System(L10n.format("mobile.profileChanged", event.senderName ?: content.userId))
+                    val name = content.currentDisplayName ?: event.senderName ?: content.userId
+                    val text = L10n.format("mobile.profileChanged", name)
+                    val start = text.indexOf(name)
+                    val links = if (start >= 0) listOf(ChatEntry.SystemLink(start, start + name.length, content.userId)) else emptyList()
+                    val avatar = content.avatarUrl ?: event.senderAvatar.takeIf { event.sender == content.userId && content.avatar == null }
+                    ChatEntry.Kind.System(text, content.userId, name, avatar, links)
+                }
+                is EntryContent.State -> {
+                    // Only developer mode shows the other state changes, so their source can be read
+                    if (!MudrixApplication.instance.prefs.developerMode) return null
+                    val type = if (content.stateKey.isEmpty()) content.eventType else "${content.eventType} ${content.stateKey}"
+                    val name = event.senderName ?: event.sender
+                    val (text, links) = linked("timeline.stateEventChanged", mapOf("name" to event.sender), name, type)
+                    ChatEntry.Kind.System(text, event.sender, name, event.senderAvatar, links)
                 }
                 is EntryContent.Call -> ChatEntry.Kind.Call(content.call)
                 EntryContent.CallPart -> return null
@@ -1257,7 +1316,7 @@ class TimelineModel(
             fun isCandidate(entry: ChatEntry): Boolean {
                 val image = entry.kind as? ChatEntry.Kind.Image ?: return false
                 // GIFs and other animated images are usually reactions sent one at a time, not part of a set
-                return entry.replyTo == null && image.media.mimetype != "image/svg+xml" && image.media.caption == null &&
+                return entry.replyTo == null && !entry.sendFailed && image.media.mimetype != "image/svg+xml" && image.media.caption == null &&
                     image.media.mimetype != "image/gif" && !image.media.isAnimated
             }
             fun day(instant: Instant) = instant.atZone(ZoneId.systemDefault()).toLocalDate()
@@ -1331,21 +1390,35 @@ class TimelineModel(
             else -> L10n.format("timeline.couldNotDecrypt")
         }
 
-        private fun describe(membership: EntryContent.Membership, sender: String): String? {
+        private fun describe(membership: EntryContent.Membership, sender: String, senderId: String): Pair<String, List<ChatEntry.SystemLink>>? {
             val name = membership.displayName ?: membership.userId
+            val subject = mapOf("name" to membership.userId)
             // The core passes the SDK's membership change names through
             return when (membership.change) {
-                "Joined", "InvitationAccepted" -> plain("timeline.userJoined", name)
-                "Left" -> plain("timeline.userLeft", name)
-                "KickedAndBanned" -> plain("timeline.userBanned", name)
-                "Kicked" -> plain("timeline.userKicked", name, sender)
+                "Joined", "InvitationAccepted" -> linked("timeline.userJoined", subject, name)
+                "Left" -> linked("timeline.userLeft", subject, name)
+                "KickedAndBanned" -> linked("timeline.userBanned", subject, name)
+                "Kicked" -> linked("timeline.userKicked", mapOf("user" to membership.userId, "kicker" to senderId), name, sender)
                 else -> null
             }
         }
 
-        /** The text without its rich-text tags (`<name>...</name>`) */
-        private fun plain(key: String, vararg args: Any): String =
-            L10n.format(key, *args).replace(Regex("</?(name|user|kicker)>"), "")
+        /** The text without its rich-text tags (`<name>...</name>`), and where each tagged name is, for [users] (tag to user ID) */
+        private fun linked(key: String, users: Map<String, String>, vararg args: Any): Pair<String, List<ChatEntry.SystemLink>> {
+            val raw = L10n.format(key, *args)
+            val text = StringBuilder()
+            val links = mutableListOf<ChatEntry.SystemLink>()
+            var last = 0
+            for (match in Regex("<(name|user|kicker)>(.*?)</\\1>").findAll(raw)) {
+                text.append(raw, last, match.range.first)
+                val start = text.length
+                text.append(match.groupValues[2])
+                users[match.groupValues[1]]?.let { links += ChatEntry.SystemLink(start, text.length, it) }
+                last = match.range.last + 1
+            }
+            text.append(raw, last, raw.length)
+            return text.toString() to links
+        }
     }
 }
 
