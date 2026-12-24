@@ -1017,6 +1017,7 @@ export const Message = memo(function Message({
                 <button
                   type="button"
                   data-reaction-key={r.key}
+                  data-own={r.isOwn}
                   className={r.isOwn ? css.reactionChipOwn : css.reactionChip}
                   aria-label={t('timeline.reactedWith', {
                     emoji: shortcode,
@@ -1025,7 +1026,7 @@ export const Message = memo(function Message({
                   })}
                 >
                   {renderReactionKey(r.key)}
-                  {r.count > 1 ? ` ${r.count}` : ''}
+                  <span className={css.reactionCount}>{r.count}</span>
                 </button>
               </Tooltip>
             );
@@ -1037,10 +1038,7 @@ export const Message = memo(function Message({
             onClick={handleQuickReact}
             aria-label={t('timeline.react')}
           >
-            <span className={css.reactionQuickAddIconWrap}>
-              <SmileyIcon size={14} />
-              <span className={css.reactionQuickAddPlus}>+</span>
-            </span>
+            <SmileyIcon size={20} weight="fill" />
           </button>
         )}
         {reactors && (

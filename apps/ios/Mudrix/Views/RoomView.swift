@@ -1152,6 +1152,19 @@ private struct TimelineRow: View, Equatable {
     }
 }
 
+/// VoiceOver reads a tappable avatar as the person's name instead of its pictures
+private struct ProfileButtonAccessibility: ViewModifier {
+    let name: String
+
+    func body(content: Content) -> some View {
+        content
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(name)
+            .accessibilityHint(String(localized: "call.viewProfile"))
+            .accessibilityAddTraits(.isButton)
+    }
+}
+
 struct MessageRow: View {
     let entry: ChatEntry
     var actions: MessageActions?
@@ -1227,7 +1240,7 @@ struct MessageRow: View {
                             .frame(width: bubbleAvatarColumn)
                             .padding(.top, WZ.Space.space1)
                             .onTapGesture { actions?.openProfile(entry.sender) }
-                            .accessibilityAddTraits(.isButton)
+                            .modifier(ProfileButtonAccessibility(name: entry.senderName))
                     }
                 }
             } else if entry.isGrouped {
@@ -1236,7 +1249,7 @@ struct MessageRow: View {
                 CosmeticAvatar(userId: entry.sender, name: entry.senderName, url: entry.senderAvatarUrl, size: WZ.SizeAvatar.md)
                     .padding(.top, WZ.Space.space1)
                     .onTapGesture { actions?.openProfile(entry.sender) }
-                    .accessibilityAddTraits(.isButton)
+                    .modifier(ProfileButtonAccessibility(name: entry.senderName))
             }
             VStack(alignment: isOwnBubble ? .trailing : .leading, spacing: WZ.Space.space0) {
                 if isCompact {
@@ -1323,8 +1336,10 @@ struct MessageRow: View {
                     IntegrationLinkCards(text: body, roomId: actions?.roomId, isEncrypted: actions?.linkPreviews == nil)
                 }
                 if !entry.reactions.isEmpty && entry.allowsActions {
-                    ReactionsBar(reactions: entry.reactions, roomId: actions?.roomId, bubble: isClassic,
-                                 own: entry.isOwn) { key in
+                    ReactionsBar(reactions: entry.reactions, roomId: actions?.roomId, bubble: isClassic, own: entry.isOwn,
+                                 onAdd: actions.flatMap { actions in
+                                     actions.canReact ? { actions.moreReactions(entry) } : nil
+                                 }) { key in
                                      if actions?.canReact == true { actions?.react(key, entry) }
                                  }
                 }

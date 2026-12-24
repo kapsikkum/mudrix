@@ -39,6 +39,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -1283,7 +1284,10 @@ fun ReactionGlyph(key: String, size: Dp = WZ.SizeIcon.sm) {
     }
 }
 
-/** The reaction chips under a message. A tap adds or removes your reaction, a long press opens the details ([onDetails]). */
+/**
+ * The reaction chips under a message. A tap adds or removes your reaction, a long press opens the details ([onDetails]).
+ * The last chip picks another reaction ([onAdd]).
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ReactionsBar(
@@ -1291,24 +1295,24 @@ fun ReactionsBar(
     bubble: Boolean = false,
     own: Boolean = false,
     onDetails: (() -> Unit)? = null,
+    onAdd: (() -> Unit)? = null,
     onToggle: (String) -> Unit,
 ) {
-    val chipShape = if (bubble) RoundedCornerShape(WZ.Radius.lg) else CircleShape
     FlowRow(
         Modifier
-            // Bubble layout: half the pill hangs off the bubble's bottom edge on the bubble's side (Messenger style);
+            // Bubble layout: half the chip hangs off the bubble's bottom edge on the bubble's side (Messenger style);
             // 22dp is half of the 44dp touch box the chip is centred in
             .then(if (bubble) Modifier.offset(y = (-22).dp) else Modifier)
             .then(if (bubble && own) Modifier.fillMaxWidth() else Modifier),
         horizontalArrangement = if (bubble && own) {
-            Arrangement.spacedBy(WZ.Space.space3, Alignment.End)
+            Arrangement.spacedBy(WZ.Space.space2, Alignment.End)
         } else {
-            Arrangement.spacedBy(WZ.Space.space3)
+            Arrangement.spacedBy(WZ.Space.space2)
         },
     ) {
         reactions.forEach { reaction ->
             val mine = reaction.reactedByMe
-            // The chip is 24 dp tall but its touch area is 44 dp, like the web's touch layer
+            // The chip is 30 dp tall but its touch area is 44 dp
             val messageLongPress = LocalMessageLongPress.current
             Box(
                 Modifier
@@ -1323,27 +1327,47 @@ fun ReactionsBar(
                     .semantics { contentDescription = "${reaction.key} ${reaction.count}" },
                 contentAlignment = Alignment.Center,
             ) {
-                Row(
-                    Modifier
-                        .then(if (bubble) Modifier else Modifier.height(WZ.Space.space8))
-                        .clip(chipShape)
-                        .background(if (mine) theme.accent.copy(alpha = 0.18f) else theme.fill)
-                        .border(WZ.BorderWidth.thin, if (mine) theme.accent else Color.Transparent, chipShape)
-                        .padding(horizontal = WZ.Space.space4, vertical = if (bubble) WZ.Space.space1 else 0.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(WZ.Space.space2),
-                ) {
-                    ReactionGlyph(reaction.key)
-                    // A lone reaction needs no count; the chip's description still says it
-                    if (reaction.count > 1) Text(
+                ReactionChip(mine, bubble) {
+                    ReactionGlyph(reaction.key, 18.dp)
+                    Text(
                         "${reaction.count}",
-                        style = wizardFont(WZ.FontSize.sm, FontWeight.SemiBold),
-                        color = if (mine) theme.accent else theme.textMuted,
+                        style = wizardFont(WZ.FontSize.md, FontWeight.SemiBold),
+                        color = if (mine) theme.textPrimary else theme.textMuted,
                     )
                 }
             }
         }
+        if (onAdd != null) {
+            Box(
+                Modifier
+                    .heightIn(min = 44.dp)
+                    .clickable(interactionSource = null, indication = null, onClick = onAdd),
+                contentAlignment = Alignment.Center,
+            ) {
+                ReactionChip(mine = false, bubble) {
+                    PhIcon("smiley", PhWeight.fill, size = 18.dp, tint = theme.textMuted, contentDescription = tr("timeline.addReaction"))
+                }
+            }
+        }
     }
+}
+
+@Composable
+private fun ReactionChip(mine: Boolean, bubble: Boolean, content: @Composable RowScope.() -> Unit) {
+    val shape = RoundedCornerShape(WZ.Radius.md)
+    Row(
+        Modifier
+            .height(30.dp)
+            .clip(shape)
+            // Over a bubble, its colour must not show through
+            .then(if (bubble) Modifier.background(theme.bgPrimary) else Modifier)
+            .background(if (mine) theme.accent.copy(alpha = 0.18f) else theme.fill)
+            .border(WZ.BorderWidth.thin, if (mine) theme.accent else Color.Transparent, shape)
+            .padding(horizontal = WZ.Space.space4),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3),
+        content = content,
+    )
 }
 
 /**

@@ -1410,16 +1410,15 @@ export const reactionsBar = style({
   display: 'flex',
   flexWrap: 'wrap',
   gap: '4px',
-  marginTop: '4px',
+  margin: '6px 0 4px',
 });
 
-// Bubble layout: the pills hang on the bubble's bottom edge, half over it, on the bubble's own side
+// Bubble layout: the chips hang on the bubble's bottom edge, half over it, on the bubble's own side
 // (right for your messages, left for everyone else's), as Messenger does.
 export const reactionsBarBubble = style({
   alignSelf: 'flex-start',
   width: 'fit-content',
-  marginTop: '-12px',
-  marginLeft: '10px',
+  margin: '-15px 0 0 10px',
   position: 'relative',
   zIndex: 1,
   padding: '0 2px',
@@ -1434,25 +1433,36 @@ export const reactionsBarBubbleOwn = style({
 export const reactionChip = style({
   display: 'inline-flex',
   alignItems: 'center',
-  gap: '4px',
-  backgroundColor: vars.color.bgTertiary,
-  border: `1px solid ${vars.color.border}`,
-  borderRadius: '12px',
-  padding: '2px 8px',
-  fontSize: chatSize(0.95),
+  justifyContent: 'center',
+  gap: '6px',
+  height: '30px',
+  boxSizing: 'border-box',
+  backgroundColor: `color-mix(in srgb, ${vars.color.textPrimary} 9%, ${vars.color.bgPrimary})`,
+  border: '1px solid transparent',
+  borderRadius: vars.radius.md,
+  padding: '0 7px',
+  fontSize: chatSize(1.15),
+  lineHeight: 1,
   cursor: 'pointer',
   userSelect: 'none',
   fontFamily: 'inherit',
   color: vars.color.textPrimary,
   transition: `opacity ${fast}, border-color ${fast}, background-color ${fast}`,
-  ':hover': { borderColor: vars.color.accent, backgroundColor: vars.color.bgHover },
+  ':hover': {
+    borderColor: vars.color.border,
+    backgroundColor: `color-mix(in srgb, ${vars.color.textPrimary} 14%, ${vars.color.bgPrimary})`,
+  },
   animationName: scaleIn,
   animationDuration: '120ms',
   animationTimingFunction: 'ease-out',
-  selectors: {
-    '[data-hovered="false"] &': { opacity: 0.8 },
-    '[data-hovered="true"] &': { opacity: 1 },
-  },
+});
+
+export const reactionCount = style({
+  fontSize: chatSize(0.95),
+  fontWeight: 600,
+  fontVariantNumeric: 'tabular-nums',
+  color: vars.color.textMuted,
+  selectors: { [`${reactionChip}[data-own="true"] &`]: { color: vars.color.textPrimary } },
 });
 
 export const reactionChipOwn = style([
@@ -1465,8 +1475,8 @@ export const reactionChipOwn = style([
 ]);
 
 export const reactionImg = style({
-  width: '1.1rem',
-  height: '1.1rem',
+  width: '1.2rem',
+  height: '1.2rem',
   verticalAlign: 'middle',
   objectFit: 'contain',
 });
@@ -1500,7 +1510,6 @@ globalStyle('img[data-mx-emoticon]:not([data-media-loaded])', inlineEmojiPlaceho
 export const reactionQuickAdd = style([
   reactionChip,
   {
-    padding: '2px 8px',
     color: vars.color.textMuted,
     opacity: 0,
     transition: `opacity ${fast}, border-color ${fast}, background-color ${fast}`,
@@ -1515,30 +1524,6 @@ export const reactionQuickAdd = style([
     },
   },
 ]);
-
-export const reactionQuickAddIconWrap = style({
-  position: 'relative',
-  display: 'inline-flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-});
-
-export const reactionQuickAddPlus = style({
-  position: 'absolute',
-  top: '-5px',
-  right: '-5px',
-  fontSize: chatSize(0.55),
-  fontWeight: 800,
-  lineHeight: 1,
-  color: 'inherit',
-  backgroundColor: vars.color.bgSecondary,
-  borderRadius: '50%',
-  width: '8px',
-  height: '8px',
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-});
 
 export const msgActions = style({
   position: 'absolute',

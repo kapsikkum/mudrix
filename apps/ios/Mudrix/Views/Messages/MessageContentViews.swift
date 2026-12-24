@@ -693,32 +693,44 @@ struct ReplyQuoteView: View {
 struct ReactionsBar: View {
     let reactions: [ChatEntry.ReactionGroup]
     var roomId: String?
-    /// Bubble layout: the pills hang on the bubble's bottom edge, half over it, on the bubble's own side
+    /// Bubble layout: the chips hang on the bubble's bottom edge, half over it, on the bubble's own side
     var bubble = false
     var own = false
+    /// Opens the picker from the chip after the last reaction
+    var onAdd: (() -> Void)?
     let onToggle: (String) -> Void
     @Environment(\.theme) private var theme
     @State private var reactors: ChatEntry.ReactionGroup?
 
+    private static let chipHeight: CGFloat = 30
+    private static let glyphSize: CGFloat = 19
+
+    private func chip(mine: Bool, @ViewBuilder content: () -> some View) -> some View {
+        let shape = RoundedRectangle(cornerRadius: WZ.Radius.md, style: .continuous)
+        return HStack(spacing: WZ.Space.space3, content: content)
+            .padding(.horizontal, WZ.Space.space4)
+            .frame(height: Self.chipHeight)
+            .background(mine ? theme.accent.opacity(0.18) : theme.fill, in: shape)
+            // Over a bubble, its colour must not show through
+            .background(bubble ? theme.bgPrimary : .clear, in: shape)
+            .overlay(shape.stroke(mine ? theme.accent : .clear, lineWidth: WZ.BorderWidth.thin))
+            .contentShape(Rectangle())
+    }
+
     var body: some View {
-        WrapLayout(spacing: WZ.Space.space3) {
+        WrapLayout(spacing: WZ.Space.space2) {
             ForEach(reactions) { reaction in
-                HStack(spacing: WZ.Space.space2) {
-                        if reaction.key.hasPrefix("mxc://") {
-                            PackThumb(url: reaction.key).frame(width: WZ.Space.space6, height: WZ.Space.space6)
-                        } else {
-                            Text(reaction.key).font(.system(size: WZ.SizeIcon.sm))
-                        }
-                        Text("\(reaction.count)")
-                            .font(.wizard(WZ.FontSize.sm, .semibold).monospacedDigit())
-                            .foregroundStyle(reaction.reactedByMe ? theme.accent : theme.textMuted)
+                chip(mine: reaction.reactedByMe) {
+                    if reaction.key.hasPrefix("mxc://") {
+                        PackThumb(url: reaction.key).frame(width: Self.glyphSize, height: Self.glyphSize)
+                    } else {
+                        Text(reaction.key).font(.system(size: Self.glyphSize))
                     }
-                    .padding(.horizontal, WZ.Space.space4)
-                    .frame(height: WZ.Space.space8)
-                    .background(reaction.reactedByMe ? theme.accent.opacity(0.18) : theme.fill, in: Capsule())
-                    .overlay(Capsule().stroke(reaction.reactedByMe ? theme.accent : .clear, lineWidth: WZ.BorderWidth.thin))
-                    // Whole chip is the hit area; a long press lists who reacted instead of toggling
-                    .contentShape(Capsule())
+                    Text("\(reaction.count)")
+                        .font(.wizard(WZ.FontSize.md, .semibold).monospacedDigit())
+                        .foregroundStyle(reaction.reactedByMe ? theme.textPrimary : theme.textMuted)
+                }
+                    // A long press lists who reacted instead of toggling
                     .onTapGesture { onToggle(reaction.key) }
                     .onLongPressGesture(minimumDuration: 0.4) {
                         guard roomId != nil, !reaction.senders.isEmpty else { return }
@@ -729,10 +741,22 @@ struct ReactionsBar: View {
                     .accessibilityAddTraits(.isButton)
                     .accessibilityLabel("\(reaction.key) \(reaction.count)")
             }
+            if let onAdd {
+                Button(action: onAdd) {
+                    chip(mine: false) {
+                        Image("ph-smiley-fill")
+                            .font(.system(size: Self.glyphSize))
+                            .foregroundStyle(theme.textMuted)
+                    }
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(String(localized: "timeline.addReaction"))
+            }
         }
-        .padding(.top, bubble ? 0 : WZ.Space.space1)
-        // Half of the pill (space8 high) hangs below the bubble's edge
-        .offset(y: bubble ? -(WZ.Space.space8 / 2) : 0)
+        .padding(.top, bubble ? 0 : WZ.Space.space3)
+        .padding(.bottom, bubble ? 0 : WZ.Space.space2)
+        // Half of the chip hangs below the bubble's edge
+        .offset(y: bubble ? -(Self.chipHeight / 2) : 0)
         .frame(maxWidth: .infinity, alignment: bubble && own ? .trailing : .leading)
         .sheet(item: $reactors) { reaction in
             if let roomId { ReactorsSheet(roomId: roomId, reaction: reaction) }

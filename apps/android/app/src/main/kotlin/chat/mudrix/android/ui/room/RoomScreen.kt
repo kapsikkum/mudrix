@@ -1396,6 +1396,7 @@ fun MessageRow(entry: ChatEntry, actions: MessageActions? = null, isPrivateRoom:
                             bubble = isBubble,
                             own = ownBubble,
                             onDetails = actions?.showReactions?.let { show -> { show(entry) } },
+                            onAdd = actions?.takeIf { it.canReact }?.let { { it.moreReactions(entry) } },
                         ) { key ->
                             if (actions?.canReact == true) actions.react(key, entry)
                         }
