@@ -54,6 +54,7 @@ import chat.mudrix.core.ListDiff
 import chat.mudrix.core.MediaInfo
 import chat.mudrix.core.MediaSource
 import chat.mudrix.core.Member
+import chat.mudrix.core.MemberSummary
 import chat.mudrix.core.Mentions
 import chat.mudrix.core.MessageKind
 import chat.mudrix.core.ReadReceiptView
@@ -134,6 +135,10 @@ data class ChatEntry(
     val shield: ShieldView? = null,
     /** Previews the sender attached (MSC4095); empty when they removed them, null when there are none */
     val linkPreviews: List<UrlPreview>? = null,
+    /** The first entry's id of the run of member events this one is folded into */
+    val memberGroup: String? = null,
+    /** On a run's first entry: the line that sums the run up */
+    val memberSummary: MemberSummary? = null,
 ) {
     /** A name in a system row that opens the person's profile; [start] and [end] are offsets in the text */
     data class SystemLink(val start: Int, val end: Int, val userId: String)
@@ -1266,6 +1271,8 @@ class TimelineModel(
                 isForwarded = event.forwarded,
                 linkPreviews = event.linkPreviews,
                 isGrouped = event.grouped == true,
+                memberGroup = event.memberGroup,
+                memberSummary = event.memberSummary,
                 // A group of images shows every picture's reactions and receipts together
                 reactions = (event.group?.reactions ?: event.reactions).map {
                     ChatEntry.ReactionGroup(it.key, it.count.toInt(), it.mine, it.senders)

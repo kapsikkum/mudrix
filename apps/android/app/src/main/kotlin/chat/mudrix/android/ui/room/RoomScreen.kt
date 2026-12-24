@@ -67,6 +67,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -326,14 +327,24 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
 
     // Runs of three or more unreadable messages are one row unless the reader opened them
     val expandedFolds = UndecryptableFolds.expandedRooms
-    val timelineItems = remember(timeline.entries, room.id in expandedFolds) { foldTimeline(timeline.entries, room.id in expandedFolds) }
+    // Runs of three or more joins, leaves and profile changes are one summary line unless opened
+    var expandedMemberGroups by remember(room.id) { mutableStateOf(emptySet<String>()) }
+    val shownEntries = remember(timeline.entries, expandedMemberGroups) { withoutCollapsedMembers(timeline.entries, expandedMemberGroups) }
+    val timelineItems = remember(shownEntries, room.id in expandedFolds) { foldTimeline(shownEntries, room.id in expandedFolds) }
     val reversedItems = remember(timelineItems) { timelineItems.asReversed() }
+    // A jump opens a run and then waits a frame, so it must look the row up in the newest rows
+    val latestItems by rememberUpdatedState(timelineItems)
     val seenByLast = remember(timeline.entries) { seenByLastOwn(timeline.entries) }
 
     /** Index in the reversed list of an entry (0 is the bottom anchor, then the uploads) */
     fun listIndex(id: String): Int? {
-        val index = timelineItems.indexOfFirst { it.contains(id) }
-        return if (index < 0) null else 1 + timeline.uploads.size + timelineItems.size - 1 - index
+        var index = latestItems.indexOfFirst { it.contains(id) }
+        if (index < 0) {
+            // Folded into a member summary: its summary line
+            val group = timeline.entries.firstOrNull { it.id == id }?.memberGroup ?: return null
+            index = latestItems.indexOfFirst { it.contains(group) }
+        }
+        return if (index < 0) null else 1 + timeline.uploads.size + latestItems.size - 1 - index
     }
 
     suspend fun scrollToNewest(animated: Boolean = true) {
@@ -396,6 +407,7 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
             return
         }
         userScrolledAway = true
+        entry.memberGroup?.let { expandedMemberGroups = expandedMemberGroups + it }
         // A message near the top of what's loaded gets older history above it, so it can be centred
         if (timeline.entries.indexOf(entry) < 15) timeline.paginateBackwards()
         delay(100)
@@ -622,8 +634,17 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
                             val entry = item.entry
                             Column(Modifier.fillMaxWidth()) {
                                 if (entry.id == unreadDividerId) NewMessagesDivider { unreadDividerId = null }
-                                HighlightBox(highlightedId == entry.id) {
-                                    TimelineRow(entry, actions, room.isDirect, joinCall, seen = seenByLast?.takeIf { it.id == entry.id })
+                                val summary = entry.memberSummary?.takeIf { entry.memberGroup == entry.id }
+                                val expanded = summary == null || entry.id in expandedMemberGroups
+                                if (summary != null) {
+                                    MemberSummaryRow(summary, expanded) {
+                                        expandedMemberGroups = if (expanded) expandedMemberGroups - entry.id else expandedMemberGroups + entry.id
+                                    }
+                                }
+                                if (expanded) {
+                                    HighlightBox(highlightedId == entry.id) {
+                                        TimelineRow(entry, actions, room.isDirect, joinCall, seen = seenByLast?.takeIf { it.id == entry.id })
+                                    }
                                 }
                                 if (item.collapsible) UndecryptableCollapseRow(room.id)
                             }
@@ -1212,8 +1233,8 @@ private fun TimelineRow(entry: ChatEntry, actions: MessageActions, isPrivateRoom
                         Modifier
                     },
                 )
-                .padding(horizontal = WZ.Space.space9, vertical = WZ.Space.space1),
-            horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3, Alignment.CenterHorizontally),
+                .padding(start = timelineTextStart(), end = WZ.Space.space6, top = WZ.Space.space1, bottom = WZ.Space.space1),
+            horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             kind.userId?.let { userId ->
@@ -1235,7 +1256,6 @@ private fun TimelineRow(entry: ChatEntry, actions: MessageActions, isPrivateRoom
                 Modifier.weight(1f, fill = false),
                 style = wizardFont(WZ.FontSize.sm),
                 color = theme.textMuted,
-                textAlign = TextAlign.Center,
             )
         }
         is ChatEntry.Kind.Call -> CallRow(kind.call, actions.roomId, joinCall, actions.openProfile)

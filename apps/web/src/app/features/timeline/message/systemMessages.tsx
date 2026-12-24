@@ -201,7 +201,7 @@ export function SystemMessageDisplay({ event, senderName, client, roomId }: Syst
           onAvatarClick={openProfile}
         />
       </span>
-      <span className={css.systemMsgText}>{label}</span>
+      {label}
     </div>
   );
 }
