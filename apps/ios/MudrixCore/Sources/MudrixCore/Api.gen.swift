@@ -1482,6 +1482,25 @@ public struct Member: Codable, Hashable, Sendable {
     }
 }
 
+public struct MemberChange: Codable, Hashable, Sendable {
+    public var kind: MemberChangeKind
+    public var count: Int
+
+    public init(kind: MemberChangeKind, count: Int) {
+        self.kind = kind
+        self.count = count
+    }
+}
+
+public enum MemberChangeKind: String, Codable, Hashable, Sendable, CaseIterable {
+    case joined = "joined"
+    case left = "left"
+    case kicked = "kicked"
+    case banned = "banned"
+    case changedName = "changedName"
+    case changedAvatar = "changedAvatar"
+}
+
 /// Someone in a room in a given state, for the ban and knock lists
 public struct MemberEntry: Codable, Hashable, Sendable {
     public var userId: String
@@ -1494,6 +1513,42 @@ public struct MemberEntry: Codable, Hashable, Sendable {
         self.displayName = displayName
         self.avatarUrl = avatarUrl
         self.reason = reason
+    }
+}
+
+public struct MemberRef: Codable, Hashable, Sendable {
+    public var userId: String
+    public var name: String?
+    public var avatarUrl: String?
+
+    public init(userId: String, name: String? = nil, avatarUrl: String? = nil) {
+        self.userId = userId
+        self.name = name
+        self.avatarUrl = avatarUrl
+    }
+}
+
+/// A run of membership and profile changes shown as one line
+public struct MemberSummary: Codable, Hashable, Sendable {
+    /// People with the same changes together, in the order they first appear
+    public var parts: [MemberSummaryPart]
+    /// How many events the run has
+    public var count: Int
+
+    public init(parts: [MemberSummaryPart], count: Int) {
+        self.parts = parts
+        self.count = count
+    }
+}
+
+public struct MemberSummaryPart: Codable, Hashable, Sendable {
+    public var users: [MemberRef]
+    /// In order, repeats of one change counted together
+    public var changes: [MemberChange]
+
+    public init(users: [MemberRef], changes: [MemberChange]) {
+        self.users = users
+        self.changes = changes
     }
 }
 
@@ -3105,8 +3160,14 @@ public enum TimelineEntry: Codable, Hashable, Sendable {
         /// Continues the message above: same sender within a few minutes, so no name or avatar
         /// (once the app called `setDisplay`)
         public var grouped: Bool?
+        /// Set on each of a run of membership and profile changes shown collapsed: the id of the
+        /// run's first entry (once the app called `setDisplay`)
+        public var memberGroup: String?
+        /// Set on a run's first entry: what the run is about, for its summary line (once the app
+        /// called `setDisplay`)
+        public var memberSummary: MemberSummary?
 
-        public init(id: String, itemKey: String, eventId: String? = nil, sender: String, senderName: String? = nil, senderAvatar: String? = nil, timestamp: Int, isOwn: Bool, isEditable: Bool, content: EntryContent, inReplyTo: ReplyPreview? = nil, threadRoot: String? = nil, thread: ThreadSummaryView? = nil, edited: Bool, forwarded: Bool, reactions: [Reaction], sendState: SendState? = nil, readBy: [ReadReceiptView], mentions: MentionsView? = nil, sendError: String? = nil, customContent: JSONValue? = nil, shield: ShieldView? = nil, group: ImageGroup? = nil, grouped: Bool? = nil) {
+        public init(id: String, itemKey: String, eventId: String? = nil, sender: String, senderName: String? = nil, senderAvatar: String? = nil, timestamp: Int, isOwn: Bool, isEditable: Bool, content: EntryContent, inReplyTo: ReplyPreview? = nil, threadRoot: String? = nil, thread: ThreadSummaryView? = nil, edited: Bool, forwarded: Bool, reactions: [Reaction], sendState: SendState? = nil, readBy: [ReadReceiptView], mentions: MentionsView? = nil, sendError: String? = nil, customContent: JSONValue? = nil, shield: ShieldView? = nil, group: ImageGroup? = nil, grouped: Bool? = nil, memberGroup: String? = nil, memberSummary: MemberSummary? = nil) {
             self.id = id
             self.itemKey = itemKey
             self.eventId = eventId
@@ -3131,6 +3192,8 @@ public enum TimelineEntry: Codable, Hashable, Sendable {
             self.shield = shield
             self.group = group
             self.grouped = grouped
+            self.memberGroup = memberGroup
+            self.memberSummary = memberSummary
         }
     }
     public struct DateDivider: Codable, Hashable, Sendable {
