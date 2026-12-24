@@ -196,6 +196,8 @@ pub struct MudrixClient {
     pub(crate) row_changed: tokio::sync::broadcast::Sender<OwnedRoomId>,
     /// The last few threads' timelines, so reopening or prefetching one is instant
     pub(crate) thread_timelines: crate::timeline::ThreadTimelines,
+    /// Avatar colours already worked out, by `mxc://` URL; `None` when it has none
+    avatar_colors: Mutex<HashMap<String, Option<String>>>,
 }
 
 impl MudrixClient {
@@ -288,6 +290,7 @@ impl MudrixClient {
             archived_op: tokio::sync::Mutex::new(()),
             row_changed: tokio::sync::broadcast::channel(16).0,
             thread_timelines: Default::default(),
+            avatar_colors: Mutex::new(HashMap::new()),
         }
     }
 
@@ -760,6 +763,19 @@ impl MudrixClient {
             return Err(media_too_large(MAX_MEDIA_BYTES));
         }
         Ok(bytes)
+    }
+
+    pub async fn avatar_color(&self, mxc: &str) -> Result<Option<String>> {
+        if let Some(color) = self.avatar_colors.lock().unwrap().get(mxc) {
+            return Ok(color.clone());
+        }
+        let bytes = self.thumbnail(mxc, 64, 64, true).await?;
+        let color = crate::avatar_color::representative_color(&bytes);
+        self.avatar_colors
+            .lock()
+            .unwrap()
+            .insert(mxc.to_owned(), color.clone());
+        Ok(color)
     }
 }
 

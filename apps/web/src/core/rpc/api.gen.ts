@@ -2250,6 +2250,14 @@ export class MudrixClient extends Remote {
     ]) as Promise<Uint8Array>;
   }
 
+  /**
+   * A representative colour (`#rrggbb`) of an `mxc://` avatar, computed from its small
+   * cropped thumbnail; null for greyscale or undecodable images.
+   */
+  avatarColor(mxc: string): Promise<string | null> {
+    return runtime.call('MudrixClient.avatarColor', this, [mxc]) as Promise<string | null>;
+  }
+
   /** The MIME type of media bytes, from their first bytes (images, audio, video, PDF). */
   static sniffMimeType(head: Uint8Array): Promise<string | null> {
     return runtime.call('MudrixClient.sniffMimeType', null, [head]) as Promise<string | null>;
