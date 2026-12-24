@@ -79,23 +79,12 @@ struct RoomInfoView: View {
                                 TextField(String(localized: "room.topicPlaceholder"), text: $topic, axis: .vertical).lineLimit(1...4)
                             }
                         }
+                        if hasChanges {
+                            ActionRow(label: String(localized: "common.save"), busy: saving) { Task { await save() } }
+                                .disabled(saving)
+                        }
                         if prefs.developerMode {
                             CopyRow(label: "room.settings.general.id", value: room.id)
-                        }
-                    }
-                    if hasChanges {
-                        Section {
-                            Button { Task { await save() } } label: {
-                                Text(String(localized: "common.save"))
-                                    .font(.wizard(WZ.FontSize.lg, .semibold))
-                                    .foregroundStyle(theme.textOnAccent)
-                                    .frame(maxWidth: .infinity, minHeight: WZ.Space.space11)
-                                    .background(theme.accent, in: Capsule())
-                            }
-                            .buttonStyle(.plain)
-                            .disabled(saving)
-                            .listRowBackground(Color.clear)
-                            .listRowInsets(EdgeInsets())
                         }
                     }
                 }
@@ -107,16 +96,13 @@ struct RoomInfoView: View {
 
                 Section {
                     Toggle(isOn: Binding(get: { encrypted }, set: { if $0 { confirmEncryption = true } })) {
-                        VStack(alignment: .leading, spacing: WZ.Space.space0) {
-                            Text(String(localized: "room.settings.general.e2ee")).foregroundStyle(theme.textPrimary)
-                            Text(encrypted ? String(localized: "room.settings.general.encryptionEnabledNote")
-                                           : String(localized: "room.settings.general.encryptionNote"))
-                                .font(.wizard(WZ.FontSize.sm))
-                                .foregroundStyle(theme.textMuted)
-                        }
+                        Text(String(localized: "room.settings.general.e2ee")).foregroundStyle(theme.textPrimary)
                     }
                     .tint(theme.accent)
                     .disabled(encrypted || !canEnableEncryption || saving)
+                } footer: {
+                    Text(encrypted ? String(localized: "room.settings.general.encryptionEnabledNote")
+                                   : String(localized: "room.settings.general.encryptionNote"))
                 }
 
                 Section {
@@ -493,11 +479,17 @@ struct CreateRoomView: View {
                         Text(String(localized: isSpace ? "space.create.roomAddress" : "room.create.roomAddress"))
                     }
                 }
-                Section {
-                    if access != .public && !isSpace {
-                        toggleRow(String(localized: "room.create.e2ee"), note: String(localized: "room.create.e2eeNote"), isOn: $encrypted)
+                if access != .public && !isSpace {
+                    Section {
+                        toggleRow(String(localized: "room.create.e2ee"), isOn: $encrypted)
+                    } footer: {
+                        Text(String(localized: "room.create.e2eeNote"))
                     }
-                    toggleRow(String(localized: "room.create.federation"), note: String(localized: "room.create.federationNote"), isOn: $federate)
+                }
+                Section {
+                    toggleRow(String(localized: "room.create.federation"), isOn: $federate)
+                } footer: {
+                    Text(String(localized: "room.create.federationNote"))
                 }
                 if isSpace && spaceId == nil {
                 Section {
@@ -586,12 +578,9 @@ struct CreateRoomView: View {
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
-    private func toggleRow(_ title: String, note: String, isOn: Binding<Bool>) -> some View {
+    private func toggleRow(_ title: String, isOn: Binding<Bool>) -> some View {
         Toggle(isOn: isOn) {
-            VStack(alignment: .leading, spacing: WZ.Space.space0) {
-                Text(title).foregroundStyle(theme.textPrimary)
-                Text(note).font(.wizard(WZ.FontSize.sm)).foregroundStyle(theme.textMuted)
-            }
+            Text(title).foregroundStyle(theme.textPrimary)
         }
         // The form's tint is the white control colour, meant for its buttons
         .tint(theme.accent)

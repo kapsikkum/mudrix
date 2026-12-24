@@ -229,14 +229,13 @@ struct AccessibilitySettings: View {
 
     var body: some View {
         SettingsPage(title: "settings.accessibility.title") {
-            SettingsSection {
-                PickerRow(label: "settings.accessibility.reducedMotion", note: "settings.accessibility.reducedMotionNote",
+            SettingsSection(note: "settings.accessibility.reducedMotionNote") {
+                PickerRow(label: "settings.accessibility.reducedMotion",
                           selection: $prefs.reducedMotion,
                           options: [(.system, "settings.accessibility.reducedMotionSystem"), (.on, "settings.accessibility.reducedMotionOn"), (.off, "settings.accessibility.reducedMotionOff")])
-                SettingsDivider()
-                ToggleRow(label: "settings.accessibility.autoplayGifs",
-                          note: "settings.accessibility.autoplayGifsNoteTouch",
-                          isOn: $prefs.autoplayGifs)
+            }
+            SettingsSection(note: "settings.accessibility.autoplayGifsNoteTouch") {
+                ToggleRow(label: "settings.accessibility.autoplayGifs", isOn: $prefs.autoplayGifs)
             }
         }
     }
@@ -262,14 +261,11 @@ struct PrivacySettings: View {
 
     var body: some View {
         SettingsPage(title: "settings.privacy.title") {
-            SettingsSection(title: "settings.privacy.chat") {
-                ToggleRow(label: "settings.privacy.typingIndicators",
-                          note: "settings.privacy.typingIndicatorsNote",
-                          isOn: $prefs.typingIndicators)
-                SettingsDivider()
-                ToggleRow(label: "settings.privacy.readReceipts",
-                          note: "settings.privacy.readReceiptsNote",
-                          isOn: $prefs.sendReadReceipts)
+            SettingsSection(title: "settings.privacy.chat", note: "settings.privacy.typingIndicatorsNote") {
+                ToggleRow(label: "settings.privacy.typingIndicators", isOn: $prefs.typingIndicators)
+            }
+            SettingsSection(note: "settings.privacy.readReceiptsNote") {
+                ToggleRow(label: "settings.privacy.readReceipts", isOn: $prefs.sendReadReceipts)
             }
             SettingsSection(title: "settings.privacy.streamer.title", note: "settings.privacy.streamer.note") {
                 PickerRow(label: "settings.privacy.streamer.mode", selection: $prefs.streamerMode,
@@ -476,12 +472,9 @@ struct LanguageSettings: View {
 
     var body: some View {
         SettingsPage(title: "settings.language.title") {
-            SettingsSection {
+            SettingsSection(status: changed ? (String(localized: "settings.language.restartHint"), false) : nil) {
                 PickerRow(label: "settings.language.languageDisplay", selection: $prefs.language,
                           options: Self.options)
-            }
-            if changed {
-                StatusText(text: String(localized: "settings.language.restartHint"), isError: false)
             }
         }
         .onChange(of: prefs.language) { _, _ in changed = true }
@@ -515,10 +508,8 @@ struct DeveloperSettings: View {
 
     var body: some View {
         SettingsPage(title: "developer.title") {
-            SettingsSection {
-                ToggleRow(label: "developer.enable",
-                          note: "developer.enableDescription",
-                          isOn: $prefs.developerMode)
+            SettingsSection(note: "developer.enableDescription") {
+                ToggleRow(label: "developer.enable", isOn: $prefs.developerMode)
             }
             if prefs.developerMode {
                 sessionSection
@@ -688,28 +679,13 @@ struct AboutSettings: View {
 
             updateSection
 
-            Link(destination: URL(string: "https://github.com/kapsikkum/mudrix/releases/latest")!) {
-                Label(String(localized: "settings.downloadMudrixForDesktop"), image: "ph-download-simple-regular")
-            }
-            .buttonStyle(SecondaryButtonStyle())
-            .listRowSeparator(.hidden)
-
-            Link(destination: URL(string: "https://github.com/kapsikkum/mudrix")!) {
-                Label(String(localized: "settings.about.viewSourceOnGitHub"), image: "ph-code-regular")
-            }
-            .buttonStyle(SecondaryButtonStyle())
-            .listRowSeparator(.hidden)
-
-            SettingsSection(title: "settings.about.credits") {
-                VStack(alignment: .leading, spacing: WZ.Space.space4) {
-                    credit("matrix-rust-sdk", url: "https://github.com/matrix-org/matrix-rust-sdk",
-                           text: String(localized: "settings.about.creditMatrix"))
-                    credit("Roboto", url: "https://fonts.google.com/specimen/Roboto",
-                           text: String(localized: "settings.about.creditRoboto"))
+            SettingsSection {
+                Link(destination: URL(string: "https://github.com/kapsikkum/mudrix/releases/latest")!) {
+                    Label(String(localized: "settings.downloadMudrixForDesktop"), image: "ph-download-simple-regular")
                 }
-            }
-
-            HStack(spacing: WZ.Space.space7) {
+                Link(destination: URL(string: "https://github.com/kapsikkum/mudrix")!) {
+                    Label(String(localized: "settings.about.viewSourceOnGitHub"), image: "ph-code-regular")
+                }
                 if let entry = WhatsNew.latest() {
                     Button { showWhatsNew = true } label: {
                         Label(String(localized: "whatsNew.title"), image: "ph-sparkle-regular")
@@ -723,22 +699,13 @@ struct AboutSettings: View {
                     Label(String(localized: "settings.about.privacyPolicy"), image: "ph-shield-check-regular")
                 }
             }
-            .labelStyle(FooterLinkLabelStyle())
-            .buttonStyle(.borderless)
-            .font(.wizard(WZ.FontSize.sm))
-            .foregroundStyle(theme.textMuted)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, WZ.Space.space7)
-            .listRowInsets(EdgeInsets())
-            .listRowBackground(Color.clear)
-        }
-    }
+            .foregroundStyle(theme.control)
 
-    private struct FooterLinkLabelStyle: LabelStyle {
-        func makeBody(configuration: Configuration) -> some View {
-            HStack(spacing: WZ.Space.space3) {
-                configuration.icon
-                configuration.title
+            SettingsSection(title: "settings.about.credits") {
+                credit("matrix-rust-sdk", url: "https://github.com/matrix-org/matrix-rust-sdk",
+                       text: String(localized: "settings.about.creditMatrix"))
+                credit("Roboto", url: "https://fonts.google.com/specimen/Roboto",
+                       text: String(localized: "settings.about.creditRoboto"))
             }
         }
     }

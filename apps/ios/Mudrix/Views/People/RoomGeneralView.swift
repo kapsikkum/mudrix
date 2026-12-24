@@ -18,6 +18,7 @@ struct RoomGeneralView: View {
     @State private var busy = false
     @State private var error: String?
     @State private var newAlias = ""
+    @State private var addingAlias = false
     @State private var soundboardSettings: RoomSoundboards.Settings?
 
     private var addableSpaces: [SpaceSummary] {
@@ -153,22 +154,23 @@ struct RoomGeneralView: View {
                 }
             }
             if canEdit {
-                TextField(String(localized: "room.settings.addresses.addressPlaceholder"), text: $newAlias)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .keyboardType(.URL)
-                Button { Task { await addAddress(canonical: canonical, settings: settings) } } label: {
+                Button {
+                    newAlias = ""
+                    addingAlias = true
+                } label: {
                     Label(String(localized: "room.settings.addresses.addAddress"), image: "ph-plus-regular")
-                        .foregroundStyle(canAddAlias ? theme.control : theme.textMuted)
+                        .foregroundStyle(busy ? theme.textMuted : theme.control)
                 }
-                .disabled(!canAddAlias)
+                .disabled(busy)
             }
         } header: {
             Text(String(localized: "room.settings.addresses.title"))
         }
+        .textEntryAlert("room.settings.addresses.addAddress", isPresented: $addingAlias, text: $newAlias,
+                        placeholder: String(localized: "room.settings.addresses.addressPlaceholder")) { _ in
+            Task { await addAddress(canonical: canonical, settings: settings) }
+        }
     }
-
-    private var canAddAlias: Bool { !busy && !newAlias.trimmingCharacters(in: .whitespaces).isEmpty }
 
     private func addAddress(canonical: String?, settings: RoomSettings) async {
         let alias = newAlias.trimmingCharacters(in: .whitespaces)

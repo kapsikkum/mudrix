@@ -9,6 +9,7 @@ struct ProfileSettings: View {
 
     @State private var displayName = ""
     @State private var savingName = false
+    @State private var editingName = false
     @State private var pickingAvatar = false
     @State private var avatarPhoto: PhotosPickerItem?
     @State private var confirmRemoveAvatar = false
@@ -27,31 +28,29 @@ struct ProfileSettings: View {
                 )
             }
 
-            SettingsSection {
-                VStack(alignment: .leading, spacing: WZ.Space.space3) {
-                    Text(String(localized: "settings.account.displayName"))
-                        .font(.wizard(WZ.FontSize.sm, .semibold))
-                        .foregroundStyle(theme.textMuted)
-                    TextField("", text: $displayName,
-                              prompt: Text(String(localized: "settings.account.displayNamePlaceholder")).foregroundColor(theme.textMuted))
-                        .wizardField()
-                    Button(savingName ? "…" : String(localized: "common.save")) {
-                        Task {
-                            savingName = true
-                            await run { try await session.setDisplayName(displayName.trimmingCharacters(in: .whitespaces)) }
-                            savingName = false
-                        }
-                    }
-                    .buttonStyle(PrimaryButtonStyle())
-                    .disabled(savingName || displayName.trimmingCharacters(in: .whitespaces).isEmpty
-                              || displayName == session.displayName)
+            SettingsSection(status: status) {
+                EditRow(label: "settings.account.displayName", value: session.displayName ?? "") {
+                    displayName = session.displayName ?? ""
+                    editingName = true
                 }
+                .disabled(savingName)
                 BannerSection { status = ($0, true) }
             }
 
             AboutMeSection()
-
-            if let status { StatusText(text: status.0, isError: status.1) }
+        }
+        .textEntryAlert("settings.account.displayName", isPresented: $editingName, text: $displayName,
+                        placeholder: String(localized: "settings.account.displayNamePlaceholder"),
+                        confirm: "common.save", capitalization: .words,
+                        isValid: { name in
+                            let trimmed = name.trimmingCharacters(in: .whitespaces)
+                            return !trimmed.isEmpty && trimmed != session.displayName
+                        }) { name in
+            Task {
+                savingName = true
+                await run { try await session.setDisplayName(name) }
+                savingName = false
+            }
         }
         .sheet(isPresented: $editingStatus, onDismiss: { Task { await loadStatusEmoji() } }) { CustomStatusSheet() }
         .task { await loadStatusEmoji() }
@@ -61,7 +60,6 @@ struct ProfileSettings: View {
                 Task { await run { try await session.removeAvatar() } }
             }
         }
-        .onAppear { displayName = session.displayName ?? "" }
         .onChange(of: avatarPhoto) { _, item in
             guard let item else { return }
             Task {
