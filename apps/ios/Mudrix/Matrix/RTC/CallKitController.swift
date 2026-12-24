@@ -1,4 +1,7 @@
+import AVFAudio
 import CallKit
+import LiveKit
+import MudrixCore
 import SwiftUI
 
 @MainActor
@@ -80,6 +83,17 @@ final class CallKitController: NSObject {
 
     func reportEnded(_ id: UUID, reason: CXCallEndedReason) {
         provider.reportCall(with: id, endedAt: nil, reason: reason)
+        Self.setAudio(available: true)
+    }
+
+    /// An answered call only gets its audio from iOS a moment later, and starting the mic before
+    /// that fails: the audio engine waits for CallKit to activate the session
+    nonisolated static func setAudio(available: Bool) {
+        do {
+            try AudioManager.shared.setEngineAvailability(available ? .default : .none)
+        } catch {
+            Runtime.log("calls", "couldn't \(available ? "start" : "hold") call audio: \(error)", warning: true)
+        }
     }
 }
 
@@ -93,6 +107,7 @@ extension CallKitController: CXProviderDelegate {
 
     nonisolated func provider(_ provider: CXProvider, perform action: CXAnswerCallAction) {
         let id = action.callUUID
+        Self.setAudio(available: false)
         MainActor.assumeIsolated { onAnswer?(id) }
         action.fulfill()
     }
@@ -101,6 +116,11 @@ extension CallKitController: CXProviderDelegate {
         let id = action.callUUID
         MainActor.assumeIsolated { onEnd?(id) }
         action.fulfill()
+        Self.setAudio(available: true)
+    }
+
+    nonisolated func provider(_ provider: CXProvider, didActivate audioSession: AVAudioSession) {
+        Self.setAudio(available: true)
     }
 
     nonisolated func provider(_ provider: CXProvider, perform action: CXSetMutedCallAction) {

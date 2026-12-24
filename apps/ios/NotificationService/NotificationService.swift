@@ -76,6 +76,14 @@ final class NotificationService: UNNotificationServiceExtension {
                 keepQuiet()
                 return
             }
+            // Someone calling: who it is, loud and time-sensitive, instead of a message. Handing the ring
+            // to CallKit from here takes Apple's notification filtering entitlement, which Mudrix's
+            // builds don't have, so a ring shows as this notification.
+            if let call = try? await client.expectRing(roomId: roomId, eventId: eventId) {
+                keep(Self.callContent(call, userId: userId, request: request))
+                Runtime.log("notifications", "push \(eventId) is a call, \(call.ring ? "ringing" : "started")")
+                return
+            }
             // Rooms read on another device since their notifications came: those go, and so does this push
             // when its own room is one of them (APNs holds low-priority pushes back)
             let checking = Task { await Self.clearRead(client: client, userId: userId, pushedRoom: roomId) }
@@ -129,6 +137,28 @@ final class NotificationService: UNNotificationServiceExtension {
         if !ShareInbox.notificationSounds { content.sound = nil }
         if message.highlight { content.interruptionLevel = .timeSensitive }
         return .show(content)
+    }
+
+    /// A call's notification: "<caller> calling" for a ring, "<caller> started a call" otherwise
+    private static func callContent(_ call: IncomingCall, userId: String,
+                                    request: UNNotificationRequest) -> UNNotificationContent {
+        let content = (request.content.mutableCopy() as? UNMutableNotificationContent) ?? UNMutableNotificationContent()
+        let name = call.senderName ?? call.sender
+        let preview = NotificationPreviewBuilder.message(
+            roomId: call.roomId, eventId: call.eventId, userId: userId, sender: call.sender,
+            senderName: call.senderName, roomName: call.roomName,
+            body: call.ring ? L10n.format("call.isCalling", name) : L10n.plain("call.event.started", name),
+            isDirect: true, highlight: call.ring, hideContent: false)
+        content.title = preview.title
+        content.body = preview.body
+        content.threadIdentifier = preview.threadIdentifier ?? ""
+        content.categoryIdentifier = preview.categoryIdentifier ?? NotificationPreviewBuilder.messageCategory
+        var info: [AnyHashable: Any] = [:]
+        for (key, value) in preview.userInfo { info[key] = value }
+        content.userInfo = info
+        content.sound = ShareInbox.notificationSounds ? .default : nil
+        if call.ring { content.interruptionLevel = .timeSensitive }
+        return content
     }
 
     // Without Apple's notification filtering entitlement every push is shown: iOS puts the push's own

@@ -47,8 +47,9 @@ enum Push {
         guard PushMode.current == .apns, !PushMode.gateway.isEmpty, let client = client() else { return }
         let pushkey = PushPayload.pushkey(from: token)
         let appId = Bundle.main.bundleIdentifier ?? "chat.mudrix.mobile"
-        // Bumped when the payload below changes, so phones that registered the old one register again
-        let marker = "2|\(client.userId ?? "")|\(pushkey)|\(PushMode.gateway)"
+        // Bumped when the payload below or the push rules setting it adds change (3: the call ring rule),
+        // so phones that registered before register again
+        let marker = "3|\(client.userId ?? "")|\(pushkey)|\(PushMode.gateway)"
         guard UserDefaults.standard.string(forKey: lastKeyDefaults) != marker else { return }
         do {
             try await client.setPusher(config: PusherConfig(
