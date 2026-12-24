@@ -375,11 +375,14 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
             return
         }
         userScrolledAway = true
+        // A message near the top of what's loaded gets older history above it, so it can be centred
+        if (timeline.entries.indexOf(entry) < 15) timeline.paginateBackwards()
         delay(100)
         val target = listIndex(entry.id) ?: return
         listState.scrollToItem(target)
         val item = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == target }
-        if (item != null) listState.animateScrollBy(-(viewport / 2 - item.size / 2f).coerceAtLeast(0f))
+        // Centre it from where it actually landed (the end of the list can stop it short of the top)
+        if (item != null) listState.animateScrollBy(item.offset - (viewport / 2 - item.size / 2f))
         highlightedId = entry.id
         delay(2000)
         highlightedId = null
@@ -420,7 +423,8 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
         val (roomId, eventId) = notifier.eventToFocus ?: return@LaunchedEffect
         if (threadRoot != null || roomId != room.id) return@LaunchedEffect
         notifier.eventToFocus = null
-        jump(eventId)
+        // Clearing the request restarts this effect, which would cancel a jump run inside it
+        scope.launch { jump(eventId) }
     }
     LaunchedEffect(timeline.entries.isEmpty()) {
         if (timeline.entries.isEmpty() || positioned) return@LaunchedEffect
@@ -501,7 +505,7 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
         endPoll = { entry -> scope.launch { timeline.endPoll(entry) } },
         roomId = room.id,
         openProfile = { profileUserId = it },
-        openRoomLink = { url -> RoomLinks.open(url, session.roomList, navigator) },
+        openRoomLink = { url -> RoomLinks.open(url, session.roomList, navigator, room.id) },
         pinnedIds = pinnedIds,
         canPin = canPin,
         canRedactOthers = canRedactOthers,
@@ -1858,7 +1862,7 @@ private fun TextContent(
                     scale = scale,
                     onMention = onMention,
                     onRoomLink = onRoomLink,
-                    roomName = { RoomLinks.knownName(it, session.roomList) },
+                    roomName = { link, text -> RoomLinks.knownName(link, text, session.roomList) },
                     codeBackground = theme.fill,
                     cover = theme.textMuted,
                 ),
@@ -1889,8 +1893,22 @@ private fun TextContent(
             val mutedColor = theme.textMuted
             // Link detection and spoiler search are regex work: once per message, not on every recomposition
             val mentionColors = MentionColors(theme.mention, if (linkOnAccent) theme.textOnAccent else theme.accent)
-            val text = remember(body, prefs.prettifyLinks, linkColor, spoilers, mutedColor, entry.mentions, mentionColors, onMention, onRoomLink) {
-                MessageText.attributed(body, prefs.prettifyLinks, linkColor, spoilers, mutedColor, entry.mentions, mentionColors, onMention, onRoomLink)
+            val roomList = session.roomList
+            // A room name the server answers later rebuilds the text with it
+            val linkNamesVersion = roomList?.linkNames?.version
+            val text = remember(body, prefs.prettifyLinks, linkColor, spoilers, mutedColor, entry.mentions, mentionColors, onMention, onRoomLink, roomList, linkNamesVersion) {
+                MessageText.attributed(
+                    body,
+                    prefs.prettifyLinks,
+                    linkColor,
+                    spoilers,
+                    mutedColor,
+                    entry.mentions,
+                    mentionColors,
+                    onMention,
+                    onRoomLink,
+                    roomName = { link, text -> RoomLinks.knownName(link, text, roomList) },
+                )
             }
             val edited = tr("timeline.edited")
             val hint = if (entry.spoilers.isEmpty() || spoilersRevealed) null else tr("timeline.containsASpoilerTap")
@@ -1945,7 +1963,7 @@ internal data class RichStyle(
     val scale: Float,
     val onMention: ((String) -> Unit)?,
     val onRoomLink: ((String) -> Unit)? = null,
-    val roomName: (String) -> String? = { null },
+    val roomName: (link: String, text: String) -> String? = { _, _ -> null },
     val codeBackground: Color,
     val cover: Color,
 )
@@ -2080,6 +2098,7 @@ private fun richText(spans: List<RichSpan>, style: RichStyle): AnnotatedString =
         val mention = span.mention
         val link = span.link
         val emoticon = span.emoticon
+        val roomPill = if (mention == null && link != null) RoomLinks.pillLabel(link, span.text, style.roomName(link, span.text)) else null
         when {
             hidden -> withStyle(spanStyle) { append(span.text) }
             emoticon != null -> appendInlineContent(emoticon, span.text)
@@ -2096,12 +2115,22 @@ private fun richText(spans: List<RichSpan>, style: RichStyle): AnnotatedString =
                 append(span.text)
                 pop()
             }
-            link != null && RoomLinks.target(link) != null -> {
+            link != null && roomPill != null -> {
                 val pill = TextLinkStyles(style.mentionColors.pill(isOwn = false))
                 val onRoomLink = style.onRoomLink
                 pushLink(if (onRoomLink != null) LinkAnnotation.Clickable(link, pill) { onRoomLink(link) } else LinkAnnotation.Url(link, pill))
-                val name = style.roomName(link)
-                append(if (name != null) "#$name" else if (span.text.startsWith("#") || span.text.startsWith("!")) span.text else "#${span.text}")
+                append(roomPill)
+                pop()
+            }
+            // A message link with its own text keeps the text but still opens in the app
+            link != null && style.onRoomLink != null && RoomLinks.permalink(link) != null -> {
+                val onRoomLink = style.onRoomLink
+                pushLink(
+                    LinkAnnotation.Clickable(link, TextLinkStyles(SpanStyle(color = style.linkColor, textDecoration = TextDecoration.Underline))) {
+                        onRoomLink(link)
+                    },
+                )
+                withStyle(spanStyle) { append(span.text) }
                 pop()
             }
             link != null -> {
@@ -2114,7 +2143,9 @@ private fun richText(spans: List<RichSpan>, style: RichStyle): AnnotatedString =
                         )
                     )
                 )
-                withStyle(spanStyle) { append(span.text) }
+                // A link whose text is the link itself is shortened like in plain messages; other text stays
+                val pretty = if (style.prettifyLinks) MessageText.prettifiedLink(span.text, link) else null
+                withStyle(spanStyle) { append(pretty ?: span.text) }
                 pop()
             }
             span.code -> withStyle(spanStyle) { append(span.text) }
@@ -2301,7 +2332,7 @@ private fun MessageMenu(entry: ChatEntry, actions: MessageActions?, scope: Corou
         }
         if (actions != null && eventId != null) {
             item(tr("common.copyLink"), "link-simple") {
-                copyToClipboard("https://matrix.to/#/${actions.roomId}/$eventId", L10n.format("timeline.linkCopied"))
+                copyToClipboard(RoomLinks.eventLink(actions.roomId, eventId, entry.sender), L10n.format("timeline.linkCopied"))
             }
             val isSaved = eventId in SavedMessages.shared.ids
             item(if (isSaved) tr("timeline.unsaveMessage") else tr("timeline.saveMessage"), "bookmark-simple") {

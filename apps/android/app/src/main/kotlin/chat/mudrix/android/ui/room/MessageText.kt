@@ -6,7 +6,6 @@ import android.net.Uri
 import android.os.Build
 import android.text.format.DateFormat
 import android.text.format.Formatter
-import android.util.Patterns
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
@@ -59,23 +58,74 @@ object MessageText {
 
     private data class Match(val start: Int, val end: Int, val url: String)
 
-    private fun links(text: String): List<Match> {
-        val matcher = Patterns.WEB_URL.matcher(text)
-        val result = mutableListOf<Match>()
-        while (matcher.find()) {
-            val raw = matcher.group()
-            // Plain words with a dot ("e.g") aren't links; only a scheme or a host-like shape counts
-            val url = if (raw.contains("://")) raw else if (raw.contains('.') && !raw.startsWith(".")) "https://$raw" else continue
-            if (!raw.contains("://") && text.getOrNull(matcher.start() - 1) == '@') continue
-            result += Match(matcher.start(), matcher.end(), url)
+    private val fence = Regex("^ {0,3}(`{3,}|~{3,})(.*)$")
+    private val inlineCode = Regex("(?<!`)(`+)(?!`)[\\s\\S]*?[^`]\\1(?!`)")
+
+    /** Fenced code blocks and inline code spans, whose links stay plain text */
+    private fun codeRanges(text: String): List<IntRange> {
+        val ranges = mutableListOf<IntRange>()
+        var offset = 0
+        var open: Triple<Int, Char, Int>? = null
+        for (line in text.split('\n')) {
+            val groups = fence.matchEntire(line)?.groupValues
+            val marker = groups?.get(1)
+            val info = groups?.get(2).orEmpty()
+            if (open != null) {
+                if (marker != null && marker[0] == open.second && marker.length >= open.third && info.isBlank()) {
+                    ranges += open.first until offset + line.length
+                    open = null
+                }
+            } else if (marker != null && !(marker[0] == '`' && '`' in info)) {
+                open = Triple(offset, marker[0], marker.length)
+            }
+            offset += line.length + 1
         }
-        return result
+        open?.let { ranges += it.first until text.length }
+        val unfenced = StringBuilder(text)
+        for (range in ranges) for (i in range) unfenced[i] = ' '
+        return ranges + inlineCode.findAll(unfenced).map { it.range }
+    }
+
+    // The same rules as the web's findUrls: only links typed with http(s)://, so file names (test.png),
+    // bare domains and Matrix IDs aren't links; the sentence's own punctuation isn't part of the link
+    private val webCandidate = Regex("""https?://[^\s<>"`]+""", RegexOption.IGNORE_CASE)
+    private val trailingPunctuation = Regex("""[.,;:!?'*_~\]})>…]$""")
+    private val closingBrackets = mapOf(')' to '(', ']' to '[', '}' to '{')
+
+    private fun trimUrl(candidate: String): String {
+        var url = candidate
+        while (trailingPunctuation.containsMatchIn(url)) {
+            val last = url.last()
+            val opening = closingBrackets[last]
+            // A bracket that closes one opened inside the link belongs to it
+            if (opening != null && url.count { it == opening } >= url.count { it == last }) break
+            url = url.dropLast(1)
+        }
+        return url
+    }
+
+    private fun webLinks(text: String): List<Match> = webCandidate.findAll(text).mapNotNull { match ->
+        val url = trimUrl(match.value)
+        if (Uri.parse(url).host.isNullOrEmpty()) return@mapNotNull null
+        Match(match.range.first, match.range.first + url.length, url)
+    }.toList()
+
+    private fun links(text: String): List<Match> {
+        val code = codeRanges(text)
+        val uris = RoomLinks.matrixUriPattern.findAll(text).mapNotNull { m ->
+            RoomLinks.matrixTo(m.value)?.let { Match(m.range.first, m.range.last + 1, it) }
+        }.toList()
+        val web = webLinks(text).filter { link -> uris.none { link.start < it.end && it.start < link.end } }
+        return (web + uris)
+            .filter { link -> code.none { link.start <= it.last && it.first < link.end } }
+            .sortedBy { it.start }
     }
 
     /**
      * The text with tappable links (shortened to their host when [prettifyLinks] is on), [mentions] and
      * whole-room mentions as pills when [mentionColors] is set (tapping one calls [onMention], else opens matrix.to),
-     * and [spoilers] covered by [cover] (their links removed).
+     * and [spoilers] covered by [cover] (their links removed). Links to rooms and messages become pills named by
+     * [roomName] (tapping one calls [onRoomLink]), and bare links to users become mention pills.
      */
     fun attributed(
         text: String,
@@ -87,13 +137,20 @@ object MessageText {
         mentionColors: MentionColors? = null,
         onMention: ((String) -> Unit)? = null,
         onRoomLink: ((String) -> Unit)? = null,
+        roomName: ((link: String, text: String) -> String?)? = null,
     ): AnnotatedString {
         val parts = mutableListOf<Pair<String, String?>>()
+        val pills = mutableSetOf<Int>()
+        val users = mutableMapOf<Int, String>()
         var cursor = 0
         for (match in links(text)) {
             if (match.start > cursor) parts += text.substring(cursor, match.start) to null
             val original = text.substring(match.start, match.end)
-            parts += (if (prettifyLinks) prettified(match.url) ?: original else original) to match.url
+            val user = RoomLinks.userId(match.url)?.takeIf { mentionColors != null && RoomLinks.isBare(match.url, original) }
+            if (user != null) users[parts.size] = user
+            val pill = user ?: if (roomName != null) RoomLinks.pillLabel(match.url, original, roomName(match.url, original)) else null
+            if (pill != null) pills += parts.size
+            parts += (pill ?: if (prettifyLinks) prettified(match.url) ?: original else original) to match.url
             cursor = match.end
         }
         if (cursor < text.length) parts += text.substring(cursor) to null
@@ -102,26 +159,34 @@ object MessageText {
         val linked = mutableListOf<IntRange>()
         return buildAnnotatedString {
             var offset = 0
-            for ((part, url) in parts) {
-                val range = offset until offset + part.length
+            for ((index, part) in parts.withIndex()) {
+                val (segment, url) = part
+                val range = offset until offset + segment.length
                 if (url != null && hidden.none { it.overlaps(range) }) {
-                    // The underline is the affordance: the colour alone is never the only signal.
-                    val styles = TextLinkStyles(SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline))
-                    // A room link opens in the app (its preview when not joined) instead of the browser
+                    val styles = if (index in pills && mentionColors != null) {
+                        TextLinkStyles(mentionColors.pill(isOwn = false))
+                    } else {
+                        // The underline is the affordance: the colour alone is never the only signal.
+                        TextLinkStyles(SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline))
+                    }
+                    val user = users[index]
+                    // A room or message link opens in the app (its preview when not joined) instead of the browser
                     pushLink(
-                        if (onRoomLink != null && RoomLinks.target(url) != null) {
+                        if (user != null && onMention != null) {
+                            LinkAnnotation.Clickable(user, styles) { onMention(user) }
+                        } else if (onRoomLink != null && RoomLinks.permalink(url) != null) {
                             LinkAnnotation.Clickable(url, styles) { onRoomLink(url) }
                         } else {
                             LinkAnnotation.Url(url, styles)
                         },
                     )
-                    append(part)
+                    append(segment)
                     pop()
                     linked += range
                 } else {
-                    append(part)
+                    append(segment)
                 }
-                offset += part.length
+                offset += segment.length
             }
             if (mentionColors != null) {
                 for ((range, mention) in mentionRanges(shown, mentions)) {
@@ -181,6 +246,12 @@ object MessageText {
         if (uri.scheme != "http" && uri.scheme != "https") return null
         return uri.host?.removePrefix("www.")
     }
+
+    /** The shortened link for a formatted message's link whose text is the link itself, else null (it keeps its own text) */
+    fun prettifiedLink(text: String, link: String): String? = if (bare(text) == bare(link)) prettified(link) else null
+
+    private fun bare(link: String): String =
+        link.trim().lowercase().let { text -> text.substringAfter("://", text) }.trimEnd('/')
 
     /** The first http(s) link that isn't a matrix.to link, for the link preview */
     fun firstPreviewURL(text: String): String? = links(text).map { it.url }.firstOrNull { url ->
