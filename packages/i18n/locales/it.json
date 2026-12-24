@@ -1340,7 +1340,9 @@
     "filePreview": {
       "open": "Anteprima",
       "zoom": "Zoom",
-      "failed": "Non è possibile visualizzare l'anteprima di questo file."
+      "failed": "Non è possibile visualizzare l'anteprima di questo file.",
+      "showRaw": "Mostra testo semplice",
+      "showFormatted": "Mostra formattato"
     },
     "youtube": {
       "video": "Video di YouTube",

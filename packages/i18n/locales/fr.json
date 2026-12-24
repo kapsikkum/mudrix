@@ -1340,7 +1340,9 @@
     "filePreview": {
       "open": "Aperçu",
       "zoom": "Zoom",
-      "failed": "Impossible d'afficher un aperçu de ce fichier."
+      "failed": "Impossible d'afficher un aperçu de ce fichier.",
+      "showRaw": "Afficher le texte brut",
+      "showFormatted": "Afficher la mise en forme"
     },
     "youtube": {
       "video": "Vidéo YouTube",

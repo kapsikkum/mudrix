@@ -1340,7 +1340,9 @@
     "filePreview": {
       "open": "Preview",
       "zoom": "Zoom",
-      "failed": "This file can't be previewed."
+      "failed": "This file can't be previewed.",
+      "showRaw": "Show raw text",
+      "showFormatted": "Show formatted"
     },
     "youtube": {
       "video": "YouTube video",

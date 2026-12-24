@@ -490,6 +490,7 @@ function FilePreviewButton({
           load={load}
           filename={filename}
           kind={kind}
+          mimetype={mimetype}
           onClose={() => setOpen(false)}
         />
       )}

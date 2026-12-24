@@ -1340,7 +1340,9 @@
     "filePreview": {
       "open": "Voorbeeld",
       "zoom": "Zoomen",
-      "failed": "Van dit bestand kan geen voorbeeld worden weergegeven."
+      "failed": "Van dit bestand kan geen voorbeeld worden weergegeven.",
+      "showRaw": "Platte tekst tonen",
+      "showFormatted": "Opgemaakt tonen"
     },
     "youtube": {
       "video": "YouTube-video",

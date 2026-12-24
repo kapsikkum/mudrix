@@ -1340,7 +1340,9 @@
     "filePreview": {
       "open": "Vorschau",
       "zoom": "Zoom",
-      "failed": "Für diese Datei ist keine Vorschau möglich."
+      "failed": "Für diese Datei ist keine Vorschau möglich.",
+      "showRaw": "Rohtext anzeigen",
+      "showFormatted": "Formatiert anzeigen"
     },
     "youtube": {
       "video": "YouTube-Video",

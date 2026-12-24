@@ -1340,7 +1340,9 @@
     "filePreview": {
       "open": "プレビュー",
       "zoom": "ズーム",
-      "failed": "このファイルはプレビューできません。"
+      "failed": "このファイルはプレビューできません。",
+      "showRaw": "元のテキストを表示",
+      "showFormatted": "書式付きで表示"
     },
     "youtube": {
       "video": "YouTube動画",

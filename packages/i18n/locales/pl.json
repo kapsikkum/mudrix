@@ -1372,7 +1372,9 @@
     "filePreview": {
       "open": "Podgląd",
       "zoom": "Powiększenie",
-      "failed": "Nie można wyświetlić podglądu tego pliku."
+      "failed": "Nie można wyświetlić podglądu tego pliku.",
+      "showRaw": "Pokaż surowy tekst",
+      "showFormatted": "Pokaż sformatowany"
     },
     "youtube": {
       "video": "Film z YouTube",
