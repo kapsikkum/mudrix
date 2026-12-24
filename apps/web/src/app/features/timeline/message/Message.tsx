@@ -712,7 +712,13 @@ export const Message = memo(function Message({
 
   // Context menu
   const handleContextMenu = (e: React.MouseEvent) => {
-    openMessageContextMenu(e, event, {
+    // In a gallery, the menu acts on the picture that was pressed rather than the whole group
+    const tileId =
+      isGallery && e.target instanceof Element
+        ? e.target.closest('[data-gallery-event]')?.getAttribute('data-gallery-event')
+        : null;
+    const target = (tileId && galleryEvents?.find((ev) => entryEventId(ev) === tileId)) || event;
+    openMessageContextMenu(e, target, {
       roomId,
       linkHref: clickedLinkHref(e.target, e.currentTarget),
       isOwn,
