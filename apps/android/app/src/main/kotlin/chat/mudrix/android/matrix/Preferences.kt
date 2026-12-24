@@ -17,6 +17,7 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.put
+import chat.mudrix.android.R
 import chat.mudrix.android.media.LinkEmbedMode
 import chat.mudrix.android.media.LinkEmbedService
 import chat.mudrix.android.media.VideoPlan
@@ -85,6 +86,9 @@ enum class StreamerMode(override val json: String) : JsonName { off("off"), on("
  */
 class AppPreferences(context: Context) {
     private val defaults = context.getSharedPreferences("preferences", Context.MODE_PRIVATE)
+
+    /** The display languages, in the order of the picker: the files in `packages/i18n/locales` (npm run i18n) */
+    val languages: List<String> = context.resources.getStringArray(R.array.app_languages).toList()
 
     /** How one synced setting is read from and written to the settings event */
     private class Codec<T>(val key: String, val toJson: (T) -> JsonElement?, val fromJson: (JsonElement) -> T?, val topLevel: Boolean = false)
@@ -314,7 +318,7 @@ class AppPreferences(context: Context) {
         Codec(
             "language",
             { JsonPrimitive(it.ifEmpty { "system" }) },
-            { json -> (json as? JsonPrimitive)?.takeIf { it.isString }?.content?.let { if (it == "system") "" else it.takeIf { code -> code in LANGUAGES } } },
+            { json -> (json as? JsonPrimitive)?.takeIf { it.isString }?.content?.let { if (it == "system") "" else it.takeIf { code -> code in languages } } },
             topLevel = true,
         ),
     ) {
@@ -544,9 +548,6 @@ class AppPreferences(context: Context) {
     companion object {
         val CHAT_FONT_SIZES = listOf(12f, 14f, 15f, 16f, 18f, 20f, 24f)
         const val DEFAULT_CHAT_FONT_SIZE = 15f
-
-        /** The display languages, in the order of the picker (`packages/i18n/locales`) */
-        val LANGUAGES = listOf("en", "de", "es", "fr", "it", "pt", "ru", "ja", "tr", "nl", "pl")
 
         private val LAYOUTS = setOf("classic", "modern", "compact")
         private val NAVIGATION_STYLES = setOf("rail", "classic")
