@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { useAtomValue, useSetAtom, useStore } from 'jotai';
 import { useTranslation } from 'react-i18next';
-import type { CallMedia, CallSnapshot, LeaveReason } from '@/call/media';
+import type { CallSnapshot, LeaveReason } from '@/call/media';
+import type { ActiveCall } from '@/call/activeCall';
 import {
   callServerOverrideAtom,
   callDevicesAtom,
@@ -427,7 +428,7 @@ export function CallController() {
   }, [leavingRoomId, store]);
 
   const run = useCallback(
-    (action: (s: CallMedia, snap: CallSnapshot) => Promise<void>) => {
+    (action: (s: ActiveCall, snap: CallSnapshot) => Promise<void>) => {
       const current = sessionRef.current;
       if (!current) return;
       action(current, current.getSnapshot()).catch((err: unknown) =>

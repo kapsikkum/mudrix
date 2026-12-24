@@ -7,7 +7,8 @@ import { parseMatrixToUrl } from '@/util/matrixTo';
 import { desktopApi, onDesktopEvent } from './desktopApi';
 import { startWindowControls } from './windowControls';
 
-export const isDesktop = import.meta.env.DESKTOP;
+// A call page the desktop app opened in the browser runs the desktop build outside Tauri
+export const isDesktop = import.meta.env.DESKTOP && '__TAURI_INTERNALS__' in window;
 /** The Linux shell: only there does WebKitGTK need media served by range instead of a blob */
 export const isLinuxDesktop = isDesktop && /Linux/.test(navigator.userAgent);
 const isMacDesktop = isDesktop && /Mac/.test(navigator.userAgent);
