@@ -79,7 +79,7 @@ export const countBadge = style({
 
 export const countBadgeMention = style({
   ...countBadgeBase,
-  backgroundColor: vars.color.mention,
+  backgroundColor: vars.color.danger,
 });
 
 export const panel = style({
@@ -188,6 +188,15 @@ export const tabCountAccent = style([
   {
     backgroundColor: vars.color.accent,
     color: vars.color.onAccent,
+  },
+]);
+
+/** Mentions: red, like the mention badges in the room list */
+export const tabCountDanger = style([
+  tabCount,
+  {
+    backgroundColor: vars.color.danger,
+    color: '#fff',
   },
 ]);
 

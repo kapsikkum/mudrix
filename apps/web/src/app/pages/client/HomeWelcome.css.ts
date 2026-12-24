@@ -441,10 +441,13 @@ const badgeBase = {
   textAlign: 'center',
 } as const;
 
-export const badge = style({
-  ...badgeBase,
-  color: vars.color.accent,
-  backgroundColor: `rgba(${vars.color.accentRgb}, 0.18)`,
+/** Something new to read, no mention */
+export const unreadDot = style({
+  flexShrink: 0,
+  width: '8px',
+  height: '8px',
+  borderRadius: '50%',
+  backgroundColor: vars.color.accent,
 });
 
 export const badgeMention = style({

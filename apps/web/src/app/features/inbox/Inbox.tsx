@@ -222,7 +222,7 @@ function InboxContent({ mobile = false }: { mobile?: boolean }) {
         >
           {t('inbox.tabInvites')}
           {invites.length > 0 && (
-            <span className={tab === 'invites' ? css.tabCountAccent : css.tabCount}>
+            <span className={css.tabCountAccent}>
               {invites.length > 99 ? '99+' : invites.length}
             </span>
           )}
@@ -236,9 +236,7 @@ function InboxContent({ mobile = false }: { mobile?: boolean }) {
         >
           {t('inbox.tabUnreads')}
           {unreadList.length > 0 && (
-            <span className={tab === 'unreads' ? css.tabCountAccent : css.tabCount}>
-              {countLabel(unreadList.length)}
-            </span>
+            <span className={css.tabCountAccent}>{countLabel(unreadList.length)}</span>
           )}
         </button>
         <button
@@ -250,7 +248,7 @@ function InboxContent({ mobile = false }: { mobile?: boolean }) {
         >
           {t('inbox.tabMentions')}
           {mentions.length > 0 && (
-            <span className={tab === 'mentions' ? css.tabCountAccent : css.tabCount}>
+            <span className={css.tabCountDanger}>
               {mentions.length > 99 ? '99+' : mentions.length}
             </span>
           )}

@@ -30,7 +30,8 @@ export function useFaviconBadge() {
   for (const room of rooms) {
     if (room.isInvite || room.isTombstoned) continue;
     total += getRoomUnreadCount(room);
-    if (roomHasUnreadMention(room)) mentionRooms += 1;
+    // A muted room's mentions still show in the app, but not on the tray or dock
+    if (room.notificationMode !== 'mute' && roomHasUnreadMention(room)) mentionRooms += 1;
   }
   useEffect(() => {
     window.desktopAPI?.setUnreadCount?.(total, mentionRooms);

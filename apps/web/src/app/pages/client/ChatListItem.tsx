@@ -16,6 +16,7 @@ import { getMatrixClientOrNull } from '@/client/initMatrix';
 import { useTouchUi } from '@/app/hooks/useUiDensitySync';
 import { isMenuOpenKey, syntheticMouseEvent } from '@/app/hooks/useContextMenu';
 import * as css from './ChatListItem.css';
+import type { UnreadState } from '@/util/mentions';
 import { vars } from '@/theme/vars.css';
 
 function formatElapsed(ms: number): string {
@@ -62,10 +63,8 @@ interface ChatListItemProps {
   avatarUrl?: string | null;
   avatarPlaceholder?: 'initial' | 'logo';
   isActive: boolean;
-  unread?: number;
-  hasNotif?: boolean;
-  /** Unread messages that don't notify; shown as a dot when there is no badge */
-  hasActivity?: boolean;
+  /** A red badge with the unread mentions, else an accent dot when something is new */
+  unread?: UnreadState;
   hasVoiceRoom?: boolean;
   hasActiveCall?: boolean;
   isInCall?: boolean;
@@ -103,8 +102,6 @@ export function ChatListItem({
   avatarPlaceholder,
   isActive,
   unread,
-  hasNotif,
-  hasActivity,
   hasVoiceRoom,
   hasActiveCall,
   isInCall,
@@ -144,8 +141,8 @@ export function ChatListItem({
     [externalRowRef]
   );
 
-  const badgeCount = Math.max(unread ?? 0, hasNotif ? 1 : 0);
-  const showActivity = !isMuted && badgeCount === 0 && !!hasActivity;
+  const mentions = unread?.mentions ?? 0;
+  const isUnread = !!unread?.unread;
   // A nameplate row carries its call state as a pill beside the name, the reference's badge slot;
   // a plain row keeps the small phone badge on the right.
   const nameBadge =
@@ -164,14 +161,14 @@ export function ChatListItem({
   );
 
   useEffect(() => {
-    if (prevUnreadRef.current !== undefined && (unread ?? 0) > prevUnreadRef.current) {
+    if (prevUnreadRef.current !== undefined && mentions > prevUnreadRef.current) {
       setBumping(true);
       const timer = setTimeout(() => setBumping(false), 150);
-      prevUnreadRef.current = unread;
+      prevUnreadRef.current = mentions;
       return () => clearTimeout(timer);
     }
-    prevUnreadRef.current = unread;
-  }, [unread]);
+    prevUnreadRef.current = mentions;
+  }, [mentions]);
 
   return (
     <div>
@@ -180,9 +177,7 @@ export function ChatListItem({
         className={itemClass}
         data-active={isActive}
         data-nameplate={nameplate ? 'true' : undefined}
-        data-has-notif={
-          (!isMuted && (hasNotif || (unread ?? 0) > 0)) || showActivity ? 'true' : undefined
-        }
+        data-has-notif={isUnread ? 'true' : undefined}
         data-in-call={isInCall ? 'true' : undefined}
         data-fixed-height={fixedHeight ? 'true' : undefined}
         onClick={onClick}
@@ -306,16 +301,14 @@ export function ChatListItem({
             </span>
           )}
 
-          {badgeCount > 0 ? (
+          {mentions > 0 ? (
             <span
-              className={[hasNotif ? css.roomBadgeNotif : css.roomBadge, bumping && css.badgeBump]
-                .filter(Boolean)
-                .join(' ')}
+              className={[css.mentionBadge, bumping && css.badgeBump].filter(Boolean).join(' ')}
             >
-              {badgeCount > 99 ? '99+' : badgeCount}
+              {mentions > 99 ? '99+' : mentions}
             </span>
-          ) : showActivity ? (
-            <span className={css.activityDot} />
+          ) : isUnread ? (
+            <span className={css.unreadDot} />
           ) : null}
         </span>
 

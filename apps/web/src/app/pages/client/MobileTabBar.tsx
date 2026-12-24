@@ -77,15 +77,7 @@ export function MobileTabBar() {
   const [youOpen, setYouOpen] = useAtom(mobileYouOpenAtom);
   const inboxBadge = useInboxBadge();
   const switchContext = useSwitchContext();
-  const {
-    spaces,
-    homeHasNotif,
-    homeHasMention,
-    homeHasCall,
-    dmsHasNotif,
-    dmsHasMention,
-    dmsHasCall,
-  } = useSpaces();
+  const { spaces, homeUnread, homeHasCall, dmsUnread, dmsHasCall } = useSpaces();
 
   useEffect(() => {
     if (sidebarView === 'space' && currentSpaceId) setLastSpaceId(currentSpaceId);
@@ -123,8 +115,8 @@ export function MobileTabBar() {
         label={t('nav.home')}
         active={activeTab === 'home'}
         icon={<HouseIcon size={22} weight={activeTab === 'home' ? 'fill' : 'regular'} />}
-        notif={homeHasNotif}
-        mention={homeHasMention}
+        notif={homeUnread.unread}
+        mention={homeUnread.mentions > 0}
         call={homeHasCall}
         onClick={() => open('home', null)}
       />
@@ -134,8 +126,8 @@ export function MobileTabBar() {
           label={t('nav.dms')}
           active={activeTab === 'dms'}
           icon={<ChatCircleIcon size={22} weight={activeTab === 'dms' ? 'fill' : 'regular'} />}
-          notif={dmsHasNotif}
-          mention={dmsHasMention}
+          notif={dmsUnread.unread}
+          mention={dmsUnread.mentions > 0}
           call={dmsHasCall}
           onClick={() => open('dms', null)}
         />
@@ -145,8 +137,8 @@ export function MobileTabBar() {
         label={t('nav.spaces')}
         active={activeTab === 'space'}
         icon={<StackIcon size={22} weight={activeTab === 'space' ? 'fill' : 'regular'} />}
-        notif={spaces.some((s) => s.hasNotif)}
-        mention={spaces.some((s) => s.hasMention)}
+        notif={spaces.some((s) => s.unread.unread)}
+        mention={spaces.some((s) => s.unread.mentions > 0)}
         call={spaces.some((s) => s.hasCall)}
         onClick={openSpaces}
       />

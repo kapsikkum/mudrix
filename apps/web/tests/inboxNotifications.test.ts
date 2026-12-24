@@ -7,7 +7,7 @@ import {
   threadCandidates,
   unreadCountsByRoom,
 } from '../src/app/features/inbox/inboxNotifications.ts';
-import { getRoomUnreadState } from '../src/util/mentions.ts';
+import { getRoomUnreadCount, roomUnreadState, sumUnread } from '../src/util/mentions.ts';
 
 const note = (
   roomId: string,
@@ -96,15 +96,34 @@ test('a busy room with unread threads is listed once', () => {
   );
 });
 
-test('room unread state uses the higher of unread notifications and mentions', () => {
+test('room notification count uses the higher of notifications and mentions, none when muted', () => {
   const summary = (
     unreadNotifications: number,
     unreadMentions: number,
-    markedUnread = false
-  ): RoomSummary => ({ unreadNotifications, unreadMentions, markedUnread }) as RoomSummary;
+    markedUnread = false,
+    notificationMode: RoomSummary['notificationMode'] = null
+  ): RoomSummary =>
+    ({ unreadNotifications, unreadMentions, markedUnread, notificationMode }) as RoomSummary;
 
-  assert.deepEqual(getRoomUnreadState(summary(0, 3)), { count: 3, hasMention: true });
-  assert.deepEqual(getRoomUnreadState(summary(5, 2)), { count: 5, hasMention: true });
-  assert.deepEqual(getRoomUnreadState(summary(0, 0, true)), { count: 1, hasMention: false });
-  assert.deepEqual(getRoomUnreadState(summary(0, 0, false)), { count: 0, hasMention: false });
+  assert.equal(getRoomUnreadCount(summary(0, 3)), 3);
+  assert.equal(getRoomUnreadCount(summary(5, 2)), 5);
+  assert.equal(getRoomUnreadCount(summary(0, 0, true)), 1);
+  assert.equal(getRoomUnreadCount(summary(0, 0, false)), 0);
+  assert.equal(getRoomUnreadCount(summary(4, 2, false, 'mute')), 0);
+  assert.equal(getRoomUnreadCount(summary(4, 2, true, 'mute')), 1);
+});
+
+test('room unread state: a dot for new messages, a mention count on top', () => {
+  const summary = (unreadMessages: number, unreadMentions: number, markedUnread = false) =>
+    ({ unreadMessages, unreadMentions, markedUnread }) as RoomSummary;
+
+  assert.deepEqual(roomUnreadState(summary(0, 0)), { mentions: 0, unread: false });
+  assert.deepEqual(roomUnreadState(summary(3, 0)), { mentions: 0, unread: true });
+  assert.deepEqual(roomUnreadState(summary(0, 2)), { mentions: 2, unread: true });
+  assert.deepEqual(roomUnreadState(summary(0, 0, true)), { mentions: 0, unread: true });
+  assert.deepEqual(sumUnread([roomUnreadState(summary(1, 0)), roomUnreadState(summary(0, 2))]), {
+    mentions: 2,
+    unread: true,
+  });
+  assert.deepEqual(sumUnread([]), { mentions: 0, unread: false });
 });

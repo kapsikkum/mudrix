@@ -484,14 +484,20 @@ export function HomeWelcome({ client }: { client: MudrixClient }) {
                           </span>
                           <span className={css.rowSub}>{roomSubtitle(entry)}</span>
                         </span>
-                        {entry.unread > 0 && (
+                        {entry.mentions > 0 ? (
                           <span
-                            className={entry.highlight ? css.badgeMention : css.badge}
-                            aria-label={t('timeline.home.unreadBadge', { count: entry.unread })}
+                            className={css.badgeMention}
+                            aria-label={t('timeline.home.mentionBadge', { count: entry.mentions })}
                           >
-                            {entry.unread > 99 ? '99+' : entry.unread}
+                            {entry.mentions > 99 ? '99+' : entry.mentions}
                           </span>
-                        )}
+                        ) : entry.unread ? (
+                          <span
+                            className={css.unreadDot}
+                            role="img"
+                            aria-label={t('timeline.home.unreadDot')}
+                          />
+                        ) : null}
                       </button>
                     </li>
                   ))}

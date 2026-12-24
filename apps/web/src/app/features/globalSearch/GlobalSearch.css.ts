@@ -198,16 +198,24 @@ export const kbd = style({
   },
 });
 
-export const badge = style({
+/** Unread mentions: a red badge with their number */
+export const badgeMention = style({
   flexShrink: 0,
   minWidth: '18px',
   padding: '1px 6px',
   borderRadius: '8px',
-  backgroundColor: vars.color.accent,
-  color: vars.color.onAccent,
+  backgroundColor: vars.color.danger,
+  color: '#fff',
   fontSize: fontSize.rem72,
   fontWeight: 600,
   textAlign: 'center',
 });
 
-export const badgeMention = style([badge, { backgroundColor: vars.color.mention }]);
+/** Something new to read, no mention */
+export const unreadDot = style({
+  flexShrink: 0,
+  width: '8px',
+  height: '8px',
+  borderRadius: '50%',
+  backgroundColor: vars.color.accent,
+});

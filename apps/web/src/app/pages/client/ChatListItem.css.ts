@@ -261,10 +261,11 @@ export const badgeBump = style({
   animationTimingFunction: 'ease-out',
 });
 
-export const roomBadge = style({
+/** Unread mentions: a red badge with their number */
+export const mentionBadge = style({
   marginLeft: 'auto',
-  backgroundColor: vars.color.accent,
-  color: vars.color.onAccent,
+  backgroundColor: vars.color.danger,
+  color: '#fff',
   borderRadius: '8px',
   fontSize: fontSize.rem72,
   fontWeight: 600,
@@ -273,14 +274,13 @@ export const roomBadge = style({
   textAlign: 'center',
 });
 
-export const roomBadgeNotif = style([roomBadge, { backgroundColor: vars.color.mention }]);
-
-export const activityDot = style({
+/** Something new to read, no mention */
+export const unreadDot = style({
   marginLeft: 'auto',
   width: '8px',
   height: '8px',
   borderRadius: '50%',
-  backgroundColor: vars.color.textPrimary,
+  backgroundColor: vars.color.accent,
   flexShrink: 0,
 });
 
