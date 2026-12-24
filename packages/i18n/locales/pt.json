@@ -1538,6 +1538,7 @@
     "reactions": "Reações",
     "incomingVoiceCall": "Chamada de voz recebida",
     "incomingVideoCall": "Chamada de vídeo recebida",
+    "incomingCallsChannel": "Chamadas recebidas",
     "moreParticipants": "Mais {{count}}",
     "watchTogether": {
       "play": "Reproduzir",
@@ -2399,7 +2400,8 @@
       "notificationBannersNoteTouch": "Mostra notificações neste dispositivo",
       "bannerNote": "Mostrar um banner quando chegar uma mensagem",
       "systemDisabledIos": "As notificações do Mudrix estão desativadas nos Ajustes do iOS.",
-      "systemDisabledAndroid": "As notificações do Mudrix estão desativadas nas configurações do Android."
+      "systemDisabledAndroid": "As notificações do Mudrix estão desativadas nas configurações do Android.",
+      "fullScreenCallsAndroid": "O Mudrix não pode mostrar chamadas recebidas em tela cheia nem na tela de bloqueio. Permita notificações em tela cheia nas configurações do Android."
     },
     "voiceVideo": {
       "title": "Áudio e vídeo",

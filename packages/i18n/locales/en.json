@@ -1538,6 +1538,7 @@
     "reactions": "Reactions",
     "incomingVoiceCall": "Incoming voice call",
     "incomingVideoCall": "Incoming video call",
+    "incomingCallsChannel": "Incoming calls",
     "moreParticipants": "{{count}} more",
     "watchTogether": {
       "play": "Play",
@@ -2399,7 +2400,8 @@
       "notificationBannersNoteTouch": "Show notifications on this device",
       "bannerNote": "Show a banner when a message arrives",
       "systemDisabledIos": "Notifications are turned off for Mudrix in the iOS Settings app.",
-      "systemDisabledAndroid": "Notifications are turned off for Mudrix in Android's settings."
+      "systemDisabledAndroid": "Notifications are turned off for Mudrix in Android's settings.",
+      "fullScreenCallsAndroid": "Mudrix can't show incoming calls full screen or on the lock screen. Allow full-screen notifications for it in Android's settings."
     },
     "voiceVideo": {
       "title": "Audio & video",

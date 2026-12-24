@@ -4,10 +4,13 @@ import android.content.Context
 import android.util.Log
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
@@ -15,6 +18,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import chat.mudrix.android.BuildConfig
 import chat.mudrix.android.MudrixApplication
+import chat.mudrix.android.matrix.CallManager
 import chat.mudrix.android.matrix.MatrixSession
 import chat.mudrix.android.matrix.MessageNotifier
 import chat.mudrix.android.matrix.SessionClients
@@ -29,6 +33,8 @@ object Push {
     private const val FETCH_TIMEOUT_MS = 15_000L
     private const val READ_CHECK_TIMEOUT_MS = 8_000L
     private const val REGISTER_TIMEOUT_MS = 30_000L
+    /** Bumped when setting a pusher adds push rules (the ring rule), so accounts registered before set it again */
+    private const val RULES_VERSION = 2
     private const val TAG = "Push"
 
     private val mutex = Mutex()
@@ -54,7 +60,7 @@ object Push {
 
     private suspend fun register(stored: StoredSession, pushkey: String) {
         val userId = stored.session.userId
-        val current = "$pushkey|$GATEWAY"
+        val current = "$pushkey|$GATEWAY|$RULES_VERSION"
         val previous = registered.getString(userId, null)
         if (previous == current) return
         try {
@@ -124,6 +130,17 @@ object Push {
         if (syncing) return
         try {
             val client = SessionClients.restore(stored)
+            // A ring for this device rings (over the lock screen) instead of notifying
+            val call = try {
+                withTimeout(FETCH_TIMEOUT_MS) { client.expectRing(roomId, eventId) }
+            } catch (error: Exception) {
+                if (error is CancellationException && error !is TimeoutCancellationException) throw error
+                null
+            }
+            if (call != null) {
+                withContext(Dispatchers.Main) { CallManager.shared.ringPushed(userId, call) }
+                return
+            }
             val notification = withTimeout(FETCH_TIMEOUT_MS) { client.pushedNotification(roomId, eventId) }
             if (notification != null) MessageNotifier.shared.show(notification, client)
         } catch (_: Exception) {

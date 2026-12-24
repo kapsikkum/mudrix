@@ -84,19 +84,36 @@ class MainActivity : AppCompatActivity() {
                 if (inCall) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             }
+            // A call answered from the lock screen stays over it while its screen shows
+            val overLockScreen = inCall && CallManager.shared.showCallScreen
+            LaunchedEffect(overLockScreen) { showWhenLocked(overLockScreen) }
             CompositionLocalProvider(LocalSession provides app.session, LocalPrefs provides app.prefs) {
                 MudrixThemeRoot(resolved) { Root() }
             }
         }
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onStop(owner: LifecycleOwner) {
-                lifecycleScope.launch { app.session.pauseSync(keepRunning = CallManager.shared.isInCall || app.prefs.keepAlive) }
+                val calls = CallManager.shared
+                calls.leftApp()
+                lifecycleScope.launch { app.session.pauseSync(keepRunning = calls.isInCall || calls.isRinging || app.prefs.keepAlive) }
             }
 
             override fun onStart(owner: LifecycleOwner) {
                 lifecycleScope.launch { app.session.resumeSync() }
             }
         })
+    }
+
+    private fun showWhenLocked(on: Boolean) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            setShowWhenLocked(on)
+        } else if (on) {
+            @Suppress("DEPRECATION")
+            window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED)
+        } else {
+            @Suppress("DEPRECATION")
+            window.clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED)
+        }
     }
 
     override fun onNewIntent(intent: Intent) {

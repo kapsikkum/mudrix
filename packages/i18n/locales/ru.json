@@ -1584,6 +1584,7 @@
     "reactions": "Реакции",
     "incomingVoiceCall": "Входящий голосовой звонок",
     "incomingVideoCall": "Входящий видеозвонок",
+    "incomingCallsChannel": "Входящие звонки",
     "moreParticipants": "ещё {{count}}",
     "watchTogether": {
       "play": "Воспроизвести",
@@ -2469,7 +2470,8 @@
       "notificationBannersNoteTouch": "Показывать уведомления на этом устройстве",
       "bannerNote": "Показывать баннер при новом сообщении",
       "systemDisabledIos": "Уведомления Mudrix отключены в Настройках iOS.",
-      "systemDisabledAndroid": "Уведомления Mudrix отключены в настройках Android."
+      "systemDisabledAndroid": "Уведомления Mudrix отключены в настройках Android.",
+      "fullScreenCallsAndroid": "Mudrix не может показывать входящие звонки на весь экран или на экране блокировки. Разрешите полноэкранные уведомления в настройках Android."
     },
     "voiceVideo": {
       "title": "Аудио и видео",

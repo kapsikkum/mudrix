@@ -1538,6 +1538,7 @@
     "reactions": "リアクション",
     "incomingVoiceCall": "音声通話の着信",
     "incomingVideoCall": "ビデオ通話の着信",
+    "incomingCallsChannel": "着信",
     "moreParticipants": "他{{count}}人",
     "watchTogether": {
       "play": "再生",
@@ -2399,7 +2400,8 @@
       "notificationBannersNoteTouch": "このデバイスに通知を表示します",
       "bannerNote": "メッセージが届いたときにバナーを表示します",
       "systemDisabledIos": "iOSの設定アプリでMudrixの通知がオフになっています。",
-      "systemDisabledAndroid": "Androidの設定でMudrixの通知がオフになっています。"
+      "systemDisabledAndroid": "Androidの設定でMudrixの通知がオフになっています。",
+      "fullScreenCallsAndroid": "Mudrix は着信を全画面やロック画面に表示できません。Android の設定で全画面通知を許可してください。"
     },
     "voiceVideo": {
       "title": "オーディオとビデオ",

@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -36,6 +37,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import kotlinx.coroutines.launch
 import chat.mudrix.android.LocalPrefs
 import chat.mudrix.android.LocalSession
@@ -43,6 +45,7 @@ import chat.mudrix.android.matrix.ManagedRule
 import chat.mudrix.android.matrix.NotifLevel
 import chat.mudrix.android.matrix.PushRuleSets
 import chat.mudrix.android.matrix.PushRules
+import chat.mudrix.android.matrix.rtc.IncomingCallNotifier
 import chat.mudrix.android.ui.L10n
 import chat.mudrix.android.ui.PhIcon
 import chat.mudrix.android.ui.PhWeight
@@ -73,6 +76,12 @@ internal fun NotificationSettingsPage(onBack: () -> Unit, openVoice: () -> Unit 
     var keyword by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     var bannersDenied by remember { mutableStateOf(false) }
+    // Android 14+ can take away full-screen notifications, which ring calls over the lock screen
+    var fullScreenDenied by remember { mutableStateOf(!IncomingCallNotifier.canUseFullScreen()) }
+    LifecycleResumeEffect(Unit) {
+        fullScreenDenied = !IncomingCallNotifier.canUseFullScreen()
+        onPauseOrDispose {}
+    }
 
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         bannersDenied = !granted || !notificationsAllowed(context)
@@ -176,23 +185,14 @@ internal fun NotificationSettingsPage(onBack: () -> Unit, openVoice: () -> Unit 
         if (bannersDenied) {
             StatusText(tr("settings.notifications.systemDisabledAndroid"))
             // The app's notification settings in Android
-            SettingsSection {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = WZ.Space.space11)
-                        .clickable {
-                            val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                                .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            runCatching { context.startActivity(intent) }
-                        }
-                        .padding(horizontal = WZ.Space.space5, vertical = WZ.Space.space4),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(tr("common.settings"), Modifier.weight(1f), style = wizardFont(WZ.FontSize.md), color = theme.accent)
-                    PhIcon("arrow-square-out", size = WZ.SizeIcon.sm, tint = theme.accent)
-                }
+            SystemSettingsLink {
+                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+            }
+        }
+        if (fullScreenDenied && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            StatusText(tr("settings.notifications.fullScreenCallsAndroid"))
+            SystemSettingsLink {
+                Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.fromParts("package", context.packageName, null))
             }
         }
 
@@ -265,6 +265,25 @@ private fun FlowChips(items: List<String>, onRemove: (String) -> Unit) {
                     PhIcon("x", PhWeight.bold, size = WZ.SizeIcon.xs, tint = theme.textPrimary, contentDescription = tr("common.remove"))
                 }
             }
+        }
+    }
+}
+
+/** A row opening one of Android's settings pages for the app */
+@Composable
+private fun SystemSettingsLink(intent: () -> Intent) {
+    val context = LocalContext.current
+    SettingsSection {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = WZ.Space.space11)
+                .clickable { runCatching { context.startActivity(intent().addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+                .padding(horizontal = WZ.Space.space5, vertical = WZ.Space.space4),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(tr("common.settings"), Modifier.weight(1f), style = wizardFont(WZ.FontSize.md), color = theme.accent)
+            PhIcon("arrow-square-out", size = WZ.SizeIcon.sm, tint = theme.accent)
         }
     }
 }

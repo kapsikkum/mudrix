@@ -1538,6 +1538,7 @@
     "reactions": "Tepkiler",
     "incomingVoiceCall": "Gelen sesli arama",
     "incomingVideoCall": "Gelen görüntülü arama",
+    "incomingCallsChannel": "Gelen aramalar",
     "moreParticipants": "{{count}} kişi daha",
     "watchTogether": {
       "play": "Oynat",
@@ -2399,7 +2400,8 @@
       "notificationBannersNoteTouch": "Bu cihazda bildirimleri göster",
       "bannerNote": "Mesaj geldiğinde bildirim göster",
       "systemDisabledIos": "Mudrix bildirimleri iOS Ayarlar uygulamasında kapalı.",
-      "systemDisabledAndroid": "Mudrix bildirimleri Android ayarlarında kapalı."
+      "systemDisabledAndroid": "Mudrix bildirimleri Android ayarlarında kapalı.",
+      "fullScreenCallsAndroid": "Mudrix gelen aramaları tam ekranda veya kilit ekranında gösteremiyor. Android ayarlarından tam ekran bildirimlerine izin verin."
     },
     "voiceVideo": {
       "title": "Ses ve Video",
