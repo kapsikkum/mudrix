@@ -554,6 +554,21 @@ enum class GalleryItemKind {
     @SerialName("file") file,
 }
 
+@Serializable
+data class GroupedImage(
+    val id: String,
+    val itemKey: String,
+    val eventId: String? = null,
+    val timestamp: Long,
+    val media: MediaInfo,
+    val sendState: SendState? = null,
+    val sendError: String? = null,
+    val edited: Boolean,
+    val isEditable: Boolean,
+    val reactions: List<Reaction>,
+    val readBy: List<ReadReceiptView>,
+)
+
 /** Who may read a room's history */
 typealias HistoryVisibility = String
 
@@ -580,6 +595,19 @@ data class IdentityProvider(
     val id: String? = null,
     val name: String,
     val icon: String? = null,
+)
+
+/**
+ * Consecutive images from one sender, shown as one grid. The entry carrying it is the first
+ * image.
+ */
+@Serializable
+data class ImageGroup(
+    val images: List<GroupedImage>,
+    /** Every image's reactions together */
+    val reactions: List<Reaction>,
+    /** Every image's read receipts together */
+    val readBy: List<ReadReceiptView>,
 )
 
 /**
@@ -1992,6 +2020,22 @@ data class ThreadSummaryView(
     val latestUndecryptable: Boolean,
 )
 
+/**
+ * What the app shows in a room's timeline, so the core lays it out the same way on every
+ * platform: hidden events don't split a group of images.
+ */
+@Serializable
+data class TimelineDisplay(
+    /** Images sent together show as one grid */
+    val groupImages: Boolean? = null,
+    /** Joins and leaves (kicks and bans count as leaves) */
+    val showJoinLeave: Boolean? = null,
+    /** Display name and picture changes */
+    val showProfileChanges: Boolean? = null,
+    /** Other state events (topic, power levels, ...), as developer mode shows them */
+    val showStateEvents: Boolean? = null,
+)
+
 /** One row of a room's timeline. */
 @Serializable(with = TimelineEntry.Serializer::class)
 sealed interface TimelineEntry {
@@ -2035,6 +2079,16 @@ sealed interface TimelineEntry {
          * the room isn't encrypted
          */
         val shield: ShieldView? = null,
+        /**
+         * Set when this image starts a group of images shown as one grid (once the app called
+         * `setDisplay`)
+         */
+        val group: ImageGroup? = null,
+        /**
+         * Continues the message above: same sender within a few minutes, so no name or avatar
+         * (once the app called `setDisplay`)
+         */
+        val grouped: Boolean? = null,
     ) : TimelineEntry
     @Serializable
     data class DateDivider(
@@ -3621,6 +3675,15 @@ class RoomTimeline(handle: Long, props: JsonObject) : Remote(handle, props) {
         Runtime.watch("RoomTimeline.watchShown", handle, listOf(Arg.listener<ShownUpdate>(listener)), ::Subscription)
 
     /**
+     * Tells the core what the app shows, so it lays the timeline out to match (image groups,
+     * hidden events, `grouped`). Call it before watching and whenever one of these settings
+     * changes; until then entries go out as the timeline has them.
+     */
+    suspend fun setDisplay(display: TimelineDisplay) {
+        Runtime.callUnit("RoomTimeline.setDisplay", handle, listOf(Arg.value<TimelineDisplay>(display)))
+    }
+
+    /**
      * Loads newer messages in a timeline opened at an event or at the first unread one;
      * resolves `true` once at the latest (the unread one then shows the live timeline).
      */
@@ -3664,6 +3727,14 @@ class RoomTimeline(handle: Long, props: JsonObject) : Remote(handle, props) {
 
     suspend fun toggleReaction(itemKey: String, key: String) {
         Runtime.callUnit("RoomTimeline.toggleReaction", handle, listOf(Arg.value<String>(itemKey), Arg.value<String>(key)))
+    }
+
+    /**
+     * Toggles a reaction on a group of images: removes the user's own reactions with `key`
+     * from them, or else adds it to the first image.
+     */
+    suspend fun toggleGroupReaction(itemKeys: List<String>, key: String) {
+        Runtime.callUnit("RoomTimeline.toggleGroupReaction", handle, listOf(Arg.value<List<String>>(itemKeys), Arg.value<String>(key)))
     }
 
     suspend fun loadReplyDetails(eventId: String) {

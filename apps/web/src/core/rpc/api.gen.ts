@@ -466,6 +466,20 @@ export type GalleryItem = { kind: GalleryItemKind; media: MediaInfo };
 
 export type GalleryItemKind = 'image' | 'video' | 'audio' | 'file';
 
+export type GroupedImage = {
+  id: string;
+  itemKey: string;
+  eventId: string | null;
+  timestamp: number;
+  media: MediaInfo;
+  sendState: SendState | null;
+  sendError: string | null;
+  edited: boolean;
+  isEditable: boolean;
+  reactions: Array<Reaction>;
+  readBy: Array<ReadReceiptView>;
+};
+
 /**
  * Who may read a room's history
  */
@@ -503,6 +517,22 @@ export type IdentityProvider = {
   id: string | null;
   name: string;
   icon: string | null;
+};
+
+/**
+ * Consecutive images from one sender, shown as one grid. The entry carrying it is the first
+ * image.
+ */
+export type ImageGroup = {
+  images: Array<GroupedImage>;
+  /**
+   * Every image's reactions together
+   */
+  reactions: Array<Reaction>;
+  /**
+   * Every image's read receipts together
+   */
+  readBy: Array<ReadReceiptView>;
 };
 
 /**
@@ -1747,6 +1777,29 @@ export type ThreadSummaryView = {
 };
 
 /**
+ * What the app shows in a room's timeline, so the core lays it out the same way on every
+ * platform: hidden events don't split a group of images.
+ */
+export type TimelineDisplay = {
+  /**
+   * Images sent together show as one grid
+   */
+  groupImages?: boolean;
+  /**
+   * Joins and leaves (kicks and bans count as leaves)
+   */
+  showJoinLeave?: boolean;
+  /**
+   * Display name and picture changes
+   */
+  showProfileChanges?: boolean;
+  /**
+   * Other state events (topic, power levels, ...), as developer mode shows them
+   */
+  showStateEvents?: boolean;
+};
+
+/**
  * One row of a room's timeline.
  */
 export type TimelineEntry =
@@ -1806,6 +1859,16 @@ export type TimelineEntry =
        * the room isn't encrypted
        */
       shield: ShieldView | null;
+      /**
+       * Set when this image starts a group of images shown as one grid (once the app called
+       * `setDisplay`)
+       */
+      group?: ImageGroup | null;
+      /**
+       * Continues the message above: same sender within a few minutes, so no name or avatar
+       * (once the app called `setDisplay`)
+       */
+      grouped?: boolean;
     }
   | { kind: 'dateDivider'; id: string; timestamp: number }
   | { kind: 'readMarker'; id: string }
@@ -3931,6 +3994,15 @@ export class RoomTimeline extends Remote {
   }
 
   /**
+   * Tells the core what the app shows, so it lays the timeline out to match (image groups,
+   * hidden events, `grouped`). Call it before watching and whenever one of these settings
+   * changes; until then entries go out as the timeline has them.
+   */
+  setDisplay(display: TimelineDisplay): Promise<void> {
+    return runtime.call('RoomTimeline.setDisplay', this, [display]) as Promise<void>;
+  }
+
+  /**
    * Loads newer messages in a timeline opened at an event or at the first unread one;
    * resolves `true` once at the latest (the unread one then shows the live timeline).
    */
@@ -3996,6 +4068,14 @@ export class RoomTimeline extends Remote {
 
   toggleReaction(itemKey: string, key: string): Promise<void> {
     return runtime.call('RoomTimeline.toggleReaction', this, [itemKey, key]) as Promise<void>;
+  }
+
+  /**
+   * Toggles a reaction on a group of images: removes the user's own reactions with `key`
+   * from them, or else adds it to the first image.
+   */
+  toggleGroupReaction(itemKeys: Array<string>, key: string): Promise<void> {
+    return runtime.call('RoomTimeline.toggleGroupReaction', this, [itemKeys, key]) as Promise<void>;
   }
 
   loadReplyDetails(eventId: string): Promise<void> {

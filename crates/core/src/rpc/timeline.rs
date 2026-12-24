@@ -7,7 +7,8 @@ use serde_json::Value;
 use super::{Bytes, Listener, Subscription};
 use crate::{
     timeline::{UploadProgress, UploadedAttachment, UploadedGallery},
-    Attachment, ListDiff, MentionsInput, MessageKind, ShownUpdate, TimelineEntry, TypingUser,
+    Attachment, ListDiff, MentionsInput, MessageKind, ShownUpdate, TimelineDisplay, TimelineEntry,
+    TypingUser,
 };
 
 /// How `sendFile` uploads and sends a file
@@ -205,6 +206,14 @@ rpc_methods! {
             }))
         }
 
+        /// Tells the core what the app shows, so it lays the timeline out to match (image groups,
+        /// hidden events, `grouped`). Call it before watching and whenever one of these settings
+        /// changes; until then entries go out as the timeline has them.
+        call fn setDisplay(display: TimelineDisplay) -> () {
+            this.set_display(display);
+            Ok(())
+        }
+
         /// Loads newer messages in a timeline opened at an event or at the first unread one;
         /// resolves `true` once at the latest (the unread one then shows the live timeline).
         call fn paginateForward(events: u16) -> bool {
@@ -250,6 +259,12 @@ rpc_methods! {
 
         call fn toggleReaction(item_key: String, key: String) -> () {
             this.toggle_reaction(&item_key, &key).await
+        }
+
+        /// Toggles a reaction on a group of images: removes the user's own reactions with `key`
+        /// from them, or else adds it to the first image.
+        call fn toggleGroupReaction(item_keys: Vec<String>, key: String) -> () {
+            this.toggle_group_reaction(&item_keys, &key).await
         }
 
         call fn loadReplyDetails(event_id: String) -> () {
