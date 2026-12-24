@@ -1600,6 +1600,8 @@
     "muteForMe": "Benim için sessize al",
     "showNonVideo": "Videosu olmayan katılımcıları göster",
     "showOwnScreen": "Ekran paylaşımımı göster",
+    "hideMembers": "Üyeleri gizle",
+    "showMembers": "Üyeleri göster",
     "screenShareOf": "{{name}} kişisinin ekran paylaşımı",
     "ownScreenHidden": "Ekran paylaşımı önizlemen gizli",
     "homeserverUnsupported": "Ana sunucun MatrixRTC aramalarını desteklemiyor. Ana sunucu yöneticinden bunları etkinleştirmesini iste ya da yedek bir arama sunucusu ayarla.",

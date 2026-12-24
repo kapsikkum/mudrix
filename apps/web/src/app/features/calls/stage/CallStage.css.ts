@@ -53,6 +53,7 @@ export const stageMain = style({
 });
 
 export const stageFocus = style({
+  position: 'relative',
   aspectRatio: '16 / 9',
   width: 'min(100cqw, calc(100cqh * 16 / 9))',
   flexShrink: 0,
@@ -75,6 +76,34 @@ export const stageFocusWithStrip = style([
   stageFocus,
   { width: `min(100cqw, calc((100cqh - ${STRIP_HEIGHT + AREA_GAP}px) * 16 / 9))` },
 ]);
+
+// Puts the strip of other people away and brings it back; shown while hovering the focused tile
+export const stripToggle = style({
+  position: 'absolute',
+  left: '50%',
+  bottom: '10px',
+  zIndex: 4,
+  transform: 'translateX(-50%)',
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: '6px',
+  padding: '4px 12px',
+  borderRadius: vars.radius.pill,
+  border: 'none',
+  backgroundColor: 'rgba(0, 0, 0, 0.7)',
+  color: '#fff',
+  fontSize: '0.78rem',
+  fontWeight: 600,
+  whiteSpace: 'nowrap',
+  cursor: 'pointer',
+  opacity: 0,
+  transition: `opacity ${fast}, background-color ${fast}`,
+  ':hover': { backgroundColor: 'rgba(0, 0, 0, 0.85)' },
+  ':focus-visible': { opacity: 1, outline: `2px solid ${vars.color.accent}` },
+  '@media': { '(hover: none)': { opacity: 1 } },
+});
+
+globalStyle(`${stageFocus}:hover ${stripToggle}`, { opacity: 1 });
 
 export const strip = style({
   display: 'flex',
@@ -563,6 +592,8 @@ export const userMenuItem = style({
   transition: `background-color ${fast}`,
   ':hover': { backgroundColor: vars.color.bgHover },
 });
+
+export const userMenuItemDanger = style([userMenuItem, { color: vars.color.danger }]);
 
 export const userMenuCheck = style({ flexShrink: 0, color: vars.color.accent });
 

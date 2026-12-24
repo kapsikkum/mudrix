@@ -3,7 +3,8 @@ import { createPortal } from 'react-dom';
 import { useAtomValue, useSetAtom } from 'jotai';
 import type { MudrixClient } from '@mudrix/core';
 import { useTranslation } from 'react-i18next';
-import { CaretDownIcon, SpeakerHighIcon } from '@phosphor-icons/react';
+import { ArrowSquareInIcon, CaretDownIcon, SpeakerHighIcon } from '@phosphor-icons/react';
+import { Tooltip } from '@/app/components/Tooltip';
 import {
   callActionsAtom,
   callDedicatedScreenAtom,
@@ -26,6 +27,7 @@ import { CallStage } from './stage/CallStage';
 import { WatchPlayerHost } from './watchTogether/WatchStage';
 import { CallPopoutWindow, CallWindowProvider, callPopoutRootAtom } from './CallPopoutWindow';
 import { hasEscapeLayer } from '@/app/hooks/escapeLayers';
+import { useReturnToCall } from './useReturnToCall';
 import * as css from './CallLayer.css';
 import { DOCKED_HEADER_HEIGHT } from './CallLayer.css';
 
@@ -118,6 +120,7 @@ export function CallLayer({ client }: Props) {
   const [isDragging, setIsDragging] = useState(false);
   const [snapFullscreen, setSnapFullscreen] = useState(false);
   const callActions = useAtomValue(callActionsAtom);
+  const returnToCall = useReturnToCall();
 
   const pipPosRef = useRef<{ x: number; y: number } | null>(null);
   const cancelCollapseRef = useRef<(() => void) | null>(null);
@@ -426,6 +429,17 @@ export function CallLayer({ client }: Props) {
               <SpeakerHighIcon size={14} />
               {roomName}
             </span>
+            <Tooltip content={t('call.returnToCall')}>
+              <button
+                type="button"
+                className={css.pipNavBtn}
+                onMouseDown={(e) => e.stopPropagation()}
+                onClick={returnToCall}
+                aria-label={t('call.returnToCall')}
+              >
+                <ArrowSquareInIcon size={18} />
+              </button>
+            </Tooltip>
           </div>,
           containerEl
         )}

@@ -43,6 +43,8 @@ export interface CallUiState {
   isVideoMuted: boolean;
   isScreenSharing: boolean;
   isSpotlight: boolean;
+  /** The strip of other people under the focused tile is put away (kept while moving around). */
+  hideMembers: boolean;
   presentation: CallPresentation;
   incoming: IncomingCall | null;
 }
@@ -56,6 +58,7 @@ export const CALL_INITIAL_STATE: CallUiState = {
   isVideoMuted: false,
   isScreenSharing: false,
   isSpotlight: true,
+  hideMembers: false,
   presentation: 'hidden',
   incoming: null,
 };
@@ -77,7 +80,8 @@ export const callPopoutOpenAtom = atom(false);
 
 export const showNonVideoParticipantsAtom = atom(true);
 
-export const showOwnScreenShareAtom = atom(true);
+// Seeing your own share inside itself is a hall of mirrors, so the preview starts hidden
+export const showOwnScreenShareAtom = atom(false);
 
 export interface CallUserAudio {
   volume: number;

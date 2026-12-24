@@ -1600,6 +1600,8 @@
     "muteForMe": "Silenzia per me",
     "showNonVideo": "Mostra i partecipanti senza video",
     "showOwnScreen": "Mostra la mia condivisione schermo",
+    "hideMembers": "Nascondi membri",
+    "showMembers": "Mostra membri",
     "screenShareOf": "Condivisione schermo di {{name}}",
     "ownScreenHidden": "L'anteprima della tua condivisione schermo è nascosta",
     "homeserverUnsupported": "Il tuo homeserver non supporta le chiamate MatrixRTC. Chiedi all'amministrazione del tuo homeserver di attivarle, oppure imposta un server di chiamata di riserva.",

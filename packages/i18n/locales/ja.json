@@ -1600,6 +1600,8 @@
     "muteForMe": "自分だけミュート",
     "showNonVideo": "ビデオなしの参加者を表示",
     "showOwnScreen": "自分の画面共有を表示",
+    "hideMembers": "メンバーを隠す",
+    "showMembers": "メンバーを表示",
     "screenShareOf": "{{name}}の画面共有",
     "ownScreenHidden": "あなたの画面共有のプレビューは非表示です",
     "homeserverUnsupported": "お使いのホームサーバーは MatrixRTC 通話に対応していません。ホームサーバーの管理者に有効化を依頼するか、予備の通話サーバーを設定してください。",

@@ -1600,6 +1600,8 @@
     "muteForMe": "Voor mij dempen",
     "showNonVideo": "Deelnemers zonder video tonen",
     "showOwnScreen": "Mijn schermdeling tonen",
+    "hideMembers": "Leden verbergen",
+    "showMembers": "Leden tonen",
     "screenShareOf": "Schermdeling van {{name}}",
     "ownScreenHidden": "Het voorbeeld van je schermdeling is verborgen",
     "homeserverUnsupported": "Je homeserver ondersteunt geen MatrixRTC-gesprekken. Vraag de beheerder van je homeserver ze in te schakelen, of stel een reserve-gesprekserver in.",

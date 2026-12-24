@@ -6,6 +6,7 @@ import {
   ArrowsInIcon,
   ArrowsOutIcon,
   CaretDownIcon,
+  CaretUpIcon,
   DotsThreeIcon,
   LockKeyIcon,
   EyeIcon,
@@ -714,19 +715,35 @@ export function CallStage() {
     const others = tiles.filter((tile) => tile.key !== focused.key && tile.kind !== 'watch');
     // The shared video's tile has its title and controls around the video, so it takes all the room
     const fill = focused.kind === 'watch' && !compact;
+    const hasStrip = !compact && others.length > 0;
+    // The shared video's tile has no room for the toggle, so the strip is always there with it
+    const showStrip = hasStrip && (fill || !ui.hideMembers);
+    const membersLabel = ui.hideMembers ? t('call.showMembers') : t('call.hideMembers');
     content = (
       <>
         <div className={fill ? css.stageMainFill : css.stageMain}>
           <div
             key={focused.key}
             className={
-              fill
-                ? css.stageFocusFill
-                : !compact && others.length > 0
-                  ? css.stageFocusWithStrip
-                  : css.stageFocus
+              fill ? css.stageFocusFill : showStrip ? css.stageFocusWithStrip : css.stageFocus
             }
           >
+            {/* The shared video's own controls are along its bottom edge */}
+            {hasStrip && !fill && (
+              <button
+                type="button"
+                className={css.stripToggle}
+                onClick={() => setUi((prev) => ({ ...prev, hideMembers: !prev.hideMembers }))}
+                aria-expanded={!ui.hideMembers}
+              >
+                {ui.hideMembers ? (
+                  <CaretUpIcon size={12} weight="bold" />
+                ) : (
+                  <CaretDownIcon size={12} weight="bold" />
+                )}
+                {membersLabel}
+              </button>
+            )}
             {renderTile(focused, {
               focused: true,
               compact,
@@ -735,7 +752,7 @@ export function CallStage() {
             })}
           </div>
         </div>
-        {!compact && others.length > 0 && (
+        {showStrip && (
           <div className={css.strip}>
             {others.map((tile) => (
               <div key={tile.key} className={css.stripItem}>

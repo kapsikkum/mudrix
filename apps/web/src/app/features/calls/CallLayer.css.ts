@@ -137,6 +137,7 @@ export const pipNav = style([
     left: 0,
     right: 0,
     height: '40px',
+    padding: '0 6px 0 16px',
     cursor: 'grab',
     backgroundColor: 'rgba(0,0,0,0.55)',
     backdropFilter: 'blur(6px)',
@@ -157,6 +158,26 @@ export const pipNavTitle = style([
     },
   },
 ]);
+
+export const pipNavBtn = style({
+  display: 'inline-flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  width: '28px',
+  height: '28px',
+  flexShrink: 0,
+  border: 'none',
+  borderRadius: vars.radius.sm,
+  background: 'transparent',
+  color: 'rgba(255,255,255,0.85)',
+  cursor: 'pointer',
+  selectors: {
+    '&:hover': {
+      color: '#fff',
+      backgroundColor: 'rgba(255,255,255,0.15)',
+    },
+  },
+});
 
 export const dragOverlay = style({
   position: 'absolute',

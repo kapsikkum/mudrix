@@ -1600,6 +1600,8 @@
     "muteForMe": "Mettre en sourdine pour moi",
     "showNonVideo": "Afficher les participants sans vidéo",
     "showOwnScreen": "Afficher mon partage d'écran",
+    "hideMembers": "Masquer les membres",
+    "showMembers": "Afficher les membres",
     "screenShareOf": "Partage d'écran de {{name}}",
     "ownScreenHidden": "L'aperçu de votre partage d'écran est masqué",
     "homeserverUnsupported": "Votre homeserver ne prend pas en charge les appels MatrixRTC. Demandez à l'administrateur de votre homeserver de les activer, ou définissez un serveur d'appel de secours.",

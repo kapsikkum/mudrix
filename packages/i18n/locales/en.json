@@ -1600,6 +1600,8 @@
     "muteForMe": "Mute for me",
     "showNonVideo": "Show non-video participants",
     "showOwnScreen": "Show my screen share",
+    "hideMembers": "Hide members",
+    "showMembers": "Show members",
     "screenShareOf": "{{name}}'s screen share",
     "ownScreenHidden": "Your screen share preview is hidden",
     "homeserverUnsupported": "Your homeserver doesn't support MatrixRTC calls. Ask your homeserver admin to enable it, or set a backup call server.",
