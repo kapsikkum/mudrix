@@ -111,7 +111,7 @@ internal fun EncryptionSettings(onBack: (() -> Unit)?) {
             )
         }
 
-        if (hasIdentity == true) {
+        if (hasIdentity == true && session.encryption?.deviceVerified == true) {
             SettingsSection(
                 tr("settings.encryption.recoveryKey"),
                 tr(if (hasRecoveryKey) "settings.encryption.recoveryKeyActiveNote" else "settings.encryption.recoveryKeyMissingNote"),
@@ -126,7 +126,9 @@ internal fun EncryptionSettings(onBack: (() -> Unit)?) {
                     )
                 }
             }
+        }
 
+        if (hasIdentity == true) {
             RoomKeysSection()
 
             SettingsSection(tr("settings.encryption.reset"), tr("settings.encryption.resetNote")) {

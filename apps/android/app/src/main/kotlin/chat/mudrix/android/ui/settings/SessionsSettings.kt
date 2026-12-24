@@ -149,7 +149,7 @@ internal fun SessionsSettings(onBack: (() -> Unit)?, onDone: (() -> Unit)? = nul
                     LabelButton(tr("settings.encryption.verifyWithDevice"), "devices", { verification = VerificationModel(VerificationModel.Start.OwnDevice) }, primary = true)
                 }
                 if (recoveryDisabled) {
-                    LabelButton(tr("settings.encryption.setUpRecoveryKey"), "key", { setUpRecovery(reset = false) })
+                    if (isVerified) LabelButton(tr("settings.encryption.setUpRecoveryKey"), "key", { setUpRecovery(reset = false) })
                 } else {
                     LabelButton(tr("settings.keyBackup.enterRecoveryKeyTitle"), "lock-open", { showRecoveryKeyEntry = true })
                     if (isVerified) {
@@ -455,8 +455,7 @@ internal fun RecoveryKeyEntrySheet(onDismiss: () -> Unit) {
                 scope.launch {
                     busy = true
                     try {
-                        session.recover(key)
-                        onDismiss()
+                        if (session.recover(key)) onDismiss() else error = L10n.format("verification.session.backupOnly")
                     } catch (_: Exception) {
                         error = L10n.format("settings.encryption.wrongKey")
                     } finally {
