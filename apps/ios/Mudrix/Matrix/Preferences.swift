@@ -248,6 +248,8 @@ final class AppPreferences: ObservableObject {
     @Published var notificationBanners: Bool { didSet { save("notificationBanners", notificationBanners) } }
     @Published var language: String { didSet { save("language", language); applyLanguage(); syncIfNeeded() } }
     @Published var developerMode: Bool { didSet { save("developerMode", developerMode) } }
+    /// Right-to-left languages mirror the layout unless this is off
+    @Published var mirrorRtl: Bool { didSet { save("mirrorRtl", mirrorRtl) } }
     @Published var pushToTalk: Bool { didSet { save("pushToTalk", pushToTalk) } }
     // The chat background is kept per account on this device (it doesn't sync)
     @Published var chatBackground: ChatBackgroundStyle = .default {
@@ -387,6 +389,7 @@ final class AppPreferences: ObservableObject {
         language = d.string(forKey: "language") ?? ""
         pushToTalk = d.bool(forKey: "pushToTalk")
         developerMode = d.bool(forKey: "developerMode")
+        mirrorRtl = d.object(forKey: "mirrorRtl") as? Bool ?? true
 
         registerSynced()
         Sounds.prefs = self
