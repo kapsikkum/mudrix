@@ -8,13 +8,16 @@ struct VoiceProcessingSection: View {
 
     var body: some View {
         SettingsSection(title: "settings.voice.inputTitle", note: "settings.voice.processingNote") {
-            ToggleRow(label: "settings.voice.noiseSuppression", note: "settings.voice.noiseSuppressionNote",
-                      isOn: $prefs.noiseSuppression)
+            PickerRow(label: "settings.voiceVideo.noiseFilter.title", note: "settings.voiceVideo.noiseFilter.hint",
+                      selection: $prefs.noiseFilter,
+                      options: NoiseFilterMode.allCases.map { ($0, LocalizedStringKey($0.titleKey)) })
             ToggleRow(label: "settings.voice.echoCancellation", note: "settings.voice.echoCancellationNote",
                       isOn: $prefs.echoCancellation)
             ToggleRow(label: "settings.voice.autoGainControl", note: "settings.voice.autoGainControlNote",
                       isOn: $prefs.autoGainControl)
         }
+        // The enhanced filter turns on and off in a running call; the others apply from the next
+        .onChange(of: prefs.noiseFilter) { NoiseFilter.apply(prefs.noiseFilter) }
     }
 }
 

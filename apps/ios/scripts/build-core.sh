@@ -42,8 +42,10 @@ done
 rm -rf "$OUT" && mkdir -p "$OUT/bindings" "$OUT/headers"
 cargo run -q -p uniffi-bindgen -- \
   generate --library "$ROOT/target/aarch64-apple-ios-sim/$PROFILE_DIR/libmudrix_core_ffi.a" --language swift --out-dir "$OUT/bindings"
-cp "$OUT/bindings/"*.h "$OUT/headers/"
-cp "$OUT/bindings/mudrix_core_ffiFFI.modulemap" "$OUT/headers/module.modulemap"
+# The noise filter (crates/denoise) is plain C ABI in the same library: its header joins the module
+cp "$OUT/bindings/"*.h "$ROOT/crates/denoise/include/mudrix_denoise.h" "$OUT/headers/"
+awk '{ print } /header "mudrix_core_ffiFFI.h"/ { sub(/header .*/, "header \"mudrix_denoise.h\""); print }' \
+  "$OUT/bindings/mudrix_core_ffiFFI.modulemap" > "$OUT/headers/module.modulemap"
 cp "$OUT/bindings/mudrix_core_ffi.swift" "$PKG/Sources/MudrixCore/Bridge.gen.swift"
 
 # `create-xcframework` takes one library per platform, so both simulator slices become one fat file
