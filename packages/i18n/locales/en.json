@@ -180,7 +180,6 @@
       "cameraDenied": "Allow camera access for Mudrix in Settings to scan a QR code.",
       "scanIntroTitle": "Open Mudrix on another device to get the QR code",
       "scanIntroNote": "Only available if your account provider supports it.",
-      "scanStep1": "Open Mudrix on a device where you're already signed in.",
       "scanStep2": "Go to Settings -> Sessions",
       "scanStep3": "Choose \"Link new device\"",
       "scanStep4": "Scan the QR code with this device",
@@ -299,7 +298,6 @@
     "new": "New",
     "noDirectMessagesYet": "No direct messages yet",
     "noRoomsHereYet": "No rooms here yet",
-    "createOrJoin": "Create or join",
     "reorderRooms": "Reorder rooms",
     "dms": "DMs",
     "spaces": "Spaces",
@@ -371,8 +369,6 @@
       "admins": "Admins",
       "moderators": "Moderators",
       "ignoreHint": "Ignoring hides their messages and invites everywhere.",
-      "removeConfirm": "Remove {{name}}?",
-      "ignoreConfirm": "Ignore {{name}}?",
       "searchHint": "Search by name, or type a full ID like @name:server.org",
       "noOneFound": "No one found",
       "searchPlaceholder": "Name or Matrix ID",
@@ -845,9 +841,7 @@
     "info": {
       "leaveConfirm": "Leave {{name}}?",
       "copyLink": "Copy room link",
-      "leaveConversation": "Leave conversation",
       "conversation": "Conversation",
-      "title": "Room info",
       "changePicture": "Change room picture"
     },
     "jumpToDate": {
@@ -1299,7 +1293,6 @@
       "image": "Image",
       "video": "Video"
     },
-    "showsRoomInfoMembers": "Shows room info, members and pinned messages",
     "showsRoomSettingsMembers": "Shows room settings, members and pinned messages",
     "voiceCall": "Voice call",
     "videoCall": "Video call",
@@ -1434,7 +1427,6 @@
       "retryFailed": "Couldn't try again: {{error}}"
     },
     "openThread": "Open thread",
-    "threadComposerPlaceholder": "Reply in thread",
     "pinnedEmpty": "No pinned messages",
     "addReaction": "Add reaction",
     "editHistory": {
@@ -1581,10 +1573,7 @@
     "userScreen": "{{name}}'s screen",
     "empty": "No one is here yet",
     "inVoice": "{{count}} in voice",
-    "turnCameraOff": "Turn camera off",
-    "turnCameraOn": "Turn camera on",
     "switchCamera": "Switch camera",
-    "stopSharingScreen": "Stop sharing screen",
     "moreActionsHint": "More: reactions, raise hand, share screen, watch together",
     "incomingFrom": "Incoming call from {{name}}",
     "minimize": "Minimize call",
@@ -2348,7 +2337,6 @@
         "on": "Always on",
         "title": "Streamer mode"
       },
-      "readReceipts": "Send read receipts",
       "readReceiptsNote": "Let other users know when you have read their messages.",
       "ignoredUsersNote": "Their messages, invites and DMs are hidden from you.",
       "ignoredUsersEmpty": "You have not ignored anyone",
@@ -2663,7 +2651,6 @@
       "changeRecoveryKeyConfirm": "Your current recovery key stops working, and you get a new one to save.",
       "enterRecoveryKeyNote": "Enter your recovery key to restore your encrypted message history on this device, or verify using another session.",
       "verifyWithDevice": "Verify with another device",
-      "resetKeys": "Reset encryption keys",
       "wrongKey": "Wrong decryption key. Please check your recovery key and try again.",
       "recoveryKeySaveHint": "Save this key somewhere safe. You need it to read your encrypted messages on new devices.\n\n{{key}}"
     },
@@ -2944,7 +2931,6 @@
     "unignoreUserConfirmTitle": "Unignore {{name}}",
     "unignoreUserConfirmBody": "You will start receiving messages and invites from this user again.",
     "ignoreFailed": "Failed to ignore user: {{error}}",
-    "kick": "Remove from room",
     "copyId": "Copy user ID",
     "sameTime": "same time as you",
     "hoursAhead": "{{hours}} h ahead of you",

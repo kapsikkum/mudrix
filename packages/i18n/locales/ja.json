@@ -180,7 +180,6 @@
       "cameraDenied": "QRコードをスキャンするには、設定でMudrixにカメラの使用を許可してください。",
       "scanIntroTitle": "別のデバイスでMudrixを開いてQRコードを表示してください",
       "scanIntroNote": "アカウントプロバイダーが対応している場合のみ利用できます。",
-      "scanStep1": "既にログインしているデバイスでMudrixを開きます。",
       "scanStep2": "設定 -> セッションに移動します",
       "scanStep3": "「新しいデバイスをリンク」を選びます",
       "scanStep4": "このデバイスでQRコードをスキャンします",
@@ -299,7 +298,6 @@
     "new": "新規",
     "noDirectMessagesYet": "ダイレクトメッセージはまだありません",
     "noRoomsHereYet": "ルームはまだありません",
-    "createOrJoin": "作成または参加",
     "reorderRooms": "ルームを並べ替え",
     "dms": "DMs",
     "spaces": "スペース",
@@ -371,8 +369,6 @@
       "admins": "管理者",
       "moderators": "モデレーター",
       "ignoreHint": "無視すると、その人のメッセージと招待がすべての場所で非表示になります。",
-      "removeConfirm": "{{name}}さんを削除しますか？",
-      "ignoreConfirm": "{{name}}さんを無視しますか？",
       "searchHint": "名前で検索するか、@name:server.org のような完全なIDを入力してください",
       "noOneFound": "見つかりませんでした",
       "searchPlaceholder": "名前または Matrix ID",
@@ -845,9 +841,7 @@
     "info": {
       "leaveConfirm": "{{name}}から退出しますか？",
       "copyLink": "ルームのリンクをコピー",
-      "leaveConversation": "会話から退出",
       "conversation": "会話",
-      "title": "ルーム情報",
       "changePicture": "ルームの画像を変更"
     },
     "jumpToDate": {
@@ -1299,7 +1293,6 @@
       "image": "画像",
       "video": "動画"
     },
-    "showsRoomInfoMembers": "ルーム情報、メンバー、ピン留めされたメッセージを表示します",
     "showsRoomSettingsMembers": "ルームの設定、メンバー、ピン留めされたメッセージを表示します",
     "voiceCall": "音声通話",
     "videoCall": "ビデオ通話",
@@ -1434,7 +1427,6 @@
       "retryFailed": "再試行できませんでした: {{error}}"
     },
     "openThread": "スレッドを開く",
-    "threadComposerPlaceholder": "スレッドで返信",
     "pinnedEmpty": "ピン留めされたメッセージはありません",
     "addReaction": "リアクションを追加",
     "editHistory": {
@@ -1581,10 +1573,7 @@
     "userScreen": "{{name}}さんの画面",
     "empty": "まだ誰もいません",
     "inVoice": "{{count}}人が通話中",
-    "turnCameraOff": "カメラをオフにする",
-    "turnCameraOn": "カメラをオンにする",
     "switchCamera": "カメラを切り替える",
-    "stopSharingScreen": "画面共有を停止",
     "moreActionsHint": "その他: リアクション、挙手、画面共有、一緒に見る",
     "incomingFrom": "{{name}}さんからの着信",
     "minimize": "通話を最小化",
@@ -2348,7 +2337,6 @@
         "on": "常にオン",
         "title": "配信者モード"
       },
-      "readReceipts": "既読を送信",
       "readReceiptsNote": "メッセージを読んだことを他のユーザーに知らせます。",
       "ignoredUsersNote": "そのユーザーのメッセージ、招待、DMは表示されません。",
       "ignoredUsersEmpty": "無視しているユーザーはいません",
@@ -2663,7 +2651,6 @@
       "changeRecoveryKeyConfirm": "現在のリカバリーキーは使えなくなり、新しいキーが発行されるので保存してください。",
       "enterRecoveryKeyNote": "リカバリーキーを入力して、このデバイスで暗号化されたメッセージ履歴を復元するか、別のセッションで認証してください。",
       "verifyWithDevice": "別のデバイスで認証",
-      "resetKeys": "暗号鍵をリセット",
       "wrongKey": "復号キーが違います。リカバリーキーを確認して、もう一度お試しください。",
       "recoveryKeySaveHint": "このキーを安全な場所に保存してください。新しいデバイスで暗号化されたメッセージを読むために必要です。\n\n{{key}}"
     },
@@ -2944,7 +2931,6 @@
     "unignoreUserConfirmTitle": "{{name}} の無視を解除",
     "unignoreUserConfirmBody": "このユーザーからのメッセージと招待を再び受け取るようになります。",
     "ignoreFailed": "ユーザーを無視できませんでした: {{error}}",
-    "kick": "ルームから削除",
     "copyId": "ユーザーIDをコピー",
     "sameTime": "あなたと同じ時刻",
     "hoursAhead": "あなたより {{hours}} 時間進んでいます",

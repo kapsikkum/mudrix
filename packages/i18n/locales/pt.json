@@ -180,7 +180,6 @@
       "cameraDenied": "Permita que o Mudrix use a câmera nos Ajustes para escanear um código QR.",
       "scanIntroTitle": "Abra o Mudrix em outro dispositivo para obter o código QR",
       "scanIntroNote": "Disponível apenas se o provedor da sua conta oferecer suporte.",
-      "scanStep1": "Abra o Mudrix em um dispositivo onde você já entrou.",
       "scanStep2": "Vá em Configurações -> Sessões",
       "scanStep3": "Escolha \"Vincular novo dispositivo\"",
       "scanStep4": "Escaneie o código QR com este dispositivo",
@@ -299,7 +298,6 @@
     "new": "Novo",
     "noDirectMessagesYet": "Nenhuma mensagem direta ainda",
     "noRoomsHereYet": "Nenhuma sala aqui ainda",
-    "createOrJoin": "Criar ou entrar",
     "reorderRooms": "Reordenar salas",
     "dms": "DMs",
     "spaces": "Espaços",
@@ -371,8 +369,6 @@
       "admins": "Administradores",
       "moderators": "Moderadores",
       "ignoreHint": "Ignorar alguém oculta as mensagens e os convites dessa pessoa em todos os lugares.",
-      "removeConfirm": "Remover {{name}}?",
-      "ignoreConfirm": "Ignorar {{name}}?",
       "searchHint": "Busque por nome ou digite um ID completo como @nome:servidor.org",
       "noOneFound": "Ninguém encontrado",
       "searchPlaceholder": "Nome ou ID Matrix",
@@ -845,9 +841,7 @@
     "info": {
       "leaveConfirm": "Sair de {{name}}?",
       "copyLink": "Copiar link da sala",
-      "leaveConversation": "Sair da conversa",
       "conversation": "Conversa",
-      "title": "Informações da sala",
       "changePicture": "Alterar a imagem da sala"
     },
     "jumpToDate": {
@@ -1299,7 +1293,6 @@
       "image": "Imagem",
       "video": "Vídeo"
     },
-    "showsRoomInfoMembers": "Mostra informações da sala, membros e mensagens afixadas",
     "showsRoomSettingsMembers": "Mostra as configurações da sala, membros e mensagens afixadas",
     "voiceCall": "Chamada de voz",
     "videoCall": "Videochamada",
@@ -1434,7 +1427,6 @@
       "retryFailed": "Não foi possível tentar novamente: {{error}}"
     },
     "openThread": "Abrir tópico",
-    "threadComposerPlaceholder": "Responder na thread",
     "pinnedEmpty": "Nenhuma mensagem fixada",
     "addReaction": "Adicionar reação",
     "editHistory": {
@@ -1581,10 +1573,7 @@
     "userScreen": "Tela de {{name}}",
     "empty": "Ainda não há ninguém",
     "inVoice": "{{count}} em voz",
-    "turnCameraOff": "Desligar câmera",
-    "turnCameraOn": "Ligar câmera",
     "switchCamera": "Trocar de câmera",
-    "stopSharingScreen": "Parar de compartilhar a tela",
     "moreActionsHint": "Mais: reações, levantar a mão, compartilhar tela, assistir juntos",
     "incomingFrom": "Chamada recebida de {{name}}",
     "minimize": "Minimizar chamada",
@@ -2348,7 +2337,6 @@
         "on": "Sempre ativado",
         "title": "Modo streamer"
       },
-      "readReceipts": "Enviar confirmações de leitura",
       "readReceiptsNote": "Permite que outros saibam quando você leu as mensagens deles.",
       "ignoredUsersNote": "As mensagens, convites e MD deles ficam ocultos para si.",
       "ignoredUsersEmpty": "Não ignorou ninguém",
@@ -2663,7 +2651,6 @@
       "changeRecoveryKeyConfirm": "Sua chave de recuperação atual deixará de funcionar e você receberá uma nova para guardar.",
       "enterRecoveryKeyNote": "Digite sua chave de recuperação para restaurar o histórico de mensagens criptografadas neste dispositivo ou verifique com outra sessão.",
       "verifyWithDevice": "Verificar com outro dispositivo",
-      "resetKeys": "Redefinir chaves de criptografia",
       "wrongKey": "Chave de descriptografia incorreta. Confira sua chave de recuperação e tente novamente.",
       "recoveryKeySaveHint": "Guarde esta chave em um lugar seguro. Você precisa dela para ler suas mensagens criptografadas em novos dispositivos.\n\n{{key}}"
     },
@@ -2944,7 +2931,6 @@
     "unignoreUserConfirmTitle": "Deixar de ignorar {{name}}",
     "unignoreUserConfirmBody": "Você voltará a receber mensagens e convites deste usuário.",
     "ignoreFailed": "Falha ao ignorar o usuário: {{error}}",
-    "kick": "Remover da sala",
     "copyId": "Copiar ID de utilizador",
     "sameTime": "mesmo horário que você",
     "hoursAhead": "{{hours}} h à frente de você",
