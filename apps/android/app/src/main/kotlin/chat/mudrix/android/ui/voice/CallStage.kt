@@ -84,6 +84,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import chat.mudrix.android.ui.BarButton
 import chat.mudrix.android.ui.room.RoomTitle
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
@@ -428,11 +429,11 @@ private fun StageHeader(
 ) {
     val calls = CallManager.shared
     val hint = tr("timeline.showsRoomSettingsMembers")
-    Column(modifier.fillMaxWidth().padding(horizontal = WZ.Space.space6, vertical = WZ.Space.space4)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3)) {
+    Column(modifier.fillMaxWidth().padding(horizontal = WZ.Space.space2)) {
+        Row(Modifier.height(WZ.Space.space12), verticalAlignment = Alignment.CenterVertically) {
             when {
-                onMinimize != null -> HeaderButton("caret-down", tr("call.minimize"), onMinimize)
-                onBack != null -> HeaderButton("caret-left", tr("common.back"), onBack)
+                onMinimize != null -> BarButton("caret-down", tr("call.minimize"), onMinimize, tint = theme.textPrimary)
+                onBack != null -> BarButton("caret-left", tr("common.back"), onBack, tint = theme.textPrimary)
             }
             Box(
                 Modifier
@@ -440,14 +441,19 @@ private fun StageHeader(
                     .clip(RoundedCornerShape(WZ.Radius.md))
                     .clickable(enabled = onShowInfo != null, onClick = { onShowInfo?.invoke() })
                     .semantics { contentDescription = "${room.displayName}. $hint" }
-                    .padding(end = WZ.Space.space2),
+                    .padding(horizontal = WZ.Space.space4),
             ) {
                 RoomTitle(room, avatarSize = WZ.SizeAvatar.md)
             }
             if (toggle != null) {
-                HeaderButton(if (toggle) "squares-four" else "presentation", tr(if (toggle) "call.switchToGrid" else "call.switchToSpotlight"), onToggle)
+                BarButton(
+                    if (toggle) "squares-four" else "presentation",
+                    tr(if (toggle) "call.switchToGrid" else "call.switchToSpotlight"),
+                    onToggle,
+                    tint = theme.textPrimary,
+                )
             }
-            if (onOpenChat != null) HeaderButton("chat-text", tr("room.openChat"), onOpenChat)
+            if (onOpenChat != null) BarButton("chat-text", tr("room.openChat"), onOpenChat, tint = theme.textPrimary)
         }
         if (calls.reconnecting) {
             IconLabel(
@@ -459,19 +465,6 @@ private fun StageHeader(
                 modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = WZ.Space.space2),
             )
         }
-    }
-}
-
-@Composable
-private fun HeaderButton(icon: String, label: String, onClick: () -> Unit) {
-    Box(
-        Modifier
-            .size(WZ.Space.space10)
-            .floatingGlass()
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        PhIcon(icon, size = WZ.SizeIcon.sm, tint = theme.textPrimary, contentDescription = label)
     }
 }
 
