@@ -109,6 +109,12 @@ struct RoomSearchView: View {
             VStack(alignment: .leading, spacing: WZ.Space.space1) {
                 HStack {
                     HighlightedText(text: entry.senderName, query: needle, font: .wizard(WZ.FontSize.md, .semibold))
+                    if let account = entry.personaAccountName {
+                        Text(L10n.plain("timeline.personaVia", account))
+                            .font(.wizard(WZ.FontSize.xs))
+                            .foregroundStyle(theme.textMuted)
+                            .lineLimit(1)
+                    }
                     Spacer()
                     Text(verbatim: Formats.abbreviatedDateTime(entry.timestamp, prefs.dateFormat, prefs.timeFormat))
                         .font(.wizard(WZ.FontSize.sm))
