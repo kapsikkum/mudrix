@@ -20,7 +20,7 @@ struct SettingsView: View {
     }
 
     enum Page: Hashable, CaseIterable {
-        case profile, account, privacy, emojis, cosmetics, soundboard, media, integrations, activity, notifications, voiceVideo, appearance, accessibility, language, sessions, encryption, developer, about
+        case profile, account, privacy, emojis, cosmetics, soundboard, personas, media, integrations, activity, notifications, voiceVideo, appearance, accessibility, language, sessions, encryption, developer, about
 
         var title: LocalizedStringKey { LocalizedStringKey(titleKey) }
         var name: String { NSLocalizedString(titleKey, comment: "") }
@@ -35,6 +35,7 @@ struct SettingsView: View {
             case .emojis: return "room.settings.emojis.title"
             case .cosmetics: return "settings.cosmetics.title"
             case .soundboard: return "settings.soundboard.title"
+            case .personas: return "settings.personas.title"
             case .activity: return "settings.activity.title"
             case .notifications: return "settings.notifications.title"
             case .voiceVideo: return "settings.voiceVideo.title"
@@ -58,6 +59,7 @@ struct SettingsView: View {
             case .emojis: return "ph-smiley-sticker-regular"
             case .cosmetics: return "ph-sparkle-regular"
             case .soundboard: return "ph-speaker-high-regular"
+            case .personas: return "ph-mask-happy-regular"
             case .activity: return "ph-game-controller-regular"
             case .notifications: return "ph-bell-regular"
             case .voiceVideo: return "ph-microphone-regular"
@@ -70,6 +72,9 @@ struct SettingsView: View {
             case .about: return "ph-info-regular"
             }
         }
+
+        /// Still being worked on: marked "Beta" in the list
+        var isBeta: Bool { self == .personas }
     }
 
     var body: some View {
@@ -109,7 +114,7 @@ struct SettingsView: View {
                 .listRowBackground(theme.groupedRow)
 
                 Section {
-                    ForEach([Page.account, .privacy, .notifications, .emojis, .cosmetics, .soundboard, .media, .activity, .integrations]) { pageRow($0) }
+                    ForEach([Page.account, .privacy, .notifications, .emojis, .cosmetics, .soundboard, .personas, .media, .activity, .integrations]) { pageRow($0) }
                 }
                 Section {
                     ForEach([Page.voiceVideo, .appearance, .accessibility, .language]) { pageRow($0) }
@@ -137,6 +142,7 @@ struct SettingsView: View {
                 case .emojis: EmojisSettings()
                 case .cosmetics: CosmeticSettings()
                 case .soundboard: SoundboardSettings()
+                case .personas: PersonasSettings()
                 case .activity: ActivitySettings()
                 case .notifications: NotificationSettingsPage()
                 case .voiceVideo: VoiceVideoSettings()
@@ -157,9 +163,19 @@ struct SettingsView: View {
     private func pageRow(_ page: Page) -> some View {
         NavigationLink(value: page) {
             Label {
-                Text(page.title)
-                    .font(.wizard(WZ.FontSize.lg))
-                    .foregroundStyle(theme.textPrimary)
+                HStack(spacing: WZ.Space.space4) {
+                    Text(page.title)
+                        .font(.wizard(WZ.FontSize.lg))
+                        .foregroundStyle(theme.textPrimary)
+                    if page.isBeta {
+                        Text(String(localized: "common.beta"))
+                            .font(.wizard(WZ.FontSize.xs, .semibold))
+                            .foregroundStyle(theme.accent)
+                            .padding(.horizontal, WZ.Space.space3)
+                            .padding(.vertical, WZ.Space.space1)
+                            .background(theme.accent.opacity(0.15), in: Capsule())
+                    }
+                }
             } icon: {
                 Image(page.icon)
                     .font(.system(size: WZ.SizeIcon.md))

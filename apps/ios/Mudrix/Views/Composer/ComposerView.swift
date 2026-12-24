@@ -87,6 +87,9 @@ struct ComposerView: View {
                             draft = ""
                         } }
                         if !attachments.isEmpty || preparing > 0 { attachmentTray }
+                        if editing == nil {
+                            PersonaChip(client: timeline.client, roomId: room.id, text: trimmed)
+                        }
                         sendAsGalleryRow
                         if formatting || (focused && hasSelection) {
                             formatBar
