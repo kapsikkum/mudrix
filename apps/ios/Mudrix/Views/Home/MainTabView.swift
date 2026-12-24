@@ -25,6 +25,7 @@ struct MainTabView: View {
     @State private var whatsNew: WhatsNew.Entry?
     /// Set on coming back to the foreground, until the room list has updated
     @State private var clearReadOnUpdate = false
+    @Namespace private var callTransition
     @StateObject private var encryptionSetup = EncryptionSetupModel()
     @AppStorage(EncryptionSetupScreen.skippedKey) private var skippedVerificationDevice = ""
 
@@ -87,7 +88,9 @@ struct MainTabView: View {
             }
             .animation(.spring(duration: WZ.MotionDuration.slow), value: calls.incoming)
         }
-        .fullScreenCover(isPresented: $calls.showCallScreen) { DMCallScreen() }
+        .fullScreenCover(isPresented: $calls.showCallScreen) {
+            DMCallScreen().navigationTransition(.zoom(sourceID: CallAccessoryModifier.sourceID, in: callTransition))
+        }
         .alert(calls.alert ?? "", isPresented: callsAlertPresented) {
             Button(String(localized: "common.ok"), role: .cancel) {}
         }
@@ -197,7 +200,7 @@ struct MainTabView: View {
         .tint(theme.accent)
         .safeAreaInset(edge: .top, spacing: 0) { StreamerIndicatorBar(action: openPrivacySettings) }
         .modifier(MinimizeTabBarOnScroll())
-        .modifier(CallAccessoryModifier(show: showsCallBar(in: tab), onOpen: openCall))
+        .modifier(CallAccessoryModifier(show: showsCallBar(in: tab), namespace: callTransition, onOpen: openCall))
     }
 
     private func tabItem(_ item: Tab, title: LocalizedStringKey, icon: String, unread: UnreadState) -> some TabContent<Tab> {
@@ -299,8 +302,7 @@ struct MainTabView: View {
     }
 
     private func openCall() {
-        if calls.room?.isDirect == true { calls.showCallScreen = true }
-        else if let id = calls.room?.id { show(id) }
+        if let room = calls.room, room.isVoice { show(room.id) } else { calls.showCallScreen = true }
     }
 
     @ViewBuilder
@@ -310,6 +312,7 @@ struct MainTabView: View {
                 // A minimised call can still be one nobody else is in: the notice has to follow the bar
                 if calls.aloneCounting { AloneNotice() }
                 CallBar(onOpen: openCall)
+                    .matchedTransitionSource(id: CallAccessoryModifier.sourceID, in: callTransition)
                     .padding(.horizontal, WZ.Space.space6)
                     .padding(.bottom, WZ.Space.space2)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -403,7 +406,10 @@ struct MainTabView: View {
 }
 
 private struct CallAccessoryModifier: ViewModifier {
+    static let sourceID = "call"
+
     let show: Bool
+    let namespace: Namespace.ID
     let onOpen: () -> Void
 
     static var supported: Bool {
@@ -413,7 +419,9 @@ private struct CallAccessoryModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         if #available(iOS 26.1, *) {
-            content.tabViewBottomAccessory(isEnabled: show) { CallAccessory(onOpen: onOpen) }
+            content.tabViewBottomAccessory(isEnabled: show) {
+                CallAccessory(onOpen: onOpen).matchedTransitionSource(id: Self.sourceID, in: namespace)
+            }
         } else {
             content
         }
