@@ -42,6 +42,7 @@ import chat.mudrix.android.ui.Avatar
 import chat.mudrix.android.ui.BarButton
 import chat.mudrix.android.ui.BarTextButton
 import chat.mudrix.android.ui.ConfirmDialog
+import chat.mudrix.android.ui.CopyToast
 import chat.mudrix.android.ui.GroupedRow
 import chat.mudrix.android.ui.GroupedSection
 import chat.mudrix.android.ui.L10n
@@ -55,6 +56,7 @@ import chat.mudrix.android.ui.WizardSheet
 import chat.mudrix.android.ui.WizardTextField
 import chat.mudrix.android.ui.WizardTopBar
 import chat.mudrix.android.ui.copyToClipboard
+import chat.mudrix.android.ui.cosmetics.ProfileCosmeticsCache
 import chat.mudrix.android.ui.home.LocalNavigator
 import chat.mudrix.android.ui.theme.theme
 import chat.mudrix.android.ui.theme.wizardFont
@@ -81,6 +83,7 @@ internal fun MembersScreen(roomId: String, onBack: () -> Unit) {
     var canKick by remember { mutableStateOf(false) }
     var knockers by remember { mutableStateOf(listOf<MemberEntry>()) }
     var knockError by remember { mutableStateOf<String?>(null) }
+    var banned by remember { mutableStateOf(listOf<MemberEntry>()) }
 
     suspend fun load() {
         val client = session.client ?: return
@@ -89,6 +92,7 @@ internal fun MembersScreen(roomId: String, onBack: () -> Unit) {
         canInvite = permissions?.invite ?: false
         canKick = permissions?.kick ?: false
         knockers = if (canInvite || canKick) runCatching { client.membersInState(roomId, "knock") }.getOrDefault(emptyList()) else emptyList()
+        banned = if (permissions?.ban == true) runCatching { client.membersInState(roomId, "ban") }.getOrDefault(emptyList()) else emptyList()
         loaded = true
     }
     LaunchedEffect(roomId) { load() }
@@ -122,6 +126,14 @@ internal fun MembersScreen(roomId: String, onBack: () -> Unit) {
             Triple("common.members", builtin[SpaceModern.Builtin.Member]?.name ?: L10n.format("common.members"), sorted(rest.filter { role(it) == 2 })),
             Triple("room.members.invited", L10n.format("room.members.invited"), sorted(filtered.filter { it.isInvite })),
         )).filter { it.third.isNotEmpty() }
+    }
+    val bannedMatches = remember(banned, search) {
+        val filtered = if (search.isEmpty()) {
+            banned
+        } else {
+            banned.filter { (it.displayName ?: "").contains(search, ignoreCase = true) || it.userId.contains(search, ignoreCase = true) }
+        }
+        filtered.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.displayName ?: it.userId })
     }
 
     SheetPage {
@@ -181,6 +193,12 @@ internal fun MembersScreen(roomId: String, onBack: () -> Unit) {
                         ) { selected = member.userId }
                     }
                 }
+                // Only for people who may ban: they can open someone here and unban them
+                if (bannedMatches.isNotEmpty()) {
+                    lazyGroupedSection("ban", "${L10n.format("room.members.banned")}  ${bannedMatches.size}", bannedMatches, { it.userId }) { entry ->
+                        PersonRow(entry.displayName, entry.userId, entry.avatarUrl, { selected = entry.userId }, subtitle = entry.reason?.takeIf { it.isNotBlank() })
+                    }
+                }
             }
             if (!loaded) Spinner(Modifier.align(Alignment.Center))
         }
@@ -199,7 +217,20 @@ internal fun MembersScreen(roomId: String, onBack: () -> Unit) {
 
 @Composable
 private fun MemberRow(member: Member, nameColor: androidx.compose.ui.graphics.Color?, onAssign: (() -> Unit)? = null, onClick: () -> Unit) {
-    PersonRow(member.displayName, member.userId, member.avatarUrl, onClick, nameColor = nameColor) {
+    val session = LocalSession.current
+    val own = member.userId == session.userId
+    // Other people's status comes from the same cached profile request the row's cosmetics use
+    var status by remember(member.userId) { mutableStateOf(ProfileCosmeticsCache.peek(member.userId)?.status) }
+    LaunchedEffect(member.userId, session.client) {
+        val client = session.client ?: return@LaunchedEffect
+        if (!own && !member.isInvite) status = ProfileCosmeticsCache.get(client, member.userId)?.status
+    }
+    val statusLine = if (own) {
+        session.customStatus?.takeIf { (it.expiresAt ?: Long.MAX_VALUE) > System.currentTimeMillis() }?.text
+    } else {
+        ProfileFields.activeStatus(status)?.let { listOf(it.emoji, it.text).filter(String::isNotEmpty).joinToString(" ") }
+    }?.takeIf { it.isNotBlank() }
+    PersonRow(member.displayName, member.userId, member.avatarUrl, onClick, nameColor = nameColor, subtitle = statusLine) {
         RoleBadge(member.level)
         if (onAssign != null) {
             chat.mudrix.android.ui.BarButton("plus", tr("room.settings.roles.assign"), onAssign, size = WZ.SizeIcon.md)
@@ -207,7 +238,7 @@ private fun MemberRow(member: Member, nameColor: androidx.compose.ui.graphics.Co
     }
 }
 
-private enum class ProfileAction { Kick, Ban, Ignore }
+private enum class ProfileAction { Kick, Ban, Ignore, Report }
 
 /**
  * A user's profile and actions. [fullScreen] shows the same content as a page with no sheet handle or bar,
@@ -238,9 +269,14 @@ fun UserProfileSheet(
     var isMember by remember { mutableStateOf(false) }
     var canKick by remember { mutableStateOf(false) }
     var canBan by remember { mutableStateOf(false) }
+    var canRemoveMessages by remember { mutableStateOf(false) }
+    var messagesToRemove by remember { mutableStateOf(listOf<String>()) }
     var canInviteHere by remember { mutableStateOf(false) }
     var canReject by remember { mutableStateOf(false) }
     var knocking by remember { mutableStateOf(false) }
+    var ban by remember { mutableStateOf<MemberEntry?>(null) }
+    var canUnban by remember { mutableStateOf(false) }
+    var confirmUnban by remember { mutableStateOf(false) }
     var confirm by remember { mutableStateOf<ProfileAction?>(null) }
     var reason by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
@@ -269,6 +305,7 @@ fun UserProfileSheet(
                 runCatching { client.roomDetails(roomId) }.getOrNull()?.permissions?.let { permissions ->
                     canKick = permissions.kick && level < rights.ownLevel
                     canBan = permissions.ban && level < rights.ownLevel
+                    canRemoveMessages = permissions.redactOthers && level < rights.ownLevel
                 }
             }
         }
@@ -279,6 +316,16 @@ fun UserProfileSheet(
                     canInviteHere = it.invite
                     canReject = it.kick
                 }
+            }
+            ban = if (member == null && !knocking) {
+                runCatching { client.membersInState(roomId, "ban") }.getOrNull()?.firstOrNull { it.userId == userId }
+            } else {
+                null
+            }
+            ban?.let { entry ->
+                name = name ?: entry.displayName
+                avatarUrl = avatarUrl ?: entry.avatarUrl
+                canUnban = runCatching { client.roomDetails(roomId) }.getOrNull()?.permissions?.ban == true
             }
         }
         // The whole profile in one request; a server without extended profiles just has nothing extra
@@ -341,15 +388,66 @@ fun UserProfileSheet(
         }
     }
 
+    fun prepareRemoval() {
+        val roomId = roomId ?: return
+        scope.launch {
+            val ids = runCatching { session.requireClient.recentUserMessages(roomId, userId) }.getOrDefault(emptyList())
+            if (ids.isEmpty()) CopyToast.show(L10n.format("profile.noMessagesToRemove")) else messagesToRemove = ids
+        }
+    }
+
+    fun removeMessages(ids: List<String>) {
+        val roomId = roomId ?: return
+        scope.launch {
+            busy = true
+            try {
+                session.requireClient.redactEvents(roomId, ids)
+            } catch (e: Exception) {
+                error = L10n.format("profile.removeMessagesFailed", errorText(e))
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    fun unban() {
+        val roomId = roomId ?: return
+        scope.launch {
+            busy = true
+            try {
+                session.requireClient.unban(roomId, userId)
+                onChanged()
+                onDismiss()
+            } catch (e: Exception) {
+                error = L10n.format("room.members.unbanFailed", errorText(e))
+            } finally {
+                busy = false
+            }
+        }
+    }
+
     fun perform(action: ProfileAction) {
         val why = reason.ifEmpty { null }
         reason = ""
+        if (action == ProfileAction.Report) {
+            // Goes to the reporter's homeserver admins; the profile stays open
+            scope.launch {
+                try {
+                    session.requireClient.reportUser(userId, why.orEmpty())
+                    CopyToast.show(L10n.format("settings.account.reportUserSuccess"))
+                } catch (e: Exception) {
+                    error = L10n.format("settings.account.reportUserFailed", errorText(e))
+                }
+            }
+            return
+        }
         scope.launch {
             try {
                 when (action) {
                     ProfileAction.Kick -> if (roomId != null) session.requireClient.kick(roomId, userId, why)
                     ProfileAction.Ban -> if (roomId != null) session.requireClient.ban(roomId, userId, why)
                     ProfileAction.Ignore -> session.ignore(userId)
+                    ProfileAction.Report -> Unit
                 }
                 onChanged()
                 onDismiss()
@@ -363,9 +461,11 @@ fun UserProfileSheet(
         val cosmetics = chat.mudrix.android.ui.cosmetics.resolveCosmetics(extended)
         val moderation = buildList {
             if (!isMe) {
+                if (canRemoveMessages) add(MenuItem(tr("profile.removeMessages"), "eraser", destructive = true) { if (!busy) prepareRemoval() })
                 if (canKick) add(MenuItem(tr("profile.kick"), "user-minus", destructive = true) { confirm = ProfileAction.Kick })
                 if (canBan) add(MenuItem(tr("room.members.ban"), "prohibit", destructive = true) { confirm = ProfileAction.Ban })
                 add(MenuItem(tr("profile.ignoreUser"), "eye-slash", destructive = true) { confirm = ProfileAction.Ignore })
+                add(MenuItem(tr("settings.account.reportUser"), "flag", destructive = true) { confirm = ProfileAction.Report })
             }
         }
         val menuItems = listOf(
@@ -516,6 +616,13 @@ fun UserProfileSheet(
                             }
                         }
                     }
+                    ban?.takeIf { roomId != null && canUnban }?.let { entry ->
+                        item {
+                            GroupedSection(header = tr("room.members.banned"), footer = entry.reason?.takeIf { it.isNotBlank() }) {
+                                ActionRow(tr("room.members.unban"), "arrow-counter-clockwise", { confirmUnban = true }, enabled = !busy)
+                            }
+                        }
+                    }
                 }
                 ProfileTab.Activity -> item { Column(Modifier.padding(horizontal = WZ.Space.space6)) { ProfileActivities(ProfileFields.live(extended.activities)) } }
                 ProfileTab.Mutual -> item {
@@ -537,17 +644,43 @@ fun UserProfileSheet(
         WizardSheet(onDismiss) { body() }
     }
 
+    if (messagesToRemove.isNotEmpty()) {
+        val who = name ?: userId
+        val ids = messagesToRemove
+        ConfirmDialog(
+            title = L10n.format("profile.removeMessagesConfirmTitle", who),
+            confirmLabel = L10n.plural("profile.removeMessagesConfirmButton", ids.size, ids.size),
+            onConfirm = { removeMessages(ids) },
+            onDismiss = { messagesToRemove = emptyList() },
+            message = L10n.plural("profile.removeMessagesConfirmBody", ids.size, ids.size, who),
+        )
+    }
+
+    if (confirmUnban) {
+        val who = name ?: userId
+        ConfirmDialog(
+            title = L10n.format("room.members.unbanConfirm", who),
+            confirmLabel = tr("room.members.unban"),
+            onConfirm = ::unban,
+            onDismiss = { confirmUnban = false },
+            message = L10n.format("room.members.unbanConfirmMessage", who),
+            destructive = false,
+        )
+    }
+
     confirm?.let { action ->
         val who = name ?: userId
         val title = when (action) {
             ProfileAction.Kick -> L10n.format("room.members.removeConfirm", who)
             ProfileAction.Ban -> L10n.format("room.members.banConfirm", who)
             ProfileAction.Ignore -> L10n.format("room.members.ignoreConfirm", who)
+            ProfileAction.Report -> L10n.format("settings.account.reportUserTitle")
         }
         val label = when (action) {
             ProfileAction.Kick -> tr("common.remove")
             ProfileAction.Ban -> tr("room.members.ban")
             ProfileAction.Ignore -> tr("profile.ignoreUser")
+            ProfileAction.Report -> tr("timeline.reportShort")
         }
         TextFieldDialog(
             title,
@@ -559,6 +692,7 @@ fun UserProfileSheet(
             onDismiss = { confirm = null },
             destructive = true,
             showField = action != ProfileAction.Ignore,
+            message = if (action == ProfileAction.Report) tr("settings.account.reportUserDesc") else null,
         )
     }
 }

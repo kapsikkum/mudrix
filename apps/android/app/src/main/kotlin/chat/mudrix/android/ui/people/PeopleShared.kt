@@ -405,7 +405,7 @@ internal fun TextFieldDialog(
     )
 }
 
-/** A person: avatar, name and Matrix ID (member lists and the user picker) */
+/** A person: avatar, name and Matrix ID or a subtitle (member lists and the user picker) */
 @Composable
 internal fun PersonRow(
     name: String?,
@@ -414,6 +414,8 @@ internal fun PersonRow(
     onClick: (() -> Unit)?,
     enabled: Boolean = true,
     nameColor: Color? = null,
+    /** Shown under the name in place of the Matrix ID, when there is no activity to show */
+    subtitle: String? = null,
     trailing: @Composable () -> Unit = {},
 ) {
     val cosmetics = chat.mudrix.android.ui.cosmetics.rememberCosmetics(userId)
@@ -438,8 +440,8 @@ internal fun PersonRow(
                 val activity = cosmetics?.activities?.firstOrNull()?.let { chat.mudrix.android.ui.cosmetics.activityLine(it) }
                 if (activity != null) {
                     Text(activity, style = wizardFont(WZ.FontSize.sm), color = theme.accent, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                } else if (name != null) {
-                    Text(userId, style = wizardFont(WZ.FontSize.sm), color = theme.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                } else if (subtitle != null || name != null) {
+                    Text(subtitle ?: userId, style = wizardFont(WZ.FontSize.sm), color = theme.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
             trailing()
