@@ -156,6 +156,14 @@ fun SpaceSettingsSheet(space: SpaceSummary, roomList: RoomListModel, onDismiss: 
                     pop = pop,
                     cornerRadius = WZ.Radius.xl,
                 )
+            } else if (page is PeoplePage.SpaceOverview) {
+                SpaceOverviewScreen(
+                    page.spaceId,
+                    roomList,
+                    onBack = pop,
+                    onOpenRoom = ::open,
+                    onOpenSpace = { push(PeoplePage.SpaceOverview(it)) },
+                )
             } else if (page != null) {
                 SharedPage(page, push, pop)
             } else {
@@ -202,6 +210,8 @@ fun SpaceSettingsSheet(space: SpaceSummary, roomList: RoomListModel, onDismiss: 
 
                         item {
                             GroupedSection {
+                                NavRow(tr("space.overview"), "stack", { push(PeoplePage.SpaceOverview(space.id)) })
+                                RowDivider()
                                 NavRow(tr("room.settings.channels.title"), "list-bullets", { push(PeoplePage.Channels(space.id)) })
                                 if (roleManagement.modern) {
                                     RowDivider()

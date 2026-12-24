@@ -104,6 +104,7 @@ import chat.mudrix.android.ui.WizardTopBar
 import chat.mudrix.android.ui.copyToClipboard
 import chat.mudrix.android.ui.people.CreateRoomSheet
 import chat.mudrix.android.ui.people.RoomInfoSheet
+import chat.mudrix.android.ui.people.SpaceOverviewSheet
 import chat.mudrix.android.ui.people.SpaceSettingsSheet
 import chat.mudrix.android.ui.people.UserPickerMode
 import chat.mudrix.android.ui.people.UserPickerSheet
@@ -142,6 +143,7 @@ fun RoomListScreen(
     var showNewRoom by remember { mutableStateOf(false) }
     var showNewMessage by remember { mutableStateOf(false) }
     var showSpaceSettings by remember { mutableStateOf(false) }
+    var showBrowseRooms by remember { mutableStateOf(false) }
     var showVerify by remember { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
     var reordering by remember { mutableStateOf(false) }
@@ -288,6 +290,7 @@ fun RoomListScreen(
                     add(MenuItem(tr("room.sections.new"), "list-bullets") { newSectionFor = "" })
                     add(MenuItem(tr("nav.reorderRooms"), "caret-up-down") { reordering = true })
                 }
+                if (spaceId != null) add(MenuItem(tr("space.browseRooms"), "stack") { showBrowseRooms = true })
                 if (spaceId != null) add(MenuItem(tr("space.settingsTitle"), "gear", divider = true) { showSpaceSettings = true })
             },
         )
@@ -618,6 +621,7 @@ fun RoomListScreen(
     if (showNewMessage) UserPickerSheet(UserPickerMode.DirectMessage, onDismiss = { showNewMessage = false })
     if (showNewRoom) CreateRoomSheet(spaceId, onDismiss = { showNewRoom = false })
     if (showVerify) SessionsSheet(onDismiss = { showVerify = false })
+    if (showBrowseRooms && spaceId != null) SpaceOverviewSheet(spaceId, roomList, onDismiss = { showBrowseRooms = false })
     if (showSpaceSettings && spaceId != null) {
         roomList.space(spaceId)?.let { space -> SpaceSettingsSheet(space, roomList, onDismiss = { showSpaceSettings = false }) }
     }

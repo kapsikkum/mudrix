@@ -20,8 +20,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
 import chat.mudrix.android.LocalSession
 import chat.mudrix.android.matrix.MatrixSession
 import chat.mudrix.android.matrix.RoomListModel
@@ -36,25 +34,8 @@ import chat.mudrix.android.ui.WizardTopBar
 import chat.mudrix.android.ui.theme.theme
 import chat.mudrix.android.ui.theme.wizardFont
 import chat.mudrix.android.ui.tr
-import chat.mudrix.core.SpaceNode
 import chat.mudrix.core.MudrixClient
 import chat.mudrix.tokens.WZ
-
-/**
- * Writes the `order` the children of [spaceId] need to read as [orderedIds]: a four digit number per place, and only where a
- * child's own order differs (so a list that is already right writes nothing).
- */
-internal suspend fun saveChildOrder(client: MudrixClient, node: SpaceNode?, spaceId: String, orderedIds: List<String>) {
-    val current = node?.children?.associate { it.roomId to it.order }.orEmpty()
-    orderedIds.forEachIndexed { index, childId ->
-        val order = "%04d".format((index + 1) * 10)
-        if (current[childId] == order) return@forEachIndexed
-        val content = client.stateEvent(spaceId, "m.space.child", childId) as? JsonObject ?: return@forEachIndexed
-        // A link without `via` is a removed child
-        if (content["via"] == null) return@forEachIndexed
-        client.setStateEvent(spaceId, "m.space.child", childId, JsonObject(content + ("order" to JsonPrimitive(order))))
-    }
-}
 
 /**
  * The Channels tab of a Modern space (`R3`): move channels up and down inside a category or into another one, and move
@@ -91,7 +72,7 @@ internal fun SpaceChannelsScreen(spaceId: String, roomList: RoomListModel, onBac
         if (index + delta !in ids.indices) return
         java.util.Collections.swap(ids, index, index + delta)
         val parent = category.spaceId ?: spaceId
-        run { client -> saveChildOrder(client, graph.firstOrNull { it.spaceId == parent }, parent, ids) }
+        run { client -> client.reorderSpaceChildren(parent, ids, roomId) }
     }
 
     fun moveCategory(categoryId: String, delta: Int) {
@@ -101,7 +82,7 @@ internal fun SpaceChannelsScreen(spaceId: String, roomList: RoomListModel, onBac
         val index = siblings.indexOf(categoryId)
         if (index + delta !in siblings.indices) return
         java.util.Collections.swap(siblings, index, index + delta)
-        run { client -> saveChildOrder(client, node, parent, siblings) }
+        run { client -> client.reorderSpaceChildren(parent, siblings, categoryId) }
     }
 
     fun moveToCategory(roomId: String, from: String, to: String) {

@@ -54,6 +54,7 @@ internal sealed interface PeoplePage {
     data object Bridges : PeoplePage
     data class SpaceRoles(val spaceId: String) : PeoplePage
     data class Channels(val spaceId: String) : PeoplePage
+    data class SpaceOverview(val spaceId: String) : PeoplePage
     data class AuditLog(val roomId: String) : PeoplePage
     data class General(val roomId: String) : PeoplePage
     data object Edit : PeoplePage

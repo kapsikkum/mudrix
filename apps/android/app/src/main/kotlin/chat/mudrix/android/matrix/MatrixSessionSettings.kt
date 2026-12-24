@@ -6,7 +6,6 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.doubleOrNull
 import chat.mudrix.android.ui.L10n
 import chat.mudrix.core.CreateRoomOptions
 import chat.mudrix.core.UiaAuth
@@ -229,17 +228,9 @@ suspend fun MatrixSession.setStateEvent(eventType: String, key: String, content:
     requireClient.setStateEvent(roomId, eventType, key, content)
 }
 
-suspend fun MatrixSession.canSendState(eventType: String, roomId: String): Boolean {
-    val client = client ?: return false
-    val details = runCatching { client.roomDetails(roomId) }.getOrNull() ?: return false
-    val own = details.ownPowerLevel ?: return true
-    val levels = runCatching { client.stateEvent(roomId, "m.room.power_levels", "") }.getOrNull() as? JsonObject
-    val events = levels?.get("events") as? JsonObject
-    val needed = (events?.get(eventType) as? JsonPrimitive)?.doubleOrNull
-        ?: (levels?.get("state_default") as? JsonPrimitive)?.doubleOrNull
-        ?: 50.0
-    return own.toDouble() >= needed
-}
+/** Whether the user may send a state event of [eventType] in the room, as the core reads the power levels */
+suspend fun MatrixSession.canSendState(eventType: String, roomId: String): Boolean =
+    runCatching { client?.canSendState(roomId, eventType) }.getOrNull() ?: false
 
 suspend fun MatrixSession.accountDataJSON(eventType: String): JsonObject? =
     runCatching { client?.accountData(eventType) }.getOrNull() as? JsonObject
