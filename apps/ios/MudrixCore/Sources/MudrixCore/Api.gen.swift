@@ -4081,6 +4081,17 @@ public final class MudrixClient: Remote, @unchecked Sendable {
         _ = try await call("MudrixClient.stopSync", []) as Empty
     }
 
+    /// Stops the sync and closes the stores until `resume`, before iOS suspends the app.
+    /// `finishSending` first gives messages on their way out a few seconds.
+    public func pause(finishSending: Bool) async throws {
+        _ = try await call("MudrixClient.pause", [.value(finishSending)]) as Empty
+    }
+
+    /// Reopens the stores after `pause`; the sync has to be started again.
+    public func resume() async throws {
+        _ = try await call("MudrixClient.resume", []) as Empty
+    }
+
     /// Calls `listener` with the sync state now and on every change.
     @discardableResult
     public func watchSyncState(listener: @escaping @Sendable (SyncState) -> Void) -> Subscription {
@@ -4233,6 +4244,16 @@ public final class MudrixClient: Remote, @unchecked Sendable {
     /// A thread's or the pinned messages' timeline (or the main one).
     public func timelineOf(roomId: String, kind: TimelineKind) async throws -> RoomTimeline {
         try await call("MudrixClient.timelineOf", [.value(roomId), .value(kind)])
+    }
+
+    /// Loads a tapped notification's message into its room, waiting a few seconds at most.
+    public func catchUpRoom(roomId: String, eventId: String) async throws {
+        _ = try await call("MudrixClient.catchUpRoom", [.value(roomId), .value(eventId)]) as Empty
+    }
+
+    /// Loads a pushed message into its room ahead of opening its notification.
+    public func preloadRoom(roomId: String, eventId: String) async throws {
+        _ = try await call("MudrixClient.preloadRoom", [.value(roomId), .value(eventId)]) as Empty
     }
 
     /// Loads a thread's newest replies ahead of opening it (when its summary is hovered).

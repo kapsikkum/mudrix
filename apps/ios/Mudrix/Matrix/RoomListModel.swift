@@ -103,6 +103,8 @@ final class RoomListModel: ObservableObject {
     /// Every joined space, subspaces included
     @Published private(set) var allSpaces: [SpaceSummary] = []
     @Published private(set) var isLoaded = false
+    /// What the app icon's badge shows
+    var unreadTotal: Int { joinedRooms.reduce(0) { $0 + Int($1.unreadCount) } }
     @Published private(set) var sections: [RoomSection] = []
     @Published private(set) var roomTags: [String: Set<String>] = [:]
     @Published private(set) var favouriteOrder: [String: Double] = [:]

@@ -28,6 +28,14 @@ Decisions from the project owner that every port package follows. Newest at the 
   channel, like APNs on iOS). A compile-time flag (Gradle flavour/property) picks one.
 - No Apple or Firebase credentials exist yet; builds must work with the credential-free options.
 
+### Closing the account stores in the background (iOS)
+
+The stores are in the app group, and iOS kills an app (`0xdead10cc`) or extension it suspends while a file there is
+locked. `BackgroundSync` therefore closes them (`MudrixClient.pause`) whenever nothing in the background needs them and
+opens them again (`resume`) when the app comes back. Anything that talks to the core from the background, such as an
+answered notification, a call or a refresh, goes through `BackgroundSync.use`. `AppServices` owns the session and the
+managers, so iOS can also start the app without a screen for a refresh or a notification reply.
+
 ### Notifications after a force-quit (APNs mode)
 
 Silent (content-available) pushes are not delivered once the app has been force-quit, so `apns` mode registered a

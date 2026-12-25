@@ -60,6 +60,17 @@ rpc_methods! {
             Ok(())
         }
 
+        /// Stops the sync and closes the stores until `resume`, before iOS suspends the app.
+        /// `finishSending` first gives messages on their way out a few seconds.
+        call fn pause(finish_sending: bool) -> () {
+            this.pause(finish_sending).await
+        }
+
+        /// Reopens the stores after `pause`; the sync has to be started again.
+        call fn resume() -> () {
+            this.resume().await
+        }
+
         /// Calls `listener` with the sync state now and on every change.
         watch fn watchSyncState(listener: Listener<SyncState>) -> Subscription {
             let client = this.clone();
@@ -244,6 +255,16 @@ rpc_methods! {
         /// A thread's or the pinned messages' timeline (or the main one).
         call fn timelineOf(room_id: String, kind: TimelineKind) -> Handle<RoomTimeline> {
             Ok(Handle::new(this.timeline_of(&room_id, kind.into()).await?))
+        }
+
+        /// Loads a tapped notification's message into its room, waiting a few seconds at most.
+        call fn catchUpRoom(room_id: String, event_id: String) -> () {
+            this.catch_up_room(&room_id, &event_id).await
+        }
+
+        /// Loads a pushed message into its room ahead of opening its notification.
+        call fn preloadRoom(room_id: String, event_id: String) -> () {
+            this.preload_room(&room_id, &event_id).await
         }
 
         /// Loads a thread's newest replies ahead of opening it (when its summary is hovered).

@@ -268,7 +268,7 @@ struct MainTabView: View {
     /// coloured fallback avatars show everywhere else
     @MainActor
     private var totalUnread: Int {
-        roomList.joinedRooms.reduce(0) { $0 + Int($1.unreadCount) }
+        roomList.unreadTotal
     }
 
     @MainActor
@@ -477,6 +477,8 @@ struct MainTabView: View {
         showCreateSpace = false; showExplore = false; preview = nil
         let invite = notifier.inviteToOpen
         notifier.inviteToOpen = false
+        let chat = notifier.opensChat
+        notifier.opensChat = false
         // An invite opens the inbox, on its invites, with its preview, where it can be accepted or declined
         if invite || roomList.invites.contains(where: { $0.id == roomId }) {
             notifier.threadToOpen = nil
@@ -486,8 +488,7 @@ struct MainTabView: View {
             return
         }
         showInbox = false
-        // A notification for a message opens the chat, also in a voice room
-        show(roomId, chat: notifier.eventToFocus?.roomId == roomId || notifier.threadToOpen?.roomId == roomId)
+        show(roomId, chat: chat || notifier.eventToFocus?.roomId == roomId || notifier.threadToOpen?.roomId == roomId)
     }
 
     private func openNotificationSpace() {

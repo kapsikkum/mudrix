@@ -49,7 +49,9 @@ pub(crate) fn watch_send_errors(client: Client) {
                 Ok(error) => error,
                 // Which rooms failed is lost with the dropped errors, so all of them get another try
                 Err(RecvError::Lagged(_)) => {
-                    client.send_queue().set_enabled(true).await;
+                    if client.send_queue().is_enabled() {
+                        client.send_queue().set_enabled(true).await;
+                    }
                     continue;
                 }
                 Err(RecvError::Closed) => break,
@@ -83,7 +85,10 @@ pub(crate) fn watch_send_errors(client: Client) {
             spawn(async move {
                 sleep(Duration::from_secs(delay)).await;
                 pending.lock().unwrap().remove(&key);
-                room.send_queue().set_enabled(true);
+                // Off for all rooms while the stores are closed; resuming turns them back on
+                if room.client().send_queue().is_enabled() {
+                    room.send_queue().set_enabled(true);
+                }
             });
         }
     });

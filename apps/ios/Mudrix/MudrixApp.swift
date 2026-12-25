@@ -1,16 +1,16 @@
+import MudrixCore
 import SwiftUI
 import UIKit
 
 @main
 struct MudrixApp: App {
     @UIApplicationDelegateAdaptor(PushAppDelegate.self) private var pushDelegate
-    @StateObject private var session = MatrixSession()
-    @StateObject private var prefs = AppPreferences()
-    @StateObject private var notifier = MessageNotifier()
-    @StateObject private var calls = CallManager()
-    @StateObject private var recentEmoji = RecentEmoji()
-    @StateObject private var verificationRequests = VerificationRequests()
-    @State private var syncer: SettingsSyncer?
+    @StateObject private var session = AppServices.session
+    @StateObject private var prefs = AppServices.prefs
+    @StateObject private var notifier = AppServices.notifier
+    @StateObject private var calls = AppServices.calls
+    @StateObject private var recentEmoji = AppServices.recentEmoji
+    @StateObject private var verificationRequests = AppServices.verificationRequests
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.scenePhase) private var scenePhase
@@ -80,14 +80,14 @@ struct MudrixApp: App {
                     transaction.disablesAnimations = true
                 }
             }
-            .task(id: session.state == .loggedIn ? session.userId : nil) { await onLoginChanged() }
+            .task(id: session.state == .loggedIn ? session.userId : nil) { await AppServices.loginChanged() }
             // A sign-in finished in the browser comes back on the scheme ASWebAuthenticationSession
             // watches; the core checks the nonce in the query, so the URL is passed on whole
             .onOpenURL { url in
                 guard url.scheme == MatrixSession.callbackScheme else { return }
                 Task { try? await session.finishBrowserLogin(callbackUrl: url) }
             }
-            .onChange(of: notifier.accountToOpen) { _, _ in openNotificationAccount() }
+            .onChange(of: notifier.accountToOpen) { _, _ in AppServices.openNotificationAccount() }
             .onChange(of: prefs.theme, initial: true) { _, _ in applyAppIcon() }
             .onChange(of: prefs.followSystemTheme) { _, _ in applyAppIcon() }
             .onChange(of: prefs.themedAppIcon) { _, _ in applyAppIcon() }
@@ -117,20 +117,67 @@ struct MudrixApp: App {
             switch phase {
             case .background:
                 UIApplication.shared.ignoreSnapshotOnNextApplicationLaunch()
-                // Nothing typed just before leaving should wait for the sync to pause
+                // Nothing typed just before leaving should wait for the stores to close
                 DraftStore.shared.flush()
-                BackgroundSync.leave(session: session) { calls.isInCall }
+                BackgroundSync.leave()
             case .active:
                 BackgroundSync.returnToApp()
-                Task { await session.resumeSync() }
+                Task {
+                    await MessageNotifier.removeQuiet()
+                    await session.resumeSync()
+                    await AppServices.showPresence()
+                }
             default:
                 break
             }
         }
     }
 
-    private func onLoginChanged() async {
-        prefs.loadChatBackground(for: session.state == .loggedIn ? session.userId : nil)
+    private func applyAppIcon() {
+        var name: String?
+        if prefs.themedAppIcon && !prefs.followSystemTheme {
+            if prefs.theme == WZ.Theme.parrot.name { name = "AppIcon-Parrot" }
+            if prefs.theme == WZ.Theme.hallow.name { name = "AppIcon-Hallow" }
+        }
+        guard UIApplication.shared.supportsAlternateIcons,
+              UIApplication.shared.alternateIconName != name else { return }
+        UIApplication.shared.setAlternateIconName(name)
+    }
+}
+
+/// What lives as long as the app does, also when iOS starts it in the background without a screen
+@MainActor
+enum AppServices {
+    static let session = MatrixSession()
+    static let prefs = AppPreferences()
+    static let notifier = MessageNotifier()
+    static let calls = CallManager()
+    static let recentEmoji = RecentEmoji()
+    static let verificationRequests = VerificationRequests()
+    private static var syncer: SettingsSyncer?
+    private static weak var startedClient: MudrixClient?
+    private static var started = false
+    private static var presenceShown = false
+
+    /// Signs in and starts the account when no screen has done so yet
+    static func wake() async {
+        await session.restore()
+        await loginChanged()
+    }
+
+    static func loginChanged() async {
+        let client = session.state == .loggedIn ? session.client : nil
+        // Something in the background may have started this account already
+        if let client, client === startedClient { return }
+        if started { stop() }
+        started = client != nil
+        startedClient = client
+        presenceShown = false
+        // Not part of the view's task, which ends with its screen
+        await Task { await start(client) }.value
+    }
+
+    private static func stop() {
         notifier.stop()
         SavedMessages.shared.stop()
         Reminders.shared.stop()
@@ -143,47 +190,56 @@ struct MudrixApp: App {
         verificationRequests.stop()
         MemberDirectory.shared.reset()
         PresenceCache.shared.reset()
-        RoleTagStore.shared.start(session.state == .loggedIn ? session.client : nil)
         syncer?.stop()
         syncer = nil
-        guard session.state == .loggedIn, session.client != nil else { return }
+    }
+
+    private static func start(_ client: MudrixClient?) async {
+        prefs.loadChatBackground(for: client == nil ? nil : session.userId)
+        RoleTagStore.shared.start(client)
+        guard let client else { return }
         if openNotificationAccount() { return }
         // Notifications first: the settings and presence below wait on the server
         if let roomList = session.roomList {
             roomList.prefs = prefs
             notifier.start(roomList: roomList, prefs: prefs)
         }
-        if let client = session.client {
-            let next = SettingsSyncer(client: client, prefs: prefs)
-            syncer = next
-            next.start()
-        }
-        await session.applyPresence(prefs.showPresence, choice: prefs.presenceChoice)
+        let next = SettingsSyncer(client: client, prefs: prefs)
+        syncer = next
+        next.start()
+        await showPresence()
         await session.ensureMudrixUserFlag()
-        Push.client = { [weak session] in session?.client }
-        Push.resume = { [weak session] in await session?.resumeSync() }
-        Push.pause = { [weak session] in await session?.pauseSync(keepRunning: false) }
-        Push.isSyncing = { [weak session] in session?.syncState == .running }
+        guard session.client === client else { return }
         Push.requestToken()
         Push.scheduleRefresh()
-        if let client = session.client {
-            let notifier = notifier
-            calls.watchIncoming(client, session: session) { [weak notifier] call in notifier?.notifyMissedCall(call) }
-            SavedMessages.shared.start(client: client)
-            GifFavourites.shared.start(client: client)
-            Task { await GifFavourites.shared.migrateLegacy() }
-            Reminders.shared.start(client: client) { session.roomList?.room(id: $0)?.displayName }
-            recentEmoji.start(client: client)
-            MudrixRoomStates.shared.start(client: client)
-            if let roomList = session.roomList {
-                VoiceMoves.start(client: client, calls: calls, session: session, roomList: roomList, prefs: prefs)
-            }
-            verificationRequests.start(client: client)
+        calls.watchIncoming(client, session: session) { [weak notifier] call in notifier?.notifyMissedCall(call) }
+        SavedMessages.shared.start(client: client)
+        GifFavourites.shared.start(client: client)
+        Task { await GifFavourites.shared.migrateLegacy() }
+        Reminders.shared.start(client: client) { session.roomList?.room(id: $0)?.displayName }
+        recentEmoji.start(client: client)
+        MudrixRoomStates.shared.start(client: client)
+        if let roomList = session.roomList {
+            VoiceMoves.start(client: client, calls: calls, session: session, roomList: roomList, prefs: prefs)
         }
+        verificationRequests.start(client: client)
+    }
+
+    /// Tells the server about the chosen presence once per sign-in; a background start waits until the app is opened
+    static func showPresence() async {
+        guard !presenceShown, session.state == .loggedIn,
+              UIApplication.shared.applicationState != .background else { return }
+        presenceShown = true
+        await session.applyPresence(prefs.showPresence, choice: prefs.presenceChoice)
+    }
+
+    static func updateBadge() {
+        guard session.state == .loggedIn, let roomList = session.roomList, roomList.isLoaded else { return }
+        notifier.updateBadge(roomList.unreadTotal)
     }
 
     @discardableResult
-    private func openNotificationAccount() -> Bool {
+    static func openNotificationAccount() -> Bool {
         guard let userId = notifier.accountToOpen else { return false }
         guard session.state == .loggedIn, session.userId != userId else {
             if session.userId == userId { notifier.accountToOpen = nil }
@@ -195,17 +251,6 @@ struct MudrixApp: App {
         }
         Task { await session.switchAccount(to: userId) }
         return true
-    }
-
-    private func applyAppIcon() {
-        var name: String?
-        if prefs.themedAppIcon && !prefs.followSystemTheme {
-            if prefs.theme == WZ.Theme.parrot.name { name = "AppIcon-Parrot" }
-            if prefs.theme == WZ.Theme.hallow.name { name = "AppIcon-Hallow" }
-        }
-        guard UIApplication.shared.supportsAlternateIcons,
-              UIApplication.shared.alternateIconName != name else { return }
-        UIApplication.shared.setAlternateIconName(name)
     }
 }
 

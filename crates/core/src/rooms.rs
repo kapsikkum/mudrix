@@ -643,6 +643,7 @@ impl MudrixClient {
         // The extras each row was last sent with
         let mut known: HashMap<OwnedRoomId, RoomExtras> = HashMap::new();
         while let Some(update) = updates.next().await {
+            let _open = self.stores.open().await;
             match update {
                 Update::PushRules => {
                     let mut changed = Vec::new();

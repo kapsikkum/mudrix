@@ -17,6 +17,7 @@ import android.graphics.Shader
 import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.service.notification.StatusBarNotification
 import android.util.Log
 import androidx.compose.runtime.getValue
@@ -31,6 +32,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.IconCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.delay
@@ -68,6 +70,14 @@ class MessageNotifier {
     /** A message to scroll to once its room is open (room ID, event ID) */
     var eventToFocus by mutableStateOf<Pair<String, String>?>(null)
     var accountToOpen by mutableStateOf<String?>(null)
+    /** The message a tapped notification was for, until it is in its room */
+    private var arriving: Arriving? = null
+    private var tapped: Tapped? = null
+    /** Account and event of what was shown lately */
+    private val shown = ConcurrentHashMap.newKeySet<String>()
+
+    private data class Arriving(val userId: String?, val roomId: String, val eventId: String)
+    private data class Tapped(val roomId: String, val at: Long, val focus: Boolean)
 
     private var prefs: AppPreferences? = null
     private var roomList: RoomListModel? = null
@@ -88,8 +98,46 @@ class MessageNotifier {
         redactions = roomList.client.userId?.let { userId ->
             roomList.client.watchRedactions { scope.launch { removeMessage(userId, it.roomId, it.eventId) } }
         }
+        arriving?.let { scope.launch { catchUp(roomList.client, it.roomId) } }
         if (prefs.notificationBanners || prefs.notificationSounds) requestPermission()
     }
+
+    /**
+     * Opens a tapped notification's room. [focus] scrolls to the event, for a mention or a reminder; otherwise the
+     * room opens at its first unread message. [isNew] loads the event into the room first when it isn't there yet.
+     */
+    internal fun open(userId: String?, roomId: String, threadId: String?, invite: Boolean, eventId: String?, focus: Boolean, isNew: Boolean) {
+        val current = MudrixApplication.instance.session.userId
+        if (userId != null && userId != current) accountToOpen = userId
+        threadToOpen = threadId
+        inviteToOpen = invite
+        val target = eventId?.takeIf { focus && threadId == null }
+        tapped = Tapped(roomId, SystemClock.elapsedRealtime(), target != null)
+        arriving = eventId?.takeIf { isNew && !invite }?.let { Arriving(userId, roomId, it) }
+        if (target != null) eventToFocus = roomId to target
+        roomToOpen = roomId
+        val client = roomList?.client ?: return
+        if (userId == null || userId == client.userId) scope.launch { catchUp(client, roomId) }
+    }
+
+    /** Waits a few seconds at most until a tapped notification's message is in its room */
+    suspend fun catchUp(client: MudrixClient, roomId: String) {
+        val waiting = arriving?.takeIf { it.roomId == roomId && (it.userId == null || it.userId == client.userId) } ?: return
+        try {
+            client.catchUpRoom(roomId, waiting.eventId)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            Log.w(TAG, "couldn't catch up with the room", error)
+        }
+        if (arriving == waiting) arriving = null
+    }
+
+    /** The room was just opened at a message of its own choice, not at the first unread one */
+    fun opensAtMessage(roomId: String) = isOpening(roomId) && tapped?.focus == true
+
+    private fun isOpening(roomId: String) =
+        tapped?.let { it.roomId == roomId && SystemClock.elapsedRealtime() - it.at < 10_000 } == true
 
     fun stop() {
         badge = 0
@@ -235,6 +283,7 @@ class MessageNotifier {
 
     private fun notify(notification: Notification) {
         val roomList = roomList ?: return
+        if (isOpening(notification.roomId)) return
         val roomAvatar = roomList.room(notification.roomId)?.avatarUrl ?: notification.roomAvatarUrl
         scope.launch { show(notification, roomList.client, roomAvatar) }
     }
@@ -248,6 +297,9 @@ class MessageNotifier {
         val userId = client.userId ?: return
         val tag = "$userId|${notification.roomId}"
         if (notification.eventId in shownEvents(tag)) return
+        // Dismissed or read already: the sync can bring a pushed message a second time
+        if (shown.size >= MAX_SHOWN) shown.clear()
+        if (!shown.add("$userId|${notification.eventId}")) return
         val senderName = notification.senderName ?: notification.sender
         // An invite isn't a message in a room yet: no faces for it
         val invite = notification.kind == NotificationKind.invite
@@ -366,7 +418,7 @@ class MessageNotifier {
                 putString(EXTRA_THREAD_ID, threadId)
                 putBoolean(EXTRA_INVITE_FLAG, invite)
             })
-            .setContentIntent(openIntent(roomId, userId, threadId, invite))
+            .setContentIntent(openIntent(roomId, userId, threadId, invite, eventIds.lastOrNull(), highlight))
             .addAction(reply)
             .addAction(markRead)
         largeIcon?.let(builder::setLargeIcon)
@@ -425,7 +477,7 @@ class MessageNotifier {
                 putString(EXTRA_EVENT_ID, eventId)
             })
             .setGroup(group(userId))
-            .setContentIntent(openIntent(roomId, userId))
+            .setContentIntent(openIntent(roomId, userId, eventId = eventId))
         try {
             manager.notify("$userId|$roomId", eventId.hashCode(), builder.build())
         } catch (_: SecurityException) {
@@ -530,7 +582,7 @@ class MessageNotifier {
             Intent(context, NotifierActivity::class.java)
                 .putExtra(EXTRA_ROOM, roomId)
                 .putExtra(EXTRA_USER, userId)
-                .putExtra(EXTRA_EVENT, eventId),
+                .putExtra(EXTRA_EVENT, eventId).putExtra(EXTRA_REMINDER, true),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val notification = NotificationCompat.Builder(context, CHANNEL_REMINDERS)
@@ -571,12 +623,20 @@ class MessageNotifier {
     /** The logo's colour, for the icon's circle and the app name in the notification header */
     private val brandColor: Int get() = MudrixTheme.baseLogo[1].toArgb()
 
-    private fun openIntent(roomId: String, userId: String, threadId: String? = null, invite: Boolean = false): PendingIntent =
+    private fun openIntent(
+        roomId: String,
+        userId: String,
+        threadId: String? = null,
+        invite: Boolean = false,
+        eventId: String? = null,
+        mention: Boolean = false,
+    ): PendingIntent =
         PendingIntent.getActivity(
             context,
             "$userId|$roomId".hashCode(),
             Intent(context, NotifierActivity::class.java).putExtra(EXTRA_ROOM, roomId).putExtra(EXTRA_USER, userId)
-                .putExtra(EXTRA_THREAD, threadId).putExtra(EXTRA_INVITE, invite),
+                .putExtra(EXTRA_THREAD, threadId).putExtra(EXTRA_INVITE, invite)
+                .putExtra(EXTRA_EVENT, eventId).putExtra(EXTRA_MENTION, mention),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
@@ -684,6 +744,8 @@ class MessageNotifier {
         internal const val EXTRA_ID = "notificationId"
         internal const val EXTRA_USER = "userId"
         internal const val EXTRA_EVENT = "eventId"
+        internal const val EXTRA_MENTION = "mention"
+        internal const val EXTRA_REMINDER = "reminder"
         internal const val EXTRA_TAG = "tag"
         internal const val EXTRA_PERMISSION = "requestPermission"
         internal const val EXTRA_THREAD = "threadId"
@@ -696,6 +758,7 @@ class MessageNotifier {
         private const val EXTRA_EVENT_IDS = "chat.mudrix.eventIds"
         private const val EXTRA_THREAD_ID = "chat.mudrix.threadId"
         private const val EXTRA_INVITE_FLAG = "chat.mudrix.invite"
+        private const val MAX_SHOWN = 500
         /** A room's conversation notification; placeholders and missed calls use their own IDs under the same tag */
         private const val ROOM_ID = 1
         private const val SUMMARY_ID = 0
@@ -736,18 +799,19 @@ class NotifierActivity : Activity() {
             }
             return
         }
-        val notifier = MessageNotifier.shared
-        intent.getStringExtra(MessageNotifier.EXTRA_USER)?.let { userId ->
-            if (userId != MudrixApplication.instance.session.userId) notifier.accountToOpen = userId
+        intent.getStringExtra(MessageNotifier.EXTRA_ROOM)?.let { roomId ->
+            val eventId = intent.getStringExtra(MessageNotifier.EXTRA_EVENT)
+            val reminder = intent.getBooleanExtra(MessageNotifier.EXTRA_REMINDER, false)
+            MessageNotifier.shared.open(
+                userId = intent.getStringExtra(MessageNotifier.EXTRA_USER),
+                roomId = roomId,
+                threadId = intent.getStringExtra(MessageNotifier.EXTRA_THREAD),
+                invite = intent.getBooleanExtra(MessageNotifier.EXTRA_INVITE, false),
+                eventId = eventId,
+                focus = reminder || intent.getBooleanExtra(MessageNotifier.EXTRA_MENTION, false),
+                isNew = !reminder,
+            )
         }
-        val room = intent.getStringExtra(MessageNotifier.EXTRA_ROOM)
-        room?.let {
-            notifier.threadToOpen = intent.getStringExtra(MessageNotifier.EXTRA_THREAD)
-            notifier.inviteToOpen = intent.getBooleanExtra(MessageNotifier.EXTRA_INVITE, false)
-            notifier.roomToOpen = it
-        }
-        val event = intent.getStringExtra(MessageNotifier.EXTRA_EVENT)
-        if (room != null && event != null) notifier.eventToFocus = room to event
         startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))
         finish()
     }

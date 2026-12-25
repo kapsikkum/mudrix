@@ -16,7 +16,9 @@ enum ShareSender {
         let prep = UploadPrep(prefs: prefs, maxUploadBytes: uploadLimit)
         // Shares from an account that never came back are dropped rather than sent by this one
         ShareInbox.expireStale()
-        for item in ShareInbox.pending() {
+        let pending = ShareInbox.pending()
+        if !pending.isEmpty { await BackgroundSync.openStores() }
+        for item in pending {
             let rooms = item.targets.compactMap { roomList.room(id: $0) }
             guard !rooms.isEmpty else { continue }
             // Only a share to a single room opens it

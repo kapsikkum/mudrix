@@ -74,6 +74,10 @@ final class MatrixSession: ObservableObject {
     }
 
     func restore() async {
+        await BackgroundSync.use("restore") { await restoreStored() }
+    }
+
+    private func restoreStored() async {
         // The screen and a background refresh can both ask; only restore once
         guard client == nil, !isRestoring else {
             while isRestoring { try? await Task.sleep(for: .milliseconds(100)) }
@@ -221,18 +225,9 @@ final class MatrixSession: ObservableObject {
         SessionStore.removeStore(pending.folder)
     }
 
-    /// Leaving the app (after `BackgroundSync` kept it going a little longer): stop syncing so coming
-    /// back starts a fresh connection (iOS freezes the app and its open connection goes stale). Calls
-    /// keep syncing, they need room events.
-    func pauseSync(keepRunning: Bool) async {
-        // Nothing typed just before backgrounding should be lost to the draft store's write delay
-        DraftStore.shared.flush()
-        guard !keepRunning, let client, syncState == .running else { return }
-        try? await client.stopSync()
-    }
-
     func resumeSync() async {
-        guard let client, syncState != .running else { return }
+        guard let client else { return }
+        await BackgroundSync.openStores()
         try? await client.startSync()
     }
 
@@ -416,7 +411,7 @@ final class MatrixSession: ObservableObject {
         needsEncryptionSetup = false
         needsVerification = false
         syncState = .idle
-        try? await client?.stopSync()
+        try? await client?.pause(finishSending: false)
     }
 
     private func start(_ client: MudrixClient, stored: StoredSession) {

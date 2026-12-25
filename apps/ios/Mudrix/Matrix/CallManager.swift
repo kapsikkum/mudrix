@@ -57,6 +57,9 @@ final class CallManager: NSObject, ObservableObject {
         didSet {
             UIApplication.shared.isIdleTimerDisabled = state == .joining || state == .joined
             announceState(from: oldValue)
+            if !isInCall, oldValue == .joining || oldValue == .joined {
+                Task { await BackgroundSync.use("call-ended") {} }
+            }
         }
     }
     @Published private(set) var room: RoomSummary?
@@ -1096,7 +1099,11 @@ extension CallManager {
         incomingCallId = nil
         dismissIncoming()
         showCallScreen = !room.isVoice
-        Task { await join(room, session: session, intent: call.voiceOnly ? "audio" : "video", answering: id) }
+        Task {
+            await BackgroundSync.use("answer-call") {
+                await join(room, session: session, intent: call.voiceOnly ? "audio" : "video", answering: id)
+            }
+        }
     }
 
     private func endFromSystem(_ id: UUID) {
@@ -1106,7 +1113,11 @@ extension CallManager {
             ringLog("ring \(call.eventId) declined on this device")
             dismissIncoming()
             if call.ring, let client = appSession?.client {
-                Task { try? await client.declineCall(roomId: call.roomId, eventId: call.eventId) }
+                Task {
+                    await BackgroundSync.use("decline-call") {
+                        try? await client.declineCall(roomId: call.roomId, eventId: call.eventId)
+                    }
+                }
             }
         } else if id == callId {
             callId = nil

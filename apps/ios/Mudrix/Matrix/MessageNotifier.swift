@@ -14,7 +14,12 @@ final class MessageNotifier: NSObject, ObservableObject, UNUserNotificationCente
     @Published var threadToOpen: (roomId: String, rootId: String)?
     /// `roomToOpen` is an invite: the inbox opens instead, where it can be answered
     var inviteToOpen = false
+    /// `roomToOpen` comes from a message's notification: its chat opens, also in a voice room
+    var opensChat = false
     @Published var accountToOpen: String?
+    /// The message a tapped notification was for, until it is in its room
+    private var arriving: (userId: String?, roomId: String, eventId: String)?
+    private var tapped: (roomId: String, at: Date, focuses: Bool)?
     private weak var prefs: AppPreferences?
     private weak var roomList: RoomListModel?
     private var subscription: Subscription?
@@ -56,6 +61,7 @@ final class MessageNotifier: NSObject, ObservableObject, UNUserNotificationCente
                 }
             }
         }
+        if let arriving { Task { await catchUp(roomList.client, roomId: arriving.roomId) } }
         if prefs.notificationBanners || prefs.notificationSounds {
             Task { _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) }
         }
@@ -71,9 +77,28 @@ final class MessageNotifier: NSObject, ObservableObject, UNUserNotificationCente
         roomList = nil
     }
 
+    /// Waits a few seconds at most until a tapped notification's message is in its room
+    func catchUp(_ client: MudrixClient, roomId: String) async {
+        guard let arriving, arriving.roomId == roomId, arriving.userId == nil || arriving.userId == client.userId
+        else { return }
+        do {
+            try await client.catchUpRoom(roomId: roomId, eventId: arriving.eventId)
+        } catch {
+            Runtime.log("notifications", "couldn't catch up with the room: \(error)", warning: true)
+        }
+        if self.arriving?.eventId == arriving.eventId { self.arriving = nil }
+    }
+
+    /// The room was just opened at a message, not at the first unread one
+    func opensAtMessage(_ roomId: String) -> Bool { isOpening(roomId) && tapped?.focuses == true }
+
+    private func isOpening(_ roomId: String) -> Bool {
+        tapped.map { $0.roomId == roomId && Date().timeIntervalSince($0.at) < 10 } ?? false
+    }
+
     private func notify(_ notification: MudrixCore.Notification) async {
         guard let prefs, prefs.notificationBanners || prefs.notificationSounds,
-              !isOnScreen(notification.roomId) else { return }
+              !isOnScreen(notification.roomId), !isOpening(notification.roomId) else { return }
         let content = UNMutableNotificationContent()
         let sender = notification.senderName ?? notification.sender
         content.title = notification.roomName ?? sender
@@ -93,6 +118,7 @@ final class MessageNotifier: NSObject, ObservableObject, UNUserNotificationCente
         if let userId = roomList?.client.userId { info["userId"] = userId }
         if let threadId = notification.threadId { info["threadId"] = threadId }
         if notification.kind == .invite { info["invite"] = "1" }
+        if notification.highlight { info["mention"] = "1" }
         content.userInfo = info
         if prefs.notificationSounds && notification.sound { content.sound = Sounds.notificationSound(priority: priority) }
         if notification.highlight { content.interruptionLevel = .timeSensitive }
@@ -164,32 +190,53 @@ final class MessageNotifier: NSObject, ObservableObject, UNUserNotificationCente
         Task { @MainActor in
             defer { done.value() }
             guard let roomId = info["roomId"] as? String else { return }
-            let current = roomList?.client.userId ?? SessionStore.active()?.session.userId
-            if let userId = info["userId"] as? String, userId != current { accountToOpen = userId }
+            let userId = info["userId"] as? String
             switch action {
             case "reply":
                 guard let text = text?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return }
-                await reply(text, in: roomId)
-                if let userId = info["userId"] as? String { await Self.remove(userId: userId, roomId: roomId) }
+                let sent = await BackgroundSync.use("notification") {
+                    await onAccount(userId) { client in
+                        let timeline = try await client.timeline(roomId: roomId)
+                        try await timeline.sendText(body: text)
+                        try? await timeline.markAsRead(_private: self.prefs?.sendReadReceipts == false)
+                    } active: {
+                        await self.reply(text, in: roomId)
+                    }
+                }
+                if sent, let userId { await Self.remove(userId: userId, roomId: roomId) }
             case "markRead":
                 // Offline, or the room never showed up: it stays unread, so its notifications stay
-                guard let room = await room(roomId), await roomList?.setRead(room, read: true) == true else { return }
-                if let userId = info["userId"] as? String {
+                let read = await BackgroundSync.use("notification") {
+                    await onAccount(userId) { client in
+                        try await client.timeline(roomId: roomId).markAsRead(_private: self.prefs?.sendReadReceipts == false)
+                        try? await client.setMarkedUnread(roomId: roomId, unread: false)
+                    } active: {
+                        guard let room = await self.room(roomId) else { return false }
+                        return await self.roomList?.setRead(room, read: true) == true
+                    }
+                }
+                guard read else { return }
+                if let userId {
                     await Self.remove(userId: userId, roomId: roomId)
                 } else {
                     center.removeDeliveredNotifications(withIdentifiers: [identifier])
                 }
             default:
+                let current = roomList?.client.userId ?? SessionStore.active()?.session.userId
+                if let userId, userId != current { accountToOpen = userId }
                 // An invite opens the inbox; a thread reply opens its thread, which the room picks up once it
-                // is on screen
+                // is on screen; a mention is scrolled to, anything else opens at the first unread message
+                let eventId = info["eventId"] as? String
+                let threadId = info["threadId"] as? String
                 inviteToOpen = info["invite"] != nil
-                if inviteToOpen {
-                    threadToOpen = nil
-                    eventToFocus = nil
-                } else if let threadId = info["threadId"] as? String {
-                    threadToOpen = (roomId, threadId)
-                } else if let eventId = info["eventId"] as? String {
-                    eventToFocus = (roomId, eventId)
+                threadToOpen = inviteToOpen ? nil : threadId.map { (roomId, $0) }
+                opensChat = !inviteToOpen && eventId != nil
+                let focuses = opensChat && threadId == nil && info["mention"] != nil
+                eventToFocus = focuses ? eventId.map { (roomId, $0) } : nil
+                tapped = (roomId, .now, focuses)
+                arriving = inviteToOpen ? nil : eventId.map { (userId, roomId, $0) }
+                if let client = roomList?.client, userId == nil || userId == client.userId {
+                    Task { await self.catchUp(client, roomId: roomId) }
                 }
                 roomToOpen = roomId
             }
@@ -204,12 +251,39 @@ final class MessageNotifier: NSObject, ObservableObject, UNUserNotificationCente
         return nil
     }
 
-    private func reply(_ text: String, in roomId: String) async {
-        guard await room(roomId) != nil, let timeline = try? await roomList?.client.timeline(roomId: roomId) else { return }
-        try? await timeline.sendText(body: text)
+    private func reply(_ text: String, in roomId: String) async -> Bool {
+        guard await room(roomId) != nil, let timeline = try? await roomList?.client.timeline(roomId: roomId),
+              (try? await timeline.sendText(body: text)) != nil else { return false }
         try? await timeline.markAsRead(_private: prefs?.sendReadReceipts == false)
-        // Give the send queue a moment before iOS suspends the app again.
-        try? await Task.sleep(for: .seconds(2))
+        return true
+    }
+
+    /// Runs `active` for the account the app has open, after signing it in when iOS started the app for
+    /// this, or `other` with a client of its own for another signed-in account. Says whether it worked.
+    private func onAccount(_ userId: String?, other: (MudrixClient) async throws -> Void,
+                           active: () async -> Bool) async -> Bool {
+        let current = roomList?.client.userId ?? SessionStore.active()?.session.userId
+        guard let userId, userId != current else {
+            await AppServices.wake()
+            return await active()
+        }
+        guard let stored = SessionStore.all().first(where: { $0.session.userId == userId }) else { return false }
+        do {
+            try await stored.withClient { client in
+                let saving = client.watchSession { event in
+                    guard case .refreshed(let refreshed) = event,
+                          var latest = SessionStore.all().first(where: { $0.session.userId == userId }) else { return }
+                    latest.session = refreshed.session
+                    SessionStore.save(latest)
+                }
+                defer { saving.cancel() }
+                try await other(client)
+            }
+            return true
+        } catch {
+            Runtime.log("notifications", "couldn't act for another account: \(error)", warning: true)
+            return false
+        }
     }
 
     /// Drops the notifications of one room, e.g. when it is opened
@@ -279,6 +353,15 @@ final class MessageNotifier: NSObject, ObservableObject, UNUserNotificationCente
     private static func userId(of delivered: UNNotification) -> String? {
         let info = delivered.request.content.userInfo
         return (info["userId"] as? String) ?? PushPayload.parse(info)?.userId
+    }
+
+    /// Pushes that needed no notification, which the service extension can only show silently
+    static func removeQuiet() async {
+        let center = UNUserNotificationCenter.current()
+        let ids = await center.deliveredNotifications()
+            .filter { $0.request.content.userInfo[NotificationPreviewBuilder.quietKey] as? Bool == true }
+            .map(\.request.identifier)
+        if !ids.isEmpty { center.removeDeliveredNotifications(withIdentifiers: ids) }
     }
 
     static func removeDelivered(userId: String) {

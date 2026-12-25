@@ -116,7 +116,7 @@ struct MessageMenuOverlay: View {
     private func maxPreviewHeight(in height: CGFloat) -> CGFloat {
         let limit = height * 0.45
         guard target.link != nil else { return limit }
-        let others = optionsHeight + (showsReactions ? capsuleHeight + WZ.Space.space4 : 0) + WZ.Space.space4 * 3
+        let others = optionsHeight + (canReact ? capsuleHeight + WZ.Space.space4 : 0) + WZ.Space.space4 * 3
         return min(limit, max(height - others, WZ.Size.touchTarget))
     }
 
@@ -277,7 +277,7 @@ struct MessageMenuOverlay: View {
         }
         if let eventId = entry.eventId {
             let link = RoomLinks.eventLink(roomId: actions.roomId, eventId: eventId, sender: entry.sender)
-            middle.append(.init(title: String(localized: "common.copyLink"), icon: "ph-link-simple-regular") {
+            middle.append(.init(title: String(localized: "timeline.copyMessageLink"), icon: "ph-link-simple-regular") {
                 copyToClipboard(link, message: String(localized: "timeline.linkCopied"))
             })
             middle.append(.init(title: String(localized: "timeline.forward"), icon: "ph-arrow-circle-right-regular") { actions.forward(entry) })

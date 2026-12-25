@@ -404,16 +404,22 @@ class TimelineModel(
         return timeline
     }
 
-    suspend fun start() = opening.withLock {
-        if (timeline != null) return@withLock
+    suspend fun start() {
+        MessageNotifier.shared.catchUp(client, roomId)
+        opening.withLock { open() }
+    }
+
+    private suspend fun open() {
+        if (timeline != null) return
         // Beside the opening, not before it: only the message menu needs them
         scope.launch { loadPinned() }
         try {
             val timeline = if (kind == TimelineKind.Main) client.timeline(roomId) else client.timelineOf(roomId, kind)
             this.timeline = timeline
-            if (closed) return@withLock
+            if (closed) return
             // Before watching, so the first rows already come laid out
             if (laidOutByCore) updateDisplay(timeline)
+            if (kind == TimelineKind.Unread && MessageNotifier.shared.opensAtMessage(roomId)) runCatching { timeline.goLive() }
             // The core calls back on the main thread; rebuilding the rows is O(n) and must not run there
             subscriptions += if (kind == TimelineKind.Unread) {
                 timeline.watchShown { update ->

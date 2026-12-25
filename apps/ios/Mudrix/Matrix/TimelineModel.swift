@@ -450,6 +450,7 @@ final class TimelineModel: ObservableObject {
 
     private func open() async {
         defer { opening = nil }
+        await AppServices.notifier.catchUp(client, roomId: roomId)
         // Beside the opening, not before it: only the message menu needs them
         Task { await loadPinned() }
         do {
@@ -460,6 +461,7 @@ final class TimelineModel: ObservableObject {
             // Before watching, so the first rows already come laid out
             if laidOutByCore { try? await timeline.setDisplay(display: display) }
             if kind == .unread {
+                if AppServices.notifier.opensAtMessage(roomId) { try? await timeline.goLive() }
                 subscriptions.append(timeline.watchShown { [weak self] update in
                     MainActor.assumeIsolated {
                         guard let self else { return }

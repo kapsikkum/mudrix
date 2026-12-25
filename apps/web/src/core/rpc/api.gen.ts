@@ -2348,6 +2348,19 @@ export class MudrixClient extends Remote {
     return runtime.call('MudrixClient.stopSync', this, []) as Promise<void>;
   }
 
+  /**
+   * Stops the sync and closes the stores until `resume`, before iOS suspends the app.
+   * `finishSending` first gives messages on their way out a few seconds.
+   */
+  pause(finishSending: boolean): Promise<void> {
+    return runtime.call('MudrixClient.pause', this, [finishSending]) as Promise<void>;
+  }
+
+  /** Reopens the stores after `pause`; the sync has to be started again. */
+  resume(): Promise<void> {
+    return runtime.call('MudrixClient.resume', this, []) as Promise<void>;
+  }
+
   /** Calls `listener` with the sync state now and on every change. */
   watchSyncState(listener: (value: SyncState) => void): Subscription {
     return runtime.watch('MudrixClient.watchSyncState', this, [listener], Subscription);
@@ -2525,6 +2538,16 @@ export class MudrixClient extends Remote {
   /** A thread's or the pinned messages' timeline (or the main one). */
   timelineOf(roomId: string, kind: TimelineKind): Promise<RoomTimeline> {
     return runtime.call('MudrixClient.timelineOf', this, [roomId, kind]) as Promise<RoomTimeline>;
+  }
+
+  /** Loads a tapped notification's message into its room, waiting a few seconds at most. */
+  catchUpRoom(roomId: string, eventId: string): Promise<void> {
+    return runtime.call('MudrixClient.catchUpRoom', this, [roomId, eventId]) as Promise<void>;
+  }
+
+  /** Loads a pushed message into its room ahead of opening its notification. */
+  preloadRoom(roomId: string, eventId: string): Promise<void> {
+    return runtime.call('MudrixClient.preloadRoom', this, [roomId, eventId]) as Promise<void>;
   }
 
   /** Loads a thread's newest replies ahead of opening it (when its summary is hovered). */

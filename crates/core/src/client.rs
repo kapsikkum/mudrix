@@ -204,6 +204,8 @@ pub struct MudrixClient {
     pub(crate) room_link_names: crate::room_links::RoomLinkNames,
     /// `in.cinny.room.power_level_tags` contents by room, kept current by sync
     pub(crate) role_tags: crate::role_tags::RoleTagsCache,
+    pub(crate) stores: crate::store_pause::StoreGate,
+    pub(crate) catch_ups: crate::catch_up::CatchUps,
 }
 
 impl MudrixClient {
@@ -306,6 +308,8 @@ impl MudrixClient {
             settings_sync: Default::default(),
             room_link_names: Default::default(),
             role_tags,
+            stores: Default::default(),
+            catch_ups: Default::default(),
         }
     }
 
@@ -593,6 +597,7 @@ impl MudrixClient {
 
     /// Starts (or resumes) the background sync. Room list and timelines need it running.
     pub async fn start_sync(&self) -> Result<()> {
+        let _open = self.stores.open().await;
         self.built_sync_service().await?.start().await;
         self.start_state_sync();
         Ok(())

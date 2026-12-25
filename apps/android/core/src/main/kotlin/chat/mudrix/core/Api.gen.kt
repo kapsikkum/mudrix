@@ -2797,6 +2797,19 @@ class MudrixClient(handle: Long, props: JsonObject) : Remote(handle, props) {
         Runtime.callUnit("MudrixClient.stopSync", handle, listOf())
     }
 
+    /**
+     * Stops the sync and closes the stores until `resume`, before iOS suspends the app.
+     * `finishSending` first gives messages on their way out a few seconds.
+     */
+    suspend fun pause(finishSending: Boolean) {
+        Runtime.callUnit("MudrixClient.pause", handle, listOf(Arg.value<Boolean>(finishSending)))
+    }
+
+    /** Reopens the stores after `pause`; the sync has to be started again. */
+    suspend fun resume() {
+        Runtime.callUnit("MudrixClient.resume", handle, listOf())
+    }
+
     /** Calls `listener` with the sync state now and on every change. */
     fun watchSyncState(listener: (SyncState) -> Unit): Subscription =
         Runtime.watch("MudrixClient.watchSyncState", handle, listOf(Arg.listener<SyncState>(listener)), ::Subscription)
@@ -2928,6 +2941,16 @@ class MudrixClient(handle: Long, props: JsonObject) : Remote(handle, props) {
     /** A thread's or the pinned messages' timeline (or the main one). */
     suspend fun timelineOf(roomId: String, kind: TimelineKind): RoomTimeline =
         Runtime.call("MudrixClient.timelineOf", handle, listOf(Arg.value<String>(roomId), Arg.value<TimelineKind>(kind)))
+
+    /** Loads a tapped notification's message into its room, waiting a few seconds at most. */
+    suspend fun catchUpRoom(roomId: String, eventId: String) {
+        Runtime.callUnit("MudrixClient.catchUpRoom", handle, listOf(Arg.value<String>(roomId), Arg.value<String>(eventId)))
+    }
+
+    /** Loads a pushed message into its room ahead of opening its notification. */
+    suspend fun preloadRoom(roomId: String, eventId: String) {
+        Runtime.callUnit("MudrixClient.preloadRoom", handle, listOf(Arg.value<String>(roomId), Arg.value<String>(eventId)))
+    }
 
     /** Loads a thread's newest replies ahead of opening it (when its summary is hovered). */
     suspend fun prefetchThread(roomId: String, rootEventId: String) {

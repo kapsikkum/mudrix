@@ -15,6 +15,7 @@ mod auth;
 mod avatar_color;
 mod call_history;
 mod calls;
+mod catch_up;
 mod client;
 mod content;
 mod custom_state;
@@ -64,6 +65,7 @@ mod soundboard;
 mod space_sections;
 mod spaces;
 pub(crate) mod spoilers;
+mod store_pause;
 mod timeline;
 #[cfg(not(target_arch = "wasm32"))]
 mod token_file;

@@ -30,11 +30,6 @@ enum PushMode: String {
 enum Push {
     static let refreshTaskId = "chat.mudrix.mobile.refresh"
     private static let lastKeyDefaults = "push.pushkey"
-    /// Set by the app: the signed-in client, and how to start or stop syncing from a background task
-    static var client: () -> MudrixClient? = { nil }
-    static var resume: () async -> Void = {}
-    static var pause: () async -> Void = {}
-    static var isSyncing: () -> Bool = { false }
 
     /// Asks the system for a device token (apns mode only)
     static func requestToken() {
@@ -44,7 +39,7 @@ enum Push {
 
     /// Points the signed-in account's pusher at this device's token
     static func register(token: Data) async {
-        guard PushMode.current == .apns, !PushMode.gateway.isEmpty, let client = client() else { return }
+        guard PushMode.current == .apns, !PushMode.gateway.isEmpty, let client = AppServices.session.client else { return }
         let pushkey = PushPayload.pushkey(from: token)
         let appId = Bundle.main.bundleIdentifier ?? "chat.mudrix.mobile"
         // Bumped when the payload below or the push rules setting it adds change (3: the call ring rule),
@@ -90,7 +85,7 @@ enum Push {
     /// would show the same message twice. Only a "you have read everything" push still clears the
     /// delivered notifications. Keep-alive mode never gets here.
     static func handle(_ userInfo: [AnyHashable: Any]) async {
-        guard let payload = PushPayload.parse(userInfo), let client = client() else { return }
+        guard let payload = PushPayload.parse(userInfo), let client = AppServices.session.client else { return }
         guard payload.roomId == nil || payload.eventId == nil else { return }
         if payload.unread == 0 { MessageNotifier.removeDelivered(userId: client.userId ?? "") }
     }
@@ -114,16 +109,12 @@ enum Push {
 
     private static func runRefresh(_ task: BGAppRefreshTask) async {
         scheduleRefresh()
-        // Open again, or still syncing (a call, or the while after leaving the app): nothing to catch up
-        guard UIApplication.shared.applicationState == .background, !isSyncing() else {
+        // Open again, or a call keeps syncing: nothing to catch up
+        guard UIApplication.shared.applicationState == .background, !AppServices.calls.isInCall else {
             task.setTaskCompleted(success: true)
             return
         }
-        let work = Task {
-            await resume()
-            try? await Task.sleep(for: .seconds(20))
-            if UIApplication.shared.applicationState == .background { await pause() }
-        }
+        let work = Task { await BackgroundSync.refresh() }
         task.expirationHandler = { work.cancel() }
         await work.value
         task.setTaskCompleted(success: !work.isCancelled)
@@ -134,7 +125,12 @@ enum Push {
 final class PushAppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication,
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
-        MainActor.assumeIsolated { Push.registerBackgroundRefresh() }
+        MainActor.assumeIsolated {
+            Push.registerBackgroundRefresh()
+            BackgroundSync.watchForeground()
+            // Answers to notifications can start the app without a screen
+            _ = AppServices.notifier
+        }
         return true
     }
 
@@ -145,7 +141,7 @@ final class PushAppDelegate: NSObject, UIApplicationDelegate {
     }
 
     func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
-        Task { @MainActor in await Push.register(token: deviceToken) }
+        Task { @MainActor in await BackgroundSync.use("register-push") { await Push.register(token: deviceToken) } }
     }
 
     func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {

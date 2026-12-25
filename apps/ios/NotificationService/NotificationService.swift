@@ -19,12 +19,13 @@ final class NotificationService: UNNotificationServiceExtension {
     private static let processName = "notification-service"
     private static let deadline: Duration = .seconds(20)
     /// How long a message waits, once it is ready, for the check of which rooms were read elsewhere
-    private static let readCheckWait: Duration = .seconds(3)
+    private static let readCheckWait: Duration = .seconds(1)
 
     private let lock = NSLock()
     private var contentHandler: ((UNNotificationContent) -> Void)?
     private var best: UNNotificationContent?
     private var deadlineTask: Task<Void, Never>?
+    private let stores = OpenStores()
 
     override func didReceive(_ request: UNNotificationRequest,
                              withContentHandler contentHandler: @escaping (UNNotificationContent) -> Void) {
@@ -42,22 +43,29 @@ final class NotificationService: UNNotificationServiceExtension {
         } else {
             // A push about the counts only: still a chance to take down what was read elsewhere
             Task {
-                defer { self.deliver() }
                 // Nothing shown means nothing to take down; otherwise any of those rooms does for the store
-                guard let userId = payload.userId,
-                      let shown = await Self.deliveredNotifications(userId: userId).compactMap(Self.roomId(of:)).first,
-                      let restored = try? await Self.client(for: payload, roomId: shown) else { return }
-                _ = await Self.clearRead(client: restored.0, userId: restored.1, pushedRoom: nil)
+                if let userId = payload.userId,
+                   let shown = await Self.deliveredNotifications(userId: userId).compactMap(Self.roomId(of:)).first,
+                   let restored = try? await self.client(for: payload, roomId: shown) {
+                    _ = await Self.clearRead(client: restored.0, userId: restored.1, pushedRoom: nil)
+                }
+                await self.finish()
             }
         }
         deadlineTask = Task {
-            try? await Task.sleep(for: Self.deadline)
-            self.deliver()
+            guard (try? await Task.sleep(for: Self.deadline)) != nil else { return }
+            await self.finish()
         }
     }
 
     override func serviceExtensionTimeWillExpire() {
         // iOS is about to take the notification: show the best there is rather than nothing
+        let closed = DispatchSemaphore(value: 0)
+        Task.detached { [stores] in
+            await stores.close()
+            closed.signal()
+        }
+        _ = closed.wait(timeout: .now() + 0.5)
         deliver()
     }
 
@@ -65,9 +73,14 @@ final class NotificationService: UNNotificationServiceExtension {
     private func enrich(payload: PushPayload, roomId: String, eventId: String,
                         request: UNNotificationRequest) async {
         // However this ends, the fallback that `didReceive` kept is already a valid answer
-        defer { deliver() }
+        await lookUp(payload: payload, roomId: roomId, eventId: eventId, request: request)
+        await finish()
+    }
+
+    private func lookUp(payload: PushPayload, roomId: String, eventId: String,
+                        request: UNNotificationRequest) async {
         do {
-            guard let restored = try await Self.client(for: payload, roomId: roomId) else { return }
+            guard let restored = try await client(for: payload, roomId: roomId) else { return }
             let (client, userId) = restored
             // Earlier skipped pushes were only shown because iOS had to: they go now
             await Self.removeQuiet()
@@ -97,7 +110,7 @@ final class NotificationService: UNNotificationServiceExtension {
             // Ready: give the read check a moment more, then show it either way
             Task {
                 try? await Task.sleep(for: Self.readCheckWait)
-                self.deliver()
+                await self.finish()
             }
             if await checking.value { keepQuiet() }
         } catch {
@@ -164,8 +177,6 @@ final class NotificationService: UNNotificationServiceExtension {
     // Without Apple's notification filtering entitlement every push is shown: iOS puts the push's own
     // alert and sound up for empty content. A push that needs no notification goes to Notification
     // Center silently instead, marked so the next push takes it down.
-    private static let quietKey = "quiet"
-
     /// Shows what was kept so far without a sound or a banner, for the next push to remove
     private func keepQuiet() {
         lock.lock()
@@ -174,14 +185,14 @@ final class NotificationService: UNNotificationServiceExtension {
         let quiet = (current?.mutableCopy() as? UNMutableNotificationContent) ?? UNMutableNotificationContent()
         quiet.sound = nil
         quiet.interruptionLevel = .passive
-        quiet.userInfo[Self.quietKey] = true
+        quiet.userInfo[NotificationPreviewBuilder.quietKey] = true
         keep(quiet)
     }
 
     private static func removeQuiet() async {
         let center = UNUserNotificationCenter.current()
         let ids = await center.deliveredNotifications()
-            .filter { $0.request.content.userInfo[quietKey] as? Bool == true }
+            .filter { $0.request.content.userInfo[NotificationPreviewBuilder.quietKey] as? Bool == true }
             .map(\.request.identifier)
         if !ids.isEmpty { center.removeDeliveredNotifications(withIdentifiers: ids) }
     }
@@ -195,7 +206,7 @@ final class NotificationService: UNNotificationServiceExtension {
     }
 
     /// The account's client over the app's store, or nil when this process can't open it
-    private static func client(for payload: PushPayload, roomId: String) async throws -> (MudrixClient, String)? {
+    private func client(for payload: PushPayload, roomId: String) async throws -> (MudrixClient, String)? {
         // Without a shared app group this process can't open the app's store, and restoring over a store of
         // its own could refresh the tokens and sign the app out
         guard ShareInbox.isAvailable else { return nil }
@@ -208,7 +219,9 @@ final class NotificationService: UNNotificationServiceExtension {
         store.processName = Self.processName
         // Loads only the pushed room, with low-memory store settings, to stay within the extension's limits
         store.pushRoom = roomId
-        return (try await MudrixClient.restore(session: stored.session, store: store), userId)
+        let client = try await MudrixClient.restore(session: stored.session, store: store)
+        await stores.opened(client)
+        return (client, userId)
     }
 
     /// Takes down the account's notifications for rooms that have nothing unread left (read on
@@ -247,6 +260,13 @@ final class NotificationService: UNNotificationServiceExtension {
         lock.lock()
         best = content
         lock.unlock()
+    }
+
+    /// Closes the stores first: iOS suspends the extension once it has the content, and kills a process
+    /// it suspends while a file in the app group is locked
+    private func finish() async {
+        await stores.close()
+        deliver()
     }
 
     /// Hands the content to iOS, once: whichever of the few callers comes first wins
@@ -294,4 +314,19 @@ final class NotificationService: UNNotificationServiceExtension {
 
     /// Streamer mode hides private details; the app mirrors the setting into the app group
     private static var hideContent: Bool { ShareInbox.hideContent }
+}
+
+private actor OpenStores {
+    private var client: MudrixClient?
+    private var closed = false
+
+    func opened(_ client: MudrixClient) async {
+        self.client = client
+        if closed { await close() }
+    }
+
+    func close() async {
+        closed = true
+        try? await client?.pause(finishSending: false)
+    }
 }

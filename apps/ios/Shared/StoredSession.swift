@@ -18,6 +18,19 @@ struct StoredSession: Codable {
                     cacheLocation: StoreLocation.cachePath(for: storeFolder).path)
     }
 
+    /// A client next to the one the app has open; its stores are closed when `body` is done
+    func withClient<T>(_ body: (MudrixClient) async throws -> T) async throws -> T {
+        let client = try await MudrixClient.restore(session: session, store: store)
+        do {
+            let result = try await body(client)
+            try? await client.pause(finishSending: true)
+            return result
+        } catch {
+            try? await client.pause(finishSending: false)
+            throw error
+        }
+    }
+
     static func newStore() -> (folder: String, config: StoreConfig) {
         var bytes = [UInt8](repeating: 0, count: 32)
         _ = SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes)

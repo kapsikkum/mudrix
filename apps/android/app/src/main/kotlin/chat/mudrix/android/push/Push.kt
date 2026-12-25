@@ -4,8 +4,10 @@ import android.content.Context
 import android.util.Log
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -24,6 +26,7 @@ import chat.mudrix.android.matrix.MessageNotifier
 import chat.mudrix.android.matrix.SessionClients
 import chat.mudrix.android.matrix.SessionStore
 import chat.mudrix.android.matrix.StoredSession
+import chat.mudrix.core.NotificationKind
 import chat.mudrix.core.PusherConfig
 import chat.mudrix.core.SyncState
 
@@ -38,6 +41,7 @@ object Push {
     private const val TAG = "Push"
 
     private val mutex = Mutex()
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val registered
         get() = MudrixApplication.instance.getSharedPreferences("push", Context.MODE_PRIVATE)
 
@@ -142,11 +146,27 @@ object Push {
                 return
             }
             val notification = withTimeout(FETCH_TIMEOUT_MS) { client.pushedNotification(roomId, eventId) }
-            if (notification != null) MessageNotifier.shared.show(notification, client)
+            if (notification != null) {
+                MessageNotifier.shared.show(notification, client)
+                if (notification.kind != NotificationKind.invite) preload(stored, roomId, eventId)
+            }
         } catch (_: Exception) {
             MessageNotifier.shared.showPlaceholder(userId, roomId, eventId, receivedAt)
+            preload(stored, roomId, eventId)
         }
         clearRead(stored, except = roomId)
+    }
+
+    /** Loads the message into its room before the notification is tapped; beside the push, as those are handled one at a time */
+    private fun preload(stored: StoredSession, roomId: String, eventId: String) {
+        scope.launch {
+            try {
+                SessionClients.restore(stored).preloadRoom(roomId, eventId)
+            } catch (error: Exception) {
+                if (error is CancellationException) throw error
+                Log.w(TAG, "couldn't load the pushed message ahead", error)
+            }
+        }
     }
 
     /**

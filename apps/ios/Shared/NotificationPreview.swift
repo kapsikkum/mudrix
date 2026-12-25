@@ -47,6 +47,8 @@ struct NotificationPreview: Equatable {
     var threadId: String? = nil
     /// An invite: a tap opens the inbox, where it can be answered
     var isInvite = false
+    /// A mention: a tap scrolls to the message instead of the first unread one
+    var isMention = false
 
     /// The keys the app's tap handling reads (`MessageNotifier`), plus the ones the gateway sent,
     /// so a tap still opens the room even if only one of the two is looked at.
@@ -65,6 +67,7 @@ struct NotificationPreview: Equatable {
         if let ts { info["ts"] = String(ts) }
         if let threadId { info["threadId"] = threadId }
         if isInvite { info["invite"] = "1" }
+        if isMention { info["mention"] = "1" }
         return info
     }
 }
@@ -74,6 +77,8 @@ struct NotificationPreview: Equatable {
 enum NotificationPreviewBuilder {
     /// The category the app registers with its reply and mark-read actions
     static let messageCategory = "message"
+    /// Marks a push that needed no notification, which could only be shown silently
+    static let quietKey = "quiet"
 
     /// A push that only carries ids: the room's name (when the app published it) or the gateway's
     /// own alert, with a generic body. Message text never reaches the gateway, which is what keeps
@@ -137,7 +142,8 @@ enum NotificationPreviewBuilder {
             priority: highlight || isDirect,
             ts: ts,
             threadId: threadId,
-            isInvite: isInvite)
+            isInvite: isInvite,
+            isMention: highlight)
     }
 
     private static func clean(_ text: String?) -> String? {

@@ -106,7 +106,7 @@ accounts. They need a server with open registration and sliding sync (Synapse 1.
 WZ_SERVER=http://localhost:8008 cargo run -p mudrix-core --example smoke
 ```
 
-`smoke` covers the basics; `account`, `admin`, `calls`, `extras`, `rooms`, `rpc`, `security`, `session` and `timeline`
+`smoke` covers the basics; `account`, `admin`, `calls`, `extras`, `pause`, `rooms`, `rpc`, `security`, `session` and `timeline`
 each cover their area.
 
 ## Before you push
