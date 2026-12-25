@@ -50,6 +50,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -175,6 +177,8 @@ fun GalleryGridView(
     /** "Hide media" from the message menu covers every picture until one is tapped */
     forceHidden: Boolean = false,
     onReveal: (() -> Unit)? = null,
+    /** Bubble layout: the grid is clipped by the bubble, with tighter gaps */
+    isBubble: Boolean = false,
 ) {
     var openIndex by remember { mutableStateOf<Int?>(null) }
     val galleryLongPress = LocalGalleryLongPress.current
@@ -189,36 +193,28 @@ fun GalleryGridView(
     }
     val visible = all.take(MAX_VISIBLE)
     val extra = all.size - visible.size
-    val columns = if (visible.size <= 2) visible.size else if (visible.size == 4) 2 else 3
-    val width = 260.dp
-    val spacing = 3.dp
-    val tile = (width - spacing * (columns - 1)) / maxOf(columns, 1)
-    Column(
+    GalleryLayout(
+        visible.size + if (extra > 0) 1 else 0,
+        gap = if (isBubble) WZ.Space.space1 else WZ.Space.space2,
+        // The web's gallery is at most 400 wide
         Modifier
-            .width(width)
-            .clip(RoundedCornerShape(WZ.Radius.lg))
+            .widthIn(max = 400.dp)
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(if (isBubble) 0.dp else WZ.Radius.lg))
             .semantics { contentDescription = L10n.format("timeline.photos", all.size) },
-        verticalArrangement = Arrangement.spacedBy(spacing),
-    ) {
-        visible.chunked(maxOf(columns, 1)).forEachIndexed { row, chunk ->
-            Row(horizontalArrangement = Arrangement.spacedBy(spacing)) {
-                chunk.forEachIndexed { column, (entry, media, isVideo) ->
-                    val index = row * columns + column
-                    // A long press opens the menu of the picture pressed, not the gallery's first
-                    val longPress = galleryLongPress?.let { { it(entry) } } ?: LocalMessageLongPress.current
-                    CompositionLocalProvider(LocalMessageLongPress provides longPress) {
-                        Box(Modifier.size(tile)) {
-                            GalleryTile(
-                                media,
-                                isVideo,
-                                entry.mediaSpoiler,
-                                isPrivateRoom,
-                                moreCount = if (index == visible.size - 1 && extra > 0) extra else 0,
-                                forceHidden = forceHidden,
-                                onReveal = onReveal,
-                            ) { openIndex = index }
-                        }
-                    }
+    ) { index, modifier ->
+        val item = visible.getOrNull(index)
+        // The bubble clips the whole grid with its own corners
+        val shaped = modifier.clip(RoundedCornerShape(if (isBubble) 0.dp else WZ.Radius.md))
+        if (item == null) {
+            GalleryMoreTile(extra, shaped) { openIndex = MAX_VISIBLE }
+        } else {
+            val (entry, media, isVideo) = item
+            // A long press opens the menu of the picture pressed, not the gallery's first
+            val longPress = galleryLongPress?.let { { it(entry) } } ?: LocalMessageLongPress.current
+            CompositionLocalProvider(LocalMessageLongPress provides longPress) {
+                Box(shaped) {
+                    GalleryTile(media, isVideo, entry.mediaSpoiler, isPrivateRoom, forceHidden, onReveal) { openIndex = index }
                 }
             }
         }
@@ -240,6 +236,46 @@ fun GalleryGridView(
 
 private const val MAX_VISIBLE = 8
 
+/**
+ * The arrangement of a gallery's tiles: two columns of squares, three from five tiles. Three pictures are one tall
+ * tile with two squares stacked beside it.
+ */
+@Composable
+private fun GalleryLayout(count: Int, gap: Dp, modifier: Modifier = Modifier, tile: @Composable (Int, Modifier) -> Unit) {
+    if (count == 3) {
+        Row(modifier.aspectRatio(1f), horizontalArrangement = Arrangement.spacedBy(gap)) {
+            tile(0, Modifier.weight(1f).fillMaxHeight())
+            Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(gap)) {
+                tile(1, Modifier.weight(1f).fillMaxWidth())
+                tile(2, Modifier.weight(1f).fillMaxWidth())
+            }
+        }
+        return
+    }
+    val columns = if (count >= 5) 3 else 2
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(gap)) {
+        for (start in 0 until count step columns) {
+            Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                for (index in start until start + columns) {
+                    val square = Modifier.weight(1f).aspectRatio(1f)
+                    if (index < count) tile(index, square) else Spacer(square)
+                }
+            }
+        }
+    }
+}
+
+/** The "+N" tile that closes a gallery with more pictures than the eight shown */
+@Composable
+private fun GalleryMoreTile(count: Int, modifier: Modifier, onOpen: () -> Unit) {
+    Box(
+        modifier.background(theme.fill).background(theme.overlay).messageTap(onClick = onOpen),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text("+$count", style = wizardFont(WZ.FontSize.lg, FontWeight.Bold), color = theme.textOnAccent)
+    }
+}
+
 /** Set by a message row whose gallery pictures are separate events, so each one's long press opens its own menu */
 internal val LocalGalleryLongPress = compositionLocalOf<((ChatEntry) -> Unit)?> { null }
 
@@ -249,7 +285,6 @@ private fun GalleryTile(
     isVideo: Boolean,
     spoiler: String?,
     isPrivateRoom: Boolean,
-    moreCount: Int,
     forceHidden: Boolean = false,
     onReveal: (() -> Unit)? = null,
     onOpen: () -> Unit,
@@ -286,13 +321,10 @@ private fun GalleryTile(
         image?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize().imageFadeIn(), contentScale = ContentScale.Crop) }
         val failed = failure
         // The tile opens the viewer, which says what went wrong and can try again
-        if (image == null && failed != null && !hidden && moreCount == 0) FailedPicture(failed, compact = true)
+        if (image == null && failed != null && !hidden) FailedPicture(failed, compact = true)
         if (hidden) {
             MaterialCover()
             PhIcon(if (spoiler != null) "eye-slash" else "eye", tint = theme.textPrimary)
-        } else if (moreCount > 0) {
-            Box(Modifier.matchParentSize().background(theme.overlay))
-            Text("+$moreCount", style = wizardFont(WZ.FontSize.xxl, FontWeight.Bold), color = theme.textOnAccent)
         } else if (isVideo) {
             val play = tr("timeline.video.play")
             Box(

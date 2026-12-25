@@ -1892,7 +1892,7 @@ private fun MessageContent(
     when (val kind = entry.kind) {
         is ChatEntry.Kind.Image -> BubbleMedia(isClassic, entry.isOwn, entry.timestamp, warning, mediaCaption(kind.media.caption, isClassic, entry.isOwn), end = alignEnd) {
             if (entry.galleryItems.size >= 2) {
-                GalleryGridView(entry.galleryItems, isPrivateRoom, hiddenMedia, onRevealMedia)
+                GalleryGridView(entry.galleryItems, isPrivateRoom, hiddenMedia, onRevealMedia, isBubble = isClassic)
             } else {
                 ImageMessageView(
                     kind.media,
@@ -1967,7 +1967,7 @@ private fun MessageContent(
                                 forceHidden = hiddenMedia,
                                 onReveal = onRevealMedia,
                             )
-                            else -> GalleryGridView(visual, isPrivateRoom, hiddenMedia, onRevealMedia)
+                            else -> GalleryGridView(visual, isPrivateRoom, hiddenMedia, onRevealMedia, isBubble = isClassic)
                         }
                     }
                 }
