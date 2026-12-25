@@ -161,6 +161,8 @@ export function useTimelineScrollAnchor(
   const settle = useCallback(() => {
     const container = scrollRef.current;
     if (!container) return;
+    const isCut = () => container.scrollTop <= container.clientHeight - container.scrollHeight + 1;
+    const cutBefore = isCut();
     fitReserve();
 
     if (pinRef.current.pinned && isLiveEndRef.current()) {
@@ -180,9 +182,9 @@ export function useTimelineScrollAnchor(
       const moved = now - offset + (current - scrollTop) + missedRef.current;
       missedRef.current = moved;
       if (Math.abs(moved) >= MIN_DELTA_PX) {
-        // With much less content the browser has already cut the position short
-        const cut = current <= container.clientHeight - container.scrollHeight + 1;
-        const from = cut ? Math.min(current, scrollTop) : current;
+        // With much less content the browser has already cut the position short, maybe before the
+        // reserved space made up for it
+        const from = cutBefore || isCut() ? Math.min(current, scrollTop) : current;
         container.scrollTop = from + moved;
         const missed = from + moved - container.scrollTop;
         missedRef.current = Math.abs(missed) < 1 ? missed : 0;
