@@ -82,6 +82,10 @@ export function useTimelineScrollAnchor(
 
   const heightCacheRef = useRef(new Map<string, CachedRow>());
   const observerRef = useRef<ResizeObserver | null>(null);
+  /** Read once per resize: reading it for every row lays out all the messages every time */
+  const widthRef = useRef(0);
+  /** Rows that keep their remembered height for now, and the timers that end it, one a batch */
+  const hintsRef = useRef<Set<HTMLElement> | undefined>(undefined);
 
   const pinRef = useRef(pinState ?? new TimelinePinState());
 
@@ -203,12 +207,15 @@ export function useTimelineScrollAnchor(
       if (!container) return;
       const cache = heightCacheRef.current;
 
+      const width = container.clientWidth;
+      widthRef.current = width;
+
       for (const entry of entries) {
         const key = entry.target.getAttribute(ROW_KEY_ATTR);
         const height = entry.borderBoxSize?.[0]?.blockSize ?? entry.contentRect.height;
         if (!key || height <= 0) continue;
         cache.delete(key);
-        cache.set(key, { height, width: container.clientWidth });
+        cache.set(key, { height, width });
         if (cache.size > MAX_CACHED_ROWS) {
           const oldest = cache.keys().next().value;
           if (oldest !== undefined) cache.delete(oldest);
@@ -230,24 +237,31 @@ export function useTimelineScrollAnchor(
     (el: HTMLElement | null) => {
       if (!el) return undefined;
 
-      let hintTimer: ReturnType<typeof setTimeout> | undefined;
       const key = el.getAttribute(ROW_KEY_ATTR);
-      const container = scrollRef.current;
       const cached = key ? heightCacheRef.current.get(key) : undefined;
-      if (cached && container && Math.abs(cached.width - container.clientWidth) < 2) {
+      if (cached && Math.abs(cached.width - widthRef.current) < 2) {
         el.style.minHeight = `${cached.height}px`;
-        hintTimer = setTimeout(() => {
-          el.style.minHeight = '';
-        }, HEIGHT_HINT_TTL_MS);
+        if (!hintsRef.current) {
+          const batch = new Set<HTMLElement>();
+          hintsRef.current = batch;
+          queueMicrotask(() => {
+            hintsRef.current = undefined;
+          });
+          setTimeout(() => {
+            for (const row of batch) row.style.minHeight = '';
+          }, HEIGHT_HINT_TTL_MS);
+        }
+        hintsRef.current.add(el);
       }
+      const hints = hintsRef.current;
 
       getObserver()?.observe(el);
       return () => {
-        if (hintTimer !== undefined) clearTimeout(hintTimer);
+        hints?.delete(el);
         observerRef.current?.unobserve(el);
       };
     },
-    [scrollRef, getObserver]
+    [getObserver]
   );
 
   const markPinned = useCallback((smooth = false) => {
