@@ -2,6 +2,7 @@ import { globalStyle, keyframes, style } from '@vanilla-extract/css';
 import { vars } from '@/theme/vars.css';
 import { fast } from '@/theme/animations.css';
 import { fontSize } from '@/theme/typeScale';
+import { DOCKED_BUBBLE, DOCKED_GAP, DOCKED_RING, DOCKED_VIDEO } from './dockedScale';
 
 const CONTROL_BAR_SPACE = 76;
 const DISCORD_SPEAKING = '#23a55a';
@@ -374,14 +375,15 @@ export const dockedRow = style({
   display: 'flex',
   flexWrap: 'wrap',
   alignItems: 'center',
-  alignContent: 'center',
-  justifyContent: 'center',
-  gap: '16px',
-  overflow: 'hidden',
+  alignContent: 'safe center',
+  justifyContent: 'safe center',
+  gap: `${DOCKED_GAP}px`,
+  padding: `${DOCKED_RING}px`,
+  overflow: 'hidden auto',
 });
 
 export const dockedVideo = style({
-  height: 'min(100%, 200px)',
+  width: `calc(${DOCKED_VIDEO.width}px * var(--docked-scale))`,
   aspectRatio: '16 / 9',
   flexShrink: 0,
 });
@@ -394,8 +396,8 @@ export const bubble = style({
 
 export const bubbleRing = style({
   display: 'inline-flex',
-  width: '136px',
-  height: '136px',
+  width: `calc(${DOCKED_BUBBLE.width}px * var(--docked-scale, 1))`,
+  aspectRatio: '1',
   overflow: 'hidden',
   borderRadius: '50%',
   boxShadow: '0 0 0 3px transparent',
@@ -597,7 +599,7 @@ export const userMenuItemDanger = style([userMenuItem, { color: vars.color.dange
 
 export const userMenuCheck = style({ flexShrink: 0, color: vars.color.accent });
 
-export const bubbleRingSmall = style({ width: '72px', height: '72px' });
+export const bubbleRingSmall = style({ width: '72px' });
 
 const ringPulseKeyframes = keyframes({
   '0%': { boxShadow: `0 0 0 0 rgba(${vars.color.accentRgb}, 0.6)` },

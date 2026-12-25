@@ -51,6 +51,7 @@ import {
 } from '../watchTogether/watchTogether';
 import { WATCH_TILE_KEY, WatchSlot } from '../watchTogether/WatchStage';
 import { WatchQueuePanel } from '../watchTogether/WatchQueuePanel';
+import { DOCKED_BUBBLE, DOCKED_VIDEO, dockedScale } from './dockedScale';
 import * as css from './CallStage.css';
 
 function VideoTrack({
@@ -514,7 +515,7 @@ function useGridLayout(count: number) {
     const width = Math.floor(Math.min(byWidth, byHeight));
     if (width > best.width) best = { columns, width };
   }
-  return { ref: setElement, columns: best.columns, tileWidth: Math.max(best.width, 0) };
+  return { ref: setElement, size, columns: best.columns, tileWidth: Math.max(best.width, 0) };
 }
 
 export function CallStage() {
@@ -694,14 +695,27 @@ export function CallStage() {
   } else if (tiles.length === 0 || !focused) {
     content = <span className={css.empty}>{t('call.statusConnecting')}</span>;
   } else if (docked) {
+    const shown = shownParticipants(snapshot);
+    const screens = people.filter((tile) => tile.screen);
+    const scale = dockedScale(
+      [
+        ...(watchActive ? [DOCKED_VIDEO] : []),
+        ...shown.map((p) => (p.camera ? DOCKED_VIDEO : DOCKED_BUBBLE)),
+        ...screens.map(() => DOCKED_VIDEO),
+      ],
+      grid.size
+    );
     content = (
-      <div className={css.dockedRow}>
+      <div
+        className={css.dockedRow}
+        style={{ '--docked-scale': scale.toFixed(2) } as React.CSSProperties}
+      >
         {watchActive && (
           <div className={css.dockedVideo}>
             {renderTile({ kind: 'watch', key: WATCH_TILE_KEY }, { compact: true })}
           </div>
         )}
-        {shownParticipants(snapshot).map((p) => {
+        {shown.map((p) => {
           const tile: ParticipantTile = {
             kind: 'participant',
             key: p.identity,
@@ -716,13 +730,11 @@ export function CallStage() {
             <AvatarBubble key={tile.key} participant={p} lookup={lookup} onMenu={openMenu(tile)} />
           );
         })}
-        {people
-          .filter((tile) => tile.screen)
-          .map((tile) => (
-            <div key={tile.key} className={css.dockedVideo}>
-              {renderTile(tile, { compact: true })}
-            </div>
-          ))}
+        {screens.map((tile) => (
+          <div key={tile.key} className={css.dockedVideo}>
+            {renderTile(tile, { compact: true })}
+          </div>
+        ))}
       </div>
     );
   } else if (stageView) {
