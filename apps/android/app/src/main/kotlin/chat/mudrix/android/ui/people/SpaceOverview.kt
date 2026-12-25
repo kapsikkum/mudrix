@@ -91,7 +91,7 @@ fun SpaceOverviewSheet(spaceId: String, roomList: RoomListModel, onDismiss: () -
                     onDismiss()
                     navigator.openRoom(roomId)
                 },
-                onOpenSpace = { stack = stack + it },
+                onOpenSpace = { if (stack.lastOrNull() != it) stack = stack + it },
             )
         }
     }

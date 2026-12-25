@@ -1447,7 +1447,9 @@ async fn scan_unread(room: &Room, mention_limit: usize) -> Option<UnreadScan> {
     }
     let boundary = events.iter().rposition(|(e, _)| {
         str_at(e, "/event_id").is_some_and(|id| receipt_ids.contains(id))
-            || (str_at(e, "/sender") == Some(own.as_str()) && !is_thread_reply(e))
+            || (str_at(e, "/sender") == Some(own.as_str())
+                && !is_thread_reply(e)
+                && str_at(e, "/content/m.relates_to/rel_type") != Some("m.replace"))
     });
 
     let own_event = |id: &str| {
@@ -1476,6 +1478,10 @@ async fn scan_unread(room: &Room, mention_limit: usize) -> Option<UnreadScan> {
             continue;
         }
         let rel_type = str_at(event, "/content/m.relates_to/rel_type");
+        // An edit isn't a new message, and one of a thread reply can't be marked read here
+        if rel_type == Some("m.replace") {
+            continue;
+        }
         let event_type = str_at(event, "/type").unwrap_or_default();
         // References and annotations (poll votes, reactions) aren't messages, even undecrypted.
         // A poll's end refers to its start but still counts, as the SDK counts it
@@ -1484,7 +1490,7 @@ async fn scan_unread(room: &Room, mention_limit: usize) -> Option<UnreadScan> {
         {
             continue;
         }
-        if UNREAD_TYPES.contains(&event_type) && rel_type != Some("m.replace") {
+        if UNREAD_TYPES.contains(&event_type) {
             scan.messages += 1;
         }
         let actions = match actions {
@@ -1738,8 +1744,8 @@ fn is_muted(room: &Room) -> bool {
 /// Unread counts the way the room list shows them: main-timeline messages and notifying messages
 /// after the read marker, plus mentions of the user in the main timeline and in every thread
 /// (`threads`). The notification mode only changes notifications (the app icon): a muted room
-/// counts none, but its messages and mentions still show. Thread replies that notify count as
-/// notifications too. The server's counts include thread replies, and the SDK doesn't ask the
+/// counts none, but its messages and mentions still show. Replies that notify, in threads the
+/// user takes part in, count as notifications too. The server's counts include thread replies, and the SDK doesn't ask the
 /// server to split them out, so the server's counts aren't used.
 async fn unread_counts(room: &Room, threads: &[ThreadScan]) -> Option<UnreadCounts> {
     if room.state() != RoomState::Joined {
@@ -1750,7 +1756,11 @@ async fn unread_counts(room: &Room, threads: &[ThreadScan]) -> Option<UnreadCoun
     let thread_notifying: u64 = if muted {
         0
     } else {
-        threads.iter().map(|thread| thread.notifying).sum()
+        threads
+            .iter()
+            .filter(|thread| thread.involves_user())
+            .map(|thread| thread.notifying)
+            .sum()
     };
     if room.num_unread_messages() == 0 && room.read_receipts().latest_active.is_some() {
         return Some(UnreadCounts {

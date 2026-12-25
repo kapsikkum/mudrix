@@ -252,7 +252,11 @@ fun MainScreen(roomList: RoomListModel) {
         Navigator(
             openRoom = { show(it) },
             openSpace = ::showSpace,
-            push = { route -> if (!(route is Route.Room && opensVoiceSheet(route.id))) paths[tab] = paths[tab].orEmpty() + route },
+            push = { route ->
+                val path = paths[tab].orEmpty()
+                val opensSheet = route is Route.Room && opensVoiceSheet(route.id)
+                if (!opensSheet && path.lastOrNull() != route) paths[tab] = path + route
+            },
             pop = { paths[tab] = paths[tab].orEmpty().dropLast(1) },
             preview = { preview = it },
         )

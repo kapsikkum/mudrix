@@ -1401,17 +1401,7 @@ async fn unread_after(room: &matrix_sdk::Room, marker: &EventId) -> bool {
 
 /// A message (not an edit or a thread reply) that leaves the main timeline unread
 fn unread_in_main(raw: &Raw<AnySyncTimelineEvent>) -> bool {
-    let rel_type = raw
-        .get_field::<serde_json::Value>("content")
-        .ok()
-        .flatten()
-        .and_then(|content| {
-            content
-                .pointer("/m.relates_to/rel_type")
-                .and_then(serde_json::Value::as_str)
-                .map(ToOwned::to_owned)
-        });
-    receiptable(raw).is_some() && !matches!(rel_type.as_deref(), Some("m.replace" | "m.thread"))
+    receiptable(raw).is_some() && !off_main(raw)
 }
 
 /// Opening a thread replaces what the event cache knows about it; without a count to start from,
@@ -1506,17 +1496,19 @@ fn receiptable(raw: &Raw<AnySyncTimelineEvent>) -> Option<OwnedEventId> {
     OwnedEventId::try_from(json.get("event_id")?.as_str()?).ok()
 }
 
-/// Whether an event is a thread reply, which a main-timeline receipt can't point at
-fn in_thread(raw: &Raw<AnySyncTimelineEvent>) -> bool {
-    raw.get_field::<serde_json::Value>("content")
+fn rel_type(raw: &Raw<AnySyncTimelineEvent>) -> Option<String> {
+    let content = raw
+        .get_field::<serde_json::Value>("content")
         .ok()
-        .flatten()
-        .is_some_and(|content| {
-            content
-                .pointer("/m.relates_to/rel_type")
-                .and_then(serde_json::Value::as_str)
-                == Some("m.thread")
-        })
+        .flatten()?;
+    let rel_type = content.pointer("/m.relates_to/rel_type")?.as_str()?;
+    Some(rel_type.to_owned())
+}
+
+/// Whether a main-timeline receipt can't point at an event: thread replies, and edits, as servers
+/// refuse one on the edit of a thread reply
+fn off_main(raw: &Raw<AnySyncTimelineEvent>) -> bool {
+    matches!(rel_type(raw).as_deref(), Some("m.thread" | "m.replace"))
 }
 
 /// Where a read receipt goes among events listed newest first: the newest receiptable one, or
@@ -1527,7 +1519,7 @@ fn receipt_target<'a>(
     newest_first: impl Iterator<Item = &'a Raw<AnySyncTimelineEvent>> + Clone,
     whole_room: bool,
 ) -> Option<OwnedEventId> {
-    let fits = move |raw: &&'a Raw<AnySyncTimelineEvent>| whole_room || !in_thread(raw);
+    let fits = move |raw: &&'a Raw<AnySyncTimelineEvent>| whole_room || !off_main(raw);
     newest_first
         .clone()
         .filter(fits)
@@ -1546,7 +1538,7 @@ async fn latest_receipt_target(
     room: &matrix_sdk::Room,
     whole_room: bool,
 ) -> Result<Option<OwnedEventId>> {
-    let fits = |raw: &Raw<AnySyncTimelineEvent>| whole_room || !in_thread(raw);
+    let fits = |raw: &Raw<AnySyncTimelineEvent>| whole_room || !off_main(raw);
     match crate::rooms::event_cache_of(room).await {
         Ok((cache, _drop)) => {
             let message = cache

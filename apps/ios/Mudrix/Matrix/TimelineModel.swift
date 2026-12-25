@@ -585,21 +585,33 @@ final class TimelineModel: ObservableObject {
     /// Older history stopped loading by itself because it is all messages this device cannot read
     @Published private(set) var historyPaused = false
 
+    private var slowNotice: Task<Void, Never>?
+
+    /// A page that takes longer than 25 seconds shows a retry instead of loading forever. The call
+    /// itself can't be cancelled, so it still delivers its messages, and that takes the notice away
+    private func armSlowNotice() {
+        if loadFailed { loadFailed = false }
+        slowNotice?.cancel()
+        slowNotice = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(25))
+            if !Task.isCancelled { self?.loadFailed = true }
+        }
+    }
+
     /// Loads a page of older messages; `manual` loads even while paused (the person asked for it)
     func paginateBackwards(manual: Bool = false) async {
-        guard let timeline, !isPaginating, !reachedStart else { return }
+        guard let timeline, !reachedStart else { return }
+        if isPaginating {
+            if loadFailed && manual { armSlowNotice() }
+            return
+        }
         if historyPaused && !manual { return }
         isPaginating = true
         defer { isPaginating = false }
         let known = Set(entries.map(\.id))
-        // A page that fails or takes longer than 25 seconds shows a retry instead of loading forever
-        let result: Bool? = await withTaskGroup(of: Bool?.self) { group in
-            group.addTask { try? await timeline.paginateBack(events: 30) }
-            group.addTask { try? await Task.sleep(for: .seconds(25)); return nil }
-            let first = await group.next() ?? nil
-            group.cancelAll()
-            return first
-        }
+        armSlowNotice()
+        let result = try? await timeline.paginateBack(events: 30)
+        slowNotice?.cancel()
         guard let result else {
             // Leaving the room cancels pagination, which is not a failure
             if !Task.isCancelled { loadFailed = true }

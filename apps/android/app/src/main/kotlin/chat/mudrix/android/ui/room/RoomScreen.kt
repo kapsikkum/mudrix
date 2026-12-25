@@ -2782,12 +2782,11 @@ private fun MessageMenu(entry: ChatEntry, link: String?, actions: MessageActions
             }
             item(tr("timeline.remind.title"), "alarm", action = onRemind)
             if (entry.isEdited) item(tr("timeline.editHistory.open"), "clock-counter-clockwise") { actions.onEditHistory(entry) }
-            if (!entry.isOwn) item(tr("timeline.report"), "flag") { actions.report(entry) }
             if (LocalPrefs.current.developerMode) item(tr("timeline.viewSource"), "code") { actions.viewSource(entry) }
-            if ((entry.isOwn && actions.canRedactOwn) || actions.canRedactOthers) {
-                HorizontalDivider(color = theme.border)
-                item(tr("common.delete"), "trash", destructive = true) { actions.delete(entry) }
-            }
+            val canDelete = if (entry.isOwn) actions.canRedactOwn || actions.canRedactOthers else actions.canRedactOthers
+            if (!entry.isOwn || canDelete) HorizontalDivider(color = theme.border)
+            if (!entry.isOwn) item(tr("timeline.report"), "flag", destructive = true) { actions.report(entry) }
+            if (canDelete) item(tr("common.delete"), "trash", destructive = true) { actions.delete(entry) }
         }
       }
     }

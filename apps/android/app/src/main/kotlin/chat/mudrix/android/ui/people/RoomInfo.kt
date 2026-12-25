@@ -155,7 +155,7 @@ fun RoomInfoSheet(
         bridges = loadBridges(session, room.id)
     }
 
-    val push = { page: PeoplePage -> stack = stack + page }
+    val push = { page: PeoplePage -> if (stack.lastOrNull() != page) stack = stack + page }
     val pop = { stack = stack.dropLast(1) }
 
     WizardSheet(onDismiss) {

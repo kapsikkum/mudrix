@@ -255,15 +255,6 @@ export function openMessageContextMenu(
           },
         ]
       : []),
-    ...(!isOwn
-      ? [
-          {
-            label: t('timeline.report'),
-            icon: createElement(FlagIcon, { size: 14 }),
-            onClick: () => callbacks.onReport(event),
-          },
-        ]
-      : []),
     ...(devModeEnabled
       ? [
           {
@@ -275,8 +266,18 @@ export function openMessageContextMenu(
       : []),
   ];
 
-  const deleteItems =
-    canRedact && !isRedacted
+  const dangerItems = [
+    ...(!isOwn
+      ? [
+          {
+            label: t('timeline.report'),
+            icon: createElement(FlagIcon, { size: 14 }),
+            danger: true,
+            onClick: () => callbacks.onReport(event),
+          },
+        ]
+      : []),
+    ...(canRedact && !isRedacted
       ? [
           {
             label: t('common.delete'),
@@ -285,14 +286,15 @@ export function openMessageContextMenu(
             onClick: () => callbacks.onDelete(event),
           },
         ]
-      : [];
+      : []),
+  ];
 
   const divider = { label: '', divider: true as const, onClick: () => {} };
 
   const items = [
     ...baseItems,
     ...(middleItems.length > 0 ? [divider, ...middleItems] : []),
-    ...(deleteItems.length > 0 ? [divider, ...deleteItems] : []),
+    ...(dangerItems.length > 0 ? [divider, ...dangerItems] : []),
   ];
 
   openContextMenu(e, items, quickReactions);

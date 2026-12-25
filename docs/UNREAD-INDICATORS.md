@@ -42,8 +42,8 @@ icon.
 
 ## App icon, tray and tab badges
 
-These follow the notification rules instead: messages that notify you (thread replies included),
-plus rooms marked unread. Muted rooms don't count, unless they are marked unread.
+These follow the notification rules instead: messages that notify you, replies in threads you
+take part in included, plus rooms marked unread. Muted rooms don't count, unless they are marked unread.
 
 ## Where it lives
 

@@ -289,7 +289,7 @@ struct MessageMenuOverlay: View {
                 middle.append(.init(title: String(localized: "timeline.editHistory.open"), icon: "ph-clock-counter-clockwise-regular") { actions.editHistory(entry) })
             }
             if !entry.isOwn {
-                middle.append(.init(title: String(localized: "timeline.report"), icon: "ph-flag-regular") { actions.report(entry) })
+                danger.append(.init(title: String(localized: "timeline.report"), icon: "ph-flag-regular", destructive: true) { actions.report(entry) })
             }
             if prefs.developerMode {
                 middle.append(.init(title: String(localized: "timeline.viewSource"), icon: "ph-code-regular") { actions.viewSource(entry) })

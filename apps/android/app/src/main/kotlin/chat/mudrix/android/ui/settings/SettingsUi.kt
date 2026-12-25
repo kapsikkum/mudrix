@@ -107,9 +107,9 @@ fun SettingsScreen(isTab: Boolean, onDismiss: (() -> Unit)? = null) {
 
     PredictiveBackStack(stack, pop, "settings") { path ->
         when (path.lastOrNull()) {
-            null -> SettingsRoot(isTab, onDismiss) { stack = stack + it }
+            null -> SettingsRoot(isTab, onDismiss) { if (stack.lastOrNull() != it) stack = stack + it }
             SettingsPageId.profile -> ProfileSettings(pop)
-            SettingsPageId.account -> AccountSettings(pop) { stack = stack + SettingsPageId.accounts }
+            SettingsPageId.account -> AccountSettings(pop) { if (stack.lastOrNull() != SettingsPageId.accounts) stack = stack + SettingsPageId.accounts }
             SettingsPageId.privacy -> PrivacySettings(pop)
             SettingsPageId.emojis -> EmojisSettings(pop)
             SettingsPageId.cosmetics -> CosmeticsSettings(pop)
@@ -118,7 +118,7 @@ fun SettingsScreen(isTab: Boolean, onDismiss: (() -> Unit)? = null) {
             SettingsPageId.media -> MediaSettings(pop)
             SettingsPageId.activity -> ActivitySettings(pop)
             SettingsPageId.integrations -> IntegrationsSettings(pop)
-            SettingsPageId.notifications -> NotificationSettingsPage(pop, openVoice = { stack = stack + SettingsPageId.voiceVideo })
+            SettingsPageId.notifications -> NotificationSettingsPage(pop, openVoice = { if (stack.lastOrNull() != SettingsPageId.voiceVideo) stack = stack + SettingsPageId.voiceVideo })
             SettingsPageId.voiceVideo -> VoiceVideoSettings(pop)
             SettingsPageId.appearance -> AppearanceSettings(pop)
             SettingsPageId.accessibility -> AccessibilitySettings(pop)

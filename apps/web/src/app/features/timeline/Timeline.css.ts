@@ -478,6 +478,7 @@ export const mediaBox = style({
     [`${msgContentClassic} &, ${msgContentClassicOwn} &, ${msgContentClassicGrouped} &, ${msgContentClassicGroupedOwn} &`]:
       {
         width: '320px',
+        maxWidth: '100%',
       },
   },
 });
@@ -1021,7 +1022,7 @@ export const fileCard = style({
   backgroundColor: vars.color.bgSecondary,
   selectors: {
     [`${msgContentClassic} &, ${msgContentClassicOwn} &, ${msgContentClassicGrouped} &, ${msgContentClassicGroupedOwn} &`]:
-      { width: '320px' },
+      { width: '320px', maxWidth: '100%' },
   },
 });
 
