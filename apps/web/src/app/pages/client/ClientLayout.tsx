@@ -497,7 +497,15 @@ export function ClientLayout() {
       const callCoversChat = callRoomId === currentRoomId && callView === 'fullscreen';
       if (isVoiceRoom(currentRoom) || callCoversChat) openRoomChat(currentRoomId);
     },
-    [currentRoomId, currentRoom, setPendingJump, closeMediaPanel, callRoomId, callView, openRoomChat]
+    [
+      currentRoomId,
+      currentRoom,
+      setPendingJump,
+      closeMediaPanel,
+      callRoomId,
+      callView,
+      openRoomChat,
+    ]
   );
   const [roomChatClosing, setRoomChatClosing] = useState(false);
   const roomChatCloseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
