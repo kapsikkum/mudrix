@@ -15,7 +15,8 @@ data deleted, ask your server's administrator or read its own policy.
 ## What stays on your device
 
 Mudrix keeps your sign-in, encryption keys, settings and a copy of recent messages and media on your device. Signing out
-removes them. Settings that follow you between devices are saved in your account on your server.
+removes them. Settings that follow you between devices are saved in your account on your server; you can
+turn that off for a device in the privacy settings.
 
 Activity sharing is off until you turn it on. The list of open programs, which the desktop app uses to recognise games,
 never leaves your computer: only the name of the game or song is shared.

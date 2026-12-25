@@ -1920,6 +1920,21 @@ export type StoreConfig = {
 export type SyncState = 'idle' | 'running' | 'offline' | 'error' | 'terminated';
 
 /**
+ * The settings that apply to this device
+ */
+export type SyncedSettings = {
+  /**
+   * `{ theme, customThemes, messageLayout, language, preferences: { … }, keybinds }`, as
+   * stored: values another app or version wrote have to be checked
+   */
+  settings: JsonValue;
+  /**
+   * Whether the account has Mudrix settings. Until it does, the first save has to send all.
+   */
+  saved: boolean;
+};
+
+/**
  * An email address on the account
  */
 export type ThirdPartyId = { medium: string; address: string; validatedAt: number };
@@ -3313,6 +3328,34 @@ export class MudrixClient extends Remote {
       [eventType, listener],
       Subscription
     );
+  }
+
+  /** The app settings that apply to this device, as stored here by the last sync. */
+  syncedSettings(): Promise<SyncedSettings> {
+    return runtime.call('MudrixClient.syncedSettings', this, []) as Promise<SyncedSettings>;
+  }
+
+  /** Calls `listener` with the app settings once they are known and on every change. */
+  watchSyncedSettings(listener: (value: SyncedSettings) => void): Subscription {
+    return runtime.watch('MudrixClient.watchSyncedSettings', this, [listener], Subscription);
+  }
+
+  /** Saves the settings in `changes` (only the keys that changed) and keeps the others. */
+  updateSyncedSettings(changes: JsonValue): Promise<void> {
+    return runtime.call('MudrixClient.updateSyncedSettings', this, [changes]) as Promise<void>;
+  }
+
+  /** Whether this device follows the account's settings (on unless turned off here). */
+  settingsSyncEnabled(): Promise<boolean> {
+    return runtime.call('MudrixClient.settingsSyncEnabled', this, []) as Promise<boolean>;
+  }
+
+  /**
+   * Off: this device keeps its own settings and leaves the account's alone. On again: the
+   * account's settings replace this device's.
+   */
+  setSettingsSyncEnabled(enabled: boolean): Promise<void> {
+    return runtime.call('MudrixClient.setSettingsSyncEnabled', this, [enabled]) as Promise<void>;
   }
 
   /** The account's saved personas (MSC4461 per-message profiles) and its default one. */

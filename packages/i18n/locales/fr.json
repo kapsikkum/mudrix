@@ -2574,6 +2574,8 @@
       "showPresence": "Afficher la présence des utilisateurs",
       "showPresenceNote": "Indique si les utilisateurs sont en ligne, hors ligne ou indisponibles. Votre présence sera visible par les autres.",
       "showHomeserverSoftware": "Afficher le logiciel du serveur",
+      "syncSettings": "Synchroniser les paramètres entre vos appareils",
+      "syncSettingsNote": "Désactivé, cet appareil garde ses propres paramètres. Quand vous le réactivez, ceux de votre compte les remplacent.",
       "showHomeserverSoftwareNote": "Recherche le logiciel (Synapse, Tuwunel, …) utilisé par le serveur d’une personne et l’affiche sur sa carte de profil. Cela contacte directement son serveur.",
       "streamer": {
         "auto": "Pendant le partage d'écran",

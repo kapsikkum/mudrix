@@ -2,8 +2,8 @@ import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import { Navigate } from 'react-router-dom';
 import { useSetAtom, useAtom } from 'jotai';
 import { credentialsAtom, userIdAtom, serverUploadLimitAtom } from '@/app/store/atoms';
-import { readSettings } from '@/client/settingsSync';
-import { loadSettingsContents, useApplySettings } from '@/app/hooks/useSettingsSync';
+import { parseSettings } from '@/client/settingsSync';
+import { useApplySettings } from '@/app/hooks/useSettingsSync';
 import {
   resume,
   loadCredentials,
@@ -85,7 +85,7 @@ export function RequireAuth({ children }: Props) {
         const client = await restoring;
         if (cancelled) return;
         // Settings as this device stored them, before the app shows
-        applySettings(readSettings(await loadSettingsContents(client)));
+        applySettings(parseSettings((await client.syncedSettings()).settings));
         if (cancelled) return;
 
         setUserId(client.userId() ?? null);

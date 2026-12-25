@@ -2574,6 +2574,8 @@
       "showPresence": "Kullanıcı durumunu göster",
       "showPresenceNote": "Kullanıcıların çevrimiçi, çevrimdışı veya müsait olmadığını gösterin. Durumunuz diğerlerine görünür olacak.",
       "showHomeserverSoftware": "Sunucu yazılımını göster",
+      "syncSettings": "Ayarları cihazlar arasında eşitle",
+      "syncSettingsNote": "Kapalıyken bu cihaz kendi ayarlarını korur. Yeniden açtığınızda hesabınızın ayarları bunların yerini alır.",
       "showHomeserverSoftwareNote": "Bir kişinin ana sunucusunun hangi yazılımı (Synapse, Tuwunel, …) kullandığını sorgulayıp profil kartında gösterir. Sunucusuyla doğrudan iletişim kurar.",
       "streamer": {
         "auto": "Ekranımı paylaşırken",

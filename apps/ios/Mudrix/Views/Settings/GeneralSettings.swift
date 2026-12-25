@@ -303,6 +303,7 @@ struct PrivacySettings: View {
                 ToggleRow(label: "settings.privacy.showHomeserverSoftware",
                           note: "settings.privacy.showHomeserverSoftwareNote",
                           isOn: $prefs.showHomeserverSoftware)
+                SyncSettingsToggle()
                 BlockInvitesToggle()
             }
             SettingsSection(title: "settings.privacy.ignoredUsers", note: "settings.privacy.ignoredUsersNote") {
@@ -429,6 +430,35 @@ struct PrivacySettings: View {
                 statusMode = before
                 presenceError = L10n.format("common.saveFailed", error.localizedDescription)
             }
+        }
+    }
+}
+
+/// Whether this device follows the account's settings or keeps its own; the core stores the choice
+private struct SyncSettingsToggle: View {
+    @EnvironmentObject private var session: MatrixSession
+    @State private var enabled: Bool?
+
+    var body: some View {
+        Group {
+            if let enabled {
+                SettingsDivider()
+                ToggleRow(label: "settings.privacy.syncSettings",
+                          note: "settings.privacy.syncSettingsNote",
+                          isOn: Binding(get: { enabled }, set: { next in Task { await set(next) } }))
+            }
+        }
+        .task { enabled = try? await session.client?.settingsSyncEnabled() }
+    }
+
+    private func set(_ next: Bool) async {
+        guard let client = session.client else { return }
+        enabled = next
+        do {
+            try await client.setSettingsSyncEnabled(enabled: next)
+        } catch {
+            enabled = !next
+            CopyToast.shared.show(L10n.format("common.saveFailed", error.localizedDescription), .error)
         }
     }
 }

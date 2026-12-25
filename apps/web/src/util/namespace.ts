@@ -17,9 +17,6 @@ const LEGACY_MUDRIX_NS = 'chat.mudrix';
 /** The upstream base's namespace. */
 const UPSTREAM_NS = 'org.wizardchat';
 
-/** The upstream base's older web app settings event. */
-export const UPSTREAM_LEGACY_SETTINGS_TYPE = 'io.gitlab.wizardchat.settings';
-
 /** Where installs from before the rename keep their signed-in accounts (localStorage). */
 export const UPSTREAM_ACCOUNTS_KEY = 'wizardchat.accounts';
 

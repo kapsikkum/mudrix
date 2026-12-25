@@ -2574,6 +2574,8 @@
       "showPresence": "Aanwezigheid van gebruikers tonen",
       "showPresenceNote": "Toon wanneer gebruikers online, offline of niet beschikbaar zijn. Je aanwezigheid is zichtbaar voor anderen.",
       "showHomeserverSoftware": "Homeserver-software tonen",
+      "syncSettings": "Instellingen synchroniseren tussen apparaten",
+      "syncSettingsNote": "Als dit uitstaat, houdt dit apparaat zijn eigen instellingen. Zet je het weer aan, dan komen die van je account ervoor in de plaats.",
       "showHomeserverSoftwareNote": "Zoekt op welke software (Synapse, Tuwunel, …) de homeserver van iemand draait en toont die op hun profielkaart. Dit neemt rechtstreeks contact op met hun server.",
       "streamer": {
         "auto": "Terwijl ik mijn scherm deel",

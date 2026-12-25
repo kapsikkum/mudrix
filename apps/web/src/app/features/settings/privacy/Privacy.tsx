@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
 import {
@@ -94,6 +95,7 @@ export function Privacy() {
           checked={showHomeserverSoftware}
           onChange={setShowHomeserverSoftware}
         />
+        <SyncSettingsToggle />
         <BlockInvitesToggle />
       </div>
 
@@ -125,6 +127,39 @@ export function Privacy() {
         <IgnoredUsers />
       </div>
     </div>
+  );
+}
+
+function SyncSettingsToggle() {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  const client = getMatrixClientOrNull();
+  const queryKey = ['settings-sync-enabled', client?.userId()];
+  const { data: enabled } = useQuery({
+    queryKey,
+    queryFn: () => client!.settingsSyncEnabled(),
+    enabled: !!client,
+    staleTime: 0,
+  });
+
+  if (!client || enabled === undefined) return null;
+
+  return (
+    <ToggleRow
+      label={t('settings.privacy.syncSettings')}
+      description={t('settings.privacy.syncSettingsNote')}
+      checked={enabled}
+      onChange={async (next) => {
+        queryClient.setQueryData(queryKey, next);
+        try {
+          await client.setSettingsSyncEnabled(next);
+        } catch (err) {
+          queryClient.setQueryData(queryKey, !next);
+          toast.error(t('common.saveFailed', { error: getErrorMessage(err) }));
+        }
+      }}
+    />
   );
 }
 

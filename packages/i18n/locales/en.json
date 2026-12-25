@@ -2574,6 +2574,8 @@
       "showPresence": "Show user presence",
       "showPresenceNote": "Display when users are online, offline, or unavailable. Your presence will be visible to others.",
       "showHomeserverSoftware": "Show homeserver software",
+      "syncSettings": "Sync settings across devices",
+      "syncSettingsNote": "When off, this device keeps its own settings. When turned back on, your account's settings replace them.",
       "showHomeserverSoftwareNote": "Look up what software (Synapse, Tuwunel, …) a person's homeserver runs and show it on their profile card. This contacts their server directly.",
       "streamer": {
         "auto": "While sharing my screen",

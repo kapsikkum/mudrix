@@ -21,10 +21,11 @@ Every save also writes the account-wide settings to `chat.mudrix.settings`, the 
 a device that has not updated yet keeps following the account. That copy is read first, because it only differs when
 one of those older devices changed something.
 
-Where it is kept:
+The core ([`settings_sync.rs`](../crates/core/src/settings_sync.rs)) picks the events, merges every write and holds the
+switch below. The apps use `watchSyncedSettings` and `updateSyncedSettings`, send only the keys that changed, and check
+the values they read, as another app or version may have written them:
 
-- Web and desktop: [`client/settingsSync.ts`](../apps/web/src/client/settingsSync.ts),
-  [`client/formFactorSettings.ts`](../apps/web/src/client/formFactorSettings.ts) and
+- Web and desktop: [`client/settingsSync.ts`](../apps/web/src/client/settingsSync.ts) and
   [`hooks/useSettingsSync.ts`](../apps/web/src/app/hooks/useSettingsSync.ts)
 - Android: `SettingsSync.kt` and `Preferences.kt` in `apps/android/.../matrix`
 - iOS: `SettingsSync.swift` and `Preferences.swift` in `apps/ios/Mudrix/Matrix`
@@ -44,8 +45,14 @@ preferences (privacy, media, embeds, formatting, sounds and so on).
 
 **Device only:** the page zoom, streamer mode, whether GIFs play by themselves, notification banners, spellcheck,
 soundboard listening choices, applied reduced motion, push-to-talk, developer mode, keep-alive and the other choices
-that describe the device more than the person. Not every app has every setting; an app keeps the keys it doesn't know
+that describe the device more than the person, and whether the settings sync is on. Not every app has every setting; an app keeps the keys it doesn't know
 untouched.
+
+**Turned off:** "Sync settings across devices" in the privacy settings (`setSettingsSyncEnabled`) is per account and
+device, and stored only in the device's store. While it is off, the core keeps this device's own copy of the settings:
+`updateSyncedSettings` changes only that copy, and changes from other devices are ignored. The settings events stay as
+they are. Turning it on again drops the copy, so every setting the account has replaces the device's. The other account
+data below is not affected.
 
 ## Older events
 
@@ -70,3 +77,6 @@ untouched.
 - Each device remembers what it saved until the server sends it back, so the echo of an earlier save never undoes a
   change made since.
 - Between devices the last write wins, per key.
+
+`cargo run -p mudrix-core --example synced_settings` checks saving, the form factor event and turning the sync off and
+on between two devices against a local homeserver.

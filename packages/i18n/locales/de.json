@@ -2574,6 +2574,8 @@
       "showPresence": "Benutzerpräsenz anzeigen",
       "showPresenceNote": "Zeigt an, wenn Benutzer online, offline oder nicht verfügbar sind. Deine Präsenz ist für andere sichtbar.",
       "showHomeserverSoftware": "Homeserver-Software anzeigen",
+      "syncSettings": "Einstellungen zwischen Geräten synchronisieren",
+      "syncSettingsNote": "Ausgeschaltet behält dieses Gerät seine eigenen Einstellungen. Beim Wiedereinschalten werden sie durch die deines Kontos ersetzt.",
       "showHomeserverSoftwareNote": "Abfragen, welche Software (Synapse, Tuwunel, …) der Homeserver einer Person nutzt, und auf ihrer Profilkarte anzeigen. Dabei wird ihr Server direkt kontaktiert.",
       "streamer": {
         "auto": "Während ich meinen Bildschirm teile",

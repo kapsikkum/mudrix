@@ -604,6 +604,7 @@ internal fun PrivacySettings(onBack: () -> Unit) {
             )
             SettingsDivider()
             ListeningRow()
+            SyncSettingsRow()
             BlockInvitesRow()
         }
         IgnoredUsersSection()
@@ -676,6 +677,33 @@ private fun IgnoredUsersSection() {
             destructive = false,
         )
     }
+}
+
+/** Whether this device follows the account's settings or keeps its own; the core stores the choice */
+@Composable
+private fun SyncSettingsRow() {
+    val client = LocalSession.current.client ?: return
+    val scope = rememberCoroutineScope()
+    var enabled by remember { mutableStateOf<Boolean?>(null) }
+    LaunchedEffect(client) { enabled = runCatching { client.settingsSyncEnabled() }.getOrNull() }
+    val checked = enabled ?: return
+    SettingsDivider()
+    ToggleRow(
+        tr("settings.privacy.syncSettings"),
+        checked,
+        { next ->
+            enabled = next
+            scope.launch {
+                try {
+                    client.setSettingsSyncEnabled(next)
+                } catch (e: Exception) {
+                    enabled = !next
+                    CopyToast.show(L10n.format("common.saveFailed", e.message ?: ""), CopyToast.Kind.error)
+                }
+            }
+        },
+        note = tr("settings.privacy.syncSettingsNote"),
+    )
 }
 
 /** "Block all invites" (MSC4380); not shown when the homeserver has no such setting */

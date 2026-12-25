@@ -2195,6 +2195,18 @@ enum class SyncState {
     @SerialName("terminated") terminated,
 }
 
+/** The settings that apply to this device */
+@Serializable
+data class SyncedSettings(
+    /**
+     * `{ theme, customThemes, messageLayout, language, preferences: { … }, keybinds }`, as
+     * stored: values another app or version wrote have to be checked
+     */
+    val settings: JsonElement,
+    /** Whether the account has Mudrix settings. Until it does, the first save has to send all. */
+    val saved: Boolean,
+)
+
 /** An email address on the account */
 @Serializable
 data class ThirdPartyId(
@@ -3410,6 +3422,31 @@ class MudrixClient(handle: Long, props: JsonObject) : Remote(handle, props) {
     /** Calls `listener` with an account data event's content now and on every change. */
     fun watchAccountData(eventType: String, listener: (JsonElement?) -> Unit): Subscription =
         Runtime.watch("MudrixClient.watchAccountData", handle, listOf(Arg.value<String>(eventType), Arg.listener<JsonElement?>(listener)), ::Subscription)
+
+    /** The app settings that apply to this device, as stored here by the last sync. */
+    suspend fun syncedSettings(): SyncedSettings =
+        Runtime.call("MudrixClient.syncedSettings", handle, listOf())
+
+    /** Calls `listener` with the app settings once they are known and on every change. */
+    fun watchSyncedSettings(listener: (SyncedSettings) -> Unit): Subscription =
+        Runtime.watch("MudrixClient.watchSyncedSettings", handle, listOf(Arg.listener<SyncedSettings>(listener)), ::Subscription)
+
+    /** Saves the settings in `changes` (only the keys that changed) and keeps the others. */
+    suspend fun updateSyncedSettings(changes: JsonElement) {
+        Runtime.callUnit("MudrixClient.updateSyncedSettings", handle, listOf(Arg.value<JsonElement>(changes)))
+    }
+
+    /** Whether this device follows the account's settings (on unless turned off here). */
+    suspend fun settingsSyncEnabled(): Boolean =
+        Runtime.call("MudrixClient.settingsSyncEnabled", handle, listOf())
+
+    /**
+     * Off: this device keeps its own settings and leaves the account's alone. On again: the
+     * account's settings replace this device's.
+     */
+    suspend fun setSettingsSyncEnabled(enabled: Boolean) {
+        Runtime.callUnit("MudrixClient.setSettingsSyncEnabled", handle, listOf(Arg.value<Boolean>(enabled)))
+    }
 
     /** The account's saved personas (MSC4461 per-message profiles) and its default one. */
     suspend fun personaCatalog(): PersonaCatalog =

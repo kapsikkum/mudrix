@@ -3306,6 +3306,20 @@ public enum SyncState: String, Codable, Hashable, Sendable, CaseIterable {
     case terminated = "terminated"
 }
 
+/// The settings that apply to this device
+public struct SyncedSettings: Codable, Hashable, Sendable {
+    /// `{ theme, customThemes, messageLayout, language, preferences: { … }, keybinds }`, as
+    /// stored: values another app or version wrote have to be checked
+    public var settings: JSONValue
+    /// Whether the account has Mudrix settings. Until it does, the first save has to send all.
+    public var saved: Bool
+
+    public init(settings: JSONValue, saved: Bool) {
+        self.settings = settings
+        self.saved = saved
+    }
+}
+
 /// An email address on the account
 public struct ThirdPartyId: Codable, Hashable, Sendable {
     public var medium: String
@@ -4780,6 +4794,33 @@ public final class MudrixClient: Remote, @unchecked Sendable {
     @discardableResult
     public func watchAccountData(eventType: String, listener: @escaping @Sendable (JSONValue?) -> Void) -> Subscription {
         watch("MudrixClient.watchAccountData", [.value(eventType), .listener(JSONValue?.self, listener)])
+    }
+
+    /// The app settings that apply to this device, as stored here by the last sync.
+    public func syncedSettings() async throws -> SyncedSettings {
+        try await call("MudrixClient.syncedSettings", [])
+    }
+
+    /// Calls `listener` with the app settings once they are known and on every change.
+    @discardableResult
+    public func watchSyncedSettings(listener: @escaping @Sendable (SyncedSettings) -> Void) -> Subscription {
+        watch("MudrixClient.watchSyncedSettings", [.listener(SyncedSettings.self, listener)])
+    }
+
+    /// Saves the settings in `changes` (only the keys that changed) and keeps the others.
+    public func updateSyncedSettings(changes: JSONValue) async throws {
+        _ = try await call("MudrixClient.updateSyncedSettings", [.value(changes)]) as Empty
+    }
+
+    /// Whether this device follows the account's settings (on unless turned off here).
+    public func settingsSyncEnabled() async throws -> Bool {
+        try await call("MudrixClient.settingsSyncEnabled", [])
+    }
+
+    /// Off: this device keeps its own settings and leaves the account's alone. On again: the
+    /// account's settings replace this device's.
+    public func setSettingsSyncEnabled(enabled: Bool) async throws {
+        _ = try await call("MudrixClient.setSettingsSyncEnabled", [.value(enabled)]) as Empty
     }
 
     /// The account's saved personas (MSC4461 per-message profiles) and its default one.

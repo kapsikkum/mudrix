@@ -10,20 +10,11 @@ import {
   preferencesAtom,
   keybindsAtom,
 } from '@/app/store/atoms';
-import { watchAccountData } from '@/app/data/accountData';
 import { useSyncReady } from '@/app/hooks/useSync';
 import i18n from '@/i18n';
 import { isSupportedLanguage } from '@/i18n/languages';
-import {
-  SETTINGS_READ_TYPES,
-  OwnSaves,
-  changedSettings,
-  planSettingsWrites,
-  readSettings,
-  syncablePreferences,
-  type SettingsContents,
-  type SyncedSettings,
-} from '@/client/settingsSync';
+import { changedSettings, withChanges } from '@/client/settingsChanges';
+import { parseSettings, syncablePreferences, type SyncedSettings } from '@/client/settingsSync';
 
 const PUSH_DEBOUNCE_MS = 500;
 
@@ -62,20 +53,10 @@ export function useApplySettings(): (settings: Partial<SyncedSettings>) => void 
   );
 }
 
-/** What the account has stored in each settings event, as the core has it now */
-export async function loadSettingsContents(client: MatrixClient): Promise<SettingsContents> {
-  const entries = await Promise.all(
-    SETTINGS_READ_TYPES.map(
-      async (type) => [type, await client.cachedAccountData(type).catch(() => null)] as const
-    )
-  );
-  return Object.fromEntries(entries);
-}
-
 /**
- * Mirrors theme, layout, language, every preference and keybinds to private account data (see
- * settingsSync.ts for what is deliberately left out and who can read it). Settings that suit a
- * screen more than a person are shared by this form factor's devices only (formFactorSettings.ts).
+ * Keeps theme, layout, language, every preference and keybinds in step with what the core has for
+ * this device: the account's settings, or the device's own while the sync is turned off (see
+ * settingsSync.ts for what is deliberately left out and who can read it).
  */
 export function useSettingsSync(client: MatrixClient | null): void {
   const [theme] = useAtom(themeAtom);
@@ -87,47 +68,33 @@ export function useSettingsSync(client: MatrixClient | null): void {
   const [keybinds] = useAtom(keybindsAtom);
   const syncReady = useSyncReady();
   const applyRemote = useApplySettings();
-  const contentsRef = useRef<SettingsContents>({});
-  const ownSavesRef = useRef(new OwnSaves());
-  // Bumped whenever the account's settings change, which re-runs the push below
+  /** The settings as saved, with the ones on their way */
+  const savedRef = useRef<Partial<SyncedSettings>>({});
+  /** Nothing is saved for this account yet, so the first save sends every setting */
+  const isNewRef = useRef(false);
+  // Bumped whenever the saved settings change, which re-runs the push below
   const [revision, setRevision] = useState<number | null>(null);
 
-  // Pull: server -> local, live via account data
+  // Pull: core -> local
   useEffect(() => {
     setRevision(null);
-    contentsRef.current = {};
-    ownSavesRef.current = new OwnSaves();
+    savedRef.current = {};
     if (!client || !syncReady) return;
-    let cancelled = false;
-    const receive = (contents: SettingsContents) => {
-      const before = readSettings(contentsRef.current);
-      contentsRef.current = contents;
-      const changed = changedSettings(before, readSettings(contents));
+    const subscription = client.watchSyncedSettings(({ settings, saved }) => {
+      const before = savedRef.current;
+      savedRef.current = parseSettings(settings);
+      isNewRef.current = !saved;
+      const changed = changedSettings(before, savedRef.current);
       if (Object.keys(changed).length > 0) applyRemote(changed);
-    };
-    const subscriptions = SETTINGS_READ_TYPES.map((type) =>
-      watchAccountData(client, type, (content) => {
-        if (cancelled || ownSavesRef.current.isOutdated(type, content)) return;
-        receive({ ...contentsRef.current, [type]: content });
-        setRevision((r) => (r ?? 0) + 1);
-      })
-    );
-    void loadSettingsContents(client).then((initial) => {
-      if (cancelled) return;
-      receive({ ...initial, ...contentsRef.current });
-      setRevision((r) => r ?? 0);
+      setRevision((r) => (r ?? 0) + 1);
     });
-    return () => {
-      cancelled = true;
-      subscriptions.forEach((subscription) => subscription.cancel());
-    };
+    return () => subscription.cancel();
   }, [client, syncReady, applyRemote]);
 
-  // Push: local -> server, only the keys that changed
+  // Push: local -> core, only the keys that changed
   useEffect(() => {
     if (!client || !syncReady || revision === null) return;
     const timer = setTimeout(() => {
-      const contents = contentsRef.current;
       const next: Partial<SyncedSettings> = {
         theme,
         customThemes,
@@ -137,27 +104,19 @@ export function useSettingsSync(client: MatrixClient | null): void {
         preferences: syncablePreferences(preferences),
         keybinds,
       };
-      // Account-wide changes go to the settings event under the current name and the one earlier
-      // versions read (so devices not updated yet keep following the account), form factor ones to
-      // this form factor's event; until the first save there is nothing to compare with.
-      const saves = planSettingsWrites(contents, next);
-      if (saves.length === 0) return;
-      // Counts as stored right away: the copies come back one after the other, and the first one
-      // alone would look like the account still had the old settings.
-      const ownSaves = ownSavesRef.current;
-      contentsRef.current = {
-        ...contents,
-        ...Object.fromEntries(saves.map(({ type, content }) => [type, content])),
-      };
-      for (const { type, content } of saves) {
-        ownSaves.add(type, content);
-        client.setAccountData(type, content as never).catch(() => {
-          // Non-fatal - the local value stays applied and the next change retries
-          ownSaves.remove(type, content);
-          if (contentsRef.current[type] === content)
-            contentsRef.current = { ...contentsRef.current, [type]: contents[type] };
-        });
-      }
+      const before = savedRef.current;
+      const isNew = isNewRef.current;
+      const changes = changedSettings(isNew ? {} : before, next);
+      if (Object.keys(changes).length === 0) return;
+      const saved = withChanges(before, changes);
+      savedRef.current = saved;
+      isNewRef.current = false;
+      client.updateSyncedSettings(changes).catch(() => {
+        // Non-fatal - the local value stays applied and the next change retries
+        if (savedRef.current !== saved) return;
+        savedRef.current = before;
+        isNewRef.current = isNew;
+      });
     }, PUSH_DEBOUNCE_MS);
     return () => clearTimeout(timer);
   }, [

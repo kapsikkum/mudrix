@@ -8,7 +8,7 @@ use crate::{
     Notification, PersonaCatalog, PusherConfig, QrLoginControl, QrLoginStatus, RedactedEvent,
     ResolvedAlias, RoomPersona, RoomSection, RoomSoundPacks, RoomTag, SavedPersona, ServerFeatures,
     ServerNotification, SfuConfig, SoundCredit, SoundPack, SoundboardSound, SpaceNode,
-    SpaceSections, StateChange,
+    SpaceSections, StateChange, SyncedSettings,
 };
 
 rpc_methods! {
@@ -42,6 +42,36 @@ rpc_methods! {
                     tracing::error!("account data stream failed: {error}");
                 }
             }))
+        }
+
+        /// The app settings that apply to this device, as stored here by the last sync.
+        call fn syncedSettings() -> SyncedSettings {
+            this.synced_settings().await
+        }
+
+        /// Calls `listener` with the app settings once they are known and on every change.
+        watch fn watchSyncedSettings(listener: Listener<SyncedSettings>) -> Subscription {
+            Ok(listener.clone().watch(async move {
+                if let Err(error) = this.watch_synced_settings(|s| listener.emit(&s)).await {
+                    tracing::error!("synced settings stream failed: {error}");
+                }
+            }))
+        }
+
+        /// Saves the settings in `changes` (only the keys that changed) and keeps the others.
+        call fn updateSyncedSettings(changes: Value) -> () {
+            this.update_synced_settings(changes).await
+        }
+
+        /// Whether this device follows the account's settings (on unless turned off here).
+        call fn settingsSyncEnabled() -> bool {
+            this.settings_sync_enabled().await
+        }
+
+        /// Off: this device keeps its own settings and leaves the account's alone. On again: the
+        /// account's settings replace this device's.
+        call fn setSettingsSyncEnabled(enabled: bool) -> () {
+            this.set_settings_sync_enabled(enabled).await
         }
 
         /// The account's saved personas (MSC4461 per-message profiles) and its default one.

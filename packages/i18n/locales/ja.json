@@ -2574,6 +2574,8 @@
       "showPresence": "ユーザーのオンライン状態を表示",
       "showPresenceNote": "ユーザーがオンライン、オフライン、または取り込み中かを表示します。あなたの状態も他のユーザーに表示されます。",
       "showHomeserverSoftware": "サーバーソフトウェアを表示",
+      "syncSettings": "デバイス間で設定を同期",
+      "syncSettingsNote": "オフの間、このデバイスは独自の設定を保ちます。再びオンにすると、アカウントの設定に置き換わります。",
       "showHomeserverSoftwareNote": "相手のホームサーバーが使っているソフトウェア（Synapse、Tuwunelなど）を調べてプロフィールカードに表示します。相手のサーバーに直接接続します。",
       "streamer": {
         "auto": "画面共有中",
