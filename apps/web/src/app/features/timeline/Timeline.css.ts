@@ -1819,6 +1819,17 @@ export const unreadDivider = style({
   padding: '6px 16px',
 });
 
+const dividerLeaves = keyframes({
+  from: { maxHeight: '3em', opacity: 1 },
+  to: { maxHeight: 0, paddingTop: 0, paddingBottom: 0, opacity: 0 },
+});
+
+export const unreadDividerLeaving = style({
+  overflow: 'hidden',
+  pointerEvents: 'none',
+  animation: `${dividerLeaves} 0.25s ease-out forwards`,
+});
+
 export const unreadDividerLines = style({
   flex: 1,
   height: '1px',

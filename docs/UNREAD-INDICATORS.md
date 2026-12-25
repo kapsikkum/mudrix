@@ -40,6 +40,11 @@ icon.
 
 "Taking part in" a thread means you started it, replied in it or are mentioned in it.
 
+## The line in the chat
+
+A line shows where the unread messages start when a room opens. It goes away by itself a few seconds
+after the room was read, once it has been on screen.
+
 ## App icon, tray and tab badges
 
 These follow the notification rules instead: messages that notify you, replies in threads you

@@ -53,6 +53,7 @@ import { markRoomAsRead } from '@/app/pages/client/markAsRead';
 import { useTimeline, itemContainsEvent, buildItems } from '@/app/hooks/useTimeline';
 import type { TimelineItem } from '@/app/hooks/useTimeline';
 import { isServerEventId, roomHasUnread } from './readReceipt';
+import { useDividerLeaves } from './useDividerLeaves';
 import { useTimelineReadReceipts } from './useTimelineReadReceipts';
 import { isAppVisible } from '@/bridge/windowActivity';
 import { itemMatchesQuery, useSearch } from '@/app/hooks/useSearch';
@@ -130,12 +131,14 @@ function UnreadDivider({
   onDismiss,
   onPassed,
   onPosition,
+  leaving,
   label,
   dismissLabel,
 }: {
   onDismiss: () => void;
   onPassed: () => void;
   onPosition: (position: LinePosition) => void;
+  leaving: boolean;
   label: string;
   dismissLabel: string;
 }) {
@@ -164,7 +167,7 @@ function UnreadDivider({
   useEffect(() => () => onPosition(null), [onPosition]);
 
   return (
-    <div ref={ref} className={css.unreadDivider}>
+    <div ref={ref} className={`${css.unreadDivider} ${leaving ? css.unreadDividerLeaving : ''}`}>
       <div className={css.unreadDividerLines} />
       <span className={css.unreadDividerLabel}>{label}</span>
       <div className={css.unreadDividerRight}>
@@ -492,6 +495,13 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
     }
     return null;
   }, [events]);
+  const [unreadSeen, setUnreadSeen] = useState(false);
+  const { leaving: dividerLeaving, noteRead } = useDividerLeaves({
+    roomId,
+    dividerId: firstUnreadEventId,
+    seen: unreadSeen,
+    onGone: clearUnreadDivider,
+  });
   const sendReadReceiptIfDue = useTimelineReadReceipts({
     client,
     roomId,
@@ -500,6 +510,7 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
     roomUnread: roomHasUnread(room),
     getScrollElement: useCallback(() => scrollRef.current, []),
     isAtLiveEnd: useCallback(() => atLiveEndRef.current, []),
+    onRead: noteRead,
   });
 
   useEffect(() => {
@@ -632,7 +643,6 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
     return () => clearTimeout(timer);
   }, [focusItem, scrollToItem]);
 
-  const [unreadSeen, setUnreadSeen] = useState(false);
   const [unreadLine, setUnreadLine] = useState<LinePosition>(null);
   useEffect(() => () => setUnreadSeen(false), [roomId]);
   const handleUnreadLine = useCallback((position: LinePosition) => {
@@ -1283,6 +1293,7 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
             }}
             onPassed={clearUnreadDivider}
             onPosition={handleUnreadLine}
+            leaving={dividerLeaving}
             label={t('timeline.unreadMessages')}
             dismissLabel={t('common.markRead')}
           />

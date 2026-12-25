@@ -99,6 +99,7 @@ struct RoomView: View {
     @State private var unreadEventId: String?
     /// Seen or passed the line above the first unread message, so its bar has nothing left to offer
     @State private var unreadSeen = false
+    @State private var unreadRead = false
     /// Opened and scrolled into place
     @State private var settled = false
     @State private var lineOnScreen = false
@@ -109,6 +110,7 @@ struct RoomView: View {
     @State private var audioPlaybacks = AudioPlaybacks()
 
     private static let bottomId = "timeline-bottom"
+    private static let unreadLineStays: Duration = .seconds(5)
 
     /// Changes when a thread or the room's unread counts change, so the thread unreads are read again
     private var threadSignature: [String] {
@@ -792,10 +794,18 @@ struct RoomView: View {
         .animation(.easeOut(duration: WZ.MotionDuration.normal), value: showsUnreadBar)
         .onChange(of: readUpTo) { _, latest in
             guard latest != nil else { return }
+            unreadRead = true
             Task { await timeline.markAsRead(sendReceipts: prefs.sendReadReceipts) }
         }
         .onChange(of: settled && lineOnScreen) { _, seen in
             if seen { unreadSeen = true }
+        }
+        // Once read, the line above the first unread message only stays for a moment more
+        .task(id: unreadRead && unreadSeen ? unreadEventId : nil) {
+            guard unreadRead, unreadSeen, unreadEventId != nil else { return }
+            try? await Task.sleep(for: Self.unreadLineStays)
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeOut(duration: WZ.MotionDuration.normal)) { unreadEventId = nil }
         }
     }
 
