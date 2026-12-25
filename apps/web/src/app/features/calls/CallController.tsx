@@ -31,9 +31,7 @@ import {
   noiseFilterOf,
   echoCancellationAtom,
   autoGainControlAtom,
-  screenShareQualityAtom,
-  screenShareFpsAtom,
-  screenShareCursorAtom,
+  screenShareSettingsAtom,
   preferencesAtom,
   DEFAULT_PREFERENCES,
   type Preferences,
@@ -524,17 +522,7 @@ export function CallController() {
   );
   const toggleVideo = useCallback(() => run((s, snap) => s.setCamera(!snap.camera)), [run]);
   const toggleScreenshare = useCallback(
-    () =>
-      run((s, snap) =>
-        s.setScreenShare(!snap.screenshare, {
-          maxHeight:
-            store.get(screenShareQualityAtom) === 'source'
-              ? null
-              : Number(store.get(screenShareQualityAtom)) || 1080,
-          fps: store.get(screenShareFpsAtom),
-          cursor: store.get(screenShareCursorAtom),
-        })
-      ),
+    () => run((s, snap) => s.setScreenShare(!snap.screenshare, store.get(screenShareSettingsAtom))),
     [run, store]
   );
   const setSpotlight = useCallback(

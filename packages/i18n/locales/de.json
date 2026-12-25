@@ -1869,6 +1869,17 @@
     "streamQuality": "{{height}}p · {{fps}} FPS",
     "streamFrameRate": "Bildrate",
     "streamFps": "{{fps}} FPS",
+    "shareQuality": {
+      "title": "Übertragungsqualität",
+      "dataSaver": "Datensparend",
+      "standard": "Standard",
+      "text": "Scharfer Text",
+      "smooth": "Flüssiges Video",
+      "resolution": "Auflösung",
+      "maxBitrate": "Maximale Bitrate",
+      "automatic": "Automatisch ({{bitrate}})",
+      "mbps": "{{value}} Mbit/s"
+    },
     "streamViewers_one": "{{count}} Person schaut zu",
     "streamViewers_other": "{{count}} Personen schauen zu",
     "micPermission": "Für Anrufe braucht Mudrix Zugriff auf das Mikrofon. Du kannst ihn in den Einstellungen erlauben.",
@@ -3488,7 +3499,10 @@
     "quality": "Qualität",
     "qualitySource": "Quelle",
     "frameRate": "Bildrate",
-    "showCursor": "Mauszeiger anzeigen"
+    "showCursor": "Mauszeiger anzeigen",
+    "noPermission": "Mudrix darf deinen Bildschirm nicht aufnehmen",
+    "noPermissionHint": "Erlaube es in den Systemeinstellungen und starte Mudrix dann neu.",
+    "openSettings": "Systemeinstellungen öffnen"
   },
   "status": {
     "title": "Status",

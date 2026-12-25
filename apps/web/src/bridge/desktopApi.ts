@@ -7,6 +7,7 @@ import { getCurrentWindow, UserAttentionType } from '@tauri-apps/api/window';
 import {
   getDesktopSources,
   onOpenDesktopPicker,
+  openScreenCaptureSettings,
   screenShareAudioSupported,
   selectDesktopSource,
   startScreenShare,
@@ -163,6 +164,7 @@ export const desktopApi: DesktopAPI = {
   getDesktopSources,
   onOpenDesktopPicker,
   selectDesktopSource,
+  openScreenCaptureSettings,
   screenShareAudioSupported,
   startScreenShare,
   readClipboardFiles: platform() === 'linux' ? readClipboardFiles : undefined,

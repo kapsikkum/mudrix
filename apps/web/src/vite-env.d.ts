@@ -81,21 +81,11 @@ interface DesktopAPI {
   /** Whether the in-app picker offers sharing system audio */
   screenShareAudioSupported?: () => Promise<boolean>;
   /** Native capture with the in-app picker; undefined when this platform has none */
-  startScreenShare?: (settings: {
-    /** Longest side, in pixels, frames are scaled down to; null keeps the source's own size */
-    maxHeight: number | null;
-    fps: number;
-  }) => Promise<
-    | {
-        video: MediaStreamTrack;
-        audio: MediaStreamTrack | null;
-        fps: number;
-        setFps(fps: number): void;
-        stop(): void;
-      }
-    | null
-    | undefined
-  >;
+  startScreenShare?: (
+    settings: import('./call/screenShareQuality').ScreenShareSettings
+  ) => Promise<import('./bridge/screenCapture').NativeScreenShare | null | undefined>;
+  /** Opens the system settings that allow recording the screen (macOS) */
+  openScreenCaptureSettings?: () => Promise<void>;
   onUpdateDownloaded?: (cb: () => void) => () => void;
   /** How far the update download has come; `percent` is absent while its size is unknown */
   onUpdateProgress?: (

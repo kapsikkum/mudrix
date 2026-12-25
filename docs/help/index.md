@@ -108,7 +108,8 @@ Muted rooms show them as well. Muting only stops the notifications.
 ## Calls
 
 - Start a **voice or video call** from the top of a conversation. In a **voice room**, just join and leave as you please.
-- **Share your screen** from the call controls. Desktop apps can share sound too, where the system allows it.
+- **Share your screen** from the call controls. Desktop apps can share sound too, where the system allows it. The arrow next
+  to the button sets the quality, also while you share: _Sharp text_ for reading, _Smooth video_ for games.
 - Someone else's screen only loads once you choose **Watch stream**. On a phone, turn it sideways or tap
   **Fullscreen** to fill the display.
 - **Watch together** plays a YouTube video in sync for everyone in the call, with a shared queue.

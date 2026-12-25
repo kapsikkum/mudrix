@@ -89,11 +89,8 @@ pub fn supported() -> bool {
     GraphicsCaptureSession::IsSupported().unwrap_or(false)
 }
 
-/// Shared streams are scaled to fit this, like the web's 1080p screen share preset
-const MAX_WIDTH: usize = 1920;
-const MAX_HEIGHT: usize = 1080;
 const MIN_WINDOW_SIZE: i32 = 64;
-const FRAME_INTERVAL: Duration = Duration::from_micros(33_333);
+const FRAME_INTERVAL: Duration = Duration::from_micros(16_667);
 const TIMEOUT: Duration = Duration::from_secs(10);
 /// Renders windows drawn with DirectComposition too (Chromium, WinUI)
 const PW_RENDERFULLCONTENT: PRINT_WINDOW_FLAGS = PRINT_WINDOW_FLAGS(2);
@@ -441,7 +438,7 @@ impl Frames {
     /// Waits out the frame interval, then takes the newest frame, so the last change isn't lost
     fn arrived(&mut self, pool: &Direct3D11CaptureFramePool) -> windows::core::Result<()> {
         if let Some(last) = self.last {
-            std::thread::sleep(FRAME_INTERVAL.saturating_sub(last.elapsed()));
+            std::thread::sleep(self.sink.interval().saturating_sub(last.elapsed()));
         }
         let mut frame = pool.TryGetNextFrame()?;
         while let Ok(next) = pool.TryGetNextFrame() {
@@ -507,7 +504,8 @@ impl Frames {
             return Ok(());
         };
         let data = unsafe { std::slice::from_raw_parts(mapped.pData.cast::<u8>(), len) };
-        let (w, h) = fit(width, height, MAX_WIDTH, MAX_HEIGHT);
+        let (max_width, max_height) = self.sink.max_size();
+        let (w, h) = fit(width, height, max_width, max_height);
         if (w, h) == (width & !1, height & !1) {
             self.sink.video(w, h, stride, data);
         } else {
@@ -787,6 +785,7 @@ fn video(
         2,
         size,
     )?;
+    let cursor = sink.cursor();
     let frames = Mutex::new(Frames {
         sink,
         device,
@@ -801,7 +800,7 @@ fn video(
         move |pool: Ref<Direct3D11CaptureFramePool>, _| frames.lock().unwrap().arrived(pool.ok()?),
     ))?;
     let session = pool.CreateCaptureSession(item)?;
-    let _ = session.SetIsCursorCaptureEnabled(true);
+    let _ = session.SetIsCursorCaptureEnabled(cursor);
     let _ = session.SetIsBorderRequired(false);
     // Windows 11 24H2 and later; older versions deliver frames as often as the screen refreshes
     let _ = session.SetMinUpdateInterval(TimeSpan {

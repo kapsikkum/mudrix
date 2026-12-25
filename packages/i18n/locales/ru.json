@@ -1959,6 +1959,17 @@
     "streamQuality": "{{height}}p · {{fps}} FPS",
     "streamFrameRate": "Частота кадров",
     "streamFps": "{{fps}} FPS",
+    "shareQuality": {
+      "title": "Качество трансляции",
+      "dataSaver": "Экономия трафика",
+      "standard": "Стандартное",
+      "text": "Чёткий текст",
+      "smooth": "Плавное видео",
+      "resolution": "Разрешение",
+      "maxBitrate": "Максимальный битрейт",
+      "automatic": "Автоматически ({{bitrate}})",
+      "mbps": "{{value}} Мбит/с"
+    },
     "streamViewers_one": "{{count}} человек смотрит",
     "streamViewers_other": "{{count}} человек смотрят",
     "streamViewers_few": "{{count}} человека смотрят",
@@ -3616,7 +3627,10 @@
     "quality": "Качество",
     "qualitySource": "Исходное",
     "frameRate": "Частота кадров",
-    "showCursor": "Показывать курсор"
+    "showCursor": "Показывать курсор",
+    "noPermission": "Mudrix не может записывать ваш экран",
+    "noPermissionHint": "Разрешите это в Системных настройках и перезапустите Mudrix.",
+    "openSettings": "Открыть Системные настройки"
   },
   "status": {
     "title": "Статус",

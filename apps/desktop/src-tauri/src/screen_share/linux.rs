@@ -48,9 +48,6 @@ pub fn supported() -> bool {
         && std::env::var("XDG_SESSION_TYPE").map_or(true, |t| t != "wayland")
 }
 
-/// Shared streams are scaled to fit this, like the web's 1080p screen share preset
-const MAX_WIDTH: usize = 1920;
-const MAX_HEIGHT: usize = 1080;
 const MIN_WINDOW_SIZE: u16 = 64;
 /// Without shared memory every frame goes through the X socket
 const PLAIN_INTERVAL: Duration = Duration::from_micros(66_666);
@@ -497,7 +494,7 @@ fn capture(x: X, target: Target, sink: Sink, stop: Arc<AtomicBool>) {
             if shm.as_ref().is_some_and(|s| s.is_none()) {
                 shm = None;
             }
-            let cursor_image = cursor
+            let cursor_image = (cursor && sink.cursor())
                 .then(|| x.conn.xfixes_get_cursor_image().ok())
                 .flatten();
             let mut plain;
@@ -534,7 +531,8 @@ fn capture(x: X, target: Target, sink: Sink, stop: Arc<AtomicBool>) {
                 if let Some(cursor_image) = &cursor_image {
                     draw_cursor(pixels, (rect.width, rect.height), origin, cursor_image);
                 }
-                let (width, height) = fit(rect.width, rect.height, MAX_WIDTH, MAX_HEIGHT);
+                let (max_width, max_height) = sink.max_size();
+                let (width, height) = fit(rect.width, rect.height, max_width, max_height);
                 scale(
                     pixels,
                     rect.width * 4,

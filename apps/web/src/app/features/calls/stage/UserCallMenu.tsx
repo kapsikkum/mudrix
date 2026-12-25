@@ -3,7 +3,6 @@ import { createPortal } from 'react-dom';
 import { useAtom, useAtomValue, useSetAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
 import {
-  CheckIcon,
   EyeIcon,
   EyeSlashIcon,
   MonitorArrowUpIcon,
@@ -12,6 +11,7 @@ import {
   SpeakerSlashIcon,
   UserIcon,
 } from '@phosphor-icons/react';
+import { Popover } from '@/app/components/Popover';
 import { Toggle } from '@/app/components/Toggle';
 import { usePortalContainer } from '@/app/components/PortalContainer';
 import {
@@ -24,13 +24,10 @@ import {
 import { toggleUserProfileAtom } from '@/app/store/atoms/userProfile';
 import { useDismiss } from './useDismiss';
 import { useCallSnapshot } from './useCallSnapshot';
+import { ScreenShareQualityMenu } from '../ScreenShareQualityMenu';
 import { VolumeSlider } from '../VolumeSlider';
 import { useSoundboardMute } from '@/app/features/soundboard/mute';
-import {
-  screenShareFpsAtom,
-  soundboardEnabledAtom,
-  type ScreenShareFps,
-} from '@/app/store/atoms/settings';
+import { soundboardEnabledAtom } from '@/app/store/atoms/settings';
 import { MusicNotesIcon } from '@phosphor-icons/react';
 import { useMemberLookup } from '../useMemberLookup';
 import * as css from './CallStage.css';
@@ -92,56 +89,25 @@ function useMenuPosition(
   return position;
 }
 
-const SCREEN_SHARE_FPS: ScreenShareFps[] = [30, 60];
-
-export function StreamFpsMenu({
-  anchor,
+export function StreamQualityMenu({
+  anchorRef,
   onClose,
 }: {
-  anchor: { x: number; y: number };
+  anchorRef: React.RefObject<HTMLElement | null>;
   onClose: () => void;
 }) {
-  const { t } = useTranslation();
-  const ref = useRef<HTMLDivElement>(null);
-  const portalContainer = usePortalContainer();
-  const session = useAtomValue(callSessionAtom);
-  const current = useCallSnapshot()?.screenShareFps ?? 30;
-  const setPreferred = useSetAtom(screenShareFpsAtom);
-  const position = useMenuPosition(ref, anchor);
-  useDismiss(ref, onClose);
-  const title = t('call.streamFrameRate');
-
-  return createPortal(
+  return (
     <div
-      ref={ref}
-      className={css.userMenu}
-      style={position}
-      role="menu"
-      tabIndex={-1}
-      aria-label={title}
-      onContextMenu={(e) => e.preventDefault()}
+      role="presentation"
       {...stopBubbling}
+      onKeyDown={(e) => {
+        if (e.key !== 'Escape') e.stopPropagation();
+      }}
     >
-      <span className={css.userMenuName}>{title}</span>
-      {SCREEN_SHARE_FPS.map((fps) => (
-        <button
-          key={fps}
-          type="button"
-          role="menuitemradio"
-          aria-checked={fps === current}
-          className={css.userMenuItem}
-          onClick={() => {
-            setPreferred(fps);
-            void session?.setScreenShareFps(fps);
-            onClose();
-          }}
-        >
-          <span className={css.userMenuText}>{t('call.streamFps', { fps })}</span>
-          {fps === current && <CheckIcon size={16} weight="bold" className={css.userMenuCheck} />}
-        </button>
-      ))}
-    </div>,
-    portalContainer
+      <Popover open onClose={onClose} anchorRef={anchorRef} role="menu" dense>
+        <ScreenShareQualityMenu onDone={onClose} />
+      </Popover>
+    </div>
   );
 }
 

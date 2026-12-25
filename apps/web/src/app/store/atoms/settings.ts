@@ -15,6 +15,12 @@ import { atomWithStorage } from 'jotai/utils';
 import { DEFAULT_THEME } from '@/theme/themes.css';
 import type { CustomTheme } from '@/theme/customThemes';
 import type { NoiseFilter } from '@/call/media';
+import {
+  screenShareSettings,
+  type ScreenShareChoice,
+  type ScreenShareFps,
+  type ScreenShareQuality,
+} from '@/call/screenShareQuality';
 import { DEFAULT_SOUND_PACK, type SoundKind } from '@/util/notificationSounds';
 import type { ThemeName } from '@/theme/themeTokens';
 import { isMobileDevice } from '@/util/desktop';
@@ -61,8 +67,6 @@ export type YouTubeEmbeds = LinkEmbedMode;
 export type GifProviderPreference = 'giphy' | 'klipy';
 export type ReducedMotion = 'system' | 'on' | 'off';
 export type ChatDensity = 'compact' | 'default' | 'spacious';
-export type ScreenShareQuality = '720' | '1080' | 'source';
-export type ScreenShareFps = 15 | 30 | 60;
 
 export interface Keybinds {
   toggleMute: string;
@@ -197,6 +201,8 @@ export interface Preferences {
   autoGainControl: boolean;
   screenShareQuality: ScreenShareQuality;
   screenShareFps: ScreenShareFps;
+  /** null: automatic, from the quality and frame rate */
+  screenShareMbps: number | null;
   screenShareCursor: boolean;
   /** Soundboard: hear and play clips in calls. Device-only (see settingsSync). */
   soundboardEnabled: boolean;
@@ -319,6 +325,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   autoGainControl: true,
   screenShareQuality: '1080',
   screenShareFps: 30,
+  screenShareMbps: null,
   screenShareCursor: true,
   soundboardEnabled: true,
   soundboardVolume: 70,
@@ -489,9 +496,28 @@ export const noiseFilterAtom = atom(
 );
 export const echoCancellationAtom = preferenceFieldAtom('echoCancellation');
 export const autoGainControlAtom = preferenceFieldAtom('autoGainControl');
-export const screenShareQualityAtom = preferenceFieldAtom('screenShareQuality');
-export const screenShareFpsAtom = preferenceFieldAtom('screenShareFps');
 export const screenShareCursorAtom = preferenceFieldAtom('screenShareCursor');
+export const screenShareChoiceAtom = atom(
+  (get): ScreenShareChoice => {
+    const prefs = get(preferencesAtom);
+    return {
+      size: prefs.screenShareQuality ?? DEFAULT_PREFERENCES.screenShareQuality,
+      fps: prefs.screenShareFps ?? DEFAULT_PREFERENCES.screenShareFps,
+      mbps: prefs.screenShareMbps ?? null,
+    };
+  },
+  (_get, set, { size, fps, mbps }: ScreenShareChoice) =>
+    set(preferencesAtom, (prev) => ({
+      ...prev,
+      screenShareQuality: size,
+      screenShareFps: fps,
+      screenShareMbps: mbps,
+    }))
+);
+/** What the next screen share is captured and sent with */
+export const screenShareSettingsAtom = atom((get) =>
+  screenShareSettings(get(screenShareChoiceAtom), get(screenShareCursorAtom))
+);
 export const soundboardEnabledAtom = preferenceFieldAtom('soundboardEnabled');
 export const soundboardVolumeAtom = preferenceFieldAtom('soundboardVolume');
 export const soundboardMutedUsersAtom = preferenceFieldAtom('soundboardMutedUsers');

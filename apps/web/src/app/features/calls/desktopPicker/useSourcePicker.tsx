@@ -1,31 +1,32 @@
 import { useCallback, useId, useState } from 'react';
-import { useAtom } from 'jotai';
+import { useAtom, useAtomValue } from 'jotai';
 import { useTranslation } from 'react-i18next';
+import { MonitorIcon } from '@phosphor-icons/react';
 import { Button } from '@/app/components/Button';
+import { EmptyState } from '@/app/components/EmptyState';
 import { Select } from '@/app/components/Select';
 import { Toggle } from '@/app/components/Toggle';
 import { shareScreenAudioAtom } from '@/app/store/atoms/call';
 import {
+  screenShareChoiceAtom,
   screenShareCursorAtom,
-  screenShareFpsAtom,
-  screenShareQualityAtom,
-  type ScreenShareFps,
-  type ScreenShareQuality,
+  screenShareSettingsAtom,
 } from '@/app/store/atoms/settings';
+import {
+  SCREEN_SHARE_FPS,
+  SCREEN_SHARE_SIZES,
+  type ScreenShareFps,
+  type ScreenShareSettings,
+} from '@/call/screenShareQuality';
 import * as css from './DesktopSourcePicker.css';
 
 type Tab = 'screen' | 'window';
-
-const QUALITY_OPTIONS: ScreenShareQuality[] = ['720', '1080', 'source'];
-const FPS_OPTIONS: ScreenShareFps[] = [15, 30, 60];
 
 export type SourceChoice = {
   id: string;
   name: string;
   audio: boolean;
-  maxHeight: number | null;
-  fps: ScreenShareFps;
-  cursor: boolean;
+  settings: ScreenShareSettings;
 } | null;
 
 /**
@@ -37,11 +38,12 @@ export function useSourcePicker(onFinish: (choice: SourceChoice) => void) {
   const idBase = useId();
   const api = window.desktopAPI;
   const [sources, setSources] = useState<DesktopSource[]>([]);
+  const [noPermission, setNoPermission] = useState(false);
   const [tab, setTab] = useState<Tab>('screen');
   const [selected, setSelected] = useState<string | null>(null);
   const [shareAudio, setShareAudio] = useAtom(shareScreenAudioAtom);
-  const [quality, setQuality] = useAtom(screenShareQualityAtom);
-  const [fps, setFps] = useAtom(screenShareFpsAtom);
+  const [quality, setQuality] = useAtom(screenShareChoiceAtom);
+  const settings = useAtomValue(screenShareSettingsAtom);
   const [cursor, setCursor] = useAtom(screenShareCursorAtom);
   const [audioSupported, setAudioSupported] = useState(true);
 
@@ -54,7 +56,17 @@ export function useSourcePicker(onFinish: (choice: SourceChoice) => void) {
         types: ['screen', 'window'],
         thumbnailSize: { width: 320, height: 180 },
       })
-      .then(setSources);
+      .then(
+        (found) => {
+          setSources(found);
+          setNoPermission(false);
+        },
+        (error: unknown) => {
+          if (error !== 'no-permission') throw error;
+          setSources([]);
+          setNoPermission(true);
+        }
+      );
   }, [api]);
 
   const finish = (source: DesktopSource | null) =>
@@ -64,9 +76,7 @@ export function useSourcePicker(onFinish: (choice: SourceChoice) => void) {
             id: source.id,
             name: source.name,
             audio: shareAudio && audioSupported,
-            maxHeight: quality === 'source' ? null : Number(quality) || 1080,
-            fps,
-            cursor,
+            settings,
           }
         : null
     );
@@ -74,16 +84,28 @@ export function useSourcePicker(onFinish: (choice: SourceChoice) => void) {
   const visible = sources.filter((s) => s.id.startsWith(`${tab}:`));
   const chosen = sources.find((s) => s.id === selected) ?? null;
 
-  const qualityOptions = QUALITY_OPTIONS.map((value) => ({
+  const qualityOptions = SCREEN_SHARE_SIZES.map((value) => ({
     value,
     label: value === 'source' ? t('desktopPicker.qualitySource') : `${value}p`,
   }));
-  const fpsOptions = FPS_OPTIONS.map((value) => ({
+  const fpsOptions = SCREEN_SHARE_FPS.map((value) => ({
     value: String(value),
-    label: `${value} fps`,
+    label: t('call.streamFps', { fps: value }),
   }));
 
-  const body = (
+  const body = noPermission ? (
+    <EmptyState
+      icon={<MonitorIcon size={32} />}
+      title={t('desktopPicker.noPermission')}
+      action={
+        <Button variant="secondary" onClick={() => void api?.openScreenCaptureSettings?.()}>
+          {t('desktopPicker.openSettings')}
+        </Button>
+      }
+    >
+      {t('desktopPicker.noPermissionHint')}
+    </EmptyState>
+  ) : (
     <>
       <div className={css.tabs} role="tablist">
         {(['screen', 'window'] as const).map((value) => (
@@ -124,8 +146,8 @@ export function useSourcePicker(onFinish: (choice: SourceChoice) => void) {
             {t('desktopPicker.quality')}
           </span>
           <Select
-            value={quality}
-            onChange={setQuality}
+            value={quality.size}
+            onChange={(size) => setQuality({ ...quality, size })}
             options={qualityOptions}
             aria-label={t('desktopPicker.quality')}
           />
@@ -135,8 +157,8 @@ export function useSourcePicker(onFinish: (choice: SourceChoice) => void) {
             {t('desktopPicker.frameRate')}
           </span>
           <Select
-            value={String(fps)}
-            onChange={(value) => setFps(Number(value) as ScreenShareFps)}
+            value={String(quality.fps)}
+            onChange={(value) => setQuality({ ...quality, fps: Number(value) as ScreenShareFps })}
             options={fpsOptions}
             aria-label={t('desktopPicker.frameRate')}
           />

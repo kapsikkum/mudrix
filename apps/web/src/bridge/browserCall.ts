@@ -14,8 +14,8 @@ import type {
   DeviceKind,
   JoinOptions,
   LeaveReason,
-  ScreenShareSettings,
 } from '@/call/media';
+import type { ScreenShareSettings } from '@/call/screenShareQuality';
 import {
   STORAGE_KEY_CALL_SERVER,
   STORAGE_KEY_CALL_SHOW_REACTIONS,
@@ -280,7 +280,8 @@ export class BrowserCall implements ActiveCall {
   setCamera = (enabled: boolean) => this.command('setCamera', enabled);
   setScreenShare = (enabled: boolean, settings?: ScreenShareSettings) =>
     this.command('setScreenShare', enabled, settings);
-  setScreenShareFps = (fps: number) => this.command('setScreenShareFps', fps);
+  setScreenShareQuality = (settings: ScreenShareSettings) =>
+    this.command('setScreenShareQuality', settings);
   getActiveDevice = (_kind: DeviceKind): string | undefined => undefined;
   switchDevice = (kind: DeviceKind, deviceId: string) =>
     this.command('switchDevice', kind, deviceId);

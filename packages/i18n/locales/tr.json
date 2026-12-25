@@ -1869,6 +1869,17 @@
     "streamQuality": "{{height}}p · {{fps}} FPS",
     "streamFrameRate": "Kare hızı",
     "streamFps": "{{fps}} FPS",
+    "shareQuality": {
+      "title": "Yayın kalitesi",
+      "dataSaver": "Veri tasarrufu",
+      "standard": "Standart",
+      "text": "Net metin",
+      "smooth": "Akıcı video",
+      "resolution": "Çözünürlük",
+      "maxBitrate": "En yüksek bit hızı",
+      "automatic": "Otomatik ({{bitrate}})",
+      "mbps": "{{value}} Mb/sn"
+    },
     "streamViewers_one": "{{count}} kişi izliyor",
     "streamViewers_other": "{{count}} kişi izliyor",
     "micPermission": "Aramalara katılmak için mikrofon erişimi gerekir. Ayarlar uygulamasından aç.",
@@ -3488,7 +3499,10 @@
     "quality": "Kalite",
     "qualitySource": "Kaynak",
     "frameRate": "Kare hızı",
-    "showCursor": "İmleci göster"
+    "showCursor": "İmleci göster",
+    "noPermission": "Mudrix ekranınızı kaydedemiyor",
+    "noPermissionHint": "Sistem Ayarları'nda izin verin, ardından Mudrix'i yeniden başlatın.",
+    "openSettings": "Sistem Ayarları'nı aç"
   },
   "status": {
     "title": "Durum",

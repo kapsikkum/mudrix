@@ -35,7 +35,8 @@ import {
 } from '@/app/store/atoms';
 import { useReturnToCall } from './useReturnToCall';
 import { useNarrowCall } from './useNarrowCall';
-import { DeviceControl } from './DeviceMenu';
+import { DeviceControl, SplitControl } from './DeviceMenu';
+import { ScreenShareQualityMenu } from './ScreenShareQualityMenu';
 import { PushToTalkDot } from './PushToTalkDot';
 import { SoundboardButton } from '@/app/features/soundboard/SoundboardButton';
 import { useCallSnapshot } from './stage/useCallSnapshot';
@@ -168,17 +169,23 @@ export function CallControlBar() {
         </DeviceControl>
 
         {!narrow && (
-          <Tooltip content={shareTitle}>
-            <button
-              type="button"
-              className={ui.isScreenSharing ? css.ctrlActive : css.ctrl}
-              onClick={() => actions.toggleScreenshare()}
-              aria-label={shareTitle}
-              aria-pressed={ui.isScreenSharing}
-            >
-              <MonitorArrowUpIcon size={20} weight={ui.isScreenSharing ? 'fill' : 'regular'} />
-            </button>
-          </Tooltip>
+          <SplitControl
+            menu={(close) => <ScreenShareQualityMenu onDone={close} />}
+            label={t('call.shareQuality.title')}
+            variant="bar"
+          >
+            <Tooltip content={shareTitle}>
+              <button
+                type="button"
+                className={ui.isScreenSharing ? css.ctrlActive : css.ctrl}
+                onClick={() => actions.toggleScreenshare()}
+                aria-label={shareTitle}
+                aria-pressed={ui.isScreenSharing}
+              >
+                <MonitorArrowUpIcon size={20} weight={ui.isScreenSharing ? 'fill' : 'regular'} />
+              </button>
+            </Tooltip>
+          </SplitControl>
         )}
 
         {view !== 'tile' && <SoundboardButton />}

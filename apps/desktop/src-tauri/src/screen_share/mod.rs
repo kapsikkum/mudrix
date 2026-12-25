@@ -10,7 +10,7 @@ use std::{
 };
 
 use base64::Engine;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tauri::{
     ipc::{Channel, InvokeResponseBody},
     AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder, WindowEvent,
@@ -38,6 +38,27 @@ mod unsupported;
 #[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "windows")))]
 use unsupported as platform;
 
+const MIN_HEIGHT: u32 = 360;
+/// 4K; what "source" quality asks for
+const MAX_HEIGHT: u32 = 2160;
+
+/// What the web app asks a capture to deliver
+#[derive(Deserialize)]
+pub struct Quality {
+    fps: u32,
+    /// Frames are scaled down to fit this height, and 16:9 of it in width
+    height: u32,
+    cursor: bool,
+}
+
+impl Quality {
+    fn apply(&self, slot: &mut Slot) {
+        slot.fps = self.fps.clamp(1, 60);
+        slot.height = self.height.clamp(MIN_HEIGHT, MAX_HEIGHT);
+        slot.cursor = self.cursor;
+    }
+}
+
 /// A screen or window for the picker; `id` is `screen:<n>` or `window:<n>`
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -50,6 +71,8 @@ pub struct Source {
 }
 
 pub(crate) trait Session: Send {
+    /// `Sink::max_size` changed; captures that read it for every frame need nothing here
+    fn resize(&self) {}
     fn stop(self: Box<Self>);
 }
 
@@ -66,6 +89,8 @@ struct Slot {
     stopped: bool,
     /// Frames per second to deliver; captures may run faster
     fps: u32,
+    height: u32,
+    cursor: bool,
     last: Option<Instant>,
 }
 
@@ -77,9 +102,20 @@ struct Frame {
 
 impl Sink {
     /// How often a frame may be delivered at the current frame rate
-    #[cfg_attr(any(target_os = "macos", target_os = "windows"), allow(dead_code))]
+    #[cfg_attr(target_os = "macos", allow(dead_code))]
     pub(crate) fn interval(&self) -> Duration {
         Duration::from_secs(1) / self.frame.0.lock().unwrap().fps.max(1)
+    }
+
+    /// Shared streams are scaled down to fit this
+    pub(crate) fn max_size(&self) -> (usize, usize) {
+        let height = self.frame.0.lock().unwrap().height as usize;
+        (height * 16 / 9, height)
+    }
+
+    /// Whether the capture shows the pointer
+    pub(crate) fn cursor(&self) -> bool {
+        self.frame.0.lock().unwrap().cursor
     }
 
     /// A BGRA frame; rows may be padded to `stride` bytes
@@ -229,7 +265,7 @@ pub async fn start_screen_capture(
     capture: State<'_, Capture>,
     id: String,
     audio: bool,
-    fps: u32,
+    quality: Quality,
     frames: Channel<InvokeResponseBody>,
     audio_out: Channel<InvokeResponseBody>,
 ) -> Result<(), String> {
@@ -237,13 +273,9 @@ pub async fn start_screen_capture(
     let window: Option<usize> = id.strip_prefix("window:").and_then(|n| n.parse().ok());
     tauri::async_runtime::spawn_blocking(move || {
         Capture::stop_slot(&slot);
-        let frame = Arc::new((
-            Mutex::new(Slot {
-                fps: fps.clamp(1, 60),
-                ..Slot::default()
-            }),
-            Condvar::new(),
-        ));
+        let mut settings = Slot::default();
+        quality.apply(&mut settings);
+        let frame = Arc::new((Mutex::new(settings), Condvar::new()));
         let sink = Sink {
             frame: frame.clone(),
             audio: audio_out,
@@ -290,12 +322,22 @@ fn watch_window(app: AppHandle, slot: CaptureSlot, window: usize, frame: FrameSl
     }
 }
 
-/// Changes the frame rate of the running capture
+/// Changes the size and frame rate of the running capture
 #[tauri::command]
-pub fn set_screen_capture_fps(capture: State<'_, Capture>, fps: u32) {
-    if let Some((_, frame)) = &*capture.0.lock().unwrap() {
-        frame.0.lock().unwrap().fps = fps.clamp(1, 60);
+pub fn set_screen_capture_quality(capture: State<'_, Capture>, quality: Quality) {
+    if let Some((session, frame)) = &*capture.0.lock().unwrap() {
+        quality.apply(&mut frame.0.lock().unwrap());
+        session.resize();
     }
+}
+
+/// Where macOS lets people allow screen recording
+#[tauri::command]
+pub fn open_screen_capture_settings() {
+    #[cfg(target_os = "macos")]
+    let _ = std::process::Command::new("open")
+        .arg("x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")
+        .spawn();
 }
 
 #[tauri::command]

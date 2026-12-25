@@ -1869,6 +1869,17 @@
     "streamQuality": "{{height}}p · {{fps}} FPS",
     "streamFrameRate": "フレームレート",
     "streamFps": "{{fps}} FPS",
+    "shareQuality": {
+      "title": "配信の画質",
+      "dataSaver": "データ節約",
+      "standard": "標準",
+      "text": "くっきりした文字",
+      "smooth": "なめらかな動画",
+      "resolution": "解像度",
+      "maxBitrate": "最大ビットレート",
+      "automatic": "自動（{{bitrate}}）",
+      "mbps": "{{value}} Mbps"
+    },
     "streamViewers_one": "{{count}} 人が視聴中",
     "streamViewers_other": "{{count}} 人が視聴中",
     "micPermission": "通話に参加するにはマイクへのアクセスが必要です。設定アプリでオンにしてください。",
@@ -3488,7 +3499,10 @@
     "quality": "画質",
     "qualitySource": "元のサイズ",
     "frameRate": "フレームレート",
-    "showCursor": "カーソルを表示"
+    "showCursor": "カーソルを表示",
+    "noPermission": "Mudrix は画面を収録できません",
+    "noPermissionHint": "システム設定で許可してから、Mudrix を再起動してください。",
+    "openSettings": "システム設定を開く"
   },
   "status": {
     "title": "ステータス",

@@ -7,6 +7,7 @@
 import { Channel, invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import i18n from '@/i18n';
+import type { ScreenShareSettings } from '@/call/screenShareQuality';
 import { SHARE_PICKER_EVENT } from './sharePicker';
 
 interface NativeSource {
@@ -20,12 +21,12 @@ type Choice = {
   id: string;
   name: string;
   audio: boolean;
-  maxHeight?: number | null;
-  fps?: number;
-  cursor?: boolean;
+  settings: ScreenShareSettings;
 } | null;
 
 const CAPTURE_ENDED_EVENT = 'screen-capture-ended';
+/** 4K, the most the desktop app captures */
+const SOURCE_HEIGHT = 2160;
 
 const pickerListeners = new Set<() => void>();
 let pendingChoice: ((choice: Choice) => void) | null = null;
@@ -119,7 +120,7 @@ async function audioTrack(channel: Channel<ArrayBuffer>) {
   return { track: destination.stream.getAudioTracks()[0], close: () => void context.close() };
 }
 
-function videoTrack(channel: Channel<ArrayBuffer>, maxHeight: number | null) {
+function videoTrack(channel: Channel<ArrayBuffer>) {
   const canvas = document.createElement('canvas');
   canvas.width = 1280;
   canvas.height = 720;
@@ -131,14 +132,12 @@ function videoTrack(channel: Channel<ArrayBuffer>, maxHeight: number | null) {
     decoding = true;
     void createImageBitmap(new Blob([buffer], { type: 'image/jpeg' }))
       .then((bitmap) => {
-        const scale = maxHeight && bitmap.height > maxHeight ? maxHeight / bitmap.height : 1;
-        const width = Math.max(1, Math.round(bitmap.width * scale));
-        const height = Math.max(1, Math.round(bitmap.height * scale));
+        const { width, height } = bitmap;
         if (canvas.width !== width || canvas.height !== height) {
           canvas.width = width;
           canvas.height = height;
         }
-        context.drawImage(bitmap, 0, 0, width, height);
+        context.drawImage(bitmap, 0, 0);
         bitmap.close();
       })
       .catch(() => {})
@@ -152,15 +151,17 @@ function videoTrack(channel: Channel<ArrayBuffer>, maxHeight: number | null) {
 export interface NativeScreenShare {
   video: MediaStreamTrack;
   audio: MediaStreamTrack | null;
-  fps: number;
-  setFps(fps: number): void;
+  settings: ScreenShareSettings;
+  setSettings(settings: ScreenShareSettings): void;
   stop(): void;
 }
 
-/**
- * Lets the user pick a screen or window and starts capturing it; null when cancelled, or when
- * this platform has no native capture (then the webview's own picker is used)
- */
+const captureQuality = ({ maxHeight, fps, cursor }: ScreenShareSettings) => ({
+  fps,
+  height: maxHeight ?? SOURCE_HEIGHT,
+  cursor,
+});
+
 const support = () => invoke<{ video: boolean; audio: boolean }>('screen_capture_supported');
 
 /** Whether the picker should offer sharing system audio */
@@ -168,26 +169,29 @@ export async function screenShareAudioSupported(): Promise<boolean> {
   return (await support()).audio;
 }
 
-export async function startScreenShare(settings: {
-  /** Longest side, in pixels, frames are scaled down to; null keeps the source's own size */
-  maxHeight: number | null;
-  fps: number;
-}): Promise<NativeScreenShare | null | undefined> {
+export const openScreenCaptureSettings = () => invoke<void>('open_screen_capture_settings');
+
+/**
+ * Lets the user pick a screen or window and starts capturing it; null when cancelled, undefined
+ * when this platform has no native capture (then the webview's own picker is used)
+ */
+export async function startScreenShare(
+  preferred: ScreenShareSettings
+): Promise<NativeScreenShare | null | undefined> {
   const supported = await support();
   if (!supported.video) return undefined;
   const choice = await pickSource();
   if (!choice) return null;
-  const maxHeight = choice.maxHeight ?? settings.maxHeight;
-  const fps = Math.max(1, Math.min(60, Math.round(choice.fps ?? settings.fps)));
+  const settings = choice.settings ?? preferred;
   const frames = new Channel<ArrayBuffer>();
   const audioChunks = new Channel<ArrayBuffer>();
-  const video = videoTrack(frames, maxHeight);
+  const video = videoTrack(frames);
   const withAudio = choice.audio && supported.audio;
   const audio = withAudio ? await audioTrack(audioChunks) : null;
   await invoke('start_screen_capture', {
     id: choice.id,
     audio: withAudio,
-    fps,
+    quality: captureQuality(settings),
     frames,
     audioOut: audioChunks,
   });
@@ -200,9 +204,9 @@ export async function startScreenShare(settings: {
   return {
     video,
     audio: audio?.track ?? null,
-    fps,
-    setFps(next) {
-      if (!stopped) void invoke('set_screen_capture_fps', { fps: next });
+    settings,
+    setSettings(next) {
+      if (!stopped) void invoke('set_screen_capture_quality', { quality: captureQuality(next) });
     },
     stop() {
       if (stopped) return;

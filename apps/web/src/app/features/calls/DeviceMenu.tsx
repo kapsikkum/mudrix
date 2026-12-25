@@ -113,7 +113,7 @@ interface Choice {
   label: string;
 }
 
-function ChoiceRow({
+export function ChoiceRow({
   heading,
   options,
   selected,
@@ -143,21 +143,23 @@ function ChoiceRow({
     }
     const row = rowRef.current.getBoundingClientRect();
     const { width, height } = flyoutRef.current.getBoundingClientRect();
+    // The menu may be in the call's window of its own, which is another window
+    const win = rowRef.current.ownerDocument.defaultView ?? window;
     // The flyout opens on the reading end side and falls back to the other side if it won't fit
     const after = row.right + 4;
     const before = row.left - width - 4;
-    const fitsAfter = after + width + FLYOUT_EDGE <= window.innerWidth;
+    const fitsAfter = after + width + FLYOUT_EDGE <= win.innerWidth;
     const fitsBefore = before >= FLYOUT_EDGE;
     const left = isRtl()
       ? fitsBefore
         ? before
-        : Math.min(after, window.innerWidth - width - FLYOUT_EDGE)
+        : Math.min(after, win.innerWidth - width - FLYOUT_EDGE)
       : fitsAfter
         ? after
         : Math.max(FLYOUT_EDGE, before);
     const top = Math.max(
       FLYOUT_EDGE,
-      Math.min(row.top - 6, window.innerHeight - height - FLYOUT_EDGE)
+      Math.min(row.top - 6, win.innerHeight - height - FLYOUT_EDGE)
     );
     setPosition({ left, top });
   }, [open, options.length]);
@@ -215,7 +217,7 @@ function ChoiceRow({
 }
 
 /** Which row's flyout is open: one at a time, closing a moment after the pointer leaves it */
-function useFlyout() {
+export function useFlyout() {
   const [openKey, setOpenKey] = useState<string | null>(null);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cancelClose = () => {
@@ -300,11 +302,19 @@ function DeviceList({ kinds, onDone }: { kinds: DeviceKind[]; onDone: () => void
 
 export function DeviceControl({
   kinds,
+  ...props
+}: Omit<React.ComponentProps<typeof SplitControl>, 'menu'> & { kinds: DeviceKind[] }) {
+  return <SplitControl {...props} menu={(close) => <DeviceList kinds={kinds} onDone={close} />} />;
+}
+
+/** A button with a caret beside it that opens a menu */
+export function SplitControl({
+  menu,
   label,
   variant,
   children,
 }: {
-  kinds: DeviceKind[];
+  menu: (close: () => void) => React.ReactNode;
   label: string;
   variant: 'bar' | 'panel';
   children: React.ReactElement;
@@ -328,7 +338,7 @@ export function DeviceControl({
         </button>
       </Tooltip>
       <Popover open={open} onClose={close} anchorRef={ref} placement="top-start" role="menu" dense>
-        {open && <DeviceList kinds={kinds} onDone={close} />}
+        {open && menu(close)}
       </Popover>
     </span>
   );

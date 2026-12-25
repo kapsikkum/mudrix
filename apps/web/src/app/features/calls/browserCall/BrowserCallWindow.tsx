@@ -76,7 +76,7 @@ const COMMANDS = new Set<string>([
   'setDeafened',
   'setCamera',
   'setScreenShare',
-  'setScreenShareFps',
+  'setScreenShareQuality',
   'switchDevice',
   'startAudio',
   'setUserVolume',

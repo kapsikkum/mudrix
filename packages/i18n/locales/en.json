@@ -1869,6 +1869,17 @@
     "streamQuality": "{{height}}p · {{fps}} FPS",
     "streamFrameRate": "Frame rate",
     "streamFps": "{{fps}} FPS",
+    "shareQuality": {
+      "title": "Stream quality",
+      "dataSaver": "Data saver",
+      "standard": "Standard",
+      "text": "Sharp text",
+      "smooth": "Smooth video",
+      "resolution": "Resolution",
+      "maxBitrate": "Maximum bitrate",
+      "automatic": "Automatic ({{bitrate}})",
+      "mbps": "{{value}} Mbps"
+    },
     "streamViewers_one": "{{count}} person watching",
     "streamViewers_other": "{{count}} people watching",
     "micPermission": "Microphone access is needed to join calls. Turn it on in the Settings app.",
@@ -3488,7 +3499,10 @@
     "quality": "Quality",
     "qualitySource": "Source",
     "frameRate": "Frame rate",
-    "showCursor": "Show cursor"
+    "showCursor": "Show cursor",
+    "noPermission": "Mudrix can't record your screen",
+    "noPermissionHint": "Allow it in System Settings, then restart Mudrix.",
+    "openSettings": "Open System Settings"
   },
   "status": {
     "title": "Status",

@@ -1959,6 +1959,17 @@
     "streamQuality": "{{height}}p · {{fps}} FPS",
     "streamFrameRate": "Liczba klatek na sekundę",
     "streamFps": "{{fps}} FPS",
+    "shareQuality": {
+      "title": "Jakość transmisji",
+      "dataSaver": "Oszczędzanie danych",
+      "standard": "Standardowa",
+      "text": "Ostry tekst",
+      "smooth": "Płynne wideo",
+      "resolution": "Rozdzielczość",
+      "maxBitrate": "Maksymalna przepływność",
+      "automatic": "Automatycznie ({{bitrate}})",
+      "mbps": "{{value}} Mb/s"
+    },
     "streamViewers_one": "{{count}} osoba ogląda",
     "streamViewers_other": "{{count}} osób ogląda",
     "streamViewers_few": "{{count}} osoby oglądają",
@@ -3616,7 +3627,10 @@
     "quality": "Jakość",
     "qualitySource": "Oryginalna",
     "frameRate": "Liczba klatek na sekundę",
-    "showCursor": "Pokaż kursor"
+    "showCursor": "Pokaż kursor",
+    "noPermission": "Mudrix nie może nagrywać Twojego ekranu",
+    "noPermissionHint": "Zezwól na to w Ustawieniach systemowych, a potem uruchom Mudrix ponownie.",
+    "openSettings": "Otwórz Ustawienia systemowe"
   },
   "status": {
     "title": "Status",

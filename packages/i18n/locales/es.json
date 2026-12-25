@@ -1869,6 +1869,17 @@
     "streamQuality": "{{height}}p · {{fps}} FPS",
     "streamFrameRate": "Fotogramas por segundo",
     "streamFps": "{{fps}} FPS",
+    "shareQuality": {
+      "title": "Calidad de la transmisión",
+      "dataSaver": "Ahorro de datos",
+      "standard": "Estándar",
+      "text": "Texto nítido",
+      "smooth": "Vídeo fluido",
+      "resolution": "Resolución",
+      "maxBitrate": "Tasa de bits máxima",
+      "automatic": "Automática ({{bitrate}})",
+      "mbps": "{{value}} Mbps"
+    },
     "streamViewers_one": "{{count}} persona viendo",
     "streamViewers_other": "{{count}} personas viendo",
     "micPermission": "Se necesita acceso al micrófono para unirse a llamadas. Actívalo en la app Ajustes.",
@@ -3488,7 +3499,10 @@
     "quality": "Calidad",
     "qualitySource": "Original",
     "frameRate": "Fotogramas por segundo",
-    "showCursor": "Mostrar cursor"
+    "showCursor": "Mostrar cursor",
+    "noPermission": "Mudrix no puede grabar tu pantalla",
+    "noPermissionHint": "Permítelo en Ajustes del Sistema y reinicia Mudrix.",
+    "openSettings": "Abrir Ajustes del Sistema"
   },
   "status": {
     "title": "Estado",

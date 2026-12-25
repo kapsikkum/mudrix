@@ -1869,6 +1869,17 @@
     "streamQuality": "{{height}}p · {{fps}} FPS",
     "streamFrameRate": "Framesnelheid",
     "streamFps": "{{fps}} FPS",
+    "shareQuality": {
+      "title": "Streamkwaliteit",
+      "dataSaver": "Databesparing",
+      "standard": "Standaard",
+      "text": "Scherpe tekst",
+      "smooth": "Vloeiende video",
+      "resolution": "Resolutie",
+      "maxBitrate": "Maximale bitsnelheid",
+      "automatic": "Automatisch ({{bitrate}})",
+      "mbps": "{{value}} Mbps"
+    },
     "streamViewers_one": "{{count}} persoon kijkt mee",
     "streamViewers_other": "{{count}} personen kijken mee",
     "micPermission": "Toegang tot de microfoon is nodig om deel te nemen aan oproepen. Zet dit aan in de app Instellingen.",
@@ -3488,7 +3499,10 @@
     "quality": "Kwaliteit",
     "qualitySource": "Bron",
     "frameRate": "Framesnelheid",
-    "showCursor": "Cursor tonen"
+    "showCursor": "Cursor tonen",
+    "noPermission": "Mudrix kan je scherm niet opnemen",
+    "noPermissionHint": "Sta het toe in Systeeminstellingen en start Mudrix daarna opnieuw.",
+    "openSettings": "Systeeminstellingen openen"
   },
   "status": {
     "title": "Status",
