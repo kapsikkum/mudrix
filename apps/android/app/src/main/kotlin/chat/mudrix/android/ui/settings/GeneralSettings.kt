@@ -166,7 +166,7 @@ internal fun AppearanceSettings(onBack: () -> Unit) {
             }
             SettingsDivider()
             PickerRow(
-                tr("settings.appearance.messageLayoutMobile"),
+                tr("settings.appearance.messageLayout"),
                 prefs.messageLayout,
                 listOf(
                     MessageLayout.modern to tr("settings.appearance.modern"),
@@ -174,7 +174,6 @@ internal fun AppearanceSettings(onBack: () -> Unit) {
                     MessageLayout.compact to tr("settings.appearance.compact"),
                 ),
                 { prefs.messageLayout = it },
-                note = tr("settings.appearance.messageLayoutMobileNote"),
             )
             SettingsDivider()
             if (prefs.messageLayout == MessageLayout.classic) {
