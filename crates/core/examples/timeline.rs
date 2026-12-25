@@ -11,7 +11,7 @@ mod common;
 use std::time::Duration;
 
 use mudrix_core::{
-    CreateRoomOptions, EntryContent, RoomTimeline, TimelineEntry, UploadedAttachment,
+    CreateRoomOptions, EntryContent, RoomTimeline, TimelineEntry, TimelineKind, UploadedAttachment,
 };
 use serde_json::{json, Value};
 use tokio::sync::oneshot;
@@ -71,6 +71,28 @@ async fn fully_read(session: &mudrix_core::Session, room_id: &str) -> Result<Val
         .await?)
 }
 
+/// Sends only a read receipt, without moving the fully-read marker
+async fn receipt(
+    session: &mudrix_core::Session,
+    room_id: &str,
+    event_id: &str,
+) -> Result<(), BoxError> {
+    let url = format!(
+        "{}/_matrix/client/v3/rooms/{}/receipt/m.read/{}",
+        common::server(),
+        urlencode(room_id),
+        urlencode(event_id)
+    );
+    reqwest::Client::new()
+        .post(url)
+        .bearer_auth(&session.access_token)
+        .json(&json!({}))
+        .send()
+        .await?
+        .error_for_status()?;
+    Ok(())
+}
+
 fn urlencode(s: &str) -> String {
     url::form_urlencoded::byte_serialize(s.as_bytes()).collect()
 }
@@ -128,6 +150,32 @@ async fn main() -> Result<(), BoxError> {
     })
     .await?;
     println!("bob's unthreaded receipt shows on the message");
+
+    // Many apps only move the receipt, which leaves the fully-read marker behind
+    for body in ["read elsewhere 1", "read elsewhere 2"] {
+        a.send_text(body, None).await?;
+    }
+    let elsewhere = wait_for(&b, "the messages to read elsewhere", |e| {
+        event_id_of(e, "read elsewhere 2")
+    })
+    .await?;
+    receipt(&bob_session, &room_id, &elsewhere).await?;
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    let opened = bob.timeline_of(&room_id, TimelineKind::Unread).await?;
+    let start = opened.unread_start();
+    assert!(
+        start.is_none(),
+        "a read room has unread messages: {start:?}"
+    );
+    a.send_text("really unread", None).await?;
+    let unread = wait_for(&b, "the unread message", |e| {
+        event_id_of(e, "really unread")
+    })
+    .await?;
+    let opened = bob.timeline_of(&room_id, TimelineKind::Unread).await?;
+    let start = opened.unread_start().ok_or("nothing is unread")?;
+    assert_eq!((start.event_id, start.count), (Some(unread), 1));
+    println!("a room read in another app is read, and what comes after it is unread");
 
     a.send_message(
         mudrix_core::MessageKind::Text,

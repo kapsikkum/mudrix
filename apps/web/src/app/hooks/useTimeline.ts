@@ -34,6 +34,7 @@ import {
   rowEvents,
 } from '@/app/features/timeline/message/entry';
 import type { ItemRange } from '@/app/hooks/useVirtualPaginator';
+import { entryHoldsEvent, findUnread } from '@/app/hooks/findUnread';
 import {
   isReceiptAnchorEntry,
   isSystemLine,
@@ -99,12 +100,6 @@ export interface TimelineItem {
 export function itemContainsEvent(item: TimelineItem, eventId: string): boolean {
   if (item.eventId === eventId) return true;
   return item.galleryEvents?.some((e) => entryEventId(e) === eventId) ?? false;
-}
-
-/** Whether `eventId` is this entry or one of the images the core grouped into it */
-function entryHoldsEvent(entry: EventEntry, eventId: string): boolean {
-  if (entryEventId(entry) === eventId) return true;
-  return entry.group?.images.some((image) => (image.eventId ?? image.id) === eventId) ?? false;
 }
 
 export function indexOfEvent(items: TimelineItem[], eventId: string): number {
@@ -354,29 +349,6 @@ export function useBuildContext(client: MudrixClient, roomId: string | null): Bu
     [myId, roomPerms, pinnedIds, ignoredUsers, lookupMember, groupImages, hide]
   );
   return context;
-}
-
-function findUnread(
-  entries: TimelineEntry[],
-  myId: string
-): { firstUnread: string | null; readUpTo: string | null } {
-  const marker = entries.findIndex((e) => e.kind === 'readMarker');
-  if (marker === -1) return { firstUnread: null, readUpTo: null };
-  let readUpTo: string | null = null;
-  for (let i = marker - 1; i >= 0; i--) {
-    const entry = entries[i];
-    if (isReceiptAnchorEntry(entry)) {
-      readUpTo = entryEventId(entry);
-      break;
-    }
-  }
-  for (let i = marker + 1; i < entries.length; i++) {
-    const entry = entries[i];
-    if (!isReceiptAnchorEntry(entry)) continue;
-    if (entry.sender === myId) continue;
-    return { firstUnread: entryEventId(entry), readUpTo };
-  }
-  return { firstUnread: null, readUpTo };
 }
 
 interface PendingJump {
@@ -701,9 +673,14 @@ export function useTimeline(
   }, [roomId, baseKindKey]);
 
   // Until the read marker turns up, look again whenever older messages were loaded
-  if (!unreadLatchRef.current && events.length > 0 && unreadOldestRef.current !== events[0].id) {
+  if (
+    unreadStart &&
+    !unreadLatchRef.current &&
+    events.length > 0 &&
+    unreadOldestRef.current !== events[0].id
+  ) {
     unreadOldestRef.current = events[0].id;
-    const found = findUnread(entries, myId);
+    const found = findUnread(entries, unreadStart, myId);
     if (found.readUpTo !== null || entries.some((e) => e.kind === 'readMarker')) {
       unreadLatchRef.current = true;
     }
