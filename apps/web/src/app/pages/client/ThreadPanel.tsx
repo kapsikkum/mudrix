@@ -557,6 +557,7 @@ export function ThreadPanel({
                   )}
                   <Message
                     roomId={roomId}
+                    threadId={rootId}
                     timeline={timeline}
                     event={item.event}
                     isOwn={item.isOwn}

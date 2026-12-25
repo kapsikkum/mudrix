@@ -110,6 +110,7 @@ import * as reactionDetailsCss from './ReactionDetails.css';
 import {
   editMessageAtom,
   toggleUserProfileAtom,
+  composerDraftKey,
   mentionInsertAtom,
   developerModeAtom,
   hiddenMediaAtom,
@@ -181,6 +182,7 @@ export interface MessageProps {
   onResend?: (event: MatrixEvent) => void;
   onCancel?: (event: MatrixEvent) => void;
   onJumpToEvent?: (eventId: string) => void;
+  threadId?: string;
   hideReplyQuote?: boolean;
   hideThreadBadge?: boolean;
   hover: MessageHover;
@@ -226,6 +228,7 @@ export const Message = memo(function Message({
   onCancel,
   onJumpToEvent,
   onThreadClick,
+  threadId,
   hideReplyQuote = false,
   hideThreadBadge = false,
   hover,
@@ -295,7 +298,12 @@ export const Message = memo(function Message({
       if (e.shiftKey) {
         // A mention names the account, not the persona it sent this with
         const name = personaAccountName ?? senderName;
-        setMentionInsert({ text: `@${name} `, displayName: name, userId: senderId });
+        setMentionInsert({
+          composerKey: composerDraftKey(roomId, threadId),
+          text: `@${name} `,
+          displayName: name,
+          userId: senderId,
+        });
         return;
       }
       const rect = e.currentTarget.getBoundingClientRect();
@@ -306,7 +314,7 @@ export const Message = memo(function Message({
         triggerElement: e.currentTarget as HTMLElement,
       });
     },
-    [senderId, roomId, senderName, personaAccountName, setMentionInsert, toggleProfile]
+    [senderId, roomId, threadId, senderName, personaAccountName, setMentionInsert, toggleProfile]
   );
 
   const personaVia = personaAccountName ? (
