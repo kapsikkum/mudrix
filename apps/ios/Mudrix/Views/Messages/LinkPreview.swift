@@ -1364,8 +1364,9 @@ private final class EmbedAudioModel: ObservableObject {
                 .receive(on: DispatchQueue.main)
                 .sink { [weak self] _ in self?.finished() },
             // A call, or pulled-out headphones, stops the player by itself
-            player.publisher(for: \.timeControlStatus).receive(on: DispatchQueue.main).sink { [weak self] status in
-                if status == .paused { self?.isPlaying = false }
+            player.publisher(for: \.timeControlStatus).dropFirst().receive(on: DispatchQueue.main).sink { [weak self] _ in
+                guard let self, let player = self.player else { return }
+                self.isPlaying = player.timeControlStatus != .paused
             },
         ]
         return player
@@ -1413,15 +1414,17 @@ private struct EmbedAudioRow: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel(model.isPlaying ? String(localized: "voiceMessagePlayer.pause") : String(localized: "voiceMessagePlayer.play"))
-            Slider(value: Binding(get: { min(model.time, model.duration) }, set: { model.seek(to: $0) }), in: 0...max(model.duration, 1))
-                .tint(theme.accent)
-                .disabled(model.duration == 0)
-                .accessibilityLabel(String(localized: "timeline.linkEmbed.seek"))
-                .accessibilityValue(clock(model.time))
             if model.duration > 0 {
+                Slider(value: Binding(get: { min(model.time, model.duration) }, set: { model.seek(to: $0) }), in: 0...model.duration)
+                    .tint(theme.accent)
+                    .accessibilityLabel(String(localized: "timeline.linkEmbed.seek"))
+                    .accessibilityValue(clock(model.time))
                 Text(clock(max(model.duration - model.time, 0)))
                     .font(.wizard(WZ.FontSize.sm).monospacedDigit())
                     .foregroundStyle(theme.textMuted)
+            } else {
+                // Nothing to seek in before the clip is loaded
+                Capsule().fill(theme.bgActive).frame(height: WZ.Space.space2)
             }
         }
         .onDisappear { model.pause() }
