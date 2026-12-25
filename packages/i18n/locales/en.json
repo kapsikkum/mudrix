@@ -2984,6 +2984,8 @@
       "shareNote": "Other people see the game or music playing on this device, on your profile and in member lists. Nothing is looked at while this is off.",
       "shareNoteIos": "Mudrix can't see what other apps play on iPhone and iPad, so this applies to your other devices. Turning it off removes what they show on your profile.",
       "games": "Games",
+      "gamesFlatpak": "The Flatpak only sees games when it may use X11. The help page says how to allow it.",
+      "gamesUnsupported": "Games can't be detected on this system yet.",
       "music": "Music",
       "musicNote": "From media players such as Spotify. Browsers are never shared.",
       "nowPlaying": "Right now: playing {{name}}",

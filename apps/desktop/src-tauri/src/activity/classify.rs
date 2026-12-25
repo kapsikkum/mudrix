@@ -19,18 +19,29 @@ use std::sync::OnceLock;
 #[derive(Debug, Deserialize)]
 struct Entry {
     name: String,
+    #[serde(default)]
     exes: Vec<String>,
     /// When set, one of the program's window titles must start with one of these.
     #[serde(default)]
     titles: Vec<String>,
+    /// File names of the Linux version, written like `exes`.
+    #[serde(default)]
+    linux: Vec<String>,
+    /// When set, the Linux version's command line must contain one of these.
+    #[serde(default)]
+    args: Vec<String>,
 }
 
 struct Catalog {
     entries: Vec<Entry>,
     /// Lower-case exe file name -> (index into `entries`, folders the path must end with).
     /// Discord's list writes some as `_retail_/wow.exe`: the folder tells builds apart.
-    by_exe: HashMap<String, Vec<(usize, Option<String>)>>,
+    by_exe: Index,
+    /// The same for `linux`.
+    by_linux: Index,
 }
+
+type Index = HashMap<String, Vec<(usize, Option<String>)>>;
 
 /// `/` separators and lower case.
 fn normalise_path(path: &str) -> String {
@@ -43,40 +54,86 @@ fn catalog() -> &'static Catalog {
         let entries: Vec<Entry> =
             serde_json::from_str(include_str!(concat!(env!("OUT_DIR"), "/games.min.json")))
                 .unwrap_or_default();
-        let mut by_exe: HashMap<String, Vec<(usize, Option<String>)>> = HashMap::new();
-        for (i, entry) in entries.iter().enumerate() {
-            for exe in &entry.exes {
-                // `>name.exe` means "only when started with certain arguments", which we cannot see;
-                // taken as the bare name it would call every `javaw.exe` Minecraft.
-                if exe.starts_with('>') {
-                    continue;
-                }
-                let exe = normalise_path(exe);
-                match exe.rsplit_once('/') {
-                    Some((_, file)) => by_exe
-                        .entry(file.to_string())
-                        .or_default()
-                        .push((i, Some(exe.clone()))),
-                    None => by_exe.entry(exe).or_default().push((i, None)),
-                }
+        let by_exe = index(&entries, |entry| &entry.exes);
+        let by_linux = index(&entries, |entry| &entry.linux);
+        Catalog {
+            entries,
+            by_exe,
+            by_linux,
+        }
+    })
+}
+
+fn index(entries: &[Entry], exes: impl Fn(&Entry) -> &Vec<String>) -> Index {
+    let mut index = Index::new();
+    for (i, entry) in entries.iter().enumerate() {
+        for exe in exes(entry) {
+            // `>name.exe` means "only when started with certain arguments", which we cannot see;
+            // taken as the bare name it would call every `javaw.exe` Minecraft.
+            if exe.starts_with('>') {
+                continue;
+            }
+            let exe = normalise_path(exe);
+            match exe.rsplit_once('/') {
+                Some((_, file)) => index
+                    .entry(file.to_string())
+                    .or_default()
+                    .push((i, Some(exe.clone()))),
+                None => index.entry(exe).or_default().push((i, None)),
             }
         }
-        Catalog { entries, by_exe }
-    })
+    }
+    index
+}
+
+/// The entries of `index` for a program, by its file name and, where one asks for it, its folder.
+fn entries_for<'a>(
+    index: &'a Index,
+    exe_file: &str,
+    path: &str,
+) -> impl Iterator<Item = &'static Entry> + use<'a> {
+    let path = format!("/{}", normalise_path(path));
+    index
+        .get(&exe_file.to_lowercase())
+        .into_iter()
+        .flatten()
+        .filter(move |(_, folders)| {
+            folders
+                .as_ref()
+                .is_none_or(|folders| path.ends_with(&format!("/{folders}")))
+        })
+        .map(|(i, _)| &catalog().entries[*i])
+}
+
+/// The name from the hand-kept list for a Linux program, if it is on it.
+#[cfg(any(target_os = "linux", test))]
+pub fn native_name(exe_file: &str, path: &str, args: &str) -> Option<&'static str> {
+    let args = args.to_lowercase();
+    let listed = entries_for(&catalog().by_linux, exe_file, path).find(|entry| {
+        entry.args.is_empty()
+            || entry
+                .args
+                .iter()
+                .any(|arg| args.contains(&arg.to_lowercase()))
+    });
+    if let Some(entry) = listed {
+        return Some(&entry.name);
+    }
+    // Discord's list knows few Linux versions. Among the person's games, one that is called like
+    // the Windows version is taken for it.
+    if !is_likely_game_path(path) {
+        return None;
+    }
+    let lower = exe_file.to_lowercase();
+    let bare = [".exe", ".x86_64", ".x86", ".x64", ".bin"]
+        .iter()
+        .fold(lower.as_str(), |name, end| name.trim_end_matches(end));
+    curated_name(&format!("{bare}.exe"), path, &[])
 }
 
 /// The name from the hand-kept list for this program, if it is on it.
 pub fn curated_name(exe_file: &str, path: &str, titles: &[String]) -> Option<&'static str> {
-    let catalog = catalog();
-    let candidates = catalog.by_exe.get(&exe_file.to_lowercase())?;
-    let path = format!("/{}", normalise_path(path));
-    candidates.iter().find_map(|(i, folders)| {
-        if let Some(folders) = folders {
-            if !path.ends_with(&format!("/{folders}")) {
-                return None;
-            }
-        }
-        let entry = &catalog.entries[*i];
+    entries_for(&catalog().by_exe, exe_file, path).find_map(|entry| {
         let title_ok = entry.titles.is_empty()
             || titles.iter().any(|title| {
                 let title = title.trim().to_lowercase();
@@ -130,13 +187,30 @@ const NOT_GAME_FOLDERS: &[&str] = &[
     "battleye",
     "redist",
     "_commonredist",
+    // Heroic keeps its Wine prefixes beside the games
+    "prefixes",
 ];
+
+/// Steam keeps its own tools among the games, some with a version in their name.
+fn is_tool_folder(folder: &str) -> bool {
+    let folder = folder.to_lowercase();
+    NOT_GAME_FOLDERS.contains(&folder.as_str())
+        || [
+            "proton ",
+            "proton-",
+            "steamlinuxruntime",
+            "legacysteamruntime",
+        ]
+        .iter()
+        .any(|start| folder.starts_with(start))
+}
 
 fn is_helper_exe(exe_file: &str) -> bool {
     let lower = exe_file.to_lowercase();
     HELPER_WORDS.iter().any(|word| lower.contains(word))
 }
 
+#[cfg(windows)]
 fn is_helper_product_name(name: &str) -> bool {
     let lower = name.to_lowercase();
     is_helper_exe(&lower)
@@ -257,11 +331,6 @@ pub fn pe_product_name(path: &str) -> Option<String> {
     candidate_product.or(candidate_desc)
 }
 
-#[cfg(not(windows))]
-pub fn pe_product_name(_path: &str) -> Option<String> {
-    None
-}
-
 /// Checks the Windows registry to see if Steam currently reports an active game AppID.
 #[cfg(windows)]
 pub fn active_steam_appid() -> Option<u32> {
@@ -303,11 +372,6 @@ pub fn active_steam_appid() -> Option<u32> {
             }
         }
     }
-    None
-}
-
-#[cfg(not(windows))]
-pub fn active_steam_appid() -> Option<u32> {
     None
 }
 
@@ -353,6 +417,7 @@ const OTHER_LIBRARIES: &[&str] = &[
     "/ubisoft game launcher/games/",
     "/ea games/",
     "/xboxgames/",
+    "/games/heroic/",
 ];
 
 /// Where an exe lives, if that is a game library. `path` is the full path to the exe.
@@ -382,7 +447,7 @@ pub fn installed_game(path: &str) -> Option<InstalledGame> {
     if folder.is_empty() || !slashed[root_end..].contains('/') {
         return None;
     }
-    if NOT_GAME_FOLDERS.contains(&folder.to_lowercase().as_str()) {
+    if is_tool_folder(folder) {
         return None;
     }
     Some(InstalledGame {
@@ -410,6 +475,7 @@ pub fn parse_manifest(text: &str) -> Option<(String, String)> {
 }
 
 /// Extracts just the game `name` from an `appmanifest_*.acf` file without needing `installdir`.
+#[cfg(windows)]
 pub fn parse_manifest_name(text: &str) -> Option<String> {
     for line in text.lines() {
         let mut quoted = line.split('"').skip(1).step_by(2);
@@ -471,6 +537,55 @@ mod tests {
             installed_game(r"D:\SteamLibrary\steamapps\common\Hades II\Ship\Hades2.exe").unwrap();
         assert_eq!(game.folder, "Hades II");
         assert_eq!(game.steamapps.as_deref(), Some("D:/SteamLibrary/steamapps"));
+    }
+
+    #[test]
+    fn steam_games_are_found_on_linux_and_its_tools_are_not() {
+        let common = "/home/a/.local/share/Steam/steamapps/common";
+        let game = installed_game(&format!("{common}/Factorio/bin/x64/factorio")).unwrap();
+        assert_eq!(game.folder, "Factorio");
+        assert_eq!(
+            game.steamapps.as_deref(),
+            Some("/home/a/.local/share/Steam/steamapps")
+        );
+        for tool in [
+            "Proton 9.0 (Beta)/files/bin/wineserver",
+            "Proton - Experimental/proton",
+            "SteamLinuxRuntime_sniper/pressure-vessel/bin/pressure-vessel-wrap",
+            "SteamVR/bin/linux64/vrserver",
+        ] {
+            assert_eq!(installed_game(&format!("{common}/{tool}")), None, "{tool}");
+        }
+        let heroic = installed_game("/home/a/Games/Heroic/Celeste/Celeste.exe").unwrap();
+        assert_eq!(heroic.folder, "Celeste");
+    }
+
+    #[test]
+    fn linux_versions_are_recognised() {
+        assert_eq!(
+            native_name("hoi4", "/opt/hoi4/hoi4", ""),
+            Some("Hearts of Iron IV")
+        );
+        let launcher = "java -cp a.jar net.minecraft.client.main.Main --version 1.21";
+        assert_eq!(
+            native_name("java", "/usr/bin/java", launcher),
+            Some("Minecraft")
+        );
+        assert_eq!(
+            native_name("java", "/usr/bin/java", "java -jar jenkins.war"),
+            None
+        );
+        assert_eq!(
+            native_name(
+                "Celeste.bin.x86_64",
+                "/home/a/Games/Celeste/Celeste.bin.x86_64",
+                ""
+            ),
+            Some("Celeste")
+        );
+        // The Windows names say nothing about programs elsewhere
+        assert_eq!(native_name("celeste", "/usr/bin/celeste", ""), None);
+        assert_eq!(native_name("bash", "/usr/bin/bash", ""), None);
     }
 
     #[test]

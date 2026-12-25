@@ -1,31 +1,16 @@
-//! Windows: the track playing right now, from the System Media Transport Controls (the same
-//! source as the volume flyout's media card). Spotify, most music players and many other apps
-//! report to it.
-//!
-//! Only music is shared. Browsers are left out on purpose: a tab that plays something says what
-//! the person is browsing, which is not what they agreed to share. So are video players (VLC, MPC,
-//! mpv, Movies & TV, streaming apps): their "title" is the name of the film or file. A session has
-//! to say it is music; one that says nothing about its type counts only for a known music app.
-
-use windows::Media::Control::{
-    GlobalSystemMediaTransportControlsSession as Session,
-    GlobalSystemMediaTransportControlsSessionManager as Manager,
-    GlobalSystemMediaTransportControlsSessionPlaybackStatus as Status,
-};
-use windows::Media::MediaPlaybackType;
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Track {
-    pub title: String,
-    pub artist: String,
-}
+//! Which media players count as music, by the id the system knows them under.
 
 /// Parts of the source app's id that mean "a web browser".
 const BROWSERS: &[&str] = &[
     "chrome",
     "msedge",
     "edge",
+    "chromium",
+    "epiphany",
+    "falkon",
     "firefox",
+    "floorp",
+    "konqueror",
     "brave",
     "opera",
     "vivaldi",
@@ -37,6 +22,8 @@ const BROWSERS: &[&str] = &[
     // An embedded web view (what an app like this one is built on) is a browser too.
     "msedgewebview2",
     "webview2",
+    // KDE's add-on that passes on what a tab plays
+    "browser",
     // Firefox reports its install id instead of a name.
     "308046b0af4a39cb",
 ];
@@ -95,6 +82,12 @@ const VIDEO_APPS: &[&str] = &[
     "youtube",
     "videos",
     "video",
+    "celluloid",
+    "clapper",
+    "dragonplayer",
+    "haruna",
+    "showtime",
+    "totem",
 ];
 
 /// Music apps trusted even when their session does not say what type it is.
@@ -119,6 +112,25 @@ const MUSIC_APPS: &[&str] = &[
     "qobuz",
     "groove",
     "mediamonkey",
+    "amarok",
+    "amberol",
+    "audacious",
+    "cantata",
+    "cider",
+    "clementine",
+    "cmus",
+    "deadbeef",
+    "elisa",
+    "feishin",
+    "g4music",
+    "gapless",
+    "lollypop",
+    "mpd",
+    "ncspot",
+    "quodlibet",
+    "rhythmbox",
+    "supersonic",
+    "tauon",
 ];
 
 fn is_video_app(app_id: &str) -> bool {
@@ -131,63 +143,12 @@ fn is_music_app(app_id: &str) -> bool {
     MUSIC_APPS.iter().any(|m| id.contains(m))
 }
 
-/// Whether a session counts as music: it says so, or it is a known music app and says nothing.
-fn counts_as_music(app_id: &str, kind: Option<MediaPlaybackType>) -> bool {
+/// Whether a player's track counts as music: it says so, or it is a known music app and says nothing.
+pub fn counts_as_music(app_id: &str, says_music: Option<bool>) -> bool {
     if is_browser(app_id) || is_video_app(app_id) || is_self(app_id) {
         return false;
     }
-    match kind {
-        Some(MediaPlaybackType::Music) => true,
-        Some(MediaPlaybackType::Video) | Some(MediaPlaybackType::Image) => false,
-        _ => is_music_app(app_id),
-    }
-}
-
-/// The track that is playing, if any. Prefers the system's current session.
-pub fn playing() -> Option<Track> {
-    let manager = Manager::RequestAsync().ok()?.join().ok()?;
-    let mut sessions: Vec<Session> = Vec::new();
-    if let Ok(current) = manager.GetCurrentSession() {
-        sessions.push(current);
-    }
-    if let Ok(all) = manager.GetSessions() {
-        sessions.extend(all);
-    }
-    sessions.into_iter().find_map(|session| track_of(&session))
-}
-
-fn track_of(session: &Session) -> Option<Track> {
-    let status = session.GetPlaybackInfo().ok()?.PlaybackStatus().ok()?;
-    if status != Status::Playing {
-        return None;
-    }
-    let app = session.SourceAppUserModelId().ok()?.to_string();
-    if is_browser(&app) || is_video_app(&app) || is_self(&app) {
-        return None;
-    }
-    let props = session.TryGetMediaPropertiesAsync().ok()?.join().ok()?;
-    let kind = props.PlaybackType().and_then(|k| k.Value()).ok();
-    if !counts_as_music(&app, kind) {
-        return None;
-    }
-    let title = props.Title().ok()?.to_string();
-    if title.trim().is_empty() {
-        return None;
-    }
-    let artist = props.Artist().map(|a| a.to_string()).unwrap_or_default();
-    Some(Track { title, artist })
-}
-
-/// Every media session the system knows, as "app id: status" (for the probe test).
-#[cfg(test)]
-pub fn describe_sessions() -> Result<Vec<String>, windows::core::Error> {
-    let manager = Manager::RequestAsync()?.join()?;
-    let mut lines = Vec::new();
-    for session in manager.GetSessions()? {
-        let status = session.GetPlaybackInfo()?.PlaybackStatus()?;
-        lines.push(format!("{}: {:?}", session.SourceAppUserModelId()?, status));
-    }
-    Ok(lines)
+    says_music.unwrap_or_else(|| is_music_app(app_id))
 }
 
 #[cfg(test)]
@@ -208,10 +169,7 @@ mod tests {
     #[test]
     fn this_app_and_its_web_view_never_count() {
         for app in ["Mudrix.exe", "mudrix-desktop.exe", "MSEdgeWebView2"] {
-            assert!(
-                !counts_as_music(app, Some(MediaPlaybackType::Music)),
-                "{app}"
-            );
+            assert!(!counts_as_music(app, Some(true)), "{app}");
             assert!(!counts_as_music(app, None), "{app}");
         }
         assert!(is_self("Mudrix.exe"));
@@ -229,30 +187,18 @@ mod tests {
             "Microsoft.ZuneVideo_8wekyb3d8bbwe!Microsoft.ZuneVideo",
         ] {
             assert!(is_video_app(app), "{app}");
-            assert!(
-                !counts_as_music(app, Some(MediaPlaybackType::Music)),
-                "{app}"
-            );
+            assert!(!counts_as_music(app, Some(true)), "{app}");
             assert!(!counts_as_music(app, None), "{app}");
         }
     }
 
     #[test]
     fn music_needs_a_music_type_or_a_known_music_app() {
-        assert!(counts_as_music(
-            "Spotify.exe",
-            Some(MediaPlaybackType::Music)
-        ));
+        assert!(counts_as_music("Spotify.exe", Some(true)));
         assert!(counts_as_music("Spotify.exe", None));
-        assert!(counts_as_music(
-            "SomeNewPlayer.exe",
-            Some(MediaPlaybackType::Music)
-        ));
+        assert!(counts_as_music("SomeNewPlayer.exe", Some(true)));
         assert!(!counts_as_music("SomeNewPlayer.exe", None));
-        assert!(!counts_as_music(
-            "Spotify.exe",
-            Some(MediaPlaybackType::Video)
-        ));
+        assert!(!counts_as_music("Spotify.exe", Some(false)));
         assert!(counts_as_music(
             "Microsoft.ZuneMusic_8wekyb3d8bbwe!Microsoft.ZuneMusic",
             None

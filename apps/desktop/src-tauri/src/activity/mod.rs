@@ -10,17 +10,22 @@
 //!   there at once.
 //! - The `desktop://activity` event fires when that changes (payload: the list, empty for none).
 //!
-//! Games are programs with a window that are on the hand-kept list or run from a game library
-//! (`classify`); music is the track playing in a media player (`music`, never a browser).
-//! Windows only for now: elsewhere the scan reports nothing.
+//! Games are programs that are on the hand-kept list or run from a game library (`classify`);
+//! music is the track playing in a media player (`music`, never a browser). Windows and Linux:
+//! on macOS the scan reports nothing.
 
-// The detection itself is Windows-only; elsewhere most of this module is unused.
-#![cfg_attr(not(windows), allow(dead_code))]
+// Nothing scans on macOS, so most of this module is unused there.
+#![cfg_attr(target_os = "macos", allow(dead_code))]
 
 mod classify;
-#[cfg(windows)]
+#[cfg_attr(windows, path = "music_windows.rs")]
+#[cfg_attr(target_os = "linux", path = "music_linux.rs")]
+#[cfg(not(target_os = "macos"))]
 mod music;
-#[cfg(windows)]
+mod music_apps;
+#[cfg_attr(windows, path = "scan_windows.rs")]
+#[cfg_attr(target_os = "linux", path = "scan_linux.rs")]
+#[cfg(not(target_os = "macos"))]
 mod scan;
 
 use serde::{Deserialize, Serialize};
@@ -32,7 +37,6 @@ use tauri::{AppHandle, Emitter, Manager, State};
 const EVENT: &str = "desktop://activity";
 
 /// How often the scan runs.
-#[cfg_attr(not(windows), allow(dead_code))]
 const SCAN_INTERVAL: Duration = Duration::from_secs(6);
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -46,6 +50,13 @@ pub struct Activity {
     pub details: String,
     /// Epoch milliseconds since it has been going, 0 when unknown.
     pub started_at: u64,
+}
+
+/// The track a media player is playing.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Track {
+    pub title: String,
+    pub artist: String,
 }
 
 /// A program the person added by hand: when `exe` is running it counts as the game `name`.
@@ -167,9 +178,52 @@ fn scan_running_programs() -> Vec<RunningProgram> {
         out.sort_by_key(|p| p.exe.to_lowercase());
         out
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "linux")]
+    {
+        let mut seen = std::collections::HashSet::new();
+        let mut out: Vec<RunningProgram> = scan::Scanner::default()
+            .open_programs()
+            .into_iter()
+            .filter(|p| seen.insert(p.exe_file.to_lowercase()))
+            .map(|p| RunningProgram {
+                title: p
+                    .titles
+                    .into_iter()
+                    .find(|t| !t.trim().is_empty())
+                    .or(p.app_id)
+                    .unwrap_or_default(),
+                exe: p.exe_file,
+            })
+            .collect();
+        out.sort_by_key(|p| p.exe.to_lowercase());
+        out
+    }
+    #[cfg(target_os = "macos")]
     {
         Vec::new()
+    }
+}
+
+/// Whether running games can be seen here: `yes`, `no`, or `flatpak` for a Flatpak that isn't
+/// allowed to use the X server, the one place where it could see them.
+#[tauri::command]
+pub async fn game_detection() -> &'static str {
+    #[cfg(target_os = "linux")]
+    {
+        let sees_games = tauri::async_runtime::spawn_blocking(scan::can_see_games).await;
+        if sees_games.unwrap_or(false) {
+            "yes"
+        } else {
+            "flatpak"
+        }
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        if cfg!(windows) {
+            "yes"
+        } else {
+            "no"
+        }
     }
 }
 
@@ -216,9 +270,9 @@ fn run(app: AppHandle, shared: Arc<Shared>) {
 
 /// Keeps what is needed between scans.
 struct Detector {
-    #[cfg(windows)]
+    #[cfg(not(target_os = "macos"))]
     scanner: scan::Scanner,
-    #[cfg(windows)]
+    #[cfg(not(target_os = "macos"))]
     steam: SteamNames,
     /// The activities reported last time, so a game or track keeps its start time.
     last: Vec<Activity>,
@@ -227,9 +281,9 @@ struct Detector {
 impl Detector {
     fn new() -> Self {
         Self {
-            #[cfg(windows)]
+            #[cfg(not(target_os = "macos"))]
             scanner: scan::Scanner::default(),
-            #[cfg(windows)]
+            #[cfg(not(target_os = "macos"))]
             steam: SteamNames::default(),
             last: Vec::new(),
         }
@@ -239,12 +293,12 @@ impl Detector {
         self.last.clear();
     }
 
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
     fn detect(&mut self, _config: &Config) -> Vec<Activity> {
         Vec::new()
     }
 
-    #[cfg(windows)]
+    #[cfg(not(target_os = "macos"))]
     fn detect(&mut self, config: &Config) -> Vec<Activity> {
         // A game and a track are both reported when both are going.
         let found: Vec<Activity> = [self.game(config), self.track(config)]
@@ -270,7 +324,7 @@ impl Detector {
         found
     }
 
-    #[cfg(windows)]
+    #[cfg(not(target_os = "macos"))]
     fn game(&mut self, config: &Config) -> Option<Activity> {
         if !config.games {
             return None;
@@ -310,16 +364,8 @@ impl Detector {
         custom: &[CustomApp],
     ) -> Option<String> {
         // 0. A program the person added themselves always counts, under the name they gave it.
-        if let Some(app) = custom
-            .iter()
-            .find(|a| a.exe.eq_ignore_ascii_case(&process.exe_file))
-        {
-            let name = app.name.trim();
-            return Some(if name.is_empty() {
-                app.exe.clone()
-            } else {
-                name.to_string()
-            });
+        if let Some(name) = custom_name(custom, &process.exe_file) {
+            return Some(name);
         }
 
         // 1. Curated list / Discord detectable database match (includes generic runner window title checks)
@@ -356,12 +402,37 @@ impl Detector {
         None
     }
 
-    #[cfg(windows)]
+    #[cfg(target_os = "linux")]
+    fn game_name(&mut self, program: &scan::Program, custom: &[CustomApp]) -> Option<String> {
+        if let Some(name) = custom_name(custom, &program.exe_file) {
+            return Some(name);
+        }
+        let curated = if program.wine {
+            classify::curated_name(&program.exe_file, &program.path, &program.titles)
+        } else {
+            classify::native_name(&program.exe_file, &program.path, &program.args)
+        };
+        if let Some(name) = curated {
+            return Some(name.to_string());
+        }
+        if let Some(game) = classify::installed_game(&program.path) {
+            return Some(match &game.steamapps {
+                Some(steamapps) => self.steam.name(steamapps, &game.folder),
+                None => game.folder,
+            });
+        }
+        // Installed where nothing tells it is a game, or seen from inside a Flatpak
+        let title = program.titles.first().filter(|_| program.steam_window)?;
+        (!title.trim().is_empty()).then(|| title.trim().to_string())
+    }
+
+    #[cfg(not(target_os = "macos"))]
     fn track(&mut self, config: &Config) -> Option<Activity> {
         if !config.music {
             return None;
         }
         // WinRT needs the thread to be initialised for it; repeated calls are harmless.
+        #[cfg(windows)]
         unsafe {
             let _ = windows::Win32::System::WinRT::RoInitialize(
                 windows::Win32::System::WinRT::RO_INIT_MULTITHREADED,
@@ -377,7 +448,21 @@ impl Detector {
     }
 }
 
-#[cfg(windows)]
+/// The name the person gave a program they added themselves.
+#[cfg(not(target_os = "macos"))]
+fn custom_name(custom: &[CustomApp], exe_file: &str) -> Option<String> {
+    let app = custom
+        .iter()
+        .find(|a| a.exe.eq_ignore_ascii_case(exe_file))?;
+    let name = app.name.trim();
+    Some(if name.is_empty() {
+        app.exe.clone()
+    } else {
+        name.to_string()
+    })
+}
+
+#[cfg(not(target_os = "macos"))]
 fn epoch_ms() -> u64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -387,7 +472,7 @@ fn epoch_ms() -> u64 {
 
 /// Steam game names, read from the library's `appmanifest_*.acf` files and re-read now and then
 /// (a game installed while Mudrix runs is found within a minute).
-#[cfg(windows)]
+#[cfg(not(target_os = "macos"))]
 #[derive(Default)]
 struct SteamNames {
     /// steamapps dir -> (when read, lower-case install folder -> name)
@@ -400,7 +485,7 @@ struct SteamNames {
     >,
 }
 
-#[cfg(windows)]
+#[cfg(not(target_os = "macos"))]
 impl SteamNames {
     fn name(&mut self, steamapps: &str, folder: &str) -> String {
         const RELOAD_AFTER: Duration = Duration::from_secs(60);
@@ -422,6 +507,7 @@ impl SteamNames {
             .unwrap_or_else(|| folder.to_string())
     }
 
+    #[cfg(windows)]
     fn name_by_appid(&self, steamapps: &str, appid: u32) -> Option<String> {
         let path = format!("{}/appmanifest_{}.acf", steamapps, appid);
         let text = std::fs::read_to_string(&path).ok()?;
@@ -429,7 +515,7 @@ impl SteamNames {
     }
 }
 
-#[cfg(windows)]
+#[cfg(not(target_os = "macos"))]
 fn read_manifests(steamapps: &str) -> std::collections::HashMap<String, String> {
     let mut names = std::collections::HashMap::new();
     let Ok(dir) = std::fs::read_dir(steamapps) else {
@@ -449,7 +535,7 @@ fn read_manifests(steamapps: &str) -> std::collections::HashMap<String, String> 
     names
 }
 
-#[cfg(all(test, windows))]
+#[cfg(all(test, not(target_os = "macos")))]
 mod tests {
     use super::*;
 
@@ -463,9 +549,12 @@ mod tests {
             music: true,
             custom: Vec::new(),
         };
+        let start = std::time::Instant::now();
         println!("detected: {:?}", detector.detect(&config));
+        println!("took {:?}", start.elapsed());
+        println!("open: {:?}", scan_running_programs());
         let processes = detector.scanner.scan();
-        println!("{} programs with a window", processes.len());
+        println!("{} programs", processes.len());
         for process in processes {
             let game = detector.game_name(&process, &[]);
             println!(
@@ -473,6 +562,7 @@ mod tests {
                 game, process.exe_file, process.foreground, process.started_ms
             );
         }
+        #[cfg(windows)]
         println!("media sessions: {:?}", music::describe_sessions());
         println!("music: {:?}", music::playing());
     }

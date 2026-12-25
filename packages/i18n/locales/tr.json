@@ -2984,6 +2984,8 @@
       "shareNote": "Diğer kişiler bu cihazda çalan oyunu veya müziği profilinizde ve üye listelerinde görür. Bu kapalıyken hiçbir şey denetlenmez.",
       "shareNoteIos": "iPhone ve iPad'de Mudrix diğer uygulamaların ne çaldığını göremez, bu yüzden bu ayar diğer cihazlarınız için geçerlidir. Kapatınca onların profilinizde gösterdikleri kaldırılır.",
       "games": "Oyunlar",
+      "gamesFlatpak": "Flatpak, oyunları yalnızca X11 kullanmasına izin verildiğinde görebilir. Nasıl izin verileceği yardım sayfasında yazıyor.",
+      "gamesUnsupported": "Bu sistemde oyunlar henüz algılanamıyor.",
       "music": "Müzik",
       "musicNote": "Spotify gibi medya oynatıcılardan. Tarayıcılar asla paylaşılmaz.",
       "nowPlaying": "Şu anda: {{name}} oynuyor",

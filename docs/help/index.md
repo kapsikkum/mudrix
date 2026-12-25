@@ -140,6 +140,25 @@ you. **Streamer mode** hides private details while you share your screen.
 Players and cards from other sites, such as YouTube, ask first by default, because loading one tells that site your IP
 address. What Mudrix itself sends is described in the [privacy policy](privacy.md).
 
+## Show what you're playing
+
+Mudrix can show the game you're playing and the music you're listening to on your profile. It is off until you turn it
+on in the desktop app's **Settings → Activity**. The Android app can share music, but not games. The iOS app and the web
+app only show what others share.
+
+- **Games** are recognised on Windows and Linux, including Windows games in Steam's Proton or Wine. If yours isn't,
+  open it and choose **Add an application** on the same page. macOS isn't supported yet.
+- **Music** comes from players such as Spotify, on Windows and Linux. Browsers and video players are never shared.
+- **Never share this** hides a single game or song until you choose **Show all again**.
+
+The Linux **Flatpak** can't see other programs, only the windows of games that use X11, which most do. Allow it with this
+command, then restart Mudrix. Bear in mind that a program with X11 access can also see what you type in other X11
+programs.
+
+```sh
+flatpak override --user --socket=x11 chat.mudrix.desktop
+```
+
 ## Keyboard shortcuts
 
 On a Mac, use ⌘ in place of Ctrl. You can see them all with **Ctrl + /** and set the call shortcuts in

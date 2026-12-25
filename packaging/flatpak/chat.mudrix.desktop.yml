@@ -40,6 +40,8 @@ finish-args:
   # Native GTK drops exchange single-use keys for sandbox-readable paths here.
   - --talk-name=org.freedesktop.portal.Documents
   - --talk-name=org.freedesktop.secrets
+  # The playing track, when activity sharing is on: media players on the session bus.
+  - --talk-name=org.mpris.MediaPlayer2.*
   # The app's own D-Bus name; the single-instance plugin owns a name under it on Linux.
   - --own-name=chat.mudrix.desktop
   # The tray icon registers with the StatusNotifier watcher. GNOME needs the AppIndicator

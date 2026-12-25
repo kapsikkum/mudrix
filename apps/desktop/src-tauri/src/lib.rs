@@ -502,6 +502,7 @@ pub fn run() {
             activity::set_activity_detection,
             activity::get_activity,
             activity::list_running_programs,
+            activity::game_detection,
             update::check_for_update,
             update::install_update,
             screen_share::screen_capture_supported,

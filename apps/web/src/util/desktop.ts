@@ -82,6 +82,19 @@ export async function listDesktopPrograms(): Promise<DesktopProgram[]> {
   }
 }
 
+/**
+ * Whether the desktop app can see running games on this system; `flatpak` when it could if the
+ * Flatpak were allowed to use X11. Older builds don't say, which counts as yes.
+ */
+export async function desktopGameDetection(): Promise<'yes' | 'no' | 'flatpak'> {
+  if (!isTauriDesktop()) return 'no';
+  try {
+    return await invoke<'yes' | 'no' | 'flatpak'>('game_detection');
+  } catch {
+    return 'yes';
+  }
+}
+
 /** The list from the desktop app (older builds sent one activity or null). */
 function activityList(payload: unknown): DesktopActivity[] {
   const items = Array.isArray(payload) ? payload : payload ? [payload] : [];

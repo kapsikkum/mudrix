@@ -2984,6 +2984,8 @@
       "shareNote": "Gli altri vedono il gioco o la musica in riproduzione su questo dispositivo, sul tuo profilo e negli elenchi dei membri. Finché è disattivato, non viene controllato nulla.",
       "shareNoteIos": "Su iPhone e iPad Mudrix non può vedere cosa riproducono le altre app, quindi questa opzione riguarda gli altri tuoi dispositivi. Disattivandola si rimuove ciò che mostrano sul tuo profilo.",
       "games": "Giochi",
+      "gamesFlatpak": "Il Flatpak vede i giochi solo se può usare X11. La pagina di aiuto spiega come consentirlo.",
+      "gamesUnsupported": "Su questo sistema non è ancora possibile rilevare i giochi.",
       "music": "Musica",
       "musicNote": "Da lettori multimediali come Spotify. I browser non vengono mai condivisi.",
       "nowPlaying": "Adesso: sta giocando a {{name}}",

@@ -2984,6 +2984,8 @@
       "shareNote": "Les autres voient le jeu ou la musique en cours sur cet appareil, sur votre profil et dans les listes de membres. Rien n'est analysé tant que c'est désactivé.",
       "shareNoteIos": "Sur iPhone et iPad, Mudrix ne peut pas voir ce que lisent les autres applications : ce réglage concerne donc vos autres appareils. Le désactiver retire ce qu'ils affichent sur votre profil.",
       "games": "Jeux",
+      "gamesFlatpak": "Le Flatpak ne voit les jeux que s'il peut utiliser X11. La page d'aide explique comment l'autoriser.",
+      "gamesUnsupported": "Les jeux ne peuvent pas encore être détectés sur ce système.",
       "music": "Musique",
       "musicNote": "Depuis des lecteurs comme Spotify. Les navigateurs ne sont jamais partagés.",
       "nowPlaying": "En ce moment : joue à {{name}}",

@@ -10,6 +10,7 @@
   {
     "name": "Roblox",
     "exes": ["RobloxPlayerBeta.exe", "Windows10Universal.exe"],
+    "linux": ["sober"],
     "titles": ["Roblox"]
   },
   { "name": "Overwatch 2", "exes": ["Overwatch.exe"] },
@@ -43,7 +44,7 @@
     "exes": ["Wuthering Waves.exe", "Client-Win64-Shipping.exe"],
     "titles": ["Wuthering Waves"]
   },
-  { "name": "osu!", "exes": ["osu!.exe"] },
+  { "name": "osu!", "exes": ["osu!.exe"], "linux": ["osu!"] },
   { "name": "Apex Legends", "exes": ["r5apex.exe", "r5apex_dx12.exe"] },
   { "name": "Counter-Strike 2", "exes": ["cs2.exe"] },
   { "name": "Dota 2", "exes": ["dota2.exe"] },
@@ -89,7 +90,7 @@
   { "name": "Hollow Knight", "exes": ["hollow_knight.exe"] },
   { "name": "Hollow Knight: Silksong", "exes": ["Hollow Knight Silksong.exe"] },
   { "name": "Celeste", "exes": ["Celeste.exe"] },
-  { "name": "Factorio", "exes": ["factorio.exe"] },
+  { "name": "Factorio", "exes": ["factorio.exe"], "linux": ["factorio"] },
   {
     "name": "Satisfactory",
     "exes": ["FactoryGame-Win64-Shipping.exe", "FactoryGameSteam-Win64-Shipping.exe"]
@@ -232,7 +233,7 @@
     "exes": ["steam/steamapps/common/black squad/binaries/win32/steamlauncher.exe"]
   },
   { "name": "HIVESWAP: Act 1", "exes": ["hiveswap-act1.exe"] },
-  { "name": "Hearts of Iron IV", "exes": ["hearts of iron iv/hoi4.exe"] },
+  { "name": "Hearts of Iron IV", "exes": ["hearts of iron iv/hoi4.exe"], "linux": ["hoi4"] },
   { "name": "Blade & Soul", "exes": ["bns/bin64/client.exe", "playbns.exe"] },
   { "name": "Sid Meier's Civilization V", "exes": ["civilizationv_dx11.exe"] },
   { "name": "SMITE", "exes": ["smiteeac.exe"] },
@@ -1642,7 +1643,11 @@
       "stronghold crusader extreme/stronghold crusader.exe"
     ]
   },
-  { "name": "Throne of Lies: Medieval Politics", "exes": ["throneoflies.exe"] },
+  {
+    "name": "Throne of Lies: Medieval Politics",
+    "exes": ["throneoflies.exe"],
+    "linux": ["throneoflies.x86"]
+  },
   { "name": "Hunger Dungeon", "exes": ["hungerdungeon.exe"] },
   { "name": "The Dig", "exes": ["the dig.exe"] },
   { "name": "Deus Ex: Game of the Year Edition", "exes": ["deusex.exe"] },
@@ -2270,7 +2275,11 @@
   },
   { "name": "VA-11 HALL-A", "exes": ["va-11 hall a.exe"] },
   { "name": "VisualBoyAdvance", "exes": ["visualboyadvance.exe"] },
-  { "name": "Xonotic", "exes": ["xonotic.exe"] },
+  {
+    "name": "Xonotic",
+    "exes": ["xonotic.exe"],
+    "linux": ["xonotic-linux64-sdl", "xonotic-linux64-glx", "xonotic-sdl", "xonotic-glx"]
+  },
   { "name": "YGOPro", "exes": ["ygopro_vs.exe"] },
   { "name": "Zwift", "exes": ["zwiftapp.exe"] },
   { "name": "Murderous Pursuits", "exes": ["murderouspursuits.exe"] },
@@ -2481,7 +2490,7 @@
   { "name": "We Were Here Together", "exes": ["we were here together/we were here together.exe"] },
   { "name": "SCP: Escape Together", "exes": ["scp escape together/scp_et.exe"] },
   { "name": "LABYRINTHINE", "exes": ["labyrinthine/labyrinthine.exe"] },
-  { "name": "OpenTTD", "exes": ["openttd/openttd.exe"] },
+  { "name": "OpenTTD", "exes": ["openttd/openttd.exe"], "linux": ["openttd"] },
   {
     "name": "Totally Reliable Delivery Service Beta",
     "exes": ["totally reliable delivery service beta/totally reliable delivery service.exe"]
@@ -2584,7 +2593,7 @@
   { "name": "Only Multiplayer: Up!", "exes": ["win64/onlyup-win64-shipping.exe"] },
   { "name": "Skater XL", "exes": ["skater xl/skaterxl.exe"] },
   { "name": "Himno", "exes": ["himno/himno.exe"] },
-  { "name": "Mindustry", "exes": ["mindustry/mindustry.exe"] },
+  { "name": "Mindustry", "exes": ["mindustry/mindustry.exe"], "linux": ["mindustry"] },
   { "name": "Orcs Must Die! 3", "exes": ["win64/omd-win64-shipping.exe"] },
   { "name": "Tiny Tina's Wonderlands", "exes": ["win64/wonderlands.exe"] },
   {
@@ -6187,7 +6196,7 @@
   },
   { "name": "Einar", "exes": ["win64/einar-win64-shipping.exe"] },
   { "name": "Zero IDLE", "exes": ["zero idle/zeroidle.exe"] },
-  { "name": "SuperTux", "exes": ["bin/supertux2.exe"] },
+  { "name": "SuperTux", "exes": ["bin/supertux2.exe"], "linux": ["supertux2"] },
   {
     "name": "The Escapists: The Walking Dead",
     "exes": ["the escapists the walking dead/the escapists - the walking dead.exe"]
@@ -9789,7 +9798,7 @@
   { "name": "Fate/Samurai Remnant", "exes": ["fatesamurairemnant/fatesamurairemnant.exe"] },
   { "name": "Escape the Game: Intro", "exes": ["escape the game/escapethegame.exe"] },
   { "name": "Goobies", "exes": ["win64/shooter-win64-shipping.exe"] },
-  { "name": "Counter-Strike 2", "exes": ["win64/cs2.exe"] },
+  { "name": "Counter-Strike 2", "exes": ["win64/cs2.exe"], "linux": ["cs2"] },
   { "name": "Unnamed Space Idle", "exes": ["unnamed space idle/spaceidle.exe"] },
   { "name": "Hero's Land", "exes": ["hero's land/herosland.exe"] },
   { "name": "Tony Hawk's Pro Skater 1+2", "exes": ["win64/thps12.exe"] },
@@ -11419,7 +11428,11 @@
   },
   { "name": "Bash the Teacher!", "exes": ["bash the teacher/bashtheteacher.exe"] },
   { "name": "Free Girls!", "exes": ["win64/freegirls-win64-shipping.exe"] },
-  { "name": "Fields of Mistria", "exes": ["fields of mistria/fieldsofmistria.exe"] },
+  {
+    "name": "Fields of Mistria",
+    "exes": ["fields of mistria/fieldsofmistria.exe"],
+    "linux": ["fields of mistria/fieldsofmistria"]
+  },
   { "name": "Vampire Hunters", "exes": ["vampire hunters/vampire hunters.exe"] },
   {
     "name": "Chocolate Factory Simulator",
@@ -14144,7 +14157,7 @@
   { "name": "Omensight", "exes": ["omensight.exe"] },
   { "name": "SpyParty", "exes": ["spyparty.exe"] },
   { "name": "Halo Infinite", "exes": ["game/haloinfinite.exe", "halo infinite/haloinfinite.exe"] },
-  { "name": "Counter-Strike: Global Offensive", "exes": ["csgo.exe"] },
+  { "name": "Counter-Strike: Global Offensive", "exes": ["csgo.exe"], "linux": ["csgo_linux64"] },
   { "name": "World of Warships", "exes": ["worldofwarships.exe"] },
   {
     "name": "Satisfactory",
@@ -14330,7 +14343,11 @@
     "exes": ["age of empires ii definitive edition/aoe2de_s.exe", "aoe2de/aoe2de_s.exe"]
   },
   { "name": "Foxhole", "exes": ["war-win64-shipping.exe"] },
-  { "name": "Terraria", "exes": ["terraria/terraria.exe"] },
+  {
+    "name": "Terraria",
+    "exes": ["terraria/terraria.exe"],
+    "linux": ["terraria.bin.x86", "terraria.bin.x86_64"]
+  },
   { "name": "Borderlands 3", "exes": ["borderlands3.exe"] },
   { "name": "Black Desert", "exes": ["blackdesert64.exe", "blackdesert32.exe"] },
   { "name": "Frostpunk", "exes": ["frostpunk.exe"] },
@@ -14380,6 +14397,14 @@
       ">javaw.exe",
       "minecraft/runtime/jre-x64/1.8.0_25/bin/javaw.exe",
       "content/minecraft.exe"
+    ],
+    "linux": ["java"],
+    "args": [
+      "net.minecraft.client",
+      "org.prismlauncher.EntryPoint",
+      "org.multimc.EntryPoint",
+      "KnotClient",
+      "cpw.mods.bootstraplauncher"
     ]
   },
   { "name": "Super Meat Boy", "exes": ["supermeatboy.exe"] },
@@ -15230,5 +15255,11 @@
   {
     "name": "Nekome: Nazi Hunter",
     "exes": ["nekomedemo.exe", "nekomesteamdemo-win64-shipping.exe"]
-  }
+  },
+  { "name": "SuperTuxKart", "linux": ["supertuxkart"] },
+  { "name": "0 A.D.", "linux": ["pyrogenesis"] },
+  { "name": "Luanti", "linux": ["luanti", "minetest"] },
+  { "name": "The Battle for Wesnoth", "linux": ["wesnoth"] },
+  { "name": "OpenRCT2", "linux": ["openrct2"] },
+  { "name": "Veloren", "linux": ["veloren-voxygen"] }
 ]

@@ -2984,6 +2984,8 @@
       "shareNote": "Anderen zien de game of muziek die op dit apparaat speelt, op je profiel en in ledenlijsten. Zolang dit uit staat, wordt er niets bekeken.",
       "shareNoteIos": "Op iPhone en iPad kan Mudrix niet zien wat andere apps afspelen, dus dit geldt voor je andere apparaten. Als je dit uitzet, verdwijnt wat zij op je profiel tonen.",
       "games": "Games",
+      "gamesFlatpak": "De Flatpak ziet games alleen als die X11 mag gebruiken. Op de helppagina staat hoe je dat toestaat.",
+      "gamesUnsupported": "Games kunnen op dit systeem nog niet worden herkend.",
       "music": "Muziek",
       "musicNote": "Van mediaspelers zoals Spotify. Browsers worden nooit gedeeld.",
       "nowPlaying": "Nu: speelt {{name}}",

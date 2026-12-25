@@ -3100,6 +3100,8 @@
       "shareNote": "Inni widzą grę lub muzykę odtwarzaną na tym urządzeniu w twoim profilu i na listach członków. Dopóki ta opcja jest wyłączona, nic nie jest sprawdzane.",
       "shareNoteIos": "Na iPhonie i iPadzie Mudrix nie widzi, co odtwarzają inne aplikacje, więc to ustawienie dotyczy twoich pozostałych urządzeń. Wyłączenie usuwa to, co pokazują w twoim profilu.",
       "games": "Gry",
+      "gamesFlatpak": "Flatpak widzi gry tylko wtedy, gdy może używać X11. Strona pomocy wyjaśnia, jak na to zezwolić.",
+      "gamesUnsupported": "W tym systemie nie można jeszcze wykrywać gier.",
       "music": "Muzyka",
       "musicNote": "Z odtwarzaczy takich jak Spotify. Przeglądarki nigdy nie są udostępniane.",
       "nowPlaying": "Teraz: gra w {{name}}",

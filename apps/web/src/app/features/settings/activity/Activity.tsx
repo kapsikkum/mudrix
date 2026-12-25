@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
 import {
@@ -10,6 +10,7 @@ import {
 } from '@/app/store/atoms';
 import { ToggleRow } from '@/app/components/Toggle';
 import { Button } from '@/app/components/Button';
+import { desktopGameDetection } from '@/util/desktop';
 import { isActivityHidden, useDetectedActivity } from '@/app/hooks/useActivitySharing';
 import { AddApplication } from './AddApplication';
 import * as css from '../Settings.css';
@@ -24,6 +25,10 @@ export function Activity() {
   const [hidden, setHidden] = useAtom(hiddenActivitiesAtom);
   const [apps, setApps] = useAtom(customActivityAppsAtom);
   const [adding, setAdding] = useState(false);
+  const [detection, setDetection] = useState<'yes' | 'no' | 'flatpak'>('yes');
+  useEffect(() => {
+    void desktopGameDetection().then(setDetection);
+  }, []);
   const taken = useMemo(() => new Set(apps.map((a) => a.exe.toLowerCase())), [apps]);
   const detected = useDetectedActivity();
   const shown = share ? detected.filter((a) => !isActivityHidden(a.name, hidden)) : [];
@@ -40,7 +45,20 @@ export function Activity() {
         />
         {share && (
           <>
-            <ToggleRow label={t('settings.activity.games')} checked={games} onChange={setGames} />
+            <ToggleRow
+              label={t('settings.activity.games')}
+              description={
+                detection === 'yes'
+                  ? undefined
+                  : t(
+                      detection === 'flatpak'
+                        ? 'settings.activity.gamesFlatpak'
+                        : 'settings.activity.gamesUnsupported'
+                    )
+              }
+              checked={games}
+              onChange={setGames}
+            />
             <ToggleRow
               label={t('settings.activity.music')}
               description={t('settings.activity.musicNote')}
