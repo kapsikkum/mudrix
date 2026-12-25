@@ -19,6 +19,7 @@ import { scrollBehavior } from '@/app/hooks/useReducedMotion';
 import { hiddenMediaAtom } from '@/app/store/atoms';
 import { blurhashDataUrl } from '@/util/blurhash';
 import { useDecryptedMedia, type ManualVideoLoad } from './encryption';
+import type { EventEntry } from './entry';
 import { plainMediaUrl } from './media';
 import { useMediaCoveredByPreference } from './privacy';
 import { getMediaInfoSpoiler } from './spoiler';
@@ -41,6 +42,8 @@ interface RoomMediaViewerApi {
   open: (key: string, options?: OpenOptions) => boolean;
   /** The timeline revealed these items, so the viewer doesn't cover them again. */
   markRevealed: (keys: readonly string[]) => void;
+  /** Takes the timeline to this entry; undefined while it is unsent. */
+  showInChat: (entry: EventEntry | undefined) => (() => void) | undefined;
 }
 
 const RoomMediaViewerContext = createContext<RoomMediaViewerApi | null>(null);
@@ -63,6 +66,7 @@ interface TimelineSource {
 interface ProviderProps extends TimelineSource {
   client: MudrixClient;
   roomId: string;
+  onJumpToEvent: (eventId: string) => void;
   children: ReactNode;
 }
 
@@ -73,7 +77,13 @@ interface Opened {
 }
 
 /** Lets every picture and video in the timeline open one viewer that pages through the whole room. */
-export function RoomMediaViewerProvider({ client, roomId, children, ...source }: ProviderProps) {
+export function RoomMediaViewerProvider({
+  client,
+  roomId,
+  onJumpToEvent,
+  children,
+  ...source
+}: ProviderProps) {
   const [opened, setOpened] = useState<Opened | null>(null);
   const [revealed, setRevealed] = useState<ReadonlySet<string>>(() => new Set());
   const sourceRef = useRef(source);
@@ -109,7 +119,15 @@ export function RoomMediaViewerProvider({ client, roomId, children, ...source }:
 
   const close = useCallback(() => setOpened(null), []);
 
-  const api = useMemo(() => ({ open, markRevealed }), [open, markRevealed]);
+  const showInChat = useCallback(
+    (entry: EventEntry | undefined) => {
+      const eventId = entry?.eventId;
+      return eventId ? () => onJumpToEvent(eventId) : undefined;
+    },
+    [onJumpToEvent]
+  );
+
+  const api = useMemo(() => ({ open, markRevealed, showInChat }), [open, markRevealed, showInChat]);
 
   return (
     <RoomMediaViewerContext.Provider value={api}>
@@ -122,6 +140,7 @@ export function RoomMediaViewerProvider({ client, roomId, children, ...source }:
           opened={opened}
           revealed={revealed}
           onReveal={markRevealed}
+          showInChat={showInChat}
           onClose={close}
           {...source}
         />
@@ -350,6 +369,7 @@ interface RoomMediaLightboxProps extends TimelineSource {
   opened: Opened;
   revealed: ReadonlySet<string>;
   onReveal: (keys: readonly string[]) => void;
+  showInChat: RoomMediaViewerApi['showInChat'];
   onClose: () => void;
 }
 
@@ -372,6 +392,7 @@ function RoomMediaLightbox({
   opened,
   revealed,
   onReveal,
+  showInChat,
   onClose,
   events,
   buildContext,
@@ -540,6 +561,7 @@ function RoomMediaLightbox({
         onPrev={index > 0 ? goPrev : undefined}
         onNext={index < media.length - 1 ? goNext : undefined}
         onRevealItem={handleReveal}
+        onShowInChat={showInChat(current.entry)}
         client={client}
         onClose={onClose}
         thumbnails={

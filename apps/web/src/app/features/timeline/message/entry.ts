@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react';
-import type { EntryContent, MediaInfo, PersonaView, TimelineEntry } from '@mudrix/core';
+import type { EntryContent, ImageGroup, MediaInfo, PersonaView, TimelineEntry } from '@mudrix/core';
 
 export type EventEntry = Extract<TimelineEntry, { kind: 'event' }>;
 export type TextEntryContent = Extract<EntryContent, { type: 'text' | 'notice' | 'emote' }>;
@@ -76,6 +76,37 @@ export function galleryItemEntries(entry: EventEntry): EventEntry[] {
     id: `${entry.id}#${i}`,
     content: { type: item.kind, media: item.media },
   }));
+}
+
+const galleryCache = new WeakMap<ImageGroup, EventEntry[]>();
+
+/** The images the core grouped into `host` (the first of them), each as an entry of its own */
+function galleryEntries(host: EventEntry, group: ImageGroup): EventEntry[] {
+  const cached = galleryCache.get(group);
+  if (cached) return cached;
+  const entries = group.images.map<EventEntry>((image) => ({
+    ...host,
+    id: image.id,
+    itemKey: image.itemKey,
+    eventId: image.eventId,
+    timestamp: image.timestamp,
+    content: { type: 'image', media: image.media },
+    sendState: image.sendState,
+    sendError: image.sendError,
+    edited: image.edited,
+    isEditable: image.isEditable,
+    reactions: image.reactions,
+    readBy: image.readBy,
+    group: null,
+    grouped: false,
+  }));
+  galleryCache.set(group, entries);
+  return entries;
+}
+
+/** The events a row stands for: the entry, or every image of a grid the core grouped into it */
+export function rowEvents(entry: EventEntry): EventEntry[] {
+  return entry.group ? galleryEntries(entry, entry.group) : [entry];
 }
 
 export function entryHtml(entry: EventEntry): string | null {

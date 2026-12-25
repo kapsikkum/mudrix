@@ -1596,6 +1596,7 @@ export const Message = memo(function Message({
           client={client}
           avatarMxc={senderAvatar}
           avatarId={senderId}
+          onShowInChat={mediaViewer?.showInChat(event)}
           onClose={handleLightboxClose}
         />
       )}

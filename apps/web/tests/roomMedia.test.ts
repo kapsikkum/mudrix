@@ -82,3 +82,25 @@ test('a gallery message gives one item per picture or video, keyed by its index'
     `${gallery.id}#2`,
   ]);
 });
+
+test('every photo of a group the core made is collected, not only the first', () => {
+  const image = (i: number) => ({
+    id: `g${i}`,
+    itemKey: `g${i}`,
+    eventId: `$g${i}`,
+    timestamp: i,
+    media: media('image/png'),
+  });
+  const host = entry(
+    { type: 'image', media: media('image/png') },
+    { id: 'g1', eventId: '$g1', group: { images: [image(1), image(2), image(3)] } as never }
+  );
+  const found = collectRoomMedia([host], ctx as never, new Set(['$g2']));
+  assert.deepEqual(
+    found.map((item) => [item.key, item.entry.eventId]),
+    [
+      ['g1', '$g1'],
+      ['g3', '$g3'],
+    ]
+  );
+});

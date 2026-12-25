@@ -8,7 +8,6 @@ import {
   hideProfileEventsAtom,
 } from '@/app/store/atoms/settings';
 import type {
-  ImageGroup,
   RoomTimeline,
   TimelineDisplay,
   TimelineEntry,
@@ -31,6 +30,7 @@ import {
   isEventEntry,
   personaAvatar,
   type EventEntry,
+  rowEvents,
 } from '@/app/features/timeline/message/entry';
 import type { ItemRange } from '@/app/hooks/useVirtualPaginator';
 import {
@@ -129,37 +129,6 @@ const DEFAULT_HIDE: TimelineHidePrefs = { hideMembership: false, hideProfile: tr
 
 export type BuildItemsSeed = { prevEvent?: EventEntry | null };
 
-const galleryCache = new WeakMap<ImageGroup, EventEntry[]>();
-
-/** The images the core grouped into `host` (the first of them), each as an entry of its own */
-function galleryEntries(host: EventEntry, group: ImageGroup): EventEntry[] {
-  const cached = galleryCache.get(group);
-  if (cached) return cached;
-  const entries = group.images.map<EventEntry>((image) => ({
-    ...host,
-    id: image.id,
-    itemKey: image.itemKey,
-    eventId: image.eventId,
-    timestamp: image.timestamp,
-    content: { type: 'image', media: image.media },
-    sendState: image.sendState,
-    sendError: image.sendError,
-    edited: image.edited,
-    isEditable: image.isEditable,
-    reactions: image.reactions,
-    readBy: image.readBy,
-    group: null,
-    grouped: false,
-  }));
-  galleryCache.set(group, entries);
-  return entries;
-}
-
-/** The events a row stands for: the entry, or every image of a grid the core grouped into it */
-export function rowEvents(entry: EventEntry): EventEntry[] {
-  return entry.group ? galleryEntries(entry, entry.group) : [entry];
-}
-
 /** What the core is told to show, from the appearance settings */
 export function timelineDisplay(
   groupImages: boolean,
@@ -224,9 +193,7 @@ export function buildItems(
     // Images sent together, as the core grouped them; one deleted here and now leaves the grid.
     let galleryEvents: EventEntry[] | null = null;
     if (event.group) {
-      const images = galleryEntries(event, event.group).filter(
-        (e) => !optimisticRedactedIds.has(entryEventId(e))
-      );
+      const images = rowEvents(event).filter((e) => !optimisticRedactedIds.has(entryEventId(e)));
       if (images.length >= 2) galleryEvents = images;
     }
 

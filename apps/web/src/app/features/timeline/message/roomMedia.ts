@@ -1,7 +1,7 @@
 import type { MediaInfo } from '@mudrix/core';
 import type { BuildContext } from '@/app/hooks/useTimeline';
 import { formatUserId } from '@/util/matrix';
-import { entryEventId, galleryItemEntries, type EventEntry } from './entry';
+import { entryEventId, galleryItemEntries, rowEvents, type EventEntry } from './entry';
 
 export type RoomMediaKind = 'image' | 'video';
 
@@ -42,7 +42,7 @@ export function collectRoomMedia(
   redactedIds: ReadonlySet<string>
 ): RoomMediaItem[] {
   const out: RoomMediaItem[] = [];
-  for (const event of events) {
+  for (const event of events.flatMap(rowEvents)) {
     const { content } = event;
     if (content.type !== 'image' && content.type !== 'video' && content.type !== 'gallery') {
       continue;

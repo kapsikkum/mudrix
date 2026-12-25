@@ -41,7 +41,7 @@ import type { RoomMessageMatch } from '@/app/store/atoms';
 import { useRoomReceipts } from '@/app/hooks/useRoomReceipts';
 import { placeReceipts } from './placeReceipts';
 import type { ReceiptUser } from '@/app/hooks/useRoomReceipts';
-import { useTimeline, itemContainsEvent, buildItems, rowEvents } from '@/app/hooks/useTimeline';
+import { useTimeline, itemContainsEvent, buildItems } from '@/app/hooks/useTimeline';
 import type { TimelineItem } from '@/app/hooks/useTimeline';
 import { isServerEventId, roomHasUnread } from './readReceipt';
 import { useTimelineReadReceipts } from './useTimelineReadReceipts';
@@ -75,7 +75,13 @@ import {
 import { DecryptionGate, Message } from './message';
 import { toggleReaction } from './message/reactions';
 import { editStateFor, publishTimelineEntries } from './message/editNavigation';
-import { TimelineEntriesContext, entryBody, entryEventId, type EventEntry } from './message/entry';
+import {
+  TimelineEntriesContext,
+  entryBody,
+  entryEventId,
+  rowEvents,
+  type EventEntry,
+} from './message/entry';
 import { useLoadedMembers } from './message/members';
 import { RoomMediaViewerProvider } from './message/RoomMediaViewer';
 import { MemberSummaryCollapse, MemberSummaryLine } from './message/memberSummary';
@@ -514,7 +520,7 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
 
   const [focusItem, setFocusItem] = useState<{ index: number; scrollTo: boolean } | undefined>();
 
-  const handleJumpToEvent = useCallback(
+  const jumpInTimeline = useCallback(
     async (eventId: string, flash: boolean = true) => {
       releasePin();
       const absIndex = getEventIndex(eventId);
@@ -547,6 +553,21 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
   );
 
   const [pendingJump, setPendingJump] = useAtom(pendingEventJumpAtom);
+  const [roomSearch, setRoomSearch] = useAtom(roomSearchAtom);
+
+  /** From the list of matches it goes back to the whole chat first */
+  const handleJumpToEvent = useCallback(
+    async (eventId: string, flash?: boolean) => {
+      if (isSearching) {
+        setRoomSearch(null);
+        setPendingJump({ roomId, eventId });
+        return;
+      }
+      await jumpInTimeline(eventId, flash);
+    },
+    [isSearching, setRoomSearch, setPendingJump, roomId, jumpInTimeline]
+  );
+
   useEffect(() => {
     if (!pendingJump || pendingJump.roomId !== roomId) return;
     const timer = setTimeout(() => {
@@ -585,12 +606,11 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
     (result: { eventId: string }) => {
       clearSearch();
       // Let the regular timeline render again before scrolling/loading around the event.
-      setTimeout(() => void handleJumpToEvent(result.eventId), 50);
+      setTimeout(() => void jumpInTimeline(result.eventId), 50);
     },
-    [clearSearch, handleJumpToEvent]
+    [clearSearch, jumpInTimeline]
   );
 
-  const [roomSearch, setRoomSearch] = useAtom(roomSearchAtom);
   const setRoomSearchResults = useSetAtom(roomSearchResultsAtom);
   const setGlobalSearchOpen = useSetAtom(globalSearchOpenAtom);
   const searchQueryForRoom = roomSearch?.roomId === roomId ? roomSearch.query : null;
@@ -1108,7 +1128,7 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
     const foldedRun = inLongRun && !showAllUndecryptable ? run : undefined;
     const unfoldedRun = inLongRun && showAllUndecryptable ? run : undefined;
     const isLive = liveIdsRef.current.has(timelineItem.event.id);
-    const isFlashing = flashEventId === eventId;
+    const isFlashing = flashEventId !== null && itemContainsEvent(timelineItem, flashEventId);
     const memberSummary =
       !isSearching && timelineItem.event.memberGroup === timelineItem.event.id
         ? timelineItem.event.memberSummary
@@ -1265,6 +1285,7 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
         <RoomMediaViewerProvider
           client={client}
           roomId={roomId}
+          onJumpToEvent={handleJumpToEvent}
           events={events}
           buildContext={buildContext}
           redactedIds={optimisticRedactedIds}

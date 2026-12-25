@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 import type { MudrixClient as MatrixClient } from '@mudrix/core';
 import {
   XIcon,
+  ChatCircleIcon,
   DownloadSimpleIcon,
   UploadSimpleIcon,
   TrashIcon,
@@ -65,6 +66,7 @@ interface MediaLightboxProps {
   onClose: () => void;
   onReplace?: () => void;
   onRemove?: () => void;
+  onShowInChat?: () => void;
   items?: LightboxMedia[];
   itemIndex?: number;
   onPrev?: () => void;
@@ -116,6 +118,7 @@ export function MediaLightbox({
   onClose,
   onReplace,
   onRemove,
+  onShowInChat,
   items,
   itemIndex = 0,
   onPrev,
@@ -629,6 +632,18 @@ export function MediaLightbox({
       {onRemove && (
         <button type="button" className={css.actionBtn} onClick={onRemove}>
           <TrashIcon size={14} /> {t('common.remove')}
+        </button>
+      )}
+      {onShowInChat && (
+        <button
+          type="button"
+          className={css.actionBtn}
+          onClick={() => {
+            onClose();
+            onShowInChat();
+          }}
+        >
+          <ChatCircleIcon size={14} /> {t('settings.appearance.showInChat')}
         </button>
       )}
       {curSrc && !remote && (

@@ -417,6 +417,7 @@ export function MessageGallery({
           avatarId={events[0]?.sender}
           client={client}
           onRevealItem={handleRevealTile}
+          onShowInChat={mediaViewer?.showInChat(events[lightboxIndex])}
           loadingFull={loadingFullIndex === lightboxIndex}
           onClose={closeLightbox}
           onSaveAll={() => void handleSaveAll()}
