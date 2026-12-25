@@ -221,6 +221,9 @@ impl MudrixClient {
     }
 
     async fn build_restored_client(homeserver_url: &str, store: &StoreConfig) -> Result<Client> {
+        // SDK workaround: two instances migrating the same store at once can break it for good
+        #[cfg(not(target_arch = "wasm32"))]
+        let _opening = crate::store_lock::lock(&store.location).await;
         let homeserver_url = normalize_restored_homeserver(homeserver_url)?;
         Self::finish_build(Client::builder().homeserver_url(homeserver_url), store).await
     }
@@ -1021,6 +1024,32 @@ mod tests {
             "http://nas.local:8008",
         ] {
             assert!(normalize_homeserver(ok).is_ok(), "{ok}");
+        }
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn opens_a_store_that_others_are_migrating() {
+        for round in 0..10 {
+            let dir = std::env::temp_dir()
+                .join(format!("mudrix-migrating-{}-{round}", std::process::id()));
+            std::fs::create_dir_all(&dir).unwrap();
+            let store: StoreConfig =
+                serde_json::from_value(serde_json::json!({ "location": dir })).unwrap();
+            let opening: Vec<_> = (0..4)
+                .map(|_| {
+                    let store = store.clone();
+                    tokio::spawn(async move {
+                        MudrixClient::build_restored_client("http://localhost:1", &store)
+                            .await
+                            .map(drop)
+                    })
+                })
+                .collect();
+            for open in opening {
+                open.await.unwrap().unwrap();
+            }
+            std::fs::remove_dir_all(&dir).unwrap();
         }
     }
 }

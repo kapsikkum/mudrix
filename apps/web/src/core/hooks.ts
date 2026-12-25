@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
+  ListDiff,
   RoomTimeline,
   TimelineDisplay,
   TimelineEntry,
   TimelineKind,
   TypingUser,
+  UnreadStart,
   MudrixClient,
 } from '@mudrix/core';
 import { applyDiffs } from './listDiff';
@@ -30,13 +32,17 @@ export function useTimeline(
   const displayRef = useRef(displayKey);
   displayRef.current = displayKey;
   const [entries, setEntries] = useState<TimelineEntry[]>([]);
+  const shownRef = useRef<{ roomId: string; type: TimelineKind['type'] } | null>(null);
   const [atStart, setAtStart] = useState(false);
   const [loading, setLoading] = useState(false);
   // An unread timeline shows the messages around the read marker until it goes live
   const [live, setLive] = useState(true);
   const [openAt, setOpenAt] = useState<string | null>(null);
+  const [unreadStart, setUnreadStart] = useState<UnreadStart | null>(null);
   const timelineRef = useRef<RoomTimeline | null>(null);
-  const [timeline, setTimeline] = useState<RoomTimeline | null>(null);
+  const openKey = `${roomId}|${kindKey}`;
+  const [opened, setOpened] = useState<{ key: string; timeline: RoomTimeline } | null>(null);
+  const timeline = opened?.key === openKey ? opened.timeline : null;
   // Page-fetch failures back off instead of reading as "start of room" or retrying at full tilt.
   const pageFailuresRef = useRef(0);
   const pageRetryAtRef = useRef(0);
@@ -51,10 +57,22 @@ export function useTimeline(
     let subscription: { cancel(): void } | null = null;
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
 
-    setEntries([]);
+    const type = (JSON.parse(kindKey) as TimelineKind).type;
+    const shown = shownRef.current;
+    shownRef.current = enabled ? { roomId, type } : null;
+    // Going from the messages around one event back to live, those stay until the live ones are here
+    const keep = enabled && type === 'main' && shown?.type === 'event' && shown.roomId === roomId;
+    if (!keep) setEntries([]);
+    let replace = keep;
+    const apply = (diffs: ListDiff<TimelineEntry>[]) => {
+      const fresh = replace;
+      replace = false;
+      setEntries((list) => applyDiffs(fresh ? [] : list, diffs));
+    };
     setAtStart(false);
     setLive(true);
     setOpenAt(null);
+    setUnreadStart(null);
     pageFailuresRef.current = 0;
     pageRetryAtRef.current = 0;
     // Loading from the first frame on: opening the timeline can itself take a moment
@@ -74,17 +92,22 @@ export function useTimeline(
             .catch(() => undefined);
           if (cancelled) return;
         }
+        if (parsed.type === 'unread') {
+          const start = await t.unreadStart().catch(() => null);
+          if (cancelled) return;
+          setUnreadStart(start);
+        }
         retryDelay = RETRY_BASE_MS;
         timelineRef.current = t;
-        setTimeline(t);
+        setOpened({ key: openKey, timeline: t });
         subscription =
           parsed.type === 'unread'
             ? t.watchShown((update) => {
                 setLive(update.live);
                 if (update.openAt) setOpenAt(update.openAt);
-                setEntries((list) => applyDiffs(list, update.diffs));
+                apply(update.diffs);
               })
-            : t.watch((diffs) => setEntries((list) => applyDiffs(list, diffs)));
+            : t.watch(apply);
         try {
           const atStartResult = await t.paginateBack(PAGE);
           if (cancelled) return;
@@ -113,9 +136,9 @@ export function useTimeline(
       clearTimeout(retryTimer);
       subscription?.cancel();
       timelineRef.current = null;
-      setTimeline(null);
+      setOpened(null);
     };
-  }, [client, roomId, kindKey, enabled, nextPageBackoff]);
+  }, [client, roomId, kindKey, openKey, enabled, nextPageBackoff]);
 
   // A changed setting lays the open timeline out again
   useEffect(() => {
@@ -139,7 +162,7 @@ export function useTimeline(
     setLoading(false);
   }, [loading, atStart, nextPageBackoff]);
 
-  return { entries, atStart, loading, loadOlder, timeline, live, openAt };
+  return { entries, atStart, loading, loadOlder, timeline, live, openAt, unreadStart };
 }
 
 /** Other users typing in the room, while the timeline is open */

@@ -1498,6 +1498,8 @@
     "reported": "Жалоба отправлена",
     "yourHomeserverSAdmins": "Администраторы вашего домашнего сервера увидят это сообщение и причину.",
     "messageNotFound": "Не удалось найти это сообщение",
+    "newMessagesOver": "Новых сообщений: {{count}}+",
+    "jumpToUnread": "Перейти к первому непрочитанному сообщению",
     "jumpToNewestNew": "К последним, новых: {{count}}",
     "jumpToNewest": "К последним",
     "loadingOlderMessages": "Загружаем более старые сообщения",

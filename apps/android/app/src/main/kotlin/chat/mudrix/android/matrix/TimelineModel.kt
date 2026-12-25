@@ -69,6 +69,7 @@ import chat.mudrix.core.TimelineDisplay
 import chat.mudrix.core.TimelineEntry
 import chat.mudrix.core.TimelineKind
 import chat.mudrix.core.UploadedFile
+import chat.mudrix.core.UnreadStart
 import chat.mudrix.core.UrlPreview
 import chat.mudrix.core.UploadedThumbnail
 import chat.mudrix.core.MudrixClient
@@ -297,6 +298,10 @@ data class ChatEntry(
             else -> ""
         }
 
+
+    /** Whether this row is the message `id`, or a grid with it */
+    fun shows(id: String) = eventId == id || galleryItems.any { it.eventId == id }
+
     val isContent: Boolean get() = kind !is Kind.System && kind !is Kind.DateDivider && kind !is Kind.Call
 
     /** With read receipts added (not your own), newest first */
@@ -340,7 +345,7 @@ class TimelineModel(
     var typingIds by mutableStateOf<List<String>>(emptyList())
         private set
     var sendError by mutableStateOf<String?>(null)
-    var firstUnreadId by mutableStateOf<String?>(null)
+    var unreadStart by mutableStateOf<UnreadStart?>(null)
         private set
     var pinnedIds by mutableStateOf<Set<String>>(emptySet())
         private set
@@ -419,6 +424,7 @@ class TimelineModel(
             if (closed) return
             // Before watching, so the first rows already come laid out
             if (laidOutByCore) updateDisplay(timeline)
+            if (kind == TimelineKind.Unread) unreadStart = runCatching { timeline.unreadStart() }.getOrNull()
             if (kind == TimelineKind.Unread && MessageNotifier.shared.opensAtMessage(roomId)) runCatching { timeline.goLive() }
             // The core calls back on the main thread; rebuilding the rows is O(n) and must not run there
             subscriptions += if (kind == TimelineKind.Unread) {
@@ -451,6 +457,16 @@ class TimelineModel(
     /** Shows the latest messages instead of the ones around the read marker */
     suspend fun goLive() {
         runCatching { timeline?.goLive() }
+        withTimeoutOrNull(2_000) { while (!isLive) delay(50) }
+    }
+
+    suspend fun showUnread(): ChatEntry? {
+        val eventId = runCatching { timeline?.showUnread() }.getOrNull() ?: return null
+        repeat(40) {
+            entries.firstOrNull { it.shows(eventId) }?.let { return it }
+            delay(50)
+        }
+        return null
     }
 
     /** Loads newer messages while opened at the first unread one; true once it shows the latest */
@@ -1063,13 +1079,6 @@ class TimelineModel(
             diff.mapTo(converted) { makeEntry(it, own) }
         }
         loadMissingReplies()
-        // The read marker is a virtual item; the first message after it is the first unread
-        val marker = items.indexOfFirst { it is TimelineEntry.ReadMarker }
-        firstUnreadId = if (marker >= 0) {
-            (marker + 1 until converted.size).firstNotNullOfOrNull { converted[it]?.takeIf { entry -> entry.isContent } }?.id
-        } else {
-            null
-        }
         if (items.any { it is TimelineEntry.TimelineStart }) reachedStart = true
         // The audit log reads the state and membership changes that the rows leave out
         auditChanges = AuditLog.changes(items)

@@ -1458,6 +1458,8 @@
     "reported": "Reported",
     "yourHomeserverSAdmins": "Your homeserver's admins will see this message and the reason.",
     "messageNotFound": "Couldn't find that message",
+    "newMessagesOver": "{{count}}+ new messages",
+    "jumpToUnread": "Jump to first unread message",
     "jumpToNewestNew": "Jump to newest, {{count}} new",
     "jumpToNewest": "Jump to newest",
     "loadingOlderMessages": "Loading older messages",

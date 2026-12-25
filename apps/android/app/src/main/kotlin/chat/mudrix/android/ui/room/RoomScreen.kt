@@ -6,6 +6,8 @@ import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
@@ -128,7 +130,9 @@ import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import chat.mudrix.android.LocalMedia
 import chat.mudrix.android.LocalPrefs
 import chat.mudrix.android.LocalSession
@@ -209,6 +213,7 @@ import chat.mudrix.core.RichBlock
 import chat.mudrix.core.RichSpan
 import chat.mudrix.core.RoomSummary
 import chat.mudrix.core.ThreadUnread
+import chat.mudrix.core.UnreadStart
 import chat.mudrix.android.matrix.UnreadState
 import chat.mudrix.android.ui.UnreadDot
 import chat.mudrix.core.UserProfile
@@ -296,7 +301,10 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
     var linkPreviews by remember { mutableStateOf<LinkPreviewLoader?>(null) }
     var profileUserId by remember { mutableStateOf<String?>(null) }
     var highlightedId by remember { mutableStateOf<String?>(null) }
-    var unreadDividerId by remember { mutableStateOf<String?>(null) }
+    var unreadEventId by remember { mutableStateOf<String?>(null) }
+    // Seen or passed the line above the first unread message, so its bar has nothing left to offer
+    var unreadSeen by remember { mutableStateOf(false) }
+    var jumping by remember { mutableStateOf(false) }
     var stickerPack by remember { mutableStateOf<StickerPacks.Lookup.Found?>(null) }
 
     var positioned by remember { mutableStateOf(false) }
@@ -375,21 +383,50 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
         }
     }
 
+    /** Puts the row at the top of the screen */
+    suspend fun scrollToTop(target: Int) {
+        listState.scrollToItem(target)
+        val item = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == target }
+        if (item != null) listState.scrollBy(-(viewport - item.size - item.offset - 16 * density.density).coerceAtLeast(0f))
+    }
+
     /** The core opens the room at the first unread message (or at the bottom when there is none) */
     suspend fun openAtFirstUnread() {
         try {
             if (threadRoot != null) return
-            timeline.firstUnreadId?.let { unreadDividerId = it }
-            val id = timeline.openAt ?: return
+            unreadEventId = timeline.unreadStart?.eventId
+            val id = timeline.openAt?.takeIf { !jumping } ?: return
             userScrolledAway = true
             delay(80)
             val target = listIndex(id) ?: return
-            listState.scrollToItem(target)
-            // Put it at the top of the screen
-            val item = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == target }
-            if (item != null) listState.scrollBy(-(viewport - item.size - item.offset - 16 * density.density).coerceAtLeast(0f))
+            scrollToTop(target)
         } finally {
             opening = false
+        }
+    }
+
+    fun isFirstUnread(entry: ChatEntry) = unreadEventId?.let(entry::shows) == true
+
+    fun dismissUnreadLine() {
+        unreadEventId = null
+        unreadSeen = true
+    }
+
+    suspend fun jumpToUnread() {
+        jumping = true
+        try {
+            val entry = timeline.showUnread()
+            if (entry == null) {
+                CopyToast.show(L10n.format("timeline.messageNotFound"), CopyToast.Kind.note)
+                return
+            }
+            unreadEventId = entry.eventId
+            userScrolledAway = true
+            delay(100)
+            scrollToTop(listIndex(entry.id) ?: return)
+            unreadSeen = true
+        } finally {
+            jumping = false
         }
     }
 
@@ -408,13 +445,15 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
 
     suspend fun jump(eventId: String) {
         timeline.start()
-        if (notifier.opensAtMessage(room.id)) timeline.goLive()
+        withTimeoutOrNull(5000) { snapshotFlow { opening }.first { !it } }
+        if (notifier.opensAtMessage(room.id) || timeline.entries.none { it.shows(eventId) }) timeline.goLive()
         val found = timeline.loadUntil(eventId)
         val entry = timeline.entries.firstOrNull { e -> e.eventId == eventId || e.galleryItems.any { it.eventId == eventId } }
         if (!found || entry == null) {
             CopyToast.show(L10n.format("timeline.messageNotFound"), CopyToast.Kind.note)
             return
         }
+        timeline.unreadStart?.timestamp?.let { if (entry.timestamp.toEpochMilli() < it) unreadSeen = true }
         userScrolledAway = true
         entry.memberGroup?.let { expandedMemberGroups = expandedMemberGroups + it }
         // A message near the top of what's loaded gets older history above it, so it can be centred
@@ -467,13 +506,37 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
         if (threadRoot != null || roomId != room.id) return@LaunchedEffect
         notifier.eventToFocus = null
         // Clearing the request restarts this effect, which would cancel a jump run inside it
-        scope.launch { jump(eventId) }
+        jumping = true
+        scope.launch {
+            try {
+                jump(eventId)
+            } finally {
+                jumping = false
+            }
+        }
     }
     LaunchedEffect(timeline.entries.isEmpty()) {
         if (timeline.entries.isEmpty() || positioned) return@LaunchedEffect
         positioned = true
         openAtFirstUnread()
-        timeline.markAsRead(prefs.sendReadReceipts)
+    }
+    // The newest message while it's on screen, which is when the room counts as read
+    val readUpTo = timeline.entries.lastOrNull()?.id
+        ?.takeIf { positioned && !opening && !jumping && isAtBottom && timeline.isLive }
+    LaunchedEffect(readUpTo) {
+        if (readUpTo != null) timeline.markAsRead(prefs.sendReadReceipts)
+    }
+    val unreadLine by remember(timeline) {
+        derivedStateOf { unreadEventId?.let { id -> timeline.entries.firstOrNull { it.shows(id) } }?.let { listIndex(it.id) } }
+    }
+    LaunchedEffect(listState) {
+        snapshotFlow {
+            val line = unreadLine
+            val oldest = listState.layoutInfo.visibleItemsInfo.lastOrNull()
+            val top = listState.layoutInfo.viewportEndOffset
+            !opening && !jumping && line != null && oldest != null &&
+                (oldest.index > line || oldest.index == line && oldest.offset + oldest.size <= top)
+        }.collect { if (it) unreadSeen = true }
     }
     val a11yView = androidx.compose.ui.platform.LocalView.current
     var previousLastId by remember { mutableStateOf<String?>(null) }
@@ -499,7 +562,6 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
                 A11y.messageText(latest.senderName, latest.summary)?.let { A11y.announce(a11yView, it) }
             }
         }
-        timeline.markAsRead(prefs.sendReadReceipts)
     }
     LaunchedEffect(listState) {
         var dragStartGap: Float? = null
@@ -637,13 +699,13 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
                 items(reversedItems, key = { it.key }, contentType = { item -> (item as? TimelineItem.Single)?.entry?.kind?.let { it::class } ?: "fold" }) { item ->
                     when (item) {
                         is TimelineItem.Fold -> {
-                            if (item.entries.any { it.id == unreadDividerId }) NewMessagesDivider { unreadDividerId = null }
+                            if (item.entries.any { isFirstUnread(it) }) NewMessagesDivider(::dismissUnreadLine)
                             UndecryptableFoldRow(item.entries, room.id)
                         }
                         is TimelineItem.Single -> {
                             val entry = item.entry
                             Column(Modifier.fillMaxWidth()) {
-                                if (entry.id == unreadDividerId) NewMessagesDivider { unreadDividerId = null }
+                                if (isFirstUnread(entry)) NewMessagesDivider(::dismissUnreadLine)
                                 val summary = entry.memberSummary?.takeIf { entry.memberGroup == entry.id }
                                 val expanded = summary == null || entry.id in expandedMemberGroups
                                 if (summary != null) {
@@ -676,8 +738,24 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
             }
             }
             val callElsewhere = room.inCallElsewhere || room.callParticipants.any { it != session.userId }
-            if (threadRoot == null && !calls.isInCall(room.id) && callElsewhere) {
-                JoinCallBar(room, Modifier.align(Alignment.TopCenter).padding(top = WZ.Space.space3))
+            Column(Modifier.align(Alignment.TopCenter), horizontalAlignment = Alignment.CenterHorizontally) {
+                if (threadRoot == null && !calls.isInCall(room.id) && callElsewhere) {
+                    JoinCallBar(room, Modifier.padding(top = WZ.Space.space3))
+                }
+                androidx.compose.animation.AnimatedVisibility(
+                    positioned && !opening && !jumping && !unreadSeen && timeline.unreadStart != null,
+                    enter = slideInVertically { -it } + fadeIn(),
+                    exit = slideOutVertically { -it } + fadeOut(),
+                ) {
+                    UnreadBar(
+                        timeline.unreadStart,
+                        onJump = { scope.launch { jumpToUnread() } },
+                        onDismiss = {
+                            unreadSeen = true
+                            scope.launch { session.roomList?.markAsRead(listOf(room)) }
+                        },
+                    )
+                }
             }
             androidx.compose.animation.AnimatedVisibility(
                 !isAtBottom && (!timeline.isLive || (userScrolledAway && (farFromBottom || newWhileAway > 0))),
@@ -1130,6 +1208,52 @@ private fun NewMessagesDivider(onDismiss: () -> Unit) {
             contentAlignment = Alignment.Center,
         ) {
             PhIcon("x", PhWeight.bold, size = 9.dp, tint = theme.textOnAccent)
+        }
+    }
+}
+
+@Composable
+private fun UnreadBar(start: UnreadStart?, onJump: () -> Unit, onDismiss: () -> Unit) {
+    val count = start?.count?.toInt() ?: 0
+    val jumpLabel = tr("timeline.jumpToUnread")
+    val markRead = tr("common.markRead")
+    Row(
+        Modifier
+            .padding(WZ.Space.space3)
+            .shadow(4.dp, CircleShape)
+            .clip(CircleShape)
+            .background(theme.accent)
+            .height(WZ.Space.space10),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(
+            Modifier
+                .fillMaxHeight()
+                .clickable(onClickLabel = jumpLabel, onClick = onJump)
+                .padding(start = WZ.Space.space6, end = WZ.Space.space3),
+            horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            PhIcon("arrow-up", size = WZ.SizeIcon.xs, tint = theme.textOnAccent)
+            Text(
+                when {
+                    count == 0 -> tr("timeline.unreadMessages")
+                    start?.more == true -> L10n.format("timeline.newMessagesOver", count)
+                    else -> L10n.plural("inbox.newMessages", count, count)
+                },
+                style = wizardFont(WZ.FontSize.md, FontWeight.SemiBold),
+                color = theme.textOnAccent,
+                maxLines = 1,
+            )
+        }
+        Box(
+            Modifier
+                .size(WZ.Space.space10)
+                .clickable(onClick = onDismiss)
+                .semantics { contentDescription = markRead },
+            contentAlignment = Alignment.Center,
+        ) {
+            PhIcon("x", size = WZ.SizeIcon.xs, tint = theme.textOnAccent)
         }
     }
 }

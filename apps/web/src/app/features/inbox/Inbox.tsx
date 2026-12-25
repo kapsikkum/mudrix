@@ -31,7 +31,7 @@ import { savedMessagesAtom, toggleSavedMessage } from '@/util/savedMessages';
 import { useAllRooms } from '@/app/data';
 import { useOpenRoomPreview } from '@/app/features/roomPreview/roomPreviewAtom';
 import { useInvites, type Invite } from './useInvites';
-import { useMentions, useHasUnreadMentions } from './useMentions';
+import { useMentions, useHasUnreadMentions, type Mention } from './useMentions';
 import { useInboxCounts } from './useInboxCounts';
 import { countLabel, unreadRooms } from './inboxCounts';
 import { SavedRow, ThreadRow, type RowKind } from './InboxRows';
@@ -129,6 +129,16 @@ function InboxContent({ mobile = false }: { mobile?: boolean }) {
     closeForRoom();
     openRoomThread({ roomId: item.room.id, rootEventId: item.info.rootEventId });
     navigate(ROUTE_PREFIX[kind] + encodeURIComponent(item.room.id));
+  };
+
+  const handleOpenMention = (mention: Mention) => {
+    if (mention.threadRoot) {
+      closeForRoom();
+      openRoomThread({ roomId: mention.roomId, rootEventId: mention.threadRoot });
+      navigate(ROUTE_PREFIX[mention.kind] + encodeURIComponent(mention.roomId));
+      return;
+    }
+    handleOpenSaved(mention, mention.kind);
   };
 
   const handleRemoveSaved = (entry: { roomId: string; eventId: string }) => {
@@ -468,11 +478,11 @@ function InboxContent({ mobile = false }: { mobile?: boolean }) {
               className={css.item}
               role="button"
               tabIndex={0}
-              onClick={() => openRoom(mention.kind, mention.roomId)}
+              onClick={() => handleOpenMention(mention)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') {
                   e.preventDefault();
-                  openRoom(mention.kind, mention.roomId);
+                  handleOpenMention(mention);
                 }
               }}
             >

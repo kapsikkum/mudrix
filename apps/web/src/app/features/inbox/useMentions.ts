@@ -12,6 +12,7 @@ const MAX_PER_ROOM = 15;
 
 export interface Mention {
   eventId: string;
+  threadRoot: string | null;
   roomId: string;
   roomName: string;
   roomAvatarMxc: string | null;
@@ -75,6 +76,7 @@ export function useMentions(enabled: boolean): UseMentionsResult {
         seen.add(event.eventId);
         list.push({
           eventId: event.eventId,
+          threadRoot: event.threadRoot,
           roomId: room.id,
           ...label,
           senderId: event.sender,
@@ -92,6 +94,7 @@ export function useMentions(enabled: boolean): UseMentionsResult {
       seen.add(n.eventId);
       list.push({
         eventId: n.eventId,
+        threadRoot: null,
         roomId: n.roomId,
         ...label,
         senderId: n.sender,

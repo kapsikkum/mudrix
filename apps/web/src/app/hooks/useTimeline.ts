@@ -12,6 +12,7 @@ import type {
   TimelineDisplay,
   TimelineEntry,
   TimelineKind,
+  UnreadStart,
   MudrixClient,
 } from '@mudrix/core';
 import { useMembers, useRoomDetails, useTimeline as useCoreTimeline } from '@/app/data';
@@ -60,6 +61,7 @@ const EMPTY_EDITS = new Map<string, string>();
 const EMPTY_GROUPS = new Set<string>();
 // Opens at the first unread message, then switches to the live timeline
 const MAIN_KIND: TimelineKind = { type: 'unread' };
+const LIVE_KIND: TimelineKind = { type: 'main' };
 
 export { isTimelineRenderedEntry, isReceiptAnchorEntry };
 
@@ -471,6 +473,8 @@ export interface UseTimelineResult {
   range: ItemRange;
   eventsLength: number;
   liveTimelineLinked: boolean;
+  /** Newer messages than those loaded may follow */
+  canPaginateForward: boolean;
   /** Opened at an event (a reply, search result or date) rather than the room's own timeline */
   jumped: boolean;
   /** Index of the first unread message to open at, -1 while it is not loaded, null for the bottom */
@@ -485,6 +489,7 @@ export interface UseTimelineResult {
   firstUnreadEventId: string | null;
   readUpToEventId: string | null;
   clearUnreadDivider: () => void;
+  unreadStart: UnreadStart | null;
   setRange: (range: ItemRange) => void;
   /** `manual` loads a page even while scrollback is paused on unreadable history. */
   handlePaginate: (backwards: boolean, options?: { manual?: boolean }) => Promise<void>;
@@ -524,7 +529,12 @@ export function useTimeline(
     () => (focusEventId ? { type: 'event', eventId: focusEventId } : null),
     [focusEventId]
   );
-  const kind = focusKind ?? baseKind;
+  // Leaving a jumped-to message goes to the newest messages, not back to the first unread one
+  const [jumpedIn, setJumpedIn] = useState<string | null>(null);
+  if (focusEventId && jumpedIn !== roomId) setJumpedIn(roomId);
+  const kind = focusKind ?? (jumpedIn === roomId && !options.kind ? LIVE_KIND : baseKind);
+  /** The message whose surroundings are loaded up to the newest one */
+  const [newestLoadedFor, setNewestLoadedFor] = useState<string | null>(null);
   const focusRef = useRef(focusEventId);
   focusRef.current = focusEventId;
 
@@ -617,6 +627,23 @@ export function useTimeline(
     firstUnread: null,
     readUpTo: null,
   });
+  const [unreadStart, setUnreadStart] = useState<UnreadStart | null>(null);
+  if (core.unreadStart && !unreadStart) setUnreadStart(core.unreadStart);
+  const [dividerCleared, setDividerCleared] = useState(false);
+  const checkedUnreadRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (checkedUnreadRef.current === roomId || (!focusEventId && !timeline)) return;
+    checkedUnreadRef.current = roomId;
+    if (!focusEventId || options.kind) return;
+    // Opened at a message before the first unread one was known
+    void client
+      .timelineOf(roomId, MAIN_KIND)
+      .then((opened) => opened.unreadStart())
+      .then((start) => {
+        if (start && checkedUnreadRef.current === roomId) setUnreadStart(start);
+      })
+      .catch(() => undefined);
+  }, [client, roomId, focusEventId, timeline, options.kind]);
   const unreadLatchRef = useRef(false);
   const unreadOldestRef = useRef<string | null>(null);
 
@@ -666,6 +693,11 @@ export function useTimeline(
     unreadLatchRef.current = false;
     unreadOldestRef.current = null;
     setUnread({ firstUnread: null, readUpTo: null });
+    checkedUnreadRef.current = null;
+    setUnreadStart(null);
+    setDividerCleared(false);
+    setJumpedIn(null);
+    setNewestLoadedFor(null);
   }, [roomId, baseKindKey]);
 
   // Until the read marker turns up, look again whenever older messages were loaded
@@ -682,7 +714,7 @@ export function useTimeline(
 
   const clearUnreadDivider = useCallback(() => {
     unreadLatchRef.current = true;
-    setUnread((prev) => (prev.firstUnread === null ? prev : { ...prev, firstUnread: null }));
+    setDividerCleared(true);
   }, []);
 
   const prevItemsRef = useRef<TimelineItem[]>([]);
@@ -786,15 +818,20 @@ export function useTimeline(
         // load; at the newest one it hands over to the live timeline again
         const tl = timelineRef.current;
         if (!tl || fetchingRef.current) return;
-        const shown = windowRef.current;
-        const atShownEnd =
-          shown.range.end === shown.events.length && !!optionsRef.current.isAtScrollEnd?.();
-        if (!focusRef.current && (liveRef.current || !atShownEnd)) return;
+        const startedAt = focusRef.current;
+        const atShownEnd = () =>
+          windowRef.current.range.end === windowRef.current.events.length &&
+          !!optionsRef.current.isAtScrollEnd?.();
+        if (!focusRef.current && (liveRef.current || !atShownEnd())) return;
         fetchingRef.current = true;
         setIsPaginating(true);
         try {
           const atLive = await tl.paginateForward(PAGINATION_LIMIT);
-          if (atLive && focusRef.current) setFocus(null);
+          if (atLive && startedAt && focusRef.current === startedAt) {
+            // Live again only once you are down there, or it would pull you away from the message
+            if (atShownEnd()) setFocus(null);
+            else setNewestLoadedFor(startedAt);
+          }
         } catch {
           const { onScrollbackError } = optionsRef.current;
           if (onScrollbackError) onScrollbackError(() => void handlePaginate(backwards));
@@ -911,6 +948,7 @@ export function useTimeline(
     range,
     eventsLength,
     liveTimelineLinked: focusEventId === null && core.live,
+    canPaginateForward: focusEventId === null ? !core.live : newestLoadedFor !== focusEventId,
     jumped: focusEventId !== null,
     openAtIndex:
       core.openAt === null
@@ -922,7 +960,8 @@ export function useTimeline(
     isPaginating: isPaginating || core.loading,
     backfillPaused,
     timelineResetEpoch: currentWindow.epoch,
-    firstUnreadEventId: unread.firstUnread,
+    firstUnreadEventId: dividerCleared ? null : (unreadStart?.eventId ?? unread.firstUnread),
+    unreadStart,
     readUpToEventId: unread.readUpTo,
     clearUnreadDivider,
     setRange,

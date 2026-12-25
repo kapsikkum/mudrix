@@ -945,6 +945,27 @@ pub struct RoomTimeline {
     row_changed: tokio::sync::broadcast::Sender<matrix_sdk::ruma::OwnedRoomId>,
     /// What the app shows (`set_display`); until it says, entries go out as they are
     display: tokio::sync::watch::Sender<Option<TimelineDisplay>>,
+    /// For a room opened with unread messages: the read marker then, and what followed it
+    unread: Option<UnreadSince>,
+}
+
+struct UnreadSince {
+    marker: OwnedEventId,
+    start: UnreadStart,
+}
+
+/// Where the unread messages started when the room was opened
+#[derive(Clone, Debug, Default, Serialize)]
+#[cfg_attr(feature = "typegen", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub struct UnreadStart {
+    /// The first unread message; missing if it couldn't be loaded yet
+    pub event_id: Option<String>,
+    pub timestamp: Option<u64>,
+    /// How many messages from others are unread
+    pub count: u64,
+    /// There may be more than `count`, as not all of them are loaded
+    pub more: bool,
 }
 
 /// What `watch_shown` streams: the diffs of whichever timeline is shown
@@ -1089,9 +1110,9 @@ impl MudrixClient {
                 None,
             ),
         };
-        let focused = match kind {
-            TimelineKind::Unread => focus_at_read_marker(&room, &timeline).await,
-            _ => None,
+        let (focused, unread) = match kind {
+            TimelineKind::Unread => at_read_marker(&room, &timeline).await,
+            _ => (None, None),
         };
         Ok(RoomTimeline {
             current: Mutex::new(timeline),
@@ -1103,6 +1124,7 @@ impl MudrixClient {
             thread_root,
             row_changed: self.row_changed.clone(),
             display: tokio::sync::watch::Sender::new(None),
+            unread,
         })
     }
 
@@ -1214,17 +1236,36 @@ async fn build_focused(room: &matrix_sdk::Room, focus: TimelineFocus) -> Result<
         .await?)
 }
 
-/// The messages around the read marker, when the room has unread messages from others and the
-/// live timeline doesn't reach back to the marker
-async fn focus_at_read_marker(room: &matrix_sdk::Room, live: &Timeline) -> Option<Arc<Timeline>> {
-    let marker = read_up_to(room).await.ok().flatten()?;
-    if has_event(live, &marker).await || !unread_after(room, &marker).await {
-        return None;
+/// For a room with unread messages from others: where they start, and the messages around the read
+/// marker when the live timeline doesn't reach back to it
+async fn at_read_marker(
+    room: &matrix_sdk::Room,
+    live: &Timeline,
+) -> (Option<Arc<Timeline>>, Option<UnreadSince>) {
+    let Ok(Some(marker)) = read_up_to(room).await else {
+        return (None, None);
+    };
+    if !unread_after(room, &marker).await {
+        return (None, None);
     }
-    build_focused(room, event_focus(marker, UNREAD_CONTEXT))
+    if has_event(live, &marker).await {
+        let start = unread_start(live, &marker).await;
+        return (None, start.map(|start| UnreadSince { marker, start }));
+    }
+    let focused = build_focused(room, event_focus(marker.clone(), UNREAD_CONTEXT))
         .await
         .ok()
-        .map(Arc::new)
+        .map(Arc::new);
+    let shown = focused.as_deref().unwrap_or(live);
+    let mut start = unread_start(shown, &marker).await.unwrap_or_default();
+    start.more = !same_end(shown, live).await;
+    if start.more {
+        start.count = start
+            .count
+            .max(room.num_unread_messages())
+            .max(room.unread_notification_counts().notification_count);
+    }
+    (focused, Some(UnreadSince { marker, start }))
 }
 
 /// Where the user has read up to: the fully-read marker, else their newest read receipt
@@ -1267,17 +1308,66 @@ async fn has_event(timeline: &Timeline, event_id: &EventId) -> bool {
         .any(|item| item.as_event().and_then(EventTimelineItem::event_id) == Some(event_id))
 }
 
-/// The first unread entry, after the read marker, when enough unread messages follow it
-fn open_at(items: &Vector<Arc<TimelineItem>>) -> Option<String> {
-    let marker = items.iter().position(|item| {
-        matches!(
-            item.kind(),
-            TimelineItemKind::Virtual(VirtualTimelineItem::ReadMarker)
-        )
-    })?;
+/// Whether `focused` reaches the newest message of `live`
+async fn same_end(focused: &Timeline, live: &Timeline) -> bool {
+    let items = live.items().await;
+    let latest = items
+        .iter()
+        .rev()
+        .find_map(|item| item.as_event().and_then(EventTimelineItem::event_id));
+    match latest {
+        Some(latest) => has_event(focused, latest).await,
+        None => false,
+    }
+}
+
+/// The unread messages after `marker`, or `None` if it isn't loaded or nothing follows it
+async fn unread_start(timeline: &Timeline, marker: &EventId) -> Option<UnreadStart> {
+    let own = timeline.room().own_user_id().to_owned();
+    let items = timeline.items().await;
+    let at = items
+        .iter()
+        .position(|item| item.as_event().and_then(EventTimelineItem::event_id) == Some(marker))
+        .or_else(|| items.iter().position(|item| is_read_marker(item)))?;
     let mut unread = items
         .iter()
-        .skip(marker + 1)
+        .skip(at + 1)
+        .filter_map(|item| item.as_event())
+        .filter(|event| event.sender() != own)
+        .filter(|event| event.original_json().is_some_and(unread_in_main))
+        .filter_map(|event| Some((event.event_id()?, event)));
+    let (event_id, first) = unread.next()?;
+    Some(UnreadStart {
+        event_id: Some(event_id.to_string()),
+        timestamp: Some(first.timestamp().0.into()),
+        count: 1 + unread.count() as u64,
+        more: false,
+    })
+}
+
+fn is_read_marker(item: &TimelineItem) -> bool {
+    matches!(
+        item.kind(),
+        TimelineItemKind::Virtual(VirtualTimelineItem::ReadMarker)
+    )
+}
+
+/// The first unread entry when enough unread messages follow it: the message the unread ones
+/// start with, else what comes after the read marker
+fn open_at(items: &Vector<Arc<TimelineItem>>, first_unread: Option<&str>) -> Option<String> {
+    let event_id = |item: &TimelineItem| {
+        item.as_event()
+            .and_then(|e| e.event_id())
+            .map(EventId::as_str)
+            .map(ToOwned::to_owned)
+    };
+    let start = items
+        .iter()
+        .position(|item| first_unread.is_some() && event_id(item).as_deref() == first_unread)
+        .or_else(|| items.iter().position(|item| is_read_marker(item)))?;
+    let mut unread = items
+        .iter()
+        .skip(start)
         .filter(|item| item.as_event().is_some());
     let first = unread.next()?;
     (unread.count() >= STAY_AT_BOTTOM_UNREAD).then(|| item_id(first).to_owned())
@@ -2097,12 +2187,16 @@ impl RoomTimeline {
         use futures_util::future::{select, Either};
         let mut changes = self.focused.subscribe();
         let mut first = true;
+        let first_unread = self
+            .unread
+            .as_ref()
+            .and_then(|unread| unread.start.event_id.as_deref());
         loop {
             let focused = changes.borrow_and_update().clone();
             let live = focused.is_none();
             let mut open = if first {
                 let timeline = focused.clone().unwrap_or_else(|| self.timeline());
-                Some(open_at(&timeline.items().await))
+                Some(open_at(&timeline.items().await, first_unread))
             } else {
                 None
             };
@@ -2117,9 +2211,11 @@ impl RoomTimeline {
                         }
                         // Laid out by the core: the rows the app shows decide
                         diffs.iter().find_map(|diff| match diff {
-                            ListDiff::Reset { values } => {
-                                image_groups::first_unread(values, STAY_AT_BOTTOM_UNREAD)
-                            }
+                            ListDiff::Reset { values } => image_groups::first_unread(
+                                values,
+                                first_unread,
+                                STAY_AT_BOTTOM_UNREAD,
+                            ),
                             _ => None,
                         })
                     });
@@ -2153,6 +2249,36 @@ impl RoomTimeline {
     pub fn go_live(&self) {
         self.focused
             .send_if_modified(|focused| focused.take().is_some());
+    }
+
+    /// Where the unread messages started when the room was opened (`Unread` timelines only)
+    pub fn unread_start(&self) -> Option<UnreadStart> {
+        self.unread.as_ref().map(|unread| unread.start.clone())
+    }
+
+    /// Shows the part of the timeline with the first message that was unread when the room was
+    /// opened, and returns that message.
+    pub async fn show_unread(&self) -> Result<Option<String>> {
+        let Some(UnreadSince { marker, start }) = &self.unread else {
+            return Ok(None);
+        };
+        if let Some(first) = &start.event_id {
+            let first = parse_event_id(first)?;
+            if has_event(&self.shown(), &first).await {
+                return Ok(start.event_id.clone());
+            }
+            if has_event(&self.timeline(), &first).await {
+                self.go_live();
+                return Ok(start.event_id.clone());
+            }
+        }
+        let focus = event_focus(marker.clone(), UNREAD_CONTEXT);
+        let focused = build_focused(&self.room, focus).await?;
+        let first = unread_start(&focused, marker).await;
+        if first.is_some() {
+            self.focused.send_replace(Some(Arc::new(focused)));
+        }
+        Ok(first.and_then(|start| start.event_id))
     }
 
     /// Streams `focused` or, without it, the live timeline (built again whenever its updates end)
@@ -2442,8 +2568,10 @@ impl RoomTimeline {
     /// reached the latest (and, from the read marker, shows the live timeline).
     pub async fn paginate_forward(&self, events: u16) -> Result<bool> {
         let focused = self.focused.borrow().clone();
-        let Some(focused) = focused else {
-            return Ok(self.timeline().paginate_forwards(events).await?);
+        let Some(focused) = focused
+            .or_else(|| matches!(self.kind, TimelineKind::Event { .. }).then(|| self.timeline()))
+        else {
+            return Ok(true);
         };
         let _paginating = self.paginating.lock().await;
         let before = shown_count(&focused).await;

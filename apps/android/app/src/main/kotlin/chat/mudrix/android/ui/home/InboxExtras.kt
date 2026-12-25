@@ -33,7 +33,6 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import chat.mudrix.android.LocalSession
 import chat.mudrix.android.matrix.EventPreview
-import chat.mudrix.android.matrix.MessageNotifier
 import chat.mudrix.android.matrix.RoomListModel
 import chat.mudrix.android.matrix.SavedMessages
 import chat.mudrix.android.matrix.displayName
@@ -161,12 +160,11 @@ internal fun InboxThreads(roomList: RoomListModel, onDismiss: () -> Unit) {
 
 /** Messages saved from the message menu, with their first line fetched and decrypted */
 @Composable
-internal fun InboxSaved(roomList: RoomListModel, onOpenRoom: (String) -> Unit, onDismiss: () -> Unit) {
+internal fun InboxSaved(roomList: RoomListModel, onOpenMessage: (String, String) -> Unit, onDismiss: () -> Unit) {
     val session = LocalSession.current
     val scope = rememberCoroutineScope()
     val saved = SavedMessages.shared.items
     val previews = remember { mutableStateMapOf<String, EventPreview?>() }
-    val notifier = MessageNotifier.shared
 
     if (saved.isEmpty()) {
         InboxEmpty(tr("inbox.emptySaved"))
@@ -186,8 +184,7 @@ internal fun InboxSaved(roomList: RoomListModel, onOpenRoom: (String) -> Unit, o
                 Modifier
                     .fillMaxWidth()
                     .clickable {
-                        notifier.eventToFocus = message.roomId to message.eventId
-                        onOpenRoom(message.roomId)
+                        onOpenMessage(message.roomId, message.eventId)
                         onDismiss()
                     }
                     .padding(WZ.Space.space4),

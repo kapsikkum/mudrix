@@ -1458,6 +1458,8 @@
     "reported": "Signalé",
     "yourHomeserverSAdmins": "Les administrateurs de votre serveur verront ce message et la raison.",
     "messageNotFound": "Message introuvable",
+    "newMessagesOver": "Plus de {{count}} nouveaux messages",
+    "jumpToUnread": "Aller au premier message non lu",
     "jumpToNewestNew": "Aller au plus récent, {{count}} nouveaux",
     "jumpToNewest": "Aller au plus récent",
     "loadingOlderMessages": "Chargement des messages plus anciens",

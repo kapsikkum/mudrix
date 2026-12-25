@@ -1498,6 +1498,8 @@
     "reported": "Zgłoszono",
     "yourHomeserverSAdmins": "Administratorzy Twojego serwera domowego zobaczą tę wiadomość i powód.",
     "messageNotFound": "Nie udało się znaleźć tej wiadomości",
+    "newMessagesOver": "Nowe wiadomości: {{count}}+",
+    "jumpToUnread": "Przejdź do pierwszej nieprzeczytanej wiadomości",
     "jumpToNewestNew": "Przejdź do najnowszych, nowych: {{count}}",
     "jumpToNewest": "Przejdź do najnowszych",
     "loadingOlderMessages": "Wczytywanie starszych wiadomości",

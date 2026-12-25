@@ -41,6 +41,7 @@ import chat.mudrix.android.matrix.RoomListModel
 import chat.mudrix.android.matrix.SavedMessages
 import chat.mudrix.android.matrix.displayName
 import chat.mudrix.android.matrix.ignore
+import chat.mudrix.android.matrix.mentionCount
 import chat.mudrix.android.ui.Avatar
 import chat.mudrix.android.ui.avatarId
 import chat.mudrix.android.ui.GroupedRow
@@ -56,20 +57,27 @@ import chat.mudrix.android.ui.TypeBadge
 import chat.mudrix.android.ui.WizardSheet
 import chat.mudrix.android.ui.theme.theme
 import chat.mudrix.android.ui.theme.wizardFont
+import chat.mudrix.android.ui.timeAgoText
 import chat.mudrix.android.ui.tr
 import chat.mudrix.core.RoomSummary
+import chat.mudrix.core.UnreadMention
 import chat.mudrix.tokens.WZ
 import chat.mudrix.android.ui.CloseButton
 
+private const val MENTIONS_PER_ROOM = 15L
+private const val MAX_MENTIONS = 50
+
 private enum class InboxTab { invites, mentions, threads, saved }
 
-/** Invites and rooms that mention you */
+/** Invites, messages that mention you, threads and saved messages */
 @Composable
 fun InboxSheet(
     roomList: RoomListModel,
     onDismiss: () -> Unit,
     onOpenRoom: (String) -> Unit,
+    onOpenMessage: (String, String) -> Unit,
     onOpenSpace: (String) -> Unit,
+    onOpenThread: (String, String) -> Unit,
     onPreview: (RoomPreviewRequest) -> Unit,
 ) {
     val session = LocalSession.current
@@ -82,6 +90,16 @@ fun InboxSheet(
     val inviterIds = remember { mutableStateMapOf<String, String>() }
     var blocking by remember { mutableStateOf<RoomSummary?>(null) }
     LaunchedEffect(Unit) { roomList.refreshNotifications() }
+    var mentions by remember { mutableStateOf<List<Pair<RoomSummary, UnreadMention>>>(emptyList()) }
+    LaunchedEffect(roomList.mentionRooms.map { Triple(it.id, it.mentionCount, it.lastActivity) }) {
+        val client = session.client ?: return@LaunchedEffect
+        mentions = roomList.mentionRooms
+            .flatMap { room -> runCatching { client.unreadMentions(room.id, MENTIONS_PER_ROOM) }.getOrDefault(emptyList()).map { room to it } }
+            .sortedByDescending { it.second.timestamp }
+            .take(MAX_MENTIONS)
+    }
+    val mentionIds = roomList.mentionRooms.mapTo(mutableSetOf()) { it.id }
+    val visibleMentions = mentions.filter { it.first.id in mentionIds }
 
     fun declineAndBlock(invite: RoomSummary) {
         val inviter = inviterIds[invite.id] ?: return
@@ -142,7 +160,7 @@ fun InboxSheet(
                 horizontalArrangement = Arrangement.spacedBy(WZ.Space.space2),
             ) {
                 TabButton(tr("inbox.tabInvites"), roomList.invites.size, tab == InboxTab.invites) { tab = InboxTab.invites }
-                TabButton(tr("inbox.tabMentions"), roomList.mentionRooms.size, tab == InboxTab.mentions) { tab = InboxTab.mentions }
+                TabButton(tr("inbox.tabMentions"), if (visibleMentions.isEmpty()) roomList.mentionRooms.size else visibleMentions.size, tab == InboxTab.mentions) { tab = InboxTab.mentions }
                 TabButton(tr("inbox.tabThreads"), 0, tab == InboxTab.threads) { tab = InboxTab.threads }
                 TabButton(tr("inbox.tabSaved"), SavedMessages.shared.items.size, tab == InboxTab.saved) { tab = InboxTab.saved }
             }
@@ -188,16 +206,31 @@ fun InboxSheet(
                         } else {
                             Column(verticalArrangement = Arrangement.spacedBy(WZ.Space.space6)) {
                                 GroupedSection {
-                                    roomList.mentionRooms.forEachIndexed { index, room ->
+                                    visibleMentions.forEachIndexed { index, (room, mention) ->
                                         if (index > 0) RowDivider()
                                         MentionRow(
                                             room,
-                                            roomList.mentionCountOf(room),
+                                            L10n.format("inbox.mentionedYou", mention.persona?.displayName ?: mention.senderName ?: mention.sender),
+                                            onOpen = {
+                                                val root = mention.threadRoot
+                                                if (root != null) onOpenThread(room.id, root) else onOpenMessage(room.id, mention.eventId)
+                                                onDismiss()
+                                            },
+                                            onMarkRead = { roomList.markAsReadInBackground(listOf(room)) },
+                                            time = mention.timestamp,
+                                        )
+                                    }
+                                    if (visibleMentions.isEmpty()) roomList.mentionRooms.forEachIndexed { index, room ->
+                                        if (index > 0) RowDivider()
+                                        MentionRow(
+                                            room,
+                                            mentionCountText(roomList.mentionCountOf(room)),
                                             onOpen = {
                                                 onOpenRoom(room.id)
                                                 onDismiss()
                                             },
                                             onMarkRead = { roomList.markAsReadInBackground(listOf(room)) },
+                                            count = roomList.mentionCountOf(room),
                                         )
                                     }
                                 }
@@ -210,7 +243,7 @@ fun InboxSheet(
                         }
                     }
                     InboxTab.threads -> item(key = "threads") { InboxThreads(roomList, onDismiss) }
-                    InboxTab.saved -> item(key = "saved") { InboxSaved(roomList, onOpenRoom, onDismiss) }
+                    InboxTab.saved -> item(key = "saved") { InboxSaved(roomList, onOpenMessage, onDismiss) }
                 }
             }
             Spacer(Modifier.navigationBarsPadding())
@@ -413,7 +446,19 @@ private fun LabelledButton(
 }
 
 @Composable
-private fun MentionRow(room: RoomSummary, count: Int, onOpen: () -> Unit, onMarkRead: () -> Unit) {
+private fun mentionCountText(count: Int): String =
+    if (count == 1) tr("inbox.youWereMentioned") else tr("inbox.youWereMentionedTimes", count)
+
+/** A message that mentions you, or a room with `count` of them when their messages can't be loaded */
+@Composable
+private fun MentionRow(
+    room: RoomSummary,
+    text: String,
+    onOpen: () -> Unit,
+    onMarkRead: () -> Unit,
+    time: Long? = null,
+    count: Int = 0,
+) {
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(horizontal = WZ.Space.space5, vertical = WZ.Space.space4),
         verticalAlignment = Alignment.CenterVertically,
@@ -429,13 +474,15 @@ private fun MentionRow(room: RoomSummary, count: Int, onOpen: () -> Unit, onMark
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                if (count == 1) tr("inbox.youWereMentioned") else tr("inbox.youWereMentionedTimes", count),
+                text,
                 style = wizardFont(WZ.FontSize.sm),
                 color = theme.textMuted,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
-        MentionBadge(count)
+        if (time != null) Text(timeAgoText(time), style = wizardFont(WZ.FontSize.xs), color = theme.textMuted)
+        if (count > 0) MentionBadge(count)
         RoundButton("check", tr("common.markRead"), theme.fill, theme.textPrimary, true, onMarkRead)
     }
 }

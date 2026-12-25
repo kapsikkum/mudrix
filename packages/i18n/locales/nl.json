@@ -1458,6 +1458,8 @@
     "reported": "Gemeld",
     "yourHomeserverSAdmins": "De beheerders van je homeserver zien dit bericht en de reden.",
     "messageNotFound": "Kon dat bericht niet vinden",
+    "newMessagesOver": "{{count}}+ nieuwe berichten",
+    "jumpToUnread": "Naar het eerste ongelezen bericht",
     "jumpToNewestNew": "Naar nieuwste, {{count}} nieuw",
     "jumpToNewest": "Naar nieuwste",
     "loadingOlderMessages": "Oudere berichten laden",

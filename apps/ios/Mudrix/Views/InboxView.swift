@@ -4,7 +4,9 @@ import SwiftUI
 struct InboxView: View {
     @ObservedObject var roomList: RoomListModel
     let onOpenRoom: (String) -> Void
+    let onOpenMessage: (String, String) -> Void
     let onOpenSpace: (String) -> Void
+    let onOpenThread: (String, String) -> Void
     /// An invite to show the preview of, on the invites tab, when the inbox opens from its notification
     var invite: String?
 
@@ -22,7 +24,8 @@ struct InboxView: View {
     @State private var inviterIds: [String: String] = [:]
     @State private var blocking: RoomSummary?
     @EnvironmentObject private var session: MatrixSession
-    @EnvironmentObject private var notifier: MessageNotifier
+    @EnvironmentObject private var prefs: AppPreferences
+    @State private var mentions: [(room: RoomSummary, mention: UnreadMention)] = []
     @ObservedObject private var saved = SavedMessages.shared
 
     var body: some View {
@@ -53,7 +56,11 @@ struct InboxView: View {
                         empty(String(localized: "inbox.emptyMentions"), icon: "ph-bell-regular")
                     } else {
                         Section {
-                            ForEach(roomList.mentionRooms) { room in mentionRow(room) }
+                            if visibleMentions.isEmpty {
+                                ForEach(roomList.mentionRooms) { room in mentionRow(room) }
+                            } else {
+                                ForEach(visibleMentions, id: \.mention.eventId) { item in mentionRow(item.room, item.mention) }
+                            }
                         }
                         Section {
                             Button {
@@ -67,16 +74,14 @@ struct InboxView: View {
                 case .threads:
                     Section {
                         InboxThreadsList(roomList: roomList) { roomId, rootId in
-                            notifier.threadToOpen = (roomId, rootId)
-                            onOpenRoom(roomId)
+                            onOpenThread(roomId, rootId)
                             dismiss()
                         }
                     }
                 case .saved:
                     Section {
                         InboxSavedList(roomList: roomList) { roomId, eventId in
-                            notifier.eventToFocus = (roomId, eventId)
-                            onOpenRoom(roomId)
+                            onOpenMessage(roomId, eventId)
                             dismiss()
                         }
                     }
@@ -102,6 +107,9 @@ struct InboxView: View {
         }
         .presentationDetents([.medium, .large])
         .task { await roomList.refreshNotifications() }
+        .task(id: roomList.mentionRooms.map { "\($0.id)|\($0.mentionCount)|\($0.lastActivity ?? 0)" }) {
+            await loadMentions()
+        }
         .alert(L10n.format("invite.declineAndBlockTitle", blockName),
                isPresented: Binding(get: { blocking != nil }, set: { if !$0 { blocking = nil } }),
                presenting: blocking) { invite in
@@ -118,7 +126,8 @@ struct InboxView: View {
     private var tabs: some View {
         HStack(spacing: WZ.Space.space1) {
             tabButton(String(localized: "inbox.tabInvites"), count: roomList.invites.count, tab: .invites)
-            tabButton(String(localized: "inbox.tabMentions"), count: roomList.mentionRooms.count, tab: .mentions)
+            tabButton(String(localized: "inbox.tabMentions"), count: visibleMentions.isEmpty ? roomList.mentionRooms.count : visibleMentions.count,
+                      tab: .mentions)
             tabButton(String(localized: "inbox.tabThreads"), count: 0, tab: .threads)
             tabButton(String(localized: "inbox.tabSaved"), count: saved.items.count, tab: .saved)
         }
@@ -233,7 +242,31 @@ struct InboxView: View {
         .opacity(busyId == invite.id && acceptingId != invite.id ? 0.5 : 1)
     }
 
-    private func mentionRow(_ room: RoomSummary) -> some View {
+    /// Read rooms leave the list at once, before the messages are asked for again
+    private var visibleMentions: [(room: RoomSummary, mention: UnreadMention)] {
+        let ids = Set(roomList.mentionRooms.map(\.id))
+        return mentions.filter { ids.contains($0.room.id) }
+    }
+
+    private func loadMentions() async {
+        guard let client = session.client else { return }
+        var found: [(room: RoomSummary, mention: UnreadMention)] = []
+        for room in roomList.mentionRooms {
+            guard let unread = try? await client.unreadMentions(roomId: room.id, limit: 15) else { continue }
+            found += unread.map { (room: room, mention: $0) }
+        }
+        mentions = Array(found.sorted { $0.mention.timestamp > $1.mention.timestamp }.prefix(50))
+    }
+
+    private func mentionText(_ mention: UnreadMention?, count: Int) -> String {
+        if let mention {
+            return L10n.format("inbox.mentionedYou", mention.persona?.displayName ?? mention.senderName ?? mention.sender)
+        }
+        return count == 1 ? String(localized: "inbox.youWereMentioned") : L10n.format("inbox.youWereMentionedTimes", count)
+    }
+
+    /// A message that mentions you, or the room with its count when the messages can't be loaded
+    private func mentionRow(_ room: RoomSummary, _ mention: UnreadMention? = nil) -> some View {
         let count = roomList.mentionCount(of: room)
         return HStack(spacing: WZ.Space.space5) {
             avatar(room)
@@ -241,17 +274,29 @@ struct InboxView: View {
                 Text(room.displayName)
                     .font(.wizard(WZ.FontSize.md, .semibold))
                     .foregroundStyle(theme.textPrimary)
-                Text(count == 1 ? String(localized: "inbox.youWereMentioned") : L10n.format("inbox.youWereMentionedTimes", count))
+                Text(mentionText(mention, count: count))
                     .font(.wizard(WZ.FontSize.sm))
                     .foregroundStyle(theme.textMuted)
             }
             .lineLimit(1)
             Spacer(minLength: WZ.Space.space4)
-            MentionBadge(count: count)
+            if let mention {
+                Text(verbatim: Formats.threadAge(mention.timestamp, prefs.dateFormat))
+                    .font(.wizard(WZ.FontSize.xs))
+                    .foregroundStyle(theme.textMuted)
+            } else {
+                MentionBadge(count: count)
+            }
+            roundButton("ph-check-bold", label: String(localized: "common.markRead"), background: theme.fill,
+                        foreground: theme.textPrimary) { Task { await roomList.markAsRead([room]) } }
         }
         .contentShape(Rectangle())
         .onTapGesture {
-            onOpenRoom(room.id)
+            if let mention {
+                if let root = mention.threadRoot { onOpenThread(room.id, root) } else { onOpenMessage(room.id, mention.eventId) }
+            } else {
+                onOpenRoom(room.id)
+            }
             dismiss()
         }
         .swipeActions(edge: .trailing) {

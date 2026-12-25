@@ -198,6 +198,12 @@ fun MainScreen(roomList: RoomListModel) {
         }
     }
 
+    /** Opens the thread over its room, where back leads */
+    fun showThread(roomId: String, rootId: String) {
+        show(roomId, chat = true)
+        paths[tab] = paths[tab].orEmpty() + Route.Thread(roomId, rootId)
+    }
+
     fun showSpace(spaceId: String) {
         tab = Tab.spaces
         paths[Tab.spaces] = listOf(Route.Space(spaceId))
@@ -329,9 +335,8 @@ fun MainScreen(roomList: RoomListModel) {
         showInbox = false
         preview = null
         // A notification for a message opens the chat, also in a voice room
-        show(roomId, chat = thread != null || notifier.eventToFocus?.first == roomId)
-        // A thread reply's notification opens its thread, over the room
-        if (thread != null) paths[tab] = paths[tab].orEmpty() + Route.Thread(roomId, thread)
+        // and one for a thread reply its thread, over the room
+        if (thread != null) showThread(roomId, thread) else show(roomId, chat = notifier.eventToFocus?.first == roomId)
     }
     val totalUnread = roomList.joinedRooms.sumOf { it.unreadCount }
     LaunchedEffect(totalUnread) { notifier.updateBadge(totalUnread) }
@@ -516,7 +521,18 @@ fun MainScreen(roomList: RoomListModel) {
                 onOpenChat = { if (tab == Tab.me) show(id, chat = true) else navigator.push(Route.Chat(id)) },
             )
         }
-        if (showInbox) InboxSheet(roomList, { showInbox = false }, onOpenRoom = { show(it) }, onOpenSpace = ::showSpace, onPreview = { preview = it })
+        if (showInbox) InboxSheet(
+            roomList,
+            { showInbox = false },
+            onOpenRoom = { show(it) },
+            onOpenMessage = { roomId, eventId ->
+                notifier.eventToFocus = roomId to eventId
+                show(roomId, chat = true)
+            },
+            onOpenSpace = ::showSpace,
+            onOpenThread = ::showThread,
+            onPreview = { preview = it },
+        )
         if (showCreateSpace) CreateSpaceSheet({ showCreateSpace = false }, onCreated = ::showSpace, onPreview = { preview = it })
         if (showExplore) {
             ExploreSheet(roomList, { showExplore = false }, onPreview = { preview = it }) { roomId ->

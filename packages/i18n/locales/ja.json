@@ -1458,6 +1458,8 @@
     "reported": "報告済み",
     "yourHomeserverSAdmins": "ホームサーバーの管理者に、このメッセージと理由が表示されます。",
     "messageNotFound": "そのメッセージが見つかりませんでした",
+    "newMessagesOver": "新着メッセージ{{count}}件以上",
+    "jumpToUnread": "最初の未読メッセージへ移動",
     "jumpToNewestNew": "最新へ移動（新着 {{count}} 件）",
     "jumpToNewest": "最新へ移動",
     "loadingOlderMessages": "古いメッセージを読み込み中",

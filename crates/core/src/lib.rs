@@ -65,6 +65,8 @@ mod soundboard;
 mod space_sections;
 mod spaces;
 pub(crate) mod spoilers;
+#[cfg(not(target_arch = "wasm32"))]
+mod store_lock;
 mod store_pause;
 mod timeline;
 #[cfg(not(target_arch = "wasm32"))]
@@ -150,7 +152,7 @@ pub use spaces::{SpaceChild, SpaceLink, SpaceNode, SpaceSummary};
 pub use timeline::{
     Attachment, MentionsInput, MentionsView, MessageKind, Reaction, ReadReceiptView, RoomTimeline,
     SendState, ShieldCode, ShieldColor, ShieldView, ShownUpdate, ThreadSummaryView, TimelineEntry,
-    TimelineKind, TypingUser,
+    TimelineKind, TypingUser, UnreadStart,
 };
 pub use timeline::{UploadProgress, UploadedAttachment, UploadedGallery};
 pub use trust::{IdentityChange, UserTrust};

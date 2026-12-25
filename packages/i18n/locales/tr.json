@@ -1458,6 +1458,8 @@
     "reported": "Bildirildi",
     "yourHomeserverSAdmins": "Ana sunucunun yöneticileri bu mesajı ve nedenini görecek.",
     "messageNotFound": "Bu mesaj bulunamadı",
+    "newMessagesOver": "{{count}}+ yeni mesaj",
+    "jumpToUnread": "İlk okunmamış mesaja git",
     "jumpToNewestNew": "En yeniye git, {{count}} yeni",
     "jumpToNewest": "En yeniye git",
     "loadingOlderMessages": "Eski mesajlar yükleniyor",

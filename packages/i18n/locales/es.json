@@ -1458,6 +1458,8 @@
     "reported": "Denunciado",
     "yourHomeserverSAdmins": "Los administradores de tu servidor verán este mensaje y el motivo.",
     "messageNotFound": "No se encontró ese mensaje",
+    "newMessagesOver": "Más de {{count}} mensajes nuevos",
+    "jumpToUnread": "Ir al primer mensaje sin leer",
     "jumpToNewestNew": "Ir al más reciente, {{count}} nuevos",
     "jumpToNewest": "Ir al más reciente",
     "loadingOlderMessages": "Cargando mensajes anteriores",

@@ -315,6 +315,10 @@ struct ChatEntry: Identifiable, Equatable {
             .sorted { (readAt[$0] ?? .distantPast) > (readAt[$1] ?? .distantPast) }
     }
 
+    func shows(_ eventId: String) -> Bool {
+        self.eventId == eventId || galleryItems.contains { $0.eventId == eventId }
+    }
+
     var isContent: Bool {
         switch kind {
         case .system, .call, .dateDivider: return false
@@ -350,7 +354,7 @@ final class TimelineModel: ObservableObject {
     @Published var sendError: String?
     /// The last page of older messages failed or timed out; the composer offers a retry
     @Published var loadFailed = false
-    @Published private(set) var firstUnreadId: String?
+    @Published private(set) var unreadStart: UnreadStart?
     @Published private(set) var pinnedIds: Set<String> = []
     /// False while it shows the messages around the read marker instead of the latest ones
     @Published private(set) var isLive = true
@@ -461,6 +465,7 @@ final class TimelineModel: ObservableObject {
             // Before watching, so the first rows already come laid out
             if laidOutByCore { try? await timeline.setDisplay(display: display) }
             if kind == .unread {
+                unreadStart = try? await timeline.unreadStart()
                 if AppServices.notifier.opensAtMessage(roomId) { try? await timeline.goLive() }
                 subscriptions.append(timeline.watchShown { [weak self] update in
                     MainActor.assumeIsolated {
@@ -494,6 +499,22 @@ final class TimelineModel: ObservableObject {
     /// Shows the latest messages instead of the ones around the read marker
     func goLive() async {
         try? await timeline?.goLive()
+        for _ in 0..<40 where !isLive {
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+    }
+
+    func showUnread() async -> ChatEntry? {
+        guard let eventId = try? await timeline?.showUnread() else { return nil }
+        for _ in 0..<40 {
+            if let entry = entry(eventId: eventId) { return entry }
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+        return nil
+    }
+
+    func entry(eventId: String) -> ChatEntry? {
+        entries.first { $0.shows(eventId) }
     }
 
     /// Loads newer messages while opened at the first unread one; true once it shows the latest
@@ -1070,12 +1091,6 @@ final class TimelineModel: ObservableObject {
         }
         loadMissingReplies()
         auditChanges = Self.collectAudit(items)
-        // The read marker is a virtual item; the first message after it is the first unread
-        if let marker = items.firstIndex(where: { if case .readMarker = $0 { return true }; return false }) {
-            firstUnreadId = converted[(marker + 1)...].first { $0?.isContent == true }??.id
-        } else {
-            firstUnreadId = nil
-        }
         if items.contains(where: { if case .timelineStart = $0 { return true }; return false }) {
             reachedStart = true
         }

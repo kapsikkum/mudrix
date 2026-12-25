@@ -82,7 +82,7 @@ export const countBadgeMention = style({
 });
 
 export const panel = style({
-  width: '360px',
+  width: '420px',
   height: '480px',
   '@media': {
     // Bottom sheet on phones: full width, tall.
@@ -140,10 +140,12 @@ export const tabs = style({
   marginTop: '8px',
   borderBottom: `1px solid ${vars.color.border}`,
   flexShrink: 0,
+  overflowX: 'auto',
+  scrollbarWidth: 'none',
 });
 
 export const tab = style({
-  flex: 1,
+  flex: '1 0 auto',
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'center',
@@ -156,7 +158,6 @@ export const tab = style({
   fontWeight: 600,
   cursor: 'pointer',
   borderBottom: '2px solid transparent',
-  marginBottom: '-1px',
   ':hover': {
     color: vars.color.textPrimary,
   },

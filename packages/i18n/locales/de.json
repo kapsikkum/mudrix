@@ -1458,6 +1458,8 @@
     "reported": "Gemeldet",
     "yourHomeserverSAdmins": "Die Admins deines Homeservers sehen diese Nachricht und den Grund.",
     "messageNotFound": "Diese Nachricht wurde nicht gefunden",
+    "newMessagesOver": "{{count}}+ neue Nachrichten",
+    "jumpToUnread": "Zur ersten ungelesenen Nachricht springen",
     "jumpToNewestNew": "Zur neuesten springen, {{count}} neu",
     "jumpToNewest": "Zur neuesten springen",
     "loadingOlderMessages": "Ältere Nachrichten werden geladen",

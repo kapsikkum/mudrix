@@ -827,13 +827,26 @@ pub(crate) fn reaction_targets(mine: &[bool]) -> Vec<usize> {
     }
 }
 
-/// The entry to open a room at: the first unread message after the read marker, when at least
-/// `more` others follow it
-pub(crate) fn first_unread(rows: &[TimelineEntry], more: usize) -> Option<String> {
-    let marker = rows
+/// The entry to open a room at, when at least `more` others follow it: the message `start` (the
+/// first unread one), else the first after the read marker
+pub(crate) fn first_unread(
+    rows: &[TimelineEntry],
+    start: Option<&str>,
+    more: usize,
+) -> Option<String> {
+    let at = rows
         .iter()
-        .position(|row| matches!(row, TimelineEntry::ReadMarker { .. }))?;
-    let mut unread = rows[marker + 1..].iter().filter_map(|row| match row {
+        .position(|row| match row {
+            TimelineEntry::Event { event_id, .. } => {
+                start.is_some() && event_id.as_deref() == start
+            }
+            _ => false,
+        })
+        .or_else(|| {
+            rows.iter()
+                .position(|row| matches!(row, TimelineEntry::ReadMarker { .. }))
+        })?;
+    let mut unread = rows[at..].iter().filter_map(|row| match row {
         TimelineEntry::Event { id, .. } => Some(id),
         _ => None,
     });
@@ -1780,9 +1793,13 @@ mod tests {
             text("b", "@b:x", MIN),
             text("c", "@b:x", MIN),
         ];
-        assert_eq!(first_unread(&rows, 1), Some("b".into()));
-        assert_eq!(first_unread(&rows, 2), None);
-        assert_eq!(first_unread(&rows[..1], 0), None);
+        assert_eq!(first_unread(&rows, None, 1), Some("b".into()));
+        assert_eq!(first_unread(&rows, None, 2), None);
+        assert_eq!(first_unread(&rows[..1], None, 0), None);
+        // The message itself counts, wherever the marker is
+        assert_eq!(first_unread(&rows, Some("$c"), 0), Some("c".into()));
+        assert_eq!(first_unread(&rows, Some("$c"), 1), None);
+        assert_eq!(first_unread(&rows, Some("$gone"), 1), Some("b".into()));
     }
 
     fn values(diffs: &[ListDiff<TimelineEntry>]) -> Vec<String> {
