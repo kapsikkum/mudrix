@@ -808,7 +808,8 @@ private struct ScrollEdges: Equatable {
         let bottomGap = geometry.contentOffset.y + geometry.contentInsets.top
         let topGap = geometry.contentSize.height + geometry.contentInsets.bottom
             - (geometry.contentOffset.y + geometry.containerSize.height)
-        nearTop = topGap < 240
+        // Three screens ahead, so a fling doesn't run into the end of what is loaded
+        nearTop = topGap < geometry.containerSize.height * 3
         self.bottomGap = bottomGap
         atBottom = bottomGap < 80
         farFromBottom = bottomGap > geometry.containerSize.height

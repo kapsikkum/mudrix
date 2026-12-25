@@ -298,7 +298,6 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
     // Hidden until it has scrolled to the first unread message, so the bottom doesn't flash first
     var opening by remember { mutableStateOf(true) }
     val isDragged by listState.interactionSource.collectIsDraggedAsState()
-    val nearTopPx = with(density) { 240.dp.toPx() }
 
     // Distance from the newest message, estimated from the visible rows (item 0 is the bottom anchor)
     val bottomGap by remember {
@@ -319,8 +318,7 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
         derivedStateOf {
             val info = listState.layoutInfo
             val last = info.visibleItemsInfo.lastOrNull() ?: return@derivedStateOf false
-            last.index >= info.totalItemsCount - 1 ||
-                (last.index >= info.totalItemsCount - 3 && info.viewportEndOffset - (last.offset + last.size) > -nearTopPx)
+            last.index >= info.totalItemsCount - HISTORY_AHEAD
         }
     }
     val fillsScreen by remember { derivedStateOf { listState.canScrollForward || listState.canScrollBackward } }
@@ -872,6 +870,9 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
 
 private const val BOTTOM_ID = "timeline-bottom"
 private const val TOP_ID = "timeline-top"
+
+/** Older messages load while this many are left above the screen, so a fling doesn't run into the end of them */
+private const val HISTORY_AHEAD = 25
 
 /**
  * The chat header, flat on the header background: back (with the mentions waiting in other rooms), avatar, name
