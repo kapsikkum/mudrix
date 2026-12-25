@@ -109,6 +109,8 @@ Muted rooms show them as well. Muting only stops the notifications.
 
 - Start a **voice or video call** from the top of a conversation. In a **voice room**, just join and leave as you please.
 - **Share your screen** from the call controls. Desktop apps can share sound too, where the system allows it.
+- Someone else's screen only loads once you choose **Watch stream**. On a phone, turn it sideways or tap
+  **Fullscreen** to fill the display.
 - **Watch together** plays a YouTube video in sync for everyone in the call, with a shared queue.
 - **Soundboards** play short sounds for everyone. Make your own in **Settings → Soundboard**.
 - Microphone, speaker, noise suppression and push to talk are in **Settings → Audio & video**.

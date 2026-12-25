@@ -57,6 +57,8 @@
   ["compass", "regular"],
   ["confetti", "regular"],
   ["copy", "regular"],
+  ["corners-in", "regular"],
+  ["corners-out", "regular"],
   ["cube", "regular"],
   ["desktop", "regular"],
   ["device-mobile", "regular"],

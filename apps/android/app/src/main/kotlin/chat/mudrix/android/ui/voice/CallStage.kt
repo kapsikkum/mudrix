@@ -3,6 +3,7 @@ package chat.mudrix.android.ui.voice
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterExitState
@@ -45,6 +46,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -76,6 +78,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -94,6 +97,8 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -128,6 +133,7 @@ import chat.mudrix.android.LocalSession
 import chat.mudrix.android.matrix.CallManager
 import chat.mudrix.android.matrix.CallParticipantInfo
 import chat.mudrix.android.matrix.displayName
+import chat.mudrix.android.matrix.rtc.CallTimer
 import chat.mudrix.android.ui.Avatar
 import chat.mudrix.android.ui.avatarId
 import chat.mudrix.android.ui.MenuItem
@@ -208,6 +214,8 @@ fun InCallView(
     var volumeFor by remember { mutableStateOf<String?>(null) }
     // Decorations and role colours on the tiles come from the room's space, like the timeline's
     val roomRoles = rememberRoomRoles(room.id)
+    var controlsBusy by remember { mutableStateOf(false) }
+    var tileMenuOpen by remember { mutableStateOf(false) }
 
     val local = calls.participants.firstOrNull { it.isLocal }
     val others = calls.participants.filter { !it.isLocal }
@@ -230,17 +238,24 @@ fun InCallView(
     }
     val focused = focusedTile(tiles, pinned, watchingNow, lastSpeaker, watchActive)
     val watchFocused = layout == StageLayout.Spotlight && focused == StageTile.Watch
-    val canHide = layout == StageLayout.OneOnOne && (if (swapped) local?.cameraTrack else others.firstOrNull()?.cameraTrack) != null
+    val watchedScreen = (focused as? StageTile.Screen)?.participant?.takeIf { layout == StageLayout.Spotlight && !it.isLocal && it.watchingScreen }
+    val fullscreen = rememberScreenFullscreen(watchedScreen != null)
+    val busy = controlsBusy || tileMenuOpen || volumeFor != null || WatchQueueUi.open
+    val canHide = fullscreen.active ||
+        layout == StageLayout.OneOnOne && (if (swapped) local?.cameraTrack else others.firstOrNull()?.cameraTrack) != null
     val chrome = chromeVisible || !canHide
     val showToggle = (layout == StageLayout.Grid || layout == StageLayout.Spotlight) && tiles.size + (if (watchActive) 1 else 0) > 1
     val speaker = others.firstOrNull { it.speaking }?.identity
 
-    LaunchedEffect(chromeVisible, canHide, chromeTouches) {
-        if (!canHide || !chromeVisible) return@LaunchedEffect
+    LaunchedEffect(chromeVisible, canHide, chromeTouches, busy) {
+        if (!canHide || !chromeVisible || busy) return@LaunchedEffect
         delay(AUTO_HIDE_MILLIS)
         chromeVisible = false
     }
     LaunchedEffect(canHide) { if (!canHide) chromeVisible = true }
+    LaunchedEffect(fullscreen.active) { if (!busy) chromeVisible = !fullscreen.active }
+    SystemBars(hidden = fullscreen.active && !chrome)
+    BackHandler(enabled = fullscreen.active, onBack = fullscreen.exit)
     LaunchedEffect(speaker) { if (speaker != null) lastSpeaker = speaker }
     LaunchedEffect(hasStage) {
         if (!hasStage) {
@@ -266,6 +281,13 @@ fun InCallView(
         end = safe.calculateEndPadding(direction),
     )
 
+    val cutout = WindowInsets.displayCutout.asPaddingValues()
+    val stageInsets = if (fullscreen.active) {
+        StageInsets(top = 0.dp, bottom = 0.dp, start = cutout.calculateStartPadding(direction), end = cutout.calculateEndPadding(direction))
+    } else {
+        insets
+    }
+
     fun select(tile: StageTile) {
         pinned = tile.key
         preferred = null
@@ -288,7 +310,15 @@ fun InCallView(
                 tile.participant,
                 compact = style == TileStyle.Strip,
                 modifier = tileModifier,
-                onTap = if (style == TileStyle.Focused) ({}) else onTap,
+                fullscreen = fullscreen.takeIf { style == TileStyle.Focused },
+                chrome = chrome,
+                bottomInset = if (fullscreen.active) safe.calculateBottomPadding() else 0.dp,
+                onMenu = { tileMenuOpen = it },
+                onTap = when {
+                    style != TileStyle.Focused -> onTap
+                    fullscreen.active -> ({ chromeVisible = !chromeVisible })
+                    else -> ({})
+                },
                 onWatch = {
                     calls.setWatchingScreen(tile.participant.identity, true)
                     pinned = tile.key
@@ -300,7 +330,7 @@ fun InCallView(
     }
 
     CompositionLocalProvider(LocalRoomRoles provides roomRoles) {
-    BoxWithConstraints(modifier.fillMaxSize().background(theme.bgSecondary)) {
+    BoxWithConstraints(modifier.fillMaxSize().background(if (fullscreen.active) Color.Black else theme.bgSecondary)) {
         val size = maxWidth to maxHeight
         when (layout) {
             StageLayout.Calling -> CallingView(room, local, insets)
@@ -345,7 +375,8 @@ fun InCallView(
                 focused,
                 size.first,
                 size.second,
-                insets,
+                stageInsets,
+                fullscreen.active,
                 tileContent,
                 onSelect = ::select,
                 onUnfocus = {
@@ -405,6 +436,7 @@ fun InCallView(
                     }
                 },
                 modifier = Modifier
+                    .then(if (fullscreen.active) Modifier.background(theme.bgSecondary.copy(alpha = 0.85f)) else Modifier)
                     .padding(top = safe.calculateTopPadding(), start = insets.start, end = insets.end)
                     .onSizeChanged { headerHeight = with(density) { it.height.toDp() } },
             )
@@ -420,6 +452,7 @@ fun InCallView(
                 watchFocused = watchFocused,
                 onFocusWatch = ::focusWatch,
                 onInteraction = { chromeTouches++ },
+                onBusy = { controlsBusy = it },
                 modifier = Modifier
                     .padding(bottom = safe.calculateBottomPadding())
                     .onSizeChanged { controlsHeight = with(density) { it.height.toDp() } }
@@ -443,8 +476,12 @@ internal object WatchQueueUi {
 }
 
 @Composable
-internal fun TileMenuButton(modifier: Modifier = Modifier, menu: @Composable ColumnScope.(close: () -> Unit) -> Unit) {
+internal fun TileMenuButton(modifier: Modifier = Modifier, onOpen: (Boolean) -> Unit = {}, menu: @Composable ColumnScope.(close: () -> Unit) -> Unit) {
     var open by remember { mutableStateOf(false) }
+    DisposableEffect(open) {
+        onOpen(open)
+        onDispose { onOpen(false) }
+    }
     val label = tr("common.moreOptions")
     Box(modifier) {
         Box(
@@ -506,7 +543,8 @@ private fun StageHeader(
                     .semantics { contentDescription = "${room.displayName}. $hint" }
                     .padding(horizontal = WZ.Space.space4),
             ) {
-                RoomTitle(room, avatarSize = WZ.SizeAvatar.md)
+                val started = calls.callStartedAt()?.takeIf { calls.state == CallManager.State.Joined }
+                RoomTitle(room, avatarSize = WZ.SizeAvatar.md, subtitle = started?.let { { CallTimerText(it) } })
             }
             if (toggle != null) {
                 BarButton(
@@ -529,6 +567,17 @@ private fun StageHeader(
             )
         }
     }
+}
+
+@Composable
+private fun CallTimerText(startedAt: Long) {
+    val elapsed by produceState(System.currentTimeMillis() - startedAt, startedAt) {
+        while (true) {
+            value = System.currentTimeMillis() - startedAt
+            delay(1000)
+        }
+    }
+    Text(CallTimer.format(elapsed), style = wizardFont(WZ.FontSize.sm), color = theme.textMuted, maxLines = 1)
 }
 
 @Composable
@@ -601,17 +650,18 @@ private fun StageSpotlight(
     width: Dp,
     height: Dp,
     insets: StageInsets,
+    fullscreen: Boolean,
     tileContent: @Composable (StageTile, TileStyle, Modifier, () -> Unit) -> Unit,
     onSelect: (StageTile) -> Unit,
     onUnfocus: () -> Unit,
 ) {
-    val rest = tiles.filter { it.key != focused?.key }
+    val rest = if (fullscreen) emptyList() else tiles.filter { it.key != focused?.key }
     val reducedMotion = rememberReducedMotion()
-    val landscape = width - insets.start - insets.end > height - insets.top - insets.bottom
+    val landscape = !fullscreen && width - insets.start - insets.end > height - insets.top - insets.bottom
     val outer = Modifier
         .fillMaxSize()
         .padding(top = insets.top, bottom = insets.bottom, start = insets.start, end = insets.end)
-        .padding(Gap)
+        .padding(if (fullscreen) 0.dp else Gap)
     val main: @Composable (Modifier) -> Unit = { mainModifier ->
         AnimatedContent(
             focused,
@@ -633,25 +683,30 @@ private fun StageSpotlight(
             }
         }
     }
-    if (landscape) {
-        Row(outer, horizontalArrangement = Arrangement.spacedBy(Gap)) {
-            main(Modifier.weight(1f).fillMaxHeight())
-            if (rest.isNotEmpty()) {
-                LazyColumn(Modifier.width(168.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(Gap, Alignment.CenterVertically)) {
-                    items(rest, key = { it.key }) { tile ->
-                        tileContent(tile, TileStyle.Strip, Modifier.fillMaxWidth().height(96.dp).animateItem()) { onSelect(tile) }
-                    }
+    val stripSpace = when {
+        rest.isEmpty() -> Modifier
+        landscape -> Modifier.padding(end = 168.dp + Gap)
+        else -> Modifier.padding(bottom = 128.dp + Gap)
+    }
+    Box(outer) {
+        main(Modifier.fillMaxSize().then(stripSpace))
+        if (rest.isEmpty()) return@Box
+        if (landscape) {
+            LazyColumn(
+                Modifier.align(Alignment.CenterEnd).width(168.dp).fillMaxHeight(),
+                verticalArrangement = Arrangement.spacedBy(Gap, Alignment.CenterVertically),
+            ) {
+                items(rest, key = { it.key }) { tile ->
+                    tileContent(tile, TileStyle.Strip, Modifier.fillMaxWidth().height(96.dp).animateItem()) { onSelect(tile) }
                 }
             }
-        }
-    } else {
-        Column(outer, verticalArrangement = Arrangement.spacedBy(Gap)) {
-            main(Modifier.weight(1f).fillMaxWidth())
-            if (rest.isNotEmpty()) {
-                LazyRow(Modifier.fillMaxWidth().height(128.dp), horizontalArrangement = Arrangement.spacedBy(Gap, Alignment.CenterHorizontally)) {
-                    items(rest, key = { it.key }) { tile ->
-                        tileContent(tile, TileStyle.Strip, Modifier.width(96.dp).fillMaxHeight().animateItem()) { onSelect(tile) }
-                    }
+        } else {
+            LazyRow(
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(128.dp),
+                horizontalArrangement = Arrangement.spacedBy(Gap, Alignment.CenterHorizontally),
+            ) {
+                items(rest, key = { it.key }) { tile ->
+                    tileContent(tile, TileStyle.Strip, Modifier.width(96.dp).fillMaxHeight().animateItem()) { onSelect(tile) }
                 }
             }
         }
@@ -835,7 +890,11 @@ private fun PersonTile(
                     label,
                     avatarUrl,
                     avatarSize,
-                    modifier = Modifier.alpha(if (participant.connected) 1f else 0.5f),
+                    // Not alpha(): its layer would cut off a decoration that reaches past the picture
+                    modifier = Modifier.graphicsLayer {
+                        alpha = if (participant.connected) 1f else 0.5f
+                        compositingStrategy = CompositingStrategy.ModulateAlpha
+                    },
                     animateDecoration = true,
                 )
             }
@@ -1028,6 +1087,10 @@ private fun ScreenTile(
     participant: CallParticipantInfo,
     compact: Boolean,
     modifier: Modifier = Modifier,
+    fullscreen: ScreenFullscreen?,
+    chrome: Boolean,
+    bottomInset: Dp,
+    onMenu: (Boolean) -> Unit,
     onTap: () -> Unit,
     onWatch: () -> Unit,
 ) {
@@ -1036,9 +1099,10 @@ private fun ScreenTile(
     val name = participant.displayName ?: profile.name ?: participant.userId
     val avatarUrl = participant.avatarUrl ?: profile.avatarUrl
     val watching = !participant.isLocal && participant.watchingScreen
+    val full = fullscreen?.active == true
     Box(
         modifier
-            .clip(RoundedCornerShape(WZ.Radius.xl))
+            .clip(RoundedCornerShape(if (full) 0.dp else WZ.Radius.xl))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -1096,7 +1160,7 @@ private fun ScreenTile(
         }
         // On your own share: how many people are watching it
         val watchers = participant.screenWatchers.size
-        if (participant.isLocal && watchers > 0) {
+        if (!full && participant.isLocal && watchers > 0) {
             val watchersLabel = trPlural("call.streamViewers", watchers, watchers)
             Row(
                 Modifier
@@ -1113,7 +1177,7 @@ private fun ScreenTile(
                 Text("$watchers", style = wizardFont(if (compact) WZ.FontSize.xs else WZ.FontSize.sm, FontWeight.SemiBold), color = theme.textPrimary)
             }
         }
-        if (!compact) {
+        if (!compact && !full) {
             IconLabel(
                 tr("call.userScreen", name),
                 "monitor-arrow-up",
@@ -1130,10 +1194,39 @@ private fun ScreenTile(
             )
         }
         if (!compact && (participant.isLocal || watching)) {
-            TileMenuButton(Modifier.align(Alignment.BottomEnd).padding(WZ.Space.space4)) { close ->
-                ScreenMenu(participant, watching, close)
+            AnimatedVisibility(
+                !full || chrome,
+                Modifier.align(Alignment.BottomEnd).padding(WZ.Space.space4).padding(bottom = bottomInset),
+                enter = fadeIn(),
+                exit = fadeOut(),
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4)) {
+                    if (watching && fullscreen != null) {
+                        if (full) {
+                            FullscreenButton("corners-in", tr("common.exitFullscreen"), fullscreen.exit)
+                        } else {
+                            fullscreen.enter?.let { FullscreenButton("corners-out", tr("common.fullscreen"), it) }
+                        }
+                    }
+                    TileMenuButton(onOpen = onMenu) { close -> ScreenMenu(participant, watching, close) }
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun FullscreenButton(icon: String, label: String, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .size(28.dp)
+            .clip(CircleShape)
+            .background(Color.Black.copy(alpha = 0.6f))
+            .clickable(onClick = onClick)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) {
+        PhIcon(icon, size = 16.dp, tint = Color.White)
     }
 }
 
