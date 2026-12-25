@@ -3,6 +3,7 @@
 
 use crate::{settings, shell, MAIN_WINDOW};
 use serde::Deserialize;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use tauri::image::Image;
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
@@ -124,13 +125,25 @@ pub fn build(app: &AppHandle) -> tauri::Result<()> {
             "quit" => app.exit(0),
             _ => {}
         })
-        .on_tray_icon_event(|tray, event| {
-            if let TrayIconEvent::Click {
-                button: MouseButton::Left,
-                button_state: MouseButtonState::Up,
-                ..
-            } = event
-            {
+        .on_tray_icon_event({
+            let pressed = AtomicBool::new(false);
+            move |tray, event| {
+                let TrayIconEvent::Click {
+                    button: MouseButton::Left,
+                    button_state,
+                    ..
+                } = event
+                else {
+                    return;
+                };
+                if matches!(button_state, MouseButtonState::Down) {
+                    pressed.store(true, Ordering::Relaxed);
+                    return;
+                }
+                // The second release of a double click comes without a press
+                if cfg!(windows) && !pressed.swap(false, Ordering::Relaxed) {
+                    return;
+                }
                 shell::toggle_main_window(tray.app_handle());
             }
         });

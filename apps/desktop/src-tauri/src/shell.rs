@@ -87,12 +87,64 @@ fn set_gtk_frame<R: Runtime>(window: &WebviewWindow<R>, native: bool) {
     gtk_window.set_decorated(native);
 }
 
+/// Clicking the tray can take the focus first, so this goes by the window order instead
+#[cfg(windows)]
+fn is_in_front<R: Runtime>(window: &tauri::WebviewWindow<R>) -> bool {
+    use windows::{
+        core::BOOL,
+        Win32::{
+            Foundation::{HWND, LPARAM, RECT},
+            Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED},
+            UI::WindowsAndMessaging::{
+                EnumWindows, GetWindowLongW, GetWindowRect, IsIconic, IsWindowVisible, GWL_EXSTYLE,
+                WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
+            },
+        },
+    };
+
+    unsafe extern "system" fn find_front(window: HWND, front: LPARAM) -> BOOL {
+        let skipped = (WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE).0;
+        let mut cloaked = 0u32;
+        let mut rect = RECT::default();
+        unsafe {
+            if !IsWindowVisible(window).as_bool()
+                || IsIconic(window).as_bool()
+                || GetWindowLongW(window, GWL_EXSTYLE) as u32 & skipped != 0
+            {
+                return true.into();
+            }
+            let _ = DwmGetWindowAttribute(
+                window,
+                DWMWA_CLOAKED,
+                (&raw mut cloaked).cast(),
+                size_of::<u32>() as u32,
+            );
+            let _ = GetWindowRect(window, &mut rect);
+            if cloaked != 0 || rect.right <= rect.left || rect.bottom <= rect.top {
+                return true.into();
+            }
+            *(front.0 as *mut HWND) = window;
+        }
+        false.into()
+    }
+
+    let mut front = HWND::default();
+    let _ = unsafe { EnumWindows(Some(find_front), LPARAM(&raw mut front as isize)) };
+    window.hwnd().is_ok_and(|own| own.0 == front.0)
+}
+
+#[cfg(not(windows))]
+fn is_in_front<R: Runtime>(_window: &tauri::WebviewWindow<R>) -> bool {
+    true
+}
+
 pub fn toggle_main_window<R: Runtime>(app: &AppHandle<R>) {
     let Some(window) = app.get_webview_window(MAIN_WINDOW) else {
         return;
     };
     let showing = window.is_visible().unwrap_or(false) && !window.is_minimized().unwrap_or(false);
-    if showing {
+    // Behind another window it comes to the front instead
+    if showing && is_in_front(&window) {
         hide_main_window(app);
     } else {
         crate::focus_main(app);
