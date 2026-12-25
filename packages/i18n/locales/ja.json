@@ -9,6 +9,7 @@
     "ok": "OK",
     "loading": "読み込み中…",
     "somethingWentWrong": "問題が発生しました",
+    "startingSlowly": "Mudrix の起動に時間がかかっています",
     "error": "問題が発生しました: {{error}}",
     "copy": "コピー",
     "copyLink": "リンクをコピー",
@@ -2860,6 +2861,23 @@
       "cannotVerifyThisSession": "このセッションは検証されておらず、検証に使える他の検証済みデバイスやリカバリーキーもありません。暗号化タブで暗号化をリセットして、最初からやり直してください。",
       "removeConfirm": "セッション「{{id}}」を削除しますか？そのデバイスは完全にログアウトされます。"
     },
+    "permissions": {
+      "title": "権限",
+      "note": "このコンピューターで Mudrix が使用できるものです。どれを選んでも、必要な操作をしたときにだけ使われます。",
+      "microphone": "マイク",
+      "microphoneNote": "通話、ボイスメッセージ、マイクのテスト用です。",
+      "camera": "カメラ",
+      "cameraNote": "通話のビデオ用です。",
+      "location": "位置情報",
+      "locationNote": "チャットで現在地を共有するためのものです。",
+      "ask": "毎回確認",
+      "allow": "許可",
+      "block": "ブロック",
+      "systemBlocks": "システムが Mudrix に対してブロックしています。",
+      "openSystem": "システム設定を開く",
+      "notificationsNote": "Mudrix が通知する内容を選びます。",
+      "openPage": "開く"
+    },
     "desktop": {
       "title": "デスクトップアプリ",
       "note": "この設定は、このコンピューター上の Mudrix アプリに適用されます。",
@@ -3689,6 +3707,23 @@
     "noMutualRooms": "この人と共通のルームはありません",
     "reportsFailed": "ユーザーとルームを報告できませんでした: {{error}}",
     "knockBody": "参加するには管理者がリクエストを承認する必要があります。"
+  },
+  "permissions": {
+    "ask": {
+      "microphone": "Mudrix にマイクの使用を許可しますか？",
+      "camera": "Mudrix にカメラの使用を許可しますか？",
+      "location": "Mudrix に位置情報の利用を許可しますか？",
+      "both": "Mudrix にマイクとカメラの使用を許可しますか？"
+    },
+    "askNote": {
+      "microphone": "通話、ボイスメッセージ、マイクのテストで使います。",
+      "camera": "通話でカメラをオンにしたとき、または設定で確認するときに使います。",
+      "location": "位置情報を共有するときに使います。送信するまで誰にも見えません。",
+      "both": "通話で使います。"
+    },
+    "allow": "許可",
+    "notNow": "今はしない",
+    "denied": "Mudrix はこれを使用できません。設定 → 権限 で変更できます。"
   },
   "themeEditor": {
     "title": "テーマをカスタマイズ",

@@ -51,6 +51,8 @@ objc2-core-video = "0.3"
 objc2-core-graphics = "0.3"
 objc2-core-foundation = "0.3"
 objc2-core-audio-types = "0.3"
+# Whether macOS lets the app use the camera and microphone (src/permissions.rs)
+objc2-av-foundation = { version = "0.3", default-features = false, features = ["std", "AVCaptureDevice", "AVMediaFormat"] }
 block2 = "0.6"
 dispatch2 = "0.3"
 

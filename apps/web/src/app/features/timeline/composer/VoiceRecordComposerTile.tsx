@@ -12,6 +12,7 @@ import {
   SpinnerGapIcon,
   XIcon,
 } from '@phosphor-icons/react';
+import { isDesktop } from '@/bridge/desktop';
 import { useToast } from '@/app/hooks/useToast';
 import { Tooltip } from '@/app/components/Tooltip';
 import { getErrorMessage } from '@/util/error';
@@ -40,7 +41,7 @@ interface Props {
 
 const ERROR_KEYS: Record<Exclude<VoiceRecorderError, null>, string> = {
   unsupported: 'composer.voice.unsupported',
-  permission: 'composer.voice.permissionDenied',
+  permission: isDesktop ? 'permissions.denied' : 'composer.voice.permissionDenied',
   failed: 'composer.voice.failed',
 };
 

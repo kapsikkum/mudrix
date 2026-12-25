@@ -5,6 +5,7 @@ import { openUrl } from '@tauri-apps/plugin-opener';
 import i18n from '@/i18n';
 import { parseMatrixToUrl } from '@/util/matrixTo';
 import { desktopApi, onDesktopEvent } from './desktopApi';
+import { installPermissionGate } from './permissions';
 import { startWindowControls } from './windowControls';
 
 // A call page the desktop app opened in the browser runs the desktop build outside Tauri
@@ -167,6 +168,7 @@ export function interceptExternalLinks(doc: Document): void {
 export function installDesktopHooks(): void {
   if (!isDesktop) return;
   window.desktopAPI = desktopApi;
+  installPermissionGate();
   onDesktopEvent('deep-link', openDeepLink);
   openDeepLink();
   // The window has no title bar of its own on macOS: the app's title bar sits under the

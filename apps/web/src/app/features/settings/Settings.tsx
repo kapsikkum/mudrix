@@ -46,6 +46,7 @@ import { About } from './about';
 import { SoundboardSettings } from './soundboard/SoundboardSettings';
 import { Personas } from './personas';
 import { DesktopSettings } from './desktop/DesktopSettings';
+import { Permissions } from './permissions/Permissions';
 import { useKeyboardHints } from '@/app/hooks/useKeyboardHints';
 import { NarrowSettingsList, NarrowSettingsPage } from '@/app/components/Settings/NarrowSettings';
 import { useSubSections, type SubSection } from './useSubSections';
@@ -196,6 +197,8 @@ function PageContent({ page }: { page: SettingsPage }) {
       return <Sessions />;
     case 'desktop':
       return <DesktopSettings />;
+    case 'permissions':
+      return <Permissions />;
     case 'encryption':
       return <Encryption />;
     case 'about':

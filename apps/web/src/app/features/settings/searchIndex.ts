@@ -154,6 +154,9 @@ export const SETTINGS_INDEX: SettingsIndexEntry[] = [
   ['desktop', 'settings.desktop.closeToTray', 'settings.desktop.closeToTrayNote'],
   ['desktop', 'settings.desktop.muteNotifications', 'settings.desktop.muteNotificationsNote'],
   ['desktop', 'settings.desktop.windowControls', 'settings.desktop.windowControlsNote'],
+  ['permissions', 'settings.permissions.microphone', 'settings.permissions.microphoneNote'],
+  ['permissions', 'settings.permissions.camera', 'settings.permissions.cameraNote'],
+  ['permissions', 'settings.permissions.location', 'settings.permissions.locationNote'],
 
   ['encryption', 'settings.encryption.endToEnd'],
   ['encryption', 'settings.encryption.excludeInsecure', 'settings.encryption.excludeInsecureNote'],

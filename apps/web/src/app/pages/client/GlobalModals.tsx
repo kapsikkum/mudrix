@@ -24,7 +24,9 @@ import { GetAppsModal } from '@/app/features/getApps';
 import { CustomStatusDialog } from '@/app/features/status/CustomStatusDialog';
 import { RoomPreviewModal } from '@/app/features/roomPreview';
 import { lazyModal } from '@/app/components/LazyModal';
+import { useConfirm } from '@/app/hooks/useConfirm';
 import { useSyncReady } from '@/app/hooks/useSync';
+import { handlePermissionQuestions } from '@/bridge/permissions';
 import { loadEmojiData } from '@/app/features/timeline/emojiData';
 import {
   exploreOpenAtom,
@@ -58,6 +60,8 @@ const LATER = [
 
 export function GlobalModals() {
   const syncReady = useSyncReady();
+  const confirm = useConfirm();
+  useEffect(() => handlePermissionQuestions(confirm), [confirm]);
   useEffect(() => {
     if (!syncReady) return undefined;
     return whenIdle(() => {

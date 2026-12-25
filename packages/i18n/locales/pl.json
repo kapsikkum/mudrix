@@ -9,6 +9,7 @@
     "ok": "OK",
     "loading": "Ładowanie…",
     "somethingWentWrong": "Coś poszło nie tak",
+    "startingSlowly": "Uruchamianie Mudrix trwa dłużej niż zwykle",
     "error": "Coś poszło nie tak: {{error}}",
     "copy": "Kopiuj",
     "copyLink": "Kopiuj link",
@@ -2976,6 +2977,23 @@
       "cannotVerifyThisSession": "Ta sesja nie jest zweryfikowana i nie ma innego zweryfikowanego urządzenia ani klucza odzyskiwania, którym można by ją zweryfikować. Zresetuj szyfrowanie w zakładce Szyfrowanie, aby zacząć od nowa.",
       "removeConfirm": "Usunąć sesję „{{id}}”? To urządzenie zostanie trwale wylogowane."
     },
+    "permissions": {
+      "title": "Uprawnienia",
+      "note": "Czego Mudrix może używać na tym komputerze. Niezależnie od wyboru używa tego tylko wtedy, gdy robisz coś, co tego wymaga.",
+      "microphone": "Mikrofon",
+      "microphoneNote": "Do rozmów, wiadomości głosowych i testu mikrofonu.",
+      "camera": "Kamera",
+      "cameraNote": "Do obrazu w rozmowach.",
+      "location": "Lokalizacja",
+      "locationNote": "Do udostępniania na czacie, gdzie jesteś.",
+      "ask": "Najpierw pytaj",
+      "allow": "Dozwolone",
+      "block": "Zablokowane",
+      "systemBlocks": "System blokuje to dla Mudrix.",
+      "openSystem": "Otwórz ustawienia systemu",
+      "notificationsNote": "Wybierz, o czym Mudrix ma powiadamiać.",
+      "openPage": "Otwórz"
+    },
     "desktop": {
       "title": "Aplikacja komputerowa",
       "note": "Te ustawienia dotyczą aplikacji Mudrix na tym komputerze.",
@@ -3823,6 +3841,23 @@
     "noMutualRooms": "Nie masz z tą osobą żadnych wspólnych pokoi",
     "reportsFailed": "Nie udało się zgłosić użytkownika i pokoju: {{error}}",
     "knockBody": "Administrator musi zatwierdzić twoją prośbę, zanim dołączysz."
+  },
+  "permissions": {
+    "ask": {
+      "microphone": "Zezwolić Mudrix na używanie mikrofonu?",
+      "camera": "Zezwolić Mudrix na używanie kamery?",
+      "location": "Zezwolić Mudrix na dostęp do lokalizacji?",
+      "both": "Zezwolić Mudrix na używanie mikrofonu i kamery?"
+    },
+    "askNote": {
+      "microphone": "Służy do rozmów, wiadomości głosowych i testu mikrofonu.",
+      "camera": "Służy do obrazu, gdy włączysz kamerę w rozmowie lub sprawdzisz ją w ustawieniach.",
+      "location": "Służy do udostępniania lokalizacji. Nikt jej nie widzi, dopóki jej nie wyślesz.",
+      "both": "Służą do rozmów."
+    },
+    "allow": "Zezwól",
+    "notNow": "Nie teraz",
+    "denied": "Mudrix nie może tego używać. Możesz to zmienić w Ustawienia → Uprawnienia."
   },
   "themeEditor": {
     "title": "Dostosuj swój motyw",

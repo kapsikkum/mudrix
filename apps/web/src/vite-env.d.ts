@@ -31,7 +31,16 @@ interface DesktopSettings {
   notificationsMuted: boolean;
   /** The style of the window buttons; automatic is the platform's own, `system` keeps the window frame */
   windowControls: 'auto' | 'system' | 'windows' | 'kde' | 'mac';
+  /** What the person lets the app use */
+  permissions: DesktopPermissions;
 }
+
+type DesktopPermission = 'microphone' | 'camera' | 'location';
+type DesktopPermissions = Record<DesktopPermission, 'ask' | 'allow' | 'block'>;
+
+type DesktopSettingsPatch = Partial<Omit<DesktopSettings, 'permissions'>> & {
+  permissions?: Partial<DesktopPermissions>;
+};
 
 interface DesktopAPI {
   showNotification?: (payload: {
@@ -115,7 +124,11 @@ interface DesktopAPI {
   /** The native open dialog for a room key file: the chosen path, or null when cancelled */
   pickKeyFileToOpen?: () => Promise<string | null>;
   getSettings?: () => Promise<DesktopSettings>;
-  setSettings?: (patch: Partial<DesktopSettings>) => Promise<DesktopSettings>;
+  setSettings?: (patch: DesktopSettingsPatch) => Promise<DesktopSettings>;
+  /** What the system itself keeps from the app, whatever was chosen in it */
+  systemPermissionBlocks?: () => Promise<Record<DesktopPermission, boolean>>;
+  /** Opens the page of the system's settings where it is allowed */
+  openSystemPermission?: (device: DesktopPermission) => Promise<void>;
   /** Called when the shell changes a setting itself (the tray's mute switch); returns a stopper */
   onSettingsChange?: (cb: (settings: DesktopSettings) => void) => () => void;
   /** Tray icon and tooltip, taskbar overlay and dock badge: unread messages and rooms with a mention */

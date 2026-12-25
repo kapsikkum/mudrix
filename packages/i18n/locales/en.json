@@ -9,6 +9,7 @@
     "ok": "OK",
     "loading": "Loading…",
     "somethingWentWrong": "Something went wrong",
+    "startingSlowly": "Mudrix is taking a while to start",
     "error": "Something went wrong: {{error}}",
     "copy": "Copy",
     "copyLink": "Copy link",
@@ -2860,6 +2861,23 @@
       "cannotVerifyThisSession": "This session isn't verified, and there's no other verified device or recovery key to verify it with. Reset your encryption in the Encryption tab to start fresh.",
       "removeConfirm": "Remove session \"{{id}}\"? That device will be signed out permanently."
     },
+    "permissions": {
+      "title": "Permissions",
+      "note": "What Mudrix may use on this computer. Whatever you choose, it only uses them when you do something that needs them.",
+      "microphone": "Microphone",
+      "microphoneNote": "For calls, voice messages and the microphone test.",
+      "camera": "Camera",
+      "cameraNote": "For video in calls.",
+      "location": "Location",
+      "locationNote": "For sharing where you are in a chat.",
+      "ask": "Ask first",
+      "allow": "Allowed",
+      "block": "Blocked",
+      "systemBlocks": "Your system blocks this for Mudrix.",
+      "openSystem": "Open system settings",
+      "notificationsNote": "Choose what Mudrix notifies you about.",
+      "openPage": "Open"
+    },
     "desktop": {
       "title": "Desktop app",
       "note": "These settings apply to the Mudrix app on this computer.",
@@ -3689,6 +3707,23 @@
     "noMutualRooms": "You don't share any rooms with this person",
     "reportsFailed": "Failed to report user and room: {{error}}",
     "knockBody": "An admin has to approve your request before you can join."
+  },
+  "permissions": {
+    "ask": {
+      "microphone": "Let Mudrix use your microphone?",
+      "camera": "Let Mudrix use your camera?",
+      "location": "Let Mudrix see your location?",
+      "both": "Let Mudrix use your microphone and camera?"
+    },
+    "askNote": {
+      "microphone": "It's used in calls, voice messages and the microphone test.",
+      "camera": "It's used when you turn on your camera in a call or preview it in settings.",
+      "location": "It's used when you share your location. Nobody sees it until you send it.",
+      "both": "They're used in calls."
+    },
+    "allow": "Allow",
+    "notNow": "Not now",
+    "denied": "Mudrix may not use this. You can change it in Settings → Permissions."
   },
   "themeEditor": {
     "title": "Customise your theme",

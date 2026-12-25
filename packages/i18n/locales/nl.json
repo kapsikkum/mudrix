@@ -9,6 +9,7 @@
     "ok": "OK",
     "loading": "Laden…",
     "somethingWentWrong": "Er ging iets mis",
+    "startingSlowly": "Het starten van Mudrix duurt even",
     "error": "Er ging iets mis: {{error}}",
     "copy": "Kopiëren",
     "copyLink": "Link kopiëren",
@@ -2860,6 +2861,23 @@
       "cannotVerifyThisSession": "Deze sessie is niet geverifieerd en er is geen ander geverifieerd apparaat of herstelsleutel om hem mee te verifiëren. Reset je versleuteling op het tabblad Versleuteling om opnieuw te beginnen.",
       "removeConfirm": "Sessie \"{{id}}\" verwijderen? Dat apparaat wordt definitief uitgelogd."
     },
+    "permissions": {
+      "title": "Toestemmingen",
+      "note": "Wat Mudrix op deze computer mag gebruiken. Wat je ook kiest, het wordt alleen gebruikt als je iets doet waarvoor het nodig is.",
+      "microphone": "Microfoon",
+      "microphoneNote": "Voor gesprekken, spraakberichten en de microfoontest.",
+      "camera": "Camera",
+      "cameraNote": "Voor video in gesprekken.",
+      "location": "Locatie",
+      "locationNote": "Om in een chat te delen waar je bent.",
+      "ask": "Eerst vragen",
+      "allow": "Toegestaan",
+      "block": "Geblokkeerd",
+      "systemBlocks": "Je systeem blokkeert dit voor Mudrix.",
+      "openSystem": "Systeeminstellingen openen",
+      "notificationsNote": "Kies waarover Mudrix je een melding geeft.",
+      "openPage": "Openen"
+    },
     "desktop": {
       "title": "Desktop-app",
       "note": "Deze instellingen gelden voor de Mudrix-app op deze computer.",
@@ -3689,6 +3707,23 @@
     "noMutualRooms": "Je deelt geen kamers met deze persoon",
     "reportsFailed": "Kan gebruiker en kamer niet melden: {{error}}",
     "knockBody": "Een beheerder moet je verzoek goedkeuren voordat je kunt deelnemen."
+  },
+  "permissions": {
+    "ask": {
+      "microphone": "Mag Mudrix je microfoon gebruiken?",
+      "camera": "Mag Mudrix je camera gebruiken?",
+      "location": "Mag Mudrix je locatie zien?",
+      "both": "Mag Mudrix je microfoon en camera gebruiken?"
+    },
+    "askNote": {
+      "microphone": "Die wordt gebruikt voor gesprekken, spraakberichten en de microfoontest.",
+      "camera": "Die wordt gebruikt als je je camera aanzet in een gesprek of test in de instellingen.",
+      "location": "Die wordt gebruikt als je je locatie deelt. Niemand ziet die tot je hem verstuurt.",
+      "both": "Ze worden gebruikt in gesprekken."
+    },
+    "allow": "Toestaan",
+    "notNow": "Niet nu",
+    "denied": "Mudrix mag dit niet gebruiken. Je kunt dat wijzigen via Instellingen → Toestemmingen."
   },
   "themeEditor": {
     "title": "Pas je thema aan",

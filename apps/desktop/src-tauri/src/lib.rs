@@ -18,6 +18,7 @@ mod logs;
 mod loopback;
 mod media_server;
 mod media_stream;
+mod permissions;
 mod popout;
 mod rpc;
 mod screen_share;
@@ -31,11 +32,7 @@ mod update;
 
 use std::sync::Mutex;
 
-use tauri::{
-    webview::{PermissionKind, PermissionResponse},
-    window::Color,
-    AppHandle, Manager, Runtime, Url, WebviewWindow, WebviewWindowBuilder,
-};
+use tauri::{window::Color, AppHandle, Manager, Runtime, Url, WebviewWindow, WebviewWindowBuilder};
 #[cfg(debug_assertions)]
 use tauri_plugin_single_instance as _;
 use tauri_plugin_window_state::WindowExt as _;
@@ -332,34 +329,8 @@ pub fn run() {
         .manage(screen_share::Capture::default())
         .manage(media_stream::Streams::default())
         .manage(browser_call::BrowserCall::default())
-        // Calls, screen sharing, location sharing and what WebView2 asks the host for. Only the
-        // app's own pages may ask: a page that somehow loaded elsewhere gets nothing.
         .on_permission_request(|webview, kind| {
-            let app_page = webview.url().is_ok_and(|url| is_app_url(&url));
-            match kind {
-                PermissionKind::Microphone
-                | PermissionKind::Camera
-                | PermissionKind::DisplayCapture
-                | PermissionKind::Geolocation
-                // WebView2 has no permission prompt of its own, so a kind left at the default
-                // answer counts as refused. That muted message sounds (WebView2 gates
-                // `audio.play()` on the media autoplay permission) and made
-                // `Notification.requestPermission()` come back denied, so the web app's
-                // notification switch could never be turned on.
-                | PermissionKind::Notifications
-                | PermissionKind::Autoplay
-                    if app_page =>
-                {
-                    PermissionResponse::Allow
-                }
-                PermissionKind::Microphone
-                | PermissionKind::Camera
-                | PermissionKind::DisplayCapture
-                | PermissionKind::Geolocation
-                | PermissionKind::Notifications
-                | PermissionKind::Autoplay => PermissionResponse::Deny,
-                _ => PermissionResponse::Default,
-            }
+            permissions::answer(kind, webview.url().is_ok_and(|url| is_app_url(&url)))
         })
         .on_window_event(|window, event| {
             if window.label() != MAIN_WINDOW {
@@ -503,6 +474,8 @@ pub fn run() {
             activity::get_activity,
             activity::list_running_programs,
             activity::game_detection,
+            permissions::system_permission_blocks,
+            permissions::open_system_permission,
             update::check_for_update,
             update::install_update,
             screen_share::screen_capture_supported,

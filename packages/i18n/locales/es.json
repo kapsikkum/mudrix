@@ -9,6 +9,7 @@
     "ok": "Aceptar",
     "loading": "Cargando…",
     "somethingWentWrong": "Algo salió mal",
+    "startingSlowly": "Mudrix está tardando en iniciarse",
     "error": "Algo salió mal: {{error}}",
     "copy": "Copiar",
     "copyLink": "Copiar enlace",
@@ -2860,6 +2861,23 @@
       "cannotVerifyThisSession": "Esta sesión no está verificada y no hay otro dispositivo verificado ni clave de recuperación con los que verificarla. Restablece tu cifrado en la pestaña Cifrado para empezar de cero.",
       "removeConfirm": "¿Quitar la sesión «{{id}}»? Ese dispositivo se desconectará de forma permanente."
     },
+    "permissions": {
+      "title": "Permisos",
+      "note": "Lo que Mudrix puede usar en este ordenador. Elijas lo que elijas, solo lo usa cuando haces algo que lo necesita.",
+      "microphone": "Micrófono",
+      "microphoneNote": "Para llamadas, mensajes de voz y la prueba del micrófono.",
+      "camera": "Cámara",
+      "cameraNote": "Para el vídeo en las llamadas.",
+      "location": "Ubicación",
+      "locationNote": "Para compartir dónde estás en un chat.",
+      "ask": "Preguntar antes",
+      "allow": "Permitido",
+      "block": "Bloqueado",
+      "systemBlocks": "Tu sistema bloquea esto para Mudrix.",
+      "openSystem": "Abrir ajustes del sistema",
+      "notificationsNote": "Elige sobre qué te avisa Mudrix.",
+      "openPage": "Abrir"
+    },
     "desktop": {
       "title": "Aplicación de escritorio",
       "note": "Estos ajustes se aplican a la aplicación de Mudrix en este ordenador.",
@@ -3689,6 +3707,23 @@
     "noMutualRooms": "No compartes ninguna sala con esta persona",
     "reportsFailed": "No se pudo denunciar al usuario y la sala: {{error}}",
     "knockBody": "Un administrador tiene que aprobar tu solicitud antes de que puedas unirte."
+  },
+  "permissions": {
+    "ask": {
+      "microphone": "¿Permitir que Mudrix use tu micrófono?",
+      "camera": "¿Permitir que Mudrix use tu cámara?",
+      "location": "¿Permitir que Mudrix vea tu ubicación?",
+      "both": "¿Permitir que Mudrix use tu micrófono y tu cámara?"
+    },
+    "askNote": {
+      "microphone": "Se usa en llamadas, mensajes de voz y la prueba del micrófono.",
+      "camera": "Se usa cuando activas la cámara en una llamada o la pruebas en los ajustes.",
+      "location": "Se usa cuando compartes tu ubicación. Nadie la ve hasta que la envías.",
+      "both": "Se usan en las llamadas."
+    },
+    "allow": "Permitir",
+    "notNow": "Ahora no",
+    "denied": "Mudrix no puede usar esto. Puedes cambiarlo en Ajustes → Permisos."
   },
   "themeEditor": {
     "title": "Personaliza tu tema",

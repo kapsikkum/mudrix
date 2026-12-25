@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import {
   BellIcon,
   DesktopIcon,
+  HandPalmIcon,
   DevicesIcon,
   FilmStripIcon,
   GameControllerIcon,
@@ -77,7 +78,14 @@ export function useSettingsNav(): NarrowSettingsItem<SettingsPage>[] {
       dividerBefore: true,
     },
     ...(hasDesktop
-      ? [{ key: 'desktop' as const, label: t('settings.desktop.title'), Icon: DesktopIcon }]
+      ? [
+          { key: 'desktop' as const, label: t('settings.desktop.title'), Icon: DesktopIcon },
+          {
+            key: 'permissions' as const,
+            label: t('settings.permissions.title'),
+            Icon: HandPalmIcon,
+          },
+        ]
       : []),
     { key: 'encryption', label: t('settings.encryption.title'), Icon: LockKeyIcon },
     { key: 'developer', label: t('developer.title'), Icon: WrenchIcon },

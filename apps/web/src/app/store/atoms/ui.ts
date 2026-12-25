@@ -308,6 +308,7 @@ export type SettingsPage =
   | 'developer'
   | 'sessions'
   | 'desktop'
+  | 'permissions'
   | 'encryption'
   | 'about';
 export const settingsPageAtom = atom<SettingsPage | null>(null);

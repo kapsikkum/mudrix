@@ -4,6 +4,7 @@
 //! them before the webview has loaded: whether closing hides to the tray, and
 //! whether to stay hidden after an autostart.
 
+use crate::permissions::{Permissions, PermissionsPatch};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -48,6 +49,8 @@ pub struct DesktopSettings {
     pub notifications_muted: bool,
     /// The style of the window's minimize, maximize and close buttons.
     pub window_controls: WindowControls,
+    /// What the person lets the app use.
+    pub permissions: Permissions,
 }
 
 impl Default for DesktopSettings {
@@ -58,6 +61,7 @@ impl Default for DesktopSettings {
             start_minimized: false,
             notifications_muted: false,
             window_controls: WindowControls::Auto,
+            permissions: Permissions::default(),
         }
     }
 }
@@ -70,6 +74,7 @@ pub struct SettingsPatch {
     pub start_minimized: Option<bool>,
     pub notifications_muted: Option<bool>,
     pub window_controls: Option<WindowControls>,
+    pub permissions: PermissionsPatch,
 }
 
 impl DesktopSettings {
@@ -89,6 +94,7 @@ impl DesktopSettings {
         if let Some(v) = patch.window_controls {
             self.window_controls = v;
         }
+        self.permissions.apply(&patch.permissions);
     }
 }
 

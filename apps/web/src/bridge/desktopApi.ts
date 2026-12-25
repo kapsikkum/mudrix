@@ -89,6 +89,8 @@ export const desktopApi: DesktopAPI = {
   pickKeyFileToOpen: () => invoke<string | null>('pick_key_file_to_open'),
   getSettings: () => invoke<DesktopSettings>('get_desktop_settings'),
   setSettings: (patch) => invoke<DesktopSettings>('set_desktop_settings', { patch }),
+  systemPermissionBlocks: () => invoke('system_permission_blocks'),
+  openSystemPermission: (device) => invoke('open_system_permission', { device }),
   onSettingsChange: (listener) =>
     onDesktopEvent<DesktopSettings>('desktop://settings-changed', listener),
   setUnreadCount(total, highlight) {

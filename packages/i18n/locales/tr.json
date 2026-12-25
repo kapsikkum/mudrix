@@ -9,6 +9,7 @@
     "ok": "Tamam",
     "loading": "Yükleniyor…",
     "somethingWentWrong": "Bir şeyler ters gitti",
+    "startingSlowly": "Mudrix'in açılması biraz uzun sürüyor",
     "error": "Bir şeyler ters gitti: {{error}}",
     "copy": "Kopyala",
     "copyLink": "Bağlantıyı kopyala",
@@ -2860,6 +2861,23 @@
       "cannotVerifyThisSession": "Bu oturum doğrulanmadı ve onu doğrulayabilecek başka doğrulanmış bir cihaz veya kurtarma anahtarı yok. Sıfırdan başlamak için Şifreleme sekmesinden şifrelemeni sıfırla.",
       "removeConfirm": "\"{{id}}\" oturumu kaldırılsın mı? Bu cihazın oturumu kalıcı olarak kapatılacak."
     },
+    "permissions": {
+      "title": "İzinler",
+      "note": "Mudrix'in bu bilgisayarda neleri kullanabileceği. Ne seçerseniz seçin, yalnızca bunu gerektiren bir şey yaptığınızda kullanır.",
+      "microphone": "Mikrofon",
+      "microphoneNote": "Aramalar, sesli mesajlar ve mikrofon testi için.",
+      "camera": "Kamera",
+      "cameraNote": "Aramalarda görüntü için.",
+      "location": "Konum",
+      "locationNote": "Bir sohbette nerede olduğunuzu paylaşmak için.",
+      "ask": "Önce sor",
+      "allow": "İzin verildi",
+      "block": "Engellendi",
+      "systemBlocks": "Sisteminiz bunu Mudrix için engelliyor.",
+      "openSystem": "Sistem ayarlarını aç",
+      "notificationsNote": "Mudrix'in size neleri bildireceğini seçin.",
+      "openPage": "Aç"
+    },
     "desktop": {
       "title": "Masaüstü uygulaması",
       "note": "Bu ayarlar bu bilgisayardaki Mudrix uygulaması için geçerlidir.",
@@ -3689,6 +3707,23 @@
     "noMutualRooms": "Bu kişiyle ortak odanız yok",
     "reportsFailed": "Kullanıcı ve oda bildirilemedi: {{error}}",
     "knockBody": "Katılabilmeniz için bir yöneticinin isteğinizi onaylaması gerekiyor."
+  },
+  "permissions": {
+    "ask": {
+      "microphone": "Mudrix mikrofonunuzu kullansın mı?",
+      "camera": "Mudrix kameranızı kullansın mı?",
+      "location": "Mudrix konumunuzu görsün mü?",
+      "both": "Mudrix mikrofonunuzu ve kameranızı kullansın mı?"
+    },
+    "askNote": {
+      "microphone": "Aramalarda, sesli mesajlarda ve mikrofon testinde kullanılır.",
+      "camera": "Bir aramada kameranızı açtığınızda veya ayarlarda denediğinizde kullanılır.",
+      "location": "Konumunuzu paylaştığınızda kullanılır. Siz gönderene kadar kimse görmez.",
+      "both": "Aramalarda kullanılırlar."
+    },
+    "allow": "İzin ver",
+    "notNow": "Şimdi değil",
+    "denied": "Mudrix bunu kullanamaz. Ayarlar → İzinler bölümünden değiştirebilirsiniz."
   },
   "themeEditor": {
     "title": "Temanı özelleştir",
