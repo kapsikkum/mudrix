@@ -43,7 +43,11 @@ export function isEmojiOnlyText(text: string): boolean {
   return matchesEmojiRun(text, EMOJI_ONLY_RE);
 }
 
+const TAGS_AND_ENTITIES = /<[^>]*>|&#?\w+;/g;
+
 export function isRenderedEmojiOnly(html: string): boolean {
+  // Nearly every message has a letter in it: no need to parse those
+  if (/[a-z]/i.test(html.replace(TAGS_AND_ENTITIES, ''))) return false;
   const div = document.createElement('div');
   div.innerHTML = html;
   let hasContent = false;

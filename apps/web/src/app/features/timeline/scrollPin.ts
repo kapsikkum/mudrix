@@ -24,6 +24,11 @@ export class TimelinePinState {
     this.smoothUntil = 0;
   }
 
+  /** On its way to the bottom in a smooth scroll, which setting the position would cut short */
+  isSmooth(now: number): boolean {
+    return now < this.smoothUntil;
+  }
+
   interrupt(): void {
     this.smoothUntil = 0;
   }

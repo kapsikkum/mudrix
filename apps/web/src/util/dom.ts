@@ -1,49 +1,32 @@
-export type ScrollInfo = {
-  offsetTop: number;
-  top: number;
-  height: number;
-  viewHeight: number;
-  scrollable: boolean;
-};
+/**
+ * The timeline scrolls from its bottom (`flex-direction: column-reverse`): `scrollTop` is 0 at the newest message and
+ * negative above it, so adding older messages, or one of them changing height, moves nothing that is below.
+ */
+export const distanceFromBottom = (scrollEl: HTMLElement): number =>
+  Math.max(0, -scrollEl.scrollTop);
 
-export const getScrollInfo = (target: HTMLElement): ScrollInfo => ({
-  offsetTop: Math.round(target.offsetTop),
-  top: Math.round(target.scrollTop),
-  height: Math.round(target.scrollHeight),
-  viewHeight: Math.round(target.offsetHeight),
-  scrollable: target.scrollHeight > target.offsetHeight,
-});
+export const distanceFromTop = (scrollEl: HTMLElement): number =>
+  Math.max(0, scrollEl.scrollHeight - scrollEl.clientHeight + scrollEl.scrollTop);
 
 export const scrollToBottom = (scrollEl: HTMLElement, behavior?: 'auto' | 'instant' | 'smooth') => {
-  scrollEl.scrollTo({
-    top: Math.round(scrollEl.scrollHeight - scrollEl.offsetHeight),
-    behavior,
-  });
+  scrollEl.scrollTo({ top: 0, behavior });
 };
 
+/** Whether any part of the child is in view, or within `margin` pixels above or below it */
 export const isIntersectingScrollView = (
   scrollElement: HTMLElement,
-  childElement: HTMLElement
+  childElement: HTMLElement,
+  margin = 0
 ): boolean => {
-  const scrollTop = scrollElement.offsetTop + scrollElement.scrollTop;
-  const scrollBottom = scrollTop + scrollElement.offsetHeight;
-
-  const childTop = childElement.offsetTop;
-  const childBottom = childTop + childElement.clientHeight;
-
-  if (childTop >= scrollTop && childTop < scrollBottom) return true;
-  if (childBottom > scrollTop && childBottom <= scrollBottom) return true;
-  if (childTop < scrollTop && childBottom > scrollBottom) return true;
-  return false;
+  const view = scrollElement.getBoundingClientRect();
+  const child = childElement.getBoundingClientRect();
+  return child.bottom > view.top - margin && child.top < view.bottom + margin;
 };
 
 export const isInScrollView = (scrollElement: HTMLElement, childElement: HTMLElement): boolean => {
-  const scrollTop = scrollElement.offsetTop + scrollElement.scrollTop;
-  const scrollBottom = scrollTop + scrollElement.offsetHeight;
-  return (
-    childElement.offsetTop >= scrollTop &&
-    childElement.offsetTop + childElement.offsetHeight <= scrollBottom
-  );
+  const view = scrollElement.getBoundingClientRect();
+  const child = childElement.getBoundingClientRect();
+  return child.top >= view.top && child.bottom <= view.bottom;
 };
 
 export const canFitInScrollView = (

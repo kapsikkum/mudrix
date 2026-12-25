@@ -110,7 +110,7 @@ export function ThreadPanel({
   const [, setEditMessage] = useAtom(editMessageAtom);
   const [, setEmojiPicker] = useAtom(emojiPickerAtom);
 
-  const [hoveredEventId, handleHover] = useMessageHover();
+  const hover = useMessageHover();
   const [replyTo, setReplyTo] = useState<EventEntry | null>(null);
   const rootId = rootEventId;
   const setThreadLastSeen = useSetAtom(threadLastSeenAtom);
@@ -589,8 +589,7 @@ export function ThreadPanel({
                     onResend={handleResend}
                     onCancel={handleCancel}
                     hideThreadBadge
-                    isHovered={hoveredEventId === eventId}
-                    onHover={handleHover}
+                    hover={hover}
                   />
                 </div>
               );

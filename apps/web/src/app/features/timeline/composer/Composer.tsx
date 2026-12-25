@@ -1,4 +1,13 @@
-import { useState, useCallback, useEffect, useLayoutEffect, useId, useMemo, useRef } from 'react';
+import {
+  memo,
+  useState,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useId,
+  useMemo,
+  useRef,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import type { RoomTimeline, MudrixClient as MatrixClient } from '@mudrix/core';
 import {
@@ -95,7 +104,7 @@ function typeToFocusBlocked(): boolean {
 }
 
 /** The message box, or a note in its place where the user may not post */
-export function Composer(props: Props) {
+export const Composer = memo(function Composer(props: Props) {
   const { t } = useTranslation();
   const details = useRoomDetails(props.roomId);
   if (details?.permissions.sendMessages !== false) return <ComposerForm {...props} />;
@@ -113,7 +122,7 @@ export function Composer(props: Props) {
       </div>
     </div>
   );
-}
+});
 
 function ComposerForm({
   client,

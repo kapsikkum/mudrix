@@ -29,11 +29,20 @@ function formatNumericDate(date: Date, format: Exclude<DateFormatSetting, 'long'
   return `${y}-${m}-${d}`;
 }
 
+// Every message shows a time, and making a formatter costs far more than using one
+const timeFormats = new Map<string, Intl.DateTimeFormat>();
+
 export function formatTime(ts: number, locale?: string): string {
-  const options: Intl.DateTimeFormatOptions = { hour: '2-digit', minute: '2-digit' };
-  if (timeFormatSetting !== 'auto') options.hour12 = timeFormatSetting === '12h';
-  else if (systemHour12 !== null) options.hour12 = systemHour12;
-  return new Date(ts).toLocaleTimeString(locale ? [locale] : [], options);
+  const hour12 = timeFormatSetting === 'auto' ? systemHour12 : timeFormatSetting === '12h';
+  const key = `${locale ?? ''} ${hour12}`;
+  let format = timeFormats.get(key);
+  if (!format) {
+    const options: Intl.DateTimeFormatOptions = { hour: '2-digit', minute: '2-digit' };
+    if (hour12 !== null) options.hour12 = hour12;
+    format = new Intl.DateTimeFormat(locale ? [locale] : [], options);
+    timeFormats.set(key, format);
+  }
+  return Number.isFinite(ts) ? format.format(ts) : '';
 }
 
 export function formatDateLabel(ts: number, t: (key: string) => string, locale?: string): string {

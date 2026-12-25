@@ -1,11 +1,15 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { OnIntersectionCallback, useIntersectionObserver } from './useIntersectionObserver';
-import {
-  canFitInScrollView,
-  getScrollInfo,
-  isInScrollView,
-  isIntersectingScrollView,
-} from '@/util/dom';
+import { canFitInScrollView, isInScrollView, isIntersectingScrollView } from '@/util/dom';
+
+/** Rows added at a time while scrolling: few enough to draw within a frame or two */
+const STEP_ROWS = 24;
+/** How far beyond the view rows are kept ready, so the end of what is drawn is not scrolled into */
+const AHEAD_PX = 2400;
+/** More rows than this are trimmed, once scrolling has stopped, to those near the view */
+const MAX_ROWS = 240;
+const IDLE_MS = 600;
+
 export enum Direction {
   Backward = 'b',
   Forward = 'f',
@@ -60,74 +64,26 @@ const generateItems = (range: ItemRange) => {
   return items;
 };
 
-const getDropIndex = (
+/** The rows of `range` within `margin` pixels of the view */
+const rowsNearView = (
   scrollEl: HTMLElement,
   range: ItemRange,
-  dropDirection: Direction,
   getItemElement: (index: number) => HTMLElement | undefined,
-  pageThreshold = 1
-): number | undefined => {
-  const fromBackward = dropDirection === Direction.Backward;
-  const items = fromBackward ? generateItems(range) : generateItems(range).reverse();
-
-  const { viewHeight, top, height } = getScrollInfo(scrollEl);
-  const { offsetTop: sOffsetTop } = scrollEl;
-  const bottom = top + viewHeight;
-  const dropEdgePx = fromBackward
-    ? Math.max(top - viewHeight * pageThreshold, 0)
-    : Math.min(bottom + viewHeight * pageThreshold, height);
-  if (dropEdgePx === 0 || dropEdgePx === height) return undefined;
-
-  let dropIndex: number | undefined;
-
-  items.find((item) => {
-    const el = getItemElement(item);
-    if (!el) {
-      dropIndex = item;
-      return false;
-    }
-    const { clientHeight } = el;
-    const offsetTop = el.offsetTop - sOffsetTop;
-    const offsetBottom = offsetTop + clientHeight;
-    const isInView = fromBackward ? offsetBottom > dropEdgePx : offsetTop < dropEdgePx;
-    if (isInView) return true;
-    dropIndex = item;
-    return false;
-  });
-
-  return dropIndex;
-};
-
-type RestoreAnchorData = [number | undefined, HTMLElement | undefined];
-const getRestoreAnchor = (
-  range: ItemRange,
-  getItemElement: (index: number) => HTMLElement | undefined,
-  direction: Direction
-): RestoreAnchorData => {
-  let scrollAnchorEl: HTMLElement | undefined;
-  const scrollAnchorItem = (
-    direction === Direction.Backward ? generateItems(range) : generateItems(range).reverse()
-  ).find((i) => {
-    const el = getItemElement(i);
-    if (el) {
-      scrollAnchorEl = el;
-      return true;
-    }
-    return false;
-  });
-  return [scrollAnchorItem, scrollAnchorEl];
-};
-
-const getRestoreScrollData = (scrollTop: number, restoreAnchorData: RestoreAnchorData) => {
-  const [anchorItem, anchorElement] = restoreAnchorData;
-  if (anchorItem === undefined || !anchorElement) {
-    return undefined;
+  margin: number
+): ItemRange => {
+  const view = scrollEl.getBoundingClientRect();
+  let { start, end } = range;
+  while (start < end - 1) {
+    const el = getItemElement(start);
+    if (el && el.getBoundingClientRect().bottom > view.top - margin) break;
+    start += 1;
   }
-  return {
-    scrollTop,
-    anchorItem,
-    anchorOffsetTop: anchorElement.offsetTop,
-  };
+  while (end > start + 1) {
+    const el = getItemElement(end - 1);
+    if (el && el.getBoundingClientRect().top < view.bottom + margin) break;
+    end -= 1;
+  }
+  return { start, end };
 };
 
 const useObserveAnchorHandle = (
@@ -155,15 +111,6 @@ export const useVirtualPaginator = <TScrollElement extends HTMLElement>(
 
   const initialRenderRef = useRef(true);
 
-  const restoreScrollRef = useRef<
-    | {
-        scrollTop: number;
-        anchorOffsetTop: number;
-        anchorItem: number;
-      }
-    | undefined
-  >(undefined);
-
   const scrollToItemRef = useRef<
     | {
         index: number;
@@ -177,9 +124,6 @@ export const useVirtualPaginator = <TScrollElement extends HTMLElement>(
     limit,
     count,
   });
-  if (propRef.current.count !== count) {
-    restoreScrollRef.current = undefined;
-  }
   propRef.current = {
     range,
     count,
@@ -206,12 +150,12 @@ export const useVirtualPaginator = <TScrollElement extends HTMLElement>(
         scrollElement.scrollTop;
       let scrollTo = elementTop;
       if (opts?.align === 'center' && canFitInScrollView(scrollElement, element)) {
-        const scrollInfo = getScrollInfo(scrollElement);
         scrollTo =
-          elementTop - Math.round(scrollInfo.viewHeight / 2) + Math.round(element.clientHeight / 2);
+          elementTop -
+          Math.round(scrollElement.offsetHeight / 2) +
+          Math.round(element.clientHeight / 2);
       } else if (opts?.align === 'end' && canFitInScrollView(scrollElement, element)) {
-        const scrollInfo = getScrollInfo(scrollElement);
-        scrollTo = elementTop - Math.round(scrollInfo.viewHeight) + element.clientHeight;
+        scrollTo = elementTop - scrollElement.offsetHeight + element.clientHeight;
       }
 
       scrollElement.scrollTo({
@@ -259,53 +203,18 @@ export const useVirtualPaginator = <TScrollElement extends HTMLElement>(
 
   const paginate = useCallback(
     (direction: Direction) => {
-      const scrollEl = getScrollElement();
-      const { range: currentRange, limit: currentLimit, count: currentCount } = propRef.current;
-      let { start, end } = currentRange;
+      const { range: currentRange, count: currentCount } = propRef.current;
+      const { start, end } = currentRange;
 
       if (direction === Direction.Backward) {
-        restoreScrollRef.current = undefined;
-        if (start === 0) {
-          onEnd?.(true);
-          return;
-        }
-        if (scrollEl) {
-          restoreScrollRef.current = getRestoreScrollData(
-            scrollEl.scrollTop,
-            getRestoreAnchor({ start, end }, getItemElement, Direction.Backward)
-          );
-        }
-        if (scrollEl) {
-          end = getDropIndex(scrollEl, currentRange, Direction.Forward, getItemElement, 2) ?? end;
-        }
-        start = Math.max(start - currentLimit, 0);
+        if (start === 0) onEnd?.(true);
+        else onRangeChange({ start: Math.max(start - STEP_ROWS, 0), end });
+        return;
       }
-
-      if (direction === Direction.Forward) {
-        restoreScrollRef.current = undefined;
-        if (end === currentCount) {
-          onEnd?.(false);
-          return;
-        }
-        if (scrollEl) {
-          restoreScrollRef.current = getRestoreScrollData(
-            scrollEl.scrollTop,
-            getRestoreAnchor({ start, end }, getItemElement, Direction.Forward)
-          );
-        }
-        end = Math.min(end + currentLimit, currentCount);
-        if (scrollEl) {
-          start =
-            getDropIndex(scrollEl, currentRange, Direction.Backward, getItemElement, 2) ?? start;
-        }
-      }
-
-      onRangeChange({
-        start,
-        end,
-      });
+      if (end === currentCount) onEnd?.(false);
+      else onRangeChange({ start, end: Math.min(end + STEP_ROWS, currentCount) });
     },
-    [getScrollElement, getItemElement, onEnd, onRangeChange]
+    [onEnd, onRangeChange]
   );
 
   const handlePaginatorElIntersection: OnIntersectionCallback = useCallback(
@@ -331,6 +240,7 @@ export const useVirtualPaginator = <TScrollElement extends HTMLElement>(
     useCallback(
       () => ({
         root: getScrollElement(),
+        rootMargin: `${AHEAD_PX}px 0px`,
       }),
       [getScrollElement]
     )
@@ -338,28 +248,6 @@ export const useVirtualPaginator = <TScrollElement extends HTMLElement>(
 
   const observeBackAnchor = useObserveAnchorHandle(intersectionObserver, Direction.Backward);
   const observeFrontAnchor = useObserveAnchorHandle(intersectionObserver, Direction.Forward);
-
-  useLayoutEffect(() => {
-    const scrollEl = getScrollElement();
-    if (!restoreScrollRef.current || !scrollEl) return;
-    const {
-      anchorOffsetTop: oldOffsetTop,
-      anchorItem,
-      scrollTop: oldScrollTop,
-    } = restoreScrollRef.current;
-    const anchorEl = getItemElement(anchorItem);
-
-    if (!anchorEl) return;
-    const { offsetTop } = anchorEl;
-    const offsetAddition = offsetTop - oldOffsetTop;
-    const restoreTop = oldScrollTop + offsetAddition;
-
-    scrollEl.scrollTo({
-      top: restoreTop,
-      behavior: 'instant',
-    });
-    restoreScrollRef.current = undefined;
-  }, [range, getScrollElement, getItemElement]);
 
   useLayoutEffect(() => {
     if (scrollToItemRef.current === undefined) return;
@@ -371,52 +259,54 @@ export const useVirtualPaginator = <TScrollElement extends HTMLElement>(
     scrollToItemRef.current = undefined;
   }, [range, scrollToItem]);
 
-  useEffect(() => {
-    if (initialRenderRef.current) {
-      initialRenderRef.current = false;
-      return;
-    }
-    const scrollElement = getScrollElement();
-    if (!scrollElement) return;
-    const backAnchor = scrollElement.querySelector(
-      `[${PAGINATOR_ANCHOR_ATTR}="${Direction.Backward}"]`
-    ) as HTMLElement | null;
-    const frontAnchor = scrollElement.querySelector(
-      `[${PAGINATOR_ANCHOR_ATTR}="${Direction.Forward}"]`
-    ) as HTMLElement | null;
-
-    if (backAnchor && isIntersectingScrollView(scrollElement, backAnchor)) {
-      paginate(Direction.Backward);
-      return;
-    }
-    if (frontAnchor && isIntersectingScrollView(scrollElement, frontAnchor)) {
-      paginate(Direction.Forward);
-    }
-  }, [range, getScrollElement, paginate]);
-
   const checkAnchors = useCallback(() => {
     const scrollElement = getScrollElement();
     if (!scrollElement) return;
-    const backAnchor = scrollElement.querySelector(
-      `[${PAGINATOR_ANCHOR_ATTR}="${Direction.Backward}"]`
-    ) as HTMLElement | null;
-    if (backAnchor && isIntersectingScrollView(scrollElement, backAnchor)) {
-      paginate(Direction.Backward);
-      return;
-    }
-    const frontAnchor = scrollElement.querySelector(
-      `[${PAGINATOR_ANCHOR_ATTR}="${Direction.Forward}"]`
-    ) as HTMLElement | null;
-    if (frontAnchor && isIntersectingScrollView(scrollElement, frontAnchor)) {
-      paginate(Direction.Forward);
+    for (const direction of [Direction.Backward, Direction.Forward]) {
+      const anchor = scrollElement.querySelector<HTMLElement>(
+        `[${PAGINATOR_ANCHOR_ATTR}="${direction}"]`
+      );
+      if (!anchor) continue;
+      // The view can also be above all the messages, in the space kept for older ones
+      const reached =
+        direction === Direction.Backward
+          ? anchor.getBoundingClientRect().bottom >
+            scrollElement.getBoundingClientRect().top - AHEAD_PX
+          : isIntersectingScrollView(scrollElement, anchor, AHEAD_PX);
+      if (reached) {
+        paginate(direction);
+        return;
+      }
     }
   }, [getScrollElement, paginate]);
 
+  // One step may not reach far enough; the next is drawn in a frame of its own
+  useEffect(() => {
+    if (initialRenderRef.current) {
+      initialRenderRef.current = false;
+      return undefined;
+    }
+    const frame = requestAnimationFrame(checkAnchors);
+    return () => cancelAnimationFrame(frame);
+  }, [range, checkAnchors]);
+
+  const trim = useCallback(() => {
+    const scrollElement = getScrollElement();
+    const { range: currentRange } = propRef.current;
+    if (!scrollElement || currentRange.end - currentRange.start <= MAX_ROWS) return;
+    // Past the distance at which rows are added again, or the two would take turns
+    const near = rowsNearView(scrollElement, currentRange, getItemElement, AHEAD_PX * 2);
+    if (near.start !== currentRange.start || near.end !== currentRange.end) onRangeChange(near);
+  }, [getScrollElement, getItemElement, onRangeChange]);
+
   useEffect(() => {
     const scrollElement = getScrollElement();
-    if (!scrollElement) return;
+    if (!scrollElement) return undefined;
     let rafId = 0;
+    let idle: ReturnType<typeof setTimeout> | undefined;
     const onScroll = () => {
+      clearTimeout(idle);
+      idle = setTimeout(trim, IDLE_MS);
       if (rafId) return;
       rafId = requestAnimationFrame(() => {
         rafId = 0;
@@ -425,10 +315,11 @@ export const useVirtualPaginator = <TScrollElement extends HTMLElement>(
     };
     scrollElement.addEventListener('scroll', onScroll, { passive: true });
     return () => {
+      clearTimeout(idle);
       if (rafId) cancelAnimationFrame(rafId);
       scrollElement.removeEventListener('scroll', onScroll);
     };
-  }, [getScrollElement, checkAnchors]);
+  }, [getScrollElement, checkAnchors, trim]);
 
   return {
     getItems,

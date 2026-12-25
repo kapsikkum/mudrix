@@ -6,6 +6,7 @@ import { SmileyIcon, WarningIcon, ChatDotsIcon, CheckIcon, CodeIcon } from '@pho
 import { Tooltip } from '@/app/components/Tooltip';
 import { Avatar } from '@/app/components/Avatar';
 import { MediaLightbox } from '@/app/components/MediaLightbox/MediaLightbox';
+import { useIsHovered, type MessageHover } from '../useMessageHover';
 import { MessageActionToolbar } from './MessageActionToolbar';
 import { ViewSourceModal } from './ViewSourceModal';
 import { EditHistoryModal } from './EditHistoryModal';
@@ -182,8 +183,7 @@ export interface MessageProps {
   onJumpToEvent?: (eventId: string) => void;
   hideReplyQuote?: boolean;
   hideThreadBadge?: boolean;
-  isHovered: boolean;
-  onHover: (eventId: string | null) => void;
+  hover: MessageHover;
 }
 
 export const Message = memo(function Message({
@@ -228,8 +228,7 @@ export const Message = memo(function Message({
   onThreadClick,
   hideReplyQuote = false,
   hideThreadBadge = false,
-  isHovered,
-  onHover,
+  hover,
 }: MessageProps) {
   const { t, i18n } = useTranslation();
   const msgRowRef = useRef<HTMLDivElement>(null);
@@ -243,6 +242,8 @@ export const Message = memo(function Message({
     emojiPicker?.anchor != null && msgRowRef.current?.contains(emojiPicker.anchor) === true;
   const menuOpenForThisRow =
     contextMenu?.opener != null && msgRowRef.current?.contains(contextMenu.opener) === true;
+  const eventKey = entryEventId(event);
+  const isHovered = useIsHovered(hover, eventKey);
   const showActions = isHovered || pickerOpenForThisRow || menuOpenForThisRow;
   const [lightboxItem, setLightboxItem] = useState<{
     src: string;
@@ -260,7 +261,6 @@ export const Message = memo(function Message({
   const confirmDialog = useConfirm();
   const receipts = useReadReceiptsPopover();
   const members = useLoadedMembers(roomId);
-  const eventKey = entryEventId(event);
 
   const { data: senderProfile } = useExtendedProfile(client, isGrouped ? null : senderId);
   const colorFor = useUsernameColor();
@@ -321,24 +321,24 @@ export const Message = memo(function Message({
   ) : null;
 
   const handleMouseEnter = useCallback(() => {
-    onHover(eventKey);
-  }, [onHover, eventKey]);
+    hover.set(eventKey);
+  }, [hover, eventKey]);
   const handleMouseLeave = useCallback(() => {
-    onHover(null);
-  }, [onHover]);
+    hover.set(null);
+  }, [hover]);
 
   const handleRowFocus = useCallback(() => {
-    onHover(eventKey);
-  }, [onHover, eventKey]);
+    hover.set(eventKey);
+  }, [hover, eventKey]);
 
   const handleRowBlur = useCallback(
     (e: React.FocusEvent) => {
       const next = e.relatedTarget as Node | null;
       if (next && e.currentTarget.contains(next)) return;
       if (isFloatingOverlayTarget(next)) return;
-      onHover(null);
+      hover.set(null);
     },
-    [onHover]
+    [hover]
   );
 
   const handleRowKeyDown = (e: React.KeyboardEvent<HTMLElement>) => {
@@ -878,8 +878,8 @@ export const Message = memo(function Message({
 
   const cancelEdit = useCallback(() => {
     setEditState(null);
-    onHover(null);
-  }, [setEditState, onHover]);
+    hover.set(null);
+  }, [setEditState, hover]);
 
   const editPollModal = isEditing && isPollEvent && (
     <PollCreatorModal

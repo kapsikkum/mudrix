@@ -1,14 +1,30 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import type { RefObject } from 'react';
+import { distanceFromBottom } from '@/util/dom';
 import { TimelinePinState } from './scrollPin';
+
 // A remounted row keeps its last measured height as a min-height for this long
 // while its async content (replies, previews, media) comes back.
 const HEIGHT_HINT_TTL_MS = 1500;
 const MAX_CACHED_ROWS = 1500;
 const MIN_DELTA_PX = 0.5;
+/** A row that changes this soon after being pressed was opened or closed by the reader */
+const PRESS_MS = 1000;
+/** Space kept above the messages while there are older ones to load */
+const RESERVE_PX = 30000;
+/** No scrolling for this long means that a scroll, with what it glides on afterwards, has ended */
+const SCROLL_END_MS = 150;
 
 /** Attribute rows must carry so their measured height can be remembered across remounts. */
 export const ROW_KEY_ATTR = 'data-row-key';
+
+/** A row being read, and where one of its edges is, counted from the bottom of the view */
+interface Reference {
+  el: HTMLElement;
+  edge: 'top' | 'bottom';
+  offset: number;
+  scrollTop: number;
+}
 
 interface CachedRow {
   height: number;
@@ -18,8 +34,8 @@ interface CachedRow {
 export interface TimelineScrollAnchor {
   /**
    * Stable ref callback for every message row wrapper (give the element a
-   * `data-row-key`). It observes the row's size so height changes can be
-   * compensated, and seeds remounted rows with their last known height.
+   * `data-row-key`). It remembers the row's height and seeds a
+   * remounted row with it.
    */
   registerRow: (el: HTMLElement | null) => void | (() => void);
   /** Call whenever the timeline is deliberately scrolled to the bottom. */
@@ -34,18 +50,20 @@ export interface TimelineScrollAnchor {
  * The timeline is a windowed (not height-virtualised) list: every rendered row is
  * real DOM with its true height, but row heights still change after first paint
  * (images and previews loading, replies being fetched, decryption finishing).
- * Native scroll anchoring is disabled on the container (overflow-anchor: none)
- * because the paginator restores scroll itself, so this hook provides it:
  *
- * - while the user is pinned to the bottom of the live timeline, any growth keeps
- *   the bottom in view;
- * - otherwise, when a row that is entirely above the viewport changes height,
- *   scrollTop is shifted by the same amount so the content being read stays put;
+ * The container scrolls from its bottom, so older messages loading, or anything
+ * above the view changing height, moves nothing and needs no correction; writing
+ * the scroll position there would also stop a touchpad or touch scroll. WebKit does
+ * count a scroll that is still gliding from the top, though, and jumps when the
+ * content gets taller. So space is reserved above, which older messages take from:
+ * the height of the whole only changes between scrolls. What is left is done here,
+ * before the next paint:
+ *
+ * - at the bottom of the live timeline, new messages and growth keep the bottom in view;
+ * - otherwise, when something below the view changes (new messages, a late image),
+ *   the scroll position follows so the message being read stays put;
  * - measured heights are cached per row key so a remounted row starts at its
  *   previous height instead of collapsing and re-growing.
- *
- * Prepends are still handled by useVirtualPaginator's restore; the first
- * observation of a row never adjusts anything, so the two do not double-correct.
  */
 export function useTimelineScrollAnchor(
   scrollRef: RefObject<HTMLElement | null>,
@@ -53,97 +71,148 @@ export function useTimelineScrollAnchor(
   /** False while the scroll container is not mounted (e.g. invite placeholder). */
   active = true,
   bodyRef?: RefObject<HTMLElement | null>,
-  pinState?: TimelinePinState
+  pinState?: TimelinePinState,
+  /** The empty element above the messages, and whether there are older ones to come */
+  reserveRef?: RefObject<HTMLElement | null>,
+  hasOlder = false
 ): TimelineScrollAnchor {
   const isLiveEndRef = useRef(isLiveEnd);
   isLiveEndRef.current = isLiveEnd;
 
-  const sizesRef = useRef(new WeakMap<Element, number>());
   const heightCacheRef = useRef(new Map<string, CachedRow>());
   const observerRef = useRef<ResizeObserver | null>(null);
 
   const pinRef = useRef(pinState ?? new TimelinePinState());
 
+  const hasOlderRef = useRef(hasOlder);
+  hasOlderRef.current = hasOlder;
+  const totalRef = useRef(0);
+  const scrollingRef = useRef(false);
+
+  /** Gives the reserved space the height the messages leave it */
+  const fitReserve = useCallback(() => {
+    const container = scrollRef.current;
+    const body = bodyRef?.current;
+    const reserve = reserveRef?.current;
+    if (!container || !body || !reserve) return;
+    const { height, top } = body.getBoundingClientRect();
+    const atStart = !hasOlderRef.current && top >= container.getBoundingClientRect().top;
+    const scrolling = scrollingRef.current;
+
+    let space = hasOlderRef.current ? RESERVE_PX : 0;
+    if (scrolling && !atStart) space = Math.max(0, totalRef.current - height);
+    totalRef.current = height + space;
+    const next = `${space}px`;
+    if (reserve.style.height === next) return;
+    reserve.style.height = next;
+    // Nothing is left to scroll to: end the scroll here rather than let it glide on
+    if (scrolling && atStart) container.scrollTop = container.clientHeight - height;
+  }, [scrollRef, bodyRef, reserveRef]);
+
+  /** After a scroll that ended up in the reserved space, shows where the messages begin */
+  const returnToMessages = useCallback(() => {
+    const container = scrollRef.current;
+    const body = bodyRef?.current;
+    if (!container || !body) return;
+    const view = container.getBoundingClientRect();
+    const beyond = body.getBoundingClientRect().top - (view.top + view.height / 2);
+    if (beyond > 0) container.scrollTop += beyond;
+  }, [scrollRef, bodyRef]);
+
+  const referenceRef = useRef<Reference | undefined>(undefined);
+  /** What the last correction missed by: WebKit rounds scroll positions to whole pixels */
+  const missedRef = useRef(0);
+  const pressRef = useRef<{ row: HTMLElement; at: number } | undefined>(undefined);
+
+  const record = useCallback(() => {
+    const container = scrollRef.current;
+    if (!container) return;
+    const view = container.getBoundingClientRect();
+    const { scrollTop } = container;
+    const refer = (el: HTMLElement, edge: Reference['edge']) => {
+      const offset = el.getBoundingClientRect()[edge] - view.bottom;
+      referenceRef.current = { el, edge, offset, scrollTop };
+    };
+
+    const press = pressRef.current;
+    if (press && press.row.isConnected && performance.now() - press.at < PRESS_MS) {
+      refer(press.row, 'top');
+      return;
+    }
+
+    const rows = container.querySelectorAll<HTMLElement>(`[${ROW_KEY_ATTR}]`);
+    // The last row that ends inside the view
+    let low = 0;
+    let high = rows.length;
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if (rows[middle].getBoundingClientRect().bottom <= view.bottom + 1) low = middle + 1;
+      else high = middle;
+    }
+    const last = rows[low - 1];
+    if (last && last.getBoundingClientRect().bottom > view.top) refer(last, 'bottom');
+    else if (rows[low]) refer(rows[low], 'top');
+    else referenceRef.current = undefined;
+  }, [scrollRef]);
+
+  /** Puts the row being read back where it was */
+  const settle = useCallback(() => {
+    const container = scrollRef.current;
+    if (!container) return;
+    fitReserve();
+
+    if (pinRef.current.pinned && isLiveEndRef.current()) {
+      if (container.scrollTop !== 0 && !pinRef.current.isSmooth(performance.now())) {
+        container.scrollTop = 0;
+        pinRef.current.recordScroll(0);
+      }
+      referenceRef.current = undefined;
+      return;
+    }
+
+    const reference = referenceRef.current;
+    if (reference?.el.isConnected) {
+      const { el, edge, offset, scrollTop } = reference;
+      const now = el.getBoundingClientRect()[edge] - container.getBoundingClientRect().bottom;
+      const current = container.scrollTop;
+      const moved = now - offset + (current - scrollTop) + missedRef.current;
+      missedRef.current = moved;
+      if (Math.abs(moved) >= MIN_DELTA_PX) {
+        // With much less content the browser has already cut the position short
+        const cut = current <= container.clientHeight - container.scrollHeight + 1;
+        const from = cut ? Math.min(current, scrollTop) : current;
+        container.scrollTop = from + moved;
+        const missed = from + moved - container.scrollTop;
+        missedRef.current = Math.abs(missed) < 1 ? missed : 0;
+        pinRef.current.recordScroll(container.scrollTop);
+      }
+    }
+    record();
+  }, [scrollRef, record, fitReserve]);
+
+  // Before any other layout effect scrolls somewhere on purpose
+  useLayoutEffect(settle);
+
   const handleResize = useCallback(
     (entries: ResizeObserverEntry[]) => {
       const container = scrollRef.current;
       if (!container) return;
-
-      const sizes = sizesRef.current;
       const cache = heightCacheRef.current;
 
-      let containerResized = false;
-      let bodyResized = false;
-      const rows: { el: HTMLElement; oldHeight: number; newHeight: number }[] = [];
-
       for (const entry of entries) {
-        const target = entry.target as HTMLElement;
-        if (target === container) {
-          containerResized = true;
-          continue;
+        const key = entry.target.getAttribute(ROW_KEY_ATTR);
+        const height = entry.borderBoxSize?.[0]?.blockSize ?? entry.contentRect.height;
+        if (!key || height <= 0) continue;
+        cache.delete(key);
+        cache.set(key, { height, width: container.clientWidth });
+        if (cache.size > MAX_CACHED_ROWS) {
+          const oldest = cache.keys().next().value;
+          if (oldest !== undefined) cache.delete(oldest);
         }
-        if (target === bodyRef?.current) {
-          bodyResized = true;
-          continue;
-        }
-        const newHeight = entry.borderBoxSize?.[0]?.blockSize ?? entry.contentRect.height;
-        const oldHeight = sizes.get(target);
-        sizes.set(target, newHeight);
-
-        const key = target.getAttribute(ROW_KEY_ATTR);
-        if (key && newHeight > 0) {
-          cache.delete(key);
-          cache.set(key, { height: newHeight, width: container.clientWidth });
-          if (cache.size > MAX_CACHED_ROWS) {
-            const oldest = cache.keys().next().value;
-            if (oldest !== undefined) cache.delete(oldest);
-          }
-        }
-
-        // The first observation only records a baseline.
-        if (oldHeight === undefined) continue;
-        if (Math.abs(newHeight - oldHeight) < MIN_DELTA_PX) continue;
-        rows.push({ el: target, oldHeight, newHeight });
       }
-
-      const pinned = pinRef.current.pinned;
-      const liveEnd = isLiveEndRef.current();
-
-      if (pinned && liveEnd) {
-        if (rows.length > 0 || containerResized || bodyResized) {
-          container.scrollTop = container.scrollHeight - container.clientHeight;
-          pinRef.current.recordScroll(container.scrollTop);
-        }
-        return;
-      }
-
-      if (rows.length === 0) return;
-
-      // Document order so each row's pre-change position can be derived by
-      // removing the shifts caused by every row above it.
-      rows.sort((a, b) =>
-        a.el.compareDocumentPosition(b.el) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1
-      );
-
-      const scrollTop = container.scrollTop;
-      const containerTop = container.getBoundingClientRect().top;
-      let cumulativeShift = 0;
-      let adjustment = 0;
-      for (const { el, oldHeight, newHeight } of rows) {
-        const delta = newHeight - oldHeight;
-        const top = el.getBoundingClientRect().top - containerTop + scrollTop;
-        const previousBottom = top - cumulativeShift + oldHeight;
-        // Only rows that were completely above the viewport push visible content.
-        if (previousBottom <= scrollTop + 1) adjustment += delta;
-        cumulativeShift += delta;
-      }
-
-      if (adjustment !== 0) {
-        container.scrollTop = scrollTop + adjustment;
-        pinRef.current.recordScroll(container.scrollTop);
-      }
+      settle();
     },
-    [scrollRef, bodyRef]
+    [scrollRef, settle]
   );
 
   const getObserver = useCallback(() => {
@@ -172,7 +241,6 @@ export function useTimelineScrollAnchor(
       return () => {
         if (hintTimer !== undefined) clearTimeout(hintTimer);
         observerRef.current?.unobserve(el);
-        sizesRef.current.delete(el);
       };
     },
     [scrollRef, getObserver]
@@ -189,17 +257,51 @@ export function useTimelineScrollAnchor(
     if (!active || !container) return;
 
     pinRef.current.recordScroll(container.scrollTop);
+    let scrollEnd: ReturnType<typeof setTimeout> | undefined;
+    let scrollEndFrame = 0;
+    const cancelScrollEnd = () => {
+      clearTimeout(scrollEnd);
+      cancelAnimationFrame(scrollEndFrame);
+    };
+    const noteScrolling = () => {
+      scrollingRef.current = true;
+      cancelScrollEnd();
+      scrollEnd = setTimeout(() => {
+        // While messages were being drawn, scroll events may have piled up behind this timer
+        scrollEndFrame = requestAnimationFrame(() => {
+          scrollEndFrame = requestAnimationFrame(() => {
+            scrollingRef.current = false;
+            fitReserve();
+            returnToMessages();
+          });
+        });
+      }, SCROLL_END_MS);
+    };
     const onScroll = () => {
-      const { scrollTop } = container;
-      const distance = container.scrollHeight - scrollTop - container.clientHeight;
-      pinRef.current.scroll(scrollTop, distance, performance.now());
+      noteScrolling();
+      if (!hasOlderRef.current && totalRef.current > (bodyRef?.current?.offsetHeight ?? 0) + 1) {
+        fitReserve();
+      }
+      pinRef.current.scroll(container.scrollTop, distanceFromBottom(container), performance.now());
+      record();
     };
     const onUserInput = () => {
       pinRef.current.interrupt();
     };
+    const onPointerDown = (event: PointerEvent) => {
+      onUserInput();
+      const row =
+        event.target instanceof Element
+          ? event.target.closest<HTMLElement>(`[${ROW_KEY_ATTR}]`)
+          : null;
+      pressRef.current = row ? { row, at: performance.now() } : undefined;
+      record();
+    };
     const onWheel = (event: WheelEvent) => {
       if (event.ctrlKey) return;
       onUserInput();
+      noteScrolling();
+      pressRef.current = undefined;
       // WebKit scroll events lag behind compositor scrolling. Unpin before a resize can snap back.
       if (event.deltaY < 0) releasePin();
     };
@@ -224,6 +326,7 @@ export function useTimelineScrollAnchor(
       touchY = event.touches[0]?.clientY;
     };
     const onTouchMove = (event: TouchEvent) => {
+      noteScrolling();
       const y = event.touches[0]?.clientY;
       if (y !== undefined && touchY !== undefined && y > touchY) releasePin();
       touchY = y;
@@ -233,7 +336,7 @@ export function useTimelineScrollAnchor(
     container.addEventListener('wheel', onWheel, { passive: true });
     container.addEventListener('touchstart', onTouchStart, { passive: true });
     container.addEventListener('touchmove', onTouchMove, { passive: true });
-    container.addEventListener('pointerdown', onUserInput, { passive: true });
+    container.addEventListener('pointerdown', onPointerDown, { passive: true });
     container.addEventListener('keydown', onKeyDown, { passive: true });
 
     const observer = getObserver();
@@ -241,16 +344,18 @@ export function useTimelineScrollAnchor(
     if (bodyRef?.current) observer?.observe(bodyRef.current);
 
     return () => {
+      cancelScrollEnd();
+      scrollingRef.current = false;
       container.removeEventListener('scroll', onScroll);
       container.removeEventListener('wheel', onWheel);
       container.removeEventListener('touchstart', onTouchStart);
       container.removeEventListener('touchmove', onTouchMove);
-      container.removeEventListener('pointerdown', onUserInput);
+      container.removeEventListener('pointerdown', onPointerDown);
       container.removeEventListener('keydown', onKeyDown);
       observer?.disconnect();
       observerRef.current = null;
     };
-  }, [scrollRef, getObserver, active, bodyRef, releasePin]);
+  }, [scrollRef, getObserver, active, bodyRef, releasePin, record, fitReserve, returnToMessages]);
 
   return { registerRow, markPinned, releasePin, isPinned };
 }

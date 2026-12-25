@@ -2,10 +2,12 @@
 import initWasm, { Core, setLogSink } from '@mudrix/core-wasm';
 import { dispatchEvent, ensure, setTransport } from './runtime';
 import { appendLog } from '@/util/appLog';
+import { keepSystemTimeZone } from './systemTimeZone';
 
 export * from './api.gen';
 
 setTransport(async () => {
+  keepSystemTimeZone();
   await initWasm();
   setLogSink(appendLog);
   const core = new Core(dispatchEvent);

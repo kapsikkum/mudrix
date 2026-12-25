@@ -5,6 +5,7 @@ import { sendReadReceiptsAtom } from '@/app/store/atoms/settings';
 import { isAppFocused, isAppVisible, onAppActivityChange } from '@/bridge/windowActivity';
 import { closeRoomNotifications, roomNotificationVersion } from '@/app/hooks/useNotifications';
 import { scheduleNotificationCountsRefresh } from '@/app/pages/client/markAsRead';
+import { distanceFromBottom } from '@/util/dom';
 import { decideReadReceipt, isServerEventId } from './readReceipt';
 
 /** Anything on screen at the bottom of an open room gets read within a couple of seconds. */
@@ -87,9 +88,7 @@ export function useTimelineReadReceipts(options: Options): () => void {
     const scrollEl = current.getScrollElement();
     // Read the geometry instead of trusting a render-time flag: after opening a room scrolled to
     // an unread divider the flag can still say "bottom" for a frame.
-    const atBottom = scrollEl
-      ? scrollEl.scrollHeight - scrollEl.scrollTop - scrollEl.clientHeight <= AT_BOTTOM_PX
-      : true;
+    const atBottom = scrollEl ? distanceFromBottom(scrollEl) <= AT_BOTTOM_PX : true;
     const decision = decideReadReceipt({
       // On desktop these come from the shell: a Tauri window does not report focus or visibility
       // the way a browser tab does (see bridge/windowActivity).

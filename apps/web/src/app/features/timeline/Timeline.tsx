@@ -13,7 +13,7 @@ import { CaretDownIcon, UploadIcon, ChatTeardropTextIcon, XIcon } from '@phospho
 import { useAtom, useAtomValue, useSetAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
 import { formatUserId, getRoomDisplayName, isDmRoom } from '@/util/matrix';
-import { scrollToBottom } from '@/util/dom';
+import { distanceFromBottom, distanceFromTop, scrollToBottom } from '@/util/dom';
 import {
   useRoom,
   useRoomDetails,
@@ -224,7 +224,7 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
     isAtBottom: () => pinStateRef.current.pinned,
     isAtScrollEnd: () => {
       const el = scrollRef.current;
-      return !!el && el.scrollHeight - el.scrollTop - el.clientHeight <= AT_SCROLL_END_PX;
+      return !!el && distanceFromBottom(el) <= AT_SCROLL_END_PX;
     },
   });
 
@@ -368,16 +368,21 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
   const handlePaginateRef = useRef(handlePaginate);
   handlePaginateRef.current = handlePaginate;
 
-  // Keeps the view steady while row heights settle after first paint (images and previews
-  // loading, replies fetched, decryption finishing): stays at the bottom at the live end, and
-  // otherwise moves the scroll by the growth of rows above the viewport so what is being read stays
-  // put. The container turns native scroll anchoring off, so this does it.
+  const reserveRef = useRef<HTMLDivElement>(null);
+  const showHistoryNotice = !isSearching && backfillPaused && canPaginateBack && rangeAtStart;
+  const hasOlder = !isSearching && !showHistoryNotice && (canPaginateBack || !rangeAtStart);
+
+  // Keeps the view steady while messages load and row heights settle after first paint (images and
+  // previews loading, replies fetched, decryption finishing). The container turns native scroll
+  // anchoring off, so this does it.
   const { registerRow, markPinned, releasePin, isPinned } = useTimelineScrollAnchor(
     scrollRef,
     useCallback(() => atLiveEndRef.current, []),
     !isInvite,
     bodyRef,
-    pinStateRef.current
+    pinStateRef.current,
+    reserveRef,
+    hasOlder && eventsLength > 0
   );
   const showScrollBtn = !atBottom && !isSearching;
 
@@ -723,8 +728,7 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
     if (!scrollEl || !hasEvents) return;
     const onScroll = () => {
       if (atLiveEndRef.current) return;
-      const distance = scrollEl.scrollHeight - scrollEl.scrollTop - scrollEl.clientHeight;
-      if (distance <= AT_SCROLL_END_PX) void handlePaginateRef.current(false);
+      if (distanceFromBottom(scrollEl) <= AT_SCROLL_END_PX) void handlePaginateRef.current(false);
     };
     scrollEl.addEventListener('scroll', onScroll, { passive: true });
     return () => scrollEl.removeEventListener('scroll', onScroll);
@@ -862,9 +866,10 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
     };
   }, [toast, canPost, setDragging]);
 
-  const [hoveredEventId, handleHover] = useMessageHover();
+  const hover = useMessageHover();
 
   const [replyTo, setReplyTo] = useState<EventEntry | null>(null);
+  const clearReply = useCallback(() => setReplyTo(null), []);
 
   const handleEdit = useCallback(
     (event: EventEntry) => {
@@ -1009,7 +1014,6 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
   // First load of a room: nothing to show yet, so reserve a realistic conversation instead of a
   // blank list.
   const showInitialSkeleton = !isSearching && eventsLength === 0 && isPaginating;
-  const showHistoryNotice = !isSearching && backfillPaused && canPaginateBack && rangeAtStart;
   const historyNoticeReason = useMemo(() => {
     const first = events.find((e) => e.content.type === 'unableToDecrypt');
     return first?.content.type === 'unableToDecrypt' ? first.content.reason : null;
@@ -1027,7 +1031,7 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
     if (!el || !showHistoryNotice) return undefined;
     let touchY: number | null = null;
     const loadIfAtTop = () => {
-      if (el.scrollTop > 8) return;
+      if (distanceFromTop(el) > 8) return;
       const now = Date.now();
       if (now - lastManualBackfillRef.current < MANUAL_BACKFILL_INTERVAL_MS) return;
       lastManualBackfillRef.current = now;
@@ -1150,8 +1154,7 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
       receiptUsers,
       reactionVersion: timelineItem.reactionVersion,
       isFlashing,
-      isHovered: hoveredEventId === eventId,
-      onHover: handleHover,
+      hover,
       onReply: setReplyTo,
       onEdit: handleEdit,
       onDelete: handleDelete,
@@ -1388,7 +1391,7 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
                     />
                   )}
 
-                  {!isSearching && !showHistoryNotice && (canPaginateBack || !rangeAtStart) && (
+                  {hasOlder && (
                     <div
                       ref={observeBackAnchor}
                       className={`${css.timelinePlaceholder} ${showInitialSkeleton ? css.timelinePlaceholderInitial : ''}`}
@@ -1431,6 +1434,7 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
 
                   <span ref={atBottomAnchorRef} />
                 </div>
+                <div ref={reserveRef} className={css.timelineReserve} aria-hidden="true" />
               </div>
 
               {isSearching && !serverSearchEnabled && filteredItems.length === 0 && (
@@ -1460,7 +1464,7 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
                   roomId={roomId}
                   timeline={sendTimeline}
                   replyTo={replyTo}
-                  onClearReply={() => setReplyTo(null)}
+                  onClearReply={clearReply}
                   stickerWidget={stickerWidget}
                   droppedFile={droppedFile}
                   onDroppedFileConsumed={clearDroppedFile}
