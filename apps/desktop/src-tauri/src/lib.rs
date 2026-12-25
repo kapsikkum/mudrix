@@ -238,6 +238,20 @@ pub(crate) fn enable_calls(window: &tauri::WebviewWindow, reload: bool) -> tauri
     })
 }
 
+// GTK reads the font DPI from the desktop's settings schemas. Without them it stays at -1, which
+// WebKit takes as the page's scale: everything ends up outside the window and it looks empty.
+#[cfg(target_os = "linux")]
+fn ensure_font_dpi() {
+    use gtk::prelude::GtkSettingsExt;
+    // In 1024ths of a dot per inch
+    const DEFAULT_DPI: i32 = 96 * 1024;
+    if let Some(settings) = gtk::Settings::default() {
+        if settings.gtk_xft_dpi() <= 0 {
+            settings.set_gtk_xft_dpi(DEFAULT_DPI);
+        }
+    }
+}
+
 // WebKit's watchdog kills a hung web process after ~10 s; nothing would put a page back on screen
 #[cfg(target_os = "linux")]
 fn recover_dead_web_process(window: &tauri::WebviewWindow) -> tauri::Result<()> {
@@ -362,6 +376,8 @@ pub fn run() {
             std::fs::create_dir_all(&data)?;
             std::env::set_current_dir(&data)?;
 
+            #[cfg(target_os = "linux")]
+            ensure_font_dpi();
             // Read first: the window's frame is chosen when it is built, because a Wayland
             // compositor settles server-side decorations when the window is first mapped
             #[cfg(target_os = "linux")]
