@@ -158,7 +158,6 @@ struct RoomPreviewView: View {
             }
             .tint(theme.control)
         }
-        .overlay(alignment: .top) { CopyToastView().padding(.top, WZ.Space.space2) }
         .presentationDetents(detents)
         .task { await load() }
         .sheet(item: $profileUser) { item in
@@ -439,7 +438,7 @@ struct RoomPreviewView: View {
             skipLinkJoinedRooms(roomId, isSpace: isSpace)
             onOpen(roomId, isSpace)
         } catch {
-            CopyToast.shared.show(L10n.format("inbox.failedToAcceptInvite", "\(error)"))
+            CopyToast.shared.show(L10n.format("inbox.failedToAcceptInvite", error.localizedDescription), .error)
         }
     }
 
@@ -451,7 +450,7 @@ struct RoomPreviewView: View {
             CopyToast.shared.show(String(localized: "roomPreview.declined"))
             dismiss()
         } catch {
-            CopyToast.shared.show(L10n.format("inbox.failedToDeclineInvite", "\(error)"))
+            CopyToast.shared.show(L10n.format("inbox.failedToDeclineInvite", error.localizedDescription), .error)
         }
     }
 
@@ -472,15 +471,15 @@ struct RoomPreviewView: View {
             try await client.declineInvite(roomId: roomId)
             if ignore { try await session.ignore(inviterId) }
         } catch {
-            CopyToast.shared.show(L10n.format("invite.declineAndBlockFailed", "\(error)"))
+            CopyToast.shared.show(L10n.format("invite.declineAndBlockFailed", error.localizedDescription), .error)
             return
         }
         if let userError, roomError != nil {
-            CopyToast.shared.show(L10n.format("roomPreview.reportsFailed", userError.localizedDescription))
+            CopyToast.shared.show(L10n.format("roomPreview.reportsFailed", userError.localizedDescription), .error)
         } else if let userError {
-            CopyToast.shared.show(L10n.format("settings.account.reportUserFailed", userError.localizedDescription))
+            CopyToast.shared.show(L10n.format("settings.account.reportUserFailed", userError.localizedDescription), .error)
         } else if let roomError {
-            CopyToast.shared.show(L10n.format("room.reportRoomFailed", roomError.localizedDescription))
+            CopyToast.shared.show(L10n.format("room.reportRoomFailed", roomError.localizedDescription), .error)
         } else {
             CopyToast.shared.show(String(localized: "roomPreview.declined"))
         }
@@ -495,7 +494,7 @@ struct RoomPreviewView: View {
             _ = try await session.requireClient.knock(roomIdOrAlias: request.target, reason: nil, via: request.via)
             knocked = true
         } catch {
-            CopyToast.shared.show(L10n.format("explore.knockFailed", "\(error)"))
+            CopyToast.shared.show(L10n.format("explore.knockFailed", error.localizedDescription), .error)
         }
     }
 
@@ -511,7 +510,7 @@ struct RoomPreviewView: View {
             skipLinkJoinedRooms(id, isSpace: joinedSpace)
             onOpen(id, joinedSpace)
         } catch {
-            CopyToast.shared.show(L10n.format("common.joinFailed", "\(error)"))
+            CopyToast.shared.show(L10n.format("common.joinFailed", error.localizedDescription), .error)
         }
     }
 

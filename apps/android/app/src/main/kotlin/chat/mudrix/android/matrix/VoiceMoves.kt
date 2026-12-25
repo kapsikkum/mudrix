@@ -85,7 +85,7 @@ object VoiceMoves {
         // Still in the same call after the checks
         if (!calls.isInCall(event.roomId)) return
         val by = runCatching { client.members(event.roomId) }.getOrNull()?.firstOrNull { it.userId == event.sender }?.displayName ?: event.sender
-        CopyToast.show(L10n.format("voice.movedBy", target.displayName, by))
+        CopyToast.show(L10n.format("voice.movedBy", target.displayName, by), CopyToast.Kind.note)
         Sounds.play(SoundKind.Moved)
         calls.launchJoin(target, session, intent = "audio")
     }

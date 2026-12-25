@@ -67,7 +67,7 @@ private struct VoiceMoveMenu: ViewModifier {
             do {
                 try await VoiceMoves.request(client: client, fromRoomId: from, userId: user, toRoomId: targetId)
             } catch {
-                CopyToast.shared.show(error.localizedDescription)
+                CopyToast.shared.show(error.localizedDescription, .error)
             }
         }
     }

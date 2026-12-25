@@ -176,7 +176,7 @@ final class Reminders: ObservableObject {
         let body = await firstLine(of: reminder)
         if UIApplication.shared.applicationState == .active {
             let title = String(localized: "reminders.title")
-            CopyToast.shared.show([title, body].filter { !$0.isEmpty }.joined(separator: ": "))
+            CopyToast.shared.show([title, body].filter { !$0.isEmpty }.joined(separator: ": "), .note)
         } else {
             let request = UNNotificationRequest(identifier: identifier, content: content(for: reminder, body: body), trigger: nil)
             try? await center.add(request)

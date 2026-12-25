@@ -67,7 +67,7 @@ fun JumpToDateSheet(
             try {
                 val eventId = JumpToDate.find(day) { at, direction -> client.timestampToEvent(roomId, at, direction) }
                 if (eventId == null) {
-                    CopyToast.show(L10n.format("room.jumpToDate.notFound"))
+                    CopyToast.show(L10n.format("room.jumpToDate.notFound"), CopyToast.Kind.note)
                 } else {
                     onDismiss()
                     onJump(eventId)
@@ -75,7 +75,7 @@ fun JumpToDateSheet(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: JumpToDate.JumpRefused) {
-                CopyToast.show(L10n.format(e.noticeKey))
+                CopyToast.show(L10n.format(e.noticeKey), CopyToast.Kind.error)
             } finally {
                 busy = false
             }

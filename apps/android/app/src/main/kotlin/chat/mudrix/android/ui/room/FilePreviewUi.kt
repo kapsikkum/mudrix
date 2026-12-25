@@ -44,7 +44,6 @@ import chat.mudrix.android.media.FilePreview
 import chat.mudrix.android.media.FilePreviewKind
 import chat.mudrix.android.ui.BarButton
 import chat.mudrix.android.ui.BarTextButton
-import chat.mudrix.android.ui.CopyToastView
 import chat.mudrix.android.ui.SheetTopBar
 import chat.mudrix.android.ui.Spinner
 import chat.mudrix.android.ui.copyToClipboard
@@ -91,7 +90,6 @@ internal fun FilePreviewDialog(
                     FilePreviewKind.pdf -> PdfPages(file, onFallback)
                     FilePreviewKind.text -> TextPages(file)
                 }
-                CopyToastView(Modifier.align(Alignment.TopCenter).padding(top = WZ.Space.space2))
             }
         }
     }

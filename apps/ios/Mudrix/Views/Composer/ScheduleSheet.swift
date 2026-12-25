@@ -90,7 +90,6 @@ struct ScheduleSheet: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button(String(localized: "common.close")) { dismiss() } }
             }
-            .overlay(alignment: .top) { CopyToastView().padding(.top, WZ.Space.space2) }
             .tint(theme.control)
         }
         .task { await reload() }
@@ -108,9 +107,9 @@ struct ScheduleSheet: View {
 
     private func report(_ key: String, _ error: Error) {
         if let notice = ScheduledMessages.noticeKey(for: error) {
-            CopyToast.shared.show(L10n.format(notice))
+            CopyToast.shared.show(L10n.format(notice), .error)
         } else {
-            CopyToast.shared.show(L10n.format(key, error.localizedDescription))
+            CopyToast.shared.show(L10n.format(key, error.localizedDescription), .error)
         }
     }
 

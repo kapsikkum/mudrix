@@ -707,7 +707,7 @@ struct UserProfileSheet: View {
         guard let roomId, let client = session.client else { return }
         let ids = (try? await client.recentUserMessages(roomId: roomId, userId: userId)) ?? []
         if ids.isEmpty {
-            CopyToast.shared.show(String(localized: "profile.noMessagesToRemove"))
+            CopyToast.shared.show(String(localized: "profile.noMessagesToRemove"), .note)
         } else {
             messagesToRemove = ids
         }

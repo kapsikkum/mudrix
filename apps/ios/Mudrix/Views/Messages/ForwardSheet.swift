@@ -64,7 +64,6 @@ struct ForwardSheet: View {
                     Button(String(localized: "common.cancel")) { dismiss() }
                 }
             }
-            .overlay(alignment: .top) { CopyToastView().padding(.top, WZ.Space.space2) }
             .tint(theme.control)
         }
         .presentationDetents([.large])
@@ -136,7 +135,7 @@ struct ForwardSheet: View {
             CopyToast.shared.show(L10n.format("timeline.forwarded", names.joined(separator: ", ")))
             dismiss()
         } catch {
-            CopyToast.shared.show(L10n.format("timeline.forwardFailed", error.localizedDescription))
+            CopyToast.shared.show(L10n.format("timeline.forwardFailed", error.localizedDescription), .error)
         }
     }
 }

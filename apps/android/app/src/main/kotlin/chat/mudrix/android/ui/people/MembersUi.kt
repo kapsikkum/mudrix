@@ -423,7 +423,7 @@ fun UserProfileSheet(
         val roomId = roomId ?: return
         scope.launch {
             val ids = runCatching { session.requireClient.recentUserMessages(roomId, userId) }.getOrDefault(emptyList())
-            if (ids.isEmpty()) CopyToast.show(L10n.format("profile.noMessagesToRemove")) else messagesToRemove = ids
+            if (ids.isEmpty()) CopyToast.show(L10n.format("profile.noMessagesToRemove"), CopyToast.Kind.note) else messagesToRemove = ids
         }
     }
 

@@ -66,7 +66,7 @@ fun TombstoneBanner(roomId: String, replacementRoomId: String) {
                         try {
                             navigator.openRoom(client.joinUpgradedRoom(roomId))
                         } catch (e: Exception) {
-                            CopyToast.show(e.message ?: e.toString())
+                            CopyToast.show(e.message ?: e.toString(), CopyToast.Kind.error)
                         } finally {
                             joining = false
                         }

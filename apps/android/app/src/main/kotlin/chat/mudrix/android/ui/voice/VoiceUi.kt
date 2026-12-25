@@ -94,6 +94,8 @@ import chat.mudrix.android.ui.tr
 import chat.mudrix.core.CallStatus
 import chat.mudrix.core.RoomSummary
 import chat.mudrix.tokens.WZ
+import chat.mudrix.android.ui.WithToasts
+import androidx.compose.foundation.layout.statusBarsPadding
 
 /** A voice room's call stage; the room's sheet (VoiceRoomSheet) is where you join from */
 @Composable
@@ -625,7 +627,7 @@ fun DMCallScreen(onDismiss: () -> Unit, onOpenChat: (String) -> Unit) {
             enter = (scaleIn(spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow), 0.4f, TransformOrigin(0.5f, 0.92f)) + fadeIn())
                 .unless(rememberReducedMotion()),
         ) {
-            DMCallContent(onDismiss, onOpenChat)
+            WithToasts(Modifier.statusBarsPadding()) { DMCallContent(onDismiss, onOpenChat) }
         }
     }
 }

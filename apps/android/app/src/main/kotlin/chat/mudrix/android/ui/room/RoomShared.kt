@@ -36,7 +36,6 @@ import kotlinx.coroutines.launch
 import chat.mudrix.android.matrix.ChatEntry
 import chat.mudrix.android.matrix.TimelineModel
 import chat.mudrix.android.ui.BarButton
-import chat.mudrix.android.ui.CopyToastView
 import chat.mudrix.android.ui.LocalBottomBarInset
 import chat.mudrix.android.ui.WizardSheet
 import chat.mudrix.android.ui.WizardTopBar
@@ -137,7 +136,6 @@ fun SourceSheet(json: String, onDismiss: () -> Unit) {
                         softWrap = false,
                     )
                 }
-                CopyToastView(Modifier.align(Alignment.TopCenter).padding(top = WZ.Space.space2))
             }
         }
     }
@@ -171,7 +169,6 @@ fun SelectTextSheet(text: String, onDismiss: () -> Unit) {
                         color = theme.textPrimary,
                     )
                 }
-                CopyToastView(Modifier.align(Alignment.TopCenter).padding(top = WZ.Space.space2))
             }
         }
     }

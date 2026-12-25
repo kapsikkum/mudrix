@@ -230,11 +230,11 @@ fun RoomPreviewSheet(
             if (ignore) session.ignore(inviterId)
             val message = { e: Throwable -> e.message ?: e.toString() }
             if (userError != null && roomError != null) {
-                CopyToast.show(L10n.format("roomPreview.reportsFailed", message(userError)))
+                CopyToast.show(L10n.format("roomPreview.reportsFailed", message(userError)), CopyToast.Kind.error)
             } else if (userError != null) {
-                CopyToast.show(L10n.format("settings.account.reportUserFailed", message(userError)))
+                CopyToast.show(L10n.format("settings.account.reportUserFailed", message(userError)), CopyToast.Kind.error)
             } else if (roomError != null) {
-                CopyToast.show(L10n.format("room.reportRoomFailed", message(roomError)))
+                CopyToast.show(L10n.format("room.reportRoomFailed", message(roomError)), CopyToast.Kind.error)
             } else {
                 CopyToast.show(L10n.format("roomPreview.declined"))
             }

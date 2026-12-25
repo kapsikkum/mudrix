@@ -33,7 +33,6 @@ struct JumpToDateSheet: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button(String(localized: "common.close")) { dismiss() } }
             }
-            .overlay(alignment: .top) { CopyToastView().padding(.top, WZ.Space.space2) }
             .tint(theme.control)
         }
     }
@@ -46,13 +45,13 @@ struct JumpToDateSheet: View {
                 try await client.timestampToEvent(roomId: roomId, timestamp: at, direction: direction)
             }
             guard let found else {
-                CopyToast.shared.show(L10n.format("room.jumpToDate.notFound"))
+                CopyToast.shared.show(L10n.format("room.jumpToDate.notFound"), .note)
                 return
             }
             dismiss()
             onJump(found)
         } catch {
-            CopyToast.shared.show(L10n.format(JumpToDate.noticeKey(for: error)))
+            CopyToast.shared.show(L10n.format(JumpToDate.noticeKey(for: error)), .error)
         }
     }
 }

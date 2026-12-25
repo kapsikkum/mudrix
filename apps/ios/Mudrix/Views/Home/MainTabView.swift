@@ -90,9 +90,6 @@ struct MainTabView: View {
             await AutoJoinRunner.shared.loop(roomList: roomList, client: client, userId: userId)
         }
         .overlay(alignment: .top) {
-            CopyToastView().padding(.top, WZ.Space.space2)
-        }
-        .overlay(alignment: .top) {
             if showsConnectionBanner {
                 ConnectionBanner()
             }

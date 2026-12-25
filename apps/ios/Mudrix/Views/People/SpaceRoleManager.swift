@@ -139,7 +139,7 @@ private struct MemberRolesMenu: ViewModifier {
             do {
                 try await SpaceRoleManager.saveMemberRoles(client: client, spaceId: spaceId, userId: userId, roleIds: ids)
             } catch {
-                CopyToast.shared.show(L10n.format("room.settings.roles.saveFailed", error.localizedDescription))
+                CopyToast.shared.show(L10n.format("room.settings.roles.saveFailed", error.localizedDescription), .error)
             }
         }
     }

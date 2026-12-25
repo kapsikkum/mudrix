@@ -71,7 +71,7 @@ enum VoiceMoves {
         guard calls.isInCall(roomId: event.roomId) else { return }
         let members = try? await client.members(roomId: event.roomId)
         let by = members?.first { $0.userId == event.sender }?.displayName ?? event.sender
-        CopyToast.shared.show(L10n.format("voice.movedBy", target.displayName, by))
+        CopyToast.shared.show(L10n.format("voice.movedBy", target.displayName, by), .note)
         Sounds.play(.moved)
         await calls.join(target, session: session, intent: "audio")
     }

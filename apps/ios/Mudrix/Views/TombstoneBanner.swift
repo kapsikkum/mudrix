@@ -52,7 +52,7 @@ struct TombstoneBanner: View {
         do {
             openRoom(try await client.joinUpgradedRoom(roomId: roomId), notifier: notifier)
         } catch {
-            CopyToast.shared.show(error.localizedDescription)
+            CopyToast.shared.show(error.localizedDescription, .error)
         }
     }
 }

@@ -486,7 +486,16 @@ fun MediaViewer(
             val files = saveAll.orEmpty()
             val failed = saveAllInto(context, loader, folder, files)
             saving = false
-            if (failed > 0) CopyToast.show(L10n.format("mediaLightbox.saveAllFailed", failed.toString(), files.size.toString()))
+            CopyToast.show(
+                if (failed > 0) {
+                    L10n.format("mediaLightbox.saveAllFailed", failed.toString(), files.size.toString())
+                } else {
+                    // The tree's ID ends in the folder's path, such as `primary:Pictures/Trips`
+                    val name = DocumentsContract.getTreeDocumentId(folder).substringAfterLast(':').substringAfterLast('/')
+                    L10n.format("common.downloadSaved", name.ifEmpty { folder.lastPathSegment.orEmpty() })
+                },
+                if (failed > 0) CopyToast.Kind.error else CopyToast.Kind.success,
+            )
         }
     }
     var zoomed by remember { mutableStateOf(false) }
@@ -558,12 +567,6 @@ fun MediaViewer(
                         } else if (page != null) {
                             Text(page, style = wizardFont(WZ.FontSize.lg, FontWeight.SemiBold), color = Color.White)
                         }
-                    }
-                    if (saveAll != null) {
-                        BarTextButton(
-                            if (saving) tr("mediaLightbox.savingAll") else L10n.format("mediaLightbox.saveAll", saveAll.size),
-                            { if (!saving) folderPicker.launch(null) },
-                        )
                     }
                     BarButton("dots-three", tr("common.more"), { menuFor = pager.currentPage }, weight = PhWeight.bold)
                     if (loader != null) {
@@ -662,7 +665,14 @@ fun MediaViewer(
         menuFor?.let { index ->
             val item = items.getOrNull(index)
             if (item != null) {
-                LocalMediaMenu(item.media.source, item.media.filename, item.media.mimetype, isImage = !item.isVideo) { menuFor = null }
+                LocalMediaMenu(
+                    item.media.source,
+                    item.media.filename,
+                    item.media.mimetype,
+                    isImage = !item.isVideo,
+                    saveAllLabel = saveAll?.let { if (saving) tr("mediaLightbox.savingAll") else L10n.format("mediaLightbox.saveAll", it.size) },
+                    onSaveAll = { folderPicker.launch(null) }.takeUnless { saving },
+                ) { menuFor = null }
             }
         }
     }
@@ -945,7 +955,7 @@ private fun entryMenuItems(
         val loader = loader ?: return
         scope.launch {
             val file = runCatching { loader.file(media.source, media.filename) }.getOrNull()
-            if (file == null) CopyToast.show(L10n.format("common.somethingWentWrong")) else use(file)
+            if (file == null) CopyToast.show(L10n.format("common.somethingWentWrong"), CopyToast.Kind.error) else use(file)
         }
     }
     return buildList {
@@ -971,7 +981,7 @@ private fun shareText(context: Context, text: String) {
         val intent = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
         context.startActivity(Intent.createChooser(intent, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     } catch (_: Exception) {
-        CopyToast.show(L10n.format("common.somethingWentWrong"))
+        CopyToast.show(L10n.format("common.somethingWentWrong"), CopyToast.Kind.error)
     }
 }
 
@@ -1143,7 +1153,7 @@ private fun DocRow(entry: ChatEntry, media: ChatEntry.MediaContent, actions: Med
                         val file = runCatching { loader.file(media.source, media.filename) }.getOrNull()
                         loading = false
                         if (file == null) {
-                            CopyToast.show(L10n.format("common.somethingWentWrong"))
+                            CopyToast.show(L10n.format("common.somethingWentWrong"), CopyToast.Kind.error)
                         } else if (kind != null) {
                             preview = file
                         } else {

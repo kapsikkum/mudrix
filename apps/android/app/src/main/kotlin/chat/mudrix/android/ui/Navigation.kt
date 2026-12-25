@@ -255,7 +255,16 @@ fun WizardSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Un
             )
         },
     ) {
-        Column(Modifier.fillMaxWidth().nestedScroll(KeepFlingInSheet), content = content)
+        WithToasts { Column(Modifier.fillMaxWidth().nestedScroll(KeepFlingInSheet), content = content) }
+    }
+}
+
+/** The content of a window of its own (a sheet or dialog), with the short messages over it: the app's are behind it */
+@Composable
+internal fun WithToasts(toastModifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Box {
+        content()
+        CopyToastView(toastModifier.align(Alignment.TopCenter).padding(top = WZ.Space.space2))
     }
 }
 

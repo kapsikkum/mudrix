@@ -470,7 +470,7 @@ private struct BlockInvitesToggle: View {
             try await client.setAccountData(eventType: eventType, content: InviteBlocking.content(blocked: next))
         } catch {
             blocked = before
-            CopyToast.shared.show(L10n.format("settings.privacy.blockInvitesFailed", error.localizedDescription))
+            CopyToast.shared.show(L10n.format("settings.privacy.blockInvitesFailed", error.localizedDescription), .error)
         }
     }
 }

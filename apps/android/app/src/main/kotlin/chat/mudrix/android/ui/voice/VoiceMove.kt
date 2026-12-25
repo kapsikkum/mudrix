@@ -59,7 +59,7 @@ fun VoiceMoveDialog(roomId: String, userId: String, targets: List<RoomSummary>, 
                             try {
                                 VoiceMoves.request(client, roomId, userId, target.id)
                             } catch (e: Exception) {
-                                CopyToast.show(e.message ?: e.toString())
+                                CopyToast.show(e.message ?: e.toString(), CopyToast.Kind.error)
                             }
                         }
                     }, Modifier.fillMaxWidth()) {

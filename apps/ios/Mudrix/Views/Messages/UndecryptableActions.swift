@@ -71,9 +71,9 @@ struct UndecryptableActions: View {
         } catch let error as WizardError {
             CopyToast.shared.show(error.code == "noKeyBackup"
                 ? String(localized: "timeline.undecryptable.restoreNeedsKey")
-                : L10n.format("timeline.undecryptable.restoreFailed", error.message))
+                : L10n.format("timeline.undecryptable.restoreFailed", error.message), .error)
         } catch {
-            CopyToast.shared.show(L10n.format("timeline.undecryptable.restoreFailed", error.localizedDescription))
+            CopyToast.shared.show(L10n.format("timeline.undecryptable.restoreFailed", error.localizedDescription), .error)
         }
     }
 
@@ -84,7 +84,7 @@ struct UndecryptableActions: View {
         do {
             try await client.retryDecryption(roomId: roomId)
         } catch {
-            CopyToast.shared.show(L10n.format("timeline.undecryptable.retryFailed", error.localizedDescription))
+            CopyToast.shared.show(L10n.format("timeline.undecryptable.retryFailed", error.localizedDescription), .error)
         }
     }
 }

@@ -35,6 +35,7 @@ import chat.mudrix.android.ui.theme.theme
 import chat.mudrix.android.ui.theme.wizardFont
 import chat.mudrix.android.ui.tr
 import chat.mudrix.tokens.WZ
+import chat.mudrix.android.ui.WithToasts
 
 @Composable
 internal fun EncryptionSettings(onBack: (() -> Unit)?) {
@@ -163,9 +164,11 @@ internal fun EncryptionSettings(onBack: (() -> Unit)?) {
                     .background(theme.bgPrimary, RoundedCornerShape(WZ.Radius.xl))
                     .padding(WZ.Space.space7),
             ) {
-                RecoveryKeyContent(key, replaced = keyReplaced) {
-                    setup.recoveryKey = null
-                    keyReplaced = false
+                WithToasts {
+                    RecoveryKeyContent(key, replaced = keyReplaced) {
+                        setup.recoveryKey = null
+                        keyReplaced = false
+                    }
                 }
             }
         }

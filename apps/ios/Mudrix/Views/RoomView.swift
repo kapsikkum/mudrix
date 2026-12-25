@@ -523,7 +523,7 @@ struct RoomView: View {
                 let time = Formats.time(Date(timeIntervalSince1970: Double(at) / 1000), prefs.timeFormat)
                 CopyToast.shared.show(L10n.format("timeline.remind.set", time))
             } catch {
-                CopyToast.shared.show(L10n.format("timeline.remind.failed", error.localizedDescription))
+                CopyToast.shared.show(L10n.format("timeline.remind.failed", error.localizedDescription), .error)
             }
         }
     }
@@ -755,7 +755,7 @@ struct RoomView: View {
         guard await timeline.loadUntil(eventId: eventId),
               let entry = timeline.entries.first(where: { $0.eventId == eventId || $0.galleryItems.contains { $0.eventId == eventId } })
         else {
-            CopyToast.shared.show(String(localized: "timeline.messageNotFound"))
+            CopyToast.shared.show(String(localized: "timeline.messageNotFound"), .note)
             return
         }
         userScrolledAway = true
@@ -2040,7 +2040,7 @@ private struct MessageShieldButton: View {
     }
 
     var body: some View {
-        Button { CopyToast.shared.show(L10n.format(display.reasonKey)) } label: {
+        Button { CopyToast.shared.show(L10n.format(display.reasonKey), .note) } label: {
             Image(display.kind == .grey ? "ph-shield-check-regular" : "ph-shield-warning-regular")
                 .font(.system(size: WZ.SizeIcon.xs * scale))
                 .foregroundStyle(onOverlay ? theme.textOnAccent : tint)

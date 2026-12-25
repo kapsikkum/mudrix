@@ -341,7 +341,7 @@ internal fun RoomGeneralScreen(roomId: String, onBack: () -> Unit) {
                         session.requireClient.reportRoom(roomId, reason)
                         CopyToast.show(L10n.format("mobile.reportRoom.sent"))
                     } catch (e: Exception) {
-                        CopyToast.show(L10n.format("mobile.reportRoom.failed", errorText(e)))
+                        CopyToast.show(L10n.format("mobile.reportRoom.failed", errorText(e)), CopyToast.Kind.error)
                     }
                 }
             },

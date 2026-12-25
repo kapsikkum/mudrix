@@ -89,7 +89,7 @@ internal fun UndecryptableContent(roomId: String?, reason: String, label: @Compo
                                             L10n.format("timeline.undecryptable.restoreNeedsKey")
                                         } else {
                                             L10n.format("timeline.undecryptable.restoreFailed", e.message ?: "")
-                                        },
+                                        }, CopyToast.Kind.error,
                                     )
                                 } finally {
                                     restore = null
@@ -111,7 +111,7 @@ internal fun UndecryptableContent(roomId: String?, reason: String, label: @Compo
                             } catch (e: CancellationException) {
                                 throw e
                             } catch (e: Exception) {
-                                CopyToast.show(L10n.format("timeline.undecryptable.retryFailed", e.message ?: ""))
+                                CopyToast.show(L10n.format("timeline.undecryptable.retryFailed", e.message ?: ""), CopyToast.Kind.error)
                             } finally {
                                 retrying = false
                             }

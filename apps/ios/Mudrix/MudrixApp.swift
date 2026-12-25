@@ -233,6 +233,12 @@ private struct ThemedRoot<Content: View>: View {
                 }
             }
             .onChange(of: theme.id, initial: true) { _, id in ShareInbox.saveTheme(id.rawValue) }
+            .onAppear {
+                ToastWindow.style = { [prefs] systemDark in
+                    (Themes.resolve(prefs.effectiveThemeName(systemDark: systemDark), customs: prefs.customThemes),
+                     prefs.reducesMotion(systemSetting: UIAccessibility.isReduceMotionEnabled))
+                }
+            }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active {
                     PrivacyCoverWindow.hide()

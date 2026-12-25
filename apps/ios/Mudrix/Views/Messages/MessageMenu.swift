@@ -282,7 +282,7 @@ struct MessageMenuOverlay: View {
                 let nowSaved = try await SavedMessages.shared.toggle(client: client, roomId: roomId, eventId: eventId)
                 CopyToast.shared.show(String(localized: nowSaved ? "timeline.messageSaved" : "timeline.messageUnsaved"))
             } catch {
-                CopyToast.shared.show(L10n.format("timeline.saveFailed", error.localizedDescription))
+                CopyToast.shared.show(L10n.format("timeline.saveFailed", error.localizedDescription), .error)
             }
         }
     }

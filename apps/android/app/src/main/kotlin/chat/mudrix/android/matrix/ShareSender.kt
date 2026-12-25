@@ -103,5 +103,5 @@ object ShareSender {
         return bytes to AttachmentOptions(filename = name, mimetype = mimetype, width = width, height = height, blurhash = blurhash)
     }
 
-    private fun showFailed() = CopyToast.show(L10n.format("timeline.sendFailedGeneric"))
+    private fun showFailed() = CopyToast.show(L10n.format("timeline.sendFailedGeneric"), CopyToast.Kind.error)
 }

@@ -157,6 +157,7 @@ import chat.mudrix.core.ThreadUnread
 import chat.mudrix.android.ui.UnreadDot
 import androidx.compose.runtime.compositionLocalOf
 import chat.mudrix.tokens.WZ
+import chat.mudrix.android.ui.WithToasts
 
 /** Whether media should start covered: spoilers always, otherwise by the "Show media" setting */
 @Composable
@@ -214,7 +215,7 @@ internal fun FullScreenDialog(onDismiss: () -> Unit, dark: Boolean = theme.isDar
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
         DialogSystemBars(dark)
-        content()
+        WithToasts(Modifier.statusBarsPadding(), content)
     }
 }
 
@@ -230,7 +231,7 @@ internal fun openFile(context: Context, file: File, mimetype: String?) {
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
         context.startActivity(Intent.createChooser(intent, file.name).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     } catch (_: Exception) {
-        CopyToast.show(L10n.format("common.somethingWentWrong"))
+        CopyToast.show(L10n.format("common.somethingWentWrong"), CopyToast.Kind.error)
     }
 }
 
@@ -242,7 +243,7 @@ internal fun shareFile(context: Context, file: File, mimetype: String) {
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         context.startActivity(Intent.createChooser(intent, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     } catch (_: Exception) {
-        CopyToast.show(L10n.format("common.somethingWentWrong"))
+        CopyToast.show(L10n.format("common.somethingWentWrong"), CopyToast.Kind.error)
     }
 }
 
@@ -250,7 +251,10 @@ internal suspend fun saveToPhotos(context: Context, file: File, mimetype: String
     val saved = withContext(Dispatchers.IO) {
         saveShared(context, file, mimetype, MediaStore.Images.Media.EXTERNAL_CONTENT_URI, Environment.DIRECTORY_PICTURES)
     }
-    CopyToast.show(L10n.format(if (saved) "common.savedToPhotos" else "common.somethingWentWrong"))
+    CopyToast.show(
+        L10n.format(if (saved) "common.savedToPhotos" else "common.somethingWentWrong"),
+        if (saved) CopyToast.Kind.success else CopyToast.Kind.error,
+    )
 }
 
 /** Saving to the shared Downloads folder needs MediaStore.Downloads (Android 10+) */
@@ -262,6 +266,7 @@ internal suspend fun saveToDownloads(context: Context, file: File, mimetype: Str
     }
     CopyToast.show(
         if (saved) L10n.format("common.downloadSaved", "${Environment.DIRECTORY_DOWNLOADS}/Mudrix") else L10n.format("common.downloadFailed"),
+        if (saved) CopyToast.Kind.success else CopyToast.Kind.error,
     )
 }
 
@@ -539,11 +544,11 @@ fun VideoMessageView(
                                 }
                             }
                         } catch (e: TimeoutCancellationException) {
-                            CopyToast.show(L10n.format("timeline.video.downloadFailed", e.message ?: ""))
+                            CopyToast.show(L10n.format("timeline.video.downloadFailed", e.message ?: ""), CopyToast.Kind.error)
                         } catch (e: CancellationException) {
                             throw e
                         } catch (e: Exception) {
-                            CopyToast.show(L10n.format("timeline.video.downloadFailed", e.message ?: ""))
+                            CopyToast.show(L10n.format("timeline.video.downloadFailed", e.message ?: ""), CopyToast.Kind.error)
                         } finally {
                             loading = false
                         }

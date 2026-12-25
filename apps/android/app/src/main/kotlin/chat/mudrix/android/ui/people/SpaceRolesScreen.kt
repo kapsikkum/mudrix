@@ -410,7 +410,7 @@ internal fun AssignRolesDialog(spaceId: String, userId: String, name: String, ma
                 val ids = management.roles.roles.map { it.id }.filter { it in held }
                 scope.launch {
                     runCatching { saveMemberRoles(client, spaceId, userId, ids) }
-                        .onFailure { CopyToast.show(L10n.format("room.settings.roles.saveFailed", errorText(it))) }
+                        .onFailure { CopyToast.show(L10n.format("room.settings.roles.saveFailed", errorText(it)), CopyToast.Kind.error) }
                 }
             }) { Text(tr("common.save"), color = theme.accent, style = wizardFont(WZ.FontSize.lg, FontWeight.SemiBold)) }
         },

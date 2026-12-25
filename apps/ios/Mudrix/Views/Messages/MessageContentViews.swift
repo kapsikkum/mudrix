@@ -178,8 +178,8 @@ struct ImageMessageView: View {
             stickerLookup = false
             switch lookup {
             case .found(let pack): stickerPack = pack
-            case .unknown: CopyToast.shared.show(String(localized: "timeline.stickerPack.unknown"))
-            case .notPublic: CopyToast.shared.show(String(localized: "timeline.stickerPack.notPublic"))
+            case .unknown: CopyToast.shared.show(String(localized: "timeline.stickerPack.unknown"), .note)
+            case .notPublic: CopyToast.shared.show(String(localized: "timeline.stickerPack.notPublic"), .note)
             }
         }
     }

@@ -220,7 +220,6 @@ struct RoomInfoView: View {
             .sheet(isPresented: $showInvite) {
                 UserPickerView(mode: .invite(room.id)) { Task { await load() } }
             }
-            .overlay(alignment: .top) { CopyToastView().padding(.top, WZ.Space.space2) }
         }
         .alert(String(localized: "room.report.title"), isPresented: $reporting) {
             TextField(String(localized: "common.reasonOptional"), text: $reportReason)
@@ -295,7 +294,7 @@ struct RoomInfoView: View {
             try await client.reportRoom(roomId: room.id, reason: reason)
             CopyToast.shared.show(String(localized: "room.report.sent"))
         } catch {
-            CopyToast.shared.show(L10n.format("room.report.failed", error.localizedDescription))
+            CopyToast.shared.show(L10n.format("room.report.failed", error.localizedDescription), .error)
         }
     }
 }
@@ -561,7 +560,7 @@ struct CreateRoomView: View {
                 isSpace: isSpace, listStyle: isSpace && spaceId == nil ? listStyle : nil)
             if isSpace, starterRooms {
                 do { try await session.createStarterRooms(in: roomId, federate: federate) } catch {
-                    CopyToast.shared.show(L10n.format("room.create.failed", error.localizedDescription))
+                    CopyToast.shared.show(L10n.format("room.create.failed", error.localizedDescription), .error)
                 }
             }
             dismiss()

@@ -105,7 +105,7 @@ internal fun AboutMeSection() {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            CopyToast.show(L10n.format("common.saveFailed", e.text))
+            CopyToast.show(L10n.format("common.saveFailed", e.text), CopyToast.Kind.error)
         } finally {
             busy = false
         }

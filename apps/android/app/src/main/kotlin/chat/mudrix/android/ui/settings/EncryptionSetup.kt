@@ -68,6 +68,8 @@ import chat.mudrix.android.ui.theme.wizardFont
 import chat.mudrix.android.ui.tr
 import chat.mudrix.core.WizardError
 import chat.mudrix.tokens.WZ
+import androidx.compose.foundation.layout.statusBarsPadding
+import chat.mudrix.android.ui.CopyToastView
 
 class EncryptionSetupState {
     var busy by mutableStateOf(false)
@@ -270,6 +272,7 @@ fun EncryptionSetupScreen(state: EncryptionSetupState) {
                 }
             }
         }
+        Box(Modifier.fillMaxWidth().statusBarsPadding(), contentAlignment = Alignment.TopCenter) { CopyToastView(Modifier.padding(top = WZ.Space.space2)) }
         EncryptionSetupPrompts(state)
         if (confirmSkip) {
             ConfirmDialog(

@@ -323,21 +323,73 @@ struct UnreadIndicator: View {
 @MainActor
 final class CopyToast: ObservableObject {
     static let shared = CopyToast()
+    /// What happened: something worked, something failed, or a plain remark
+    enum Kind { case success, error, note }
+
     @Published private(set) var message: String?
-    /// The screens that can show it, the topmost last: only that one does, not also the ones behind a sheet
-    var hosts: [UUID] = []
+    private(set) var kind = Kind.success
     private var hideTask: Task<Void, Never>?
 
-    func show(_ message: String) {
-        self.message = message
-        UINotificationFeedbackGenerator().notificationOccurred(.success)
+    /// How long a message stays: longer ones take longer to read
+    nonisolated static func duration(of message: String) -> Double {
+        min(max(1.6, Double(message.count) * 0.06), 6)
+    }
+
+    func show(_ message: String, _ kind: Kind = .success) {
+        ToastWindow.present()
+        switch kind {
+        case .success: UINotificationFeedbackGenerator().notificationOccurred(.success)
+        case .error: UINotificationFeedbackGenerator().notificationOccurred(.error)
+        case .note: break
+        }
         hideTask?.cancel()
         hideTask = Task {
-            try? await Task.sleep(for: .seconds(1.6))
+            // Set once the window is up, so the first message slides in like the others
+            self.kind = kind
+            self.message = message
+            try? await Task.sleep(for: .seconds(Self.duration(of: message)))
             guard !Task.isCancelled else { return }
             self.message = nil
+            try? await Task.sleep(for: .seconds(1))
+            guard !Task.isCancelled else { return }
+            ToastWindow.hide()
         }
     }
+}
+
+/// The strip at the top of the screen short messages show in: a window of its own, since a view in the app's window is
+/// behind every sheet and full-screen cover
+@MainActor
+enum ToastWindow {
+    /// The app's theme and whether motion is reduced, asked for each time: a custom theme can be edited meanwhile
+    static var style: ((_ systemDark: Bool) -> (theme: MudrixTheme, reducedMotion: Bool))?
+    private static var window: UIWindow?
+    private static let host = UIHostingController(rootView: AnyView(EmptyView()))
+
+    static func present() {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        guard let scene = scenes.first(where: { $0.activationState == .foregroundActive }) ?? scenes.first,
+              let (theme, reducedMotion) = style?(scene.traitCollection.userInterfaceStyle == .dark) else { return }
+        if window?.windowScene !== scene {
+            window?.isHidden = true
+            let window = UIWindow(windowScene: scene)
+            host.view.backgroundColor = .clear
+            window.rootViewController = host
+            // Above alerts, below the cover of the app switcher
+            window.windowLevel = .alert
+            window.isUserInteractionEnabled = false
+            self.window = window
+        }
+        guard let window else { return }
+        host.rootView = AnyView(CopyToastView(reducedMotion: reducedMotion).environment(\.theme, theme))
+        window.overrideUserInterfaceStyle = theme.colorScheme == .dark ? .dark : .light
+        // Not the whole screen: a window that covers it would take over the status bar
+        let bounds = scene.coordinateSpace.bounds
+        window.frame = CGRect(x: 0, y: 0, width: bounds.width, height: min(bounds.height / 2, 320))
+        window.isHidden = false
+    }
+
+    static func hide() { window?.isHidden = true }
 }
 
 @MainActor
@@ -347,30 +399,43 @@ func copyToClipboard(_ text: String, message: String = String(localized: "common
 }
 
 struct CopyToastView: View {
+    var reducedMotion = false
     @ObservedObject private var toast = CopyToast.shared
     @Environment(\.theme) private var theme
-    @State private var id = UUID()
 
     var body: some View {
-        ZStack {
-            if let message = toast.message, toast.hosts.last == id { label(message) }
+        ZStack(alignment: .top) {
+            if let message = toast.message { label(message) }
         }
-        .onAppear { toast.hosts.append(id) }
-        .onDisappear { toast.hosts.removeAll { $0 == id } }
-        .animation(.spring(duration: WZ.MotionDuration.slow), value: toast.message)
+        .padding(.top, WZ.Space.space2)
+        .padding(.horizontal, WZ.Space.space6)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .animation(reducedMotion ? nil : .spring(duration: WZ.MotionDuration.slow), value: toast.message)
         .allowsHitTesting(false)
     }
 
+    private var icon: (name: String, color: Color) {
+        switch toast.kind {
+        case .success: ("ph-check-circle-fill", theme.success)
+        case .error: ("ph-warning-circle-fill", theme.danger)
+        case .note: ("ph-info-fill", theme.textMuted)
+        }
+    }
+
     private func label(_ message: String) -> some View {
-        Label(message, image: "ph-check-circle-fill")
-                .font(.wizard(WZ.FontSize.md, .semibold))
-                .foregroundStyle(theme.textPrimary)
-                .padding(.horizontal, WZ.Space.space6)
-                .padding(.vertical, WZ.Space.space4)
-                .floatingGlass(in: Capsule())
-                .transition(.move(edge: .top).combined(with: .opacity))
-                .accessibilityAddTraits(.updatesFrequently)
-                .onAppear { UIAccessibility.post(notification: .announcement, argument: message) }
+        HStack(spacing: WZ.Space.space3) {
+            Image(icon.name).foregroundStyle(icon.color)
+            Text(message).foregroundStyle(theme.textPrimary).lineLimit(5)
+        }
+        .font(.wizard(WZ.FontSize.md, .semibold))
+        .padding(.horizontal, WZ.Space.space6)
+        .padding(.vertical, WZ.Space.space4)
+        // A capsule for one line, rounded corners once the text wraps
+        .floatingGlass(in: RoundedRectangle(cornerRadius: WZ.Space.space7, style: .continuous))
+        .transition(.move(edge: .top).combined(with: .opacity))
+        .accessibilityAddTraits(.updatesFrequently)
+        .onAppear { UIAccessibility.post(notification: .announcement, argument: message) }
+        .onChange(of: message) { _, new in UIAccessibility.post(notification: .announcement, argument: new) }
     }
 }
 

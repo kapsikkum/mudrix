@@ -185,7 +185,7 @@ struct SoundboardSettings: View {
         let packs = (try? await client.soundboardPacks(roomId: nil)) ?? []
         guard let sample = packs.first(where: { $0.source == .builtIn })?.sounds.first,
               await previewer.toggle(url: sample.url, client: client, volume: prefs.soundboardVolume) else {
-            CopyToast.shared.show(String(localized: "soundboard.play.error"))
+            CopyToast.shared.show(String(localized: "soundboard.play.error"), .error)
             return
         }
     }
@@ -290,7 +290,7 @@ struct SoundboardSettings: View {
             try await client.setSoundPackEverywhere(roomId: roomId, stateKey: stateKey, everywhere: everywhere)
         } catch {
             favorites = before
-            CopyToast.shared.show(L10n.format("common.saveFailed", error.localizedDescription))
+            CopyToast.shared.show(L10n.format("common.saveFailed", error.localizedDescription), .error)
         }
     }
 }

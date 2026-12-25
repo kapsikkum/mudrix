@@ -106,7 +106,7 @@ internal fun DefaultPackSection(client: MudrixClient) {
                     }
                     RowLabel(clip.name, null, Modifier.weight(1f))
                     IconAction("play", tr("settings.soundboard.preview"), PhWeight.fill) {
-                        if (prefs.soundboardEnabled) Soundboard.preview(client, clip) else CopyToast.show(L10n.format("soundboard.play.disabled"))
+                        if (prefs.soundboardEnabled) Soundboard.preview(client, clip) else CopyToast.show(L10n.format("soundboard.play.disabled"), CopyToast.Kind.note)
                     }
                 }
             }
@@ -205,7 +205,7 @@ internal fun FavoritePacksSection(client: MudrixClient) {
                 client.setSoundPackEverywhere(roomId, stateKey, everywhere)
             } catch (e: Exception) {
                 packs = before
-                CopyToast.show(L10n.format("common.saveFailed", e.message ?: e.toString()))
+                CopyToast.show(L10n.format("common.saveFailed", e.message ?: e.toString()), CopyToast.Kind.error)
             }
         }
     }

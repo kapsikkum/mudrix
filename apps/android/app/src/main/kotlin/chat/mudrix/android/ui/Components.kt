@@ -101,6 +101,10 @@ import chat.mudrix.android.ui.room.Formats
 import chat.mudrix.android.ui.theme.theme
 import chat.mudrix.android.ui.theme.wizardFont
 import chat.mudrix.tokens.WZ
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 
 @Composable
 fun Avatar(
@@ -464,14 +468,26 @@ fun Note(text: String, modifier: Modifier = Modifier) {
 }
 
 object CopyToast {
+    /** What happened: something worked, something failed, or a plain remark */
+    enum class Kind { success, error, note }
+
     var message by mutableStateOf<String?>(null)
+        private set
+    var kind by mutableStateOf(Kind.success)
         private set
     private var shownAt = 0L
 
-    fun show(text: String) {
+    /** The windows that can show it, the topmost last: only that one does, not also the ones behind a sheet */
+    internal val hosts = mutableStateListOf<Any>()
+
+    fun show(text: String, kind: Kind = Kind.success) {
+        this.kind = kind
         message = text
         shownAt = System.currentTimeMillis()
     }
+
+    /** How long a message stays, in milliseconds: longer ones take longer to read */
+    internal fun duration(text: String): Long = (text.length * 60L).coerceIn(1600L, 6000L)
 
     internal fun hideIfStale(at: Long) {
         if (shownAt == at) message = null
@@ -524,25 +540,51 @@ private fun clearClipboardIfOurs(clipboard: ClipboardManager, generation: Int) {
     }
 }
 
+/** Shows the short messages of [CopyToast]. Every window (the app, each sheet and full-screen dialog) has one. */
 @Composable
 fun CopyToastView(modifier: Modifier = Modifier) {
     val message = CopyToast.message
-    LaunchedEffect(message) {
+    val stamp = CopyToast.stamp
+    LaunchedEffect(message, stamp) {
         if (message != null) {
-            val stamp = CopyToast.stamp
-            delay(1600)
+            delay(CopyToast.duration(message))
             CopyToast.hideIfStale(stamp)
         }
     }
-    AnimatedVisibility(message != null, modifier, enter = toastIn(), exit = toastOut()) {
-        Surface(shape = CircleShape, color = theme.bgTertiary, shadowElevation = 6.dp) {
+    val host = remember { Any() }
+    DisposableEffect(host) {
+        CopyToast.hosts.add(host)
+        onDispose { CopyToast.hosts.remove(host) }
+    }
+    // Kept while it slides away
+    var shown by remember { mutableStateOf("") }
+    if (message != null) shown = message
+    val (icon, tint) = when (CopyToast.kind) {
+        CopyToast.Kind.success -> "check-circle" to theme.success
+        CopyToast.Kind.error -> "warning-circle" to theme.danger
+        CopyToast.Kind.note -> "info" to theme.textMuted
+    }
+    AnimatedVisibility(message != null && CopyToast.hosts.lastOrNull() === host, modifier, enter = toastIn(), exit = toastOut()) {
+        // A pill for one line, rounded corners once the text wraps
+        Surface(
+            Modifier.padding(horizontal = WZ.Space.space6).semantics { liveRegion = LiveRegionMode.Polite },
+            shape = RoundedCornerShape(WZ.Space.space7),
+            color = theme.bgTertiary,
+            shadowElevation = 6.dp,
+        ) {
             Row(
                 Modifier.padding(horizontal = WZ.Space.space6, vertical = WZ.Space.space4),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3),
             ) {
-                PhIcon("check-circle", PhWeight.fill, tint = theme.success)
-                Text(message ?: "", style = wizardFont(WZ.FontSize.md, FontWeight.SemiBold), color = theme.textPrimary)
+                PhIcon(icon, PhWeight.fill, tint = tint)
+                Text(
+                    shown,
+                    style = wizardFont(WZ.FontSize.md, FontWeight.SemiBold),
+                    color = theme.textPrimary,
+                    maxLines = 5,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
     }

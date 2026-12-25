@@ -161,7 +161,7 @@ struct AboutMeSection: View {
             bio = cleanBio
             CopyToast.shared.show(String(localized: "settings.account.profileSaved"))
         } catch {
-            CopyToast.shared.show(L10n.format("common.saveFailed", error.localizedDescription))
+            CopyToast.shared.show(L10n.format("common.saveFailed", error.localizedDescription), .error)
         }
     }
 }

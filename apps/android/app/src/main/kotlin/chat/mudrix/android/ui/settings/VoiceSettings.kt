@@ -196,7 +196,7 @@ private fun VolumeRow(
             Text("$volume%", style = wizardFont(WZ.FontSize.sm, FontWeight.Medium), color = theme.textMuted)
             if (testClip != null) {
                 IconAction("play", tr("settings.voice.soundboardPreview"), PhWeight.fill, if (testEnabled) theme.accent else theme.textMuted) {
-                    if (testEnabled) testClip() else CopyToast.show(L10n.format("soundboard.play.disabled"))
+                    if (testEnabled) testClip() else CopyToast.show(L10n.format("soundboard.play.disabled"), CopyToast.Kind.note)
                 }
             }
         }

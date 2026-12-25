@@ -567,15 +567,6 @@ private struct MediaViewerContent: View {
                 ToolbarItem(placement: .cancellationAction) { Button(String(localized: "common.done")) { dismiss() } }
                 ToolbarItem(placement: .principal) { header }
                 ToolbarItemGroup(placement: .bottomBar) { actionBar }
-                if photoCount > 1 {
-                    ToolbarItem(placement: .primaryAction) {
-                        Button { Task { await saveAll() } } label: {
-                            Text(saving ? String(localized: "mediaLightbox.savingAll")
-                                        : L10n.format("mediaLightbox.saveAll", photoCount))
-                        }
-                        .disabled(saving)
-                    }
-                }
                 ToolbarItem(placement: .primaryAction) {
                     Menu { mediaMenuItems } label: {
                         Image("ph-dots-three-bold").accessibilityLabel(String(localized: "common.more"))
@@ -679,6 +670,13 @@ private struct MediaViewerContent: View {
                   icon: "ph-download-simple-regular")
         }
         .disabled(saving)
+        if photoCount > 1 {
+            Button { Task { await saveAll() } } label: {
+                Label(menu: saving ? String(localized: "mediaLightbox.savingAll") : L10n.format("mediaLightbox.saveAll", photoCount),
+                      icon: "ph-images-regular")
+            }
+            .disabled(saving)
+        }
         Button { Task { await shareCurrent() } } label: {
             Label(menu: String(localized: "desktopPicker.share"), icon: "square.and.arrow.up")
         }
@@ -710,7 +708,7 @@ private struct MediaViewerContent: View {
             }
             CopyToast.shared.show(String(localized: "common.copied"))
         } catch {
-            CopyToast.shared.show(String(localized: "common.copyImageFailed"))
+            CopyToast.shared.show(String(localized: "common.copyImageFailed"), .error)
         }
     }
 
@@ -739,9 +737,9 @@ private struct MediaViewerContent: View {
         do {
             guard await requestLibraryAccess() else { throw CocoaError(.userCancelled) }
             try await addToLibrary(media, isVideo: video)
-            CopyToast.shared.show(L10n.format("common.downloadSaved", media.filename))
+            CopyToast.shared.show(String(localized: "common.savedToPhotos"))
         } catch {
-            CopyToast.shared.show(String(localized: "common.downloadFailed"))
+            CopyToast.shared.show(String(localized: "common.downloadFailed"), .error)
         }
     }
 
@@ -766,6 +764,8 @@ private struct MediaViewerContent: View {
         }
         if failed > 0 {
             saveResult = L10n.format("mediaLightbox.saveAllFailed", "\(failed)", "\(total)")
+        } else {
+            CopyToast.shared.show(String(localized: "common.savedToPhotos"))
         }
     }
 }

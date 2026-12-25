@@ -107,7 +107,7 @@ fun CreateRoomSheet(
                     try {
                         session.createStarterRooms(roomId, L10n.format("space.create.starterChat"), L10n.format("space.create.starterVoice"), federate)
                     } catch (e: Exception) {
-                        CopyToast.show(L10n.format("room.create.failed", errorText(e)))
+                        CopyToast.show(L10n.format("room.create.failed", errorText(e)), CopyToast.Kind.error)
                     }
                 }
                 onDismiss()

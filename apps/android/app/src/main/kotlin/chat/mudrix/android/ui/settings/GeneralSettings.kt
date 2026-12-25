@@ -583,7 +583,7 @@ internal fun PrivacySettings(onBack: () -> Unit) {
                             scope.launch {
                                 runCatching { session.writeStatusMode(ProfileFields.STATUS_DND) }
                                     .onSuccess { statusMode = ProfileFields.STATUS_DND }
-                                    .onFailure { CopyToast.show(L10n.format("common.saveFailed", it.message ?: "")) }
+                                    .onFailure { CopyToast.show(L10n.format("common.saveFailed", it.message ?: ""), CopyToast.Kind.error) }
                             }
                         } else {
                             prefs.presenceChoice = PresenceChoice.entries.firstOrNull { it.name == choice } ?: PresenceChoice.auto
@@ -706,7 +706,7 @@ private fun BlockInvitesRow() {
                     client.setAccountData(type, InviteBlocking.content(next))
                 } catch (e: Exception) {
                     blocked = before
-                    CopyToast.show(L10n.format("settings.privacy.blockInvitesFailed", e.message ?: ""))
+                    CopyToast.show(L10n.format("settings.privacy.blockInvitesFailed", e.message ?: ""), CopyToast.Kind.error)
                 }
             }
         },

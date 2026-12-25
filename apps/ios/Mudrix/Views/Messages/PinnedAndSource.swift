@@ -73,7 +73,6 @@ struct SourceView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             .background(theme.bgSecondary)
-            .overlay(alignment: .top) { CopyToastView().padding(.top, WZ.Space.space2) }
             .navigationTitle(String(localized: "timeline.viewSource"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -98,7 +97,6 @@ struct SelectTextView: View {
             SelectableText(text: text, color: UIColor(theme.textPrimary), tint: UIColor(theme.accent))
                 .padding(.horizontal, WZ.Space.space5)
                 .background(theme.bgSecondary)
-                .overlay(alignment: .top) { CopyToastView().padding(.top, WZ.Space.space2) }
                 .navigationTitle(String(localized: "timeline.selectText"))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {

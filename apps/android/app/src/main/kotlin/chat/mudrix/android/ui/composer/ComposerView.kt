@@ -194,6 +194,7 @@ import chat.mudrix.core.RichBlock
 import chat.mudrix.core.RoomSummary
 import chat.mudrix.core.MudrixClient
 import chat.mudrix.tokens.WZ
+import chat.mudrix.android.ui.WithToasts
 
 /** A file waiting in the composer's tray until the message is sent */
 class PendingAttachment(val file: File, val thumbnail: Bitmap?, val isVideo: Boolean, val mime: String, val id: Long = nextId++) {
@@ -1041,7 +1042,7 @@ fun ComposerView(
                     contentColor = theme.textPrimary,
                     contentWindowInsets = { WindowInsets.statusBars },
                 ) {
-                    picker(tab, true, Modifier.fillMaxHeight())
+                    WithToasts { picker(tab, true, Modifier.fillMaxHeight()) }
                 }
             }
         }

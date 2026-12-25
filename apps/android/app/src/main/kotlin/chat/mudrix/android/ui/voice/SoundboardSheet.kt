@@ -91,8 +91,8 @@ fun SoundboardSheet(roomId: String, onDismiss: () -> Unit) {
 
     fun press(clip: SoundboardClip) {
         when (access) {
-            RoomSoundboards.Access.roomDisabled -> return CopyToast.show(L10n.format("soundboard.play.roomDisabled"))
-            RoomSoundboards.Access.forbidden -> return CopyToast.show(L10n.format("soundboard.play.forbidden"))
+            RoomSoundboards.Access.roomDisabled -> return CopyToast.show(L10n.format("soundboard.play.roomDisabled"), CopyToast.Kind.note)
+            RoomSoundboards.Access.forbidden -> return CopyToast.show(L10n.format("soundboard.play.forbidden"), CopyToast.Kind.note)
             RoomSoundboards.Access.ok -> Unit
         }
         val message = when (Soundboard.press(roomId, clip)) {
@@ -102,7 +102,9 @@ fun SoundboardSheet(roomId: String, onDismiss: () -> Unit) {
             PlayResult.RateLimited, PlayResult.Cooldown -> "soundboard.play.rateLimited"
             PlayResult.Error -> "soundboard.play.error"
         }
-        message?.let { CopyToast.show(L10n.format(it)) }
+        message?.let {
+            CopyToast.show(L10n.format(it), if (it.endsWith(".error")) CopyToast.Kind.error else CopyToast.Kind.note)
+        }
     }
 
     /** Taps play a clip, or open it for editing while "Edit sounds" is on */

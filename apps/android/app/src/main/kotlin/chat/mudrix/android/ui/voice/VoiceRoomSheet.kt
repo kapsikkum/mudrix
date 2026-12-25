@@ -53,6 +53,7 @@ import chat.mudrix.android.ui.theme.wizardFont
 import chat.mudrix.android.ui.tr
 import chat.mudrix.tokens.WZ
 import kotlin.math.roundToInt
+import chat.mudrix.android.ui.WithToasts
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -94,92 +95,94 @@ fun VoiceRoomSheet(roomId: String, onDismiss: () -> Unit, onOpenCall: () -> Unit
     }
 
     ModalBottomSheet(onDismiss, sheetState = state, containerColor = theme.bgSecondary, contentColor = theme.textPrimary) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .then(if (tall) Modifier.fillMaxHeight() else Modifier)
-                .onGloballyPositioned { coordinates ->
-                    if (!tall) return@onGloballyPositioned
-                    val root = coordinates.findRootCoordinates()
-                    val bottom = root.localBoundingBoxOf(coordinates, clipBounds = false).bottom
-                    hidden = (bottom - root.size.height + navBar).roundToInt().coerceAtLeast(0)
-                },
-        ) {
-            SheetTopBar(
-                "",
-                leading = { BarButton("x", tr("common.close"), onDismiss, tint = theme.textPrimary) },
-                trailing = { BarButton("user-plus", tr("common.invite"), { showInvite = true }, tint = theme.textPrimary) },
-                titleContent = {
-                    Column(
-                        Modifier
-                            .clickable { showInfo = true }
-                            .semantics { contentDescription = "${room.displayName}. $settingsHint" },
-                    ) { RoomTitle(room) }
-                },
-                color = theme.bgSecondary,
-            )
+        WithToasts {
             Column(
                 Modifier
-                    .weight(1f, fill = tall)
                     .fillMaxWidth()
-                    .padding(bottom = hiddenDp)
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = WZ.Space.space6, vertical = WZ.Space.space6),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(WZ.Space.space4),
+                    .then(if (tall) Modifier.fillMaxHeight() else Modifier)
+                    .onGloballyPositioned { coordinates ->
+                        if (!tall) return@onGloballyPositioned
+                        val root = coordinates.findRootCoordinates()
+                        val bottom = root.localBoundingBoxOf(coordinates, clipBounds = false).bottom
+                        hidden = (bottom - root.size.height + navBar).roundToInt().coerceAtLeast(0)
+                    },
             ) {
-                if (room.callParticipants.isEmpty()) {
-                    Text(tr("call.empty"), style = wizardFont(WZ.FontSize.md), color = theme.textMuted, textAlign = TextAlign.Center)
-                } else {
-                    Text(
-                        tr("call.inVoice", room.callParticipants.size),
-                        Modifier.fillMaxWidth(),
-                        style = wizardFont(WZ.FontSize.sm, FontWeight.SemiBold),
-                        color = theme.textMuted,
-                    )
-                    Column(
-                        Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(WZ.Radius.xl))
-                            .background(theme.fill)
-                            .padding(vertical = WZ.Space.space2),
-                    ) {
-                        room.callParticipants.forEach { userId -> ParticipantRow(room.id, userId) }
+                SheetTopBar(
+                    "",
+                    leading = { BarButton("x", tr("common.close"), onDismiss, tint = theme.textPrimary) },
+                    trailing = { BarButton("user-plus", tr("common.invite"), { showInvite = true }, tint = theme.textPrimary) },
+                    titleContent = {
+                        Column(
+                            Modifier
+                                .clickable { showInfo = true }
+                                .semantics { contentDescription = "${room.displayName}. $settingsHint" },
+                        ) { RoomTitle(room) }
+                    },
+                    color = theme.bgSecondary,
+                )
+                Column(
+                    Modifier
+                        .weight(1f, fill = tall)
+                        .fillMaxWidth()
+                        .padding(bottom = hiddenDp)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = WZ.Space.space6, vertical = WZ.Space.space6),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(WZ.Space.space4),
+                ) {
+                    if (room.callParticipants.isEmpty()) {
+                        Text(tr("call.empty"), style = wizardFont(WZ.FontSize.md), color = theme.textMuted, textAlign = TextAlign.Center)
+                    } else {
+                        Text(
+                            tr("call.inVoice", room.callParticipants.size),
+                            Modifier.fillMaxWidth(),
+                            style = wizardFont(WZ.FontSize.sm, FontWeight.SemiBold),
+                            color = theme.textMuted,
+                        )
+                        Column(
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(WZ.Radius.xl))
+                                .background(theme.fill)
+                                .padding(vertical = WZ.Space.space2),
+                        ) {
+                            room.callParticipants.forEach { userId -> ParticipantRow(room.id, userId) }
+                        }
+                    }
+                    val failed = calls.state as? CallManager.State.Failed
+                    if (failed != null && (failed.roomId == room.id || failed.roomId == null)) {
+                        Text(failed.message, style = wizardFont(WZ.FontSize.sm), color = theme.error, textAlign = TextAlign.Center)
+                        if (failed.offerCallServer) CallServerButton()
                     }
                 }
-                val failed = calls.state as? CallManager.State.Failed
-                if (failed != null && (failed.roomId == room.id || failed.roomId == null)) {
-                    Text(failed.message, style = wizardFont(WZ.FontSize.sm), color = theme.error, textAlign = TextAlign.Center)
-                    if (failed.offerCallServer) CallServerButton()
-                }
-            }
-            Row(
-                Modifier
-                    .offset { IntOffset(0, -hidden) }
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(horizontal = WZ.Space.space6)
-                    .padding(top = WZ.Space.space3, bottom = WZ.Space.space6),
-                horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (!prefs.pushToTalk) {
-                    RoundIconButton(
-                        if (calls.micMuted) "microphone-slash" else "microphone",
-                        tr(if (calls.micMuted) "call.unmute" else "call.mute"),
-                        background = if (calls.micMuted) theme.danger else theme.fill,
-                        tint = if (calls.micMuted) theme.textOnAccent else theme.control,
-                        onClick = { calls.toggleMic() },
-                        active = calls.micMuted,
+                Row(
+                    Modifier
+                        .offset { IntOffset(0, -hidden) }
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(horizontal = WZ.Space.space6)
+                        .padding(top = WZ.Space.space3, bottom = WZ.Space.space6),
+                    horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (!prefs.pushToTalk) {
+                        RoundIconButton(
+                            if (calls.micMuted) "microphone-slash" else "microphone",
+                            tr(if (calls.micMuted) "call.unmute" else "call.mute"),
+                            background = if (calls.micMuted) theme.danger else theme.fill,
+                            tint = if (calls.micMuted) theme.textOnAccent else theme.control,
+                            onClick = { calls.toggleMic() },
+                            active = calls.micMuted,
+                        )
+                    }
+                    LabelButton(
+                        tr(if (room.inCallElsewhere) "call.joinHere" else "call.joinVoice"),
+                        "speaker-high",
+                        { if (joining) Unit else if (calls.isInCall) confirmSwitch = true else join() },
+                        Modifier.weight(1f),
                     )
+                    RoundIconButton("chat-text", tr("room.openChat"), background = theme.fill, tint = theme.control, onClick = ::openChat)
                 }
-                LabelButton(
-                    tr(if (room.inCallElsewhere) "call.joinHere" else "call.joinVoice"),
-                    "speaker-high",
-                    { if (joining) Unit else if (calls.isInCall) confirmSwitch = true else join() },
-                    Modifier.weight(1f),
-                )
-                RoundIconButton("chat-text", tr("room.openChat"), background = theme.fill, tint = theme.control, onClick = ::openChat)
             }
         }
     }

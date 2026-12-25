@@ -800,7 +800,7 @@ class TimelineModel(
             throw e
         } catch (e: Exception) {
             // Better to send the video as it was picked than not at all
-            CopyToast.show(L10n.format("composer.compressFailed"))
+            CopyToast.show(L10n.format("composer.compressFailed"), CopyToast.Kind.error)
             return null
         } finally {
             if (work.isActive) work.cancel()
@@ -1014,7 +1014,7 @@ class TimelineModel(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            if (closed) CopyToast.show(L10n.format("timeline.sendFailedGeneric")) else sendError = readableError(e)
+            if (closed) CopyToast.show(L10n.format("timeline.sendFailedGeneric"), CopyToast.Kind.error) else sendError = readableError(e)
         }
     }
 

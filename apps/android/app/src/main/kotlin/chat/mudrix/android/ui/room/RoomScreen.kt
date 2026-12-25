@@ -403,7 +403,7 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
         val found = timeline.loadUntil(eventId)
         val entry = timeline.entries.firstOrNull { e -> e.eventId == eventId || e.galleryItems.any { it.eventId == eventId } }
         if (!found || entry == null) {
-            CopyToast.show(L10n.format("timeline.messageNotFound"))
+            CopyToast.show(L10n.format("timeline.messageNotFound"), CopyToast.Kind.note)
             return
         }
         userScrolledAway = true
@@ -524,8 +524,8 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
             val others = session.roomList?.joinedRooms.orEmpty().map { it.id }
             when (val found = StickerPacks.find(client, url, StickerPacks.roomOrder(room.id, others))) {
                 is StickerPacks.Lookup.Found -> stickerPack = found
-                StickerPacks.Lookup.Unknown -> CopyToast.show(L10n.format("timeline.stickerPack.unknown"))
-                StickerPacks.Lookup.NotPublic -> CopyToast.show(L10n.format("timeline.stickerPack.notPublic"))
+                StickerPacks.Lookup.Unknown -> CopyToast.show(L10n.format("timeline.stickerPack.unknown"), CopyToast.Kind.note)
+                StickerPacks.Lookup.NotPublic -> CopyToast.show(L10n.format("timeline.stickerPack.notPublic"), CopyToast.Kind.note)
             }
         }
     }
@@ -1802,7 +1802,7 @@ private fun bubbleWarning(entry: ChatEntry): BubbleWarning? {
 /** The warning icon in a bubble's time row: tapping it repeats the reason */
 @Composable
 private fun WarningIcon(warning: BubbleWarning, tint: Color = warning.tint, size: androidx.compose.ui.unit.Dp = WZ.SizeIcon.xs) {
-    Box(Modifier.size(size).clip(CircleShape).clickable { CopyToast.show(warning.reason) }) {
+    Box(Modifier.size(size).clip(CircleShape).clickable { CopyToast.show(warning.reason, CopyToast.Kind.note) }) {
         PhIcon(warning.icon, size = size, tint = tint, contentDescription = warning.reason)
     }
 }
@@ -2544,7 +2544,7 @@ private fun MessageMenu(entry: ChatEntry, actions: MessageActions?, scope: Corou
             item(tr("common.download"), "download-simple") {
                 scope.launch {
                     val file = runCatching { loader.file(attachment.source, attachment.filename) }.getOrNull()
-                    if (file == null) CopyToast.show(L10n.format("common.somethingWentWrong")) else downloadMedia(context, attachment, file)
+                    if (file == null) CopyToast.show(L10n.format("common.somethingWentWrong"), CopyToast.Kind.error) else downloadMedia(context, attachment, file)
                 }
             }
         }
@@ -2560,7 +2560,7 @@ private fun MessageMenu(entry: ChatEntry, actions: MessageActions?, scope: Corou
                         val nowSaved = SavedMessages.shared.toggle(client, actions.roomId, eventId)
                         CopyToast.show(L10n.format(if (nowSaved) "timeline.messageSaved" else "timeline.messageUnsaved"))
                     } catch (e: Exception) {
-                        CopyToast.show(L10n.format("timeline.saveFailed", e.message ?: ""))
+                        CopyToast.show(L10n.format("timeline.saveFailed", e.message ?: ""), CopyToast.Kind.error)
                     }
                 }
             }
@@ -2602,7 +2602,7 @@ private fun RemindDialog(roomId: String, eventId: String, onDismiss: () -> Unit)
                             Reminders.shared.add(client, roomId, eventId, at)
                             CopyToast.show(L10n.format("timeline.remind.set", java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(at)))
                         } catch (e: Exception) {
-                            CopyToast.show(L10n.format("timeline.remind.failed", e.message ?: ""))
+                            CopyToast.show(L10n.format("timeline.remind.failed", e.message ?: ""), CopyToast.Kind.error)
                         }
                     }
                 }

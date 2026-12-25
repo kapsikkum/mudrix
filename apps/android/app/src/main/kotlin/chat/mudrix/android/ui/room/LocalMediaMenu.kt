@@ -47,6 +47,9 @@ internal fun LocalMediaMenu(
     filename: String,
     mimetype: String?,
     isImage: Boolean,
+    /** Offers saving every picture of the gallery this one is in; greyed while [onSaveAll] is null */
+    saveAllLabel: String? = null,
+    onSaveAll: (() -> Unit)? = null,
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -66,7 +69,11 @@ internal fun LocalMediaMenu(
                         ?: error("The file could not be opened")
                 }
             }.isSuccess
-            CopyToast.show(if (saved) L10n.format("common.downloadSaved", filename) else L10n.format("common.downloadFailed"))
+            if (saved) {
+                CopyToast.show(L10n.format("common.downloadSaved", filename))
+            } else {
+                CopyToast.show(L10n.format("common.downloadFailed"), CopyToast.Kind.error)
+            }
             onDismiss()
         }
     }
@@ -83,7 +90,10 @@ internal fun LocalMediaMenu(
                             val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                             clipboard.setPrimaryClip(ClipData.newUri(context.contentResolver, filename, shareableUri(context, file)))
                         }.isSuccess
-                        CopyToast.show(L10n.format(if (copied) "common.copied" else "common.copyImageFailed"))
+                        CopyToast.show(
+                            L10n.format(if (copied) "common.copied" else "common.copyImageFailed"),
+                            if (copied) CopyToast.Kind.success else CopyToast.Kind.error,
+                        )
                         onDismiss()
                     }
                 }
@@ -91,6 +101,12 @@ internal fun LocalMediaMenu(
             MenuRow(L10n.format(if (isImage) "common.saveImage" else "common.saveVideo"), "download-simple", enabled = !busy) {
                 busy = true
                 saver.launch(filename)
+            }
+            if (saveAllLabel != null) {
+                MenuRow(saveAllLabel, "images", enabled = !busy && onSaveAll != null) {
+                    onDismiss()
+                    onSaveAll?.invoke()
+                }
             }
         }
     }

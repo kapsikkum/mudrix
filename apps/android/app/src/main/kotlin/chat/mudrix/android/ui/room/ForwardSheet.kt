@@ -82,7 +82,7 @@ fun ForwardSheet(fromRoomId: String, eventId: String, preview: String, onDismiss
                 CopyToast.show(L10n.format("timeline.forwarded", names.joinToString(", ")))
                 onDismiss()
             } catch (e: Exception) {
-                CopyToast.show(L10n.format("timeline.forwardFailed", e.message ?: ""))
+                CopyToast.show(L10n.format("timeline.forwardFailed", e.message ?: ""), CopyToast.Kind.error)
             } finally {
                 sending = false
             }

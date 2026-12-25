@@ -150,7 +150,7 @@ fun wizardFont(size: TextUnit, weight: FontWeight = FontWeight.Normal) = TextSty
 /** The system's handler throws when no app opens a link, which would end the app */
 private class SafeUriHandler(private val system: UriHandler) : UriHandler {
     override fun openUri(uri: String) {
-        if (runCatching { system.openUri(uri) }.isFailure) CopyToast.show(L10n.format("common.somethingWentWrong"))
+        if (runCatching { system.openUri(uri) }.isFailure) CopyToast.show(L10n.format("common.somethingWentWrong"), CopyToast.Kind.error)
     }
 }
 

@@ -184,7 +184,7 @@ fun ScheduleSheet(
                                     throw e
                                 } catch (e: Exception) {
                                     if (ScheduledMessages.failureOf(e) == ScheduledMessages.Failure.ServerUnsupported) refused = true
-                                    CopyToast.show(errorText("composer.schedule.failed", e))
+                                    CopyToast.show(errorText("composer.schedule.failed", e), CopyToast.Kind.error)
                                 } finally {
                                     submitting = false
                                 }
@@ -211,7 +211,7 @@ fun ScheduleSheet(
                                         } catch (e: CancellationException) {
                                             throw e
                                         } catch (e: Exception) {
-                                            CopyToast.show(errorText("composer.schedule.sendNowFailed", e))
+                                            CopyToast.show(errorText("composer.schedule.sendNowFailed", e), CopyToast.Kind.error)
                                         } finally {
                                             busy = null
                                             refresh()
@@ -225,7 +225,7 @@ fun ScheduleSheet(
                                         } catch (e: CancellationException) {
                                             throw e
                                         } catch (e: Exception) {
-                                            CopyToast.show(errorText("composer.schedule.cancelFailed", e))
+                                            CopyToast.show(errorText("composer.schedule.cancelFailed", e), CopyToast.Kind.error)
                                         } finally {
                                             busy = null
                                             refresh()

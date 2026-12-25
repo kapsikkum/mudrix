@@ -91,7 +91,7 @@ struct ApiConfirmSheet: View {
         guard case .ok(_, let host, _, _) = preview else { return }
         let hosts = allow
         guard !hosts.isEmpty else {
-            CopyToast.shared.show(String(localized: "integrations.api.unavailable"))
+            CopyToast.shared.show(String(localized: "integrations.api.unavailable"), .error)
             dismiss()
             return
         }
@@ -108,7 +108,7 @@ struct ApiConfirmSheet: View {
             }
             dismiss()
         case .error(let message):
-            CopyToast.shared.show(L10n.format("integrations.api.failed", message))
+            CopyToast.shared.show(L10n.format("integrations.api.failed", message), .error)
         }
     }
 }

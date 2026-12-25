@@ -51,7 +51,6 @@ struct RoomGeneralView: View {
         } message: {
             Text(String(localized: "room.upgrade.confirm"))
         }
-        .overlay(alignment: .top) { CopyToastView().padding(.top, WZ.Space.space2) }
     }
 
     private func accessBinding(_ settings: RoomSettings) -> Binding<RoomAccess> {
