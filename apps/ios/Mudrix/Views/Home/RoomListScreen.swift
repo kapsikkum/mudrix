@@ -78,9 +78,15 @@ struct RoomListScreen: View {
     /// The list's groups; the Modern Home pane includes the DMs, the Classic tabs keep them apart
     private var groups: [RoomGroup] {
         guard roomList.isLoaded else { return [] }
-        let groups = roomList.groups(for: selection, includeDms: dmPane || mergedHome)
-        guard !search.isEmpty else { return groups }
-        return groups.map { RoomGroup(kind: $0.kind, rooms: $0.rooms.filter { $0.displayName.localizedCaseInsensitiveContains(search) }) }
+        var groups = roomList.groups(for: selection, includeDms: dmPane || mergedHome)
+        if !search.isEmpty {
+            groups = groups.map { RoomGroup(kind: $0.kind, rooms: $0.rooms.filter { $0.displayName.localizedCaseInsensitiveContains(search) }) }
+        }
+        // A "Rooms" heading with nothing under it adds nothing
+        return groups.filter { group in
+            if case .rooms = group.kind { return !group.rooms.isEmpty }
+            return true
+        }
     }
 
     private var showsWelcome: Bool {
@@ -131,7 +137,7 @@ struct RoomListScreen: View {
                 ForEach(groups[0].rooms) { roomRow($0) }
                     .onMove(perform: selection == .home && reordering ? { moveRooms(groups[0], from: $0, to: $1) } : nil)
             } else {
-                ForEach(groups.filter { !isEmptyRooms($0, in: groups) }) { group in
+                ForEach(groups) { group in
                     Section {
                         if !isCollapsed(group) || reordering {
                             ForEach(group.rooms) { roomRow($0) }
@@ -744,12 +750,6 @@ struct RoomListScreen: View {
                 sectionError = L10n.format(failed, error.localizedDescription)
             }
         }
-    }
-
-    /// The plain "Rooms" group without a room: the note above the list says so, a heading adds nothing
-    private func isEmptyRooms(_ group: RoomGroup, in groups: [RoomGroup]) -> Bool {
-        guard case .rooms = group.kind else { return false }
-        return group.rooms.isEmpty && groups.allSatisfy(\.rooms.isEmpty)
     }
 
     private var emptyText: LocalizedStringKey {

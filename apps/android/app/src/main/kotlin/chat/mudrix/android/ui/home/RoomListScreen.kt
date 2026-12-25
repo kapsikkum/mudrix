@@ -187,7 +187,7 @@ fun RoomListScreen(
         is SidebarSelection.Space -> roomList.space(selection.id)?.name ?: tr("explore.typeSpace")
     }
     // Typing in the search box recomposes this screen on every key; the lists only change with the rooms
-    val groups by remember(roomList, selection, dmPane, mergedHome) {
+    val allGroups by remember(roomList, selection, dmPane, mergedHome) {
         derivedStateOf { if (roomList.isLoaded) roomList.groups(selection, includeDms = dmPane || mergedHome) else emptyList() }
     }
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -211,7 +211,6 @@ fun RoomListScreen(
         }
         collapsedPrefs.edit().putStringSet("collapsed", collapsed).putStringSet("expanded", expanded).apply()
     }
-    val anchors = groups.filter { it.isMovable }.map { it.id }
 
     // A space whose top space says "modern" lists categories, voice channels and a banner. Its state is not in sync, so it is asked for.
     val stores = MudrixRoomStates.shared
@@ -223,6 +222,11 @@ fun RoomListScreen(
     val modernCategories = if (modern) categories else emptyList()
     // The Matrix style groups its rooms under sub-space headers too, like the web's
     val matrixCategories = !modern && categories.any { it.spaceId != null }
+    // A "Rooms" heading with nothing under it adds nothing, unless categories are drawn below it
+    val groups = remember(allGroups, modern, matrixCategories) {
+        if (modern || matrixCategories) allGroups else allGroups.filterNot { it.kind == RoomGroup.Kind.Rooms && it.rooms.isEmpty() }
+    }
+    val anchors = groups.filter { it.isMovable }.map { it.id }
     LaunchedEffect(rootSpace, spaceId) {
         stores.keepFresh { listOfNotNull(rootSpace, spaceId) }
     }

@@ -232,7 +232,9 @@ function SubspaceCategoryHeader({
             </span>
           </span>
         )}
-        <span className={css.subspaceName}>{item.isRoot ? 'Rooms' : <bdi>{item.name}</bdi>}</span>
+        <span className={css.subspaceName}>
+          {item.isRoot ? t('nav.rooms') : <bdi>{item.name}</bdi>}
+        </span>
         <CaretDownIcon
           size={10}
           weight="bold"
@@ -886,27 +888,11 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
 
     items.push(...sectionBlock(true));
 
-    const hasRootSection = rest.some((i) => i.kind === 'space' && i.isRoot);
+    const hasRootRoom = rest.some((i) => i.kind === 'room' && i.parentSpaceId === currentSpaceId);
     // The Modern style has no "Rooms" heading: the space's own channels simply start the list.
     // Favourites and sections above the rooms need it to tell where they end.
     const hideRootHeader =
       modernList && favRooms.length === 0 && !grouped.visible.some((sec) => sec.aboveRooms);
-    if (!hasRootSection && !hideRootHeader) {
-      items.push({
-        kind: 'header',
-        item: {
-          kind: 'space',
-          roomId: currentSpaceId,
-          categoryKey: `${currentSpaceId}::${currentSpaceId}`,
-          name: '',
-          avatarMxc: null,
-          unread: NO_UNREAD,
-          isRoot: true,
-          depth: 0,
-        },
-      });
-    }
-
     const filterRoom = (h: HierarchyItem): boolean => {
       if (h.kind !== 'room') return true;
       return keepVisible(h.roomId);
@@ -946,7 +932,9 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
       return out;
     };
 
-    const collected = collect(rest);
+    const collected = collect(
+      hasRootRoom ? rest : rest.filter((i) => i.kind !== 'space' || !i.isRoot)
+    );
     const split = collected.findIndex((it) => it.kind === 'header' && !it.item.isRoot);
     const roomsAndHeader = split === -1 ? collected : collected.slice(0, split);
     const roomsPart = hideRootHeader
@@ -982,7 +970,24 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
         for (const room of archivedSpaceRooms) archivedBlock.push({ kind: 'room', item: room });
       }
     }
-    return items.concat(roomsPart, sectionBlock(false), subspacePart, lowBlock, archivedBlock);
+    const all = items.concat(roomsPart, sectionBlock(false), subspacePart, lowBlock, archivedBlock);
+    // An empty space keeps the heading, which is where rooms are added
+    if (all.length === 0 && !hideRootHeader) {
+      all.push({
+        kind: 'header',
+        item: {
+          kind: 'space',
+          roomId: currentSpaceId,
+          categoryKey: `${currentSpaceId}::${currentSpaceId}`,
+          name: '',
+          avatarMxc: null,
+          unread: NO_UNREAD,
+          isRoot: true,
+          depth: 0,
+        },
+      });
+    }
+    return all;
     // `favouriteOrdersVersion` stands for the orders sortFavourites reads from its store.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
@@ -1146,8 +1151,9 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
         pushSectionRows(sec);
       }
     };
+    let emptyRooms: HomeListItem | null = null;
     const pushSection = (itemKey: string, rows: HomeRow[]) => {
-      items.push({
+      const header: HomeListItem = {
         kind: 'header',
         itemKey,
         label:
@@ -1160,7 +1166,9 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
                 : t('nav.rooms'),
         showAdd: itemKey === HOME_ROOMS_CATEGORY || itemKey === HOME_DMS_CATEGORY,
         unread: unread(rows),
-      });
+      };
+      if (itemKey === HOME_ROOMS_CATEGORY && rows.length === 0) emptyRooms = header;
+      items.push(header);
       pushRows(itemKey, rows);
     };
 
@@ -1214,7 +1222,8 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
         for (const row of byMode(archived)) items.push(row);
       }
     }
-    return items;
+    // Without any rooms the heading only stays when the list has nothing else
+    return items.length > 1 ? items.filter((item) => item !== emptyRooms) : items;
     // `favouriteOrdersVersion` stands for the orders sortFavourites reads from its store.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
