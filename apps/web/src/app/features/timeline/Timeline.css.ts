@@ -2217,10 +2217,11 @@ export const bidiText = style({
 });
 
 // Text running against the page direction gets the whole row, so it can line up on its side
-globalStyle(
-  `html[dir="ltr"] ${msgContentGrouped} > :has(${bidiText}:dir(rtl)), html[dir="rtl"] ${msgContentGrouped} > :has(${bidiText}:dir(ltr))`,
-  { flexGrow: 1 }
-);
+// (`:has()` with `:dir()` could pick it out, but costs WebKit 10 ms for every message added or removed)
+export const bidiTextAgainstPage = style([
+  bidiText,
+  { selectors: { [`${msgContentGrouped} &`]: { flexGrow: 1 } } },
+]);
 
 globalStyle(`${bidiText} :is(p, li, blockquote, h1, h2, h3, h4, h5, h6, td, th)`, {
   unicodeBidi: 'plaintext',
