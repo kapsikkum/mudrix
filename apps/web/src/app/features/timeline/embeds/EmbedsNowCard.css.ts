@@ -53,6 +53,18 @@ export const avatar = style({
   backgroundColor: vars.color.bgTertiary,
 });
 
+/** The picture of what a Spotify link is about: bigger than a face, and not cut round */
+export const cover = style([
+  avatar,
+  { width: '80px', height: '80px', borderRadius: vars.radius.sm },
+]);
+
+/** One of an artist's songs */
+export const smallCover = style([
+  avatar,
+  { width: '36px', height: '36px', borderRadius: vars.radius.sm },
+]);
+
 export const gallery = style({
   display: 'grid',
   gridTemplateColumns: 'repeat(6, minmax(0, 1fr))',
@@ -113,9 +125,39 @@ export const video = style({
   backgroundColor: '#000',
 });
 
-export const audio = style({
-  display: 'block',
-  width: '100%',
+export const clips = style({ display: 'grid', gap: '6px' });
+
+export const clip = style({
+  display: 'flex',
+  alignItems: 'center',
+  gap: '10px',
+  minWidth: 0,
+});
+
+export const clipPlay = style({
+  display: 'inline-flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  flexShrink: 0,
+  width: '32px',
+  height: '32px',
+  padding: 0,
+  border: 'none',
+  borderRadius: '50%',
+  backgroundColor: vars.color.accent,
+  color: vars.color.onAccent,
+  cursor: 'pointer',
+  ':disabled': { opacity: 0.5, cursor: 'default' },
+  ':focus-visible': { outline: `2px solid ${vars.color.accent}`, outlineOffset: '2px' },
+});
+
+export const clipTime = style({
+  flexShrink: 0,
+  minWidth: '30px',
+  fontSize: '12px',
+  fontVariantNumeric: 'tabular-nums',
+  textAlign: 'end',
+  color: vars.color.textMuted,
 });
 
 export const separator = style({

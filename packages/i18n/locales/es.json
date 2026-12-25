@@ -1664,8 +1664,9 @@
       "loading": "Cargando contenido incrustado de {{service}}…",
       "unavailable": "No se puede mostrar una vista previa de este enlace de {{service}}",
       "moreMedia": "+{{count}}",
-      "consentCard": "¿Cargar este contenido incrustado de {{service}}? Mudrix pide a embeds.now que lo obtenga, así que embeds.now ve el enlace y tu dirección IP, no {{service}}.",
-      "openImage": "Ver imagen"
+      "consentCard": "¿Cargar este contenido incrustado de {{service}}? Mudrix pide a embeds.now que lo obtenga, así que embeds.now ve el enlace y tu dirección IP. Sus imágenes y vídeos pueden cargarse igualmente desde {{service}}.",
+      "openImage": "Ver imagen",
+      "seek": "Posición en el fragmento"
     },
     "cannotPost": "No puedes enviar mensajes en esta sala"
   },
@@ -2078,13 +2079,13 @@
         "ask": "Preguntar",
         "on": "Permitir",
         "off": "Ocultar",
-        "via": "Las tarjetas de X, Instagram, TikTok, Reddit, Facebook, Threads, Bluesky, Mastodon, Pinterest, LinkedIn y Tumblr las crea embeds.now. Al permitir un servicio, sus enlaces se envían a embeds.now, que carga la publicación por ti, así que tu dispositivo nunca contacta con el servicio.",
+        "via": "Al permitir un servicio, sus enlaces se envían a embeds.now, que lee la publicación por ti y crea la tarjeta. Sus imágenes y vídeos pueden cargarse igualmente desde el propio servicio.",
         "groupCards": "Tarjetas de embeds.now",
         "groupPlayers": "Reproductores del servicio",
         "allowAll": "Permitir todo",
         "askAll": "Preguntar en todo",
         "hideAll": "Ocultar todo",
-        "browserUnavailable": "La versión de navegador no puede cargar estas tarjetas y muestra un enlace normal. Las apps de escritorio y móvil sí pueden.",
+        "browserUnavailable": "La versión del navegador no puede consultar embeds.now. Carga el contenido incrustado del propio servicio cuando existe y, si no, muestra un enlace normal.",
         "bulk": "Todos los servicios",
         "desc": {
           "youtube": "Reproductor de vídeo de YouTube, se inicia con un clic",
@@ -2099,7 +2100,8 @@
           "mastodon": "Publicaciones de servidores grandes",
           "pinterest": "Pines con sus imágenes",
           "linkedin": "Publicaciones públicas",
-          "tumblr": "Entradas de blog"
+          "tumblr": "Entradas de blog",
+          "makerworld": "Modelos 3D"
         }
       }
     },

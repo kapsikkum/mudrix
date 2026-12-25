@@ -1664,8 +1664,9 @@
       "loading": "{{service}}の埋め込みを読み込み中…",
       "unavailable": "この{{service}}のリンクはプレビューできません",
       "moreMedia": "+{{count}}",
-      "consentCard": "この{{service}}の埋め込みを読み込みますか？Mudrix が embeds.now に取得を依頼するため、リンクとIPアドレスは{{service}}ではなく embeds.now に見えます。",
-      "openImage": "画像を表示"
+      "consentCard": "この{{service}}の埋め込みを読み込みますか？Mudrix が embeds.now に取得を依頼するため、リンクとIPアドレスは embeds.now に見えます。画像や動画は{{service}}から読み込まれることがあります。",
+      "openImage": "画像を表示",
+      "seek": "クリップの再生位置"
     },
     "cannotPost": "このルームではメッセージを送信できません"
   },
@@ -2078,13 +2079,13 @@
         "ask": "確認",
         "on": "許可",
         "off": "非表示",
-        "via": "X、Instagram、TikTok、Reddit、Facebook、Threads、Bluesky、Mastodon、Pinterest、LinkedIn、Tumblr のカードは embeds.now が作成します。サービスを許可すると、そのリンクが embeds.now に送られ、投稿はそこで読み込まれるため、お使いのデバイスがサービスに直接接続することはありません。",
+        "via": "サービスを許可すると、そのリンクが embeds.now に送られ、embeds.now が投稿を読み取ってカードを作成します。画像や動画はサービス自体から読み込まれることがあります。",
         "groupCards": "embeds.now のカード",
         "groupPlayers": "サービスのプレーヤー",
         "allowAll": "すべて許可",
         "askAll": "すべて確認",
         "hideAll": "すべて非表示",
-        "browserUnavailable": "ブラウザ版ではこれらのカードを読み込めず、代わりに通常のリンクが表示されます。デスクトップ版とモバイルアプリでは読み込めます。",
+        "browserUnavailable": "ブラウザ版は embeds.now に問い合わせることができません。サービス独自の埋め込みがある場合はそれを読み込み、ない場合は通常のリンクを表示します。",
         "bulk": "すべてのサービス",
         "desc": {
           "youtube": "YouTube の動画プレーヤー（クリックで再生）",
@@ -2099,7 +2100,8 @@
           "mastodon": "大規模サーバーの投稿",
           "pinterest": "ピンとその画像",
           "linkedin": "公開投稿",
-          "tumblr": "ブログの投稿"
+          "tumblr": "ブログの投稿",
+          "makerworld": "3Dモデル"
         }
       }
     },

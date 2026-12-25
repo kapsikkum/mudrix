@@ -810,6 +810,8 @@ data class LinkEmbedMedia(
     val url: String,
     val kind: LinkEmbedMediaKind,
     val description: String? = null,
+    /** The still picture of a video, an `https` address */
+    val poster: String? = null,
 )
 
 @Serializable

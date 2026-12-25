@@ -331,7 +331,7 @@ test('every service has its own mode, with only Spotify on by default', () => {
   assert.equal(resolveServiceLinkEmbedMode('x', { xEmbeds: 'bogus' }), 'ask');
 });
 
-test('embeds.now plan: every service but YouTube and Spotify, only where the core can ask', () => {
+test('embeds.now plan: every service but YouTube, only where the core can ask', () => {
   const reddit = matchLinkEmbed('https://www.reddit.com/r/aww/comments/abc123/')!;
   const instagram = matchLinkEmbed('https://www.instagram.com/p/CabcDEF_123/')!;
   const x = matchLinkEmbed('https://x.com/lefthanddraft/status/2123406832731656417')!;
@@ -363,16 +363,17 @@ test('embeds.now plan: every service but YouTube and Spotify, only where the cor
     embedsNow: false,
   });
 
-  // players of their own stay as they are
+  // YouTube keeps its player; Spotify's is for the browser
   assert.equal(isEmbedsNowService('youtube'), false);
-  assert.equal(isEmbedsNowService('spotify'), false);
-  assert.equal(planLinkEmbed(spotify, 'on', { embedsNow: true })?.kind, 'iframe');
+  assert.equal(isEmbedsNowService('spotify'), true);
+  assert.equal(planLinkEmbed(spotify, 'on', { embedsNow: true })?.kind, 'embeds-now');
+  assert.equal(planLinkEmbed(spotify, 'on')?.kind, 'iframe');
   assert.deepEqual(planLinkEmbed(youtube, 'ask', { embedsNow: true }), {
     kind: 'prompt',
     service: 'youtube',
     embedsNow: false,
   });
-  assert.deepEqual(LINK_EMBED_SERVICES.filter((s) => isEmbedsNowService(s.id)).length, 11);
+  assert.deepEqual(LINK_EMBED_SERVICES.filter((s) => isEmbedsNowService(s.id)).length, 13);
 });
 
 test('embeds.now only links (profiles) plan nothing without embeds.now', () => {
@@ -380,6 +381,9 @@ test('embeds.now only links (profiles) plan nothing without embeds.now', () => {
     'https://x.com/jack',
     'https://www.threads.net/@zuck',
     'https://bsky.app/profile/bsky.app',
+    'https://www.instagram.com/nasa/',
+    'https://open.spotify.com/user/spotify',
+    'https://makerworld.com/en/models/1234567-a-sign#profileId-1',
   ]) {
     const match = matchLinkEmbed(url)!;
     assert.equal(match.embedsNowOnly, true, url);
@@ -452,12 +456,39 @@ test('lookalike hosts and unusual profile paths are not matched', () => {
     'https://bsky.app.evil.com/profile/bsky.app',
     'https://bsky.app/search?q=a',
     'https://bsky.app/profile/bad handle',
-    'https://www.instagram.com/someone/',
+    'https://www.instagram.com/explore/',
     'https://redd.it.evil.com/abc123',
     'https://fb.watch.evil.com/abc',
     'https://vm.tiktok.com.evil.com/abc',
     'https://127.0.0.1/@jack/12345',
   ]) {
     assert.equal(matchLinkEmbed(url), null, url);
+  }
+});
+
+test('links written with the embeds.now address stand for the original', () => {
+  for (const [written, service, url] of [
+    ['embeds.now/x.com/jack/status/20', 'x', 'https://x.com/jack/status/20'],
+    ['www.embeds.now/https://x.com/jack/status/20', 'x', 'https://x.com/jack/status/20'],
+    ['embeds.now/https:/twitter.com/jack', 'x', 'https://x.com/jack'],
+    ['x.embeds.now/jack/status/20', 'x', 'https://x.com/jack/status/20'],
+    ['ig.embeds.now/p/CabcDEF_123/', 'instagram', 'https://www.instagram.com/p/CabcDEF_123/'],
+    [`sp.embeds.now/track/${spotifyId}`, 'spotify', `https://open.spotify.com/track/${spotifyId}`],
+    [`embeds.now/album/${spotifyId}`, 'spotify', `https://open.spotify.com/album/${spotifyId}`],
+    ['mw.embeds.now/models/12', 'makerworld', 'https://makerworld.com/en/models/12'],
+  ]) {
+    const match = matchLinkEmbed(`https://${written}`);
+    assert.equal(match?.service, service, written);
+    assert.equal(match?.url, url, written);
+  }
+  for (const nothing of [
+    'embeds.now',
+    'embeds.now/nvidia',
+    'embeds.now/embeds.now/x.com/jack',
+    'embeds.now/localhost/admin',
+    'embeds.now/192.168.1.1/@a/1234',
+    'constructor.embeds.now/jack',
+  ]) {
+    assert.equal(matchLinkEmbed(`https://${nothing}`), null, nothing);
   }
 });

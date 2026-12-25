@@ -3,6 +3,7 @@ package chat.mudrix.android.media
 import chat.mudrix.android.integrations.IntegrationNetwork
 import java.net.URI
 import java.net.URLDecoder
+import java.net.URLEncoder
 
 /** Asked once, then shown, or hidden (the link falls back to a plain preview) */
 enum class LinkEmbedMode { ask, on, off }
@@ -10,12 +11,12 @@ enum class LinkEmbedMode { ask, on, off }
 /**
  * A service whose normal links become a card or player in the timeline, like the web's
  * `LinkEmbedServiceId`. [prefKey] is the synced preference holding its [LinkEmbedMode].
- * YouTube keeps its own player and Spotify has no card on this device; the rest are cards
- * that embeds.now builds ([viaEmbedsNow]).
+ * YouTube keeps its own player; the rest are cards that embeds.now builds ([viaEmbedsNow]).
  */
 enum class LinkEmbedService(val id: String, val label: String, val prefKey: String, val viaEmbedsNow: Boolean) {
     youtube("youtube", "YouTube", "youtubeEmbeds", false),
-    spotify("spotify", "Spotify", "spotifyEmbeds", false),
+    // Not `spotifyEmbeds`: that allows Spotify's own player in the browser, which asks somebody else
+    spotify("spotify", "Spotify", "spotifyCards", true),
     x("x", "X", "xEmbeds", true),
     instagram("instagram", "Instagram", "instagramEmbeds", true),
     tiktok("tiktok", "TikTok", "tiktokEmbeds", true),
@@ -27,13 +28,11 @@ enum class LinkEmbedService(val id: String, val label: String, val prefKey: Stri
     pinterest("pinterest", "Pinterest", "pinterestEmbeds", true),
     linkedin("linkedin", "LinkedIn", "linkedinEmbeds", true),
     tumblr("tumblr", "Tumblr", "tumblrEmbeds", true),
+    makerworld("makerworld", "MakerWorld", "makerworldEmbeds", true),
     ;
 
-    /** What a fresh install does: only the Spotify player starts visible, like the web */
-    val defaultMode: LinkEmbedMode get() = if (this == spotify) LinkEmbedMode.on else LinkEmbedMode.ask
-
     companion object {
-        val players = listOf(youtube, spotify)
+        val players = entries.filter { !it.viaEmbedsNow }
         val cards = entries.filter { it.viaEmbedsNow }
     }
 }
@@ -83,7 +82,63 @@ object LinkEmbeds {
         if (uri.rawUserInfo != null || uri.port != -1) return null
         val host = uri.host?.lowercase() ?: return null
         if (IntegrationNetwork.isForbiddenHost(host)) return null
-        return Link(host, uri.rawPath.orEmpty(), uri.rawQuery)
+        val link = Link(host, uri.rawPath.orEmpty(), uri.rawQuery)
+        if (!isEmbedsNowHost(host)) return link
+        return originalLink(link)?.let(::read)
+    }
+
+    private const val EMBEDS_NOW_HOST = "embeds.now"
+
+    /** embeds.now's short addresses: `x.embeds.now/user` stands for `x.com/user` */
+    private val EMBEDS_NOW_SHORT_HOSTS = mapOf(
+        "sp" to "open.spotify.com",
+        "sl" to "spotify.link",
+        "x" to "x.com",
+        "tw" to "twitter.com",
+        "i" to "instagram.com",
+        "ig" to "instagram.com",
+        "tt" to "tiktok.com",
+        "vm" to "vm.tiktok.com",
+        "vt" to "vt.tiktok.com",
+        "r" to "reddit.com",
+        "rd" to "redd.it",
+        "fb" to "facebook.com",
+        "fw" to "fb.watch",
+        "th" to "threads.com",
+        "bs" to "bsky.app",
+        "ma" to "mastodon.social",
+        "pi" to "pinterest.com",
+        "pn" to "pin.it",
+        "li" to "linkedin.com",
+        "ld" to "lnkd.in",
+        "tb" to "tumblr.com",
+        "mw" to "makerworld.com",
+        "yt" to "youtube.com",
+    )
+
+    private fun isEmbedsNowHost(host: String) = host == EMBEDS_NOW_HOST || host.endsWith(".$EMBEDS_NOW_HOST")
+
+    private val SCHEME_IN_PATH = Regex("^/+(?:https?:/*)?")
+
+    /** The link that one written with embeds.now's address stands for, or null when it stands for none */
+    private fun originalLink(link: Link): String? {
+        // A whole link may follow; the slashes of its scheme are often merged into one
+        val path = link.rawPath.replace(SCHEME_IN_PATH, "")
+        val query = link.rawQuery?.let { "?$it" }.orEmpty()
+        val short = link.host.removeSuffix(EMBEDS_NOW_HOST).removeSuffix(".")
+        if (short.isNotEmpty() && short != "www") return EMBEDS_NOW_SHORT_HOSTS[short]?.let { "https://$it/$path$query" }
+        val first = path.substringBefore('/')
+        if (path.substringAfter('/', "").all { it == '/' }) return null
+        if (first in SPOTIFY_TYPES) return "https://open.spotify.com/$path$query"
+        // Never embeds.now again, which would be read forever
+        if ('.' !in first || isEmbedsNowHost(first.lowercase())) return null
+        return "https://$path$query"
+    }
+
+    /** [raw], or the link it stands for when it is written with embeds.now's address */
+    fun unwrapped(raw: String): String {
+        val host = runCatching { URI(raw.trim()).host }.getOrNull()?.lowercase() ?: return raw
+        return if (isEmbedsNowHost(host)) read(raw)?.href() ?: raw else raw
     }
 
     /** The service that recognises [raw], with the address to ask embeds.now about, or null */
@@ -97,6 +152,7 @@ object LinkEmbeds {
     }
 
     private val matchers: List<Pair<LinkEmbedService, (Link) -> String?>> = listOf(
+        LinkEmbedService.spotify to ::spotify,
         LinkEmbedService.x to ::x,
         LinkEmbedService.instagram to ::instagram,
         LinkEmbedService.tiktok to ::tiktok,
@@ -107,10 +163,16 @@ object LinkEmbeds {
         LinkEmbedService.pinterest to ::pinterest,
         LinkEmbedService.linkedin to ::linkedin,
         LinkEmbedService.tumblr to ::tumblr,
+        LinkEmbedService.makerworld to ::makerworld,
         LinkEmbedService.mastodon to ::mastodon,
     )
 
     private fun Link.at(index: Int): String? = parts.getOrNull(index)
+
+    private val SPOTIFY_TYPES = setOf("track", "album", "playlist", "episode", "show", "artist")
+    private val SPOTIFY_ID = Regex("^[A-Za-z0-9]{22}$")
+    private val SPOTIFY_LOCALE = Regex("^intl-[a-z]{2,5}$", RegexOption.IGNORE_CASE)
+    private val MAKERWORLD_MODEL = Regex("^(?:/[a-z]{2}(?:-[a-z]{2,4})?)?/models/(\\d{1,15})(?!\\d)", RegexOption.IGNORE_CASE)
 
     private val X_HOSTS = setOf("x.com", "www.x.com", "twitter.com", "www.twitter.com", "mobile.twitter.com", "m.twitter.com")
     private val INSTAGRAM_HOSTS = setOf("instagram.com", "www.instagram.com", "m.instagram.com", "instagr.am", "www.instagr.am")
@@ -120,6 +182,16 @@ object LinkEmbeds {
 
     private val DIGITS_1_25 = Regex("^\\d{1,25}$")
     private val X_USER = Regex("^[A-Za-z0-9_]{1,15}$")
+    /** First path segments that are pages, not accounts */
+    private val X_PAGES = setOf(
+        "home", "explore", "search", "notifications", "messages", "settings", "i", "intent", "share", "login", "logout", "signup",
+        "compose", "tos", "privacy", "about", "hashtag", "jobs", "download", "account", "lists", "topics", "communities",
+    )
+    private val INSTAGRAM_PAGES = setOf(
+        "about", "accounts", "api", "challenge", "developer", "direct", "directory", "explore", "legal", "p", "press", "reel",
+        "reels", "share", "stories", "tv", "web",
+    )
+    private val INSTAGRAM_USER = Regex("^[A-Za-z0-9._]{1,30}$")
     private val INSTAGRAM_CODE = Regex("^[A-Za-z0-9_-]{5,30}$")
     private val TIKTOK_ID = Regex("^\\d{6,25}$")
     private val TIKTOK_USER = Regex("^[A-Za-z0-9._-]{1,64}$")
@@ -140,6 +212,26 @@ object LinkEmbeds {
     private val TUMBLR_HOST = Regex("^[a-z0-9-]+\\.tumblr\\.com$")
     private val PINTEREST_LOCAL_HOST = Regex("^[a-z]{2,5}\\.pinterest\\.com$")
 
+    private fun spotify(link: Link): String? {
+        if (link.host == "spotify.link" || link.host == "spotify.app.link") return link.href()
+        if (link.host != "open.spotify.com" && link.host != "play.spotify.com") return null
+        var p = link.parts
+        if (p.firstOrNull()?.let { SPOTIFY_LOCALE.matches(it) } == true) p = p.drop(1)
+        if (p.firstOrNull() == "embed") p = p.drop(1)
+        val type = p.getOrNull(0) ?: return null
+        val id = p.getOrNull(1) ?: return null
+        if (type == "user" && p.size == 2) {
+            return "https://open.spotify.com/user/${URLEncoder.encode(id, "UTF-8").replace("+", "%20")}"
+        }
+        return if (type in SPOTIFY_TYPES && SPOTIFY_ID.matches(id)) "https://open.spotify.com/$type/$id" else null
+    }
+
+    private fun makerworld(link: Link): String? {
+        if (link.host != "makerworld.com" && link.host != "www.makerworld.com") return null
+        val id = MAKERWORLD_MODEL.find(link.rawPath)?.groupValues?.get(1) ?: return null
+        return "https://makerworld.com/en/models/$id"
+    }
+
     private fun x(link: Link): String? {
         if (link.host == "t.co") return link.href()
         if (link.host !in X_HOSTS) return null
@@ -153,6 +245,7 @@ object LinkEmbeds {
                 user = link.at(0)
                 id = link.at(2)
             }
+            p.size == 1 && X_USER.matches(p[0]) && p[0].lowercase() !in X_PAGES -> return "https://x.com/${p[0]}"
             else -> id = null
         }
         if (id == null || !DIGITS_1_25.matches(id)) return null
@@ -162,9 +255,15 @@ object LinkEmbeds {
 
     private fun instagram(link: Link): String? {
         if (link.host !in INSTAGRAM_HOSTS) return null
-        val kind = link.at(0)
-        val code = link.at(1)
+        // `/<user>/p/<code>` and `/<user>/reel/<code>` are the same posts with the author in front
+        val withAuthor = link.parts.size >= 3 && INSTAGRAM_USER.matches(link.parts[0]) && link.parts[1] in setOf("p", "reel")
+        val p = if (withAuthor) link.parts.drop(1) else link.parts
+        val kind = p.getOrNull(0)
+        val code = p.getOrNull(1)
         if (kind == "share") return link.href()
+        if (kind != null && p.size == 1 && INSTAGRAM_USER.matches(kind) && kind.lowercase() !in INSTAGRAM_PAGES) {
+            return "https://www.instagram.com/$kind/"
+        }
         if (kind == null || kind !in setOf("p", "reel", "reels", "tv")) return null
         if (code == null || !INSTAGRAM_CODE.matches(code)) return null
         val embedKind = if (kind == "p" || kind == "tv") "p" else "reel"
@@ -241,21 +340,24 @@ object LinkEmbeds {
         if (link.host !in THREADS_HOSTS) return null
         if (link.at(0) == "t") return link.href()
         val handle = link.at(0)
-        if (handle == null || !handle.startsWith("@") || link.at(1) != "post") return null
+        if (handle == null || !handle.startsWith("@")) return null
         val user = handle.substring(1)
-        val id = link.at(2)
         if (!THREADS_USER.matches(user)) return null
+        if (link.parts.size == 1) return "https://www.threads.net/@$user"
+        if (link.at(1) != "post") return null
+        val id = link.at(2)
         if (id == null || !THREADS_ID.matches(id)) return null
         return "https://www.threads.net/@$user/post/$id"
     }
 
     private fun bluesky(link: Link): String? {
         if (link.host != "bsky.app" && link.host != "www.bsky.app") return null
-        if (link.at(0) != "profile" || link.at(2) != "post") return null
         val handle = link.at(1)
-        val rkey = link.at(3)
-        if (handle == null || rkey == null || !BSKY_RKEY.matches(rkey)) return null
+        if (link.at(0) != "profile" || handle == null) return null
         if (!BSKY_DID.matches(handle) && !BSKY_HANDLE.matches(handle)) return null
+        if (link.parts.size == 2) return "https://bsky.app/profile/$handle"
+        val rkey = link.at(3)
+        if (link.at(2) != "post" || rkey == null || !BSKY_RKEY.matches(rkey)) return null
         return "https://bsky.app/profile/$handle/post/$rkey"
     }
 
@@ -316,6 +418,7 @@ object LinkEmbeds {
         addAll(listOf("pinterest.com", "www.pinterest.com", "m.pinterest.com", "pin.it"))
         addAll(listOf("linkedin.com", "www.linkedin.com", "m.linkedin.com", "lnkd.in", "www.lnkd.in"))
         addAll(listOf("tumblr.com", "www.tumblr.com", "tmblr.co", "www.tmblr.co"))
+        addAll(listOf("makerworld.com", "www.makerworld.com"))
     }
 
     private fun isOwnedHost(host: String): Boolean =

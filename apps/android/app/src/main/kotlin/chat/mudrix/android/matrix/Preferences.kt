@@ -230,7 +230,7 @@ class AppPreferences(context: Context) {
         jsonEnumCodec("photoUploadSize", PhotoUploadSize.entries),
     ) { putString("photoUploadSize", it.json) }
     var youtubeEmbeds by pref(enumPref("youtubeEmbeds", YouTubeEmbeds.ask), enumCodec<YouTubeEmbeds>("youtubeEmbeds")) { putString("youtubeEmbeds", it.name) }
-    var spotifyEmbeds by pref(enumPref("spotifyEmbeds", LinkEmbedMode.on), enumCodec<LinkEmbedMode>("spotifyEmbeds")) { putString("spotifyEmbeds", it.name) }
+    var spotifyCards by pref(enumPref("spotifyCards", LinkEmbedMode.ask), enumCodec<LinkEmbedMode>("spotifyCards")) { putString("spotifyCards", it.name) }
     var xEmbeds by pref(enumPref("xEmbeds", LinkEmbedMode.ask), enumCodec<LinkEmbedMode>("xEmbeds")) { putString("xEmbeds", it.name) }
     var instagramEmbeds by pref(enumPref("instagramEmbeds", LinkEmbedMode.ask), enumCodec<LinkEmbedMode>("instagramEmbeds")) { putString("instagramEmbeds", it.name) }
     var tiktokEmbeds by pref(enumPref("tiktokEmbeds", LinkEmbedMode.ask), enumCodec<LinkEmbedMode>("tiktokEmbeds")) { putString("tiktokEmbeds", it.name) }
@@ -242,6 +242,7 @@ class AppPreferences(context: Context) {
     var pinterestEmbeds by pref(enumPref("pinterestEmbeds", LinkEmbedMode.ask), enumCodec<LinkEmbedMode>("pinterestEmbeds")) { putString("pinterestEmbeds", it.name) }
     var linkedinEmbeds by pref(enumPref("linkedinEmbeds", LinkEmbedMode.ask), enumCodec<LinkEmbedMode>("linkedinEmbeds")) { putString("linkedinEmbeds", it.name) }
     var tumblrEmbeds by pref(enumPref("tumblrEmbeds", LinkEmbedMode.ask), enumCodec<LinkEmbedMode>("tumblrEmbeds")) { putString("tumblrEmbeds", it.name) }
+    var makerworldEmbeds by pref(enumPref("makerworldEmbeds", LinkEmbedMode.ask), enumCodec<LinkEmbedMode>("makerworldEmbeds")) { putString("makerworldEmbeds", it.name) }
     var timeFormat by pref(jsonEnumPref("timeFormat", TimeFormat.entries, TimeFormat.auto), jsonEnumCodec("timeFormat", TimeFormat.entries)) {
         putString("timeFormat", it.json)
     }
@@ -457,7 +458,7 @@ class AppPreferences(context: Context) {
     /** One service's link-embed setting; YouTube keeps its own [youtubeEmbeds] and this reads it as the same three choices */
     fun linkEmbedMode(service: LinkEmbedService): LinkEmbedMode = when (service) {
         LinkEmbedService.youtube -> LinkEmbedMode.valueOf(youtubeEmbeds.name)
-        LinkEmbedService.spotify -> spotifyEmbeds
+        LinkEmbedService.spotify -> spotifyCards
         LinkEmbedService.x -> xEmbeds
         LinkEmbedService.instagram -> instagramEmbeds
         LinkEmbedService.tiktok -> tiktokEmbeds
@@ -469,12 +470,13 @@ class AppPreferences(context: Context) {
         LinkEmbedService.pinterest -> pinterestEmbeds
         LinkEmbedService.linkedin -> linkedinEmbeds
         LinkEmbedService.tumblr -> tumblrEmbeds
+        LinkEmbedService.makerworld -> makerworldEmbeds
     }
 
     fun setLinkEmbedMode(service: LinkEmbedService, mode: LinkEmbedMode) {
         when (service) {
             LinkEmbedService.youtube -> youtubeEmbeds = YouTubeEmbeds.valueOf(mode.name)
-            LinkEmbedService.spotify -> spotifyEmbeds = mode
+            LinkEmbedService.spotify -> spotifyCards = mode
             LinkEmbedService.x -> xEmbeds = mode
             LinkEmbedService.instagram -> instagramEmbeds = mode
             LinkEmbedService.tiktok -> tiktokEmbeds = mode
@@ -486,6 +488,7 @@ class AppPreferences(context: Context) {
             LinkEmbedService.pinterest -> pinterestEmbeds = mode
             LinkEmbedService.linkedin -> linkedinEmbeds = mode
             LinkEmbedService.tumblr -> tumblrEmbeds = mode
+            LinkEmbedService.makerworld -> makerworldEmbeds = mode
         }
     }
     /** The video options in the form [VideoPlan] plans with */

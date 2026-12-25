@@ -243,9 +243,10 @@ function ServiceLinkPreview({ match, ...props }: LinkPreviewProps & { match: Lin
 /** A YouTube link becomes a click-to-play card; other services use the embed registry; the rest
  *  show the homeserver's preview. Only one of them can render for a link. */
 export function LinkPreview(props: LinkPreviewProps) {
-  const video = parseYouTubeUrl(props.url);
-  if (video) return <YouTubeEmbed {...props} video={video} />;
   const match = matchLinkEmbed(props.url);
+  // The match has the video's own address when the link was written with embeds.now's
+  const video = parseYouTubeUrl(match?.service === 'youtube' ? match.url : props.url);
+  if (video) return <YouTubeEmbed {...props} video={video} />;
   if (match) return <ServiceLinkPreview {...props} match={match} />;
   return <PlainLinkPreview {...props} />;
 }

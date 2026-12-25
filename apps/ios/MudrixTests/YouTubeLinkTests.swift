@@ -81,8 +81,45 @@ final class LinkEmbedTests: XCTestCase {
         XCTAssertNil(match("https://www.reddit.com/r/a/comments/xx/"), "ids that are too short")
         XCTAssertNil(match("https://x.com/jack/status/notanumber"))
         XCTAssertNil(match("https://youtu.be/dQw4w9WgXcQ"), "YouTube keeps its own card")
-        XCTAssertNil(match("https://open.spotify.com/track/4PTG3Z6ehGkBFwjybzWkR8"))
-        XCTAssertNil(match("https://bsky.app/profile/someone"))
+        XCTAssertNil(match("https://open.spotify.com/track/short"))
+    }
+
+    func testProfiles() {
+        XCTAssertEqual(match("https://www.instagram.com/nasa/?hl=en")?.url, "https://www.instagram.com/nasa/")
+        XCTAssertNil(match("https://www.instagram.com/explore/"))
+        XCTAssertEqual(match("https://www.instagram.com/nasa/reel/Df7kllksYsl/")?.url, "https://www.instagram.com/reel/Df7kllksYsl/")
+        XCTAssertEqual(match("https://www.threads.com/@zuck")?.url, "https://www.threads.net/@zuck")
+        XCTAssertEqual(match("https://bsky.app/profile/bsky.app")?.url, "https://bsky.app/profile/bsky.app")
+    }
+
+    func testSpotifyAndMakerWorld() {
+        let id = "4PTG3Z6ehGkBFwjybzWkR8"
+        XCTAssertEqual(match("https://open.spotify.com/intl-de/track/\(id)?si=abc"),
+                       LinkEmbedMatch(service: .spotify, url: "https://open.spotify.com/track/\(id)"))
+        XCTAssertEqual(match("https://open.spotify.com/embed/album/\(id)")?.url, "https://open.spotify.com/album/\(id)")
+        XCTAssertEqual(match("https://open.spotify.com/user/some%20one")?.url, "https://open.spotify.com/user/some%20one")
+        XCTAssertEqual(match("https://spotify.link/abc")?.service, .spotify)
+        XCTAssertNil(match("https://open.spotify.com/search/\(id)"))
+        XCTAssertEqual(match("https://makerworld.com/de/models/1234567-a-sign#profileId-1"),
+                       LinkEmbedMatch(service: .makerworld, url: "https://makerworld.com/en/models/1234567"))
+        XCTAssertNil(match("https://makerworld.com/en/@someone/1234"))
+    }
+
+    func testLinksWithTheEmbedsNowAddressStandForTheOriginal() {
+        let id = "4PTG3Z6ehGkBFwjybzWkR8"
+        let post = LinkEmbedMatch(service: .x, url: "https://x.com/jack/status/20")
+        for link in ["embeds.now/x.com/jack/status/20", "www.embeds.now/https://x.com/jack/status/20",
+                     "embeds.now/https:/twitter.com/jack/status/20", "x.embeds.now/jack/status/20"] {
+            XCTAssertEqual(match("https://\(link)"), post, link)
+        }
+        XCTAssertEqual(match("https://sp.embeds.now/track/\(id)")?.url, "https://open.spotify.com/track/\(id)")
+        XCTAssertEqual(match("https://embeds.now/album/\(id)")?.url, "https://open.spotify.com/album/\(id)")
+        for link in ["embeds.now", "embeds.now/nvidia", "embeds.now/embeds.now/x.com/jack", "embeds.now/localhost/admin",
+                     "embeds.now/192.168.1.1/@a/12345", "nope.embeds.now/jack"] {
+            XCTAssertNil(match("https://\(link)"), link)
+        }
+        XCTAssertEqual(YouTubeLink.parse(LinkEmbedLinks.unwrapped("https://yt.embeds.now/watch?v=dQw4w9WgXcQ"))?.id, "dQw4w9WgXcQ")
+        XCTAssertEqual(LinkEmbedLinks.unwrapped("https://example.com/a"), "https://example.com/a")
     }
 
     func testMastodonDoesNotStealOtherServicesLinks() {
@@ -98,10 +135,10 @@ final class LinkEmbedTests: XCTestCase {
     }
 
     @MainActor func testEveryServiceHasItsOwnPreference() {
-        XCTAssertEqual(LinkEmbedService.allCases.count, 13)
-        XCTAssertEqual(Set(LinkEmbedService.allCases.map { "\($0.modeKey)" }).count, 13)
-        XCTAssertEqual(LinkEmbedService.players, [.youtube, .spotify])
-        XCTAssertEqual(LinkEmbedService.cards.count, 11)
+        XCTAssertEqual(LinkEmbedService.allCases.count, 14)
+        XCTAssertEqual(Set(LinkEmbedService.allCases.map { "\($0.modeKey)" }).count, 14)
+        XCTAssertEqual(LinkEmbedService.players, [.youtube])
+        XCTAssertEqual(LinkEmbedService.cards.count, 13)
         XCTAssertEqual(LinkEmbedService.x.descriptionKey, "settings.media.linkEmbeds.desc.x")
     }
 

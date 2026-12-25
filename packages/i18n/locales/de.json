@@ -1664,8 +1664,9 @@
       "loading": "{{service}}-Einbettung wird geladen…",
       "unavailable": "Für diesen {{service}}-Link ist keine Vorschau möglich",
       "moreMedia": "+{{count}}",
-      "consentCard": "Diese {{service}}-Einbettung laden? Mudrix lässt sie von embeds.now abrufen, daher sieht embeds.now den Link und deine IP-Adresse – nicht {{service}}.",
-      "openImage": "Bild ansehen"
+      "consentCard": "Diese {{service}}-Einbettung laden? Mudrix lässt sie von embeds.now abrufen, daher sieht embeds.now den Link und deine IP-Adresse. Bilder und Videos darin können weiterhin von {{service}} geladen werden.",
+      "openImage": "Bild ansehen",
+      "seek": "Position im Ausschnitt"
     },
     "cannotPost": "Du kannst in diesem Raum keine Nachrichten senden"
   },
@@ -2078,13 +2079,13 @@
         "ask": "Fragen",
         "on": "Erlauben",
         "off": "Ausblenden",
-        "via": "Karten für X, Instagram, TikTok, Reddit, Facebook, Threads, Bluesky, Mastodon, Pinterest, LinkedIn und Tumblr werden von embeds.now erstellt. Wenn du einen Dienst erlaubst, werden seine Links an embeds.now gesendet, das den Beitrag für dich lädt – dein Gerät kontaktiert den Dienst selbst nie.",
+        "via": "Wenn du einen Dienst erlaubst, werden seine Links an embeds.now gesendet, das den Beitrag für dich liest und die Karte erstellt. Bilder und Videos darin können weiterhin vom Dienst selbst geladen werden.",
         "groupCards": "Karten von embeds.now",
         "groupPlayers": "Player des Dienstes",
         "allowAll": "Alle erlauben",
         "askAll": "Bei allen fragen",
         "hideAll": "Alle ausblenden",
-        "browserUnavailable": "Die Browser-Version kann diese Karten nicht laden und zeigt stattdessen einen einfachen Link. Die Desktop- und Mobil-Apps können es.",
+        "browserUnavailable": "Die Browserversion kann embeds.now nicht abfragen. Sie lädt die eigene Einbettung des Dienstes, falls es eine gibt, und zeigt sonst einen einfachen Link.",
         "bulk": "Alle Dienste",
         "desc": {
           "youtube": "Videoplayer von YouTube, per Klick gestartet",
@@ -2099,7 +2100,8 @@
           "mastodon": "Beiträge von großen Servern",
           "pinterest": "Pins mit ihren Bildern",
           "linkedin": "Öffentliche Beiträge",
-          "tumblr": "Blogbeiträge"
+          "tumblr": "Blogbeiträge",
+          "makerworld": "3D-Modelle"
         }
       }
     },

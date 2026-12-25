@@ -1664,8 +1664,9 @@
       "loading": "{{service}} gömülü içeriği yükleniyor…",
       "unavailable": "Bu {{service}} bağlantısının önizlemesi gösterilemiyor",
       "moreMedia": "+{{count}}",
-      "consentCard": "Bu {{service}} gömülü içeriği yüklensin mi? Mudrix bunu embeds.now'dan ister; bağlantıyı ve IP adresinizi {{service}} değil, embeds.now görür.",
-      "openImage": "Görseli görüntüle"
+      "consentCard": "Bu {{service}} gömülü içeriği yüklensin mi? Mudrix bunu embeds.now'dan ister; embeds.now bağlantıyı ve IP adresinizi görür. İçindeki resimler ve videolar yine de {{service}} üzerinden yüklenebilir.",
+      "openImage": "Görseli görüntüle",
+      "seek": "Klipteki konum"
     },
     "cannotPost": "Bu odada mesaj gönderemezsin"
   },
@@ -2078,13 +2079,13 @@
         "ask": "Sor",
         "on": "İzin ver",
         "off": "Gizle",
-        "via": "X, Instagram, TikTok, Reddit, Facebook, Threads, Bluesky, Mastodon, Pinterest, LinkedIn ve Tumblr kartlarını embeds.now oluşturur. Bir hizmete izin vermek, bağlantılarını embeds.now'a gönderir; gönderiyi sizin için o yükler, bu yüzden cihazınız hizmetle hiç iletişime geçmez.",
+        "via": "Bir hizmete izin vermek, bağlantılarını embeds.now'a gönderir; embeds.now gönderiyi sizin için okur ve kartı oluşturur. İçindeki resimler ve videolar yine de hizmetin kendisinden yüklenebilir.",
         "groupCards": "embeds.now kartları",
         "groupPlayers": "Hizmetin oynatıcıları",
         "allowAll": "Tümüne izin ver",
         "askAll": "Tümü için sor",
         "hideAll": "Tümünü gizle",
-        "browserUnavailable": "Tarayıcı sürümü bu kartları yükleyemez ve onun yerine düz bir bağlantı gösterir. Masaüstü ve mobil uygulamalar yükleyebilir.",
+        "browserUnavailable": "Tarayıcı sürümü embeds.now'a soramaz. Varsa hizmetin kendi gömülü içeriğini yükler, yoksa düz bir bağlantı gösterir.",
         "bulk": "Tüm hizmetler",
         "desc": {
           "youtube": "YouTube video oynatıcısı, tıklayınca başlar",
@@ -2099,7 +2100,8 @@
           "mastodon": "Büyük sunuculardaki gönderiler",
           "pinterest": "Pinler ve görselleri",
           "linkedin": "Herkese açık gönderiler",
-          "tumblr": "Blog gönderileri"
+          "tumblr": "Blog gönderileri",
+          "makerworld": "3B modeller"
         }
       }
     },

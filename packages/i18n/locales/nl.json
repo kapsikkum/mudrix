@@ -1664,8 +1664,9 @@
       "loading": "{{service}}-insluiting laden…",
       "unavailable": "Van deze {{service}}-link kan geen voorbeeld worden getoond",
       "moreMedia": "+{{count}}",
-      "consentCard": "Deze {{service}}-insluiting laden? Mudrix vraagt embeds.now om hem op te halen, dus embeds.now ziet de link en je IP-adres, niet {{service}}.",
-      "openImage": "Afbeelding bekijken"
+      "consentCard": "Deze {{service}}-insluiting laden? Mudrix vraagt embeds.now om hem op te halen, dus embeds.now ziet de link en je IP-adres. Afbeeldingen en video's erin kunnen nog steeds van {{service}} worden geladen.",
+      "openImage": "Afbeelding bekijken",
+      "seek": "Positie in het fragment"
     },
     "cannotPost": "Je kunt geen berichten sturen in deze kamer"
   },
@@ -2078,13 +2079,13 @@
         "ask": "Vragen",
         "on": "Toestaan",
         "off": "Verbergen",
-        "via": "Kaarten voor X, Instagram, TikTok, Reddit, Facebook, Threads, Bluesky, Mastodon, Pinterest, LinkedIn en Tumblr worden gemaakt door embeds.now. Als je een dienst toestaat, worden de links naar embeds.now gestuurd, dat het bericht voor je laadt, zodat je apparaat nooit zelf contact maakt met de dienst.",
+        "via": "Als je een dienst toestaat, worden de links naar embeds.now gestuurd, dat het bericht voor je leest en de kaart maakt. Afbeeldingen en video's erin kunnen nog steeds van de dienst zelf worden geladen.",
         "groupCards": "Kaarten van embeds.now",
         "groupPlayers": "Spelers van de dienst",
         "allowAll": "Alles toestaan",
         "askAll": "Overal vragen",
         "hideAll": "Alles verbergen",
-        "browserUnavailable": "De browserversie kan deze kaarten niet laden en toont in plaats daarvan een gewone link. De desktop- en mobiele apps kunnen dat wel.",
+        "browserUnavailable": "De browserversie kan embeds.now niet bevragen. Ze laadt de eigen insluiting van de dienst als die er is, en toont anders een gewone link.",
         "bulk": "Alle diensten",
         "desc": {
           "youtube": "Videospeler van YouTube, start met een klik",
@@ -2099,7 +2100,8 @@
           "mastodon": "Berichten van grote servers",
           "pinterest": "Pins met hun afbeeldingen",
           "linkedin": "Openbare berichten",
-          "tumblr": "Blogberichten"
+          "tumblr": "Blogberichten",
+          "makerworld": "3D-modellen"
         }
       }
     },

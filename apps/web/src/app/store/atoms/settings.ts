@@ -127,7 +127,10 @@ export interface Preferences {
   photoUploadSize: PhotoUploadSize;
   youtubeEmbeds: YouTubeEmbeds;
   /** Per-service link embeds; YouTube uses youtubeEmbeds above. */
+  /** Spotify's own player, in the browser */
   spotifyEmbeds: LinkEmbedMode;
+  /** Spotify cards from embeds.now, in the apps: allowing the player doesn't allow these */
+  spotifyCards: LinkEmbedMode;
   xEmbeds: LinkEmbedMode;
   instagramEmbeds: LinkEmbedMode;
   tiktokEmbeds: LinkEmbedMode;
@@ -139,6 +142,7 @@ export interface Preferences {
   pinterestEmbeds: LinkEmbedMode;
   linkedinEmbeds: LinkEmbedMode;
   tumblrEmbeds: LinkEmbedMode;
+  makerworldEmbeds: LinkEmbedMode;
   gifProvider: GifProviderPreference;
   reducedMotion: ReducedMotion;
   chatFontSize: number;
@@ -263,6 +267,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   photoUploadSize: 'original',
   youtubeEmbeds: LINK_EMBED_DEFAULT_MODES.youtube,
   spotifyEmbeds: LINK_EMBED_DEFAULT_MODES.spotify,
+  spotifyCards: 'ask',
   xEmbeds: LINK_EMBED_DEFAULT_MODES.x,
   instagramEmbeds: LINK_EMBED_DEFAULT_MODES.instagram,
   tiktokEmbeds: LINK_EMBED_DEFAULT_MODES.tiktok,
@@ -274,6 +279,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   pinterestEmbeds: LINK_EMBED_DEFAULT_MODES.pinterest,
   linkedinEmbeds: LINK_EMBED_DEFAULT_MODES.linkedin,
   tumblrEmbeds: LINK_EMBED_DEFAULT_MODES.tumblr,
+  makerworldEmbeds: LINK_EMBED_DEFAULT_MODES.makerworld,
   gifProvider: 'giphy',
   reducedMotion: 'system',
   chatFontSize: 15,
@@ -405,7 +411,9 @@ export const videoUploadMinSizeAtom = preferenceFieldAtom('videoUploadMinSize');
 export const photoStripMetadataAtom = preferenceFieldAtom('photoStripMetadata');
 export const photoUploadSizeAtom = preferenceFieldAtom('photoUploadSize');
 export const youtubeEmbedsAtom = preferenceFieldAtom('youtubeEmbeds');
-export const spotifyEmbedsAtom = preferenceFieldAtom('spotifyEmbeds');
+export const spotifyEmbedsAtom = preferenceFieldAtom(
+  import.meta.env.DESKTOP === true ? 'spotifyCards' : 'spotifyEmbeds'
+);
 export const xEmbedsAtom = preferenceFieldAtom('xEmbeds');
 export const instagramEmbedsAtom = preferenceFieldAtom('instagramEmbeds');
 export const tiktokEmbedsAtom = preferenceFieldAtom('tiktokEmbeds');
@@ -417,6 +425,7 @@ export const mastodonEmbedsAtom = preferenceFieldAtom('mastodonEmbeds');
 export const pinterestEmbedsAtom = preferenceFieldAtom('pinterestEmbeds');
 export const linkedinEmbedsAtom = preferenceFieldAtom('linkedinEmbeds');
 export const tumblrEmbedsAtom = preferenceFieldAtom('tumblrEmbeds');
+export const makerworldEmbedsAtom = preferenceFieldAtom('makerworldEmbeds');
 
 /** The setting behind each service, so the timeline and the settings list stay in step. */
 export const linkEmbedModeAtoms = {
@@ -433,6 +442,7 @@ export const linkEmbedModeAtoms = {
   pinterest: pinterestEmbedsAtom,
   linkedin: linkedinEmbedsAtom,
   tumblr: tumblrEmbedsAtom,
+  makerworld: makerworldEmbedsAtom,
 } as unknown as Record<LinkEmbedServiceId, WritableAtom<LinkEmbedMode, [LinkEmbedMode], void>>;
 export const gifProviderAtom = preferenceFieldAtom('gifProvider');
 export const reducedMotionAtom = preferenceFieldAtom('reducedMotion');

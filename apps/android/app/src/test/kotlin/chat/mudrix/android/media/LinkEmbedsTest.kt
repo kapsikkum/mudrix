@@ -12,7 +12,8 @@ class LinkEmbedsTest {
         assertEquals(LinkEmbedService.x to "https://x.com/JesseCohenInv/status/2120962452137431338", match("https://twitter.com/JesseCohenInv/status/2120962452137431338?s=20"))
         assertEquals(LinkEmbedService.x to "https://x.com/i/status/123", match("https://x.com/i/web/status/123"))
         assertEquals(LinkEmbedService.x to "https://t.co/abc", match("https://t.co/abc"))
-        assertNull(match("https://x.com/JesseCohenInv"))
+        assertEquals(LinkEmbedService.x to "https://x.com/JesseCohenInv", match("https://x.com/JesseCohenInv"))
+        assertNull(match("https://x.com/explore"))
         assertNull(match("https://x.com/way_too_long_user_name_here/status/1"))
     }
 
@@ -22,7 +23,9 @@ class LinkEmbedsTest {
         assertEquals(LinkEmbedService.instagram to "https://www.instagram.com/reel/CzAbC12/", match("https://instagram.com/reels/CzAbC12"))
         assertEquals(LinkEmbedService.instagram to "https://www.instagram.com/p/CzAbC12/", match("https://instagram.com/tv/CzAbC12"))
         assertEquals(LinkEmbedService.instagram, LinkEmbeds.match("https://www.instagram.com/share/BAbc")?.service)
-        assertNull(match("https://www.instagram.com/someone/"))
+        assertEquals(LinkEmbedService.instagram to "https://www.instagram.com/reel/CzAbC12/", match("https://www.instagram.com/someone/reel/CzAbC12/"))
+        assertEquals(LinkEmbedService.instagram to "https://www.instagram.com/someone/", match("https://www.instagram.com/someone/?hl=en"))
+        assertNull(match("https://www.instagram.com/explore/"))
     }
 
     @Test
@@ -64,7 +67,8 @@ class LinkEmbedsTest {
             LinkEmbedService.bluesky to "https://bsky.app/profile/tapenori.bsky.social/post/3n2bm4iim3kqh",
             match("https://bsky.app/profile/tapenori.bsky.social/post/3n2bm4iim3kqh"),
         )
-        assertNull(match("https://bsky.app/profile/tapenori.bsky.social"))
+        assertEquals(LinkEmbedService.bluesky to "https://bsky.app/profile/tapenori.bsky.social", match("https://bsky.app/profile/tapenori.bsky.social"))
+        assertEquals(LinkEmbedService.threads to "https://www.threads.net/@zuck", match("https://www.threads.com/@zuck"))
         assertEquals(LinkEmbedService.pinterest to "https://www.pinterest.com/pin/12345678/", match("https://de.pinterest.com/pin/12345678/"))
         assertEquals(LinkEmbedService.pinterest, LinkEmbeds.match("https://pin.it/abc")?.service)
         assertEquals(LinkEmbedService.linkedin, LinkEmbeds.match("https://www.linkedin.com/posts/someone_abc-activity-123")?.service)
@@ -92,6 +96,37 @@ class LinkEmbedsTest {
     }
 
     @Test
+    fun spotifyAndMakerworld() {
+        val id = "4PTG3Z6ehGkBFwjybzWkR8"
+        assertEquals(LinkEmbedService.spotify to "https://open.spotify.com/track/$id", match("https://open.spotify.com/intl-de/track/$id?si=abc"))
+        assertEquals(LinkEmbedService.spotify to "https://open.spotify.com/album/$id", match("https://open.spotify.com/embed/album/$id"))
+        assertEquals(LinkEmbedService.spotify to "https://open.spotify.com/user/some%20one", match("https://open.spotify.com/user/some%20one"))
+        assertEquals(LinkEmbedService.spotify, LinkEmbeds.match("https://spotify.link/abc")?.service)
+        assertNull(match("https://open.spotify.com/track/short"))
+        assertNull(match("https://open.spotify.com/search/$id"))
+        assertEquals(LinkEmbedService.makerworld to "https://makerworld.com/en/models/1234567", match("https://makerworld.com/de/models/1234567-a-sign#profileId-1"))
+        assertNull(match("https://makerworld.com/en/@someone/1234"))
+    }
+
+    @Test
+    fun linksWithTheEmbedsNowAddressStandForTheOriginal() {
+        val id = "4PTG3Z6ehGkBFwjybzWkR8"
+        val post = LinkEmbedService.x to "https://x.com/jack/status/20"
+        assertEquals(post, match("https://embeds.now/x.com/jack/status/20"))
+        assertEquals(post, match("https://www.embeds.now/https://x.com/jack/status/20"))
+        assertEquals(post, match("https://embeds.now/https:/twitter.com/jack/status/20"))
+        assertEquals(post, match("https://x.embeds.now/jack/status/20"))
+        assertEquals(LinkEmbedService.spotify to "https://open.spotify.com/track/$id", match("https://sp.embeds.now/track/$id"))
+        assertEquals(LinkEmbedService.spotify to "https://open.spotify.com/album/$id", match("https://embeds.now/album/$id"))
+        for (nothing in listOf("", "/nvidia", "/embeds.now/x.com/jack", "/localhost/admin", "/192.168.1.1/@a/12345")) {
+            assertNull(nothing, match("https://embeds.now$nothing"))
+        }
+        assertNull(match("https://nope.embeds.now/jack"))
+        assertEquals("https://youtube.com/watch?v=dQw4w9WgXcQ", LinkEmbeds.unwrapped("https://yt.embeds.now/watch?v=dQw4w9WgXcQ"))
+        assertEquals("https://example.com/a", LinkEmbeds.unwrapped("https://example.com/a"))
+    }
+
+    @Test
     fun hostsMustBePublicHttpsNames() {
         assertEquals(LinkEmbedService.x to "https://x.com/a/status/1", match("http://x.com/a/status/1"))
         assertNull(match("ftp://x.com/a/status/1"))
@@ -116,13 +151,12 @@ class LinkEmbedsTest {
     fun serviceTableMatchesTheWeb() {
         assertEquals(
             listOf(
-                "youtubeEmbeds", "spotifyEmbeds", "xEmbeds", "instagramEmbeds", "tiktokEmbeds", "redditEmbeds", "facebookEmbeds",
-                "threadsEmbeds", "blueskyEmbeds", "mastodonEmbeds", "pinterestEmbeds", "linkedinEmbeds", "tumblrEmbeds",
+                "youtubeEmbeds", "spotifyCards", "xEmbeds", "instagramEmbeds", "tiktokEmbeds", "redditEmbeds", "facebookEmbeds",
+                "threadsEmbeds", "blueskyEmbeds", "mastodonEmbeds", "pinterestEmbeds", "linkedinEmbeds", "tumblrEmbeds", "makerworldEmbeds",
             ),
             LinkEmbedService.entries.map { it.prefKey },
         )
-        assertEquals(LinkEmbedMode.on, LinkEmbedService.spotify.defaultMode)
-        assertEquals(setOf(LinkEmbedMode.ask), LinkEmbedService.entries.filter { it != LinkEmbedService.spotify }.map { it.defaultMode }.toSet())
-        assertEquals(11, LinkEmbedService.cards.size)
+        assertEquals(listOf(LinkEmbedService.youtube), LinkEmbedService.players)
+        assertEquals(13, LinkEmbedService.cards.size)
     }
 }

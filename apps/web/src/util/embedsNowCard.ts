@@ -135,6 +135,7 @@ function safeMedia(media: LinkEmbedMedia | null | undefined): GalleryItem | null
     url,
     kind: media.kind,
     description: typeof media.description === 'string' ? media.description.slice(0, 300) : null,
+    poster: safeCardUrl(media.poster),
   };
 }
 

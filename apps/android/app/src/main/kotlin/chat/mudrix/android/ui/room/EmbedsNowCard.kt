@@ -29,11 +29,15 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -60,7 +64,11 @@ import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import chat.mudrix.android.LocalPrefs
@@ -70,13 +78,17 @@ import chat.mudrix.android.media.EmbedSpan
 import chat.mudrix.android.media.LinkEmbedLoader
 import chat.mudrix.android.media.LinkEmbedMatch
 import chat.mudrix.android.media.LinkEmbedMode
+import chat.mudrix.android.media.LinkEmbedService
 import chat.mudrix.android.ui.BarTextButton
+import chat.mudrix.android.ui.CopyToast
+import chat.mudrix.android.ui.L10n
 import chat.mudrix.android.ui.PhIcon
 import chat.mudrix.android.ui.PhWeight
 import chat.mudrix.android.ui.PrimaryButton
 import chat.mudrix.android.ui.SecondaryButton
 import chat.mudrix.android.ui.theme.theme
 import chat.mudrix.android.ui.theme.wizardFont
+import chat.mudrix.android.ui.touchTarget
 import chat.mudrix.android.ui.tr
 import chat.mudrix.core.LinkEmbedBlock
 import chat.mudrix.core.LinkEmbedCard
@@ -85,6 +97,8 @@ import chat.mudrix.core.LinkEmbedMediaKind
 import chat.mudrix.tokens.WZ
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 
 /** Most pictures and videos one card shows; the grid itself draws four, the rest sit behind a "+N" */
@@ -105,11 +119,10 @@ private sealed interface EmbedState {
  */
 @Composable
 fun EmbedsNowLink(match: LinkEmbedMatch, mode: LinkEmbedMode, fallback: @Composable () -> Unit) {
-    var dismissed by remember(match.url) { mutableStateOf(false) }
-    when {
-        mode == LinkEmbedMode.off || dismissed -> fallback()
-        mode == LinkEmbedMode.ask -> EmbedConsent(match, onDeny = { dismissed = true })
-        else -> EmbedsNowCard(match, fallback)
+    when (mode) {
+        LinkEmbedMode.off -> fallback()
+        LinkEmbedMode.ask -> EmbedConsent(match)
+        LinkEmbedMode.on -> EmbedsNowCard(match, fallback)
     }
 }
 
@@ -122,7 +135,7 @@ private fun embedCardModifier() = Modifier
     .background(theme.fill)
 
 @Composable
-private fun EmbedConsent(match: LinkEmbedMatch, onDeny: () -> Unit) {
+private fun EmbedConsent(match: LinkEmbedMatch) {
     val prefs = LocalPrefs.current
     val service = match.service
     Column(
@@ -133,7 +146,7 @@ private fun EmbedConsent(match: LinkEmbedMatch, onDeny: () -> Unit) {
         Text(tr("timeline.linkEmbed.consentCard", service.label), style = wizardFont(WZ.FontSize.md), color = theme.textPrimary)
         Row(horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3)) {
             PrimaryButton(tr("timeline.linkEmbed.allow"), { prefs.setLinkEmbedMode(service, LinkEmbedMode.on) }, Modifier.weight(1f))
-            SecondaryButton(tr("timeline.linkEmbed.deny"), onDeny, Modifier.weight(1f))
+            SecondaryButton(tr("timeline.linkEmbed.deny"), { prefs.setLinkEmbedMode(service, LinkEmbedMode.off) }, Modifier.weight(1f))
         }
     }
 }
@@ -162,7 +175,7 @@ fun EmbedsNowCard(match: LinkEmbedMatch, fallback: @Composable () -> Unit) {
     when (val current = state) {
         EmbedState.Loading -> EmbedSkeleton(match.service.label)
         EmbedState.Missing, EmbedState.Failed -> fallback()
-        is EmbedState.Ready -> EmbedCardContent(current.card, match.service.label)
+        is EmbedState.Ready -> EmbedCardContent(current.card, match.service)
     }
 }
 
@@ -188,7 +201,7 @@ private fun accentColor(accent: Long?): Color {
 }
 
 @Composable
-private fun EmbedCardContent(card: LinkEmbedCard, serviceLabel: String) {
+private fun EmbedCardContent(card: LinkEmbedCard, service: LinkEmbedService) {
     val uriHandler = LocalUriHandler.current
     val open: (String) -> Unit = { url -> if (EmbedMarkdown.isSafeLink(url)) runCatching { uriHandler.openUri(url) } }
     var viewing by remember(card.url) { mutableStateOf<Pair<List<LinkEmbedMedia>, Int>?>(null) }
@@ -198,12 +211,14 @@ private fun EmbedCardContent(card: LinkEmbedCard, serviceLabel: String) {
             Modifier.weight(1f).padding(WZ.Space.space4),
             verticalArrangement = Arrangement.spacedBy(WZ.Space.space3),
         ) {
-            for (block in card.blocks) {
+            card.blocks.forEachIndexed { index, block ->
                 when (block) {
-                    is LinkEmbedBlock.Text -> EmbedTextBlock(block, open)
+                    is LinkEmbedBlock.Text -> EmbedTextBlock(block, cover = service == LinkEmbedService.spotify, first = index == 0, open)
                     is LinkEmbedBlock.Gallery -> {
-                        val items = block.items.filter { it.kind != LinkEmbedMediaKind.audio && EmbedMarkdown.isSafeLink(it.url) }.take(MAX_MEDIA)
-                        if (items.isNotEmpty()) EmbedGallery(items, serviceLabel) { index -> viewing = items to index }
+                        val (clips, items) = block.items.filter { EmbedMarkdown.isSafeLink(it.url) }.take(MAX_MEDIA)
+                            .partition { it.kind == LinkEmbedMediaKind.audio }
+                        if (items.isNotEmpty()) EmbedGallery(items, service.label) { index -> viewing = items to index }
+                        for (clip in clips) EmbedAudioClip(clip.url)
                     }
                     LinkEmbedBlock.Separator -> Box(Modifier.fillMaxWidth().height(1.dp).background(theme.border.copy(alpha = 0.6f)))
                     is LinkEmbedBlock.Buttons -> EmbedButtons(block, open)
@@ -216,7 +231,7 @@ private fun EmbedCardContent(card: LinkEmbedCard, serviceLabel: String) {
 }
 
 @Composable
-private fun EmbedTextBlock(block: LinkEmbedBlock.Text, open: (String) -> Unit) {
+private fun EmbedTextBlock(block: LinkEmbedBlock.Text, cover: Boolean, first: Boolean, open: (String) -> Unit) {
     val lines = remember(block.markdown) { EmbedMarkdown.parse(block.markdown) }
     val linkColor = theme.linkColor
     Row(horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4)) {
@@ -235,7 +250,8 @@ private fun EmbedTextBlock(block: LinkEmbedBlock.Text, open: (String) -> Unit) {
             EmbedImage(
                 thumbnail.url,
                 thumbnail.description,
-                Modifier.size(WZ.SizeAvatar.md).clip(RoundedCornerShape(WZ.Radius.lg)),
+                // The picture of what a Spotify link is about is bigger than a face, or than an artist's songs
+                Modifier.size(if (cover && first) WZ.SizeAvatar.xl else WZ.SizeAvatar.md).clip(RoundedCornerShape(if (cover) WZ.Radius.sm else WZ.Radius.lg)),
                 maxSide = 256,
             )
         }
@@ -325,7 +341,8 @@ private fun EmbedMediaCell(media: LinkEmbedMedia, serviceLabel: String, more: In
             .then(if (video) Modifier.semantics { contentDescription = play } else Modifier),
         contentAlignment = Alignment.Center,
     ) {
-        if (!video) EmbedImage(media.url, media.description, Modifier.fillMaxSize())
+        val picture = if (video) media.poster?.takeIf { EmbedMarkdown.isSafeLink(it) } else media.url
+        if (picture != null) EmbedImage(picture, media.description, Modifier.fillMaxSize())
         if (video) {
             Box(
                 Modifier.size(WZ.Space.space11).clip(CircleShape).background(theme.overlay),
@@ -338,6 +355,101 @@ private fun EmbedMediaCell(media: LinkEmbedMedia, serviceLabel: String, more: In
             Box(Modifier.matchParentSize().background(theme.overlay), contentAlignment = Alignment.Center) {
                 Text(tr("timeline.linkEmbed.moreMedia", more), style = wizardFont(WZ.FontSize.lg, FontWeight.SemiBold), color = theme.textOnAccent)
             }
+        }
+    }
+}
+
+/** A song or podcast clip: play, seek and the time left. Nothing is loaded before play is tapped. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun EmbedAudioClip(url: String) {
+    val context = LocalContext.current
+    var player by remember(url) { mutableStateOf<ExoPlayer?>(null) }
+    var playing by remember(url) { mutableStateOf(false) }
+    var duration by remember(url) { mutableLongStateOf(0L) }
+    var position by remember(url) { mutableLongStateOf(0L) }
+    DisposableEffect(player) {
+        val current = player
+        onDispose { current?.release() }
+    }
+    LaunchedEffect(player, playing) {
+        while (playing && isActive) {
+            player?.let { position = it.currentPosition }
+            delay(100)
+        }
+    }
+
+    fun start(): ExoPlayer = ExoPlayer.Builder(context).build().apply {
+        // Other apps' sound stops for the clip, and the clip for a phone call or pulled-out headphones
+        setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), true)
+        setHandleAudioBecomingNoisy(true)
+        // The clip may come as a video of its cover, which the card already shows
+        trackSelectionParameters = trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, true).build()
+        addListener(object : Player.Listener {
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                playing = isPlaying
+            }
+
+            override fun onPlaybackStateChanged(state: Int) {
+                if (state == Player.STATE_READY) duration = this@apply.duration.coerceAtLeast(0)
+                if (state == Player.STATE_ENDED) {
+                    pause()
+                    seekTo(0)
+                    position = 0
+                }
+            }
+
+            override fun onPlayerError(error: PlaybackException) {
+                CopyToast.show(L10n.format("timeline.mediaLoadFailed"), CopyToast.Kind.error)
+                player = null
+                position = 0
+            }
+        })
+        setMediaItem(MediaItem.fromUri(Uri.parse(url)))
+        prepare()
+        player = this
+    }
+
+    val label = tr(if (playing) "voiceMessagePlayer.pause" else "voiceMessagePlayer.play")
+    val seek = tr("timeline.linkEmbed.seek")
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3)) {
+        Box(
+            Modifier.touchTarget().size(WZ.Space.space10).clip(CircleShape).background(theme.accent)
+                .clickable(role = Role.Button) { if (playing) player?.pause() else (player ?: start()).play() }
+                .semantics { contentDescription = label },
+            contentAlignment = Alignment.Center,
+        ) {
+            PhIcon(if (playing) "pause" else "play", PhWeight.fill, size = WZ.SizeIcon.sm, tint = theme.textOnAccent)
+        }
+        val colors = SliderDefaults.colors(
+            thumbColor = theme.accent,
+            activeTrackColor = theme.accent,
+            inactiveTrackColor = theme.bgActive,
+            disabledThumbColor = theme.accent,
+            disabledInactiveTrackColor = theme.bgActive,
+        )
+        Slider(
+            value = if (duration > 0) position.toFloat() / duration else 0f,
+            onValueChange = {
+                position = (it * duration).toLong()
+                player?.seekTo(position)
+            },
+            enabled = duration > 0,
+            modifier = Modifier.weight(1f).semantics { contentDescription = seek },
+            thumb = { Box(Modifier.size(WZ.Space.space5).background(theme.accent, CircleShape)) },
+            track = {
+                SliderDefaults.Track(
+                    it,
+                    Modifier.height(WZ.Space.space2),
+                    enabled = duration > 0,
+                    colors = colors,
+                    drawStopIndicator = null,
+                    thumbTrackGapSize = 0.dp,
+                )
+            },
+        )
+        if (duration > 0) {
+            Text(Formats.duration((duration - position) / 1000.0), style = wizardFont(WZ.FontSize.sm), color = theme.textMuted)
         }
     }
 }

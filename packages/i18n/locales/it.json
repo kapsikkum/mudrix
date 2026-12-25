@@ -1664,8 +1664,9 @@
       "loading": "Caricamento del contenuto incorporato di {{service}}…",
       "unavailable": "Non è possibile mostrare l'anteprima di questo link di {{service}}",
       "moreMedia": "+{{count}}",
-      "consentCard": "Caricare questo contenuto incorporato di {{service}}? Mudrix chiede a embeds.now di recuperarlo, quindi embeds.now vede il link e il tuo indirizzo IP, non {{service}}.",
-      "openImage": "Visualizza immagine"
+      "consentCard": "Caricare questo contenuto incorporato di {{service}}? Mudrix chiede a embeds.now di recuperarlo, quindi embeds.now vede il link e il tuo indirizzo IP. Immagini e video possono comunque essere caricati da {{service}}.",
+      "openImage": "Visualizza immagine",
+      "seek": "Posizione nell'estratto"
     },
     "cannotPost": "Non puoi inviare messaggi in questa stanza"
   },
@@ -2078,13 +2079,13 @@
         "ask": "Chiedi",
         "on": "Consenti",
         "off": "Nascondi",
-        "via": "Le schede per X, Instagram, TikTok, Reddit, Facebook, Threads, Bluesky, Mastodon, Pinterest, LinkedIn e Tumblr sono create da embeds.now. Consentire un servizio invia i suoi link a embeds.now, che carica il post per te, quindi il tuo dispositivo non contatta mai il servizio.",
+        "via": "Consentire un servizio invia i suoi link a embeds.now, che legge il post per te e crea la scheda. Immagini e video possono comunque essere caricati dal servizio stesso.",
         "groupCards": "Schede da embeds.now",
         "groupPlayers": "Player del servizio",
         "allowAll": "Consenti tutto",
         "askAll": "Chiedi per tutti",
         "hideAll": "Nascondi tutto",
-        "browserUnavailable": "La versione browser non può caricare queste schede e mostra invece un semplice link. Le app desktop e mobili sì.",
+        "browserUnavailable": "La versione browser non può interrogare embeds.now. Carica il contenuto incorporato del servizio, se esiste, altrimenti mostra un semplice link.",
         "bulk": "Tutti i servizi",
         "desc": {
           "youtube": "Player video di YouTube, si avvia con un clic",
@@ -2099,7 +2100,8 @@
           "mastodon": "Post dei server più grandi",
           "pinterest": "Pin e le loro immagini",
           "linkedin": "Post pubblici",
-          "tumblr": "Post dei blog"
+          "tumblr": "Post dei blog",
+          "makerworld": "Modelli 3D"
         }
       }
     },

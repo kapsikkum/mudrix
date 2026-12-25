@@ -1220,11 +1220,14 @@ public struct LinkEmbedMedia: Codable, Hashable, Sendable {
     public var url: String
     public var kind: LinkEmbedMediaKind
     public var description: String?
+    /// The still picture of a video, an `https` address
+    public var poster: String?
 
-    public init(url: String, kind: LinkEmbedMediaKind, description: String? = nil) {
+    public init(url: String, kind: LinkEmbedMediaKind, description: String? = nil, poster: String? = nil) {
         self.url = url
         self.kind = kind
         self.description = description
+        self.poster = poster
     }
 }
 

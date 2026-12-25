@@ -165,7 +165,7 @@ final class AppPreferences: ObservableObject {
     @Published var photoStripMetadata: Bool { didSet { save("photoStripMetadata", photoStripMetadata); syncIfNeeded() } }
     @Published var photoUploadSize: PhotoUploadSize { didSet { save("photoUploadSize", photoUploadSize.rawValue); syncIfNeeded() } }
     @Published var youtubeEmbeds: YouTubeEmbeds { didSet { save("youtubeEmbeds", youtubeEmbeds.rawValue); syncIfNeeded() } }
-    @Published var spotifyEmbeds: LinkEmbedMode { didSet { save("spotifyEmbeds", spotifyEmbeds.rawValue); syncIfNeeded() } }
+    @Published var spotifyCards: LinkEmbedMode { didSet { save("spotifyCards", spotifyCards.rawValue); syncIfNeeded() } }
     @Published var xEmbeds: LinkEmbedMode { didSet { save("xEmbeds", xEmbeds.rawValue); syncIfNeeded() } }
     @Published var instagramEmbeds: LinkEmbedMode { didSet { save("instagramEmbeds", instagramEmbeds.rawValue); syncIfNeeded() } }
     @Published var tiktokEmbeds: LinkEmbedMode { didSet { save("tiktokEmbeds", tiktokEmbeds.rawValue); syncIfNeeded() } }
@@ -177,6 +177,7 @@ final class AppPreferences: ObservableObject {
     @Published var pinterestEmbeds: LinkEmbedMode { didSet { save("pinterestEmbeds", pinterestEmbeds.rawValue); syncIfNeeded() } }
     @Published var linkedinEmbeds: LinkEmbedMode { didSet { save("linkedinEmbeds", linkedinEmbeds.rawValue); syncIfNeeded() } }
     @Published var tumblrEmbeds: LinkEmbedMode { didSet { save("tumblrEmbeds", tumblrEmbeds.rawValue); syncIfNeeded() } }
+    @Published var makerworldEmbeds: LinkEmbedMode { didSet { save("makerworldEmbeds", makerworldEmbeds.rawValue); syncIfNeeded() } }
 
     @Published var timeFormat: TimeFormat { didSet { save("timeFormat", timeFormat.rawValue); syncIfNeeded() } }
     @Published var dateFormat: DateFormatStyle { didSet { save("dateFormat", dateFormat.rawValue); syncIfNeeded() } }
@@ -336,7 +337,7 @@ final class AppPreferences: ObservableObject {
         photoStripMetadata = d.bool(forKey: "photoStripMetadata")
         photoUploadSize = Self.stored(d, "photoUploadSize", .original)
         youtubeEmbeds = Self.stored(d, "youtubeEmbeds", .ask)
-        spotifyEmbeds = Self.stored(d, "spotifyEmbeds", .ask)
+        spotifyCards = Self.stored(d, "spotifyCards", .ask)
         xEmbeds = Self.stored(d, "xEmbeds", .ask)
         instagramEmbeds = Self.stored(d, "instagramEmbeds", .ask)
         tiktokEmbeds = Self.stored(d, "tiktokEmbeds", .ask)
@@ -348,6 +349,7 @@ final class AppPreferences: ObservableObject {
         pinterestEmbeds = Self.stored(d, "pinterestEmbeds", .ask)
         linkedinEmbeds = Self.stored(d, "linkedinEmbeds", .ask)
         tumblrEmbeds = Self.stored(d, "tumblrEmbeds", .ask)
+        makerworldEmbeds = Self.stored(d, "makerworldEmbeds", .ask)
 
         timeFormat = Self.stored(d, "timeFormat", .auto)
         dateFormat = Self.stored(d, "dateFormat", .long)
@@ -517,7 +519,7 @@ final class AppPreferences: ObservableObject {
             boolKey("photoStripMetadata", \.photoStripMetadata),
             enumKey("photoUploadSize", \.photoUploadSize),
             enumKey("youtubeEmbeds", \.youtubeEmbeds),
-            enumKey("spotifyEmbeds", \.spotifyEmbeds),
+            enumKey("spotifyCards", \.spotifyCards),
             enumKey("xEmbeds", \.xEmbeds),
             enumKey("instagramEmbeds", \.instagramEmbeds),
             enumKey("tiktokEmbeds", \.tiktokEmbeds),
@@ -529,6 +531,7 @@ final class AppPreferences: ObservableObject {
             enumKey("pinterestEmbeds", \.pinterestEmbeds),
             enumKey("linkedinEmbeds", \.linkedinEmbeds),
             enumKey("tumblrEmbeds", \.tumblrEmbeds),
+            enumKey("makerworldEmbeds", \.makerworldEmbeds),
             enumKey("timeFormat", \.timeFormat),
             enumKey("dateFormat", \.dateFormat),
             enumKey("emojiOnlySize", \.emojiOnlySize),

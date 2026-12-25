@@ -1664,8 +1664,9 @@
       "loading": "Chargement de l'intégration {{service}}…",
       "unavailable": "Ce lien {{service}} ne peut pas être prévisualisé",
       "moreMedia": "+{{count}}",
-      "consentCard": "Charger cette intégration {{service}} ? Mudrix demande à embeds.now de la récupérer, donc embeds.now voit le lien et votre adresse IP, pas {{service}}.",
-      "openImage": "Voir l'image"
+      "consentCard": "Charger cette intégration {{service}} ? Mudrix demande à embeds.now de la récupérer, donc embeds.now voit le lien et votre adresse IP. Ses images et vidéos peuvent tout de même se charger depuis {{service}}.",
+      "openImage": "Voir l'image",
+      "seek": "Position dans l'extrait"
     },
     "cannotPost": "Vous ne pouvez pas envoyer de messages dans ce salon"
   },
@@ -2078,13 +2079,13 @@
         "ask": "Demander",
         "on": "Autoriser",
         "off": "Masquer",
-        "via": "Les cartes pour X, Instagram, TikTok, Reddit, Facebook, Threads, Bluesky, Mastodon, Pinterest, LinkedIn et Tumblr sont créées par embeds.now. Autoriser un service envoie ses liens à embeds.now, qui charge la publication pour vous : votre appareil ne contacte jamais le service lui-même.",
+        "via": "Autoriser un service envoie ses liens à embeds.now, qui lit la publication pour vous et crée la carte. Ses images et vidéos peuvent tout de même se charger depuis le service lui-même.",
         "groupCards": "Cartes d'embeds.now",
         "groupPlayers": "Lecteurs du service",
         "allowAll": "Tout autoriser",
         "askAll": "Tout demander",
         "hideAll": "Tout masquer",
-        "browserUnavailable": "La version navigateur ne peut pas charger ces cartes et affiche un simple lien à la place. Les applications de bureau et mobiles le peuvent.",
+        "browserUnavailable": "La version navigateur ne peut pas interroger embeds.now. Elle charge l'intégration du service lorsqu'il y en a une, et affiche sinon un simple lien.",
         "bulk": "Tous les services",
         "desc": {
           "youtube": "Lecteur vidéo YouTube, lancé d'un clic",
@@ -2099,7 +2100,8 @@
           "mastodon": "Publications des grands serveurs",
           "pinterest": "Épingles et leurs images",
           "linkedin": "Publications publiques",
-          "tumblr": "Articles de blog"
+          "tumblr": "Articles de blog",
+          "makerworld": "Modèles 3D"
         }
       }
     },

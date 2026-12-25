@@ -1,4 +1,5 @@
 import AVFoundation
+import Combine
 import MudrixCore
 import SwiftUI
 
@@ -223,14 +224,15 @@ extension MessageText {
 
 // MARK: - Link embeds built by embeds.now
 
-/// A service with its own link-embed setting. YouTube keeps its own card (`YouTubeCard`); Spotify has a setting, which
-/// the web uses for its player, but no card on iOS yet. Every other one is drawn from an embeds.now card.
+/// A service with its own link-embed setting. YouTube keeps its own card (`YouTubeCard`); every other one is drawn from
+/// an embeds.now card.
 enum LinkEmbedService: String, CaseIterable, Identifiable {
-    case youtube, spotify, x, instagram, tiktok, reddit, facebook, threads, bluesky, mastodon, pinterest, linkedin, tumblr
+    case youtube, spotify, x, instagram, tiktok, reddit, facebook, threads, bluesky, mastodon, pinterest, linkedin, tumblr,
+         makerworld
 
     var id: String { rawValue }
 
-    static let players: [LinkEmbedService] = [.youtube, .spotify]
+    static let players: [LinkEmbedService] = [.youtube]
     static let cards: [LinkEmbedService] = allCases.filter { !players.contains($0) }
 
     /// Brand names are not translated
@@ -249,6 +251,7 @@ enum LinkEmbedService: String, CaseIterable, Identifiable {
         case .pinterest: return "Pinterest"
         case .linkedin: return "LinkedIn"
         case .tumblr: return "Tumblr"
+        case .makerworld: return "MakerWorld"
         }
     }
 
@@ -256,7 +259,7 @@ enum LinkEmbedService: String, CaseIterable, Identifiable {
     var icon: String {
         switch self {
         case .youtube: return "ph-youtube-logo-fill"
-        case .spotify: return "ph-speaker-high-regular"
+        case .spotify: return "ph-music-note-regular"
         case .x: return "ph-chat-text-regular"
         case .instagram: return "ph-camera-regular"
         case .tiktok: return "ph-film-strip-regular"
@@ -268,6 +271,7 @@ enum LinkEmbedService: String, CaseIterable, Identifiable {
         case .pinterest: return "ph-push-pin-regular"
         case .linkedin: return "ph-note-pencil-regular"
         case .tumblr: return "ph-quotes-regular"
+        case .makerworld: return "ph-cube-regular"
         }
     }
 
@@ -287,6 +291,7 @@ enum LinkEmbedService: String, CaseIterable, Identifiable {
         case .pinterest: return 0xE60023
         case .linkedin: return 0x0A66C2
         case .tumblr: return 0x36465D
+        case .makerworld: return 0x00AE42
         }
     }
 
@@ -295,7 +300,8 @@ enum LinkEmbedService: String, CaseIterable, Identifiable {
     @MainActor var modeKey: ReferenceWritableKeyPath<AppPreferences, LinkEmbedMode> {
         switch self {
         case .youtube: return \.youtubeEmbeds
-        case .spotify: return \.spotifyEmbeds
+        // Not `spotifyEmbeds`: that allows Spotify's own player in the browser, which asks somebody else
+        case .spotify: return \.spotifyCards
         case .x: return \.xEmbeds
         case .instagram: return \.instagramEmbeds
         case .tiktok: return \.tiktokEmbeds
@@ -307,6 +313,7 @@ enum LinkEmbedService: String, CaseIterable, Identifiable {
         case .pinterest: return \.pinterestEmbeds
         case .linkedin: return \.linkedinEmbeds
         case .tumblr: return \.tumblrEmbeds
+        case .makerworld: return \.makerworldEmbeds
         }
     }
 }
@@ -355,6 +362,20 @@ enum LinkEmbedLinks {
     }
 
     static func match(_ raw: String) -> LinkEmbedMatch? {
+        guard let link = read(raw) else { return nil }
+        for (service, parse) in parsers {
+            if let url = parse(link) { return LinkEmbedMatch(service: service, url: url) }
+        }
+        return nil
+    }
+
+    /// `raw`, or the link it stands for when it is written with embeds.now's address
+    static func unwrapped(_ raw: String) -> String {
+        guard let host = URLComponents(string: raw)?.host?.lowercased(), isEmbedsNow(host) else { return raw }
+        return read(raw)?.normalized ?? raw
+    }
+
+    private static func read(_ raw: String) -> Link? {
         guard raw.count <= maxLength, var components = URLComponents(string: raw),
               let scheme = components.scheme?.lowercased(), scheme == "https" || scheme == "http",
               components.user == nil, components.password == nil, components.port == nil,
@@ -367,21 +388,91 @@ enum LinkEmbedLinks {
             return text.removingPercentEncoding ?? text
         }
         let link = Link(components: components, host: host, segments: segments)
-        for (service, parse) in parsers {
-            if let url = parse(link) { return LinkEmbedMatch(service: service, url: url) }
-        }
-        return nil
+        return isEmbedsNow(host) ? original(link).flatMap(read) : link
+    }
+
+    private static let embedsNowHost = "embeds.now"
+
+    /// embeds.now's short addresses: `x.embeds.now/user` stands for `x.com/user`
+    private static let embedsNowShortHosts = [
+        "sp": "open.spotify.com",
+        "sl": "spotify.link",
+        "x": "x.com",
+        "tw": "twitter.com",
+        "i": "instagram.com",
+        "ig": "instagram.com",
+        "tt": "tiktok.com",
+        "vm": "vm.tiktok.com",
+        "vt": "vt.tiktok.com",
+        "r": "reddit.com",
+        "rd": "redd.it",
+        "fb": "facebook.com",
+        "fw": "fb.watch",
+        "th": "threads.com",
+        "bs": "bsky.app",
+        "ma": "mastodon.social",
+        "pi": "pinterest.com",
+        "pn": "pin.it",
+        "li": "linkedin.com",
+        "ld": "lnkd.in",
+        "tb": "tumblr.com",
+        "mw": "makerworld.com",
+        "yt": "youtube.com",
+    ]
+
+    private static func isEmbedsNow(_ host: String) -> Bool { host == embedsNowHost || host.hasSuffix(".\(embedsNowHost)") }
+
+    /// The link that one written with embeds.now's address stands for, or nil when it stands for none
+    private static func original(_ l: Link) -> String? {
+        // A whole link may follow; the slashes of its scheme are often merged into one
+        let path = l.components.percentEncodedPath
+            .replacingOccurrences(of: "^/+(https?:/*)?", with: "", options: .regularExpression)
+        let query = l.components.percentEncodedQuery.map { "?\($0)" } ?? ""
+        let short = l.host == embedsNowHost ? "www" : String(l.host.dropLast(embedsNowHost.count + 1))
+        if short != "www" { return embedsNowShortHosts[short].map { "https://\($0)/\(path)\(query)" } }
+        let parts = path.split(separator: "/")
+        guard parts.count > 1, let first = parts.first.map(String.init) else { return nil }
+        if spotifyTypes.contains(first) { return "https://open.spotify.com/\(path)\(query)" }
+        // Never embeds.now again, which would be read forever
+        guard first.contains("."), !isEmbedsNow(first.lowercased()) else { return nil }
+        return "https://\(path)\(query)"
     }
 
     private static let parsers: [(LinkEmbedService, (Link) -> String?)] = [
-        (.x, x), (.instagram, instagram), (.tiktok, tiktok), (.reddit, reddit), (.facebook, facebook),
+        (.spotify, spotify), (.x, x), (.instagram, instagram), (.tiktok, tiktok), (.reddit, reddit), (.facebook, facebook),
         (.threads, threads), (.bluesky, bluesky), (.mastodon, mastodon), (.pinterest, pinterest),
-        (.linkedin, linkedin), (.tumblr, tumblr),
+        (.linkedin, linkedin), (.tumblr, tumblr), (.makerworld, makerworld),
     ]
 
     private static func ok(_ text: String?, _ pattern: String) -> Bool {
         guard let text else { return false }
         return text.range(of: pattern, options: .regularExpression) != nil
+    }
+
+    private static let spotifyTypes: Set<String> = ["track", "album", "playlist", "episode", "show", "artist"]
+
+    private static func spotify(_ l: Link) -> String? {
+        if l.host == "spotify.link" || l.host == "spotify.app.link" { return l.normalized }
+        guard l.host == "open.spotify.com" || l.host == "play.spotify.com" else { return nil }
+        var parts = l.segments
+        if ok(parts.first, "^[Ii][Nn][Tt][Ll]-[A-Za-z]{2,5}$") { parts.removeFirst() }
+        if parts.first == "embed" { parts.removeFirst() }
+        guard parts.count > 1 else { return nil }
+        let (type, id) = (parts[0], parts[1])
+        if type == "user", parts.count == 2 {
+            let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-._~"))
+            return id.addingPercentEncoding(withAllowedCharacters: allowed).map { "https://open.spotify.com/user/\($0)" }
+        }
+        guard spotifyTypes.contains(type), ok(id, "^[A-Za-z0-9]{22}$") else { return nil }
+        return "https://open.spotify.com/\(type)/\(id)"
+    }
+
+    private static func makerworld(_ l: Link) -> String? {
+        guard l.host == "makerworld.com" || l.host == "www.makerworld.com" else { return nil }
+        let parts = ok(l.at(0), "^[A-Za-z]{2}(-[A-Za-z]{2,4})?$") ? Array(l.segments.dropFirst()) : l.segments
+        guard parts.count > 1, parts[0] == "models" else { return nil }
+        let id = String(parts[1].prefix { $0.isASCII && $0.isNumber })
+        return (1...15).contains(id.count) ? "https://makerworld.com/en/models/\(id)" : nil
     }
 
     private static let xHosts: Set<String> = [
@@ -419,11 +510,24 @@ enum LinkEmbedLinks {
         "instagram.com", "www.instagram.com", "m.instagram.com", "instagr.am", "www.instagr.am",
     ]
 
+    private static let instagramUser = "^[A-Za-z0-9._]{1,30}$"
+    /// First path segments of instagram.com that are pages, not accounts
+    private static let instagramPages: Set<String> = [
+        "about", "accounts", "api", "challenge", "developer", "direct", "directory", "explore", "legal", "p", "press",
+        "reel", "reels", "share", "stories", "tv", "web",
+    ]
+
     private static func instagram(_ l: Link) -> String? {
         guard instagramHosts.contains(l.host) else { return nil }
-        guard let kind = l.at(0) else { return nil }
+        // `/<user>/p/<code>` and `/<user>/reel/<code>` are the same posts with the author in front
+        let withAuthor = l.segments.count >= 3 && ok(l.at(0), instagramUser) && ["p", "reel"].contains(l.at(1) ?? "")
+        let parts = withAuthor ? Array(l.segments.dropFirst()) : l.segments
+        guard let kind = parts.first else { return nil }
         if kind == "share" { return l.normalized }
-        guard ["p", "reel", "reels", "tv"].contains(kind), let code = l.at(1), ok(code, "^[A-Za-z0-9_-]{5,30}$") else { return nil }
+        if parts.count == 1, ok(kind, instagramUser), !instagramPages.contains(kind.lowercased()) {
+            return "https://www.instagram.com/\(kind)/"
+        }
+        guard ["p", "reel", "reels", "tv"].contains(kind), parts.count > 1, case let code = parts[1], ok(code, "^[A-Za-z0-9_-]{5,30}$") else { return nil }
         let embedKind = kind == "p" || kind == "tv" ? "p" : "reel"
         return "https://www.instagram.com/\(embedKind)/\(code)/"
     }
@@ -505,18 +609,21 @@ enum LinkEmbedLinks {
     private static func threads(_ l: Link) -> String? {
         guard ["threads.net", "www.threads.net", "threads.com", "www.threads.com"].contains(l.host) else { return nil }
         if l.at(0) == "t" { return l.normalized }
-        guard let handle = l.at(0), handle.hasPrefix("@"), l.at(1) == "post" else { return nil }
+        guard let handle = l.at(0), handle.hasPrefix("@") else { return nil }
         let user = String(handle.dropFirst())
-        guard ok(user, "^[A-Za-z0-9._-]{1,64}$"), let id = l.at(2), ok(id, "^[A-Za-z0-9_-]{1,64}$") else { return nil }
+        guard ok(user, "^[A-Za-z0-9._-]{1,64}$") else { return nil }
+        if l.segments.count == 1 { return "https://www.threads.net/@\(user)" }
+        guard l.at(1) == "post", let id = l.at(2), ok(id, "^[A-Za-z0-9_-]{1,64}$") else { return nil }
         return "https://www.threads.net/@\(user)/post/\(id)"
     }
 
     private static func bluesky(_ l: Link) -> String? {
         guard l.host == "bsky.app" || l.host == "www.bsky.app" else { return nil }
-        guard l.at(0) == "profile", l.at(2) == "post", let handle = l.at(1), let rkey = l.at(3),
-              ok(rkey, "^[A-Za-z0-9._~-]{1,512}$") else { return nil }
+        guard l.at(0) == "profile", let handle = l.at(1) else { return nil }
         let isDid = ok(handle, "^did:[a-z]+:[A-Za-z0-9._:%-]+$")
         guard isDid || ok(handle, "^[A-Za-z0-9.-]{1,253}$") else { return nil }
+        if l.segments.count == 2 { return "https://bsky.app/profile/\(handle)" }
+        guard l.at(2) == "post", let rkey = l.at(3), ok(rkey, "^[A-Za-z0-9._~-]{1,512}$") else { return nil }
         return "https://bsky.app/profile/\(handle)/post/\(rkey)"
     }
 
@@ -528,7 +635,7 @@ enum LinkEmbedLinks {
         "redd.it", "www.redd.it", "fb.watch", "fb.me", "bsky.app", "www.bsky.app",
         "pinterest.com", "www.pinterest.com", "m.pinterest.com", "pin.it",
         "linkedin.com", "www.linkedin.com", "m.linkedin.com", "lnkd.in", "www.lnkd.in",
-        "tumblr.com", "www.tumblr.com", "tmblr.co", "www.tmblr.co",
+        "tumblr.com", "www.tumblr.com", "tmblr.co", "www.tmblr.co", "makerworld.com", "www.makerworld.com",
     ]).union(xHosts).union(instagramHosts).union([
         "reddit.com", "www.reddit.com", "old.reddit.com", "m.reddit.com", "new.reddit.com",
         "facebook.com", "www.facebook.com", "m.facebook.com", "web.facebook.com", "mbasic.facebook.com",
@@ -1002,8 +1109,8 @@ struct LinkEmbedCardView: View {
     var body: some View {
         EmbedFrame(accent: EmbedURL.color(card.accent, fallback: EmbedURL.color(service.accent, fallback: theme.linkColor))) {
             VStack(alignment: .leading, spacing: WZ.Space.space4) {
-                ForEach(Array(card.blocks.enumerated()), id: \.offset) { _, block in
-                    blockView(block)
+                ForEach(Array(card.blocks.enumerated()), id: \.offset) { index, block in
+                    blockView(block, first: index == 0)
                 }
                 Text(String(localized: "timeline.linkEmbed.via"))
                     .font(.wizard(WZ.FontSize.xs))
@@ -1018,10 +1125,10 @@ struct LinkEmbedCardView: View {
     }
 
     @ViewBuilder
-    private func blockView(_ block: LinkEmbedBlock) -> some View {
+    private func blockView(_ block: LinkEmbedBlock, first: Bool) -> some View {
         switch block {
         case .text(let text):
-            EmbedTextBlock(block: text, service: service)
+            EmbedTextBlock(block: text, isCover: service == .spotify, first: first)
         case .gallery(let gallery):
             EmbedGallery(items: gallery.items, service: service)
         case .separator:
@@ -1034,14 +1141,22 @@ struct LinkEmbedCardView: View {
 
 private struct EmbedTextBlock: View {
     let block: LinkEmbedBlock.Text
-    let service: LinkEmbedService
+    let isCover: Bool
+    let first: Bool
     private let lines: [LinkEmbedMarkdown.Line]
     @Environment(\.theme) private var theme
 
-    init(block: LinkEmbedBlock.Text, service: LinkEmbedService) {
+    init(block: LinkEmbedBlock.Text, isCover: Bool, first: Bool) {
         self.block = block
-        self.service = service
+        self.isCover = isCover
+        self.first = first
         lines = LinkEmbedMarkdown.lines(block.markdown)
+    }
+
+    /// The picture of what a Spotify link is about is bigger than a face, or than an artist's songs
+    private var pictureSize: CGFloat {
+        if !isCover { return WZ.SizeAvatar.lg }
+        return first ? WZ.SizeAvatar.xl : WZ.SizeAvatar.md
     }
 
     var body: some View {
@@ -1062,8 +1177,8 @@ private struct EmbedTextBlock: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             if let thumbnail = block.thumbnail, thumbnail.kind == .image {
                 EmbedRemoteImage(url: thumbnail.url)
-                    .frame(width: WZ.SizeAvatar.lg, height: WZ.SizeAvatar.lg)
-                    .clipShape(RoundedRectangle(cornerRadius: WZ.Radius.lg, style: .continuous))
+                    .frame(width: pictureSize, height: pictureSize)
+                    .clipShape(RoundedRectangle(cornerRadius: isCover ? WZ.Radius.sm : WZ.Radius.lg, style: .continuous))
                     .accessibilityLabel(thumbnail.description ?? "")
                     .accessibilityHidden(thumbnail.description == nil)
             }
@@ -1108,7 +1223,7 @@ private struct EmbedGallery: View {
                 mosaic(shown, extra: visual.count - shown.count)
             }
             ForEach(Array(audio.enumerated()), id: \.offset) { _, media in
-                EmbedAudioRow(media: media, service: service)
+                EmbedAudioRow(media: media)
             }
         }
         .fullScreenCover(item: $viewing) { index in
@@ -1150,7 +1265,7 @@ private struct EmbedGallery: View {
         } label: {
             ZStack {
                 if media.kind == .video {
-                    EmbedVideoTile()
+                    EmbedVideoTile(poster: media.poster)
                 } else {
                     EmbedRemoteImage(url: media.url, natural: natural)
                 }
@@ -1179,11 +1294,13 @@ private struct EmbedGallery: View {
 }
 
 private struct EmbedVideoTile: View {
+    let poster: String?
     @Environment(\.theme) private var theme
 
     var body: some View {
         ZStack {
             Color.black
+            if let poster { EmbedRemoteImage(url: poster) }
             Image("ph-play-fill")
                 .font(.system(size: WZ.SizeIcon.lg, weight: .semibold))
                 .foregroundStyle(theme.textOnAccent)
@@ -1204,28 +1321,59 @@ private struct EmbedImageViewer: View {
     }
 }
 
+/// Plays one clip as it streams; nothing is loaded before play is tapped
 @MainActor
 private final class EmbedAudioModel: ObservableObject {
-    @Published var isPlaying = false
-    private(set) var item: AVPlayerItem?
+    @Published private(set) var isPlaying = false
+    @Published private(set) var time = 0.0
+    @Published private(set) var duration = 0.0
     private var player: AVPlayer?
+    private var observations: [Any] = []
 
     func toggle(_ raw: String) {
         if isPlaying {
             pause()
             return
         }
-        if player == nil {
-            guard let url = EmbedURL.https(raw) else { return }
-            // Play even with the silent switch on, but never touch the audio session during a call
-            let session = AVAudioSession.sharedInstance()
-            if session.category != .playAndRecord { try? session.setCategory(.playback) }
-            let item = AVPlayerItem(url: url)
-            self.item = item
-            player = AVPlayer(playerItem: item)
-        }
-        player?.play()
+        guard let player = player ?? open(raw) else { return }
+        player.play()
         isPlaying = true
+    }
+
+    private func open(_ raw: String) -> AVPlayer? {
+        guard let url = EmbedURL.https(raw) else { return nil }
+        // Play even with the silent switch on, but never touch the audio session during a call
+        let session = AVAudioSession.sharedInstance()
+        if session.category != .playAndRecord { try? session.setCategory(.playback) }
+        let item = AVPlayerItem(url: url)
+        let player = AVPlayer(playerItem: item)
+        self.player = player
+        let ticks = player.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 10), queue: .main) { [weak self] now in
+            MainActor.assumeIsolated {
+                guard let self, self.isPlaying else { return }
+                self.time = now.seconds
+                if let length = self.player?.currentItem?.duration.seconds, length.isFinite { self.duration = length }
+            }
+        }
+        observations = [
+            ticks,
+            item.publisher(for: \.status).receive(on: DispatchQueue.main).sink { [weak self] status in
+                if status == .failed { self?.failed() }
+            },
+            NotificationCenter.default.publisher(for: AVPlayerItem.didPlayToEndTimeNotification, object: item)
+                .receive(on: DispatchQueue.main)
+                .sink { [weak self] _ in self?.finished() },
+            // A call, or pulled-out headphones, stops the player by itself
+            player.publisher(for: \.timeControlStatus).receive(on: DispatchQueue.main).sink { [weak self] status in
+                if status == .paused { self?.isPlaying = false }
+            },
+        ]
+        return player
+    }
+
+    func seek(to seconds: Double) {
+        time = seconds
+        player?.seek(to: CMTime(seconds: seconds, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
     }
 
     func pause() {
@@ -1233,41 +1381,54 @@ private final class EmbedAudioModel: ObservableObject {
         isPlaying = false
     }
 
-    func finished() {
-        player?.seek(to: .zero)
+    private func finished() {
         isPlaying = false
+        seek(to: 0)
+    }
+
+    private func failed() {
+        isPlaying = false
+        player = nil
+        observations = []
+        CopyToast.shared.show(String(localized: "timeline.mediaLoadFailed"), .error)
     }
 }
 
+/// A song or podcast clip: play, seek and the time left
 private struct EmbedAudioRow: View {
     let media: LinkEmbedMedia
-    let service: LinkEmbedService
     @StateObject private var model = EmbedAudioModel()
     @Environment(\.theme) private var theme
 
     var body: some View {
-        Button { model.toggle(media.url) } label: {
-            HStack(spacing: WZ.Space.space4) {
+        HStack(spacing: WZ.Space.space4) {
+            Button { model.toggle(media.url) } label: {
                 Image(model.isPlaying ? "ph-pause-fill" : "ph-play-fill")
-                    .font(.system(size: WZ.SizeIcon.md, weight: .semibold))
+                    .font(.system(size: WZ.SizeIcon.sm, weight: .bold))
                     .foregroundStyle(theme.textOnAccent)
-                    .frame(width: WZ.SizeControl.lg, height: WZ.SizeControl.lg)
+                    .frame(width: WZ.Space.space10, height: WZ.Space.space10)
                     .background(theme.accent, in: Circle())
-                Text(verbatim: media.description ?? service.name)
-                    .font(.wizard(WZ.FontSize.sm, .semibold))
-                    .foregroundStyle(theme.textPrimary)
-                    .lineLimit(2)
-                Spacer(minLength: 0)
+                    .frame(minHeight: WZ.Size.touchTarget)
+                    .contentShape(Rectangle())
             }
-            .frame(minHeight: WZ.Size.touchTarget)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(L10n.format("timeline.linkEmbed.play", service.name))
-        .onReceive(NotificationCenter.default.publisher(for: AVPlayerItem.didPlayToEndTimeNotification)) { note in
-            if let item = note.object as? AVPlayerItem, item === model.item { model.finished() }
+            .buttonStyle(.plain)
+            .accessibilityLabel(model.isPlaying ? String(localized: "voiceMessagePlayer.pause") : String(localized: "voiceMessagePlayer.play"))
+            Slider(value: Binding(get: { min(model.time, model.duration) }, set: { model.seek(to: $0) }), in: 0...max(model.duration, 1))
+                .tint(theme.accent)
+                .disabled(model.duration == 0)
+                .accessibilityLabel(String(localized: "timeline.linkEmbed.seek"))
+                .accessibilityValue(clock(model.time))
+            if model.duration > 0 {
+                Text(clock(max(model.duration - model.time, 0)))
+                    .font(.wizard(WZ.FontSize.sm).monospacedDigit())
+                    .foregroundStyle(theme.textMuted)
+            }
         }
         .onDisappear { model.pause() }
+    }
+
+    private func clock(_ seconds: Double) -> String {
+        Duration.seconds(seconds).formatted(.time(pattern: .minuteSecond))
     }
 }
 

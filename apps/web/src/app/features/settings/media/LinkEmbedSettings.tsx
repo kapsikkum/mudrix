@@ -5,6 +5,7 @@ import {
   ButterflyIcon,
   FacebookLogoIcon,
   InstagramLogoIcon,
+  CubeIcon,
   LinkIcon,
   LinkedinLogoIcon,
   MastodonLogoIcon,
@@ -52,12 +53,16 @@ const SERVICE_ICONS: Record<LinkEmbedServiceId, Icon> = {
   pinterest: PinterestLogoIcon,
   linkedin: LinkedinLogoIcon,
   tumblr: TumblrLogoIcon,
+  makerworld: CubeIcon,
 };
 
 const allModesAtom = atom((get) => LINK_EMBED_SERVICES.map((s) => get(linkEmbedModeAtoms[s.id])));
 
-const PLAYERS = LINK_EMBED_SERVICES.filter((service) => !isEmbedsNowService(service.id));
-const CARDS = LINK_EMBED_SERVICES.filter((service) => isEmbedsNowService(service.id));
+/** The browser can't ask embeds.now, so Spotify is its own player there */
+const isCard = ({ id }: LinkEmbedService) =>
+  isEmbedsNowService(id) && (isDesktop || id !== 'spotify');
+const PLAYERS = LINK_EMBED_SERVICES.filter((service) => !isCard(service));
+const CARDS = LINK_EMBED_SERVICES.filter(isCard);
 
 /** Three options, one selected: arrow keys move the choice, Tab leaves the group. */
 function Segmented({

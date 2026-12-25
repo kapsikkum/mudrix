@@ -1615,7 +1615,7 @@ fun MessageRow(entry: ChatEntry, actions: MessageActions? = null, isPrivateRoom:
                     val previewPick = remember(previewUrl, entry.linkPreviews, linkPreviewSetting, loader) {
                         previewUrl?.let { LinkPreviewPick.pick(linkPreviewSetting, loader != null, entry.linkPreviews, it) }
                     }
-                    val youtube = remember(previewUrl) { previewUrl?.let { YouTubeLink.parse(it) } }
+                    val youtube = remember(previewUrl) { previewUrl?.let { YouTubeLink.parse(chat.mudrix.android.media.LinkEmbeds.unwrapped(it)) } }
                     val embedMatch = remember(previewUrl) { previewUrl?.takeIf { youtube == null }?.let { chat.mudrix.android.media.LinkEmbeds.match(it) } }
                     if (previewUrl != null && youtube != null && LocalPrefs.current.youtubeEmbeds != YouTubeEmbeds.off) {
                         // Also in encrypted rooms, where the card is made without the homeserver's preview

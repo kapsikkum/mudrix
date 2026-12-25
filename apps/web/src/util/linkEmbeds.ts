@@ -15,14 +15,18 @@ export type LinkEmbedServiceId =
   | 'mastodon'
   | 'pinterest'
   | 'linkedin'
-  | 'tumblr';
+  | 'tumblr'
+  | 'makerworld';
 
 /** Asked once, then shown, or hidden (the link falls back to a plain preview). */
 export type LinkEmbedMode = 'ask' | 'on' | 'off';
 
 export const DEFAULT_LINK_EMBED_MODE: LinkEmbedMode = 'ask';
 
-/** The first-run choice per service; Spotify players are the one that start visible. */
+/**
+ * The first-run choice per service; Spotify's own player, in the browser, is the one that starts
+ * visible.
+ */
 export const LINK_EMBED_DEFAULT_MODES = {
   youtube: 'ask',
   spotify: 'on',
@@ -37,6 +41,7 @@ export const LINK_EMBED_DEFAULT_MODES = {
   pinterest: 'ask',
   linkedin: 'ask',
   tumblr: 'ask',
+  makerworld: 'ask',
 } as const satisfies Record<LinkEmbedServiceId, LinkEmbedMode>;
 
 /** Folds anything unexpected back to the fallback, so a bad synced value can never enable an embed. */
@@ -73,6 +78,7 @@ export const LINK_EMBED_PREFERENCE_KEYS = {
   pinterest: 'pinterestEmbeds',
   linkedin: 'linkedinEmbeds',
   tumblr: 'tumblrEmbeds',
+  makerworld: 'makerworldEmbeds',
 } as const satisfies Record<LinkEmbedServiceId, string>;
 
 /** Where the card may ask for a title, author and picture once the person has allowed it. */
@@ -126,9 +132,12 @@ export type LinkEmbedPlan =
   | { kind: 'embeds-now'; service: LinkEmbedServiceId; url: string }
   | { kind: 'card'; service: LinkEmbedServiceId; url: string };
 
-/** YouTube and Spotify keep their own players; every other service can be an embeds.now card. */
+/**
+ * YouTube keeps its own player; every other service can be an embeds.now card. Spotify's player is
+ * only used where embeds.now can't be (the browser).
+ */
 export function isEmbedsNowService(service: LinkEmbedServiceId): boolean {
-  return service !== 'youtube' && service !== 'spotify';
+  return service !== 'youtube';
 }
 
 export interface PlanLinkEmbedOptions {
@@ -200,7 +209,61 @@ function readUrl(raw: string): URL | null {
   if (isForbiddenHost(host)) return null;
   url.protocol = 'https:';
   url.hash = '';
-  return url;
+  if (!isEmbedsNowHost(host)) return url;
+  const original = originalLink(url, host);
+  return original ? readUrl(original) : null;
+}
+
+const EMBEDS_NOW_HOST = 'embeds.now';
+
+/** embeds.now's short addresses: `x.embeds.now/user` stands for `x.com/user`. */
+const EMBEDS_NOW_SHORT_HOSTS: Readonly<Record<string, string>> = {
+  sp: 'open.spotify.com',
+  sl: 'spotify.link',
+  x: 'x.com',
+  tw: 'twitter.com',
+  i: 'instagram.com',
+  ig: 'instagram.com',
+  tt: 'tiktok.com',
+  vm: 'vm.tiktok.com',
+  vt: 'vt.tiktok.com',
+  r: 'reddit.com',
+  rd: 'redd.it',
+  fb: 'facebook.com',
+  fw: 'fb.watch',
+  th: 'threads.com',
+  bs: 'bsky.app',
+  ma: 'mastodon.social',
+  pi: 'pinterest.com',
+  pn: 'pin.it',
+  li: 'linkedin.com',
+  ld: 'lnkd.in',
+  tb: 'tumblr.com',
+  mw: 'makerworld.com',
+  yt: 'youtube.com',
+};
+
+const SPOTIFY_TYPES = ['track', 'album', 'playlist', 'episode', 'show', 'artist'];
+
+function isEmbedsNowHost(host: string): boolean {
+  return host === EMBEDS_NOW_HOST || host.endsWith(`.${EMBEDS_NOW_HOST}`);
+}
+
+/** The link that one written with embeds.now's address stands for, or null when it stands for none. */
+function originalLink(url: URL, host: string): string | null {
+  const short = host === EMBEDS_NOW_HOST ? 'www' : host.slice(0, -EMBEDS_NOW_HOST.length - 1);
+  // A whole link may follow; the slashes of its scheme are often merged into one.
+  const path = url.pathname.replace(/^\/+(?:https?:\/*)?/, '');
+  if (short !== 'www') {
+    const site = Object.hasOwn(EMBEDS_NOW_SHORT_HOSTS, short) && EMBEDS_NOW_SHORT_HOSTS[short];
+    return site ? `https://${site}/${path}${url.search}` : null;
+  }
+  const [first, ...rest] = path.split('/');
+  if (!rest.join('')) return null;
+  if (SPOTIFY_TYPES.includes(first)) return `https://open.spotify.com/${path}${url.search}`;
+  // Never embeds.now again, which would be read forever.
+  if (!first.includes('.') || isEmbedsNowHost(first.toLowerCase())) return null;
+  return `https://${path}${url.search}`;
 }
 
 /** Path segments, decoded once, so an encoded slash cannot be mistaken for structure. */
@@ -250,9 +313,10 @@ function spotify(url: URL): ServiceResult | null {
   if (parts[0] && /^intl-[a-z]{2,5}$/i.test(parts[0])) parts.shift();
   if (parts[0] === 'embed') parts.shift();
   const [type, id] = parts;
-  if (!type || !['track', 'album', 'playlist', 'episode', 'show', 'artist'].includes(type)) {
-    return null;
+  if (type === 'user' && id && parts.length === 2) {
+    return profileCard(url, `https://open.spotify.com/user/${encodeURIComponent(id)}`, id);
   }
+  if (!type || !SPOTIFY_TYPES.includes(type)) return null;
   if (!id || !/^[A-Za-z0-9]{22}$/.test(id)) return null;
 
   const canonical = `https://open.spotify.com/${type}/${id}`;
@@ -346,6 +410,26 @@ const INSTAGRAM_HOSTS = [
   'www.instagr.am',
 ] as const;
 
+const INSTAGRAM_PAGES = new Set([
+  'about',
+  'accounts',
+  'api',
+  'challenge',
+  'developer',
+  'direct',
+  'directory',
+  'explore',
+  'legal',
+  'p',
+  'press',
+  'reel',
+  'reels',
+  'share',
+  'stories',
+  'tv',
+  'web',
+]);
+
 function instagram(url: URL): ServiceResult | null {
   if (!hasHost(url, INSTAGRAM_HOSTS)) return null;
   const parts = pathParts(url);
@@ -359,6 +443,13 @@ function instagram(url: URL): ServiceResult | null {
   }
   const [kind, code] = parts;
   if (kind === 'share') return card(url);
+  if (
+    parts.length === 1 &&
+    /^[A-Za-z0-9._]{1,30}$/.test(kind) &&
+    !INSTAGRAM_PAGES.has(kind.toLowerCase())
+  ) {
+    return profileCard(url, `https://www.instagram.com/${kind}/`, `@${kind}`);
+  }
   if (!kind || !['p', 'reel', 'reels', 'tv'].includes(kind)) return null;
   if (!code || !/^[A-Za-z0-9_-]{5,30}$/.test(code)) return null;
 
@@ -626,6 +717,8 @@ const OWNED_HOSTS = new Set<string>([
   'www.tumblr.com',
   'tmblr.co',
   'www.tmblr.co',
+  'makerworld.com',
+  'www.makerworld.com',
 ]);
 
 function isOwnedHost(host: string): boolean {
@@ -747,6 +840,16 @@ function tumblr(url: URL): ServiceResult | null {
   };
 }
 
+/** A 3D model; only embeds.now has a card for it. */
+function makerworld(url: URL): ServiceResult | null {
+  if (!hasHost(url, ['makerworld.com', 'www.makerworld.com'])) return null;
+  const id = /^(?:\/[a-z]{2}(?:-[a-z]{2,4})?)?\/models\/(\d{1,15})(?![0-9])/i.exec(
+    url.pathname
+  )?.[1];
+  if (!id) return null;
+  return { url: `https://makerworld.com/en/models/${id}`, embedsNowOnly: true, embedUrl: null };
+}
+
 /** YouTube keeps its own player; this recognises the link for settings and tests only. */
 function youtube(url: URL): ServiceResult | null {
   const video = parseYouTubeUrl(url.href);
@@ -855,6 +958,13 @@ export const LINK_EMBED_SERVICES: readonly LinkEmbedService[] = [
     accent: '#36465d',
     hosts: ['tumblr.com', '<blog>.tumblr.com', 'tmblr.co'],
     parse: tumblr,
+  },
+  {
+    id: 'makerworld',
+    label: 'MakerWorld',
+    accent: '#00ae42',
+    hosts: ['makerworld.com/models/...'],
+    parse: makerworld,
   },
 ];
 

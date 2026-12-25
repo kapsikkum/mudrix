@@ -696,6 +696,10 @@ export type LinkEmbedMedia = {
   url: string;
   kind: LinkEmbedMediaKind;
   description: string | null;
+  /**
+   * The still picture of a video, an `https` address
+   */
+  poster: string | null;
 };
 
 export type LinkEmbedMediaKind = 'image' | 'video' | 'audio';

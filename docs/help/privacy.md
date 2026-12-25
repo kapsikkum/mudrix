@@ -29,7 +29,7 @@ Mudrix contacts these services only for the feature named. Each one sees your IP
 | GIPHY, KLIPY                    | You open the GIF picker or search in it                             | Your search text                                      |
 | YouTube                         | You allow YouTube previews, or play a video, also in Watch together | The video, and what YouTube's player collects         |
 | Sites you allow for link embeds | A message links to them, after you agreed once or in settings       | The link                                              |
-| embeds.now, FxTwitter           | They build the card for some of those links                         | The link                                              |
+| embeds.now, FxTwitter           | They build the card for most of those links, Spotify included       | The link                                              |
 | OpenStreetMap or Apple Maps     | You pick a place to share, or open one                              | The part of the map you look at                       |
 | Call servers                    | You join a call; your Matrix server or the room names the server    | Your user ID, and the encrypted or unencrypted call   |
 | GitHub                          | Mudrix looks for updates, "Get apps" or integration repositories    | A plain download request                              |

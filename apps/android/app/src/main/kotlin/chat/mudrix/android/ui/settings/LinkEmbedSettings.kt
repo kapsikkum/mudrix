@@ -86,9 +86,10 @@ private fun ServiceRow(service: LinkEmbedService) {
 /** No brand logos ship with the icon set, so services share a few generic pictures by what they show */
 private fun serviceIcon(service: LinkEmbedService): Pair<String, PhWeight> = when (service) {
     LinkEmbedService.youtube -> "play" to PhWeight.fill
-    LinkEmbedService.spotify -> "speaker-high" to PhWeight.regular
+    LinkEmbedService.spotify -> "music-note" to PhWeight.regular
     LinkEmbedService.tiktok -> "video-camera" to PhWeight.regular
     LinkEmbedService.instagram, LinkEmbedService.pinterest -> "image" to PhWeight.regular
+    LinkEmbedService.makerworld -> "cube" to PhWeight.regular
     else -> "chat-circle" to PhWeight.regular
 }
 

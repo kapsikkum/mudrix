@@ -6,8 +6,13 @@
 //! small, plain [`LinkEmbedCard`] here, with every URL checked and every size capped, so apps
 //! never see raw HTML or anything they would have to distrust.
 
-use std::time::Duration;
+use std::{
+    collections::HashMap,
+    sync::{LazyLock, Mutex},
+    time::Duration,
+};
 
+use matrix_sdk::ruma::MilliSecondsSinceUnixEpoch;
 use serde::Serialize;
 use serde_json::Value;
 use url::{Host, Url};
@@ -87,6 +92,8 @@ pub struct LinkEmbedMedia {
     pub url: String,
     pub kind: LinkEmbedMediaKind,
     pub description: Option<String>,
+    /// The still picture of a video, an `https` address
+    pub poster: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, Serialize, PartialEq, Eq)]
@@ -111,16 +118,78 @@ pub struct LinkEmbedButton {
 /// links, links that can't be sent to it, answers it gave without a card). Fails only when the
 /// service couldn't be reached in time.
 ///
+/// Links written with the service's own address (`embeds.now/x.com/…`, `x.embeds.now/…`) are
+/// looked up like the link they stand for.
+///
 /// Works without a Matrix session. In the browser the request is subject to CORS and a page
 /// can't pose as a bot, so it is expected to fail there; it never waits longer than 8 seconds.
 pub async fn link_embed(url: String) -> Result<Option<LinkEmbedCard>> {
     let Some(link) = EmbedLink::new(&url) else {
         return Ok(None);
     };
+    let now = || u64::from(MilliSecondsSinceUnixEpoch::now().get());
+    if failed_lately(&link.request, now()) {
+        return Err(Error::Sdk("link embed: failed a moment ago".into()));
+    }
+    let card = ask(&link).await;
+    if card.is_err() {
+        note_failure(link.request, now());
+    }
+    card
+}
+
+async fn ask(link: &EmbedLink) -> Result<Option<LinkEmbedCard>> {
     let Some(page) = fetch_page(&link.request).await? else {
         return Ok(None);
     };
-    Ok(parse_page(&page, &link.canonical))
+    match notice(&page) {
+        Some(Notice::Retry) => Err(Error::Sdk("link embed: not loaded yet".into())),
+        Some(Notice::NoCard) => Ok(None),
+        None => Ok(parse_page(&page, &link.canonical)),
+    }
+}
+
+/// When a link's request failed last (ms since 1970). The apps ask again each time the message
+/// scrolls into view, which the service answers with "too many requests".
+static FAILURES: LazyLock<Mutex<HashMap<String, u64>>> = LazyLock::new(Default::default);
+const RETRY_AFTER_MS: u64 = 30_000;
+
+fn failed_lately(request: &str, now: u64) -> bool {
+    let failures = FAILURES.lock().unwrap_or_else(|e| e.into_inner());
+    failures
+        .get(request)
+        .is_some_and(|at| now.abs_diff(*at) < RETRY_AFTER_MS)
+}
+
+fn note_failure(request: String, now: u64) {
+    let mut failures = FAILURES.lock().unwrap_or_else(|e| e.into_inner());
+    failures.retain(|_, at| now.abs_diff(*at) < RETRY_AFTER_MS);
+    failures.insert(request, now);
+}
+
+/// A page that says why there is no card instead of being one
+#[derive(Debug, PartialEq)]
+enum Notice {
+    /// The service couldn't read the link this time
+    Retry,
+    NoCard,
+}
+
+fn notice(html: &str) -> Option<Notice> {
+    let lower = html.to_ascii_lowercase();
+    let meta = Meta::scan(html, &lower);
+    // Cards carry the name of the link's site; only the service's own messages carry its name
+    if !meta
+        .get("og:site_name")
+        .is_some_and(|name| name.trim().eq_ignore_ascii_case(EMBEDS_HOST))
+    {
+        return None;
+    }
+    Some(if lower.contains("?refresh") {
+        Notice::Retry
+    } else {
+        Notice::NoCard
+    })
 }
 
 /// A link that may be sent to the service
@@ -146,11 +215,14 @@ impl EmbedLink {
         {
             return None;
         }
+        if let Some(original) = original_link(&url) {
+            return Self::new(&original);
+        }
         let Some(Host::Domain(host)) = url.host() else {
             return None;
         };
         let host = host.to_ascii_lowercase();
-        if !is_public_domain(&host) {
+        if !is_public_domain(&host) || is_service_host(&host) {
             return None;
         }
         url.set_fragment(None);
@@ -164,6 +236,78 @@ impl EmbedLink {
             request,
         })
     }
+}
+
+/// The service's short addresses: `x.embeds.now/user` stands for `x.com/user`
+const SHORT_HOSTS: [(&str, &str); 23] = [
+    ("sp", "open.spotify.com"),
+    ("sl", "spotify.link"),
+    ("x", "x.com"),
+    ("tw", "twitter.com"),
+    ("i", "instagram.com"),
+    ("ig", "instagram.com"),
+    ("tt", "tiktok.com"),
+    ("vm", "vm.tiktok.com"),
+    ("vt", "vt.tiktok.com"),
+    ("r", "reddit.com"),
+    ("rd", "redd.it"),
+    ("fb", "facebook.com"),
+    ("fw", "fb.watch"),
+    ("th", "threads.com"),
+    ("bs", "bsky.app"),
+    ("ma", "mastodon.social"),
+    ("pi", "pinterest.com"),
+    ("pn", "pin.it"),
+    ("li", "linkedin.com"),
+    ("ld", "lnkd.in"),
+    ("tb", "tumblr.com"),
+    ("mw", "makerworld.com"),
+    ("yt", "youtube.com"),
+];
+
+/// Spotify's paths are distinctive enough for the service to accept them without the site
+const SPOTIFY_PATHS: [&str; 6] = ["track", "album", "artist", "playlist", "episode", "show"];
+
+fn is_service_host(host: &str) -> bool {
+    host == EMBEDS_HOST || host.ends_with(&format!(".{EMBEDS_HOST}"))
+}
+
+/// The link that one with the service's address stands for; `None` for every other link
+fn original_link(url: &Url) -> Option<String> {
+    let host = url.host_str()?.to_ascii_lowercase();
+    if !is_service_host(&host) {
+        return None;
+    }
+    let path = url.path().trim_start_matches('/');
+    let rest = match host.strip_suffix(&format!(".{EMBEDS_HOST}")) {
+        Some(short) if short != "www" => {
+            let (_, site) = SHORT_HOSTS.iter().find(|(name, _)| *name == short)?;
+            format!("{site}/{path}")
+        }
+        _ => {
+            // A whole link may follow; the slashes of its scheme are often merged into one
+            let path = ["https:", "http:"]
+                .into_iter()
+                .find_map(|scheme| path.strip_prefix(scheme))
+                .unwrap_or(path)
+                .trim_start_matches('/');
+            let (first, after) = path.split_once('/')?;
+            if after.is_empty() {
+                return None;
+            }
+            if SPOTIFY_PATHS.contains(&first) {
+                format!("open.spotify.com/{path}")
+            } else if first.contains('.') {
+                path.to_owned()
+            } else {
+                return None;
+            }
+        }
+    };
+    let query = url.query().map(|q| format!("?{q}")).unwrap_or_default();
+    // Never the service again, which would be read forever
+    let site = rest.split('/').next()?.to_ascii_lowercase();
+    (!is_service_host(&site)).then(|| format!("https://{rest}{query}"))
 }
 
 /// A DNS name on the public internet (not an address, `localhost` or a local-network name)
@@ -214,7 +358,12 @@ async fn fetch_page(request_url: &str) -> Result<Option<String>> {
             .send()
             .await
             .map_err(|e| Error::Sdk(format!("link embed: {e}")))?;
-        if response.status() != reqwest::StatusCode::OK {
+        let status = response.status();
+        // Busy or broken for now, which says nothing about the link
+        if status == reqwest::StatusCode::TOO_MANY_REQUESTS || status.is_server_error() {
+            return Err(Error::Sdk(format!("link embed: {status}")));
+        }
+        if status != reqwest::StatusCode::OK {
             return Ok(None);
         }
         let is_html = response
@@ -257,19 +406,55 @@ fn parse_page(html: &str, link: &str) -> Option<LinkEmbedCard> {
         .unwrap_or_else(|| link.to_owned());
 
     let component = script_json(html, &lower);
-    let (accent, blocks) = match component.as_ref().and_then(parse_component) {
+    let (accent, mut blocks) = match component.as_ref().and_then(parse_component) {
         Some(parsed) => parsed,
         None => (
             meta.get("theme-color").and_then(parse_hex_color),
             open_graph_blocks(&meta)?,
         ),
     };
+    if let Some(cover) = meta.get("og:image").and_then(clean_url) {
+        add_cover(&mut blocks, &cover);
+    }
     Some(LinkEmbedCard {
         service,
         url,
         accent,
         blocks,
     })
+}
+
+/// Puts the page's picture where the card leaves it out: on its only video, or beside the text of
+/// a song or podcast clip
+fn add_cover(blocks: &mut [LinkEmbedBlock], cover: &str) {
+    let mut media = blocks.iter_mut().filter_map(|block| match block {
+        LinkEmbedBlock::Gallery { items } => Some(items),
+        _ => None,
+    });
+    let (Some(items), None) = (media.next(), media.next()) else {
+        return;
+    };
+    let [item] = items.as_mut_slice() else {
+        return;
+    };
+    match item.kind {
+        LinkEmbedMediaKind::Video => item.poster = Some(cover.to_owned()),
+        LinkEmbedMediaKind::Audio => {
+            let text = blocks.iter_mut().find_map(|block| match block {
+                LinkEmbedBlock::Text { thumbnail, .. } => Some(thumbnail),
+                _ => None,
+            });
+            if let Some(thumbnail @ None) = text {
+                *thumbnail = Some(LinkEmbedMedia {
+                    url: cover.to_owned(),
+                    kind: LinkEmbedMediaKind::Image,
+                    description: None,
+                    poster: None,
+                });
+            }
+        }
+        LinkEmbedMediaKind::Image => {}
+    }
 }
 
 /// The card's accent and blocks; `None` when it has no block worth showing
@@ -386,6 +571,7 @@ fn parse_media(item: &Value) -> Option<LinkEmbedMedia> {
         kind: media_kind(&url),
         url,
         description,
+        poster: None,
     })
 }
 
@@ -394,8 +580,7 @@ fn parse_button(button: &Value) -> Option<LinkEmbedButton> {
         return None;
     }
     let url = clean_url(button.get("url")?.as_str()?)?;
-    let host = Url::parse(&url).ok()?.host_str()?.to_owned();
-    if host == EMBEDS_HOST || host.ends_with(&format!(".{EMBEDS_HOST}")) {
+    if is_service_host(Url::parse(&url).ok()?.host_str()?) {
         return None;
     }
     let label = single_line(button.get("label")?.as_str()?, MAX_LABEL);
@@ -433,6 +618,7 @@ fn open_graph_blocks(meta: &Meta) -> Option<Vec<LinkEmbedBlock>> {
             kind: media_kind(&url),
             url,
             description: None,
+            poster: None,
         }),
         None => ["og:image:secure_url", "og:image", "og:image:url"]
             .into_iter()
@@ -444,6 +630,7 @@ fn open_graph_blocks(meta: &Meta) -> Option<Vec<LinkEmbedBlock>> {
                     .get("og:image:alt")
                     .map(|text| single_line(text, MAX_DESCRIPTION))
                     .filter(|text| !text.is_empty()),
+                poster: None,
             }),
     };
     if let Some(media) = media {
@@ -454,8 +641,18 @@ fn open_graph_blocks(meta: &Meta) -> Option<Vec<LinkEmbedBlock>> {
 
 /// The kind of file a media URL points to, from its path's extension
 fn media_kind(url: &str) -> LinkEmbedMediaKind {
-    let extension = Url::parse(url)
-        .ok()
+    let parsed = Url::parse(url).ok();
+    // The service wraps Spotify's sound clips in a video of the cover, for apps that only play those
+    let is_clip = parsed.as_ref().is_some_and(|url| {
+        url.host_str() == Some(EMBEDS_HOST)
+            && ["/media/track-", "/media/episode-"]
+                .iter()
+                .any(|start| url.path().starts_with(start))
+    });
+    if is_clip {
+        return LinkEmbedMediaKind::Audio;
+    }
+    let extension = parsed
         .and_then(|url| {
             let name = url.path().rsplit('/').next()?.to_ascii_lowercase();
             name.rsplit_once('.')
@@ -770,7 +967,7 @@ mod tests {
             }
         );
         // The same card from the bare JSON
-        assert_eq!(card.blocks, self::card(X).blocks);
+        assert_eq!(texts(&card), texts(&self::card(X)));
     }
 
     #[test]
@@ -832,7 +1029,7 @@ mod tests {
         assert_eq!(labels, ["Open on Spotify", "See artist"]);
         let track = self::card(SPOTIFY_TRACK);
         assert_eq!(track.blocks.len(), 3);
-        assert_eq!(gallery(&track)[0].kind, LinkEmbedMediaKind::Video);
+        assert_eq!(gallery(&track)[0].kind, LinkEmbedMediaKind::Audio);
     }
 
     #[test]
@@ -873,7 +1070,8 @@ mod tests {
             [LinkEmbedMedia {
                 url: "https://blog.example/cover.jpg".into(),
                 kind: LinkEmbedMediaKind::Image,
-                description: Some("A cover".into())
+                description: Some("A cover".into()),
+                poster: None,
             }]
         );
     }
@@ -896,6 +1094,100 @@ mod tests {
             ),
             None
         );
+    }
+
+    #[test]
+    fn song_clips_are_audio_beside_their_cover() {
+        let html = format!(
+            r#"<head><meta property="og:site_name" content="Spotify"/><meta property="og:image" content="https://i.scdn.co/image/cover"/><script id="discord:component-embed" type="application/json">{SPOTIFY_TRACK}</script></head>"#
+        );
+        let card = parse_page(&html, LINK).expect("a card");
+        assert_eq!(gallery(&card)[0].kind, LinkEmbedMediaKind::Audio);
+        let LinkEmbedBlock::Text { thumbnail, .. } = &card.blocks[0] else {
+            panic!("text first");
+        };
+        assert_eq!(
+            thumbnail.as_ref().map(|media| media.url.as_str()),
+            Some("https://i.scdn.co/image/cover")
+        );
+    }
+
+    #[test]
+    fn a_single_video_has_the_page_picture_as_its_poster() {
+        let card = parse_page(X_PAGE, LINK).expect("a card");
+        let video = &gallery(&card)[0];
+        assert_eq!(video.kind, LinkEmbedMediaKind::Video);
+        assert!(video.poster.is_some());
+    }
+
+    #[test]
+    fn messages_of_the_service_are_not_cards() {
+        let says = |text: &str| {
+            format!(
+                r#"<head><meta property="og:site_name" content="embeds.now"/><script id="discord:component-embed">{{"component":{{"type":17,"components":[{{"type":10,"content":"{text}"}}]}}}}</script></head>"#
+            )
+        };
+        assert_eq!(
+            notice(&says(
+                "Sorry, this link couldn't be loaded. Add ?refresh to the end"
+            )),
+            Some(Notice::Retry)
+        );
+        assert_eq!(
+            notice(&says("This doesn't exist anymore, is private")),
+            Some(Notice::NoCard)
+        );
+        assert_eq!(notice(X_PAGE), None);
+    }
+
+    #[test]
+    fn a_failed_link_is_left_alone_for_a_while() {
+        let request = "https://embeds.now/example.com/failed";
+        assert!(!failed_lately(request, 1_000));
+        note_failure(request.into(), 1_000);
+        assert!(failed_lately(request, 1_000 + RETRY_AFTER_MS - 1));
+        assert!(!failed_lately(
+            "https://embeds.now/example.com/other",
+            1_000
+        ));
+        assert!(!failed_lately(request, 1_000 + RETRY_AFTER_MS));
+    }
+
+    #[test]
+    fn links_with_the_service_address_stand_for_the_original() {
+        let canonical = |url: &str| EmbedLink::new(url).map(|link| link.canonical);
+        for (written, original) in [
+            ("embeds.now/x.com/jack/status/20", "x.com/jack/status/20"),
+            (
+                "www.embeds.now/https://x.com/jack/status/20",
+                "x.com/jack/status/20",
+            ),
+            ("embeds.now/https:/x.com/jack", "x.com/jack"),
+            ("x.embeds.now/jack/status/20", "x.com/jack/status/20"),
+            (
+                "ig.embeds.now/p/abcde/?img_index=2",
+                "instagram.com/p/abcde/?img_index=2",
+            ),
+            ("embeds.now/track/abc", "open.spotify.com/track/abc"),
+            ("sp.embeds.now/track/abc", "open.spotify.com/track/abc"),
+        ] {
+            assert_eq!(
+                canonical(&format!("https://{written}")),
+                Some(format!("https://{original}")),
+                "{written}"
+            );
+        }
+        for nothing in [
+            "embeds.now",
+            "embeds.now/nvidia",
+            "embeds.now/changelog",
+            "embeds.now/embeds.now/x.com/jack",
+            "embeds.now/localhost/admin",
+            "embeds.now/192.168.1.1/admin",
+            "nope.embeds.now/jack",
+        ] {
+            assert_eq!(canonical(&format!("https://{nothing}")), None, "{nothing}");
+        }
     }
 
     #[test]

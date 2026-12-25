@@ -1742,8 +1742,9 @@
       "loading": "Wczytywanie osadzenia z {{service}}…",
       "unavailable": "Nie można wyświetlić podglądu tego linku z {{service}}",
       "moreMedia": "+{{count}}",
-      "consentCard": "Wczytać to osadzenie z {{service}}? Mudrix prosi embeds.now o jego pobranie, więc embeds.now widzi link i twój adres IP, a nie {{service}}.",
-      "openImage": "Zobacz obraz"
+      "consentCard": "Wczytać to osadzenie z {{service}}? Mudrix prosi embeds.now o jego pobranie, więc embeds.now widzi link i twój adres IP. Obrazy i filmy mogą nadal wczytywać się z {{service}}.",
+      "openImage": "Zobacz obraz",
+      "seek": "Pozycja we fragmencie"
     },
     "cannotPost": "Nie możesz wysyłać wiadomości w tym pokoju"
   },
@@ -2180,13 +2181,13 @@
         "ask": "Pytaj",
         "on": "Zezwól",
         "off": "Ukryj",
-        "via": "Karty dla serwisów X, Instagram, TikTok, Reddit, Facebook, Threads, Bluesky, Mastodon, Pinterest, LinkedIn i Tumblr tworzy embeds.now. Zezwolenie dla usługi wysyła jej linki do embeds.now, które wczytuje wpis za ciebie, więc twoje urządzenie nigdy nie łączy się z samą usługą.",
+        "via": "Zezwolenie dla usługi wysyła jej linki do embeds.now, które odczytuje wpis za ciebie i tworzy kartę. Obrazy i filmy mogą nadal wczytywać się z samej usługi.",
         "groupCards": "Karty z embeds.now",
         "groupPlayers": "Odtwarzacze usługi",
         "allowAll": "Zezwól na wszystko",
         "askAll": "Pytaj o wszystko",
         "hideAll": "Ukryj wszystko",
-        "browserUnavailable": "Wersja przeglądarkowa nie wczytuje tych kart i pokazuje zwykły link. Aplikacje na komputer i telefon to potrafią.",
+        "browserUnavailable": "Wersja przeglądarkowa nie może pytać embeds.now. Wczytuje własne osadzenie usługi, jeśli istnieje, a w przeciwnym razie pokazuje zwykły link.",
         "bulk": "Wszystkie usługi",
         "desc": {
           "youtube": "Odtwarzacz wideo z YouTube, uruchamiany kliknięciem",
@@ -2201,7 +2202,8 @@
           "mastodon": "Wpisy z dużych serwerów",
           "pinterest": "Piny wraz z obrazami",
           "linkedin": "Publiczne posty",
-          "tumblr": "Wpisy na blogach"
+          "tumblr": "Wpisy na blogach",
+          "makerworld": "Modele 3D"
         }
       }
     },

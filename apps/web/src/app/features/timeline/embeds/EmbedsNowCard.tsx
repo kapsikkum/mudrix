@@ -1,9 +1,11 @@
-import { Fragment, useMemo, useState, type ReactNode } from 'react';
+import { Fragment, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { useSetAtom } from 'jotai';
+import { PauseIcon, PlayIcon } from '@phosphor-icons/react';
 import { MudrixClient } from '@mudrix/core';
 import type { LinkEmbedCard } from '@/core/rpc/api.gen';
+import { RangeInput } from '@/app/components/Slider/RangeInput';
 import { MediaLightbox } from '@/app/components/MediaLightbox/MediaLightbox';
 import { linkEmbedModeAtoms } from '@/app/store/atoms';
 import { createCardCache } from '@/util/embedsNowCache';
@@ -84,6 +86,69 @@ function Lines({ lines }: { lines: MarkdownLine[] }) {
   );
 }
 
+function clipTime(seconds: number): string {
+  const whole = Math.max(0, Math.floor(seconds));
+  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
+}
+
+/** A song or podcast clip: play, seek and the time left. */
+function AudioClip({ src, style }: { src: string; style: CSSProperties }) {
+  const { t } = useTranslation();
+  const audioRef = useRef<HTMLAudioElement>(null);
+  const [playing, setPlaying] = useState(false);
+  const [time, setTime] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const [failed, setFailed] = useState(false);
+
+  const toggle = () => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    if (!audio.paused) audio.pause();
+    else audio.play().catch(() => setFailed(true));
+  };
+
+  return (
+    <div className={css.clip} style={style}>
+      <audio
+        ref={audioRef}
+        src={src}
+        preload="metadata"
+        onPlay={() => setPlaying(true)}
+        onPause={() => setPlaying(false)}
+        onEnded={(e) => {
+          e.currentTarget.currentTime = 0;
+          setTime(0);
+        }}
+        onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)}
+        onLoadedMetadata={(e) => setDuration(e.currentTarget.duration)}
+        onError={() => setFailed(true)}
+      />
+      <button
+        type="button"
+        className={css.clipPlay}
+        disabled={failed}
+        onClick={toggle}
+        aria-label={playing ? t('voiceMessagePlayer.pause') : t('voiceMessagePlayer.play')}
+      >
+        {playing ? <PauseIcon size={16} weight="fill" /> : <PlayIcon size={16} weight="fill" />}
+      </button>
+      <RangeInput
+        max={duration || 1}
+        step={0.1}
+        value={Math.min(time, duration || 1)}
+        disabled={failed || !duration}
+        aria-label={t('timeline.linkEmbed.seek')}
+        aria-valuetext={clipTime(time)}
+        onChange={(next) => {
+          if (audioRef.current) audioRef.current.currentTime = next;
+          setTime(next);
+        }}
+      />
+      <span className={css.clipTime}>{duration ? clipTime(duration - time) : '–:––'}</span>
+    </div>
+  );
+}
+
 function Gallery({ items, hidden }: { items: GalleryItem[]; hidden: number }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState<number | null>(null);
@@ -92,7 +157,7 @@ function Gallery({ items, hidden }: { items: GalleryItem[]; hidden: number }) {
 
   return (
     <>
-      <div className={css.gallery}>
+      <div className={items.every((i) => i.kind === 'audio') ? css.clips : css.gallery}>
         {items.map((item, index) => {
           const span = spans[index] ?? 2;
           const style = { gridColumn: `span ${span}` };
@@ -103,6 +168,7 @@ function Gallery({ items, hidden }: { items: GalleryItem[]; hidden: number }) {
                 className={css.video}
                 style={{ ...style, aspectRatio: items.length > 1 ? '1 / 1' : undefined }}
                 src={item.url}
+                poster={item.poster ?? undefined}
                 controls
                 playsInline
                 preload="metadata"
@@ -112,17 +178,7 @@ function Gallery({ items, hidden }: { items: GalleryItem[]; hidden: number }) {
             );
           }
           if (item.kind === 'audio') {
-            return (
-              <audio
-                key={`${item.url}-${index}`}
-                className={css.audio}
-                style={style}
-                src={item.url}
-                controls
-                preload="metadata"
-                onClick={(e) => e.stopPropagation()}
-              />
-            );
+            return <AudioClip key={`${item.url}-${index}`} src={item.url} style={style} />;
           }
           const single = items.length === 1;
           const cellClass = single
@@ -171,7 +227,7 @@ function Gallery({ items, hidden }: { items: GalleryItem[]; hidden: number }) {
   );
 }
 
-function Block({ block }: { block: SafeBlock }) {
+function Block({ block, picture }: { block: SafeBlock; picture: string }) {
   switch (block.type) {
     case 'text':
       return (
@@ -181,7 +237,7 @@ function Block({ block }: { block: SafeBlock }) {
           </div>
           {block.thumbnail && (
             <img
-              className={css.avatar}
+              className={picture}
               src={block.thumbnail.url}
               alt={block.thumbnail.description ?? ''}
               {...MEDIA_PROPS}
@@ -233,7 +289,11 @@ export function EmbedsNowCardView({ card, service, url }: EmbedsNowCardViewProps
     >
       <div className={css.body}>
         {card.blocks.map((block, index) => (
-          <Block key={index} block={block} />
+          <Block
+            key={index}
+            block={block}
+            picture={service !== 'spotify' ? css.avatar : index === 0 ? css.cover : css.smallCover}
+          />
         ))}
         {!hasButtons && (
           <div className={css.buttons}>

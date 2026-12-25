@@ -1664,8 +1664,9 @@
       "loading": "Loading {{service}} embed…",
       "unavailable": "This {{service}} link can't be previewed",
       "moreMedia": "+{{count}}",
-      "consentCard": "Load this {{service}} embed? Mudrix asks embeds.now to fetch it, so embeds.now sees the link and your IP address, not {{service}}.",
-      "openImage": "View image"
+      "consentCard": "Load this {{service}} embed? Mudrix asks embeds.now to fetch it, so embeds.now sees the link and your IP address. Pictures and videos in it can still load from {{service}}.",
+      "openImage": "View image",
+      "seek": "Position in the clip"
     },
     "cannotPost": "You can't send messages in this room"
   },
@@ -2078,13 +2079,13 @@
         "ask": "Ask",
         "on": "Allow",
         "off": "Hide",
-        "via": "Cards for X, Instagram, TikTok, Reddit, Facebook, Threads, Bluesky, Mastodon, Pinterest, LinkedIn and Tumblr are built by embeds.now. Allowing a service sends its links to embeds.now, which loads the post for you, so your device never contacts the service itself.",
+        "via": "Allowing a service sends its links to embeds.now, which reads the post for you and builds the card. Pictures and videos in it can still load from the service itself.",
         "groupCards": "Cards from embeds.now",
         "groupPlayers": "Players from the service",
         "allowAll": "Allow all",
         "askAll": "Ask for all",
         "hideAll": "Hide all",
-        "browserUnavailable": "The browser version can't load these cards and shows a plain link instead. The desktop and mobile apps can.",
+        "browserUnavailable": "The browser version can't ask embeds.now. It loads the service's own embed where there is one, and shows a plain link otherwise.",
         "bulk": "All services",
         "desc": {
           "youtube": "Click-to-play video player from YouTube",
@@ -2099,7 +2100,8 @@
           "mastodon": "Posts from large servers",
           "pinterest": "Pins and their pictures",
           "linkedin": "Public posts",
-          "tumblr": "Blog posts"
+          "tumblr": "Blog posts",
+          "makerworld": "3D models"
         }
       }
     },

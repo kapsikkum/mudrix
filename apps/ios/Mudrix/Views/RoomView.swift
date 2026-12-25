@@ -888,7 +888,6 @@ private struct UploadingGallery: View {
                 }
                 .clipShape(RoundedRectangle(cornerRadius: isBubble ? 0 : WZ.Radius.md, style: .continuous))
             }
-            .padding(isBubble ? 0 : WZ.Space.space1)
             .frame(maxWidth: GalleryGridView.maxWidth)
             .clipShape(RoundedRectangle(cornerRadius: isBubble ? WZ.Radius.xl : WZ.Radius.lg, style: .continuous))
             if !isBubble { Spacer(minLength: 0) }
@@ -1545,7 +1544,7 @@ struct MessageRow: View {
                     // Sender-attached previews (MSC4095) show in every room; the homeserver is only asked with a loader
                     let pick = LinkPreviewPick.pick(prefs.linkPreviews, canFetch: actions?.linkPreviews != nil,
                                                     attached: entry.linkPreviews, firstURL: url)
-                    if prefs.youtubeEmbeds != .off, let video = YouTubeLink.parse(url.absoluteString) {
+                    if prefs.youtubeEmbeds != .off, let video = YouTubeLink.parse(LinkEmbedLinks.unwrapped(url.absoluteString)) {
                         // Also in encrypted rooms, where the card is made without the homeserver's preview
                         YouTubeCard(url: url, video: video, loader: actions?.linkPreviews)
                     } else if let match = LinkEmbedLinks.match(url.absoluteString) {
