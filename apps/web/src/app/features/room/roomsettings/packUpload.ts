@@ -1,6 +1,6 @@
 import type { MudrixClient } from '@mudrix/core';
 import { ROOM_PACK_TYPES } from '@/app/features/settings/emojis/imagePackTypes';
-import { getImageDimensions } from '@/app/features/timeline/encryptedMedia';
+import { getImageDimensions } from '@/app/features/timeline/composer/imageDimensions';
 import { probeIsAnimated } from '@/app/features/timeline/utils/imageAnimation';
 import { MatrixErrorCode } from '@/util/error';
 

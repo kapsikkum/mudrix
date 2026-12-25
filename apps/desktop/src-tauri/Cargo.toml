@@ -65,6 +65,9 @@ ashpd = { version = "0.14", default-features = false, features = ["tokio", "glob
 gtk = "0.18"
 # The version wry uses; older WebKitGTK aborts the app when an element goes fullscreen
 webkit2gtk = { version = "2.0", features = ["v2_40"] }
+# Previews of videos (src/video_frame.rs); the versions that go with gtk 0.18
+gst = { package = "gstreamer", version = "0.21" }
+gst-app = { package = "gstreamer-app", version = "0.21" }
 
 [target.'cfg(windows)'.dependencies]
 # The version tauri-plugin-notification uses; toasts under our own AppUserModelID (see toast.rs)

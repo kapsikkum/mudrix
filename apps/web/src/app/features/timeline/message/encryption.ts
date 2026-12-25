@@ -29,6 +29,7 @@ import { fetchMediaBlobUrl, mediaBlobCacheKey } from '@/app/components/Avatar';
 import { entryMedia, type EventEntry } from './entry';
 import { DownloadStalledError, downloadMedia, isCancelled } from './mediaDownload';
 import { isTextCardFile } from './FilePreviewModal';
+import { loadVideoPoster } from './videoPoster';
 import { closeMediaStream, isLinuxDesktop, openMediaStream } from '@/bridge/desktop';
 
 // Videos at or above this size (or of unknown size) wait for a click instead of downloading on render.
@@ -601,6 +602,32 @@ export function useDecryptedMedia(
     showErrors,
     reconnectTick,
   ]);
+
+  // Elsewhere a small video shows its own first frame; WebKitGTK shows nothing until it plays
+  const framed =
+    isLinuxDesktop &&
+    isVideo &&
+    enabled &&
+    !thumbSource &&
+    videoSize !== undefined &&
+    videoSize < MANUAL_VIDEO_MIN_BYTES;
+  const frameSourceKey = framed ? (fullTargetKey ?? mxcUrl) : null;
+  useEffect(() => {
+    if (!frameSourceKey || !near || thumbnailSrc) return;
+    const controller = new AbortController();
+    loadVideoPoster(client, streamSourceRef.current as MediaSource, frameSourceKey, {
+      priority: loadPriority(),
+      signal: controller.signal,
+    }).then(
+      (url) => {
+        if (!controller.signal.aborted) setThumbnailSrc(url);
+      },
+      (error: unknown) => {
+        if (!isMediaLoadAborted(error)) console.warn('[mudrix] no preview for a video', error);
+      }
+    );
+    return () => controller.abort();
+  }, [client, frameSourceKey, near, thumbnailSrc, loadPriority, setThumbnailSrc]);
 
   useEffect(() => {
     if (syncState !== 'running') return;

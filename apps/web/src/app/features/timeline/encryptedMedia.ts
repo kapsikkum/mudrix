@@ -1,4 +1,6 @@
+import { isLinuxDesktop, videoFrame } from '@/bridge/desktop';
 import { encodeBlurhash } from '@/util/blurhash';
+import { getImageDimensions } from './composer/imageDimensions';
 import { probeIsAnimated, stillExportFormat } from './utils/imageAnimation';
 
 export interface MediaThumbnail {
@@ -124,6 +126,13 @@ async function createVideoThumbnail(file: File): Promise<{
     const vh = video.videoHeight;
     if (vw <= 0 || vh <= 0) return null;
 
+    const details = { videoWidth: vw, videoHeight: vh, durationMs: Math.round(duration * 1000) };
+    if (isLinuxDesktop) {
+      const frame = await videoFrame(file);
+      const size = await getImageDimensions(frame);
+      return size && { blob: frame, ...size, ...details };
+    }
+
     const { w, h } = fitWithinMax(vw, vh, MAX_THUMB_DIM);
     const canvas = document.createElement('canvas');
     canvas.width = w;
@@ -135,7 +144,7 @@ async function createVideoThumbnail(file: File): Promise<{
       canvas.toBlob(resolve, 'image/jpeg', 0.8)
     );
     if (!blob) return null;
-    return { blob, w, h, videoWidth: vw, videoHeight: vh, durationMs: Math.round(duration * 1000) };
+    return { blob, w, h, ...details };
   } catch {
     return null;
   } finally {
@@ -153,19 +162,6 @@ const RENDERABLE_IMAGE_TYPES = new Set([
   'image/webp',
   'image/avif',
 ]);
-
-export async function getImageDimensions(blob: Blob): Promise<{ w: number; h: number } | null> {
-  try {
-    if (typeof createImageBitmap !== 'function') return null;
-    const bitmap = await createImageBitmap(blob);
-    const dims = { w: bitmap.width, h: bitmap.height };
-    bitmap.close();
-    if (dims.w > 0 && dims.h > 0) return dims;
-  } catch {
-    // Not every image format decodes via createImageBitmap; fall back to no dimensions.
-  }
-  return null;
-}
 
 export async function getMediaDetails(file: File): Promise<MediaDetails> {
   const fileType = file.type;

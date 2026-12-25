@@ -89,6 +89,23 @@ export async function closeMediaStream(
   await invoke('media_stream_close', { client: clientId, source });
 }
 
+/**
+ * A picture of a video, as a JPEG. For Linux, where WebKitGTK shows nothing of a video before it
+ * plays and draws its frames to a canvas as nothing.
+ */
+export async function videoFrame(
+  video: Blob | { client: { ready: Promise<number> }; source: unknown }
+): Promise<Blob> {
+  const frame =
+    video instanceof Blob
+      ? await invoke<ArrayBuffer>('video_frame', new Uint8Array(await video.arrayBuffer()))
+      : await invoke<ArrayBuffer>('video_frame_of', {
+          client: await video.client.ready,
+          source: video.source,
+        });
+  return new Blob([frame], { type: 'image/jpeg' });
+}
+
 /** The system's 12/24-hour choice on macOS and Windows; null where the system doesn't say */
 export function systemUses12Hour(): Promise<boolean | null> {
   return invoke<boolean | null>('system_uses_12_hour');

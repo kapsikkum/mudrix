@@ -105,7 +105,8 @@ matching profile directory. The Linux leg also uploads `mudrix-linux-tarball` (t
 `mudrix.spec`, which the Arch, Fedora and Nix jobs install); the `pkgrel` input (default 1) sets the PKGBUILD's `pkgrel`. The installers themselves are not code-signed, so
 SmartScreen and Gatekeeper complain.
 Ubuntu installs `libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev
-librsvg2-dev libx11-dev libxi-dev libxtst-dev libxdo-dev libssl-dev patchelf`.
+librsvg2-dev libx11-dev libxi-dev libxtst-dev libxdo-dev libssl-dev
+libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev patchelf`.
 
 Run by hand: Actions -> Desktop -> Run workflow. A release must be dispatched on the version tag (`--ref v<version>`) with
 `profile=release`; `platforms` takes a JSON array, for example `["ubuntu-latest"]` to skip the expensive runners, and

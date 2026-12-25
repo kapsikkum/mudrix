@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { PlayIcon, XIcon } from '@phosphor-icons/react';
 import { formatDuration, formatFileSize } from '@/util/format';
 import type { ManualVideoLoad } from './encryption';
+import { LoadingPulse } from './LoadingPulse';
 import * as css from '../Timeline.css';
 
 interface VideoPlaceholderProps {
@@ -43,7 +44,7 @@ export function VideoPlaceholder({ poster, sizeBytes, durationMs, load }: VideoP
       {poster ? (
         <img className={css.mediaFill} src={poster} alt="" draggable={false} />
       ) : (
-        <div className={css.mediaBoxPulse} />
+        load.loading && <LoadingPulse />
       )}
       {load.checking ? null : load.loading ? (
         <div className={css.videoProgressPanel} role="status">
