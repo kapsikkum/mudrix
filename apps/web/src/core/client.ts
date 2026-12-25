@@ -14,7 +14,7 @@ import {
 } from './storage';
 import { STORAGE_KEY_OIDC_CLIENT_ID_PREFIX } from '@/const/storageKeys';
 import { isDesktop, signInInBrowser } from '@/bridge/desktop';
-import { publicUrl } from '@/util/publicUrl';
+import { publicUrl, ROUTER_BASENAME } from '@/util/publicUrl';
 
 let ready: Promise<unknown> | null = null;
 
@@ -73,13 +73,19 @@ export async function requestPersistentStorage(): Promise<void> {
   }
 }
 
+/**
+ * Servers register the app with the address they send people back to, so builds of one site under
+ * different paths (app/ and next/) each keep their own client IDs
+ */
+const OAUTH_CLIENT_KEY = `${STORAGE_KEY_OIDC_CLIENT_ID_PREFIX}${ROUTER_BASENAME ?? ''}`;
+
 /** Client IDs this app registered with OAuth servers, by homeserver URL */
 export function knownOAuthClients(): Record<string, string> {
   const clients: Record<string, string> = {};
   for (const key of Object.keys(localStorage)) {
-    if (!key.startsWith(STORAGE_KEY_OIDC_CLIENT_ID_PREFIX)) continue;
+    if (!key.startsWith(`${OAUTH_CLIENT_KEY}http`)) continue;
     const clientId = localStorage.getItem(key);
-    if (clientId) clients[key.slice(STORAGE_KEY_OIDC_CLIENT_ID_PREFIX.length)] = clientId;
+    if (clientId) clients[key.slice(OAUTH_CLIENT_KEY.length)] = clientId;
   }
   return clients;
 }
@@ -103,10 +109,7 @@ export function rememberSignIn(session: Session, store: ReturnType<typeof newSto
   );
   saveAccount({ session, store });
   if (session.oauthClientId) {
-    localStorage.setItem(
-      `${STORAGE_KEY_OIDC_CLIENT_ID_PREFIX}${session.homeserverUrl}`,
-      session.oauthClientId
-    );
+    localStorage.setItem(`${OAUTH_CLIENT_KEY}${session.homeserverUrl}`, session.oauthClientId);
   }
   void requestPersistentStorage();
   if (replaced) void deleteStore(replaced.store);
