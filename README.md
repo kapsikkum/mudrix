@@ -8,6 +8,8 @@
 Mudrix is a Matrix client. End-to-end encrypted, open source, and available in your browser, on Windows, macOS and
 Linux, and on Android and iOS.
 
+<img src="docs/screenshots/devices.webp" alt="The same conversation in Mudrix on a laptop and an iPhone, and the chat list on an Android phone" />
+
 ## Try it
 
 | Where                     | How                                                                                                                                                                                                                                                 |
@@ -41,12 +43,18 @@ New here? The [help pages](https://kapsikkum.github.io/mudrix/help/) explain how
 [Coming from Discord](https://kapsikkum.github.io/mudrix/help/discord.html) compares the two, and the
 [privacy policy](https://kapsikkum.github.io/mudrix/help/privacy.html) says what Mudrix sends where.
 
-## Screenshots
+## Calls and watching together
 
-| Web                                                                                                 | Android                                                                                                 | iOS                                                                                             |
-| --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| <img src="docs/screenshots/web-direct-messages.png" width="440" alt="Direct messages on the web" /> | <img src="docs/screenshots/android-direct-messages.png" width="190" alt="Direct messages on Android" /> | <img src="docs/screenshots/ios-direct-messages.png" width="190" alt="Direct messages on iOS" /> |
-| <img src="docs/screenshots/web-room.png" width="440" alt="A conversation on the web" />             | <img src="docs/screenshots/android-room.png" width="190" alt="A conversation on Android" />             | <img src="docs/screenshots/ios-room.png" width="190" alt="A conversation on iOS" />             |
+Voice and video calls, with screen sharing, noise suppression and a soundboard:
+
+<img src="docs/screenshots/call.webp" width="860" alt="A video call between three people, in the desktop app on a laptop" />
+
+Watch a YouTube video in sync with everyone in the call:
+
+<img src="docs/screenshots/watch-together.webp" width="860" alt="Three people in a call watching Big Buck Bunny together" />
+
+<sub>Film shown: <a href="https://peach.blender.org">Big Buck Bunny</a>, © Blender Foundation,
+<a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>.</sub>
 
 ## For developers
 
