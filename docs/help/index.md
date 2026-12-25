@@ -3,7 +3,8 @@
 Mudrix is a chat app for [Matrix](https://matrix.org), an open network where you choose who hosts your account. You can
 talk to anyone on Matrix, whichever app or server they use.
 
-Used to Discord? Read [Coming from Discord](discord.md) first.
+Used to Discord? Read [Coming from Discord](discord.md) first. If you have a Matrix account already, see
+[From another Matrix app](matrix.md).
 
 ## Getting started
 

@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { renderPage } from './build.mjs';
 
 const pages = Object.fromEntries(
-  ['index', 'discord', 'privacy'].map((name) => [
+  ['index', 'discord', 'matrix', 'privacy'].map((name) => [
     `${name}.html`,
     renderPage(readFileSync(new URL(`../../docs/help/${name}.md`, import.meta.url), 'utf8')),
   ])

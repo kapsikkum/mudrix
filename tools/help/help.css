@@ -114,6 +114,7 @@ nav a {
   border-radius: 8px;
   color: var(--muted);
   text-decoration: none;
+  white-space: nowrap;
 }
 
 nav a:hover {
@@ -272,6 +273,26 @@ td:first-child {
 }
 
 @media (max-width: 832px) {
+  html {
+    scroll-padding-top: 112px;
+  }
+
+  /* The pages get a row of their own, which scrolls when they don't fit */
+  header {
+    flex-wrap: wrap;
+    gap: 0;
+    height: auto;
+    padding-top: 12px;
+  }
+
+  nav {
+    flex-basis: 100%;
+    margin-inline: -16px;
+    padding: 8px 4px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
   .layout {
     display: block;
     padding-top: 24px;

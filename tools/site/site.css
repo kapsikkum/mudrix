@@ -720,6 +720,99 @@ dd {
   padding-block: 0 128px;
 }
 
+/* One space, listed in the two styles a space can choose from */
+
+.matrix {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  align-items: center;
+  gap: 72px;
+  padding-block: 0 128px;
+}
+
+.lists {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+}
+
+.list {
+  display: grid;
+  gap: 2px;
+  padding: 16px 8px;
+  border-radius: 12px;
+  background: var(--ground);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--soft);
+  font-size: 16px;
+}
+
+.list b {
+  padding: 0 8px 12px;
+  color: var(--text);
+  font-weight: 600;
+}
+
+.list em {
+  padding: 16px 8px 4px;
+  font-size: 14px;
+  font-style: normal;
+}
+
+.list span {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 44px;
+  padding-inline: 8px;
+  border-radius: 8px;
+  white-space: nowrap;
+}
+
+.list .on {
+  background: var(--raised);
+  color: var(--text);
+}
+
+.list i {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  color: #fff;
+  font-size: 14px;
+  font-style: normal;
+  font-weight: 600;
+}
+
+.list small {
+  margin-inline-start: auto;
+  color: var(--clay);
+  font-size: 14px;
+}
+
+.list .a1 {
+  background: #3b6fd4;
+}
+
+.list .a2 {
+  background: #bd5f24;
+}
+
+.list .a3 {
+  background: #2f8a4c;
+}
+
+.list .a4 {
+  background: #1d8585;
+}
+
+.list .a5 {
+  background: #b3428b;
+}
+
 .more-link {
   display: inline-block;
 }
@@ -891,12 +984,14 @@ footer nav a:hover {
   .themes-body,
   .private,
   .more,
+  .matrix,
   .discord {
     grid-template-columns: minmax(0, 1fr);
     gap: 24px;
   }
 
   .private,
+  .matrix,
   .discord,
   .more,
   .themes-body {
@@ -928,8 +1023,13 @@ footer nav a:hover {
     margin-inline-start: -48px;
   }
 
+  .matrix .words {
+    order: -1;
+  }
+
   .themes,
   .more,
+  .matrix,
   .discord {
     padding-bottom: 88px;
   }
@@ -1009,6 +1109,18 @@ footer nav a:hover {
 
   .picker span {
     height: 44px;
+  }
+
+  .lists {
+    gap: 12px;
+  }
+
+  .list {
+    font-size: 15px;
+  }
+
+  .list span {
+    gap: 8px;
   }
 
   dl div {

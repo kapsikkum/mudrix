@@ -22,7 +22,15 @@ test('everything the page loads is built', () => {
 });
 
 test('links on the page lead somewhere', () => {
-  const pages = new Set(['./', 'app/', 'next/', 'help/', 'help/discord.html', 'help/privacy.html']);
+  const pages = new Set([
+    './',
+    'app/',
+    'next/',
+    'help/',
+    'help/discord.html',
+    'help/matrix.html',
+    'help/privacy.html',
+  ]);
   for (const [, href] of html.matchAll(/<a [^>]*href="([^"]+)"/g)) {
     if (href.startsWith('https://')) continue;
     if (href.startsWith('#')) assert.match(html, new RegExp(`id="${href.slice(1)}"`), href);
