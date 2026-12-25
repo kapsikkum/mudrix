@@ -77,6 +77,8 @@ export const dialogNote = style({
   lineHeight: 1.45,
 });
 
+export const dialogText = style({ fontSize: fontSize.sm, lineHeight: 1.5 });
+
 export const invite = style([
   player,
   {

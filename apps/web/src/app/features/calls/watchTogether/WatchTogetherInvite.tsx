@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { useAtom, useSetAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
 import { MinusIcon, YoutubeLogoIcon } from '@phosphor-icons/react';
+import { Button } from '@/app/components/Button/Button';
+import { Modal } from '@/app/components/Modal/Modal';
 import { Tooltip } from '@/app/components/Tooltip';
 import {
   expectedPosition,
@@ -51,24 +53,22 @@ export function WatchTogetherInvite({ state, startedByName, compact }: Props) {
     else setAsking(true);
   };
 
-  if (asking) {
+  const agree = () => {
+    setConsent(true);
+    setWatching(state.videoId);
+  };
+
+  if (asking && !compact) {
     return (
-      <div className={compact ? css.inviteCompact : css.invite}>
-        {!compact && hide}
+      <div className={css.invite}>
+        {hide}
         <p className={css.inviteTitle}>{t('call.watchTogether.consentTitle')}</p>
         <p className={css.inviteBody}>{t('call.watchTogether.consentBody')}</p>
         <div className={css.inviteActions}>
           <button type="button" className={css.inviteSecondary} onClick={() => setAsking(false)}>
             {t('common.cancel')}
           </button>
-          <button
-            type="button"
-            className={css.invitePrimary}
-            onClick={() => {
-              setConsent(true);
-              setWatching(state.videoId);
-            }}
-          >
+          <button type="button" className={css.invitePrimary} onClick={agree}>
             {t('call.watchTogether.watch')}
           </button>
         </div>
@@ -114,6 +114,26 @@ export function WatchTogetherInvite({ state, startedByName, compact }: Props) {
           <ArrowSquareOutIcon size={14} />
           {t('call.watchTogether.openOnYouTube')}
         </a>
+      )}
+      {compact && (
+        <Modal
+          open={asking}
+          onClose={() => setAsking(false)}
+          title={t('call.watchTogether.consentTitle')}
+          size="sm"
+          footer={
+            <>
+              <Button variant="secondary" size="md" onClick={() => setAsking(false)}>
+                {t('common.cancel')}
+              </Button>
+              <Button variant="primary" size="md" onClick={agree}>
+                {t('call.watchTogether.watch')}
+              </Button>
+            </>
+          }
+        >
+          <p className={css.dialogText}>{t('call.watchTogether.consentBody')}</p>
+        </Modal>
       )}
     </div>
   );
