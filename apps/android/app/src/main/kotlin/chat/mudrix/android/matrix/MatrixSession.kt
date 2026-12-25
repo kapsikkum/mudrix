@@ -13,6 +13,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -107,6 +108,10 @@ class MatrixSession(private val scope: CoroutineScope = MainScope()) {
             while (isRestoring) delay(100)
             return
         }
+        toCompletion { restoreActive() }
+    }
+
+    private suspend fun restoreActive() {
         isRestoring = true
         try {
             reloadAccounts()
@@ -143,13 +148,21 @@ class MatrixSession(private val scope: CoroutineScope = MainScope()) {
 
     suspend fun switchAccount(userId: String) {
         if (userId == this.userId || isRestoring || accounts.none { it.userId == userId }) return
-        close()
-        // The cache is shared by every account, so the next one must not find the last one's files
-        clearDecryptedCaches()
-        SessionStore.setActive(userId)
-        state = State.Restoring
-        restore()
+        toCompletion {
+            close()
+            // The cache is shared by every account, so the next one must not find the last one's files
+            clearDecryptedCaches()
+            SessionStore.setActive(userId)
+            state = State.Restoring
+            restore()
+        }
     }
+
+    /**
+     * Runs [block] to its end even when the caller goes away. Changing the account takes down the screen that asked
+     * for it, and stopping halfway would leave the app without any account open.
+     */
+    private suspend fun <T> toCompletion(block: suspend () -> T): T = withContext(NonCancellable) { block() }
 
     suspend fun refreshAccountProfiles() {
         val client = client ?: return
@@ -182,13 +195,15 @@ class MatrixSession(private val scope: CoroutineScope = MainScope()) {
 
     suspend fun restart() {
         val userId = stored?.session?.userId ?: return
-        close()
-        SessionClients.remove(userId)
-        state = State.Restoring
-        restore()
+        toCompletion {
+            close()
+            SessionClients.remove(userId)
+            state = State.Restoring
+            restore()
+        }
     }
 
-    suspend fun retryRestore() {
+    suspend fun retryRestore() = toCompletion {
         state = State.Restoring
         restore()
     }
@@ -338,9 +353,10 @@ class MatrixSession(private val scope: CoroutineScope = MainScope()) {
         }
     }
 
-    suspend fun logout() {
+    suspend fun logout() = toCompletion {
         runCatching { client?.logout() }
         stored?.let { forget(it) }
+        Unit
     }
 
     /** Signs out of a saved account; the open one goes through [logout] so the next one takes over */
@@ -395,7 +411,7 @@ class MatrixSession(private val scope: CoroutineScope = MainScope()) {
         }
     }
 
-    private suspend fun remember(client: MudrixClient, folder: String, store: StoreConfig) {
+    private suspend fun remember(client: MudrixClient, folder: String, store: StoreConfig) = toCompletion {
         val stored = StoredSession(client.session, folder, store.passphrase ?: "")
         close()
         // Signing in replaces whoever was active, so the shared cache must not carry their files over
