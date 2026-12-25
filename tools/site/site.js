@@ -87,7 +87,7 @@
         link.textContent = 'Open Mudrix';
       });
     }
-  } catch (error) {
+  } catch {
     // Storage is blocked: nobody is signed in here
   }
 })();
