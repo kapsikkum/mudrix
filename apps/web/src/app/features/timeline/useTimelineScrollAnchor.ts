@@ -56,8 +56,9 @@ export interface TimelineScrollAnchor {
  * the scroll position there would also stop a touchpad or touch scroll. WebKit does
  * count a scroll that is still gliding from the top, though, and jumps when the
  * content gets taller. So space is reserved above, which older messages take from:
- * the height of the whole only changes between scrolls. What is left is done here,
- * before the next paint:
+ * the height of the whole only changes between scrolls. A wheel can cross all of that
+ * space in a moment, so it is held where the messages begin and goes on as they load.
+ * What is left is done here, before the next paint:
  *
  * - at the bottom of the live timeline, new messages and growth keep the bottom in view;
  * - otherwise, when something below the view changes (new messages, a late image),
@@ -88,6 +89,8 @@ export function useTimelineScrollAnchor(
   hasOlderRef.current = hasOlder;
   const totalRef = useRef(0);
   const scrollingRef = useRef(false);
+  /** A touch scroll glides on by itself, and stops when the scroll position is written */
+  const touchingRef = useRef(false);
 
   /** Gives the reserved space the height the messages leave it */
   const fitReserve = useCallback(() => {
@@ -109,13 +112,12 @@ export function useTimelineScrollAnchor(
     if (scrolling && atStart) container.scrollTop = container.clientHeight - height;
   }, [scrollRef, bodyRef, reserveRef]);
 
-  /** After a scroll that ended up in the reserved space, shows where the messages begin */
+  /** Out in the reserved space, goes back to where the messages begin */
   const returnToMessages = useCallback(() => {
     const container = scrollRef.current;
     const body = bodyRef?.current;
     if (!container || !body) return;
-    const view = container.getBoundingClientRect();
-    const beyond = body.getBoundingClientRect().top - (view.top + view.height / 2);
+    const beyond = body.getBoundingClientRect().top - container.getBoundingClientRect().top;
     if (beyond > 0) container.scrollTop += beyond;
   }, [scrollRef, bodyRef]);
 
@@ -282,6 +284,7 @@ export function useTimelineScrollAnchor(
       if (!hasOlderRef.current && totalRef.current > (bodyRef?.current?.offsetHeight ?? 0) + 1) {
         fitReserve();
       }
+      if (!touchingRef.current) returnToMessages();
       pinRef.current.scroll(container.scrollTop, distanceFromBottom(container), performance.now());
       record();
     };
@@ -301,6 +304,7 @@ export function useTimelineScrollAnchor(
       if (event.ctrlKey) return;
       onUserInput();
       noteScrolling();
+      touchingRef.current = false;
       pressRef.current = undefined;
       // WebKit scroll events lag behind compositor scrolling. Unpin before a resize can snap back.
       if (event.deltaY < 0) releasePin();
@@ -323,6 +327,7 @@ export function useTimelineScrollAnchor(
     let touchY: number | undefined;
     const onTouchStart = (event: TouchEvent) => {
       onUserInput();
+      touchingRef.current = true;
       touchY = event.touches[0]?.clientY;
     };
     const onTouchMove = (event: TouchEvent) => {

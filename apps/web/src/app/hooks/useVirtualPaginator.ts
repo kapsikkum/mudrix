@@ -8,7 +8,8 @@ const STEP_ROWS = 24;
 const AHEAD_PX = 2400;
 /** More rows than this are trimmed, once scrolling has stopped, to those near the view */
 const MAX_ROWS = 240;
-const IDLE_MS = 600;
+/** Long enough to read a line or two and scroll straight back, over rows that are still there */
+const IDLE_MS = 5000;
 
 export enum Direction {
   Backward = 'b',

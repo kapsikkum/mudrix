@@ -49,6 +49,10 @@ export type { EventEntry };
 const PAGINATION_LIMIT = 80;
 /** Events per history request; the core keeps paging until a few new items show */
 const PAGE_EVENTS = 30;
+/** A reader who keeps scrolling gets pages that double up to this many */
+const MAX_PAGE_EVENTS = 120;
+/** A page wanted this soon after the last one means the reader is still scrolling */
+const KEEPS_SCROLLING_MS = 1000;
 const PAGINATION_TIMEOUT_MS = 25000;
 
 const EMPTY_REDACTED = new Set<string>();
@@ -780,13 +784,19 @@ export function useTimeline(
   const timelineRef = useRef(timeline);
   timelineRef.current = timeline;
 
+  const lastPageRef = useRef({ events: PAGE_EVENTS, at: -Infinity });
   const paginateOnce = useCallback(async (): Promise<boolean> => {
     const tl = timelineRef.current;
     if (!tl) return false;
+    const last = lastPageRef.current;
+    const events =
+      performance.now() - last.at < KEEPS_SCROLLING_MS
+        ? Math.min(last.events * 2, MAX_PAGE_EVENTS)
+        : PAGE_EVENTS;
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
       const reachedStart = await Promise.race([
-        tl.paginateBack(PAGE_EVENTS),
+        tl.paginateBack(events),
         new Promise<never>((_, reject) => {
           timer = setTimeout(
             () => reject(new Error('Scrollback request timed out')),
@@ -795,6 +805,7 @@ export function useTimeline(
         }),
       ]);
       if (reachedStart) setOwnAtStart(true);
+      lastPageRef.current = { events, at: performance.now() };
       return reachedStart;
     } finally {
       clearTimeout(timer);
