@@ -76,12 +76,15 @@ export function Widgets({ roomId, client }: Props) {
         {t('room.settings.widgets.description')}
       </p>
 
-      <Button variant="primary" onClick={() => setAdding(true)} disabled={!canManage}>
-        <PlusIcon size={14} />
-        {t('room.settings.widgets.addWidgetBtn')}
-      </Button>
-
-      <div className={panelCss.divider} />
+      {canManage && (
+        <>
+          <Button variant="primary" onClick={() => setAdding(true)}>
+            <PlusIcon size={14} />
+            {t('room.settings.widgets.addWidgetBtn')}
+          </Button>
+          <div className={panelCss.divider} />
+        </>
+      )}
 
       {!loaded ? (
         <Spinner centered />

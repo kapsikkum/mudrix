@@ -62,7 +62,7 @@ struct SpacesScreen: View {
             }
         }
         // Under the title: iOS 26 would otherwise put it at the bottom, next to the tab bar.
-        .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .automatic), prompt: Text(String(localized: "common.search")))
+        .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: Text(String(localized: "common.search")))
     }
 
     /// Without any space yet: the two ways to get one

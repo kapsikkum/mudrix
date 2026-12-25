@@ -10,7 +10,8 @@ export const card = style({
   border: `1px solid ${vars.color.border}`,
   backgroundColor: vars.color.bgSecondary,
   overflow: 'hidden',
-  maxWidth: '360px',
+  width: '360px',
+  maxWidth: '100%',
   textDecoration: 'none',
   color: 'inherit',
   ':hover': {
@@ -204,6 +205,7 @@ export const composerCard = style([
     flexDirection: 'row',
     alignItems: 'center',
     margin: '8px 8px 0',
+    width: 'auto',
     maxWidth: 'none',
     ':hover': { backgroundColor: vars.color.bgSecondary },
   },

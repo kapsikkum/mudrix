@@ -407,7 +407,8 @@ struct CopyToastView: View {
         ZStack(alignment: .top) {
             if let message = toast.message { label(message) }
         }
-        .padding(.top, WZ.Space.space2)
+        // Below the navigation bar, whose title it would cover half of
+        .padding(.top, 54 + WZ.Space.space2)
         .padding(.horizontal, WZ.Space.space6)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .animation(reducedMotion ? nil : .spring(duration: WZ.MotionDuration.slow), value: toast.message)

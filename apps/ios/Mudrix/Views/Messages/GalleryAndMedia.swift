@@ -55,7 +55,7 @@ struct GalleryGridView: View {
     var isPrivateRoom = true
     /// The bubble layout clips the grid with the bubble's own corner radius
     var cornerRadius: CGFloat = WZ.Radius.lg
-    /// Bubble layout: the grid is clipped by the bubble, with no padding and tighter gaps
+    /// Bubble layout: the grid is clipped by the bubble, with tighter gaps
     var isBubble = false
 
     @State private var openIndex: Int?
@@ -70,7 +70,6 @@ struct GalleryGridView: View {
 
     private var gap: CGFloat { isBubble ? WZ.Space.space1 : WZ.Space.space2 }
     private var tileRadius: CGFloat { isBubble ? 0 : WZ.Radius.md }
-    private var contentPadding: CGFloat { isBubble ? 0 : WZ.Space.space1 }
 
     private var media: [Item] {
         items.compactMap { entry in
@@ -93,7 +92,6 @@ struct GalleryGridView: View {
                 GalleryMoreTile(count: extra) { openIndex = Self.maxVisible }
             }
         }
-        .padding(contentPadding)
         .frame(maxWidth: Self.maxWidth, alignment: .leading)
         .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
         .fullScreenCover(item: Binding(get: { openIndex.map(IdentifiedInt.init) }, set: { openIndex = $0?.id })) { start in

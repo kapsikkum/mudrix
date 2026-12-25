@@ -131,7 +131,7 @@ struct SettingsView: View {
             .listRowBackground(theme.groupedRow)
             .background(theme.groupedBackground.ignoresSafeArea())
             .modifier(SettingsTitle(isTab: isTab))
-            .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .automatic),
+            .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always),
                         prompt: Text(String(localized: "settings.search")))
             .navigationDestination(for: Page.self) { page in
                 switch page {

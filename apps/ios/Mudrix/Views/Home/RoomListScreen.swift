@@ -814,7 +814,7 @@ private struct ListSearch: ViewModifier {
     @ViewBuilder
     func body(content: Content) -> some View {
         if enabled {
-            content.searchable(text: $text, placement: .navigationBarDrawer(displayMode: .automatic),
+            content.searchable(text: $text, placement: .navigationBarDrawer(displayMode: .always),
                                prompt: Text(String(localized: "nav.searchPlaceholder")))
         } else {
             content
