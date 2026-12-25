@@ -46,16 +46,18 @@ const arrowClassMap: Record<string, string | undefined> = {
   left: css.arrowRight,
 };
 
-export const Tooltip = memo(function Tooltip({
+type TooltipOptions = Omit<TooltipProps, 'children'>;
+
+/** What `Tooltip` is made of, for a trigger that isn't a React child (links in message HTML) */
+export function useTooltip({
   content,
-  children,
   placement = 'bottom',
   delay = 300,
   closeOnPointerDown = true,
   multiline = false,
   interactive = false,
   className,
-}: TooltipProps) {
+}: TooltipOptions) {
   const [visible, setVisible] = useState(false);
   const visibleRef = useRef(false);
   visibleRef.current = visible;
@@ -67,7 +69,6 @@ export const Tooltip = memo(function Tooltip({
   const triggerRef = useRef<HTMLElement | null>(null);
   const tooltipRef = useRef<HTMLDivElement>(null);
   const arrowRef = useRef<HTMLDivElement>(null);
-  const coarse = useCoarsePointer();
   const portalContainer = usePortalContainer();
 
   useEffect(() => {
@@ -87,6 +88,10 @@ export const Tooltip = memo(function Tooltip({
 
     const cleanup = autoUpdate(triggerRef.current, tooltipRef.current, () => {
       if (!triggerRef.current || !tooltipRef.current) return;
+      if (!triggerRef.current.isConnected) {
+        setVisible(false);
+        return;
+      }
       computePosition(triggerRef.current, tooltipRef.current, {
         placement: logicalPlacement(placement),
         middleware: [
@@ -140,6 +145,17 @@ export const Tooltip = memo(function Tooltip({
     setVisible(false);
   }, []);
 
+  // An interactive tooltip waits a moment, so the pointer can cross the gap onto it.
+  const hide = useCallback(() => {
+    if (!interactive || !visibleRef.current) return hideNow();
+    if (timerRef.current) clearTimeout(timerRef.current);
+    timerRef.current = setTimeout(hideNow, 150);
+  }, [interactive, hideNow]);
+
+  const keepOpen = useCallback(() => {
+    if (timerRef.current) clearTimeout(timerRef.current);
+  }, []);
+
   // Escape hides a visible tooltip as its own layer, so the same press does not also close the
   // dialog or menu underneath it. It stays hidden until the pointer leaves and comes back.
   useEscape(
@@ -152,58 +168,23 @@ export const Tooltip = memo(function Tooltip({
     portalContainer.ownerDocument
   );
 
-  // An interactive tooltip waits a moment, so the pointer can cross the gap onto it.
-  const hide = useCallback(() => {
-    if (!interactive) return hideNow();
-    if (timerRef.current) clearTimeout(timerRef.current);
-    timerRef.current = setTimeout(hideNow, 150);
-  }, [interactive, hideNow]);
-
-  const keepOpen = useCallback(() => {
-    if (timerRef.current) clearTimeout(timerRef.current);
-  }, []);
-
-  const setTriggerRef = useCallback((node: HTMLElement | null) => {
-    triggerRef.current = node;
-  }, []);
-
-  type ChildProps = {
-    ref?: React.Ref<HTMLElement>;
-    onMouseEnter?: (e: React.MouseEvent) => void;
-    onMouseLeave?: (e: React.MouseEvent) => void;
-    onPointerEnter?: (e: React.PointerEvent) => void;
-    onPointerLeave?: (e: React.PointerEvent) => void;
-    onPointerDown?: (e: React.PointerEvent) => void;
-    onContextMenu?: (e: React.MouseEvent) => void;
-    onFocus?: (e: React.FocusEvent) => void;
-    onBlur?: (e: React.FocusEvent) => void;
-  };
-
-  const child = children as React.ReactElement<ChildProps>;
-
-  const trigger = cloneElement(child, {
-    ref: setTriggerRef,
-    onMouseEnter(e: React.MouseEvent) {
-      child.props.onMouseEnter?.(e);
+  const handlers = {
+    onMouseEnter() {
       if (!suppressedRef.current) show();
     },
-    onMouseLeave(e: React.MouseEvent) {
-      child.props.onMouseLeave?.(e);
+    onMouseLeave() {
       hide();
     },
-    onPointerEnter(e: React.PointerEvent) {
-      child.props.onPointerEnter?.(e);
+    onPointerEnter() {
       pointerInsideRef.current = true;
       if (Date.now() - leftAtRef.current > 250) suppressedRef.current = false;
     },
-    onPointerLeave(e: React.PointerEvent) {
-      child.props.onPointerLeave?.(e);
+    onPointerLeave() {
       pointerInsideRef.current = false;
       leftAtRef.current = Date.now();
       hide();
     },
-    onPointerDown(e: React.PointerEvent) {
-      child.props.onPointerDown?.(e);
+    onPointerDown() {
       lastPointerAtRef.current = Date.now();
       if (closeOnPointerDown) {
         suppressedRef.current = true;
@@ -213,14 +194,12 @@ export const Tooltip = memo(function Tooltip({
         setVisible(true);
       }
     },
-    onContextMenu(e: React.MouseEvent) {
-      child.props.onContextMenu?.(e);
+    onContextMenu() {
       lastPointerAtRef.current = Date.now();
       suppressedRef.current = true;
       hideNow();
     },
-    onFocus(e: React.FocusEvent) {
-      child.props.onFocus?.(e);
+    onFocus() {
       if (
         !suppressedRef.current &&
         !pointerInsideRef.current &&
@@ -229,9 +208,95 @@ export const Tooltip = memo(function Tooltip({
         show();
       }
     },
+    onBlur() {
+      hide();
+    },
+  };
+
+  const tooltip =
+    visible &&
+    createPortal(
+      <div
+        ref={tooltipRef}
+        role="tooltip"
+        className={[
+          css.tooltipPortal,
+          multiline && css.tooltipMultiline,
+          interactive && css.tooltipInteractive,
+          className,
+        ]
+          .filter(Boolean)
+          .join(' ')}
+        onMouseEnter={interactive ? keepOpen : undefined}
+        onMouseLeave={interactive ? hide : undefined}
+      >
+        {content}
+        <div ref={arrowRef} className={css.arrow} />
+      </div>,
+      portalContainer
+    );
+
+  return { triggerRef, handlers, tooltip };
+}
+
+type ChildProps = {
+  ref?: React.Ref<HTMLElement>;
+  onMouseEnter?: (e: React.MouseEvent) => void;
+  onMouseLeave?: (e: React.MouseEvent) => void;
+  onPointerEnter?: (e: React.PointerEvent) => void;
+  onPointerLeave?: (e: React.PointerEvent) => void;
+  onPointerDown?: (e: React.PointerEvent) => void;
+  onContextMenu?: (e: React.MouseEvent) => void;
+  onFocus?: (e: React.FocusEvent) => void;
+  onBlur?: (e: React.FocusEvent) => void;
+};
+
+export const Tooltip = memo(function Tooltip({ children, ...options }: TooltipProps) {
+  const { triggerRef, handlers, tooltip } = useTooltip(options);
+  const coarse = useCoarsePointer();
+
+  const setTriggerRef = useCallback(
+    (node: HTMLElement | null) => {
+      triggerRef.current = node;
+    },
+    [triggerRef]
+  );
+
+  const child = children as React.ReactElement<ChildProps>;
+
+  const trigger = cloneElement(child, {
+    ref: setTriggerRef,
+    onMouseEnter(e: React.MouseEvent) {
+      child.props.onMouseEnter?.(e);
+      handlers.onMouseEnter();
+    },
+    onMouseLeave(e: React.MouseEvent) {
+      child.props.onMouseLeave?.(e);
+      handlers.onMouseLeave();
+    },
+    onPointerEnter(e: React.PointerEvent) {
+      child.props.onPointerEnter?.(e);
+      handlers.onPointerEnter();
+    },
+    onPointerLeave(e: React.PointerEvent) {
+      child.props.onPointerLeave?.(e);
+      handlers.onPointerLeave();
+    },
+    onPointerDown(e: React.PointerEvent) {
+      child.props.onPointerDown?.(e);
+      handlers.onPointerDown();
+    },
+    onContextMenu(e: React.MouseEvent) {
+      child.props.onContextMenu?.(e);
+      handlers.onContextMenu();
+    },
+    onFocus(e: React.FocusEvent) {
+      child.props.onFocus?.(e);
+      handlers.onFocus();
+    },
     onBlur(e: React.FocusEvent) {
       child.props.onBlur?.(e);
-      hide();
+      handlers.onBlur();
     },
   });
 
@@ -244,27 +309,7 @@ export const Tooltip = memo(function Tooltip({
   return (
     <>
       {trigger}
-      {visible &&
-        createPortal(
-          <div
-            ref={tooltipRef}
-            role="tooltip"
-            className={[
-              css.tooltipPortal,
-              multiline && css.tooltipMultiline,
-              interactive && css.tooltipInteractive,
-              className,
-            ]
-              .filter(Boolean)
-              .join(' ')}
-            onMouseEnter={interactive ? keepOpen : undefined}
-            onMouseLeave={interactive ? hide : undefined}
-          >
-            {content}
-            <div ref={arrowRef} className={css.arrow} />
-          </div>,
-          portalContainer
-        )}
+      {tooltip}
     </>
   );
 });

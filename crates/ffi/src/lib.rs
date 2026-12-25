@@ -42,6 +42,12 @@ pub fn log_line(category: String, warning: bool, message: String) {
     mudrix_core::logging::app_line(&category, warning, &message);
 }
 
+/// The short label for a link whose text is just its address; none keeps the text
+#[uniffi::export]
+pub fn link_label(text: String, link: String) -> Option<String> {
+    mudrix_core::link_label(&text, &link)
+}
+
 /// Without a log file, Android sends the core's logs to logcat, under the tag `MudrixCore`
 #[cfg(target_os = "android")]
 fn init_logging() {

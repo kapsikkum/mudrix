@@ -15,6 +15,7 @@ import {
 import { LocalMediaMenu } from '@/app/features/contextMenu/LocalMediaMenu';
 import { ContextMenu } from '@/app/features/contextMenu/ContextMenu';
 import { CreateSpaceModal, CreateCategoryModal } from '@/app/features/space';
+import { LinkTooltip } from '@/app/components/Tooltip';
 import { UserProfilePopup } from '@/app/features/profile';
 import { RoomSwitcher } from '@/app/features/roomSwitcher/RoomSwitcher';
 import { GlobalSearch } from '@/app/features/globalSearch';
@@ -96,6 +97,7 @@ export function GlobalModals() {
       <CrossSigningUiaModal />
       <ContextMenu />
       <LocalMediaMenu />
+      <LinkTooltip />
       <UserProfilePopup />
       <RoomSwitcher />
       <GlobalSearch />

@@ -26,6 +26,7 @@ import chat.mudrix.android.matrix.DisplayFormats
 import chat.mudrix.android.matrix.TimeFormat
 import chat.mudrix.android.matrix.MessageMention
 import chat.mudrix.android.matrix.RoomMention
+import uniffi.mudrix_core_ffi.linkLabel
 
 /** Pills for mentions: [own] for you and whole-room mentions, [other] for everyone else */
 data class MentionColors(val own: Color, val other: Color) {
@@ -122,7 +123,7 @@ object MessageText {
     }
 
     /**
-     * The text with tappable links (shortened to their host when [prettifyLinks] is on), [mentions] and
+     * The text with tappable links (shortened when [prettifyLinks] is on), [mentions] and
      * whole-room mentions as pills when [mentionColors] is set (tapping one calls [onMention], else opens matrix.to).
      * Links to rooms and messages become pills named by [roomName] (tapping one calls [onRoomLink]), and bare links to
      * users become mention pills.
@@ -148,7 +149,7 @@ object MessageText {
             if (user != null) users[parts.size] = user
             val pill = user ?: if (roomName != null) RoomLinks.pillLabel(match.url, original, roomName(match.url, original)) else null
             if (pill != null) pills += parts.size
-            parts += (pill ?: if (prettifyLinks) prettified(match.url) ?: original else original) to match.url
+            parts += (pill ?: if (prettifyLinks) linkLabel(match.url, match.url) ?: original else original) to match.url
             cursor = match.end
         }
         if (cursor < text.length) parts += text.substring(cursor) to null
@@ -222,18 +223,6 @@ object MessageText {
 
     private fun IntRange.overlaps(other: IntRange) = first <= other.last && other.first <= last
 
-    private fun prettified(url: String): String? {
-        val uri = Uri.parse(url)
-        if (uri.scheme != "http" && uri.scheme != "https") return null
-        return uri.host?.removePrefix("www.")
-    }
-
-    /** The shortened link for a formatted message's link whose text is the link itself, else null (it keeps its own text) */
-    fun prettifiedLink(text: String, link: String): String? = if (bare(text) == bare(link)) prettified(link) else null
-
-    private fun bare(link: String): String =
-        link.trim().lowercase().let { text -> text.substringAfter("://", text) }.trimEnd('/')
-
     /** The first http(s) link that isn't a matrix.to link, for the link preview */
     fun firstPreviewURL(text: String): String? = links(text).map { it.url }.firstOrNull { url ->
         val uri = Uri.parse(url)
@@ -254,6 +243,8 @@ object MessageText {
 
 /** Long-pressing anything inside a message opens its menu; media taps use it so they don't swallow it */
 internal val LocalMessageLongPress = compositionLocalOf<(() -> Unit)?> { null }
+
+internal val LocalLinkLongPress = compositionLocalOf<((String) -> Unit)?> { null }
 
 /** Plays GIFs in previews regardless of the autoplay setting */
 internal val LocalAnimatesMedia = compositionLocalOf { false }

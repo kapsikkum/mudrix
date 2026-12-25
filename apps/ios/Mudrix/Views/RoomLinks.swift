@@ -80,6 +80,12 @@ enum RoomLinks {
         return bare.count > 8 ? String(bare.prefix(8)) + "…" : bare
     }
 
+    /// An ordinary web link: not a matrix.to link to a person, room or message
+    static func isWeb(_ url: URL) -> Bool {
+        ["http", "https"].contains(url.scheme?.lowercased() ?? "")
+            && permalink(url.absoluteString) == nil && MessageText.mentionedUser(url) == nil
+    }
+
     /// Whether a link's text is just the link itself, so a pill may replace it
     static func isBare(_ link: String, text: String) -> Bool {
         text == link || text.hasPrefix("http") || text.hasPrefix("matrix.to") || text.hasPrefix("matrix:")

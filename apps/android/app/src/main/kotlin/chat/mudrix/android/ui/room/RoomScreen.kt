@@ -1,5 +1,6 @@
 package chat.mudrix.android.ui.room
 
+import android.net.Uri
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
@@ -17,6 +18,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.gestures.scrollBy
@@ -24,6 +27,11 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.TextLayoutResult
 import chat.mudrix.android.ui.settings.ChatBackground
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -206,6 +214,7 @@ import chat.mudrix.android.ui.UnreadDot
 import chat.mudrix.core.UserProfile
 import chat.mudrix.core.MudrixClient
 import chat.mudrix.tokens.WZ
+import uniffi.mudrix_core_ffi.linkLabel
 
 /** What a message row can do; null actions (settings preview, pinned list) make it read-only */
 class MessageActions(
@@ -1416,6 +1425,7 @@ fun MessageRow(entry: ChatEntry, actions: MessageActions? = null, isPrivateRoom:
     val hiddenMedia = HiddenMedia.allHidden(mediaEventIds)
     val scope = rememberCoroutineScope()
     // Read only in layout and draw lambdas, so dragging a row never recomposes it
+    var menuLink by remember { mutableStateOf<String?>(null) }
     var swipe by remember { mutableFloatStateOf(0f) }
     val replyThreshold = 64f
     val isText = entry.kind is ChatEntry.Kind.Message || entry.kind is ChatEntry.Kind.Redacted || entry.kind is ChatEntry.Kind.Undecryptable
@@ -1436,6 +1446,7 @@ fun MessageRow(entry: ChatEntry, actions: MessageActions? = null, isPrivateRoom:
         {
             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
             menuEntry = null
+            menuLink = null
             showMenu = true
         }
     } else {
@@ -1446,15 +1457,26 @@ fun MessageRow(entry: ChatEntry, actions: MessageActions? = null, isPrivateRoom:
         { image ->
             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
             menuEntry = image
+            menuLink = null
             showMenu = true
         }
     } else {
         null
     }
+    val linkLongPress: ((String) -> Unit)? = longPress?.let {
+        { link ->
+            it()
+            menuLink = link
+        }
+    }
     val canSwipe = actions?.canPost == true && entry.canBeRepliedTo && entry.itemKey != null
     var crossed by remember { mutableStateOf(false) }
 
-    CompositionLocalProvider(LocalMessageLongPress provides longPress, LocalGalleryLongPress provides galleryLongPress) {
+    CompositionLocalProvider(
+        LocalMessageLongPress provides longPress,
+        LocalGalleryLongPress provides galleryLongPress,
+        LocalLinkLongPress provides linkLongPress,
+    ) {
         Box(modifier.fillMaxWidth()) {
             Row(
                 Modifier
@@ -1663,7 +1685,7 @@ fun MessageRow(entry: ChatEntry, actions: MessageActions? = null, isPrivateRoom:
             }
             if (showMenu) {
                 // The row's scope: the menu's own would be cancelled when it closes, stopping a download midway
-                MessageMenu(menuEntry ?: entry, actions, scope, onDismiss = { showMenu = false }, onRemind = { showRemind = true })
+                MessageMenu(menuEntry ?: entry, menuLink, actions, scope, onDismiss = { showMenu = false }, onRemind = { showRemind = true })
             }
             val remindId = (menuEntry ?: entry).eventId
             if (showRemind && actions != null && remindId != null) {
@@ -2124,7 +2146,7 @@ private fun TextContent(
             }
             // A body that is only a GIPHY or KLIPY link shows the GIF itself instead of the text
             GifLinkEmbed(if (kind.isEmote) "" else entry.masked ?: kind.body) {
-                Text(
+                LinkText(
                     full,
                     if (fillWidth && readsAgainstLayout(body)) Modifier.fillMaxWidth() else Modifier,
                     style = textStyle,
@@ -2193,7 +2215,7 @@ private val RichBlock.plainText: String
 @Composable
 private fun RichBlockView(block: RichBlock, style: RichStyle, modifier: Modifier = Modifier) {
     when (block) {
-        is RichBlock.Paragraph -> Text(
+        is RichBlock.Paragraph -> LinkText(
             richText(block.spans, style),
             modifier,
             style = style.text,
@@ -2206,7 +2228,7 @@ private fun RichBlockView(block: RichBlock, style: RichStyle, modifier: Modifier
                 2L -> WZ.FontSize.xl
                 else -> WZ.FontSize.lg
             } * style.scale
-            Text(
+            LinkText(
                 richText(block.spans, style),
                 modifier,
                 style = style.text.copy(fontSize = size, lineHeight = size * 1.3f, fontWeight = FontWeight.Bold),
@@ -2297,6 +2319,52 @@ internal fun emojiContent(urls: Collection<String>): Map<String, InlineTextConte
         }
     }
 
+/** Message text that opens the message menu on a long press: Compose would open the link under or near the finger instead */
+@Composable
+private fun LinkText(
+    text: AnnotatedString,
+    modifier: Modifier = Modifier,
+    style: TextStyle,
+    color: Color,
+    inlineContent: Map<String, InlineTextContent> = emptyMap(),
+) {
+    val onLinkLongPress by rememberUpdatedState(LocalLinkLongPress.current)
+    val onLongPress by rememberUpdatedState(LocalMessageLongPress.current)
+    val shownText by rememberUpdatedState(text)
+    val layout = remember { arrayOfNulls<TextLayoutResult>(1) }
+    val pressable = onLinkLongPress != null && text.hasLinkAnnotations(0, text.length)
+    Text(
+        text,
+        if (!pressable) modifier else modifier.pointerInput(Unit) {
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                val ended = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                    do {
+                        val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id }
+                    } while (change?.pressed == true && (change.position - down.position).getDistance() <= viewConfiguration.touchSlop)
+                }
+                if (ended != null) return@awaitEachGesture
+                val pressed = layout[0]?.linkAt(down.position, shownText)
+                val webLink = (pressed as? LinkAnnotation.Url)?.url?.takeIf(RoomLinks::isWeb)
+                if (webLink != null) onLinkLongPress?.invoke(webLink) else if (pressed == null) onLongPress?.invoke() else return@awaitEachGesture
+                do {
+                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                    event.changes.forEach { it.consume() }
+                } while (event.changes.any { it.pressed })
+            }
+        },
+        style = style,
+        color = color,
+        inlineContent = inlineContent,
+        onTextLayout = { layout[0] = it },
+    )
+}
+
+private fun TextLayoutResult.linkAt(position: Offset, text: AnnotatedString): LinkAnnotation? =
+    text.getLinkAnnotations(0, text.length).firstOrNull { link ->
+        (link.start until link.end).any { getBoundingBox(it).contains(position) }
+    }?.item
+
 /** Styled runs as one annotated string: bold, italic, strikethrough, code, links, mention pills, custom emoji and hidden spoilers */
 private fun richText(spans: List<RichSpan>, style: RichStyle): AnnotatedString = buildAnnotatedString {
     for (span in spans) {
@@ -2362,7 +2430,7 @@ private fun richText(spans: List<RichSpan>, style: RichStyle): AnnotatedString =
                     )
                 )
                 // A link whose text is the link itself is shortened like in plain messages; other text stays
-                val pretty = if (style.prettifyLinks) MessageText.prettifiedLink(span.text, link) else null
+                val pretty = if (style.prettifyLinks) linkLabel(span.text, link) else null
                 withStyle(spanStyle) { append(pretty ?: span.text) }
                 pop()
             }
@@ -2465,9 +2533,11 @@ private fun UploadProgressRing(progress: Float?, compressing: Boolean = false) {
     }
 }
 
-/** The long-press menu of a message, with quick reactions on top */
+private val invisibleCharacters = Regex("[\\p{Cc}\\p{Cf}]")
+
+/** The long-press menu of a message, with quick reactions on top; [link] is the link that was pressed */
 @Composable
-private fun MessageMenu(entry: ChatEntry, actions: MessageActions?, scope: CoroutineScope, onDismiss: () -> Unit, onRemind: () -> Unit) {
+private fun MessageMenu(entry: ChatEntry, link: String?, actions: MessageActions?, scope: CoroutineScope, onDismiss: () -> Unit, onRemind: () -> Unit) {
     val eventId = entry.eventId
     val session = LocalSession.current
     // A bottom sheet like the web's message sheet: the six quick reactions on top (yours lit), rows of at least 48 dp
@@ -2489,6 +2559,20 @@ private fun MessageMenu(entry: ChatEntry, actions: MessageActions?, scope: Corou
                 PhIcon(icon, tint = color)
                 Text(label, style = wizardFont(WZ.FontSize.lg), color = color)
             }
+        }
+        if (link != null) {
+            val uriHandler = LocalUriHandler.current
+            Text(
+                link.replace(invisibleCharacters) { Uri.encode(it.value) },
+                Modifier.padding(horizontal = WZ.Space.space6, vertical = WZ.Space.space3),
+                style = wizardFont(WZ.FontSize.md),
+                color = theme.textMuted,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+            )
+            item(tr("timeline.openLink"), "arrow-square-out") { runCatching { uriHandler.openUri(link) } }
+            item(tr("timeline.copyLinkAddress"), "copy") { copyToClipboard(link, L10n.format("timeline.linkCopied")) }
+            HorizontalDivider(color = theme.border)
         }
         if (actions != null && entry.itemKey != null) {
             if (actions.canReact) Row(
