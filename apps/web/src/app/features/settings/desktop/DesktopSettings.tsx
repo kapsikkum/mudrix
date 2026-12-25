@@ -20,7 +20,8 @@ export function DesktopSettings() {
   const api = window.desktopAPI;
   const [settings, setSettings] = useState<DesktopSettings | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const isMac = api?.getPlatform?.() === 'darwin';
+  const platform = api?.getPlatform?.();
+  const isMac = platform === 'darwin';
 
   useEffect(() => {
     if (!api?.getSettings) return undefined;
@@ -98,6 +99,14 @@ export function DesktopSettings() {
               checked={settings.notificationsMuted}
               onChange={(on) => update({ notificationsMuted: on })}
             />
+            {platform === 'win32' && (
+              <ToggleRow
+                label={t('settings.desktop.blockScreenCapture')}
+                description={t('settings.desktop.blockScreenCaptureNote')}
+                checked={settings.blockScreenCapture}
+                onChange={(on) => update({ blockScreenCapture: on })}
+              />
+            )}
             {!isMac && (
               <div className={css.settingRow}>
                 <div className={css.settingInfo}>

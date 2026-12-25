@@ -176,6 +176,14 @@ pub fn apply_settings(app: &AppHandle, patch: &SettingsPatch) -> DesktopSettings
             apply_window_frame(&window, updated.window_controls);
         }
     }
+    #[cfg(windows)]
+    if let Some(block) = patch.block_screen_capture {
+        for window in app.webview_windows().values() {
+            if let Err(e) = window.set_content_protected(block) {
+                eprintln!("[desktop] could not change screen capture of a window: {e}");
+            }
+        }
+    }
     sync_autostart(app, &mut updated);
     tray::sync_mute(app, updated.notifications_muted);
     let _ = app.emit("desktop://settings-changed", updated.clone());

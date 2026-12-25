@@ -2902,6 +2902,8 @@
       "closeToTrayNote": "Closing the window keeps Mudrix running in the tray, so you still get messages and calls. Quit it from the tray icon.",
       "muteNotifications": "Mute notifications",
       "muteNotificationsNote": "Silence desktop notifications without quitting. You can change this from the tray too.",
+      "blockScreenCapture": "Block screen capture",
+      "blockScreenCaptureNote": "Keeps Mudrix out of screenshots, recordings and screen shares, your own included.",
       "windowControls": "Window buttons",
       "windowControlsNote": "The style of the minimize, maximize and close buttons. Automatic follows your system.",
       "windowControls_auto": "Automatic",

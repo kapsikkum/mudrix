@@ -31,6 +31,8 @@ interface DesktopSettings {
   notificationsMuted: boolean;
   /** The style of the window buttons; automatic is the platform's own, `system` keeps the window frame */
   windowControls: 'auto' | 'system' | 'windows' | 'kde' | 'mac';
+  /** Keeps the app's windows out of screenshots, recordings and screen shares (Windows only) */
+  blockScreenCapture: boolean;
   /** What the person lets the app use */
   permissions: DesktopPermissions;
 }

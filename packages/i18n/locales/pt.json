@@ -2902,6 +2902,8 @@
       "closeToTrayNote": "Fechar a janela mantém o Mudrix em execução na bandeja, para que você continue recebendo mensagens e chamadas. Saia pelo ícone da bandeja.",
       "muteNotifications": "Silenciar notificações",
       "muteNotificationsNote": "Silencia as notificações do computador sem sair do app. Você também pode mudar isso pela bandeja.",
+      "blockScreenCapture": "Bloquear captura de tela",
+      "blockScreenCaptureNote": "Mantém o Mudrix fora de capturas, gravações e compartilhamentos de tela, inclusive os seus.",
       "windowControls": "Botões da janela",
       "windowControlsNote": "O estilo dos botões de minimizar, maximizar e fechar. Automático segue o seu sistema.",
       "windowControls_auto": "Automático",

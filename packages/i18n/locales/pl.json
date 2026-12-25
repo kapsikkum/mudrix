@@ -3018,6 +3018,8 @@
       "closeToTrayNote": "Zamknięcie okna zostawia Mudrix uruchomiony w zasobniku, więc nadal odbierasz wiadomości i rozmowy. Zakończ działanie z ikony w zasobniku.",
       "muteNotifications": "Wycisz powiadomienia",
       "muteNotificationsNote": "Wycisz powiadomienia na komputerze bez zamykania aplikacji. Możesz to też zmienić w zasobniku.",
+      "blockScreenCapture": "Blokuj przechwytywanie ekranu",
+      "blockScreenCaptureNote": "Ukrywa Mudrix na zrzutach ekranu, nagraniach i udostępnianym ekranie, także na Twoich własnych.",
       "windowControls": "Przyciski okna",
       "windowControlsNote": "Styl przycisków minimalizowania, maksymalizowania i zamykania. Automatyczny podąża za twoim systemem.",
       "windowControls_auto": "Automatyczny",

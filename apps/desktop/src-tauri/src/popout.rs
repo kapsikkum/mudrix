@@ -42,7 +42,7 @@ pub fn on_new_window(
     {
         return NewWindowResponse::Deny;
     }
-    let built = WebviewWindowBuilder::new(
+    let builder = WebviewWindowBuilder::new(
         app,
         POPOUT_WINDOW,
         WebviewUrl::External("about:blank".parse().expect("a valid url")),
@@ -51,9 +51,10 @@ pub fn on_new_window(
     .title("Mudrix")
     .min_inner_size(360.0, 240.0)
     .background_color(tauri::window::Color(17, 17, 30, 255))
-    .disable_drag_drop_handler()
-    .build();
-    match built {
+    .disable_drag_drop_handler();
+    #[cfg(windows)]
+    let builder = builder.content_protected(crate::settings::get(app).block_screen_capture);
+    match builder.build() {
         Ok(window) => {
             // The call's video plays here too; the page isn't loaded yet, so no reload is needed
             #[cfg(target_os = "linux")]

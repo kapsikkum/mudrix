@@ -406,6 +406,8 @@ pub fn run() {
                 // frame, the window buttons too. macOS keeps its native traffic lights.
                 #[cfg(not(target_os = "macos"))]
                 let window = window.decorations(loaded.window_controls.native_frame());
+                #[cfg(windows)]
+                let window = window.content_protected(loaded.block_screen_capture);
                 // Linux installs a portal-aware GTK handler below; other shells use DOM Files.
                 let window = window.disable_drag_drop_handler();
                 #[cfg(all(debug_assertions, windows))]

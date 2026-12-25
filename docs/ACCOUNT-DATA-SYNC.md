@@ -44,7 +44,7 @@ apps' `navigationStyle` sits next to them.
 preferences (privacy, media, embeds, formatting, sounds and so on).
 
 **Device only:** the page zoom, streamer mode, whether GIFs play by themselves, notification banners, spellcheck,
-soundboard listening choices, applied reduced motion, push-to-talk, developer mode, keep-alive and the other choices
+soundboard listening choices, applied reduced motion, push-to-talk, developer mode, keep-alive, blocking screen capture (Windows) and the other choices
 that describe the device more than the person, and whether the settings sync is on. Not every app has every setting; an app keeps the keys it doesn't know
 untouched.
 

@@ -25,6 +25,12 @@ const BANNER_ENTRY: SettingsIndexEntry = [
   'settings.notifications.notificationBannersNote',
 ];
 
+const BLOCK_CAPTURE_ENTRY: SettingsIndexEntry = [
+  'desktop',
+  'settings.desktop.blockScreenCapture',
+  'settings.desktop.blockScreenCaptureNote',
+];
+
 export const SETTINGS_INDEX: SettingsIndexEntry[] = [
   ['account', 'settings.account.displayName'],
   ['account', 'settings.account.username'],
@@ -155,6 +161,9 @@ export const SETTINGS_INDEX: SettingsIndexEntry[] = [
   ['desktop', 'settings.desktop.closeToTray', 'settings.desktop.closeToTrayNote'],
   ['desktop', 'settings.desktop.muteNotifications', 'settings.desktop.muteNotificationsNote'],
   ['desktop', 'settings.desktop.windowControls', 'settings.desktop.windowControlsNote'],
+  ...(typeof window !== 'undefined' && window.desktopAPI?.getPlatform?.() === 'win32'
+    ? [BLOCK_CAPTURE_ENTRY]
+    : []),
   ['permissions', 'settings.permissions.microphone', 'settings.permissions.microphoneNote'],
   ['permissions', 'settings.permissions.camera', 'settings.permissions.cameraNote'],
   ['permissions', 'settings.permissions.location', 'settings.permissions.locationNote'],

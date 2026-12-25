@@ -2902,6 +2902,8 @@
       "closeToTrayNote": "ウィンドウを閉じても Mudrix はトレイで実行を続けるため、メッセージや通話を受け取れます。終了するにはトレイのアイコンから行います。",
       "muteNotifications": "通知をミュート",
       "muteNotificationsNote": "アプリを終了せずにデスクトップ通知を消音します。トレイからも変更できます。",
+      "blockScreenCapture": "画面の取り込みをブロック",
+      "blockScreenCaptureNote": "スクリーンショット、録画、画面共有に Mudrix が映らないようにします。自分で行う場合も同じです。",
       "windowControls": "ウィンドウボタン",
       "windowControlsNote": "最小化・最大化・閉じるボタンのスタイルです。「自動」はお使いのシステムに合わせます。",
       "windowControls_auto": "自動",
