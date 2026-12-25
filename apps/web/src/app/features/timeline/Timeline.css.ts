@@ -2192,6 +2192,13 @@ globalStyle('code', {
   fontFamily: "'SF Mono', 'Fira Code', 'JetBrains Mono', monospace",
 });
 
+globalStyle(':not(pre) > code:not([class])', {
+  backgroundColor: `color-mix(in srgb, ${vars.color.textPrimary} 8%, transparent)`,
+  border: `1px solid color-mix(in srgb, ${vars.color.textPrimary} 22%, transparent)`,
+  WebkitBoxDecorationBreak: 'clone',
+  boxDecorationBreak: 'clone',
+});
+
 globalStyle('pre', {
   backgroundColor: vars.color.bgTertiary,
   borderRadius: '6px',
