@@ -10,6 +10,7 @@ import {
   entryEventId,
   entryMedia,
   galleryItemEntries,
+  mediaLabel,
   personaAvatar,
   type EventEntry as MatrixEvent,
 } from './entry';
@@ -86,7 +87,7 @@ function GalleryImage({
   const ownSource = videoLoad?.needsClick === true || videoLoad?.streaming === true;
   const src = mediaSrc ?? (!isCovered && !ownSource && mxcUrl ? loadPlainMedia(mxcUrl) : null);
   const poster = videoLoad ? (thumbnailSrc ?? blurhashDataUrl(media?.blurhash ?? null)) : null;
-  const body = media?.caption ?? media?.filename ?? 'image';
+  const body = media ? mediaLabel(media) : 'image';
 
   const loadRef = useRef(videoLoad);
   loadRef.current = videoLoad;
@@ -254,7 +255,7 @@ export function MessageGallery({
                 load={ready.videoLoad}
               />
             ) : undefined,
-          filename: (media?.caption ?? media?.filename ?? 'image') || 'image',
+          filename: (media ? mediaLabel(media) : 'image') || 'image',
           isSpoiler: covered,
           spoilerReason: spoiler.reason,
           label:

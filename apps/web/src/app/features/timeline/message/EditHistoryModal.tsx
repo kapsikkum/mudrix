@@ -70,7 +70,7 @@ export function EditHistoryModal({ client, roomId, eventId, onClose }: Props) {
                 )}
                 <span>{new Date(v.timestamp).toLocaleString(i18n.language)}</span>
               </div>
-              <div className={css.versionBody}>{v.body}</div>
+              <div className={css.versionBody}>{v.masked ?? v.body}</div>
             </div>
           ))}
         </div>

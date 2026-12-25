@@ -123,6 +123,6 @@ private fun VersionRow(version: EventVersion, index: Int) {
                 color = theme.textMuted,
             )
         }
-        Text(version.body, style = wizardFont(WZ.FontSize.lg), color = theme.textPrimary)
+        Text(version.masked ?: version.body, style = wizardFont(WZ.FontSize.lg), color = theme.textPrimary)
     }
 }

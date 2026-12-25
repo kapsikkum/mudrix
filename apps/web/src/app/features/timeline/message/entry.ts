@@ -44,22 +44,33 @@ export function entryMedia(entry: EventEntry): MediaInfo | null {
   }
 }
 
+export function entryMasked(entry: EventEntry): string | null {
+  const { content } = entry;
+  if (content.type === 'gallery') return content.masked;
+  return entryText(entry)?.masked ?? entryMedia(entry)?.captionMasked ?? null;
+}
+
+export function mediaLabel(media: MediaInfo): string {
+  return media.captionMasked ?? media.caption ?? media.filename;
+}
+
 export function entryBody(entry: EventEntry): string {
   const { content } = entry;
   switch (content.type) {
     case 'text':
     case 'notice':
     case 'emote':
+      return content.masked ?? content.body;
     case 'sticker':
     case 'location':
       return content.body;
     case 'gallery':
-      return content.body || (content.items[0]?.media.filename ?? '');
+      return (content.masked ?? content.body) || (content.items[0]?.media.filename ?? '');
     case 'image':
     case 'video':
     case 'audio':
     case 'file':
-      return content.media.caption ?? content.media.filename;
+      return mediaLabel(content.media);
     case 'poll':
       return content.poll.question;
     default:

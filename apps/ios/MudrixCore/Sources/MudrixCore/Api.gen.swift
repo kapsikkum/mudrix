@@ -454,6 +454,16 @@ public struct DraftPersona: Codable, Hashable, Sendable {
     }
 }
 
+public struct EditedText: Codable, Hashable, Sendable {
+    public var body: String
+    public var html: String?
+
+    public init(body: String, html: String? = nil) {
+        self.body = body
+        self.html = html
+    }
+}
+
 /// An emoji/sticker pack (MSC2545: the user's own, or one shared in a room)
 public struct EmojiPack: Codable, Hashable, Sendable {
     public var id: String
@@ -498,11 +508,17 @@ public enum EntryContent: Codable, Hashable, Sendable {
         public var html: String?
         /// The formatting in `html` as blocks to draw; `None` when it has none
         public var rich: [RichBlock]?
+        /// The text with its spoilers masked; `None` when it has none
+        public var masked: String?
+        /// Markdown with `||` around its spoilers, to edit; `None` when it has none
+        public var editable: String?
 
-        public init(body: String, html: String? = nil, rich: [RichBlock]? = nil) {
+        public init(body: String, html: String? = nil, rich: [RichBlock]? = nil, masked: String? = nil, editable: String? = nil) {
             self.body = body
             self.html = html
             self.rich = rich
+            self.masked = masked
+            self.editable = editable
         }
     }
     public struct Notice: Codable, Hashable, Sendable {
@@ -510,11 +526,17 @@ public enum EntryContent: Codable, Hashable, Sendable {
         public var html: String?
         /// The formatting in `html` as blocks to draw; `None` when it has none
         public var rich: [RichBlock]?
+        /// The text with its spoilers masked; `None` when it has none
+        public var masked: String?
+        /// Markdown with `||` around its spoilers, to edit; `None` when it has none
+        public var editable: String?
 
-        public init(body: String, html: String? = nil, rich: [RichBlock]? = nil) {
+        public init(body: String, html: String? = nil, rich: [RichBlock]? = nil, masked: String? = nil, editable: String? = nil) {
             self.body = body
             self.html = html
             self.rich = rich
+            self.masked = masked
+            self.editable = editable
         }
     }
     public struct Emote: Codable, Hashable, Sendable {
@@ -522,11 +544,17 @@ public enum EntryContent: Codable, Hashable, Sendable {
         public var html: String?
         /// The formatting in `html` as blocks to draw; `None` when it has none
         public var rich: [RichBlock]?
+        /// The text with its spoilers masked; `None` when it has none
+        public var masked: String?
+        /// Markdown with `||` around its spoilers, to edit; `None` when it has none
+        public var editable: String?
 
-        public init(body: String, html: String? = nil, rich: [RichBlock]? = nil) {
+        public init(body: String, html: String? = nil, rich: [RichBlock]? = nil, masked: String? = nil, editable: String? = nil) {
             self.body = body
             self.html = html
             self.rich = rich
+            self.masked = masked
+            self.editable = editable
         }
     }
     public struct Image: Codable, Hashable, Sendable {
@@ -578,12 +606,18 @@ public enum EntryContent: Codable, Hashable, Sendable {
         public var html: String?
         /// The formatting in `html` as blocks to draw; `None` when it has none
         public var rich: [RichBlock]?
+        /// The text with its spoilers masked; `None` when it has none
+        public var masked: String?
+        /// Markdown with `||` around its spoilers, to edit; `None` when it has none
+        public var editable: String?
         public var items: [GalleryItem]
 
-        public init(body: String, html: String? = nil, rich: [RichBlock]? = nil, items: [GalleryItem]) {
+        public init(body: String, html: String? = nil, rich: [RichBlock]? = nil, masked: String? = nil, editable: String? = nil, items: [GalleryItem]) {
             self.body = body
             self.html = html
             self.rich = rich
+            self.masked = masked
+            self.editable = editable
             self.items = items
         }
     }
@@ -827,8 +861,10 @@ public struct EventVersion: Codable, Hashable, Sendable {
     /// Set with `formattedBody` when the version has HTML
     public var format: String?
     public var formattedBody: String?
+    /// The text with its spoilers masked; `None` when it has none
+    public var masked: String?
 
-    public init(eventId: String, sender: String, timestamp: Int, isOriginal: Bool, msgtype: String? = nil, body: String, format: String? = nil, formattedBody: String? = nil) {
+    public init(eventId: String, sender: String, timestamp: Int, isOriginal: Bool, msgtype: String? = nil, body: String, format: String? = nil, formattedBody: String? = nil, masked: String? = nil) {
         self.eventId = eventId
         self.sender = sender
         self.timestamp = timestamp
@@ -837,6 +873,7 @@ public struct EventVersion: Codable, Hashable, Sendable {
         self.body = body
         self.format = format
         self.formattedBody = formattedBody
+        self.masked = masked
     }
 }
 
@@ -1490,8 +1527,13 @@ public struct MediaInfo: Codable, Hashable, Sendable {
     public var isAnimated: Bool
     /// The caption as sanitised HTML, if it was formatted
     public var captionHtml: String?
+    public var captionRich: [RichBlock]?
+    /// The caption with its spoilers masked; `None` when it has none
+    public var captionMasked: String?
+    /// The caption's Markdown with `||` around its spoilers, to edit; `None` when it has none
+    public var captionEditable: String?
 
-    public init(source: JSONValue, thumbnailSource: JSONValue? = nil, filename: String, caption: String? = nil, mimetype: String? = nil, size: Int? = nil, width: Int? = nil, height: Int? = nil, durationMs: Int? = nil, spoiler: Bool, spoilerReason: String? = nil, voice: Bool, waveform: [Int]? = nil, blurhash: String? = nil, isAnimated: Bool, captionHtml: String? = nil) {
+    public init(source: JSONValue, thumbnailSource: JSONValue? = nil, filename: String, caption: String? = nil, mimetype: String? = nil, size: Int? = nil, width: Int? = nil, height: Int? = nil, durationMs: Int? = nil, spoiler: Bool, spoilerReason: String? = nil, voice: Bool, waveform: [Int]? = nil, blurhash: String? = nil, isAnimated: Bool, captionHtml: String? = nil, captionRich: [RichBlock]? = nil, captionMasked: String? = nil, captionEditable: String? = nil) {
         self.source = source
         self.thumbnailSource = thumbnailSource
         self.filename = filename
@@ -1508,6 +1550,9 @@ public struct MediaInfo: Codable, Hashable, Sendable {
         self.blurhash = blurhash
         self.isAnimated = isAnimated
         self.captionHtml = captionHtml
+        self.captionRich = captionRich
+        self.captionMasked = captionMasked
+        self.captionEditable = captionEditable
     }
 }
 
@@ -4884,6 +4929,11 @@ public final class MudrixClient: Remote, @unchecked Sendable {
     /// mentions and custom emoji to it, which plain Markdown sending can't.
     public func markdownToHtml(body: String) async throws -> String? {
         try await call("MudrixClient.markdownToHtml", [.value(body)])
+    }
+
+    /// An edited message's text with `||text||` as spoilers again, if the original had some
+    public func keepSpoilers(body: String, html: String?, original: String) async throws -> EditedText {
+        try await call("MudrixClient.keepSpoilers", [.value(body), .value(html), .value(original)])
     }
 
     public func topicPreview(markdown: String) async throws -> [RichBlock] {

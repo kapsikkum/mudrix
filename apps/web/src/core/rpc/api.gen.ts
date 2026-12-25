@@ -272,6 +272,8 @@ export type DownloadProgress = {
 
 export type DraftPersona = { persona: SavedPersona | null; text: string; triggered: boolean };
 
+export type EditedText = { body: string; html: string | null };
+
 /**
  * An emoji/sticker pack (MSC2545: the user's own, or one shared in a room)
  */
@@ -318,6 +320,14 @@ export type EntryContent =
        * The formatting in `html` as blocks to draw; `None` when it has none
        */
       rich: Array<RichBlock> | null;
+      /**
+       * The text with its spoilers masked; `None` when it has none
+       */
+      masked: string | null;
+      /**
+       * Markdown with `||` around its spoilers, to edit; `None` when it has none
+       */
+      editable: string | null;
     }
   | {
       type: 'notice';
@@ -327,6 +337,14 @@ export type EntryContent =
        * The formatting in `html` as blocks to draw; `None` when it has none
        */
       rich: Array<RichBlock> | null;
+      /**
+       * The text with its spoilers masked; `None` when it has none
+       */
+      masked: string | null;
+      /**
+       * Markdown with `||` around its spoilers, to edit; `None` when it has none
+       */
+      editable: string | null;
     }
   | {
       type: 'emote';
@@ -336,6 +354,14 @@ export type EntryContent =
        * The formatting in `html` as blocks to draw; `None` when it has none
        */
       rich: Array<RichBlock> | null;
+      /**
+       * The text with its spoilers masked; `None` when it has none
+       */
+      masked: string | null;
+      /**
+       * Markdown with `||` around its spoilers, to edit; `None` when it has none
+       */
+      editable: string | null;
     }
   | { type: 'image'; media: MediaInfo }
   | { type: 'video'; media: MediaInfo }
@@ -351,6 +377,14 @@ export type EntryContent =
        * The formatting in `html` as blocks to draw; `None` when it has none
        */
       rich: Array<RichBlock> | null;
+      /**
+       * The text with its spoilers masked; `None` when it has none
+       */
+      masked: string | null;
+      /**
+       * Markdown with `||` around its spoilers, to edit; `None` when it has none
+       */
+      editable: string | null;
       items: Array<GalleryItem>;
     }
   | {
@@ -444,6 +478,10 @@ export type EventVersion = {
    */
   format: string | null;
   formattedBody: string | null;
+  /**
+   * The text with its spoilers masked; `None` when it has none
+   */
+  masked: string | null;
 };
 
 /**
@@ -779,6 +817,15 @@ export type MediaInfo = {
    * The caption as sanitised HTML, if it was formatted
    */
   captionHtml: string | null;
+  captionRich: Array<RichBlock> | null;
+  /**
+   * The caption with its spoilers masked; `None` when it has none
+   */
+  captionMasked: string | null;
+  /**
+   * The caption's Markdown with `||` around its spoilers, to edit; `None` when it has none
+   */
+  captionEditable: string | null;
 };
 
 /**
@@ -3440,6 +3487,19 @@ export class MudrixClient extends Remote {
    */
   markdownToHtml(body: string): Promise<string | null> {
     return runtime.call('MudrixClient.markdownToHtml', this, [body]) as Promise<string | null>;
+  }
+
+  /** An edited message's text with `||text||` as spoilers again, if the original had some */
+  keepSpoilers(
+    body: string,
+    html: string | null | undefined,
+    original: string
+  ): Promise<EditedText> {
+    return runtime.call('MudrixClient.keepSpoilers', this, [
+      body,
+      html,
+      original,
+    ]) as Promise<EditedText>;
   }
 
   topicPreview(markdown: string): Promise<Array<RichBlock>> {

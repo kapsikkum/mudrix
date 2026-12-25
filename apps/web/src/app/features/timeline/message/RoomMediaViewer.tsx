@@ -19,7 +19,7 @@ import { scrollBehavior } from '@/app/hooks/useReducedMotion';
 import { hiddenMediaAtom } from '@/app/store/atoms';
 import { blurhashDataUrl } from '@/util/blurhash';
 import { useDecryptedMedia, type ManualVideoLoad } from './encryption';
-import type { EventEntry } from './entry';
+import { mediaLabel, type EventEntry } from './entry';
 import { plainMediaUrl } from './media';
 import { useMediaCoveredByPreference } from './privacy';
 import { getMediaInfoSpoiler } from './spoiler';
@@ -289,7 +289,7 @@ const MediaThumb = memo(function MediaThumb({
       type="button"
       className={className}
       onClick={() => onSelect(index)}
-      aria-label={item.media.caption ?? item.media.filename}
+      aria-label={mediaLabel(item.media)}
       aria-current={current || undefined}
       data-current={current || undefined}
     >
@@ -533,7 +533,7 @@ function RoomMediaLightbox({
               />
             ) : undefined,
           initialTime: item.key === opened.key ? opened.initialTime : undefined,
-          filename: item.media.caption ?? item.media.filename,
+          filename: mediaLabel(item.media),
           isSpoiler: covered,
           spoilerReason: spoiler.reason,
           label: covered && !spoiler.isSpoiler ? t('timeline.showMedia') : undefined,

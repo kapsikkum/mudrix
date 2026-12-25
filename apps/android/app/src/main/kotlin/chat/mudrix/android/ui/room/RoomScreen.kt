@@ -90,6 +90,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.text.AnnotatedString
@@ -1606,7 +1607,8 @@ fun MessageRow(entry: ChatEntry, actions: MessageActions? = null, isPrivateRoom:
                         }
                     }
                     val loader = actions?.linkPreviews
-                    val body = (entry.kind as? ChatEntry.Kind.Message)?.body
+                    // Without the links inside spoilers: a card would give them away
+                    val body = (entry.kind as? ChatEntry.Kind.Message)?.let { entry.masked ?: it.body }
                     // A GIF link is shown as the GIF itself, so no link preview card next to it
                     val previewUrl = remember(body) {
                         body?.takeIf { chat.mudrix.android.media.GifLink.parse(it) == null }?.let { MessageText.firstPreviewURL(it) }
@@ -1737,19 +1739,6 @@ private fun BubbleMedia(
             }
             caption?.let { Box(Modifier.padding(horizontal = 14.dp, vertical = WZ.Space.space3)) { it() } }
         }
-    }
-}
-
-/** A picture's or video's own caption, as [BubbleMedia] draws it */
-@Composable
-private fun mediaCaption(caption: String?, bubble: Boolean, own: Boolean): (@Composable () -> Unit)? = caption?.let {
-    {
-        val scale = LocalPrefs.current.chatScale
-        Text(
-            it,
-            style = wizardFont((if (bubble) WZ.FontSize.lg else MODERN_BODY_SIZE) * scale),
-            color = if (bubble && own) theme.textOnAccent else theme.textPrimary,
-        )
     }
 }
 
@@ -1891,8 +1880,23 @@ private fun MessageContent(
         }
         return
     }
+    // A caption is drawn like a message; `onBubble` when it shares the coloured bubble of a picture
+    val captionView: (String, Boolean) -> (@Composable () -> Unit) = { caption, onBubble ->
+        {
+            val onAccent = isClassic && entry.isOwn && onBubble
+            TextContent(
+                entry.copy(kind = ChatEntry.Kind.Message(caption, isEmote = false, isNotice = false), isEdited = false),
+                linkOnAccent = onAccent,
+                bubble = isClassic,
+                ownBubble = onAccent,
+                onMention = actions?.openProfile,
+                onRoomLink = actions?.openRoomLink,
+                roomId = actions?.roomId,
+            )
+        }
+    }
     when (val kind = entry.kind) {
-        is ChatEntry.Kind.Image -> BubbleMedia(isClassic, entry.isOwn, entry.timestamp, warning, mediaCaption(kind.media.caption, isClassic, entry.isOwn), end = alignEnd) {
+        is ChatEntry.Kind.Image -> BubbleMedia(isClassic, entry.isOwn, entry.timestamp, warning, kind.media.caption?.let { captionView(it, true) }, end = alignEnd) {
             if (entry.galleryItems.size >= 2) {
                 GalleryGridView(entry.galleryItems, isPrivateRoom, hiddenMedia, onRevealMedia, isBubble = isClassic)
             } else {
@@ -1913,7 +1917,7 @@ private fun MessageContent(
             isPrivateRoom = isPrivateRoom,
             onStickerTap = actions?.let { messageActions -> ({ messageActions.stickerPack(entry) }) },
         )
-        is ChatEntry.Kind.Video -> BubbleMedia(isClassic, entry.isOwn, entry.timestamp, warning, mediaCaption(kind.media.caption, isClassic, entry.isOwn), end = alignEnd) {
+        is ChatEntry.Kind.Video -> BubbleMedia(isClassic, entry.isOwn, entry.timestamp, warning, kind.media.caption?.let { captionView(it, true) }, end = alignEnd) {
             VideoMessageView(
                 kind.media,
                 entry.mediaSpoiler,
@@ -1923,7 +1927,10 @@ private fun MessageContent(
             )
         }
         is ChatEntry.Kind.Audio -> AudioMessageView(entry, kind.media, kind.isVoice, kind.waveform)
-        is ChatEntry.Kind.File -> BubbleFrame(isClassic, entry.isOwn, end = alignEnd) { FileMessageView(kind.media, bubble = isClassic, ownBubble = isClassic && entry.isOwn) }
+        is ChatEntry.Kind.File -> Column(verticalArrangement = Arrangement.spacedBy(WZ.Space.space2)) {
+            BubbleFrame(isClassic, entry.isOwn, end = alignEnd) { FileMessageView(kind.media, bubble = isClassic, ownBubble = isClassic && entry.isOwn) }
+            kind.media.caption?.let { captionView(it, false)() }
+        }
         is ChatEntry.Kind.Location -> LocationMessageView(kind.geoUri, kind.description)
         is ChatEntry.Kind.Poll -> PollMessageView(
             kind.poll,
@@ -1933,20 +1940,7 @@ private fun MessageContent(
         )
         is ChatEntry.Kind.Gallery -> {
             val visual = kind.visual
-            val caption: (@Composable () -> Unit)? = kind.caption?.let {
-                {
-                    val onAccent = isClassic && entry.isOwn && visual.isNotEmpty()
-                    TextContent(
-                        entry.copy(kind = ChatEntry.Kind.Message(it, isEmote = false, isNotice = false), isEdited = false),
-                        linkOnAccent = onAccent,
-                        bubble = isClassic,
-                        ownBubble = onAccent,
-                        onMention = actions?.openProfile,
-                        onRoomLink = actions?.openRoomLink,
-                        roomId = actions?.roomId,
-                    )
-                }
-            }
+            val caption = kind.caption?.let { captionView(it, visual.isNotEmpty()) }
             Column(verticalArrangement = Arrangement.spacedBy(WZ.Space.space2)) {
                 if (visual.isNotEmpty()) {
                     BubbleMedia(isClassic, entry.isOwn, entry.timestamp, warning, caption, end = alignEnd) {
@@ -2023,14 +2017,14 @@ private fun TextContent(
     val fillWidth = !bubble
     val rich = entry.rich
     val message = entry.kind as? ChatEntry.Kind.Message
-    if (rich != null && message != null && !message.isEmote) {
+    if (rich != null && message != null) {
         val kind = message
-        val hint = if (entry.spoilers.isEmpty() || spoilersRevealed) null else tr("timeline.containsASpoilerTap")
+        val hint = if (entry.masked == null || spoilersRevealed) null else tr("timeline.containsASpoilerTap")
         Column(
             Modifier
                 .then(if (fillWidth && rich.any { readsAgainstLayout(it.plainText) }) Modifier.fillMaxWidth() else Modifier)
-                .then(if (entry.spoilers.isNotEmpty()) Modifier.messageTap { spoilersRevealed = !spoilersRevealed } else Modifier)
-                .then(if (hint != null) Modifier.semantics { contentDescription = "${kind.body} $hint" } else Modifier),
+                .then(if (entry.masked != null) Modifier.messageTap { spoilersRevealed = !spoilersRevealed } else Modifier)
+                .then(if (hint != null) Modifier.clearAndSetSemantics { contentDescription = "${entry.masked} $hint" } else Modifier),
             verticalArrangement = Arrangement.spacedBy(WZ.Space.space3),
         ) {
             if (prefs.messageLayout == MessageLayout.compact) {
@@ -2046,14 +2040,14 @@ private fun TextContent(
                 )
             }
             RichBlocks(
-                rich,
+                if (kind.isEmote) rich.prefixed("* ${entry.senderName} ") else rich,
                 RichStyle(
-                    text = style,
+                    text = if (kind.isEmote) style.copy(fontStyle = FontStyle.Italic) else style,
                     color = if (kind.isNotice) theme.textMuted else textColor,
                     linkColor = theme.linkColor,
                     mentionColors = MentionColors(theme.mention, if (linkOnAccent) theme.textOnAccent else theme.accent),
                     mentions = entry.mentions,
-                    revealSpoilers = spoilersRevealed || entry.spoilers.isEmpty(),
+                    revealSpoilers = spoilersRevealed || entry.masked == null,
                     prettifyLinks = prefs.prettifyLinks,
                     scale = scale,
                     onMention = onMention,
@@ -2085,20 +2079,17 @@ private fun TextContent(
                 null
             }
             val textStyle = if (emojiSize == null) style else wizardFont((emojiSize * scale).sp).copy(lineHeight = (emojiSize * scale * 1.2f).sp)
-            val spoilers = if (spoilersRevealed) emptyList() else entry.spoilers
             val mutedColor = theme.textMuted
-            // Link detection and spoiler search are regex work: once per message, not on every recomposition
+            // Link detection is regex work: once per message, not on every recomposition
             val mentionColors = MentionColors(theme.mention, if (linkOnAccent) theme.textOnAccent else theme.accent)
             val roomList = session.roomList
             // A room name the server answers later rebuilds the text with it
             val linkNamesVersion = roomList?.linkNames?.version
-            val text = remember(body, prefs.prettifyLinks, linkColor, spoilers, mutedColor, entry.mentions, mentionColors, onMention, onRoomLink, roomList, linkNamesVersion) {
+            val text = remember(body, prefs.prettifyLinks, linkColor, entry.mentions, mentionColors, onMention, onRoomLink, roomList, linkNamesVersion) {
                 MessageText.attributed(
                     body,
                     prefs.prettifyLinks,
                     linkColor,
-                    spoilers,
-                    mutedColor,
                     entry.mentions,
                     mentionColors,
                     onMention,
@@ -2107,7 +2098,6 @@ private fun TextContent(
                 )
             }
             val edited = tr("timeline.edited")
-            val hint = if (entry.spoilers.isEmpty() || spoilersRevealed) null else tr("timeline.containsASpoilerTap")
             // Compact layout: every line starts with its time and sender, like an IRC log
             val compactPrefix = prefs.messageLayout == MessageLayout.compact && !bubble
             val compactTime = if (compactPrefix) Formats.time(entry.timestamp) else ""
@@ -2130,13 +2120,10 @@ private fun TextContent(
                 }
             }
             // A body that is only a GIPHY or KLIPY link shows the GIF itself instead of the text
-            GifLinkEmbed(if (kind.isEmote) "" else kind.body) {
+            GifLinkEmbed(if (kind.isEmote) "" else entry.masked ?: kind.body) {
                 Text(
                     full,
-                    Modifier
-                        .then(if (fillWidth && readsAgainstLayout(body)) Modifier.fillMaxWidth() else Modifier)
-                        .then(if (entry.spoilers.isNotEmpty()) Modifier.messageTap { spoilersRevealed = !spoilersRevealed } else Modifier)
-                        .then(if (hint != null) Modifier.semantics { contentDescription = "${text.text} $hint" } else Modifier),
+                    if (fillWidth && readsAgainstLayout(body)) Modifier.fillMaxWidth() else Modifier,
                     style = textStyle,
                     color = if (kind.isNotice) theme.textMuted else textColor,
                 )
@@ -2182,6 +2169,12 @@ internal fun RichBlocks(blocks: List<RichBlock>, style: RichStyle, horizontalAli
             }
         }
     }
+}
+
+private fun List<RichBlock>.prefixed(prefix: String): List<RichBlock> {
+    val span = RichSpan(prefix, bold = false, italic = false, strike = false, underline = false, code = false, spoiler = false)
+    val first = firstOrNull() as? RichBlock.Paragraph ?: return listOf(RichBlock.Paragraph(listOf(span))) + this
+    return listOf(RichBlock.Paragraph(listOf(span) + first.spans)) + drop(1)
 }
 
 /** The text a block's direction is read from: its own, or its first paragraph's */

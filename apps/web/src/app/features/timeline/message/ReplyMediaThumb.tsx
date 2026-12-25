@@ -20,6 +20,7 @@ import {
   entryEventId,
   entryMedia,
   galleryItemEntries,
+  mediaLabel,
   type EventEntry as MatrixEvent,
 } from './entry';
 import { getMediaCaption } from './textContent';
@@ -108,7 +109,7 @@ export function ReplyMediaThumb({
   const text = isVoice
     ? t('room.preview.voice')
     : isImage || isVideo
-      ? ((media && getMediaCaption(media)) ?? '')
+      ? (media?.captionMasked ?? (media && getMediaCaption(media)) ?? '')
       : isSticker
         ? ''
         : body.trim();
@@ -116,7 +117,7 @@ export function ReplyMediaThumb({
     text ||
     (isSticker && event.content.type === 'sticker'
       ? event.content.body
-      : (media?.caption ?? media?.filename)) ||
+      : media && mediaLabel(media)) ||
     '';
 
   let visual: ReactNode;

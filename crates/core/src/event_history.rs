@@ -57,6 +57,8 @@ pub struct EventVersion {
     /// Set with `formattedBody` when the version has HTML
     pub format: Option<String>,
     pub formatted_body: Option<String>,
+    /// The text with its spoilers masked; `None` when it has none
+    pub masked: Option<String>,
 }
 
 /// A version from an event as JSON (decrypted when it was encrypted); `None` when it has no
@@ -92,6 +94,7 @@ fn version_of(event: &Value, is_original: bool) -> Option<EventVersion> {
         body,
         format: text(source, "format"),
         formatted_body: text(source, "formatted_body"),
+        masked: crate::content::masked_body(source, None),
     })
 }
 

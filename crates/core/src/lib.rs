@@ -61,6 +61,7 @@ mod sound_packs;
 mod soundboard;
 mod space_sections;
 mod spaces;
+pub(crate) mod spoilers;
 mod timeline;
 #[cfg(not(target_arch = "wasm32"))]
 mod token_file;

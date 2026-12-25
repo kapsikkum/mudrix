@@ -71,7 +71,7 @@ import { DownloadLink } from '@/app/components/DownloadLink/DownloadLink';
 import { useToast } from '@/app/hooks/useToast';
 import { saveBlob } from '@/util/download';
 import { fetchMediaBlobUrl } from '@/app/components/Avatar';
-import type { EventEntry } from './entry';
+import { mediaLabel, type EventEntry } from './entry';
 import { blurhashDataUrl } from '@/util/blurhash';
 import * as css from '../Timeline.css';
 import * as headerCss from '../RoomHeader.css';
@@ -193,6 +193,7 @@ function Spoiler({
   revealed: boolean;
   onReveal: () => void;
 }) {
+  const { t } = useTranslation();
   const reason = element.getAttribute('data-mx-spoiler');
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter' || e.key === ' ') {
@@ -208,6 +209,7 @@ function Spoiler({
         data-mx-spoiler-revealed={revealed ? 'true' : undefined}
         role="button"
         tabIndex={0}
+        aria-label={revealed ? undefined : t('timeline.containsASpoilerTap')}
         onClick={onReveal}
         onKeyDown={handleKeyDown}
         dangerouslySetInnerHTML={{ __html: element.innerHTML }}
@@ -625,12 +627,14 @@ export function MessageContent({
   const integrationCards = useIntegrationCards(
     optimisticBody ??
       (cardSource.type === 'text' || cardSource.type === 'notice' || cardSource.type === 'emote'
-        ? cardSource.body
+        ? (cardSource.masked ?? cardSource.body)
         : undefined),
     optimisticBody !== null
       ? undefined
       : cardSource.type === 'text' || cardSource.type === 'notice' || cardSource.type === 'emote'
-        ? (cardSource.html ?? undefined)
+        ? cardSource.masked === null
+          ? (cardSource.html ?? undefined)
+          : undefined
         : undefined
   );
 
@@ -769,7 +773,7 @@ export function MessageContent({
   if (content.type === 'image') {
     const { media } = content;
     const mxcUrl = plainMediaUrl(media.source);
-    const body = media.caption ?? media.filename;
+    const body = mediaLabel(media);
 
     // File types that should not be rendered inline (SVG, TIFF, etc.)
     const mimetype = media.mimetype ?? '';
@@ -875,7 +879,7 @@ export function MessageContent({
         />
       );
     }
-    const fileName = (media.caption ?? media.filename) || t('timeline.audioFile');
+    const fileName = mediaLabel(media) || t('timeline.audioFile');
     const size = typeof media.size === 'number' && media.size >= 0 ? media.size : undefined;
     return (
       <AudioFilePlayer
@@ -893,7 +897,7 @@ export function MessageContent({
   if (content.type === 'video') {
     const { media } = content;
     const mxcUrl = plainMediaUrl(media.source);
-    const body = media.caption ?? media.filename;
+    const body = mediaLabel(media);
     const isCovered = mediaCover != null;
     // A large video that has not been fetched waits for a click, so do not start the download here.
     const awaitsClick = videoLoad?.needsClick === true;
@@ -1202,7 +1206,8 @@ export function MessageContent({
     );
   }
 
-  const body = textBody;
+  const masked = optimisticBody === null ? content.masked : null;
+  const body = masked ?? textBody;
   if (searchQuery && body) {
     const parts = highlightQuery(body, searchQuery);
     return (
@@ -1221,7 +1226,9 @@ export function MessageContent({
   }
 
   const html = renderRichTextHtml(textContent, myId, prettifyLinks);
-  const firstUrl = extractFirstUrl(textBody, textHtml ?? undefined);
+  // A link inside a spoiler gets no card: it would give the hidden text away
+  const firstUrl =
+    masked !== null ? extractFirstUrl(masked) : extractFirstUrl(textBody, textHtml ?? undefined);
   // Until the room summary has loaded, encryption is unknown: treat that as encrypted so no
   // homeserver preview or third-party embed is contacted on a guess.
   const isEncrypted = room?.isEncrypted !== false;

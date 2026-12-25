@@ -135,7 +135,9 @@ struct ChatEntry: Identifiable, Equatable {
         }
     }
 
-    var editableText: String? {
+    var editableText: String? { markedText ?? plainText }
+
+    private var plainText: String? {
         if case .message(let body, _, _) = kind { return body }
         if case .gallery(let caption, _) = kind { return caption ?? "" }
         guard let media = editableMedia else { return nil }
@@ -146,8 +148,9 @@ struct ChatEntry: Identifiable, Equatable {
 
     /// The text Copy and Select text act on: a message's text, or an attachment's caption
     var copyableText: String? {
-        if case .message = kind { return summary.isEmpty ? nil : summary }
-        guard let caption = editableText, !caption.isEmpty else { return nil }
+        if case .message(let body, _, _) = kind { return body.isEmpty ? nil : body }
+        if case .gallery(let caption, _) = kind { return caption }
+        guard let caption = plainText, !caption.isEmpty else { return nil }
         return caption
     }
 
@@ -159,6 +162,7 @@ struct ChatEntry: Identifiable, Equatable {
         let source: MediaSource
         let body: String
         let caption: String?
+        let shownCaption: String?
         let filename: String
         let mimetype: String?
         let width: CGFloat?
@@ -172,7 +176,8 @@ struct ChatEntry: Identifiable, Equatable {
 
         init(_ media: MediaInfo, body: String? = nil, caption: String? = nil) {
             source = media.source
-            self.body = body ?? media.caption ?? media.filename
+            shownCaption = media.captionMasked ?? caption ?? media.caption
+            self.body = body ?? media.captionMasked ?? media.caption ?? media.filename
             self.caption = caption ?? media.caption
             filename = media.filename
             mimetype = media.mimetype
@@ -261,7 +266,10 @@ struct ChatEntry: Identifiable, Equatable {
     /// Messages from one sender with another persona don't group
     var personaKey: String?
     var colorId: String { personaId ?? sender }
-    var spoilers: [String] = []
+    /// The text with its spoilers masked, when it has some
+    var masked: String?
+    /// Markdown with `||` around its spoilers, to edit
+    var markedText: String?
     var mentions: [MessageMention] = []
     var rich: [RichBlock]?
     var mediaSpoiler: String?
@@ -278,15 +286,15 @@ struct ChatEntry: Identifiable, Equatable {
 
     var summary: String {
         switch kind {
-        case .message(let body, _, _): return body
-        case .image(let media): return media.caption ?? String(localized: "timeline.summary.image")
+        case .message(let body, _, _): return masked ?? body
+        case .image(let media): return media.shownCaption ?? String(localized: "timeline.summary.image")
         case .sticker(let media): return media.body
         case .video: return String(localized: "timeline.summary.video")
         case .audio(_, let isVoice, _): return isVoice ? String(localized: "room.preview.voice") : String(localized: "timeline.audioFile")
         case .file(let media): return media.filename
         case .location: return String(localized: "timeline.locationShared")
         case .poll(let poll): return poll.question
-        case .gallery(let caption, _): return caption ?? String(localized: "timeline.summary.image")
+        case .gallery(let caption, _): return masked ?? caption ?? String(localized: "timeline.summary.image")
         default: return ""
         }
     }
@@ -1151,7 +1159,8 @@ final class TimelineModel: ObservableObject {
 
         let kind: ChatEntry.Kind
         var contentType: ChatEntry.ContentType?
-        var spoilers: [String] = []
+        var masked: String?
+        var markedText: String?
         var mentions: [MessageMention] = []
         var rich: [RichBlock]?
         var mediaSpoiler: String?
@@ -1161,41 +1170,56 @@ final class TimelineModel: ObservableObject {
             let mentioned = Self.mentionText(text.html, ownUserId: ownUserId)
             kind = .message(body: mentioned?.text ?? text.body, isEmote: false, isNotice: false)
             contentType = .text
-            spoilers = Self.spoilers(in: text.html)
+            masked = text.masked
+            markedText = text.editable
             mentions = mentioned?.mentions ?? []
         case .notice(let notice):
             rich = notice.rich
             let mentioned = Self.mentionText(notice.html, ownUserId: ownUserId)
             kind = .message(body: mentioned?.text ?? notice.body, isEmote: false, isNotice: true)
             contentType = .notice
-            spoilers = Self.spoilers(in: notice.html)
+            masked = notice.masked
+            markedText = notice.editable
             mentions = mentioned?.mentions ?? []
         case .emote(let emote):
             let mentioned = Self.mentionText(emote.html, ownUserId: ownUserId)
             kind = .message(body: mentioned?.text ?? emote.body, isEmote: true, isNotice: false)
             contentType = .emote
-            spoilers = Self.spoilers(in: emote.html)
+            masked = emote.masked
+            markedText = emote.editable
+            rich = emote.rich
             mentions = mentioned?.mentions ?? []
         case .image(let image):
             // Mentions in a formatted caption read as names, like in a text message
             let mentioned = Self.mentionText(image.media.captionHtml, ownUserId: ownUserId)
-            kind = .image(.init(image.media, caption: mentioned?.text))
+            masked = image.media.captionMasked
+            markedText = image.media.captionEditable
+            rich = image.media.captionRich
+            kind = .image(.init(image.media, caption: masked == nil ? mentioned?.text : nil))
             mentions = mentioned?.mentions ?? []
             contentType = .image
             mediaSpoiler = image.media.spoiler ? image.media.spoilerReason ?? "" : nil
         case .video(let video):
             let mentioned = Self.mentionText(video.media.captionHtml, ownUserId: ownUserId)
-            kind = .video(.init(video.media, caption: mentioned?.text))
+            masked = video.media.captionMasked
+            markedText = video.media.captionEditable
+            rich = video.media.captionRich
+            kind = .video(.init(video.media, caption: masked == nil ? mentioned?.text : nil))
             mentions = mentioned?.mentions ?? []
             contentType = .video
             mediaSpoiler = video.media.spoiler ? video.media.spoilerReason ?? "" : nil
         case .audio(let audio):
             let waveform = (audio.media.waveform ?? []).map { Float($0) / 1024 }
             kind = .audio(.init(audio.media), isVoice: audio.media.voice, waveform: waveform)
+            masked = audio.media.captionMasked
+            markedText = audio.media.captionEditable
             contentType = .audio
         case .file(let file):
             let mentioned = Self.mentionText(file.media.captionHtml, ownUserId: ownUserId)
-            kind = .file(.init(file.media, caption: mentioned?.text))
+            masked = file.media.captionMasked
+            markedText = file.media.captionEditable
+            rich = file.media.captionRich
+            kind = .file(.init(file.media, caption: masked == nil ? mentioned?.text : nil))
             mentions = mentioned?.mentions ?? []
             contentType = .file
         case .sticker(let sticker):
@@ -1220,7 +1244,8 @@ final class TimelineModel: ObservableObject {
                             items: Self.galleryItems(gallery.items, of: event))
             mentions = mentioned?.mentions ?? []
             rich = gallery.rich
-            spoilers = Self.spoilers(in: gallery.html)
+            masked = gallery.masked
+            markedText = gallery.editable
         case .redacted:
             kind = .redacted
         case .unableToDecrypt(let utd):
@@ -1270,7 +1295,8 @@ final class TimelineModel: ObservableObject {
         entry.eventId = event.eventId
         entry.contentType = contentType
         entry.sendFailed = event.sendState == .failed
-        entry.spoilers = spoilers
+        entry.masked = masked
+        entry.markedText = markedText
         entry.mentions = mentions
         entry.rich = rich
         entry.mediaSpoiler = mediaSpoiler
@@ -1393,20 +1419,6 @@ final class TimelineModel: ObservableObject {
         return (decodeEntities(text).trimmingCharacters(in: .whitespacesAndNewlines), mentions)
     }
 
-    private static let spoilerPattern = try? NSRegularExpression(
-        pattern: #"<span[^>]*data-mx-spoiler[^>]*>(.*?)</span>"#, options: [.caseInsensitive, .dotMatchesLineSeparators])
-
-    private static func spoilers(in html: String?) -> [String] {
-        guard let html, html.contains("data-mx-spoiler"), let spoilerPattern else { return [] }
-        let ns = html as NSString
-        return spoilerPattern.matches(in: html, range: NSRange(location: 0, length: ns.length)).compactMap { match in
-            let inner = ns.substring(with: match.range(at: 1))
-                .replacingOccurrences(of: "<[^>]+>", with: "", options: .regularExpression)
-            let text = Self.decodeEntities(inner).trimmingCharacters(in: .whitespacesAndNewlines)
-            return text.isEmpty ? nil : text
-        }
-    }
-
     private static func decodeEntities(_ text: String) -> String {
         text.replacingOccurrences(of: "&lt;", with: "<").replacingOccurrences(of: "&gt;", with: ">")
             .replacingOccurrences(of: "&quot;", with: "\"").replacingOccurrences(of: "&#39;", with: "'")
@@ -1503,8 +1515,8 @@ final class TimelineModel: ObservableObject {
     /// What a reply quotes when the core's summary (a file name) isn't what the message shows
     private static func quoteText(_ content: EntryContent) -> String? {
         switch content {
-        case .image(let image): image.media.caption ?? String(localized: "timeline.summary.image")
-        case .video(let video): video.media.caption ?? String(localized: "timeline.summary.video")
+        case .image(let image): image.media.captionMasked ?? image.media.caption ?? String(localized: "timeline.summary.image")
+        case .video(let video): video.media.captionMasked ?? video.media.caption ?? String(localized: "timeline.summary.video")
         case .audio(let audio) where audio.media.voice: String(localized: "room.preview.voice")
         default: nil
         }

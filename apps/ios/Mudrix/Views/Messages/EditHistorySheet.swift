@@ -66,7 +66,7 @@ struct EditHistorySheet: View {
                     .font(.wizard(WZ.FontSize.xs))
                     .foregroundStyle(theme.textMuted)
             }
-            Text(version.body)
+            Text(version.masked ?? version.body)
                 .font(.wizard(WZ.FontSize.lg))
                 .foregroundStyle(theme.textPrimary)
                 .textSelection(.enabled)

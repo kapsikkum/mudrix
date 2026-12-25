@@ -56,6 +56,7 @@ import {
   entryEventId,
   entryHtml,
   entryMedia,
+  mediaLabel,
   personaAvatar,
   personaColorId,
   useTimelineEntry,
@@ -1592,7 +1593,7 @@ export const Message = memo(function Message({
           initialTime={lightboxItem.initialTime}
           loadingFull={lightboxItem.loadingFull}
           name={senderName}
-          filename={media ? (media.caption ?? media.filename) : undefined}
+          filename={media ? mediaLabel(media) : undefined}
           client={client}
           avatarMxc={senderAvatar}
           avatarId={senderId}

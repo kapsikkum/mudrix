@@ -317,6 +317,12 @@ data class DraftPersona(
     val triggered: Boolean,
 )
 
+@Serializable
+data class EditedText(
+    val body: String,
+    val html: String? = null,
+)
+
 /** An emoji/sticker pack (MSC2545: the user's own, or one shared in a room) */
 @Serializable
 data class EmojiPack(
@@ -352,6 +358,10 @@ sealed interface EntryContent {
         val html: String? = null,
         /** The formatting in `html` as blocks to draw; `None` when it has none */
         val rich: List<RichBlock>? = null,
+        /** The text with its spoilers masked; `None` when it has none */
+        val masked: String? = null,
+        /** Markdown with `||` around its spoilers, to edit; `None` when it has none */
+        val editable: String? = null,
     ) : EntryContent
     @Serializable
     data class Notice(
@@ -359,6 +369,10 @@ sealed interface EntryContent {
         val html: String? = null,
         /** The formatting in `html` as blocks to draw; `None` when it has none */
         val rich: List<RichBlock>? = null,
+        /** The text with its spoilers masked; `None` when it has none */
+        val masked: String? = null,
+        /** Markdown with `||` around its spoilers, to edit; `None` when it has none */
+        val editable: String? = null,
     ) : EntryContent
     @Serializable
     data class Emote(
@@ -366,6 +380,10 @@ sealed interface EntryContent {
         val html: String? = null,
         /** The formatting in `html` as blocks to draw; `None` when it has none */
         val rich: List<RichBlock>? = null,
+        /** The text with its spoilers masked; `None` when it has none */
+        val masked: String? = null,
+        /** Markdown with `||` around its spoilers, to edit; `None` when it has none */
+        val editable: String? = null,
     ) : EntryContent
     @Serializable
     data class Image(
@@ -399,6 +417,10 @@ sealed interface EntryContent {
         val html: String? = null,
         /** The formatting in `html` as blocks to draw; `None` when it has none */
         val rich: List<RichBlock>? = null,
+        /** The text with its spoilers masked; `None` when it has none */
+        val masked: String? = null,
+        /** Markdown with `||` around its spoilers, to edit; `None` when it has none */
+        val editable: String? = null,
         val items: List<GalleryItem>,
     ) : EntryContent
     @Serializable
@@ -540,6 +562,8 @@ data class EventVersion(
     /** Set with `formattedBody` when the version has HTML */
     val format: String? = null,
     val formattedBody: String? = null,
+    /** The text with its spoilers masked; `None` when it has none */
+    val masked: String? = null,
 )
 
 /** Files uploaded with `uploadFile`, to send as one message with `sendGallery` */
@@ -996,6 +1020,11 @@ data class MediaInfo(
     val isAnimated: Boolean,
     /** The caption as sanitised HTML, if it was formatted */
     val captionHtml: String? = null,
+    val captionRich: List<RichBlock>? = null,
+    /** The caption with its spoilers masked; `None` when it has none */
+    val captionMasked: String? = null,
+    /** The caption's Markdown with `||` around its spoilers, to edit; `None` when it has none */
+    val captionEditable: String? = null,
 )
 
 /** Where media lives: a plain `mxc://` URL, or an encrypted file */
@@ -3518,6 +3547,10 @@ class MudrixClient(handle: Long, props: JsonObject) : Remote(handle, props) {
      */
     suspend fun markdownToHtml(body: String): String? =
         Runtime.call("MudrixClient.markdownToHtml", handle, listOf(Arg.value<String>(body)))
+
+    /** An edited message's text with `||text||` as spoilers again, if the original had some */
+    suspend fun keepSpoilers(body: String, html: String?, original: String): EditedText =
+        Runtime.call("MudrixClient.keepSpoilers", handle, listOf(Arg.value<String>(body), Arg.value<String?>(html), Arg.value<String>(original)))
 
     suspend fun topicPreview(markdown: String): List<RichBlock> =
         Runtime.call("MudrixClient.topicPreview", handle, listOf(Arg.value<String>(markdown)))

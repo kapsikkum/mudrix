@@ -811,7 +811,7 @@ struct ReplyQuoteView: View {
         if quote.undecryptable { return String(localized: "timeline.couldNotDecrypt") }
         if let media = quote.media, let kind = quote.mediaKind {
             switch kind {
-            case .image, .video: return media.caption ?? quote.text
+            case .image, .video: return media.shownCaption ?? quote.text
             case .sticker: return media.body
             case .audio, .file: return media.filename
             }
