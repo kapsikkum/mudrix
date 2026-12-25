@@ -64,94 +64,38 @@ struct IncomingCallBanner: View {
     }
 }
 
+/// A direct or group call over the whole screen
 struct DMCallScreen: View {
     @EnvironmentObject private var calls: CallManager
     @EnvironmentObject private var session: MatrixSession
+    @EnvironmentObject private var notifier: MessageNotifier
     @Environment(\.theme) private var theme
-    @State private var otherName: String?
-    @State private var otherAvatar: String?
-
-    private var waitingForOther: Bool { !calls.participants.contains { !$0.isLocal } }
+    @State private var showInfo = false
 
     var body: some View {
-        VStack(spacing: WZ.Space.space0) {
-            HStack {
-                Button { calls.showCallScreen = false } label: {
-                    Image("ph-caret-down-regular")
-                        .font(.system(size: WZ.SizeIcon.sm, weight: .semibold))
-                        .foregroundStyle(theme.textPrimary)
-                        .frame(width: WZ.Space.space10, height: WZ.Space.space10)
-                        .floatingGlass(in: Circle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(String(localized: "call.minimize"))
-                Spacer()
-                VStack(spacing: WZ.Space.space0) {
-                    Text(calls.room?.name ?? "")
-                        .font(.wizard(WZ.FontSize.lg, .semibold))
-                        .foregroundStyle(theme.textPrimary)
-                        .lineLimit(1)
-                    if calls.state == .joined, !waitingForOther, let started = calls.callStartedAt {
-                        CallTimerText(startedAt: started)
-                            .font(.wizard(WZ.FontSize.sm))
-                            .foregroundStyle(theme.textMuted)
-                    }
-                }
-                Spacer()
-                Color.clear.frame(width: WZ.Space.space10, height: WZ.Space.space10)
-            }
-            .padding(.horizontal, WZ.Space.space6)
-            .padding(.top, WZ.Space.space4)
-
+        NavigationStack {
             if let room = calls.room {
-                if waitingForOther {
-                    waiting(room)
-                } else {
-                    CallStageView(room: room)
-                }
-                AloneNotice()
-                CallControls()
-                    .padding(.horizontal, WZ.Space.space6)
-                    .padding(.bottom, WZ.Space.space4)
-            }
-        }
-        .background(theme.bgSecondary.ignoresSafeArea())
-        .task(id: calls.room?.id) {
-            guard let room = calls.room else { return }
-            if let other = room.dmUserId {
-                let profile = await session.memberProfile(other, in: room.id)
-                otherName = profile.name ?? other
-                otherAvatar = profile.avatarUrl
+                InCallView(room: room, onMinimize: { calls.showCallScreen = false }, onOpenChat: { openChat(room.id) },
+                           onShowInfo: { showInfo = true }, infoOpen: showInfo)
+                    .sheet(isPresented: $showInfo) {
+                        if let client = session.client {
+                            RoomInfoView(room: room, client: client) { eventId in
+                                showInfo = false
+                                notifier.eventToFocus = (room.id, eventId)
+                                openChat(room.id)
+                            }
+                        }
+                    }
+            } else {
+                theme.bgSecondary.ignoresSafeArea()
             }
         }
         .onChange(of: calls.isInCall) { _, inCall in if !inCall { calls.showCallScreen = false } }
     }
 
-    private func waiting(_ room: RoomSummary) -> some View {
-        VStack(spacing: WZ.Space.space6) {
-            Spacer()
-            AvatarView(name: otherName ?? room.displayName, url: otherAvatar ?? room.avatarUrl, id: room.avatarId, size: WZ.SizeAvatar.xxl)
-            Text(otherName ?? room.displayName)
-                .font(.wizard(WZ.FontSize.xxl, .bold))
-                .foregroundStyle(theme.textPrimary)
-            Group {
-                switch calls.ring {
-                case .ringing: Text(String(localized: "call.ringing"))
-                case .declined: Text(String(localized: "call.event.declined"))
-                case .unanswered: Text(String(localized: "call.event.unanswered"))
-                case nil: Text(calls.state == .joining ? String(localized: "call.statusConnecting") : String(localized: "call.waitingForThem"))
-                }
-            }
-            .font(.wizard(WZ.FontSize.lg))
-            .foregroundStyle(calls.ring == .declined ? theme.danger : theme.textMuted)
-            if calls.ring == .declined || calls.ring == .unanswered {
-                Button { calls.ringAgain() } label: { Label(String(localized: "call.callAgain"), image: "ph-phone-outgoing-regular") }
-                    .buttonStyle(PrimaryButtonStyle())
-                    .frame(maxWidth: WZ.Size.sidebar)
-            }
-            Spacer()
-        }
-        .frame(maxWidth: .infinity)
+    private func openChat(_ roomId: String) {
+        calls.showCallScreen = false
+        notifier.roomToOpen = roomId
     }
 }
 

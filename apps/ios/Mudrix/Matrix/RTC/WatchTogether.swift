@@ -84,6 +84,10 @@ final class WatchTogether: ObservableObject {
     @Published var inviteHidden = false
     /// Whether the queue sheet is open; the stage and the start sheet open it
     @Published var queueOpen = false
+    /// Raised to ask the call stage to bring Watch Together into focus
+    @Published var focusRequest = 0
+    /// Whether Watch Together is the tile in focus on the call stage
+    @Published var stageFocused = false
     /// The player's volume on this device, from 0 to 1
     @Published var volume: Double { didSet { UserDefaults.standard.set(volume, forKey: "watch.volume") } }
     /// The current video's length in seconds, once the player knows it

@@ -17,9 +17,11 @@ private enum VoiceMoveVerdicts {
 
 /// "Move to..." on a person in a voice channel: lists the space's other voice channels, only when the signed-in person
 /// manages a space that holds both (the person's own device then joins the other channel)
-private struct VoiceMoveMenu: ViewModifier {
+private struct VoiceMoveMenu<Items: View>: ViewModifier {
     let roomId: String
     let userId: String
+    /// What the menu holds above "Move to..."
+    @ViewBuilder let items: Items
 
     @EnvironmentObject private var session: MatrixSession
     @State private var targets: [RoomSummary] = []
@@ -28,6 +30,7 @@ private struct VoiceMoveMenu: ViewModifier {
         content
             .task(id: roomId + "|" + userId) { await load() }
             .contextMenu {
+                items
                 if !targets.isEmpty {
                     Menu(String(localized: "room.settings.channels.moveTo")) {
                         ForEach(targets, id: \.id) { target in
@@ -75,6 +78,10 @@ private struct VoiceMoveMenu: ViewModifier {
 
 extension View {
     func voiceMoveMenu(roomId: String, userId: String) -> some View {
-        modifier(VoiceMoveMenu(roomId: roomId, userId: userId))
+        modifier(VoiceMoveMenu(roomId: roomId, userId: userId) { EmptyView() })
+    }
+
+    func voiceMoveMenu(roomId: String, userId: String, @ViewBuilder items: () -> some View) -> some View {
+        modifier(VoiceMoveMenu(roomId: roomId, userId: userId, items: items))
     }
 }

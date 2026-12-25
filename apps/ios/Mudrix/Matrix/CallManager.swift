@@ -16,6 +16,9 @@ struct CallParticipantInfo: Identifiable, Equatable {
     var cameraTrack: VideoTrack?
     /// The camera track even while it is muted: its last frame stands in for an idle tile
     var cameraStillTrack: VideoTrack?
+    /// They share their screen; the track only comes once you watch it
+    var screenShared = false
+    var watchingScreen = false
     var screenTrack: VideoTrack?
     /// Their screen share carries sound, which has its own volume
     var screenAudio = false
@@ -33,6 +36,7 @@ struct CallParticipantInfo: Identifiable, Equatable {
         lhs.identity == rhs.identity && lhs.connected == rhs.connected && lhs.speaking == rhs.speaking
             && lhs.micMuted == rhs.micMuted && lhs.cameraTrack === rhs.cameraTrack
             && lhs.cameraStillTrack === rhs.cameraStillTrack
+            && lhs.screenShared == rhs.screenShared && lhs.watchingScreen == rhs.watchingScreen
             && lhs.screenTrack === rhs.screenTrack && lhs.screenAudio == rhs.screenAudio
             && lhs.streamVolume == rhs.streamVolume && lhs.handRaised == rhs.handRaised
             && lhs.reaction == rhs.reaction && lhs.volume == rhs.volume && lhs.locallyMuted == rhs.locallyMuted
@@ -156,10 +160,12 @@ final class CallManager: NSObject, ObservableObject {
     private static let streamWatchTopics: Set<String> = [streamWatchTopic, Namespace.upstreamKey("stream-watch")]
     /// Names the sender in call data messages, which LiveKit loses when they are encrypted
     private static let senderKey = "sender"
-    /// Screen shares on your screen, announced so their owners know who watches
+    /// Screen shares you chose to watch, by their owner's identity
     private var watchedScreens: Set<String> = []
     /// Who told you they watch your screen share
     private var streamWatchers: Set<String> = []
+    /// What each track was last asked for, so it isn't asked again on every refresh
+    private var requestedSubscriptions: [ObjectIdentifier: Bool] = [:]
 
     override init() {
         micMuted = UserDefaults.standard.bool(forKey: "voice.micMuted")
@@ -438,6 +444,7 @@ final class CallManager: NSObject, ObservableObject {
         raisedHands = []
         watchedScreens = []
         streamWatchers = []
+        requestedSubscriptions = [:]
         handRaised = false
         cameraOn = false
         screenSharing = false
@@ -538,7 +545,8 @@ final class CallManager: NSObject, ObservableObject {
         if publisher { NoiseFilter.apply() }
         let livekit = LiveKit.Room(delegate: self, roomOptions: options)
         do {
-            try await livekit.connect(url: sfu.url, token: sfu.jwt)
+            // Screen shares are only received once you choose to watch them, like on the web
+            try await livekit.connect(url: sfu.url, token: sfu.jwt, connectOptions: ConnectOptions(autoSubscribe: false))
         } catch {
             await livekit.disconnect()
             throw error
@@ -849,13 +857,33 @@ final class CallManager: NSObject, ObservableObject {
         return nil
     }
 
-    /// Tells each screen sharer when their share appears on or leaves your screen (the web's stream-watch)
-    private func announceWatchedScreens(_ list: [CallParticipantInfo]) {
-        let shown = Set(list.filter { !$0.isLocal && $0.screenTrack != nil }.map(\.identity))
-        guard shown != watchedScreens else { return }
-        for owner in shown.subtracting(watchedScreens) { sendData(["owner": owner, "watching": true], topic: Self.streamWatchTopic) }
-        for owner in watchedScreens.subtracting(shown) { sendData(["owner": owner, "watching": false], topic: Self.streamWatchTopic) }
-        watchedScreens = shown
+    /// Starts or stops watching someone's screen share, and tells its owner
+    func setWatchingScreen(_ identity: String, _ watching: Bool) {
+        if watching { watchedScreens.insert(identity) } else { watchedScreens.remove(identity) }
+        sendData(["owner": identity, "watching": watching], topic: Self.streamWatchTopic)
+        refresh()
+    }
+
+    /// Everyone's voice and camera, but only the screen shares you chose to watch
+    private func applySubscriptions(_ remotes: [String: RemoteParticipant]) {
+        var seen = Set<ObjectIdentifier>()
+        for (identity, participant) in remotes {
+            for case let publication as RemoteTrackPublication in participant.trackPublications.values {
+                let key = ObjectIdentifier(publication)
+                seen.insert(key)
+                let screen = publication.source == .screenShareVideo || publication.source == .screenShareAudio
+                let want = !screen || watchedScreens.contains(identity)
+                guard requestedSubscriptions[key] != want else { continue }
+                requestedSubscriptions[key] = want
+                Task {
+                    do { try await publication.set(subscribed: want) } catch {
+                        NSLog("WZCALL subscribing: %@", String(describing: error))
+                        requestedSubscriptions[key] = nil
+                    }
+                }
+            }
+        }
+        requestedSubscriptions = requestedSubscriptions.filter { seen.contains($0.key) }
     }
 
     private func receiveStreamWatch(_ data: Data, from: String) {
@@ -874,6 +902,7 @@ final class CallManager: NSObject, ObservableObject {
         let local = publisher?.localParticipant
         if let local, screenSharing, !local.isScreenShareEnabled() { screenSharing = false }
         if screenSharing { streamWatchers.formIntersection(remotes.keys) } else { streamWatchers = [] }
+        applySubscriptions(remotes)
         var list: [CallParticipantInfo] = []
         var seen = Set<String>()
         let mediaUp = publisher?.connectionState == .connected
@@ -904,10 +933,12 @@ final class CallManager: NSObject, ObservableObject {
                 // A paused camera keeps publishing a muted track: its last frame fills the idle tile
                 info.cameraStillTrack = participant.videoTracks
                     .first { $0.source == .camera }?.track as? VideoTrack
-                info.screenTrack = participant.videoTracks
-                    .first { $0.source == .screenShareVideo && !$0.isMuted }?.track as? VideoTrack
+                let screen = participant.videoTracks.first { $0.source == .screenShareVideo && !$0.isMuted }
+                info.screenShared = screen != nil
+                info.screenTrack = screen?.track as? VideoTrack
                 info.screenAudio = participant.audioTracks.contains { $0.source == .screenShareAudio && !$0.isMuted }
             }
+            info.watchingScreen = isLocal || watchedScreens.contains(member.identity)
             if isLocal { info.micMuted = !micPublished; info.connected = state == .joined }
             if info.micMuted || (isLocal && !micEnabled) { info.speaking = false }
             info.keyMissing = keyIssues.contains(member.identity)
@@ -946,7 +977,6 @@ final class CallManager: NSObject, ObservableObject {
         }
         unconnectedSince = unconnectedSince.filter { seen.contains($0.key) }
         if list != participants { participants = list }
-        announceWatchedScreens(list)
         liveActivity.update(activityState)
     }
 }

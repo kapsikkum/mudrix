@@ -138,6 +138,12 @@ final class PushAppDelegate: NSObject, UIApplicationDelegate {
         return true
     }
 
+    /// The app stays upright, except for a screen share you are watching
+    func application(_ application: UIApplication,
+                     supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
+        MainActor.assumeIsolated { ScreenRotation.shared.allowed }
+    }
+
     func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
         Task { @MainActor in await Push.register(token: deviceToken) }
     }

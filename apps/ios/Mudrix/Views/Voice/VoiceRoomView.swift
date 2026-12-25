@@ -14,25 +14,18 @@ struct VoiceRoomView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.voiceOpener) private var voiceOpener
     @State private var showInfo = false
-    @State private var barWidth: CGFloat = 0
     @State private var leftCall = false
 
     private var inThisCall: Bool { calls.isInCall(roomId: room.id) }
-    /// When this call began, once it is connected; drives the timer next to the title
-    private var callStartedAt: Int64? { inThisCall && calls.state == .joined ? calls.callStartedAt : nil }
 
     var body: some View {
         VStack(spacing: WZ.Space.space0) {
             if inThisCall, !leftCall {
-                CallStageView(room: room)
-                CallControls(onOpenChat: onOpenChat)
-                    .padding(.horizontal, WZ.Space.space6)
-                    .padding(.bottom, WZ.Space.space4)
+                InCallView(room: room, onOpenChat: onOpenChat, onShowInfo: { showInfo = true }, infoOpen: showInfo)
             } else {
                 Spacer()
             }
         }
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { barWidth = $0 }
         // Joining happens in the room's sheet (VoiceRoomSheet): opened outside a call, go back there
         .onAppear {
             guard !inThisCall else { return }
@@ -49,39 +42,12 @@ struct VoiceRoomView: View {
         }
         .background(theme.bgSecondary.ignoresSafeArea())
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarBackground(theme.bgSecondary, for: .navigationBar)
-        .toolbarBackgroundVisibility(.visible, for: .navigationBar)
+        .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
         .onAppear { railRoom?.ready() }
         .toolbar {
             if railRoom != nil {
                 ToolbarItem(placement: .topBarLeading) { RoomBackButton(roomId: room.id) }
                     .glassBackgroundHidden()
-            }
-            ToolbarItem(placement: .topBarLeading) {
-                Button { showInfo = true } label: {
-                    HStack(spacing: WZ.Space.space3) {
-                        RoomTitle(room: room, maxWidth: RoomTitle.maxWidth(barWidth: max(0, barWidth - WZ.Space.space6 * 2),
-                                                                      buttons: callStartedAt == nil ? 1 : 2))
-                        if let started = callStartedAt {
-                            CallTimerText(startedAt: started)
-                                .font(.wizard(WZ.FontSize.sm))
-                                .foregroundStyle(theme.textMuted)
-                        }
-                    }
-                        .fixedSize()
-                        .padding(.horizontal, WZ.Space.space6)
-                        .padding(.vertical, WZ.Space.space2)
-                        .frame(minHeight: WZ.Space.space10)
-                        .floatingGlass(in: Capsule())
-                        .contentShape(Capsule())
-                }
-                .buttonStyle(.plain)
-                .accessibilityHint(String(localized: "timeline.showsRoomSettingsMembers"))
-            }
-            .glassBackgroundHidden()
-            ToolbarItem(placement: .topBarTrailing) {
-                Button(action: onOpenChat) { Image("ph-chat-text-regular") }
-                    .accessibilityLabel(String(localized: "room.openChat"))
             }
         }
         .sheet(isPresented: $showInfo) {
@@ -112,6 +78,8 @@ struct VoiceRoomView: View {
 
 struct CallControls: View {
     var onOpenChat: (() -> Void)?
+    /// Told when one of the controls' sheets opens or closes
+    var onSheet: (Bool) -> Void = { _ in }
     @EnvironmentObject private var calls: CallManager
     @EnvironmentObject private var prefs: AppPreferences
     @Environment(\.theme) private var theme
@@ -211,6 +179,7 @@ struct CallControls: View {
         .sheet(isPresented: $showStats) {
             ConnectionStatsSheet()
         }
+        .onChange(of: showWatchSheet || showSoundboard || showStats) { _, open in onSheet(open) }
     }
 
     @State private var showWatchSheet = false
@@ -220,10 +189,19 @@ struct CallControls: View {
 
     private var moreHighlighted: Bool { calls.handRaised || calls.screenSharing }
 
-    /// While Watch Together runs and you put its invitation away, brings the invitation back
+    /// While Watch Together runs: brings it back into focus, or the invitation you put away back on screen; in focus,
+    /// it opens the queue
     @ViewBuilder private func watchButton(_ watch: WatchTogether) -> some View {
-        if let state = watch.state, watch.inviteHidden, watch.watchingVideoId != state.videoId {
-            Button { watch.inviteHidden = false } label: {
+        if let state = watch.state {
+            let participating = watch.watchingVideoId == state.videoId
+            Button {
+                if participating && watch.stageFocused {
+                    watch.queueOpen = true
+                } else {
+                    watch.inviteHidden = false
+                    watch.focusRequest += 1
+                }
+            } label: {
                 Image("ph-youtube-logo-fill")
                     .font(.system(size: WZ.SizeIcon.md, weight: .semibold))
                     .foregroundStyle(Color.youtubeRed)
@@ -231,7 +209,8 @@ struct CallControls: View {
                     .background(theme.fill, in: Circle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(String(localized: "call.watchTogether.name"))
+            .accessibilityLabel(String(localized: !participating ? "call.watchTogether.name"
+                : watch.stageFocused ? "call.watchTogether.queue.title" : "call.watchTogether.focus"))
         }
     }
 
@@ -345,6 +324,7 @@ struct CallBar: View {
             }
             .padding(.leading, compact ? WZ.Space.space3 : WZ.Space.space4)
             .padding(.trailing, compact ? WZ.Space.space2 : WZ.Space.space3)
+            .padding(.vertical, style == .floating ? WZ.Space.space3 : 0)
             .modifier(CallBarBackground(floating: style == .floating))
             .animation(.snappy(duration: WZ.MotionDuration.normal), value: calls.micMuted)
             .animation(.snappy(duration: WZ.MotionDuration.normal), value: calls.deafened)
@@ -353,7 +333,7 @@ struct CallBar: View {
 
     private func artwork(_ room: RoomSummary) -> some View {
         AvatarView(name: room.displayName, url: room.avatarUrl, id: room.avatarId,
-                   size: compact ? WZ.SizeAvatar.sm : WZ.SizeControl.md, cornerRadius: WZ.Radius.md, initial: !room.isDirect)
+                   size: compact ? WZ.SizeAvatar.sm : WZ.SizeControl.md, initial: !room.isDirect)
             .accessibilityHidden(true)
     }
 
