@@ -588,7 +588,7 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
         calls.launchJoin(room, session, if (video) "video" else "audio", ring = true)
     }
 
-    val joinCall: (() -> Unit)? = if (room.inCall || calls.isInCall(room.id)) {
+    val joinCall: (() -> Unit)? = if (calls.isInCall(room.id)) {
         null
     } else {
         {
@@ -610,7 +610,7 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
     ChatBackground(Modifier.matchParentSize())
     Column(Modifier.fillMaxSize()) {
         RoomTopBar(room, onBack, onShowInfo = { showInfo = true }, onCall = ::startCall,
-            inCall = room.inCall || calls.isInCall(room.id),
+            inCall = calls.isInCall(room.id),
             inThread = threadRoot != null, onShowThreads = { showThreads = true },
             onJumpToDate = { showJumpToDate = true }, onSearch = { showSearch = true },
             threadsUnread = threadUnreads.values.fold(UnreadState()) { s, t -> s + UnreadState(t.unread > 0, t.mentions.toInt()) })
@@ -666,7 +666,7 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
             }
             }
             val callElsewhere = room.inCallElsewhere || room.callParticipants.any { it != session.userId }
-            if (threadRoot == null && !calls.isInCall(room.id) && !room.inCall && callElsewhere) {
+            if (threadRoot == null && !calls.isInCall(room.id) && callElsewhere) {
                 JoinCallBar(room, Modifier.align(Alignment.TopCenter).padding(top = WZ.Space.space3))
             }
             androidx.compose.animation.AnimatedVisibility(
@@ -1046,7 +1046,7 @@ internal fun RoomHeader(
 }
 
 @Composable
-internal fun RoomTitle(room: RoomSummary, avatarSize: Dp = WZ.SizeIcon.xl) {
+internal fun RoomTitle(room: RoomSummary, avatarSize: Dp = WZ.SizeIcon.xl, subtitle: (@Composable () -> Unit)? = null) {
     val prefs = LocalPrefs.current
     Column(horizontalAlignment = Alignment.Start) {
         Row(
@@ -1059,14 +1059,17 @@ internal fun RoomTitle(room: RoomSummary, avatarSize: Dp = WZ.SizeIcon.xl) {
             } else {
                 PhIcon(if (room.isVoice) "speaker-high" else "hash-straight", size = WZ.SizeIcon.xs, tint = theme.textMuted)
             }
-            Text(
-                room.title,
-                style = wizardFont(WZ.FontSize.lg, FontWeight.SemiBold),
-                fontStyle = if (room.isEmpty) FontStyle.Italic else null,
-                color = theme.textPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Column {
+                Text(
+                    room.title,
+                    style = wizardFont(WZ.FontSize.lg, FontWeight.SemiBold),
+                    fontStyle = if (room.isEmpty) FontStyle.Italic else null,
+                    color = theme.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                subtitle?.invoke()
+            }
         }
     }
 }

@@ -306,7 +306,7 @@ struct RoomView: View {
                     } label: {
                         Image("ph-phone-regular").foregroundStyle(theme.textPrimary)
                     }
-                    .disabled(room.inCall || calls.isInCall(roomId: room.id))
+                    .disabled(calls.isInCall(roomId: room.id))
                     .accessibilityLabel(String(localized: "call.startCall"))
                     Button { showSearch = true } label: {
                         Image("ph-magnifying-glass-regular").foregroundStyle(theme.textPrimary)
@@ -1199,6 +1199,8 @@ private struct RoomChatTitle: View {
 struct RoomTitle: View {
     let room: RoomSummary
     var maxWidth: CGFloat = WZ.Size.sidebar
+    /// When the call began; its running time stands below the name
+    var startedAt: Int64?
 
     /// Shrinks the title (it truncates) so the bar's buttons never fold into an overflow menu.
     /// The back button takes its touch target and each other button `buttonWidth`; what is left,
@@ -1221,17 +1223,22 @@ struct RoomTitle: View {
     @Environment(\.theme) private var theme
 
     var body: some View {
-        VStack(alignment: .leading, spacing: WZ.Space.space0) {
-            HStack(spacing: WZ.Space.space3) {
-                // A DM always shows the other person's picture
-                if prefs.showRoomAvatars || room.isDirect {
-                    AvatarView(name: room.displayName, url: room.avatarUrl ?? room.dmUserAvatar, id: room.avatarId, size: WZ.SizeAvatar.xs,
-                               initial: !room.isDirect)
-                }
+        HStack(spacing: startedAt == nil ? WZ.Space.space3 : WZ.Space.space4) {
+            // A DM always shows the other person's picture
+            if prefs.showRoomAvatars || room.isDirect {
+                AvatarView(name: room.displayName, url: room.avatarUrl ?? room.dmUserAvatar, id: room.avatarId,
+                           size: startedAt == nil ? WZ.SizeAvatar.xs : WZ.SizeAvatar.sm, initial: !room.isDirect)
+            }
+            VStack(alignment: .leading, spacing: WZ.Space.space0) {
                 Text(room.title)
                     .italic(room.isEmpty)
-                    .font(.wizard(WZ.FontSize.lg, .semibold))
+                    .font(.wizard(startedAt == nil ? WZ.FontSize.lg : WZ.FontSize.md, .semibold))
                     .foregroundStyle(theme.textPrimary)
+                if let startedAt {
+                    CallTimerText(startedAt: startedAt)
+                        .font(.wizard(WZ.FontSize.xs))
+                        .foregroundStyle(theme.textMuted)
+                }
             }
         }
         .lineLimit(1)

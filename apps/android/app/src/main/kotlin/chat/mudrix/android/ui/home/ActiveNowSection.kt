@@ -65,7 +65,7 @@ fun ActiveNowSection(roomList: RoomListModel) {
                 ActivePerson(id, known[id]?.dmUserName, known[id]?.dmUserAvatar, id != me && known[id] != null)
             }
             val knownCount = people.count { it.known }
-            if (knownCount == 0) null else ActiveCard(room, people.sortedByDescending { it.known }, knownCount, room.inCall || calls.isInCall(room.id))
+            if (knownCount == 0) null else ActiveCard(room, people.sortedByDescending { it.known }, knownCount, calls.isInCall(room.id))
         }
         .sortedByDescending { it.knownCount }
     if (cards.isEmpty()) return
