@@ -10,6 +10,9 @@ const AHEAD_PX = 2400;
 const MAX_ROWS = 240;
 /** Long enough to read a line or two and scroll straight back, over rows that are still there */
 const IDLE_MS = 5000;
+/** So many rows slow every frame down, and go at the first pause */
+const TOO_MANY_ROWS = 400;
+const PAUSE_MS = 150;
 
 export enum Direction {
   Backward = 'b',
@@ -307,7 +310,8 @@ export const useVirtualPaginator = <TScrollElement extends HTMLElement>(
     let idle: ReturnType<typeof setTimeout> | undefined;
     const onScroll = () => {
       clearTimeout(idle);
-      idle = setTimeout(trim, IDLE_MS);
+      const { start, end } = propRef.current.range;
+      idle = setTimeout(trim, end - start > TOO_MANY_ROWS ? PAUSE_MS : IDLE_MS);
       if (rafId) return;
       rafId = requestAnimationFrame(() => {
         rafId = 0;
