@@ -57,7 +57,7 @@ export const timelineReserve = style({
   pointerEvents: 'none',
   backgroundImage: `url("data:image/svg+xml,${encodeURIComponent(PLACEHOLDER_ROW)}")`,
   backgroundRepeat: 'repeat-y',
-  backgroundPosition: 'left bottom',
+  backgroundPosition: '0 100%',
   selectors: {
     '[dir="rtl"] &': { transform: 'scaleX(-1)' },
   },
@@ -2246,7 +2246,7 @@ globalStyle(`${codeBlock} pre`, {
   padding: '8px 12px',
   // Code reads from the left in every language
   direction: 'ltr',
-  textAlign: 'left',
+  textAlign: 'start',
 });
 
 export const codeBlockHeader = style({
