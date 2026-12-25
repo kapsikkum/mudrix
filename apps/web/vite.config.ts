@@ -53,6 +53,39 @@ function contentSecurityPolicyPlugin(): Plugin {
   };
 }
 
+// The words of public/start-guard.js, which has to do without the app's translations
+function startGuardTextsPlugin(): Plugin {
+  return {
+    name: 'start-guard-texts',
+    transformIndexHtml: () => {
+      const locales = new URL('../../packages/i18n/locales/', import.meta.url);
+      const texts = Object.fromEntries(
+        readdirSync(locales)
+          .filter((file) => file.endsWith('.json'))
+          .map((file) => {
+            const { common } = JSON.parse(readFileSync(new URL(file, locales), 'utf-8'));
+            return [
+              basename(file, '.json'),
+              {
+                failed: common.somethingWentWrong,
+                slow: common.startingSlowly,
+                reload: common.refresh,
+              },
+            ];
+          })
+      );
+      return [
+        {
+          tag: 'script',
+          attrs: { type: 'application/json', id: 'start-guard-texts' },
+          children: JSON.stringify(texts),
+          injectTo: 'body-prepend',
+        },
+      ];
+    },
+  };
+}
+
 // The shared sounds (packages/sounds/raw) at /assets/sounds/<name>.<wav|mp3|ogg>: served in dev, copied into builds
 const soundsDir = fileURLToPath(new URL('../../packages/sounds/raw/', import.meta.url));
 const SOUND_TYPES: Record<string, string> = {
@@ -227,6 +260,7 @@ export default defineConfig(({ mode }) => {
       react(),
       vanillaExtractPlugin(),
       versionFilePlugin(),
+      startGuardTextsPlugin(),
       soundsPlugin(),
       spellcheckDictionariesPlugin(),
       denoisePlugin(),
