@@ -1,4 +1,12 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import type { RoomTimeline, TimelineKind, MudrixClient } from '@mudrix/core';
 
 export interface ComposerTimeline {
@@ -9,17 +17,12 @@ export interface ComposerTimeline {
 
 export const ComposerTimelineContext = createContext<ComposerTimeline | null>(null);
 
-/** How long a send waits for a timeline the view has not linked yet before it gives up. */
-const TIMELINE_WAIT_TIMEOUT_MS = 30_000;
+/** How long a send waits for the timeline of the view before it opens one of its own */
+const TIMELINE_WAIT_MS = 10_000;
 
 interface TimelineWaiter {
-  resolve: (timeline: RoomTimeline) => void;
-  reject: (reason: Error) => void;
+  resolve: (timeline: RoomTimeline | Promise<RoomTimeline>) => void;
   timer: ReturnType<typeof setTimeout>;
-}
-
-function timelineNotReadyError(): Error {
-  return new Error('The room timeline is not ready yet');
 }
 
 function kindOf(threadId: string | null | undefined): TimelineKind {
@@ -59,45 +62,50 @@ export function useSendTimeline(
     if (!external && eager) void ensureOwn().catch(() => {});
   }, [external, eager, ensureOwn]);
 
-  useEffect(() => {
+  // With the room it belongs to: an upload can outlive the switch to another room
+  const providedRef = useRef({ key, timeline: provided });
+  useLayoutEffect(() => {
+    providedRef.current = { key, timeline: provided };
     if (!provided) return;
     const waiters = waitersRef.current.splice(0);
     for (const waiter of waiters) {
       clearTimeout(waiter.timer);
       waiter.resolve(provided);
     }
-  }, [provided]);
+  }, [key, provided]);
 
-  // A send that is still waiting when the composer goes away must not hang forever.
-  useEffect(
+  // What was sent while the room was still loading goes out even when the room is left
+  useLayoutEffect(
     () => () => {
+      providedRef.current = { key: '', timeline: undefined };
       const waiters = waitersRef.current.splice(0);
       for (const waiter of waiters) {
         clearTimeout(waiter.timer);
-        waiter.reject(timelineNotReadyError());
+        waiter.resolve(ensureOwn());
       }
     },
-    []
+    [ensureOwn]
   );
 
+  // Uploads keep calling this after the room has loaded or was left, so it can't depend on `provided`
   const getTimeline = useCallback((): Promise<RoomTimeline> => {
-    if (provided) return Promise.resolve(provided);
-    if (provided === null) {
-      return new Promise<RoomTimeline>((resolve, reject) => {
+    const current = providedRef.current.key === key ? providedRef.current.timeline : undefined;
+    if (current) return Promise.resolve(current);
+    if (current === null) {
+      return new Promise<RoomTimeline>((resolve) => {
         const waiter: TimelineWaiter = {
           resolve,
-          reject,
           timer: setTimeout(() => {
             const index = waitersRef.current.indexOf(waiter);
             if (index >= 0) waitersRef.current.splice(index, 1);
-            reject(timelineNotReadyError());
-          }, TIMELINE_WAIT_TIMEOUT_MS),
+            resolve(ensureOwn());
+          }, TIMELINE_WAIT_MS),
         };
         waitersRef.current.push(waiter);
       });
     }
     return ensureOwn();
-  }, [provided, ensureOwn]);
+  }, [key, ensureOwn]);
 
   const timeline = external ? (provided ?? null) : own?.key === key ? own.timeline : null;
   return { timeline, getTimeline };
