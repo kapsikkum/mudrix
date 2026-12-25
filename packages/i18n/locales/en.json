@@ -369,6 +369,7 @@
       "unbanFailed": "Failed to unban: {{error}}",
       "role": "Role",
       "owner": "Owner",
+      "nonMembers": "Non-members",
       "invited": "Invited",
       "invite": "Invite people",
       "admins": "Admins",

@@ -26,9 +26,11 @@ function staleQueries(roomId: string, eventType: string): unknown[][] {
   // Reading the settings again fetches the room's whole state, so not for every join or call
   const keys: unknown[][] = NOT_A_SETTING.test(eventType) ? [] : [['roomSettings', roomId]];
   if (eventType === 'm.room.member') {
-    keys.push(['members', roomId], ['membersIn', roomId]);
+    keys.push(['members', roomId], ['membersIn', roomId], ['roleHoldersOutside', roomId]);
   }
-  if (eventType === 'm.room.power_levels') keys.push(['members', roomId], ['roomRoleTags', roomId]);
+  if (eventType === 'm.room.power_levels') {
+    keys.push(['members', roomId], ['roomRoleTags', roomId], ['roleHoldersOutside', roomId]);
+  }
   if (eventType === 'in.cinny.room.power_level_tags') keys.push(['roomRoleTags', roomId]);
   if (eventType === 'm.widget' || eventType === 'im.vector.modular.widgets')
     keys.push(['widgets', roomId]);

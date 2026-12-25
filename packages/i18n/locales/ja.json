@@ -369,6 +369,7 @@
       "unbanFailed": "BAN解除に失敗しました: {{error}}",
       "role": "ロール",
       "owner": "所有者",
+      "nonMembers": "メンバー以外",
       "invited": "招待中",
       "invite": "ユーザーを招待",
       "admins": "管理者",

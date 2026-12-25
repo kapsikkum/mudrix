@@ -19,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -35,8 +36,10 @@ import chat.mudrix.android.LocalPrefs
 import chat.mudrix.android.LocalSession
 import chat.mudrix.android.matrix.CallManager
 import chat.mudrix.android.matrix.ExtendedProfile
+import chat.mudrix.android.matrix.MemberDirectory
 import chat.mudrix.android.matrix.ProfileFields
 import chat.mudrix.android.matrix.ignore
+import chat.mudrix.android.matrix.memberProfile
 import chat.mudrix.android.matrix.profile
 import chat.mudrix.android.matrix.startDirectMessage
 import chat.mudrix.android.ui.Avatar
@@ -84,6 +87,8 @@ internal fun MembersScreen(roomId: String, onBack: () -> Unit) {
     val session = LocalSession.current
     val scope = rememberCoroutineScope()
     var members by remember { mutableStateOf(listOf<Member>()) }
+    var nonMembers by remember { mutableStateOf(listOf<Member>()) }
+    val nonMemberProfiles = remember(roomId) { mutableStateMapOf<String, MemberDirectory.Profile>() }
     var loaded by remember { mutableStateOf(false) }
     var search by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf<String?>(null) }
@@ -102,6 +107,7 @@ internal fun MembersScreen(roomId: String, onBack: () -> Unit) {
         canKick = permissions?.kick ?: false
         knockers = if (canInvite || canKick) runCatching { client.membersInState(roomId, "knock") }.getOrDefault(emptyList()) else emptyList()
         banned = if (permissions?.ban == true) runCatching { client.membersInState(roomId, "ban") }.getOrDefault(emptyList()) else emptyList()
+        nonMembers = if (permissions?.changePermissions == true) runCatching { client.roleHoldersOutside(roomId) }.getOrDefault(emptyList()) else emptyList()
         loaded = true
     }
     LaunchedEffect(roomId) { load() }
@@ -158,6 +164,19 @@ internal fun MembersScreen(roomId: String, onBack: () -> Unit) {
         }
         filtered.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.displayName ?: it.userId })
     }
+    // Leaving a room drops the name from its member list
+    LaunchedEffect(nonMembers) {
+        nonMembers.filter { it.displayName == null && it.userId !in nonMemberProfiles }.forEach { member ->
+            launch { nonMemberProfiles[member.userId] = session.memberProfile(member.userId, null) }
+        }
+    }
+    val nonMemberMatches = nonMembers
+        .map { member ->
+            val profile = nonMemberProfiles[member.userId]
+            member.copy(displayName = member.displayName ?: profile?.name, avatarUrl = member.avatarUrl ?: profile?.avatarUrl)
+        }
+        .filter { search.isEmpty() || (it.displayName ?: "").contains(search, ignoreCase = true) || it.userId.contains(search, ignoreCase = true) }
+        .sortedWith(compareByDescending<Member> { it.level }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.name })
 
     SheetPage {
         WizardTopBar(tr("common.members"), onBack = onBack)
@@ -215,6 +234,17 @@ internal fun MembersScreen(roomId: String, onBack: () -> Unit) {
                             roomRoles.tagRoleOf(member.userId).takeIf { !member.isInvite },
                             onAssign = if (management.canManage && management.modern && management.roles.roles.isNotEmpty() && !member.isInvite) ({ assigning = member }) else null,
                         ) { selected = member.userId }
+                    }
+                }
+                if (nonMemberMatches.isNotEmpty()) {
+                    lazyGroupedSection("nonMembers", "${L10n.format("room.members.nonMembers")}  ${nonMemberMatches.size}", nonMemberMatches, { it.userId }) { member ->
+                        PersonRow(
+                            member.displayName,
+                            member.userId,
+                            member.avatarUrl,
+                            { selected = member.userId },
+                            subtitle = roomRoles.tags.named?.let { roleLabel(it.roleOf(member.userId)) } ?: roleName(member.level),
+                        )
                     }
                 }
                 // Only for people who may ban: they can open someone here and unban them
@@ -298,6 +328,8 @@ fun UserProfileSheet(
     var level by remember { mutableStateOf(0L) }
     val roleTags = rememberRoleTags(roomId).named
     var isMember by remember { mutableStateOf(false) }
+    var isNonMember by remember { mutableStateOf(false) }
+    var canInvite by remember { mutableStateOf(false) }
     var canKick by remember { mutableStateOf(false) }
     var canBan by remember { mutableStateOf(false) }
     var canRemoveMessages by remember { mutableStateOf(false) }
@@ -321,6 +353,8 @@ fun UserProfileSheet(
 
     LaunchedEffect(userId, roomId, reloads) {
         val client = session.client
+        isNonMember = false
+        canInvite = false
         val member = if (roomId != null && client != null) {
             runCatching { client.members(roomId) }.getOrNull()?.firstOrNull { it.userId == userId }
         } else {
@@ -357,6 +391,23 @@ fun UserProfileSheet(
                 name = name ?: entry.displayName
                 avatarUrl = avatarUrl ?: entry.avatarUrl
                 canUnban = runCatching { client.roomDetails(roomId) }.getOrNull()?.permissions?.ban == true
+            }
+            val nonMember = if (member == null && !knocking && ban == null) {
+                runCatching { client.roleHoldersOutside(roomId) }.getOrNull()?.firstOrNull { it.userId == userId }
+            } else {
+                null
+            }
+            if (nonMember != null) {
+                name = nonMember.displayName
+                avatarUrl = nonMember.avatarUrl
+                level = nonMember.level
+                rights = RoleRights.load(client, roomId)
+                isNonMember = true
+                runCatching { client.roomDetails(roomId) }.getOrNull()?.permissions?.let { permissions ->
+                    canInvite = permissions.invite
+                    canBan = permissions.ban && level < rights.ownLevel
+                    canRemoveMessages = permissions.redactOthers && level < rights.ownLevel
+                }
             }
         }
         // The whole profile in one request; a server without extended profiles just has nothing extra
@@ -401,6 +452,22 @@ fun UserProfileSheet(
         closeParents()
         calls.showCallScreen = true
         if (!calls.isInCall(room.id)) calls.launchJoin(room, session, "audio", ring = true)
+    }
+
+    fun invite() {
+        val room = roomId ?: return
+        scope.launch {
+            busy = true
+            try {
+                session.requireClient.invite(room, userId)
+                onChanged()
+                onDismiss()
+            } catch (e: Exception) {
+                error = errorText(e)
+            } finally {
+                busy = false
+            }
+        }
     }
 
     fun answerKnock(accept: Boolean) {
@@ -583,7 +650,7 @@ fun UserProfileSheet(
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
-                                if (isMember) {
+                                if (isMember || isNonMember) {
                                     if (roleTags != null) RoleBadge(roleTags.roleOf(userId)) else RoleBadge(level)
                                 }
                             }
@@ -616,7 +683,14 @@ fun UserProfileSheet(
             when (tab) {
                 ProfileTab.Details -> {
                     item { Column(Modifier.padding(horizontal = WZ.Space.space6)) { ProfileAbout(extended, name ?: userId) } }
-                    if (roomId != null && isMember && rights.canChange(level, isMe)) {
+                    if (canInvite) {
+                        item {
+                            GroupedSection {
+                                ActionRow(tr("common.invite"), "user-plus", ::invite, enabled = !busy)
+                            }
+                        }
+                    }
+                    if (roomId != null && (isMember || isNonMember) && rights.canChange(level, isMe)) {
                         item {
                             GroupedSection {
                                 RoleMenu(roomId, userId, level, rights, roleTags) {

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { atom, useAtomValue, useSetAtom, useStore } from 'jotai';
-import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { useQueries, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import type {
   Member,
   MemberEntry,
@@ -153,6 +153,7 @@ export const queryKeys = {
   roomSettings: (roomId: string) => ['roomSettings', roomId] as const,
   members: (roomId: string) => ['members', roomId] as const,
   roomRoleTags: (roomId: string) => ['roomRoleTags', roomId] as const,
+  roleHoldersOutside: (roomId: string) => ['roleHoldersOutside', roomId] as const,
   membersIn: (roomId: string, membership: string) => ['membersIn', roomId, membership] as const,
   profile: (userId: string) => ['profile', userId] as const,
   trust: (userId: string) => ['trust', userId] as const,
@@ -247,6 +248,15 @@ export function useMember(
   return useMemo(() => data?.find((m) => m.userId === userId) ?? null, [data, userId]);
 }
 
+/** People with a role who left the room or never joined it */
+export function useRoleHoldersOutside(roomId: string | null | undefined, enabled = true) {
+  return useCoreQuery<Member[]>(
+    queryKeys.roleHoldersOutside(roomId ?? ''),
+    (c) => c.roleHoldersOutside(roomId!),
+    !!roomId && enabled
+  );
+}
+
 /** Banned, knocking or invited people */
 export function useMembersIn(
   roomId: string | null | undefined,
@@ -267,6 +277,21 @@ export function useProfile(userId: string | null | undefined) {
     !!userId,
     60_000
   );
+}
+
+const profilesOf = (results: { data?: UserProfile }[]) => results.map((r) => r.data);
+
+/** Global profiles, in the order of `userIds`; `undefined` until loaded */
+export function useProfiles(userIds: string[]) {
+  return useQueries({
+    queries: userIds.map((userId) => ({
+      queryKey: queryKeys.profile(userId),
+      queryFn: () => getMatrixClientOrNull()!.userProfile(userId),
+      enabled: !!getMatrixClientOrNull(),
+      staleTime: 60_000,
+    })),
+    combine: profilesOf,
+  });
 }
 
 export function useServerCapabilities() {

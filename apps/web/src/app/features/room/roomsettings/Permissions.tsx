@@ -22,7 +22,12 @@ import { Input } from '@/app/components/Input';
 import { Select } from '@/app/components/Select';
 import { IconButton } from '@/app/components/Button';
 import { useToast } from '@/app/hooks/useToast';
-import { useMembers, useKnockRequests, useBannedMembers } from '@/app/features/room/useMembers';
+import {
+  useMembers,
+  useKnockRequests,
+  useBannedMembers,
+  useNonMembers,
+} from '@/app/features/room/useMembers';
 import type { MemberEntry } from '@/app/features/room/useMembers';
 import {
   getRoleKey,
@@ -62,6 +67,7 @@ export function PermissionsPanel({ roomId }: PermissionsPanelProps) {
   const { data: settings } = useRoomSettings(roomId);
   const { data: roleTags } = useRoomRoleTags(roomId);
   const details = useRoomDetails(roomId);
+  const nonMembers = useNonMembers(roomId, !!details?.permissions.changePermissions);
   const myLevel = settings ? powerLevelOf(settings.powerLevels, myUserId, settings.creators) : 0;
   const canModerate = myLevel >= 50;
   const plContent = settings?.powerLevels ?? {};
@@ -153,11 +159,11 @@ export function PermissionsPanel({ roomId }: PermissionsPanelProps) {
   // Roles that actually exist in this room, ordered by privilege.
   const roleOptions = useMemo(() => {
     const seen = new Set<string>();
-    for (const m of allMembers) seen.add(getRoleKey(m, creators));
+    for (const m of [...allMembers, ...nonMembers]) seen.add(getRoleKey(m, creators));
     return [...seen]
       .sort((a, b) => getRoleRank(b) - getRoleRank(a))
       .map((roleKey) => ({ value: roleKey, label: getRoleLabel(roleKey, t, roleTags) }));
-  }, [allMembers, creators, t, roleTags]);
+  }, [allMembers, nonMembers, creators, t, roleTags]);
 
   const filterOptions = useMemo(
     () => [{ value: 'all', label: t('room.members.allRoles') }, ...roleOptions],
@@ -245,6 +251,23 @@ export function PermissionsPanel({ roomId }: PermissionsPanelProps) {
     );
   }, [visibleMembers, query]);
 
+  const visibleNonMembers = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const direction = sort === 'za' ? -1 : 1;
+    return nonMembers
+      .filter(
+        (m) =>
+          (activeRoleFilter === 'all' || getRoleKey(m, creators) === activeRoleFilter) &&
+          (m.displayName.toLowerCase().includes(q) || m.userId.toLowerCase().includes(q))
+      )
+      .sort((a, b) => {
+        const rankA = getRoleRank(getRoleKey(a, creators));
+        const rankB = getRoleRank(getRoleKey(b, creators));
+        if (rankA !== rankB) return rankB > rankA ? 1 : -1;
+        return direction * a.displayName.localeCompare(b.displayName);
+      });
+  }, [nonMembers, query, sort, activeRoleFilter, creators]);
+
   const toggleExpand = (key: string) => {
     setExpanded((prev) => {
       const next = new Set(prev);
@@ -254,7 +277,7 @@ export function PermissionsPanel({ roomId }: PermissionsPanelProps) {
     });
   };
 
-  const renderMemberRow = (m: MemberEntry) => (
+  const renderMemberRow = (m: MemberEntry, outside = false) => (
     <div key={m.userId}>
       <div className={css.permRow} onClick={(e) => openProfile(m, e)} style={{ cursor: 'pointer' }}>
         <Avatar
@@ -280,7 +303,7 @@ export function PermissionsPanel({ roomId }: PermissionsPanelProps) {
             {r.name}
           </span>
         ))}
-        {canHandOutRoles && spaceRoles.roles.length > 0 && (
+        {canHandOutRoles && !outside && spaceRoles.roles.length > 0 && (
           <button
             type="button"
             className={css.permRowRole}
@@ -419,10 +442,10 @@ export function PermissionsPanel({ roomId }: PermissionsPanelProps) {
         </div>
 
         {searchResults !== null ? (
-          searchResults.length === 0 ? (
+          searchResults.length === 0 && visibleNonMembers.length === 0 ? (
             <div className={css.noResults}>{t('room.settings.members.noMembersFound')}</div>
           ) : (
-            <div className={css.permResults}>{searchResults.map(renderMemberRow)}</div>
+            <div className={css.permResults}>{searchResults.map((m) => renderMemberRow(m))}</div>
           )
         ) : (
           grouped.map((group) => {
@@ -438,7 +461,7 @@ export function PermissionsPanel({ roomId }: PermissionsPanelProps) {
                   {group.label}
                   <span className={css.permGroupBadge}>{group.members.length}</span>
                 </div>
-                {visible.map(renderMemberRow)}
+                {visible.map((m) => renderMemberRow(m))}
                 {hidden > 0 && (
                   <button
                     type="button"
@@ -460,6 +483,16 @@ export function PermissionsPanel({ roomId }: PermissionsPanelProps) {
               <span className={css.permGroupBadge}>{invited.length}</span>
             </div>
             {invited.map(renderPendingRow)}
+          </div>
+        )}
+
+        {visibleNonMembers.length > 0 && (
+          <div>
+            <div className={css.permGroupHeader}>
+              {t('room.members.nonMembers')}
+              <span className={css.permGroupBadge}>{visibleNonMembers.length}</span>
+            </div>
+            {visibleNonMembers.map((m) => renderMemberRow(m, true))}
           </div>
         )}
       </div>

@@ -373,6 +373,7 @@
       "unbanFailed": "Nie udało się odbanować: {{error}}",
       "role": "Rola",
       "owner": "Właściciel",
+      "nonMembers": "Osoby spoza listy członków",
       "invited": "Zaproszeni",
       "invite": "Zaproś osoby",
       "admins": "Administratorzy",

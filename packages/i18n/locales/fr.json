@@ -369,6 +369,7 @@
       "unbanFailed": "Échec de la levée du bannissement : {{error}}",
       "role": "Rôle",
       "owner": "Propriétaire",
+      "nonMembers": "Non-membres",
       "invited": "Invités",
       "invite": "Inviter des personnes",
       "admins": "Administrateurs",

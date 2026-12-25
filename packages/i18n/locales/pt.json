@@ -369,6 +369,7 @@
       "unbanFailed": "Falha ao desbanir: {{error}}",
       "role": "Função",
       "owner": "Proprietário",
+      "nonMembers": "Não membros",
       "invited": "Convidados",
       "invite": "Convidar pessoas",
       "admins": "Administradores",

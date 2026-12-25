@@ -369,6 +369,7 @@
       "unbanFailed": "Ban opheffen mislukt: {{error}}",
       "role": "Rol",
       "owner": "Eigenaar",
+      "nonMembers": "Niet-leden",
       "invited": "Uitgenodigd",
       "invite": "Mensen uitnodigen",
       "admins": "Beheerders",

@@ -369,6 +369,7 @@
       "unbanFailed": "Yasak kaldırılamadı: {{error}}",
       "role": "Rol",
       "owner": "Sahip",
+      "nonMembers": "Üye olmayanlar",
       "invited": "Davet edilenler",
       "invite": "Kişi davet et",
       "admins": "Yöneticiler",

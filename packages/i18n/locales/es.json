@@ -369,6 +369,7 @@
       "unbanFailed": "No se pudo quitar el veto: {{error}}",
       "role": "Rol",
       "owner": "Propietario",
+      "nonMembers": "No miembros",
       "invited": "Invitados",
       "invite": "Invitar a personas",
       "admins": "Administradores",

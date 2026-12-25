@@ -369,6 +369,7 @@
       "unbanFailed": "Revoca del bando non riuscita: {{error}}",
       "role": "Ruolo",
       "owner": "Proprietario",
+      "nonMembers": "Non membri",
       "invited": "Invitati",
       "invite": "Invita persone",
       "admins": "Amministratori",

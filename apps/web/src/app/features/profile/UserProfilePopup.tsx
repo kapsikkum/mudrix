@@ -24,6 +24,7 @@ import {
   PhoneIcon,
   PencilSimpleIcon,
   ArrowsOutSimpleIcon,
+  UserPlusIcon,
 } from '@phosphor-icons/react';
 import type { Placement } from '@floating-ui/dom';
 import { Popover } from '@/app/components/Popover';
@@ -101,7 +102,10 @@ import { makeUserPermalink } from '@/util/matrix';
 import {
   powerLevelOf,
   queryKeys,
+  useMember,
   useMembersIn,
+  useRoleHoldersOutside,
+  useRoomDetails,
   useRoomRoleTags,
   useRoomSettings,
 } from '@/app/data';
@@ -132,6 +136,9 @@ export function UserProfilePopup() {
   const { data: roomSettings } = useRoomSettings(profileState?.roomId);
   const { data: roleTags } = useRoomRoleTags(profileState?.roomId);
   const { data: knocking } = useMembersIn(profileState?.roomId, 'knock');
+  const member = useMember(profileState?.roomId, profileState?.userId);
+  const { data: nonMembers } = useRoleHoldersOutside(profileState?.roomId);
+  const roomDetails = useRoomDetails(profileState?.roomId);
   const isOwn = profileState?.userId === myId;
 
   const { profile: ownProfile, saveProfile, removeAvatar } = useProfile();
@@ -297,6 +304,16 @@ export function UserProfilePopup() {
       setRejecting(false);
     }
   }, [client, profileState, handleClose, toast, t, queryClient]);
+
+  const handleInvite = useCallback(async () => {
+    if (!client || !profileState?.roomId || !profileState.userId) return;
+    handleClose();
+    try {
+      await client.invite(profileState.roomId, profileState.userId);
+    } catch (err) {
+      toast.error(t('common.error', { error: getErrorMessage(err) }));
+    }
+  }, [client, profileState, handleClose, toast, t]);
 
   const handleKick = useCallback(async () => {
     if (!client || !profileState || !profile) return;
@@ -577,8 +594,10 @@ export function UserProfilePopup() {
   const kickThreshold = plContent.kick ?? 50;
   const banThreshold = plContent.ban ?? 50;
   const targetPowerLevel = profile?.powerLevel ?? 0;
+  const canInvite =
+    !!roomDetails?.permissions.invite && !!nonMembers?.some((m) => m.userId === profile.userId);
   const canKick =
-    !isOwn && !isKnock && myPowerLevel >= kickThreshold && myPowerLevel > targetPowerLevel;
+    !isOwn && !!member && myPowerLevel >= kickThreshold && myPowerLevel > targetPowerLevel;
   const canBan =
     !isOwn && !isKnock && myPowerLevel >= banThreshold && myPowerLevel > targetPowerLevel;
   const redactThreshold = plContent.redact ?? 50;
@@ -594,10 +613,17 @@ export function UserProfilePopup() {
   // the banner fades into it; without a banner (or a colourful bottom edge) it is the accent.
   const washColor = bannerColor ?? accent;
 
-  const hasModActions = canRedactAny || canKick || canBan;
+  const hasModActions = canInvite || canRedactAny || canKick || canBan;
 
   const openModMenu = () => {
     const items: ContextMenuItem[] = [];
+    if (canInvite) {
+      items.push({
+        label: t('common.invite'),
+        icon: <UserPlusIcon size={16} />,
+        onClick: handleInvite,
+      });
+    }
     if (canRedactAny) {
       items.push({
         label: t('profile.removeMessages'),
@@ -829,6 +855,9 @@ export function UserProfilePopup() {
                 await client.setPowerLevel(profileState.roomId, profile.userId, newLevel);
                 void queryClient.invalidateQueries({
                   queryKey: queryKeys.members(profileState.roomId),
+                });
+                void queryClient.invalidateQueries({
+                  queryKey: queryKeys.roleHoldersOutside(profileState.roomId),
                 });
                 void queryClient.invalidateQueries({
                   queryKey: queryKeys.roomSettings(profileState.roomId),

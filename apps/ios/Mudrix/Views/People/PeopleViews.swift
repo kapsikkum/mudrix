@@ -12,6 +12,8 @@ struct MembersView: View {
     @EnvironmentObject private var session: MatrixSession
     @Environment(\.theme) private var theme
     @State private var members: [Member] = []
+    @State private var nonMembers: [Member] = []
+    @State private var nonMemberProfiles: [String: MemberDirectory.Profile] = [:]
     @State private var loaded = false
     @State private var search = ""
     @State private var selected: String?
@@ -33,9 +35,7 @@ struct MembersView: View {
     }
 
     private var groups: [Group] {
-        let filtered = search.isEmpty ? members : members.filter {
-            ($0.displayName ?? "").localizedCaseInsensitiveContains(search) || $0.userId.localizedCaseInsensitiveContains(search)
-        }
+        let filtered = matching(members)
         let joined = filtered.filter { !$0.isInvite }
         func role(_ member: Member) -> Int {
             member.level >= 100 ? 0 : member.level >= 50 ? 1 : 2
@@ -59,6 +59,27 @@ struct MembersView: View {
             Group(id: "members", title: "common.members", members: sorted(joined.filter { role($0) == 2 })),
             invited,
         ].filter { !$0.members.isEmpty }
+    }
+
+    private func matching(_ list: [Member]) -> [Member] {
+        guard !search.isEmpty else { return list }
+        return list.filter {
+            ($0.displayName ?? "").localizedCaseInsensitiveContains(search) || $0.userId.localizedCaseInsensitiveContains(search)
+        }
+    }
+
+    private var nonMemberMatches: [Member] {
+        // Leaving a room drops the name from its member list
+        let named = nonMembers.map { member in
+            var member = member
+            member.displayName = member.displayName ?? nonMemberProfiles[member.userId]?.name
+            member.avatarUrl = member.avatarUrl ?? nonMemberProfiles[member.userId]?.avatarUrl
+            return member
+        }
+        return matching(named).sorted {
+            if $0.level != $1.level { return $0.level > $1.level }
+            return ($0.displayName ?? $0.userId).localizedCaseInsensitiveCompare($1.displayName ?? $1.userId) == .orderedAscending
+        }
     }
 
     /// The banned people the search matches, by name; only loaded for people who may ban
@@ -133,10 +154,23 @@ struct MembersView: View {
                     }
                 }
             }
+            if !nonMemberMatches.isEmpty {
+                Section {
+                    ForEach(nonMemberMatches, id: \.userId) { member in
+                        Button { selected = member.userId } label: {
+                            EntryRow(entry: MemberEntry(userId: member.userId, displayName: member.displayName, avatarUrl: member.avatarUrl,
+                                                        reason: roleTags.named(in: roomId)?.role(of: member.userId).label ?? RoleMenu.defaultName(for: member.level)))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                } header: {
+                    (Text("room.members.nonMembers") + Text("  \(nonMemberMatches.count)").foregroundStyle(theme.textMuted.opacity(0.7))).settingsFootnote()
+                }
+            }
             if !bannedMatches.isEmpty {
                 Section {
                     ForEach(bannedMatches, id: \.userId) { entry in
-                        Button { selected = entry.userId } label: { BannedRow(entry: entry) }
+                        Button { selected = entry.userId } label: { EntryRow(entry: entry) }
                             .buttonStyle(.plain)
                     }
                 } header: {
@@ -153,6 +187,15 @@ struct MembersView: View {
         .task { await load() }
         .sheet(item: Binding(get: { selected.map(IdentifiedString.init) }, set: { selected = $0?.id })) { item in
             UserProfileSheet(userId: item.id, roomId: roomId) { Task { await load() } }
+        }
+        .task(id: nonMembers.map(\.userId)) {
+            await withTaskGroup(of: (String, MemberDirectory.Profile).self) { group in
+                for member in nonMembers where member.displayName == nil && nonMemberProfiles[member.userId] == nil {
+                    let userId = member.userId
+                    group.addTask { (userId, await session.memberProfile(userId, in: nil)) }
+                }
+                for await (userId, profile) in group { nonMemberProfiles[userId] = profile }
+            }
         }
         .sheet(isPresented: $showInvite) {
             UserPickerView(mode: .invite(roomId)) { Task { await load() } }
@@ -172,6 +215,7 @@ struct MembersView: View {
         banned = permissions?.ban == true
             ? ((try? await client.membersInState(roomId: roomId, membership: "ban")) ?? [])
             : []
+        nonMembers = permissions?.changePermissions == true ? (try? await client.roleHoldersOutside(roomId: roomId)) ?? [] : []
         loaded = true
     }
 
@@ -194,8 +238,8 @@ struct MembersView: View {
 
 struct IdentifiedString: Identifiable, Hashable { let id: String }
 
-/// A banned person in the members list, with the ban reason under the name
-private struct BannedRow: View {
+/// Someone in the members list who is not in the room, with their role or the ban reason under the name
+private struct EntryRow: View {
     let entry: MemberEntry
     @Environment(\.theme) private var theme
 
@@ -346,6 +390,8 @@ struct UserProfileSheet: View {
     @State private var rights = RoleRights(ownLevel: 0, canEditLevels: false)
     @State private var level: Int64 = 0
     @State private var isMember = false
+    @State private var isNonMember = false
+    @State private var canInvite = false
     @State private var canKick = false
     @State private var canBan = false
     @State private var ban: MemberEntry?
@@ -492,7 +538,7 @@ struct UserProfileSheet: View {
                     .foregroundStyle(theme.textMuted)
                     .lineLimit(1)
                     .textSelection(.enabled)
-                if isMember {
+                if isMember || isNonMember {
                     if let role = roleTags.named(in: roomId)?.role(of: userId) {
                         RoleTagBadge(role: role)
                     } else {
@@ -555,11 +601,19 @@ struct UserProfileSheet: View {
                 case .details:
                     if !isMe { ProfileNoteSection(userId: userId) }
                     if !isMe { ProfileVerificationSection(userId: userId) }
-                    if let roomId, isMember, rights.canChange(targetLevel: level, isSelf: isMe) {
+                    if let roomId, isMember || isNonMember, rights.canChange(targetLevel: level, isSelf: isMe) {
                         Section {
                             RoleMenu(roomId: roomId, userId: userId, currentLevel: level, rights: rights) {
                                 Task { await load(); onChange?() }
                             }
+                        }
+                    }
+                    if canInvite {
+                        Section {
+                            Button { Task { await invite() } } label: {
+                                Label(String(localized: "common.invite"), image: "ph-user-plus-regular")
+                            }
+                            .disabled(busy)
                         }
                     }
                     if roomId != nil, let ban, canUnban {
@@ -668,6 +722,8 @@ struct UserProfileSheet: View {
     }
 
     private func load() async {
+        isNonMember = false
+        canInvite = false
         if let roomId, let client = session.client,
            let member = (try? await client.members(roomId: roomId))?.first(where: { $0.userId == userId }) {
             name = member.displayName
@@ -687,6 +743,18 @@ struct UserProfileSheet: View {
             name = entry.displayName
             avatarUrl = entry.avatarUrl
             canUnban = (try? await client.roomDetails(roomId: roomId))?.permissions.ban ?? false
+        } else if let roomId, let client = session.client, !isMe,
+                  let member = (try? await client.roleHoldersOutside(roomId: roomId))?.first(where: { $0.userId == userId }) {
+            name = member.displayName
+            avatarUrl = member.avatarUrl
+            level = member.level
+            rights = await RoleRights.load(client: client, roomId: roomId)
+            isNonMember = true
+            if let permissions = (try? await client.roomDetails(roomId: roomId))?.permissions {
+                canInvite = permissions.invite
+                canBan = permissions.ban && level < rights.ownLevel
+                canRemoveMessages = permissions.redactOthers && level < rights.ownLevel
+            }
         }
         // The whole profile in one request; a server without extended profiles just has nothing extra
         var statusEmoji = ""
@@ -721,6 +789,19 @@ struct UserProfileSheet: View {
             try await session.requireClient.redactEvents(roomId: roomId, eventIds: ids)
         } catch {
             self.error = L10n.format("profile.removeMessagesFailed", error.localizedDescription)
+        }
+    }
+
+    private func invite() async {
+        guard let roomId else { return }
+        busy = true
+        defer { busy = false }
+        do {
+            try await session.requireClient.invite(roomId: roomId, userId: userId)
+            onChange?()
+            dismiss()
+        } catch {
+            self.error = error.localizedDescription
         }
     }
 

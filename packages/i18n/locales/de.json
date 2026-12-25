@@ -369,6 +369,7 @@
       "unbanFailed": "Entsperren fehlgeschlagen: {{error}}",
       "role": "Rolle",
       "owner": "Inhaber",
+      "nonMembers": "Nicht-Mitglieder",
       "invited": "Eingeladen",
       "invite": "Personen einladen",
       "admins": "Admins",

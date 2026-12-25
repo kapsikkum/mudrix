@@ -4197,6 +4197,11 @@ public final class MudrixClient: Remote, @unchecked Sendable {
         try await call("MudrixClient.members", [.value(roomId)])
     }
 
+    /// People with a role who left the room or never joined it, highest power level first.
+    public func roleHoldersOutside(roomId: String) async throws -> [Member] {
+        try await call("MudrixClient.roleHoldersOutside", [.value(roomId)])
+    }
+
     public func kick(roomId: String, userId: String, reason: String? = nil) async throws {
         _ = try await call("MudrixClient.kick", [.value(roomId), .value(userId), .value(reason)]) as Empty
     }
