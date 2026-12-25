@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { extractFirstUrl } from '@/util/extractFirstUrl';
+import { extractFirstUrl, extractUrls } from '@/util/extractFirstUrl';
 import { withoutCode } from '@/util/withoutCode';
 
 test('links in code get no preview', () => {
@@ -23,4 +23,15 @@ test('blanked code keeps every offset', () => {
   assert.equal(blanked.length, text.length);
   assert.equal(blanked.trimEnd().at(-1), 'c');
   assert.equal(blanked.indexOf('b'), text.indexOf('b'));
+});
+
+test('every link is found once, from the HTML when the text has none', () => {
+  assert.deepEqual(extractUrls('https://a.example, https://b.example https://a.example'), [
+    'https://a.example',
+    'https://b.example',
+  ]);
+  assert.deepEqual(extractUrls('a link', '<a href="https://a.example/?x=1&amp;y=2">a link</a>'), [
+    'https://a.example/?x=1&y=2',
+  ]);
+  assert.deepEqual(extractUrls('nothing'), []);
 });

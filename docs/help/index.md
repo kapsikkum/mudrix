@@ -92,6 +92,8 @@ Hover over a message, right-click it, or press and hold it on a phone, to see wh
 - **Saved messages and reminders** are private to you. A reminder brings the message back at the time you choose.
 - **Send later** schedules a message. It needs support from your server and doesn't work in encrypted rooms.
 - **Polls, voice messages, files and your location** are behind the **+** button.
+- **Media, links and docs** lists everything shared in a room. The button is at the top of the room; on a phone it is in
+  the room's menu.
 - **Emoji, stickers and GIFs** share one picker. You can add your own packs in **Settings → Emojis & stickers**.
 - **Personas** let you send a message under another name and picture. The other person always sees which account sent it.
 - **Formatting** uses Markdown: `**bold**`, `*italic*`, `` `code` `` and `> quote`. Select text to format it.

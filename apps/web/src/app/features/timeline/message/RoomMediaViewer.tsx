@@ -7,9 +7,10 @@ import {
   useMemo,
   useRef,
   useState,
+  type MouseEvent,
   type ReactNode,
 } from 'react';
-import { useAtomValue, useSetAtom } from 'jotai';
+import { useAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
 import { EyeSlashIcon, PlayIcon } from '@phosphor-icons/react';
 import type { MudrixClient } from '@mudrix/core';
@@ -44,13 +45,48 @@ interface RoomMediaViewerApi {
   markRevealed: (keys: readonly string[]) => void;
   /** Takes the timeline to this entry; undefined while it is unsent. */
   showInChat: (entry: EventEntry | undefined) => (() => void) | undefined;
+  /** Opens the panel with the room's media, links and docs; undefined inside that panel. */
+  openAllMedia?: () => void;
 }
 
 const RoomMediaViewerContext = createContext<RoomMediaViewerApi | null>(null);
+const RevealedMediaContext = createContext<ReadonlySet<string>>(new Set());
 
 /** The room's media viewer, or null outside a room timeline. */
 export function useRoomMediaViewer(): RoomMediaViewerApi | null {
   return useContext(RoomMediaViewerContext);
+}
+
+/** Which of the room's media is covered: spoilers, what the settings hide, and what was hidden by hand. */
+export function useMediaCovers(roomId: string) {
+  const viewer = useRoomMediaViewer();
+  const revealed = useContext(RevealedMediaContext);
+  const coveredByPreference = useMediaCoveredByPreference(roomId);
+  const [hiddenMedia, setHiddenMedia] = useAtom(hiddenMediaAtom);
+
+  const isCovered = useCallback(
+    (item: RoomMediaItem) =>
+      !revealed.has(item.key) &&
+      (getMediaInfoSpoiler(item.media).isSpoiler ||
+        coveredByPreference ||
+        hiddenMedia[item.eventId] === true),
+    [revealed, coveredByPreference, hiddenMedia]
+  );
+
+  const reveal = useCallback(
+    (item: RoomMediaItem) => {
+      viewer?.markRevealed([item.key]);
+      setHiddenMedia((prev) => {
+        if (prev[item.eventId] !== true) return prev;
+        const next = { ...prev };
+        delete next[item.eventId];
+        return next;
+      });
+    },
+    [viewer, setHiddenMedia]
+  );
+
+  return { isCovered, reveal };
 }
 
 interface TimelineSource {
@@ -67,6 +103,7 @@ interface ProviderProps extends TimelineSource {
   client: MudrixClient;
   roomId: string;
   onJumpToEvent: (eventId: string) => void;
+  onOpenAllMedia?: () => void;
   children: ReactNode;
 }
 
@@ -81,6 +118,7 @@ export function RoomMediaViewerProvider({
   client,
   roomId,
   onJumpToEvent,
+  onOpenAllMedia,
   children,
   ...source
 }: ProviderProps) {
@@ -127,24 +165,26 @@ export function RoomMediaViewerProvider({
     [onJumpToEvent]
   );
 
-  const api = useMemo(() => ({ open, markRevealed, showInChat }), [open, markRevealed, showInChat]);
+  const api = useMemo(
+    () => ({ open, markRevealed, showInChat, openAllMedia: onOpenAllMedia }),
+    [open, markRevealed, showInChat, onOpenAllMedia]
+  );
 
   return (
     <RoomMediaViewerContext.Provider value={api}>
-      {children}
-      {opened && (
-        <RoomMediaLightbox
-          key={`${opened.key}:${opened.initialTime}`}
-          client={client}
-          roomId={roomId}
-          opened={opened}
-          revealed={revealed}
-          onReveal={markRevealed}
-          showInChat={showInChat}
-          onClose={close}
-          {...source}
-        />
-      )}
+      <RevealedMediaContext.Provider value={revealed}>
+        {children}
+        {opened && (
+          <RoomMediaLightbox
+            key={`${opened.key}:${opened.initialTime}`}
+            client={client}
+            roomId={roomId}
+            opened={opened}
+            onClose={close}
+            {...source}
+          />
+        )}
+      </RevealedMediaContext.Provider>
     </RoomMediaViewerContext.Provider>
   );
 }
@@ -255,17 +295,21 @@ interface MediaThumbProps {
   client: MudrixClient;
   index: number;
   covered: boolean;
-  current: boolean;
+  className: string;
+  current?: boolean;
   onSelect: (index: number) => void;
+  onMenu?: (e: MouseEvent, index: number) => void;
 }
 
-const MediaThumb = memo(function MediaThumb({
+export const MediaThumb = memo(function MediaThumb({
   item,
   client,
   index,
   covered,
+  className,
   current,
   onSelect,
+  onMenu,
 }: MediaThumbProps) {
   const ref = useRef<HTMLButtonElement>(null);
   const { mediaSrc, thumbnailSrc, loadPlainMedia } = useDecryptedMedia(item.entry, client, {
@@ -281,7 +325,6 @@ const MediaThumb = memo(function MediaThumb({
       ? loadPlainMedia(mxcUrl)
       : null;
   const src = covered ? null : item.kind === 'video' ? thumbnailSrc : (mediaSrc ?? plain);
-  const className = current ? `${css.thumb} ${css.thumbCurrent}` : css.thumb;
 
   return (
     <button
@@ -289,6 +332,7 @@ const MediaThumb = memo(function MediaThumb({
       type="button"
       className={className}
       onClick={() => onSelect(index)}
+      onContextMenu={onMenu && ((e) => onMenu(e, index))}
       aria-label={mediaLabel(item.media)}
       aria-current={current || undefined}
       data-current={current || undefined}
@@ -355,6 +399,7 @@ function MediaStrip({ media, client, index, isCovered, onSelect }: MediaStripPro
           client={client}
           index={i}
           covered={isCovered(item)}
+          className={i === index ? `${css.thumb} ${css.thumbCurrent}` : css.thumb}
           current={i === index}
           onSelect={onSelect}
         />
@@ -367,9 +412,6 @@ interface RoomMediaLightboxProps extends TimelineSource {
   client: MudrixClient;
   roomId: string;
   opened: Opened;
-  revealed: ReadonlySet<string>;
-  onReveal: (keys: readonly string[]) => void;
-  showInChat: RoomMediaViewerApi['showInChat'];
   onClose: () => void;
 }
 
@@ -390,9 +432,6 @@ function RoomMediaLightbox({
   client,
   roomId,
   opened,
-  revealed,
-  onReveal,
-  showInChat,
   onClose,
   events,
   buildContext,
@@ -403,9 +442,8 @@ function RoomMediaLightbox({
   paginate,
 }: RoomMediaLightboxProps) {
   const { t } = useTranslation();
-  const coveredByPreference = useMediaCoveredByPreference(roomId);
-  const hiddenMedia = useAtomValue(hiddenMediaAtom);
-  const setHiddenMedia = useSetAtom(hiddenMediaAtom);
+  const viewer = useRoomMediaViewer();
+  const { isCovered, reveal } = useMediaCovers(roomId);
 
   const media = useMemo(
     () => collectRoomMedia(events, buildContext, redactedIds),
@@ -434,15 +472,6 @@ function RoomMediaLightbox({
       setCurrentKey(current.key);
     }
   }, [current, currentKey, eventsLength, onClose]);
-
-  const isCovered = useCallback(
-    (item: RoomMediaItem) =>
-      !revealed.has(item.key) &&
-      (getMediaInfoSpoiler(item.media).isSpoiler ||
-        coveredByPreference ||
-        hiddenMedia[item.eventId] === true),
-    [revealed, coveredByPreference, hiddenMedia]
-  );
 
   const [sources, setSources] = useState<Readonly<Record<string, SlideSource>>>({});
   const handleSource = useCallback((key: string, source: SlideSource | null) => {
@@ -493,16 +522,9 @@ function RoomMediaLightbox({
   const handleReveal = useCallback(
     (i: number) => {
       const item = media[i];
-      if (!item) return;
-      onReveal([item.key]);
-      setHiddenMedia((prev) => {
-        if (prev[item.eventId] !== true) return prev;
-        const next = { ...prev };
-        delete next[item.eventId];
-        return next;
-      });
+      if (item) reveal(item);
     },
-    [media, onReveal, setHiddenMedia]
+    [media, reveal]
   );
 
   const items = useMemo(
@@ -561,7 +583,8 @@ function RoomMediaLightbox({
         onPrev={index > 0 ? goPrev : undefined}
         onNext={index < media.length - 1 ? goNext : undefined}
         onRevealItem={handleReveal}
-        onShowInChat={showInChat(current.entry)}
+        onShowInChat={viewer?.showInChat(current.entry)}
+        onShowAll={viewer?.openAllMedia}
         client={client}
         onClose={onClose}
         thumbnails={

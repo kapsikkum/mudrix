@@ -12,6 +12,7 @@ import {
   ListIcon,
   DotsThreeVerticalIcon,
   CalendarBlankIcon,
+  ImagesIcon,
   MagnifyingGlassIcon,
   PuzzlePieceIcon,
 } from '@phosphor-icons/react';
@@ -20,6 +21,7 @@ import { useTranslation } from 'react-i18next';
 import { useAtom, useAtomValue, useSetAtom } from 'jotai';
 import { Tooltip } from '@/app/components/Tooltip';
 import {
+  mediaPanelOpenAtom,
   membersPanelOpenAtom,
   threadsPanelViewAtom,
   roomSettingsRoomIdAtom,
@@ -65,6 +67,7 @@ export function RoomHeader({
   const setThreadsPanelView = useSetAtom(threadsPanelViewAtom);
   const membersPanelOpen = useAtomValue(membersPanelOpenAtom);
   const threadsPanelView = useAtomValue(threadsPanelViewAtom);
+  const [mediaPanelOpen, setMediaPanelOpen] = useAtom(mediaPanelOpenAtom);
   const [widgetsPanelOpen, setWidgetsPanelOpen] = useAtom(widgetsPanelOpenAtom);
   const { widgets } = useWidgets(client, roomId);
   // Shown while the room has widgets, or while the panel is open (to close it again)
@@ -342,6 +345,11 @@ export function RoomHeader({
                           },
                         ]
                       : []),
+                    {
+                      label: t('timeline.mediaLinksAndDocs'),
+                      icon: <ImagesIcon size={18} />,
+                      onClick: () => setMediaPanelOpen((v) => !v),
+                    },
                     ...(showWidgets
                       ? [
                           {
@@ -367,6 +375,18 @@ export function RoomHeader({
 
         <div className={css.desktopOnly}>
           {hasLeftHeaderActions && <div className={css.headerDivider} />}
+
+          <Tooltip content={t('timeline.mediaLinksAndDocs')}>
+            <button
+              type="button"
+              className={mediaPanelOpen ? css.headerBtnActive : css.headerBtn}
+              aria-label={t('timeline.mediaLinksAndDocs')}
+              aria-pressed={mediaPanelOpen}
+              onClick={() => setMediaPanelOpen((v) => !v)}
+            >
+              <ImagesIcon size={16} weight={mediaPanelOpen ? 'fill' : 'regular'} />
+            </button>
+          </Tooltip>
 
           {/* Threads toggle button */}
           <Tooltip content={t('timeline.threads')}>

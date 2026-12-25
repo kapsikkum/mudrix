@@ -10,8 +10,6 @@ import type {
   MudrixClient as MatrixClient,
 } from '@mudrix/core';
 import {
-  FileTextIcon,
-  DownloadSimpleIcon,
   ProhibitIcon,
   LockIcon,
   ShieldCheckIcon,
@@ -19,12 +17,10 @@ import {
   MapPinIcon,
   ArrowsOutSimpleIcon,
   StickerIcon,
-  EyeIcon,
-  SpinnerGapIcon,
   WarningIcon,
 } from '@phosphor-icons/react';
+import { FileCard } from './FileCard';
 import { CopyButton } from '@/app/components/Button';
-import { Tooltip } from '@/app/components/Tooltip';
 import { highlightQuery } from '@/app/hooks/useSearch';
 import { isDesktop, isLinuxDesktop } from '@/bridge/desktop';
 import { isRtl } from '@/i18n/direction';
@@ -42,12 +38,7 @@ import { LoadingPulse } from './LoadingPulse';
 import { VideoPlaceholder } from './VideoPlaceholder';
 import { GifLinkEmbed } from './GifLinkEmbed';
 import { GifFavouriteButton } from './GifFavouriteButton';
-import {
-  FilePreviewModal,
-  TextFileCard,
-  getFilePreviewKind,
-  isTextCardFile,
-} from './FilePreviewModal';
+import { TextFileCard, isTextCardFile } from './FilePreviewModal';
 import type { ManualVideoLoad, MediaFailure } from './encryption';
 import type { MediaCover } from './MediaSpoiler';
 import { AnimatedImage } from './AnimatedImage';
@@ -66,10 +57,6 @@ import { useIntegrationCards } from '@/app/features/integrations/ui/useIntegrati
 import { IntegrationCards } from '@/app/features/integrations/ui/IntegrationCard';
 import { extractFirstUrl } from '@/util/extractFirstUrl';
 import { linkPreviewSource } from '@/util/linkPreviewSource';
-import { formatFileSize } from '@/util/format';
-import { DownloadLink } from '@/app/components/DownloadLink/DownloadLink';
-import { useToast } from '@/app/hooks/useToast';
-import { saveBlob } from '@/util/download';
 import { fetchMediaBlobUrl } from '@/app/components/Avatar';
 import { mediaLabel, type EventEntry } from './entry';
 import { blurhashDataUrl } from '@/util/blurhash';
@@ -498,98 +485,6 @@ interface MessageContentProps {
   videoLoad?: ManualVideoLoad | null;
   onMediaError?: () => void;
   hideCaption?: boolean;
-}
-
-/** "Preview" button for PDF and text attachments, with its modal. */
-function FilePreviewButton({
-  load,
-  filename,
-  mimetype,
-}: {
-  load: () => Promise<string | null>;
-  filename: string;
-  mimetype?: string;
-}) {
-  const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
-  const kind = getFilePreviewKind(filename, mimetype);
-  if (!kind) return null;
-  return (
-    <>
-      <Tooltip content={t('timeline.filePreview.open')}>
-        <button
-          type="button"
-          className={css.fileDownload}
-          aria-label={t('timeline.filePreview.open')}
-          onClick={() => setOpen(true)}
-        >
-          <EyeIcon size={16} />
-        </button>
-      </Tooltip>
-      {open && (
-        <FilePreviewModal
-          load={load}
-          filename={filename}
-          kind={kind}
-          mimetype={mimetype}
-          onClose={() => setOpen(false)}
-        />
-      )}
-    </>
-  );
-}
-
-/** Download button of a file card: a file not loaded yet is fetched when it is pressed. */
-function FileDownloadButton({
-  src,
-  load,
-  filename,
-}: {
-  src: string | null;
-  load: () => Promise<string | null>;
-  filename: string;
-}) {
-  const { t } = useTranslation();
-  const toast = useToast();
-  const [busy, setBusy] = useState(false);
-  if (src) {
-    return (
-      <DownloadLink
-        href={src}
-        filename={filename}
-        className={css.fileDownload}
-        aria-label={t('common.download')}
-      >
-        <DownloadSimpleIcon size={16} />
-      </DownloadLink>
-    );
-  }
-  const handleClick = async () => {
-    if (busy) return;
-    setBusy(true);
-    try {
-      const url = await load();
-      if (!url) throw new Error('File unavailable');
-      const path = await saveBlob(await (await fetch(url)).blob(), filename);
-      if (path) toast.success(t('common.downloadSaved', { path }));
-    } catch {
-      toast.error(t('common.downloadFailed'));
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <button
-      type="button"
-      className={css.fileDownload}
-      onClick={handleClick}
-      disabled={busy}
-      aria-busy={busy}
-      aria-label={t('common.download')}
-    >
-      {busy ? <SpinnerGapIcon size={16} className="icon-spin" /> : <DownloadSimpleIcon size={16} />}
-    </button>
-  );
 }
 
 export function MessageContent({
@@ -1039,17 +934,10 @@ export function MessageContent({
     const { media } = content;
     const filename = media.filename || 'file';
     const size = typeof media.size === 'number' && media.size >= 0 ? media.size : undefined;
-    const mimetype = media.mimetype ?? undefined;
     // Text files (up to 5 MB) show their start in a card instead of a plain file row. The card
     // reads only that start (the whole file is fetched on demand), so nothing is downloaded here.
     // Other files download when they are previewed or saved; `mediaSrc` is only a cached copy.
-    const textPreview = isTextCardFile(filename, mimetype, size);
-    const src = textPreview ? null : mediaSrc;
-    const loadFile = src
-      ? () => Promise.resolve<string | null>(src)
-      : requestFullRes
-        ? () => requestFullRes()
-        : null;
+    const textPreview = isTextCardFile(filename, media.mimetype ?? undefined, size);
     const captionHtml = renderCaptionHtml(media);
     const mediaEl = textPreview ? (
       <TextFileCard
@@ -1059,22 +947,12 @@ export function MessageContent({
         size={size}
         loadFull={requestFullRes}
       />
-    ) : loadFile ? (
-      <div className={css.fileCard}>
-        <span className={css.fileIcon}>
-          <FileTextIcon size={20} />
-        </span>
-        <span className={css.fileInfo}>
-          <Tooltip content={filename} multiline>
-            <span className={css.fileName}>{filename}</span>
-          </Tooltip>
-          {size !== undefined && <span className={css.fileSize}>{formatFileSize(size)}</span>}
-        </span>
-        <FilePreviewButton load={loadFile} filename={filename} mimetype={mimetype} />
-        <Tooltip content={t('common.download')}>
-          <FileDownloadButton src={src} load={loadFile} filename={filename} />
-        </Tooltip>
-      </div>
+    ) : mediaSrc || requestFullRes ? (
+      <FileCard
+        client={client}
+        media={media}
+        load={async () => mediaSrc ?? (await requestFullRes?.()) ?? null}
+      />
     ) : (
       <MediaError failure="load" />
     );

@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { EventEntry } from '../src/app/features/timeline/message/entry.ts';
-import { collectRoomMedia, mediaKeysOf } from '../src/app/features/timeline/message/roomMedia.ts';
+import {
+  collectRoomFiles,
+  collectRoomLinks,
+  collectRoomMedia,
+  mediaKeysOf,
+} from '../src/app/features/timeline/message/roomMedia.ts';
 
 const media = (mimetype: string) => ({ filename: 'f', mimetype }) as never;
 
@@ -102,5 +107,41 @@ test('every photo of a group the core made is collected, not only the first', ()
       ['g1', '$g1'],
       ['g3', '$g3'],
     ]
+  );
+});
+
+test('files are collected on their own and from galleries, voice messages are not', () => {
+  const file = entry({ type: 'file', media: media('application/pdf') });
+  const song = entry({ type: 'audio', media: media('audio/mpeg') });
+  const voice = entry({ type: 'audio', media: { filename: 'v', voice: true } });
+  const photo = entry({ type: 'image', media: media('image/png') });
+  const gallery = entry({
+    type: 'gallery',
+    body: '',
+    items: [
+      { kind: 'image', media: media('image/jpeg') },
+      { kind: 'file', media: media('application/zip') },
+    ],
+  });
+  assert.deepEqual(
+    collectRoomFiles([file, song, voice, photo, gallery], ctx, new Set()).map((i) => i.key),
+    [file.id, song.id, `${gallery.id}#1`]
+  );
+});
+
+test('links are collected once per message, newest last, without code and mentions', () => {
+  const text = entry({
+    type: 'text',
+    body: 'https://a.example and https://b.example, again https://a.example `https://c.example`',
+  });
+  const mention = entry({ type: 'text', body: 'https://matrix.to/#/@a:example.org' });
+  const masked = entry({
+    type: 'text',
+    body: 'https://secret.example',
+    masked: '████ https://d.example',
+  });
+  assert.deepEqual(
+    collectRoomLinks([text, mention, masked], ctx, new Set()).map((i) => i.url),
+    ['https://b.example', 'https://a.example', 'https://d.example']
   );
 });

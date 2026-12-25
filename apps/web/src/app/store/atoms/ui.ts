@@ -366,7 +366,11 @@ export const emojiPickerAtom = atom<EmojiPickerState | null>(null);
 export type ThreadsPanelView = { type: 'list' } | { type: 'thread'; rootEventId: string };
 
 type BasePanel =
-  { kind: 'none' } | { kind: 'members' } | { kind: 'spaceMembers' } | { kind: 'widgets' };
+  | { kind: 'none' }
+  | { kind: 'members' }
+  | { kind: 'spaceMembers' }
+  | { kind: 'widgets' }
+  | { kind: 'media' };
 
 type SidePanel =
   BasePanel | { kind: 'threads'; view: ThreadsPanelView } | { kind: 'roomChat'; roomId: string };
@@ -420,6 +424,10 @@ function setRoomChat(_get: Getter, set: Setter, roomId: string | null) {
   set(roomChatAtom, roomId);
 }
 
+function closeMediaPanel(get: Getter, set: Setter) {
+  if (get(basePanelAtom).kind === 'media') set(basePanelAtom, { kind: 'none' });
+}
+
 function basePanelOpenAtom(kind: Exclude<BasePanel['kind'], 'none'>) {
   return atom<boolean, [BoolUpdater], void>(
     (get) => get(sidePanelAtom).kind === kind,
@@ -439,6 +447,7 @@ function basePanelOpenAtom(kind: Exclude<BasePanel['kind'], 'none'>) {
 export const membersPanelOpenAtom = basePanelOpenAtom('members');
 export const spaceMembersPanelOpenAtom = basePanelOpenAtom('spaceMembers');
 export const widgetsPanelOpenAtom = basePanelOpenAtom('widgets');
+export const mediaPanelOpenAtom = basePanelOpenAtom('media');
 
 export const threadsPanelViewAtom = atom<ThreadsPanelView | null, [ThreadsUpdater], void>(
   (get) => {
@@ -448,7 +457,10 @@ export const threadsPanelViewAtom = atom<ThreadsPanelView | null, [ThreadsUpdate
   (get, set, updater) => {
     const panel = get(sidePanelAtom);
     const view = resolveThreads(updater, panel.kind === 'threads' ? panel.view : null);
-    if (view) setRoomChat(get, set, null);
+    if (view) {
+      setRoomChat(get, set, null);
+      closeMediaPanel(get, set);
+    }
     const roomId = get(panelRoomIdAtom);
     if (view?.type === 'thread' && roomId) set(activeChatPaneAtom, { roomId, pane: 'thread' });
     setRoomThreads(get, set, view);
@@ -506,7 +518,10 @@ export const openRoomThreadAtom = atom(
   (get, set, { roomId, rootEventId }: { roomId: string; rootEventId: string }) => {
     set(roomThreadsAtom, { ...get(roomThreadsAtom), [roomId]: { type: 'thread', rootEventId } });
     set(activeChatPaneAtom, { roomId, pane: 'thread' });
-    if (get(panelRoomIdAtom) === roomId) setRoomChat(get, set, null);
+    if (get(panelRoomIdAtom) === roomId) {
+      setRoomChat(get, set, null);
+      closeMediaPanel(get, set);
+    }
   }
 );
 export const threadPanelExpandedAtom = atom(false);
