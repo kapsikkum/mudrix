@@ -10,6 +10,7 @@ README.md :: based on wizardchat
 README.md :: fork of \[WizardChat\]
 README.md :: come from WizardChat, \(c\)
 README.md :: say WizardChat
+README.md :: big thank you to WizardChat|would not exist without \[WizardChat\]
 README.md :: \(c\) WizardChat
 README.md :: WizardChat name, and Mudrix is not the official WizardChat app
 

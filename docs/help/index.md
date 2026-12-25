@@ -3,6 +3,8 @@
 Mudrix is a chat app for [Matrix](https://matrix.org), an open network where you choose who hosts your account. You can
 talk to anyone on Matrix, whichever app or server they use.
 
+Used to Discord? Read [Coming from Discord](discord.md) first.
+
 ## Getting started
 
 ### Create an account
@@ -108,6 +110,8 @@ Muted rooms show them as well. Muting only stops the notifications.
 - **Watch together** plays a YouTube video in sync for everyone in the call, with a shared queue.
 - **Soundboards** play short sounds for everyone. Make your own in **Settings → Soundboard**.
 - Microphone, speaker, noise suppression and push to talk are in **Settings → Audio & video**.
+- On the desktop app, **Settings → Permissions** has what Mudrix may use: microphone, camera and location. It asks the
+  first time it needs one.
 
 If a call doesn't connect, your server may not offer calls. In that case ask its administrator about MatrixRTC.
 

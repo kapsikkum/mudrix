@@ -37,7 +37,8 @@ The installers are not code-signed, so your system warns the first time:
 - **Everywhere:** several accounts at once, sign-in with a password, SSO, OAuth or a QR code, 11 languages, and
   right-to-left layout support
 
-New here? The [help pages](https://kapsikkum.github.io/mudrix/help/) explain how it all works, and the
+New here? The [help pages](https://kapsikkum.github.io/mudrix/help/) explain how it all works,
+[Coming from Discord](https://kapsikkum.github.io/mudrix/help/discord.html) compares the two, and the
 [privacy policy](https://kapsikkum.github.io/mudrix/help/privacy.html) says what Mudrix sends where.
 
 ## Screenshots
@@ -77,3 +78,9 @@ You need Rust (via rustup), wasm-pack and Node 22+.
 - **Credits:** Mudrix is an independent fork of [WizardChat](https://gitlab.com/wizardchat/wizardchat) (AGPL-3.0, (c) its
   authors), which much of the core and the apps come from. It is not affiliated with that project. Sounds, icons and
   libraries are credited in **Settings → About** and in the notices beside them.
+
+## A big thank you to WizardChat
+
+Mudrix would not exist without [WizardChat](https://gitlab.com/wizardchat/wizardchat). Its authors built the app this one
+grew out of and shared it as free software, and a great deal of their work is still in every Mudrix app. If you like what
+you see here, a good part of the credit is theirs. Thank you!

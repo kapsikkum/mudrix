@@ -9,6 +9,7 @@ const { Marked } = createRequire(path.join(root, 'apps/web/package.json'))('mark
 
 const PAGES = [
   { source: 'index', file: 'index.html', nav: 'Help' },
+  { source: 'discord', file: 'discord.html', nav: 'Coming from Discord' },
   { source: 'privacy', file: 'privacy.html', nav: 'Privacy policy' },
 ];
 
