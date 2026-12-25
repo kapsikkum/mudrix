@@ -1130,7 +1130,14 @@ export type RichBlock =
       start: number;
       items: Array<Array<RichBlock>>;
     }
-  | { type: 'code'; text: string }
+  | {
+      type: 'code';
+      text: string;
+      /**
+       * The language it is marked as
+       */
+      language: string | null;
+    }
   | { type: 'rule' };
 
 /**

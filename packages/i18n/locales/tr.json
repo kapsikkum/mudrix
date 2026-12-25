@@ -1262,6 +1262,7 @@
     }
   },
   "timeline": {
+    "code": "kod",
     "personaVia": "{{name}} aracılığıyla",
     "personaViaLabel": "{{user}} tarafından bir persona ile gönderildi",
     "copyText": "Metni kopyala",

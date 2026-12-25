@@ -15,6 +15,7 @@ export interface BlockQuoteElement {
 
 export interface CodeBlockElement {
   type: 'code-block';
+  lang?: string;
   children: Descendant[];
 }
 

@@ -2571,16 +2571,31 @@ private struct RichBlockView: View {
             }
             .contentDirection(of: block.plainText)
         case .code(let code):
-            ScrollView(.horizontal, showsIndicators: false) {
-                Text(code.text)
-                    .font(.system(size: WZ.FontSize.md * style.scale, design: .monospaced))
-                    .textSelection(.enabled)
-                    .padding(WZ.Space.space4)
+            // As wide as its longest line; a scroll view would take the whole width
+            ViewThatFits(in: .horizontal) {
+                codeText(code)
+                ScrollView(.horizontal, showsIndicators: false) { codeText(code) }
             }
             .background(theme.fill, in: RoundedRectangle(cornerRadius: WZ.Radius.md, style: .continuous))
         case .rule:
             Rectangle().fill(theme.border).frame(height: WZ.BorderWidth.thin)
         }
+    }
+
+    private func codeText(_ code: RichBlock.Code) -> some View {
+        VStack(alignment: .leading, spacing: WZ.Space.space1) {
+            if let language = code.language {
+                Text(verbatim: language)
+                    .font(.wizard(WZ.FontSize.xs * style.scale))
+                    .foregroundStyle(theme.textMuted)
+            }
+            Text(code.text)
+                .font(.system(size: WZ.FontSize.md * style.scale, design: .monospaced))
+                .fixedSize()
+                .textSelection(.enabled)
+        }
+        .padding(WZ.Space.space4)
+        .environment(\.layoutDirection, .leftToRight)
     }
 }
 

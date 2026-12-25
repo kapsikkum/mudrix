@@ -1,5 +1,6 @@
 import type { Descendant } from 'slate';
 import { toMarkdown, toHtml, withPlainRoomLinks } from './toMarkdown';
+import { withoutCode } from '@/util/withoutCode';
 import { collectMentionedUserIds, hasRoomMention, roomMentionsInBody } from './mentions';
 
 export interface BuiltTextContent {
@@ -18,7 +19,7 @@ export function buildTextContent(
   const body = withPlainRoomLinks(markdown.trim());
   const { html: formattedBody, hasCustomContent } = toHtml(value);
   const mentionedUserIds = collectMentionedUserIds(value, options?.myId);
-  const roomMentioned = hasRoomMention(value) || roomMentionsInBody(body);
+  const roomMentioned = hasRoomMention(value) || roomMentionsInBody(withoutCode(body));
 
   const content: Record<string, unknown> = {
     msgtype: 'm.text',

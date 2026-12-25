@@ -336,7 +336,7 @@ pub(crate) fn formatted_text(html: &str) -> Option<String> {
 /// The HTML a message's Markdown turns into, as sending it without HTML would produce; `None`
 /// when it has no formatting
 pub fn markdown_to_html(body: &str) -> Option<String> {
-    FormattedBody::markdown(body).map(|formatted| formatted.body)
+    FormattedBody::markdown(crate::fences::on_own_lines(body)).map(|formatted| formatted.body)
 }
 
 /// Sanitised once here so every app renders the same safe subset

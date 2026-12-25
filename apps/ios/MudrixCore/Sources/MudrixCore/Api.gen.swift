@@ -2177,9 +2177,12 @@ public enum RichBlock: Codable, Hashable, Sendable {
     }
     public struct Code: Codable, Hashable, Sendable {
         public var text: String
+        /// The language it is marked as
+        public var language: String?
 
-        public init(text: String) {
+        public init(text: String, language: String? = nil) {
             self.text = text
+            self.language = language
         }
     }
     case paragraph(Paragraph)

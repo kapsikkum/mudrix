@@ -15,12 +15,16 @@ export const timelineContainer = style({
   overflowY: 'auto',
   overflowX: 'hidden',
   overflowAnchor: 'none',
+  // Scrolls from the bottom, so older messages can load above without moving the scroll position
+  display: 'flex',
+  flexDirection: 'column-reverse',
 });
 
 export const timelineBody = style({
   display: 'flex',
   flexDirection: 'column',
   justifyContent: 'flex-end',
+  flexShrink: 0,
   minHeight: '100%',
   padding: `8px 0 ${TYPING_INDICATOR_BAND_HEIGHT}px`,
 });
@@ -37,6 +41,26 @@ export const timelinePlaceholder = style({
   display: 'flex',
   flexDirection: 'column',
   flexShrink: 0,
+});
+
+const PLACEHOLDER_ROW = [
+  "<svg xmlns='http://www.w3.org/2000/svg' width='400' height='72' fill='rgb(128,128,128)' fill-opacity='.14'>",
+  "<circle cx='34' cy='18' r='14'/>",
+  "<rect x='64' y='6' width='96' height='11' rx='5.5'/>",
+  "<rect x='64' y='28' width='300' height='12' rx='6'/>",
+  "<rect x='64' y='52' width='190' height='12' rx='6'/></svg>",
+].join('');
+
+/** Room kept above the messages for older ones, drawn as more of the loading placeholder */
+export const timelineReserve = style({
+  flexShrink: 0,
+  pointerEvents: 'none',
+  backgroundImage: `url("data:image/svg+xml,${encodeURIComponent(PLACEHOLDER_ROW)}")`,
+  backgroundRepeat: 'repeat-y',
+  backgroundPosition: 'left bottom',
+  selectors: {
+    '[dir="rtl"] &': { transform: 'scaleX(-1)' },
+  },
 });
 
 /** The first load: the skeleton fills the visible timeline and is cut off at its top */
@@ -726,6 +750,7 @@ export const textFileCard = style({
   display: 'flex',
   flexDirection: 'column',
   width: '100%',
+  maxWidth: '760px',
   borderRadius: vars.radius.md,
   border: `1px solid ${vars.color.border}`,
   backgroundColor: vars.color.bgSecondary,
@@ -2205,8 +2230,12 @@ export const richHtmlSegment = style({
   display: 'contents',
 });
 
+/** As wide as its longest line, and scrolling within the message when that is too long */
 export const codeBlock = style({
-  margin: '8px 0',
+  width: 'fit-content',
+  minWidth: 'min(100%, 140px)',
+  maxWidth: 'min(100%, 760px)',
+  margin: '4px 0',
   borderRadius: '6px',
   overflow: 'hidden',
 });
@@ -2214,6 +2243,10 @@ export const codeBlock = style({
 globalStyle(`${codeBlock} pre`, {
   margin: 0,
   borderRadius: 0,
+  padding: '8px 12px',
+  // Code reads from the left in every language
+  direction: 'ltr',
+  textAlign: 'left',
 });
 
 export const codeBlockHeader = style({
@@ -2230,7 +2263,6 @@ export const codeBlockLabel = style({
   fontSize: chatSize(0.72),
   fontWeight: 600,
   color: vars.color.textMuted,
-  textTransform: 'lowercase',
   fontFamily: "'SF Mono', 'Fira Code', 'JetBrains Mono', monospace",
 });
 

@@ -1444,6 +1444,8 @@ sealed interface RichBlock {
     @Serializable
     data class Code(
         val text: String,
+        /** The language it is marked as */
+        val language: String? = null,
     ) : RichBlock
     data object Rule : RichBlock
 

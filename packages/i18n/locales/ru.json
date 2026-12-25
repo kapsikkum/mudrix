@@ -1294,6 +1294,7 @@
     }
   },
   "timeline": {
+    "code": "код",
     "personaVia": "через {{name}}",
     "personaViaLabel": "Отправлено {{user}} от имени персоны",
     "copyText": "Копировать текст",

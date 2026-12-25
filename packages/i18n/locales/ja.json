@@ -1262,6 +1262,7 @@
     }
   },
   "timeline": {
+    "code": "コード",
     "personaVia": "{{name}} 経由",
     "personaViaLabel": "{{user}} がペルソナで送信",
     "copyText": "テキストをコピー",

@@ -1,7 +1,7 @@
 import type { Descendant, Text } from 'slate';
 import { BULLET_RE, HEADING_RE, NUMBERED_RE, parseFormatting } from './fromMarkdown';
-import { isFenceLineParagraph } from './toMarkdown';
-import type { CustomElement, CustomText, HeadingLevel } from './types';
+import { findFences, foldFences, lineText } from './fences';
+import type { CustomElement, CustomText, HeadingLevel, ParagraphElement } from './types';
 
 function isText(node: Descendant): node is Text {
   return 'text' in node;
@@ -75,34 +75,70 @@ function lineBlock(node: Descendant): Descendant | null {
   return null;
 }
 
+/** Consecutive `> ` lines become one quote, with the code blocks typed in it */
+function quote(lines: Descendant[][]): Descendant {
+  const blocks = foldFences(lines.map((children) => ({ type: 'paragraph', children })));
+  const children = blocks.flatMap((block, i): Descendant[] => [
+    ...(i > 0 ? [{ text: '\n' }] : []),
+    ...(block.type === 'code-block' ? [block] : block.children),
+  ]);
+  return transform({ type: 'block-quote', children });
+}
+
+/** Applies Markdown to lines that hold no quote, or only one inside a code block */
+function plainLines(lines: ParagraphElement[]): Descendant[] {
+  return foldFences(lines).map((block) =>
+    block.type === 'code-block' ? block : transform(lineBlock(block) ?? block)
+  );
+}
+
+function applyToLines(lines: ParagraphElement[]): Descendant[] {
+  const out: Descendant[] = [];
+  const texts = lines.map(lineText);
+  const fences = findFences(texts.join('\n'));
+  let run: ParagraphElement[] = [];
+  let quoted: Descendant[][] = [];
+  /** How far the code block opened outside a quote reaches */
+  let codeEnd = 0;
+  let start = 0;
+
+  const flush = () => {
+    if (run.length > 0) out.push(...plainLines(run));
+    if (quoted.length > 0) out.push(quote(quoted));
+    run = [];
+    quoted = [];
+  };
+
+  lines.forEach((line, i) => {
+    const end = start + texts[i].length;
+    const quoteLine = start >= codeEnd ? quoteLineChildren(line) : null;
+    if (quoteLine) {
+      if (run.length > 0) flush();
+      quoted.push(quoteLine);
+    } else {
+      if (quoted.length > 0) flush();
+      run.push(line);
+      for (const fence of fences) {
+        if (fence.start >= start && fence.start <= end) codeEnd = Math.max(codeEnd, fence.end);
+      }
+    }
+    start = end + 1;
+  });
+  flush();
+  return out;
+}
+
 export function applyInlineMarkdown(value: Descendant[]): Descendant[] {
   const out: Descendant[] = [];
-  let inFence = false;
-  for (let i = 0; i < value.length; i++) {
-    const node = value[i];
-    if (!isText(node) && isFenceLineParagraph(node as CustomElement)) {
-      inFence = !inFence;
-      out.push(node);
+  let lines: ParagraphElement[] = [];
+  for (const node of value) {
+    if (!isText(node) && (node as CustomElement).type === 'paragraph') {
+      lines.push(node as ParagraphElement);
       continue;
     }
-    if (inFence) {
-      out.push(node);
-      continue;
-    }
-    // Consecutive `> ` lines become one quote
-    const lines: Descendant[][] = [];
-    let line = quoteLineChildren(node);
-    while (line) {
-      lines.push(line);
-      line = i + 1 < value.length ? quoteLineChildren(value[i + 1]) : null;
-      if (line) i++;
-    }
-    if (lines.length > 0) {
-      const children = lines.flatMap((l, n) => (n === 0 ? l : [{ text: '\n' }, ...l]));
-      out.push(transform({ type: 'block-quote', children } as Descendant));
-      continue;
-    }
-    out.push(transform(lineBlock(node) ?? node));
+    out.push(...applyToLines(lines), transform(node));
+    lines = [];
   }
+  out.push(...applyToLines(lines));
   return out;
 }

@@ -21,22 +21,34 @@ import { Element, Leaf, MatrixClientContext } from './Elements';
 import { handleEditorKeyDown } from './keyboard';
 import { findUrls } from '@/util/findUrls';
 import { withoutCode } from '@/util/withoutCode';
-import { isFenceLineParagraph } from './toMarkdown';
+import { findFences, lineText, plainInline } from './fences';
 import { isMobileDevice } from '@/util/desktop';
 import { useSpellcheck } from './useSpellcheck';
 import { useComposerMenu } from './useComposerMenu';
 
 const TEXT_ASSIST = isMobileDevice();
 
-/** Whether a top-level block is a typed ``` line, or lies between two of them */
-function insideTypedFence(editor: CustomEditor, block: number): boolean {
-  let open = false;
-  for (const node of editor.children.slice(0, block + 1)) {
-    if (!SlateElement.isElement(node) || !isFenceLineParagraph(node)) continue;
-    if (node === editor.children[block]) return true;
-    open = !open;
+const typedCode = new WeakMap<Descendant[], { starts: number[]; ranges: [number, number][] }>();
+
+/** Whether a place in a top-level block lies in a ``` block, closed or still being typed */
+function insideTypedFence(editor: CustomEditor, block: number, offset: number): boolean {
+  let code = typedCode.get(editor.children);
+  if (!code) {
+    const texts = editor.children.map((node) =>
+      SlateElement.isElement(node) && node.type === 'paragraph' ? lineText(node) : ''
+    );
+    const text = texts.join('\n');
+    const ranges = findFences(text).map((f): [number, number] => [f.start, f.end]);
+    const closed = ranges.at(-1)?.[1] ?? 0;
+    const open = text.indexOf('```', closed);
+    if (open >= 0) ranges.push([open, Infinity]);
+    let start = 0;
+    const starts = texts.map((line) => (start += line.length + 1) - line.length - 1);
+    code = { starts, ranges };
+    typedCode.set(editor.children, code);
   }
-  return open;
+  const at = code.starts[block] + offset;
+  return code.ranges.some(([start, end]) => at >= start && at < end);
 }
 
 export interface RichComposerProps {
@@ -123,13 +135,18 @@ export function RichComposer({
         (parent.type === 'code-block' || parent.type === 'link')
       )
         return spellDecorate(entry);
-      if (insideTypedFence(editor, path[0])) return spellDecorate(entry);
+      const before = parent.children
+        .slice(0, path[path.length - 1])
+        .map(plainInline)
+        .join('');
       return [
-        ...findUrls(withoutCode(node.text)).map(({ start, end }) => ({
-          anchor: { path, offset: start },
-          focus: { path, offset: end },
-          url: true,
-        })),
+        ...findUrls(withoutCode(node.text))
+          .filter(({ start }) => !insideTypedFence(editor, path[0], before.length + start))
+          .map(({ start, end }) => ({
+            anchor: { path, offset: start },
+            focus: { path, offset: end },
+            url: true,
+          })),
         ...spellDecorate(entry),
       ];
     },

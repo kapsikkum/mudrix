@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createElement, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { watchRoomPills } from '../roomPills';
 import { useTranslation } from 'react-i18next';
@@ -110,23 +110,12 @@ function renderRichTextHtml(
 type RichSegment =
   | { type: 'html'; html: string }
   | { type: 'code'; element: HTMLElement }
-  | { type: 'spoiler'; index: number; element: HTMLElement };
-
-type RichEntry =
-  | { kind: 'html'; html: string }
-  | { kind: 'code'; element: HTMLElement }
-  | { kind: 'spoiler'; index: number; element: HTMLElement };
+  | { type: 'spoiler'; index: number; element: HTMLElement }
+  /** A quote, list or other element with one of the two above somewhere in it */
+  | { type: 'element'; element: HTMLElement; children: RichSegment[] };
 
 function escapeHtmlText(text: string): string {
   return text.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]!);
-}
-
-function serializeOpenTag(el: HTMLElement): string {
-  let out = `<${el.tagName.toLowerCase()}`;
-  for (const attr of Array.from(el.attributes)) {
-    out += ` ${attr.name}="${attr.value.replace(/"/g, '&quot;')}"`;
-  }
-  return `${out}>`;
 }
 
 function splitRichHtml(html: string): RichSegment[] {
@@ -135,55 +124,55 @@ function splitRichHtml(html: string): RichSegment[] {
   }
   const div = document.createElement('div');
   div.innerHTML = html;
-  const out: RichEntry[] = [];
-  const pushHtml = (chunk: string) => {
-    const last = out[out.length - 1];
-    if (last && last.kind === 'html') last.html += chunk;
-    else out.push({ kind: 'html', html: chunk });
-  };
   let spoilerIndex = 0;
-  const walkChildren = (node: Node) => {
+  const split = (node: Node): RichSegment[] => {
+    const out: RichSegment[] = [];
+    const pushHtml = (chunk: string) => {
+      const last = out[out.length - 1];
+      if (last?.type === 'html') last.html += chunk;
+      else out.push({ type: 'html', html: chunk });
+    };
     for (const child of Array.from(node.childNodes)) {
       if (child.nodeType === Node.TEXT_NODE) {
         pushHtml(escapeHtmlText(child.nodeValue ?? ''));
         continue;
       }
-      const el = child as HTMLElement;
-      if (el.tagName === 'PRE') {
-        out.push({ kind: 'code', element: el });
-        continue;
-      }
-      if (el.hasAttribute('data-mx-spoiler')) {
-        out.push({ kind: 'spoiler', index: spoilerIndex++, element: el });
-        continue;
-      }
-      if (el.querySelector('pre, [data-mx-spoiler]')) {
-        pushHtml(serializeOpenTag(el));
-        walkChildren(el);
-        pushHtml(`</${el.tagName.toLowerCase()}>`);
-      } else {
-        pushHtml(el.outerHTML);
-      }
+      const element = child as HTMLElement;
+      if (element.tagName === 'PRE') out.push({ type: 'code', element });
+      else if (element.hasAttribute('data-mx-spoiler')) {
+        out.push({ type: 'spoiler', index: spoilerIndex++, element });
+      } else if (element.querySelector('pre, [data-mx-spoiler]')) {
+        out.push({ type: 'element', element, children: split(element) });
+      } else pushHtml(element.outerHTML);
     }
+    return out;
   };
-  walkChildren(div);
-  return out.map((e) =>
-    e.kind === 'html'
-      ? { type: 'html', html: e.html }
-      : e.kind === 'code'
-        ? { type: 'code', element: e.element }
-        : { type: 'spoiler', index: e.index, element: e.element }
-  );
+  return split(div);
 }
 
+/** An element of the sanitised message, with its attributes as they are and React children */
+function RichElement({ element, children }: { element: HTMLElement; children: ReactNode }) {
+  const copyAttributes = useCallback(
+    (copy: HTMLElement | null) => {
+      for (const { name, value } of element.attributes) copy?.setAttribute(name, value);
+    },
+    [element]
+  );
+  return createElement(element.tagName.toLowerCase(), { ref: copyAttributes }, children);
+}
+
+const LANGUAGE_CLASS_RE = /(?:^|\s)language-(\S+)/;
+
 function CodeBlock({ element }: { element: HTMLElement }) {
+  const { t } = useTranslation();
   const codeEl = element.querySelector('code');
   const text = codeEl?.textContent ?? element.textContent ?? '';
   const codeHtml = codeEl?.innerHTML ?? element.innerHTML;
+  const language = LANGUAGE_CLASS_RE.exec(codeEl?.className ?? '')?.[1];
   return (
     <div className={css.codeBlock}>
       <div className={css.codeBlockHeader}>
-        <span className={css.codeBlockLabel}>code</span>
+        <span className={css.codeBlockLabel}>{language ?? t('timeline.code')}</span>
         <CopyButton text={text} className={css.codeCopyBtn} />
       </div>
       <pre dangerouslySetInnerHTML={{ __html: codeHtml }} />
@@ -285,6 +274,37 @@ function RichHtml({
     return root ? watchRoomPills(root, store) : undefined;
   }, [html, revealedSpoilers, store]);
 
+  const renderSegments = (list: RichSegment[]): ReactNode =>
+    list.map((seg, i) => {
+      switch (seg.type) {
+        case 'html':
+          return (
+            <span
+              key={i}
+              className={css.richHtmlSegment}
+              dangerouslySetInnerHTML={{ __html: seg.html }}
+            />
+          );
+        case 'code':
+          return <CodeBlock key={i} element={seg.element} />;
+        case 'spoiler':
+          return (
+            <Spoiler
+              key={i}
+              element={seg.element}
+              revealed={revealedSpoilers.has(seg.index)}
+              onReveal={() => onRevealSpoiler(seg.index)}
+            />
+          );
+        case 'element':
+          return (
+            <RichElement key={i} element={seg.element}>
+              {renderSegments(seg.children)}
+            </RichElement>
+          );
+      }
+    });
+
   return (
     <span
       ref={wrapRef}
@@ -293,28 +313,7 @@ function RichHtml({
       onClick={onClick}
       onKeyDown={onKeyDown}
     >
-      {segments.map((seg, i) => {
-        if (seg.type === 'html') {
-          return (
-            <span
-              key={i}
-              className={css.richHtmlSegment}
-              dangerouslySetInnerHTML={{ __html: seg.html }}
-            />
-          );
-        }
-        if (seg.type === 'code') {
-          return <CodeBlock key={i} element={seg.element} />;
-        }
-        return (
-          <Spoiler
-            key={i}
-            element={seg.element}
-            revealed={revealedSpoilers.has(seg.index)}
-            onReveal={() => onRevealSpoiler(seg.index)}
-          />
-        );
-      })}
+      {renderSegments(segments)}
     </span>
   );
 }
@@ -1220,7 +1219,7 @@ export function MessageContent({
   const emojiOnlyMsg = isRenderedEmojiOnly(html);
 
   return (
-    <div style={{ display: 'block' }}>
+    <div style={{ display: 'block', minWidth: 0 }}>
       <GifLinkEmbed body={body} client={client}>
         <RichHtml
           html={html}

@@ -1801,10 +1801,7 @@ impl UploadedAttachment {
             let html = self
                 .caption_html
                 .filter(|h| !h.trim().is_empty())
-                .or_else(|| {
-                    matrix_sdk::ruma::events::room::message::FormattedBody::markdown(caption)
-                        .map(|f| f.body)
-                });
+                .or_else(|| crate::content::markdown_to_html(caption));
             if let Some(html) = html {
                 content.insert("format".into(), json!("org.matrix.custom.html"));
                 content.insert("formatted_body".into(), json!(html));
@@ -1911,7 +1908,6 @@ fn set_caption(
     caption: Option<&str>,
     html: Option<&str>,
 ) {
-    use matrix_sdk::ruma::events::room::message::FormattedBody;
     let caption = caption.map(str::trim).unwrap_or_default();
     content.insert("body".into(), caption.into());
     content.remove("format");
@@ -1919,7 +1915,7 @@ fn set_caption(
     let html = html
         .filter(|h| !h.trim().is_empty())
         .map(ToOwned::to_owned)
-        .or_else(|| FormattedBody::markdown(caption).map(|f| f.body))
+        .or_else(|| crate::content::markdown_to_html(caption))
         .filter(|_| !caption.is_empty());
     if let Some(html) = html {
         content.insert("format".into(), "org.matrix.custom.html".into());
@@ -2479,14 +2475,15 @@ impl RoomTimeline {
         let room = self.timeline().room().clone();
         // A trigger picks a persona and comes off the text; otherwise the defaults apply
         let (persona, body, html) = crate::personas::outgoing_text(&room, body, html).await;
+        let html = html.or_else(|| crate::content::markdown_to_html(&body));
         let (body, html) = (body.as_str(), html.as_deref());
         let msgtype = match (kind, html) {
             (MessageKind::Text, Some(html)) => MessageType::text_html(body, html),
-            (MessageKind::Text, None) => MessageType::text_markdown(body),
+            (MessageKind::Text, None) => MessageType::text_plain(body),
             (MessageKind::Emote, Some(html)) => MessageType::emote_html(body, html),
-            (MessageKind::Emote, None) => MessageType::emote_markdown(body),
+            (MessageKind::Emote, None) => MessageType::emote_plain(body),
             (MessageKind::Notice, Some(html)) => MessageType::notice_html(body, html),
-            (MessageKind::Notice, None) => MessageType::notice_markdown(body),
+            (MessageKind::Notice, None) => MessageType::notice_plain(body),
         };
         let mut extra = None;
         let msgtype = match persona {
@@ -2672,9 +2669,13 @@ impl RoomTimeline {
         html: Option<&str>,
         mentions: Option<MentionsInput>,
     ) -> Result<()> {
-        let mut content = match html.filter(|h| !h.trim().is_empty()) {
+        let html = html
+            .filter(|h| !h.trim().is_empty())
+            .map(ToOwned::to_owned)
+            .or_else(|| crate::content::markdown_to_html(body));
+        let mut content = match html {
             Some(html) => RoomMessageEventContentWithoutRelation::text_html(body, html),
-            None => RoomMessageEventContentWithoutRelation::text_markdown(body),
+            None => RoomMessageEventContentWithoutRelation::text_plain(body),
         };
         if let Some(mentions) = mentions {
             content = content.add_mentions(mentions_of(mentions));
@@ -2736,7 +2737,7 @@ impl RoomTimeline {
         }
         let formatted_caption = caption.and_then(|c| match html.filter(|h| !h.trim().is_empty()) {
             Some(html) => Some(FormattedBody::html(html)),
-            None => FormattedBody::markdown(c),
+            None => crate::content::markdown_to_html(c).map(FormattedBody::html),
         });
         if let Some((event_id, current, outgoing)) = self.persona_edit(item_key).await {
             let mut new_content = current;

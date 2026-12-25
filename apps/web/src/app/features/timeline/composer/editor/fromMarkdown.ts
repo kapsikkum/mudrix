@@ -14,6 +14,7 @@ import type {
 } from './types';
 import { emptyDocument } from './types';
 import { parseMatrixToUrl } from '@/util/matrixTo';
+import { findFences, type Fence } from './fences';
 
 export interface MentionToken {
   token: string;
@@ -80,31 +81,64 @@ export function fromMarkdown(
 
   const lines = markdown.split('\n');
   const blocks: Descendant[] = [];
+  const fences = findFences(markdown);
+  const lineStarts: number[] = [];
+  lines.reduce((start, line) => {
+    lineStarts.push(start);
+    return start + line.length + 1;
+  }, 0);
+  let codeEnd = 0;
   let i = 0;
+
+  const opensOn = (fence: Fence, index: number) =>
+    !lines[index].startsWith('> ') &&
+    fence.start >= lineStarts[index] &&
+    fence.start < lineStarts[index] + lines[index].length;
+  const addLine = (line: string) => {
+    blocks.push(
+      (formatting && lineBlock(line, resolver, formatting)) ||
+        ({
+          type: 'paragraph',
+          children: parseInline(line, resolver, formatting),
+        } as ParagraphElement)
+    );
+  };
 
   while (i < lines.length) {
     const line = lines[i];
 
-    if (line.trim().startsWith('```')) {
-      const codeLines: string[] = [];
-      i++;
-      while (i < lines.length && !lines[i].trim().startsWith('```')) {
-        codeLines.push(lines[i]);
-        i++;
-      }
-      i++;
+    const fence = lineStarts[i] >= codeEnd ? fences.find((f) => opensOn(f, i)) : undefined;
+    if (fence) {
+      const before = line.slice(0, fence.start - lineStarts[i]);
+      if (before.trim()) addLine(before);
       blocks.push({
         type: 'code-block',
-        children: [{ text: codeLines.join('\n') }],
+        ...(fence.lang ? { lang: fence.lang } : {}),
+        children: [{ text: fence.code }],
       } as CodeBlockElement);
+      codeEnd = fence.end;
+      while (lineStarts[i] + lines[i].length < fence.end) i++;
+      // The rest of the closing line is read as a line of its own
+      const rest = lines[i].slice(fence.end - lineStarts[i]);
+      lineStarts[i] = fence.end + rest.length - rest.trimStart().length;
+      lines[i] = rest.trimStart();
+      if (!lines[i]) i++;
       continue;
     }
 
     if (line.startsWith('> ')) {
       const quoteLines: string[] = [];
+      const first = i;
       while (i < lines.length && lines[i].startsWith('> ')) {
         quoteLines.push(lines[i].slice(2));
         i++;
+      }
+      // A quote in the editor holds no code block, so one with code stays as it is typed
+      if (findFences(quoteLines.join('\n')).length > 0) {
+        for (const typed of lines.slice(first, i)) {
+          blocks.push({ type: 'paragraph', children: [{ text: typed }] } as ParagraphElement);
+        }
+        continue;
       }
       blocks.push({
         type: 'block-quote',
@@ -113,13 +147,7 @@ export function fromMarkdown(
       continue;
     }
 
-    blocks.push(
-      (formatting && lineBlock(line, resolver, formatting)) ||
-        ({
-          type: 'paragraph',
-          children: parseInline(line, resolver, formatting),
-        } as ParagraphElement)
-    );
+    addLine(line);
     i++;
   }
 
@@ -137,7 +165,8 @@ const FORMAT_RE = new RegExp(
     String.raw`\*(?!\s)(.+?)(?<!\s)\*`,
     String.raw`(?<!\w)_(?!\s)(.+?)(?<!\s)_(?!\w)`,
     String.raw`~~(?!\s)(.+?)(?<!\s)~~`,
-    '`(.+?)`',
+    // `code`, or ``code with a ` in it``
+    '(?<!`)(`{1,2})(?!`)(.+?)(?<!`)\\7(?!`)',
     String.raw`\[([^\]]*)\]\(([^)]*)\)`,
   ]
     .map((pattern) => `(?:${pattern})`)
@@ -281,18 +310,18 @@ export function parseFormatting(text: string): InlineNode[] {
       nodes.push({ text: (match[4] ?? match[5])!, italic: true });
     } else if (match[6] !== undefined) {
       nodes.push({ text: match[6], strikethrough: true });
-    } else if (match[7] !== undefined) {
-      nodes.push({ text: match[7], code: true });
     } else if (match[8] !== undefined) {
+      nodes.push({ text: match[7] === '``' ? match[8].trim() : match[8], code: true });
+    } else if (match[9] !== undefined) {
       nodes.push(
-        isRoomLink(match[8], match[9])
+        isRoomLink(match[9], match[10])
           ? ({
               type: 'room-link',
-              url: match[9],
-              name: match[8].slice(1),
+              url: match[10],
+              name: match[9].slice(1),
               children: [{ text: '' }],
             } as RoomLinkElement)
-          : ({ type: 'link', url: match[9], children: [{ text: match[8] }] } as LinkElement)
+          : ({ type: 'link', url: match[10], children: [{ text: match[9] }] } as LinkElement)
       );
     }
 

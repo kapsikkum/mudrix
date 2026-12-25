@@ -48,6 +48,8 @@ pub enum RichBlock {
     /// A code block, its text as written
     Code {
         text: String,
+        /// The language it is marked as
+        language: Option<String>,
     },
     Rule,
 }
@@ -153,7 +155,7 @@ fn push_plain(blocks: &[RichBlock], out: &mut String) {
                     push_plain(item, out);
                 }
             }
-            RichBlock::Code { text } => out.push_str(text),
+            RichBlock::Code { text, .. } => out.push_str(text),
             RichBlock::Rule => {}
         }
         out.push('\n');
@@ -244,6 +246,12 @@ fn blocks_of(children: impl Iterator<Item = NodeRef>) -> Vec<RichBlock> {
             }),
             "pre" => blocks.push(RichBlock::Code {
                 text: text_of(&node).trim_end_matches('\n').to_owned(),
+                language: node
+                    .children()
+                    .find(|child| name(child).as_deref() == Some("code"))
+                    .and_then(|code| attr(&code, "class"))
+                    .and_then(|class| Some(class.strip_prefix("language-")?.to_owned()))
+                    .filter(|language| !language.is_empty()),
             }),
             "hr" => blocks.push(RichBlock::Rule),
             heading => {
@@ -592,7 +600,8 @@ mod tests {
         assert_eq!(
             blocks[3],
             RichBlock::Code {
-                text: "let a = 1;".into()
+                text: "let a = 1;".into(),
+                language: None,
             }
         );
     }

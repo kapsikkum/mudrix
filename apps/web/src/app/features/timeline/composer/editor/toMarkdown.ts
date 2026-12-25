@@ -14,6 +14,7 @@ import type {
   EmoticonElement,
 } from './types';
 import { findUrls } from '@/util/findUrls';
+import { plainInline } from './fences';
 import { parseMatrixToUrl } from '@/util/matrixTo';
 
 type Segment = { kind: 'code'; lang: string; lines: string[] } | { kind: 'node'; node: Descendant };
@@ -32,26 +33,8 @@ function collectSegments(nodes: Descendant[]): Segment[] {
 
     const el = node as CustomElement;
 
-    if (isFenceLineParagraph(el)) {
-      const inner: string[] = [];
-      let j = i + 1;
-      let closed = false;
-      while (j < nodes.length) {
-        const n = nodes[j];
-        if (!isText(n) && isFenceLineParagraph(n as CustomElement)) {
-          closed = true;
-          break;
-        }
-        if (isText(n)) inner.push((n as Text).text);
-        else inner.push(rawElementText(n as CustomElement));
-        j++;
-      }
-      if (closed) {
-        segments.push({ kind: 'code', lang: fenceLanguage(el), lines: inner });
-        i = j + 1;
-        continue;
-      }
-      segments.push({ kind: 'node', node: el });
+    if (el.type === 'code-block') {
+      segments.push({ kind: 'code', lang: el.lang ?? '', lines: [plainInline(el)] });
       i++;
       continue;
     }
@@ -83,6 +66,12 @@ function collectSegments(nodes: Descendant[]): Segment[] {
   return segments;
 }
 
+/** Whether code after a numbered item belongs to it, because the next item goes on with the list */
+function continuesNumbers(segments: Segment[], index: number): boolean {
+  const next = segments.slice(index).find((seg) => seg.kind !== 'code');
+  return next?.kind === 'node' && numberedItem(next.node) !== null;
+}
+
 function numberedItem(node: Descendant): ListItemElement | null {
   if (isText(node)) return null;
   const el = node as CustomElement;
@@ -104,28 +93,40 @@ export function toMarkdown(nodes: Descendant[]): { markdown: string } {
   const lines: string[] = [];
   let number = 0;
 
-  for (const seg of collectSegments(nodes)) {
+  const segments = collectSegments(nodes);
+  segments.forEach((seg, index) => {
     const item = seg.kind === 'node' ? numberedItem(seg.node) : null;
-    number = item ? number + 1 : 0;
+    if (item) number += 1;
+    else if (seg.kind !== 'code' || !continuesNumbers(segments, index)) number = 0;
     if (item) {
       lines.push(`${number}. ${serializeInlineChildren(item.children)}`);
-      continue;
+      return;
     }
     if (seg.kind === 'code') {
-      lines.push(`\`\`\`${seg.lang}`);
-      seg.lines.forEach((l) => lines.push(l));
-      lines.push('```');
-      continue;
+      lines.push(...fenced(seg.lang, seg.lines.join('\n')));
+      return;
     }
     const node = seg.node;
     if (isText(node)) {
       lines.push(serializeLeaf(node as CustomText));
-      continue;
+      return;
     }
     lines.push(serializeBlock(node as CustomElement));
-  }
+  });
 
   return { markdown: lines.join('\n') };
+}
+
+/** Code between ``` lines, longer ones when it has such a line itself */
+function fenced(lang: string, code: string): string[] {
+  const longest = Math.max(2, ...Array.from(code.matchAll(/`{3,}/g), (run) => run[0].length));
+  const fence = '`'.repeat(longest + 1);
+  return [`${fence}${lang}`, code, fence];
+}
+
+function codeHtml(lang: string, code: string): string {
+  const codeClass = lang ? ` class="language-${escapeHtml(lang)}"` : '';
+  return `<pre><code${codeClass}>${escapeHtml(code)}</code></pre>`;
 }
 
 function serializeBlock(el: CustomElement): string {
@@ -142,8 +143,8 @@ function serializeBlock(el: CustomElement): string {
     }
 
     case 'code-block': {
-      const inner = serializeInlineChildren((el as CodeBlockElement).children);
-      return `\`\`\`\n${inner}\n\`\`\``;
+      const code = el as CodeBlockElement;
+      return fenced(code.lang ?? '', plainInline(code)).join('\n');
     }
 
     case 'heading': {
@@ -217,7 +218,7 @@ function serializeInlineChildren(children: Descendant[]): string {
 
 function serializeLeaf(leaf: CustomText): string {
   let text = leaf.text;
-  if (leaf.code) text = `\`${text}\``;
+  if (leaf.code) text = text.includes('`') ? `\`\` ${text} \`\`` : `\`${text}\``;
   if (leaf.bold) text = `**${text}**`;
   if (leaf.italic) text = `*${text}*`;
   if (leaf.strikethrough) text = `~~${text}~~`;
@@ -265,7 +266,8 @@ export function toHtml(nodes: Descendant[]): {
     list = null;
   };
 
-  for (const seg of collectSegments(nodes)) {
+  const segments = collectSegments(nodes);
+  for (const [index, seg] of segments.entries()) {
     const el = seg.kind === 'node' && !isText(seg.node) ? (seg.node as CustomElement) : null;
     if (el?.type === 'list-item') {
       const tag = el.listType === 'numbered' ? 'ol' : 'ul';
@@ -276,15 +278,17 @@ export function toHtml(nodes: Descendant[]): {
       list.items.push(html);
       continue;
     }
-    flushList();
     if (seg.kind === 'code') {
-      const codeClass = seg.lang ? ` class="language-${seg.lang}"` : '';
-      parts.push({
-        html: `<pre><code${codeClass}>${escapeHtml(seg.lines.join('\n'))}</code></pre>`,
-        block: false,
-      });
+      const html = codeHtml(seg.lang, seg.lines.join('\n'));
+      if (list?.tag === 'ol' && continuesNumbers(segments, index)) {
+        list.items[list.items.length - 1] += html;
+        continue;
+      }
+      flushList();
+      parts.push({ html, block: true });
       continue;
     }
+    flushList();
     if (!el) {
       parts.push({ html: serializeLeafHtml(seg.node as CustomText), block: false });
       continue;
@@ -310,12 +314,16 @@ function serializeBlockHtml(el: CustomElement): { html: string; custom: boolean 
 
     case 'block-quote': {
       const { html: inner } = serializeInlineChildrenHtml((el as BlockQuoteElement).children);
-      return { html: `<blockquote>${inner.replace(/\n/g, '<br>')}</blockquote>`, custom: false };
+      const html = inner
+        .split(/\n?(<pre>[\s\S]*?<\/pre>)\n?/)
+        .map((part) => (part.startsWith('<pre>') ? part : part.replace(/\n/g, '<br>')))
+        .join('');
+      return { html: `<blockquote>${html}</blockquote>`, custom: false };
     }
 
     case 'code-block': {
-      const { html: inner } = serializeInlineChildrenHtml((el as CodeBlockElement).children);
-      return { html: `<pre><code>${inner}</code></pre>`, custom: false };
+      const code = el as CodeBlockElement;
+      return { html: codeHtml(code.lang ?? '', plainInline(code)), custom: false };
     }
 
     case 'heading': {
@@ -421,24 +429,6 @@ function serializeLeafHtml(leaf: CustomText): string {
   return html;
 }
 
-function paragraphText(el: ParagraphElement): string {
-  return (el.children as Descendant[]).map((c) => (isText(c) ? (c as Text).text : '')).join('');
-}
-
-export function isFenceLineParagraph(el: CustomElement): boolean {
-  if (el.type !== 'paragraph') return false;
-  return paragraphText(el as ParagraphElement)
-    .trim()
-    .startsWith('```');
-}
-
-function fenceLanguage(el: CustomElement): string {
-  const line = paragraphText(el as ParagraphElement)
-    .trim()
-    .slice(3);
-  return line && !line.includes(' ') ? line : '';
-}
-
 function isCodeOnlyParagraph(el: CustomElement): boolean {
   if (el.type !== 'paragraph') return false;
   const children = (el as ParagraphElement).children;
@@ -449,19 +439,4 @@ function isCodeOnlyParagraph(el: CustomElement): boolean {
 
 function codeParagraphText(el: ParagraphElement): string {
   return (el.children[0] as Text)?.text ?? '';
-}
-
-function rawElementText(el: CustomElement): string {
-  if (
-    el.type === 'paragraph' ||
-    el.type === 'block-quote' ||
-    el.type === 'code-block' ||
-    el.type === 'heading' ||
-    el.type === 'list-item'
-  ) {
-    return (el as { children: Descendant[] }).children
-      .map((c) => (isText(c) ? (c as Text).text : ''))
-      .join('');
-  }
-  return '';
 }

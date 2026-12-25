@@ -26,6 +26,7 @@ mod error;
 mod event_history;
 mod extras;
 mod features;
+mod fences;
 mod homeserver;
 mod image_groups;
 mod joining;

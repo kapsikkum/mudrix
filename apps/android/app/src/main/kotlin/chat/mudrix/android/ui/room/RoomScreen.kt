@@ -2228,14 +2228,16 @@ private fun RichBlockView(block: RichBlock, style: RichStyle, modifier: Modifier
                 }
             }
         }
-        is RichBlock.Code -> Box(
+        is RichBlock.Code -> Column(
             Modifier
-                .fillMaxWidth()
                 .clip(RoundedCornerShape(WZ.Radius.md))
                 .background(theme.fill)
                 .horizontalScroll(rememberScrollState())
                 .padding(WZ.Space.space4),
         ) {
+            block.language?.let {
+                Text(it, style = style.text.copy(fontSize = WZ.FontSize.xs * style.scale), color = theme.textMuted)
+            }
             Text(
                 block.text,
                 style = style.text.copy(fontFamily = FontFamily.Monospace, fontSize = WZ.FontSize.md * style.scale),

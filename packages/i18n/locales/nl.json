@@ -1262,6 +1262,7 @@
     }
   },
   "timeline": {
+    "code": "code",
     "personaVia": "via {{name}}",
     "personaViaLabel": "Verzonden door {{user}} met een persona",
     "copyText": "Tekst kopiëren",

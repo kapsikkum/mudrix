@@ -1262,6 +1262,7 @@
     }
   },
   "timeline": {
+    "code": "codice",
     "personaVia": "tramite {{name}}",
     "personaViaLabel": "Inviato da {{user}} con una persona",
     "copyText": "Copia testo",
