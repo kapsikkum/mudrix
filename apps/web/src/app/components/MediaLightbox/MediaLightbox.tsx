@@ -644,7 +644,7 @@ export function MediaLightbox({
             onShowInChat();
           }}
         >
-          <ChatCircleIcon size={14} /> {t('settings.appearance.showInChat')}
+          <ChatCircleIcon size={14} /> {t('timeline.showInChat')}
         </button>
       )}
       {curSrc && !remote && (
