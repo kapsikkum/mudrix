@@ -92,7 +92,12 @@ iOS delivered for the same event, so there is only ever one entry.
   `packages/sounds/LICENSES.md`.
 - **Embedded widgets (I5) are in scope**, with a security review of the sandbox.
 
-## Help and privacy pages
+## Website, help and privacy pages
+
+- **The website is a front page at `https://kapsikkum.github.io/mudrix/`, and the web app lives under `app/`**
+  (December 2026). There is no domain, so it is on GitHub Pages. `tools/site/build.mjs` builds it without a framework:
+  the page is `index.html`, the mud is drawn by `terrain.mjs` in the tones of the logo, the theme preview reads the
+  design tokens, and the pictures are the README's. Old links to the app are sent on to `app/`.
 
 - **The help button opens `https://kapsikkum.github.io/mudrix/help/`** (December 2026). The pages are written in
   `docs/help`, turned into HTML by `tools/help/build.mjs` and published by the Pages workflow. They are updated together

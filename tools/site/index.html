@@ -1,0 +1,383 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; img-src 'self'; style-src 'self'; font-src 'self'; script-src 'self'; connect-src https://api.github.com; base-uri 'none'; form-action 'none'"
+    />
+    <title>Mudrix: group chat and calls on Matrix</title>
+    <meta
+      name="description"
+      content="A free, open-source app for Matrix with end-to-end encryption, voice rooms and screen sharing. For the web, Windows, macOS, Linux, Android and iOS."
+    />
+    <link rel="canonical" href="{{URL}}" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Mudrix: group chat and calls on Matrix" />
+    <meta
+      property="og:description"
+      content="Free and open source, end-to-end encrypted, on a server you pick."
+    />
+    <meta property="og:url" content="{{URL}}" />
+    <meta property="og:image" content="{{URL}}site/card.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="site/logo.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="site/bricolage-grotesque.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="site/site.css" />
+    <script src="site/site.js" defer></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to the text</a>
+
+    <div class="sky">
+      <header class="bar wrap">
+        <a class="brand" href="./"
+          ><img src="site/logo.svg" alt="" width="32" height="32" />Mudrix</a
+        >
+        <nav aria-label="Site">
+          <a href="#calls">Features</a>
+          <a href="#themes">Themes</a>
+          <a href="#download">Download</a>
+          <a href="help/">Help</a>
+          <a href="https://github.com/kapsikkum/mudrix">Source code</a>
+        </nav>
+        <a class="button small" href="app/" data-open>Open in browser</a>
+      </header>
+
+      <section class="hero" aria-labelledby="hero-title">
+        <div class="wrap pitch">
+          <h1 id="hero-title">Group chat to get stuck into</h1>
+          <div class="pitch-side">
+            <p>
+              Mudrix is a free, open-source app for Matrix. Message, call and watch videos together,
+              end-to-end encrypted, on a server you pick.
+            </p>
+            <div class="actions">
+              <a class="button" href="#download" data-download>Download</a>
+              <a class="button quiet" href="app/" data-open>Open in browser</a>
+            </div>
+          </div>
+        </div>
+        <div class="scene">
+          <img class="hill" src="site/hill.svg" alt="" />
+          <img
+            class="devices"
+            src="site/devices.webp"
+            width="2400"
+            height="1251"
+            alt="The same conversation in Mudrix on a laptop, an iPhone and an Android phone, all three standing in mud"
+          />
+          <img class="mud" src="site/mud.svg" alt="" />
+        </div>
+      </section>
+    </div>
+
+    <main id="main">
+      <section class="feature" id="calls" aria-labelledby="calls-title">
+        <div class="words">
+          <h2 id="calls-title">Drop into a voice room, or ring someone</h2>
+          <p>
+            Voice rooms stay open, so people come and go as they like. Any other room can start a
+            call too.
+          </p>
+          <ul>
+            <li>Screen sharing with sound, up to 60 frames a second</li>
+            <li>Noise suppression and push to talk</li>
+            <li>A soundboard for each community</li>
+            <li>End-to-end encrypted in private rooms</li>
+          </ul>
+          <p class="note">Calls need a Matrix server that offers them. Many do.</p>
+        </div>
+        <img
+          class="shot"
+          src="site/call.webp"
+          width="1860"
+          height="1089"
+          loading="lazy"
+          alt="A video call between three people in the desktop app"
+        />
+      </section>
+
+      <section class="feature turned" aria-labelledby="watch-title">
+        <div class="words">
+          <h2 id="watch-title">Watch the same second of the same video</h2>
+          <p>
+            Put a YouTube video on in a call and it plays in step for everyone. Pause it and it
+            pauses for all of you. Anyone can add to the queue.
+          </p>
+          <p class="note">
+            Film shown: <a href="https://peach.blender.org">Big Buck Bunny</a>, © Blender
+            Foundation, <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>
+          </p>
+        </div>
+        <img
+          class="shot"
+          src="site/watch-together.webp"
+          width="1860"
+          height="1089"
+          loading="lazy"
+          alt="Three people in a call watching Big Buck Bunny together"
+        />
+      </section>
+
+      <section class="wrap themes" id="themes" aria-labelledby="themes-title">
+        <div class="themes-head">
+          <h2 id="themes-title">{{THEME_COUNT}} themes, and an editor for your own</h2>
+          <p>
+            Pick one to try it here. The app follows your system’s light and dark mode if you want
+            it to.
+          </p>
+        </div>
+        <div class="themes-body">
+          <fieldset class="picker">
+            <legend>Theme</legend>
+            {{THEMES}}
+          </fieldset>
+          <div class="preview" id="preview" data-theme="carbon" aria-hidden="true">
+            <div class="p-rail"><i class="on"></i><i></i><i></i><i></i></div>
+            <div class="p-rooms">
+              <b>Trail crew</b>
+              <span># general</span>
+              <span class="on"># trail reports</span>
+              <span># workshop</span>
+              <span># photos</span>
+              <em>Voice</em>
+              <span class="live">Campfire<small>3</small></span>
+            </div>
+            <div class="p-chat">
+              <div class="p-title"># trail reports</div>
+              <div class="p-log">
+                <div class="p-msg">
+                  <i class="a1">N</i>
+                  <div>
+                    <b class="n1">Noah</b>
+                    <p>North side is dry again. South side ate my shoe.</p>
+                    <span class="p-react mine">👟 3</span><span class="p-react">😂 2</span>
+                  </div>
+                </div>
+                <div class="p-msg">
+                  <i class="a2">M</i>
+                  <div>
+                    <b class="n2">Mia</b>
+                    <p><span class="p-mention">@Ava</span> bring the spare pair?</p>
+                  </div>
+                </div>
+                <div class="p-msg">
+                  <i class="a3">A</i>
+                  <div>
+                    <b class="n3">Ava</b>
+                    <p>Already in the bag. Map is <u>in the pinned post</u></p>
+                  </div>
+                </div>
+              </div>
+              <div class="p-input">Message # trail reports<span>Send</span></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div class="layer">
+        <section class="wrap private" id="privacy" aria-labelledby="privacy-title">
+          <div class="words">
+            <h2 id="privacy-title">What you write, and what the server gets</h2>
+            <p>
+              Direct messages and private rooms are end-to-end encrypted. The server passes them on
+              without being able to read them, and Mudrix has no servers of its own.
+            </p>
+            <p>
+              There are no ads and no tracking. The server does see which rooms you are in and when
+              you write, and public rooms are public. The
+              <a href="help/privacy.html">privacy policy</a> lists who sees what.
+            </p>
+          </div>
+          <div class="sides">
+            <figure>
+              <figcaption>Your friends see</figcaption>
+              <p class="plain"><b>Ava</b>Meeting at the station, 8:30. Wear boots.</p>
+            </figure>
+            <figure>
+              <figcaption>The server sees</figcaption>
+              <pre>
+{
+  "type": "m.room.encrypted",
+  "sender": "@ava:example.org",
+  "content": {
+    "algorithm": "m.megolm.v1.aes-sha2",
+    "ciphertext": "AwgFEpACq3v0Zr8mW1nXyqfT
+      2jLhVb0dKQe7sPzU4oRk9cJtNwGi
+      Y6xEaB5uHfMl3TgSv8DnC1pOqZr…"
+  }
+}</pre>
+            </figure>
+          </div>
+        </section>
+
+        <section class="wrap more" aria-labelledby="more-title">
+          <h2 id="more-title">Everything else in the bag</h2>
+          <dl>
+            <div>
+              <dt>Conversations</dt>
+              <dd>
+                Threads, replies, reactions, edits, forwarding, pinned and saved messages,
+                reminders, polls, voice messages, photo galleries, stickers, custom emoji and GIFs
+              </dd>
+            </div>
+            <div>
+              <dt>Communities</dt>
+              <dd>
+                Spaces inside spaces, roles and permissions, a directory of public rooms, bridges to
+                other networks, and widgets
+              </dd>
+            </div>
+            <div>
+              <dt>You</dt>
+              <dd>
+                Avatar decorations, frames, banners, custom sounds, and personas with their own name
+                and picture
+              </dd>
+            </div>
+            <div>
+              <dt>Every device</dt>
+              <dd>
+                Several accounts at once, sign-in with a password, single sign-on or a QR code, 11
+                languages, and right-to-left layouts
+              </dd>
+            </div>
+          </dl>
+        </section>
+
+        <section class="wrap discord" aria-labelledby="discord-title">
+          <div class="words">
+            <h2 id="discord-title">Coming from Discord</h2>
+            <p>
+              You will know your way around. A server is called a space here, and a channel is a
+              room. What changes is who is in charge.
+            </p>
+            <a class="more-link" href="help/discord.html">Compare them in full</a>
+          </div>
+          <div class="table">
+            <table>
+              <thead>
+                <tr>
+                  <td></td>
+                  <th scope="col">Discord</th>
+                  <th scope="col">Mudrix</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row">Private text messages</th>
+                  <td>Not end-to-end encrypted</td>
+                  <td>End-to-end encrypted</td>
+                </tr>
+                <tr>
+                  <th scope="row">Who holds your account</th>
+                  <td>Discord</td>
+                  <td>A server you pick, or your own</td>
+                </tr>
+                <tr>
+                  <th scope="row">Decorations and banners</th>
+                  <td>Bought in the shop, or Nitro</td>
+                  <td>Free, from packs anyone can make</td>
+                </tr>
+                <tr>
+                  <th scope="row">Other apps</th>
+                  <td>Not allowed</td>
+                  <td>Any Matrix app</td>
+                </tr>
+                <tr>
+                  <th scope="row">Forum and stage channels</th>
+                  <td>Yes</td>
+                  <td>Not yet</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="wrap download" id="download" aria-labelledby="download-title">
+          <div class="download-head">
+            <h2 id="download-title">Get Mudrix</h2>
+            <p data-version>
+              All files are on the
+              <a href="https://github.com/kapsikkum/mudrix/releases/latest">latest release</a>.
+            </p>
+          </div>
+          <ul class="platforms">
+            <li>
+              <h3>Web</h3>
+              <p>Nothing to install. Works in any current browser.</p>
+              <div><a href="app/" data-open>Open in browser</a></div>
+            </li>
+            <li data-platform="windows">
+              <h3>Windows</h3>
+              <p>
+                Updates itself. Windows warns the first time: choose “More info”, then “Run anyway”.
+              </p>
+              <div><a href="{{RELEASE}}" data-asset="windows">Installer</a></div>
+            </li>
+            <li data-platform="mac">
+              <h3>macOS</h3>
+              <p>For Apple silicon. Allow it once under System Settings, Privacy &amp; Security.</p>
+              <div><a href="{{RELEASE}}" data-asset="mac">Disk image</a></div>
+            </li>
+            <li data-platform="linux">
+              <h3>Linux</h3>
+              <p>The Flatpak updates through your software centre, the AppImage by itself.</p>
+              <div>
+                <a href="https://kapsikkum.github.io/apps/flatpak/chat.mudrix.desktop.flatpakref"
+                  >Flatpak</a
+                ><a href="{{RELEASE}}" data-asset="appimage">AppImage</a
+                ><a href="{{RELEASE}}" data-asset="deb">.deb</a
+                ><a href="{{RELEASE}}" data-asset="rpm">.rpm</a>
+              </div>
+            </li>
+            <li data-platform="android">
+              <h3>Android</h3>
+              <p>
+                Install the APK, or add <code>https://kapsikkum.github.io/apps/fdroid/repo</code> to
+                F-Droid for updates.
+              </p>
+              <div><a href="{{RELEASE}}" data-asset="android">APK</a></div>
+            </li>
+            <li data-platform="ios">
+              <h3>iPhone and iPad</h3>
+              <p>
+                From iOS 18, through <a href="https://sidestore.io">SideStore</a>. Add
+                <code>https://kapsikkum.github.io/apps/sidestore.json</code> as a source.
+              </p>
+              <div><a href="{{RELEASE}}" data-asset="ios">IPA file</a></div>
+            </li>
+          </ul>
+        </section>
+      </div>
+    </main>
+
+    <footer>
+      <div class="wrap">
+        <a class="brand" href="./"
+          ><img src="site/logo.svg" alt="" width="32" height="32" />Mudrix</a
+        >
+        <nav aria-label="More">
+          <a href="help/">Help</a>
+          <a href="help/privacy.html">Privacy policy</a>
+          <a href="https://github.com/kapsikkum/mudrix/issues">Report a bug</a>
+          <a href="https://github.com/kapsikkum/mudrix/releases">Release notes</a>
+          <a href="https://github.com/kapsikkum/mudrix/blob/main/docs/SELFHOSTING.md"
+            >Host it yourself</a
+          >
+          <a href="https://github.com/kapsikkum/mudrix#license">Licence and credits</a>
+          <a href="next/">Try the next version</a>
+        </nav>
+      </div>
+    </footer>
+  </body>
+</html>

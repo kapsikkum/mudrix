@@ -9,7 +9,8 @@ Used to Discord? Read [Coming from Discord](discord.md) first.
 
 ### Create an account
 
-1. Open Mudrix and choose **Register**.
+1. Open Mudrix, [in your browser](https://kapsikkum.github.io/mudrix/app/) or
+   [installed](https://kapsikkum.github.io/mudrix/#download), and choose **Register**.
 2. Pick a server. The server hosts your account and is part of your ID, such as `@ada:example.org`. The list links to
    [servers.joinmatrix.org](https://servers.joinmatrix.org) if you want to compare them.
 3. Choose a username and password, or continue with the sign-in your server offers.

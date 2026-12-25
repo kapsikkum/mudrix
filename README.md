@@ -6,7 +6,7 @@
 [![release](https://img.shields.io/github/v/release/kapsikkum/mudrix?sort=semver&logo=github&include_prereleases)](https://github.com/kapsikkum/mudrix/releases)
 
 Mudrix is a Matrix client. End-to-end encrypted, open source, and available in your browser, on Windows, macOS and
-Linux, and on Android and iOS.
+Linux, and on Android and iOS. Have a look at <https://kapsikkum.github.io/mudrix/>.
 
 <img src="docs/screenshots/devices.webp" alt="The same conversation in Mudrix on a laptop and an iPhone, and the chat list on an Android phone" />
 
@@ -14,7 +14,7 @@ Linux, and on Android and iOS.
 
 | Where                     | How                                                                                                                                                                                                                                                 |
 | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Web**                   | Open <https://kapsikkum.github.io/mudrix/>. Nothing to install.                                                                                                                                                                                     |
+| **Web**                   | Open <https://kapsikkum.github.io/mudrix/app/>. Nothing to install.                                                                                                                                                                                 |
 | **Windows, macOS, Linux** | Download the installer from the [latest release](https://github.com/kapsikkum/mudrix/releases/latest). The app updates itself.                                                                                                                      |
 | **Android**               | Download the APK from the [latest release](https://github.com/kapsikkum/mudrix/releases/latest), or add `https://kapsikkum.github.io/apps/fdroid/repo` to F-Droid.                                                                                  |
 | **Linux (Flatpak)**       | Add the [kapsikkum apps Flatpak repository](https://kapsikkum.github.io/apps/flatpak/kapsikkum-apps.flatpakrepo), then install `chat.mudrix.desktop` from your software center or with `flatpak install --user kapsikkum-apps chat.mudrix.desktop`. |

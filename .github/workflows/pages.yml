@@ -1,7 +1,8 @@
 name: Pages
 
-# Publishes the web app to GitHub Pages as one site with two builds:
-#   https://<owner>.github.io/<repo>/        the newest stable release tag (v26.12.0)
+# Publishes the website and the web app to GitHub Pages as one site:
+#   https://<owner>.github.io/<repo>/        the front page (tools/site), built from the same branch as next/
+#   https://<owner>.github.io/<repo>/app/    the web app of the newest stable release tag (v26.12.0)
 #   https://<owner>.github.io/<repo>/next/   the branch just pushed: next, web-look or main
 #   https://<owner>.github.io/<repo>/help/   the help pages (docs/help), built from the same branch
 # Pages replaces the whole site on every deploy, so each run builds both: the stable build is the tag that started
@@ -10,7 +11,7 @@ name: Pages
 #
 # Needs nothing but GITHUB_TOKEN: Settings -> Pages -> Source = "GitHub Actions", and the github-pages environment must
 # allow deployments from next, web-look, main and v* tags. A repository variable PAGES_BASE_PATH (say "/") overrides the
-# default base "/<repo>/", for a custom domain. The optional secrets VITE_GIPHY_API_KEY / VITE_KLIPY_API_KEY enable
+# default base "/<repo>/", for a custom domain, together with PAGES_URL (say "https://mudrix.example/"). The optional secrets VITE_GIPHY_API_KEY / VITE_KLIPY_API_KEY enable
 # the GIF tabs (public keys, see docs/SECRETS.md).
 #
 # Pull requests (from forks or not) never trigger this workflow: no pull_request event is listed, so a fork can neither
@@ -107,7 +108,7 @@ jobs:
         if: steps.pick.outputs.stable != ''
         env:
           REF: ${{ steps.pick.outputs.stable }}
-          SITE_BASE: ${{ env.BASE }}
+          SITE_BASE: ${{ env.BASE }}app/
           VITE_GIPHY_API_KEY: ${{ secrets.VITE_GIPHY_API_KEY }}
           VITE_KLIPY_API_KEY: ${{ secrets.VITE_KLIPY_API_KEY }}
         run: bash .github/workflows/pages/build.sh stable "$REF" "$SITE_BASE"
@@ -122,24 +123,31 @@ jobs:
         run: bash .github/workflows/pages/build.sh next "$REF" "$SITE_BASE"
 
       - name: Put the site together
+        env:
+          URL: ${{ vars.PAGES_URL || format('https://{0}.github.io{1}', github.repository_owner, env.BASE) }}
         run: |
           set -euo pipefail
           mkdir site
-          if [ -d "$RUNNER_TEMP/stable/apps/web/dist" ]; then
-            cp -r "$RUNNER_TEMP/stable/apps/web/dist/." site/
-          else
-            # No stable release yet: the front page leads to the next build
-            printf '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=next/"><a href="next/">Mudrix</a>\n' > site/index.html
+          for name in stable next; do
+            [ -d "$RUNNER_TEMP/$name/apps/web/dist" ] || continue
+            folder=$([ "$name" = stable ] && echo app || echo next)
+            cp -r "$RUNNER_TEMP/$name/apps/web/dist" "site/$folder"
+          done
+          # No stable release yet: the front page's links to the app lead to the next build
+          if [ ! -d site/app ]; then
+            mkdir site/app
+            printf '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=../next/"><a href="../next/">Mudrix</a>\n' > site/app/index.html
           fi
-          if [ -d "$RUNNER_TEMP/next/apps/web/dist" ]; then
-            mkdir site/next
-            cp -r "$RUNNER_TEMP/next/apps/web/dist/." site/next/
-          fi
-          # The help and privacy pages the apps link to, always from the next build so fixes don't wait for a release
-          if [ -f "$RUNNER_TEMP/next/tools/help/build.mjs" ]; then
-            node "$RUNNER_TEMP/next/tools/help/build.mjs" site/help
-          fi
-          # Deep links (/<repo>/r/..., /<repo>/next/r/...) have no file on disk: 404.html loads the app the path
+          # The front page, the help and the privacy policy, from the next build so fixes don't wait for a release
+          pages="$RUNNER_TEMP/next"
+          [ -f "$pages/tools/site/build.mjs" ] || pages="$RUNNER_TEMP/stable"
+          node "$pages/tools/site/build.mjs" site "$URL"
+          node "$pages/tools/help/build.mjs" site/help
+          # The desktop apps play YouTube through this page and expect it at the root
+          cp "$pages/apps/web/public/youtube-player.html" site/
+          # Browsers that used the app at the root still have its service worker, which this removes
+          cp .github/workflows/pages/old-sw.js site/sw.js
+          # Deep links (/<repo>/app/r/..., /<repo>/next/r/...) have no file on disk: 404.html loads the app the path
           # belongs to and lets its router handle the link.
           sed "s#__BASE__#$BASE#g" .github/workflows/pages/404.html > site/404.html
           sed "s#__BASE__#$BASE#g" .github/workflows/pages/404-router.js > site/404-router.js

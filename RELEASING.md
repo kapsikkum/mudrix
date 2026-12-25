@@ -153,28 +153,33 @@ No secret values belong in this repository or in this file.
 
 ## Hosted web client (GitHub Pages)
 
-`.github/workflows/pages.yml` publishes one Pages site with two builds of the web app:
+`.github/workflows/pages.yml` publishes one Pages site: the front page with the help pages, and two builds of the web
+app:
 
 | URL                                      | What                                                                                     | Built when                 |
 | ---------------------------------------- | ---------------------------------------------------------------------------------------- | -------------------------- |
-| `https://<owner>.github.io/<repo>/`      | the **stable** channel: the newest `v*` tag without a `-` (the tag itself on a tag push) | a stable tag is pushed     |
+| `https://<owner>.github.io/<repo>/`      | the front page (`tools/site`) and `help/` (`tools/help`), from the same head as **next** | a push to `next` or `main` |
+| `https://<owner>.github.io/<repo>/app/`  | the **stable** channel: the newest `v*` tag without a `-` (the tag itself on a tag push) | a stable tag is pushed     |
 | `https://<owner>.github.io/<repo>/next/` | the **next** channel: the head of `next` or `main`, whichever was pushed                 | a push to `next` or `main` |
 
 - Pages replaces the whole site on each deploy, so every run builds both: a branch push rebuilds `/next/` and keeps the
   stable build of the newest stable tag, a tag push rebuilds stable and `/next/` from the branch heads. Only tags and
-  branches that contain `apps/web` count (the old upstream tags `v26.9.x` do not), and with no stable tag yet `/`
-  just forwards to `/next/`.
+  branches that contain `apps/web` count (the old upstream tags `v26.9.x` do not), and with no stable tag yet
+  `/app/` just forwards to `/next/`.
 - A pre-release tag (`v26.12.0-next.1`, `-rc.1`, `-beta.1`) does **not** deploy: a test build never replaces stable.
   Cut those from a branch push instead.
 - It never runs for pull requests (no `pull_request` trigger and a guard in the job), so a fork cannot deploy or reach
   the Pages environment. It uses nothing but `GITHUB_TOKEN` (`contents: read`; `pages: write` and `id-token: write`
   only in the deploy job). The optional `VITE_GIPHY_API_KEY` / `VITE_KLIPY_API_KEY` secrets switch the GIF tabs on, see
   [docs/SECRETS.md](docs/SECRETS.md).
-- The app is built for the subpath with `BASE_PATH` (read by `apps/web/vite.config.ts`; `/<repo>/` and
+- The app is built for the subpath with `BASE_PATH` (read by `apps/web/vite.config.ts`; `/<repo>/app/` and
   `/<repo>/next/`). Every public asset, the service worker, the router basename and the sign-in callback follow it
   through `apps/web/src/util/publicUrl.ts`. A repository variable `PAGES_BASE_PATH` (ending in `/`, for example `/`)
-  replaces the default `/<repo>/` when the site is served from a custom domain. The desktop build ignores it.
-- Deep links such as `/<repo>/r/!room:server` have no file on Pages: `404.html` loads the `index.html` of the app the
+  replaces the default `/<repo>/` when the site is served from a custom domain; set `PAGES_URL` to its full address
+  then, for the link previews. The desktop build ignores both.
+- The app was at `/<repo>/` until December 2026. `404.html` sends its old links on to `app/`, `youtube-player.html`
+  stays at the root for the desktop apps, and `sw.js` there removes the old service worker.
+- Deep links such as `/<repo>/app/r/!room:server` have no file on Pages: `404.html` loads the `index.html` of the app the
   path belongs to and lets its router take over (`.github/workflows/pages/`).
 - The two builds share one browser origin, which also shares storage, so a risky `next` change can break the stable
   site's session until site data is cleared.

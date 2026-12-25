@@ -50,7 +50,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "prepare": "husky",
-    "test:ci": "node tools/ci/icons-gate.mjs && node tools/ci/i18n-keys-gate.mjs && node --test tools/ci/assemble-release.test.mjs tools/help/build.test.mjs"
+    "test:ci": "node tools/ci/icons-gate.mjs && node tools/ci/i18n-keys-gate.mjs && node --test tools/ci/assemble-release.test.mjs tools/help/build.test.mjs tools/site/build.test.mjs"
   },
   "engines": {
     "node": ">=22"
