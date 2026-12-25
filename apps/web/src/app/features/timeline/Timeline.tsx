@@ -1403,7 +1403,7 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
                           initial
                         />
                       ) : (
-                        <MessageSkeletonList count={BACK_SKELETON_ROWS} startGroup={3} />
+                        <MessageSkeletonList count={BACK_SKELETON_ROWS} startGroup={3} still />
                       )}
                     </div>
                   )}
@@ -1428,7 +1428,7 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
 
                   {!isSearching && (!liveTimelineLinked || !rangeAtEnd) && (
                     <div ref={observeFrontAnchor} className={css.timelinePlaceholder}>
-                      <MessageSkeletonList count={FRONT_SKELETON_ROWS} />
+                      <MessageSkeletonList count={FRONT_SKELETON_ROWS} still />
                     </div>
                   )}
 

@@ -1,4 +1,4 @@
-import { keyframes, style } from '@vanilla-extract/css';
+import { createVar, fallbackVar, keyframes, style } from '@vanilla-extract/css';
 import { vars } from '@/theme/vars.css';
 import { fadeIn } from '@/theme/animations.css';
 import { msgRow, msgRowGrouped, msgAvatarCol, msgBody } from './Timeline.css';
@@ -13,6 +13,8 @@ const sweep = keyframes({
   to: { transform: `translateX(${flipX('100%')})` },
 });
 
+const sweepAnimation = createVar();
+
 const shimmerBlock = {
   position: 'relative',
   overflow: 'hidden',
@@ -24,7 +26,7 @@ const shimmerBlock = {
       inset: 0,
       backgroundImage: `linear-gradient(90deg, transparent, ${vars.color.bgHover}, transparent)`,
       transform: `translateX(${flipX('-100%')})`,
-      animation: `${sweep} 1.4s linear infinite`,
+      animation: fallbackVar(sweepAnimation, `${sweep} 1.4s linear infinite`),
     },
   },
 } as const;
@@ -43,6 +45,12 @@ export const initial = style({
   overflow: 'hidden',
   justifyContent: 'flex-end',
   animation: `${fadeIn} 160ms ease-out 150ms both`,
+});
+
+// Above and below the messages the skeleton waits out of view, or passes by while scrolling: there
+// the sweep would only cost frames.
+export const still = style({
+  vars: { [sweepAnimation]: 'none' },
 });
 
 // Rows reuse the real message row classes so paddings (including the compact

@@ -8,7 +8,7 @@ const MAX_SIZE = 256;
  * until it is needed. Undefined until the frame is ready; an image that cannot be redrawn is
  * returned as it is.
  */
-export function useStillFrame(src: string | undefined): string | undefined {
+export function useStillFrame(src: string | undefined, maxSize = MAX_SIZE): string | undefined {
   const [still, setStill] = useState<{ from: string; url: string } | null>(null);
 
   useEffect(() => {
@@ -18,7 +18,7 @@ export function useStillFrame(src: string | undefined): string | undefined {
     image.onload = () => {
       if (cancelled) return;
       try {
-        const scale = Math.min(1, MAX_SIZE / Math.max(image.naturalWidth, image.naturalHeight, 1));
+        const scale = Math.min(1, maxSize / Math.max(image.naturalWidth, image.naturalHeight, 1));
         const canvas = document.createElement('canvas');
         canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
         canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
@@ -35,7 +35,7 @@ export function useStillFrame(src: string | undefined): string | undefined {
     return () => {
       cancelled = true;
     };
-  }, [src]);
+  }, [src, maxSize]);
 
   if (!src) return undefined;
   return still?.from === src ? still.url : undefined;

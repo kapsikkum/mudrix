@@ -27,6 +27,8 @@ import { CopyButton } from '@/app/components/Button';
 import { Tooltip } from '@/app/components/Tooltip';
 import { highlightQuery } from '@/app/hooks/useSearch';
 import { isDesktop, isLinuxDesktop } from '@/bridge/desktop';
+import { isRtl } from '@/i18n/direction';
+import { htmlDirection, textDirection } from '@/util/textDirection';
 import { useRoom } from '@/app/data';
 import {
   renderTextContent,
@@ -36,6 +38,7 @@ import {
 } from './textContent';
 import { getMediaAnimates, gifSourceRef, plainMediaUrl } from './media';
 import { MediaSpoiler } from './MediaSpoiler';
+import { LoadingPulse } from './LoadingPulse';
 import { VideoPlaceholder } from './VideoPlaceholder';
 import { GifLinkEmbed } from './GifLinkEmbed';
 import { GifFavouriteButton } from './GifFavouriteButton';
@@ -222,6 +225,11 @@ interface RichHtmlProps {
   onRevealSpoiler: (index: number) => void;
 }
 
+function bidiTextClass(direction: 'ltr' | 'rtl' | null): string {
+  const againstPage = direction !== null && (direction === 'rtl') !== isRtl();
+  return againstPage ? css.bidiTextAgainstPage : css.bidiText;
+}
+
 function RichHtml({
   html,
   className,
@@ -232,6 +240,7 @@ function RichHtml({
   onRevealSpoiler,
 }: RichHtmlProps) {
   const segments = useMemo(() => splitRichHtml(html), [html]);
+  const bidiClass = bidiTextClass(useMemo(() => htmlDirection(html), [html]));
   const wrapRef = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
@@ -309,7 +318,7 @@ function RichHtml({
     <span
       ref={wrapRef}
       dir="auto"
-      className={className ? `${css.bidiText} ${className}` : css.bidiText}
+      className={className ? `${bidiClass} ${className}` : bidiClass}
       onClick={onClick}
       onKeyDown={onKeyDown}
     >
@@ -433,9 +442,9 @@ function StickerBox({
       ) : mediaFailure ? (
         <MediaError failure={mediaFailure} onRetry={onRetryMedia} inBox />
       ) : (
-        <div className={css.mediaBoxPulse}>
+        <LoadingPulse>
           <StickerIcon size={32} className={css.stickerPulseGlyph} />
-        </div>
+        </LoadingPulse>
       )}
       {overlay}
     </div>
@@ -825,7 +834,7 @@ export function MessageContent({
       </div>
     ) : (
       <div className={css.mediaBox} style={blurStyle}>
-        {!blur && <div className={css.mediaBoxPulse} />}
+        {!blur && <LoadingPulse />}
       </div>
     );
     return captionHtml ? (
@@ -993,7 +1002,7 @@ export function MessageContent({
       </div>
     ) : (
       <div className={css.mediaBox} style={blurStyle}>
-        {!blur && <div className={css.mediaBoxPulse} />}
+        {!blur && <LoadingPulse />}
       </div>
     );
     return captionHtml ? (
@@ -1189,7 +1198,7 @@ export function MessageContent({
   if (searchQuery && body) {
     const parts = highlightQuery(body, searchQuery);
     return (
-      <span dir="auto" className={css.bidiText}>
+      <span dir="auto" className={bidiTextClass(textDirection(body))}>
         {parts.map((p, i) =>
           p.highlighted ? (
             <mark key={i} className={headerCss.searchHighlight}>

@@ -103,6 +103,8 @@ interface MessageSkeletonListProps {
   label?: string;
   /** Hold back the fade-in so a fast load never flashes the skeleton. */
   initial?: boolean;
+  /** Without the moving shimmer, for a list that is mostly out of view. */
+  still?: boolean;
 }
 
 export function MessageSkeletonList({
@@ -110,11 +112,12 @@ export function MessageSkeletonList({
   startGroup = 0,
   label,
   initial = false,
+  still = false,
 }: MessageSkeletonListProps) {
   const rows = buildRows(count, startGroup);
   return (
     <div
-      className={initial ? `${css.list} ${css.initial}` : css.list}
+      className={`${css.list} ${initial ? css.initial : ''} ${still ? css.still : ''}`}
       {...(label
         ? { role: 'status', 'aria-label': label, 'aria-busy': true }
         : { 'aria-hidden': true })}

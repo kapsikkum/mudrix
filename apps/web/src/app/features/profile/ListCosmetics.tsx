@@ -9,11 +9,14 @@ import {
   type NameplateId,
   type ProfileStatus,
 } from '@/util/profileCosmetics';
+import { useStillFrame } from '@/app/hooks/useStillFrame';
 import { useResolvedNameplate, useResolveCosmetic } from './ProfileCosmetics';
 import * as css from './ListCosmetics.css';
 
 /** Decorations in lists are drawn from a small thumbnail (96px covers a 48px avatar at 2x). */
 const STATIC_THUMB_SIZE = 96;
+/** A wide sidebar at 2x */
+const NAMEPLATE_STILL_SIZE = 640;
 
 /**
  * Callback ref plus a flag that turns true the first time the element scrolls near the
@@ -136,7 +139,10 @@ export function ListDecoratedAvatar({
   );
 }
 
-/** Nameplate background for a list row; a no-op without a nameplate. */
+/**
+ * Nameplate background for a list row; a no-op without a nameplate. It moves only while the row
+ * is pointed at: every animated plate in a list would keep the whole window redrawing.
+ */
 export function ListNameplate({
   nameplate,
   client,
@@ -145,18 +151,35 @@ export function ListNameplate({
   client?: MatrixClient | null;
 }) {
   const { src, palette, active } = useResolvedNameplate(nameplate, client);
+  const still = useStillFrame(src, NAMEPLATE_STILL_SIZE);
+  const [plate, setPlate] = useState<HTMLElement | null>(null);
+  const [hovered, setHovered] = useState(false);
+  useEffect(() => {
+    const row = plate?.parentElement;
+    if (!row) return undefined;
+    const enter = () => setHovered(true);
+    const leave = () => setHovered(false);
+    row.addEventListener('pointerenter', enter);
+    row.addEventListener('pointerleave', leave);
+    return () => {
+      row.removeEventListener('pointerenter', enter);
+      row.removeEventListener('pointerleave', leave);
+    };
+  }, [plate]);
   if (!active) return null;
+  const shown = hovered ? src : still;
   const rgb = nameplatePaletteRgb(palette);
   return (
     <span
+      ref={setPlate}
       className={css.listNameplate}
       aria-hidden="true"
       // The artwork is the whole wash; a palette tint is only the fallback for a plate with no art.
       style={src ? undefined : { background: `rgba(${rgb}, 0.35)` }}
     >
-      {src && (
+      {shown && (
         <img
-          src={src}
+          src={shown}
           alt=""
           className={css.listNameplateImg}
           draggable={false}
