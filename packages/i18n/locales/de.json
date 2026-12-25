@@ -3708,7 +3708,7 @@
     "reportsFailed": "Benutzer und Raum konnten nicht gemeldet werden: {{error}}",
     "knockBody": "Ein Admin muss deine Anfrage bestätigen, bevor du beitreten kannst."
   },
-  "permissions": {
+  "devicePermissions": {
     "ask": {
       "microphone": "Darf Mudrix dein Mikrofon verwenden?",
       "camera": "Darf Mudrix deine Kamera verwenden?",

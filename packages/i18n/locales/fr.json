@@ -3708,7 +3708,7 @@
     "reportsFailed": "Impossible de signaler l'utilisateur et le salon : {{error}}",
     "knockBody": "Un administrateur doit approuver votre demande avant que vous puissiez rejoindre."
   },
-  "permissions": {
+  "devicePermissions": {
     "ask": {
       "microphone": "Autoriser Mudrix à utiliser votre micro ?",
       "camera": "Autoriser Mudrix à utiliser votre caméra ?",

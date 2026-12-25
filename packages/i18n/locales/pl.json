@@ -3842,7 +3842,7 @@
     "reportsFailed": "Nie udało się zgłosić użytkownika i pokoju: {{error}}",
     "knockBody": "Administrator musi zatwierdzić twoją prośbę, zanim dołączysz."
   },
-  "permissions": {
+  "devicePermissions": {
     "ask": {
       "microphone": "Zezwolić Mudrix na używanie mikrofonu?",
       "camera": "Zezwolić Mudrix na używanie kamery?",

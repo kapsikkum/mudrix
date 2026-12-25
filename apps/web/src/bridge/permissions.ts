@@ -35,10 +35,10 @@ function ask(permissions: AppPermission[]): Promise<boolean> {
     }
     refuse = () => resolve(false);
     void confirm({
-      title: i18n.t(`permissions.ask.${what}`),
-      message: i18n.t(`permissions.askNote.${what}`),
-      confirmLabel: i18n.t('permissions.allow'),
-      cancelLabel: i18n.t('permissions.notNow'),
+      title: i18n.t(`devicePermissions.ask.${what}`),
+      message: i18n.t(`devicePermissions.askNote.${what}`),
+      confirmLabel: i18n.t('devicePermissions.allow'),
+      cancelLabel: i18n.t('devicePermissions.notNow'),
     }).then(resolve);
   });
 }
@@ -56,7 +56,7 @@ export function installPermissionGate(): void {
     media.getUserMedia = async (constraints) => {
       const permissions = mediaPermissions(constraints);
       if (!(await mayUse(permissions))) {
-        throw new DOMException(i18n.t('permissions.denied'), 'NotAllowedError');
+        throw new DOMException(i18n.t('devicePermissions.denied'), 'NotAllowedError');
       }
       return getUserMedia(constraints);
     };
@@ -75,7 +75,7 @@ export function installPermissionGate(): void {
           }
           onError?.({
             code: 1,
-            message: i18n.t('permissions.denied'),
+            message: i18n.t('devicePermissions.denied'),
             PERMISSION_DENIED: 1,
             POSITION_UNAVAILABLE: 2,
             TIMEOUT: 3,

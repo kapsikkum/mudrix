@@ -3708,7 +3708,7 @@
     "reportsFailed": "Impossibile segnalare l'utente e la stanza: {{error}}",
     "knockBody": "Un amministratore deve approvare la tua richiesta prima che tu possa entrare."
   },
-  "permissions": {
+  "devicePermissions": {
     "ask": {
       "microphone": "Consentire a Mudrix di usare il microfono?",
       "camera": "Consentire a Mudrix di usare la fotocamera?",

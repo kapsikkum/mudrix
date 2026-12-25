@@ -41,7 +41,7 @@ interface Props {
 
 const ERROR_KEYS: Record<Exclude<VoiceRecorderError, null>, string> = {
   unsupported: 'composer.voice.unsupported',
-  permission: isDesktop ? 'permissions.denied' : 'composer.voice.permissionDenied',
+  permission: isDesktop ? 'devicePermissions.denied' : 'composer.voice.permissionDenied',
   failed: 'composer.voice.failed',
 };
 

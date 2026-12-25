@@ -3708,7 +3708,7 @@
     "reportsFailed": "Não foi possível denunciar o usuário e a sala: {{error}}",
     "knockBody": "Um administrador precisa aprovar sua solicitação antes que você possa entrar."
   },
-  "permissions": {
+  "devicePermissions": {
     "ask": {
       "microphone": "Permitir que o Mudrix use seu microfone?",
       "camera": "Permitir que o Mudrix use sua câmera?",

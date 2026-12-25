@@ -3708,7 +3708,7 @@
     "reportsFailed": "Kan gebruiker en kamer niet melden: {{error}}",
     "knockBody": "Een beheerder moet je verzoek goedkeuren voordat je kunt deelnemen."
   },
-  "permissions": {
+  "devicePermissions": {
     "ask": {
       "microphone": "Mag Mudrix je microfoon gebruiken?",
       "camera": "Mag Mudrix je camera gebruiken?",

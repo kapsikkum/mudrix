@@ -3708,7 +3708,7 @@
     "reportsFailed": "Kullanıcı ve oda bildirilemedi: {{error}}",
     "knockBody": "Katılabilmeniz için bir yöneticinin isteğinizi onaylaması gerekiyor."
   },
-  "permissions": {
+  "devicePermissions": {
     "ask": {
       "microphone": "Mudrix mikrofonunuzu kullansın mı?",
       "camera": "Mudrix kameranızı kullansın mı?",

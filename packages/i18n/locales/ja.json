@@ -3708,7 +3708,7 @@
     "reportsFailed": "ユーザーとルームを報告できませんでした: {{error}}",
     "knockBody": "参加するには管理者がリクエストを承認する必要があります。"
   },
-  "permissions": {
+  "devicePermissions": {
     "ask": {
       "microphone": "Mudrix にマイクの使用を許可しますか？",
       "camera": "Mudrix にカメラの使用を許可しますか？",

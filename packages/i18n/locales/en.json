@@ -3708,7 +3708,7 @@
     "reportsFailed": "Failed to report user and room: {{error}}",
     "knockBody": "An admin has to approve your request before you can join."
   },
-  "permissions": {
+  "devicePermissions": {
     "ask": {
       "microphone": "Let Mudrix use your microphone?",
       "camera": "Let Mudrix use your camera?",
