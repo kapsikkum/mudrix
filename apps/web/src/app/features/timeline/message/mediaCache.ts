@@ -53,6 +53,7 @@ export function onMediaCacheCleared(listener: () => void): () => void {
 // In-memory blob URL cache, keyed per account so one account's URLs are never served to another.
 const blobUrlCache = new Map<string, { blobUrl: string; mimeType: string }>();
 const MAX_MEMORY_ENTRIES = 2000;
+const retained = new Map<string, number>();
 
 function scopedBlobKey(key: string): string {
   return `${getStoredUserId() ?? 'anon'}\0${key}`;
@@ -74,11 +75,11 @@ export function setCachedBlobUrl(key: string, blobUrl: string, mimeType: string)
     URL.revokeObjectURL(existing.blobUrl);
   }
   if (blobUrlCache.size >= MAX_MEMORY_ENTRIES) {
-    const lruKey = blobUrlCache.keys().next().value;
-    if (lruKey !== undefined) {
-      const evicted = blobUrlCache.get(lruKey);
-      if (evicted) URL.revokeObjectURL(evicted.blobUrl);
+    for (const [lruKey, evicted] of blobUrlCache) {
+      if (retained.has(evicted.blobUrl)) continue;
+      URL.revokeObjectURL(evicted.blobUrl);
       blobUrlCache.delete(lruKey);
+      break;
     }
   }
   blobUrlCache.set(scopedKey, { blobUrl, mimeType });
@@ -90,6 +91,19 @@ export function deleteCachedBlobUrl(key: string, revoke = false): void {
   if (!existing) return;
   if (revoke) URL.revokeObjectURL(existing.blobUrl);
   blobUrlCache.delete(scopedKey);
+}
+
+/** Keeps a URL that is playing from being dropped to make room. Returns the release. */
+export function retainCachedBlobUrl(blobUrl: string): () => void {
+  retained.set(blobUrl, (retained.get(blobUrl) ?? 0) + 1);
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    const left = (retained.get(blobUrl) ?? 1) - 1;
+    if (left > 0) retained.set(blobUrl, left);
+    else retained.delete(blobUrl);
+  };
 }
 
 let dbPromise: Promise<IDBDatabase> | null = null;

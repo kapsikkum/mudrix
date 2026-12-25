@@ -88,6 +88,7 @@ import { MemberSummaryCollapse, MemberSummaryLine } from './message/memberSummar
 import { Composer } from './composer';
 import { RoomHeader } from './RoomHeader';
 import { getErrorMessage } from '@/util/error';
+import { AudioPlaybacks, AudioPlaybacksContext } from '@/app/hooks/useAudioPlayback';
 import { ImagePacksProvider } from '@/app/hooks/useImagePacks';
 import { Tooltip } from '@/app/components/Tooltip';
 import * as css from './Timeline.css';
@@ -253,6 +254,15 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
   eventsRef.current = entriesById;
 
   const { stickerWidget } = useWidgets(client, roomId);
+  const [audioPlaybacks] = useState(() => new AudioPlaybacks());
+  useEffect(() => () => audioPlaybacks.stopAll(), [audioPlaybacks, roomId]);
+  useEffect(
+    () =>
+      audioPlaybacks.stopDeleted(
+        (id) => optimisticRedactedIds.has(id) || entriesById.get(id)?.content.type === 'redacted'
+      ),
+    [audioPlaybacks, entriesById, optimisticRedactedIds]
+  );
 
   const callActions = useAtomValue(callActionsAtom);
   const callUi = useAtomValue(callUiAtom);
@@ -1429,23 +1439,25 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
                     </div>
                   )}
 
-                  {serverSearchEnabled ? (
-                    <SearchResults
-                      roomId={roomId}
-                      query={search.query}
-                      status={serverSearch.status}
-                      results={serverSearch.hits}
-                      loadingMore={serverSearch.loadingMore}
-                      next={serverSearch.next}
-                      error={serverSearch.error}
-                      onLoadMore={serverSearch.loadMore}
-                      onJump={handleSearchResultJump}
-                    />
-                  ) : isSearching ? (
-                    filteredItems.map((timelineItem) => renderMessage(timelineItem))
-                  ) : (
-                    getItems().map(eventRenderer)
-                  )}
+                  <AudioPlaybacksContext.Provider value={audioPlaybacks}>
+                    {serverSearchEnabled ? (
+                      <SearchResults
+                        roomId={roomId}
+                        query={search.query}
+                        status={serverSearch.status}
+                        results={serverSearch.hits}
+                        loadingMore={serverSearch.loadingMore}
+                        next={serverSearch.next}
+                        error={serverSearch.error}
+                        onLoadMore={serverSearch.loadMore}
+                        onJump={handleSearchResultJump}
+                      />
+                    ) : isSearching ? (
+                      filteredItems.map((timelineItem) => renderMessage(timelineItem))
+                    ) : (
+                      getItems().map(eventRenderer)
+                    )}
+                  </AudioPlaybacksContext.Provider>
 
                   {!isSearching && (!liveTimelineLinked || !rangeAtEnd) && (
                     <div ref={observeFrontAnchor} className={css.timelinePlaceholder}>

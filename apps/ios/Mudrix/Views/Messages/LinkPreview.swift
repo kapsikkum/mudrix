@@ -1336,6 +1336,8 @@ private final class EmbedAudioModel: ObservableObject {
             return
         }
         guard let player = player ?? open(raw) else { return }
+        AudioPlayback.pauseCurrent()
+        AudioPlayback.currentVideo = player
         player.play()
         isPlaying = true
     }

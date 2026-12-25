@@ -434,6 +434,7 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
         delay(1_500)
         if (timeline.entries.isEmpty() && !timeline.reachedStart) loadOlder()
     }
+    val audioPlaybacks = rememberAudioPlaybacks(timeline)
     // Looking at a thread marks its replies as seen (the unread dot in the inbox)
     if (threadRoot != null) LaunchedEffect(threadRoot, timeline.entries.size) { chat.mudrix.android.matrix.ThreadLastSeen.markSeen(threadRoot) }
     LaunchedEffect(room.id, room.isTombstoned) {
@@ -613,7 +614,7 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
             onJumpToDate = { showJumpToDate = true }, onSearch = { showSearch = true },
             threadsUnread = threadUnreads.values.fold(UnreadState()) { s, t -> s + UnreadState(t.unread > 0, t.mentions.toInt()) })
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            CompositionLocalProvider(LocalRoomRoles provides roomRoles, LocalMediaViewerActions provides viewerActions, LocalMediaTimeline provides timeline, LocalThreadUnreads provides threadUnreads) {
+            CompositionLocalProvider(LocalRoomRoles provides roomRoles, LocalMediaViewerActions provides viewerActions, LocalMediaTimeline provides timeline, LocalThreadUnreads provides threadUnreads, LocalAudioPlaybacks provides audioPlaybacks) {
             LazyColumn(
                 Modifier.fillMaxSize().alpha(if (positioned && opening) 0f else 1f),
                 state = listState,
@@ -1921,7 +1922,7 @@ private fun MessageContent(
                 onReveal = onRevealMedia,
             )
         }
-        is ChatEntry.Kind.Audio -> AudioMessageView(kind.media, kind.isVoice, kind.waveform)
+        is ChatEntry.Kind.Audio -> AudioMessageView(entry, kind.media, kind.isVoice, kind.waveform)
         is ChatEntry.Kind.File -> BubbleFrame(isClassic, entry.isOwn, end = alignEnd) { FileMessageView(kind.media, bubble = isClassic, ownBubble = isClassic && entry.isOwn) }
         is ChatEntry.Kind.Location -> LocationMessageView(kind.geoUri, kind.description)
         is ChatEntry.Kind.Poll -> PollMessageView(
@@ -1974,7 +1975,7 @@ private fun MessageContent(
                 }
                 kind.items.forEach { item ->
                     when (val file = item.kind) {
-                        is ChatEntry.Kind.Audio -> AudioMessageView(file.media, file.isVoice, file.waveform)
+                        is ChatEntry.Kind.Audio -> AudioMessageView(item, file.media, file.isVoice, file.waveform)
                         is ChatEntry.Kind.File -> BubbleFrame(isClassic, entry.isOwn, end = alignEnd) {
                             FileMessageView(file.media, bubble = isClassic, ownBubble = isClassic && entry.isOwn)
                         }

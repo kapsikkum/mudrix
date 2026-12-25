@@ -370,7 +370,10 @@ private fun EmbedAudioClip(url: String) {
     var position by remember(url) { mutableLongStateOf(0L) }
     DisposableEffect(player) {
         val current = player
-        onDispose { current?.release() }
+        onDispose {
+            current?.let(AudioPlayback::release)
+            current?.release()
+        }
     }
     LaunchedEffect(player, playing) {
         while (playing && isActive) {
@@ -415,7 +418,12 @@ private fun EmbedAudioClip(url: String) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3)) {
         Box(
             Modifier.touchTarget().size(WZ.Space.space10).clip(CircleShape).background(theme.accent)
-                .clickable(role = Role.Button) { if (playing) player?.pause() else (player ?: start()).play() }
+                .clickable(role = Role.Button) {
+                    if (playing) player?.pause() else (player ?: start()).run {
+                        AudioPlayback.claim(this, ::pause)
+                        play()
+                    }
+                }
                 .semantics { contentDescription = label },
             contentAlignment = Alignment.Center,
         ) {
@@ -520,6 +528,7 @@ private fun EmbedVideo(url: String, active: Boolean, playNow: Boolean) {
         ExoPlayer.Builder(context).build().apply {
             setMediaItem(MediaItem.fromUri(Uri.parse(url)))
             prepare()
+            if (playNow) AudioPlayback.pauseCurrent()
             playWhenReady = playNow
         }
     }

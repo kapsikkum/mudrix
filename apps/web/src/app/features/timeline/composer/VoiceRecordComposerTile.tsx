@@ -13,6 +13,7 @@ import {
   XIcon,
 } from '@phosphor-icons/react';
 import { isDesktop } from '@/bridge/desktop';
+import { pauseOtherPlayback } from '@/app/hooks/useAudioPlayback';
 import { useToast } from '@/app/hooks/useToast';
 import { Tooltip } from '@/app/components/Tooltip';
 import { getErrorMessage } from '@/util/error';
@@ -249,7 +250,10 @@ export function VoiceRecordComposerTile({
           ref={audioRef}
           src={previewUrl ?? undefined}
           className={css.hiddenAudio}
-          onPlay={() => setPlaying(true)}
+          onPlay={(e) => {
+            pauseOtherPlayback(e.currentTarget);
+            setPlaying(true);
+          }}
           onPause={() => setPlaying(false)}
           onEnded={() => {
             setPlaying(false);

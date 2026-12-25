@@ -5,6 +5,7 @@ import { useSetAtom } from 'jotai';
 import { PauseIcon, PlayIcon } from '@phosphor-icons/react';
 import { MudrixClient } from '@mudrix/core';
 import type { LinkEmbedCard } from '@/core/rpc/api.gen';
+import { pauseOtherPlayback } from '@/app/hooks/useAudioPlayback';
 import { RangeInput } from '@/app/components/Slider/RangeInput';
 import { MediaLightbox } from '@/app/components/MediaLightbox/MediaLightbox';
 import { linkEmbedModeAtoms } from '@/app/store/atoms';
@@ -113,7 +114,10 @@ function AudioClip({ src, style }: { src: string; style: CSSProperties }) {
         ref={audioRef}
         src={src}
         preload="metadata"
-        onPlay={() => setPlaying(true)}
+        onPlay={(e) => {
+          pauseOtherPlayback(e.currentTarget);
+          setPlaying(true);
+        }}
         onPause={() => setPlaying(false)}
         onEnded={(e) => {
           e.currentTarget.currentTime = 0;

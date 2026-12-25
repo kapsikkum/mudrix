@@ -26,6 +26,7 @@ import * as css from './MediaLightbox.css';
 import { useLightboxTouch } from './useLightboxTouch';
 import { CaretLeftIcon, CaretRightIcon } from '@/app/components/icons/directional';
 import { isRtl } from '@/i18n/direction';
+import { pauseOtherPlayback } from '@/app/hooks/useAudioPlayback';
 
 export interface LightboxMedia {
   /** Tells items apart when the list around them changes (the room viewer loading more). */
@@ -704,8 +705,9 @@ export function MediaLightbox({
                 controls={!isLinuxDesktop}
                 autoPlay
                 playsInline
-                onPlay={() => {
+                onPlay={(e) => {
                   hasStartedPlayback.current = true;
+                  pauseOtherPlayback(e.currentTarget);
                 }}
                 onLoadedMetadata={() => {
                   const el = videoRef.current;

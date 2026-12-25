@@ -58,6 +58,7 @@ import { linkPreviewsAtom, prettifyLinksAtom, sessionVerificationAtom } from '@/
 import { AudioFilePlayer } from '@/app/components/AudioFilePlayer/AudioFilePlayer';
 import { VideoOverlayControls } from '@/app/components/VideoOverlayControls';
 import { VoiceMessagePlayer } from '@/app/components/VoiceMessagePlayer/VoiceMessagePlayer';
+import { pauseOtherPlayback } from '@/app/hooks/useAudioPlayback';
 import { PollViewer } from './PollViewer';
 import { UndecryptableNote } from './UndecryptableMessage';
 import { LinkPreview } from './LinkPreview';
@@ -865,6 +866,8 @@ export function MessageContent({
     if (isVoiceMessage) {
       return (
         <VoiceMessagePlayer
+          entryId={event.id}
+          eventId={event.eventId}
           src={mediaSrc}
           loadSrc={requestFullRes}
           waveform={waveform}
@@ -876,6 +879,8 @@ export function MessageContent({
     const size = typeof media.size === 'number' && media.size >= 0 ? media.size : undefined;
     return (
       <AudioFilePlayer
+        entryId={event.id}
+        eventId={event.eventId}
         src={mediaSrc}
         loadSrc={requestFullRes}
         fileName={fileName}
@@ -968,7 +973,10 @@ export function MessageContent({
           playsInline
           preload={isLinuxDesktop ? 'none' : undefined}
           autoPlay={(!!src && playWhenLoaded) || videoLoad?.autoPlay}
-          onPlay={src ? undefined : () => setPlayWhenLoaded(true)}
+          onPlay={(e) => {
+            pauseOtherPlayback(e.currentTarget);
+            if (!src) setPlayWhenLoaded(true);
+          }}
           onPause={src ? undefined : () => setPlayWhenLoaded(false)}
           className={css.mediaFill}
           onError={(e) => {
