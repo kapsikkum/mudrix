@@ -411,6 +411,9 @@ export const viewBioButton = style({
   },
 });
 
+/** Below the full-width buttons, so it sits in their middle */
+export const viewProfileButton = style([viewBioButton, { alignSelf: 'center' }]);
+
 export const fullBio = style({
   fontSize: fontSize.sm,
   color: vars.color.textPrimary,

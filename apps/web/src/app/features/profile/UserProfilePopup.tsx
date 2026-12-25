@@ -1084,7 +1084,7 @@ export function UserProfilePopup() {
               {primaryActions}
               <button
                 type="button"
-                className={cardCss.viewBioButton}
+                className={cardCss.viewProfileButton}
                 onClick={() => setExpanded(true)}
               >
                 {t('profile.viewFullProfile')}
