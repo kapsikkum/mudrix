@@ -1365,7 +1365,8 @@ final class TimelineModel: ObservableObject {
         case 0: return ""
         case 1: return names[0]
         case 2: return L10n.format("timeline.memberSummary.pair", names[0], names[1])
-        default: return L10n.plural("timeline.memberSummary.others", count: names.count - 1, names[0], names.count - 1)
+        // The count comes first in the catalog, ahead of the name the text shows before it
+        default: return L10n.plural("timeline.memberSummary.others", count: names.count - 1, names.count - 1, names[0])
         }
     }
 
