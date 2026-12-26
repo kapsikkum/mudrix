@@ -69,6 +69,7 @@ import { ListIcon } from '@phosphor-icons/react';
 import { SIDE_PANEL_OVERLAY_QUERY, TABLET_QUERY } from '@/const/breakpoints';
 import { useBackToClose } from '@/app/hooks/useBackToClose';
 import { useEscape } from '@/app/hooks/useEscape';
+import { useClosingPanel } from '@/app/hooks/useClosingPanel';
 import { SWIPE_DRAWER_ATTR, SWIPE_SCRIM_ATTR, useSwipePanels } from '@/app/hooks/useSwipePanels';
 import { useEdgeSwipeBack, useLongPressContextMenu } from '@/app/hooks/useTouchGestures';
 import { TOUCH_FIRST_QUERY } from '@/theme/uiDensity';
@@ -476,12 +477,23 @@ export function ClientLayout() {
   const [widgetsPanelOpen, setWidgetsPanelOpen] = useAtom(widgetsPanelOpenAtom);
   // A room's widgets: not on a space overview or the home page
   const widgetsPanelVisible = widgetsPanelOpen && !spaceOverviewSpaceId && !!currentRoomId;
-  const closeWidgetsPanel = useCallback(() => setWidgetsPanelOpen(false), [setWidgetsPanelOpen]);
+  const hideWidgetsPanel = useCallback(() => setWidgetsPanelOpen(false), [setWidgetsPanelOpen]);
+  // As a bottom sheet the panel slides away before it unmounts
+  const {
+    closing: widgetsClosing,
+    requestClose: closeWidgetsPanel,
+    cancel: cancelWidgetsClose,
+  } = useClosingPanel(widgetsPanelVisible, hideWidgetsPanel, SIDE_PANEL_OVERLAY_QUERY);
   const [mediaPanelOpen, setMediaPanelOpen] = useAtom(mediaPanelOpenAtom);
   const currentRoom = currentRoomId ? roomsById.get(currentRoomId) : undefined;
   const mediaPanelVisible =
     mediaPanelOpen && !spaceOverviewSpaceId && !!currentRoom && !currentRoom.isInvite;
-  const closeMediaPanel = useCallback(() => setMediaPanelOpen(false), [setMediaPanelOpen]);
+  const hideMediaPanel = useCallback(() => setMediaPanelOpen(false), [setMediaPanelOpen]);
+  const {
+    closing: mediaClosing,
+    requestClose: closeMediaPanel,
+    cancel: cancelMediaClose,
+  } = useClosingPanel(mediaPanelVisible, hideMediaPanel, SIDE_PANEL_OVERLAY_QUERY);
   const roomChatRoomId = useAtomValue(roomChatRoomIdAtom);
   const closeRoomChat = useSetAtom(closeRoomChatAtom);
   const openRoomChat = useSetAtom(openRoomChatAtom);
@@ -568,7 +580,9 @@ export function ClientLayout() {
 
   useEffect(() => {
     cancelThreadsClose();
-  }, [currentRoomId, cancelThreadsClose]);
+    cancelWidgetsClose();
+    cancelMediaClose();
+  }, [currentRoomId, cancelThreadsClose, cancelWidgetsClose, cancelMediaClose]);
 
   useEffect(() => {
     if (membersPanelOpen) cancelThreadsClose();
@@ -794,13 +808,13 @@ export function ClientLayout() {
               />
             )}
 
-            {widgetsPanelVisible && currentRoomId && client && (
+            {(widgetsPanelVisible || widgetsClosing) && currentRoomId && client && (
               <>
                 <WidgetsPanel
                   key={currentRoomId}
                   client={client}
                   roomId={currentRoomId}
-                  className={sidePanelCss.sidePanelOpen}
+                  className={widgetsClosing ? undefined : sidePanelCss.sidePanelOpen}
                   onClose={closeWidgetsPanel}
                 />
                 <div
@@ -813,13 +827,13 @@ export function ClientLayout() {
               </>
             )}
 
-            {mediaPanelVisible && currentRoomId && client && (
+            {(mediaPanelVisible || mediaClosing) && currentRoomId && client && (
               <>
                 <MediaPanel
                   key={currentRoomId}
                   client={client}
                   roomId={currentRoomId}
-                  className={sidePanelCss.sidePanelOpen}
+                  className={mediaClosing ? undefined : sidePanelCss.sidePanelOpen}
                   onJumpToEvent={jumpFromMediaPanel}
                   onClose={closeMediaPanel}
                 />
