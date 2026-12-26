@@ -7,7 +7,7 @@ import {
 } from '../src/app/features/timeline/composer/gifCategories.ts';
 
 const localesDir = new URL('../../../packages/i18n/locales/', import.meta.url);
-const languages = ['de', 'en', 'es', 'fr', 'it', 'ja', 'nl', 'pl', 'pt', 'ru', 'tr'];
+const languages = ['de', 'en', 'es', 'fr', 'it', 'ja', 'nl', 'pl', 'pt', 'ru', 'tr', 'uk'];
 
 test('a category searches for its term, no category for nothing', () => {
   assert.equal(gifCategoryTerm('birthday'), 'happy birthday');
