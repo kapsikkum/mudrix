@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAtom, useAtomValue, useSetAtom } from 'jotai';
 import { ArrowClockwiseIcon, GearSixIcon, XIcon } from '@phosphor-icons/react';
@@ -20,6 +20,7 @@ import {
 import * as panelCss from '@/app/pages/client/SidePanel.css';
 import { Spinner } from '@/app/components/Spinner';
 import { useMediaQuery } from '@/app/hooks/useMediaQuery';
+import { useSwipeDownDismiss } from '@/app/hooks/useSwipeDownDismiss';
 import { SIDE_PANEL_OVERLAY_QUERY } from '@/const/breakpoints';
 import { isLightTheme } from '@/theme/customThemes';
 import { WidgetConsent, hasWidgetConsent } from './WidgetConsent';
@@ -42,9 +43,12 @@ export function WidgetsPanel({ client, roomId, className, onClose }: Props) {
   const setRoomSettingsTab = useSetAtom(roomSettingsTabAtom);
   const [width, setWidth] = useAtom(widgetsPanelWidthAtom);
   const theme = isLightTheme(useAtomValue(effectiveThemeAtom)) ? 'light' : 'dark';
-  // Phones and touch tablets show the panel as an overlay at its own width.
+  // Phones and touch tablets: a bottom sheet that a drag down closes. Touches inside the widget's
+  // frame never reach the app, so the drag starts from the header.
   const overlay = useMediaQuery(SIDE_PANEL_OVERLAY_QUERY);
   const isDesktop = useMediaQuery('(min-width: 769px)') && !overlay;
+  const sheetRef = useRef<HTMLElement>(null);
+  useSwipeDownDismiss({ enabled: overlay, sheetRef, onClose });
   const [activeId, setActiveId] = useState<string | null>(null);
   // undefined while loading; null when the widget's address can't be shown here
   const [url, setUrl] = useState<string | null | undefined>(undefined);
@@ -93,6 +97,10 @@ export function WidgetsPanel({ client, roomId, className, onClose }: Props) {
 
   return (
     <aside
+      ref={sheetRef}
+      data-swipe-back="panel"
+      data-swipe-drawer={overlay ? undefined : 'right'}
+      data-no-swipe={overlay ? true : undefined}
       className={`${panelCss.sidePanel}${className ? ` ${className}` : ''}`}
       aria-label={t('room.settings.widgets.title')}
       style={isDesktop ? { width: `${width}px` } : undefined}
