@@ -9,6 +9,7 @@
 #[path = "common/mod.rs"]
 mod common;
 
+use std::cell::RefCell;
 use std::time::Duration;
 
 use futures_channel::oneshot;
@@ -30,16 +31,19 @@ async fn eventually<T>(
     Err(format!("timed out waiting for {what}").into())
 }
 
-/// Watches the room list until `done` holds for it
+/// Watches the room list until `done` holds for it. A timeout reports the counts last seen for
+/// `watched` (a room id), so a failure says what the list held instead of only that it timed out.
 async fn room_list_until(
     client: &MudrixClient,
     what: &str,
+    watched: Option<&str>,
     done: impl Fn(&[RoomSummary]) -> bool,
 ) -> Result<Vec<RoomSummary>, BoxError> {
     let (tx, rx) = oneshot::channel();
     let mut tx = Some(tx);
-    let mut rooms: Vec<RoomSummary> = Vec::new();
+    let rooms: RefCell<Vec<RoomSummary>> = RefCell::new(Vec::new());
     let watch = client.watch_rooms(500, futures_util::stream::pending(), |diffs| {
+        let mut rooms = rooms.borrow_mut();
         for diff in diffs {
             diff.apply(&mut rooms);
         }
@@ -52,7 +56,18 @@ async fn room_list_until(
     tokio::select! {
         rooms = rx => Ok(rooms?),
         _ = watch => Err(format!("room list ended before {what}").into()),
-        _ = tokio::time::sleep(Duration::from_secs(20)) => Err(format!("timed out waiting for {what}").into()),
+        _ = tokio::time::sleep(Duration::from_secs(20)) => {
+            let rooms = rooms.borrow();
+            let seen = match watched.map(|id| find(&rooms, id)) {
+                None => String::new(),
+                Some(None) => ": the room was not in the list".to_owned(),
+                Some(Some(r)) => format!(
+                    ": saw {} notifications, {} mentions, {} unread messages, {} unread threads",
+                    r.unread_notifications, r.unread_mentions, r.unread_messages, r.unread_threads
+                ),
+            };
+            Err(format!("timed out waiting for {what}{seen}").into())
+        }
     }
 }
 
@@ -136,6 +151,19 @@ async fn main() -> Result<(), BoxError> {
     }
     println!("power levels: defaults for rooms, the full call map for voice rooms");
 
+    // Servers no longer ship `.m.rule.contains_user_name` (MSC4210), so the username only
+    // highlights as an explicit keyword. Push actions are evaluated as events arrive, so the rule
+    // has to be here before the messages are.
+    me.add_notification_keyword(&me_account.username).await?;
+    eventually("the keyword rule", async || {
+        me.notification_prefs()
+            .await
+            .keywords
+            .contains(&me_account.username)
+            .then_some(())
+    })
+    .await?;
+
     let room = me
         .create_room_with(CreateRoomOptions {
             name: "Unread".into(),
@@ -192,7 +220,7 @@ async fn main() -> Result<(), BoxError> {
             }),
         )
         .await?;
-    let rooms = room_list_until(&me, "unread counts", |rooms| {
+    let rooms = room_list_until(&me, "unread counts", Some(&room), |rooms| {
         find(rooms, &room).is_some_and(|r| r.unread_notifications == 3 && r.unread_mentions == 2)
     })
     .await?;
@@ -254,7 +282,7 @@ async fn main() -> Result<(), BoxError> {
     })
     .await?;
     tokio::time::sleep(Duration::from_secs(2)).await;
-    let rooms = room_list_until(&me, "the thread room", |rooms| {
+    let rooms = room_list_until(&me, "the thread room", Some(&edited), |rooms| {
         find(rooms, &edited).is_some()
     })
     .await?;
@@ -285,7 +313,7 @@ async fn main() -> Result<(), BoxError> {
             )
             .await?;
     }
-    room_list_until(&me, "encrypted unread counts", |rooms| {
+    room_list_until(&me, "encrypted unread counts", Some(&secret), |rooms| {
         find(rooms, &secret).is_some_and(|r| r.unread_notifications == 2)
     })
     .await?;
@@ -304,7 +332,7 @@ async fn main() -> Result<(), BoxError> {
     println!("removed {} recent messages of the other user", recent.len());
 
     let dm = other.start_dm(&me_id).await?;
-    let rooms = room_list_until(&me, "the DM invite", |rooms| {
+    let rooms = room_list_until(&me, "the DM invite", Some(&dm), |rooms| {
         find(rooms, &dm).is_some_and(|r| r.is_invite && r.is_direct)
     })
     .await?;
@@ -324,7 +352,7 @@ async fn main() -> Result<(), BoxError> {
             ..Default::default()
         })
         .await?;
-    room_list_until(&me, "the space invite", |rooms| {
+    room_list_until(&me, "the space invite", Some(&space), |rooms| {
         find(rooms, &space).is_some_and(|r| r.is_invite && r.is_space)
     })
     .await?;
@@ -340,7 +368,7 @@ async fn main() -> Result<(), BoxError> {
         .await?;
     let server = other_id.split_once(':').unwrap().1.to_owned();
     me.knock(&knock_room, None, &[server]).await?;
-    room_list_until(&me, "the knocked room", |rooms| {
+    room_list_until(&me, "the knocked room", Some(&knock_room), |rooms| {
         find(rooms, &knock_room).is_some_and(|r| r.is_knocked && !r.is_invite)
     })
     .await?;
