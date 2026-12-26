@@ -51,6 +51,14 @@ export const heroActions = style({
   gap: '8px',
 });
 
+/** A row of link buttons under a section heading. */
+export const linkRow = style({
+  display: 'flex',
+  alignItems: 'center',
+  flexWrap: 'wrap',
+  gap: '8px',
+});
+
 /** The "include pre-releases" switch under the buttons. */
 export const prereleaseRow = style({
   display: 'inline-flex',

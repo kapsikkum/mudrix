@@ -2948,7 +2948,9 @@
       "openLogs": "ログを開く",
       "downloadLogs": "ログをダウンロード",
       "logsOpenFailed": "ログを開けませんでした: {{error}}",
-      "shareLogs": "ログを共有"
+      "shareLogs": "ログを共有",
+      "support": "ヘルプとサポート",
+      "diagnostics": "診断"
     },
     "encryption": {
       "title": "暗号化",

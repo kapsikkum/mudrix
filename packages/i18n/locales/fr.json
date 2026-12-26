@@ -2948,7 +2948,9 @@
       "openLogs": "Ouvrir les journaux",
       "downloadLogs": "Télécharger les journaux",
       "logsOpenFailed": "Impossible d'ouvrir les journaux : {{error}}",
-      "shareLogs": "Partager les journaux"
+      "shareLogs": "Partager les journaux",
+      "support": "Aide et assistance",
+      "diagnostics": "Diagnostic"
     },
     "encryption": {
       "title": "Chiffrement",

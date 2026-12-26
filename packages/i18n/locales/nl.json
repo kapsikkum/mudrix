@@ -2948,7 +2948,9 @@
       "openLogs": "Logboeken openen",
       "downloadLogs": "Logboeken downloaden",
       "logsOpenFailed": "Kan de logboeken niet openen: {{error}}",
-      "shareLogs": "Logboeken delen"
+      "shareLogs": "Logboeken delen",
+      "support": "Hulp en ondersteuning",
+      "diagnostics": "Diagnostiek"
     },
     "encryption": {
       "title": "Versleuteling",

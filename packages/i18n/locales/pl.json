@@ -3064,7 +3064,9 @@
       "openLogs": "Otwórz logi",
       "downloadLogs": "Pobierz logi",
       "logsOpenFailed": "Nie udało się otworzyć logów: {{error}}",
-      "shareLogs": "Udostępnij logi"
+      "shareLogs": "Udostępnij logi",
+      "support": "Pomoc i wsparcie",
+      "diagnostics": "Diagnostyka"
     },
     "encryption": {
       "title": "Szyfrowanie",

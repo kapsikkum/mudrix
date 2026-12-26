@@ -2948,7 +2948,9 @@
       "openLogs": "Abrir registros",
       "downloadLogs": "Descargar registros",
       "logsOpenFailed": "No se pudieron abrir los registros: {{error}}",
-      "shareLogs": "Compartir registros"
+      "shareLogs": "Compartir registros",
+      "support": "Ayuda y soporte",
+      "diagnostics": "Diagnóstico"
     },
     "encryption": {
       "title": "Cifrado",

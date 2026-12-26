@@ -264,47 +264,6 @@ export function About() {
               <DownloadSimpleIcon size={16} />
               {t('getApps.title')}
             </button>
-            <a
-              href={HELP_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={heroCss.sourceBtn}
-            >
-              <QuestionIcon size={16} />
-              {t('titleBar.help')}
-            </a>
-            <a
-              href={SOURCE_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={heroCss.sourceBtn}
-            >
-              <GithubLogoIcon size={16} />
-              {t('settings.about.viewSourceOnGitHub')}
-            </a>
-            {hasWhatsNew && (
-              <button
-                type="button"
-                className={heroCss.sourceBtn}
-                onClick={() => setWhatsNewOpen(true)}
-              >
-                <SparkleIcon size={16} />
-                {t('whatsNew.title')}
-              </button>
-            )}
-            <button type="button" className={heroCss.sourceBtn} onClick={openLogs}>
-              <FileTextIcon size={16} />
-              {openLogFolder ? t('settings.about.openLogs') : t('settings.about.downloadLogs')}
-            </button>
-            <a
-              href={PRIVACY_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={heroCss.sourceBtn}
-            >
-              <ShieldCheckIcon size={16} />
-              {t('settings.about.privacyPolicy')}
-            </a>
           </div>
           {managedByFlatpak && (
             <span className={heroCss.updateStatus} role="status">
@@ -335,6 +294,59 @@ export function About() {
                     : t('update.available')}
               </span>
             )}
+        </div>
+      </div>
+
+      <div className={css.section}>
+        <h3 className={css.sectionTitle}>{t('settings.about.support')}</h3>
+        <div className={heroCss.linkRow}>
+          <a
+            href={HELP_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={heroCss.sourceBtn}
+          >
+            <QuestionIcon size={16} />
+            {t('titleBar.help')}
+          </a>
+          {hasWhatsNew && (
+            <button
+              type="button"
+              className={heroCss.sourceBtn}
+              onClick={() => setWhatsNewOpen(true)}
+            >
+              <SparkleIcon size={16} />
+              {t('whatsNew.title')}
+            </button>
+          )}
+          <a
+            href={SOURCE_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={heroCss.sourceBtn}
+          >
+            <GithubLogoIcon size={16} />
+            {t('settings.about.viewSourceOnGitHub')}
+          </a>
+          <a
+            href={PRIVACY_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={heroCss.sourceBtn}
+          >
+            <ShieldCheckIcon size={16} />
+            {t('settings.about.privacyPolicy')}
+          </a>
+        </div>
+      </div>
+
+      <div className={css.section}>
+        <h3 className={css.sectionTitle}>{t('settings.about.diagnostics')}</h3>
+        <div className={heroCss.linkRow}>
+          <button type="button" className={heroCss.sourceBtn} onClick={openLogs}>
+            <FileTextIcon size={16} />
+            {openLogFolder ? t('settings.about.openLogs') : t('settings.about.downloadLogs')}
+          </button>
         </div>
       </div>
 
