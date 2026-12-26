@@ -121,6 +121,21 @@ to a dropped file outside those four folders without granting the app access to 
 directory. URI-only sources can only drop files the sandbox can already read; use the attachment
 picker for other files. The portal grant lasts for the session.
 
+## Updates
+
+The app never uses Tauri's updater in a Flatpak (`apps/desktop/src-tauri/src/update.rs` guards
+every path). Instead **Settings → About** offers "Update now" through `org.freedesktop.portal.Flatpak`
+(`CreateUpdateMonitor`, then `UpdateMonitor.Update`; portal interface version 2 or later, which is
+Flatpak 1.5 and newer). The update comes from the remote and branch the app was installed from, with
+Flatpak's own signature checks, so it only appears once the kapsikkum-apps repository has published
+it. That can be later than the GitHub release: the repository is rebuilt on a 6-hour schedule unless
+it is refreshed by hand (`RELEASING.md`). Mudrix has to be closed and opened again afterwards to
+run the new version.
+
+A build that adds permissions, a missing portal or a host that refuses the request falls back to
+the software center or `flatpak update chat.mudrix.desktop`. The manifest needs no permission for
+this; Flatpak lets every sandboxed app talk to `org.freedesktop.portal.*` names.
+
 ## Known limitations
 
 - **Not a Flathub submission.** The app id `chat.mudrix.desktop` ends in a lowercase `.desktop`, which
@@ -130,8 +145,6 @@ picker for other files. The portal grant lasts for the session.
   AppStream file and is advisory.
 - **x86_64 only.** The binary is built on `ubuntu-latest`; there is no arm64 leg (it would need an
   arm runner and a second bundle).
-- **No in-app updates.** Tauri's updater cannot replace a Flatpak; update with `flatpak update`.
-  The updater plugin's check may log an error the first time.
 - **Tray icon and autostart.** The tray library is bundled from Flathub's shared modules, so the
   app starts and registers with the StatusNotifier watcher; the icon only appears under a
   StatusNotifier host (stock GNOME needs the AppIndicator extension). The autostart plugin still
