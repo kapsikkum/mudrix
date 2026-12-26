@@ -239,7 +239,7 @@ private struct AddRoomsToSpaceSheet: View {
                     }
                 }
             }
-            .overlay { if candidates.isEmpty { ContentUnavailableView(String(localized: "space.noOtherRooms"), image: "ph-hash-straight-regular") } }
+            .overlay { if candidates.isEmpty { EmptyState(title: String(localized: "space.noOtherRooms"), image: "ph-hash-straight-regular") } }
             .navigationTitle(String(localized: "space.addRooms"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -305,7 +305,7 @@ struct RoomPacksView: View {
         }
         .overlay {
             if loaded && packs.isEmpty && !canEdit {
-                ContentUnavailableView(String(localized: "room.settings.emojis.empty"), image: "ph-smiley-regular")
+                EmptyState(title: String(localized: "room.settings.emojis.empty"), image: "ph-smiley-regular")
             }
         }
         .navigationTitle(String(localized: "room.settings.emojis.title"))

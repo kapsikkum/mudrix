@@ -558,6 +558,27 @@ extension Image {
     }
 }
 
+/// An empty screen's icon, title and optional note, in the app's font
+struct EmptyState: View {
+    let title: String
+    let image: String
+    var description: String? = nil
+
+    var body: some View {
+        ContentUnavailableView {
+            Label {
+                Text(title).font(.wizard(WZ.FontSize.lg, .semibold))
+            } icon: {
+                Image(image)
+            }
+        } description: {
+            if let description {
+                Text(description).font(.wizard(WZ.FontSize.sm))
+            }
+        }
+    }
+}
+
 private struct TabTitle: ViewModifier {
     let title: String
     @Environment(\.theme) private var theme

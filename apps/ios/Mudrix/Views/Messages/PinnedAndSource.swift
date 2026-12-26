@@ -47,8 +47,8 @@ struct PinnedMessagesView: View {
             .background(theme.bgSecondary)
             .overlay {
                 if messages.isEmpty {
-                    ContentUnavailableView(String(localized: "timeline.pinnedEmpty"), image: "ph-push-pin-regular",
-                                           description: Text(String(localized: "timeline.pinImportantMessagesFrom")))
+                    EmptyState(title: String(localized: "timeline.pinnedEmpty"), image: "ph-push-pin-regular",
+                               description: String(localized: "timeline.pinImportantMessagesFrom"))
                 }
             }
             .navigationTitle(String(localized: "room.header.pinnedMessages"))

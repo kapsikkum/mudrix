@@ -1116,7 +1116,7 @@ private struct MonthHeader: View {
 private struct LoadMoreFooter: View {
     @ObservedObject var model: TimelineModel
     let isEmpty: Bool
-    let emptyText: LocalizedStringKey
+    let emptyText: String
     let emptyIcon: String
     @Environment(\.theme) private var theme
 
@@ -1134,7 +1134,7 @@ private struct LoadMoreFooter: View {
                         }
                     }
             } else if isEmpty {
-                ContentUnavailableView(emptyText, image: emptyIcon)
+                EmptyState(title: emptyText, image: emptyIcon)
                     .padding(.top, WZ.Space.space10)
             }
         }
@@ -1178,7 +1178,7 @@ private struct MediaGrid: View {
                         MonthHeader(month: section.month)
                     }
                 }
-                LoadMoreFooter(model: model, isEmpty: items.isEmpty, emptyText: "timeline.noPhotosOrVideos", emptyIcon: "ph-images-regular")
+                LoadMoreFooter(model: model, isEmpty: items.isEmpty, emptyText: String(localized: "timeline.noPhotosOrVideos"), emptyIcon: "ph-images-regular")
             }
         }
         .fullScreenCover(item: Binding(get: { openIndex.map(IdentifiedInt.init) }, set: { openIndex = $0?.id })) { start in
@@ -1291,7 +1291,7 @@ private struct DocsList: View {
                     MonthHeader(month: section.month).listRowInsets(EdgeInsets())
                 }
             }
-            LoadMoreFooter(model: model, isEmpty: items.isEmpty, emptyText: "timeline.noDocuments", emptyIcon: "ph-file-regular")
+            LoadMoreFooter(model: model, isEmpty: items.isEmpty, emptyText: String(localized: "timeline.noDocuments"), emptyIcon: "ph-file-regular")
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
         }
@@ -1410,7 +1410,7 @@ private struct LinksList: View {
                     MonthHeader(month: section.month).listRowInsets(EdgeInsets())
                 }
             }
-            LoadMoreFooter(model: model, isEmpty: items.isEmpty, emptyText: "timeline.noLinks", emptyIcon: "ph-link-simple-regular")
+            LoadMoreFooter(model: model, isEmpty: items.isEmpty, emptyText: String(localized: "timeline.noLinks"), emptyIcon: "ph-link-simple-regular")
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
         }

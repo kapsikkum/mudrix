@@ -455,8 +455,8 @@ private struct StickerGrid: View {
                     .padding(.top, WZ.Space.space8)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             } else if stickerPacks.isEmpty {
-                ContentUnavailableView(String(localized: "composer.noStickers"), image: "ph-smiley-regular",
-                                       description: Text(String(localized: "composer.addImagesToYour")))
+                EmptyState(title: String(localized: "composer.noStickers"), image: "ph-smiley-regular",
+                           description: String(localized: "composer.addImagesToYour"))
             } else {
                 ScrollViewReader { proxy in
                     VStack(spacing: WZ.Space.space0) {
