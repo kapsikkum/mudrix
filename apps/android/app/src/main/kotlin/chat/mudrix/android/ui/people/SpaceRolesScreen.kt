@@ -342,7 +342,7 @@ private fun RoleDialog(
                         FormField(color, { color = it.trim() }, "#rrggbb", plain = true)
                     }
                 }
-                if (!validColor) Text(tr("room.settings.roles.color"), style = wizardFont(WZ.FontSize.sm), color = theme.danger)
+                if (!validColor) Text(tr("profile.accent.invalid"), style = wizardFont(WZ.FontSize.sm), color = theme.danger)
                 if (hoist != null) {
                     Row(
                         Modifier.fillMaxWidth().heightIn(min = WZ.Space.space11).clickable { separate = !separate },
