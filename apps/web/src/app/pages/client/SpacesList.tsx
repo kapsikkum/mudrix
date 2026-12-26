@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, Fragment } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, Fragment } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   HouseIcon,
@@ -90,6 +90,20 @@ function SortableSpaceItem({
     id: space.roomId,
   });
 
+  // Keep the open space in sight when it is picked from elsewhere (a room URL, a link)
+  const nodeRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (isActive) nodeRef.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [isActive]);
+  // One stable ref: a new callback each render would detach and reattach the sortable's node
+  const setRefs = useCallback(
+    (node: HTMLDivElement | null) => {
+      nodeRef.current = node;
+      setNodeRef(node);
+    },
+    [setNodeRef]
+  );
+
   const style: React.CSSProperties = {
     opacity: isDragging ? 0.3 : 1,
     transition: 'opacity 0.15s ease, background-color 0.15s, box-shadow 0.15s',
@@ -100,7 +114,7 @@ function SortableSpaceItem({
   return (
     // The inner button is the focus target; the sortable wrapper must not be a second tab stop.
     <div
-      ref={setNodeRef}
+      ref={setRefs}
       className={className}
       style={style}
       {...attributes}

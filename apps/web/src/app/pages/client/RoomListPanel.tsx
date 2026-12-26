@@ -131,6 +131,7 @@ import { moveRoomToCategory, saveSpaceChildrenOrder } from '@/app/features/space
 import { useRoomsWhereCanSendState } from '@/app/features/space/useStatePermissions';
 import { useFlaggedVoiceChannels } from '@/app/features/room/voiceChannel';
 import { arrangeModernItems, categoryParentsOf } from './modernRoomList';
+import { roomRowIndex } from './roomListReveal';
 import { splitArchived, splitArchivedHierarchy } from '@/app/features/room/archivedRooms';
 import type { DmEntry } from '@/app/hooks/useDms';
 
@@ -1908,6 +1909,46 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
     el.scrollTop = savedScroll.current.get(listKey) ?? 0;
     pendingRestore.current = null;
   }, [listKey, listRowCount]);
+
+  // A room opened from outside the list (its URL, a link, the quick switcher) may sit far below the
+  // restored offset, so bring its row into view once. 'auto' leaves a visible row where it is, and
+  // each room is revealed only once, so scrolling away or changing list afterwards is not undone.
+  const currentRoomRow = useMemo(
+    () =>
+      isDmView
+        ? roomRowIndex('dms', dmRows, currentRoomId)
+        : isSpaceView
+          ? roomRowIndex('space', spaceItems, currentRoomId)
+          : roomRowIndex('home', homeItems, currentRoomId),
+    [isDmView, isSpaceView, dmRows, spaceItems, homeItems, currentRoomId]
+  );
+  const revealedRoomRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!currentRoomId) {
+      revealedRoomRef.current = null;
+      return undefined;
+    }
+    // Not listed yet (the list or the space is still loading), or the offset is not restored yet
+    if (currentRoomRow < 0 || pendingRestore.current !== null) return undefined;
+    if (revealedRoomRef.current === currentRoomId) return undefined;
+    const virtualizer = isDmView ? dmVirtualizer : isSpaceView ? spaceVirtualizer : homeVirtualizer;
+    // Wait a frame so the virtualiser has seen the restored offset
+    const frame = requestAnimationFrame(() => {
+      revealedRoomRef.current = currentRoomId;
+      virtualizer.scrollToIndex(currentRoomRow, { align: 'auto' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [
+    currentRoomId,
+    currentRoomRow,
+    listKey,
+    isDmView,
+    isSpaceView,
+    dmVirtualizer,
+    spaceVirtualizer,
+    homeVirtualizer,
+  ]);
 
   useEffect(() => {
     if (!isSpaceView && !isDmView) homeVirtualizer.measure();
