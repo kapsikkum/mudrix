@@ -15,23 +15,72 @@ enum WhatsNew {
 
     private static let seenKey = "whatsNew.seen"
 
+    /// <version>[.<lang>].md; a pre-release keeps its suffix: 26.11.0-next.2.md, 26.11.0-next.2.de.md
+    private static let filePattern = try? NSRegularExpression(
+        pattern: #"^(\d+\.\d+\.\d+(?:-[0-9A-Za-z]+(?:\.[0-9A-Za-z]+)*?)?)(?:\.([a-z]{2}))?\.md$"#)
+
     static func latest() -> Entry? {
         guard let folder = Bundle.main.url(forResource: "whatsnew", withExtension: nil),
-              let files = try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil) else { return nil }
-        var notes: [String: [String: Note]] = [:]
-        for file in files where file.pathExtension == "md" {
-            let parts = file.deletingPathExtension().lastPathComponent.split(separator: ".")
-            guard parts.count >= 3, let text = try? String(contentsOf: file, encoding: .utf8),
-                  !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { continue }
-            let version = parts.prefix(3).joined(separator: ".")
-            let language = parts.count > 3 ? String(parts[3]) : ""
-            notes[version, default: [:]][language] = parse(text.trimmingCharacters(in: .whitespacesAndNewlines))
+              let urls = try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil) else { return nil }
+        var files: [String: String] = [:]
+        for url in urls where url.pathExtension == "md" {
+            if let text = try? String(contentsOf: url, encoding: .utf8) { files[url.lastPathComponent] = text }
         }
-        guard let newest = notes.keys.max(by: { $0.compare($1, options: .numeric) == .orderedAscending }) else { return nil }
-        let language = Locale.current.language.languageCode?.identifier ?? ""
+        return select(files: files, language: Locale.current.language.languageCode?.identifier ?? "")
+    }
+
+    /// The newest note out of file name -> contents, in `language` when it has that translation
+    static func select(files: [String: String], language: String) -> Entry? {
+        var notes: [String: [String: Note]] = [:]
+        for (name, text) in files {
+            let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty, let file = parseFileName(name) else { continue }
+            notes[file.version, default: [:]][file.language] = parse(trimmed)
+        }
+        guard let newest = notes.keys.max(by: { compareVersions($0, $1) == .orderedAscending }) else { return nil }
         let fallback = notes[newest]?[""]
         guard let note = notes[newest]?[language] ?? fallback, !note.markdown.isEmpty else { return nil }
         return Entry(version: newest, markdown: note.markdown, date: (note.meta["date"] ?? fallback?.meta["date"]).flatMap(day))
+    }
+
+    /// The version and language ("" for the default note) of a note's file name, nil when it is not a note
+    static func parseFileName(_ name: String) -> (version: String, language: String)? {
+        guard let pattern = filePattern,
+              let match = pattern.firstMatch(in: name, range: NSRange(name.startIndex..., in: name)),
+              let version = Range(match.range(at: 1), in: name) else { return nil }
+        let language = Range(match.range(at: 2), in: name).map { String(name[$0]) } ?? ""
+        return (String(name[version]), language)
+    }
+
+    /// Oldest first: base numbers, then a pre-release before its stable release (-next.2 < -next.10 < stable)
+    static func compareVersions(_ a: String, _ b: String) -> ComparisonResult {
+        let partsA = a.split(separator: "-", maxSplits: 1)
+        let partsB = b.split(separator: "-", maxSplits: 1)
+        let baseA = (partsA.first ?? "").split(separator: ".").map { Int($0) ?? 0 }
+        let baseB = (partsB.first ?? "").split(separator: ".").map { Int($0) ?? 0 }
+        for index in 0..<max(baseA.count, baseB.count) {
+            let x = index < baseA.count ? baseA[index] : 0
+            let y = index < baseB.count ? baseB[index] : 0
+            if x != y { return x < y ? .orderedAscending : .orderedDescending }
+        }
+        let preA = partsA.count > 1 ? partsA[1].split(separator: ".") : []
+        let preB = partsB.count > 1 ? partsB[1].split(separator: ".") : []
+        if preA.isEmpty || preB.isEmpty {
+            if !preA.isEmpty { return .orderedAscending }
+            return preB.isEmpty ? .orderedSame : .orderedDescending
+        }
+        for index in 0..<max(preA.count, preB.count) {
+            guard index < preA.count else { return .orderedAscending }
+            guard index < preB.count else { return .orderedDescending }
+            let x = preA[index], y = preB[index]
+            if x == y { continue }
+            if let numberX = Int(x), let numberY = Int(y) {
+                if numberX != numberY { return numberX < numberY ? .orderedAscending : .orderedDescending }
+            } else {
+                return x < y ? .orderedAscending : .orderedDescending
+            }
+        }
+        return .orderedSame
     }
 
     private static func day(_ text: String) -> Date? {
