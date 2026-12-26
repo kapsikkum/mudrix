@@ -25,6 +25,8 @@ import {
   buildUpdatedContent,
   findOverLevelRows,
   getPermissionGroups,
+  permissionGroupLabelKey,
+  permissionRowLabelKey,
   readEffectiveLevel,
 } from './permissionMatrix';
 import { Select } from '@/app/components/Select';
@@ -137,7 +139,11 @@ export const RoomPermissionsMatrix = ({ roomId }: { roomId: string }) => {
 
     const confirmed = await confirmDialog({
       title: t('room.settings.permissions.confirmTitle'),
-      message: t('room.settings.permissions.confirmMessage'),
+      message: t(
+        isSpace
+          ? 'space.settings.permissions.confirmMessage'
+          : 'room.settings.permissions.confirmMessage'
+      ),
       danger: true,
       confirmLabel: t('room.settings.permissions.confirmDanger'),
     });
@@ -161,6 +167,7 @@ export const RoomPermissionsMatrix = ({ roomId }: { roomId: string }) => {
     client,
     queryClient,
     roomId,
+    isSpace,
     discard,
     t,
     toast,
@@ -177,7 +184,7 @@ export const RoomPermissionsMatrix = ({ roomId }: { roomId: string }) => {
 
           <div className={settingsCss.section}>
             <h3 className={settingsCss.sectionTitle}>
-              {t(`room.settings.permissions.groups.${group.id}`)}
+              {t(permissionGroupLabelKey(group.id, isSpace))}
             </h3>
             {group.id === 'roles' && <RolesSection roomId={roomId} isSpace={isSpace} />}
 
@@ -187,7 +194,7 @@ export const RoomPermissionsMatrix = ({ roomId }: { roomId: string }) => {
               const isCustom = customOpen[row.id] === true || !isKnown;
               const text = customText[row.id] ?? String(value);
               const invalid = isCustom && !(Number.isInteger(Number(text)) && Number(text) >= 0);
-              const label = t(`room.settings.permissions.rows.${row.id}`);
+              const label = t(permissionRowLabelKey(row.id, isSpace));
               const disabled = !canEdit || saving;
 
               return (

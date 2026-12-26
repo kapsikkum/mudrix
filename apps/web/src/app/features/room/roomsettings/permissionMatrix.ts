@@ -133,6 +133,33 @@ export function getPermissionGroups(isSpace: boolean): PermissionGroup[] {
   })).filter((group) => group.rows.length > 0);
 }
 
+// A space shows the same rows as a room, so the labels that name the room have a space wording.
+// Whole keys, so the i18n keys gate checks them.
+const SPACE_GROUP_LABELS: Record<string, string> = {
+  profile: 'space.settings.permissions.groups.profile',
+  settings: 'space.settings.permissions.groups.settings',
+};
+
+const SPACE_ROW_LABELS: Record<string, string> = {
+  change_avatar: 'space.settings.permissions.rows.change_avatar',
+  change_name: 'space.settings.permissions.rows.change_name',
+  change_alias: 'space.settings.permissions.rows.change_alias',
+  change_join_rules: 'space.settings.permissions.rows.change_join_rules',
+};
+
+export function permissionGroupLabelKey(groupId: string, isSpace: boolean): string {
+  return (
+    (isSpace ? SPACE_GROUP_LABELS[groupId] : undefined) ??
+    `room.settings.permissions.groups.${groupId}`
+  );
+}
+
+export function permissionRowLabelKey(rowId: string, isSpace: boolean): string {
+  return (
+    (isSpace ? SPACE_ROW_LABELS[rowId] : undefined) ?? `room.settings.permissions.rows.${rowId}`
+  );
+}
+
 export type PowerLevelsContent = Record<string, unknown>;
 
 function asObject(value: unknown): Record<string, unknown> | undefined {
