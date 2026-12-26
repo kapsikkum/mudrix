@@ -43,64 +43,67 @@ import {
   type ProfileActivity,
 } from '@/util/profileActivity';
 import { useSyncReady } from '@/app/hooks/useSync';
+import { promoteProfileFetch, queueProfileFetch } from '@/app/hooks/profileFetchQueue';
 
 export const EXTENDED_PROFILE_KEY = 'extended-profile';
 
-// Lists mount many rows at once; cap how many profile requests run at the same time.
-const MAX_CONCURRENT_PROFILE_FETCHES = 4;
-let activeProfileFetches = 0;
-const profileFetchQueue: Array<() => void> = [];
-
-async function withProfileFetchSlot<T>(fn: () => Promise<T>): Promise<T> {
-  if (activeProfileFetches >= MAX_CONCURRENT_PROFILE_FETCHES) {
-    // The finishing request hands its slot straight to us, so the count stays accurate.
-    await new Promise<void>((resolve) => {
-      profileFetchQueue.push(resolve);
-    });
-  } else {
-    activeProfileFetches += 1;
-  }
-  try {
-    return await fn();
-  } finally {
-    const next = profileFetchQueue.shift();
-    if (next) next();
-    else activeProfileFetches -= 1;
-  }
-}
+/** `urgent` skips the queue (the user is looking at this profile); `signal` gives up a wait. */
+type ProfileFetchOptions = { urgent?: boolean; signal?: AbortSignal };
 
 /** The whole profile of a user as one object (one request). */
 async function fetchRawProfile(
   client: MatrixClient,
-  userId: string
+  userId: string,
+  opts?: ProfileFetchOptions
 ): Promise<Record<string, unknown>> {
-  const profile = await withProfileFetchSlot(() => client.profileFields(userId));
+  const profile = await queueProfileFetch(userId, () => client.profileFields(userId), opts);
   return profile && typeof profile === 'object' && !Array.isArray(profile) ? profile : {};
 }
 
 /** The query function behind `useExtendedProfile`, for callers that batch several users. */
 export async function fetchExtendedProfileFields(
   client: MatrixClient | null,
-  userId: string | null
+  userId: string | null,
+  opts?: ProfileFetchOptions
 ): Promise<ExtendedProfileFields> {
   if (!client || !userId) return EMPTY_PROFILE_FIELDS;
-  return parseExtendedProfile(await fetchRawProfile(client, userId));
+  return parseExtendedProfile(await fetchRawProfile(client, userId, opts));
 }
 
 /**
  * A user's extended profile fields (bio, pronouns, timezone, activity, cosmetics). Fields that
- * are not set, or cannot be read, are empty.
+ * are not set, or cannot be read, are empty. Pass `urgent` where the user is looking at one
+ * profile (a popup, their own settings), so it does not wait behind list rows.
  */
 export function useExtendedProfile(
   client: MatrixClient | null,
   userId: string | null,
-  options?: { refetchInterval?: number }
+  options?: { refetchInterval?: number; urgent?: boolean }
 ) {
+  const urgent = options?.urgent ?? false;
+  const qc = useQueryClient();
+  // A list row may already have this user waiting in the queue: start that request now.
+  useEffect(() => {
+    if (urgent && userId) promoteProfileFetch(userId);
+  }, [urgent, userId]);
   return useQuery<ExtendedProfileFields>({
     queryKey: [EXTENDED_PROFILE_KEY, userId],
-    queryFn: () => fetchExtendedProfileFields(client, userId),
+    // Reading `signal` lets TanStack Query cancel the query once nothing shows this user any
+    // more, which takes a request that is still waiting out of the queue.
+    queryFn: async ({ signal }) => {
+      const fields = await fetchExtendedProfileFields(client, userId, { signal, urgent });
+      // A request that had already started is not stopped by that, and TanStack Query throws its
+      // answer away. Keep it, or a row that left the screen during a slow request would start
+      // from nothing every time it comes back.
+      const key = [EXTENDED_PROFILE_KEY, userId];
+      if (signal.aborted && qc.getQueryData(key) === undefined) qc.setQueryData(key, fields);
+      return fields;
+    },
     enabled: !!client && !!userId,
     staleTime: 60_000,
+    // A list row does not ask twice: the fields are optional, and the row asks again the next
+    // time it is shown. Where the user is looking at one profile, one more try is worth it.
+    retry: urgent ? 1 : false,
     // Profile fields have no push; callers that keep a list open poll. TanStack Query pauses
     // interval refetches while the tab is hidden.
     refetchInterval: options?.refetchInterval ?? false,

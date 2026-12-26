@@ -10,7 +10,7 @@ interface BannerState {
 
 /** Profile banner for `userId`, backed by the shared extended-profile query. */
 export function useUserBanner(client: MatrixClient | null, userId: string | null) {
-  const { data: fields } = useExtendedProfile(client, userId);
+  const { data: fields } = useExtendedProfile(client, userId, { urgent: true });
   const { saveBannerFile, removeBannerField } = useExtendedProfileMutations(client);
 
   const banner = useMemo<BannerState | undefined>(() => {

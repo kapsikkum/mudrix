@@ -149,7 +149,9 @@ export function UserProfilePopup() {
   const { banner, saveBanner, removeBanner } = useUserBanner(client, profileState?.userId ?? null);
   const { data: bannerSrc } = useUserBannerBlob(client, banner?.mxc);
   const bannerColor = useImageEdgeColor(bannerSrc);
-  const { data: extFields } = useExtendedProfile(client, profileState?.userId ?? null);
+  const { data: extFields } = useExtendedProfile(client, profileState?.userId ?? null, {
+    urgent: true,
+  });
   const liveActivities = useLiveActivities(extFields?.activities);
   const activeStatus = useActiveStatus(extFields?.status);
   const software = useHomeserverSoftware(client, profileState?.userId ?? '');
