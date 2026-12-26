@@ -570,10 +570,12 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
         if (!userScrolledAway || timeline.entries.lastOrNull()?.isOwn == true) {
             newWhileAway = 0
             scrollToNewest()
-        } else {
+        } else if (previous != null) {
+            // The first load isn't an arrival, even though opening at the first unread counts as scrolled away
             newWhileAway += 1
         }
-        // A screen reader hears a new message from someone else without having to look for it
+        // A screen reader hears a new message from someone else without having to look for it, but not the room opening
+        if (previous == null) return@LaunchedEffect
         timeline.entries.lastOrNull()?.let { latest ->
             if (A11y.announcesMessage(latest.isOwn, isNew = true, isContent = latest.isContent)) {
                 A11y.messageText(latest.senderName, latest.summary)?.let { A11y.announce(a11yView, it) }
