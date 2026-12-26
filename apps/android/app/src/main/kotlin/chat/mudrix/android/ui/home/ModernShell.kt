@@ -346,14 +346,19 @@ private fun RailSpaceItem(
 }
 
 /** A rail slot's spoken label: its name, then what is waiting in it */
-private fun railLabel(name: String, unread: Boolean, mentions: Int): String = buildString {
+internal fun railLabel(
+    name: String,
+    unread: Boolean,
+    mentions: Int,
+    format: (String, Array<out Any>) -> String = L10n::format,
+): String = buildString {
     append(name)
     if (mentions > 0) {
         append(". ")
-        append(L10n.format("inbox.youWereMentionedTimes", "$mentions"))
+        append(format("inbox.youWereMentionedTimes", arrayOf(mentions)))
     } else if (unread) {
         append(". ")
-        append(L10n.format("timeline.unreadMessages"))
+        append(format("timeline.unreadMessages", emptyArray()))
     }
 }
 
