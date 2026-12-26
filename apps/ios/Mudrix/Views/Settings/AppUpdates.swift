@@ -20,6 +20,23 @@ enum AppUpdates {
         return version.isEmpty ? "0.0.0" : version
     }
 
+    /// The full version this build runs, pre-release suffix included: `WZFullVersion`, which
+    /// scripts/set-version.sh writes next to the numeric CFBundleShortVersionString (Apple allows
+    /// only numbers in the short version, so 26.12.21-next.1 would lose its suffix there). A build
+    /// without the field, for example one made before it existed, reads as its short version.
+    static func fullVersion(from info: [String: Any]?) -> String {
+        for key in ["WZFullVersion", "CFBundleShortVersionString"] {
+            let value = (info?[key] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            if !value.isEmpty { return value }
+        }
+        return "0.0.0"
+    }
+
+    /// The full version this build runs, "0.0.0" when the bundle names none
+    static func currentFullVersion(bundle: Bundle = .main) -> String {
+        fullVersion(from: bundle.infoDictionary)
+    }
+
     /// `v26.12.2` as `26.12.2`; a version without a prefix is left as it is
     static func tidy(_ version: String) -> String {
         let trimmed = version.trimmingCharacters(in: .whitespacesAndNewlines)

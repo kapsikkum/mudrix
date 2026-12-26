@@ -15,23 +15,107 @@ enum WhatsNew {
 
     private static let seenKey = "whatsNew.seen"
 
+    // <version>[.<lang>].md; a pre-release keeps its suffix: 26.12.21-next.1.md, 26.12.21-next.1.de.md
+    // (the same pattern as the web's whatsNew.ts)
+    private static let filePattern = try! NSRegularExpression(
+        pattern: #"^(\d+\.\d+\.\d+(?:-[0-9A-Za-z]+(?:\.[0-9A-Za-z]+)*?)?)(?:\.([a-z]{2}))?\.md$"#)
+    private static let versionPattern = try! NSRegularExpression(
+        pattern: #"^\d+\.\d+\.\d+(?:-[0-9A-Za-z]+(?:\.[0-9A-Za-z]+)*)?$"#)
+
     static func latest() -> Entry? {
         guard let folder = Bundle.main.url(forResource: "whatsnew", withExtension: nil),
               let files = try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil) else { return nil }
-        var notes: [String: [String: Note]] = [:]
-        for file in files where file.pathExtension == "md" {
-            let parts = file.deletingPathExtension().lastPathComponent.split(separator: ".")
-            guard parts.count >= 3, let text = try? String(contentsOf: file, encoding: .utf8),
-                  !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { continue }
-            let version = parts.prefix(3).joined(separator: ".")
-            let language = parts.count > 3 ? String(parts[3]) : ""
-            notes[version, default: [:]][language] = parse(text.trimmingCharacters(in: .whitespacesAndNewlines))
+        let texts: [(name: String, text: String)] = files.compactMap { file in
+            guard file.pathExtension == "md", let text = try? String(contentsOf: file, encoding: .utf8) else { return nil }
+            return (file.lastPathComponent, text)
         }
-        guard let newest = notes.keys.max(by: { $0.compare($1, options: .numeric) == .orderedAscending }) else { return nil }
+        // CFBundleShortVersionString is numeric only, so the full version (suffix included) is WZFullVersion
         let language = Locale.current.language.languageCode?.identifier ?? ""
-        let fallback = notes[newest]?[""]
-        guard let note = notes[newest]?[language] ?? fallback, !note.markdown.isEmpty else { return nil }
-        return Entry(version: newest, markdown: note.markdown, date: (note.meta["date"] ?? fallback?.meta["date"]).flatMap(day))
+        return entryFromFiles(texts, currentVersion: AppUpdates.currentFullVersion(), language: language)
+    }
+
+    static func entryFromFiles(_ files: [(name: String, text: String)], currentVersion: String, language: String) -> Entry? {
+        var notes: [String: [String: Note]] = [:]
+        for file in files {
+            guard let parsed = parseFileName(file.name),
+                  !file.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { continue }
+            notes[parsed.version, default: [:]][parsed.language] = parse(file.text.trimmingCharacters(in: .whitespacesAndNewlines))
+        }
+        guard let selected = selectVersion(from: Array(notes.keys), current: currentVersion) else { return nil }
+        let fallback = notes[selected]?[""]
+        guard let note = notes[selected]?[language] ?? fallback, !note.markdown.isEmpty else { return nil }
+        return Entry(version: selected, markdown: note.markdown, date: (note.meta["date"] ?? fallback?.meta["date"]).flatMap(day))
+    }
+
+    /// A notes file name split into the version it belongs to and its language ("" for the default note)
+    struct NoteFile {
+        let version: String
+        let language: String
+    }
+
+    /// The version and language of a notes file name, or nil for a file that is not a note
+    static func parseFileName(_ name: String) -> NoteFile? {
+        let range = NSRange(name.startIndex..<name.endIndex, in: name)
+        guard let match = filePattern.firstMatch(in: name, range: range) else { return nil }
+        func group(_ index: Int) -> String {
+            let groupRange = match.range(at: index)
+            guard groupRange.location != NSNotFound, let range = Range(groupRange, in: name) else { return "" }
+            return String(name[range])
+        }
+        return NoteFile(version: group(1), language: group(2))
+    }
+
+    /// Oldest first: base numbers, then a pre-release before its stable release (-next.2 < -next.10 < stable)
+    static func compareVersions(_ a: String, _ b: String) -> Int {
+        func split(_ version: String) -> (base: String, pre: String?) {
+            guard let dash = version.firstIndex(of: "-") else { return (version, nil) }
+            return (String(version[..<dash]), String(version[version.index(after: dash)...]))
+        }
+        let (baseA, preA) = split(a)
+        let (baseB, preB) = split(b)
+        let numbersA = baseA.split(separator: ".").map { Int($0) ?? 0 }
+        let numbersB = baseB.split(separator: ".").map { Int($0) ?? 0 }
+        for i in 0..<max(numbersA.count, numbersB.count) {
+            let diff = (i < numbersA.count ? numbersA[i] : 0) - (i < numbersB.count ? numbersB[i] : 0)
+            if diff != 0 { return diff }
+        }
+        if preA != nil && preB == nil { return -1 }
+        if preA == nil && preB != nil { return 1 }
+        guard let preA = preA, let preB = preB else { return 0 }
+        let idsA = preA.split(separator: ".")
+        let idsB = preB.split(separator: ".")
+        for i in 0..<max(idsA.count, idsB.count) {
+            if i >= idsA.count { return -1 }
+            if i >= idsB.count { return 1 }
+            let x = idsA[i]
+            let y = idsB[i]
+            let diff: Int
+            if let numericX = Int(x), let numericY = Int(y) {
+                diff = numericX - numericY
+            } else {
+                diff = x < y ? -1 : (x > y ? 1 : 0)
+            }
+            if diff != 0 { return diff }
+        }
+        return 0
+    }
+
+    /**
+     * The note this build may show: its exact version when there is one (a preview build on its own
+     * -next.N note), otherwise the newest stable note older than this build. A stable build therefore
+     * never shows a preview note or a note for a newer version, and a preview build without its exact
+     * note falls back to the last stable, never to a newer preview.
+     */
+    static func selectVersion(from available: [String], current currentVersion: String) -> String? {
+        if available.contains(currentVersion) { return currentVersion }
+        let stable = available.filter { !$0.contains("-") }
+        guard !stable.isEmpty else { return nil }
+        let newestStable = stable.max { compareVersions($0, $1) < 0 }
+        // A versionless build (the 0.0.0 placeholder before set-version.sh ran) shows the newest stable
+        let isVersion = versionPattern.firstMatch(in: currentVersion,
+                                                  range: NSRange(currentVersion.startIndex..<currentVersion.endIndex, in: currentVersion)) != nil
+        guard isVersion, currentVersion != "0.0.0" else { return newestStable }
+        return stable.filter { compareVersions($0, currentVersion) < 0 }.max { compareVersions($0, $1) < 0 }
     }
 
     private static func day(_ text: String) -> Date? {

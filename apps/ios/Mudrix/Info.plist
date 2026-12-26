@@ -52,6 +52,8 @@
 	</dict>
 	<key>WZAppGroup</key>
 	<string>$(WZ_APP_GROUP)</string>
+	<key>WZFullVersion</key>
+	<string>$(MARKETING_VERSION)</string>
 	<key>WZGiphyApiKey</key>
 	<string>$(GIPHY_API_KEY)</string>
 	<key>WZKeychainAccessGroup</key>

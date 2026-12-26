@@ -709,7 +709,8 @@ struct AboutSettings: View {
 
     static var version: String {
         let info = Bundle.main.infoDictionary
-        return "v\(info?["CFBundleShortVersionString"] as? String ?? "?") (\(info?["CFBundleVersion"] as? String ?? "?"))"
+        // The full version, so a preview build shows its suffix (WZFullVersion), like Android's versionName
+        return "v\(AppUpdates.fullVersion(from: info)) (\(info?["CFBundleVersion"] as? String ?? "?"))"
     }
 
     var body: some View {

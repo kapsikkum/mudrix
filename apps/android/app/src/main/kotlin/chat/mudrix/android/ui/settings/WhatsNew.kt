@@ -50,27 +50,99 @@ object WhatsNew {
 
     private data class Note(val meta: Map<String, String>, val markdown: String)
 
-    private val fileName = Regex("""^(\d+\.\d+\.\d+)(?:\.([a-z]{2}))?\.md$""")
+    // <version>[.<lang>].md; a pre-release keeps its suffix: 26.12.21-next.1.md, 26.12.21-next.1.de.md
+    // (the same pattern as the web's whatsNew.ts)
+    private val fileName = Regex("""^(\d+\.\d+\.\d+(?:-[0-9A-Za-z]+(?:\.[0-9A-Za-z]+)*?)?)(?:\.([a-z]{2}))?\.md$""")
+    private val versionPattern = Regex("""\d+\.\d+\.\d+(?:-[0-9A-Za-z]+(?:\.[0-9A-Za-z]+)*)?""")
     private val frontmatter = Regex("""^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)""")
     private const val PREFS = "whats_new"
     private const val SEEN = "seen"
 
     fun latest(context: Context): Entry? {
+        val files = context.assets.list("").orEmpty()
+            .filter { parseFileName(it) != null }
+            .mapNotNull { name ->
+                runCatching { context.assets.open(name).bufferedReader().use { it.readText() } }.getOrNull()
+                    ?.let { name to it }
+            }
+        // versionName is the full version from package.json, suffix included (app/build.gradle.kts)
+        val current = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }
+            .getOrNull().orEmpty()
+        return entryFromFiles(files, current.ifEmpty { "0.0.0" }, Locale.getDefault().language)
+    }
+
+    internal fun entryFromFiles(files: List<Pair<String, String>>, currentVersion: String, language: String): Entry? {
         val notes = mutableMapOf<String, MutableMap<String, Note>>()
-        for (name in context.assets.list("").orEmpty()) {
-            val match = fileName.matchEntire(name) ?: continue
-            val text = runCatching { context.assets.open(name).bufferedReader().use { it.readText() } }.getOrNull()?.trim()
-            if (text.isNullOrEmpty()) continue
-            notes.getOrPut(match.groupValues[1]) { mutableMapOf() }[match.groupValues[2]] = parse(text)
+        for ((name, raw) in files) {
+            val (version, lang) = parseFileName(name) ?: continue
+            val text = raw.trim()
+            if (text.isEmpty()) continue
+            notes.getOrPut(version) { mutableMapOf() }[lang] = parse(text)
         }
-        val newest = notes.keys.maxWithOrNull(compareBy<String> { it.split('.').map(String::toInt).let { (a, b, c) -> a * 1_000_000 + b * 1_000 + c } })
-            ?: return null
-        val byLanguage = notes.getValue(newest)
+        val selected = selectVersion(notes.keys, currentVersion) ?: return null
+        val byLanguage = notes.getValue(selected)
         val fallback = byLanguage[""]
-        val note = byLanguage[Locale.getDefault().language] ?: fallback ?: return null
+        val note = byLanguage[language] ?: fallback ?: return null
         if (note.markdown.isEmpty()) return null
         val date = (note.meta["date"] ?: fallback?.meta?.get("date"))?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
-        return Entry(newest, note.markdown, date)
+        return Entry(selected, note.markdown, date)
+    }
+
+    /** The version and language of a notes file name, or null for a file that is not a note */
+    internal fun parseFileName(name: String): Pair<String, String>? {
+        val match = fileName.matchEntire(name) ?: return null
+        return match.groupValues[1] to match.groupValues[2]
+    }
+
+    /** Oldest first: base numbers, then a pre-release before its stable release (-next.2 < -next.10 < stable) */
+    internal fun compareVersions(a: String, b: String): Int {
+        fun split(version: String): Pair<String, String?> {
+            val dash = version.indexOf('-')
+            return if (dash >= 0) version.substring(0, dash) to version.substring(dash + 1) else version to null
+        }
+        val (baseA, preA) = split(a)
+        val (baseB, preB) = split(b)
+        val numbersA = baseA.split('.').map { it.toIntOrNull() ?: 0 }
+        val numbersB = baseB.split('.').map { it.toIntOrNull() ?: 0 }
+        for (i in 0 until maxOf(numbersA.size, numbersB.size)) {
+            val diff = (numbersA.getOrElse(i) { 0 } - numbersB.getOrElse(i) { 0 })
+            if (diff != 0) return diff
+        }
+        if (preA == null || preB == null) {
+            return when {
+                preA != null -> -1
+                preB != null -> 1
+                else -> 0
+            }
+        }
+        val idsA = preA.split('.')
+        val idsB = preB.split('.')
+        for (i in 0 until maxOf(idsA.size, idsB.size)) {
+            val x = idsA.getOrNull(i) ?: return -1
+            val y = idsB.getOrNull(i) ?: return 1
+            val numericX = x.toIntOrNull()
+            val numericY = y.toIntOrNull()
+            val diff = if (numericX != null && numericY != null) numericX - numericY else x.compareTo(y)
+            if (diff != 0) return diff
+        }
+        return 0
+    }
+
+    /**
+     * The note this build may show: its exact version when there is one (a preview build on its own
+     * -next.N note), otherwise the newest stable note older than this build. A stable build therefore
+     * never shows a preview note or a note for a newer version, and a preview build without its exact
+     * note falls back to the last stable, never to a newer preview.
+     */
+    internal fun selectVersion(available: Collection<String>, currentVersion: String): String? {
+        if (available.contains(currentVersion)) return currentVersion
+        val stable = available.filter { !it.contains('-') }
+        if (stable.isEmpty()) return null
+        val newestStable = stable.sortedWith(Comparator { x, y -> compareVersions(x, y) }).lastOrNull() ?: return null
+        // A versionless build (the 0.0.0 placeholder, or no versionName) shows the newest stable
+        if (currentVersion == "0.0.0" || !versionPattern.matches(currentVersion)) return newestStable
+        return stable.filter { compareVersions(it, currentVersion) < 0 }
+            .sortedWith(Comparator { x, y -> compareVersions(x, y) }).lastOrNull()
     }
 
     private fun parse(text: String): Note {

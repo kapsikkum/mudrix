@@ -62,6 +62,8 @@ targets:
         # How notifications arrive while closed: apns (needs a push gateway and the Push capability) or keepalive
         WZPushMode: $(WZ_PUSH_MODE)
         WZPushGateway: $(WZ_PUSH_GATEWAY_URL)
+        # The full version, suffix included; scripts/set-version.sh overwrites the placeholder
+        WZFullVersion: $(MARKETING_VERSION)
         # Opened by the share extension and by sign-in redirects. Links from other apps use mudrix
         # and chat.mudrix; org.wizardchat is the one ASWebAuthenticationSession watches (and what
         # client registrations made before the rename redirect on).

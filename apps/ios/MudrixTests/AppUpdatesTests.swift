@@ -40,6 +40,20 @@ final class AppUpdatesTests: XCTestCase {
         XCTAssertEqual(AppUpdates.version(from: ["CFBundleShortVersionString": "26.12.2"]), "26.12.2")
     }
 
+    func testTheFullVersionKeepsThePreviewSuffix() {
+        // CFBundleShortVersionString is numeric only; WZFullVersion carries the -next.N suffix
+        XCTAssertEqual(AppUpdates.fullVersion(from: ["WZFullVersion": "26.12.21-next.1",
+                                                     "CFBundleShortVersionString": "26.12.21"]), "26.12.21-next.1")
+        XCTAssertEqual(AppUpdates.fullVersion(from: ["WZFullVersion": "26.12.21",
+                                                     "CFBundleShortVersionString": "26.12.21"]), "26.12.21")
+        // A build without the field reads as its short version
+        XCTAssertEqual(AppUpdates.fullVersion(from: ["CFBundleShortVersionString": "26.12.21-next.1"]), "26.12.21-next.1")
+        XCTAssertEqual(AppUpdates.fullVersion(from: ["WZFullVersion": "  ",
+                                                     "CFBundleShortVersionString": "26.12.21"]), "26.12.21")
+        XCTAssertEqual(AppUpdates.fullVersion(from: nil), "0.0.0")
+        XCTAssertFalse(AppUpdates.currentFullVersion().isEmpty)
+    }
+
     func testTheReleasesPageIsTheUpdateLink() {
         XCTAssertEqual(AppUpdates.releasesUrl.absoluteString,
                        "https://github.com/kapsikkum/mudrix/releases/latest")
