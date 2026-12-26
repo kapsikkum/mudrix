@@ -3599,7 +3599,14 @@
     "checkFailed": "Не удалось проверить обновления",
     "checking": "Проверка…",
     "available": "Доступна новая версия Mudrix",
-    "flatpakManaged": "Обновления приходят из репозитория Flatpak. Их устанавливает центр приложений или `flatpak update`."
+    "flatpakManaged": "Обновления приходят из репозитория Flatpak. Их устанавливает центр приложений или `flatpak update`.",
+    "flatpakUpdateNow": "Обновить сейчас",
+    "flatpakAvailable": "В репозитории Flatpak доступна новая версия Mudrix",
+    "flatpakInstalling": "Установка обновления… {{percent}}%",
+    "flatpakInstallingUnknown": "Установка обновления…",
+    "flatpakInstalled": "Обновление установлено. Выйдите из Mudrix и откройте его снова, чтобы пользоваться новой версией.",
+    "flatpakQuit": "Выйти из Mudrix",
+    "flatpakFailed": "Не удалось установить обновление. Его может установить центр приложений или `flatpak update chat.mudrix.desktop`."
   },
   "presence": {
     "title": "Статус в сети",

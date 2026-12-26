@@ -3471,7 +3471,14 @@
     "checkFailed": "Güncellemeler denetlenemedi",
     "checking": "Denetleniyor…",
     "available": "Mudrix'in yeni bir sürümü mevcut",
-    "flatpakManaged": "Güncellemeler Flatpak deposundan gelir. Yazılım merkeziniz veya `flatpak update` bunları kurar."
+    "flatpakManaged": "Güncellemeler Flatpak deposundan gelir. Yazılım merkeziniz veya `flatpak update` bunları kurar.",
+    "flatpakUpdateNow": "Şimdi güncelle",
+    "flatpakAvailable": "Mudrix'in yeni bir sürümü Flatpak deposunda mevcut",
+    "flatpakInstalling": "Güncelleme kuruluyor… %{{percent}}",
+    "flatpakInstallingUnknown": "Güncelleme kuruluyor…",
+    "flatpakInstalled": "Güncelleme kuruldu. Yeni sürümü kullanmak için Mudrix'ten çıkıp yeniden açın.",
+    "flatpakQuit": "Mudrix'ten çık",
+    "flatpakFailed": "Güncelleme kurulamadı. Yazılım merkeziniz veya `flatpak update chat.mudrix.desktop` güncellemeyi kurabilir."
   },
   "presence": {
     "title": "Çevrimiçi durumu",
