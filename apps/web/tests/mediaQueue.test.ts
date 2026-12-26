@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  LOW_PRIORITY_SLOTS,
   MAX_CONCURRENT_MEDIA_LOADS,
   clearMediaQueue,
   isMediaLoadAborted,
@@ -28,7 +29,9 @@ test('runs at most the concurrency cap at once, then the next ones', async () =>
   const loads = Array.from({ length: MAX_CONCURRENT_MEDIA_LOADS + 2 }, (_, i) =>
     deferredLoad(started, `m${i}`)
   );
-  const results = loads.map((load, i) => queueMediaLoad(`cap-${i}`, load.run));
+  const results = loads.map((load, i) =>
+    queueMediaLoad(`cap-${i}`, load.run, { priority: 'high' })
+  );
   assert.equal(started.length, MAX_CONCURRENT_MEDIA_LOADS);
 
   loads[0].finish();
@@ -46,7 +49,9 @@ test('a high-priority request jumps the queued low ones', async () => {
   const busy = Array.from({ length: MAX_CONCURRENT_MEDIA_LOADS }, (_, i) =>
     deferredLoad(started, `busy${i}`)
   );
-  const busyResults = busy.map((load, i) => queueMediaLoad(`prio-busy-${i}`, load.run));
+  const busyResults = busy.map((load, i) =>
+    queueMediaLoad(`prio-busy-${i}`, load.run, { priority: 'high' })
+  );
   const low = deferredLoad(started, 'low');
   const high = deferredLoad(started, 'high');
   const lowResult = queueMediaLoad('prio-low', low.run);
@@ -77,7 +82,9 @@ test('a queued request whose callers all aborted is dropped without running', as
   const busy = Array.from({ length: MAX_CONCURRENT_MEDIA_LOADS }, (_, i) =>
     deferredLoad(started, `drop-busy${i}`)
   );
-  const busyResults = busy.map((load, i) => queueMediaLoad(`drop-busy-${i}`, load.run));
+  const busyResults = busy.map((load, i) =>
+    queueMediaLoad(`drop-busy-${i}`, load.run, { priority: 'high' })
+  );
   const a = new AbortController();
   const b = new AbortController();
   const dropped = deferredLoad(started, 'dropped');
@@ -113,4 +120,99 @@ test('a run that throws rejects its callers and frees its slot', async () => {
   });
   await assert.rejects(failed, /boom/);
   assert.equal(await queueMediaLoad('after-throw', () => Promise.resolve('ok')), 'ok');
+});
+
+/** Fills every slot with high-priority loads, so what is queued after them has to wait. */
+function fillSlots(started: string[], prefix: string) {
+  const busy = Array.from({ length: MAX_CONCURRENT_MEDIA_LOADS }, (_, i) =>
+    deferredLoad(started, `${prefix}-busy${i}`)
+  );
+  const results = busy.map((load, i) =>
+    queueMediaLoad(`${prefix}-busy-${i}`, load.run, { priority: 'high' })
+  );
+  return { busy, results };
+}
+
+test('a queued load that came on screen starts before the other queued ones', async () => {
+  clearMediaQueue();
+  const started: string[] = [];
+  const { busy, results } = fillSlots(started, 'shown');
+  let shown = false;
+  const first = deferredLoad(started, 'first');
+  const second = deferredLoad(started, 'second');
+  const third = deferredLoad(started, 'third');
+  const queued = [
+    queueMediaLoad('shown-first', first.run, { priority: () => (shown ? 'high' : 'low') }),
+    queueMediaLoad('shown-second', second.run),
+    queueMediaLoad('shown-third', third.run),
+  ];
+
+  shown = true;
+  busy[0].finish();
+  await tick();
+  assert.equal(started.at(-1), 'first');
+
+  for (const load of [...busy, first, second, third]) load.finish();
+  await Promise.all([...results, ...queued]);
+});
+
+test('among loads of the same priority the newest request starts first', async () => {
+  clearMediaQueue();
+  const started: string[] = [];
+  const { busy, results } = fillSlots(started, 'newest');
+  const before = started.length;
+  const loads = ['a', 'b', 'c'].map((name) => deferredLoad(started, name));
+  const queued = loads.map((load, i) => queueMediaLoad(`newest-${i}`, load.run));
+
+  for (const load of busy.slice(0, 3)) {
+    load.finish();
+    await tick();
+  }
+  assert.deepEqual(started.slice(before), ['c', 'b', 'a']);
+
+  for (const load of [...busy, ...loads]) load.finish();
+  await Promise.all([...results, ...queued]);
+});
+
+test('low-priority loads leave slots free for a high-priority one', async () => {
+  clearMediaQueue();
+  const started: string[] = [];
+  const lows = Array.from({ length: LOW_PRIORITY_SLOTS + 1 }, (_, i) =>
+    deferredLoad(started, `low${i}`)
+  );
+  const lowResults = lows.map((load, i) => queueMediaLoad(`slots-low-${i}`, load.run));
+  assert.equal(started.length, LOW_PRIORITY_SLOTS);
+
+  const high = deferredLoad(started, 'high');
+  const highResult = queueMediaLoad('slots-high', high.run, { priority: 'high' });
+  assert.equal(started.at(-1), 'high');
+  assert.equal(started.length, LOW_PRIORITY_SLOTS + 1);
+
+  // The low one that waited starts once a low one is done.
+  lows[0].finish();
+  await tick();
+  assert.equal(started.length, LOW_PRIORITY_SLOTS + 2);
+
+  for (const load of [...lows, high]) load.finish();
+  await Promise.all([...lowResults, highResult]);
+});
+
+test('a caller that asks again with the same signal counts once and is dropped on abort', async () => {
+  clearMediaQueue();
+  const started: string[] = [];
+  const { busy, results } = fillSlots(started, 'again');
+  const controller = new AbortController();
+  const load = deferredLoad(started, 'again');
+  // The way a plain picture is asked for on every render
+  const first = queueMediaLoad('again', load.run, { signal: controller.signal });
+  const second = queueMediaLoad('again', load.run, { signal: controller.signal });
+
+  controller.abort();
+  await assert.rejects(first, (error) => isMediaLoadAborted(error));
+  await assert.rejects(second, (error) => isMediaLoadAborted(error));
+
+  for (const item of busy) item.finish();
+  await Promise.all(results);
+  await tick();
+  assert.ok(!started.includes('again'));
 });

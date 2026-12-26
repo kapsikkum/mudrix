@@ -14,13 +14,15 @@ export function registerMediaQueueClear(): void {
 
 /**
  * The cached blob URL of unencrypted timeline media, or null while it loads through the media
- * queue; `setState` gets the URL once it is there.
+ * queue; `setState` gets the URL once it is there. A load whose `signal` aborted while it was
+ * still queued is dropped.
  */
 export function getMediaBlobUrl(
   mxcUrl: string,
   client: MudrixClient,
   setState: (url: string) => void,
-  priority: MediaPriority = 'low'
+  priority: MediaPriority | (() => MediaPriority) = 'low',
+  signal?: AbortSignal
 ): string | null {
   if (!mxcUrl) return null;
 
@@ -31,7 +33,10 @@ export function getMediaBlobUrl(
   registerMediaQueueClear();
   const scope = captureMediaCacheScope();
   const flightKey = `plain\0${scope.userId ?? ''}\0${scope.generation}\0${mxcUrl}`;
-  queueMediaLoad(flightKey, () => fetchMediaBlobUrl(mxcUrl, client, 1), { priority }).then(
+  queueMediaLoad(flightKey, () => fetchMediaBlobUrl(mxcUrl, client, 1), {
+    priority,
+    signal,
+  }).then(
     (url) => {
       if (url) setState(url);
     },

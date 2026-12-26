@@ -1,4 +1,5 @@
-import { useEffect, useState, type RefObject } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
+import { recheckMediaQueue } from './mediaQueue';
 
 /** How far outside its scroll container an element already counts as near. */
 const ROOT_MARGIN = '1000px';
@@ -63,6 +64,52 @@ function observeNear(el: Element, listener: Listener): () => void {
   };
 }
 
+type ShownListener = (shown: boolean) => void;
+
+const shownListeners = new WeakMap<Element, Set<ShownListener>>();
+const shownObservers = new WeakMap<Element, IntersectionObserver>();
+let shownViewportObserver: IntersectionObserver | null = null;
+
+function handleShownEntries(entries: IntersectionObserverEntry[]) {
+  let cameIn = false;
+  for (const entry of entries) {
+    if (entry.isIntersecting) cameIn = true;
+    shownListeners.get(entry.target)?.forEach((listener) => listener(entry.isIntersecting));
+  }
+  // Media that waits in the queue goes first now
+  if (cameIn) recheckMediaQueue();
+}
+
+function shownObserverFor(root: Element | null): IntersectionObserver {
+  if (!root) {
+    shownViewportObserver ??= new IntersectionObserver(handleShownEntries);
+    return shownViewportObserver;
+  }
+  let observer = shownObservers.get(root);
+  if (!observer) {
+    observer = new IntersectionObserver(handleShownEntries, { root });
+    shownObservers.set(root, observer);
+  }
+  return observer;
+}
+
+function observeShown(el: Element, listener: ShownListener): () => void {
+  const observer = shownObserverFor(scrollParent(el));
+  let elListeners = shownListeners.get(el);
+  if (!elListeners) {
+    elListeners = new Set();
+    shownListeners.set(el, elListeners);
+    observer.observe(el);
+  }
+  elListeners.add(listener);
+  return () => {
+    const current = shownListeners.get(el);
+    if (!current?.delete(listener) || current.size > 0) return;
+    shownListeners.delete(el);
+    observer.unobserve(el);
+  };
+}
+
 /** True when some of the element is on screen right now. */
 export function isInViewport(el: Element | null | undefined): boolean {
   if (!el) return false;
@@ -97,4 +144,30 @@ export function useNearViewport(
   }, [ref, near, active]);
 
   return near;
+}
+
+/**
+ * A ref that says whether some of the element is inside its scroll container's visible area
+ * right now. It follows the element in and out and never re-renders. It is undefined until
+ * the first report (and without IntersectionObserver): use `isInViewport` then.
+ */
+export function useOnScreenRef(
+  ref: RefObject<Element | null> | undefined,
+  active: boolean
+): RefObject<boolean | undefined> {
+  const onScreen = useRef<boolean | undefined>(undefined);
+
+  useEffect(() => {
+    const el = ref?.current;
+    if (!active || !el || typeof IntersectionObserver === 'undefined') return;
+    const stop = observeShown(el, (shown) => {
+      onScreen.current = shown;
+    });
+    return () => {
+      stop();
+      onScreen.current = undefined;
+    };
+  }, [ref, active]);
+
+  return onScreen;
 }
