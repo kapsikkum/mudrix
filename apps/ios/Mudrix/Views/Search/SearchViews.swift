@@ -87,8 +87,8 @@ struct RoomSearchView: View {
         .background(theme.bgSecondary)
         .overlay {
             if needle.isEmpty {
-                ContentUnavailableView(String(localized: "search.title"), image: "ph-magnifying-glass-regular",
-                                       description: Text(String(localized: "search.roomHint")))
+                EmptyState(title: String(localized: "search.title"), image: "ph-magnifying-glass-regular",
+                           description: String(localized: "search.roomHint"))
             }
         }
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: String(localized: "search.thisRoom"))

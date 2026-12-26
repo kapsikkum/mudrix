@@ -43,7 +43,7 @@ struct SpaceOverviewView: View {
         }
         .overlay {
             if loaded && children.isEmpty && !editing {
-                ContentUnavailableView(String(localized: "nav.noRooms"), image: "ph-hash-straight-regular")
+                EmptyState(title: String(localized: "nav.noRooms"), image: "ph-hash-straight-regular")
             }
         }
         .environment(\.editMode, .constant(editing ? .active : .inactive))
@@ -328,8 +328,8 @@ struct AddSpaceChildrenSheet: View {
             }
             .overlay {
                 if candidates.isEmpty {
-                    ContentUnavailableView(String(localized: kind == .spaces ? "space.addExistingSubSpaceEmpty" : "space.noOtherRooms"),
-                                           image: kind == .spaces ? "ph-squares-four-regular" : "ph-hash-straight-regular")
+                    EmptyState(title: String(localized: kind == .spaces ? "space.addExistingSubSpaceEmpty" : "space.noOtherRooms"),
+                               image: kind == .spaces ? "ph-squares-four-regular" : "ph-hash-straight-regular")
                 }
             }
             .navigationTitle(String(localized: kind == .spaces ? "space.addExistingSubSpace" : "space.addRooms"))
