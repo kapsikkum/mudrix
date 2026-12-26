@@ -340,6 +340,9 @@ struct RoomView: View {
                         Button { showJumpToDate = true } label: {
                             Label(String(localized: "room.jumpToDate.title"), image: "ph-calendar-blank-regular")
                         }
+                        Button { showMedia = true } label: {
+                            Label(String(localized: "timeline.mediaLinksAndDocs"), image: "ph-images-regular")
+                        }
                     } label: {
                         Image("ph-dots-three-bold").foregroundStyle(theme.textPrimary)
                             .overlay(alignment: .topTrailing) {
