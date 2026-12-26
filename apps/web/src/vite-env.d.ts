@@ -18,10 +18,27 @@ type UpdatePendingKind = 'none' | 'download' | 'install';
 /** What the desktop shell is doing right now, independent of any download percent */
 type UpdateActivityKind = 'checking' | 'downloading' | 'installing';
 
-/** The shell's authoritative update state: pending kind plus in-flight activity */
+/** The shell's authoritative update state: pending kind, in-flight activity, last progress */
 interface UpdateStateSnapshot {
   pending: UpdatePendingKind;
   activity: UpdateActivityKind | null;
+  progress: { downloaded: number; total: number | null; percent: number | null } | null;
+}
+
+/** Joint update subscription: every channel plus the initial full-state replay */
+interface UpdateStateListener {
+  /** Full authoritative snapshot, delivered once all channels are live (unless raced) */
+  snapshot: (snapshot: UpdateStateSnapshot) => void;
+  /** The pending kind changed: landed, taken for an install (`none`), or restored */
+  pending: (kind: UpdatePendingKind) => void;
+  /** The shell's in-flight phase changed, or null when idle */
+  activity: (activity: UpdateActivityKind | null) => void;
+  /** How far the update download has come; `percent` is absent while its size is unknown */
+  progress: (progress: {
+    downloaded: number;
+    total: number | null;
+    percent: number | null;
+  }) => void;
 }
 
 interface DesktopSource {
@@ -101,18 +118,13 @@ interface DesktopAPI {
   /** Opens the system settings that allow recording the screen (macOS) */
   openScreenCaptureSettings?: () => Promise<void>;
   /**
-   * The pending kind changed: landed (`install`/`download`), taken for an install
-   * (`none`), or restored after a failed install. Also reported once on subscribe when
-   * one is already waiting (how a reopened About learns about a background download).
-   * The kind is explicit in every payload; anything else is ignored, never guessed.
+   * Joint subscription to pending kind, activity and progress. All channels are started
+   * together; once every registration is live, one full snapshot (pending + activity +
+   * progress) is delivered — unless an event already raced ahead of it or the caller
+   * unsubscribed, in which case the events win and nothing fires after unsubscribe.
+   * Every payload is explicit and validated; anything else is ignored, never guessed.
    */
-  onUpdateDownloaded?: (cb: (kind: UpdatePendingKind) => void) => () => void;
-  /** The shell's in-flight phase changed (checking/downloading/installing, or null when idle) */
-  onUpdateActivity?: (cb: (activity: UpdateActivityKind | null) => void) => () => void;
-  /** How far the update download has come; `percent` is absent while its size is unknown */
-  onUpdateProgress?: (
-    cb: (progress: { downloaded: number; total: number | null; percent: number | null }) => void
-  ) => () => void;
+  onUpdateState?: (listener: UpdateStateListener) => () => void;
   /**
    * Pending kind plus in-flight activity right now. The authoritative reconciliation
    * after a check outcome, an event, or an install attempt settles — those race.

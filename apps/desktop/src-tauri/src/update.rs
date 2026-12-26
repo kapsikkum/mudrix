@@ -55,18 +55,21 @@ pub enum Activity {
 }
 
 /// The authoritative update state handed to the web UI in snapshots and events: what is
-/// pending (if anything) and whether an operation is in flight.
+/// pending (if anything), whether an operation is in flight, and the last reported
+/// download progress (so mounting mid-download replays the percent, not just busyness).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct UpdateState {
     pub pending: PendingKind,
     pub activity: Option<Activity>,
+    pub progress: Option<DownloadProgress>,
 }
 
 #[derive(Default)]
 struct UpdateInner {
     pending: Option<Pending>,
     activity: Option<Activity>,
+    progress: Option<DownloadProgress>,
 }
 
 /// All update state in one place, behind one async operation lock: a check and an install
@@ -96,11 +99,24 @@ impl PendingUpdate {
         UpdateState {
             pending: pending_kind(inner.pending.as_ref()),
             activity: inner.activity,
+            progress: inner.progress,
         }
     }
 
     fn set_activity(&self, activity: Option<Activity>) {
         self.inner.lock().unwrap().activity = activity;
+    }
+
+    fn set_progress(&self, progress: Option<DownloadProgress>) {
+        self.inner.lock().unwrap().progress = progress;
+    }
+
+    /// Clears the transient operation display (activity + progress) when an operation
+    /// ends. Pending is untouched: it is published separately on every slot change.
+    fn clear_transient(&self) {
+        let mut inner = self.inner.lock().unwrap();
+        inner.activity = None;
+        inner.progress = None;
     }
 
     fn take_pending(&self) -> Option<Pending> {
@@ -183,7 +199,7 @@ impl OperationGuard {
 
 impl Drop for OperationGuard {
     fn drop(&mut self) {
-        self.state.set_activity(None);
+        self.state.clear_transient();
         emit_activity(&self.app, None);
     }
 }
@@ -293,6 +309,7 @@ pub enum CheckOutcome {
 /// while the server hasn't said how large the file is)
 struct ProgressReporter<'a> {
     app: &'a AppHandle,
+    state: &'a PendingUpdate,
     downloaded: u64,
     last: Option<u32>,
 }
@@ -309,6 +326,9 @@ impl ProgressReporter<'_> {
             return;
         }
         self.last = Some(step);
+        // Store before emitting, so a snapshot racing this event replays the same
+        // progress (mounting mid-download must not restart from a blank percent).
+        self.state.set_progress(Some(progress));
         let _ = self.app.emit("update-progress", progress);
     }
 }
@@ -357,6 +377,7 @@ async fn check(
         operation.set_activity(Activity::Downloading);
         let mut reporter = ProgressReporter {
             app,
+            state: operation.state(),
             downloaded: 0,
             last: None,
         };
@@ -367,6 +388,7 @@ async fn check(
             Ok(bytes) => bytes,
             Err(error) => {
                 // A download that stopped partway starts over on the next check
+                operation.state().set_progress(None);
                 let _ = app.emit("update-progress", DownloadProgress::new(0, None));
                 return Err(error);
             }
@@ -634,18 +656,20 @@ mod tests {
         let state = UpdateState {
             pending: PendingKind::Download,
             activity: Some(Activity::Downloading),
+            progress: Some(DownloadProgress::new(42, Some(100))),
         };
         assert_eq!(
             serde_json::to_string(&state).unwrap(),
-            r#"{"pending":"download","activity":"downloading"}"#
+            r#"{"pending":"download","activity":"downloading","progress":{"downloaded":42,"total":100,"percent":42}}"#
         );
         let idle = UpdateState {
             pending: PendingKind::None,
             activity: None,
+            progress: None,
         };
         assert_eq!(
             serde_json::to_string(&idle).unwrap(),
-            r#"{"pending":"none","activity":null}"#
+            r#"{"pending":"none","activity":null,"progress":null}"#
         );
     }
 
@@ -704,11 +728,25 @@ mod tests {
         let state = PendingUpdate::default();
         assert_eq!(state.snapshot().activity, None);
         state.set_activity(Some(Activity::Downloading));
+        state.set_progress(Some(DownloadProgress::new(42, Some(100))));
         let snapshot = state.snapshot();
         assert_eq!(snapshot.activity, Some(Activity::Downloading));
         assert_eq!(snapshot.pending, PendingKind::None);
-        state.set_activity(None);
-        assert_eq!(state.snapshot().activity, None);
+        assert_eq!(
+            snapshot.progress,
+            Some(DownloadProgress::new(42, Some(100)))
+        );
+        // Mounting mid-download with a release link already waiting (a Linux manual
+        // check upgrading the link): the snapshot carries all three facts at once, so
+        // the replay cannot present the link as clickable-idle.
+        state.store_pending(Pending::Download("https://example.invalid/release".into()));
+        assert_eq!(state.snapshot().pending, PendingKind::Download);
+        assert_eq!(state.snapshot().activity, Some(Activity::Downloading));
+        // Operation end clears activity+progress together, pending untouched.
+        state.clear_transient();
+        let snapshot = state.snapshot();
+        assert_eq!(snapshot.activity, None);
+        assert_eq!(snapshot.progress, None);
     }
 
     #[test]

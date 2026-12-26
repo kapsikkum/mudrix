@@ -6,11 +6,14 @@ import {
   applyActivity,
   applyPendingKind,
   applyProgress,
+  applySnapshot,
   applySnapshotIfCurrent,
   barPercent,
   isUpdateBusyError,
+  joinUpdateSubscriptions,
   toolbarClickAction,
   type UpdateProgressState,
+  type UpdateSubscriptionLike,
 } from '../src/app/components/UpdateButton/updateProgress.ts';
 
 const idle: UpdateProgressState = { percent: null, ready: false, linkReady: false, activity: null };
@@ -254,12 +257,79 @@ test('a snapshot applies pending and activity together', () => {
   assert.deepEqual(
     applySnapshotIfCurrent(
       { percent: 12, ready: false, linkReady: false, activity: 'downloading' },
-      { pending: 'install', activity: null },
+      { pending: 'install', activity: null, progress: null },
       3,
       3
     ),
     { percent: null, ready: true, linkReady: false, activity: null }
   );
+});
+
+test('mounting mid-download with a link waiting replays busy, never idle-clickable', () => {
+  const progress = { downloaded: 42, total: 100, percent: 42 };
+  // The joint snapshot path: pending link + activity + progress in one delivery.
+  const mounted = applySnapshot(idle, {
+    pending: 'download',
+    activity: 'downloading',
+    progress,
+  });
+  assert.deepEqual(mounted, {
+    percent: 42,
+    ready: false,
+    linkReady: true,
+    activity: 'downloading',
+  });
+  assert.equal(
+    aboutUpdateLabel({
+      checking: false,
+      upToDate: false,
+      percent: mounted.percent,
+      ready: mounted.ready,
+      activity: mounted.activity,
+    }),
+    'downloading'
+  );
+  assert.equal(
+    toolbarClickAction({
+      desktop: true,
+      ready: mounted.ready,
+      linkReady: mounted.linkReady,
+      busy: mounted.activity !== null,
+    }),
+    'none'
+  );
+  // The separate-events path must agree: a pending-kind event (the link being
+  // replayed/landed) never clears the downloading already delivered.
+  const viaEvents = applyPendingKind(
+    applyActivity(applyProgress(idle, progress), 'downloading'),
+    'download'
+  );
+  assert.equal(viaEvents.activity, 'downloading');
+  assert.equal(viaEvents.linkReady, true);
+  assert.equal(
+    aboutUpdateLabel({
+      checking: false,
+      upToDate: false,
+      percent: viaEvents.percent,
+      ready: viaEvents.ready,
+      activity: viaEvents.activity,
+    }),
+    'downloading'
+  );
+});
+
+test('a pending kind never clears activity on its own', () => {
+  const busy: UpdateProgressState = {
+    percent: 99,
+    ready: false,
+    linkReady: false,
+    activity: 'downloading',
+  };
+  assert.equal(applyPendingKind(busy, 'install').activity, 'downloading');
+  assert.equal(applyPendingKind(busy, 'download').activity, 'downloading');
+  assert.equal(applyPendingKind(busy, 'install').ready, true);
+  // Only the activity channel (or a snapshot) ends the busy display.
+  assert.equal(applyActivity(applyPendingKind(busy, 'install'), null).activity, null);
 });
 
 test('a slow snapshot never overwrites a newer event', () => {
@@ -271,7 +341,7 @@ test('a slow snapshot never overwrites a newer event', () => {
     linkReady: false,
     activity: null,
   };
-  const stale = { pending: 'none' as const, activity: 'checking' as const };
+  const stale = { pending: 'none' as const, activity: 'checking' as const, progress: null };
   assert.equal(applySnapshotIfCurrent(afterEvent, stale, 3, 4), afterEvent);
   // Same fetch, no event in between: it applies.
   assert.deepEqual(applySnapshotIfCurrent(afterEvent, stale, 4, 4), {
@@ -303,6 +373,155 @@ test('the toolbar never reloads on desktop and never acts while busy', () => {
   // Web keeps its reload path, and busy blocks it there too.
   assert.equal(click({ desktop: false }), 'reload');
   assert.equal(click({ desktop: false, busy: true }), 'none');
+});
+
+test('a stale replay snapshot cannot resurrect a superseded link over a landed install', () => {
+  // Completion during registration/replay: the install event landed (ready), then a
+  // snapshot fetched before it resolves saying link+downloading. Seq mismatch: the
+  // events win, wholesale.
+  const afterInstall: UpdateProgressState = {
+    percent: null,
+    ready: true,
+    linkReady: false,
+    activity: null,
+  };
+  const staleReplay = {
+    pending: 'download' as const,
+    activity: 'downloading' as const,
+    progress: { downloaded: 100, total: 100, percent: 100 },
+  };
+  assert.equal(applySnapshotIfCurrent(afterInstall, staleReplay, 5, 6), afterInstall);
+});
+
+function fakeSub(): {
+  sub: UpdateSubscriptionLike;
+  resolveRegistration: () => void;
+  fireEvent: () => void;
+  wasStopped: () => boolean;
+} {
+  let seen = false;
+  let stoppedFlag = false;
+  let resolveRegistration!: () => void;
+  const registered = new Promise<void>((resolve) => {
+    resolveRegistration = resolve;
+  });
+  return {
+    sub: {
+      stop: () => {
+        stoppedFlag = true;
+      },
+      registered,
+      stopped: () => stoppedFlag,
+      sawEvent: () => seen,
+    },
+    resolveRegistration,
+    fireEvent: () => {
+      seen = true;
+    },
+    wasStopped: () => stoppedFlag,
+  };
+}
+
+const flush = async () => {
+  for (let i = 0; i < 5; i++) await new Promise((resolve) => setImmediate(resolve));
+};
+
+type Snapshot = {
+  pending: 'none' | 'download' | 'install';
+  activity: 'checking' | 'downloading' | 'installing' | null;
+  progress: { downloaded: number; total: number | null; percent: number | null } | null;
+};
+
+const deferredSnapshot = () => {
+  let resolveFetch!: (snapshot: Snapshot) => void;
+  const promise = new Promise<Snapshot>((resolve) => {
+    resolveFetch = resolve;
+  });
+  return { promise, resolveFetch };
+};
+
+test('joint subscription snapshots only after every channel is live', async () => {
+  const subs = [fakeSub(), fakeSub(), fakeSub()];
+  let fetches = 0;
+  const delivered: unknown[] = [];
+  const snapshot = {
+    pending: 'download' as const,
+    activity: 'downloading' as const,
+    progress: { downloaded: 42, total: 100, percent: 42 },
+  };
+  joinUpdateSubscriptions(
+    subs.map((s) => s.sub),
+    async () => {
+      fetches += 1;
+      return snapshot;
+    },
+    (snap) => delivered.push(snap)
+  );
+  await flush();
+  assert.equal(fetches, 0, 'no snapshot before all registrations are live');
+  subs[0].resolveRegistration();
+  subs[1].resolveRegistration();
+  await flush();
+  assert.equal(fetches, 0, 'still waiting on the third channel');
+  subs[2].resolveRegistration();
+  await flush();
+  assert.equal(fetches, 1);
+  assert.deepEqual(delivered, [snapshot]);
+});
+
+test('completion during registration suppresses the replay snapshot', async () => {
+  const subs = [fakeSub(), fakeSub(), fakeSub()];
+  let fetches = 0;
+  const delivered: unknown[] = [];
+  joinUpdateSubscriptions(
+    subs.map((s) => s.sub),
+    async () => {
+      fetches += 1;
+      return { pending: 'download' as const, activity: 'downloading' as const, progress: null };
+    },
+    (snap) => delivered.push(snap)
+  );
+  // The pending channel delivers the landed kind while registration is still pending.
+  subs[0].fireEvent();
+  for (const s of subs) s.resolveRegistration();
+  await flush();
+  assert.equal(fetches, 0);
+  assert.deepEqual(delivered, []);
+});
+
+test('an event during the snapshot fetch suppresses the snapshot', async () => {
+  const subs = [fakeSub(), fakeSub()];
+  const { promise, resolveFetch } = deferredSnapshot();
+  const delivered: unknown[] = [];
+  joinUpdateSubscriptions(
+    subs.map((s) => s.sub),
+    () => promise,
+    (snap) => delivered.push(snap)
+  );
+  for (const s of subs) s.resolveRegistration();
+  await flush();
+  subs[1].fireEvent();
+  resolveFetch({ pending: 'download', activity: 'downloading', progress: null });
+  await flush();
+  assert.deepEqual(delivered, []);
+});
+
+test('unmount before the snapshot lands stops everything and delivers nothing', async () => {
+  const subs = [fakeSub(), fakeSub()];
+  const { promise, resolveFetch } = deferredSnapshot();
+  const delivered: unknown[] = [];
+  const stop = joinUpdateSubscriptions(
+    subs.map((s) => s.sub),
+    () => promise,
+    (snap) => delivered.push(snap)
+  );
+  for (const s of subs) s.resolveRegistration();
+  await flush();
+  stop();
+  assert.ok(subs.every((s) => s.wasStopped()));
+  resolveFetch({ pending: 'install', activity: null, progress: null });
+  await flush();
+  assert.deepEqual(delivered, []);
 });
 
 test('only the exact shell busy error counts as busy, not a failed install', () => {

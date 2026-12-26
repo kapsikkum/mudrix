@@ -12,6 +12,7 @@ import {
   selectDesktopSource,
   startScreenShare,
 } from './screenCapture';
+import { joinUpdateSubscriptions } from '../app/components/UpdateButton/updateProgress';
 
 export function onDesktopEvent<T>(event: string, listener: (payload: T) => void): () => void {
   const unlisten = listen<T>(event, (e) => listener(e.payload));
@@ -209,25 +210,19 @@ export const desktopApi: DesktopAPI = {
   setKeepAwake: (on) => invoke('keep_awake', { on }),
   getPushToTalkPermission: () => invoke<boolean>('global_keys_permission', { prompt: false }),
   requestPushToTalkPermission: () => invoke<boolean>('global_keys_permission', { prompt: true }),
-  onUpdateDownloaded(listener) {
-    const sub = liveListen('update-downloaded', isPendingKind, listener);
-    // Snapshot only after registration is live, and only if no event raced ahead of it:
-    // an event delivered meanwhile is newer than anything the snapshot can report.
-    void sub.registered.then(() => {
-      if (sub.sawEvent()) return;
-      return updateSnapshot()
-        .then((snapshot) => {
-          if (!sub.stopped() && !sub.sawEvent() && snapshot.pending !== 'none') {
-            listener(snapshot.pending);
-          }
-        })
-        .catch(() => {});
-    });
-    return sub.stop;
+  onUpdateState(listener) {
+    // Joint registration: one snapshot only after pending, activity AND progress are
+    // all live, delivered whole (activity + progress included) — a mount mid-download
+    // replays the busy shell as busy, never as an idle clickable link. Any channel
+    // delivering an event first makes the events win over the snapshot.
+    const subs = [
+      liveListen('update-downloaded', isPendingKind, listener.pending),
+      liveListen('update-activity', isActivity, listener.activity),
+      liveListen('update-progress', isProgressPayload, listener.progress),
+    ];
+    return joinUpdateSubscriptions(subs, updateSnapshot, listener.snapshot);
   },
-  onUpdateActivity: (listener) => liveListen('update-activity', isActivity, listener).stop,
   updateState: updateSnapshot,
-  onUpdateProgress: (listener) => liveListen('update-progress', isProgressPayload, listener).stop,
   installUpdate: () => invoke<void>('install_update'),
   checkForUpdate: (includePrereleases) => invoke('check_for_update', { includePrereleases }),
   updateMode: () => invoke('update_mode'),

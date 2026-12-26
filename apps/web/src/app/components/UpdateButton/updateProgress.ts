@@ -51,7 +51,9 @@ export function applyActivity(
  * 100% of the bytes (a progress event) never does, and neither does a release link.
  * `none` (the installer was taken for an install, or a check settled with nothing new)
  * clears readiness but keeps `percent` and `activity`, so an install or download still
- * in flight stays visible instead of blanking.
+ * in flight stays visible instead of blanking. Activity is in fact never touched here:
+ * a kind says what waits, not what is running, and the shell publishes activity
+ * separately — a replayed release link must not clear a download already on screen.
  */
 export function applyPendingKind(
   state: UpdateProgressState,
@@ -59,20 +61,78 @@ export function applyPendingKind(
 ): UpdateProgressState {
   switch (kind) {
     case 'install':
-      return { ...state, percent: null, ready: true, linkReady: false, activity: null };
+      return { ...state, percent: null, ready: true, linkReady: false };
     case 'download':
-      return { ...state, percent: null, ready: false, linkReady: true, activity: null };
+      return { ...state, percent: null, ready: false, linkReady: true };
     case 'none':
       return state.ready || state.linkReady ? { ...state, ready: false, linkReady: false } : state;
   }
 }
 
-/** Applies a full shell snapshot: the pending kind and the in-flight activity together. */
+/**
+ * Applies a full shell snapshot atomically: pending kind, in-flight activity and the
+ * last download progress together. This is the mount replay — fetching it only after
+ * every listener is live (see `joinUpdateSubscriptions`) is what keeps a mid-download
+ * mount (existing link, bytes still coming) from replaying an idle-looking state.
+ */
 export function applySnapshot(
   state: UpdateProgressState,
   snapshot: UpdateStateSnapshot
 ): UpdateProgressState {
-  return { ...applyPendingKind(state, snapshot.pending), activity: snapshot.activity };
+  const next = applyPendingKind(state, snapshot.pending);
+  return {
+    ...next,
+    activity: snapshot.activity,
+    // While downloading (even with a link already waiting to be upgraded) the
+    // snapshot's progress is live and authoritative; with nothing pending it is too
+    // (null before the first chunk / after a failed download). A landed, idle pending
+    // update has spent its progress: null, as `applyPendingKind` left it.
+    percent:
+      snapshot.activity === 'downloading' || snapshot.pending === 'none'
+        ? (snapshot.progress?.percent ?? null)
+        : next.percent,
+  };
+}
+
+/** One live shell-event subscription, as the bridge's `liveListen` provides it. */
+export interface UpdateSubscriptionLike {
+  stop: () => void;
+  /** Resolves once this channel's registration is live at the shell (or failed). */
+  registered: Promise<void>;
+  stopped: () => boolean;
+  /** Whether an accepted event has already been delivered on this channel. */
+  sawEvent: () => boolean;
+}
+
+/**
+ * Joint subscription: starts every channel, waits until ALL registrations are live,
+ * then fetches one authoritative snapshot and delivers it — unless any channel already
+ * delivered an event (that event is newer than the snapshot) or the subscription was
+ * stopped (unmounted) meanwhile. The snapshot covers pending + activity + progress,
+ * so the mount replay can never present a busy shell as idle.
+ */
+export function joinUpdateSubscriptions(
+  subs: readonly UpdateSubscriptionLike[],
+  fetchSnapshot: () => Promise<UpdateStateSnapshot>,
+  deliverSnapshot: (snapshot: UpdateStateSnapshot) => void
+): () => void {
+  let stopped = false;
+  const anyEvent = () => subs.some((sub) => sub.sawEvent());
+  void Promise.all(subs.map((sub) => sub.registered)).then(async () => {
+    if (stopped || anyEvent()) return;
+    let snapshot: UpdateStateSnapshot;
+    try {
+      snapshot = await fetchSnapshot();
+    } catch {
+      return;
+    }
+    if (stopped || anyEvent()) return;
+    deliverSnapshot(snapshot);
+  });
+  return () => {
+    stopped = true;
+    for (const sub of subs) sub.stop();
+  };
 }
 
 /**

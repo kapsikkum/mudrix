@@ -3,6 +3,7 @@ import {
   applyActivity,
   applyPendingKind,
   applyProgress,
+  applySnapshot,
   applySnapshotIfCurrent,
   type UpdateProgressState,
 } from '@/app/components/UpdateButton/updateProgress';
@@ -20,8 +21,8 @@ export interface UpdateDownloadState extends UpdateProgressState {
 
 /**
  * How far the shell's update operation has come. Both the toolbar button and About show
- * it, so the subscription lives here; the bridge reports an already-waiting update on
- * subscribe, after its event registration is live. `ready` means an installer is
+ * it, so the subscription lives here; the bridge replays one full snapshot on subscribe
+ * once every channel is live. `ready` means an installer is
  * downloaded and verified, never merely 100% of the bytes or a release link (`linkReady`);
  * only it may turn About's button into "Update now". `activity` carries checking and
  * downloading (at any percent, including an unknown size) independently.
@@ -54,23 +55,31 @@ export function useUpdateProgress(): UpdateDownloadState {
     const bump = () => {
       seqRef.current += 1;
     };
-    const stopProgress = window.desktopAPI?.onUpdateProgress?.((progress) => {
-      bump();
-      setState((prev) => applyProgress(prev, progress));
-    });
-    const stopActivity = window.desktopAPI?.onUpdateActivity?.((activity) => {
-      bump();
-      setState((prev) => applyActivity(prev, activity));
-    });
-    const stopDownloaded = window.desktopAPI?.onUpdateDownloaded?.((kind) => {
-      // The bridge only ever delivers an explicit kind; there is nothing to guess here.
-      bump();
-      setState((prev) => applyPendingKind(prev, kind));
+    // One joint subscription: the bridge registers pending/activity/progress together
+    // and replays one full snapshot (pending + activity + progress) once all are live,
+    // unless an event raced ahead — so mounting mid-download (a release link already
+    // waiting, bytes still coming) lands busy, never idle-clickable. The bridge only
+    // ever delivers explicit kinds/activities; there is nothing to guess here.
+    const stop = window.desktopAPI?.onUpdateState?.({
+      snapshot: (snapshot) => {
+        bump();
+        setState((prev) => applySnapshot(prev, snapshot));
+      },
+      pending: (kind) => {
+        bump();
+        setState((prev) => applyPendingKind(prev, kind));
+      },
+      activity: (activity) => {
+        bump();
+        setState((prev) => applyActivity(prev, activity));
+      },
+      progress: (progress) => {
+        bump();
+        setState((prev) => applyProgress(prev, progress));
+      },
     });
     return () => {
-      stopProgress?.();
-      stopActivity?.();
-      stopDownloaded?.();
+      stop?.();
     };
   }, []);
 
