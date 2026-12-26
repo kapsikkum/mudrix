@@ -36,12 +36,36 @@ enum InboxThreadList {
         return result
     }
 
-    /// The threads a filter shows, newest activity first, capped per filter. "My" is the
-    /// threads the user started or wrote in (the core's `participated`); the cap applies
-    /// after that filter, so a busy filter cannot crowd out the user's own threads.
-    static func visible(_ items: [InboxThread], mine: Bool, limit: Int = threadRows) -> [InboxThread] {
-        Array(items
-            .filter { !mine || $0.thread.participated }
+    /// One load's two first pages: every thread, and the participated ones. They are kept
+    /// apart on purpose (see `requests`): neither page is filtered into the other.
+    struct Loaded {
+        let all: [InboxThread]
+        let my: [InboxThread]
+    }
+
+    /// The requests one load makes: for each room, its newest threads overall and its
+    /// newest participated threads, first page of each (the core pages 30 at a time).
+    /// Both pages are needed because the overall page alone can miss every thread the
+    /// user took part in: in a busy room the first 30 overall may contain none of them,
+    /// while the participated page still starts with their newest. Asking for both keeps
+    /// All a true first page and My exactly what this tab showed before the filter
+    /// existed, at the cost of two requests per room, still only four at a time (the
+    /// caller batches `requests` four-wide). A failed request empties only its own page.
+    static func requests(rooms: [RoomSummary]) -> [(room: RoomSummary, mine: Bool)] {
+        var jobs: [(room: RoomSummary, mine: Bool)] = []
+        for room in rooms {
+            jobs.append((room: room, mine: false))
+            jobs.append((room: room, mine: true))
+        }
+        return jobs
+    }
+
+    /// The threads a filter shows, newest activity first, capped per filter. The cap
+    /// applies after the source is picked, so a busy filter cannot crowd out the other.
+    /// The My page is shown as the server returned it: it is already the participated
+    /// threads, as this tab showed them before the filter existed.
+    static func visible(_ loaded: Loaded, mine: Bool, limit: Int = threadRows) -> [InboxThread] {
+        Array((mine ? loaded.my : loaded.all)
             .sorted { $0.time > $1.time }
             .prefix(limit))
     }
@@ -63,8 +87,8 @@ private struct InboxEmptyText: View {
 }
 
 /// Every thread across the busiest rooms, with the room thread list's All / My filter.
-/// All threads are asked for once and the filter is applied here, so switching it
-/// never asks the server again.
+/// Both first pages are asked for in one load (see `InboxThreadList.requests`), so
+/// switching the filter never asks the server again.
 struct InboxThreadsList: View {
     @ObservedObject var roomList: RoomListModel
     /// Called with the room and the thread's root event
@@ -74,7 +98,7 @@ struct InboxThreadsList: View {
     @EnvironmentObject private var prefs: AppPreferences
     @ObservedObject private var lastSeen = ThreadLastSeen.shared
     @Environment(\.theme) private var theme
-    @State private var threads: [InboxThread]?
+    @State private var loaded: InboxThreadList.Loaded?
     /// The account the loaded threads belong to; another account's threads never show
     @State private var loadedUserId: String?
     @State private var mine = false
@@ -87,8 +111,19 @@ struct InboxThreadsList: View {
         "\(activity)|\(session.userId ?? "")|\(roomList.threadRoomIds.sorted().joined(separator: ","))"
     }
 
+    /// The loaded account's threads for the current filter; nil while loading, and
+    /// after an account switch until the new account's load lands
+    private var shownThreads: [InboxThread]? {
+        guard let loaded, loadedUserId == session.userId else { return nil }
+        return InboxThreadList.visible(loaded, mine: mine)
+    }
+
     var body: some View {
         Group {
+            // The load hangs off the picker, which is always here: a task on this Group
+            // would restart when the rows under it change (a toggle, or rows appearing),
+            // asking for the same threads again. The picker neither appears nor goes,
+            // and `mine` is not part of the load key.
             Picker("", selection: $mine) {
                 Text(String(localized: "timeline.threadsAll")).tag(false)
                 Text(String(localized: "timeline.threadsMy")).tag(true)
@@ -96,19 +131,18 @@ struct InboxThreadsList: View {
             .pickerStyle(.segmented)
             .listRowBackground(Color.clear)
             .listRowInsets(EdgeInsets())
+            .task(id: loadKey) { await load() }
 
-            if let threads, loadedUserId == session.userId {
-                let shown = InboxThreadList.visible(threads, mine: mine)
-                if shown.isEmpty {
-                    InboxEmptyText(text: String(localized: InboxThreadList.emptyKey(mine: mine)))
+            if let shownThreads {
+                if shownThreads.isEmpty {
+                    InboxEmptyText(text: L10n.format(InboxThreadList.emptyKey(mine: mine)))
                 } else {
-                    ForEach(shown) { row($0) }
+                    ForEach(shownThreads) { row($0) }
                 }
             } else {
                 ProgressView().tint(theme.accent).frame(maxWidth: .infinity).padding(WZ.Space.space6)
             }
         }
-        .task(id: loadKey) { await load() }
     }
 
     private func row(_ item: InboxThread) -> some View {
@@ -145,25 +179,32 @@ struct InboxThreadsList: View {
         guard let client = session.client else { return }
         let owner = session.userId
         let rooms = InboxThreadList.rooms(roomList.joinedRooms, threadRoomIds: roomList.threadRoomIds)
-        var found: [InboxThread] = []
-        // Four rooms at a time; every thread, so the filter above stays local
-        for start in stride(from: 0, to: rooms.count, by: 4) {
+        let jobs = InboxThreadList.requests(rooms: rooms)
+        var allFound: [InboxThread] = []
+        var myFound: [InboxThread] = []
+        // Four requests at a time across both pages, so the total in flight stays four
+        // however many rooms are asked. Each request fails on its own: `try?` turns it
+        // into an empty page here, leaving the other filter's threads untouched.
+        for start in stride(from: 0, to: jobs.count, by: 4) {
             guard !Task.isCancelled, session.userId == owner else { return }
-            let batch = Array(rooms[start..<min(start + 4, rooms.count)])
-            await withTaskGroup(of: [InboxThread].self) { group in
-                for room in batch {
+            let batch = jobs[start..<min(start + 4, jobs.count)]
+            await withTaskGroup(of: (Bool, [InboxThread]).self) { group in
+                for job in batch {
                     group.addTask {
-                        let page = try? await client.threads(roomId: room.id, mine: false)
-                        return (page?.threads ?? []).map { InboxThread(room: room, thread: $0) }
+                        let page = try? await client.threads(roomId: job.room.id, mine: job.mine)
+                        return (job.mine, (page?.threads ?? []).map { InboxThread(room: job.room, thread: $0) })
                     }
                 }
-                for await part in group { found += part }
+                for await (isMine, part) in group {
+                    if isMine { myFound += part } else { allFound += part }
+                }
             }
         }
         // A load asked for by an older key (activity moved on, or the account switched)
         // must not land over the newer one's threads
         guard !Task.isCancelled, session.userId == owner else { return }
-        threads = found.sorted { $0.time > $1.time }
+        loaded = InboxThreadList.Loaded(all: allFound.sorted { $0.time > $1.time },
+                                        my: myFound.sorted { $0.time > $1.time })
         loadedUserId = owner
     }
 }

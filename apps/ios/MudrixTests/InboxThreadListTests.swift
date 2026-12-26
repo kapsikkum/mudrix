@@ -2,7 +2,7 @@ import XCTest
 import MudrixCore
 @testable import Mudrix
 
-/// The Inbox threads tab: every thread asked for once, All / My applied here
+/// The Inbox threads tab: both first pages asked for once, All / My pick between them
 final class InboxThreadListTests: XCTestCase {
     private func thread(_ root: String, participated: Bool, latest: Int?, rootTs: Int) -> ThreadInfo {
         ThreadInfo(rootEventId: root, sender: "@a:example.org", body: root, timestamp: rootTs,
@@ -22,33 +22,64 @@ final class InboxThreadListTests: XCTestCase {
                     isKnocked: false, isEmpty: false)
     }
 
-    private var threads: [InboxThread] {
-        [
-            item(thread("a", participated: true, latest: 300, rootTs: 100)),
-            item(thread("b", participated: false, latest: 500, rootTs: 400)),
-            item(thread("c", participated: true, latest: nil, rootTs: 200)),
-        ]
+    private var loaded: InboxThreadList.Loaded {
+        InboxThreadList.Loaded(
+            all: [
+                item(thread("a", participated: true, latest: 300, rootTs: 100)),
+                item(thread("b", participated: false, latest: 500, rootTs: 400)),
+                item(thread("c", participated: true, latest: nil, rootTs: 200)),
+            ],
+            my: [
+                item(thread("a", participated: true, latest: 300, rootTs: 100)),
+                item(thread("c", participated: true, latest: nil, rootTs: 200)),
+            ])
     }
 
-    func testAllShowsEveryThreadNewestFirst() {
-        XCTAssertEqual(InboxThreadList.visible(threads, mine: false).map(\.thread.rootEventId), ["b", "a", "c"])
+    func testAllShowsItsPageNewestFirst() {
+        XCTAssertEqual(InboxThreadList.visible(loaded, mine: false).map(\.thread.rootEventId), ["b", "a", "c"])
     }
 
-    func testMyKeepsOnlyThreadsYouTookPartIn() {
-        XCTAssertEqual(InboxThreadList.visible(threads, mine: true).map(\.thread.rootEventId), ["a", "c"])
+    func testMyShowsTheParticipatedPage() {
+        XCTAssertEqual(InboxThreadList.visible(loaded, mine: true).map(\.thread.rootEventId), ["a", "c"])
     }
 
-    func testTheCapAppliesPerFilterNotBeforeIt() {
-        var items = (0..<60).map { item(thread("mine\($0)", participated: true, latest: 1000 + $0, rootTs: 1000 + $0)) }
-        items += (0..<5).map { item(thread("other\($0)", participated: false, latest: 2000 + $0, rootTs: 2000 + $0)) }
+    func testMyKeepsThreadsTheAllPageMisses() {
+        // A busy room: its overall first page is thirty threads the user never touched,
+        // so filtering that page locally would show an empty My in a room with history.
+        // The participated page still starts with their newest, older ones included, and
+        // is shown as returned, as this tab showed it before the filter existed.
+        let busyAll = (0..<30).map { item(thread("busy\($0)", participated: false, latest: 2000 + $0, rootTs: 2000 + $0)) }
+        let pages = InboxThreadList.Loaded(
+            all: busyAll,
+            my: [
+                item(thread("oldMine", participated: true, latest: 100, rootTs: 90)),
+                item(thread("legacy", participated: false, latest: 50, rootTs: 40)),
+            ])
 
-        let all = InboxThreadList.visible(items, mine: false)
+        let mine = InboxThreadList.visible(pages, mine: true).map(\.thread.rootEventId)
+        XCTAssertEqual(mine, ["oldMine", "legacy"])
+        // My page threads must not leak into All, which stays a true overall first page
+        XCTAssertFalse(InboxThreadList.visible(pages, mine: false).contains { $0.thread.rootEventId == "oldMine" })
+    }
+
+    func testRequestsAskForBothPagesOfEachRoom() {
+        let jobs = InboxThreadList.requests(rooms: [room("!a"), room("!b")])
+        XCTAssertEqual(jobs.map { $0.room.id }, ["!a", "!a", "!b", "!b"])
+        XCTAssertEqual(jobs.map { $0.mine }, [false, true, false, true])
+    }
+
+    func testTheCapAppliesPerFilter() {
+        let mineItems = (0..<60).map { item(thread("mine\($0)", participated: true, latest: 1000 + $0, rootTs: 1000 + $0)) }
+        let allItems = mineItems + (0..<5).map { item(thread("other\($0)", participated: false, latest: 2000 + $0, rootTs: 2000 + $0)) }
+        let pages = InboxThreadList.Loaded(all: allItems, my: mineItems)
+
+        let all = InboxThreadList.visible(pages, mine: false)
         XCTAssertEqual(all.count, 50)
         XCTAssertEqual(all.first?.thread.rootEventId, "other4")
         XCTAssertEqual(all.last?.thread.rootEventId, "mine15")
 
         // The five newer threads the user never touched must not push their own out of My
-        let mine = InboxThreadList.visible(items, mine: true)
+        let mine = InboxThreadList.visible(pages, mine: true)
         XCTAssertEqual(mine.count, 50)
         XCTAssertEqual(mine.first?.thread.rootEventId, "mine59")
         XCTAssertEqual(mine.last?.thread.rootEventId, "mine10")
