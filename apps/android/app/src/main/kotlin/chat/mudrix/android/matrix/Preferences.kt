@@ -256,6 +256,8 @@ class AppPreferences(context: Context) {
 
     // Whether this device is being streamed is a fact about this device, so it is not synced
     var streamerMode by pref(jsonEnumPref("streamerMode", StreamerMode.entries, StreamerMode.auto)) { putString("streamerMode", it.json) }
+    // Whether this device's screen may be captured is a fact about this device too, so it is not synced either
+    var blockScreenCapture by pref(defaults.getBoolean("blockScreenCapture", false)) { putBoolean("blockScreenCapture", it) }
 
     var showPresence by pref(defaults.getBoolean("showPresence", false), boolCodec("showPresence")) { putBoolean("showPresence", it) }
     /** Whether presence dots show on avatars, anyone's; sharing presence is [showPresence]'s job (the web's `showPresenceDots`) */
