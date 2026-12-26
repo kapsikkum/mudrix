@@ -2678,8 +2678,9 @@ impl RoomTimeline {
                 .map(ToString::to_string)
                 .unwrap_or_default(),
         );
+        let membership = crate::call_history::own_membership(items.iter(), &own.0);
         let live = crate::calls::has_live_call_members(room, own.clone()).await;
-        crate::call_history::call_tiles(&calls, live, &own.0)
+        crate::call_history::call_tiles(&calls, live, &own.0, &membership)
     }
 
     /// Loads older events until a few more items show. Returns `true` once the start has been
