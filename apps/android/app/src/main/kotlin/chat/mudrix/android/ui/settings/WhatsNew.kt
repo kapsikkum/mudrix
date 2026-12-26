@@ -50,24 +50,69 @@ object WhatsNew {
 
     private data class Note(val meta: Map<String, String>, val markdown: String)
 
-    private val fileName = Regex("""^(\d+\.\d+\.\d+)(?:\.([a-z]{2}))?\.md$""")
+    // <version>[.<lang>].md; a pre-release keeps its suffix: 26.11.0-next.2.md, 26.11.0-next.2.de.md
+    private val fileName = Regex("""^(\d+\.\d+\.\d+(?:-[0-9A-Za-z]+(?:\.[0-9A-Za-z]+)*?)?)(?:\.([a-z]{2}))?\.md$""")
     private val frontmatter = Regex("""^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)""")
     private const val PREFS = "whats_new"
     private const val SEEN = "seen"
 
     fun latest(context: Context): Entry? {
-        val notes = mutableMapOf<String, MutableMap<String, Note>>()
-        for (name in context.assets.list("").orEmpty()) {
-            val match = fileName.matchEntire(name) ?: continue
-            val text = runCatching { context.assets.open(name).bufferedReader().use { it.readText() } }.getOrNull()?.trim()
-            if (text.isNullOrEmpty()) continue
-            notes.getOrPut(match.groupValues[1]) { mutableMapOf() }[match.groupValues[2]] = parse(text)
+        val files = context.assets.list("").orEmpty().filter { parseFileName(it) != null }.associateWith { name ->
+            runCatching { context.assets.open(name).bufferedReader().use { it.readText() } }.getOrNull().orEmpty()
         }
-        val newest = notes.keys.maxWithOrNull(compareBy<String> { it.split('.').map(String::toInt).let { (a, b, c) -> a * 1_000_000 + b * 1_000 + c } })
-            ?: return null
+        return select(files, Locale.getDefault().language)
+    }
+
+    /** The version and the language ("" for the default note) an asset's name stands for, or null when it is no note */
+    internal fun parseFileName(name: String): Pair<String, String>? =
+        fileName.matchEntire(name)?.let { it.groupValues[1] to it.groupValues[2] }
+
+    /** Oldest first: the base numbers, then a pre-release before its stable release (-next.2 < -next.10 < stable) */
+    internal fun compareVersions(a: String, b: String): Int {
+        val baseA = a.substringBefore('-')
+        val baseB = b.substringBefore('-')
+        val numbersA = baseA.split('.')
+        val numbersB = baseB.split('.')
+        for (i in 0 until maxOf(numbersA.size, numbersB.size)) {
+            val byNumber = compareNumbers(numbersA.getOrElse(i) { "0" }, numbersB.getOrElse(i) { "0" })
+            if (byNumber != 0) return byNumber
+        }
+        val preA = a.substringAfter('-', "")
+        val preB = b.substringAfter('-', "")
+        // A stable release has no suffix and is the newer one
+        if (preA.isEmpty() || preB.isEmpty()) return preA.isEmpty().compareTo(preB.isEmpty())
+        val idsA = preA.split('.')
+        val idsB = preB.split('.')
+        for (i in 0 until maxOf(idsA.size, idsB.size)) {
+            val x = idsA.getOrNull(i) ?: return -1
+            val y = idsB.getOrNull(i) ?: return 1
+            val numeric = x.all(Char::isDigit) && y.all(Char::isDigit)
+            val diff = if (numeric) compareNumbers(x, y) else x.compareTo(y)
+            if (diff != 0) return diff
+        }
+        return 0
+    }
+
+    /** Digit strings as numbers of any length: the longer one is larger once leading zeros are gone */
+    private fun compareNumbers(a: String, b: String): Int {
+        val x = a.trimStart('0')
+        val y = b.trimStart('0')
+        return if (x.length != y.length) x.length.compareTo(y.length) else x.compareTo(y)
+    }
+
+    /** The newest version's note in [language], or its default one; [files] is asset file name to raw text */
+    internal fun select(files: Map<String, String>, language: String): Entry? {
+        val notes = mutableMapOf<String, MutableMap<String, Note>>()
+        for ((name, raw) in files) {
+            val (version, lang) = parseFileName(name) ?: continue
+            val text = raw.trim()
+            if (text.isEmpty()) continue
+            notes.getOrPut(version) { mutableMapOf() }[lang] = parse(text)
+        }
+        val newest = notes.keys.maxWithOrNull(Comparator(::compareVersions)) ?: return null
         val byLanguage = notes.getValue(newest)
         val fallback = byLanguage[""]
-        val note = byLanguage[Locale.getDefault().language] ?: fallback ?: return null
+        val note = byLanguage[language] ?: fallback ?: return null
         if (note.markdown.isEmpty()) return null
         val date = (note.meta["date"] ?: fallback?.meta?.get("date"))?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
         return Entry(newest, note.markdown, date)
