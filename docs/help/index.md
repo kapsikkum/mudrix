@@ -193,7 +193,9 @@ On a Mac, use ⌘ in place of Ctrl. You can see them all with **Ctrl + /** and s
 ## Something isn't working
 
 1. Restart Mudrix, or reload the tab.
-2. Look for an update. Desktop apps update themselves; on Android and iOS, see **Settings → About**.
+2. Look for an update. Desktop apps update themselves; on Android and iOS, see **Settings → About**. In the Linux
+   **Flatpak**, **Settings → About** shows **Update now** when the repository has a newer version; otherwise use your
+   software center or `flatpak update chat.mudrix.desktop`.
 3. Check that your server is reachable, for example by signing in with another Matrix app.
 4. Still broken? [Report it on GitHub](https://github.com/kapsikkum/mudrix/issues). Say what you did, what happened, and
    which app and version you use. Logs are in **Settings → About**. Read them before you attach them: they can contain
