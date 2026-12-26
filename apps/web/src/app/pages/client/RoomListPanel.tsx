@@ -72,6 +72,8 @@ import {
   RoomRevealCoordinator,
   intendedSidebarContext,
   isRowFullyVisible,
+  isRowRevealVisible,
+  revealAlignFor,
   roomIdFromRoomPath,
   type RevealRow,
   type RevealSidebarView,
@@ -1975,6 +1977,13 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
   });
   const sidebarContextMatches =
     intendedContext.view === sidebarView && intendedContext.spaceId === currentSpaceId;
+  // One reveal per route-resolved context under a navigation: while the
+  // graph is still out the intended context can be a provisional Home that
+  // the room list (published before the graph) briefly shows the room in;
+  // when ClientLayout remaps to the room's space under the same navigation
+  // key, the coordinator re-arms for that context. Manual sidebar switches
+  // navigate (a new key), so they do not re-arm this navigation.
+  const revealContextKey = `${sidebarView}:${currentSpaceId ?? ''}`;
   const revealDeps = [
     currentRoomId,
     urlRoomId,
@@ -1986,34 +1995,48 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
     sidebarContextMatches,
     intendedContext.view,
     intendedContext.spaceId,
+    revealContextKey,
   ];
 
   // First pass, before paint and after the restore above has set the real
   // scroll offset: an already visible row is left alone (the virtualizer's
-  // cached offset may not have caught up with the restore yet), any other
-  // row is scrolled to with `align: 'auto'`. Nothing is consumed here.
+  // cached offset may not have caught up with the restore yet), a tall row
+  // already aligned at its top is left alone, and any other row is scrolled
+  // to (`align: 'auto'`, or its top for a tall row). Nothing is consumed here.
   useLayoutEffect(() => {
     // ClientLayout syncs the room atom from the URL in its own layout effect,
     // which runs after this one: until the atom agrees with the URL there is
     // nothing to reveal for the new navigation yet.
     if (currentRoomId !== urlRoomId || !sidebarContextMatches) return;
-    roomReveal.syncNavigation(currentRoomId, navigationKey);
+    roomReveal.syncNavigation(currentRoomId, navigationKey, revealContextKey);
     const reveal = roomReveal.peekReveal(revealRows, revealPossible);
     if (!reveal) return;
     const el = roomListRef.current;
     const item = activeRevealVirtualizer.measurementsCache[reveal.index];
     if (el && item && isRowFullyVisible(item, el.scrollTop, el.clientHeight)) return;
-    activeRevealVirtualizer.scrollToIndex(reveal.index, { align: 'auto' });
+    if (
+      el &&
+      item &&
+      revealAlignFor(item, el.clientHeight) === 'start' &&
+      Math.abs(item.start - el.scrollTop) <= 1
+    ) {
+      return;
+    }
+    activeRevealVirtualizer.scrollToIndex(reveal.index, {
+      align: el && item ? revealAlignFor(item, el.clientHeight) : 'auto',
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, revealDeps);
 
-  // Second pass, after paint: only now is the reveal consumed, and only once
-  // the row is seen fully visible in the real scroll element at its measured
-  // position. A restore or replay that reset the scroll in between leaves it
-  // pending, and this pass (or the next commit's) reschedules the scroll.
+  // Second pass, after paint: the reveal is consumed only inside the
+  // animation-frame verification below, never synchronously in this effect,
+  // so a cleanup before the frame (a StrictMode replay, a context or rows
+  // change) cancels it and the replayed pass reschedules instead of having
+  // already consumed a reveal whose scroll may not survive. A restore that
+  // reset the scroll in between likewise leaves it pending for the next pass.
   useEffect(() => {
     if (currentRoomId !== urlRoomId || !sidebarContextMatches) return;
-    roomReveal.syncNavigation(currentRoomId, navigationKey);
+    roomReveal.syncNavigation(currentRoomId, navigationKey, revealContextKey);
     const reveal = roomReveal.peekReveal(revealRows, revealPossible);
     if (!reveal) return;
     let rafId = 0;
@@ -2025,13 +2048,16 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
         !!el &&
         !!item &&
         revealRows[reveal.index]?.roomId === reveal.roomId &&
-        isRowFullyVisible(item, el.scrollTop, el.clientHeight)
+        isRowRevealVisible(item, el.scrollTop, el.clientHeight)
       );
     };
-    if (scrollTargetVisible()) {
-      roomReveal.commitReveal(reveal);
-      return;
-    }
+    const scrollReveal = () => {
+      const el = roomListRef.current;
+      const item = activeRevealVirtualizer.measurementsCache[reveal.index];
+      activeRevealVirtualizer.scrollToIndex(reveal.index, {
+        align: el && item ? revealAlignFor(item, el.clientHeight) : 'auto',
+      });
+    };
     const verify = (attempt: number) => {
       if (cancelled) return;
       if (scrollTargetVisible()) {
@@ -2039,10 +2065,10 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
         return;
       }
       if (attempt >= 1) return;
-      activeRevealVirtualizer.scrollToIndex(reveal.index, { align: 'auto' });
+      scrollReveal();
       rafId = requestAnimationFrame(() => verify(attempt + 1));
     };
-    activeRevealVirtualizer.scrollToIndex(reveal.index, { align: 'auto' });
+    if (!scrollTargetVisible()) scrollReveal();
     rafId = requestAnimationFrame(() => verify(0));
     return () => {
       cancelled = true;

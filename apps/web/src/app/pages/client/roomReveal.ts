@@ -46,9 +46,11 @@ export interface RevealSpaceNode {
  * is the DMs view (Home when direct chats are merged into it), and a room
  * route without state stays in its current space when it is a child there,
  * else goes to its parent space, else Home. While the space graph is still
- * loading that derivation is Home, so a deep-linked space room only matches
- * once the graph — and with it ClientLayout's remap — has arrived. Fields a
- * route leaves unspecified mean the committed context itself.
+ * loading that derivation is only provisional Home (the room list arrives
+ * before the graph, so space rooms briefly list in Home); the coordinator
+ * re-arms the reveal when the route-resolved context then transitions to
+ * the room's space. Fields a route leaves unspecified mean the committed
+ * context itself.
  */
 export function intendedSidebarContext(input: {
   pathname: string;
@@ -115,6 +117,34 @@ export function isRowFullyVisible(
 }
 
 /**
+ * Whether a reveal is satisfied in the actual viewport: fully visible, or a
+ * row taller than the viewport (a voice room with its participants block)
+ * whose top — its header — is inside the viewport. A tall row can never be
+ * fully visible, so requiring that would leave its reveal pending forever.
+ */
+export function isRowRevealVisible(
+  item: { start: number; end: number },
+  scrollTop: number,
+  viewportHeight: number
+): boolean {
+  if (isRowFullyVisible(item, scrollTop, viewportHeight)) return true;
+  return (
+    viewportHeight > 0 &&
+    item.end - item.start > viewportHeight &&
+    item.start >= scrollTop &&
+    item.start < scrollTop + viewportHeight
+  );
+}
+
+/** How to scroll a row into view: tall rows align their top, the rest `auto` */
+export function revealAlignFor(
+  item: { start: number; end: number },
+  viewportHeight: number
+): 'start' | 'auto' {
+  return viewportHeight > 0 && item.end - item.start > viewportHeight ? 'start' : 'auto';
+}
+
+/**
  * Index of the room's row, or -1 when the room has no row in this list (still
  * loading, in a closed Archived section, or not part of the active view).
  * With duplicate rows a full row wins over a compact one in a collapsed
@@ -131,39 +161,56 @@ export function findRevealIndex(rows: readonly RevealRow[], roomId: string): num
   return firstCompact;
 }
 
-/** A pending reveal and the navigation that created it */
+/** A pending reveal and the navigation and sidebar context that created it */
 export interface PendingReveal {
   roomId: string;
   navigationKey: string;
+  contextKey: string;
   index: number;
 }
 
 export class RoomRevealCoordinator {
   private syncedRoomId: string | null | undefined;
   private syncedNavigationKey = '';
+  private syncedContextKey = '';
   private pending: string | null = null;
+  /** Contexts already revealed for the current navigation */
+  private consumedContexts = new Set<string>();
 
   get pendingRoomId(): string | null {
     return this.pending;
   }
 
   /**
-   * Record the current room navigation. A new room, or a new navigation to
-   * the same room (its history entry changed), replaces any pending reveal;
-   * the same pair again never recreates a consumed one. Leaving room pages
-   * clears the pending reveal.
+   * Record the current room navigation in its committed sidebar context. A
+   * new room, or a new navigation to the same room (its history entry
+   * changed), replaces any pending reveal. A context change under the same
+   * navigation is a route resolution — the space graph or a listing setting
+   * arriving after the room list, remapping a provisional context to the
+   * intended one — and re-arms the reveal once for the new context, unless
+   * that context was already revealed under this navigation. (Manual
+   * sidebar switches navigate, so they arrive as a new navigation key, not
+   * here.) The same triple again never recreates a consumed reveal, and
+   * leaving room pages clears it.
    */
-  syncNavigation(roomId: string | null, navigationKey: string): void {
+  syncNavigation(roomId: string | null, navigationKey: string, contextKey = ''): void {
     if (
       this.syncedRoomId === roomId &&
       this.syncedNavigationKey === navigationKey &&
+      this.syncedContextKey === contextKey &&
       this.syncedRoomId !== undefined
     ) {
       return;
     }
+    const sameNavigation =
+      this.syncedRoomId === roomId &&
+      this.syncedNavigationKey === navigationKey &&
+      this.syncedRoomId !== undefined;
     this.syncedRoomId = roomId;
     this.syncedNavigationKey = navigationKey;
-    this.pending = roomId;
+    this.syncedContextKey = contextKey;
+    if (!sameNavigation) this.consumedContexts.clear();
+    this.pending = roomId && !this.consumedContexts.has(contextKey) ? roomId : null;
   }
 
   /**
@@ -179,14 +226,24 @@ export class RoomRevealCoordinator {
     if (!this.pending || !revealPossible) return null;
     const index = findRevealIndex(rows, this.pending);
     return index >= 0
-      ? { roomId: this.pending, navigationKey: this.syncedNavigationKey, index }
+      ? {
+          roomId: this.pending,
+          navigationKey: this.syncedNavigationKey,
+          contextKey: this.syncedContextKey,
+          index,
+        }
       : null;
   }
 
-  /** Consume a peeked reveal, unless a newer navigation superseded it */
+  /** Consume a peeked reveal, unless a newer navigation or context superseded it */
   commitReveal(reveal: PendingReveal): boolean {
-    if (this.pending === reveal.roomId && this.syncedNavigationKey === reveal.navigationKey) {
+    if (
+      this.pending === reveal.roomId &&
+      this.syncedNavigationKey === reveal.navigationKey &&
+      this.syncedContextKey === reveal.contextKey
+    ) {
       this.pending = null;
+      this.consumedContexts.add(reveal.contextKey);
       return true;
     }
     return false;

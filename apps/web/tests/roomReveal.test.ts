@@ -5,6 +5,8 @@ import {
   findRevealIndex,
   intendedSidebarContext,
   isRowFullyVisible,
+  isRowRevealVisible,
+  revealAlignFor,
   roomIdFromRoomPath,
   type RevealRow,
   type RevealSidebarContext,
@@ -96,7 +98,7 @@ test('peek does not consume, and a superseded peek cannot commit', () => {
   const reveal = new RoomRevealCoordinator();
   reveal.syncNavigation('b', 'first');
   const peeked = reveal.peekReveal([row('a'), row('b')], true);
-  assert.deepEqual(peeked, { roomId: 'b', navigationKey: 'first', index: 1 });
+  assert.deepEqual(peeked, { roomId: 'b', navigationKey: 'first', contextKey: '', index: 1 });
   // Not consumed by peeking: a reorder before commit is simply re-peeked
   assert.equal(reveal.pendingRoomId, 'b');
   assert.equal(reveal.peekReveal([row('b'), row('a')], true)?.index, 0);
@@ -108,6 +110,54 @@ test('peek does not consume, and a superseded peek cannot commit', () => {
   const current = reveal.peekReveal([row('b')], true);
   assert.equal(current && reveal.commitReveal(current), true);
   assert.equal(reveal.pendingRoomId, null);
+});
+
+test('a route-resolved context transition re-arms the reveal once per context', () => {
+  const reveal = new RoomRevealCoordinator();
+  const rows = [row('in-space')];
+  // Provisional Home (room list published, space graph still out): the
+  // reveal can be consumed there, but that must not use up the navigation
+  reveal.syncNavigation('in-space', 'deep-link', 'home:');
+  const provisional = reveal.peekReveal(rows, true);
+  assert.equal(provisional && reveal.commitReveal(provisional), true);
+  assert.equal(reveal.attemptReveal(rows, true), -1);
+
+  // The graph arrives and ClientLayout remaps to the room's space under the
+  // same navigation: reveal there, once
+  reveal.syncNavigation('in-space', 'deep-link', 'space:space-a');
+  assert.equal(reveal.pendingRoomId, 'in-space');
+  assert.equal(reveal.attemptReveal(rows, true), 0);
+  assert.equal(reveal.attemptReveal(rows, true), -1);
+
+  // Oscillating back to an already-revealed context does not re-arm, and
+  // activity reordering under the same triple never does either
+  reveal.syncNavigation('in-space', 'deep-link', 'home:');
+  assert.equal(reveal.pendingRoomId, null);
+  reveal.syncNavigation('in-space', 'deep-link', 'space:space-a');
+  assert.equal(reveal.pendingRoomId, null);
+
+  // A new navigation (new history entry) starts fresh in any context
+  reveal.syncNavigation('in-space', 'again', 'home:');
+  assert.equal(reveal.attemptReveal(rows, true), 0);
+});
+
+test('tall rows are satisfied by their top being visible and align start', () => {
+  const tall = { start: 1000, end: 1800 };
+  // Top at the viewport top: satisfied although the bottom is far below
+  assert.equal(isRowFullyVisible(tall, 1000, 521), false);
+  assert.equal(isRowRevealVisible(tall, 1000, 521), true);
+  // Top inside the viewport counts; top scrolled above it does not
+  assert.equal(isRowRevealVisible(tall, 900, 521), true);
+  assert.equal(isRowRevealVisible(tall, 1100, 521), false);
+  assert.equal(isRowRevealVisible(tall, 400, 521), false);
+  assert.equal(revealAlignFor(tall, 521), 'start');
+
+  // Normal rows keep the full-visibility rule and `auto` alignment
+  const normal = { start: 100, end: 160 };
+  assert.equal(isRowRevealVisible(normal, 100, 521), true);
+  assert.equal(isRowRevealVisible(normal, 110, 521), false);
+  assert.equal(revealAlignFor(normal, 521), 'auto');
+  assert.equal(revealAlignFor(normal, 0), 'auto');
 });
 
 test('isRowFullyVisible uses the actual scroll offset and viewport', () => {
