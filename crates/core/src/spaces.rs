@@ -4,7 +4,18 @@ use std::{
 };
 
 use matrix_sdk::{
-    ruma::{events::StateEventType, room::RoomType, OwnedRoomId, RoomId},
+    ruma::{
+        api::{
+            client::space::get_hierarchy,
+            error::{DeserializationError, IntoHttpError},
+            path_builder::PathBuilder,
+            IncomingResponse, Metadata, OutgoingRequest,
+        },
+        events::StateEventType,
+        exports::http,
+        room::RoomType,
+        OwnedRoomId, RoomId, UInt,
+    },
     Room, RoomState,
 };
 use matrix_sdk_ui::spaces::SpaceService;
@@ -68,6 +79,58 @@ const HIERARCHY_PAGE_LIMIT: u32 = 100;
 const HIERARCHY_MAX_PAGES: usize = 50;
 /// How long a fetched hierarchy is reused before the server is asked again
 const HIERARCHY_CACHE_MS: u64 = 5 * 60 * 1000;
+
+// SDK workaround: Synapse omits `num_joined_members` for just-created rooms, which fails ruma's whole response
+#[derive(Clone, Debug)]
+struct HierarchyRequest(get_hierarchy::v1::Request);
+
+#[derive(Debug)]
+struct HierarchyResponse(get_hierarchy::v1::Response);
+
+impl Metadata for HierarchyRequest {
+    const METHOD: http::Method = get_hierarchy::v1::Request::METHOD;
+    const RATE_LIMITED: bool = get_hierarchy::v1::Request::RATE_LIMITED;
+    type Authentication = <get_hierarchy::v1::Request as Metadata>::Authentication;
+    type PathBuilder = <get_hierarchy::v1::Request as Metadata>::PathBuilder;
+    const PATH_BUILDER: Self::PathBuilder = get_hierarchy::v1::Request::PATH_BUILDER;
+}
+
+impl OutgoingRequest for HierarchyRequest {
+    type Body = <get_hierarchy::v1::Request as OutgoingRequest>::Body;
+    type EndpointError = <get_hierarchy::v1::Request as OutgoingRequest>::EndpointError;
+    type IncomingResponse = HierarchyResponse;
+
+    fn try_into_http_request_inner(
+        self,
+        base_url: &str,
+        path_builder_input: <Self::PathBuilder as PathBuilder>::Input<'_>,
+    ) -> Result<http::Request<Self::Body>, IntoHttpError> {
+        self.0
+            .try_into_http_request_inner(base_url, path_builder_input)
+    }
+}
+
+impl IncomingResponse for HierarchyResponse {
+    type EndpointError = <get_hierarchy::v1::Request as OutgoingRequest>::EndpointError;
+
+    fn try_from_http_response_inner(
+        response: http::Response<&[u8]>,
+    ) -> Result<Self, DeserializationError> {
+        let (parts, body) = response.into_parts();
+        let mut body: serde_json::Value = serde_json::from_slice(body)?;
+        let rooms = body.get_mut("rooms").and_then(|r| r.as_array_mut());
+        for room in rooms.into_iter().flatten() {
+            if let Some(room) = room.as_object_mut() {
+                room.entry("num_joined_members").or_insert(0.into());
+            }
+        }
+        let body = serde_json::to_vec(&body)?;
+        get_hierarchy::v1::Response::try_from_http_response_inner(http::Response::from_parts(
+            parts, &body,
+        ))
+        .map(Self)
+    }
+}
 
 /// A space hierarchy fetched this session, with the local links it was built from
 pub(crate) struct CachedHierarchy {
@@ -441,7 +504,6 @@ impl MudrixClient {
         &self,
         space: &Room,
     ) -> Result<(Option<SpaceChild>, Vec<SpaceChild>)> {
-        use matrix_sdk::ruma::{api::client::space::get_hierarchy, UInt};
         let space_id = space.room_id();
         let mut chunks = Vec::new();
         let mut from = None;
@@ -450,8 +512,8 @@ impl MudrixClient {
             request.limit = Some(UInt::from(HIERARCHY_PAGE_LIMIT));
             request.max_depth = Some(UInt::from(1u32));
             request.from = from.take();
-            match self.sdk().send(request).await {
-                Ok(response) => {
+            match self.sdk().send(HierarchyRequest(request)).await {
+                Ok(HierarchyResponse(response)) => {
                     chunks.extend(response.rooms);
                     match response.next_batch {
                         Some(next) => from = Some(next),
@@ -518,7 +580,10 @@ impl MudrixClient {
                 topic: summary.topic.clone(),
                 avatar_url: summary.avatar_url.as_ref().map(ToString::to_string),
                 canonical_alias: summary.canonical_alias.as_ref().map(ToString::to_string),
-                member_count: summary.num_joined_members.into(),
+                member_count: match summary.num_joined_members.into() {
+                    0 => local.as_ref().map_or(0, |r| r.joined_members_count()),
+                    count => count,
+                },
                 is_space: summary.room_type == Some(RoomType::Space),
                 joined: state == Some(RoomState::Joined),
                 invited: state == Some(RoomState::Invited),
@@ -1114,5 +1179,31 @@ mod order_tests {
         let updates = plan_child_reorder(&ordered, &current, "c");
         assert_eq!(updates.len(), 1);
         assert!("0010" < updates[0].1.as_str() && updates[0].1.as_str() < "0020");
+    }
+}
+
+#[cfg(test)]
+mod hierarchy_tests {
+    use super::*;
+
+    #[test]
+    fn a_just_created_room_without_a_member_count_still_loads() {
+        let body = serde_json::json!({
+            "rooms": [{
+                "room_id": "!new:hs",
+                "guest_can_join": false,
+                "world_readable": false,
+                "join_rule": "invite",
+                "children_state": [],
+            }],
+        })
+        .to_string();
+        let reply = || http::Response::new(body.as_bytes());
+        assert!(get_hierarchy::v1::Response::try_from_http_response_inner(reply()).is_err());
+        let HierarchyResponse(page) =
+            HierarchyResponse::try_from_http_response_inner(reply()).unwrap();
+        assert_eq!(page.rooms.len(), 1);
+        assert_eq!(page.rooms[0].summary.room_id, "!new:hs");
+        assert_eq!(page.rooms[0].summary.num_joined_members, UInt::from(0u32));
     }
 }
