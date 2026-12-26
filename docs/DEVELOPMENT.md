@@ -100,11 +100,21 @@ Desktop picks up every change by itself. Commit the regenerated API files with t
 ## Trying the core on its own
 
 The examples in `crates/core/examples` drive the core end to end against a homeserver and create their own throwaway
-accounts. They need a server with open registration and sliding sync (Synapse 1.114+), such as a local one:
+accounts. They need a homeserver with sliding sync (Synapse 1.114+, or tuwunel) and either open registration or a
+registration token, which you pass as `WZ_REGISTRATION_TOKEN`:
 
 ```sh
 WZ_SERVER=http://localhost:8008 cargo run -p mudrix-core --example smoke
 ```
+
+The test server above asks for the token `mudrix-test`. Its address is the `homeserver` value in
+`tools/test-server/.generated/env.json`, which is `http://127.0.0.1:6167` unless Podman runs in a VM:
+
+```sh
+WZ_SERVER=http://127.0.0.1:6167 WZ_REGISTRATION_TOKEN=mudrix-test cargo run -p mudrix-core --example rooms
+```
+
+`account`, `rpc`, `security` and `session` register without a token, so they only run where registration is open.
 
 `smoke` covers the basics; `account`, `admin`, `calls`, `extras`, `pause`, `rooms`, `rpc`, `security`, `session` and `timeline`
 each cover their area.
