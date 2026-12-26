@@ -214,8 +214,8 @@ export const idleCaret = style({
   backgroundColor: vars.color.textPrimary,
   pointerEvents: 'none',
   animation: `${caretBlink} 1.06s infinite`,
-  '@media': {
-    '(prefers-reduced-motion: reduce)': { animation: 'none' },
+  selectors: {
+    'html.reduce-motion &': { animation: 'none' },
   },
 });
 
@@ -362,7 +362,7 @@ const sendPop = keyframes({
 
 export const sendBtn = style({
   animation: `${sendPop} 240ms cubic-bezier(0.2, 0.9, 0.3, 1) both`,
-  '@media': { '(prefers-reduced-motion: reduce)': { animation: 'none' } },
+  selectors: { 'html.reduce-motion &': { animation: 'none' } },
   width: '28px',
   height: '28px',
   borderRadius: vars.radius.sm,

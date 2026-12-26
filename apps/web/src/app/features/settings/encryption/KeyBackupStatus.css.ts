@@ -75,12 +75,10 @@ export const progressBar = style({
       width: '40%',
       animation: `${slide} 1.2s ease-in-out infinite`,
     },
-  },
-  '@media': {
-    '(prefers-reduced-motion: reduce)': {
-      selectors: {
-        '&[data-indeterminate]': { animation: 'none', width: '100%', opacity: 0.5 },
-      },
+    'html.reduce-motion &[data-indeterminate]': {
+      animation: 'none',
+      width: '100%',
+      opacity: 0.5,
     },
   },
 });
