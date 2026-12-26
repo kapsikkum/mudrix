@@ -44,8 +44,8 @@ fn pending_kind(pending: Option<&Pending>) -> PendingKind {
 
 /// What the shell is doing right now, independently of any percent: a check runs (and may
 /// be about to download), bytes are coming down (their total may be unknown), or a
-/// downloaded update is installing. `None` is idle. Published on `update-activity` and
-/// carried in snapshots, so buttons never have to infer busyness from progress values.
+/// downloaded update is installing. `None` is idle. Carried in every `update-state`
+/// payload, so buttons never have to infer busyness from progress values.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Activity {
@@ -54,12 +54,15 @@ pub enum Activity {
     Installing,
 }
 
-/// The authoritative update state handed to the web UI in snapshots and events: what is
-/// pending (if anything), whether an operation is in flight, and the last reported
-/// download progress (so mounting mid-download replays the percent, not just busyness).
+/// The one authoritative update state, identical as the `update_state` command result
+/// and as every `update-state` event payload: a monotonically increasing `revision`
+/// (bumped under the same lock that mutates the fields, so a snapshot can never tear),
+/// what is pending, whether an operation is in flight, and the last reported download
+/// progress. The web UI applies only strictly newer revisions, whatever arrived first.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct UpdateState {
+    pub revision: u64,
     pub pending: PendingKind,
     pub activity: Option<Activity>,
     pub progress: Option<DownloadProgress>,
@@ -67,9 +70,19 @@ pub struct UpdateState {
 
 #[derive(Default)]
 struct UpdateInner {
+    revision: u64,
     pending: Option<Pending>,
     activity: Option<Activity>,
     progress: Option<DownloadProgress>,
+}
+
+fn snapshot_of(inner: &UpdateInner) -> UpdateState {
+    UpdateState {
+        revision: inner.revision,
+        pending: pending_kind(inner.pending.as_ref()),
+        activity: inner.activity,
+        progress: inner.progress,
+    }
 }
 
 /// All update state in one place, behind one async operation lock: a check and an install
@@ -95,51 +108,63 @@ impl Default for PendingUpdate {
 
 impl PendingUpdate {
     fn snapshot(&self) -> UpdateState {
-        let inner = self.inner.lock().unwrap();
-        UpdateState {
-            pending: pending_kind(inner.pending.as_ref()),
-            activity: inner.activity,
-            progress: inner.progress,
-        }
+        snapshot_of(&self.inner.lock().unwrap())
     }
 
-    fn set_activity(&self, activity: Option<Activity>) {
-        self.inner.lock().unwrap().activity = activity;
+    // Every mutator bumps the revision under the same lock and returns the new state,
+    // so the caller can publish exactly the state it just created — revision and fields
+    // can never be observed apart, in snapshots or in events.
+
+    fn set_activity(&self, activity: Option<Activity>) -> UpdateState {
+        let mut inner = self.inner.lock().unwrap();
+        inner.activity = activity;
+        inner.revision += 1;
+        snapshot_of(&inner)
     }
 
-    fn set_progress(&self, progress: Option<DownloadProgress>) {
-        self.inner.lock().unwrap().progress = progress;
+    fn set_progress(&self, progress: Option<DownloadProgress>) -> UpdateState {
+        let mut inner = self.inner.lock().unwrap();
+        inner.progress = progress;
+        inner.revision += 1;
+        snapshot_of(&inner)
     }
 
     /// Clears the transient operation display (activity + progress) when an operation
-    /// ends. Pending is untouched: it is published separately on every slot change.
-    fn clear_transient(&self) {
+    /// ends, as one revisioned transition. Pending is untouched.
+    fn clear_transient(&self) -> UpdateState {
         let mut inner = self.inner.lock().unwrap();
         inner.activity = None;
         inner.progress = None;
+        inner.revision += 1;
+        snapshot_of(&inner)
     }
 
-    fn take_pending(&self) -> Option<Pending> {
-        self.inner.lock().unwrap().pending.take()
+    fn take_pending(&self) -> (Option<Pending>, UpdateState) {
+        let mut inner = self.inner.lock().unwrap();
+        let taken = inner.pending.take();
+        inner.revision += 1;
+        (taken, snapshot_of(&inner))
     }
 
     /// Stores a freshly checked pending update, replacing whatever waited (a release link
     /// a manual check has now downloaded, for instance). Caller holds the operation lock.
-    fn store_pending(&self, pending: Pending) -> PendingKind {
+    fn store_pending(&self, pending: Pending) -> UpdateState {
         let mut inner = self.inner.lock().unwrap();
         inner.pending = Some(pending);
-        pending_kind(inner.pending.as_ref())
+        inner.revision += 1;
+        snapshot_of(&inner)
     }
 
     /// Puts back the pending update an install took. Never evicts an occupant: under the
     /// operation lock the slot is empty here, and if that ever stops being true the
     /// occupant that won stays rather than losing a verified installer to a queued link.
-    fn restore_pending(&self, pending: Pending) -> PendingKind {
+    fn restore_pending(&self, pending: Pending) -> UpdateState {
         let mut inner = self.inner.lock().unwrap();
         if inner.pending.is_none() {
             inner.pending = Some(pending);
         }
-        pending_kind(inner.pending.as_ref())
+        inner.revision += 1;
+        snapshot_of(&inner)
     }
 }
 
@@ -147,17 +172,13 @@ impl PendingUpdate {
 /// not as a failed install (see `UPDATE_BUSY_ERROR` in updateProgress.ts).
 const BUSY_ERROR: &str = "update operation in progress";
 
-const PENDING_EVENT: &str = "update-downloaded";
-const ACTIVITY_EVENT: &str = "update-activity";
+const STATE_EVENT: &str = "update-state";
 
-/// Publishes the pending kind. Emitted on every slot change — landed, taken for install
-/// (`none`), restored after a failure — so all surfaces share one authoritative state.
-fn emit_pending(app: &AppHandle, kind: PendingKind) {
-    let _ = app.emit(PENDING_EVENT, kind);
-}
-
-fn emit_activity(app: &AppHandle, activity: Option<Activity>) {
-    let _ = app.emit(ACTIVITY_EVENT, activity);
+/// Publishes the full revisioned state. Emitted on every transition — activity,
+/// progress, pending landed/taken/restored — so all surfaces share one authoritative
+/// state and a fragment can never be newer than the field it sits next to.
+fn emit_state(app: &AppHandle, state: &UpdateState) {
+    let _ = app.emit(STATE_EVENT, state);
 }
 
 /// The shell-wide operation lock, held across the whole check or install. Acquiring it
@@ -178,8 +199,8 @@ impl OperationGuard {
         let lock = std::sync::Arc::clone(&state.operation)
             .try_lock_owned()
             .ok()?;
-        state.set_activity(Some(activity));
-        emit_activity(app, Some(activity));
+        let snapshot = state.set_activity(Some(activity));
+        emit_state(app, &snapshot);
         Some(Self {
             app: app.clone(),
             state,
@@ -188,8 +209,8 @@ impl OperationGuard {
     }
 
     fn set_activity(&self, activity: Activity) {
-        self.state.set_activity(Some(activity));
-        emit_activity(&self.app, Some(activity));
+        let snapshot = self.state.set_activity(Some(activity));
+        emit_state(&self.app, &snapshot);
     }
 
     fn state(&self) -> &PendingUpdate {
@@ -199,8 +220,8 @@ impl OperationGuard {
 
 impl Drop for OperationGuard {
     fn drop(&mut self) {
-        self.state.clear_transient();
-        emit_activity(&self.app, None);
+        let snapshot = self.state.clear_transient();
+        emit_state(&self.app, &snapshot);
     }
 }
 
@@ -326,10 +347,10 @@ impl ProgressReporter<'_> {
             return;
         }
         self.last = Some(step);
-        // Store before emitting, so a snapshot racing this event replays the same
-        // progress (mounting mid-download must not restart from a blank percent).
-        self.state.set_progress(Some(progress));
-        let _ = self.app.emit("update-progress", progress);
+        // One revisioned state per reported step: a snapshot racing this event replays
+        // the same progress (mounting mid-download must not restart from blank).
+        let snapshot = self.state.set_progress(Some(progress));
+        emit_state(self.app, &snapshot);
     }
 }
 
@@ -388,8 +409,8 @@ async fn check(
             Ok(bytes) => bytes,
             Err(error) => {
                 // A download that stopped partway starts over on the next check
-                operation.state().set_progress(None);
-                let _ = app.emit("update-progress", DownloadProgress::new(0, None));
+                let snapshot = operation.state().set_progress(None);
+                emit_state(app, &snapshot);
                 return Err(error);
             }
         };
@@ -399,8 +420,8 @@ async fn check(
     };
     // The operation lock was held throughout, so nothing landed meanwhile: storing
     // replaces whatever waited (a Linux poll's release link, now downloaded for real).
-    let kind = operation.state().store_pending(pending);
-    emit_pending(app, kind);
+    let snapshot = operation.state().store_pending(pending);
+    emit_state(app, &snapshot);
     Ok(CheckOutcome::Available { version })
 }
 
@@ -484,12 +505,13 @@ pub async fn install_update(app: AppHandle) -> Result<(), String> {
         return Err(BUSY_ERROR.into());
     };
     let state = operation.state();
-    let Some(taken) = state.take_pending() else {
-        emit_pending(&app, PendingKind::None);
+    let (taken, snapshot) = state.take_pending();
+    // Publish the take with its revision: every surface drops "Update now" together
+    // with seeing the installing activity, in one state.
+    emit_state(&app, &snapshot);
+    let Some(taken) = taken else {
         return Err("no update".into());
     };
-    // Publish the take: every surface drops its "Update now" while the install runs.
-    emit_pending(&app, PendingKind::None);
     match taken {
         Pending::Install(update, bytes) => {
             // A panic inside `install` must not lose the verified bytes with the task:
@@ -530,22 +552,22 @@ pub async fn install_update(app: AppHandle) -> Result<(), String> {
         }
         Pending::Download(url) => {
             let opened = app.opener().open_url(&url, None::<&str>);
-            let kind = state.restore_pending(Pending::Download(url));
-            emit_pending(&app, kind);
+            let snapshot = state.restore_pending(Pending::Download(url));
+            emit_state(&app, &snapshot);
             opened.map_err(|e| e.to_string())
         }
     }
 }
 
-/// Puts a failed install's pending update back and publishes the restored kind.
+/// Puts a failed install's pending update back and publishes the restored state.
 fn restore_install(
     app: &AppHandle,
     state: &PendingUpdate,
     pending: Pending,
     error: String,
 ) -> String {
-    let kind = state.restore_pending(pending);
-    emit_pending(app, kind);
+    let snapshot = state.restore_pending(pending);
+    emit_state(app, &snapshot);
     error
 }
 
@@ -654,22 +676,24 @@ mod tests {
     #[test]
     fn state_snapshots_serialise_for_the_webview() {
         let state = UpdateState {
+            revision: 7,
             pending: PendingKind::Download,
             activity: Some(Activity::Downloading),
             progress: Some(DownloadProgress::new(42, Some(100))),
         };
         assert_eq!(
             serde_json::to_string(&state).unwrap(),
-            r#"{"pending":"download","activity":"downloading","progress":{"downloaded":42,"total":100,"percent":42}}"#
+            r#"{"revision":7,"pending":"download","activity":"downloading","progress":{"downloaded":42,"total":100,"percent":42}}"#
         );
         let idle = UpdateState {
+            revision: 0,
             pending: PendingKind::None,
             activity: None,
             progress: None,
         };
         assert_eq!(
             serde_json::to_string(&idle).unwrap(),
-            r#"{"pending":"none","activity":null,"progress":null}"#
+            r#"{"revision":0,"pending":"none","activity":null,"progress":null}"#
         );
     }
 
@@ -708,12 +732,12 @@ mod tests {
     #[test]
     fn restore_fills_an_empty_slot_and_never_evicts_an_occupant() {
         let state = PendingUpdate::default();
-        let kind = state.restore_pending(Pending::Download("https://example.invalid/a".into()));
-        assert_eq!(kind, PendingKind::Download);
+        let restored = state.restore_pending(Pending::Download("https://example.invalid/a".into()));
+        assert_eq!(restored.pending, PendingKind::Download);
         // A queued second pending (the old mid-install race) must not evict the restored
         // verified update a failed install put back.
-        let kind = state.restore_pending(Pending::Download("https://example.invalid/b".into()));
-        assert_eq!(kind, PendingKind::Download);
+        let restored = state.restore_pending(Pending::Download("https://example.invalid/b".into()));
+        assert_eq!(restored.pending, PendingKind::Download);
         let inner = state.inner.lock().unwrap();
         match &inner.pending {
             Some(Pending::Download(url)) => assert!(url.ends_with("/a"), "{url}"),
@@ -747,6 +771,46 @@ mod tests {
         let snapshot = state.snapshot();
         assert_eq!(snapshot.activity, None);
         assert_eq!(snapshot.progress, None);
+    }
+
+    #[test]
+    fn every_transition_bumps_the_revision_together_with_its_fields() {
+        // The web UI applies strictly newer revisions only, from events and snapshots
+        // alike: fields and revision must move together, and reads must not bump.
+        let state = PendingUpdate::default();
+        assert_eq!(state.snapshot().revision, 0);
+        assert_eq!(state.snapshot().revision, 0, "reads do not bump");
+
+        let after_activity = state.set_activity(Some(Activity::Downloading));
+        assert_eq!(after_activity.revision, 1);
+        assert_eq!(after_activity.activity, Some(Activity::Downloading));
+
+        let after_progress = state.set_progress(Some(DownloadProgress::new(1, None)));
+        assert_eq!(after_progress.revision, 2);
+        assert_eq!(after_progress.activity, Some(Activity::Downloading));
+
+        let after_store =
+            state.store_pending(Pending::Download("https://example.invalid/r".into()));
+        assert_eq!(after_store.revision, 3);
+        assert_eq!(after_store.pending, PendingKind::Download);
+        assert_eq!(after_store.activity, Some(Activity::Downloading));
+
+        let (taken, after_take) = state.take_pending();
+        assert!(taken.is_some());
+        assert_eq!(after_take.revision, 4);
+        assert_eq!(after_take.pending, PendingKind::None);
+
+        let after_restore =
+            state.restore_pending(Pending::Download("https://example.invalid/r".into()));
+        assert_eq!(after_restore.revision, 5);
+        assert_eq!(after_restore.pending, PendingKind::Download);
+
+        let after_clear = state.clear_transient();
+        assert_eq!(after_clear.revision, 6);
+        assert_eq!(after_clear.activity, None);
+        assert_eq!(after_clear.progress, None);
+        assert_eq!(after_clear.pending, PendingKind::Download);
+        assert_eq!(state.snapshot(), after_clear);
     }
 
     #[test]

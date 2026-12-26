@@ -18,27 +18,16 @@ type UpdatePendingKind = 'none' | 'download' | 'install';
 /** What the desktop shell is doing right now, independent of any download percent */
 type UpdateActivityKind = 'checking' | 'downloading' | 'installing';
 
-/** The shell's authoritative update state: pending kind, in-flight activity, last progress */
+/**
+ * The shell's one authoritative update state, same shape as the `update-state` event
+ * payload and the `updateState` result. `revision` increases with every transition;
+ * consumers apply strictly newer revisions only.
+ */
 interface UpdateStateSnapshot {
+  revision: number;
   pending: UpdatePendingKind;
   activity: UpdateActivityKind | null;
   progress: { downloaded: number; total: number | null; percent: number | null } | null;
-}
-
-/** Joint update subscription: every channel plus the initial full-state replay */
-interface UpdateStateListener {
-  /** Full authoritative snapshot, delivered once all channels are live (unless raced) */
-  snapshot: (snapshot: UpdateStateSnapshot) => void;
-  /** The pending kind changed: landed, taken for an install (`none`), or restored */
-  pending: (kind: UpdatePendingKind) => void;
-  /** The shell's in-flight phase changed, or null when idle */
-  activity: (activity: UpdateActivityKind | null) => void;
-  /** How far the update download has come; `percent` is absent while its size is unknown */
-  progress: (progress: {
-    downloaded: number;
-    total: number | null;
-    percent: number | null;
-  }) => void;
 }
 
 interface DesktopSource {
@@ -118,13 +107,13 @@ interface DesktopAPI {
   /** Opens the system settings that allow recording the screen (macOS) */
   openScreenCaptureSettings?: () => Promise<void>;
   /**
-   * Joint subscription to pending kind, activity and progress. All channels are started
-   * together; once every registration is live, one full snapshot (pending + activity +
-   * progress) is delivered — unless an event already raced ahead of it or the caller
-   * unsubscribed, in which case the events win and nothing fires after unsubscribe.
-   * Every payload is explicit and validated; anything else is ignored, never guessed.
+   * The single `update-state` subscription: every shell transition arrives as one full
+   * revisioned snapshot. The bridge registers the listener first, then fetches one
+   * snapshot through the same callback (the hook's revision guard orders fetch vs
+   * events — whichever is newer wins, the older is dropped whole). Nothing fires
+   * after unsubscribe; malformed payloads are ignored, never guessed at.
    */
-  onUpdateState?: (listener: UpdateStateListener) => () => void;
+  onUpdateState?: (cb: (snapshot: UpdateStateSnapshot) => void) => () => void;
   /**
    * Pending kind plus in-flight activity right now. The authoritative reconciliation
    * after a check outcome, an event, or an install attempt settles — those race.

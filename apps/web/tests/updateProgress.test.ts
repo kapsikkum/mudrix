@@ -3,20 +3,34 @@ import { test } from 'node:test';
 import {
   aboutCheckResult,
   aboutUpdateLabel,
-  applyActivity,
-  applyPendingKind,
-  applyProgress,
   applySnapshot,
-  applySnapshotIfCurrent,
   barPercent,
   isUpdateBusyError,
-  joinUpdateSubscriptions,
   toolbarClickAction,
   type UpdateProgressState,
-  type UpdateSubscriptionLike,
 } from '../src/app/components/UpdateButton/updateProgress.ts';
 
-const idle: UpdateProgressState = { percent: null, ready: false, linkReady: false, activity: null };
+type Snapshot = {
+  revision: number;
+  pending: 'none' | 'download' | 'install';
+  activity: 'checking' | 'downloading' | 'installing' | null;
+  progress: { downloaded: number; total: number | null; percent: number | null } | null;
+};
+
+const snap = (
+  revision: number,
+  pending: Snapshot['pending'],
+  activity: Snapshot['activity'],
+  progress: Snapshot['progress'] = null
+): Snapshot => ({ revision, pending, activity, progress });
+
+const idle: UpdateProgressState = {
+  revision: -1,
+  percent: null,
+  ready: false,
+  linkReady: false,
+  activity: null,
+};
 
 test('the bar is empty while the size is unknown', () => {
   assert.equal(barPercent(null), 0);
@@ -51,60 +65,84 @@ test('without a percent the button says it is checking, then offers a check', ()
   );
 });
 
-test('shell activity marks downloading/checking/installing without any percent', () => {
-  // Unknown-size download: percent stays null, activity is the only signal.
-  const downloading = applyProgress(idle, { downloaded: 4096, total: null, percent: null });
+test('shell activity marks downloading/checking/installing at an unknown size', () => {
+  // Unknown-size download: percent null in every snapshot, activity is the signal.
+  const downloading = applySnapshot(
+    idle,
+    snap(1, 'none', 'downloading', {
+      downloaded: 4096,
+      total: null,
+      percent: null,
+    })
+  );
   assert.equal(downloading.percent, null);
   assert.equal(downloading.activity, 'downloading');
   assert.equal(
     aboutUpdateLabel({
       checking: false,
       upToDate: false,
-      percent: null,
-      ready: false,
-      activity: 'downloading',
+      percent: downloading.percent,
+      ready: downloading.ready,
+      activity: downloading.activity,
     }),
     'downloading'
   );
+  const checking = applySnapshot(downloading, snap(2, 'none', 'checking'));
   assert.equal(
     aboutUpdateLabel({
       checking: false,
       upToDate: false,
-      percent: null,
-      ready: false,
-      activity: 'checking',
+      percent: checking.percent,
+      ready: checking.ready,
+      activity: checking.activity,
     }),
     'checking'
   );
+  const installing = applySnapshot(checking, snap(3, 'none', 'installing'));
   assert.equal(
     aboutUpdateLabel({
       checking: false,
       upToDate: false,
-      percent: null,
-      ready: true,
-      activity: 'installing',
+      percent: installing.percent,
+      ready: installing.ready,
+      activity: installing.activity,
     }),
     'installing'
   );
-  assert.equal(applyActivity(downloading, null).activity, null);
 });
 
 test('reaching 100% of the bytes is not "Update now"', () => {
-  // The shell reports the last percent before it finishes downloading and verifying;
-  // only the pending kind that follows may offer the install.
-  assert.equal(
-    aboutUpdateLabel({ checking: true, upToDate: false, percent: 100, ready: false }),
-    'downloading'
+  // Verified readiness only arrives as a later `install` pending snapshot.
+  const at100 = applySnapshot(
+    idle,
+    snap(1, 'none', 'downloading', {
+      downloaded: 100,
+      total: 100,
+      percent: 100,
+    })
   );
+  assert.equal(at100.ready, false);
   assert.equal(
     aboutUpdateLabel({
       checking: false,
       upToDate: false,
-      percent: 100,
-      ready: false,
-      activity: 'downloading',
+      percent: at100.percent,
+      ready: at100.ready,
+      activity: at100.activity,
     }),
     'downloading'
+  );
+  const verified = applySnapshot(at100, snap(2, 'install', null));
+  assert.equal(verified.ready, true);
+  assert.equal(
+    aboutUpdateLabel({
+      checking: false,
+      upToDate: false,
+      percent: verified.percent,
+      ready: verified.ready,
+      activity: verified.activity,
+    }),
+    'updateNow'
   );
 });
 
@@ -201,8 +239,9 @@ test('being up to date wins over everything else', () => {
   );
 });
 
-test('only an installable pending kind makes the state ready', () => {
-  assert.deepEqual(applyPendingKind({ ...idle, percent: 100 }, 'install'), {
+test('only an installable pending snapshot makes the state ready', () => {
+  assert.deepEqual(applySnapshot(idle, snap(1, 'install', null)), {
+    revision: 1,
     percent: null,
     ready: true,
     linkReady: false,
@@ -210,7 +249,8 @@ test('only an installable pending kind makes the state ready', () => {
   });
   // A release link, however it landed (manual check, Linux background poll, reopened
   // About), is openable but installs nothing.
-  assert.deepEqual(applyPendingKind({ ...idle, percent: 42 }, 'download'), {
+  assert.deepEqual(applySnapshot(idle, snap(1, 'download', null)), {
+    revision: 1,
     percent: null,
     ready: false,
     linkReady: true,
@@ -218,62 +258,15 @@ test('only an installable pending kind makes the state ready', () => {
   });
 });
 
-test('reconciling with "none" keeps an in-flight background download visible', () => {
-  // A check that lost the single-flight race to the background poll gets `ready` from the
-  // shell while that poll is still downloading: nothing is pending yet, but the progress
-  // must not blank.
-  assert.deepEqual(
-    applyPendingKind(
-      { percent: 37, ready: false, linkReady: false, activity: 'downloading' },
-      'none'
-    ),
-    { percent: 37, ready: false, linkReady: false, activity: 'downloading' }
+test('mounting mid-download with a link waiting lands busy, never idle-clickable', () => {
+  // The mount replay is one snapshot carrying every field: the pre-existing link must
+  // not be presented without the downloading that is upgrading it.
+  const mounted = applySnapshot(
+    idle,
+    snap(9, 'download', 'downloading', { downloaded: 42, total: 100, percent: 42 })
   );
-  // And when nothing waits any more (the installer was taken), stale readiness clears —
-  // while the install itself stays visible through activity.
-  assert.deepEqual(
-    applyPendingKind(
-      { percent: null, ready: true, linkReady: false, activity: 'installing' },
-      'none'
-    ),
-    { percent: null, ready: false, linkReady: false, activity: 'installing' }
-  );
-});
-
-test('each pending kind replaces the previous one', () => {
-  const installed = applyPendingKind(idle, 'install');
-  assert.deepEqual(applyPendingKind(installed, 'download'), {
-    percent: null,
-    ready: false,
-    linkReady: true,
-    activity: null,
-  });
-  const linked = applyPendingKind(idle, 'download');
-  assert.equal(linked.ready, false);
-  assert.equal(applyPendingKind(linked, 'install').ready, true);
-});
-
-test('a snapshot applies pending and activity together', () => {
-  assert.deepEqual(
-    applySnapshotIfCurrent(
-      { percent: 12, ready: false, linkReady: false, activity: 'downloading' },
-      { pending: 'install', activity: null, progress: null },
-      3,
-      3
-    ),
-    { percent: null, ready: true, linkReady: false, activity: null }
-  );
-});
-
-test('mounting mid-download with a link waiting replays busy, never idle-clickable', () => {
-  const progress = { downloaded: 42, total: 100, percent: 42 };
-  // The joint snapshot path: pending link + activity + progress in one delivery.
-  const mounted = applySnapshot(idle, {
-    pending: 'download',
-    activity: 'downloading',
-    progress,
-  });
   assert.deepEqual(mounted, {
+    revision: 9,
     percent: 42,
     ready: false,
     linkReady: true,
@@ -298,58 +291,75 @@ test('mounting mid-download with a link waiting replays busy, never idle-clickab
     }),
     'none'
   );
-  // The separate-events path must agree: a pending-kind event (the link being
-  // replayed/landed) never clears the downloading already delivered.
-  const viaEvents = applyPendingKind(
-    applyActivity(applyProgress(idle, progress), 'downloading'),
-    'download'
-  );
-  assert.equal(viaEvents.activity, 'downloading');
-  assert.equal(viaEvents.linkReady, true);
-  assert.equal(
-    aboutUpdateLabel({
-      checking: false,
-      upToDate: false,
-      percent: viaEvents.percent,
-      ready: viaEvents.ready,
-      activity: viaEvents.activity,
-    }),
-    'downloading'
-  );
 });
 
-test('a pending kind never clears activity on its own', () => {
-  const busy: UpdateProgressState = {
-    percent: 99,
-    ready: false,
-    linkReady: false,
-    activity: 'downloading',
-  };
-  assert.equal(applyPendingKind(busy, 'install').activity, 'downloading');
-  assert.equal(applyPendingKind(busy, 'download').activity, 'downloading');
-  assert.equal(applyPendingKind(busy, 'install').ready, true);
-  // Only the activity channel (or a snapshot) ends the busy display.
-  assert.equal(applyActivity(applyPendingKind(busy, 'install'), null).activity, null);
-});
-
-test('a slow snapshot never overwrites a newer event', () => {
-  // The snapshot was fetched at seq 3; an event (the install landing) bumped it to 4
-  // while the fetch was in flight. Applying the stale snapshot would clear `ready`.
-  const afterEvent: UpdateProgressState = {
+test('an install-ready snapshot arriving mid-activity keeps both facts until idle', () => {
+  // One snapshot carries pending+activity together: ready now, still finishing the
+  // operation — the next revision settles it. No fragment can split the difference.
+  const landed = applySnapshot(
+    idle,
+    snap(4, 'install', 'downloading', { downloaded: 100, total: 100, percent: 100 })
+  );
+  assert.equal(landed.ready, true);
+  assert.equal(landed.activity, 'downloading');
+  assert.equal(landed.percent, 100);
+  const settled = applySnapshot(landed, snap(5, 'install', null));
+  assert.deepEqual(settled, {
+    revision: 5,
     percent: null,
     ready: true,
     linkReady: false,
     activity: null,
-  };
-  const stale = { pending: 'none' as const, activity: 'checking' as const, progress: null };
-  assert.equal(applySnapshotIfCurrent(afterEvent, stale, 3, 4), afterEvent);
-  // Same fetch, no event in between: it applies.
-  assert.deepEqual(applySnapshotIfCurrent(afterEvent, stale, 4, 4), {
-    percent: null,
-    ready: false,
-    linkReady: false,
-    activity: 'checking',
   });
+});
+
+test('out-of-order and duplicate snapshots never overwrite newer state', () => {
+  const current = applySnapshot(idle, snap(6, 'install', null));
+  assert.equal(current.ready, true);
+  // A fetch started before the install landed resolves late with an older revision:
+  // dropped whole, by identity.
+  const staleFetch = snap(5, 'download', 'downloading', {
+    downloaded: 42,
+    total: 100,
+    percent: 42,
+  });
+  assert.equal(applySnapshot(current, staleFetch), current);
+  // The same revision again (event + mount replay of the same state): also dropped.
+  assert.equal(applySnapshot(current, snap(6, 'install', null)), current);
+  // A genuinely newer snapshot still applies.
+  const idleAgain = applySnapshot(current, snap(7, 'none', 'checking'));
+  assert.equal(idleAgain.revision, 7);
+  assert.equal(idleAgain.ready, false);
+  assert.equal(idleAgain.activity, 'checking');
+});
+
+test('a failed install restores readiness at a newer revision (retry)', () => {
+  const ready1 = applySnapshot(idle, snap(1, 'install', null));
+  const taken = applySnapshot(ready1, snap(2, 'none', 'installing'));
+  assert.equal(taken.ready, false);
+  assert.equal(taken.activity, 'installing');
+  const restored = applySnapshot(taken, snap(3, 'install', null));
+  assert.equal(restored.ready, true);
+  assert.equal(restored.activity, null);
+  assert.equal(
+    aboutUpdateLabel({
+      checking: false,
+      upToDate: false,
+      percent: restored.percent,
+      ready: restored.ready,
+      activity: restored.activity,
+    }),
+    'updateNow'
+  );
+  assert.equal(
+    toolbarClickAction({
+      desktop: true,
+      ready: restored.ready,
+      linkReady: restored.linkReady,
+      busy: restored.activity !== null,
+    }),
+    'install'
+  );
 });
 
 test('losing the shell operation lock is busy, never available', () => {
@@ -373,155 +383,6 @@ test('the toolbar never reloads on desktop and never acts while busy', () => {
   // Web keeps its reload path, and busy blocks it there too.
   assert.equal(click({ desktop: false }), 'reload');
   assert.equal(click({ desktop: false, busy: true }), 'none');
-});
-
-test('a stale replay snapshot cannot resurrect a superseded link over a landed install', () => {
-  // Completion during registration/replay: the install event landed (ready), then a
-  // snapshot fetched before it resolves saying link+downloading. Seq mismatch: the
-  // events win, wholesale.
-  const afterInstall: UpdateProgressState = {
-    percent: null,
-    ready: true,
-    linkReady: false,
-    activity: null,
-  };
-  const staleReplay = {
-    pending: 'download' as const,
-    activity: 'downloading' as const,
-    progress: { downloaded: 100, total: 100, percent: 100 },
-  };
-  assert.equal(applySnapshotIfCurrent(afterInstall, staleReplay, 5, 6), afterInstall);
-});
-
-function fakeSub(): {
-  sub: UpdateSubscriptionLike;
-  resolveRegistration: () => void;
-  fireEvent: () => void;
-  wasStopped: () => boolean;
-} {
-  let seen = false;
-  let stoppedFlag = false;
-  let resolveRegistration!: () => void;
-  const registered = new Promise<void>((resolve) => {
-    resolveRegistration = resolve;
-  });
-  return {
-    sub: {
-      stop: () => {
-        stoppedFlag = true;
-      },
-      registered,
-      stopped: () => stoppedFlag,
-      sawEvent: () => seen,
-    },
-    resolveRegistration,
-    fireEvent: () => {
-      seen = true;
-    },
-    wasStopped: () => stoppedFlag,
-  };
-}
-
-const flush = async () => {
-  for (let i = 0; i < 5; i++) await new Promise((resolve) => setImmediate(resolve));
-};
-
-type Snapshot = {
-  pending: 'none' | 'download' | 'install';
-  activity: 'checking' | 'downloading' | 'installing' | null;
-  progress: { downloaded: number; total: number | null; percent: number | null } | null;
-};
-
-const deferredSnapshot = () => {
-  let resolveFetch!: (snapshot: Snapshot) => void;
-  const promise = new Promise<Snapshot>((resolve) => {
-    resolveFetch = resolve;
-  });
-  return { promise, resolveFetch };
-};
-
-test('joint subscription snapshots only after every channel is live', async () => {
-  const subs = [fakeSub(), fakeSub(), fakeSub()];
-  let fetches = 0;
-  const delivered: unknown[] = [];
-  const snapshot = {
-    pending: 'download' as const,
-    activity: 'downloading' as const,
-    progress: { downloaded: 42, total: 100, percent: 42 },
-  };
-  joinUpdateSubscriptions(
-    subs.map((s) => s.sub),
-    async () => {
-      fetches += 1;
-      return snapshot;
-    },
-    (snap) => delivered.push(snap)
-  );
-  await flush();
-  assert.equal(fetches, 0, 'no snapshot before all registrations are live');
-  subs[0].resolveRegistration();
-  subs[1].resolveRegistration();
-  await flush();
-  assert.equal(fetches, 0, 'still waiting on the third channel');
-  subs[2].resolveRegistration();
-  await flush();
-  assert.equal(fetches, 1);
-  assert.deepEqual(delivered, [snapshot]);
-});
-
-test('completion during registration suppresses the replay snapshot', async () => {
-  const subs = [fakeSub(), fakeSub(), fakeSub()];
-  let fetches = 0;
-  const delivered: unknown[] = [];
-  joinUpdateSubscriptions(
-    subs.map((s) => s.sub),
-    async () => {
-      fetches += 1;
-      return { pending: 'download' as const, activity: 'downloading' as const, progress: null };
-    },
-    (snap) => delivered.push(snap)
-  );
-  // The pending channel delivers the landed kind while registration is still pending.
-  subs[0].fireEvent();
-  for (const s of subs) s.resolveRegistration();
-  await flush();
-  assert.equal(fetches, 0);
-  assert.deepEqual(delivered, []);
-});
-
-test('an event during the snapshot fetch suppresses the snapshot', async () => {
-  const subs = [fakeSub(), fakeSub()];
-  const { promise, resolveFetch } = deferredSnapshot();
-  const delivered: unknown[] = [];
-  joinUpdateSubscriptions(
-    subs.map((s) => s.sub),
-    () => promise,
-    (snap) => delivered.push(snap)
-  );
-  for (const s of subs) s.resolveRegistration();
-  await flush();
-  subs[1].fireEvent();
-  resolveFetch({ pending: 'download', activity: 'downloading', progress: null });
-  await flush();
-  assert.deepEqual(delivered, []);
-});
-
-test('unmount before the snapshot lands stops everything and delivers nothing', async () => {
-  const subs = [fakeSub(), fakeSub()];
-  const { promise, resolveFetch } = deferredSnapshot();
-  const delivered: unknown[] = [];
-  const stop = joinUpdateSubscriptions(
-    subs.map((s) => s.sub),
-    () => promise,
-    (snap) => delivered.push(snap)
-  );
-  for (const s of subs) s.resolveRegistration();
-  await flush();
-  stop();
-  assert.ok(subs.every((s) => s.wasStopped()));
-  resolveFetch({ pending: 'install', activity: null, progress: null });
-  await flush();
-  assert.deepEqual(delivered, []);
 });
 
 test('only the exact shell busy error counts as busy, not a failed install', () => {

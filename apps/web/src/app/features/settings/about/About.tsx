@@ -118,7 +118,7 @@ export function About() {
     } else {
       result = await checkForUpdate();
     }
-    // The outcome and the `update-downloaded` event race, and `ready` above does not say
+    // The outcome and the `update-state` events race, and `ready` above does not say
     // which kind waits. Ask the shell: an installer turns the button into "Update now", a
     // release link or a still-running background download does not. On the web there is no
     // shell to ask, and `refreshPending` leaves the state alone.

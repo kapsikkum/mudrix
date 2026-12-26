@@ -12,7 +12,6 @@ import {
   selectDesktopSource,
   startScreenShare,
 } from './screenCapture';
-import { joinUpdateSubscriptions } from '../app/components/UpdateButton/updateProgress';
 
 export function onDesktopEvent<T>(event: string, listener: (payload: T) => void): () => void {
   const unlisten = listen<T>(event, (e) => listener(e.payload));
@@ -50,71 +49,67 @@ async function readFilePaths(paths: string[]): Promise<File[]> {
 
 const takePendingRoom = () => invoke<string | null>('take_pending_room');
 
-/** The shell's authoritative update snapshot (pending kind + in-flight activity). */
+/** The shell's authoritative update snapshot (revisioned pending + activity + progress). */
 async function updateSnapshot(): Promise<UpdateStateSnapshot> {
   return invoke<UpdateStateSnapshot>('update_state');
 }
 
-interface LiveSubscription {
-  stop: () => void;
-  /** Resolves once the event registration is live at the shell (or failed). */
-  registered: Promise<void>;
-  stopped: () => boolean;
-  /** Whether an accepted event has already been delivered on this subscription. */
-  sawEvent: () => boolean;
-}
+const isUpdateState = (payload: unknown): payload is UpdateStateSnapshot => {
+  if (typeof payload !== 'object' || payload === null) return false;
+  const snapshot = payload as Partial<UpdateStateSnapshot>;
+  const progress = snapshot.progress;
+  return (
+    typeof snapshot.revision === 'number' &&
+    Number.isFinite(snapshot.revision) &&
+    (snapshot.pending === 'none' ||
+      snapshot.pending === 'download' ||
+      snapshot.pending === 'install') &&
+    (snapshot.activity === null ||
+      snapshot.activity === 'checking' ||
+      snapshot.activity === 'downloading' ||
+      snapshot.activity === 'installing') &&
+    (progress === null ||
+      (typeof progress === 'object' &&
+        typeof progress.downloaded === 'number' &&
+        (progress.total === null || typeof progress.total === 'number') &&
+        (progress.percent === null || typeof progress.percent === 'number')))
+  );
+};
 
 /**
- * A Tauri event subscription with the races `onDesktopEvent` cannot give update state:
- * registration is awaitable (snapshots must not be fetched before events can arrive),
- * payloads are validated (an explicit kind/activity or nothing — never guessed), and
- * once unsubscribed no callback fires again, however late its registration lands.
+ * The one `update-state` subscription. Registration is awaited before the initial
+ * snapshot is fetched, and the snapshot is delivered through the same callback as
+ * events: the consumer's revision guard orders them (a fetch that resolves after a
+ * newer event is dropped whole). Once unsubscribed, nothing fires again — however
+ * late registration lands or the fetch resolves.
  */
-function liveListen<T>(
-  event: string,
-  accept: (payload: unknown) => payload is T,
-  listener: (payload: T) => void
-): LiveSubscription {
+function onUpdateState(listener: (snapshot: UpdateStateSnapshot) => void): () => void {
   let stopped = false;
-  let seen = false;
   let unlisten: (() => void) | undefined;
-  const registered = listen<unknown>(event, (e) => {
-    if (stopped || !accept(e.payload)) return;
-    seen = true;
-    listener(e.payload);
+  const deliver = (snapshot: UpdateStateSnapshot) => {
+    if (!stopped) listener(snapshot);
+  };
+  void listen<unknown>('update-state', (e) => {
+    if (isUpdateState(e.payload)) deliver(e.payload);
   })
     .then((stop) => {
-      if (stopped) stop();
-      else unlisten = stop;
+      if (stopped) {
+        stop();
+        return;
+      }
+      unlisten = stop;
+      return updateSnapshot()
+        .then((snapshot) => {
+          if (isUpdateState(snapshot)) deliver(snapshot);
+        })
+        .catch(() => {});
     })
     .catch(() => {});
-  return {
-    stop: () => {
-      stopped = true;
-      unlisten?.();
-    },
-    registered,
-    stopped: () => stopped,
-    sawEvent: () => seen,
+  return () => {
+    stopped = true;
+    unlisten?.();
   };
 }
-
-const isPendingKind = (payload: unknown): payload is UpdatePendingKind =>
-  payload === 'none' || payload === 'download' || payload === 'install';
-
-const isActivity = (payload: unknown): payload is UpdateActivityKind | null =>
-  payload === null ||
-  payload === 'checking' ||
-  payload === 'downloading' ||
-  payload === 'installing';
-
-const isProgressPayload = (
-  payload: unknown
-): payload is { downloaded: number; total: number | null; percent: number | null } =>
-  typeof payload === 'object' &&
-  payload !== null &&
-  'percent' in payload &&
-  (typeof payload.percent === 'number' || payload.percent === null);
 
 export const desktopApi: DesktopAPI = {
   showNotification: ({ title, body, icon, avatar, roomUrl, tag }) =>
@@ -210,18 +205,7 @@ export const desktopApi: DesktopAPI = {
   setKeepAwake: (on) => invoke('keep_awake', { on }),
   getPushToTalkPermission: () => invoke<boolean>('global_keys_permission', { prompt: false }),
   requestPushToTalkPermission: () => invoke<boolean>('global_keys_permission', { prompt: true }),
-  onUpdateState(listener) {
-    // Joint registration: one snapshot only after pending, activity AND progress are
-    // all live, delivered whole (activity + progress included) — a mount mid-download
-    // replays the busy shell as busy, never as an idle clickable link. Any channel
-    // delivering an event first makes the events win over the snapshot.
-    const subs = [
-      liveListen('update-downloaded', isPendingKind, listener.pending),
-      liveListen('update-activity', isActivity, listener.activity),
-      liveListen('update-progress', isProgressPayload, listener.progress),
-    ];
-    return joinUpdateSubscriptions(subs, updateSnapshot, listener.snapshot);
-  },
+  onUpdateState,
   updateState: updateSnapshot,
   installUpdate: () => invoke<void>('install_update'),
   checkForUpdate: (includePrereleases) => invoke('check_for_update', { includePrereleases }),

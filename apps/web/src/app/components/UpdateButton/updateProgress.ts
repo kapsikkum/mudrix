@@ -13,6 +13,8 @@ export function barPercent(percent: number | null | undefined): number {
 
 /** Download state shared by the toolbar button and About. */
 export interface UpdateProgressState {
+  /** Revision of the last applied shell snapshot; older/equal snapshots never apply. */
+  revision: number;
   /** Whole percent of the download, or null while nothing is downloading (or its size is unknown). */
   percent: number | null;
   /** An installable update is fully downloaded and verified; only a click installs it. */
@@ -27,35 +29,12 @@ export interface UpdateProgressState {
 }
 
 /**
- * Applies one progress report. Any report means bytes are moving, so activity becomes
- * `downloading` even when the server announced no size and `percent` stays null.
+ * The pending-kind half of `applySnapshot`. An installable pending update is the only
+ * way `ready` becomes true: reaching 100% of the bytes never does, and neither does a
+ * release link. `none` (taken for an install, or settled with nothing new) clears
+ * readiness; activity/percent are then set whole from the same snapshot.
  */
-export function applyProgress(
-  state: UpdateProgressState,
-  progress: UpdateDownloadProgress
-): UpdateProgressState {
-  if (state.percent === progress.percent && state.activity === 'downloading') return state;
-  return { ...state, percent: progress.percent, activity: 'downloading' };
-}
-
-/** Applies an activity change from the shell (operation started, phase changed, finished). */
-export function applyActivity(
-  state: UpdateProgressState,
-  activity: UpdateActivityKind | null
-): UpdateProgressState {
-  return state.activity === activity ? state : { ...state, activity };
-}
-
-/**
- * Applies the shell's pending kind. This is the only way `ready` becomes true: reaching
- * 100% of the bytes (a progress event) never does, and neither does a release link.
- * `none` (the installer was taken for an install, or a check settled with nothing new)
- * clears readiness but keeps `percent` and `activity`, so an install or download still
- * in flight stays visible instead of blanking. Activity is in fact never touched here:
- * a kind says what waits, not what is running, and the shell publishes activity
- * separately — a replayed release link must not clear a download already on screen.
- */
-export function applyPendingKind(
+function applyPendingKind(
   state: UpdateProgressState,
   kind: UpdatePendingKind
 ): UpdateProgressState {
@@ -70,18 +49,21 @@ export function applyPendingKind(
 }
 
 /**
- * Applies a full shell snapshot atomically: pending kind, in-flight activity and the
- * last download progress together. This is the mount replay — fetching it only after
- * every listener is live (see `joinUpdateSubscriptions`) is what keeps a mid-download
- * mount (existing link, bytes still coming) from replaying an idle-looking state.
+ * Applies one full shell snapshot — the only update path, for `update-state` events,
+ * the mount replay and explicit refreshes alike. A snapshot whose revision is not
+ * newer than the last applied one is dropped whole: events and fetches race, and the
+ * revision (bumped shell-side with the fields) is what orders them. Fields always move
+ * together, so no fragment can present a busy shell as idle or vice versa.
  */
 export function applySnapshot(
   state: UpdateProgressState,
   snapshot: UpdateStateSnapshot
 ): UpdateProgressState {
+  if (snapshot.revision <= state.revision) return state;
   const next = applyPendingKind(state, snapshot.pending);
   return {
     ...next,
+    revision: snapshot.revision,
     activity: snapshot.activity,
     // While downloading (even with a link already waiting to be upgraded) the
     // snapshot's progress is live and authoritative; with nothing pending it is too
@@ -94,67 +76,12 @@ export function applySnapshot(
   };
 }
 
-/** One live shell-event subscription, as the bridge's `liveListen` provides it. */
-export interface UpdateSubscriptionLike {
-  stop: () => void;
-  /** Resolves once this channel's registration is live at the shell (or failed). */
-  registered: Promise<void>;
-  stopped: () => boolean;
-  /** Whether an accepted event has already been delivered on this channel. */
-  sawEvent: () => boolean;
-}
-
-/**
- * Joint subscription: starts every channel, waits until ALL registrations are live,
- * then fetches one authoritative snapshot and delivers it — unless any channel already
- * delivered an event (that event is newer than the snapshot) or the subscription was
- * stopped (unmounted) meanwhile. The snapshot covers pending + activity + progress,
- * so the mount replay can never present a busy shell as idle.
- */
-export function joinUpdateSubscriptions(
-  subs: readonly UpdateSubscriptionLike[],
-  fetchSnapshot: () => Promise<UpdateStateSnapshot>,
-  deliverSnapshot: (snapshot: UpdateStateSnapshot) => void
-): () => void {
-  let stopped = false;
-  const anyEvent = () => subs.some((sub) => sub.sawEvent());
-  void Promise.all(subs.map((sub) => sub.registered)).then(async () => {
-    if (stopped || anyEvent()) return;
-    let snapshot: UpdateStateSnapshot;
-    try {
-      snapshot = await fetchSnapshot();
-    } catch {
-      return;
-    }
-    if (stopped || anyEvent()) return;
-    deliverSnapshot(snapshot);
-  });
-  return () => {
-    stopped = true;
-    for (const sub of subs) sub.stop();
-  };
-}
-
-/**
- * A snapshot is fetched asynchronously and races the events it summarizes: if any event
- * landed after the fetch started (`seqAtStart` no longer matches), the events are newer
- * and the snapshot must not overwrite them. The hook bumps its sequence on every event.
- */
-export function applySnapshotIfCurrent(
-  state: UpdateProgressState,
-  snapshot: UpdateStateSnapshot,
-  seqAtStart: number,
-  seqNow: number
-): UpdateProgressState {
-  return seqAtStart === seqNow ? applySnapshot(state, snapshot) : state;
-}
-
 export type AboutUpdateLabel =
   'upToDate' | 'updateNow' | 'installing' | 'downloading' | 'checking' | 'checkNow';
 
 /**
  * Which label the About button shows. `ready` is only an installable, downloaded and
- * verified update (see `applyPendingKind`); `mode` still guards it, so a release-link-only
+ * verified update (see `applySnapshot`); `mode` still guards it, so a release-link-only
  * (`manual`) or Flatpak build never offers "Update now" even if a kind raced through.
  * `activity` is the shell's own in-flight phase, so a background check/download/install
  * labels the button even at an unknown percent. `webRefreshReady` is the web analogue:
