@@ -1,3 +1,4 @@
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAtomValue } from 'jotai';
 import { DownloadSimpleIcon } from '@phosphor-icons/react';
@@ -10,14 +11,30 @@ import * as css from './UpdateButton.css';
 export function UpdateButton() {
   const { t } = useTranslation();
   const updateAvailable = useAtomValue(updateAvailableAtom);
-  const { percent, ready } = useUpdateProgress();
+  const { percent, ready, linkReady } = useUpdateProgress();
   const downloading = percent !== null && !ready;
+  const [installing, setInstalling] = useState(false);
+  const busyRef = useRef(false);
 
-  if (!ready && !updateAvailable) return null;
+  if (!ready && !linkReady && !updateAvailable) return null;
 
-  const handleUpdate = () => {
-    if (ready) {
-      window.desktopAPI?.installUpdate?.();
+  const handleUpdate = async () => {
+    // A download in flight, or an install already started: a second click must not
+    // reload the webview mid-download or install twice. (On the web `ready`/`linkReady`
+    // never arrive, so the reload below stays the refresh path there.)
+    if (busyRef.current || downloading) return;
+    if (ready || linkReady) {
+      busyRef.current = true;
+      setInstalling(true);
+      try {
+        await window.desktopAPI?.installUpdate?.();
+      } catch {
+        // The shell puts a failed install back, so this button stays for a retry;
+        // there is no room for its message here, but the rejection must not surface.
+      } finally {
+        busyRef.current = false;
+        setInstalling(false);
+      }
     } else {
       window.location.reload();
     }
@@ -30,9 +47,10 @@ export function UpdateButton() {
       <button
         type="button"
         className={css.button}
-        onClick={handleUpdate}
+        onClick={() => void handleUpdate()}
+        disabled={downloading || installing}
         aria-label={label}
-        aria-busy={downloading ? true : undefined}
+        aria-busy={downloading || installing ? true : undefined}
       >
         {downloading ? (
           <>

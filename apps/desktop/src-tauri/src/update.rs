@@ -28,6 +28,26 @@ pub enum Pending {
     Download(String),
 }
 
+/// What the shell is holding for the web UI, so it can tell a downloaded-and-verified
+/// installer (`install`) from a release link it can only open (`download`).
+/// Only `install` may turn a button into "Update now": reaching 100% of a download
+/// is not enough, and a link installs nothing.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum PendingKind {
+    None,
+    Download,
+    Install,
+}
+
+fn pending_kind(pending: Option<&Pending>) -> PendingKind {
+    match pending {
+        Some(Pending::Install(..)) => PendingKind::Install,
+        Some(Pending::Download(_)) => PendingKind::Download,
+        None => PendingKind::None,
+    }
+}
+
 #[derive(Default)]
 pub struct PendingUpdate(Mutex<Option<Pending>>, Arc<AtomicBool>);
 
@@ -228,6 +248,7 @@ async fn check(
     } else {
         Pending::Download(format!("{RELEASES}/tag/v{}", update.version))
     };
+    let kind = pending_kind(Some(&pending));
     {
         // Re-check under the lock: a pending update may have landed while this one downloaded
         let state = app.state::<PendingUpdate>();
@@ -240,7 +261,8 @@ async fn check(
         }
         *slot = Some(pending);
     }
-    let _ = app.emit("update-downloaded", ());
+    // The payload names the kind: a release link must not read as a downloaded installer
+    let _ = app.emit("update-downloaded", kind);
     Ok(CheckOutcome::Available { version })
 }
 
@@ -289,9 +311,18 @@ pub fn start(app: AppHandle) {
     });
 }
 
+/// Whether an installable update is downloaded and verified and only waits for the user's click.
+/// A release link (`Pending::Download`) is not ready: it installs nothing.
 #[tauri::command]
 pub fn update_ready(pending: State<'_, PendingUpdate>) -> bool {
-    pending.0.lock().unwrap().is_some()
+    pending_kind(pending.0.lock().unwrap().as_ref()) == PendingKind::Install
+}
+
+/// The pending kind itself, for the web UI to reconcile after a check outcome or event race,
+/// or when About is reopened after a background download finished while it was closed.
+#[tauri::command]
+pub fn update_pending(pending: State<'_, PendingUpdate>) -> PendingKind {
+    pending_kind(pending.0.lock().unwrap().as_ref())
 }
 
 /// Installs the downloaded update and restarts (on Windows the installer restarts the app; deb and
@@ -432,6 +463,25 @@ mod tests {
     #[test]
     fn progress_never_passes_a_hundred_percent() {
         assert_eq!(DownloadProgress::new(2048, Some(1024)).percent, Some(100));
+    }
+
+    #[test]
+    fn a_release_link_is_not_an_installable_update() {
+        // Builds can't construct a downloaded `Update`, but the link and empty cases are the
+        // ones the web UI must not mistake for "Update now" (manual platforms, Linux polls,
+        // Flatpak-adjacent states that never reach here at all).
+        let link = Pending::Download("https://example.invalid/release".into());
+        assert_eq!(pending_kind(Some(&link)), PendingKind::Download);
+        assert_eq!(pending_kind(None), PendingKind::None);
+        assert_ne!(pending_kind(Some(&link)), PendingKind::Install);
+    }
+
+    #[test]
+    fn pending_kinds_serialise_for_the_webview() {
+        let json = |kind| serde_json::to_string(&kind).unwrap();
+        assert_eq!(json(PendingKind::None), r#""none""#);
+        assert_eq!(json(PendingKind::Download), r#""download""#);
+        assert_eq!(json(PendingKind::Install), r#""install""#);
     }
 
     #[test]

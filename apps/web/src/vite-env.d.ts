@@ -12,6 +12,9 @@ interface ImportMeta {
   readonly env: ImportMetaEnv;
 }
 
+/** What the desktop shell is holding for an update: nothing, a release link, or a downloaded installer */
+type UpdatePendingKind = 'none' | 'download' | 'install';
+
 interface DesktopSource {
   id: string;
   name: string;
@@ -88,12 +91,25 @@ interface DesktopAPI {
   ) => Promise<import('./bridge/screenCapture').NativeScreenShare | null | undefined>;
   /** Opens the system settings that allow recording the screen (macOS) */
   openScreenCaptureSettings?: () => Promise<void>;
-  onUpdateDownloaded?: (cb: () => void) => () => void;
+  /**
+   * A pending update landed (or was already waiting when subscribed, which is how a reopened
+   * About learns about a background download). `install` is a downloaded, verified installer;
+   * `download` is only a release link to open. Older shells sent no payload; the bridge
+   * resolves those through `updatePending` instead of guessing.
+   */
+  onUpdateDownloaded?: (cb: (kind: UpdatePendingKind) => void) => () => void;
   /** How far the update download has come; `percent` is absent while its size is unknown */
   onUpdateProgress?: (
     cb: (progress: { downloaded: number; total: number | null; percent: number | null }) => void
   ) => () => void;
-  installUpdate?: () => void;
+  /**
+   * The pending kind right now (`none` when nothing waits). The authoritative reconciliation
+   * after a check outcome, an event, or an install attempt settles — events and outcomes race.
+   */
+  updatePending?: () => Promise<UpdatePendingKind>;
+  /** Installs the downloaded update and restarts, or opens the release link where the
+   *  update cannot install. Rejects when that fails; the shell keeps the update for a retry. */
+  installUpdate?: () => Promise<void>;
   /** Asks the update feed now (stable, or with pre-releases the `next` channel) */
   checkForUpdate?: (
     includePrereleases: boolean

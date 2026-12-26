@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { LogoHover } from '@/app/components/AppLoading';
 import {
@@ -51,13 +51,31 @@ export function About() {
   const [updateCheck, setUpdateCheck] = useState<UpdateCheck | 'checking' | null>(null);
   const [updateMode, setUpdateMode] = useState<'flatpak' | 'selfManaged' | 'manual' | null>(null);
   const managedByFlatpak = updateMode === 'flatpak';
-  const { percent: downloadPercent, ready: updateReady } = useUpdateProgress();
+  const { percent: downloadPercent, ready: updateReady, refreshPending } = useUpdateProgress();
+  const [installing, setInstalling] = useState(false);
+  const [installFailed, setInstallFailed] = useState(false);
+  const busyRef = useRef(false);
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
   const checking = updateCheck === 'checking';
+  // The web analogue of a downloaded installer: this visit's own check completed and found a
+  // newer deployed version. Its click only reloads. Never set on desktop, where `ready`
+  // (a downloaded, verified installer) is the only way to "Update now" — a release link
+  // (`linkReady`, manual platforms) and Flatpak never qualify; `aboutUpdateLabel` re-guards.
+  const webRefreshReady = !isTauriDesktop() && updateCheck === 'available';
   const updateLabel = aboutUpdateLabel({
     checking,
     upToDate: updateCheck === 'upToDate',
     percent: downloadPercent,
     ready: updateReady,
+    mode: updateMode,
+    installing,
+    webRefreshReady,
   });
 
   const [prereleases, setPrereleases] = useState(
@@ -69,11 +87,20 @@ export function About() {
   };
 
   const handleCheck = async () => {
+    // One flight at a time, whatever the click source: the shell is single-flight too,
+    // but a second click here must not even get that far.
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setInstallFailed(false);
     setUpdateCheck('checking');
     let result: UpdateCheck;
     if (isTauriDesktop() && window.desktopAPI?.checkForUpdate) {
       try {
         const outcome = await window.desktopAPI.checkForUpdate(prereleases);
+        // `ready` means something already waits (a background download landed, or a check
+        // is still running in the shell); `available` means this check fetched it. Both
+        // leave a version available, but only the pending kind below says whether the
+        // button may become "Update now".
         result = outcome.status === 'upToDate' ? 'upToDate' : 'available';
       } catch {
         result = 'error';
@@ -81,8 +108,48 @@ export function About() {
     } else {
       result = await checkForUpdate();
     }
+    // The outcome and the `update-downloaded` event race, and `ready` above does not say
+    // which kind waits. Ask the shell: an installer turns the button into "Update now", a
+    // release link or a still-running background download does not. On the web there is no
+    // shell to ask, and `refreshPending` leaves the state alone.
+    await refreshPending();
+    busyRef.current = false;
+    if (!mountedRef.current) return;
     if (result === 'available') setUpdateAvailable(true);
     setUpdateCheck(result);
+  };
+
+  const handleInstall = async () => {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setInstalling(true);
+    setInstallFailed(false);
+    try {
+      if (!isTauriDesktop()) {
+        // Web "Update now": a completed check, an explicit click, then a reload. Nothing
+        // downloads or installs behind the user's back.
+        window.location.reload();
+        return;
+      }
+      await window.desktopAPI?.installUpdate?.();
+      // Success restarts the app (the click that got here is consumed); where the shell
+      // only opened a release link this is not reached for About, whose `ready` excludes it.
+      await refreshPending();
+    } catch {
+      // The shell keeps the downloaded update for a retry. Reconcile so the button stays
+      // "Update now" exactly when one is still waiting, next to the failure note below.
+      await refreshPending();
+      if (mountedRef.current) setInstallFailed(true);
+    } finally {
+      busyRef.current = false;
+      if (mountedRef.current) setInstalling(false);
+    }
+  };
+
+  const handleUpdateButton = async () => {
+    if (busyRef.current || updateLabel === 'downloading') return;
+    if (updateLabel === 'updateNow') await handleInstall();
+    else await handleCheck();
   };
 
   // "You're up to date" replaces the button's label for a few seconds, then it goes back.
@@ -115,9 +182,11 @@ export function About() {
                 <button
                   type="button"
                   className={heroCss.downloadBtn}
-                  onClick={() => void handleCheck()}
-                  disabled={checking}
-                  aria-busy={updateLabel === 'downloading' ? true : undefined}
+                  onClick={() => void handleUpdateButton()}
+                  disabled={checking || installing || updateLabel === 'downloading'}
+                  aria-busy={
+                    checking || installing || updateLabel === 'downloading' ? true : undefined
+                  }
                 >
                   {updateLabel === 'upToDate' ? (
                     <>
@@ -129,7 +198,9 @@ export function About() {
                       <ArrowClockwiseIcon
                         size={16}
                         className={
-                          updateLabel === 'checking' || updateLabel === 'downloading'
+                          updateLabel === 'checking' ||
+                          updateLabel === 'downloading' ||
+                          updateLabel === 'installing'
                             ? heroCss.spinning
                             : undefined
                         }
@@ -138,7 +209,11 @@ export function About() {
                         ? t('update.downloading', { percent: downloadPercent })
                         : updateLabel === 'checking'
                           ? t('update.checking')
-                          : t('update.checkNow')}
+                          : updateLabel === 'installing'
+                            ? t('update.installing')
+                            : updateLabel === 'updateNow'
+                              ? t('update.updateNow')
+                              : t('update.checkNow')}
                     </>
                   )}
                 </button>
@@ -208,15 +283,20 @@ export function About() {
               {t('update.includePrereleases')}
             </label>
           )}
-          {!import.meta.env.DEV && (updateCheck === 'error' || updateCheck === 'available') && (
-            <span
-              className={heroCss.updateStatus}
-              role="status"
-              data-error={updateCheck === 'error' ? 'true' : undefined}
-            >
-              {updateCheck === 'error' ? t('update.checkFailed') : t('update.available')}
-            </span>
-          )}
+          {!import.meta.env.DEV &&
+            (installFailed || updateCheck === 'error' || updateCheck === 'available') && (
+              <span
+                className={heroCss.updateStatus}
+                role="status"
+                data-error={installFailed || updateCheck === 'error' ? 'true' : undefined}
+              >
+                {installFailed
+                  ? t('update.installFailed')
+                  : updateCheck === 'error'
+                    ? t('update.checkFailed')
+                    : t('update.available')}
+              </span>
+            )}
         </div>
       </div>
 

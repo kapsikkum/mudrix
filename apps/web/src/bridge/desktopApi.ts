@@ -49,6 +49,16 @@ async function readFilePaths(paths: string[]): Promise<File[]> {
 
 const takePendingRoom = () => invoke<string | null>('take_pending_room');
 
+/**
+ * The pending update kind. The shell and this web UI ship together, so there is no
+ * fallback to the older boolean `update_ready`: it could not tell a release link from
+ * an installer, and guessing `install` from it would resurrect exactly that confusion.
+ * Callers treat a rejection (a shell without the command) as "unknown, keep state".
+ */
+async function pendingUpdateKind(): Promise<UpdatePendingKind> {
+  return invoke<UpdatePendingKind>('update_pending');
+}
+
 export const desktopApi: DesktopAPI = {
   showNotification: ({ title, body, icon, avatar, roomUrl, tag }) =>
     invoke<boolean>('show_notification', {
@@ -144,18 +154,25 @@ export const desktopApi: DesktopAPI = {
   getPushToTalkPermission: () => invoke<boolean>('global_keys_permission', { prompt: false }),
   requestPushToTalkPermission: () => invoke<boolean>('global_keys_permission', { prompt: true }),
   onUpdateDownloaded(listener) {
-    const stop = onDesktopEvent('update-downloaded', listener);
-    void invoke<boolean>('update_ready').then((ready) => ready && listener());
+    const reportWaiting = () =>
+      pendingUpdateKind()
+        .then((kind) => kind !== 'none' && listener(kind))
+        .catch(() => {});
+    const stop = onDesktopEvent<UpdatePendingKind>('update-downloaded', (kind) => {
+      // Shells before the payload sent none; ask instead of assuming a kind
+      if (kind === 'install' || kind === 'download') listener(kind);
+      else reportWaiting();
+    });
+    reportWaiting();
     return stop;
   },
+  updatePending: pendingUpdateKind,
   onUpdateProgress: (listener) =>
     onDesktopEvent<{ downloaded: number; total: number | null; percent: number | null }>(
       'update-progress',
       listener
     ),
-  installUpdate() {
-    void invoke('install_update');
-  },
+  installUpdate: () => invoke<void>('install_update'),
   checkForUpdate: (includePrereleases) => invoke('check_for_update', { includePrereleases }),
   updateMode: () => invoke('update_mode'),
   restartApp: () => {
