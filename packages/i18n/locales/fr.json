@@ -2643,7 +2643,7 @@
       "noKeywords": "Aucun mot-clé pour le moment",
       "keywordExists": "Ce mot-clé est déjà défini",
       "soundsWhenFocused": "Sons quand l'app est active",
-      "soundsWhenFocusedNote": "Joue aussi les sons de messages quand Mudrix est la fenêtre que vous regardez.",
+      "soundsWhenFocusedNote": "Joue aussi les sons de messages pendant que vous utilisez Mudrix.",
       "reminders": {
         "title": "Rappels",
         "empty": "Aucun rappel. Utilisez « Me le rappeler » sur un message pour en créer un.",
