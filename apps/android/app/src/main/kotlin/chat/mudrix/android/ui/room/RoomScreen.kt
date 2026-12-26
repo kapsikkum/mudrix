@@ -701,6 +701,7 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
         RoomTopBar(room, onBack, onShowInfo = { showInfo = true }, onCall = ::startCall,
             inCall = calls.isInCall(room.id),
             inThread = threadRoot != null, onShowThreads = { showThreads = true },
+            onShowMedia = { showMedia = true },
             onJumpToDate = { showJumpToDate = true }, onSearch = { showSearch = true },
             threadsUnread = threadUnreads.values.fold(UnreadState()) { s, t -> s + UnreadState(t.unread > 0, t.mentions.toInt()) })
         Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -996,6 +997,7 @@ private fun RoomTopBar(
     inCall: Boolean,
     inThread: Boolean,
     onShowThreads: () -> Unit,
+    onShowMedia: () -> Unit,
     onJumpToDate: () -> Unit,
     onSearch: () -> Unit,
     /** The room's threads together, for a dot on the menu that opens them */
@@ -1101,6 +1103,7 @@ private fun RoomTopBar(
                         if (room.isDirect) add(MenuItem(tr("common.settings"), "gear") { onShowInfo() })
                         add(MenuItem(tr("common.members"), "users") { showMembers = true })
                         add(MenuItem(tr("timeline.threads"), "chat-dots") { onShowThreads() })
+                        add(MenuItem(tr("timeline.mediaLinksAndDocs"), "images") { onShowMedia() })
                         add(MenuItem(tr("room.jumpToDate.title"), "calendar-blank") { onJumpToDate() })
                     },
                 )
