@@ -11,7 +11,7 @@ import {
   TrashIcon,
 } from '@phosphor-icons/react';
 import { useAtom, useAtomValue, useSetAtom } from 'jotai';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { useQueries } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useVirtualizer } from '@tanstack/react-virtual';
@@ -68,6 +68,7 @@ import {
 } from '@/app/store/atoms/settings';
 import { buildSpaceMenu, markSpaceAsRead, buildHomeMenu, buildDmsMenu } from './spaceContextMenu';
 import { RoomListItem, DmListItem } from './RoomListItem';
+import { RoomRevealCoordinator, roomIdFromRoomPath, type RevealRow } from './roomReveal';
 import { UserPanel } from './UserPanel';
 import { isTextFieldTarget } from '@/app/features/keyboardShortcuts/keyEvents';
 import { useMediaQuery } from '@/app/hooks/useMediaQuery';
@@ -382,6 +383,7 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
   const favouriteRooms = useAtomValue(favouriteRoomsAtom);
   const lowPriorityRooms = useAtomValue(lowPriorityRoomsAtom);
   const navigate = useNavigate();
+  const location = useLocation();
   const client = getMatrixClientOrNull();
   const toast = useToast();
   const { openContextMenu } = useContextMenu();
@@ -393,6 +395,7 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
   const showSpaceAvatars = useAtomValue(showSpaceAvatarsAtom);
   const { spaces } = useSpaces();
   const setDrawerOpen = useSetAtom(mobileDrawerOpenAtom);
+  const drawerOpen = useAtomValue(mobileDrawerOpenAtom);
   const isMobile = useMediaQuery('(max-width: 768px)');
   const sidebarOverlay = useMediaQuery(PANEL_OVERLAY_QUERY);
   const [roomListWidth, setRoomListWidth] = useAtom(roomListWidthAtom);
@@ -1908,6 +1911,61 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
     el.scrollTop = savedScroll.current.get(listKey) ?? 0;
     pendingRestore.current = null;
   }, [listKey, listRowCount]);
+
+  // Reveal the selected row once per room navigation, after the restore above
+  // has had its say: cold deep links and lists still loading keep the reveal
+  // pending, a closed drawer makes it wait until it can be seen, and a room
+  // that is not in the active view yet reveals when that view arrives.
+  // `align: 'auto'` leaves a row that is already in view where it is.
+  const [roomReveal] = useState(() => new RoomRevealCoordinator());
+  const homeRevealRows = useMemo(
+    (): RevealRow[] =>
+      homeItems.map((it) =>
+        it.kind === 'room' || it.kind === 'dm'
+          ? { roomId: it.entry.roomId, compact: it.compact }
+          : { roomId: null }
+      ),
+    [homeItems]
+  );
+  const spaceRevealRows = useMemo(
+    (): RevealRow[] =>
+      spaceItems.map((it) =>
+        it.kind === 'room' ? { roomId: it.item.roomId, compact: it.compact } : { roomId: null }
+      ),
+    [spaceItems]
+  );
+  const dmRevealRows = useMemo(
+    (): RevealRow[] =>
+      dmRows.map((row) => (row.kind === 'dm' ? { roomId: row.entry.roomId } : { roomId: null })),
+    [dmRows]
+  );
+  const revealRows = isDmView ? dmRevealRows : isSpaceView ? spaceRevealRows : homeRevealRows;
+  const activeRevealVirtualizer = isDmView
+    ? dmVirtualizer
+    : isSpaceView
+      ? spaceVirtualizer
+      : homeVirtualizer;
+  const urlRoomId = roomIdFromRoomPath(location.pathname);
+  const navigationKey = location.key;
+  const revealPossible = !sidebarOverlay || drawerOpen;
+
+  useLayoutEffect(() => {
+    // ClientLayout syncs the room atom from the URL in its own layout effect,
+    // which runs after this one: until the atom agrees with the URL there is
+    // nothing to reveal for the new navigation yet.
+    if (currentRoomId !== urlRoomId) return;
+    roomReveal.syncNavigation(currentRoomId, navigationKey);
+    const index = roomReveal.attemptReveal(revealRows, revealPossible);
+    if (index >= 0) activeRevealVirtualizer.scrollToIndex(index, { align: 'auto' });
+  }, [
+    currentRoomId,
+    urlRoomId,
+    navigationKey,
+    revealRows,
+    revealPossible,
+    activeRevealVirtualizer,
+    roomReveal,
+  ]);
 
   useEffect(() => {
     if (!isSpaceView && !isDmView) homeVirtualizer.measure();
