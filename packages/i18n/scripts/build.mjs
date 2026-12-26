@@ -98,8 +98,10 @@ const keys = [...grouped(flat[SOURCE]).keys()];
 
 // Apple (String Catalog)
 // {{name}} becomes a positional %n$@ and {{count}} %n$lld, numbered in the order the English
-// text uses them so every language takes the same arguments (Android does the same). Plurals
-// that don't show the count can't be String Catalog plurals; they stay separate keys (key_one, key_other ...).
+// text uses them so every language takes the same arguments (Android does the same). A plural's
+// count is always argument 1 though, wherever the text shows it: a String Catalog plural varies on
+// its count, and the first argument is the one that is sure to be read as it. Plurals that don't
+// show the count can't be String Catalog plurals; they stay separate keys (key_one, key_other ...).
 function appleFormat(text, order) {
   return text.replace(/\{\{\s*(\w+)\s*\}\}/g, (_, name) => {
     const pos = order.indexOf(name) + 1;
@@ -110,10 +112,16 @@ const sourceGroups = grouped(flat[SOURCE]);
 const argumentOrder = (key) => [
   ...new Set(Object.values(sourceGroups.get(key).forms).flatMap(placeholdersInOrder)),
 ];
+const appleOrder = (key) => {
+  const order = argumentOrder(key);
+  return sourceGroups.get(key).plural && order.includes('count')
+    ? ['count', ...order.filter((name) => name !== 'count')]
+    : order;
+};
 const catalog = { sourceLanguage: SOURCE, strings: {}, version: '1.0' };
 for (const [lang, strings] of Object.entries(flat)) {
   for (const [key, { plural, forms }] of grouped(strings)) {
-    const order = argumentOrder(key);
+    const order = appleOrder(key);
     const unit = (value) => ({
       stringUnit: { state: 'translated', value: appleFormat(value, order) },
     });
@@ -134,6 +142,17 @@ for (const [lang, strings] of Object.entries(flat)) {
       : unit(forms.value);
   }
 }
+// A plural whose count is not argument 1 would pick its form from the wrong argument
+const misplaced = [];
+for (const [key, { localizations }] of Object.entries(catalog.strings)) {
+  for (const [lang, { variations }] of Object.entries(localizations)) {
+    for (const [form, { stringUnit }] of Object.entries(variations?.plural ?? {})) {
+      if ([...stringUnit.value.matchAll(/%(\d+)\$lld/g)].some((m) => m[1] !== '1'))
+        misplaced.push(`${lang}: "${key}" (${form}) takes its count as an argument other than 1`);
+    }
+  }
+}
+if (misplaced.length) throw new Error(`i18n check failed:\n  ${misplaced.join('\n  ')}`);
 
 // Android
 const androidName = (key) => key.replace(/[.-]/g, '_');
