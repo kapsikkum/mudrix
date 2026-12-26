@@ -3464,6 +3464,7 @@
   },
   "update": {
     "downloading": "Update wird heruntergeladen… {{percent}} %",
+    "downloadingUnknown": "Update wird heruntergeladen…",
     "action": "Mudrix aktualisieren",
     "checkNow": "Nach Updates suchen",
     "updateNow": "Jetzt aktualisieren",

@@ -3464,6 +3464,7 @@
   },
   "update": {
     "downloading": "アップデートをダウンロード中… {{percent}}%",
+    "downloadingUnknown": "アップデートをダウンロード中…",
     "action": "Mudrixを更新",
     "checkNow": "アップデートを確認",
     "updateNow": "今すぐ更新",

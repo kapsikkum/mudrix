@@ -49,15 +49,71 @@ async function readFilePaths(paths: string[]): Promise<File[]> {
 
 const takePendingRoom = () => invoke<string | null>('take_pending_room');
 
-/**
- * The pending update kind. The shell and this web UI ship together, so there is no
- * fallback to the older boolean `update_ready`: it could not tell a release link from
- * an installer, and guessing `install` from it would resurrect exactly that confusion.
- * Callers treat a rejection (a shell without the command) as "unknown, keep state".
- */
-async function pendingUpdateKind(): Promise<UpdatePendingKind> {
-  return invoke<UpdatePendingKind>('update_pending');
+/** The shell's authoritative update snapshot (pending kind + in-flight activity). */
+async function updateSnapshot(): Promise<UpdateStateSnapshot> {
+  return invoke<UpdateStateSnapshot>('update_state');
 }
+
+interface LiveSubscription {
+  stop: () => void;
+  /** Resolves once the event registration is live at the shell (or failed). */
+  registered: Promise<void>;
+  stopped: () => boolean;
+  /** Whether an accepted event has already been delivered on this subscription. */
+  sawEvent: () => boolean;
+}
+
+/**
+ * A Tauri event subscription with the races `onDesktopEvent` cannot give update state:
+ * registration is awaitable (snapshots must not be fetched before events can arrive),
+ * payloads are validated (an explicit kind/activity or nothing — never guessed), and
+ * once unsubscribed no callback fires again, however late its registration lands.
+ */
+function liveListen<T>(
+  event: string,
+  accept: (payload: unknown) => payload is T,
+  listener: (payload: T) => void
+): LiveSubscription {
+  let stopped = false;
+  let seen = false;
+  let unlisten: (() => void) | undefined;
+  const registered = listen<unknown>(event, (e) => {
+    if (stopped || !accept(e.payload)) return;
+    seen = true;
+    listener(e.payload);
+  })
+    .then((stop) => {
+      if (stopped) stop();
+      else unlisten = stop;
+    })
+    .catch(() => {});
+  return {
+    stop: () => {
+      stopped = true;
+      unlisten?.();
+    },
+    registered,
+    stopped: () => stopped,
+    sawEvent: () => seen,
+  };
+}
+
+const isPendingKind = (payload: unknown): payload is UpdatePendingKind =>
+  payload === 'none' || payload === 'download' || payload === 'install';
+
+const isActivity = (payload: unknown): payload is UpdateActivityKind | null =>
+  payload === null ||
+  payload === 'checking' ||
+  payload === 'downloading' ||
+  payload === 'installing';
+
+const isProgressPayload = (
+  payload: unknown
+): payload is { downloaded: number; total: number | null; percent: number | null } =>
+  typeof payload === 'object' &&
+  payload !== null &&
+  'percent' in payload &&
+  (typeof payload.percent === 'number' || payload.percent === null);
 
 export const desktopApi: DesktopAPI = {
   showNotification: ({ title, body, icon, avatar, roomUrl, tag }) =>
@@ -154,24 +210,24 @@ export const desktopApi: DesktopAPI = {
   getPushToTalkPermission: () => invoke<boolean>('global_keys_permission', { prompt: false }),
   requestPushToTalkPermission: () => invoke<boolean>('global_keys_permission', { prompt: true }),
   onUpdateDownloaded(listener) {
-    const reportWaiting = () =>
-      pendingUpdateKind()
-        .then((kind) => kind !== 'none' && listener(kind))
+    const sub = liveListen('update-downloaded', isPendingKind, listener);
+    // Snapshot only after registration is live, and only if no event raced ahead of it:
+    // an event delivered meanwhile is newer than anything the snapshot can report.
+    void sub.registered.then(() => {
+      if (sub.sawEvent()) return;
+      return updateSnapshot()
+        .then((snapshot) => {
+          if (!sub.stopped() && !sub.sawEvent() && snapshot.pending !== 'none') {
+            listener(snapshot.pending);
+          }
+        })
         .catch(() => {});
-    const stop = onDesktopEvent<UpdatePendingKind>('update-downloaded', (kind) => {
-      // Shells before the payload sent none; ask instead of assuming a kind
-      if (kind === 'install' || kind === 'download') listener(kind);
-      else reportWaiting();
     });
-    reportWaiting();
-    return stop;
+    return sub.stop;
   },
-  updatePending: pendingUpdateKind,
-  onUpdateProgress: (listener) =>
-    onDesktopEvent<{ downloaded: number; total: number | null; percent: number | null }>(
-      'update-progress',
-      listener
-    ),
+  onUpdateActivity: (listener) => liveListen('update-activity', isActivity, listener).stop,
+  updateState: updateSnapshot,
+  onUpdateProgress: (listener) => liveListen('update-progress', isProgressPayload, listener).stop,
   installUpdate: () => invoke<void>('install_update'),
   checkForUpdate: (includePrereleases) => invoke('check_for_update', { includePrereleases }),
   updateMode: () => invoke('update_mode'),

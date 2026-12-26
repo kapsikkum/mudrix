@@ -3464,6 +3464,7 @@
   },
   "update": {
     "downloading": "Güncelleme indiriliyor… %{{percent}}",
+    "downloadingUnknown": "Güncelleme indiriliyor…",
     "action": "Mudrix'i güncelle",
     "checkNow": "Güncellemeleri denetle",
     "updateNow": "Şimdi güncelle",

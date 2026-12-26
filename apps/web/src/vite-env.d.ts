@@ -15,6 +15,15 @@ interface ImportMeta {
 /** What the desktop shell is holding for an update: nothing, a release link, or a downloaded installer */
 type UpdatePendingKind = 'none' | 'download' | 'install';
 
+/** What the desktop shell is doing right now, independent of any download percent */
+type UpdateActivityKind = 'checking' | 'downloading' | 'installing';
+
+/** The shell's authoritative update state: pending kind plus in-flight activity */
+interface UpdateStateSnapshot {
+  pending: UpdatePendingKind;
+  activity: UpdateActivityKind | null;
+}
+
 interface DesktopSource {
   id: string;
   name: string;
@@ -92,28 +101,32 @@ interface DesktopAPI {
   /** Opens the system settings that allow recording the screen (macOS) */
   openScreenCaptureSettings?: () => Promise<void>;
   /**
-   * A pending update landed (or was already waiting when subscribed, which is how a reopened
-   * About learns about a background download). `install` is a downloaded, verified installer;
-   * `download` is only a release link to open. Older shells sent no payload; the bridge
-   * resolves those through `updatePending` instead of guessing.
+   * The pending kind changed: landed (`install`/`download`), taken for an install
+   * (`none`), or restored after a failed install. Also reported once on subscribe when
+   * one is already waiting (how a reopened About learns about a background download).
+   * The kind is explicit in every payload; anything else is ignored, never guessed.
    */
   onUpdateDownloaded?: (cb: (kind: UpdatePendingKind) => void) => () => void;
+  /** The shell's in-flight phase changed (checking/downloading/installing, or null when idle) */
+  onUpdateActivity?: (cb: (activity: UpdateActivityKind | null) => void) => () => void;
   /** How far the update download has come; `percent` is absent while its size is unknown */
   onUpdateProgress?: (
     cb: (progress: { downloaded: number; total: number | null; percent: number | null }) => void
   ) => () => void;
   /**
-   * The pending kind right now (`none` when nothing waits). The authoritative reconciliation
-   * after a check outcome, an event, or an install attempt settles — events and outcomes race.
+   * Pending kind plus in-flight activity right now. The authoritative reconciliation
+   * after a check outcome, an event, or an install attempt settles — those race.
    */
-  updatePending?: () => Promise<UpdatePendingKind>;
+  updateState?: () => Promise<UpdateStateSnapshot>;
   /** Installs the downloaded update and restarts, or opens the release link where the
    *  update cannot install. Rejects when that fails; the shell keeps the update for a retry. */
   installUpdate?: () => Promise<void>;
   /** Asks the update feed now (stable, or with pre-releases the `next` channel) */
   checkForUpdate?: (
     includePrereleases: boolean
-  ) => Promise<{ status: 'upToDate' | 'ready' } | { status: 'available'; version: string }>;
+  ) => Promise<
+    { status: 'upToDate' | 'ready' | 'busy' } | { status: 'available'; version: string }
+  >;
   /** How this build receives updates; a Flatpak build is updated by its repository. */
   updateMode?: () => Promise<'flatpak' | 'selfManaged' | 'manual'>;
   /** Restarts the desktop shell, for when the webview is stuck. */

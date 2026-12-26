@@ -19,13 +19,39 @@ export interface UpdateProgressState {
   ready: boolean;
   /** Only a release link is waiting (a manual platform): it can be opened, not installed. */
   linkReady: boolean;
+  /**
+   * What the shell is doing, independent of `percent` (a download of unknown size has
+   * none): checking a feed, downloading bytes, or installing. Null when idle.
+   */
+  activity: UpdateActivityKind | null;
+}
+
+/**
+ * Applies one progress report. Any report means bytes are moving, so activity becomes
+ * `downloading` even when the server announced no size and `percent` stays null.
+ */
+export function applyProgress(
+  state: UpdateProgressState,
+  progress: UpdateDownloadProgress
+): UpdateProgressState {
+  if (state.percent === progress.percent && state.activity === 'downloading') return state;
+  return { ...state, percent: progress.percent, activity: 'downloading' };
+}
+
+/** Applies an activity change from the shell (operation started, phase changed, finished). */
+export function applyActivity(
+  state: UpdateProgressState,
+  activity: UpdateActivityKind | null
+): UpdateProgressState {
+  return state.activity === activity ? state : { ...state, activity };
 }
 
 /**
  * Applies the shell's pending kind. This is the only way `ready` becomes true: reaching
  * 100% of the bytes (a progress event) never does, and neither does a release link.
- * `none` keeps `percent`, so reconciling after a check that lost the single-flight race
- * to a background download does not blank the progress that download is still reporting.
+ * `none` (the installer was taken for an install, or a check settled with nothing new)
+ * clears readiness but keeps `percent` and `activity`, so an install or download still
+ * in flight stays visible instead of blanking.
  */
 export function applyPendingKind(
   state: UpdateProgressState,
@@ -33,14 +59,34 @@ export function applyPendingKind(
 ): UpdateProgressState {
   switch (kind) {
     case 'install':
-      return { percent: null, ready: true, linkReady: false };
+      return { ...state, percent: null, ready: true, linkReady: false, activity: null };
     case 'download':
-      return { percent: null, ready: false, linkReady: true };
+      return { ...state, percent: null, ready: false, linkReady: true, activity: null };
     case 'none':
-      return state.ready || state.linkReady
-        ? { percent: state.percent, ready: false, linkReady: false }
-        : state;
+      return state.ready || state.linkReady ? { ...state, ready: false, linkReady: false } : state;
   }
+}
+
+/** Applies a full shell snapshot: the pending kind and the in-flight activity together. */
+export function applySnapshot(
+  state: UpdateProgressState,
+  snapshot: UpdateStateSnapshot
+): UpdateProgressState {
+  return { ...applyPendingKind(state, snapshot.pending), activity: snapshot.activity };
+}
+
+/**
+ * A snapshot is fetched asynchronously and races the events it summarizes: if any event
+ * landed after the fetch started (`seqAtStart` no longer matches), the events are newer
+ * and the snapshot must not overwrite them. The hook bumps its sequence on every event.
+ */
+export function applySnapshotIfCurrent(
+  state: UpdateProgressState,
+  snapshot: UpdateStateSnapshot,
+  seqAtStart: number,
+  seqNow: number
+): UpdateProgressState {
+  return seqAtStart === seqNow ? applySnapshot(state, snapshot) : state;
 }
 
 export type AboutUpdateLabel =
@@ -50,8 +96,10 @@ export type AboutUpdateLabel =
  * Which label the About button shows. `ready` is only an installable, downloaded and
  * verified update (see `applyPendingKind`); `mode` still guards it, so a release-link-only
  * (`manual`) or Flatpak build never offers "Update now" even if a kind raced through.
- * `webRefreshReady` is the web analogue: a completed check found a newer deployed version,
- * and the click it awaits only reloads the page. It is never set on desktop.
+ * `activity` is the shell's own in-flight phase, so a background check/download/install
+ * labels the button even at an unknown percent. `webRefreshReady` is the web analogue:
+ * a completed check found a newer deployed version, and the click it awaits only reloads
+ * the page. It is never set on desktop.
  */
 export function aboutUpdateLabel(state: {
   checking: boolean;
@@ -60,12 +108,65 @@ export function aboutUpdateLabel(state: {
   ready: boolean;
   mode?: 'flatpak' | 'selfManaged' | 'manual' | null;
   installing?: boolean;
+  activity?: UpdateActivityKind | null;
   webRefreshReady?: boolean;
 }): AboutUpdateLabel {
   if (state.upToDate) return 'upToDate';
-  if (state.installing) return 'installing';
+  if (state.installing || state.activity === 'installing') return 'installing';
   const installable = state.mode !== 'flatpak' && state.mode !== 'manual';
   if (installable && (state.ready || state.webRefreshReady)) return 'updateNow';
-  if (state.percent !== null && !state.ready) return 'downloading';
-  return state.checking ? 'checking' : 'checkNow';
+  if (state.activity === 'downloading' || (state.percent !== null && !state.ready)) {
+    return 'downloading';
+  }
+  if (state.checking || state.activity === 'checking') return 'checking';
+  return 'checkNow';
+}
+
+/**
+ * Maps a desktop check outcome to what About does with it. `busy` (another operation is
+ * running in the shell) is deliberately neither `available` nor `error`: nothing was
+ * learned, so no false "available" state and no toolbar reload may follow from it.
+ * `ready` (the shell lock was free and an update already waited) is genuinely available.
+ */
+export type AboutCheckResult = 'upToDate' | 'available' | 'error' | 'busy';
+
+export function aboutCheckResult(
+  status: 'upToDate' | 'available' | 'ready' | 'busy'
+): AboutCheckResult {
+  switch (status) {
+    case 'upToDate':
+      return 'upToDate';
+    case 'busy':
+      return 'busy';
+    default:
+      return 'available';
+  }
+}
+
+/**
+ * What a toolbar click may do. On desktop the fallback is reconciling with the shell,
+ * never reloading the webview (the shell lock/install is authoritative there, and a
+ * reload would only lose the very state the button is about); reload is web-only.
+ * While the shell is busy (any surface), the click does nothing.
+ */
+export type ToolbarClickAction = 'install' | 'reload' | 'reconcile' | 'none';
+
+export function toolbarClickAction(state: {
+  desktop: boolean;
+  ready: boolean;
+  linkReady: boolean;
+  busy: boolean;
+}): ToolbarClickAction {
+  if (state.busy) return 'none';
+  if (state.ready || state.linkReady) return 'install';
+  return state.desktop ? 'reconcile' : 'reload';
+}
+
+/** The exact shell busy error (mirrors `BUSY_ERROR` in update.rs). */
+export const UPDATE_BUSY_ERROR = 'update operation in progress';
+
+/** Whether an install rejection only means another surface already holds the operation. */
+export function isUpdateBusyError(error: unknown): boolean {
+  const message = typeof error === 'string' ? error : error instanceof Error ? error.message : '';
+  return message.trim() === UPDATE_BUSY_ERROR;
 }

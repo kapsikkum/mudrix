@@ -3592,6 +3592,7 @@
   },
   "update": {
     "downloading": "Pobieranie aktualizacji… {{percent}}%",
+    "downloadingUnknown": "Pobieranie aktualizacji…",
     "action": "Zaktualizuj Mudrix",
     "checkNow": "Sprawdź aktualizacje",
     "updateNow": "Aktualizuj teraz",

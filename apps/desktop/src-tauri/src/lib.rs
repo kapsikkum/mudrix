@@ -341,7 +341,7 @@ pub fn run() {
         .manage(links::Shown::default())
         .manage(global_keys::GlobalKeys::default())
         .manage(keep_awake::KeepAwake::default())
-        .manage(update::PendingUpdate::default())
+        .manage(std::sync::Arc::new(update::PendingUpdate::default()))
         .manage(screen_share::Capture::default())
         .manage(media_stream::Streams::default())
         .manage(browser_call::BrowserCall::default())
@@ -494,6 +494,7 @@ pub fn run() {
             restart_app,
             update::update_ready,
             update::update_pending,
+            update::update_state,
             update::update_mode,
             activity::set_activity_detection,
             activity::get_activity,

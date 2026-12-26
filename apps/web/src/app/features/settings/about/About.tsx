@@ -18,7 +18,11 @@ import { checkForUpdate, type UpdateCheck } from '@/util/versionCheck';
 import { displayVersion } from '@/util/versionDisplay';
 import { latestWhatsNew } from '@/app/features/whatsNew';
 import { useUpdateProgress } from '@/app/hooks/useUpdateProgress';
-import { aboutUpdateLabel } from '@/app/components/UpdateButton/updateProgress';
+import {
+  aboutCheckResult,
+  aboutUpdateLabel,
+  isUpdateBusyError,
+} from '@/app/components/UpdateButton/updateProgress';
 import * as css from '../Settings.css';
 import { HELP_URL, PRIVACY_URL, SOURCE_URL } from '@/const/links';
 import * as heroCss from './About.css';
@@ -51,7 +55,12 @@ export function About() {
   const [updateCheck, setUpdateCheck] = useState<UpdateCheck | 'checking' | null>(null);
   const [updateMode, setUpdateMode] = useState<'flatpak' | 'selfManaged' | 'manual' | null>(null);
   const managedByFlatpak = updateMode === 'flatpak';
-  const { percent: downloadPercent, ready: updateReady, refreshPending } = useUpdateProgress();
+  const {
+    percent: downloadPercent,
+    ready: updateReady,
+    activity: updateActivity,
+    refreshPending,
+  } = useUpdateProgress();
   const [installing, setInstalling] = useState(false);
   const [installFailed, setInstallFailed] = useState(false);
   const busyRef = useRef(false);
@@ -75,6 +84,7 @@ export function About() {
     ready: updateReady,
     mode: updateMode,
     installing,
+    activity: updateActivity,
     webRefreshReady,
   });
 
@@ -93,15 +103,15 @@ export function About() {
     busyRef.current = true;
     setInstallFailed(false);
     setUpdateCheck('checking');
-    let result: UpdateCheck;
+    // `busy` stays internal: the shell operation lock is held elsewhere (a background
+    // check/download, an install from the toolbar), so this click learned nothing — it
+    // must not set the available atom or show the available note. The snapshot below
+    // (and the activity events) relabel the button to whatever is actually running.
+    let result: UpdateCheck | 'busy';
     if (isTauriDesktop() && window.desktopAPI?.checkForUpdate) {
       try {
         const outcome = await window.desktopAPI.checkForUpdate(prereleases);
-        // `ready` means something already waits (a background download landed, or a check
-        // is still running in the shell); `available` means this check fetched it. Both
-        // leave a version available, but only the pending kind below says whether the
-        // button may become "Update now".
-        result = outcome.status === 'upToDate' ? 'upToDate' : 'available';
+        result = aboutCheckResult(outcome.status);
       } catch {
         result = 'error';
       }
@@ -115,6 +125,10 @@ export function About() {
     await refreshPending();
     busyRef.current = false;
     if (!mountedRef.current) return;
+    if (result === 'busy') {
+      setUpdateCheck(null);
+      return;
+    }
     if (result === 'available') setUpdateAvailable(true);
     setUpdateCheck(result);
   };
@@ -135,11 +149,14 @@ export function About() {
       // Success restarts the app (the click that got here is consumed); where the shell
       // only opened a release link this is not reached for About, whose `ready` excludes it.
       await refreshPending();
-    } catch {
-      // The shell keeps the downloaded update for a retry. Reconcile so the button stays
-      // "Update now" exactly when one is still waiting, next to the failure note below.
+    } catch (error) {
+      // Two different rejections: the shell busy error means another surface already
+      // holds the operation (its install is running; the activity events will relabel
+      // this button) — not a failure of this click. Anything else is a failed install:
+      // the shell keeps the downloaded update for a retry, so reconcile and show the
+      // failure note next to the still-offered "Update now".
       await refreshPending();
-      if (mountedRef.current) setInstallFailed(true);
+      if (mountedRef.current && !isUpdateBusyError(error)) setInstallFailed(true);
     } finally {
       busyRef.current = false;
       if (mountedRef.current) setInstalling(false);
@@ -147,7 +164,14 @@ export function About() {
   };
 
   const handleUpdateButton = async () => {
-    if (busyRef.current || updateLabel === 'downloading') return;
+    if (
+      busyRef.current ||
+      updateLabel === 'downloading' ||
+      updateLabel === 'checking' ||
+      updateLabel === 'installing'
+    ) {
+      return;
+    }
     if (updateLabel === 'updateNow') await handleInstall();
     else await handleCheck();
   };
@@ -183,9 +207,21 @@ export function About() {
                   type="button"
                   className={heroCss.downloadBtn}
                   onClick={() => void handleUpdateButton()}
-                  disabled={checking || installing || updateLabel === 'downloading'}
+                  disabled={
+                    checking ||
+                    installing ||
+                    updateLabel === 'downloading' ||
+                    updateLabel === 'checking' ||
+                    updateLabel === 'installing'
+                  }
                   aria-busy={
-                    checking || installing || updateLabel === 'downloading' ? true : undefined
+                    checking ||
+                    installing ||
+                    updateLabel === 'downloading' ||
+                    updateLabel === 'checking' ||
+                    updateLabel === 'installing'
+                      ? true
+                      : undefined
                   }
                 >
                   {updateLabel === 'upToDate' ? (
@@ -206,7 +242,9 @@ export function About() {
                         }
                       />
                       {updateLabel === 'downloading'
-                        ? t('update.downloading', { percent: downloadPercent })
+                        ? downloadPercent !== null
+                          ? t('update.downloading', { percent: downloadPercent })
+                          : t('update.downloadingUnknown')
                         : updateLabel === 'checking'
                           ? t('update.checking')
                           : updateLabel === 'installing'

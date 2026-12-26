@@ -1,56 +1,75 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  applyActivity,
   applyPendingKind,
+  applyProgress,
+  applySnapshotIfCurrent,
   type UpdateProgressState,
 } from '@/app/components/UpdateButton/updateProgress';
 
 export interface UpdateDownloadState extends UpdateProgressState {
   /**
-   * Re-asks the shell what is pending and applies it, returning the kind (null when there is
-   * no shell or the ask failed, leaving the current state alone). Callers reconcile with this
-   * after a check outcome or a settled install: outcomes, events and progress race each other,
-   * and a reopened About only learns about a finished background download this way.
+   * Re-asks the shell for its snapshot (pending kind + activity) and applies it, returning
+   * the kind (null when there is no shell or the ask failed, leaving the current state
+   * alone). A snapshot that resolves after a newer event landed is dropped, never applied
+   * over it. Callers reconcile after a check outcome or a settled install, and a reopened
+   * About learns about a finished background download this way (via the subscription).
    */
   refreshPending: () => Promise<UpdatePendingKind | null>;
 }
 
 /**
- * How far the shell's update download has come. Both the toolbar button and About show it, so the
- * subscription lives here; the shell re-sends `update-downloaded` on mount when one is waiting.
- * `ready` means an installer is downloaded and verified, never merely 100% of the bytes or a
- * release link (`linkReady`); only it may turn About's button into "Update now".
+ * How far the shell's update operation has come. Both the toolbar button and About show
+ * it, so the subscription lives here; the bridge reports an already-waiting update on
+ * subscribe, after its event registration is live. `ready` means an installer is
+ * downloaded and verified, never merely 100% of the bytes or a release link (`linkReady`);
+ * only it may turn About's button into "Update now". `activity` carries checking and
+ * downloading (at any percent, including an unknown size) independently.
  */
 export function useUpdateProgress(): UpdateDownloadState {
   const [state, setState] = useState<UpdateProgressState>({
     percent: null,
     ready: false,
     linkReady: false,
+    activity: null,
   });
+  // Bumped on every shell event; a snapshot fetched before the bump is stale by the time
+  // it resolves and must not overwrite the events that landed meanwhile.
+  const seqRef = useRef(0);
 
   const refreshPending = useCallback(async (): Promise<UpdatePendingKind | null> => {
-    const pending = window.desktopAPI?.updatePending;
-    if (!pending) return null;
+    const snapshotOf = window.desktopAPI?.updateState;
+    if (!snapshotOf) return null;
+    const seqAtStart = seqRef.current;
     try {
-      const kind = await pending();
-      setState((prev) => applyPendingKind(prev, kind));
-      return kind;
+      const snapshot = await snapshotOf();
+      setState((prev) => applySnapshotIfCurrent(prev, snapshot, seqAtStart, seqRef.current));
+      return snapshot.pending;
     } catch {
       return null;
     }
   }, []);
 
   useEffect(() => {
-    const stopProgress = window.desktopAPI?.onUpdateProgress?.(({ percent }) =>
-      setState((prev) => (prev.percent === percent ? prev : { ...prev, percent }))
-    );
-    const stopDownloaded = window.desktopAPI?.onUpdateDownloaded?.((kind) =>
-      // A payload-less callback (an older bridge) meant "an installer waits"
-      setState((prev) =>
-        applyPendingKind(prev, kind === 'download' || kind === 'none' ? kind : 'install')
-      )
-    );
+    const bump = () => {
+      seqRef.current += 1;
+    };
+    const stopProgress = window.desktopAPI?.onUpdateProgress?.((progress) => {
+      bump();
+      setState((prev) => applyProgress(prev, progress));
+    });
+    const stopActivity = window.desktopAPI?.onUpdateActivity?.((activity) => {
+      bump();
+      setState((prev) => applyActivity(prev, activity));
+    });
+    const stopDownloaded = window.desktopAPI?.onUpdateDownloaded?.((kind) => {
+      // The bridge only ever delivers an explicit kind; there is nothing to guess here.
+      bump();
+      setState((prev) => applyPendingKind(prev, kind));
+    });
     return () => {
       stopProgress?.();
+      stopActivity?.();
       stopDownloaded?.();
     };
   }, []);

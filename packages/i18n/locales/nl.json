@@ -3464,6 +3464,7 @@
   },
   "update": {
     "downloading": "Update downloaden… {{percent}}%",
+    "downloadingUnknown": "Update downloaden…",
     "action": "Mudrix bijwerken",
     "checkNow": "Controleren op updates",
     "updateNow": "Nu bijwerken",

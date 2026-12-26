@@ -1,13 +1,19 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  aboutCheckResult,
   aboutUpdateLabel,
+  applyActivity,
   applyPendingKind,
+  applyProgress,
+  applySnapshotIfCurrent,
   barPercent,
+  isUpdateBusyError,
+  toolbarClickAction,
   type UpdateProgressState,
 } from '../src/app/components/UpdateButton/updateProgress.ts';
 
-const idle: UpdateProgressState = { percent: null, ready: false, linkReady: false };
+const idle: UpdateProgressState = { percent: null, ready: false, linkReady: false, activity: null };
 
 test('the bar is empty while the size is unknown', () => {
   assert.equal(barPercent(null), 0);
@@ -42,11 +48,59 @@ test('without a percent the button says it is checking, then offers a check', ()
   );
 });
 
+test('shell activity marks downloading/checking/installing without any percent', () => {
+  // Unknown-size download: percent stays null, activity is the only signal.
+  const downloading = applyProgress(idle, { downloaded: 4096, total: null, percent: null });
+  assert.equal(downloading.percent, null);
+  assert.equal(downloading.activity, 'downloading');
+  assert.equal(
+    aboutUpdateLabel({
+      checking: false,
+      upToDate: false,
+      percent: null,
+      ready: false,
+      activity: 'downloading',
+    }),
+    'downloading'
+  );
+  assert.equal(
+    aboutUpdateLabel({
+      checking: false,
+      upToDate: false,
+      percent: null,
+      ready: false,
+      activity: 'checking',
+    }),
+    'checking'
+  );
+  assert.equal(
+    aboutUpdateLabel({
+      checking: false,
+      upToDate: false,
+      percent: null,
+      ready: true,
+      activity: 'installing',
+    }),
+    'installing'
+  );
+  assert.equal(applyActivity(downloading, null).activity, null);
+});
+
 test('reaching 100% of the bytes is not "Update now"', () => {
   // The shell reports the last percent before it finishes downloading and verifying;
   // only the pending kind that follows may offer the install.
   assert.equal(
     aboutUpdateLabel({ checking: true, upToDate: false, percent: 100, ready: false }),
+    'downloading'
+  );
+  assert.equal(
+    aboutUpdateLabel({
+      checking: false,
+      upToDate: false,
+      percent: 100,
+      ready: false,
+      activity: 'downloading',
+    }),
     'downloading'
   );
 });
@@ -149,6 +203,7 @@ test('only an installable pending kind makes the state ready', () => {
     percent: null,
     ready: true,
     linkReady: false,
+    activity: null,
   });
   // A release link, however it landed (manual check, Linux background poll, reopened
   // About), is openable but installs nothing.
@@ -156,6 +211,7 @@ test('only an installable pending kind makes the state ready', () => {
     percent: null,
     ready: false,
     linkReady: true,
+    activity: null,
   });
 });
 
@@ -163,17 +219,22 @@ test('reconciling with "none" keeps an in-flight background download visible', (
   // A check that lost the single-flight race to the background poll gets `ready` from the
   // shell while that poll is still downloading: nothing is pending yet, but the progress
   // must not blank.
-  assert.deepEqual(applyPendingKind({ percent: 37, ready: false, linkReady: false }, 'none'), {
-    percent: 37,
-    ready: false,
-    linkReady: false,
-  });
-  // And when nothing waits any more (the installer was taken), stale readiness clears.
-  assert.deepEqual(applyPendingKind({ percent: null, ready: true, linkReady: false }, 'none'), {
-    percent: null,
-    ready: false,
-    linkReady: false,
-  });
+  assert.deepEqual(
+    applyPendingKind(
+      { percent: 37, ready: false, linkReady: false, activity: 'downloading' },
+      'none'
+    ),
+    { percent: 37, ready: false, linkReady: false, activity: 'downloading' }
+  );
+  // And when nothing waits any more (the installer was taken), stale readiness clears —
+  // while the install itself stays visible through activity.
+  assert.deepEqual(
+    applyPendingKind(
+      { percent: null, ready: true, linkReady: false, activity: 'installing' },
+      'none'
+    ),
+    { percent: null, ready: false, linkReady: false, activity: 'installing' }
+  );
 });
 
 test('each pending kind replaces the previous one', () => {
@@ -182,8 +243,71 @@ test('each pending kind replaces the previous one', () => {
     percent: null,
     ready: false,
     linkReady: true,
+    activity: null,
   });
   const linked = applyPendingKind(idle, 'download');
   assert.equal(linked.ready, false);
   assert.equal(applyPendingKind(linked, 'install').ready, true);
+});
+
+test('a snapshot applies pending and activity together', () => {
+  assert.deepEqual(
+    applySnapshotIfCurrent(
+      { percent: 12, ready: false, linkReady: false, activity: 'downloading' },
+      { pending: 'install', activity: null },
+      3,
+      3
+    ),
+    { percent: null, ready: true, linkReady: false, activity: null }
+  );
+});
+
+test('a slow snapshot never overwrites a newer event', () => {
+  // The snapshot was fetched at seq 3; an event (the install landing) bumped it to 4
+  // while the fetch was in flight. Applying the stale snapshot would clear `ready`.
+  const afterEvent: UpdateProgressState = {
+    percent: null,
+    ready: true,
+    linkReady: false,
+    activity: null,
+  };
+  const stale = { pending: 'none' as const, activity: 'checking' as const };
+  assert.equal(applySnapshotIfCurrent(afterEvent, stale, 3, 4), afterEvent);
+  // Same fetch, no event in between: it applies.
+  assert.deepEqual(applySnapshotIfCurrent(afterEvent, stale, 4, 4), {
+    percent: null,
+    ready: false,
+    linkReady: false,
+    activity: 'checking',
+  });
+});
+
+test('losing the shell operation lock is busy, never available', () => {
+  assert.equal(aboutCheckResult('busy'), 'busy');
+  assert.equal(aboutCheckResult('ready'), 'available');
+  assert.equal(aboutCheckResult('available'), 'available');
+  assert.equal(aboutCheckResult('upToDate'), 'upToDate');
+});
+
+test('the toolbar never reloads on desktop and never acts while busy', () => {
+  const click = (over: Partial<Parameters<typeof toolbarClickAction>[0]>) =>
+    toolbarClickAction({ desktop: true, ready: false, linkReady: false, busy: false, ...over });
+  // Desktop with only a stale web signal: reconcile with the shell, never reload.
+  assert.equal(click({}), 'reconcile');
+  // Manual release link on desktop still opens via the shell install command.
+  assert.equal(click({ linkReady: true }), 'install');
+  assert.equal(click({ ready: true }), 'install');
+  // Busy (background download, or an install started from About) blocks every action.
+  assert.equal(click({ ready: true, busy: true }), 'none');
+  assert.equal(click({ linkReady: true, busy: true }), 'none');
+  // Web keeps its reload path, and busy blocks it there too.
+  assert.equal(click({ desktop: false }), 'reload');
+  assert.equal(click({ desktop: false, busy: true }), 'none');
+});
+
+test('only the exact shell busy error counts as busy, not a failed install', () => {
+  assert.equal(isUpdateBusyError('update operation in progress'), true);
+  assert.equal(isUpdateBusyError(new Error('update operation in progress')), true);
+  assert.equal(isUpdateBusyError(new Error('no update')), false);
+  assert.equal(isUpdateBusyError(undefined), false);
 });
