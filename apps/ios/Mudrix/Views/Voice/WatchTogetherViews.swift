@@ -1050,7 +1050,12 @@ struct WatchMiniPlayer: View {
     static let videoSize = CGSize(width: 356, height: 200)
     static let barHeight: CGFloat = 30
     static let radius = WZ.Radius.lg
-    static var size: CGSize { CGSize(width: videoSize.width, height: videoSize.height + barHeight) }
+
+    /// The player's size in a space this wide: as big as it gets, or narrower with the video still 16:9
+    static func size(fitting width: CGFloat) -> CGSize {
+        let fitted = max(0, min(videoSize.width, width))
+        return CGSize(width: fitted, height: (fitted * videoSize.height / videoSize.width).rounded() + barHeight)
+    }
 
     @ObservedObject var watch: WatchTogether
     let room: RoomSummary
@@ -1087,7 +1092,7 @@ struct WatchMiniPlayer: View {
                         WatchInviteCard(watch: watch, state: state, room: room, compact: true)
                     }
                 }
-                .frame(width: Self.videoSize.width, height: Self.videoSize.height)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             .background(Color.watchBase)
             .task(id: state.videoId) {
