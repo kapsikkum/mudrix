@@ -111,10 +111,11 @@ stale `<release>` in the repository is harmless.
 ## Permissions
 
 Network, IPC (WebKit's process), Wayland with an X11 fallback, GPU (`dri`), PulseAudio, the four
-document folders (attachments and drag and drop), notifications, portals, the Secret Service, the
-app's own D-Bus name and the StatusNotifier watcher for the tray. No host filesystem, no session or
-system bus. They are the minimum the Tauri shelf needs; the bundled app still asks for files through
-the portal where possible.
+document folders (attachments and drag and drop), notifications, MPRIS media players (the playing
+track, when activity sharing is on) and the StatusNotifier watcher for the tray. No host filesystem,
+no session or system bus. They are the minimum the Tauri shelf needs; the bundled app still asks for
+files through the portal where possible. Portals and the app's own D-Bus name are not listed in the
+manifest because Flatpak grants them to every app.
 
 Native file drops prefer the FileTransfer portal, so a compatible file manager can grant access
 to a dropped file outside those four folders without granting the app access to the whole home
@@ -124,10 +125,9 @@ picker for other files. The portal grant lasts for the session.
 ## Known limitations
 
 - **Not a Flathub submission.** The app id `chat.mudrix.desktop` ends in a lowercase `.desktop`, which
-  Flathub rejects (it would need a Tauri identifier change), the manifest's `type: dir` source is what
-  CI needs but Flathub rejects it, and Flathub's linter flags `--own-name=chat.mudrix.desktop` and the
-  portal talk-name as unnecessary (Flatpak grants both). That is why the lint step checks only the
-  AppStream file and is advisory.
+  Flathub rejects (it would need a Tauri identifier change), and the manifest's `type: dir` source is
+  what CI needs but Flathub rejects it. That is why the lint step checks only the AppStream file and
+  is advisory.
 - **x86_64 only.** The binary is built on `ubuntu-latest`; there is no arm64 leg (it would need an
   arm runner and a second bundle).
 - **No in-app updates.** Tauri's updater cannot replace a Flatpak; update with `flatpak update`.
