@@ -493,6 +493,7 @@ pub fn run() {
             popout::hide_call_popout,
             restart_app,
             update::update_ready,
+            update::update_installable,
             update::update_mode,
             activity::set_activity_detection,
             activity::get_activity,

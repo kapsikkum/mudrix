@@ -28,6 +28,13 @@ pub enum Pending {
     Download(String),
 }
 
+impl Pending {
+    /// Whether this is a downloaded installer, not just a link to the release page
+    fn is_install(&self) -> bool {
+        matches!(self, Pending::Install(..))
+    }
+}
+
 #[derive(Default)]
 pub struct PendingUpdate(Mutex<Option<Pending>>, Arc<AtomicBool>);
 
@@ -192,7 +199,7 @@ async fn check(
         let pending = state.0.lock().unwrap();
         pending
             .as_ref()
-            .is_some_and(|pending| blocks_check(matches!(pending, Pending::Install(..)), install))
+            .is_some_and(|pending| blocks_check(pending.is_install(), install))
     };
     if blocked {
         return Ok(CheckOutcome::Ready);
@@ -228,19 +235,20 @@ async fn check(
     } else {
         Pending::Download(format!("{RELEASES}/tag/v{}", update.version))
     };
+    let installable = pending.is_install();
     {
         // Re-check under the lock: a pending update may have landed while this one downloaded
         let state = app.state::<PendingUpdate>();
         let mut slot = state.0.lock().unwrap();
         if slot
             .as_ref()
-            .is_some_and(|pending| blocks_check(matches!(pending, Pending::Install(..)), install))
+            .is_some_and(|pending| blocks_check(pending.is_install(), install))
         {
             return Ok(CheckOutcome::Ready);
         }
         *slot = Some(pending);
     }
-    let _ = app.emit("update-downloaded", ());
+    let _ = app.emit("update-downloaded", installable);
     Ok(CheckOutcome::Available { version })
 }
 
@@ -292,6 +300,17 @@ pub fn start(app: AppHandle) {
 #[tauri::command]
 pub fn update_ready(pending: State<'_, PendingUpdate>) -> bool {
     pending.0.lock().unwrap().is_some()
+}
+
+/// Whether a downloaded, signature-verified installer is waiting; a release link is not one.
+#[tauri::command]
+pub fn update_installable(pending: State<'_, PendingUpdate>) -> bool {
+    pending
+        .0
+        .lock()
+        .unwrap()
+        .as_ref()
+        .is_some_and(Pending::is_install)
 }
 
 /// Installs the downloaded update and restarts (on Windows the installer restarts the app; deb and
@@ -411,6 +430,11 @@ mod tests {
         // The startup poll on Linux leaves a link; About's check still has to download it
         assert!(!blocks_check(false, true));
         assert!(blocks_check(false, false));
+    }
+
+    #[test]
+    fn a_release_link_is_not_an_installer() {
+        assert!(!Pending::Download("https://example.invalid".into()).is_install());
     }
 
     #[test]
