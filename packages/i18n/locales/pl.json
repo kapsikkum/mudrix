@@ -2755,7 +2755,7 @@
       "noKeywords": "Brak słów kluczowych",
       "keywordExists": "To słowo kluczowe jest już ustawione",
       "soundsWhenFocused": "Dźwięki, gdy aplikacja jest aktywna",
-      "soundsWhenFocusedNote": "Odtwarzaj dźwięki wiadomości także wtedy, gdy Mudrix jest oknem, na które patrzysz.",
+      "soundsWhenFocusedNote": "Odtwarzaj dźwięki wiadomości także wtedy, gdy korzystasz z Mudrix.",
       "reminders": {
         "title": "Przypomnienia",
         "empty": "Brak przypomnień. Użyj „Przypomnij mi” przy wiadomości, aby je ustawić.",

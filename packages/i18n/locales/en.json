@@ -2643,7 +2643,7 @@
       "noKeywords": "No keywords yet",
       "keywordExists": "This keyword is already set",
       "soundsWhenFocused": "Sounds while the app is in focus",
-      "soundsWhenFocusedNote": "Also play message sounds when Mudrix is the window you are looking at.",
+      "soundsWhenFocusedNote": "Also play message sounds while you are using Mudrix.",
       "reminders": {
         "title": "Reminders",
         "empty": "No reminders. Use \"Remind me\" on a message to set one.",

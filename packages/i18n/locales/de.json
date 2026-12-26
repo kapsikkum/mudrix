@@ -2643,7 +2643,7 @@
       "noKeywords": "Noch keine Schlüsselwörter",
       "keywordExists": "Dieses Schlüsselwort ist bereits gesetzt",
       "soundsWhenFocused": "Töne bei aktiver App",
-      "soundsWhenFocusedNote": "Nachrichtentöne auch abspielen, wenn Mudrix das Fenster ist, das du gerade ansiehst.",
+      "soundsWhenFocusedNote": "Nachrichtentöne auch abspielen, während du Mudrix gerade benutzt.",
       "reminders": {
         "title": "Erinnerungen",
         "empty": "Keine Erinnerungen. Nutze „Erinnere mich“ bei einer Nachricht, um eine zu setzen.",

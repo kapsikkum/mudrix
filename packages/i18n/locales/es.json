@@ -2643,7 +2643,7 @@
       "noKeywords": "Todavía no hay palabras clave",
       "keywordExists": "Esta palabra clave ya está configurada",
       "soundsWhenFocused": "Sonidos con la app en primer plano",
-      "soundsWhenFocusedNote": "Reproduce también los sonidos de mensajes cuando Mudrix es la ventana que estás mirando.",
+      "soundsWhenFocusedNote": "Reproduce también los sonidos de mensajes mientras estás usando Mudrix.",
       "reminders": {
         "title": "Recordatorios",
         "empty": "No hay recordatorios. Usa «Recordármelo» en un mensaje para crear uno.",

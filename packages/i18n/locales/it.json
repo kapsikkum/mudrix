@@ -2643,7 +2643,7 @@
       "noKeywords": "Nessuna parola chiave per ora",
       "keywordExists": "Questa parola chiave è già impostata",
       "soundsWhenFocused": "Suoni con l'app in primo piano",
-      "soundsWhenFocusedNote": "Riproduci i suoni dei messaggi anche quando Mudrix è la finestra che stai guardando.",
+      "soundsWhenFocusedNote": "Riproduci i suoni dei messaggi anche mentre stai usando Mudrix.",
       "reminders": {
         "title": "Promemoria",
         "empty": "Nessun promemoria. Usa «Ricordamelo» su un messaggio per crearne uno.",

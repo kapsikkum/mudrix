@@ -2643,7 +2643,7 @@
       "noKeywords": "Nenhuma palavra-chave ainda",
       "keywordExists": "Esta palavra-chave já está definida",
       "soundsWhenFocused": "Sons com a app em primeiro plano",
-      "soundsWhenFocusedNote": "Também toca os sons de mensagens quando o Mudrix é a janela que estás a ver.",
+      "soundsWhenFocusedNote": "Também toca os sons de mensagens enquanto estás a usar o Mudrix.",
       "reminders": {
         "title": "Lembretes",
         "empty": "Nenhum lembrete. Use \"Lembrar-me\" em uma mensagem para criar um.",

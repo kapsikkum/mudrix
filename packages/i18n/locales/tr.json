@@ -2643,7 +2643,7 @@
       "noKeywords": "Henüz anahtar kelime yok",
       "keywordExists": "Bu anahtar kelime zaten ekli",
       "soundsWhenFocused": "Uygulama odaktayken sesler",
-      "soundsWhenFocusedNote": "Mudrix baktığınız pencereyken de mesaj seslerini çal.",
+      "soundsWhenFocusedNote": "Mudrix'i kullanırken de mesaj seslerini çal.",
       "reminders": {
         "title": "Hatırlatmalar",
         "empty": "Hatırlatma yok. Eklemek için bir mesajda \"Bana hatırlat\" seçeneğini kullanın.",
