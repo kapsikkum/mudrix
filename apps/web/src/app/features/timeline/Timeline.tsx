@@ -658,16 +658,12 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
   const showUnreadBar = !!unreadStart && !unreadSeen && !isSearching && unreadAbove;
 
   const handleJumpToUnread = useCallback(async () => {
+    // The open timeline still knows where the unread messages started; one opened now would not
     const eventId =
-      unreadStart?.eventId ??
-      (await client
-        .timelineOf(roomId, { type: 'unread' })
-        .then((opened) => opened.unreadStart())
-        .then((start) => start?.eventId)
-        .catch(() => null));
+      unreadStart?.eventId ?? (await timeline?.showUnread().catch(() => null)) ?? null;
     if (eventId) await handleJumpToEvent(eventId, false);
     else toast.error(t('timeline.loadFailed'));
-  }, [client, roomId, unreadStart, handleJumpToEvent, toast, t]);
+  }, [timeline, unreadStart, handleJumpToEvent, toast, t]);
 
   const sendReadReceipts = useAtomValue(sendReadReceiptsAtom);
   const handleDismissUnread = useCallback(() => {
