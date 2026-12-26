@@ -292,8 +292,9 @@ struct InCallView: View {
                       chrome: chrome, fullscreen: fullscreen)
         }
         if showMini, let watch {
-            FloatingPip(container: size, insets: insets, corner: $miniCorner, fixedSize: WatchMiniPlayer.size,
-                        radius: WatchMiniPlayer.radius) {
+            let miniSpace = size.width - insets.leading - insets.trailing - WZ.Space.space5 * 2
+            FloatingPip(container: size, insets: insets, corner: $miniCorner,
+                        fixedSize: WatchMiniPlayer.size(fitting: miniSpace), radius: WatchMiniPlayer.radius) {
                 WatchMiniPlayer(watch: watch, room: room, onFocus: focusWatch)
             } onTap: {
                 focusWatch()
