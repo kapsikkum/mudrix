@@ -52,7 +52,7 @@ struct RoleEditSheet: View {
                         ColorPicker("", selection: pickerColor, supportsOpacity: false).labelsHidden()
                     }
                     if !validColor {
-                        Text(String(localized: "room.settings.roles.color")).font(.wizard(WZ.FontSize.sm)).foregroundStyle(theme.error)
+                        Text(String(localized: "profile.accent.invalid")).font(.wizard(WZ.FontSize.sm)).foregroundStyle(theme.error)
                     }
                 }
                 if hoist != nil {
