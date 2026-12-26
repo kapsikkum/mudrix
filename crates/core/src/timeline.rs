@@ -18,7 +18,8 @@ use matrix_sdk::{
     ruma::{
         api::client::{receipt::create_receipt::v3::ReceiptType, room::get_room_event},
         events::room::message::{RoomMessageEventContent, RoomMessageEventContentWithoutRelation},
-        EventId, OwnedEventId, OwnedRoomId, OwnedTransactionId, OwnedUserId, RoomId, UInt, UserId,
+        EventId, MilliSecondsSinceUnixEpoch, OwnedEventId, OwnedRoomId, OwnedTransactionId,
+        OwnedUserId, RoomId, UInt, UserId,
     },
 };
 use matrix_sdk_ui::timeline::{
@@ -1458,15 +1459,48 @@ async fn same_end(focused: &Timeline, live: &Timeline) -> bool {
     }
 }
 
-/// The unread messages after `marker`, or `None` if it isn't loaded or nothing follows it
+/// Where a room was read up to, among the rows of a timeline
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ReadUpTo {
+    /// The row at this position
+    Row(usize),
+    /// Not a row, only when it was sent is known
+    Sent(MilliSecondsSinceUnixEpoch),
+}
+
+impl ReadUpTo {
+    /// Whether the row at `index`, sent at `sent`, comes after it
+    fn is_before(self, index: usize, sent: MilliSecondsSinceUnixEpoch) -> bool {
+        match self {
+            Self::Row(at) => index > at,
+            Self::Sent(at) => sent > at,
+        }
+    }
+}
+
+/// The unread messages after `marker`, or `None` if nothing follows it or when it was sent is unknown
 async fn unread_start_after(timeline: &Timeline, marker: &EventId) -> Option<UnreadStart> {
     let items = timeline.items().await;
     let at = items
         .iter()
         .position(|item| item.as_event().and_then(EventTimelineItem::event_id) == Some(marker))
-        .or_else(|| items.iter().position(|item| is_read_marker(item)))?;
+        .or_else(|| items.iter().position(|item| is_read_marker(item)));
+    let read_up_to = match at {
+        Some(at) => ReadUpTo::Row(at),
+        // A receipt on a reaction, an edit or a thread reply isn't on a row, so what was sent after
+        // it is unread
+        None => {
+            let event = timeline.room().load_or_fetch_event(marker, None).await;
+            ReadUpTo::Sent(event.ok()?.timestamp()?)
+        }
+    };
     let own = timeline.room().own_user_id();
-    let after = items.iter().skip(at + 1).filter_map(|item| item.as_event());
+    let after = items.iter().enumerate().filter_map(|(index, item)| {
+        let event = item.as_event()?;
+        read_up_to
+            .is_before(index, event.timestamp())
+            .then_some(event)
+    });
     start_of(
         after.filter(|event| {
             event.sender() != own && event.original_json().is_some_and(unread_in_main)
@@ -1788,10 +1822,7 @@ async fn store_own_receipt(
     thread: matrix_sdk::ruma::events::receipt::ReceiptThread,
     event_id: OwnedEventId,
 ) {
-    use matrix_sdk::ruma::{
-        events::receipt::{Receipt, ReceiptEventContent},
-        MilliSecondsSinceUnixEpoch,
-    };
+    use matrix_sdk::ruma::events::receipt::{Receipt, ReceiptEventContent};
     let mut receipt = Receipt::new(MilliSecondsSinceUnixEpoch::now());
     receipt.thread = thread;
     let users = std::collections::BTreeMap::from([(room.own_user_id().to_owned(), receipt)]);
@@ -2862,11 +2893,11 @@ impl RoomTimeline {
         description: Option<&str>,
     ) -> Result<()> {
         self.go_live();
+        use matrix_sdk::ruma::events::location::AssetType;
         use matrix_sdk::ruma::events::{
             location::LocationContent,
             room::message::{LocationMessageEventContent, MessageType},
         };
-        use matrix_sdk::ruma::{events::location::AssetType, MilliSecondsSinceUnixEpoch};
         let mut location = LocationMessageEventContent::new(body.to_owned(), geo_uri.to_owned())
             .with_asset_type(AssetType::Self_)
             .with_ts(MilliSecondsSinceUnixEpoch::now());
@@ -3804,6 +3835,29 @@ mod tests {
             Some("$s".to_owned())
         );
         assert_eq!(target(vec![thread_reply("$t")]), None);
+    }
+
+    #[test]
+    fn what_follows_the_read_marker_is_found_by_time_when_it_is_not_a_row() {
+        // The rows, oldest first, and when each was sent
+        let rows = [("$a", 10), ("$b", 20), ("$c", 30)];
+        let after = |read_up_to: ReadUpTo| -> Vec<&str> {
+            let sent = |ts: u32| MilliSecondsSinceUnixEpoch(ts.into());
+            let rows = rows.iter().enumerate();
+            rows.filter(|(index, (_, ts))| read_up_to.is_before(*index, sent(*ts)))
+                .map(|(_, (id, _))| *id)
+                .collect()
+        };
+        let sent = |ts: u32| ReadUpTo::Sent(MilliSecondsSinceUnixEpoch(ts.into()));
+        // The marker is a row
+        assert_eq!(after(ReadUpTo::Row(0)), ["$b", "$c"]);
+        // It is a reaction to the first message, sent between the first two
+        assert_eq!(after(sent(15)), ["$b", "$c"]);
+        // A message sent in the same millisecond as the marker was read with it
+        assert_eq!(after(sent(20)), ["$c"]);
+        // Nothing follows it
+        assert_eq!(after(ReadUpTo::Row(2)), Vec::<&str>::new());
+        assert_eq!(after(sent(30)), Vec::<&str>::new());
     }
 
     #[test]
