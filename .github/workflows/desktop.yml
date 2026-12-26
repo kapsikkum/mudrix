@@ -9,7 +9,7 @@ name: Desktop
 # minutes). A release is dispatched on its tag: gh workflow run desktop.yml --ref v26.12.0 -f profile=release.
 on:
   push:
-    branches: [main, next, web-look]
+    branches: [main, next]
     paths:
       - apps/desktop/**
       - apps/web/**
