@@ -1,7 +1,8 @@
-import { Trans } from 'react-i18next';
+import { Trans, useTranslation } from 'react-i18next';
 import { useSetAtom } from 'jotai';
 import type { MudrixClient } from '@mudrix/core';
 import { Avatar } from '@/app/components/Avatar';
+import { AuthMediaImg } from '@/app/components/AuthMediaImg';
 import { toggleUserProfileAtom } from '@/app/store/atoms';
 import type { EventEntry } from './entry';
 import { useLoadedMembers } from './members';
@@ -74,6 +75,8 @@ export function SystemMessageDisplay({ event, senderName, client, roomId }: Syst
   const content = event.content.type === 'membership' ? event.content : null;
   const profile = event.content.type === 'profileChange' ? event.content : null;
   const state = event.content.type === 'state' ? event.content : null;
+  const packChange = event.content.type === 'packChange' ? event.content : null;
+  const { t } = useTranslation();
   const senderId = event.sender;
   const subjectId = content?.userId ?? profile?.userId ?? senderId;
   const openProfile = useProfileOpener(subjectId, roomId);
@@ -129,6 +132,43 @@ export function SystemMessageDisplay({ event, senderName, client, roomId }: Syst
     } else {
       return null;
     }
+  } else if (packChange) {
+    const fallback = t('room.settings.emojis.roomPack');
+    const pack = packChange.name?.trim() || fallback;
+    const previous = packChange.previousName?.trim() || fallback;
+    const keyByAction = {
+      created: 'timeline.packCreated',
+      addedImages: 'timeline.packAddedImages',
+      removedImages: 'timeline.packRemovedImages',
+      renamed: 'timeline.packRenamed',
+      deleted: 'timeline.packDeleted',
+      changed: 'timeline.packChanged',
+    } as const;
+    label = (
+      <>
+        <Trans
+          i18nKey={keyByAction[packChange.action]}
+          values={{ name: subjectName, pack, old: previous, new: pack }}
+          components={{ name: <ProfileNameLink userId={subjectId} roomId={roomId} /> }}
+        />
+        {packChange.previewUrls.length > 0 && (
+          <span className={css.systemMsgPackPreview}>
+            {packChange.previewUrls.map((url, index) => (
+              <AuthMediaImg
+                key={`${url}-${index}`}
+                client={client}
+                mxcUrl={url}
+                width={26}
+                height={26}
+                placeholder="emoji"
+                alt=""
+                className={css.systemMsgPackPreviewImg}
+              />
+            ))}
+          </span>
+        )}
+      </>
+    );
   } else if (state) {
     // Only shown in developer mode, so the raw event type is what the reader wants to see.
     label = (

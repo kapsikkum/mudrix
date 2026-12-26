@@ -1,6 +1,27 @@
 import MudrixCore
 import SwiftUI
 
+/// One image of a room pack change's preview strip
+private struct RoomPackPreviewImage: View {
+    let url: String
+    @Environment(\.mediaLoader) private var mediaLoader
+    @Environment(\.theme) private var theme
+    @State private var image: UIImage?
+
+    var body: some View {
+        Group {
+            if let image {
+                Image(uiImage: image).resizable().scaledToFit()
+            } else {
+                theme.bgTertiary
+            }
+        }
+        .frame(width: WZ.Space.space8, height: WZ.Space.space8)
+        .clipShape(RoundedRectangle(cornerRadius: MudrixTheme.radiusSm))
+        .task(id: url) { image = await mediaLoader?.thumbnail(url, size: 144) }
+    }
+}
+
 struct RoomView: View {
     let room: RoomSummary
     let threadRoot: String?
@@ -1473,18 +1494,27 @@ private struct TimelineRow: View, Equatable {
                         .onTapGesture { actions.openProfile(subject.userId) }
                         .accessibilityAddTraits(.isButton)
                 }
-                Text(subject.map(systemText) ?? AttributedString(text))
-                    .font(.wizard(WZ.FontSize.sm))
-                    .foregroundStyle(theme.textMuted)
-                    .tint(theme.textMuted)
-                    .multilineTextAlignment(.leading)
-                    .environment(\.openURL, OpenURLAction { url in
-                        guard let spans = subject?.spans,
-                              let index = Int(url.absoluteString.dropFirst(Self.profileScheme.count)),
-                              spans.indices.contains(index), let userId = spans[index].userId else { return .discarded }
-                        actions.openProfile(userId)
-                        return .handled
-                    })
+                VStack(alignment: .leading, spacing: WZ.Space.space2) {
+                    Text(subject.map(systemText) ?? AttributedString(text))
+                        .font(.wizard(WZ.FontSize.sm))
+                        .foregroundStyle(theme.textMuted)
+                        .tint(theme.textMuted)
+                        .multilineTextAlignment(.leading)
+                        .environment(\.openURL, OpenURLAction { url in
+                            guard let spans = subject?.spans,
+                                  let index = Int(url.absoluteString.dropFirst(Self.profileScheme.count)),
+                                  spans.indices.contains(index), let userId = spans[index].userId else { return .discarded }
+                            actions.openProfile(userId)
+                            return .handled
+                        })
+                    if let previews = subject?.previews, !previews.isEmpty {
+                        HStack(spacing: WZ.Space.space2) {
+                            ForEach(Array(previews.enumerated()), id: \.offset) { _, url in
+                                RoomPackPreviewImage(url: url)
+                            }
+                        }
+                    }
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.leading, MemberRuns.textStart(prefs.messageLayout))

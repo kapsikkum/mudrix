@@ -470,6 +470,18 @@ sealed interface EntryContent {
         /** The member's picture after the change */
         val avatarUrl: String? = null,
     ) : EntryContent
+    /** A room emoji, sticker or cosmetic pack was changed (MSC2545 / im.ponies.room_emotes) */
+    @Serializable
+    data class PackChange(
+        val stateKey: String,
+        val action: PackChangeKind,
+        /** The pack's display name after the change, or its last known name for a deletion */
+        val name: String? = null,
+        /** The previous display name when a pack was renamed or deleted */
+        val previousName: String? = null,
+        /** MXC URLs of the images involved, for a small preview strip */
+        val previewUrls: List<String>,
+    ) : EntryContent
     /** Any other state change, with its content as sent */
     @Serializable
     data class State(
@@ -505,6 +517,7 @@ sealed interface EntryContent {
             "unableToDecrypt" -> CoreJson.decodeFromJsonElement(UnableToDecrypt.serializer(), json)
             "membership" -> CoreJson.decodeFromJsonElement(Membership.serializer(), json)
             "profileChange" -> CoreJson.decodeFromJsonElement(ProfileChange.serializer(), json)
+            "packChange" -> CoreJson.decodeFromJsonElement(PackChange.serializer(), json)
             "state" -> CoreJson.decodeFromJsonElement(State.serializer(), json)
             "call" -> CoreJson.decodeFromJsonElement(Call.serializer(), json)
             "callPart" -> CallPart
@@ -529,6 +542,7 @@ sealed interface EntryContent {
             is UnableToDecrypt -> tagged(CoreJson.encodeToJsonElement(UnableToDecrypt.serializer(), value), "type", "unableToDecrypt")
             is Membership -> tagged(CoreJson.encodeToJsonElement(Membership.serializer(), value), "type", "membership")
             is ProfileChange -> tagged(CoreJson.encodeToJsonElement(ProfileChange.serializer(), value), "type", "profileChange")
+            is PackChange -> tagged(CoreJson.encodeToJsonElement(PackChange.serializer(), value), "type", "packChange")
             is State -> tagged(CoreJson.encodeToJsonElement(State.serializer(), value), "type", "state")
             is Call -> tagged(CoreJson.encodeToJsonElement(Call.serializer(), value), "type", "call")
             CallPart -> tagged(JsonObject(emptyMap()), "type", "callPart")
@@ -1195,6 +1209,17 @@ data class NotificationPrefs(
     val roomMentions: Boolean,
     val keywords: List<String>,
 )
+
+/** What happened to a room pack in a state change */
+@Serializable
+enum class PackChangeKind {
+    @SerialName("created") created,
+    @SerialName("addedImages") addedImages,
+    @SerialName("removedImages") removedImages,
+    @SerialName("renamed") renamed,
+    @SerialName("deleted") deleted,
+    @SerialName("changed") changed,
+}
 
 @Serializable
 data class PackImage(

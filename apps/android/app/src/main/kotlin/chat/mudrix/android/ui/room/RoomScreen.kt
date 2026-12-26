@@ -1408,23 +1408,31 @@ private fun TimelineRow(entry: ChatEntry, actions: MessageActions, isPrivateRoom
             kind.userId?.let { userId ->
                 Avatar(kind.name ?: userId, kind.avatarUrl, WZ.SizeAvatar.xs, id = userId, modifier = Modifier.clickable { actions.openProfile(userId) })
             }
-            Text(
-                buildAnnotatedString {
-                    append(kind.text)
-                    kind.links.forEach { link ->
-                        addLink(
-                            LinkAnnotation.Clickable("profile", TextLinkStyles(SpanStyle(color = theme.textMuted, textDecoration = TextDecoration.None))) {
-                                actions.openProfile(link.userId)
-                            },
-                            link.start,
-                            link.end,
-                        )
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(WZ.Space.space2)) {
+                Text(
+                    buildAnnotatedString {
+                        append(kind.text)
+                        kind.links.forEach { link ->
+                            addLink(
+                                LinkAnnotation.Clickable("profile", TextLinkStyles(SpanStyle(color = theme.textMuted, textDecoration = TextDecoration.None))) {
+                                    actions.openProfile(link.userId)
+                                },
+                                link.start,
+                                link.end,
+                            )
+                        }
+                    },
+                    style = wizardFont(WZ.FontSize.sm),
+                    color = theme.textMuted,
+                )
+                if (kind.previewUrls.isNotEmpty()) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(WZ.Space.space2)) {
+                        kind.previewUrls.forEach { url ->
+                            PackThumb(url, Modifier.size(WZ.Space.space8))
+                        }
                     }
-                },
-                Modifier.weight(1f, fill = false),
-                style = wizardFont(WZ.FontSize.sm),
-                color = theme.textMuted,
-            )
+                }
+            }
         }
         is ChatEntry.Kind.Call -> CallRow(kind.call, actions.roomId, joinCall, actions.openProfile)
         else -> MessageRow(entry, actions, isPrivateRoom, seen = seen)

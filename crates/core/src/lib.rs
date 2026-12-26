@@ -87,7 +87,9 @@ pub use calls::{
 };
 pub use client::{decode_blurhash, encode_blurhash, sniff_mime_type, LoadState};
 pub use client::{MudrixClient, SyncState};
-pub use content::{EntryContent, MediaInfo, PollAnswerView, PollView, ReplyPreview};
+pub use content::{
+    EntryContent, MediaInfo, PackChangeKind, PollAnswerView, PollView, ReplyPreview,
+};
 pub use custom_state::{mudrix_state_types, StateEventView};
 pub use delayed_events::DelayedEvent;
 pub use diff::ListDiff;

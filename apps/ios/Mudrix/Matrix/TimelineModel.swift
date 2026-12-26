@@ -74,6 +74,7 @@ struct ChatEntry: Identifiable, Equatable {
         let name: String
         let avatarUrl: String?
         let spans: [SystemSpan]
+        var previews: [String] = []
     }
 
     /// The line that sums up a run of joins, leaves and profile changes, and the people in it
@@ -1294,6 +1295,30 @@ final class TimelineModel: ObservableObject {
             let avatar = change.avatarUrl ?? (event.sender == change.userId && change.avatar == nil ? event.senderAvatar : nil)
             let subject = ChatEntry.SystemSubject(userId: change.userId, name: name, avatarUrl: avatar, spans: spans)
             kind = .system(spans.map(\.text).joined(), subject: subject)
+        case .packChange(let change):
+            let fallback = String(localized: "room.settings.emojis.roomPack")
+            let pack = change.name?.trimmingCharacters(in: .whitespaces).nonEmpty ?? fallback
+            let old = change.previousName?.trimmingCharacters(in: .whitespaces).nonEmpty ?? fallback
+            let name = event.senderName ?? event.sender
+            let users = ["name": event.sender]
+            let spans: [ChatEntry.SystemSpan]
+            switch change.action {
+            case .renamed:
+                spans = Self.linked("timeline.packRenamed", users, name, old, pack)
+            case .created:
+                spans = Self.linked("timeline.packCreated", users, name, pack)
+            case .addedImages:
+                spans = Self.linked("timeline.packAddedImages", users, name, pack)
+            case .removedImages:
+                spans = Self.linked("timeline.packRemovedImages", users, name, pack)
+            case .deleted:
+                spans = Self.linked("timeline.packDeleted", users, name, pack)
+            case .changed:
+                spans = Self.linked("timeline.packChanged", users, name, pack)
+            }
+            let subject = ChatEntry.SystemSubject(userId: event.sender, name: name, avatarUrl: event.senderAvatar,
+                                                  spans: spans, previews: change.previewUrls)
+            kind = .system(spans.map(\.text).joined(), subject: subject)
         case .state(let state):
             // Only developer mode shows the other state changes, so their source can be read
             guard showState else { return nil }
@@ -1629,6 +1654,14 @@ extension [RichBlock] {
             }
         }
         return found
+    }
+}
+
+extension String {
+    /// The trimmed string, or nil when it has no visible characters
+    var nonEmpty: String? {
+        let trimmed = trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
     }
 }
 

@@ -17,6 +17,19 @@ use serde_json::Value;
 
 use crate::persona::PersonaView;
 
+/// What happened to a room pack in a state change
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "typegen", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub enum PackChangeKind {
+    Created,
+    AddedImages,
+    RemovedImages,
+    Renamed,
+    Deleted,
+    Changed,
+}
+
 /// What a message shows. Media keeps its source opaque; pass it to
 /// [`crate::MudrixClient::media`] to get the (decrypted) bytes.
 #[derive(Clone, Debug, Serialize)]
@@ -126,6 +139,18 @@ pub enum EntryContent {
         current_display_name: Option<String>,
         /// The member's picture after the change
         avatar_url: Option<String>,
+    },
+    /// A room emoji, sticker or cosmetic pack was changed (MSC2545 / im.ponies.room_emotes)
+    #[serde(rename_all = "camelCase")]
+    PackChange {
+        state_key: String,
+        action: PackChangeKind,
+        /// The pack's display name after the change, or its last known name for a deletion
+        name: Option<String>,
+        /// The previous display name when a pack was renamed or deleted
+        previous_name: Option<String>,
+        /// MXC URLs of the images involved, for a small preview strip
+        preview_urls: Vec<String>,
     },
     /// Any other state change, with its content as sent
     #[serde(rename_all = "camelCase")]
@@ -675,6 +700,166 @@ fn utd_reason(cause: UtdCause) -> &'static str {
     }
 }
 
+const PACK_STATE_TYPES: [&str; 2] = ["im.ponies.room_emotes", "m.room.image_pack"];
+/// Keep a room timeline row small; the UI shows at most this many previews
+const PACK_PREVIEW_LIMIT: usize = 6;
+
+fn pack_type(event_type: &str) -> bool {
+    PACK_STATE_TYPES.contains(&event_type)
+}
+
+#[derive(PartialEq, Eq)]
+struct PackSnapshot {
+    name: Option<String>,
+    avatar: Option<String>,
+    images: Vec<(String, String)>,
+}
+
+impl PackSnapshot {
+    fn parse(value: Option<&Value>) -> Self {
+        let Some(value) = value else {
+            return Self {
+                name: None,
+                avatar: None,
+                images: Vec::new(),
+            };
+        };
+        let pack = value.get("pack");
+        let string = |key: &str| {
+            pack.and_then(|p| p.get(key))
+                .and_then(Value::as_str)
+                .map(str::trim)
+                .filter(|text| !text.is_empty())
+                .map(ToOwned::to_owned)
+        };
+        let mut images: Vec<(String, String)> = value
+            .get("images")
+            .and_then(Value::as_object)
+            .map(|images| {
+                images
+                    .iter()
+                    .filter_map(|(shortcode, image)| {
+                        let url = image.get("url").and_then(Value::as_str)?;
+                        (!url.is_empty()).then(|| (shortcode.clone(), url.to_owned()))
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        images.sort_by(|a, b| a.0.cmp(&b.0));
+        Self {
+            name: string("display_name"),
+            avatar: string("avatar_url"),
+            images,
+        }
+    }
+
+    fn is_empty(&self) -> bool {
+        self.name.is_none() && self.avatar.is_none() && self.images.is_empty()
+    }
+
+    fn image_urls(&self) -> impl Iterator<Item = &str> {
+        self.images.iter().map(|(_, url)| url.as_str())
+    }
+}
+
+fn preview_urls<'a>(urls: impl Iterator<Item = &'a str>, fallback: Option<&'a str>) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for url in urls.chain(fallback) {
+        if out.len() >= PACK_PREVIEW_LIMIT {
+            break;
+        }
+        if !url.is_empty() && !out.iter().any(|seen| seen == url) {
+            out.push(url.to_owned());
+        }
+    }
+    out
+}
+
+/// A room emoji/sticker/cosmetic pack state change in words the apps can show with previews.
+/// `prev_content` comes from the state event's unsigned data.
+fn pack_change(state_key: &str, current: &Value, previous: Option<&Value>) -> Option<EntryContent> {
+    let now = PackSnapshot::parse(Some(current));
+    let before = PackSnapshot::parse(previous);
+    if now.is_empty() && before.is_empty() {
+        return None;
+    }
+    let added: Vec<&str> = now
+        .images
+        .iter()
+        .filter(|(key, url)| {
+            before
+                .images
+                .iter()
+                .find(|(old_key, _)| old_key == key)
+                .is_none_or(|(_, old_url)| old_url != url)
+        })
+        .map(|(_, url)| url.as_str())
+        .collect();
+    let removed: Vec<&str> = before
+        .images
+        .iter()
+        .filter(|(key, url)| {
+            now.images
+                .iter()
+                .find(|(new_key, _)| new_key == key)
+                .is_none_or(|(_, new_url)| new_url != url)
+        })
+        .map(|(_, url)| url.as_str())
+        .collect();
+    let renamed = before.name.is_some() && now.name.is_some() && before.name != now.name;
+    let (action, previews): (PackChangeKind, Vec<String>) = if before.is_empty() {
+        (
+            PackChangeKind::Created,
+            preview_urls(now.image_urls(), now.avatar.as_deref()),
+        )
+    } else if now.is_empty() {
+        (
+            PackChangeKind::Deleted,
+            preview_urls(before.image_urls(), before.avatar.as_deref()),
+        )
+    } else if renamed {
+        (
+            PackChangeKind::Renamed,
+            preview_urls(now.image_urls(), now.avatar.as_deref()),
+        )
+    } else if !added.is_empty() && removed.is_empty() {
+        (
+            PackChangeKind::AddedImages,
+            preview_urls(added.into_iter(), now.avatar.as_deref()),
+        )
+    } else if !removed.is_empty() && added.is_empty() {
+        (
+            PackChangeKind::RemovedImages,
+            preview_urls(removed.into_iter(), before.avatar.as_deref()),
+        )
+    } else if !added.is_empty() || !removed.is_empty() {
+        (
+            PackChangeKind::Changed,
+            preview_urls(added.into_iter().chain(removed), now.avatar.as_deref()),
+        )
+    } else if now != before || previous != Some(current) {
+        (
+            PackChangeKind::Changed,
+            preview_urls(now.image_urls(), now.avatar.as_deref()),
+        )
+    } else {
+        return None;
+    };
+    let name = now.name.clone().or(before.name.clone());
+    let previous_name = if matches!(action, PackChangeKind::Renamed | PackChangeKind::Deleted) {
+        before.name.clone()
+    } else {
+        None
+    };
+    Some(EntryContent::PackChange {
+        state_key: state_key.to_owned(),
+        action,
+        name,
+        previous_name,
+        preview_urls: previews,
+    })
+}
+
 /// `raw` is the event as sent (decrypted), for what the typed content leaves out
 /// `fallback`: the per-message display name the sender put in front of the body
 pub(crate) fn content_with_fallback(
@@ -826,18 +1011,30 @@ pub(crate) fn content_with_fallback(
         {
             EntryContent::CallPart
         }
-        TimelineItemContent::OtherState(state) => EntryContent::State {
-            event_type: raw
+        TimelineItemContent::OtherState(state) => {
+            let event_type = raw
                 .and_then(|r| r.get("type"))
                 .and_then(Value::as_str)
                 .unwrap_or_default()
-                .to_owned(),
-            state_key: state.state_key().to_owned(),
-            content: raw_content.cloned().unwrap_or(Value::Null),
-            prev_content: raw
+                .to_owned();
+            let content = raw_content.cloned().unwrap_or(Value::Null);
+            let prev_content = raw
                 .and_then(|r| r.pointer("/unsigned/prev_content"))
-                .cloned(),
-        },
+                .cloned();
+            if pack_type(&event_type) {
+                if let Some(change) =
+                    pack_change(state.state_key(), &content, prev_content.as_ref())
+                {
+                    return change;
+                }
+            }
+            EntryContent::State {
+                event_type,
+                state_key: state.state_key().to_owned(),
+                content,
+                prev_content,
+            }
+        }
         _ => EntryContent::Other,
     }
 }
@@ -1137,6 +1334,67 @@ mod tests {
     fn an_empty_formatted_body_has_no_text() {
         assert_eq!(formatted_text("<pre></pre>"), None);
         assert_eq!(formatted_text("<p></p>"), None);
+    }
+
+    #[test]
+    fn pack_changes_tell_created_added_removed_renamed_deleted() {
+        let one = serde_json::json!({ "url": "mxc://example/one" });
+        let two = serde_json::json!({ "url": "mxc://example/two" });
+        let pack = |name: &str, images: serde_json::Value| serde_json::json!({ "pack": { "display_name": name, "usage": ["sticker"] }, "images": images });
+        let before = pack("Cats", serde_json::json!({ "a": one }));
+        let after = pack("Cats", serde_json::json!({ "a": one, "b": two }));
+        let entry =
+            |content: &serde_json::Value, prev: Option<&serde_json::Value>| match pack_change(
+                "cats", content, prev,
+            )
+            .expect("a change")
+            {
+                EntryContent::PackChange {
+                    state_key,
+                    action,
+                    name,
+                    previous_name,
+                    preview_urls,
+                } => (state_key, action, name, previous_name, preview_urls),
+                _ => panic!("not a pack change"),
+            };
+        let (_, action, name, _, previews) = entry(&before, None);
+        assert_eq!(action, PackChangeKind::Created);
+        assert_eq!(name.as_deref(), Some("Cats"));
+        assert_eq!(previews, ["mxc://example/one"]);
+
+        let (_, action, _, _, previews) = entry(&after, Some(&before));
+        assert_eq!(action, PackChangeKind::AddedImages);
+        assert_eq!(previews, ["mxc://example/two"]);
+
+        let same_images = pack("Cats", serde_json::json!({ "a": one }));
+        let mut retagged = same_images.clone();
+        retagged["pack"]["usage"] = serde_json::json!(["emoticon"]);
+        let (_, action, _, _, previews) = entry(&retagged, Some(&same_images));
+        assert_eq!(action, PackChangeKind::Changed);
+        assert_eq!(previews, ["mxc://example/one"]);
+
+        let (_, action, _, _, previews) = entry(&before, Some(&after));
+        assert_eq!(action, PackChangeKind::RemovedImages);
+        assert_eq!(previews, ["mxc://example/two"]);
+
+        let renamed = pack("Dogs", serde_json::json!({ "a": one }));
+        let (_, action, name, previous, _) = entry(&renamed, Some(&before));
+        assert_eq!(action, PackChangeKind::Renamed);
+        assert_eq!(
+            (name.as_deref(), previous.as_deref()),
+            (Some("Dogs"), Some("Cats"))
+        );
+
+        let empty = serde_json::json!({ "images": {} });
+        let (_, action, name, previous, previews) = entry(&empty, Some(&before));
+        assert_eq!(action, PackChangeKind::Deleted);
+        assert_eq!(
+            (name.as_deref(), previous.as_deref()),
+            (Some("Cats"), Some("Cats"))
+        );
+        assert_eq!(previews, ["mxc://example/one"]);
+        assert!(pack_change("cats", &empty, Some(&empty)).is_none());
     }
 
     #[test]
