@@ -1,7 +1,8 @@
 import SwiftUI
 import MudrixCore
 
-/// Rooms looked at for threads: the busiest ones, so the tab does not ask every room
+/// Rooms looked at for threads: the busiest ones, so the tab does not ask every room. Rooms with unread thread
+/// replies are asked as well, whatever their activity.
 private let threadRooms = 25
 private let threadRows = 50
 
@@ -28,7 +29,8 @@ private struct InboxEmptyText: View {
     }
 }
 
-/// Threads you took part in across the busiest rooms, from the core's `threads(roomId, mine)`
+/// Threads across the busiest rooms, with the web's All / My filters. Every thread is asked for, and the My
+/// filter is applied here, not by the server.
 struct InboxThreadsList: View {
     @ObservedObject var roomList: RoomListModel
     /// Called with the room and the thread's root event
@@ -39,6 +41,7 @@ struct InboxThreadsList: View {
     @ObservedObject private var lastSeen = ThreadLastSeen.shared
     @Environment(\.theme) private var theme
     @State private var threads: [InboxThread]?
+    @State private var filter = ThreadFilter.all
 
     /// Asked again when a room has new activity, not on every redraw
     private var activity: Int { roomList.joinedRooms.reduce(0) { $0 + ($1.lastActivity ?? 0) } }
@@ -46,10 +49,19 @@ struct InboxThreadsList: View {
     var body: some View {
         Group {
             if let threads {
-                if threads.isEmpty {
-                    InboxEmptyText(text: String(localized: "inbox.emptyThreads"))
+                let shown = threads.filter { filter == .all || $0.thread.participated }
+                Picker("", selection: $filter) {
+                    ForEach(ThreadFilter.allCases, id: \.self) { option in
+                        Text(NSLocalizedString(ThreadList.titleKey(option), comment: "")).tag(option)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets())
+                if shown.isEmpty {
+                    InboxEmptyText(text: NSLocalizedString(ThreadList.emptyKey(filter), comment: ""))
                 } else {
-                    ForEach(threads) { row($0) }
+                    ForEach(shown) { row($0) }
                 }
             } else {
                 ProgressView().tint(theme.accent).frame(maxWidth: .infinity).padding(WZ.Space.space6)
@@ -83,14 +95,22 @@ struct InboxThreadsList: View {
         .padding(WZ.Space.space4)
         .contentShape(Rectangle())
         .onTapGesture { onOpen(item.room.id, item.thread.rootEventId) }
+        // One VoiceOver element per thread that opens it, as a tap does
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { onOpen(item.room.id, item.thread.rootEventId) }
     }
 
     private func load() async {
         guard let client = session.client else { return }
-        let rooms = Array(roomList.joinedRooms
+        let busiest = Array(roomList.joinedRooms
             .filter { !$0.isSpace }
             .sorted { ($0.lastActivity ?? 0) > ($1.lastActivity ?? 0) }
             .prefix(threadRooms))
+        // The busiest rooms, and the rooms the server reports unread thread replies in, whatever their activity
+        var asked = Set<String>()
+        let rooms = (busiest + roomList.joinedRooms.filter { !$0.isSpace && roomList.threadRoomIds.contains($0.id) })
+            .filter { asked.insert($0.id).inserted }
         var found: [InboxThread] = []
         // Four rooms at a time
         for start in stride(from: 0, to: rooms.count, by: 4) {
@@ -98,7 +118,8 @@ struct InboxThreadsList: View {
             await withTaskGroup(of: [InboxThread].self) { group in
                 for room in batch {
                     group.addTask {
-                        let page = try? await client.threads(roomId: room.id, mine: true)
+                        // Every thread, as the web's panel does: the My filter is applied in the list
+                        let page = try? await client.threads(roomId: room.id, mine: false)
                         return (page?.threads ?? []).map { InboxThread(room: room, thread: $0) }
                     }
                 }
