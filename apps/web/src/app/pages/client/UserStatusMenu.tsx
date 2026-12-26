@@ -71,7 +71,7 @@ export function UserStatusMenu({ open, onClose, anchorRef, onViewProfile, onEdit
   const setSettingsPage = useSetAtom(settingsPageAtom);
   const setProfile = useSetAtom(userProfileAtom);
   const { supported } = useExtendedProfileSupport(client);
-  const { data: fields } = useExtendedProfile(client, myId);
+  const { data: fields } = useExtendedProfile(client, myId, { urgent: true });
   const { saveFields } = useExtendedProfileMutations(client);
   const status = useActiveStatus(fields?.status);
 

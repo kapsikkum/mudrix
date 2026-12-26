@@ -43,7 +43,9 @@ export function CustomStatusModal({ open, onClose }: Props) {
   const toast = useToast();
   const client = getMatrixClientOrNull();
   const { supported, loading } = useExtendedProfileSupport(client);
-  const { data: fields } = useExtendedProfile(client, client?.userId() ?? null);
+  const { data: fields } = useExtendedProfile(client, client?.userId() ?? null, {
+    urgent: true,
+  });
   const { saveFields, busy } = useExtendedProfileMutations(client);
 
   const [emoji, setEmoji] = useState('');

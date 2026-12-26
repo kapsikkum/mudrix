@@ -158,7 +158,7 @@ export function useActivitySharing(client: MatrixClient | null): void {
     // What the profile still says from before: a closed app, a crash or an older version can leave an
     // activity up that is no longer true, and nothing else would take it down until it expires.
     // Checked against what the scan sees once both are known, and cleared if they disagree.
-    const stale = fetchExtendedProfileFields(client, client?.userId() ?? null)
+    const stale = fetchExtendedProfileFields(client, client?.userId() ?? null, { urgent: true })
       .then((fields) => fields.activities.filter((a) => !isActivityExpired(a)))
       .catch(() => [] as ProfileActivity[]);
     void Promise.all([detecting, stale]).then(([, left]) => {

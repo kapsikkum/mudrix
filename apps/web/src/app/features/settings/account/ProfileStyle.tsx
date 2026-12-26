@@ -576,7 +576,7 @@ export function ProfileStyle() {
   const toast = useToast();
   const { supported, loading: supportLoading } = useExtendedProfileSupport(client);
   const myId = client?.userId() ?? null;
-  const { data: fields } = useExtendedProfile(client, myId);
+  const { data: fields } = useExtendedProfile(client, myId, { urgent: true });
   const { profile: ownProfile } = useProfile(client);
   const { data: bannerSrc } = useUserBannerBlob(client, fields?.bannerMxc);
   const { saveFields, busy } = useExtendedProfileMutations(client);

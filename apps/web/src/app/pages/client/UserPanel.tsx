@@ -56,7 +56,7 @@ export function UserPanel() {
     !!callSnapshot.participants.find((p) => p.isLocal)?.speaking;
   const [statusOpen, setStatusOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const { data: ownFields } = useExtendedProfile(client, userId);
+  const { data: ownFields } = useExtendedProfile(client, userId, { urgent: true });
   const { saveFields } = useExtendedProfileMutations(client);
   const ownStatus = useActiveStatus(ownFields?.status);
 

@@ -34,7 +34,7 @@ export function useFriendActivities(client: MudrixClient): FriendActivity[] {
   const results = useQueries({
     queries: friends.map((dm) => ({
       queryKey: [EXTENDED_PROFILE_KEY, dm.partnerId],
-      queryFn: () => fetchExtendedProfileFields(client, dm.partnerId),
+      queryFn: ({ signal }) => fetchExtendedProfileFields(client, dm.partnerId, { signal }),
       staleTime: 60_000,
       refetchInterval: REFRESH_MS,
     })),

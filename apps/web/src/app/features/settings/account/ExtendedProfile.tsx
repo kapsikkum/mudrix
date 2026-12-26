@@ -46,7 +46,9 @@ function BannerEditor({ disabled }: { disabled: boolean }) {
   const toast = useToast();
   const confirmDialog = useConfirm();
   const fileRef = useRef<HTMLInputElement>(null);
-  const { data: fields } = useExtendedProfile(client, client?.userId() ?? null);
+  const { data: fields } = useExtendedProfile(client, client?.userId() ?? null, {
+    urgent: true,
+  });
   const { saveBannerFile, removeBannerField, busy } = useExtendedProfileMutations(client);
   const { data: bannerSrc } = useUserBannerBlob(client, fields?.bannerMxc);
   const [pending, setPending] = useState<PendingBanner | null>(null);
@@ -180,7 +182,9 @@ export function ExtendedProfile() {
   const client = getMatrixClientOrNull();
   const toast = useToast();
   const { supported, loading: supportLoading } = useExtendedProfileSupport(client);
-  const { data: fields } = useExtendedProfile(client, client?.userId() ?? null);
+  const { data: fields } = useExtendedProfile(client, client?.userId() ?? null, {
+    urgent: true,
+  });
   const { saveFields, busy } = useExtendedProfileMutations(client);
 
   const [bio, setBio] = useState('');
