@@ -163,4 +163,16 @@ final class WhatsNewTests: XCTestCase {
         XCTAssertEqual(fallback, "26.12.20")
         XCTAssertTrue(seen.contains(fallback ?? ""))
     }
+
+    func testALegacySeenVersionIsPersistedIntoTheHistoryOnceNeverOnAFirstInstall() {
+        XCTAssertEqual(WhatsNew.migratedSeenVersions(legacy: "26.12.20", stored: nil), "26.12.20")
+        XCTAssertEqual(WhatsNew.migratedSeenVersions(legacy: "26.12.21-next.1", stored: "26.12.20"),
+                       "26.12.20,26.12.21-next.1")
+        // Already in the history: nothing to write again
+        XCTAssertNil(WhatsNew.migratedSeenVersions(legacy: "26.12.20", stored: "26.12.20,26.12.21-next.1"))
+        // No legacy version (first install, or only the history exists): write nothing
+        XCTAssertNil(WhatsNew.migratedSeenVersions(legacy: nil, stored: nil))
+        XCTAssertNil(WhatsNew.migratedSeenVersions(legacy: "", stored: ""))
+        XCTAssertNil(WhatsNew.migratedSeenVersions(legacy: nil, stored: "26.12.20"))
+    }
 }

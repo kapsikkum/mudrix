@@ -176,4 +176,36 @@ class WhatsNewTest {
         assertEquals("26.12.20", fallback)
         assertTrue(fallback in seen)
     }
+
+    @Test
+    fun `a legacy seen version is persisted into the history once, never on a first install`() {
+        assertEquals("26.12.20", WhatsNew.migratedSeenVersions("26.12.20", null))
+        assertEquals("26.12.20,26.12.21-next.1", WhatsNew.migratedSeenVersions("26.12.21-next.1", "26.12.20"))
+        // Already in the history: nothing to write again
+        assertNull(WhatsNew.migratedSeenVersions("26.12.20", "26.12.20,26.12.21-next.1"))
+        // No legacy version (first install, or only the history exists): write nothing
+        assertNull(WhatsNew.migratedSeenVersions(null, null))
+        assertNull(WhatsNew.migratedSeenVersions("", ""))
+        assertNull(WhatsNew.migratedSeenVersions(null, "26.12.20"))
+    }
+
+    @Test
+    fun `an empty frontmatter is not a body`() {
+        val files = listOf(
+            "26.12.20.md" to note("2026-12-20", "Stable twenty"),
+            "26.12.21-next.1.md" to "---\n---",
+        )
+        val entry = WhatsNew.entryFromFiles(files, "26.12.21-next.1", "en")
+        assertEquals("26.12.20", entry?.version)
+        assertEquals("Stable twenty", entry?.markdown)
+    }
+
+    @Test
+    fun `an empty frontmatter before a body is not kept in the body`() {
+        val files = listOf("26.12.21-next.1.md" to "---\n---\nPreview one")
+        val entry = WhatsNew.entryFromFiles(files, "26.12.21-next.1", "en")
+        assertEquals("26.12.21-next.1", entry?.version)
+        assertEquals("Preview one", entry?.markdown)
+        assertNull(entry?.date)
+    }
 }

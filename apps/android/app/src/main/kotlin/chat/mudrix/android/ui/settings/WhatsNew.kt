@@ -54,7 +54,8 @@ object WhatsNew {
     // (the same pattern as the web's whatsNew.ts)
     private val fileName = Regex("""^(\d+\.\d+\.\d+(?:-[0-9A-Za-z]+(?:\.[0-9A-Za-z]+)*?)?)(?:\.([a-z]{2}))?\.md$""")
     private val versionPattern = Regex("""\d+\.\d+\.\d+(?:-[0-9A-Za-z]+(?:\.[0-9A-Za-z]+)*)?""")
-    private val frontmatter = Regex("""^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)""")
+    // The newline before the closing --- is optional, so an empty frontmatter (---\n---) also matches
+    private val frontmatter = Regex("""^---\r?\n([\s\S]*?)(?:\r?\n)?---(?:\r?\n|$)""")
     private const val PREFS = "whats_new"
     private const val SEEN = "seen"
     private const val SEEN_VERSIONS = "seen_versions"
@@ -176,12 +177,26 @@ object WhatsNew {
 
     internal fun seenAfterMark(seen: Set<String>, version: String): Set<String> = seen + version
 
+    /**
+     * The seen list to persist when a legacy seen version has not reached the per-version
+     * record yet, or null when there is nothing to persist (in particular, no bogus record
+     * on a first install where both keys are empty)
+     */
+    internal fun migratedSeenVersions(legacy: String?, stored: String?): String? {
+        if (legacy.isNullOrEmpty()) return null
+        if (legacy in seenVersions(null, stored)) return null
+        return seenVersions(legacy, stored).sorted().joinToString(",")
+    }
+
     /** Nothing is new to somebody who just installed the app: the first start only remembers the version */
     fun unseen(context: Context): Entry? {
-        val entry = latest(context) ?: return null
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val legacy = prefs.getString(SEEN, null)
         val stored = prefs.getString(SEEN_VERSIONS, null)
+        // Persist a legacy seen version into the per-version history at first read, even when
+        // no note would show now, so a downgrade that overwrites the legacy key cannot lose it
+        migratedSeenVersions(legacy, stored)?.let { prefs.edit().putString(SEEN_VERSIONS, it).apply() }
+        val entry = latest(context) ?: return null
         if (!hasSeenRecord(legacy, stored)) {
             markSeen(context, entry)
             return null

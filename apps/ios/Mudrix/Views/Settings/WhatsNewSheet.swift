@@ -164,11 +164,27 @@ enum WhatsNew {
         seen.union([version])
     }
 
+    /**
+     * The seen list to persist when a legacy seen version has not reached the per-version
+     * record yet, or nil when there is nothing to persist (in particular, no bogus record
+     * on a first install where both keys are empty)
+     */
+    static func migratedSeenVersions(legacy: String?, stored: String?) -> String? {
+        guard let legacy = legacy, !legacy.isEmpty else { return nil }
+        if seenVersions(legacy: nil, stored: stored).contains(legacy) { return nil }
+        return seenVersions(legacy: legacy, stored: stored).sorted().joined(separator: ",")
+    }
+
     /// Nothing is new to somebody who just installed the app: the first start only remembers the version
     static var unseen: Entry? {
-        guard let entry = latest() else { return nil }
         let legacy = UserDefaults.standard.string(forKey: seenKey)
         let stored = UserDefaults.standard.string(forKey: seenVersionsKey)
+        // Persist a legacy seen version into the per-version history at first read, even when
+        // no note would show now, so a downgrade that overwrites the legacy key cannot lose it
+        if let migrated = migratedSeenVersions(legacy: legacy, stored: stored) {
+            UserDefaults.standard.set(migrated, forKey: seenVersionsKey)
+        }
+        guard let entry = latest() else { return nil }
         guard hasSeenRecord(legacy: legacy, stored: stored) else {
             markSeen(entry)
             return nil
