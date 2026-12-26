@@ -3465,6 +3465,8 @@
   "update": {
     "downloading": "Update downloaden… {{percent}}%",
     "action": "Mudrix bijwerken",
+    "now": "Nu bijwerken",
+    "installFailed": "Kon de update niet installeren: {{error}}",
     "checkNow": "Controleren op updates",
     "includePrereleases": "Voorlopige versies meenemen",
     "upToDate": "Je bent up-to-date",

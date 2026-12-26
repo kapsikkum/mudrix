@@ -93,7 +93,10 @@ interface DesktopAPI {
   onUpdateProgress?: (
     cb: (progress: { downloaded: number; total: number | null; percent: number | null }) => void
   ) => () => void;
-  installUpdate?: () => void;
+  /** Installs the waiting update and restarts; rejects when the install fails */
+  installUpdate?: () => Promise<void>;
+  /** Whether a downloaded, verified installer is waiting (a release link is not one) */
+  updateInstallable?: () => Promise<boolean>;
   /** Asks the update feed now (stable, or with pre-releases the `next` channel) */
   checkForUpdate?: (
     includePrereleases: boolean

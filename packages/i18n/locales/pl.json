@@ -3593,6 +3593,8 @@
   "update": {
     "downloading": "Pobieranie aktualizacji… {{percent}}%",
     "action": "Zaktualizuj Mudrix",
+    "now": "Zaktualizuj teraz",
+    "installFailed": "Nie udało się zainstalować aktualizacji: {{error}}",
     "checkNow": "Sprawdź aktualizacje",
     "includePrereleases": "Uwzględniaj wersje wstępne",
     "upToDate": "Masz najnowszą wersję",

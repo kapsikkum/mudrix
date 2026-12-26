@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { LogoHover } from '@/app/components/AppLoading';
 import {
@@ -53,12 +53,31 @@ export function About() {
   const managedByFlatpak = updateMode === 'flatpak';
   const { percent: downloadPercent, ready: updateReady } = useUpdateProgress();
   const checking = updateCheck === 'checking';
+  // A downloaded installer is waiting, so the button installs it instead of checking again
+  const [installable, setInstallable] = useState(false);
+  const [installing, setInstalling] = useState(false);
+  // A check from here downloaded an update: what an older shell can't say itself
+  const checkedInstallable = useRef(false);
   const updateLabel = aboutUpdateLabel({
     checking,
     upToDate: updateCheck === 'upToDate',
     percent: downloadPercent,
     ready: updateReady,
+    installable,
+    installing,
   });
+
+  const refreshInstallable = useCallback(async () => {
+    const ask = window.desktopAPI?.updateInstallable;
+    if (!ask) return;
+    try {
+      setInstallable(await ask());
+    } catch {
+      // An older shell has no such command. There, only a check on a build that installs its
+      // own updates leaves an installer; anything else waiting is a link to the release page.
+      setInstallable(updateMode === 'selfManaged' && checkedInstallable.current);
+    }
+  }, [updateMode]);
 
   const [prereleases, setPrereleases] = useState(
     () => localStorage.getItem('mudrix.updates.prereleases') === '1'
@@ -75,6 +94,10 @@ export function About() {
       try {
         const outcome = await window.desktopAPI.checkForUpdate(prereleases);
         result = outcome.status === 'upToDate' ? 'upToDate' : 'available';
+        if (outcome.status === 'available') {
+          checkedInstallable.current = true;
+          await refreshInstallable();
+        }
       } catch {
         result = 'error';
       }
@@ -84,6 +107,29 @@ export function About() {
     if (result === 'available') setUpdateAvailable(true);
     setUpdateCheck(result);
   };
+
+  const handleInstall = async () => {
+    setInstalling(true);
+    try {
+      // On success the app restarts, so only a failure comes back here
+      await window.desktopAPI?.installUpdate?.();
+    } catch (error) {
+      toast.error(t('update.installFailed', { error: getErrorMessage(error) }));
+    } finally {
+      setInstalling(false);
+      // The shell puts the update back after a failed install, so it can be tried again
+      void refreshInstallable();
+    }
+  };
+
+  // Opening About with an installer already waiting offers it straight away
+  useEffect(() => {
+    if (!updateReady) {
+      setInstallable(false);
+      return;
+    }
+    void refreshInstallable();
+  }, [updateReady, refreshInstallable]);
 
   // "You're up to date" replaces the button's label for a few seconds, then it goes back.
   useEffect(() => {
@@ -115,11 +161,25 @@ export function About() {
                 <button
                   type="button"
                   className={heroCss.downloadBtn}
-                  onClick={() => void handleCheck()}
-                  disabled={checking}
-                  aria-busy={updateLabel === 'downloading' ? true : undefined}
+                  onClick={() =>
+                    void (updateLabel === 'updateNow' ? handleInstall() : handleCheck())
+                  }
+                  disabled={checking || installing}
+                  aria-busy={
+                    updateLabel === 'downloading' || updateLabel === 'installing' ? true : undefined
+                  }
                 >
-                  {updateLabel === 'upToDate' ? (
+                  {updateLabel === 'updateNow' ? (
+                    <>
+                      <DownloadSimpleIcon size={16} />
+                      {t('update.now')}
+                    </>
+                  ) : updateLabel === 'installing' ? (
+                    <>
+                      <ArrowClockwiseIcon size={16} className={heroCss.spinning} />
+                      {t('update.now')}
+                    </>
+                  ) : updateLabel === 'upToDate' ? (
                     <>
                       <CheckCircleIcon size={16} />
                       {t('update.upToDate')}

@@ -11,13 +11,21 @@ export function barPercent(percent: number | null | undefined): number {
   return Math.min(100, Math.max(0, Math.round(percent)));
 }
 
-/** Which label the About button shows: a download in progress wins over the spinner. */
+/**
+ * Which label the About button shows. A downloaded installer turns it into "Update now" (and
+ * `installing` while that runs); otherwise a download in progress wins over the spinner.
+ * `ready` alone is not enough for "Update now": it is also set for a link to the release page.
+ */
 export function aboutUpdateLabel(state: {
   checking: boolean;
   upToDate: boolean;
   percent: number | null;
   ready: boolean;
-}): 'upToDate' | 'downloading' | 'checking' | 'checkNow' {
+  installable: boolean;
+  installing: boolean;
+}): 'installing' | 'updateNow' | 'upToDate' | 'downloading' | 'checking' | 'checkNow' {
+  if (state.installing) return 'installing';
+  if (state.installable) return 'updateNow';
   if (state.upToDate) return 'upToDate';
   if (state.percent !== null && !state.ready) return 'downloading';
   return state.checking ? 'checking' : 'checkNow';

@@ -3465,6 +3465,8 @@
   "update": {
     "downloading": "Baixando atualização… {{percent}}%",
     "action": "Atualizar o Mudrix",
+    "now": "Atualizar agora",
+    "installFailed": "Não foi possível instalar a atualização: {{error}}",
     "checkNow": "Verificar atualizações",
     "includePrereleases": "Incluir pré-lançamentos",
     "upToDate": "Você está atualizado",

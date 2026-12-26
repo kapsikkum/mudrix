@@ -153,9 +153,8 @@ export const desktopApi: DesktopAPI = {
       'update-progress',
       listener
     ),
-  installUpdate() {
-    void invoke('install_update');
-  },
+  installUpdate: () => invoke<void>('install_update'),
+  updateInstallable: () => invoke<boolean>('update_installable'),
   checkForUpdate: (includePrereleases) => invoke('check_for_update', { includePrereleases }),
   updateMode: () => invoke('update_mode'),
   restartApp: () => {

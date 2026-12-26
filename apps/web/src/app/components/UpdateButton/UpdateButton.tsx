@@ -17,7 +17,7 @@ export function UpdateButton() {
 
   const handleUpdate = () => {
     if (ready) {
-      window.desktopAPI?.installUpdate?.();
+      void window.desktopAPI?.installUpdate?.();
     } else {
       window.location.reload();
     }

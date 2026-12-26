@@ -3465,6 +3465,8 @@
   "update": {
     "downloading": "Güncelleme indiriliyor… %{{percent}}",
     "action": "Mudrix'i güncelle",
+    "now": "Şimdi güncelle",
+    "installFailed": "Güncelleme yüklenemedi: {{error}}",
     "checkNow": "Güncellemeleri denetle",
     "includePrereleases": "Ön sürümleri dahil et",
     "upToDate": "Güncelsiniz",
