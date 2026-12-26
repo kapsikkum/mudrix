@@ -1073,6 +1073,19 @@
     "settings": {
       "general": {
         "spaceId": "Alan kimliği"
+      },
+      "permissions": {
+        "confirmMessage": "Bu değişiklikler alandaki herkesi etkiler ve geri alınamamasına neden olabilir. Uygulansın mı?",
+        "groups": {
+          "profile": "Alan profili",
+          "settings": "Alan ayarları"
+        },
+        "rows": {
+          "change_avatar": "Alan avatarını değiştir",
+          "change_name": "Alan adını değiştir",
+          "change_alias": "Alanın ana adresini değiştir",
+          "change_join_rules": "Alan erişimini değiştir"
+        }
       }
     },
     "pinToSidebar": "Kenar çubuğuna sabitle",

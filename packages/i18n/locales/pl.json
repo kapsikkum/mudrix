@@ -1105,6 +1105,19 @@
     "settings": {
       "general": {
         "spaceId": "Identyfikator przestrzeni"
+      },
+      "permissions": {
+        "confirmMessage": "Te zmiany dotyczą wszystkich w tej przestrzeni i mogą uniemożliwić ich cofnięcie. Zastosować?",
+        "groups": {
+          "profile": "Profil przestrzeni",
+          "settings": "Ustawienia przestrzeni"
+        },
+        "rows": {
+          "change_avatar": "Zmiana awatara przestrzeni",
+          "change_name": "Zmiana nazwy przestrzeni",
+          "change_alias": "Zmiana adresu głównego przestrzeni",
+          "change_join_rules": "Zmiana dostępu do przestrzeni"
+        }
       }
     },
     "pinToSidebar": "Przypnij do paska bocznego",

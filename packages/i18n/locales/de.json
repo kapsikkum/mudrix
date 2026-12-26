@@ -1073,6 +1073,19 @@
     "settings": {
       "general": {
         "spaceId": "Space-ID"
+      },
+      "permissions": {
+        "confirmMessage": "Diese Änderungen gelten für alle in diesem Space und könnten sich nicht mehr rückgängig machen lassen. Anwenden?",
+        "groups": {
+          "profile": "Space-Profil",
+          "settings": "Space-Einstellungen"
+        },
+        "rows": {
+          "change_avatar": "Space-Bild ändern",
+          "change_name": "Space-Name ändern",
+          "change_alias": "Hauptadresse des Space ändern",
+          "change_join_rules": "Space-Zugriff ändern"
+        }
       }
     },
     "pinToSidebar": "In Seitenleiste anheften",
