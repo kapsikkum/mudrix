@@ -9,6 +9,7 @@ use matrix_sdk::{
     deserialized_responses::{SyncOrStrippedState, TimelineEventKind},
     event_cache::{EventCacheDropHandles, RoomEventCache},
     latest_events::{LatestEventValue, LatestEvents, LocalLatestEventValue},
+    room::RoomMember,
     ruma::RoomVersionId,
     ruma::{
         api::client::room::{
@@ -1814,7 +1815,7 @@ fn unread_counts_from(
     }
 }
 
-fn member_name(member: &matrix_sdk::room::RoomMember) -> String {
+fn member_name(member: &RoomMember) -> String {
     let name = member.name();
     if member.name_ambiguous() {
         format!("{name} ({})", member.user_id())
@@ -2059,7 +2060,10 @@ fn local_message(value: &LocalLatestEventValue, own: &UserId) -> Option<LastMess
 /// its own): the SDK drops redactions, reactions and still-encrypted events when it picks it, and
 /// resolves an edit onto the message it replaced. A latest event that can't be shown at all (an
 /// invite, a membership change, a redacted message) has no preview.
-async fn last_message(room: &Room) -> Option<LastMessage> {
+///
+/// `known` is a member of the room the caller has already loaded (the partner of a DM): when the
+/// message is theirs, their name comes from it instead of a second read of the store.
+async fn last_message(room: &Room, known: Option<&RoomMember>) -> Option<LastMessage> {
     let own = room.own_user_id();
     match room.latest_event() {
         LatestEventValue::Remote(event) => {
@@ -2103,6 +2107,8 @@ async fn last_message(room: &Room) -> Option<LastMessage> {
                 None
             } else if persona_name.is_some() {
                 persona_name
+            } else if let Some(member) = known.filter(|m| m.user_id().as_str() == sender_id) {
+                Some(member_name(member))
             } else {
                 match parse_user_id(&sender_id) {
                     Ok(id) => room
@@ -2341,12 +2347,13 @@ pub(crate) async fn room_extras(client: &MudrixClient, room: &Room) -> RoomExtra
             .next()
             .map(|t| t.to_string())
     };
+    // Kept for the preview below: in a DM the latest message is usually the partner's
+    let partner_member: Option<RoomMember> = match partner.as_deref().map(parse_user_id) {
+        Some(Ok(id)) => room.get_member_no_sync(id).await.ok().flatten(),
+        _ => None,
+    };
     if let Some(partner) = &partner {
-        let member = match parse_user_id(partner) {
-            Ok(id) => room.get_member_no_sync(id).await.ok().flatten(),
-            Err(_) => None,
-        };
-        if let Some(member) = member {
+        if let Some(member) = &partner_member {
             // Alone with one other person the user ID adds nothing, even when both share a name
             extras.dm_user_name = Some(member.name().to_owned());
             extras.dm_user_avatar = member.avatar_url().map(ToString::to_string);
@@ -2369,7 +2376,7 @@ pub(crate) async fn room_extras(client: &MudrixClient, room: &Room) -> RoomExtra
         .iter()
         .filter(|thread| thread.involves_user())
         .count() as u64;
-    extras.last_message = last_message(room).await;
+    extras.last_message = last_message(room, partner_member.as_ref()).await;
     extras.created_at = room_created_at(room).await;
     extras.call = crate::calls::room_call_state(room).await;
     extras.archived_at = archived_at(client, room).await;
