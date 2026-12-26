@@ -1,5 +1,9 @@
 import type { SettingsIndexEntry } from '@/app/components/Settings/SettingsSearch';
-import { PERMISSION_GROUPS } from './permissionMatrix';
+import {
+  PERMISSION_GROUPS,
+  permissionGroupLabelKey,
+  permissionRowLabelKey,
+} from './permissionMatrix';
 
 export type RoomSettingsTab =
   'general' | 'members' | 'permissions' | 'widgets' | 'emojis' | 'cosmetics' | 'developer';
@@ -10,10 +14,10 @@ function permissions(space: boolean): SettingsIndexEntry<'permissions'>[] {
     const rows = group.rows.filter((row) => (space ? !row.hideForSpace : !row.onlyForSpace));
     if (rows.length === 0) return [];
     return [
-      ['permissions', `room.settings.permissions.groups.${group.id}`],
+      ['permissions', permissionGroupLabelKey(group.id, space)],
       ...rows.map((row): SettingsIndexEntry<'permissions'> => [
         'permissions',
-        `room.settings.permissions.rows.${row.id}`,
+        permissionRowLabelKey(row.id, space),
       ]),
     ];
   });
