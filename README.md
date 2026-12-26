@@ -25,7 +25,8 @@ The installers are not code-signed, so your system warns the first time:
 - **Windows:** click "More info", then "Run anyway".
 - **macOS (Apple silicon):** open **System Settings -> Privacy & Security** and click **Open Anyway**.
 - **Linux:** make the AppImage executable (`chmod +x`) and run it, install the `.deb` or `.rpm`, or use the Flatpak above.
-  Flatpak installs update from that repository, in the software center or with `flatpak update`.
+  Flatpak installs update from that repository: in the app under **Settings -> About**, in the software center or with
+  `flatpak update`.
 
 ## Features
 
