@@ -141,6 +141,7 @@ import { moveRoomToCategory, saveSpaceChildrenOrder } from '@/app/features/space
 import { useRoomsWhereCanSendState } from '@/app/features/space/useStatePermissions';
 import { useFlaggedVoiceChannels } from '@/app/features/room/voiceChannel';
 import { arrangeModernItems, categoryParentsOf } from './modernRoomList';
+import { collectSpaceItems, type SpaceTreeItem } from './spaceListFold';
 import { splitArchived, splitArchivedHierarchy } from '@/app/features/room/archivedRooms';
 import type { DmEntry } from '@/app/hooks/useDms';
 
@@ -170,11 +171,7 @@ type HomeListItem =
 /** A room or, with direct chats listed in Home, a direct chat */
 type HomeRow = { kind: 'room'; entry: RoomEntry } | { kind: 'dm'; entry: DmEntry };
 
-type SpaceListItem =
-  | { kind: 'header'; item: HierarchySpaceItem }
-  | SectionListItem
-  | { kind: 'archived'; count: number }
-  | { kind: 'room'; item: HierarchyRoomItem; compact?: boolean };
+type SpaceListItem = SpaceTreeItem | SectionListItem | { kind: 'archived'; count: number };
 
 type DmListRow = { kind: 'archived'; count: number } | { kind: 'dm'; entry: DmEntry };
 
@@ -186,6 +183,9 @@ type SectionListItem = {
 };
 
 const SECTION_ROWS = 'section';
+
+/** Pixels one level of sub-space nesting sets a row in */
+const SPACE_INDENT_STEP = 12;
 
 interface RoomListPanelProps {
   onVoiceJoin: (roomId: string) => void;
@@ -905,47 +905,9 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
     // Favourites and sections above the rooms need it to tell where they end.
     const hideRootHeader =
       modernList && favRooms.length === 0 && !grouped.visible.some((sec) => sec.aboveRooms);
-    const filterRoom = (h: HierarchyItem): boolean => {
-      if (h.kind !== 'room') return true;
-      return keepVisible(h.roomId);
-    };
-
-    const collect = (list: HierarchyItem[]): SpaceListItem[] => {
-      const out: SpaceListItem[] = [];
-      const remaining = [...list];
-      while (remaining.length > 0) {
-        const head = remaining.shift()!;
-        if (head.kind === 'room') {
-          out.push({ kind: 'room', item: head });
-          continue;
-        }
-        const depth = head.depth;
-        const chunk: HierarchyItem[] = [];
-        while (remaining.length > 0 && remaining[0].depth > depth) {
-          chunk.push(remaining.shift()!);
-        }
-        // Without a heading the root can't be reopened, so Modern never collapses it
-        const closed = !(hideRootHeader && head.isRoot) && isCollapsed(head.categoryKey);
-        const fullyOpen = !closed;
-        // A category stays listed while empty in Modern: it is how channels get put there
-        if (fullyOpen || head.isRoot || chunk.length > 0 || modernList) {
-          out.push({ kind: 'header', item: head });
-          if (fullyOpen) {
-            out.push(...collect(chunk));
-          } else {
-            for (const sub of collect(chunk)) {
-              const direct = sub.kind === 'room' && sub.item.depth === head.depth + 1;
-              if (direct && !filterRoom(sub.item)) continue;
-              out.push(direct ? { ...sub, compact: true } : sub);
-            }
-          }
-        }
-      }
-      return out;
-    };
-
-    const collected = collect(
-      hasRootRoom ? rest : rest.filter((i) => i.kind !== 'space' || !i.isRoot)
+    const collected = collectSpaceItems(
+      hasRootRoom ? rest : rest.filter((i) => i.kind !== 'space' || !i.isRoot),
+      { isCollapsed, keepRoom: (room) => keepVisible(room.roomId), hideRootHeader, modernList }
     );
     const split = collected.findIndex((it) => it.kind === 'header' && !it.item.isRoot);
     const roomsAndHeader = split === -1 ? collected : collected.slice(0, split);
@@ -2271,6 +2233,11 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
                     boxSizing: 'border-box',
                     height: `${virtualRow.size}px`,
                     transform: `translateY(${virtualRow.start}px)`,
+                    // A sub-space inside a sub-space, and its rooms, step in once per level
+                    paddingInlineStart:
+                      (item.kind === 'header' || item.kind === 'room') && item.indent
+                        ? `${item.indent * SPACE_INDENT_STEP}px`
+                        : undefined,
                   }}
                 >
                   {item.kind === 'section' ? (
