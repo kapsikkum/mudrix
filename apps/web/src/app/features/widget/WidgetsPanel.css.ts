@@ -1,5 +1,6 @@
 import { style } from '@vanilla-extract/css';
 import { vars } from '@/theme/vars.css';
+import { fontSize } from '@/theme/typeScale';
 
 export const headerAction = style({
   display: 'flex',
@@ -70,7 +71,7 @@ export const itemText = style({
 });
 
 export const itemName = style({
-  fontSize: '0.9rem',
+  fontSize: fontSize.sm,
   fontWeight: 600,
   overflow: 'hidden',
   textOverflow: 'ellipsis',
@@ -78,7 +79,7 @@ export const itemName = style({
 });
 
 export const itemHost = style({
-  fontSize: '0.78rem',
+  fontSize: fontSize.xs,
   color: vars.color.textMuted,
   overflow: 'hidden',
   textOverflow: 'ellipsis',
@@ -88,7 +89,7 @@ export const itemHost = style({
 export const empty = style({
   padding: '24px 16px',
   textAlign: 'center',
-  fontSize: '0.875rem',
+  fontSize: fontSize.sm,
   color: vars.color.textMuted,
 });
 
@@ -103,7 +104,7 @@ export const frame = style({
 export const blankHint = style({
   margin: 0,
   padding: '6px 12px',
-  fontSize: '0.75rem',
+  fontSize: fontSize.xs,
   color: vars.color.textMuted,
   borderTop: `1px solid ${vars.color.border}`,
   flexShrink: 0,
@@ -111,7 +112,7 @@ export const blankHint = style({
 
 export const permissionIntro = style({
   margin: '0 0 12px',
-  fontSize: '0.875rem',
+  fontSize: fontSize.sm,
   color: vars.color.textMuted,
 });
 
@@ -129,7 +130,7 @@ export const permissionRow = style({
   alignItems: 'center',
   justifyContent: 'space-between',
   gap: '12px',
-  fontSize: '0.875rem',
+  fontSize: fontSize.sm,
   color: vars.color.textPrimary,
   wordBreak: 'break-word',
 });
@@ -148,28 +149,28 @@ export const consent = style({
 
 export const consentTitle = style({
   margin: 0,
-  fontSize: '0.95rem',
+  fontSize: fontSize.md,
   fontWeight: 600,
   color: vars.color.textPrimary,
 });
 
 export const consentName = style({
   margin: 0,
-  fontSize: '1.25rem',
+  fontSize: fontSize.lg,
   fontWeight: 700,
   color: vars.color.textPrimary,
 });
 
 export const consentUser = style({
   margin: '2px 0 0',
-  fontSize: '0.85rem',
+  fontSize: fontSize.sm,
   color: vars.color.textMuted,
 });
 
 export const consentBody = style({
   margin: 0,
   maxWidth: '340px',
-  fontSize: '0.875rem',
+  fontSize: fontSize.sm,
   lineHeight: 1.5,
   color: vars.color.textMuted,
 });
