@@ -14,6 +14,7 @@ enum WhatsNew {
     }
 
     private static let seenKey = "whatsNew.seen"
+    private static let seenVersionsKey = "whatsNew.seenVersions"
 
     // <version>[.<lang>].md; a pre-release keeps its suffix: 26.12.21-next.1.md, 26.12.21-next.1.de.md
     // (the same pattern as the web's whatsNew.ts)
@@ -41,9 +42,19 @@ enum WhatsNew {
                   !file.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { continue }
             notes[parsed.version, default: [:]][parsed.language] = parse(file.text.trimmingCharacters(in: .whitespacesAndNewlines))
         }
-        guard let selected = selectVersion(from: Array(notes.keys), current: currentVersion) else { return nil }
-        let fallback = notes[selected]?[""]
-        guard let note = notes[selected]?[language] ?? fallback, !note.markdown.isEmpty else { return nil }
+        // Only a note with a usable (non-empty) body in the reader's language or the default
+        // note can be shown, so an exact preview in another language, or with only empty
+        // bodies, falls back to the previous usable stable instead of showing nothing
+        let usable = notes.filter { byLanguage in
+            byLanguage.value[language]?.markdown.isEmpty == false || byLanguage.value[""]?.markdown.isEmpty == false
+        }
+        guard let selected = selectVersion(from: Array(usable.keys), current: currentVersion) else { return nil }
+        let fallback = usable[selected]?[""]
+        func usableNote(_ note: Note?) -> Note? {
+            guard let note = note, !note.markdown.isEmpty else { return nil }
+            return note
+        }
+        guard let note = usableNote(usable[selected]?[language]) ?? usableNote(fallback) else { return nil }
         return Entry(version: selected, markdown: note.markdown, date: (note.meta["date"] ?? fallback?.meta["date"]).flatMap(day))
     }
 
@@ -137,18 +148,42 @@ enum WhatsNew {
         return Note(meta: meta, markdown: markdown)
     }
 
+    /// Whether any seen record exists yet, in the current or the legacy single-version form
+    static func hasSeenRecord(legacy: String?, stored: String?) -> Bool {
+        !(legacy ?? "").isEmpty || !(stored ?? "").isEmpty
+    }
+
+    /// Every version whose notes were seen: the stored list plus the legacy single seen version
+    static func seenVersions(legacy: String?, stored: String?) -> Set<String> {
+        var seen = Set((stored ?? "").split(separator: ",").map(String.init))
+        if let legacy = legacy, !legacy.isEmpty { seen.insert(legacy) }
+        return seen
+    }
+
+    static func seenAfterMark(_ seen: Set<String>, _ version: String) -> Set<String> {
+        seen.union([version])
+    }
+
     /// Nothing is new to somebody who just installed the app: the first start only remembers the version
     static var unseen: Entry? {
         guard let entry = latest() else { return nil }
-        guard let seen = UserDefaults.standard.string(forKey: seenKey) else {
+        let legacy = UserDefaults.standard.string(forKey: seenKey)
+        let stored = UserDefaults.standard.string(forKey: seenVersionsKey)
+        guard hasSeenRecord(legacy: legacy, stored: stored) else {
             markSeen(entry)
             return nil
         }
-        return seen == entry.version ? nil : entry
+        // Per-version: a later build falling back to an already-read stable note stays silent
+        return seenVersions(legacy: legacy, stored: stored).contains(entry.version) ? nil : entry
     }
 
     static func markSeen(_ entry: Entry) {
+        let seen = seenAfterMark(seenVersions(legacy: UserDefaults.standard.string(forKey: seenKey),
+                                              stored: UserDefaults.standard.string(forKey: seenVersionsKey)),
+                                 entry.version)
+        // The legacy key keeps the newest seen version, so an older build reads the same record
         UserDefaults.standard.set(entry.version, forKey: seenKey)
+        UserDefaults.standard.set(seen.sorted().joined(separator: ","), forKey: seenVersionsKey)
     }
 }
 

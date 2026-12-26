@@ -57,6 +57,7 @@ object WhatsNew {
     private val frontmatter = Regex("""^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)""")
     private const val PREFS = "whats_new"
     private const val SEEN = "seen"
+    private const val SEEN_VERSIONS = "seen_versions"
 
     fun latest(context: Context): Entry? {
         val files = context.assets.list("").orEmpty()
@@ -79,11 +80,17 @@ object WhatsNew {
             if (text.isEmpty()) continue
             notes.getOrPut(version) { mutableMapOf() }[lang] = parse(text)
         }
-        val selected = selectVersion(notes.keys, currentVersion) ?: return null
-        val byLanguage = notes.getValue(selected)
+        // Only a note with a usable (non-empty) body in the reader's language or the default
+        // note can be shown, so an exact preview in another language, or with only empty
+        // bodies, falls back to the previous usable stable instead of showing nothing
+        val usable = notes.filterValues { byLanguage ->
+            byLanguage[language]?.markdown?.isNotEmpty() == true || byLanguage[""]?.markdown?.isNotEmpty() == true
+        }
+        val selected = selectVersion(usable.keys, currentVersion) ?: return null
+        val byLanguage = usable.getValue(selected)
         val fallback = byLanguage[""]
-        val note = byLanguage[language] ?: fallback ?: return null
-        if (note.markdown.isEmpty()) return null
+        val note = byLanguage[language]?.takeIf { it.markdown.isNotEmpty() }
+            ?: fallback?.takeIf { it.markdown.isNotEmpty() } ?: return null
         val date = (note.meta["date"] ?: fallback?.meta?.get("date"))?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
         return Entry(selected, note.markdown, date)
     }
@@ -156,19 +163,41 @@ object WhatsNew {
         return Note(meta, text.substring(match.range.last + 1).trim())
     }
 
+    /** Whether any seen record exists yet, in the current or the legacy single-version form */
+    internal fun hasSeenRecord(legacy: String?, stored: String?): Boolean =
+        !legacy.isNullOrEmpty() || !stored.isNullOrEmpty()
+
+    /** Every version whose notes were seen: the stored list plus the legacy single seen version */
+    internal fun seenVersions(legacy: String?, stored: String?): Set<String> {
+        val seen = stored.orEmpty().split(',').filter { it.isNotEmpty() }.toMutableSet()
+        if (!legacy.isNullOrEmpty()) seen.add(legacy)
+        return seen
+    }
+
+    internal fun seenAfterMark(seen: Set<String>, version: String): Set<String> = seen + version
+
     /** Nothing is new to somebody who just installed the app: the first start only remembers the version */
     fun unseen(context: Context): Entry? {
         val entry = latest(context) ?: return null
-        val seen = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(SEEN, null)
-        if (seen == null) {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val legacy = prefs.getString(SEEN, null)
+        val stored = prefs.getString(SEEN_VERSIONS, null)
+        if (!hasSeenRecord(legacy, stored)) {
             markSeen(context, entry)
             return null
         }
-        return entry.takeIf { seen != it.version }
+        // Per-version: a later build falling back to an already-read stable note stays silent
+        return entry.takeIf { it.version !in seenVersions(legacy, stored) }
     }
 
     fun markSeen(context: Context, entry: WhatsNew.Entry) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(SEEN, entry.version).apply()
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val seen = seenAfterMark(seenVersions(prefs.getString(SEEN, null), prefs.getString(SEEN_VERSIONS, null)), entry.version)
+        // The legacy key keeps the newest seen version, so an older build reads the same record
+        prefs.edit()
+            .putString(SEEN, entry.version)
+            .putString(SEEN_VERSIONS, seen.joinToString(","))
+            .apply()
     }
 }
 

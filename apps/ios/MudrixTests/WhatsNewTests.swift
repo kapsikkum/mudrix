@@ -99,4 +99,68 @@ final class WhatsNewTests: XCTestCase {
         XCTAssertEqual(entry?.version, "26.12.20")
         XCTAssertEqual(entry?.markdown, "Stable twenty")
     }
+
+    func testAnExactPreviewOnlyInAnotherLanguageFallsBackToThePreviousUsableStable() {
+        let files = [
+            (name: "26.12.20.md", text: note(date: "2026-12-20", body: "Stable twenty")),
+            (name: "26.12.21-next.1.fr.md", text: note(date: "2026-12-26", body: "Aperçu un")),
+        ]
+        let entry = WhatsNew.entryFromFiles(files, currentVersion: "26.12.21-next.1", language: "de")
+        XCTAssertEqual(entry?.version, "26.12.20")
+        XCTAssertEqual(entry?.markdown, "Stable twenty")
+    }
+
+    func testAnEmptyLocalizedNotePrefersTheUsableEnglishNoteAtTheSameVersion() {
+        let files = [
+            (name: "26.12.21-next.1.md", text: note(date: "2026-12-26", body: "Preview one")),
+            (name: "26.12.21-next.1.de.md", text: note(date: "2026-12-26", body: "")),
+        ]
+        let entry = WhatsNew.entryFromFiles(files, currentVersion: "26.12.21-next.1", language: "de")
+        XCTAssertEqual(entry?.version, "26.12.21-next.1")
+        XCTAssertEqual(entry?.markdown, "Preview one")
+        XCTAssertEqual(entry?.date, day(2026, 12, 26))
+    }
+
+    func testAnExactPreviewWithNoUsableBodyFallsBackToThePreviousUsableStable() {
+        let files = [
+            (name: "26.12.20.md", text: note(date: "2026-12-20", body: "Stable twenty")),
+            (name: "26.12.21-next.1.md", text: note(date: "2026-12-26", body: "")),
+            (name: "26.12.21-next.1.de.md", text: note(date: "2026-12-26", body: "")),
+        ]
+        let entry = WhatsNew.entryFromFiles(files, currentVersion: "26.12.21-next.1", language: "de")
+        XCTAssertEqual(entry?.version, "26.12.20")
+        XCTAssertEqual(entry?.markdown, "Stable twenty")
+    }
+
+    func testAVersionWhoseBodiesAreAllEmptyIsNotSelectedOverAnOlderUsableOne() {
+        let files = [
+            (name: "26.12.20.md", text: note(date: "2026-12-20", body: "Stable twenty")),
+            (name: "26.12.21.md", text: note(date: "2026-12-21", body: "")),
+        ]
+        let entry = WhatsNew.entryFromFiles(files, currentVersion: "26.12.21", language: "en")
+        XCTAssertEqual(entry?.version, "26.12.20")
+        XCTAssertEqual(entry?.markdown, "Stable twenty")
+    }
+
+    func testNoSeenRecordYetThenTheLegacyRecordMigratesIntoThePerVersionRecord() {
+        XCTAssertFalse(WhatsNew.hasSeenRecord(legacy: nil, stored: nil))
+        XCTAssertFalse(WhatsNew.hasSeenRecord(legacy: "", stored: ""))
+        XCTAssertTrue(WhatsNew.hasSeenRecord(legacy: "26.12.21-next.1", stored: nil))
+        XCTAssertTrue(WhatsNew.hasSeenRecord(legacy: nil, stored: "26.12.20"))
+        XCTAssertEqual(WhatsNew.seenVersions(legacy: "26.12.21-next.1", stored: nil), ["26.12.21-next.1"])
+        XCTAssertEqual(WhatsNew.seenVersions(legacy: "26.12.21-next.1", stored: "26.12.20"),
+                       ["26.12.20", "26.12.21-next.1"])
+        XCTAssertEqual(WhatsNew.seenVersions(legacy: nil, stored: nil), Set<String>())
+    }
+
+    func testMarkingAPreviewSeenKeepsTheStableItFallsBackToAlreadySeen() {
+        // Read stable 26.12.20, then the 26.12.21-next.1 preview; a later next.2 build falls
+        // back to the stable note, which must not be shown again
+        var seen = WhatsNew.seenVersions(legacy: "26.12.20", stored: nil)
+        seen = WhatsNew.seenAfterMark(seen, "26.12.21-next.1")
+        XCTAssertEqual(seen, ["26.12.20", "26.12.21-next.1"])
+        let fallback = WhatsNew.selectVersion(from: ["26.12.20", "26.12.21-next.1"], current: "26.12.21-next.2")
+        XCTAssertEqual(fallback, "26.12.20")
+        XCTAssertTrue(seen.contains(fallback ?? ""))
+    }
 }

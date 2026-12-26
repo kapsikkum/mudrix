@@ -104,4 +104,76 @@ class WhatsNewTest {
         assertEquals("26.12.20", entry?.version)
         assertEquals("Stable twenty", entry?.markdown)
     }
+
+    @Test
+    fun `an exact preview only in another language falls back to the previous usable stable`() {
+        val files = listOf(
+            "26.12.20.md" to note("2026-12-20", "Stable twenty"),
+            "26.12.21-next.1.fr.md" to note("2026-12-26", "Aperçu un"),
+        )
+        val entry = WhatsNew.entryFromFiles(files, "26.12.21-next.1", "de")
+        assertEquals("26.12.20", entry?.version)
+        assertEquals("Stable twenty", entry?.markdown)
+    }
+
+    @Test
+    fun `an empty localized note prefers the usable English note at the same version`() {
+        val files = listOf(
+            "26.12.21-next.1.md" to note("2026-12-26", "Preview one"),
+            "26.12.21-next.1.de.md" to note("2026-12-26", ""),
+        )
+        val entry = WhatsNew.entryFromFiles(files, "26.12.21-next.1", "de")
+        assertEquals("26.12.21-next.1", entry?.version)
+        assertEquals("Preview one", entry?.markdown)
+        assertEquals(LocalDate.of(2026, 12, 26), entry?.date)
+    }
+
+    @Test
+    fun `an exact preview with no usable body falls back to the previous usable stable`() {
+        val files = listOf(
+            "26.12.20.md" to note("2026-12-20", "Stable twenty"),
+            "26.12.21-next.1.md" to note("2026-12-26", ""),
+            "26.12.21-next.1.de.md" to note("2026-12-26", ""),
+        )
+        val entry = WhatsNew.entryFromFiles(files, "26.12.21-next.1", "de")
+        assertEquals("26.12.20", entry?.version)
+        assertEquals("Stable twenty", entry?.markdown)
+    }
+
+    @Test
+    fun `a version whose bodies are all empty is not selected over an older usable one`() {
+        val files = listOf(
+            "26.12.20.md" to note("2026-12-20", "Stable twenty"),
+            "26.12.21.md" to note("2026-12-21", ""),
+        )
+        val entry = WhatsNew.entryFromFiles(files, "26.12.21", "en")
+        assertEquals("26.12.20", entry?.version)
+        assertEquals("Stable twenty", entry?.markdown)
+    }
+
+    @Test
+    fun `no seen record yet, then the legacy record migrates into the per-version record`() {
+        assertTrue(!WhatsNew.hasSeenRecord(null, null))
+        assertTrue(!WhatsNew.hasSeenRecord("", ""))
+        assertTrue(WhatsNew.hasSeenRecord("26.12.21-next.1", null))
+        assertTrue(WhatsNew.hasSeenRecord(null, "26.12.20"))
+        assertEquals(setOf("26.12.21-next.1"), WhatsNew.seenVersions("26.12.21-next.1", null))
+        assertEquals(
+            setOf("26.12.20", "26.12.21-next.1"),
+            WhatsNew.seenVersions("26.12.21-next.1", "26.12.20"),
+        )
+        assertEquals(emptySet<String>(), WhatsNew.seenVersions(null, null))
+    }
+
+    @Test
+    fun `marking a preview seen keeps the stable it falls back to already seen`() {
+        // Read stable 26.12.20, then the 26.12.21-next.1 preview; a later next.2 build falls
+        // back to the stable note, which must not be shown again
+        var seen = WhatsNew.seenVersions("26.12.20", null)
+        seen = WhatsNew.seenAfterMark(seen, "26.12.21-next.1")
+        assertEquals(setOf("26.12.20", "26.12.21-next.1"), seen)
+        val fallback = WhatsNew.selectVersion(listOf("26.12.20", "26.12.21-next.1"), "26.12.21-next.2")
+        assertEquals("26.12.20", fallback)
+        assertTrue(fallback in seen)
+    }
 }
