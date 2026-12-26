@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import * as css from './PanelResizer.css';
 import { inlineSign } from '@/i18n/direction';
 
@@ -26,6 +26,10 @@ export function PanelResizer({
   stateRef.current.max = max;
   const [dragging, setDragging] = useState(false);
   const direction = edge === 'start' ? -1 : 1;
+  const endDragRef = useRef<(() => void) | null>(null);
+
+  // A panel that unmounts mid-drag must not leave the listeners behind.
+  useEffect(() => () => endDragRef.current?.(), []);
 
   const clamp = useCallback((next: number) => {
     const { min, max } = stateRef.current;
@@ -43,25 +47,41 @@ export function PanelResizer({
     (e: React.PointerEvent<HTMLDivElement>) => {
       if (!e.isPrimary) return;
       e.preventDefault();
+      endDragRef.current?.();
+      const el = e.currentTarget;
+      const pointerId = e.pointerId;
       setDragging(true);
       const startX = e.clientX;
       // The panel's rendered width, not the stored one: a clamped or flex-shrunk column must not
       // jump back to its stored width when the drag starts.
-      const rendered = e.currentTarget.parentElement?.getBoundingClientRect().width;
+      const rendered = el.parentElement?.getBoundingClientRect().width;
       const startWidth = clamp(rendered || stateRef.current.width);
       const sign = inlineSign();
       const onMove = (ev: PointerEvent) => {
         onWidthChange(clamp(startWidth + (ev.clientX - startX) * direction * sign));
       };
       const onUp = () => {
+        if (endDragRef.current !== onUp) return;
+        endDragRef.current = null;
+        el.removeEventListener('pointermove', onMove);
+        el.removeEventListener('pointerup', onUp);
+        el.removeEventListener('pointercancel', onUp);
+        el.removeEventListener('lostpointercapture', onUp);
+        try {
+          el.releasePointerCapture(pointerId);
+        } catch {
+          // The capture is already gone.
+        }
         setDragging(false);
-        window.removeEventListener('pointermove', onMove);
-        window.removeEventListener('pointerup', onUp);
-        window.removeEventListener('pointercancel', onUp);
       };
-      window.addEventListener('pointermove', onMove);
-      window.addEventListener('pointerup', onUp);
-      window.addEventListener('pointercancel', onUp);
+      // Captured pointer events keep reaching the handle while the pointer is over an iframe (a
+      // widget or an embed), which would otherwise swallow them and leave the drag stuck.
+      el.setPointerCapture(pointerId);
+      el.addEventListener('pointermove', onMove);
+      el.addEventListener('pointerup', onUp);
+      el.addEventListener('pointercancel', onUp);
+      el.addEventListener('lostpointercapture', onUp);
+      endDragRef.current = onUp;
     },
     [onWidthChange, clamp, direction]
   );
