@@ -77,7 +77,7 @@ fn has_pubkey(app: &AppHandle) -> bool {
 }
 
 /// A Flatpak build updates through the Flatpak remote; it must never download a release itself.
-fn is_flatpak() -> bool {
+pub(crate) fn is_flatpak() -> bool {
     std::path::Path::new("/.flatpak-info").exists()
 }
 
