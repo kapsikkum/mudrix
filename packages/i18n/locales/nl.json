@@ -3471,7 +3471,14 @@
     "checkFailed": "Kon niet controleren op updates",
     "checking": "Controleren…",
     "available": "Er is een nieuwe versie van Mudrix beschikbaar",
-    "flatpakManaged": "Updates komen uit de Flatpak-repository. Je softwarecentrum of `flatpak update` installeert ze."
+    "flatpakManaged": "Updates komen uit de Flatpak-repository. Je softwarecentrum of `flatpak update` installeert ze.",
+    "flatpakUpdateNow": "Nu bijwerken",
+    "flatpakAvailable": "Er is een nieuwe versie van Mudrix beschikbaar in de Flatpak-repository",
+    "flatpakInstalling": "Update installeren… {{percent}}%",
+    "flatpakInstallingUnknown": "Update installeren…",
+    "flatpakInstalled": "De update is geïnstalleerd. Sluit Mudrix af en open het opnieuw om de nieuwe versie te gebruiken.",
+    "flatpakQuit": "Mudrix afsluiten",
+    "flatpakFailed": "Kon de update niet installeren. Je softwarecentrum of `flatpak update chat.mudrix.desktop` kan hem installeren."
   },
   "presence": {
     "title": "Onlinestatus",

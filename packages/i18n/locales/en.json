@@ -3471,7 +3471,14 @@
     "checkFailed": "Couldn't check for updates",
     "checking": "Checking…",
     "available": "A new version of Mudrix is available",
-    "flatpakManaged": "Updates come from the Flatpak repository. Your software center or `flatpak update` installs them."
+    "flatpakManaged": "Updates come from the Flatpak repository. Your software center or `flatpak update` installs them.",
+    "flatpakUpdateNow": "Update now",
+    "flatpakAvailable": "A new version of Mudrix is available from the Flatpak repository",
+    "flatpakInstalling": "Installing update… {{percent}}%",
+    "flatpakInstallingUnknown": "Installing update…",
+    "flatpakInstalled": "The update is installed. Quit Mudrix and open it again to use the new version.",
+    "flatpakQuit": "Quit Mudrix",
+    "flatpakFailed": "Couldn't install the update. Your software center or `flatpak update chat.mudrix.desktop` can install it."
   },
   "presence": {
     "title": "Online status",
