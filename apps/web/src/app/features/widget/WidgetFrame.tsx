@@ -80,7 +80,10 @@ export function WidgetFrame({ client, roomId, widget, url }: Props) {
   const [pending, setPending] = useState<Pending | null>(null);
   const [chosen, setChosen] = useState<Set<string>>(new Set());
   const [remember, setRemember] = useState(true);
-  const [loading, setLoading] = useState(true);
+  // The address that has finished loading. A new one remounts the frame, so the spinner covers it
+  // again until that one loads.
+  const [loadedUrl, setLoadedUrl] = useState<string | null>(null);
+  const loading = loadedUrl !== url;
 
   const userId = client.userId() ?? '';
   const permissionKey = JSON.stringify([userId, roomId, widget.stateKey, widget.url]);
@@ -157,7 +160,7 @@ export function WidgetFrame({ client, roomId, widget, url }: Props) {
         ref={iframeRef}
         key={url}
         className={css.frame}
-        onLoad={() => setLoading(false)}
+        onLoad={() => setLoadedUrl(url)}
         src={url}
         title={widget.name || widget.type}
         allow={ROOM_WIDGET_ALLOW}
