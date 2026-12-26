@@ -400,17 +400,19 @@ fun InCallView(
             }
         }
         if (calls.state == CallManager.State.Joining && layout != StageLayout.Calling) {
-            Column(
+            // A pill under the header, not a card in the middle: there it sat on top of the avatar.
+            Row(
                 Modifier
-                    .align(Alignment.Center)
-                    .clip(RoundedCornerShape(WZ.Radius.xl))
+                    .align(Alignment.TopCenter)
+                    .padding(top = insets.top + WZ.Space.space3)
+                    .clip(RoundedCornerShape(WZ.Radius.pill))
                     .background(theme.bgTertiary)
-                    .padding(WZ.Space.space7),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(WZ.Space.space4),
+                    .padding(horizontal = WZ.Space.space5, vertical = WZ.Space.space3),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3),
             ) {
-                Spinner()
-                Text(tr("call.statusConnecting"), style = wizardFont(WZ.FontSize.md), color = theme.textMuted)
+                Spinner(size = WZ.SizeIcon.sm)
+                Text(tr("call.statusConnecting"), style = wizardFont(WZ.FontSize.sm, FontWeight.SemiBold), color = theme.textMuted)
             }
         }
 
