@@ -170,8 +170,8 @@ jobs:
 
       # Advisory: the action does not provide a linter (flatpak/flatpak-github-actions#187). The
       # AppStream check catches metainfo mistakes; the manifest check is skipped because it rejects
-      # the type: dir source CI needs and the --own-name/portal talk-names that are redundant only on
-      # Flathub. Keep this step advisory so a linter rule cannot hide a broken bundle.
+      # the type: dir source CI needs. Keep this step advisory so a linter rule cannot hide a broken
+      # bundle.
       - name: flatpak-builder-lint (AppStream, advisory)
         continue-on-error: true
         run: |
