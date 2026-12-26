@@ -337,6 +337,9 @@ struct RoomView: View {
                         Button { showThreads = true } label: {
                             Label(String(localized: "timeline.threads"), image: "ph-chat-dots-regular")
                         }
+                        Button { showMedia = true } label: {
+                            Label(String(localized: "timeline.mediaLinksAndDocs"), image: "ph-images-regular")
+                        }
                         Button { showJumpToDate = true } label: {
                             Label(String(localized: "room.jumpToDate.title"), image: "ph-calendar-blank-regular")
                         }
