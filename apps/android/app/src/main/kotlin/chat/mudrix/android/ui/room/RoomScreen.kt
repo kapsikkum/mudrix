@@ -6,6 +6,7 @@ import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.fadeOut
@@ -304,6 +305,8 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
     var unreadEventId by remember { mutableStateOf<String?>(null) }
     // Seen or passed the line above the first unread message, so its bar has nothing left to offer
     var unreadSeen by remember { mutableStateOf(false) }
+    var unreadRead by remember { mutableStateOf(false) }
+    var unreadLineLeaving by remember { mutableStateOf(false) }
     var jumping by remember { mutableStateOf(false) }
     var stickerPack by remember { mutableStateOf<StickerPacks.Lookup.Found?>(null) }
 
@@ -524,7 +527,21 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
     val readUpTo = timeline.entries.lastOrNull()?.id
         ?.takeIf { positioned && !opening && !jumping && isAtBottom && timeline.isLive }
     LaunchedEffect(readUpTo) {
-        if (readUpTo != null) timeline.markAsRead(prefs.sendReadReceipts)
+        if (readUpTo == null) return@LaunchedEffect
+        unreadRead = true
+        timeline.markAsRead(prefs.sendReadReceipts)
+    }
+    // Once read, the line above the first unread message only stays for a moment more
+    LaunchedEffect(unreadRead && unreadSeen, unreadEventId) {
+        if (!unreadRead || !unreadSeen || unreadEventId == null) return@LaunchedEffect
+        try {
+            delay(UNREAD_LINE_STAYS_MS)
+            unreadLineLeaving = true
+            delay(WZ.MotionDuration.normal.toLong())
+            unreadEventId = null
+        } finally {
+            unreadLineLeaving = false
+        }
     }
     val unreadLine by remember(timeline) {
         derivedStateOf { unreadEventId?.let { id -> timeline.entries.firstOrNull { it.shows(id) } }?.let { listIndex(it.id) } }
@@ -699,13 +716,13 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
                 items(reversedItems, key = { it.key }, contentType = { item -> (item as? TimelineItem.Single)?.entry?.kind?.let { it::class } ?: "fold" }) { item ->
                     when (item) {
                         is TimelineItem.Fold -> {
-                            if (item.entries.any { isFirstUnread(it) }) NewMessagesDivider(::dismissUnreadLine)
+                            if (item.entries.any { isFirstUnread(it) }) NewMessagesDivider(unreadLineLeaving, ::dismissUnreadLine)
                             UndecryptableFoldRow(item.entries, room.id)
                         }
                         is TimelineItem.Single -> {
                             val entry = item.entry
                             Column(Modifier.fillMaxWidth()) {
-                                if (isFirstUnread(entry)) NewMessagesDivider(::dismissUnreadLine)
+                                if (isFirstUnread(entry)) NewMessagesDivider(unreadLineLeaving, ::dismissUnreadLine)
                                 val summary = entry.memberSummary?.takeIf { entry.memberGroup == entry.id }
                                 val expanded = summary == null || entry.id in expandedMemberGroups
                                 if (summary != null) {
@@ -963,6 +980,7 @@ private const val TOP_ID = "timeline-top"
 
 /** Older messages load while this many are left above the screen, so a fling doesn't run into the end of them */
 private const val HISTORY_AHEAD = 25
+private const val UNREAD_LINE_STAYS_MS = 5_000L
 
 /**
  * The chat header, flat on the header background: back (with the mentions waiting in other rooms), avatar, name
@@ -1184,30 +1202,36 @@ private fun AnnotatedString.Builder.appendPersonaVia(via: String?, scale: Float,
 }
 
 @Composable
-private fun NewMessagesDivider(onDismiss: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = WZ.Space.space6, vertical = WZ.Space.space3),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4),
+private fun NewMessagesDivider(leaving: Boolean, onDismiss: () -> Unit) {
+    val motion = WZ.MotionDuration.normal
+    androidx.compose.animation.AnimatedVisibility(
+        !leaving,
+        exit = fadeOut(tween(motion)) + shrinkVertically(tween(motion)),
     ) {
-        HorizontalDivider(Modifier.weight(1f), thickness = 1.dp, color = theme.accent)
-        Text(
-            tr("timeline.unreadMessages").uppercase(),
-            style = wizardFont(WZ.FontSize.xs, FontWeight.Bold).copy(letterSpacing = 0.4.sp),
-            color = theme.accent,
-            maxLines = 1,
-        )
-        HorizontalDivider(Modifier.weight(1f), thickness = 1.dp, color = theme.accent)
-        Box(
-            Modifier
-                .size(16.dp)
-                .clip(CircleShape)
-                .background(theme.accent.copy(alpha = 0.8f))
-                .clickable(onClick = onDismiss)
-                .semantics { contentDescription = L10n.format("common.dismiss") },
-            contentAlignment = Alignment.Center,
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = WZ.Space.space6, vertical = WZ.Space.space3),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4),
         ) {
-            PhIcon("x", PhWeight.bold, size = 9.dp, tint = theme.textOnAccent)
+            HorizontalDivider(Modifier.weight(1f), thickness = 1.dp, color = theme.accent)
+            Text(
+                tr("timeline.unreadMessages").uppercase(),
+                style = wizardFont(WZ.FontSize.xs, FontWeight.Bold).copy(letterSpacing = 0.4.sp),
+                color = theme.accent,
+                maxLines = 1,
+            )
+            HorizontalDivider(Modifier.weight(1f), thickness = 1.dp, color = theme.accent)
+            Box(
+                Modifier
+                    .size(16.dp)
+                    .clip(CircleShape)
+                    .background(theme.accent.copy(alpha = 0.8f))
+                    .clickable(onClick = onDismiss)
+                    .semantics { contentDescription = L10n.format("common.dismiss") },
+                contentAlignment = Alignment.Center,
+            ) {
+                PhIcon("x", PhWeight.bold, size = 9.dp, tint = theme.textOnAccent)
+            }
         }
     }
 }

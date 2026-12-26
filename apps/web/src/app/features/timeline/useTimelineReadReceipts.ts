@@ -26,6 +26,8 @@ interface Options {
   getScrollElement: () => HTMLElement | null;
   /** Whether the view reaches the live end (nothing newer is below it). */
   isAtLiveEnd: () => boolean;
+  /** The newest message was on screen, so everything above it is read */
+  onRead?: () => void;
 }
 
 interface LastSent {
@@ -52,7 +54,8 @@ export function useTimelineReadReceipts(options: Options): () => void {
 
   const send = useCallback(
     (eventId: string) => {
-      const { client, roomId, timeline } = optionsRef.current;
+      const { client, roomId, timeline, onRead } = optionsRef.current;
+      onRead?.();
       lastSentRef.current = { roomId, eventId, at: Date.now() };
       // Capture before the request: a banner shown while the receipt is in flight belongs to a
       // newer message, so its arrival must stop the read from withdrawing it when the request
