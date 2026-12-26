@@ -14,15 +14,104 @@ export interface RevealRow {
   compact?: boolean;
 }
 
+function decodeSegment(segment: string): string {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return segment;
+  }
+}
+
 /** The room a `/r/…` or `/dm/…` URL points at, or null on any other page */
 export function roomIdFromRoomPath(pathname: string): string | null {
   const match = pathname.match(/^\/(?:r|dm)\/(.+)/);
-  if (!match) return null;
-  try {
-    return decodeURIComponent(match[1]);
-  } catch {
-    return match[1];
+  return match ? decodeSegment(match[1]) : null;
+}
+
+export type RevealSidebarView = 'home' | 'dms' | 'space';
+
+export interface RevealSidebarContext {
+  view: RevealSidebarView;
+  spaceId: string | null;
+}
+
+export interface RevealSpaceNode {
+  spaceId: string;
+  children: readonly { roomId: string }[];
+}
+
+/**
+ * The sidebar context the current URL is meant to show, mirroring
+ * ClientLayout's URL sync: route state wins where it is present, a DM route
+ * is the DMs view (Home when direct chats are merged into it), and a room
+ * route without state stays in its current space when it is a child there,
+ * else goes to its parent space, else Home. While the space graph is still
+ * loading that derivation is Home, so a deep-linked space room only matches
+ * once the graph — and with it ClientLayout's remap — has arrived. Fields a
+ * route leaves unspecified mean the committed context itself.
+ */
+export function intendedSidebarContext(input: {
+  pathname: string;
+  stateSidebar?: RevealSidebarView;
+  stateSpaceId?: string | null;
+  committed: RevealSidebarContext;
+  graph: readonly RevealSpaceNode[];
+  mergeHomeAndDms: boolean;
+}): RevealSidebarContext {
+  const { pathname, stateSidebar, stateSpaceId, committed, graph, mergeHomeAndDms } = input;
+  const withMerge = (context: RevealSidebarContext): RevealSidebarContext =>
+    mergeHomeAndDms && context.view === 'dms' ? { ...context, view: 'home' } : context;
+
+  if (/^\/dm\//.test(pathname)) {
+    return withMerge({
+      view: stateSidebar ?? 'dms',
+      spaceId: stateSpaceId !== undefined ? stateSpaceId : null,
+    });
   }
+
+  const spaceMatch = pathname.match(/^\/space\/(.+)/);
+  if (spaceMatch) {
+    return withMerge({
+      view: stateSidebar ?? 'space',
+      spaceId: stateSpaceId !== undefined ? stateSpaceId : decodeSegment(spaceMatch[1]),
+    });
+  }
+
+  const roomId = roomIdFromRoomPath(pathname);
+  if (roomId) {
+    if (stateSidebar !== undefined || stateSpaceId !== undefined) {
+      return withMerge({
+        view: stateSidebar ?? committed.view,
+        spaceId: stateSpaceId !== undefined ? stateSpaceId : committed.spaceId,
+      });
+    }
+    const keepSpaceId =
+      committed.spaceId &&
+      graph.some(
+        (s) => s.spaceId === committed.spaceId && s.children.some((c) => c.roomId === roomId)
+      )
+        ? committed.spaceId
+        : (graph.find((s) => s.children.some((c) => c.roomId === roomId))?.spaceId ?? null);
+    return keepSpaceId ? { view: 'space', spaceId: keepSpaceId } : { view: 'home', spaceId: null };
+  }
+
+  if (pathname === '/') {
+    return withMerge({
+      view: stateSidebar ?? 'home',
+      spaceId: stateSpaceId !== undefined ? stateSpaceId : null,
+    });
+  }
+
+  return committed;
+}
+
+/** Whether a measured row lies entirely inside the actual viewport */
+export function isRowFullyVisible(
+  item: { start: number; end: number },
+  scrollTop: number,
+  viewportHeight: number
+): boolean {
+  return viewportHeight > 0 && item.start >= scrollTop && item.end <= scrollTop + viewportHeight;
 }
 
 /**
@@ -42,13 +131,20 @@ export function findRevealIndex(rows: readonly RevealRow[], roomId: string): num
   return firstCompact;
 }
 
+/** A pending reveal and the navigation that created it */
+export interface PendingReveal {
+  roomId: string;
+  navigationKey: string;
+  index: number;
+}
+
 export class RoomRevealCoordinator {
   private syncedRoomId: string | null | undefined;
   private syncedNavigationKey = '';
-  private pendingRoomId: string | null = null;
+  private pending: string | null = null;
 
   get pendingRoomId(): string | null {
-    return this.pendingRoomId;
+    return this.pending;
   }
 
   /**
@@ -67,22 +163,44 @@ export class RoomRevealCoordinator {
     }
     this.syncedRoomId = roomId;
     this.syncedNavigationKey = navigationKey;
-    this.pendingRoomId = roomId;
+    this.pending = roomId;
+  }
+
+  /**
+   * The pending reveal as it stands in these rows, without consuming it, or
+   * null while it is not yet possible (the sidebar is a closed drawer), the
+   * list is still loading, or the room is unavailable in the active view.
+   * Callers scroll first and only `commitReveal` once the scroll is seen to
+   * have survived the render that asked for it, so a restore or replay that
+   * resets the scroll leaves the reveal pending to be rescheduled instead
+   * of lost.
+   */
+  peekReveal(rows: readonly RevealRow[], revealPossible: boolean): PendingReveal | null {
+    if (!this.pending || !revealPossible) return null;
+    const index = findRevealIndex(rows, this.pending);
+    return index >= 0
+      ? { roomId: this.pending, navigationKey: this.syncedNavigationKey, index }
+      : null;
+  }
+
+  /** Consume a peeked reveal, unless a newer navigation superseded it */
+  commitReveal(reveal: PendingReveal): boolean {
+    if (this.pending === reveal.roomId && this.syncedNavigationKey === reveal.navigationKey) {
+      this.pending = null;
+      return true;
+    }
+    return false;
   }
 
   /**
    * The index to reveal, consuming the pending reveal, or -1 to keep waiting.
-   * The reveal stays pending while it is not yet possible (the sidebar is a
-   * closed drawer), while the list is still loading, and while the room is
-   * unavailable in the active view, so a view switch or a section opening
-   * later can still reveal it exactly once. The caller scrolls with
-   * `align: 'auto'`, which leaves an already visible row where it is.
+   * The caller scrolls with `align: 'auto'`, which leaves an already visible
+   * row where it is.
    */
   attemptReveal(rows: readonly RevealRow[], revealPossible: boolean): number {
-    if (!this.pendingRoomId || !revealPossible) return -1;
-    const index = findRevealIndex(rows, this.pendingRoomId);
-    if (index === -1) return -1;
-    this.pendingRoomId = null;
-    return index;
+    const reveal = this.peekReveal(rows, revealPossible);
+    if (!reveal) return -1;
+    this.commitReveal(reveal);
+    return reveal.index;
   }
 }

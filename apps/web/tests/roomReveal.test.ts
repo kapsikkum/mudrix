@@ -3,8 +3,11 @@ import { test } from 'node:test';
 import {
   RoomRevealCoordinator,
   findRevealIndex,
+  intendedSidebarContext,
+  isRowFullyVisible,
   roomIdFromRoomPath,
   type RevealRow,
+  type RevealSidebarContext,
 } from '../src/app/pages/client/roomReveal.ts';
 
 const row = (roomId: string | null, compact?: boolean): RevealRow =>
@@ -87,6 +90,109 @@ test('a hidden drawer defers the reveal until the sidebar can be seen', () => {
   assert.equal(reveal.attemptReveal(rows, false), -1);
   assert.equal(reveal.pendingRoomId, 'gallery');
   assert.equal(reveal.attemptReveal(rows, true), 1);
+});
+
+test('peek does not consume, and a superseded peek cannot commit', () => {
+  const reveal = new RoomRevealCoordinator();
+  reveal.syncNavigation('b', 'first');
+  const peeked = reveal.peekReveal([row('a'), row('b')], true);
+  assert.deepEqual(peeked, { roomId: 'b', navigationKey: 'first', index: 1 });
+  // Not consumed by peeking: a reorder before commit is simply re-peeked
+  assert.equal(reveal.pendingRoomId, 'b');
+  assert.equal(reveal.peekReveal([row('b'), row('a')], true)?.index, 0);
+
+  // A newer navigation to the same room supersedes the peeked token
+  reveal.syncNavigation('b', 'second');
+  assert.equal(peeked && reveal.commitReveal(peeked), false);
+  assert.equal(reveal.pendingRoomId, 'b');
+  const current = reveal.peekReveal([row('b')], true);
+  assert.equal(current && reveal.commitReveal(current), true);
+  assert.equal(reveal.pendingRoomId, null);
+});
+
+test('isRowFullyVisible uses the actual scroll offset and viewport', () => {
+  const item = { start: 100, end: 160 };
+  assert.equal(isRowFullyVisible(item, 100, 60), true);
+  assert.equal(isRowFullyVisible(item, 90, 70), true);
+  assert.equal(isRowFullyVisible(item, 101, 500), false);
+  assert.equal(isRowFullyVisible(item, 0, 159), false);
+  assert.equal(isRowFullyVisible(item, 0, 0), false);
+});
+
+const graph = [
+  { spaceId: 'space-a', children: [{ roomId: 'shared' }, { roomId: 'only-a' }] },
+  { spaceId: 'space-b', children: [{ roomId: 'shared' }, { roomId: 'only-b' }] },
+];
+
+test('intended context follows route state between two spaces sharing a room', () => {
+  const committedB: RevealSidebarContext = { view: 'space', spaceId: 'space-b' };
+  const intended = intendedSidebarContext({
+    pathname: '/r/shared',
+    stateSidebar: 'space',
+    stateSpaceId: 'space-a',
+    committed: committedB,
+    graph,
+    mergeHomeAndDms: false,
+  });
+  // The history entry means space-a even though space-b is still committed
+  assert.deepEqual(intended, { view: 'space', spaceId: 'space-a' });
+  assert.notDeepEqual(intended, committedB);
+});
+
+test('intended context for a stateless room route waits for the space graph', () => {
+  const home: RevealSidebarContext = { view: 'home', spaceId: null };
+  // Graph still loading: ClientLayout would keep Home for now
+  assert.deepEqual(
+    intendedSidebarContext({
+      pathname: '/r/only-a',
+      committed: home,
+      graph: [],
+      mergeHomeAndDms: false,
+    }),
+    home
+  );
+  // Graph arrived: the room's space is intended, not the committed Home
+  assert.deepEqual(
+    intendedSidebarContext({
+      pathname: '/r/only-a',
+      committed: home,
+      graph,
+      mergeHomeAndDms: false,
+    }),
+    { view: 'space', spaceId: 'space-a' }
+  );
+  // Once committed there, ClientLayout keeps that space for a shared room
+  assert.deepEqual(
+    intendedSidebarContext({
+      pathname: '/r/shared',
+      committed: { view: 'space', spaceId: 'space-b' },
+      graph,
+      mergeHomeAndDms: false,
+    }),
+    { view: 'space', spaceId: 'space-b' }
+  );
+});
+
+test('intended context for DM routes follows the merged-into-Home setting', () => {
+  const dms: RevealSidebarContext = { view: 'dms', spaceId: null };
+  assert.deepEqual(
+    intendedSidebarContext({
+      pathname: '/dm/%40juno%3Aexample.org',
+      committed: dms,
+      graph,
+      mergeHomeAndDms: false,
+    }),
+    dms
+  );
+  assert.deepEqual(
+    intendedSidebarContext({
+      pathname: '/dm/%40juno%3Aexample.org',
+      committed: dms,
+      graph,
+      mergeHomeAndDms: true,
+    }),
+    { view: 'home', spaceId: null }
+  );
 });
 
 test('a room unavailable in the active view reveals when that view arrives', () => {
