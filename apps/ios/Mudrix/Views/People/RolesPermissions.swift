@@ -214,7 +214,7 @@ struct RolesPermissionsView: View {
                             permissionRow(row, current: row.effective(in: levels))
                         }
                     } header: {
-                        Text(L10n.format("room.settings.permissions.groups.\(group.id)")).settingsFootnote()
+                        Text(L10n.format(groupLabelKey(group.id))).settingsFootnote()
                     } footer: {
                         if !rights.canEditLevels && group.id == groups.last?.id {
                             Text(String(localized: "room.settings.permissions.editHint")).font(.wizard(WZ.FontSize.sm))
@@ -239,7 +239,7 @@ struct RolesPermissionsView: View {
             }
             Button(String(localized: "common.cancel"), role: .cancel) {}
         } message: {
-            Text(String(localized: "room.settings.permissions.confirmMessage"))
+            Text(confirmMessage)
         }
         .alert(String(localized: "room.settings.permissions.custom"),
                isPresented: Binding(get: { customRow != nil }, set: { if !$0 { customRow = nil } })) {
@@ -257,7 +257,7 @@ struct RolesPermissionsView: View {
             }
             Button(String(localized: "common.cancel"), role: .cancel) {}
         } message: {
-            Text(String(localized: "room.settings.permissions.confirmMessage"))
+            Text(confirmMessage)
         }
         .sheet(item: Binding(get: { selected.map(IdentifiedString.init) }, set: { selected = $0?.id })) { item in
             UserProfileSheet(userId: item.id, roomId: roomId) { Task { await load() } }
@@ -284,7 +284,7 @@ struct RolesPermissionsView: View {
             }
         } label: {
             HStack(spacing: WZ.Space.space4) {
-                Text(L10n.format("room.settings.permissions.rows.\(row.id)"))
+                Text(L10n.format(rowLabelKey(row.id)))
                     .foregroundStyle(theme.textPrimary)
                     .multilineTextAlignment(.leading)
                 Spacer(minLength: WZ.Space.space4)
@@ -298,6 +298,35 @@ struct RolesPermissionsView: View {
             .contentShape(Rectangle())
         }
         .disabled(!rights.canEditLevels)
+    }
+
+    /// A group's label key: a space names itself in the groups that say "room"
+    private func groupLabelKey(_ id: String) -> String {
+        guard isSpace else { return "room.settings.permissions.groups.\(id)" }
+        switch id {
+        case "profile": return "space.settings.permissions.groups.profile"
+        case "settings": return "space.settings.permissions.groups.settings"
+        default: return "room.settings.permissions.groups.\(id)"
+        }
+    }
+
+    /// A row's label key, with the same space wording
+    private func rowLabelKey(_ id: String) -> String {
+        guard isSpace else { return "room.settings.permissions.rows.\(id)" }
+        switch id {
+        case "change_avatar": return "space.settings.permissions.rows.change_avatar"
+        case "change_name": return "space.settings.permissions.rows.change_name"
+        case "change_alias": return "space.settings.permissions.rows.change_alias"
+        case "change_join_rules": return "space.settings.permissions.rows.change_join_rules"
+        default: return "room.settings.permissions.rows.\(id)"
+        }
+    }
+
+    /// The warning before a change, which names the space when this is one
+    private var confirmMessage: String {
+        isSpace
+            ? String(localized: "space.settings.permissions.confirmMessage")
+            : String(localized: "room.settings.permissions.confirmMessage")
     }
 
     /// A level by name: the room's role tags when it has some
