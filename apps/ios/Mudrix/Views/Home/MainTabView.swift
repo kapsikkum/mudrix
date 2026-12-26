@@ -97,14 +97,22 @@ struct MainTabView: View {
         .overlay(alignment: .top) {
             // Only the banner springs: animated on the whole shell, everything that changes in the
             // same update (rooms moving, messages arriving) would spring along
-            ZStack {
+            VStack(spacing: WZ.Space.space2) {
                 if let call = calls.incoming, calls.incomingCallId == nil {
                     IncomingCallBanner(call: call)
                         .padding(.top, WZ.Space.space2)
                         .transition(.move(edge: .top).combined(with: .opacity))
                 }
+                // A minimised call can still be one nobody else is in: shown here on every page,
+                // so nobody is hung up on unannounced. The call screen has its own.
+                if showsAloneNotice {
+                    AloneNotice()
+                        .padding(.top, WZ.Space.space2)
+                        .transition(.move(edge: .top).combined(with: .opacity))
+                }
             }
             .animation(.spring(duration: WZ.MotionDuration.slow), value: calls.incoming)
+            .animation(.spring(duration: WZ.MotionDuration.slow), value: showsAloneNotice)
         }
         .fullScreenCover(isPresented: $calls.showCallScreen) {
             DMCallScreen().navigationTransition(.zoom(sourceID: CallAccessoryModifier.sourceID, in: callTransition))
@@ -117,6 +125,8 @@ struct MainTabView: View {
         }
         .sheet(isPresented: $showCallServer) { CallServerSheet() }
     }
+
+    private var showsAloneNotice: Bool { calls.aloneCounting && !calls.showCallScreen }
 
     private var notifications: some View {
         shell
@@ -345,8 +355,6 @@ struct MainTabView: View {
     private func callBar(in item: Tab) -> some View {
         if !CallAccessoryModifier.supported, showsCallBar(in: item) {
             VStack(spacing: WZ.Space.space2) {
-                // A minimised call can still be one nobody else is in: the notice has to follow the bar
-                if calls.aloneCounting { AloneNotice() }
                 CallBar(onOpen: openCall)
                     .matchedTransitionSource(id: CallAccessoryModifier.sourceID, in: callTransition)
                     .padding(.horizontal, WZ.Space.space6)

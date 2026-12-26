@@ -202,8 +202,6 @@ struct ModernShell: View {
     private var dock: some View {
         VStack(spacing: WZ.Space.space2) {
             if calls.isInCall, calls.room != nil {
-                // The alone notice follows a minimised call too, so nobody is hung up on unannounced
-                if calls.aloneCounting { AloneNotice() }
                 CallBar(onOpen: onOpenCall)
                     .padding(.horizontal, WZ.Space.space6)
             }
