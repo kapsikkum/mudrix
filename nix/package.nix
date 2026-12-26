@@ -23,7 +23,7 @@
   # From the release tarball: `nix store prefetch-file <url>` prints it. A version bump moves the
   # tarball URL, so this is updated after a stable release (RELEASING.md) and is a placeholder again
   # for the next version until then.
-  sha256 ? "sha256-s0lO6qe7p/FybCPxcoxLHfUOaNQsDt1XjYuLU5reyH0=",
+  sha256 ? "sha256-C7qYMloWYLAlFnSVDy6Mw1feNWzTQRjwzP5p5oe86nk=",
   # Point this at a tarball you built yourself (CI does, from the Linux job):
   #   MUDRIX_TARBALL=$PWD/mudrix-26.12.2-linux-x86_64.tar.gz nix build --impure .#mudrix
   # Not named `src`: `callPackage` would then fill it from `pkgs.src`, a removed package alias that
