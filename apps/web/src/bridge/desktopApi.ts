@@ -210,6 +210,9 @@ export const desktopApi: DesktopAPI = {
   installUpdate: () => invoke<void>('install_update'),
   checkForUpdate: (includePrereleases) => invoke('check_for_update', { includePrereleases }),
   updateMode: () => invoke('update_mode'),
+  flatpakUpdateState: () => invoke('flatpak_update_state'),
+  onFlatpakUpdate: (listener) => onDesktopEvent<FlatpakUpdateState>('flatpak-update', listener),
+  installFlatpakUpdate: () => invoke('flatpak_update_install'),
   restartApp: () => {
     void invoke('restart_app');
   },

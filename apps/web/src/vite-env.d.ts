@@ -130,6 +130,11 @@ interface DesktopAPI {
   >;
   /** How this build receives updates; a Flatpak build is updated by its repository. */
   updateMode?: () => Promise<'flatpak' | 'selfManaged' | 'manual'>;
+  /** Where the Flatpak build's own update stands; absent on a shell that leaves it to the system. */
+  flatpakUpdateState?: () => Promise<FlatpakUpdateState>;
+  onFlatpakUpdate?: (cb: (state: FlatpakUpdateState) => void) => () => void;
+  /** Installs the waiting Flatpak update; the running app stays on the old version until it is quit. */
+  installFlatpakUpdate?: () => Promise<void>;
   /** Restarts the desktop shell, for when the webview is stuck. */
   restartApp?: () => void;
   /** Saves bytes into the Downloads folder and resolves with the saved path; needs a native command. */
@@ -184,6 +189,11 @@ interface DesktopAPI {
 
 /** Triggers the desktop's global shortcuts portal bound, by keybind id */
 type SystemShortcuts = Record<string, string>;
+
+type FlatpakUpdateState =
+  | { status: 'unavailable' | 'upToDate' | 'available' | 'installed' }
+  | { status: 'installing'; percent: number | null }
+  | { status: 'failed'; message: string };
 
 interface Window {
   desktopAPI?: DesktopAPI;
