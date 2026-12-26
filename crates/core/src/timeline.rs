@@ -18,7 +18,7 @@ use matrix_sdk::{
     ruma::{
         api::client::{receipt::create_receipt::v3::ReceiptType, room::get_room_event},
         events::room::message::{RoomMessageEventContent, RoomMessageEventContentWithoutRelation},
-        EventId, OwnedEventId, OwnedRoomId, OwnedTransactionId, OwnedUserId, RoomId, UInt,
+        EventId, OwnedEventId, OwnedRoomId, OwnedTransactionId, OwnedUserId, RoomId, UInt, UserId,
     },
 };
 use matrix_sdk_ui::timeline::{
@@ -984,6 +984,8 @@ pub struct ShownUpdate {
 const STAY_AT_BOTTOM_UNREAD: usize = 6;
 /// Events loaded around the read marker when a room opens there
 const UNREAD_CONTEXT: u16 = 60;
+/// Pages of the live timeline loaded at most to find the read marker before opening around it
+const UNREAD_ROUNDS: usize = 4;
 
 /// Each `paginate_back` loads until at least this many more items show, or the start
 const MIN_NEW_ITEMS: usize = 10;
@@ -1242,23 +1244,64 @@ async fn at_read_marker(
     room: &matrix_sdk::Room,
     live: &Timeline,
 ) -> (Option<Arc<Timeline>>, Option<UnreadSince>) {
-    let Ok(Some(marker)) = read_up_to(room).await else {
+    let Ok(markers) = ReadMarkers::load(room).await else {
         return (None, None);
     };
-    if !unread_after(room, &marker).await {
+    if markers.is_empty() {
         return (None, None);
     }
-    if has_event(live, &marker).await {
-        let start = unread_start(live, &marker).await;
-        return (None, start.map(|start| UnreadSince { marker, start }));
+    let mut since = since_read(room, &markers).await;
+    // The live timeline loads this page anyway. With it, most rooms turn out to be read, or to have
+    // all their unread messages in the live timeline. A round can load less than it was asked for.
+    for _ in 0..UNREAD_ROUNDS {
+        if since.looked_at >= UNREAD_CONTEXT.into() || reaches_back(live, &since).await {
+            break;
+        }
+        let at_start = match live.paginate_backwards(FIRST_PAGE).await {
+            Ok(at_start) => at_start,
+            Err(error) => {
+                tracing::debug!(room = %room.room_id(), %error, "couldn't tell what is unread");
+                return (None, None);
+            }
+        };
+        since = since_read(room, &markers).await;
+        if at_start {
+            break;
+        }
     }
+    if since.unread.is_empty() && since.read_up_to.is_some() {
+        return (None, None);
+    }
+    if reaches_back(live, &since).await {
+        let start = unread_start(live, |id| since.unread.iter().any(|unread| unread == id)).await;
+        let unread = since.read_up_to.zip(start);
+        return (
+            None,
+            unread.map(|(marker, start)| UnreadSince { marker, start }),
+        );
+    }
+    let marker = match since.read_up_to {
+        Some(marker) => Some(marker),
+        None => markers.newest(room).await,
+    };
+    let Some(marker) = marker else {
+        return (None, None);
+    };
     let focused = build_focused(room, event_focus(marker.clone(), UNREAD_CONTEXT))
         .await
         .ok()
         .map(Arc::new);
-    let shown = focused.as_deref().unwrap_or(live);
-    let mut start = unread_start(shown, &marker).await.unwrap_or_default();
-    start.more = !same_end(shown, live).await;
+    let start = match &focused {
+        Some(focused) => unread_start_after(focused, &marker).await,
+        None => None,
+    };
+    if start.is_none() && since.unread.is_empty() {
+        // Neither the newest messages nor the ones after the marker hold an unread one
+        return (None, None);
+    }
+    let mut start = start.unwrap_or_default();
+    start.more = !same_end(focused.as_deref().unwrap_or(live), live).await;
+    start.count = start.count.max(since.unread.len() as u64);
     if start.more {
         start.count = start
             .count
@@ -1268,36 +1311,130 @@ async fn at_read_marker(
     (focused, Some(UnreadSince { marker, start }))
 }
 
-/// Where the user has read up to: the fully-read marker, else their newest read receipt
-async fn read_up_to(room: &matrix_sdk::Room) -> Result<Option<OwnedEventId>> {
-    use matrix_sdk::ruma::events::{
-        fully_read::FullyReadEventContent,
-        receipt::{ReceiptThread, ReceiptType as StoredReceiptType},
+/// Whether the live timeline holds everything since the room was last read
+async fn reaches_back(live: &Timeline, since: &SinceRead) -> bool {
+    let Some(marker) = &since.read_up_to else {
+        return false;
     };
-    let fully_read = room
-        .account_data_static::<FullyReadEventContent>()
-        .await?
-        .and_then(|raw| raw.deserialize().ok())
-        .map(|event| event.content.event_id);
-    if fully_read.is_some() {
-        return Ok(fully_read);
+    match since.unread.last() {
+        // The marker itself may be hidden, such as a thread reply
+        Some(oldest) => has_event(live, marker).await || has_event(live, oldest).await,
+        None => true,
     }
-    let mut latest: Option<(OwnedEventId, u64)> = None;
-    for receipt_type in [StoredReceiptType::Read, StoredReceiptType::ReadPrivate] {
-        for thread in [ReceiptThread::Main, ReceiptThread::Unthreaded] {
-            let Some((event_id, receipt)) = room
-                .load_user_receipt(receipt_type.clone(), &thread, room.own_user_id())
-                .await?
-            else {
-                continue;
-            };
-            let ts = receipt.ts.map_or(0, |ts| u64::from(ts.0));
-            if latest.as_ref().is_none_or(|(_, newest)| ts > *newest) {
-                latest = Some((event_id, ts));
+}
+
+/// What says how far the user has read. Clients don't move all of them together: many only send
+/// receipts and leave the fully-read marker behind.
+struct ReadMarkers {
+    fully_read: Option<OwnedEventId>,
+    /// The main timeline's receipts and when they were sent, newest first
+    receipts: Vec<(OwnedEventId, u64)>,
+}
+
+impl ReadMarkers {
+    async fn load(room: &matrix_sdk::Room) -> Result<Self> {
+        use matrix_sdk::ruma::events::{
+            fully_read::FullyReadEventContent,
+            receipt::{ReceiptThread, ReceiptType as StoredReceiptType},
+        };
+        let fully_read = room
+            .account_data_static::<FullyReadEventContent>()
+            .await?
+            .and_then(|raw| raw.deserialize().ok())
+            .map(|event| event.content.event_id);
+        let mut receipts = Vec::new();
+        for receipt_type in [StoredReceiptType::Read, StoredReceiptType::ReadPrivate] {
+            for thread in [ReceiptThread::Main, ReceiptThread::Unthreaded] {
+                let receipt = room
+                    .load_user_receipt(receipt_type.clone(), &thread, room.own_user_id())
+                    .await?;
+                if let Some((event_id, receipt)) = receipt {
+                    receipts.push((event_id, receipt.ts.map_or(0, |ts| ts.0.into())));
+                }
             }
         }
+        receipts.sort_by_key(|(_, ts)| std::cmp::Reverse(*ts));
+        Ok(Self {
+            fully_read,
+            receipts,
+        })
     }
-    Ok(latest.map(|(event_id, _)| event_id))
+
+    fn is_empty(&self) -> bool {
+        self.fully_read.is_none() && self.receipts.is_empty()
+    }
+
+    fn contains(&self, event_id: &EventId) -> bool {
+        self.fully_read.as_deref() == Some(event_id)
+            || self.receipts.iter().any(|(id, _)| id == event_id)
+    }
+
+    /// The one furthest along, for when none of them is loaded to compare
+    async fn newest(self, room: &matrix_sdk::Room) -> Option<OwnedEventId> {
+        let receipt = self.receipts.into_iter().next();
+        let (Some(fully_read), Some((receipt, sent))) = (&self.fully_read, &receipt) else {
+            return self.fully_read.or(receipt.map(|(id, _)| id));
+        };
+        // A receipt is sent after its message, so a message newer than the receipt is further along
+        let ahead = fully_read != receipt
+            && room
+                .load_or_fetch_event(fully_read, None)
+                .await
+                .ok()
+                .and_then(|event| event.timestamp())
+                .is_some_and(|ts| u64::from(ts.0) > *sent);
+        Some(if ahead { fully_read } else { receipt }.clone())
+    }
+}
+
+/// What happened in a room's main timeline since it was last read
+#[derive(Debug, Default, PartialEq, Eq)]
+struct SinceRead {
+    /// The event it was read up to, once found
+    read_up_to: Option<OwnedEventId>,
+    /// The messages from others after it, newest first
+    unread: Vec<OwnedEventId>,
+    /// How many events it took, of any kind
+    looked_at: usize,
+}
+
+impl SinceRead {
+    /// Takes the next older event; `Some` once the rest has been read. An event of the user's own
+    /// counts as having read the room up to there, as it does for the room list.
+    fn take(
+        &mut self,
+        raw: &Raw<AnySyncTimelineEvent>,
+        is_marker: impl Fn(&EventId) -> bool,
+        own: &UserId,
+    ) -> Option<()> {
+        self.looked_at += 1;
+        let event_id = raw.get_field::<OwnedEventId>("event_id").ok().flatten()?;
+        let sender = raw.get_field::<OwnedUserId>("sender").ok().flatten();
+        let is_own = sender.is_some_and(|sender| sender == own);
+        if is_marker(&event_id) || (is_own && !off_main(raw)) {
+            self.read_up_to = Some(event_id);
+            return Some(());
+        }
+        if !is_own && unread_in_main(raw) {
+            self.unread.push(event_id);
+        }
+        None
+    }
+}
+
+/// Goes back through the loaded events until where the room was read up to
+async fn since_read(room: &matrix_sdk::Room, markers: &ReadMarkers) -> SinceRead {
+    let mut since = SinceRead::default();
+    let Ok((cache, _drop)) = crate::rooms::event_cache_of(room).await else {
+        return since;
+    };
+    let own = room.own_user_id();
+    let _ = cache
+        .rfind_map_event_in_memory_by(|event| {
+            since.take(event.raw(), |id| markers.contains(id), own)
+        })
+        .await;
+    since
 }
 
 async fn has_event(timeline: &Timeline, event_id: &EventId) -> bool {
@@ -1322,20 +1459,33 @@ async fn same_end(focused: &Timeline, live: &Timeline) -> bool {
 }
 
 /// The unread messages after `marker`, or `None` if it isn't loaded or nothing follows it
-async fn unread_start(timeline: &Timeline, marker: &EventId) -> Option<UnreadStart> {
-    let own = timeline.room().own_user_id().to_owned();
+async fn unread_start_after(timeline: &Timeline, marker: &EventId) -> Option<UnreadStart> {
     let items = timeline.items().await;
     let at = items
         .iter()
         .position(|item| item.as_event().and_then(EventTimelineItem::event_id) == Some(marker))
         .or_else(|| items.iter().position(|item| is_read_marker(item)))?;
-    let mut unread = items
-        .iter()
-        .skip(at + 1)
-        .filter_map(|item| item.as_event())
-        .filter(|event| event.sender() != own)
-        .filter(|event| event.original_json().is_some_and(unread_in_main))
-        .filter_map(|event| Some((event.event_id()?, event)));
+    let own = timeline.room().own_user_id();
+    let after = items.iter().skip(at + 1).filter_map(|item| item.as_event());
+    start_of(
+        after.filter(|event| {
+            event.sender() != own && event.original_json().is_some_and(unread_in_main)
+        }),
+    )
+}
+
+/// Where the messages that are `unread` start in `timeline`, or `None` if it shows none of them
+async fn unread_start(
+    timeline: &Timeline,
+    unread: impl Fn(&EventId) -> bool,
+) -> Option<UnreadStart> {
+    let items = timeline.items().await;
+    let events = items.iter().filter_map(|item| item.as_event());
+    start_of(events.filter(|event| event.event_id().is_some_and(&unread)))
+}
+
+fn start_of<'a>(unread: impl Iterator<Item = &'a EventTimelineItem>) -> Option<UnreadStart> {
+    let mut unread = unread.filter_map(|event| Some((event.event_id()?, event)));
     let (event_id, first) = unread.next()?;
     Some(UnreadStart {
         event_id: Some(event_id.to_string()),
@@ -1371,32 +1521,6 @@ fn open_at(items: &Vector<Arc<TimelineItem>>, first_unread: Option<&str>) -> Opt
         .filter(|item| item.as_event().is_some());
     let first = unread.next()?;
     (unread.count() >= STAY_AT_BOTTOM_UNREAD).then(|| item_id(first).to_owned())
-}
-
-/// Whether someone else sent a message in the main timeline after `marker`; true when the
-/// cache can't tell
-async fn unread_after(room: &matrix_sdk::Room, marker: &EventId) -> bool {
-    let Ok((cache, _drop)) = crate::rooms::event_cache_of(room).await else {
-        return true;
-    };
-    let own = room.own_user_id().to_owned();
-    cache
-        .rfind_map_event_in_memory_by(|event| {
-            if event.event_id() == Some(marker) {
-                return Some(false);
-            }
-            let from_other = event
-                .raw()
-                .get_field::<OwnedUserId>("sender")
-                .ok()
-                .flatten()
-                .is_some_and(|sender| sender != own);
-            (from_other && unread_in_main(event.raw())).then_some(true)
-        })
-        .await
-        .ok()
-        .flatten()
-        .unwrap_or(true)
 }
 
 /// A message (not an edit or a thread reply) that leaves the main timeline unread
@@ -2186,7 +2310,7 @@ impl RoomTimeline {
         loop {
             let focused = changes.borrow_and_update().clone();
             let live = focused.is_none();
-            let mut open = if first {
+            let mut open = if first && self.unread.is_some() {
                 let timeline = focused.clone().unwrap_or_else(|| self.timeline());
                 Some(open_at(&timeline.items().await, first_unread))
             } else {
@@ -2266,7 +2390,7 @@ impl RoomTimeline {
         }
         let focus = event_focus(marker.clone(), UNREAD_CONTEXT);
         let focused = build_focused(&self.room, focus).await?;
-        let first = unread_start(&focused, marker).await;
+        let first = unread_start_after(&focused, marker).await;
         if first.is_some() {
             self.focused.send_replace(Some(Arc::new(focused)));
         }
@@ -3680,6 +3804,50 @@ mod tests {
             Some("$s".to_owned())
         );
         assert_eq!(target(vec![thread_reply("$t")]), None);
+    }
+
+    #[test]
+    fn a_room_is_read_up_to_whichever_marker_is_newest() {
+        let from = |mut event: serde_json::Value, sender: &str| {
+            event["sender"] = json!(sender);
+            event
+        };
+        let me = OwnedUserId::try_from("@me:x").unwrap();
+        // The events are listed newest first
+        let since = |events: Vec<serde_json::Value>, markers: &[&str]| {
+            let mut since = SinceRead::default();
+            events
+                .into_iter()
+                .map(raw_event)
+                .find_map(|raw| since.take(&raw, |id| markers.contains(&id.as_str()), &me));
+            let unread: Vec<_> = since.unread.iter().map(|id| id.to_string()).collect();
+            (since.read_up_to.map(|id| id.to_string()), unread)
+        };
+        let events = || {
+            ["$d", "$c", "$b", "$a"]
+                .map(|id| from(message(id), "@you:x"))
+                .to_vec()
+        };
+        // The receipt is on the newest message while the fully-read marker stayed behind
+        assert_eq!(since(events(), &["$a", "$d"]), (Some("$d".into()), vec![]));
+        assert_eq!(
+            since(events(), &["$b"]),
+            (Some("$b".into()), vec!["$d".into(), "$c".into()])
+        );
+        // Replying read what came before
+        let mut replied = events();
+        replied[1] = from(message("$c"), "@me:x");
+        assert_eq!(
+            since(replied, &["$a"]),
+            (Some("$c".into()), vec!["$d".into()])
+        );
+        // Thread replies, also the user's own, and state changes say nothing about the main timeline
+        let around = vec![
+            from(member("$s"), "@you:x"),
+            from(thread_reply("$t"), "@you:x"),
+            from(thread_reply("$u"), "@me:x"),
+        ];
+        assert_eq!(since(around, &["$old"]), (None, vec![]));
     }
 
     #[test]

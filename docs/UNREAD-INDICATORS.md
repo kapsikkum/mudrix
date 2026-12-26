@@ -38,6 +38,10 @@ icon.
 - The accent dot comes from unread main-timeline messages, mentions or the marked-unread flag, never
   from the notification count.
 
+Opening a room shows a bar and a line where the unread messages start. That is after whichever is
+newest: your read receipt, the fully-read marker (other apps can leave it far behind) or your own
+last message, as for the room's dot. A room with nothing unread shows neither.
+
 "Taking part in" a thread means you started it, replied in it or are mentioned in it.
 
 ## App icon, tray and tab badges
