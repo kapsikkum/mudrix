@@ -27,7 +27,7 @@ export function loadVideoPoster(
   const show = (data: ArrayBuffer) => {
     if (!isMediaCacheScopeCurrent(scope)) throw new Error('Media cache session changed');
     const url = URL.createObjectURL(new Blob([data], { type: POSTER_TYPE }));
-    setCachedBlobUrl(key, url, POSTER_TYPE);
+    setCachedBlobUrl(key, url, POSTER_TYPE, data.byteLength);
     return url;
   };
   return queueMediaLoad(

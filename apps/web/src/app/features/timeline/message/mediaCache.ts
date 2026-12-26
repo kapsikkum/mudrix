@@ -51,12 +51,36 @@ export function onMediaCacheCleared(listener: () => void): () => void {
 }
 
 // In-memory blob URL cache, keyed per account so one account's URLs are never served to another.
-const blobUrlCache = new Map<string, { blobUrl: string; mimeType: string }>();
+const blobUrlCache = new Map<string, { blobUrl: string; mimeType: string; size: number }>();
 const MAX_MEMORY_ENTRIES = 2000;
+// What the loaded pictures and videos may take in memory. The persistent cache has its own limits.
+const MAX_MEMORY_BYTES = 384 * 1024 * 1024;
+let memoryBytes = 0;
 const retained = new Map<string, number>();
 
 function scopedBlobKey(key: string): string {
   return `${getStoredUserId() ?? 'anon'}\0${key}`;
+}
+
+/** The bytes held by the in-memory cache. Only for tests. */
+export function mediaMemoryBytes(): number {
+  return memoryBytes;
+}
+
+/**
+ * Drops the least recently used entries while the cache is over its count or byte limit. An entry
+ * that is on screen (retained) stays, and so does `keep`: the newest one, even when it alone is
+ * over the limit.
+ */
+function evictOverBudget(keep?: string): void {
+  if (blobUrlCache.size <= MAX_MEMORY_ENTRIES && memoryBytes <= MAX_MEMORY_BYTES) return;
+  for (const [lruKey, entry] of blobUrlCache) {
+    if (blobUrlCache.size <= MAX_MEMORY_ENTRIES && memoryBytes <= MAX_MEMORY_BYTES) break;
+    if (lruKey === keep || retained.has(entry.blobUrl)) continue;
+    URL.revokeObjectURL(entry.blobUrl);
+    blobUrlCache.delete(lruKey);
+    memoryBytes -= entry.size;
+  }
 }
 
 export function getCachedBlobUrl(key: string): string | null {
@@ -68,21 +92,18 @@ export function getCachedBlobUrl(key: string): string | null {
   return entry.blobUrl;
 }
 
-export function setCachedBlobUrl(key: string, blobUrl: string, mimeType: string): void {
+/** `size` is the blob's size in bytes: what it counts for against the memory limit. */
+export function setCachedBlobUrl(key: string, blobUrl: string, mimeType: string, size = 0): void {
   const scopedKey = scopedBlobKey(key);
   const existing = blobUrlCache.get(scopedKey);
   if (existing) {
-    URL.revokeObjectURL(existing.blobUrl);
+    memoryBytes -= existing.size;
+    if (existing.blobUrl !== blobUrl) URL.revokeObjectURL(existing.blobUrl);
+    blobUrlCache.delete(scopedKey);
   }
-  if (blobUrlCache.size >= MAX_MEMORY_ENTRIES) {
-    for (const [lruKey, evicted] of blobUrlCache) {
-      if (retained.has(evicted.blobUrl)) continue;
-      URL.revokeObjectURL(evicted.blobUrl);
-      blobUrlCache.delete(lruKey);
-      break;
-    }
-  }
-  blobUrlCache.set(scopedKey, { blobUrl, mimeType });
+  blobUrlCache.set(scopedKey, { blobUrl, mimeType, size });
+  memoryBytes += size;
+  evictOverBudget(scopedKey);
 }
 
 export function deleteCachedBlobUrl(key: string, revoke = false): void {
@@ -91,9 +112,10 @@ export function deleteCachedBlobUrl(key: string, revoke = false): void {
   if (!existing) return;
   if (revoke) URL.revokeObjectURL(existing.blobUrl);
   blobUrlCache.delete(scopedKey);
+  memoryBytes -= existing.size;
 }
 
-/** Keeps a URL that is playing from being dropped to make room. Returns the release. */
+/** Keeps a URL that is shown or playing from being dropped to make room. Returns the release. */
 export function retainCachedBlobUrl(blobUrl: string): () => void {
   retained.set(blobUrl, (retained.get(blobUrl) ?? 0) + 1);
   let released = false;
@@ -101,8 +123,14 @@ export function retainCachedBlobUrl(blobUrl: string): () => void {
     if (released) return;
     released = true;
     const left = (retained.get(blobUrl) ?? 1) - 1;
-    if (left > 0) retained.set(blobUrl, left);
-    else retained.delete(blobUrl);
+    if (left > 0) {
+      retained.set(blobUrl, left);
+    } else {
+      retained.delete(blobUrl);
+      // What was kept only because it was shown can go now. Not at once: when a component swaps
+      // one URL for another, the new one is retained right after this release.
+      queueMicrotask(() => evictOverBudget());
+    }
   };
 }
 
@@ -118,6 +146,7 @@ export function clearMediaCache(): Promise<void> {
     URL.revokeObjectURL(entry.blobUrl);
   }
   blobUrlCache.clear();
+  memoryBytes = 0;
   for (const listener of [...mediaCacheClearListeners]) listener();
 
   const pending = dbPromise;
@@ -204,7 +233,7 @@ export function cacheOwnUpload(source: unknown, blob: Blob, mimeType: string): v
     // Never trust the declared type: an SVG/HTML blob opened in a tab would run as the app
     const type = getSafeMimeType(mimeType);
     const safe = blob.type === type ? blob : new Blob([blob], { type });
-    setCachedBlobUrl(key, URL.createObjectURL(safe), type);
+    setCachedBlobUrl(key, URL.createObjectURL(safe), type, safe.size);
   } catch {
     // Caching is best-effort
   }

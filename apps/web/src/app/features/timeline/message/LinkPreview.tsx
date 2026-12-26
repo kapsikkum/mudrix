@@ -19,7 +19,12 @@ import { RedditEmbed } from '../embeds/RedditEmbed';
 import { SpotifyEmbed } from '../embeds/SpotifyEmbed';
 import { XPostEmbed } from '../embeds/XPostEmbed';
 import { YouTubeEmbed } from './YouTubeEmbed';
-import { getCachedBlobUrl, mediaSourceCacheKey, setCachedBlobUrl } from './mediaCache';
+import {
+  getCachedBlobUrl,
+  mediaSourceCacheKey,
+  retainCachedBlobUrl,
+  setCachedBlobUrl,
+} from './mediaCache';
 import * as css from './LinkPreview.css';
 
 interface LinkPreviewProps {
@@ -66,7 +71,7 @@ function usePreviewImage(
         if (!type.startsWith('image/')) throw new Error('not an image');
         const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type }));
         // Owned by the shared media cache from here on; never revoke it here.
-        setCachedBlobUrl(encryptedKey, url, type);
+        setCachedBlobUrl(encryptedKey, url, type, bytes.byteLength);
         if (alive) setEncrypted({ key: encryptedKey, src: url });
       } catch {
         if (alive) setEncrypted({ key: encryptedKey, src: null });
@@ -77,6 +82,10 @@ function usePreviewImage(
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the key identifies the source
   }, [client, encryptedKey]);
+
+  // What is shown must not be dropped to make room in the in-memory cache
+  const encryptedSrc = encrypted?.src ?? null;
+  useEffect(() => (encryptedSrc ? retainCachedBlobUrl(encryptedSrc) : undefined), [encryptedSrc]);
 
   if (encryptedKey) {
     const done = encrypted?.key === encryptedKey;

@@ -47,6 +47,7 @@ import { MessageGallery } from './GalleryGrid';
 import { useRoomMediaViewer } from './RoomMediaViewer';
 import { mediaKeysOf } from './roomMedia';
 import { useDecryptedMedia } from './encryption';
+import { retainCachedBlobUrl } from './mediaCache';
 import { getMediaInfoSpoiler } from './spoiler';
 import type { MediaCover } from './MediaSpoiler';
 import { markdownToHtml, plainTextToHtml } from '@/util/markdownToHtml';
@@ -257,6 +258,9 @@ export const Message = memo(function Message({
     initialTime?: number;
     loadingFull?: boolean;
   } | null>(null);
+  // The open lightbox's media must not be dropped to make room in the in-memory cache
+  const lightboxSrc = lightboxItem?.src;
+  useEffect(() => (lightboxSrc ? retainCachedBlobUrl(lightboxSrc) : undefined), [lightboxSrc]);
   const [viewSourceEvent, setViewSourceEvent] = useState<MatrixEvent | null>(null);
   const [editHistoryId, setEditHistoryId] = useState<string | null>(null);
   const [devModeEnabled] = useAtom(developerModeAtom);

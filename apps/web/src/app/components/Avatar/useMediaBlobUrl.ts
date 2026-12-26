@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { MudrixClient as MatrixClient } from '@mudrix/core';
 import { fetchMediaBlobUrl, mediaBlobCacheKey } from './fetchMediaBlobUrl';
-import { deleteCachedBlobUrl, getCachedBlobUrl } from '@/app/features/timeline/message/mediaCache';
+import {
+  deleteCachedBlobUrl,
+  getCachedBlobUrl,
+  retainCachedBlobUrl,
+} from '@/app/features/timeline/message/mediaCache';
 
 export interface MediaBlobOptions {
   width?: number;
@@ -72,6 +76,10 @@ export function useMediaBlobUrl(
       alive = false;
     };
   }, [mxcUrl, client, isMxc, cacheKey, width, height, resizeMethod, enabled, nonce]);
+
+  // What is shown must not be dropped to make room in the in-memory cache
+  const shownSrc = state.src;
+  useEffect(() => (shownSrc ? retainCachedBlobUrl(shownSrc) : undefined), [shownSrc]);
 
   const refetch = useCallback(() => {
     if (!cacheKey) return;

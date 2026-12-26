@@ -14,6 +14,7 @@ import {
   getCachedBlobUrl,
   setCachedBlobUrl,
   deleteCachedBlobUrl,
+  retainCachedBlobUrl,
   isMediaCacheScopeCurrent,
   type MediaCacheScope,
 } from './mediaCache';
@@ -97,7 +98,7 @@ async function resolveCached(
   const cached = await getCachedMedia(key, scope);
   if (!cached || !isMediaCacheScopeCurrent(scope)) return null;
   const blobUrl = URL.createObjectURL(new Blob([cached.data], { type: cached.mimeType }));
-  setCachedBlobUrl(key, blobUrl, cached.mimeType);
+  setCachedBlobUrl(key, blobUrl, cached.mimeType, cached.data.byteLength);
   return blobUrl;
 }
 
@@ -110,7 +111,7 @@ async function storeDecrypted(
   const type = getSafeMimeType(target.mimeType ?? '');
   const buffer = bytes.slice().buffer as ArrayBuffer;
   const blobUrl = URL.createObjectURL(new Blob([buffer], { type }));
-  setCachedBlobUrl(target.key, blobUrl, type);
+  setCachedBlobUrl(target.key, blobUrl, type, buffer.byteLength);
   // Persist after the blob exists: the image can show as soon as its bytes arrived instead of
   // waiting for the IndexedDB write (and its limit scan) to finish, which is slow on WebKitGTK.
   // setCachedMedia re-checks the session scope itself, so a sign-out in between cannot store it.
@@ -184,7 +185,7 @@ async function resolvePlainWithProgress(
   // Never trust a declared type: only known-safe ones reach the blob
   const type = getSafeMimeType(sniffed ?? mimeType ?? '');
   const blobUrl = URL.createObjectURL(new Blob([bytes as BlobPart], { type }));
-  setCachedBlobUrl(key, blobUrl, type);
+  setCachedBlobUrl(key, blobUrl, type, bytes.byteLength);
   return blobUrl;
 }
 
@@ -251,6 +252,10 @@ export function useDecryptedMedia(
   const setMediaSrc = useCallback((url: string | null) => setMediaSrc_(url), []);
   const setThumbnailSrc = useCallback((url: string | null) => setThumbnailSrc_(url), []);
 
+  // What is shown must not be dropped to make room in the in-memory cache
+  useEffect(() => (mediaSrc ? retainCachedBlobUrl(mediaSrc) : undefined), [mediaSrc]);
+  useEffect(() => (thumbnailSrc ? retainCachedBlobUrl(thumbnailSrc) : undefined), [thumbnailSrc]);
+
   const media: MediaInfo | null = entryMedia(event);
   const type = event.content.type;
   const isImage = type === 'image';
@@ -269,6 +274,10 @@ export function useDecryptedMedia(
   const onDemand = type === 'audio' || (type === 'file' && !textCard);
   const fullTarget = encryptedTarget(media?.source ?? null, fullMimeType);
   const mxcUrl = plainMediaUrl(media?.source);
+  // An unencrypted file that is already in the cache is shown straight from loadPlainMedia,
+  // without passing through mediaSrc, so it is held here.
+  const plainShown = !mediaSrc && mxcUrl ? getCachedBlobUrl(mediaBlobCacheKey(mxcUrl)) : null;
+  useEffect(() => (plainShown ? retainCachedBlobUrl(plainShown) : undefined), [plainShown]);
   const near = useNearViewport(targetRef, enabled && !textCard && !onDemand && media !== null);
   // On screen first, then what is only near it; without a target the media is shown right away.
   const loadPriority = useCallback(

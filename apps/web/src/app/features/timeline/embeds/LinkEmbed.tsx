@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { MudrixClient } from '@mudrix/core';
 import { useLinkPreview } from '@/app/hooks/useLinkPreview';
 import { fetchMediaBlobUrl } from '@/app/components/Avatar';
+import { retainCachedBlobUrl } from '@/app/features/timeline/message/mediaCache';
 import { linkEmbedModeAtoms } from '@/app/store/atoms';
 import { providerEmbedData } from '@/util/embedCard';
 import { checkPublicHttpsUrl } from '@/util/integrationFetch';
@@ -86,6 +87,7 @@ export function LinkEmbed({ url, match, mode, client, isEncrypted }: LinkEmbedPr
       cancelled = true;
     };
   }, [ogImage, client, mode, isFrame]);
+  useEffect(() => (thumb ? retainCachedBlobUrl(thumb) : undefined), [thumb]);
 
   if (!plan) return null;
 
