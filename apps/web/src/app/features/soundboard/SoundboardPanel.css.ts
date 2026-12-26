@@ -144,7 +144,9 @@ const padBase = style({
   ':disabled': { opacity: 0.5, cursor: 'not-allowed', transform: 'none' },
   '@media': {
     '(pointer: coarse)': { minHeight: '72px' },
-    '(prefers-reduced-motion: reduce)': { transition: 'none' },
+  },
+  selectors: {
+    'html.reduce-motion &': { transition: 'none' },
   },
 });
 
@@ -155,7 +157,7 @@ export const padShake = style([
   {
     borderColor: vars.color.warning,
     animation: `${shake} 320ms ease`,
-    '@media': { '(prefers-reduced-motion: reduce)': { animation: 'none' } },
+    selectors: { 'html.reduce-motion &': { animation: 'none' } },
   },
 ]);
 export const padEditing = style([

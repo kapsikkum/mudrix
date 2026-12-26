@@ -207,7 +207,7 @@ export const skeleton = style({
   flexDirection: 'column',
   gap: '8px',
   animation: `${pulse} 1.6s ease-in-out infinite`,
-  '@media': { '(prefers-reduced-motion: reduce)': { animation: 'none' } },
+  selectors: { 'html.reduce-motion &': { animation: 'none' } },
 });
 
 export const skeletonBar = style({

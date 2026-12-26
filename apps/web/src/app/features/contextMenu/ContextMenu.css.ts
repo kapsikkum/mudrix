@@ -136,7 +136,7 @@ export const sheetBackdrop = style({
   zIndex: 9998,
   backgroundColor: SHEET_SCRIM,
   animation: `${fadeIn} 160ms ease-out`,
-  '@media': { '(prefers-reduced-motion: reduce)': { animation: 'none' } },
+  selectors: { 'html.reduce-motion &': { animation: 'none' } },
 });
 
 export const sheet = style({
@@ -157,7 +157,7 @@ export const sheet = style({
   touchAction: 'pan-y',
   outline: 'none',
   animation: `${sheetIn} 220ms cubic-bezier(0.2, 0.9, 0.3, 1)`,
-  '@media': { '(prefers-reduced-motion: reduce)': { animation: 'none' } },
+  selectors: { 'html.reduce-motion &': { animation: 'none' } },
 });
 
 export const sheetGrabber = style({
