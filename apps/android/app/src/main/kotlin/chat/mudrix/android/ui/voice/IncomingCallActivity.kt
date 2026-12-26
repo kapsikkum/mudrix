@@ -53,6 +53,7 @@ import chat.mudrix.android.matrix.RingingCall
 import chat.mudrix.android.matrix.displayName
 import chat.mudrix.android.ui.Avatar
 import chat.mudrix.android.ui.PhWeight
+import chat.mudrix.android.ui.applyCaptureBlock
 import chat.mudrix.android.ui.followReducedMotion
 import chat.mudrix.android.ui.theme.MudrixThemeRoot
 import chat.mudrix.android.ui.theme.rememberAppTheme
@@ -71,6 +72,7 @@ class IncomingCallActivity : AppCompatActivity() {
         showOverLockScreen()
         enableEdgeToEdge()
         followReducedMotion()
+        applyCaptureBlock(app.prefs.blockScreenCapture)
         if (intent.getBooleanExtra(EXTRA_ANSWER, false)) {
             answer()
             return

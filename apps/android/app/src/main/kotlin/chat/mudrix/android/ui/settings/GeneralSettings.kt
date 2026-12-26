@@ -553,6 +553,14 @@ internal fun PrivacySettings(onBack: () -> Unit) {
                 note = tr("settings.privacy.streamer.note"),
             )
         }
+        SettingsSection {
+            ToggleRow(
+                tr("settings.desktop.blockScreenCapture"),
+                prefs.blockScreenCapture,
+                { prefs.blockScreenCapture = it },
+                note = tr("settings.desktop.blockScreenCaptureNote"),
+            )
+        }
         SettingsSection(tr("settings.privacy.other")) {
             ToggleRow(
                 tr("settings.appearance.showPresenceDots"),

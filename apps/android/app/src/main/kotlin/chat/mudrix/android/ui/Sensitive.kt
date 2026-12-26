@@ -1,6 +1,8 @@
 package chat.mudrix.android.ui
 
+import android.app.Activity
 import android.os.Build
+import android.view.WindowManager
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -24,4 +26,13 @@ fun isStreamerModeActive(): Boolean {
 fun Modifier.sensitive(): Modifier {
     if (!isStreamerModeActive()) return this
     return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) blur(8.dp) else alpha(0f)
+}
+
+/**
+ * Keeps this window out of screenshots, screen recordings, screen shares and the recents thumbnail, or lets it back in.
+ * Dialogs, menus and sheets opened from the window follow it.
+ */
+fun Activity.applyCaptureBlock(block: Boolean) {
+    if (block) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+    else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
 }

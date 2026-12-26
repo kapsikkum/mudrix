@@ -83,6 +83,7 @@ import chat.mudrix.android.ui.PhWeight
 import chat.mudrix.android.ui.RowDivider
 import chat.mudrix.android.ui.Spinner
 import chat.mudrix.android.ui.WizardTextField
+import chat.mudrix.android.ui.applyCaptureBlock
 import chat.mudrix.android.ui.followReducedMotion
 import chat.mudrix.android.ui.theme.MudrixThemeRoot
 import chat.mudrix.android.ui.theme.rememberAppTheme
@@ -113,6 +114,7 @@ class ShareActivity : ComponentActivity() {
         lifecycleScope.launch { app.session.restore() }
         lifecycleScope.launch { load(intent) }
         followReducedMotion()
+        applyCaptureBlock(app.prefs.blockScreenCapture)
         setContent {
             CompositionLocalProvider(LocalSession provides app.session, LocalPrefs provides app.prefs) {
                 MudrixThemeRoot(rememberAppTheme(app.prefs)) {

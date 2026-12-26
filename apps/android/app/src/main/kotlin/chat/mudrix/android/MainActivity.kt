@@ -55,6 +55,7 @@ import chat.mudrix.android.ui.settings.EncryptionSetupScreen
 import chat.mudrix.android.ui.settings.EncryptionSetupState
 import chat.mudrix.android.ui.PrimaryButton
 import chat.mudrix.android.ui.WizardLogo
+import chat.mudrix.android.ui.applyCaptureBlock
 import chat.mudrix.android.ui.followReducedMotion
 import chat.mudrix.android.ui.home.MainScreen
 import chat.mudrix.android.ui.login.LoginScreen
@@ -86,6 +87,8 @@ class MainActivity : AppCompatActivity() {
         enableEdgeToEdge()
         handle(intent)
         followReducedMotion()
+        // Before the first frame, so neither it nor the recents thumbnail can be captured
+        applyCaptureBlock(app.prefs.blockScreenCapture)
         setContent {
             // Status and navigation bar icons follow the app's theme, not the system's
             val resolved = rememberAppTheme(app.prefs)
@@ -103,6 +106,9 @@ class MainActivity : AppCompatActivity() {
                 if (inCall) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             }
+            // The setting applies as soon as it is switched
+            val blockCapture = app.prefs.blockScreenCapture
+            LaunchedEffect(blockCapture) { applyCaptureBlock(blockCapture) }
             val calls = CallManager.shared
             val joined = calls.state == CallManager.State.Joined
             val screen = pipWatching(calls) || pipFeatured(calls.participants)?.screen == true
