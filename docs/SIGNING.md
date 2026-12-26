@@ -33,8 +33,8 @@ Repository secrets (Settings -> Secrets and variables -> Actions):
 
 The Android workflow builds `assembleFdroidRelease`, verifies the signature with `apksigner`, and
 uploads `mudrix-android-fdroid-release` (package `chat.mudrix.mobile`) only when the run started from
-the version tag `v<package.json version>` and all four secrets exist. A branch push (including
-`web-look`) and a pull request upload only the debug APK. Every run removes the keystore copy and
+the version tag `v<package.json version>` and all four secrets exist. A branch push and a pull
+request upload only the debug APK. Every run removes the keystore copy and
 `keystore.properties` from the workspace at the end, whatever happened.
 
 For a local signed build:
