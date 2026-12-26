@@ -1073,6 +1073,19 @@
     "settings": {
       "general": {
         "spaceId": "Space ID"
+      },
+      "permissions": {
+        "confirmMessage": "These changes affect everyone in this space and can leave you unable to undo them. Apply them?",
+        "groups": {
+          "profile": "Space profile",
+          "settings": "Space settings"
+        },
+        "rows": {
+          "change_avatar": "Change space avatar",
+          "change_name": "Change space name",
+          "change_alias": "Change main address for the space",
+          "change_join_rules": "Change space access"
+        }
       }
     },
     "pinToSidebar": "Pin to sidebar",

@@ -1073,6 +1073,19 @@
     "settings": {
       "general": {
         "spaceId": "スペースID"
+      },
+      "permissions": {
+        "confirmMessage": "この変更はスペースの全員に影響し、元に戻せなくなる可能性があります。適用しますか？",
+        "groups": {
+          "profile": "スペースのプロフィール",
+          "settings": "スペースの設定"
+        },
+        "rows": {
+          "change_avatar": "スペースのアバターを変更",
+          "change_name": "スペース名を変更",
+          "change_alias": "スペースのメインアドレスを変更",
+          "change_join_rules": "スペースへのアクセスを変更"
+        }
       }
     },
     "pinToSidebar": "サイドバーに固定",

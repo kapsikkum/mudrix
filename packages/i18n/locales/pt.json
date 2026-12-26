@@ -1073,6 +1073,19 @@
     "settings": {
       "general": {
         "spaceId": "ID do espaço"
+      },
+      "permissions": {
+        "confirmMessage": "Estas alterações afetam todos neste espaço e podem impedir que você as desfaça. Aplicá-las?",
+        "groups": {
+          "profile": "Perfil do espaço",
+          "settings": "Configurações do espaço"
+        },
+        "rows": {
+          "change_avatar": "Alterar avatar do espaço",
+          "change_name": "Alterar nome do espaço",
+          "change_alias": "Alterar endereço principal do espaço",
+          "change_join_rules": "Alterar acesso ao espaço"
+        }
       }
     },
     "pinToSidebar": "Fixar na barra lateral",

@@ -1073,6 +1073,19 @@
     "settings": {
       "general": {
         "spaceId": "Space-ID"
+      },
+      "permissions": {
+        "confirmMessage": "Deze wijzigingen hebben invloed op iedereen in deze space en kunnen ertoe leiden dat je ze niet meer ongedaan kunt maken. Toepassen?",
+        "groups": {
+          "profile": "Space-profiel",
+          "settings": "Space-instellingen"
+        },
+        "rows": {
+          "change_avatar": "Space-avatar wijzigen",
+          "change_name": "Naam van de space wijzigen",
+          "change_alias": "Hoofdadres van de space wijzigen",
+          "change_join_rules": "Toegang tot de space wijzigen"
+        }
       }
     },
     "pinToSidebar": "Vastzetten in zijbalk",
