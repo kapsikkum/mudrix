@@ -11,7 +11,7 @@ import {
   TrashIcon,
 } from '@phosphor-icons/react';
 import { useAtom, useAtomValue, useSetAtom } from 'jotai';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { useQueries } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useVirtualizer } from '@tanstack/react-virtual';
@@ -68,6 +68,16 @@ import {
 } from '@/app/store/atoms/settings';
 import { buildSpaceMenu, markSpaceAsRead, buildHomeMenu, buildDmsMenu } from './spaceContextMenu';
 import { RoomListItem, DmListItem } from './RoomListItem';
+import {
+  RoomRevealCoordinator,
+  intendedSidebarContext,
+  isRowFullyVisible,
+  isRowRevealVisible,
+  revealAlignFor,
+  roomIdFromRoomPath,
+  type RevealRow,
+  type RevealSidebarView,
+} from './roomReveal';
 import { UserPanel } from './UserPanel';
 import { isTextFieldTarget } from '@/app/features/keyboardShortcuts/keyEvents';
 import { useMediaQuery } from '@/app/hooks/useMediaQuery';
@@ -382,6 +392,7 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
   const favouriteRooms = useAtomValue(favouriteRoomsAtom);
   const lowPriorityRooms = useAtomValue(lowPriorityRoomsAtom);
   const navigate = useNavigate();
+  const location = useLocation();
   const client = getMatrixClientOrNull();
   const toast = useToast();
   const { openContextMenu } = useContextMenu();
@@ -393,6 +404,7 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
   const showSpaceAvatars = useAtomValue(showSpaceAvatarsAtom);
   const { spaces } = useSpaces();
   const setDrawerOpen = useSetAtom(mobileDrawerOpenAtom);
+  const drawerOpen = useAtomValue(mobileDrawerOpenAtom);
   const isMobile = useMediaQuery('(max-width: 768px)');
   const sidebarOverlay = useMediaQuery(PANEL_OVERLAY_QUERY);
   const [roomListWidth, setRoomListWidth] = useAtom(roomListWidthAtom);
@@ -1908,6 +1920,162 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
     el.scrollTop = savedScroll.current.get(listKey) ?? 0;
     pendingRestore.current = null;
   }, [listKey, listRowCount]);
+
+  // Reveal the selected row once per room navigation, after the restore above
+  // has had its say: cold deep links and lists still loading keep the reveal
+  // pending, a closed drawer makes it wait until it can be seen, and a room
+  // that is not in the active view yet reveals when that view arrives.
+  // `align: 'auto'` leaves a row that is already in view where it is.
+  const [roomReveal] = useState(() => new RoomRevealCoordinator());
+  const homeRevealRows = useMemo(
+    (): RevealRow[] =>
+      homeItems.map((it) =>
+        it.kind === 'room' || it.kind === 'dm'
+          ? { roomId: it.entry.roomId, compact: it.compact }
+          : { roomId: null }
+      ),
+    [homeItems]
+  );
+  const spaceRevealRows = useMemo(
+    (): RevealRow[] =>
+      spaceItems.map((it) =>
+        it.kind === 'room' ? { roomId: it.item.roomId, compact: it.compact } : { roomId: null }
+      ),
+    [spaceItems]
+  );
+  const dmRevealRows = useMemo(
+    (): RevealRow[] =>
+      dmRows.map((row) => (row.kind === 'dm' ? { roomId: row.entry.roomId } : { roomId: null })),
+    [dmRows]
+  );
+  const revealRows = isDmView ? dmRevealRows : isSpaceView ? spaceRevealRows : homeRevealRows;
+  const activeRevealVirtualizer = isDmView
+    ? dmVirtualizer
+    : isSpaceView
+      ? spaceVirtualizer
+      : homeVirtualizer;
+  const urlRoomId = roomIdFromRoomPath(location.pathname);
+  const navigationKey = location.key;
+  const revealPossible = !sidebarOverlay || drawerOpen;
+  // The context this URL is meant to show may not be the committed one yet:
+  // the location (and its key) updates before ClientLayout's route sync, and
+  // a deep link's space remap waits for the async space graph. Until the
+  // committed sidebar context is the intended one, a row found here could
+  // belong to the wrong list — two spaces can even share the room — so the
+  // reveal waits instead of scrolling, and consuming, in that list.
+  const navState = location.state as {
+    sidebarView?: RevealSidebarView;
+    currentSpaceId?: string | null;
+  } | null;
+  const intendedContext = intendedSidebarContext({
+    pathname: location.pathname,
+    stateSidebar: navState?.sidebarView,
+    stateSpaceId: navState?.currentSpaceId,
+    committed: { view: sidebarView, spaceId: currentSpaceId },
+    graph: spaceGraph,
+    mergeHomeAndDms,
+  });
+  const sidebarContextMatches =
+    intendedContext.view === sidebarView && intendedContext.spaceId === currentSpaceId;
+  // One reveal per route-resolved context under a navigation: while the
+  // graph is still out the intended context can be a provisional Home that
+  // the room list (published before the graph) briefly shows the room in;
+  // when ClientLayout remaps to the room's space under the same navigation
+  // key, the coordinator re-arms for that context. Manual sidebar switches
+  // navigate (a new key), so they do not re-arm this navigation.
+  const revealContextKey = `${sidebarView}:${currentSpaceId ?? ''}`;
+  const revealDeps = [
+    currentRoomId,
+    urlRoomId,
+    navigationKey,
+    revealRows,
+    revealPossible,
+    activeRevealVirtualizer,
+    roomReveal,
+    sidebarContextMatches,
+    intendedContext.view,
+    intendedContext.spaceId,
+    revealContextKey,
+  ];
+
+  // First pass, before paint and after the restore above has set the real
+  // scroll offset: an already visible row is left alone (the virtualizer's
+  // cached offset may not have caught up with the restore yet), a tall row
+  // already aligned at its top is left alone, and any other row is scrolled
+  // to (`align: 'auto'`, or its top for a tall row). Nothing is consumed here.
+  useLayoutEffect(() => {
+    // ClientLayout syncs the room atom from the URL in its own layout effect,
+    // which runs after this one: until the atom agrees with the URL there is
+    // nothing to reveal for the new navigation yet.
+    if (currentRoomId !== urlRoomId || !sidebarContextMatches) return;
+    roomReveal.syncNavigation(currentRoomId, navigationKey, revealContextKey);
+    const reveal = roomReveal.peekReveal(revealRows, revealPossible);
+    if (!reveal) return;
+    const el = roomListRef.current;
+    const item = activeRevealVirtualizer.measurementsCache[reveal.index];
+    if (el && item && isRowFullyVisible(item, el.scrollTop, el.clientHeight)) return;
+    if (
+      el &&
+      item &&
+      revealAlignFor(item, el.clientHeight) === 'start' &&
+      Math.abs(item.start - el.scrollTop) <= 1
+    ) {
+      return;
+    }
+    activeRevealVirtualizer.scrollToIndex(reveal.index, {
+      align: el && item ? revealAlignFor(item, el.clientHeight) : 'auto',
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, revealDeps);
+
+  // Second pass, after paint: the reveal is consumed only inside the
+  // animation-frame verification below, never synchronously in this effect,
+  // so a cleanup before the frame (a StrictMode replay, a context or rows
+  // change) cancels it and the replayed pass reschedules instead of having
+  // already consumed a reveal whose scroll may not survive. A restore that
+  // reset the scroll in between likewise leaves it pending for the next pass.
+  useEffect(() => {
+    if (currentRoomId !== urlRoomId || !sidebarContextMatches) return;
+    roomReveal.syncNavigation(currentRoomId, navigationKey, revealContextKey);
+    const reveal = roomReveal.peekReveal(revealRows, revealPossible);
+    if (!reveal) return;
+    let rafId = 0;
+    let cancelled = false;
+    const scrollTargetVisible = () => {
+      const el = roomListRef.current;
+      const item = activeRevealVirtualizer.measurementsCache[reveal.index];
+      return (
+        !!el &&
+        !!item &&
+        revealRows[reveal.index]?.roomId === reveal.roomId &&
+        isRowRevealVisible(item, el.scrollTop, el.clientHeight)
+      );
+    };
+    const scrollReveal = () => {
+      const el = roomListRef.current;
+      const item = activeRevealVirtualizer.measurementsCache[reveal.index];
+      activeRevealVirtualizer.scrollToIndex(reveal.index, {
+        align: el && item ? revealAlignFor(item, el.clientHeight) : 'auto',
+      });
+    };
+    const verify = (attempt: number) => {
+      if (cancelled) return;
+      if (scrollTargetVisible()) {
+        roomReveal.commitReveal(reveal);
+        return;
+      }
+      if (attempt >= 1) return;
+      scrollReveal();
+      rafId = requestAnimationFrame(() => verify(attempt + 1));
+    };
+    if (!scrollTargetVisible()) scrollReveal();
+    rafId = requestAnimationFrame(() => verify(0));
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(rafId);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, revealDeps);
 
   useEffect(() => {
     if (!isSpaceView && !isDmView) homeVirtualizer.measure();
