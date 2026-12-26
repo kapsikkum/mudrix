@@ -2063,6 +2063,23 @@ export const systemMsgInlineName = style({
   verticalAlign: 'middle',
 });
 
+export const systemMsgPackPreview = style({
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: '4px',
+  marginInlineStart: '6px',
+  verticalAlign: 'middle',
+  flexWrap: 'wrap',
+});
+
+export const systemMsgPackPreviewImg = style({
+  width: chatSize(1.25),
+  height: chatSize(1.25),
+  objectFit: 'contain',
+  borderRadius: vars.radius.sm,
+  backgroundColor: vars.color.bgPrimary,
+});
+
 export const systemMsgName = style({
   font: 'inherit',
   color: 'inherit',

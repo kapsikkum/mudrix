@@ -431,6 +431,23 @@ export type EntryContent =
       avatarUrl: string | null;
     }
   | {
+      type: 'packChange';
+      stateKey: string;
+      action: PackChangeKind;
+      /**
+       * The pack's display name after the change, or its last known name for a deletion
+       */
+      name: string | null;
+      /**
+       * The previous display name when a pack was renamed or deleted
+       */
+      previousName: string | null;
+      /**
+       * MXC URLs of the images involved, for a small preview strip
+       */
+      previewUrls: Array<string>;
+    }
+  | {
       type: 'state';
       eventType: string;
       stateKey: string;
@@ -985,6 +1002,12 @@ export type NotificationPrefs = {
   roomMentions: boolean;
   keywords: Array<string>;
 };
+
+/**
+ * What happened to a room pack in a state change
+ */
+export type PackChangeKind =
+  'created' | 'addedImages' | 'removedImages' | 'renamed' | 'deleted' | 'changed';
 
 export type PackImage = {
   shortcode: string;

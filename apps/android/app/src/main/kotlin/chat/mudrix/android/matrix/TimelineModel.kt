@@ -44,6 +44,7 @@ import chat.mudrix.android.ui.L10n
 import chat.mudrix.core.AttachmentOptions
 import chat.mudrix.core.CallHistoryView
 import chat.mudrix.core.EntryContent
+import chat.mudrix.core.PackChangeKind
 import chat.mudrix.core.PersonaView
 import chat.mudrix.core.GalleryFiles
 import chat.mudrix.core.GalleryItem
@@ -170,6 +171,8 @@ data class ChatEntry(
             val name: String? = null,
             val avatarUrl: String? = null,
             val links: List<SystemLink> = emptyList(),
+            /** Small pack images for a room pack change summary */
+            val previewUrls: List<String> = emptyList(),
         ) : Kind
         data class Call(val call: CallHistoryView) : Kind
         data class DateDivider(val date: Instant) : Kind
@@ -1269,6 +1272,22 @@ class TimelineModel(
                     val links = if (start >= 0) listOf(ChatEntry.SystemLink(start, start + name.length, content.userId)) else emptyList()
                     val avatar = content.avatarUrl ?: event.senderAvatar.takeIf { event.sender == content.userId && content.avatar == null }
                     ChatEntry.Kind.System(text, content.userId, name, avatar, links)
+                }
+                is EntryContent.PackChange -> {
+                    val fallback = L10n.format("room.settings.emojis.roomPack")
+                    val pack = content.name?.trim()?.takeIf { it.isNotEmpty() } ?: fallback
+                    val old = content.previousName?.trim()?.takeIf { it.isNotEmpty() } ?: fallback
+                    val name = event.senderName ?: event.sender
+                    val users = mapOf("name" to event.sender)
+                    val (text, links) = when (content.action) {
+                        PackChangeKind.created -> linked("timeline.packCreated", users, name, pack)
+                        PackChangeKind.addedImages -> linked("timeline.packAddedImages", users, name, pack)
+                        PackChangeKind.removedImages -> linked("timeline.packRemovedImages", users, name, pack)
+                        PackChangeKind.renamed -> linked("timeline.packRenamed", users, name, old, pack)
+                        PackChangeKind.deleted -> linked("timeline.packDeleted", users, name, pack)
+                        PackChangeKind.changed -> linked("timeline.packChanged", users, name, pack)
+                    }
+                    ChatEntry.Kind.System(text, event.sender, name, event.senderAvatar, links, previewUrls = content.previewUrls)
                 }
                 is EntryContent.State -> {
                     // Only developer mode shows the other state changes, so their source can be read

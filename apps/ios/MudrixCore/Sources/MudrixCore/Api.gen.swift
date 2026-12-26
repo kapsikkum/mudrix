@@ -689,6 +689,24 @@ public enum EntryContent: Codable, Hashable, Sendable {
             self.avatarUrl = avatarUrl
         }
     }
+    public struct PackChange: Codable, Hashable, Sendable {
+        public var stateKey: String
+        public var action: PackChangeKind
+        /// The pack's display name after the change, or its last known name for a deletion
+        public var name: String?
+        /// The previous display name when a pack was renamed or deleted
+        public var previousName: String?
+        /// MXC URLs of the images involved, for a small preview strip
+        public var previewUrls: [String]
+
+        public init(stateKey: String, action: PackChangeKind, name: String? = nil, previousName: String? = nil, previewUrls: [String]) {
+            self.stateKey = stateKey
+            self.action = action
+            self.name = name
+            self.previousName = previousName
+            self.previewUrls = previewUrls
+        }
+    }
     public struct State: Codable, Hashable, Sendable {
         public var eventType: String
         public var stateKey: String
@@ -731,6 +749,8 @@ public enum EntryContent: Codable, Hashable, Sendable {
     case unableToDecrypt(UnableToDecrypt)
     case membership(Membership)
     case profileChange(ProfileChange)
+    /// A room emoji, sticker or cosmetic pack was changed (MSC2545 / im.ponies.room_emotes)
+    case packChange(PackChange)
     /// Any other state change, with its content as sent
     case state(State)
     /// A call, shown on the first of its events
@@ -758,6 +778,7 @@ public enum EntryContent: Codable, Hashable, Sendable {
         case "unableToDecrypt": self = .unableToDecrypt(try UnableToDecrypt(from: decoder))
         case "membership": self = .membership(try Membership(from: decoder))
         case "profileChange": self = .profileChange(try ProfileChange(from: decoder))
+        case "packChange": self = .packChange(try PackChange(from: decoder))
         case "state": self = .state(try State(from: decoder))
         case "call": self = .call(try Call(from: decoder))
         case "callPart": self = .callPart
@@ -816,6 +837,9 @@ public enum EntryContent: Codable, Hashable, Sendable {
             try value.encode(to: encoder)
         case .profileChange(let value):
             try container.encode("profileChange", forKey: AnyKey("type"))
+            try value.encode(to: encoder)
+        case .packChange(let value):
+            try container.encode("packChange", forKey: AnyKey("type"))
             try value.encode(to: encoder)
         case .state(let value):
             try container.encode("state", forKey: AnyKey("type"))
@@ -1789,6 +1813,16 @@ public struct NotificationPrefs: Codable, Hashable, Sendable {
         self.roomMentions = roomMentions
         self.keywords = keywords
     }
+}
+
+/// What happened to a room pack in a state change
+public enum PackChangeKind: String, Codable, Hashable, Sendable, CaseIterable {
+    case created = "created"
+    case addedImages = "addedImages"
+    case removedImages = "removedImages"
+    case renamed = "renamed"
+    case deleted = "deleted"
+    case changed = "changed"
 }
 
 public struct PackImage: Codable, Hashable, Sendable {

@@ -187,6 +187,7 @@ fn is_hidden(entry: &TimelineEntry, display: &TimelineDisplay) -> bool {
             ..
         } => !display.show_profile_changes || (display_name.is_none() && avatar.is_none()),
         EntryContent::State { .. } => !display.show_state_events,
+        EntryContent::PackChange { .. } => false,
         EntryContent::CallPart | EntryContent::Other => true,
         _ => false,
     }
@@ -385,6 +386,7 @@ fn is_content(entry: &TimelineEntry) -> bool {
         EntryContent::Membership { .. }
             | EntryContent::ProfileChange { .. }
             | EntryContent::State { .. }
+            | EntryContent::PackChange { .. }
             | EntryContent::Call { .. }
             | EntryContent::CallPart
             | EntryContent::Other
@@ -438,6 +440,15 @@ fn continues(entries: &[TimelineEntry], previous: &Row, row: &Row) -> bool {
 /// The rows as every app shows them: hidden events left out with their read receipts moved to the
 /// message above, the read marker right before the first message from someone else, no empty
 /// date dividers, and messages marked that continue the one above.
+type PackKey = (
+    String,
+    String,
+    crate::content::PackChangeKind,
+    Option<String>,
+    Option<String>,
+    Vec<String>,
+);
+
 pub(crate) fn finish(
     entries: &[TimelineEntry],
     rows: Vec<Row>,
@@ -446,8 +457,38 @@ pub(crate) fn finish(
     let mut shown: Vec<Row> = Vec::with_capacity(rows.len());
     let mut anchor: Option<usize> = None;
     let mut marker: Option<Row> = None;
+    // The same pack change is sent as both im.ponies.room_emotes and m.room.image_pack. Keep one.
+    let mut recent_packs: Vec<(u64, PackKey)> = Vec::new();
     for row in rows {
         let entry = &entries[row.index];
+        if let TimelineEntry::Event {
+            timestamp,
+            sender,
+            content:
+                EntryContent::PackChange {
+                    state_key,
+                    action,
+                    name,
+                    previous_name,
+                    preview_urls,
+                },
+            ..
+        } = entry
+        {
+            recent_packs.retain(|(seen, _)| seen.abs_diff(*timestamp) <= 5_000);
+            let key = (
+                sender.clone(),
+                state_key.clone(),
+                *action,
+                name.clone(),
+                previous_name.clone(),
+                preview_urls.clone(),
+            );
+            if recent_packs.iter().any(|(_, seen)| seen == &key) {
+                continue;
+            }
+            recent_packs.push((*timestamp, key));
+        }
         let has_receipts =
             matches!(entry, TimelineEntry::Event { read_by, .. } if !read_by.is_empty());
         if matches!(entry, TimelineEntry::Event { .. }) && !is_content(entry) && has_receipts {
@@ -2090,6 +2131,56 @@ mod tests {
         );
         let mut plain = Shaper::new(false, Some(on()));
         assert_eq!(group_of(plain.reset(entries)), [None, None, None]);
+    }
+
+    #[test]
+    fn pack_changes_are_shown_by_default_and_one_copy_of_a_pair_is_kept() {
+        let pack = |id: &str, ts: u64| TimelineEntry::Event {
+            id: id.into(),
+            item_key: id.into(),
+            event_id: None,
+            sender: "@a:x".into(),
+            sender_name: None,
+            sender_avatar: None,
+            persona: None,
+            timestamp: ts,
+            is_own: false,
+            is_editable: false,
+            content: EntryContent::PackChange {
+                state_key: "pack".into(),
+                action: crate::content::PackChangeKind::AddedImages,
+                name: Some("Cats".into()),
+                previous_name: None,
+                preview_urls: vec!["mxc://example/one".into()],
+            },
+            in_reply_to: None,
+            thread_root: None,
+            thread: None,
+            edited: false,
+            forwarded: false,
+            reactions: vec![],
+            send_state: None,
+            read_by: vec![],
+            mentions: None,
+            send_error: None,
+            link_previews: None,
+            custom_content: None,
+            shield: None,
+            group: None,
+            grouped: false,
+            member_group: None,
+            member_summary: None,
+        };
+        let entries = [pack("stable", 1_000), pack("unstable", 1_050)];
+        let rows = finish(&entries, layout(&entries, &on()), &on());
+        assert_eq!(
+            rows.iter()
+                .map(|r| id_of(&entries[r.index]))
+                .collect::<Vec<_>>(),
+            ["stable"]
+        );
+        let entries = [state("topic", 1_000)];
+        assert!(finish(&entries, layout(&entries, &on()), &on()).is_empty());
     }
 
     #[test]

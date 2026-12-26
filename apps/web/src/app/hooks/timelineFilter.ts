@@ -34,6 +34,8 @@ export function isTimelineRenderedEntry(
     case 'profileChange':
       // A change of neither name nor picture has nothing to say
       return !prefs.hideProfile && (content.displayName != null || content.avatar != null);
+    case 'packChange':
+      return true;
     case 'state':
       return prefs.showState === true;
     case 'callPart':
@@ -48,11 +50,15 @@ export function isTimelineRenderedEntry(
 export function isReceiptAnchorEntry(entry: TimelineEntry): entry is EventEntry {
   if (!isTimelineRenderedEntry(entry, SHOW_ALL)) return false;
   const type = entry.content.type;
-  return type !== 'membership' && type !== 'profileChange' && type !== 'call';
+  return (
+    type !== 'membership' && type !== 'profileChange' && type !== 'packChange' && type !== 'call'
+  );
 }
 
 /** Lines of the room itself rather than a person's message: they never group with messages. */
 export function isSystemLine(entry: EventEntry): boolean {
   const type = entry.content.type;
-  return type === 'membership' || type === 'profileChange' || type === 'state';
+  return (
+    type === 'membership' || type === 'profileChange' || type === 'packChange' || type === 'state'
+  );
 }

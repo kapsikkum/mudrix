@@ -28,6 +28,7 @@ const newAvatar = event({
 const nothing = event({ type: 'profileChange', userId: '@a:x', displayName: null, avatar: null });
 const text = event({ type: 'text', body: 'hi' });
 const state = event({ type: 'state' });
+const packChange = event({ type: 'packChange', action: 'addedImages' });
 
 const defaults = { hideMembership: false, hideProfile: true };
 
@@ -56,17 +57,20 @@ test('invites never get a row, and state events only in developer mode', () => {
   assert.equal(isTimelineRenderedEntry(invite, SHOW_ALL), false);
   assert.equal(isTimelineRenderedEntry(state, SHOW_ALL), false);
   assert.equal(isTimelineRenderedEntry(state, { ...SHOW_ALL, showState: true }), true);
+  assert.equal(isTimelineRenderedEntry(packChange, SHOW_ALL), true);
   assert.equal(isTimelineRenderedEntry(invite, { ...SHOW_ALL, showState: true }), false);
 });
 
 test('read receipts sit on messages only', () => {
   assert.equal(isReceiptAnchorEntry(text), true);
-  for (const e of [join, leave, rename, newAvatar]) assert.equal(isReceiptAnchorEntry(e), false);
+  for (const e of [join, leave, rename, newAvatar, packChange])
+    assert.equal(isReceiptAnchorEntry(e), false);
 });
 
 test('joins, profile changes and state events are system lines', () => {
   assert.equal(isSystemLine(join as never), true);
   assert.equal(isSystemLine(rename as never), true);
   assert.equal(isSystemLine(state as never), true);
+  assert.equal(isSystemLine(packChange as never), true);
   assert.equal(isSystemLine(text as never), false);
 });
