@@ -171,6 +171,20 @@ fn merge_child(local: &mut SpaceChild, server: &SpaceChild) {
     local.is_space |= server.is_space;
 }
 
+/// Brings `joined`, `invited` and `knocked` up to date in a hierarchy taken from the cache: a join
+/// or leave doesn't change the space's links, so the cached answer would keep the old membership.
+fn refresh_membership(
+    hierarchy: &mut SpaceHierarchy,
+    state_of: impl Fn(&str) -> Option<RoomState>,
+) {
+    for child in hierarchy.space.iter_mut().chain(&mut hierarchy.children) {
+        let state = state_of(&child.id);
+        child.joined = state == Some(RoomState::Joined);
+        child.invited = state == Some(RoomState::Invited);
+        child.knocked = state == Some(RoomState::Knocked);
+    }
+}
+
 /// Adds the server's view to the local one: known children keep the space's own link data and get
 /// what they were missing filled in, children this device isn't in are appended after them.
 fn merge_server(hierarchy: &mut SpaceHierarchy, own: Option<SpaceChild>, server: Vec<SpaceChild>) {
@@ -376,7 +390,13 @@ impl MudrixClient {
         let space = self.room(space_id)?;
         let links = child_links(&space).await;
         let fingerprint = link_fingerprint(&links);
-        if let Some(hierarchy) = self.cached_hierarchy(space_id, &fingerprint) {
+        if let Some(mut hierarchy) = self.cached_hierarchy(space_id, &fingerprint) {
+            refresh_membership(&mut hierarchy, |id| {
+                RoomId::parse(id)
+                    .ok()
+                    .and_then(|id| self.sdk().get_room(&id))
+                    .map(|room| room.state())
+            });
             return Ok(hierarchy);
         }
         // Everything the space links to that this device has, in the space's order
@@ -977,6 +997,48 @@ mod tests {
         ] {
             assert_ne!(link_fingerprint(&before), link_fingerprint(&changed));
         }
+    }
+
+    #[test]
+    fn a_reused_hierarchy_shows_who_is_in_each_room_now() {
+        let mut waiting = child("!joined:x", "Joined since", &[], false);
+        waiting.joined = false;
+        let mut hierarchy = SpaceHierarchy {
+            space: Some(child("!space:x", "Space", &[], false)),
+            children: vec![
+                child("!left:x", "Left since", &[], false),
+                child("!gone:x", "Forgotten since", &[], false),
+                waiting,
+                child("!invited:x", "Invited", &[], false),
+                child("!knocked:x", "Knocked", &[], false),
+            ],
+            complete: true,
+        };
+        refresh_membership(&mut hierarchy, |id| match id {
+            "!space:x" | "!left:x" => Some(RoomState::Left),
+            "!joined:x" => Some(RoomState::Joined),
+            "!invited:x" => Some(RoomState::Invited),
+            "!knocked:x" => Some(RoomState::Knocked),
+            _ => None,
+        });
+        let flags = |c: &SpaceChild| (c.joined, c.invited, c.knocked);
+        let children: Vec<_> = hierarchy.children.iter().map(flags).collect();
+        assert_eq!(
+            children,
+            vec![
+                (false, false, false),
+                (false, false, false),
+                (true, false, false),
+                (false, true, false),
+                (false, false, true),
+            ]
+        );
+        assert_eq!(
+            hierarchy.space.as_ref().map(flags),
+            Some((false, false, false)),
+            "the space itself is brought up to date too"
+        );
+        assert_eq!(hierarchy.children[0].name, "Left since", "the rest stays");
     }
 }
 
