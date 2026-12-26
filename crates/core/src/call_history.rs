@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 
 use matrix_sdk_ui::timeline::{
-    EventTimelineItem, TimelineDetails, TimelineItem, TimelineItemContent,
+    EventTimelineItem, MembershipChange, TimelineDetails, TimelineItem, TimelineItemContent,
 };
 use serde::Serialize;
 use serde_json::Value;
@@ -21,7 +21,8 @@ pub enum CallOutcome {
     Missed,
     /// The ring was declined (by the user, or by the person the user rang)
     Declined,
-    /// The user rang and nobody answered
+    /// The user rang and nobody answered, or someone rang a room the user was not in yet and
+    /// nobody answered
     Unanswered,
 }
 
@@ -152,6 +153,36 @@ pub(crate) fn call_items<'a>(
         .collect()
 }
 
+/// The user's own joins (`true`) and departures (`false`) in a timeline with their timestamps,
+/// oldest first
+pub(crate) fn own_membership<'a>(
+    items: impl Iterator<Item = &'a std::sync::Arc<TimelineItem>>,
+    own_user: &str,
+) -> Vec<(u64, bool)> {
+    items
+        .filter_map(|item| {
+            let event = item.as_event()?;
+            let TimelineItemContent::MembershipChange(change) = event.content() else {
+                return None;
+            };
+            if change.user_id().as_str() != own_user {
+                return None;
+            }
+            let joined = match change.change()? {
+                MembershipChange::Joined
+                | MembershipChange::InvitationAccepted
+                | MembershipChange::KnockAccepted => true,
+                MembershipChange::Left
+                | MembershipChange::Kicked
+                | MembershipChange::Banned
+                | MembershipChange::KickedAndBanned => false,
+                _ => return None,
+            };
+            Some((u64::from(event.timestamp().0), joined))
+        })
+        .collect()
+}
+
 /// How long after a call ended its own ring can still turn up (a call given up right away)
 const LATE_RING_MS: u64 = 10_000;
 /// How long after a ring a join still answers it, when the caller's own join isn't there
@@ -228,12 +259,14 @@ impl Building {
 
 /// Groups call items into calls: one starts when someone joins while nobody is in the call and
 /// ends when the last device leaves (or its membership runs out). `live` says whether the room
-/// has a call right now, which decides whether the last one is still going. Returns each call's
-/// tile keyed by the item that shows it.
+/// has a call right now, which decides whether the last one is still going. `own_membership` is
+/// what [`own_membership`] found in the same timeline: a call that rang before the user was in
+/// the room isn't one they missed. Returns each call's tile keyed by the item that shows it.
 pub(crate) fn call_tiles(
     items: &[(String, CallItem)],
     live: bool,
     own_user: &str,
+    own_membership: &[(u64, bool)],
 ) -> HashMap<String, CallHistoryView> {
     let mut calls: Vec<Building> = Vec::new();
     let mut current: Option<Building> = None;
@@ -313,13 +346,13 @@ pub(crate) fn call_tiles(
             if !call.ended() && !(last && still_open && live) {
                 call.view.ended_at = Some(call.last_ts);
             }
-            call.view.outcome = outcome(&call, own_user);
+            call.view.outcome = outcome(&call, own_user, own_membership);
             (call.head, call.view)
         })
         .collect()
 }
 
-fn outcome(call: &Building, own_user: &str) -> CallOutcome {
+fn outcome(call: &Building, own_user: &str, own_membership: &[(u64, bool)]) -> CallOutcome {
     let view = &call.view;
     if !call.ended() {
         return CallOutcome::Ongoing;
@@ -333,6 +366,18 @@ fn outcome(call: &Building, own_user: &str) -> CallOutcome {
             CallOutcome::Ended
         } else if view.declined_by.iter().any(|u| u == own_user) {
             CallOutcome::Declined
+        } else if own_membership
+            .iter()
+            .find(|(ts, _)| *ts > view.started_at)
+            .is_some_and(|(_, joined)| *joined)
+        {
+            // The user's next membership change after the call is a join: they weren't in the
+            // room when it rang
+            if view.participants.iter().any(|p| p.user_id != caller) {
+                CallOutcome::Ended
+            } else {
+                CallOutcome::Unanswered
+            }
         } else {
             CallOutcome::Missed
         }
@@ -398,6 +443,43 @@ mod tests {
     }
 
     #[test]
+    fn a_call_from_before_the_user_joined_is_not_missed() {
+        let items = vec![
+            join("@a", "A1", 0),
+            ring("@a", 1, &[]),
+            leave("@a", "A1", 30),
+        ];
+        let outcome = |membership: &[(u64, bool)]| {
+            call_tiles(&items, false, "@b", membership)[&items[0].0].outcome
+        };
+        assert_eq!(outcome(&[(100, true)]), CallOutcome::Unanswered);
+        assert_eq!(outcome(&[]), CallOutcome::Missed);
+        assert_eq!(
+            outcome(&[(100, false)]),
+            CallOutcome::Missed,
+            "there when it rang"
+        );
+        assert_eq!(
+            outcome(&[(50, false), (100, true)]),
+            CallOutcome::Missed,
+            "left after the call and came back"
+        );
+
+        let answered = vec![
+            join("@a", "A1", 0),
+            ring("@a", 1, &[]),
+            join("@c", "C1", 5),
+            leave("@a", "A1", 30),
+            leave("@c", "C1", 31),
+        ];
+        assert_eq!(
+            call_tiles(&answered, false, "@b", &[(100, true)])[&answered[0].0].outcome,
+            CallOutcome::Ended,
+            "someone else answered"
+        );
+    }
+
+    #[test]
     fn a_call_ends_when_every_device_left() {
         let items = vec![
             join("@a", "A1", 0),
@@ -407,13 +489,13 @@ mod tests {
             leave("@a", "A1", 4),
             leave("@b", "B1", 5),
         ];
-        let tiles = call_tiles(&items, true, "@a");
+        let tiles = call_tiles(&items, true, "@a", &[]);
         assert_eq!(tiles.len(), 1);
         let call = &tiles[&items[0].0];
         assert_eq!(call.outcome, CallOutcome::Ongoing, "A2 is still in it");
         let mut items = items;
         items.push(leave("@a", "A2", 6));
-        let call = &call_tiles(&items, false, "@a")[&items[0].0];
+        let call = &call_tiles(&items, false, "@a", &[])[&items[0].0];
         assert_eq!(call.outcome, CallOutcome::Ended);
         assert_eq!(call.ended_at, Some(6));
         assert_eq!(call.participants.len(), 2);
@@ -427,11 +509,11 @@ mod tests {
             leave("@a", "A1", 30),
         ];
         assert_eq!(
-            call_tiles(&missed, false, "@b")[&missed[0].0].outcome,
+            call_tiles(&missed, false, "@b", &[])[&missed[0].0].outcome,
             CallOutcome::Missed
         );
         assert_eq!(
-            call_tiles(&missed, false, "@a")[&missed[0].0].outcome,
+            call_tiles(&missed, false, "@a", &[])[&missed[0].0].outcome,
             CallOutcome::Unanswered
         );
         let declined = vec![
@@ -440,11 +522,11 @@ mod tests {
             leave("@a", "A1", 9),
         ];
         assert_eq!(
-            call_tiles(&declined, false, "@b")[&declined[0].0].outcome,
+            call_tiles(&declined, false, "@b", &[])[&declined[0].0].outcome,
             CallOutcome::Declined
         );
         assert_eq!(
-            call_tiles(&declined, false, "@a")[&declined[0].0].outcome,
+            call_tiles(&declined, false, "@a", &[])[&declined[0].0].outcome,
             CallOutcome::Declined
         );
     }
@@ -456,7 +538,7 @@ mod tests {
             leave("@a", "A1", 5),
             join("@b", "B1", 100),
         ];
-        let tiles = call_tiles(&items, true, "@a");
+        let tiles = call_tiles(&items, true, "@a", &[]);
         assert_eq!(tiles.len(), 2);
         assert_eq!(tiles[&items[0].0].outcome, CallOutcome::Ended);
         assert_eq!(tiles[&items[2].0].outcome, CallOutcome::Ongoing);
@@ -471,7 +553,7 @@ mod tests {
             join("@a", "A1", 125_000),
             ring("@a", 125_001, &[]),
         ];
-        let tiles = call_tiles(&items, true, "@a");
+        let tiles = call_tiles(&items, true, "@a", &[]);
         assert_eq!(tiles.len(), 2);
         assert_eq!(tiles[&items[0].0].outcome, CallOutcome::Unanswered);
         let live = &tiles[&items[3].0];
@@ -482,7 +564,7 @@ mod tests {
     #[test]
     fn an_old_ring_without_its_join_is_a_call_of_its_own() {
         let items = vec![ring("@a", 0, &[]), join("@b", "B1", 500_000)];
-        let tiles = call_tiles(&items, true, "@b");
+        let tiles = call_tiles(&items, true, "@b", &[]);
         assert_eq!(tiles.len(), 2);
         assert_eq!(tiles[&items[1].0].started_at, 500_000);
     }
@@ -490,7 +572,7 @@ mod tests {
     #[test]
     fn a_call_without_a_live_membership_has_ended() {
         let items = vec![join("@a", "A1", 0), join("@b", "B1", 10)];
-        let call = &call_tiles(&items, false, "@a")[&items[0].0];
+        let call = &call_tiles(&items, false, "@a", &[])[&items[0].0];
         assert_eq!(call.outcome, CallOutcome::Ended);
         assert_eq!(call.ended_at, Some(10));
     }
@@ -498,7 +580,7 @@ mod tests {
     #[test]
     fn leaves_without_their_joins_make_a_partial_call() {
         let items = vec![leave("@a", "A1", 0), leave("@b", "B1", 3)];
-        let tiles = call_tiles(&items, false, "@a");
+        let tiles = call_tiles(&items, false, "@a", &[]);
         assert_eq!(tiles.len(), 1);
         let call = &tiles[&items[0].0];
         assert!(call.partial);
