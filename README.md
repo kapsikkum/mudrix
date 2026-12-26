@@ -36,7 +36,7 @@ The installers are not code-signed, so your system warns the first time:
   together
 - **Communities:** spaces with sub-spaces, roles and permissions, public room directory, bridges and widgets
 - **Your style:** 34 themes and a theme editor, message layouts, avatar decorations, frames, banners and personas
-- **Everywhere:** several accounts at once, sign-in with a password, SSO, OAuth or a QR code, 11 languages, and
+- **Everywhere:** several accounts at once, sign-in with a password, SSO, OAuth or a QR code, 12 languages, and
   right-to-left layout support
 
 New here? The [help pages](https://kapsikkum.github.io/mudrix/help/) explain how it all works,
