@@ -2935,7 +2935,9 @@
       "openLogs": "Protokolle öffnen",
       "downloadLogs": "Protokolle herunterladen",
       "logsOpenFailed": "Protokolle konnten nicht geöffnet werden: {{error}}",
-      "shareLogs": "Protokolle teilen"
+      "shareLogs": "Protokolle teilen",
+      "support": "Hilfe und Support",
+      "diagnostics": "Diagnose"
     },
     "encryption": {
       "title": "Verschlüsselung",

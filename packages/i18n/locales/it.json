@@ -2935,7 +2935,9 @@
       "openLogs": "Apri i log",
       "downloadLogs": "Scarica i log",
       "logsOpenFailed": "Impossibile aprire i log: {{error}}",
-      "shareLogs": "Condividi i log"
+      "shareLogs": "Condividi i log",
+      "support": "Aiuto e supporto",
+      "diagnostics": "Diagnostica"
     },
     "encryption": {
       "title": "Crittografia",

@@ -2935,7 +2935,9 @@
       "openLogs": "Günlükleri aç",
       "downloadLogs": "Günlükleri indir",
       "logsOpenFailed": "Günlükler açılamadı: {{error}}",
-      "shareLogs": "Günlükleri paylaş"
+      "shareLogs": "Günlükleri paylaş",
+      "support": "Yardım ve destek",
+      "diagnostics": "Tanılama"
     },
     "encryption": {
       "title": "Şifreleme",

@@ -2935,7 +2935,9 @@
       "openLogs": "Open logs",
       "downloadLogs": "Download logs",
       "logsOpenFailed": "Couldn't open the logs: {{error}}",
-      "shareLogs": "Share logs"
+      "shareLogs": "Share logs",
+      "support": "Help and support",
+      "diagnostics": "Diagnostics"
     },
     "encryption": {
       "title": "Encryption",
