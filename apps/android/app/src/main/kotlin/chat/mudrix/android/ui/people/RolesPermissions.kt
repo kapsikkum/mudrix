@@ -155,6 +155,26 @@ private fun levelLabel(level: Long): String {
     }
 }
 
+/** A group's heading: a space has no "room" profile or settings */
+internal fun groupLabelKey(id: String, isSpace: Boolean): String = when {
+    isSpace && id == "profile" -> "space.settings.permissions.groups.profile"
+    isSpace && id == "settings" -> "space.settings.permissions.groups.settings"
+    else -> "room.settings.permissions.groups.$id"
+}
+
+/** A row's label: the ones that name the room say "space" in a space */
+internal fun rowLabelKey(id: String, isSpace: Boolean): String = when {
+    isSpace && id == "change_avatar" -> "space.settings.permissions.rows.change_avatar"
+    isSpace && id == "change_name" -> "space.settings.permissions.rows.change_name"
+    isSpace && id == "change_alias" -> "space.settings.permissions.rows.change_alias"
+    isSpace && id == "change_join_rules" -> "space.settings.permissions.rows.change_join_rules"
+    else -> "room.settings.permissions.rows.$id"
+}
+
+/** The warning before a change, which names who it affects */
+internal fun confirmMessageKey(isSpace: Boolean): String =
+    if (isSpace) "space.settings.permissions.confirmMessage" else "room.settings.permissions.confirmMessage"
+
 /** Who has which role and which role may do what */
 @Composable
 internal fun RolesPermissionsScreen(roomId: String, onBack: () -> Unit) {
@@ -211,6 +231,7 @@ internal fun RolesPermissionsScreen(roomId: String, onBack: () -> Unit) {
     fun PermissionLine(row: PermissionRow, current: JsonObject) {
         PermissionRowView(
             row,
+            isSpace,
             row.effective(current),
             known,
             label,
@@ -270,7 +291,7 @@ internal fun RolesPermissionsScreen(roomId: String, onBack: () -> Unit) {
                 groups.forEachIndexed { index, (id, rows) ->
                     item(key = id) {
                         GroupedSection(
-                            header = tr("room.settings.permissions.groups.$id"),
+                            header = tr(groupLabelKey(id, isSpace)),
                             footer = if (!rights.canEditLevels && index == groups.lastIndex) tr("room.settings.permissions.editHint") else null,
                         ) {
                             rows.forEachIndexed { rowIndex, permission ->
@@ -294,7 +315,7 @@ internal fun RolesPermissionsScreen(roomId: String, onBack: () -> Unit) {
             confirmLabel = tr("room.settings.permissions.confirmDanger"),
             onConfirm = { apply(permission, level) },
             onDismiss = { pending = null },
-            message = tr("room.settings.permissions.confirmMessage"),
+            message = tr(confirmMessageKey(isSpace)),
         )
     }
     customRow?.let { permission ->
@@ -310,7 +331,7 @@ internal fun RolesPermissionsScreen(roomId: String, onBack: () -> Unit) {
             onDismiss = { customRow = null },
             destructive = true,
             confirmEnabled = parsed != null,
-            message = tr("room.settings.permissions.confirmMessage"),
+            message = tr(confirmMessageKey(isSpace)),
             keyboardType = KeyboardType.Number,
         )
     }
@@ -320,6 +341,7 @@ internal fun RolesPermissionsScreen(roomId: String, onBack: () -> Unit) {
 @Composable
 private fun PermissionRowView(
     row: PermissionRow,
+    isSpace: Boolean,
     current: Long,
     known: List<Long>,
     labelOf: (Long) -> String,
@@ -332,7 +354,7 @@ private fun PermissionRowView(
     val options = (known + current).distinct().sortedDescending()
     Box(Modifier.alpha(if (enabled) 1f else WZ.Opacity.disabled)) {
         GroupedRow(
-            tr("room.settings.permissions.rows.${row.id}"),
+            tr(rowLabelKey(row.id, isSpace)),
             subtitle = labelOf(current),
             onClick = if (enabled) ({ expanded = true }) else null,
         )
