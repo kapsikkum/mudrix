@@ -14,7 +14,11 @@ enum WhatsNew {
     }
 
     private static let seenKey = "whatsNew.seen"
-    private static let seenVersionsKey = "whatsNew.seenVersions"
+    // Namespaced storage key, deliberately not shaped like a translation key. The history
+    // written by the unreleased first cut of the per-version record under a whatsNew-prefixed
+    // key is not carried over: every released build wrote the legacy key above on every mark,
+    // so migration from it loses nothing a released build ever recorded.
+    private static let seenVersionsKey = "chat.mudrix.whatsNewSeenVersions"
 
     // <version>[.<lang>].md; a pre-release keeps its suffix: 26.12.21-next.1.md, 26.12.21-next.1.de.md
     // (the same pattern as the web's whatsNew.ts)
