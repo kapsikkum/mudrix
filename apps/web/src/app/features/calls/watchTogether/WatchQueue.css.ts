@@ -1,8 +1,13 @@
 import { style } from '@vanilla-extract/css';
+import { fadeInUp, med } from '@/theme/animations.css';
+import { fontSize } from '@/theme/typeScale';
 import { vars } from '@/theme/vars.css';
 
 // The panel stops above the call's control bar
 const CONTROL_BAR_SPACE = 76;
+
+// The keyboard focus ring of the panel's own controls
+const focusRing = { outline: `2px solid ${vars.color.accent}`, outlineOffset: '1px' };
 
 export const panel = style({
   position: 'absolute',
@@ -20,6 +25,7 @@ export const panel = style({
   boxShadow: vars.shadow.popover,
   pointerEvents: 'auto',
   overflow: 'hidden',
+  animation: `${fadeInUp} ${med} ease`,
 });
 
 export const header = style({
@@ -35,13 +41,13 @@ export const heading = style({
   display: 'inline-flex',
   alignItems: 'baseline',
   gap: '8px',
-  fontSize: '0.95rem',
+  fontSize: fontSize.md,
   fontWeight: 700,
   color: vars.color.textPrimary,
 });
 
 export const count = style({
-  fontSize: '0.75rem',
+  fontSize: fontSize.xs,
   fontWeight: 600,
   color: vars.color.textMuted,
   fontVariantNumeric: 'tabular-nums',
@@ -65,6 +71,7 @@ export const action = style({
   color: vars.color.textMuted,
   cursor: 'pointer',
   ':hover': { backgroundColor: vars.color.bgHover, color: vars.color.textPrimary },
+  ':focus-visible': focusRing,
 });
 
 export const actionDanger = style([action, { ':hover': { color: vars.color.danger } }]);
@@ -96,7 +103,7 @@ export const addInput = style({
   borderRadius: vars.radius.sm,
   backgroundColor: vars.color.bgInput,
   color: vars.color.textPrimary,
-  fontSize: '0.85rem',
+  fontSize: fontSize.sm,
   outline: 'none',
   ':focus': { borderColor: vars.color.accent },
   '::placeholder': { color: vars.color.textMuted },
@@ -113,16 +120,17 @@ export const addButton = style({
   borderRadius: vars.radius.sm,
   backgroundColor: vars.color.accent,
   color: vars.color.onAccent,
-  fontSize: '0.85rem',
+  fontSize: fontSize.sm,
   fontWeight: 600,
   cursor: 'pointer',
   ':hover': { backgroundColor: vars.color.accentHover },
+  ':focus-visible': focusRing,
   ':disabled': { opacity: 0.5, cursor: 'default' },
 });
 
 export const notice = style({
   padding: '0 14px 8px',
-  fontSize: '0.78rem',
+  fontSize: fontSize.xs,
   color: vars.color.textMuted,
 });
 
@@ -137,7 +145,7 @@ export const body = style({
 
 export const sectionLabel = style({
   padding: '10px 8px 4px',
-  fontSize: '0.7rem',
+  fontSize: fontSize.xs,
   fontWeight: 700,
   letterSpacing: '0.04em',
   textTransform: 'uppercase',
@@ -167,7 +175,7 @@ export const row = style({
 
 export const rowDragging = style([
   row,
-  { zIndex: 1, backgroundColor: vars.color.bgActive, boxShadow: '0 4px 14px rgba(0,0,0,0.3)' },
+  { zIndex: 1, backgroundColor: vars.color.bgActive, boxShadow: vars.shadow.menu },
 ]);
 
 export const rowCurrent = style([row, { paddingInlineStart: '8px', ':hover': {} }]);
@@ -182,8 +190,11 @@ export const handle = style({
   height: '32px',
   flexShrink: 0,
   color: vars.color.textMuted,
+  borderRadius: vars.radius.sm,
   cursor: 'grab',
   touchAction: 'none',
+  // Inset: the list scrolls and would clip a ring drawn outside the handle at its edge
+  ':focus-visible': { ...focusRing, outlineOffset: '-2px' },
 });
 
 export const thumb = style({
@@ -191,7 +202,7 @@ export const thumb = style({
   height: '36px',
   flexShrink: 0,
   objectFit: 'cover',
-  borderRadius: '4px',
+  borderRadius: vars.radius.sm,
   backgroundColor: '#000',
 });
 
@@ -203,7 +214,7 @@ export const text = style({
 });
 
 export const title = style({
-  fontSize: '0.82rem',
+  fontSize: fontSize.sm,
   fontWeight: 600,
   color: vars.color.textPrimary,
   whiteSpace: 'nowrap',
@@ -214,7 +225,7 @@ export const title = style({
 export const titleCurrent = style([title, { color: vars.color.accent }]);
 
 export const meta = style({
-  fontSize: '0.72rem',
+  fontSize: fontSize.xs,
   color: vars.color.textMuted,
   whiteSpace: 'nowrap',
   overflow: 'hidden',
@@ -233,7 +244,7 @@ export const actions = style({
 
 export const empty = style({
   padding: '6px 8px',
-  fontSize: '0.8rem',
+  fontSize: fontSize.xs,
   color: vars.color.textMuted,
 });
 
@@ -247,10 +258,11 @@ export const historyToggle = style({
   borderRadius: vars.radius.sm,
   background: 'none',
   color: vars.color.textMuted,
-  fontSize: '0.7rem',
+  fontSize: fontSize.xs,
   fontWeight: 700,
   letterSpacing: '0.04em',
   textTransform: 'uppercase',
   cursor: 'pointer',
   ':hover': { color: vars.color.textPrimary },
+  ':focus-visible': focusRing,
 });
