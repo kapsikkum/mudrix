@@ -355,7 +355,10 @@ internal fun railLabel(
     append(name)
     if (mentions > 0) {
         append(". ")
-        append(format("inbox.youWereMentionedTimes", arrayOf(mentions)))
+        append(
+            if (mentions == 1) format("inbox.youWereMentioned", emptyArray())
+            else format("inbox.youWereMentionedTimes", arrayOf(mentions)),
+        )
     } else if (unread) {
         append(". ")
         append(format("timeline.unreadMessages", emptyArray()))
