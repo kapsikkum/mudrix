@@ -33,13 +33,14 @@ struct EmojisSettings: View {
                         .foregroundStyle(theme.textMuted)
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 72), spacing: WZ.Space.space4)], spacing: WZ.Space.space4) {
                         ForEach(images, id: \.shortcode) { image in
-                            VStack(spacing: WZ.Space.space2) {
+                            VStack(alignment: .leading, spacing: WZ.Space.space2) {
                                 PackImageThumb(url: image.url)
                                 Text(":\(image.shortcode):")
                                     .font(.wizard(WZ.FontSize.xs))
                                     .foregroundStyle(theme.textMuted)
                                     .lineLimit(1)
                             }
+                            .frame(maxWidth: .infinity, alignment: .leading)
                             .contextMenu {
                                 Button(role: .destructive) {
                                     Task { await removeImage(image.shortcode) }
@@ -47,13 +48,14 @@ struct EmojisSettings: View {
                             }
                         }
                         Button { pickingPhoto = true } label: {
-                            VStack(spacing: WZ.Space.space2) {
+                            VStack(alignment: .leading, spacing: WZ.Space.space2) {
                                 Image("ph-plus-regular")
                                     .font(.system(size: WZ.SizeIcon.md))
                                     .frame(width: WZ.Space.space11, height: WZ.Space.space11)
                                     .background(theme.bgTertiary, in: RoundedRectangle(cornerRadius: MudrixTheme.radiusMd))
                                 Text(String(localized: "settings.emojisStickers.upload")).font(.wizard(WZ.FontSize.xs))
                             }
+                            .frame(maxWidth: .infinity, alignment: .leading)
                             .foregroundStyle(theme.textMuted)
                         }
                     }
