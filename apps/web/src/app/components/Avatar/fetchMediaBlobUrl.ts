@@ -87,7 +87,7 @@ export async function fetchMediaBlobUrl(
         // Never trust the content type: an SVG/HTML blob opened in a tab would run as the app
         const blob = new Blob([bytes as BlobPart], { type: getSafeMimeType(type ?? '') });
         const blobUrl = URL.createObjectURL(blob);
-        setCachedBlobUrl(cacheKey, blobUrl, blob.type);
+        setCachedBlobUrl(cacheKey, blobUrl, blob.type, blob.size);
         return blobUrl;
       } catch {
         if (!isMediaCacheScopeCurrent(scope)) return null;

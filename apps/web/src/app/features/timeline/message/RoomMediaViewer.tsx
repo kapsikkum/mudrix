@@ -21,6 +21,7 @@ import { hiddenMediaAtom } from '@/app/store/atoms';
 import { blurhashDataUrl } from '@/util/blurhash';
 import { useDecryptedMedia, type ManualVideoLoad } from './encryption';
 import { mediaLabel, type EventEntry } from './entry';
+import { retainCachedBlobUrl } from './mediaCache';
 import { plainMediaUrl } from './media';
 import { useMediaCoveredByPreference } from './privacy';
 import { getMediaInfoSpoiler } from './spoiler';
@@ -254,6 +255,8 @@ function SlideLoader({ item, client, active, opened, onChange }: SlideLoaderProp
     !mediaSrc && (!isVideo || active) && !ownSource && mxcUrl ? loadPlainMedia(mxcUrl) : null;
   const src = full ?? mediaSrc ?? plain ?? opened?.src ?? null;
   const poster = isVideo ? (thumbnailSrc ?? blurhashDataUrl(item.media.blurhash ?? null)) : null;
+  // The slide's media must not be dropped to make room in the in-memory cache
+  useEffect(() => (src ? retainCachedBlobUrl(src) : undefined), [src]);
 
   // The video that was clicked to open the viewer starts loading at once; one paged to waits for a click.
   const loadRef = useRef(videoLoad);

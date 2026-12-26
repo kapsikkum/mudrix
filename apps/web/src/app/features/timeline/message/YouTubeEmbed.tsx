@@ -6,6 +6,7 @@ import { PlayIcon } from '@phosphor-icons/react';
 import type { MudrixClient } from '@mudrix/core';
 import { useLinkPreview } from '@/app/hooks/useLinkPreview';
 import { fetchMediaBlobUrl } from '@/app/components/Avatar';
+import { retainCachedBlobUrl } from '@/app/features/timeline/message/mediaCache';
 import { youtubeEmbedsAtom } from '@/app/store/atoms';
 import type { YouTubeVideo } from '@/util/youtube';
 import * as css from './LinkPreview.css';
@@ -73,6 +74,7 @@ export function YouTubeEmbed({ url, video, client, isEncrypted }: YouTubeEmbedPr
       cancelled = true;
     };
   }, [ogImage, client, mode]);
+  useEffect(() => (thumb ? retainCachedBlobUrl(thumb) : undefined), [thumb]);
 
   if (mode === 'off') return null;
 
