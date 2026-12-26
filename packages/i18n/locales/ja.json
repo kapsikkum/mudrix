@@ -3477,8 +3477,12 @@
   },
   "update": {
     "downloading": "アップデートをダウンロード中… {{percent}}%",
+    "downloadingUnknown": "アップデートをダウンロード中…",
     "action": "Mudrixを更新",
     "checkNow": "アップデートを確認",
+    "updateNow": "今すぐ更新",
+    "installing": "インストール中…",
+    "installFailed": "アップデートをインストールできませんでした。再試行してください。",
     "includePrereleases": "プレリリース版を含める",
     "upToDate": "最新の状態です",
     "checkFailed": "アップデートを確認できませんでした",

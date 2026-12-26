@@ -1,31 +1,60 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import {
+  applySnapshot,
+  type UpdateProgressState,
+} from '@/app/components/UpdateButton/updateProgress';
 
-export interface UpdateDownloadState {
-  /** Whole percent of the download, or null while nothing is downloading (or its size is unknown). */
-  percent: number | null;
-  /** The download finished and a click installs it. */
-  ready: boolean;
+export interface UpdateDownloadState extends UpdateProgressState {
+  /**
+   * Re-asks the shell for its snapshot and applies it if newer than anything already
+   * applied, returning the fetched kind (null when there is no shell or the ask
+   * failed, leaving the current state alone). Callers reconcile after a check outcome
+   * or a settled install; events and fetches race, and the revision decides.
+   */
+  refreshPending: () => Promise<UpdatePendingKind | null>;
 }
 
 /**
- * How far the shell's update download has come. Both the toolbar button and About show it, so the
- * subscription lives here; the shell re-sends `update-downloaded` on mount when one is waiting.
+ * The shell's update operation as one revisioned state. Both the toolbar button and
+ * About show it, so the subscription lives here: the bridge registers the single
+ * `update-state` listener first, then replays one snapshot through it, and every
+ * transition arrives as a full snapshot — `applySnapshot` keeps only strictly newer
+ * revisions, so mount/fetch/event ordering can never tear the fields apart. `ready`
+ * means an installer is downloaded and verified, never merely 100% of the bytes or a
+ * release link (`linkReady`); only it may turn About's button into "Update now".
+ * `activity` carries checking and downloading (at any percent, including an unknown
+ * size) independently.
  */
 export function useUpdateProgress(): UpdateDownloadState {
-  const [state, setState] = useState<UpdateDownloadState>({ percent: null, ready: false });
+  // Revision -1: the shell's first snapshot (revision 0, idle) still applies.
+  const [state, setState] = useState<UpdateProgressState>({
+    revision: -1,
+    percent: null,
+    ready: false,
+    linkReady: false,
+    activity: null,
+  });
+
+  const refreshPending = useCallback(async (): Promise<UpdatePendingKind | null> => {
+    const snapshotOf = window.desktopAPI?.updateState;
+    if (!snapshotOf) return null;
+    try {
+      const snapshot = await snapshotOf();
+      setState((prev) => applySnapshot(prev, snapshot));
+      return snapshot.pending;
+    } catch {
+      return null;
+    }
+  }, []);
 
   useEffect(() => {
-    const stopProgress = window.desktopAPI?.onUpdateProgress?.(({ percent }) =>
-      setState((prev) => (prev.percent === percent ? prev : { ...prev, percent }))
-    );
-    const stopDownloaded = window.desktopAPI?.onUpdateDownloaded?.(() =>
-      setState({ percent: null, ready: true })
+    const stop = window.desktopAPI?.onUpdateState?.((snapshot) =>
+      setState((prev) => applySnapshot(prev, snapshot))
     );
     return () => {
-      stopProgress?.();
-      stopDownloaded?.();
+      stop?.();
     };
   }, []);
 
-  return state;
+  return { ...state, refreshPending };
 }

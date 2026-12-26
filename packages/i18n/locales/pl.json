@@ -3605,8 +3605,12 @@
   },
   "update": {
     "downloading": "Pobieranie aktualizacji… {{percent}}%",
+    "downloadingUnknown": "Pobieranie aktualizacji…",
     "action": "Zaktualizuj Mudrix",
     "checkNow": "Sprawdź aktualizacje",
+    "updateNow": "Aktualizuj teraz",
+    "installing": "Instalowanie…",
+    "installFailed": "Nie udało się zainstalować aktualizacji. Spróbuj ponownie.",
     "includePrereleases": "Uwzględniaj wersje wstępne",
     "upToDate": "Masz najnowszą wersję",
     "checkFailed": "Nie udało się sprawdzić aktualizacji",

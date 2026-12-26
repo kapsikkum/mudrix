@@ -3477,8 +3477,12 @@
   },
   "update": {
     "downloading": "Güncelleme indiriliyor… %{{percent}}",
+    "downloadingUnknown": "Güncelleme indiriliyor…",
     "action": "Mudrix'i güncelle",
     "checkNow": "Güncellemeleri denetle",
+    "updateNow": "Şimdi güncelle",
+    "installing": "Yükleniyor…",
+    "installFailed": "Güncelleme yüklenemedi. Tekrar deneyin.",
     "includePrereleases": "Ön sürümleri dahil et",
     "upToDate": "Güncelsiniz",
     "checkFailed": "Güncellemeler denetlenemedi",

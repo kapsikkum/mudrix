@@ -12,6 +12,24 @@ interface ImportMeta {
   readonly env: ImportMetaEnv;
 }
 
+/** What the desktop shell is holding for an update: nothing, a release link, or a downloaded installer */
+type UpdatePendingKind = 'none' | 'download' | 'install';
+
+/** What the desktop shell is doing right now, independent of any download percent */
+type UpdateActivityKind = 'checking' | 'downloading' | 'installing';
+
+/**
+ * The shell's one authoritative update state, same shape as the `update-state` event
+ * payload and the `updateState` result. `revision` increases with every transition;
+ * consumers apply strictly newer revisions only.
+ */
+interface UpdateStateSnapshot {
+  revision: number;
+  pending: UpdatePendingKind;
+  activity: UpdateActivityKind | null;
+  progress: { downloaded: number; total: number | null; percent: number | null } | null;
+}
+
 interface DesktopSource {
   id: string;
   name: string;
@@ -88,16 +106,28 @@ interface DesktopAPI {
   ) => Promise<import('./bridge/screenCapture').NativeScreenShare | null | undefined>;
   /** Opens the system settings that allow recording the screen (macOS) */
   openScreenCaptureSettings?: () => Promise<void>;
-  onUpdateDownloaded?: (cb: () => void) => () => void;
-  /** How far the update download has come; `percent` is absent while its size is unknown */
-  onUpdateProgress?: (
-    cb: (progress: { downloaded: number; total: number | null; percent: number | null }) => void
-  ) => () => void;
-  installUpdate?: () => void;
+  /**
+   * The single `update-state` subscription: every shell transition arrives as one full
+   * revisioned snapshot. The bridge registers the listener first, then fetches one
+   * snapshot through the same callback (the hook's revision guard orders fetch vs
+   * events — whichever is newer wins, the older is dropped whole). Nothing fires
+   * after unsubscribe; malformed payloads are ignored, never guessed at.
+   */
+  onUpdateState?: (cb: (snapshot: UpdateStateSnapshot) => void) => () => void;
+  /**
+   * Pending kind plus in-flight activity right now. The authoritative reconciliation
+   * after a check outcome, an event, or an install attempt settles — those race.
+   */
+  updateState?: () => Promise<UpdateStateSnapshot>;
+  /** Installs the downloaded update and restarts, or opens the release link where the
+   *  update cannot install. Rejects when that fails; the shell keeps the update for a retry. */
+  installUpdate?: () => Promise<void>;
   /** Asks the update feed now (stable, or with pre-releases the `next` channel) */
   checkForUpdate?: (
     includePrereleases: boolean
-  ) => Promise<{ status: 'upToDate' | 'ready' } | { status: 'available'; version: string }>;
+  ) => Promise<
+    { status: 'upToDate' | 'ready' | 'busy' } | { status: 'available'; version: string }
+  >;
   /** How this build receives updates; a Flatpak build is updated by its repository. */
   updateMode?: () => Promise<'flatpak' | 'selfManaged' | 'manual'>;
   /** Restarts the desktop shell, for when the webview is stuck. */

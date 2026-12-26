@@ -49,6 +49,68 @@ async function readFilePaths(paths: string[]): Promise<File[]> {
 
 const takePendingRoom = () => invoke<string | null>('take_pending_room');
 
+/** The shell's authoritative update snapshot (revisioned pending + activity + progress). */
+async function updateSnapshot(): Promise<UpdateStateSnapshot> {
+  return invoke<UpdateStateSnapshot>('update_state');
+}
+
+const isUpdateState = (payload: unknown): payload is UpdateStateSnapshot => {
+  if (typeof payload !== 'object' || payload === null) return false;
+  const snapshot = payload as Partial<UpdateStateSnapshot>;
+  const progress = snapshot.progress;
+  return (
+    typeof snapshot.revision === 'number' &&
+    Number.isFinite(snapshot.revision) &&
+    (snapshot.pending === 'none' ||
+      snapshot.pending === 'download' ||
+      snapshot.pending === 'install') &&
+    (snapshot.activity === null ||
+      snapshot.activity === 'checking' ||
+      snapshot.activity === 'downloading' ||
+      snapshot.activity === 'installing') &&
+    (progress === null ||
+      (typeof progress === 'object' &&
+        typeof progress.downloaded === 'number' &&
+        (progress.total === null || typeof progress.total === 'number') &&
+        (progress.percent === null || typeof progress.percent === 'number')))
+  );
+};
+
+/**
+ * The one `update-state` subscription. Registration is awaited before the initial
+ * snapshot is fetched, and the snapshot is delivered through the same callback as
+ * events: the consumer's revision guard orders them (a fetch that resolves after a
+ * newer event is dropped whole). Once unsubscribed, nothing fires again — however
+ * late registration lands or the fetch resolves.
+ */
+function onUpdateState(listener: (snapshot: UpdateStateSnapshot) => void): () => void {
+  let stopped = false;
+  let unlisten: (() => void) | undefined;
+  const deliver = (snapshot: UpdateStateSnapshot) => {
+    if (!stopped) listener(snapshot);
+  };
+  void listen<unknown>('update-state', (e) => {
+    if (isUpdateState(e.payload)) deliver(e.payload);
+  })
+    .then((stop) => {
+      if (stopped) {
+        stop();
+        return;
+      }
+      unlisten = stop;
+      return updateSnapshot()
+        .then((snapshot) => {
+          if (isUpdateState(snapshot)) deliver(snapshot);
+        })
+        .catch(() => {});
+    })
+    .catch(() => {});
+  return () => {
+    stopped = true;
+    unlisten?.();
+  };
+}
+
 export const desktopApi: DesktopAPI = {
   showNotification: ({ title, body, icon, avatar, roomUrl, tag }) =>
     invoke<boolean>('show_notification', {
@@ -143,19 +205,9 @@ export const desktopApi: DesktopAPI = {
   setKeepAwake: (on) => invoke('keep_awake', { on }),
   getPushToTalkPermission: () => invoke<boolean>('global_keys_permission', { prompt: false }),
   requestPushToTalkPermission: () => invoke<boolean>('global_keys_permission', { prompt: true }),
-  onUpdateDownloaded(listener) {
-    const stop = onDesktopEvent('update-downloaded', listener);
-    void invoke<boolean>('update_ready').then((ready) => ready && listener());
-    return stop;
-  },
-  onUpdateProgress: (listener) =>
-    onDesktopEvent<{ downloaded: number; total: number | null; percent: number | null }>(
-      'update-progress',
-      listener
-    ),
-  installUpdate() {
-    void invoke('install_update');
-  },
+  onUpdateState,
+  updateState: updateSnapshot,
+  installUpdate: () => invoke<void>('install_update'),
   checkForUpdate: (includePrereleases) => invoke('check_for_update', { includePrereleases }),
   updateMode: () => invoke('update_mode'),
   restartApp: () => {

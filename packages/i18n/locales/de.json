@@ -3477,8 +3477,12 @@
   },
   "update": {
     "downloading": "Update wird heruntergeladen… {{percent}} %",
+    "downloadingUnknown": "Update wird heruntergeladen…",
     "action": "Mudrix aktualisieren",
     "checkNow": "Nach Updates suchen",
+    "updateNow": "Jetzt aktualisieren",
+    "installing": "Wird installiert…",
+    "installFailed": "Das Update konnte nicht installiert werden. Versuche es erneut.",
     "includePrereleases": "Vorabversionen einbeziehen",
     "upToDate": "Du bist auf dem neuesten Stand",
     "checkFailed": "Updates konnten nicht geprüft werden",
