@@ -24,7 +24,7 @@ import {
   type MediaLoadOptions,
   type MediaPriority,
 } from './mediaQueue';
-import { isInViewport, useNearViewport } from './nearViewport';
+import { isInViewport, useNearViewport, useOnScreenRef } from './nearViewport';
 import { fetchMediaBlobUrl, mediaBlobCacheKey } from '@/app/components/Avatar';
 import { entryMedia, type EventEntry } from './entry';
 import { DownloadStalledError, downloadMedia, isCancelled } from './mediaDownload';
@@ -270,10 +270,13 @@ export function useDecryptedMedia(
   const fullTarget = encryptedTarget(media?.source ?? null, fullMimeType);
   const mxcUrl = plainMediaUrl(media?.source);
   const near = useNearViewport(targetRef, enabled && !textCard && !onDemand && media !== null);
+  const onScreen = useOnScreenRef(targetRef, enabled && media !== null);
   // On screen first, then what is only near it; without a target the media is shown right away.
+  // The queue asks again when it picks a load, so this follows the row as it scrolls.
   const loadPriority = useCallback(
-    (): MediaPriority => (!targetRef || isInViewport(targetRef.current) ? 'high' : 'low'),
-    [targetRef]
+    (): MediaPriority =>
+      !targetRef || (onScreen.current ?? isInViewport(targetRef.current)) ? 'high' : 'low',
+    [targetRef, onScreen]
   );
 
   const videoSize =
@@ -389,8 +392,10 @@ export function useDecryptedMedia(
     if (!near) return;
     if (!target) {
       if (isImage && thumbUrl) {
-        const cached = getMediaBlobUrl(thumbUrl, client, setMediaSrc, loadPriority());
+        const plain = new AbortController();
+        const cached = getMediaBlobUrl(thumbUrl, client, setMediaSrc, loadPriority, plain.signal);
         if (cached) setMediaSrc(cached);
+        return () => plain.abort();
       }
       return;
     }
@@ -407,7 +412,7 @@ export function useDecryptedMedia(
         setFailure(null);
         primaryTimeoutRef.current = false;
         const url = await resolveEncrypted(client, target, {
-          priority: loadPriority(),
+          priority: loadPriority,
           signal: controller.signal,
         });
         if (cancelled) return;
@@ -546,8 +551,16 @@ export function useDecryptedMedia(
     const target = posterRef.current;
     if (!target) {
       if (thumbUrl) {
-        const cached = getMediaBlobUrl(thumbUrl, client, setThumbnailSrc, loadPriority());
+        const plain = new AbortController();
+        const cached = getMediaBlobUrl(
+          thumbUrl,
+          client,
+          setThumbnailSrc,
+          loadPriority,
+          plain.signal
+        );
         if (cached) setThumbnailSrc(cached);
+        return () => plain.abort();
       }
       return;
     }
@@ -562,7 +575,7 @@ export function useDecryptedMedia(
         setFailure(null);
         thumbTimeoutRef.current = false;
         const url = await resolveEncrypted(client, target, {
-          priority: loadPriority(),
+          priority: loadPriority,
           signal: controller.signal,
         });
         if (cancelled) return;
@@ -616,7 +629,7 @@ export function useDecryptedMedia(
     if (!frameSourceKey || !near || thumbnailSrc) return;
     const controller = new AbortController();
     loadVideoPoster(client, streamSourceRef.current as MediaSource, frameSourceKey, {
-      priority: loadPriority(),
+      priority: loadPriority,
       signal: controller.signal,
     }).then(
       (url) => {
@@ -692,13 +705,35 @@ export function useDecryptedMedia(
   // blob URL for the sender's own media when the local echo is replaced by
   // the confirmed remote echo.
 
+  // loadPlainMedia runs while rendering, so its loads share one signal that aborts on unmount.
+  const plainLoadRef = useRef<AbortController | null>(null);
+  const plainDroppedRef = useRef(false);
+  const [plainLoadRun, setPlainLoadRun] = useState(0);
+  useEffect(() => {
+    // Mounted again with the same state (StrictMode): what the first render asked for was
+    // dropped, so render once more to ask again.
+    if (plainDroppedRef.current) {
+      plainDroppedRef.current = false;
+      setPlainLoadRun((n) => n + 1);
+    }
+    return () => {
+      if (!plainLoadRef.current) return;
+      plainLoadRef.current.abort();
+      plainLoadRef.current = null;
+      plainDroppedRef.current = true;
+    };
+  }, []);
+
   const loadPlainMedia = useCallback(
     (url: string): string | null => {
       const cached = getCachedBlobUrl(mediaBlobCacheKey(url));
       if (cached || !near) return cached;
-      return getMediaBlobUrl(url, client, setMediaSrc, loadPriority());
+      plainLoadRef.current ??= new AbortController();
+      return getMediaBlobUrl(url, client, setMediaSrc, loadPriority, plainLoadRef.current.signal);
     },
-    [client, near, setMediaSrc, loadPriority]
+    // plainLoadRun gives a new function after a remount, so memoised children ask again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [client, near, setMediaSrc, loadPriority, plainLoadRun]
   );
 
   const startVideo = useCallback(() => setManualRequested(true), []);
