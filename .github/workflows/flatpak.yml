@@ -192,7 +192,9 @@ jobs:
       - name: Install the builder and GNOME SDK
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends flatpak flatpak-builder appstream appstream-compose
+          # flatpak-builder runs eu-strip on the host after compiling each SDK module.
+          sudo apt-get install -y --no-install-recommends flatpak flatpak-builder elfutils appstream appstream-compose
+          command -v eu-strip
           flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
           flatpak install --user --noninteractive -y flathub org.gnome.Sdk//51 org.gnome.Platform//51
 
