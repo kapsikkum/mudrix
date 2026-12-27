@@ -10,6 +10,10 @@
 `npm run desktop:release` builds the desktop app with updater artifacts (it needs `TAURI_SIGNING_PRIVATE_KEY` and its
 password in the environment, see [SIGNING.md](SIGNING.md)).
 
+On Linux the CEF distribution is pinned in `apps/desktop/cef-distribution.json` and verified before
+build/staging (`apps/desktop/scripts/verify-cef-distribution.mjs`); the official distribution has no
+H.264/AAC decode, and the codec-enabled candidate path plus acceptance gate are in [CEF_CODECS.md](CEF_CODECS.md).
+
 On macOS the disk image is a separate step: `npm run desktop:dmg` (after `desktop:build` or `desktop:release`) builds
 `target/release/bundle/dmg/Mudrix_<version>_<arch>.dmg` with [dmgbuild](https://pypi.org/project/dmgbuild/)
 (`pip install "dmgbuild>=1.6.7"`), using the background in `apps/desktop/src-tauri/dmg/`. That background is drawn by

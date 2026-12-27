@@ -2,10 +2,27 @@
 // `apps/desktop/src-tauri/cef-dist/` for packaging (prototype branch #312; ported from
 // upstream `apps/desktop/scripts/stage-cef.mjs`, `4b4829151` + `ec37929f3` strip step).
 // Only en-US locale ships; the .so files are stripped to keep the bundle size down.
+//
+// Before staging, the distribution is checked against
+// `apps/desktop/cef-distribution.json` (docs/CEF_CODECS.md): $FLATPAK /
+// $NIX_CEF_BINARY (which would redirect cef-dll-sys away from $CEF_PATH) and
+// a non-Spotify CEF_DOWNLOAD_URL are refused, an archive.json that does not
+// match the pin is refused, and MUDRIX_CEF_DIST_MODE=custom stages ONLY the
+// canonical $CEF_PATH resolution (no search fallbacks) after requiring the
+// pinned stagedFilesSha256 manifest to match byte-for-byte. Nothing here
+// downloads anything.
 import { spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
+import {
+  archKey,
+  checkDownloadUrl,
+  loadPin,
+  readArchiveJson,
+  rejectProviderEnv,
+  verifyDistribution,
+} from './cef-distribution.mjs';
 
 const root = new URL('../../../', import.meta.url).pathname;
 const search = [process.env.CEF_PATH, join(root, '.cef'), join(homedir(), '.cache/tauri-cef')]
@@ -26,8 +43,39 @@ function findCef(dir, depth = 0) {
   return undefined;
 }
 
-const cef = search.map((dir) => findCef(dir)).find(Boolean);
-if (!cef) throw new Error(`no libcef.so in ${search.join(', ')}; build the desktop app first`);
+const distMode = process.env.MUDRIX_CEF_DIST_MODE || 'official';
+if (distMode !== 'official' && distMode !== 'custom') {
+  throw new Error(`unknown MUDRIX_CEF_DIST_MODE "${distMode}" (expected "official" or "custom")`);
+}
+checkDownloadUrl(process.env, { forbid: distMode === 'custom' });
+rejectProviderEnv(process.env);
+const pin = loadPin(join(root, 'apps/desktop/cef-distribution.json'));
+
+let cef;
+if (distMode === 'custom') {
+  // One canonical path: exactly what cef-dll-sys resolved from $CEF_PATH at
+  // cargo time. Search fallbacks could stage a different distribution than
+  // the one Cargo built against, so they do not exist in custom mode.
+  cef = verifyDistribution({
+    mode: 'custom',
+    explicitDir: process.env.MUDRIX_CEF_DIST_DIR || null,
+    pin,
+    arch: archKey(),
+    env: process.env,
+  }).dir;
+} else {
+  cef = search.map((dir) => findCef(dir)).find(Boolean);
+  if (!cef) throw new Error(`no libcef.so in ${search.join(', ')}; build the desktop app first`);
+  if (readArchiveJson(cef)) {
+    verifyDistribution({
+      mode: 'official',
+      explicitDir: cef,
+      pin,
+      arch: archKey(),
+      env: process.env,
+    });
+  }
+}
 
 const files = [
   'libcef.so',

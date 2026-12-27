@@ -7,6 +7,11 @@ name: CEF spike (#312 prototype)
 # into $CEF_PATH; that is the expensive step this workflow exists to absorb.
 on:
   workflow_call:
+    inputs:
+      cef-dist-mode:
+        description: 'CEF distribution to build against: "official" (pinned Spotify minimal, no proprietary codecs) or "custom" (pinned codec-enabled distribution provisioned at $CEF_PATH; see docs/CEF_CODECS.md)'
+        default: 'official'
+        type: string
 
 concurrency:
   group: cef-spike-${{ github.ref }}
@@ -22,6 +27,7 @@ jobs:
     timeout-minutes: 180
     env:
       CEF_PATH: ${{ github.workspace }}/.cef
+      MUDRIX_CEF_DIST_MODE: ${{ inputs.cef-dist-mode || 'official' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -43,7 +49,17 @@ jobs:
       - name: Design tokens
         run: npm run tokens
 
-      # Downloads the CEF distribution into $CEF_PATH (cef-dll-sys/download-cef).
+      # Fails closed before any build: refuses $FLATPAK/$NIX_CEF_BINARY (which would redirect
+      # cef-dll-sys resolution away from $CEF_PATH) and untrusted CEF_DOWNLOAD_URL values; in
+      # custom mode, requires the canonical $CEF_PATH distribution to hash-match the pin's
+      # stagedFilesSha256 manifest (docs/CEF_CODECS.md, "Exact cef-dll-sys resolution").
+      # Official mode with no provisioned directory reports the one pinned Spotify-CDN
+      # minimal download cef-dll-sys is about to perform.
+      - name: Verify CEF distribution pin
+        run: node apps/desktop/scripts/verify-cef-distribution.mjs --mode "$MUDRIX_CEF_DIST_MODE"
+
+      # Downloads the CEF distribution into $CEF_PATH (cef-dll-sys/download-cef), unless a
+      # verified provisioned distribution is already there (custom mode).
       - name: Cargo build (fetches CEF)
         shell: bash
         run: cargo build --locked --release -p mudrix-desktop

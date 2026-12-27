@@ -1,0 +1,61 @@
+{
+  "cefCrateVersion": "152.3.0+152.0.6",
+  "cefVersion": "152.0.6",
+  "cefBinaryVersion": "152.0.6+g708dc14+chromium-152.0.7977.83",
+  "chromiumVersion": "152.0.7977.83",
+  "trustedIndexUrl": "https://cef-builds.spotifycdn.com/index.json",
+  "trustedDownloadUrl": "https://cef-builds.spotifycdn.com",
+  "official": {
+    "linux64": {
+      "minimal": {
+        "name": "cef_binary_152.0.6+g708dc14+chromium-152.0.7977.83_linux64_minimal.tar.bz2",
+        "sha1": "9711b86c105fb590da576fe5a829802f1a79d520",
+        "size": 321503907
+      },
+      "standard": {
+        "name": "cef_binary_152.0.6+g708dc14+chromium-152.0.7977.83_linux64.tar.bz2",
+        "sha1": "8f7596039f1a30fbcfc142a07a5fc7b5dc89fc95",
+        "size": 674887314
+      }
+    },
+    "linuxarm64": {
+      "minimal": {
+        "name": "cef_binary_152.0.6+g708dc14+chromium-152.0.7977.83_linuxarm64_minimal.tar.bz2",
+        "sha1": "d05e22542515b1022820651c75ba0c91fb9d8ad2",
+        "size": 413399972
+      },
+      "standard": {
+        "name": "cef_binary_152.0.6+g708dc14+chromium-152.0.7977.83_linuxarm64.tar.bz2",
+        "sha1": "6dc9fab6b5a23ccdddaedc7da0b41775ff1c013b",
+        "size": 865566222
+      }
+    }
+  },
+  "custom": {
+    "status": "not-built",
+    "archiveName": null,
+    "archiveSha1": null,
+    "archiveSha256Provenance": null,
+    "stagedFilesSha256": {},
+    "gnDefines": [
+      "is_official_build=true",
+      "proprietary_codecs=true",
+      "ffmpeg_branding=Chrome",
+      "symbol_level=0"
+    ],
+    "sourceBuild": {
+      "repo": "https://github.com/chromiumembedded/cef.git",
+      "commit": "708dc140cbc3286826a8abef89dc23a44ff9ea72",
+      "branch": "7977",
+      "chromiumCheckout": "refs/tags/152.0.7977.83",
+      "chromiumCommit": "79460ebecaa5625e57a5fb679a735659e73dc687",
+      "automateScript": "tools/automate/automate-git.py",
+      "depotToolsUrl": "https://chromium.googlesource.com/chromium/tools/depot_tools.git",
+      "minFreeDiskBytes": 150000000000,
+      "minRamBytes": 17179869184,
+      "runnerLabels": ["self-hosted", "linux", "mudrix-cef-source-build"],
+      "notes": "Pinned by tools/cef-codecs/build-cef-source.mjs. cef commit is the 152.0.6+g708dc14 build's commit on CEF branch 7977; chromiumCheckout is that commit's CHROMIUM_BUILD_COMPATIBILITY.txt value (automate-git.py default — never overridden). Disk floor 150GB = Chromium >=100GB guidance plus margin for this release-only minimal build; CEF Automated Build Setup recommends 200GB/16GB RAM for full multi-config official builds. No runner with runnerLabels is registered yet; nothing may be dispatched expecting one."
+    },
+    "notes": "Fill from a CI CEF source build at cefBinaryVersion with gnDefines set (see docs/CEF_CODECS.md): archiveName must start with cef_binary_152.0.6+ (cef-dll-sys check_archive_json pattern); archiveName/archiveSha1 are cross-checked against the unpacked dir's self-reported archive.json only; archiveSha256Provenance is provenance RECORD ONLY (the build job's archive hash, never verified against the unpacked directory); byte trust comes from stagedFilesSha256, the hash manifest over every built/staged file, generated with verify-cef-distribution.mjs --emit-manifest and reviewed into this pin. Missing/empty entries fail closed: custom mode refuses to build or stage anything until a tested, approved distribution is pinned here."
+  }
+}
