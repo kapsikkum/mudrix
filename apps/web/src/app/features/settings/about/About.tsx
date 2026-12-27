@@ -23,9 +23,11 @@ import {
   aboutUpdateLabel,
   isUpdateBusyError,
 } from '@/app/components/UpdateButton/updateProgress';
+import { useFlatpakUpdate } from '@/app/hooks/useFlatpakUpdate';
 import * as css from '../Settings.css';
 import { HELP_URL, PRIVACY_URL, SOURCE_URL } from '@/const/links';
 import * as heroCss from './About.css';
+import { flatpakUpdateView } from './flatpakUpdate';
 import { useToast } from '@/app/hooks/useToast';
 import { getErrorMessage } from '@/util/error';
 import { downloadLogs } from '@/util/appLog';
@@ -71,6 +73,8 @@ export function About() {
       mountedRef.current = false;
     };
   }, []);
+  const { state: flatpakState, install: installFlatpak } = useFlatpakUpdate(managedByFlatpak);
+  const flatpakView = flatpakUpdateView(flatpakState?.update ?? null);
   const checking = updateCheck === 'checking';
   // The web analogue of a downloaded installer: this visit's own check completed and found a
   // newer deployed version. Its click only reloads. Never set on desktop, where `ready`
@@ -256,6 +260,24 @@ export function About() {
                   )}
                 </button>
               )}
+            {managedByFlatpak && flatpakView.button === 'updateNow' && (
+              <button
+                type="button"
+                className={heroCss.downloadBtn}
+                onClick={() => void installFlatpak()}
+              >
+                <DownloadSimpleIcon size={16} />
+                {t('update.flatpakUpdateNow')}
+              </button>
+            )}
+            {managedByFlatpak && flatpakView.button === 'installing' && (
+              <button type="button" className={heroCss.downloadBtn} disabled aria-busy>
+                <ArrowClockwiseIcon size={16} className={heroCss.spinning} />
+                {flatpakView.percent === null
+                  ? t('update.flatpakInstallingUnknown')
+                  : t('update.flatpakInstalling', { percent: flatpakView.percent })}
+              </button>
+            )}
             <button
               type="button"
               className={heroCss.sourceBtn}
@@ -266,8 +288,18 @@ export function About() {
             </button>
           </div>
           {managedByFlatpak && (
-            <span className={heroCss.updateStatus} role="status">
-              {t('update.flatpakManaged')}
+            <span
+              className={heroCss.updateStatus}
+              role="status"
+              data-error={flatpakView.message === 'failed' ? 'true' : undefined}
+            >
+              {flatpakView.message === 'available'
+                ? t('update.flatpakAvailable')
+                : flatpakView.message === 'installed'
+                  ? t('update.flatpakInstalled')
+                  : flatpakView.message === 'failed'
+                    ? t('update.flatpakFailed')
+                    : t('update.flatpakManaged')}
             </span>
           )}
           {!managedByFlatpak && !import.meta.env.DEV && isTauriDesktop() && (

@@ -10,6 +10,7 @@ mod cef_migration;
 mod clipboard;
 mod dev;
 mod downloads;
+mod flatpak_update;
 mod global_keys;
 mod keep_awake;
 mod keyfile;
@@ -418,6 +419,7 @@ pub fn run() {
         .manage(global_keys::GlobalKeys::default())
         .manage(keep_awake::KeepAwake::default())
         .manage(std::sync::Arc::new(update::PendingUpdate::default()))
+        .manage(flatpak_update::FlatpakUpdateState::default())
         .manage(screen_share::Capture::default())
         .manage(media_stream::Streams::default())
         .manage(browser_call::BrowserCall::default())
@@ -559,6 +561,7 @@ pub fn run() {
             audio_session::start(app.package_info().name.clone());
             links::setup(app.handle());
             update::start(app.handle().clone());
+            flatpak_update::start(app.handle().clone());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -617,6 +620,8 @@ pub fn run() {
             permissions::open_system_permission,
             update::check_for_update,
             update::install_update,
+            flatpak_update::flatpak_update_state,
+            flatpak_update::flatpak_update_install,
             screen_share::screen_capture_supported,
             screen_share::desktop_sources,
             screen_share::start_screen_capture,

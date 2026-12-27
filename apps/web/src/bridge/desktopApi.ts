@@ -111,6 +111,70 @@ function onUpdateState(listener: (snapshot: UpdateStateSnapshot) => void): () =>
   };
 }
 
+/** The shell's authoritative Flatpak update snapshot (revision + state). */
+async function flatpakUpdateSnapshot(): Promise<FlatpakUpdateSnapshot> {
+  return invoke<FlatpakUpdateSnapshot>('flatpak_update_state');
+}
+
+const isFlatpakUpdate = (payload: unknown): payload is FlatpakUpdateSnapshot => {
+  if (typeof payload !== 'object' || payload === null) return false;
+  const snapshot = payload as Partial<FlatpakUpdateSnapshot>;
+  const update = snapshot.update as unknown as
+    { status?: unknown; percent?: unknown; message?: unknown } | null | undefined;
+  if (typeof snapshot.revision !== 'number' || !Number.isFinite(snapshot.revision)) return false;
+  if (typeof update !== 'object' || update === null) return false;
+  switch (update.status) {
+    case 'unavailable':
+    case 'upToDate':
+    case 'available':
+    case 'installed':
+      return true;
+    case 'installing':
+      return update.percent === null || typeof update.percent === 'number';
+    case 'failed':
+      return typeof update.message === 'string';
+    default:
+      return false;
+  }
+};
+
+/**
+ * The one `flatpak-update` subscription, exactly as `onUpdateState`: registration is
+ * awaited before the initial snapshot is fetched, and the snapshot is delivered through
+ * the same callback as events — the consumer's revision guard orders them (a fetch that
+ * resolves after a newer event is dropped whole). Once unsubscribed, nothing fires
+ * again, however late registration lands or the fetch resolves. This is what makes a
+ * remount clean: a fresh subscription replays the shell's current snapshot, installing
+ * and all, instead of starting blank or from a stale fetch.
+ */
+function onFlatpakUpdate(listener: (snapshot: FlatpakUpdateSnapshot) => void): () => void {
+  let stopped = false;
+  let unlisten: (() => void) | undefined;
+  const deliver = (snapshot: FlatpakUpdateSnapshot) => {
+    if (!stopped) listener(snapshot);
+  };
+  void listen<unknown>('flatpak-update', (e) => {
+    if (isFlatpakUpdate(e.payload)) deliver(e.payload);
+  })
+    .then((stop) => {
+      if (stopped) {
+        stop();
+        return;
+      }
+      unlisten = stop;
+      return flatpakUpdateSnapshot()
+        .then((snapshot) => {
+          if (isFlatpakUpdate(snapshot)) deliver(snapshot);
+        })
+        .catch(() => {});
+    })
+    .catch(() => {});
+  return () => {
+    stopped = true;
+    unlisten?.();
+  };
+}
+
 export const desktopApi: DesktopAPI = {
   showNotification: ({ title, body, icon, avatar, roomUrl, tag }) =>
     invoke<boolean>('show_notification', {
@@ -210,6 +274,9 @@ export const desktopApi: DesktopAPI = {
   installUpdate: () => invoke<void>('install_update'),
   checkForUpdate: (includePrereleases) => invoke('check_for_update', { includePrereleases }),
   updateMode: () => invoke('update_mode'),
+  flatpakUpdateState: flatpakUpdateSnapshot,
+  onFlatpakUpdate,
+  installFlatpakUpdate: () => invoke('flatpak_update_install'),
   restartApp: () => {
     void invoke('restart_app');
   },

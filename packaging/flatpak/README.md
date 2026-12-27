@@ -31,21 +31,19 @@ touch `packaging/flatpak/` or the workflow itself.
 1. **build** (`ubuntu-latest`): checkout, Node 22, the pinned Rust toolchain, Tauri's Ubuntu
    libraries plus the CEF build libraries from `cef-spike.yml` (cmake/clang, NSS/NSPR, …),
    `npm ci --ignore-scripts`, `npm run tokens`. With `CEF_PATH=$GITHUB_WORKSPACE/.cef` (the
-   shared staging path `stage-cef.mjs` reads first), `cargo build --locked --release -p
-   mudrix-desktop` downloads the CEF distribution there, `stage-cef.mjs` stages
-   `apps/desktop/src-tauri/cef-dist`, and
-   `npm run tauri -w @mudrix/desktop -- build --no-bundle` builds the release binary
+   shared staging path). `npm run tauri -w @mudrix/desktop -- build --no-bundle`
+   verifies the distribution pin and builds the release binary
    (`beforeBuildCommand` builds the desktop web UI; there is no `cef` Cargo feature — the
-   Linux target selects `tauri-runtime-cef` in `Cargo.toml`). It then assembles the
+   Linux target selects `tauri-runtime-cef` in `Cargo.toml`). `stage-cef.mjs` copies
+   the runtime into `apps/desktop/src-tauri/cef-dist`. CI then assembles the
    `cef-spike` artifact layout (`bin/mudrix-desktop` + `lib/mudrix/*` from `cef-dist`) in
    `$RUNNER_TEMP`, computes that exact build's binary/`libcef.so` sha256 pins, and runs
    `cef-zypak/stage-cef.sh` with them into `packaging/flatpak/stage-cef` (the Zypak launch
    wrapper with the mimic strategy pinned, desktop file, metainfo with the release version
    rewritten from `package.json`, and the 32/128/256/512 px icons). The stage is uploaded
    as the `flatpak-stage` artifact (one day). The sandbox checker's self-test also runs here.
-2. **flatpak** (`ubuntu-latest`, in `ghcr.io/flathub-infra/flatpak-github-actions:gnome-51` with
-   `--privileged`): downloads the stage and Flathub's `shared-modules` at a pinned commit, then runs
-   `flatpak/flatpak-github-actions/flatpak-builder@v6` on
+2. **flatpak** (`ubuntu-latest`): verifies the stage checksums, fetches Flathub's `shared-modules`
+   at a pinned commit, installs the GNOME SDK for the runner user and runs `flatpak-builder` on
    `chat.mudrix.desktop-cef.yml`, producing `mudrix.flatpak` on the `stable` branch with the
    Flathub runtime repository recorded. The shared modules build `libayatana-appindicator`,
    which Tauri's tray dlopens at startup; the GNOME runtime does not ship it. A fail-closed
@@ -82,15 +80,14 @@ PipeWire, …), so the Flatpak does not carry the Ubuntu runner's copies. (The f
 payload relied on the runtime's `libwebkit2gtk-4.1.so`.) A newer runtime than 46 is used
 because 46 is **end-of-life**, 48 went EOL in March 2026 and 49 in September 2026: pinning 46 would only
 produce an unsupported Flatpak with an older glibc than the Ubuntu 24.04 runner that builds the binary.
-GNOME 51 is the current stable branch (supported until roughly September 2027) and has a matching
-`gnome-51` action image. Bump all together:
+Bump all three together:
 
 1. `runtime-version` in `chat.mudrix.desktop-cef.yml` and `chat.mudrix.desktop.yml`,
-2. the `container.image` tag in `.github/workflows/flatpak.yml`,
+2. the GNOME SDK and Platform versions in `.github/workflows/flatpak.yml`,
 3. `flatpak install flathub org.gnome.Sdk//<version> org.gnome.Platform//<version>` for local builds.
 
-Voice/video codecs are whatever the runtime's GStreamer plugins provide (the
-same set Flathub apps use).
+CEF supplies playback codecs. GStreamer supplies video previews. See the
+[codec acceptance checks](../../docs/CEF_CODECS.md).
 
 ## Building it locally (Linux)
 
@@ -99,9 +96,8 @@ same set Flathub apps use).
 export CEF_PATH="$PWD/.cef"
 npm ci --ignore-scripts
 npm run tokens
-cargo build --locked --release -p mudrix-desktop
-node apps/desktop/scripts/stage-cef.mjs
 npm run tauri -w @mudrix/desktop -- build --no-bundle
+node apps/desktop/scripts/stage-cef.mjs
 
 # 2. The same staging CI does: assemble the artifact layout stage-cef.sh expects,
 #    pin this build's hashes, and stage (fresh output path required; run non-root)
@@ -120,11 +116,11 @@ curl -sSfL https://github.com/flathub/shared-modules/archive/c91a81101cf9bcf9fc8
   | tar -xz -C packaging/flatpak
 mv packaging/flatpak/shared-modules-c91a81101cf9bcf9fc8132e8c3ebed741ad8bae6 packaging/flatpak/shared-modules
 
-# 4. The runtime, then the build and the bundle (scratch repo; nothing is installed
-#    into a real Flatpak installation by this sequence)
-flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
-flatpak install flathub org.gnome.Sdk//51 org.gnome.Platform//51
-flatpak-builder --disable-rofiles-fuse --force-clean --repo=repo flatpak_app \
+# 4. Use a disposable user installation for the SDK and a scratch repository for Mudrix.
+export FLATPAK_USER_DIR=$(mktemp -d)
+flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+flatpak install --user flathub org.gnome.Sdk//51 org.gnome.Platform//51
+flatpak-builder --user --disable-rofiles-fuse --default-branch=stable --repo=repo flatpak_app \
   packaging/flatpak/chat.mudrix.desktop-cef.yml
 MUDRIX_PACKAGE_EXPECT_ID=chat.mudrix.desktop \
   bash packaging/flatpak/cef-zypak/check-package-sandbox.sh \
@@ -179,6 +175,23 @@ every CEF bump — is listed in `cef-zypak/README.md`. The WebKit
 manifest (`chat.mudrix.desktop.yml`) is kept, unbuilt, as the rollback
 reference.
 
+## Updates
+
+The app never uses Tauri's updater in a Flatpak (`apps/desktop/src-tauri/src/update.rs` guards
+every path). Instead **Settings → About** offers "Update now" through `org.freedesktop.portal.Flatpak`
+(`CreateUpdateMonitor`, then `UpdateMonitor.Update`; portal interface version 2 or later, which is
+Flatpak 1.5 and newer). The update comes from the remote and branch the app was installed from, with
+Flatpak's own signature checks, so it only appears once the kapsikkum-apps repository has published
+it. That can be later than the GitHub release: the repository is rebuilt on a 6-hour schedule unless
+it is refreshed by hand (`RELEASING.md`). Flatpak's monitor checks on its own schedule, so the
+button may not appear immediately even after an update reaches the remote. On Flatpak 1.18.4 the
+default poll interval is 30 minutes. Mudrix has to be closed and opened again afterwards to run
+the new version.
+
+A build that adds permissions, a missing portal or a host that refuses the request falls back to
+the software center or `flatpak update chat.mudrix.desktop`. A host may also ask the first time
+whether Mudrix is allowed to install its own updates. No extra sandbox access is needed.
+
 ## Known limitations
 
 - **Not a Flathub submission.** The app id `chat.mudrix.desktop` ends in a lowercase `.desktop`, which
@@ -187,8 +200,6 @@ reference.
   is advisory.
 - **x86_64 only.** The binary is built on `ubuntu-latest`; there is no arm64 leg (it would need an
   arm runner and a second bundle).
-- **No in-app updates.** Tauri's updater cannot replace a Flatpak; update with `flatpak update`.
-  The updater plugin's check may log an error the first time.
 - **Tray icon and autostart.** The tray library is bundled from Flathub's shared modules, so the
   app starts and registers with the StatusNotifier watcher; the icon only appears under a
   StatusNotifier host (stock GNOME needs the AppIndicator extension). The autostart plugin still
@@ -204,6 +215,4 @@ reference.
   as described earlier. If the Flatpak fails, the usual causes are a runtime version bump (see
   above), a missing icon size, a failed `shared-modules` download, or a library the Tauri binary
   links that the runtime does not ship (check the `ldd` output in the build log; the tray library is
-  dlopened, so check that the shared module built). If the `gnome-51` container tag is not published
-  yet, point `container.image` at the previous tag: the action downloads the runtime and SDK from
-  Flathub anyway, the image only saves that download.
+  dlopened, so check that the shared module built).

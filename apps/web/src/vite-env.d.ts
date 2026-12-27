@@ -130,6 +130,26 @@ interface DesktopAPI {
   >;
   /** How this build receives updates; a Flatpak build is updated by its repository. */
   updateMode?: () => Promise<'flatpak' | 'selfManaged' | 'manual'>;
+  /**
+   * The single `flatpak-update` subscription, mirroring `onUpdateState`: the bridge
+   * registers the listener first, then replays one snapshot through the same callback,
+   * and every transition arrives as a full revisioned snapshot. The consumer's revision
+   * guard orders fetch vs events on (re)mount; nothing fires after unsubscribe, and
+   * malformed payloads are ignored, never guessed at.
+   */
+  onFlatpakUpdate?: (cb: (snapshot: FlatpakUpdateSnapshot) => void) => () => void;
+  /**
+   * Where the Flatpak build's own update stands right now, revision included. The
+   * authoritative reconciliation after an install attempt settles — shell answer and
+   * events race, and both are this same snapshot.
+   */
+  flatpakUpdateState?: () => Promise<FlatpakUpdateSnapshot>;
+  /**
+   * Begins installing the waiting Flatpak update through the portal, atomically in the
+   * shell (a second click is refused). Rejects when nothing may install or another
+   * install already runs; the running app stays on the old version until it is quit.
+   */
+  installFlatpakUpdate?: () => Promise<void>;
   /** Restarts the desktop shell, for when the webview is stuck. */
   restartApp?: () => void;
   /** Saves bytes into the Downloads folder and resolves with the saved path; needs a native command. */
@@ -184,6 +204,21 @@ interface DesktopAPI {
 
 /** Triggers the desktop's global shortcuts portal bound, by keybind id */
 type SystemShortcuts = Record<string, string>;
+
+type FlatpakUpdateState =
+  | { status: 'unavailable' | 'upToDate' | 'available' | 'installed' }
+  | { status: 'installing'; percent: number | null }
+  | { status: 'failed'; message: string; retryable: boolean };
+
+/**
+ * The shell's one authoritative Flatpak update state: a monotonically increasing
+ * revision (bumped shell-side together with the fields) and the state at that revision,
+ * identical as the `flatpak_update_state` answer and as every `flatpak-update` event.
+ */
+interface FlatpakUpdateSnapshot {
+  revision: number;
+  update: FlatpakUpdateState;
+}
 
 interface Window {
   desktopAPI?: DesktopAPI;
