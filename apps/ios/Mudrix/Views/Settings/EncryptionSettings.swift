@@ -6,6 +6,7 @@ struct EncryptionSettings: View {
     @EnvironmentObject private var prefs: AppPreferences
     @Environment(\.theme) private var theme
     @StateObject private var setup = EncryptionSetupModel()
+    @StateObject private var roomKeys = RoomKeysModel()
 
     /// nil while checking
     @State private var hasIdentity: Bool?
@@ -75,7 +76,7 @@ struct EncryptionSettings: View {
                 }
             }
 
-            if hasIdentity == true { RoomKeysSection() }
+            if hasIdentity == true { RoomKeysSection(model: roomKeys) }
 
             if let error = setup.error { StatusText(text: error) }
         }
@@ -103,6 +104,7 @@ struct EncryptionSettings: View {
             Text(String(localized: "settings.encryption.excludeInsecureReload"))
         }
         .modifier(EncryptionSetupPrompts(model: setup))
+        .modifier(RoomKeysPrompts(model: roomKeys))
         .sheet(item: Binding(get: { setup.recoveryKey.map { IdentifiedString(id: $0) } },
                              set: { if $0 == nil { setup.recoveryKey = nil } })) { item in
             CenteredPage {
