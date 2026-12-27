@@ -100,7 +100,7 @@ CEF decoder selection or independently capture its loopback range responses.
    add one: Chromium codec support is compile-time (`proprietary_codecs` /
    `ffmpeg_branding`, see below).
 
-WizardChat `upstream/main@4517be6f9` handles this identically: same
+The upstream reference branch at `upstream/main@4517be6f9` handles this identically: same
 `tauri-runtime-cef` rev `98deb1763`, same `stage-cef.mjs`, `.gitlab/ci/desktop.yml`
 exports `CEF_PATH=$CI_PROJECT_DIR/.cef` and runs the same plain build. No
 codec configuration exists upstream either; upstream inherits the same
