@@ -20,6 +20,7 @@ import {
 } from '@/core/storage';
 import { clearMediaCache, mediaCacheDbName } from '@/app/features/timeline/message/mediaCache';
 import { clearCoreMediaCache } from '@/core/media';
+import { queryClient } from '@/app/queryClient';
 import { publicUrl } from '@/util/publicUrl';
 import { toCredentials } from './accounts';
 import type { MatrixCredentials } from './types';
@@ -252,16 +253,49 @@ export async function register(
 
 let switching = false;
 
+/**
+ * CEF on Linux reloads its renderer with a wedged browser transport after some hard
+ * navigations (#437). Account changes rebuild the React session in place instead:
+ * `SessionProvider` keys every session store by the stored user id, and the remounted
+ * router reads the URL reset here. Other shells keep the full page reload.
+ */
+function usesSoftAccountTransition(): boolean {
+  return (
+    Boolean(import.meta.env.DESKTOP) &&
+    typeof navigator !== 'undefined' &&
+    /Linux/.test(navigator.userAgent) &&
+    /Chrome\//.test(navigator.userAgent)
+  );
+}
+
+function resetSessionInPlace(userId: string | null): void {
+  queryClient.clear();
+  try {
+    window.history.replaceState(null, '', publicUrl(''));
+  } catch {
+    // BrowserRouter still remounts; a remaining path routes through RequireAuth.
+  }
+  setStoredUserId(userId);
+}
+
 /** Switches to another stored account (the page reloads into it) */
 export async function switchAccount(userId: string): Promise<void> {
   if (switching || activeAccount()?.session.userId === userId || !storedAccount(userId)) return;
   switching = true;
-  await endSession();
-  setActive(userId);
-  // The new document reads the active account from localStorage. Notifying React here would
-  // unmount the client and cancel every listener over IPC while the page is navigating, which
-  // can leave CEF's next document with lost replies and no paint (#437).
-  window.location.assign(publicUrl(''));
+  try {
+    const previous = client;
+    await endSession();
+    if (usesSoftAccountTransition()) {
+      if (previous) await freeClient(previous);
+      setActive(userId);
+      resetSessionInPlace(userId);
+      return;
+    }
+    setActive(userId);
+    window.location.assign(publicUrl(''));
+  } finally {
+    switching = false;
+  }
 }
 
 function deleteDatabase(name: string): Promise<void> {
@@ -308,11 +342,12 @@ export async function logout(fallbackUserId?: string | null): Promise<void> {
 
   if (!userId) return;
   await deleteAccountData(userId);
-  await forgetAccount(userId);
+  const next = await forgetAccount(userId);
   if (!isCurrent) return;
-  // Reload at the app root so RequireAuth routes signed-out tabs client-side. Do not notify
-  // React first: unmounting during navigation floods IPC and can break CEF's next document
-  // (#437). This document can show the old account for the instant before it is replaced.
+  if (usesSoftAccountTransition()) {
+    resetSessionInPlace(next);
+    return;
+  }
   window.location.assign(publicUrl(''));
 }
 

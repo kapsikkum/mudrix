@@ -94,16 +94,24 @@ if (isSharePickerWindow) {
 
   const root = document.getElementById('root');
   if (!root) throw new Error('Root element not found');
+  // Startup work must never hold first paint hostage to transport that a CEF hard
+  // navigation can wedge (#437): config and translations degrade to their fallbacks.
+  const renderAfter = <T,>(work: Promise<T>, ms: number): Promise<T | void> =>
+    Promise.race([work, new Promise<void>((resolve) => setTimeout(resolve, ms))]);
   // The CEF account import (#436) must land before anything enumerates accounts.
-  void Promise.all([loadClientConfig(), i18nReady, bootstrapCefAccounts()]).then(() =>
+  void Promise.all([
+    renderAfter(loadClientConfig(), 2000),
+    renderAfter(i18nReady, 2000),
+    renderAfter(bootstrapCefAccounts(), 3500),
+  ]).then(() =>
     createRoot(root).render(
       <StrictMode>
         <QueryClientProvider client={queryClient}>
-          <BrowserRouter basename={ROUTER_BASENAME}>
-            <SessionProvider>
+          <SessionProvider>
+            <BrowserRouter basename={ROUTER_BASENAME}>
               <App />
-            </SessionProvider>
-          </BrowserRouter>
+            </BrowserRouter>
+          </SessionProvider>
         </QueryClientProvider>
       </StrictMode>
     )
