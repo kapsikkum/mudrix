@@ -2,7 +2,7 @@ import MudrixCore
 import SwiftUI
 
 struct MediaPicker: View {
-    enum Tab: Hashable { case emoji, stickers, gif }
+    enum Tab: String { case emoji, stickers, gif }
 
     @State var tab: Tab
     @ObservedObject var store: PacksStore
