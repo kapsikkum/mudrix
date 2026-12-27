@@ -37,6 +37,10 @@ import androidx.compose.foundation.content.consume
 import androidx.compose.foundation.content.contentReceiver
 import androidx.compose.foundation.content.hasMediaType
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.horizontalDrag
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -60,7 +64,9 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.magnifier
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -96,10 +102,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -1248,6 +1257,74 @@ private class MentionOutput(
     }
 }
 
+/**
+ * Sliding sideways over the text moves the cursor, with a magnifier over it. Only a touch that starts with no text
+ * selected does this, so the selection handles, the long press and the field's own scrolling keep working. It is
+ * always attached and asks [focused] at each touch, so the field's modifiers never change while it is being typed in.
+ */
+@Composable
+private fun Modifier.slidesCursor(
+    state: TextFieldState,
+    emotes: Set<String>,
+    scroll: ScrollState,
+    focused: () -> Boolean,
+    layout: () -> TextLayoutResult?,
+): Modifier {
+    val haptics = LocalHapticFeedback.current
+    val currentEmotes by rememberUpdatedState(emotes)
+    var lens by remember { mutableStateOf(Offset.Unspecified) }
+    return magnifier(sourceCenter = { lens })
+        .pointerInput(state) {
+            // Where the text starts inside the field's padding
+            val origin = Offset(WZ.Space.space6.toPx(), WZ.Space.space5.toPx())
+            fun moveTo(position: Offset) {
+                val result = layout() ?: return
+                val scrolled = Offset(0f, scroll.value.toFloat())
+                val shown = result.getOffsetForPosition(position - origin + scrolled)
+                val cursor = typedOffset(state.text, currentEmotes, shown)
+                if (state.selection != TextRange(cursor)) {
+                    state.edit { selection = TextRange(cursor) }
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                }
+                lens = result.getCursorRect(shown).center + origin - scrolled
+            }
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false)
+                // Only while typing: an unfocused or empty field leaves a sideways swipe to going back
+                if (!focused() || state.text.isEmpty()) return@awaitEachGesture
+                if (down.type != PointerType.Touch || !state.selection.collapsed) return@awaitEachGesture
+                // Null when the field took the touch first: a long press that selects, or scrolling its lines
+                val start = awaitHorizontalTouchSlopOrCancellation(down.id) { change, _ -> change.consume() }
+                    ?: return@awaitEachGesture
+                try {
+                    moveTo(start.position)
+                    horizontalDrag(start.id) { change ->
+                        change.consume()
+                        moveTo(change.position)
+                    }
+                } finally {
+                    lens = Offset.Unspecified
+                }
+            }
+        }
+}
+
+/**
+ * The place in the typed [text] of the cursor at [shown] in the text as displayed, where each picked custom emoji
+ * (`:shortcode:` behind a mark) is one character
+ */
+internal fun typedOffset(text: CharSequence, emotes: Set<String>, shown: Int): Int {
+    var offset = shown
+    if (emotes.isNotEmpty()) {
+        for (match in markedEmotePattern.findAll(text)) {
+            if (match.groupValues[1] !in emotes) continue
+            if (match.range.first >= offset) break
+            offset += match.value.length - EMOJI_SPACE.length
+        }
+    }
+    return offset.coerceIn(0, text.length)
+}
+
 @Composable
 private fun InputField(
     state: TextFieldState,
@@ -1261,17 +1338,22 @@ private fun InputField(
     val emoteCodes = emotes.keys.toSet()
     val output = remember(mentions, emoteCodes, ownUserId, colors) { MentionOutput(mentions, emoteCodes, ownUserId, colors) }
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+    var focused by remember { mutableStateOf(false) }
+    val scroll = rememberScrollState()
     val density = LocalDensity.current
     BasicTextField(
         state,
         modifier
             .fillMaxWidth()
+            .onFocusChanged { focused = it.isFocused }
+            .slidesCursor(state, emoteCodes, scroll, focused = { focused }) { layout }
             .heightIn(min = COMPOSER_HEIGHT)
             .padding(vertical = WZ.Space.space5, horizontal = WZ.Space.space6),
         textStyle = wizardFont(WZ.FontSize.lg).copy(color = theme.textPrimary, textDirection = TextDirection.Content),
         lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 6),
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
         outputTransformation = output,
+        scrollState = scroll,
         onTextLayout = { result -> layout = result() },
         cursorBrush = SolidColor(theme.accent),
         decorator = { inner ->
