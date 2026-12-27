@@ -77,7 +77,7 @@ jobs:
         run: |
           export LD_LIBRARY_PATH="$GITHUB_WORKSPACE/apps/desktop/src-tauri/cef-dist${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
           npm run tauri -w @mudrix/desktop -- bundle --ci --no-sign \
-            --config src-tauri/tauri.cef-packages.conf.json --bundles deb,rpm,appimage
+            --bundles deb,rpm,appimage
 
       - name: Check the AppImage and Debian payload layout without installing
         if: github.ref == 'refs/heads/fix/cef-native-packages' || github.ref == 'refs/heads/feat/linux-cef-default'

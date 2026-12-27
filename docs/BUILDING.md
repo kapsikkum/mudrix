@@ -92,7 +92,7 @@ The module's `package` option defaults to the flake's own package; `overlays.def
 The `fix/cef-native-packages` branch can be built with a manual Desktop
 dispatch and the `cef-spike` input. Besides the raw startup artifact, it
 tries the existing `.deb`, `.rpm`, and AppImage formats without signing
-or publishing. Only this branch uses `tauri.cef-packages.conf.json`.
+or publishing. The default Linux bundle configuration carries these files.
 It puts the full staged runtime at `usr/lib/mudrix` relative to the
 package root, beside the binary's existing `$ORIGIN/../lib/mudrix` lookup.
 It keeps the existing GStreamer media dependencies and does not install
