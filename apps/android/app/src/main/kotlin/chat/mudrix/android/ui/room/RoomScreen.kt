@@ -2,6 +2,7 @@ package chat.mudrix.android.ui.room
 
 import android.net.Uri
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -86,10 +87,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -128,9 +131,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -177,6 +182,7 @@ import chat.mudrix.android.ui.L10n
 import chat.mudrix.android.ui.LocalBottomBarInset
 import chat.mudrix.android.ui.PhIcon
 import chat.mudrix.android.ui.readsAgainstLayout
+import chat.mudrix.android.ui.rememberReducedMotion
 import chat.mudrix.android.ui.shimmer
 import chat.mudrix.android.ui.space.LocalRoomRoles
 import chat.mudrix.android.ui.space.rememberRoomRoles
@@ -1565,6 +1571,27 @@ private fun seenByLastOwn(entries: List<ChatEntry>): SeenBy? {
 /** The modern and compact layouts' text size at the default chat size, as the web's `chatSize(0.95)` (about 15 sp); the chat size setting scales it */
 private val MODERN_BODY_SIZE = 15.sp
 
+/** How much a message grows while it is held */
+private const val PRESS_GROWTH = 0.03f
+
+/** The most a held message grows along its longer side, so a tall or wide one stays clear of its neighbours */
+private val PRESS_GROWTH_MAX = 12.dp
+
+/**
+ * Draws the content grown by [progress] (0 to 1) from the side the message sits on, so it stays inside the screen.
+ * Only the drawing grows: sizes and touch positions stay as they are, so holding a link or a picture works as before.
+ * [progress] is read while drawing, so the row is not recomposed and a row at rest gets no layer.
+ */
+private fun Modifier.pressGrowth(fromRight: Boolean, progress: () -> Float): Modifier = drawWithContent {
+    val shown = progress()
+    if (shown == 0f) {
+        drawContent()
+    } else {
+        val grown = 1f + shown * min(PRESS_GROWTH, PRESS_GROWTH_MAX.toPx() / size.maxDimension)
+        scale(grown, grown, Offset(if (fromRight) size.width else 0f, size.height / 2)) { this@drawWithContent.drawContent() }
+    }
+}
+
 /** One message: avatar, name and time, content, link preview, reactions and read receipts */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -1632,6 +1659,25 @@ fun MessageRow(entry: ChatEntry, actions: MessageActions? = null, isPrivateRoom:
     }
     val canSwipe = actions?.canPost == true && entry.canBeRepliedTo && entry.itemKey != null
     var crossed by remember { mutableStateOf(false) }
+    // A held message grows a little, and stays grown while its menu is open; not with motion reduced.
+    // Not a gallery: each of its pictures is a message of its own, so the whole grid would point at the wrong one
+    val grows = longPress != null && galleryLongPress == null && !rememberReducedMotion()
+    // Neither is read while composing, so touching a row never recomposes it
+    val touched = remember { mutableStateOf(false) }
+    val growth = remember { Animatable(0f) }
+    val menuOpen by rememberUpdatedState(showMenu)
+    LaunchedEffect(grows) {
+        if (!grows) {
+            growth.snapTo(0f)
+            return@LaunchedEffect
+        }
+        snapshotFlow { touched.value || menuOpen }.collectLatest { held ->
+            // The delay keeps taps and scrolling from growing the message
+            if (held) delay(WZ.MotionDuration.fast.toLong())
+            growth.animateTo(if (held) 1f else 0f, tween(WZ.MotionDuration.normal))
+        }
+    }
+    val growsFromRight = ownBubble == (LocalLayoutDirection.current == LayoutDirection.Ltr)
 
     CompositionLocalProvider(
         LocalMessageLongPress provides longPress,
@@ -1754,7 +1800,26 @@ fun MessageRow(entry: ChatEntry, actions: MessageActions? = null, isPrivateRoom:
                         val sending = entry.isSending && !entry.sendFailed
                         val rowWarning = if (isBubble) null else bubbleWarning(entry)
                         Box(
-                            Modifier.weight(1f, fill = !ownTextBubble && rowWarning == null).alpha(if (sending && isText) 0.5f else 1f),
+                            Modifier
+                                .weight(1f, fill = !ownTextBubble && rowWarning == null)
+                                // On the content, not the row: holding the avatar, the name or a reaction opens something else
+                                .pointerInput(grows) {
+                                    if (!grows) return@pointerInput
+                                    // Only watches: nothing is consumed, so scrolling, swiping to reply and the long press work as before
+                                    awaitEachGesture {
+                                        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                                        touched.value = true
+                                        try {
+                                            do {
+                                                val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id }
+                                            } while (change?.pressed == true && (change.position - down.position).getDistance() <= viewConfiguration.touchSlop)
+                                        } finally {
+                                            touched.value = false
+                                        }
+                                    }
+                                }
+                                .pressGrowth(growsFromRight) { growth.value }
+                                .alpha(if (sending && isText) 0.5f else 1f),
                             contentAlignment = if (ownBubble) Alignment.CenterEnd else Alignment.CenterStart,
                         ) {
                             ForwardedFrame(entry.isForwarded && entry.allowsActions, scale) {
