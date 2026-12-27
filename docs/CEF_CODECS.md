@@ -202,6 +202,12 @@ refuses `--upload*`/`--publish*`):
   workflow has deliberately no upload/release step; outputs stay on the
   runner under `$RUNNER_TEMP` and only the JSON record is printed to the log.
 
+Use a dedicated Linux build environment with a dedicated scratch volume.
+The regular hosted Desktop runner is too small for the source checkout and
+build. A host with a suitable local volume can run the manual script
+without GitHub runner registration. A passing dry run checks space, memory,
+and basic tools, not whether all OS build dependencies are installed.
+
 Pinned inputs (in `cef-distribution.json:custom.sourceBuild`, verified
 against the CEF repo at that revision):
 

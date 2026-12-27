@@ -183,6 +183,27 @@ function toolVersion(cmd) {
   return !r.error && r.status === 0 ? (r.stdout || r.stderr).split('\n')[0].trim() : null;
 }
 
+// git/python3 must be on the host PATH to start automate. Report other
+// toolchain probes for diagnosis: Chromium can provision GN/Ninja/Clang,
+// but the host owner still needs to install OS build dependencies.
+export const REQUIRED_HOST_TOOLS = ['git', 'python3'];
+export const BUNDLED_TOOLS = ['gn', 'ninja', 'clang'];
+
+export function assessTools(versions) {
+  const missingRequired = REQUIRED_HOST_TOOLS.filter((name) => !versions[name]);
+  const missingBundled = BUNDLED_TOOLS.filter((name) => !versions[name]);
+  return {
+    ok: missingRequired.length === 0,
+    missingRequired,
+    missingBundledOnHost: missingBundled,
+    bundledNote:
+      missingBundled.length === 0
+        ? null
+        : `${missingBundled.join(', ')} absent from host PATH: expected on minimal hosts; depot_tools/gclient sync provisions Chromium's bundled copies during the build`,
+    hostBuildDependenciesNote: versions['pkg-config'] ? null : 'pkg-config is not on PATH; check host build prerequisites before executing',
+  };
+}
+
 export function preflight({ arch, downloadDir, outDir, pin, minFreeBytes }) {
   const sb = pin.custom.sourceBuild;
   const problems = [];
@@ -195,11 +216,19 @@ export function preflight({ arch, downloadDir, outDir, pin, minFreeBytes }) {
   const ramBytes = totalRamBytes();
   const ram = checkRam(ramBytes, { minRamBytes: sb.minRamBytes });
   if (!ram.ok) problems.push(`RAM ${ram.totalBytes}B < required ${ram.minRamBytes}B (CEF Linux config: 16GB)`);
-  const tools = { git: toolVersion('git'), python3: toolVersion('python3') };
-  for (const [name, version] of Object.entries(tools)) {
-    if (!version) problems.push(`missing tool: ${name} (install nothing here — host prep is manual, see docs/CEF_CODECS.md)`);
+  const tools = {
+    git: toolVersion('git'),
+    python3: toolVersion('python3'),
+    gn: toolVersion('gn'),
+    ninja: toolVersion('ninja'),
+    clang: toolVersion('clang'),
+    'pkg-config': toolVersion('pkg-config'),
+  };
+  const toolAssessment = assessTools(tools);
+  for (const name of toolAssessment.missingRequired) {
+    problems.push(`missing tool: ${name} (install nothing here — host prep is manual, see docs/CEF_CODECS.md)`);
   }
-  return { ok: problems.length === 0, problems, disk, outputFreeBytes, ram, tools, arch, sb };
+  return { ok: problems.length === 0, problems, disk, outputFreeBytes, ram, tools, toolAssessment, arch, sb };
 }
 
 function runStep(step) {

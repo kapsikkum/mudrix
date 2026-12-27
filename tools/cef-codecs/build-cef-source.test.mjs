@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import { loadPin } from '../../apps/desktop/scripts/cef-distribution.mjs';
 import {
   DISK_FLOOR_BYTES,
+  assessTools,
   automateArgs,
   buildEnv,
   buildSteps,
@@ -64,6 +65,18 @@ test('disk and RAM preflight thresholds (Chromium >=100GB floor, pin margin, CEF
   assert.throws(() => checkDisk(999e9, { minFreeBytes: DISK_FLOOR_BYTES - 1 }), /below the .* floor/);
   assert.equal(checkRam(32e9, { minRamBytes: sb.minRamBytes }).ok, true);
   assert.equal(checkRam(8e9, { minRamBytes: sb.minRamBytes }).ok, false);
+});
+
+test('assessTools distinguishes required launch tools from other build prerequisites', () => {
+  const hosted = assessTools({ git: 'git 2.x', python3: 'Python 3.14' });
+  assert.equal(hosted.ok, true);
+  assert.deepEqual(hosted.missingBundledOnHost, ['gn', 'ninja', 'clang']);
+  assert.match(hosted.hostBuildDependenciesNote, /pkg-config/);
+  assert.match(hosted.bundledNote, /bundled copies/);
+  const bare = assessTools({ python3: 'Python 3.14' });
+  assert.equal(bare.ok, false);
+  assert.deepEqual(bare.missingRequired, ['git']);
+  assert.equal(assessTools({ git: 'x', python3: 'y', gn: '1', ninja: '1', clang: '1', 'pkg-config': '1' }).bundledNote, null);
 });
 
 test('parseArgsGn extracts actual values from a built args.gn', () => {
