@@ -372,16 +372,13 @@ jobs:
           needed() { readelf -d "$1" | sed -n 's/.*(NEEDED).*\[\(.*\)\].*/\1/p'; }
           exe_needed=$(needed "$exe")
           libcef_needed=$(needed "$libcef")
-          grep -qxF 'libcef.so' <<<"$exe_needed" || { echo "expected $exe to NEEDED libcef.so" >&2; exit 1; }
+          grep -qxF 'libcef.so' <<<"$exe_needed" || { echo "$exe does not link libcef.so" >&2; exit 1; }
           exe_dynamic=$(readelf -d "$exe")
           runpath=$(awk '/\(RUNPATH\)|\(RPATH\)/{sub(/.*\[/,"");sub(/\]$/,"");print}' <<<"$exe_dynamic")
-          found=
-          while IFS=: read -r component; do
-            if [ "$component" = "\$ORIGIN/../lib/mudrix" ]; then
-              found=1
-            fi
-          done <<<"$runpath"
-          [ -n "$found" ] || { echo "expected $exe RUNPATH/RPATH component \$ORIGIN/../lib/mudrix" >&2; exit 1; }
+          [[ ":$runpath:" == *":\$ORIGIN/../lib/mudrix:"* ]] || {
+            echo "missing \$ORIGIN/../lib/mudrix in $exe RUNPATH/RPATH: $runpath" >&2
+            exit 1
+          }
           soname=$(readelf -d "$libcef" | sed -n 's/.*(SONAME).*\[\(.*\)\].*/\1/p')
           [ "$soname" = "libcef.so" ] || { echo "expected $libcef SONAME libcef.so, got $soname" >&2; exit 1; }
           for needed_list in "$exe_needed" "$libcef_needed"; do
