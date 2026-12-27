@@ -92,6 +92,13 @@ export function isCefImportKey(key: string, userIds: ReadonlySet<string>): boole
   return false;
 }
 
+/** Marks this tab's CEF session as already settled; cleared when the tab closes. */
+export const CEF_SETTLED_SESSION_KEY = 'mudrix.cefMigrationSettled';
+
+export function cefSessionSettled(storage: Pick<KeyValueStore, 'getItem'>): boolean {
+  return storage.getItem(CEF_SETTLED_SESSION_KEY) === '1';
+}
+
 /** A CEF profile that already holds an account registry is never overwritten. */
 export function cefStoragePopulated(storage: KeyValueStore): boolean {
   return (
