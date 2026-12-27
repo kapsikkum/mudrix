@@ -49,11 +49,23 @@ test('automate invocation pins checkout, never overrides URLs, never uploads', (
     assert.ok(args.includes(`--checkout=${sb.commit}`), args);
     assert.ok(args.includes(`--branch=${sb.branch}`), args);
     assert.ok(args.includes('--minimal-distrib-only') && args.includes('--no-debug-build'), args);
-    assert.ok(!args.includes('--chromium-checkout') && !args.includes('--url=') && !args.includes('--depot-tools-archive'), args);
+    assert.ok(
+      !args.includes('--chromium-checkout') &&
+        !args.includes('--url=') &&
+        !args.includes('--depot-tools-archive'),
+      args
+    );
     assert.ok(!/upload|publish|release/.test(args), args);
   }
-  const steps = buildSteps({ arch: 'linux64', downloadDir: '/build/dl', outDir: '/build/out', pin });
-  const rendered = steps.map((s) => `${s.cmd} ${(s.args ?? []).join(' ')} ${JSON.stringify(s.env ?? {})}`).join('\n');
+  const steps = buildSteps({
+    arch: 'linux64',
+    downloadDir: '/build/dl',
+    outDir: '/build/out',
+    pin,
+  });
+  const rendered = steps
+    .map((s) => `${s.cmd} ${(s.args ?? []).join(' ')} ${JSON.stringify(s.env ?? {})}`)
+    .join('\n');
   assert.ok(rendered.includes('proprietary_codecs=true'));
   assert.ok(!/upload-artifact|curl|wget|gh release|publish/.test(rendered), rendered);
 });
@@ -61,8 +73,14 @@ test('automate invocation pins checkout, never overrides URLs, never uploads', (
 test('disk and RAM preflight thresholds (Chromium >=100GB floor, pin margin, CEF 16GB RAM)', () => {
   assert.equal(checkDisk(160e9, { minFreeBytes: sb.minFreeDiskBytes }).ok, true);
   assert.equal(checkDisk(120e9, { minFreeBytes: sb.minFreeDiskBytes }).ok, false);
-  assert.equal(checkDisk(120e9, { minFreeBytes: sb.minFreeDiskBytes }).marginBytes, 120e9 - sb.minFreeDiskBytes);
-  assert.throws(() => checkDisk(999e9, { minFreeBytes: DISK_FLOOR_BYTES - 1 }), /below the .* floor/);
+  assert.equal(
+    checkDisk(120e9, { minFreeBytes: sb.minFreeDiskBytes }).marginBytes,
+    120e9 - sb.minFreeDiskBytes
+  );
+  assert.throws(
+    () => checkDisk(999e9, { minFreeBytes: DISK_FLOOR_BYTES - 1 }),
+    /below the .* floor/
+  );
   assert.equal(checkRam(32e9, { minRamBytes: sb.minRamBytes }).ok, true);
   assert.equal(checkRam(8e9, { minRamBytes: sb.minRamBytes }).ok, false);
 });
@@ -76,7 +94,11 @@ test('assessTools distinguishes required launch tools from other build prerequis
   const bare = assessTools({ python3: 'Python 3.14' });
   assert.equal(bare.ok, false);
   assert.deepEqual(bare.missingRequired, ['git']);
-  assert.equal(assessTools({ git: 'x', python3: 'y', gn: '1', ninja: '1', clang: '1', 'pkg-config': '1' }).bundledNote, null);
+  assert.equal(
+    assessTools({ git: 'x', python3: 'y', gn: '1', ninja: '1', clang: '1', 'pkg-config': '1' })
+      .bundledNote,
+    null
+  );
 });
 
 test('parseArgsGn extracts actual values from a built args.gn', () => {
@@ -111,10 +133,15 @@ test('upstream minimal output contains both archive and directory; layout promot
   writeFileSync(join(distrib, 'Release/libcef.so'), 'so');
   writeFileSync(join(distrib, 'Resources/locales/en-US.pak'), 'pak');
   writeFileSync(join(distrib, 'Resources/icudtl.dat'), 'icu');
-  assert.throws(() => findMinimalDistribution(root, 'linux64', pin.cefBinaryVersion), /and its .tar.bz2 archive/);
+  assert.throws(
+    () => findMinimalDistribution(root, 'linux64', pin.cefBinaryVersion),
+    /and its .tar.bz2 archive/
+  );
   writeFileSync(`${distrib}.tar.bz2`, 'archive');
   assert.deepEqual(findMinimalDistribution(root, 'linux64', pin.cefBinaryVersion), {
-    name, directory: distrib, archive: `${distrib}.tar.bz2`,
+    name,
+    directory: distrib,
+    archive: `${distrib}.tar.bz2`,
   });
   const layout = mergeLayout(distrib, join(root, 'layout'));
   assert.equal(layout, join(root, 'layout'));

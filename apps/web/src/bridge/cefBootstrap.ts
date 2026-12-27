@@ -45,14 +45,18 @@ export async function bootstrapCefAccounts(): Promise<void> {
       return;
     }
     if (cefStoragePopulated(localStorage)) {
-      await invoke('cef_migration_mark_done').then(rememberSettled).catch(() => {});
+      await invoke('cef_migration_mark_done')
+        .then(rememberSettled)
+        .catch(() => {});
       return;
     }
     const payload = await invoke<{ entries: CefImportEntry[] }>('cef_migration_import');
     const active = applyCefImport(localStorage, payload.entries);
     if (!active) return;
     setStoredUserId(active);
-    await invoke('cef_migration_mark_done').then(rememberSettled).catch(() => {});
+    await invoke('cef_migration_mark_done')
+      .then(rememberSettled)
+      .catch(() => {});
   } catch {
     // No marker was set by us: a later launch may retry once the source is fixed.
   }

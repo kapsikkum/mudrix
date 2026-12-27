@@ -228,9 +228,9 @@ against the CEF repo at that revision):
    (`linux64`: `use_sysroot=true is_cfi=false …`; `linuxarm64` adds
    `use_thin_lto=false chrome_pgo_phase=0` + `CEF_INSTALL_SYSROOT=arm64`)
    merged with the pin's `proprietary_codecs=true ffmpeg_branding=Chrome
-   symbol_level=0`, `CEF_ARCHIVE_FORMAT=tar.bz2`, `--minimal-distrib-only
-   --force-clean --no-chromium-history --no-debug-build --build-target=cefsimple
-   --x64-build/--arm64-build` (+ `--with-pgo-profiles` on linux64, as
+symbol_level=0`, `CEF_ARCHIVE_FORMAT=tar.bz2`, `--minimal-distrib-only
+--force-clean --no-chromium-history --no-debug-build --build-target=cefsimple
+--x64-build/--arm64-build` (+ `--with-pgo-profiles` on linux64, as
    official). Deliberate deviations, recorded here: minimal-only +
    release-only (the only layout cef-dll-sys consumes; also what makes the
    disk floor below plausible), `symbol_level=0` (size; official base is 1),

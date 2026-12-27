@@ -23,8 +23,7 @@ export function TitleBar({ start, center, end, fixed }: TitleBarProps) {
   // drawn title bar starts the window move itself there; other shells keep the
   // injected behaviour. On native Wayland the CEF backend cannot move a
   // frameless window from the page, and the call is simply refused.
-  const linuxDrag =
-    import.meta.env.DESKTOP && desktopPlatform(navigator.userAgent) === 'linux';
+  const linuxDrag = import.meta.env.DESKTOP && desktopPlatform(navigator.userAgent) === 'linux';
   const onTitleMouseDown = (e: ReactMouseEvent<HTMLElement>) => {
     if (e.button !== 0) return;
     if ((e.target as HTMLElement).closest('button, input, textarea, select, a')) return;

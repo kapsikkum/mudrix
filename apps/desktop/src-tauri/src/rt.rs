@@ -2,15 +2,8 @@
 //! so modules name `crate::rt::AppHandle` / `crate::rt::WebviewWindow` instead of the
 //! concrete Wry types.
 //!
-//! Prototype branch `spike/linux-cef-startup` (#312): selection is by target OS, exactly
-//! like upstream — Linux links `tauri-runtime-cef`, every other OS links Wry. There is
-//! deliberately no Cargo feature for this: the workspace check runs
-//! `cargo clippy --workspace --all-targets --all-features`, which would enable a
-//! `cef-linux` feature in every OS's build and drag the CEF download into the plain
-//! check job, and a wry-on-by-default feature cannot be turned off by `--all-features`
-//! (features only add). Target-OS selection has neither problem and is the shape
-//! upstream shipped. Replacing it with an opt-in feature is a production-branch
-//! decision, not this prototype's.
+//! Linux links `tauri-runtime-cef`; other platforms link Wry. Selecting by target
+//! rather than additive Cargo features keeps `--all-features` builds unambiguous.
 
 #[cfg(target_os = "linux")]
 pub type Rt = tauri_runtime_cef::CefRuntime<tauri::EventLoopMessage>;

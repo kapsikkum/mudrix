@@ -45,7 +45,11 @@ if (isLinuxCefBuild) {
 }
 
 const entry = createRequire(import.meta.url).resolve('@tauri-apps/cli/tauri.js');
-const child = spawnSync(process.execPath, [entry, ...args], { env, stdio: 'inherit', cwd: desktopDir });
+const child = spawnSync(process.execPath, [entry, ...args], {
+  env,
+  stdio: 'inherit',
+  cwd: desktopDir,
+});
 if (child.error) {
   console.error(`failed to run the Tauri CLI: ${child.error.message}`);
   process.exit(1);

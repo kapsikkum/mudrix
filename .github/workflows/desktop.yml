@@ -442,7 +442,12 @@ jobs:
           MUDRIX_BUNDLE_DIR: target/${{ steps.profile.outputs.dir }}/bundle
           # make-linux-tarball.mjs refuses anything but a positive number
           PKGREL: ${{ inputs.pkgrel || '1' }}
-        run: node packaging/ci/make-linux-tarball.mjs
+        run: |
+          node packaging/ci/make-linux-tarball.mjs
+          tar -tzf "$MUDRIX_BUNDLE_DIR"/tarball/*.tar.gz > "$RUNNER_TEMP/tarball-files"
+          grep -Fx usr/lib/mudrix/libcef.so "$RUNNER_TEMP/tarball-files"
+          grep -Fx usr/lib/mudrix/locales/en-US.pak "$RUNNER_TEMP/tarball-files"
+          grep -Fx usr/share/applications/chat.mudrix.desktop.desktop "$RUNNER_TEMP/tarball-files"
 
       - name: Upload the Linux tarball
         if: runner.os == 'Linux' && inputs.bundles != 'false'
@@ -483,6 +488,7 @@ jobs:
           useradd -m builder
           chown -R builder dist
           su builder -c 'cd dist && makepkg --nodeps --holdver --noconfirm -f'
+          pacman -Qlpq dist/*.pkg.tar.zst | grep -Fx /usr/lib/mudrix/libcef.so
           ls -l dist/*.pkg.tar.zst
           mkdir -p out
           cp dist/*.pkg.tar.zst out/
@@ -520,7 +526,8 @@ jobs:
           cp dist/mudrix-*-linux-x86_64.tar.gz ~/rpmbuild/SOURCES/
           rpmbuild -bb ~/rpmbuild/SPECS/mudrix.spec
           rpm -qp --requires ~/rpmbuild/RPMS/x86_64/*.rpm
-          rpm -qlp ~/rpmbuild/RPMS/x86_64/*.rpm
+          rpm -qlp ~/rpmbuild/RPMS/x86_64/*.rpm | tee files.txt
+          grep -Fx /usr/lib/mudrix/libcef.so files.txt
           mkdir -p out
           cp ~/rpmbuild/RPMS/x86_64/*.rpm out/
 
@@ -566,6 +573,9 @@ jobs:
           tarball=$(ls "$PWD"/dist/mudrix-*-linux-x86_64.tar.gz)
           MUDRIX_TARBALL="$tarball" nix build --impure -L .#mudrix
           test -x result/bin/mudrix-desktop
+          test -f result/lib/mudrix/libcef.so
+          test -f result/lib/mudrix/locales/en-US.pak
+          test ! -u result/lib/mudrix/chrome-sandbox
           nix path-info -S ./result
 
       - name: Evaluate the NixOS module

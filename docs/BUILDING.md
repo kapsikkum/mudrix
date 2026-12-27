@@ -91,6 +91,7 @@ In a NixOS configuration (as a flake input called `mudrix`):
 
 The module's `package` option defaults to the flake's own package; `overlays.default` provides the same thing as
 `pkgs.mudrix`, which is handy for `environment.systemPackages`.
+
 ### CEF native package parity candidate (Linux prototype)
 
 The `fix/cef-native-packages` branch can be built with a manual Desktop

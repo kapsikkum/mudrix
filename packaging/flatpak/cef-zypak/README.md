@@ -27,16 +27,16 @@ upgrade flows are not proven here (see Limits).
 
 Prior preflight (`/tmp/opencode/mudrix-cef-flatpak-preflight/`):
 
-| Variant | Result |
-| --- | --- |
+| Variant                                          | Result                                                                                |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------- |
 | CEF files as staged (`chrome-sandbox` mode 0755) | Exit 133: `The SUID sandbox helper binary was found, but is not configured correctly` |
-| Helper omitted (built-in user-namespace sandbox) | Exit 133: `No usable sandbox!` |
+| Helper omitted (built-in user-namespace sandbox) | Exit 133: `No usable sandbox!`                                                        |
 
 Flatpak applications cannot create new user namespaces for themselves
 (they would be able to impersonate another Flatpak app), so Chromium's
 own namespace/setuid sandbox cannot initialise inside the outer
 sandbox. The supported way out is not to turn Chromium's sandbox off;
-it is to have the host-side Flatpak portal create a *nested* sandbox
+it is to have the host-side Flatpak portal create a _nested_ sandbox
 per sandboxed Chromium process. That is exactly what Zypak does.
 
 Upstream (`bb052f599`, `ca5006b5a`, `ec3651f0e` on `upstream/main`)
@@ -81,7 +81,7 @@ package or app source that grows that branch.
   sub-processes that run hostile web content must not get direct
   filesystem/network access (chromiumembedded.github.io/cef/sandbox_setup.html).
 - Chromium's `--no-zygote-sandbox` switch (sandbox/policy/switches.cc)
-  is *not* `--no-sandbox`: it launches a zygote whose forked children
+  is _not_ `--no-sandbox`: it launches a zygote whose forked children
   "apply their own custom sandboxes later". The badged native CEF run
   below shows the same outer zygote, so Zypak introduces nothing here.
 
@@ -96,19 +96,19 @@ exited 0 on window close; OCR text reads "Welcome to Mudrix".
 
 Process topology, spawn strategy (host pid / outer / nested):
 
-| Process | NSpid depth | pid/net/mnt/ipc ns | Seccomp filters |
-| --- | --- | --- | --- |
-| Browser (`mudrix-desktop`) | 2 | outer Flatpak namespaces | 1 (Flatpak) |
-| `--no-zygote-sandbox` zygote | 2 (same ns as browser) | outer | 1 |
-| Nested zygote (`--type=zygote`) | 3 | **distinct nested** pid/net/mnt/ipc | 1 |
-| Zygote-forked child (renderer) | 3 | same nested ns as zygote | **2** (Chromium renderer filter added) |
-| Network utility (`--service-sandbox-type=none`) | 2 | outer | 1 |
+| Process                                         | NSpid depth            | pid/net/mnt/ipc ns                  | Seccomp filters                        |
+| ----------------------------------------------- | ---------------------- | ----------------------------------- | -------------------------------------- |
+| Browser (`mudrix-desktop`)                      | 2                      | outer Flatpak namespaces            | 1 (Flatpak)                            |
+| `--no-zygote-sandbox` zygote                    | 2 (same ns as browser) | outer                               | 1                                      |
+| Nested zygote (`--type=zygote`)                 | 3                      | **distinct nested** pid/net/mnt/ipc | 1                                      |
+| Zygote-forked child (renderer)                  | 3                      | same nested ns as zygote            | **2** (Chromium renderer filter added) |
+| Network utility (`--service-sandbox-type=none`) | 2                      | outer                               | 1                                      |
 
 Mimic strategy instead: each renderer is a fresh
 `flatpak-spawn --sandbox --no-network` execution in its own nested
 sandbox (six concurrent Flatpak instances observed), with explicit
 `--type=renderer` command lines. Those nested sandboxes are created
-by the host-side portal, so from the host they are *siblings* of the
+by the host-side portal, so from the host they are _siblings_ of the
 outer sandbox (NSpid depth 2, like the browser) — but with distinct
 pid, net, mount **and user** namespace ids per renderer, and the
 final renderer processes again carry 2 seccomp filters. Namespace
@@ -343,8 +343,9 @@ sets `CHROME_DEVEL_SANDBOX` for a root-owned setuid helper (never
 inside Flatpak), so the tested binary is bit-identical with and
 without Zypak. Production packaging adds exactly the Zypak module,
 the wrapper command, and the CEF layout (the manifest + `stage-cef.sh`
-+ CI wiring above); the product wrapper carries no QA mock and no
-debug logging.
+
+- CI wiring above); the product wrapper carries no QA mock and no
+  debug logging.
 
 ## Building Zypak for the harness (light, pinned)
 
@@ -377,7 +378,7 @@ ZYPAK_BUILD_DIR=/tmp/opencode/mudrix-cef-flatpak-zypak/zypak/build \
   (file chooser, notifications, camera/mic, screen share), deep
   links, single-instance, tray and media flows need the existing
   disposable-profile QA before any rollout. (Synthetic password
-  login + external reopen *is* proven, mimic only, above.)
+  login + external reopen _is_ proven, mimic only, above.)
 - **Real-session activation**: the broker exercised here is the real
   `flatpak-portal` binary, but manually attached to a private bus.
   On a user system it is systemd-activated on the real session bus.

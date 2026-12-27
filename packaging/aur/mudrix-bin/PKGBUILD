@@ -12,7 +12,7 @@ license=('AGPL-3.0-only')
 # $ORIGIN/../lib/mudrix. These are the system libraries that runtime links or dlopens, matching
 # the deb/rpm dependency list in tauri.conf.json; the old webkit2gtk-4.1 webview is gone.
 depends=('gtk3' 'libayatana-appindicator' 'nss' 'nspr' 'mesa' 'alsa-lib'
-         'libxkbcommon' 'libxkbcommon-x11' 'at-spi2-atk' 'libcups'
+         'libxkbcommon' 'libxkbcommon-x11' 'at-spi2-core' 'libcups'
          'libxcomposite' 'libxdamage' 'libxfixes' 'libxrandr' 'libxext' 'libx11' 'libxcb'
          'dbus' 'expat' 'systemd-libs' 'pipewire'
          'gst-plugins-base' 'gst-plugins-good')

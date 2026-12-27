@@ -1,7 +1,5 @@
 fn main() {
-    // Prototype branch (#312): on Linux the CEF runtime loads libcef.so from the staged
-    // lib dir beside the installed binary (upstream build.rs, `ec37929f3` era). Harmless
-    // for a plain `cargo build` (path simply does not exist next to target/release).
+    // The Linux package installs the executable in bin/ and CEF in lib/mudrix/.
     if std::env::var("CARGO_CFG_TARGET_OS").is_ok_and(|os| os == "linux") {
         println!("cargo:rustc-link-arg=-Wl,-rpath,$ORIGIN/../lib/mudrix");
         println!("cargo:rustc-link-arg=-Wl,--exclude-libs,ALL");

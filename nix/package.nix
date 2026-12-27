@@ -22,12 +22,14 @@
   gtk3,
   libayatana-appindicator,
   libgbm,
+  libsoup_3,
   libxkbcommon,
   nss,
   nspr,
   pango,
   pipewire,
   systemd,
+  webkitgtk_4_1,
   xorg,
   # The release the default `tarball` comes from. It follows the root package.json, which is the source
   # of truth for the version (RELEASING.md); a pre-release is spelled out in full, as in the tarball
@@ -41,15 +43,15 @@
   #   MUDRIX_TARBALL=$PWD/mudrix-26.12.2-linux-x86_64.tar.gz nix build --impure .#mudrix
   # Not named `src`: `callPackage` would then fill it from `pkgs.src`, a removed package alias that
   # throws while nixpkgs is evaluated.
-  tarball ? fetchurl {
-    url = "https://github.com/kapsikkum/mudrix/releases/download/v${version}/mudrix-${version}-linux-x86_64.tar.gz";
-    inherit sha256;
-  },
+  tarball ? null,
 }:
 stdenv.mkDerivation {
   pname = "mudrix";
   inherit version;
-  src = tarball;
+  src = if tarball != null then tarball else fetchurl {
+    url = "https://github.com/kapsikkum/mudrix/releases/download/v${version}/mudrix-${version}-linux-x86_64.tar.gz";
+    inherit sha256;
+  };
 
   # The tarball's only top-level directory is `usr`, so the default unpackPhase would cd into
   # it; installPhase needs both `usr/` and `LICENSE`, which are at the archive root.
@@ -107,6 +109,10 @@ stdenv.mkDerivation {
     xorg.libXext
     xorg.libXfixes
     xorg.libXrandr
+  ] ++ lib.optionals (tarball == null && lib.versionAtLeast "26.12.21" version) [
+    # The pinned published tarball predates CEF. Local CI tarballs already bundle it.
+    webkitgtk_4_1
+    libsoup_3
   ];
 
   # The tarball holds usr/ (bin, applications, icons) and LICENSE at its root.

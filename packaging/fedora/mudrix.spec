@@ -48,7 +48,7 @@ Recommends:     gstreamer1-plugin-libav
 
 %description
 Mudrix is a Matrix client: a Tauri desktop app whose web UI and Rust core are bundled into one
-binary, rendering in the bundled CEF (Chromium) runtime under %{_libdir}/mudrix. This package
+binary, rendering in the bundled CEF (Chromium) runtime under %{_prefix}/lib/mudrix. This package
 installs the prebuilt Linux build.
 
 %prep
@@ -66,7 +66,8 @@ install -Dpm644 LICENSE %{buildroot}%{_licensedir}/%{name}/LICENSE
 
 %files
 %{_bindir}/*
-%{_libdir}/mudrix
+# The shared tarball uses /usr/lib, even on Fedora x86_64 where _libdir is /usr/lib64.
+%{_prefix}/lib/mudrix
 %{_datadir}/applications/*
 %{_datadir}/icons/*
 %license %{_licensedir}/%{name}/LICENSE

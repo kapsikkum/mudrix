@@ -15,9 +15,7 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 mudrix-core = { path = "../../../crates/core" }
-# Prototype branch (#312): no `wry` here — Wry is re-added for non-Linux below and Linux
-# links `tauri-runtime-cef` instead (upstream `4b4829151` shape; see src/rt.rs for why
-# this is target-OS selection, not a Cargo feature).
+# The runtime is selected per target below (see src/rt.rs).
 tauri = { version = "2", default-features = false, features = ["image-png", "tray-icon", "compression", "dynamic-acl"] }
 tauri-plugin-opener = "2"
 serde = { version = "1", features = ["derive"] }
@@ -63,7 +61,7 @@ block2 = "0.6"
 dispatch2 = "0.3"
 
 [target.'cfg(target_os = "linux")'.dependencies]
-# CEF runtime, Linux-only on this prototype branch. Rev pinned exactly as upstream
+# CEF runtime, Linux only. Rev pinned exactly as upstream
 # (4b4829151..55003adc7 never bumped it); cef crate resolves to 152.3.0+152.0.6.
 tauri-runtime-cef = { git = "https://github.com/SableClient/tauri-runtime-cef", rev = "98deb1763" }
 # Second-launch hand-over to the running instance before CEF starts (src/lib.rs)
