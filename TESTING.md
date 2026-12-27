@@ -142,8 +142,8 @@ packages install it under `/usr/lib/mudrix` (`$out/lib/mudrix` for Nix) beside t
 `$ORIGIN/../lib/mudrix` lookup, and list the system libraries CEF links or dlopens (`libnss3`,
 `libnspr4`, `libgbm1`/`mesa-libgbm`, `libasound2`, `libgtk-3-0`, `libxkbcommon0`/`-x11-0`,
 `libatk-bridge2.0-0`, `libcups2`, `libxcomposite1`/`libxdamage1`/`libxfixes3`/`libxrandr2`,
-`libpipewire-0.3-0`, tray and GStreamer packages — see `docs/BUILDING.md`). The deb does not bundle
-the media framework, so install `gstreamer1.0-plugins-*` if calls or video playback misbehave. The
+`libpipewire-0.3-0`, tray and GStreamer packages — see `docs/BUILDING.md`). GStreamer provides
+native video previews; CEF handles playback. The
 CI Nix build uses the branch's tarball (CEF bundled); `nix build .#mudrix` without
 `MUDRIX_TARBALL` fetches the currently published tarball, which predates CEF.
 
@@ -151,15 +151,14 @@ The raw Linux artifact is not just the binary: unzip it and run `bin/mudrix-desk
 `lib/mudrix/*`), `chmod +x` first if the download dropped the exec bit. The bare binary at the
 artifact root resolves `libcef.so` from `../lib/mudrix` and will not start there on its own.
 
-Updates differ by format. The in-app updater only applies to signed release builds. A Flatpak
-install never self-updates in-app: the app is built with no updater artifacts, checks the remote it
-was installed from through the Flatpak update portal, and updates arrive from that remote with
-`flatpak update chat.mudrix.desktop` (or the software centre). Arch, Fedora and Nix installs update
-with their system package manager.
+Updates differ by format. Signed native releases use Tauri's updater. In a Flatpak, use
+**Settings → About → Update now** to ask the portal to install from the installed remote and branch.
+Wait for completion, quit Mudrix, then reopen it externally. If the portal refuses, use the software
+centre or `flatpak update chat.mudrix.desktop`. Arch, Fedora and Nix installs update through their
+system package manager.
 
-Known limitation of the stock distribution: it has no H.264/AAC decode, so H.264/AAC media (most
-Matrix mp4s and calls) may not play in CEF test builds. That is the pinned official build's limit,
-not a packaging defect; no codec-enabled build is published.
+The stock CEF distribution lacks H.264/AAC support. Use the generated fixtures in
+`docs/CEF_CODECS.md` to check a codec-enabled build.
 
 ## iOS (Simulator)
 
@@ -375,8 +374,8 @@ headlines.
 - [ ] **Linux:** AppImage starts from a different directory (CEF bundled in `usr/lib`, Chromium
       sandbox active — no `--no-sandbox` needed); deb menu entry (`chat.mudrix.desktop`); the raw
       artifact's `bin/mudrix-desktop` starts beside `lib/mudrix/`; Wayland and X11; screen share
-      offers the PipeWire portal source; a Flatpak install launches behind Zypak and only updates
-      from its remote (`flatpak update`), never in-app
+      offers the PipeWire portal source; Flatpak launches behind Zypak and only installs from its
+      remote after an explicit click. Check that 100% stays busy until `Done` and reopen externally.
 - [ ] **Linux (KDE, Wayland):** with the window closed to the tray, a message from another account
       shows a banner and plays its sound; clicking the banner opens the room
 - [ ] **Window buttons (Windows, Linux):** Settings > Desktop > Window buttons switches between the

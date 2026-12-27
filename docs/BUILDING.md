@@ -25,9 +25,9 @@ refused.
 
 Two distribution modes exist. The default `official` mode uses the pinned stock distribution, which
 has no H.264/AAC decode. `MUDRIX_CEF_DIST_MODE=custom` never downloads: it requires a privately
-pre-provisioned codec-enabled distribution at `$CEF_PATH` (or `MUDRIX_CEF_DIST_DIR`) that
-hash-matches the pin. Whether a custom codec-enabled distribution may be built or shipped is a
-licensing decision that has not been made; the candidate path plus acceptance gate are in
+pre-provisioned codec-enabled distribution at `$CEF_PATH` that hash-matches the pin.
+`MUDRIX_CEF_DIST_DIR`, if set, must resolve to the same distribution. Redistribution needs
+separate approval; the candidate path and acceptance checks are in
 [CEF_CODECS.md](CEF_CODECS.md).
 
 The bare `target/<profile>/mudrix-desktop` is not runnable on its own on Linux: it resolves
@@ -135,8 +135,8 @@ sandbox, and does not change the desktop ID (`chat.mudrix.desktop`).
 The Flatpak workflow packs the release binary the same way (`bin/` plus `lib/mudrix`, launched
 through Zypak so the renderer sandbox survives). It builds no Tauri updater artifacts and exposes no
 signing key: the sandboxed app checks the remote it was installed from through the Flatpak update
-portal, and updates arrive from that remote with `flatpak update` (or the software centre), never
-from the in-app updater.
+portal. **Update now** calls `UpdateMonitor.Update` on the monitor from `CreateUpdateMonitor`.
+Only `Done` completes the install. Quit and reopen externally to use the new deployment.
 
 Bundle generation alone is not a pass: the AppImage's actual launch with Chromium's sandbox and the
 normal Debian/Fedora install and update paths still have to be checked by hand (see

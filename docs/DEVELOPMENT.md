@@ -83,13 +83,13 @@ and every desktop npm script goes through `apps/desktop/scripts/run-tauri.mjs`. 
 pin-verifies the distribution against `apps/desktop/cef-distribution.json` before Cargo runs;
 cef-dll-sys then downloads the pinned official distribution into `.cef/` during the first Cargo
 build, and `tauri.linux.conf.json` stages `cef-dist/` before bundling (run
-`npm run stage:cef --workspace @mudrix/desktop` manually after a `--no-bundle` build). Redirects via
+`CEF_PATH="$PWD/.cef" npm run stage:cef --workspace @mudrix/desktop` from the repository root
+after a `--no-bundle` build with the default path). Redirects via
 `$FLATPAK`/`$NIX_CEF_BINARY` and untrusted `CEF_DOWNLOAD_URL` values are refused.
 
 Distribution modes: the default `official` mode is the pinned stock build, which has no H.264/AAC
 decode. `MUDRIX_CEF_DIST_MODE=custom` never downloads and requires a privately pre-provisioned
-distribution at `$CEF_PATH`/`MUDRIX_CEF_DIST_DIR` that hash-matches the pin; whether a custom
-codec-enabled distribution may be built or shipped is a licensing decision that has not been made
+distribution at `$CEF_PATH` that hash-matches the pin. Redistribution needs separate approval
 (see [BUILDING.md](BUILDING.md) and [CEF_CODECS.md](CEF_CODECS.md)).
 
 For bundling, `run-tauri.mjs` also prefixes `LD_LIBRARY_PATH` with the staged `cef-dist/` so
