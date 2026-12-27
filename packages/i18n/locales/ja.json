@@ -534,7 +534,8 @@
         "historyAnyone": "誰でも",
         "historyShared": "アクセス権のあるすべてのユーザー",
         "historyInvited": "招待された時点からのメンバー",
-        "historyMembersSinceJoin": "参加した時点からのメンバー"
+        "historyMembersSinceJoin": "参加した時点からのメンバー",
+        "readOnly": "これらの設定の一部は変更できません。不足している権限: {{permissions}}"
       },
       "emojis": {
         "title": "絵文字とスタンプ",

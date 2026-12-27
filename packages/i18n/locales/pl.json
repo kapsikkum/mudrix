@@ -544,7 +544,8 @@
         "historyAnyone": "Każdy",
         "historyShared": "Wszyscy z dostępem",
         "historyInvited": "Członkowie od momentu zaproszenia",
-        "historyMembersSinceJoin": "Członkowie od momentu dołączenia"
+        "historyMembersSinceJoin": "Członkowie od momentu dołączenia",
+        "readOnly": "Nie możesz zmienić niektórych z tych ustawień. Brakujące uprawnienia: {{permissions}}"
       },
       "emojis": {
         "title": "Emoji i naklejki",

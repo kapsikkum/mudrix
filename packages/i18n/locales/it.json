@@ -534,7 +534,8 @@
         "historyAnyone": "Chiunque",
         "historyShared": "Tutti quelli con accesso",
         "historyInvited": "Membri dal momento dell'invito",
-        "historyMembersSinceJoin": "Membri dal momento dell'ingresso"
+        "historyMembersSinceJoin": "Membri dal momento dell'ingresso",
+        "readOnly": "Non puoi modificare alcune di queste impostazioni. Permessi che non hai: {{permissions}}"
       },
       "emojis": {
         "title": "Emoji e adesivi",

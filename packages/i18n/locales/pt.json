@@ -534,7 +534,8 @@
         "historyAnyone": "Qualquer pessoa",
         "historyShared": "Todos com acesso",
         "historyInvited": "Membros desde o convite",
-        "historyMembersSinceJoin": "Membros desde a entrada"
+        "historyMembersSinceJoin": "Membros desde a entrada",
+        "readOnly": "Não pode alterar algumas destas definições. Permissões que não tem: {{permissions}}"
       },
       "emojis": {
         "title": "Emojis e figurinhas",

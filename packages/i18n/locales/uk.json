@@ -544,7 +544,8 @@
         "historyAnyone": "Будь-хто",
         "historyShared": "Усі, хто має доступ",
         "historyInvited": "Учасники з моменту запрошення",
-        "historyMembersSinceJoin": "Учасники з моменту приєднання"
+        "historyMembersSinceJoin": "Учасники з моменту приєднання",
+        "readOnly": "Ви не можете змінити деякі з цих налаштувань. Права, яких бракує: {{permissions}}"
       },
       "emojis": {
         "title": "Емодзі та наліпки",

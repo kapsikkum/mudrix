@@ -534,7 +534,8 @@
         "historyAnyone": "Iedereen",
         "historyShared": "Iedereen met toegang",
         "historyInvited": "Leden vanaf uitnodiging",
-        "historyMembersSinceJoin": "Leden vanaf deelname"
+        "historyMembersSinceJoin": "Leden vanaf deelname",
+        "readOnly": "Je kunt sommige van deze instellingen niet wijzigen. Rechten die je niet hebt: {{permissions}}"
       },
       "emojis": {
         "title": "Emoji's en stickers",
