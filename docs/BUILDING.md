@@ -87,3 +87,19 @@ In a NixOS configuration (as a flake input called `mudrix`):
 
 The module's `package` option defaults to the flake's own package; `overlays.default` provides the same thing as
 `pkgs.mudrix`, which is handy for `environment.systemPackages`.
+### CEF native package parity candidate (Linux prototype)
+
+The `fix/cef-native-packages` branch can be built with a manual Desktop
+dispatch and the `cef-spike` input. Besides the raw startup artifact, it
+tries the existing `.deb`, `.rpm`, and AppImage formats without signing
+or publishing. Only this branch uses `tauri.cef-packages.conf.json`.
+It puts the full staged runtime at `usr/lib/mudrix` relative to the
+package root, beside the binary's existing `$ORIGIN/../lib/mudrix` lookup.
+It keeps the existing GStreamer media dependencies and does not install
+a setuid helper, disable Chromium's sandbox, or change the desktop ID.
+
+This lane is for disposable QA only. In particular, check the AppImage's
+actual launch with Chromium's sandbox, normal Debian/Fedora install and
+update paths, and the extra WebKitGTK dependency currently injected into
+the native package metadata by the stock Tauri bundler. Bundle generation
+alone is not a pass for any of those checks.

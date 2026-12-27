@@ -2,7 +2,7 @@ name: CEF spike (#312 prototype)
 
 # Called only by a manual Desktop dispatch on an allowlisted prototype branch. This builds the
 # Linux CEF binary and stages the runtime files for an isolated startup test.
-# No bundle is produced (packaging is a separate, later step) and no signing secrets
+# The package branch also stages unsigned QA bundles. No signing secrets
 # are exposed. The first `cargo build` downloads the CEF distribution via cef-dll-sys
 # into $CEF_PATH; that is the expensive step this workflow exists to absorb.
 on:
@@ -70,3 +70,38 @@ jobs:
           name: cef-spike-binary
           path: cef-spike/
           retention-days: 7
+
+      - name: Build native CEF QA bundles
+        if: github.ref == 'refs/heads/fix/cef-native-packages'
+        shell: bash
+        run: |
+          export LD_LIBRARY_PATH="$GITHUB_WORKSPACE/apps/desktop/src-tauri/cef-dist${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+          npm run tauri -w @mudrix/desktop -- bundle --ci --no-sign \
+            --config src-tauri/tauri.cef-packages.conf.json --bundles deb,rpm,appimage
+
+      - name: Check the AppImage and Debian payload layout without installing
+        if: github.ref == 'refs/heads/fix/cef-native-packages'
+        shell: bash
+        run: |
+          bundle="$GITHUB_WORKSPACE/target/release/bundle"
+          work=$(mktemp -d "$RUNNER_TEMP/cef-native-bundles.XXXXXXXX")
+          dpkg-deb -x "$bundle"/deb/*.deb "$work/deb"
+          (cd "$work" && "$bundle"/appimage/*.AppImage --appimage-extract >/dev/null)
+          for root in "$work/deb" "$work/squashfs-root"; do
+            test -x "$root/usr/bin/mudrix-desktop"
+            test -f "$root/usr/lib/mudrix/libcef.so"
+            test -f "$root/usr/lib/mudrix/locales/en-US.pak"
+            test -z "$(find "$root/usr/lib/mudrix" -type f -perm /6000 -print -quit)"
+          done
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.ref == 'refs/heads/fix/cef-native-packages'
+        with:
+          name: cef-spike-native-bundles
+          path: |
+            target/release/bundle/appimage/*.AppImage
+            target/release/bundle/deb/*.deb
+            target/release/bundle/rpm/*.rpm
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
