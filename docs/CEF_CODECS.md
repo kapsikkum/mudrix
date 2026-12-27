@@ -182,18 +182,61 @@ stage-from-canonical) plus the refusal of `$FLATPAK`/`$NIX_CEF_BINARY`/
 build.rs also declares `cargo::rerun-if-env-changed` for `CEF_PATH`,
 `FLATPAK`, and `NIX_CEF_BINARY`, so env changes do re-trigger resolution.
 
-### Building the custom distribution (prerequisites, CI only)
+### Building the custom distribution (manual source-build script + prep)
 
-A maintainer-run, large-runner CI job (not added here; this is the exact
-spec for it):
+Implemented as preparation — **not yet run anywhere**. Two thin entry points
+wrap the one script, `tools/cef-codecs/build-cef-source.mjs` (dry-run by
+default; `--execute` builds; it installs nothing, uploads nothing, and
+refuses `--upload*`/`--publish*`):
 
-1. CEF source at `152.0.6+g708dc14+chromium-152.0.7977.83` (CEF branch tracking
-   Chromium 152.0.7977.83), built with CEF's `automate.py` (or
-   `automate-git.py`) for `linux64`/`linuxarm64`, minimal distribution layout,
-   with `GN_DEFINES="is_official_build=true proprietary_codecs=true ffmpeg_branding=Chrome symbol_level=0"`
-   (plus CEF's platform defaults). `is_official_build=true` keeps the build
-   release-configured; `symbol_level=0` keeps it shippable in size. Any
-   deviation from the official GN set must be recorded alongside the pin.
+- Local/manual (primary path today):
+  `node tools/cef-codecs/build-cef-source.mjs --dry-run --arch linux64 --download-dir <abs> --out-dir <abs>`,
+  then the same with `--execute` on an approved build host.
+- `.github/workflows/cef-source-build.yml` — `workflow_dispatch` only, on
+  runners labelled `[self-hosted, linux, mudrix-cef-source-build]`. **No
+  such runner is registered yet**, and this file exists only on
+  `spike/cef-codecs`: GitHub's dispatch UI lists workflows from the default
+  branch, and the job only accepts dispatches targeting `spike/cef-codecs`.
+  Until the workflow is registered and a labelled runner exists, use the
+  local script instead. The
+  workflow has deliberately no upload/release step; outputs stay on the
+  runner under `$RUNNER_TEMP` and only the JSON record is printed to the log.
+
+Pinned inputs (in `cef-distribution.json:custom.sourceBuild`, verified
+against the CEF repo at that revision):
+
+1. CEF commit `708dc140cbc3286826a8abef89dc23a44ff9ea72` — the exact
+   `152.0.6+g708dc14` build's commit, on CEF branch `7977`. Its
+   `CHROMIUM_BUILD_COMPATIBILITY.txt` pins Chromium `refs/tags/152.0.7977.83`,
+   which automate-git.py uses by default; the script never passes
+   `--chromium-checkout`, `--url`, or `--depot-tools-archive`, so CEF
+   (`github.com/chromiumembedded/cef`), Chromium, and depot_tools
+   (`chromium.googlesource.com/chromium/tools/depot_tools.git`) come only
+   from their official sources. This CEF revision does not pin depot_tools;
+   the record captures the actual checkout. The script extracts
+   `automate-git.py` from the pinned CEF commit
+   (CEF docs suggest the latest master script; we pin script+source together
+   for reproducibility — every flag used exists at this revision, checked)
+   and invokes it in the official Linux configuration shape
+   (CEF Automated Build Setup): `GN_DEFINES` = official base
+   (`linux64`: `use_sysroot=true is_cfi=false …`; `linuxarm64` adds
+   `use_thin_lto=false chrome_pgo_phase=0` + `CEF_INSTALL_SYSROOT=arm64`)
+   merged with the pin's `proprietary_codecs=true ffmpeg_branding=Chrome
+   symbol_level=0`, `CEF_ARCHIVE_FORMAT=tar.bz2`, `--minimal-distrib-only
+   --force-clean --no-chromium-history --no-debug-build --build-target=cefsimple
+   --x64-build/--arm64-build` (+ `--with-pgo-profiles` on linux64, as
+   official). Deliberate deviations, recorded here: minimal-only +
+   release-only (the only layout cef-dll-sys consumes; also what makes the
+   disk floor below plausible), `symbol_level=0` (size; official base is 1),
+   pinned script/commit (reproducibility). Preflight (enforced before any
+   fetch): ≥150GB free disk (Chromium guidance ≥100GB + margin for this
+   reduced config; CEF's full official configs recommend 200GB — the script
+   prints both numbers), ≥5GB free on the output filesystem, and ≥16 GiB
+   RAM, plus `git` and `python3`. Use fresh paths under existing parent
+   directories. Installing the other OS build dependencies
+   (`build/install-build-deps.sh` per CEF docs) is manual host prep by the
+   build-host owner, never done by this script. No sandbox-related GN or
+   runtime change is made anywhere in this path.
 2. Package the result exactly like an official minimal archive
    (`cef_binary_<version>_<platform>_minimal.tar.bz2` containing
    `Release/`, `Resources/`, `CMakeLists.txt`, `cmake/`, `include/`,
@@ -213,13 +256,21 @@ file name>,"sha1":<archive sha1>}` plus the files in `MANIFEST_FILES`
    shape fails the cargo build. Provision it at
    `$CEF_PATH/152.0.6/cef_linux_x86_64` (or `cef_linux_aarch64`) on the build
    runner — no download at app-build time.
-3. From the built distribution directory, generate the manifest with
-   `node apps/desktop/scripts/verify-cef-distribution.mjs --emit-manifest <dir>`
-   and record in `cef-distribution.json` (and only there): `archiveName`,
-   `archiveSha1`, `archiveSha256Provenance` (the build job's archive SHA256,
-   provenance record only), and `stagedFilesSha256` (the emitted manifest).
-   Set `custom.status`, then let the verifier pass in custom mode against
-   the provisioned `$CEF_PATH` before building Mudrix against it.
+3. The script's post-build step writes a local record
+   (`cef-source-build-record.json` under `--out-dir`, never uploaded):
+   the **actual** `args.gn` values parsed from the built
+   `out/Release_GN_x64|arm64/args.gn` (`is_official_build`,
+   `proprietary_codecs`, `ffmpeg_branding`, `symbol_level`, `use_sysroot` —
+   the script refuses to record a build whose `args.gn` lacks
+   `proprietary_codecs=true` / Chrome branding), actual source revisions,
+   the merged cef-dll-sys layout (make_distrib root + `Release/*` and
+   `Resources/*` promoted), archive metadata and provenance SHA256, and
+   `stagedFilesSha256` computed over that layout. From the record, fill
+   `cef-distribution.json` (and only there):
+   `archiveName`, `archiveSha1`, `archiveSha256Provenance` (provenance
+   record only), and `stagedFilesSha256`. Set `custom.status`, then let the
+   verifier pass in custom mode against the provisioned `$CEF_PATH` before
+   building Mudrix against it.
 4. Run the acceptance test below against an artifact built from it.
    (`check-artifact.mjs` presence checks must pass; if you pass it
    `--libcef-sha256`, use the _staged artifact's_ post-strip `libcef.so`
@@ -228,14 +279,11 @@ file name>,"sha1":<archive sha1>}` plus the files in `MANIFEST_FILES`
 
 ### Licensing gate (nothing is permitted by this document)
 
-H.264 and AAC are patent-encumbered codecs. Building a codec-enabled CEF for
-private QA is not permission to redistribute it. Before any custom
-distribution ships, the project owners must confirm, for the jurisdictions
-and channels Mudrix distributes in, that they hold the necessary rights/
-licences (e.g. via their OS/Chromium licensing terms or a codec licence) and
-that the build's notices are correct. This branch claims no such permission
-and publishes no proprietary-codec tool or binary; the custom artifact stays
-in CI/scratch until that decision exists.
+Review the codec/patent position before distributing any codec-enabled
+build. Building a codec-enabled CEF for private QA is not permission to
+redistribute it. This branch makes no legal claims, holds no licence
+position, and publishes no proprietary-codec tool or binary; the custom
+artifact stays on the build host/scratch until that review exists.
 
 ## Acceptance test (deterministic, offline, generated fixtures only)
 

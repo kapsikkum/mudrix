@@ -1,0 +1,80 @@
+name: CEF source build (#434 candidate, manual self-hosted only)
+
+# Manual-only preparation for a codec-enabled CEF distribution build.
+# This workflow is NOT a runnable production/release path:
+# - It runs only on a specifically labelled, maintainer-approved self-hosted
+#   runner (`mudrix-cef-source-build`). No such runner is registered yet —
+#   dispatching before one exists just queues the job; do not dispatch
+#   expecting it to run. GitHub-hosted runners never run this job.
+# - This file exists only on spike/cef-codecs. GitHub's workflow_dispatch UI
+#   lists workflows from the default branch, so UI dispatch may not offer it
+#   until merged; the supported path today is the local script
+#   (tools/cef-codecs/build-cef-source.mjs, --dry-run by default), which is
+#   independent of this file. Once GitHub registers the workflow and a
+#   labelled runner exists, dispatch must target the allowlisted branch.
+# - Nothing is uploaded or published: there is deliberately no
+#   upload-artifact/release step. Outputs (distribution layout, hashes,
+#   args.gn record) stay on the runner under $RUNNER_TEMP and are printed to
+#   the job log. Redistribution is not approved (see docs/CEF_CODECS.md).
+# A CEF/Chromium source build needs >=150GB free disk and >=16GB RAM on the
+# runner (script preflight enforces; CEF docs recommend 200GB for full
+# multi-config official builds) and can take hours.
+on:
+  workflow_dispatch:
+    inputs:
+      arch:
+        description: 'Target architecture'
+        default: 'linux64'
+        type: choice
+        options:
+          - linux64
+          - linuxarm64
+
+concurrency:
+  group: cef-source-build
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build pinned CEF source (codec candidate, local outputs only)
+    # Dedicated approved host only — never a general self-hosted pool:
+    # this job executes build tooling fetched at the pinned revision.
+    if: github.ref == 'refs/heads/spike/cef-codecs'
+    runs-on: [self-hosted, linux, mudrix-cef-source-build]
+    env:
+      BUILD_ID: ${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      - name: Preflight + dry-run plan (disk/RAM/tools, pinned invocation)
+        shell: bash
+        run: |
+          node tools/cef-codecs/build-cef-source.mjs --dry-run \
+            --arch "${{ inputs.arch }}" \
+            --download-dir "$RUNNER_TEMP/cef-download-$BUILD_ID" \
+            --out-dir "$RUNNER_TEMP/cef-source-out-$BUILD_ID"
+
+      - name: Build pinned CEF source (hours; outputs stay on this runner)
+        shell: bash
+        run: |
+          node tools/cef-codecs/build-cef-source.mjs --execute \
+            --arch "${{ inputs.arch }}" \
+            --download-dir "$RUNNER_TEMP/cef-download-$BUILD_ID" \
+            --out-dir "$RUNNER_TEMP/cef-source-out-$BUILD_ID"
+
+      - name: Print local build record (args.gn values, hashes, layout)
+        shell: bash
+        run: cat "$RUNNER_TEMP/cef-source-out-$BUILD_ID/cef-source-build-record.json"
+
+      # Deliberately NO upload-artifact / release step: codec-enabled
+      # binaries must not be published before the licence review and
+      # acceptance gates in docs/CEF_CODECS.md pass.
