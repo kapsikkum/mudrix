@@ -15,6 +15,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -48,12 +49,15 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -398,54 +402,61 @@ fun MainScreen(roomList: RoomListModel) {
             }
             if (modern) {
                 var dockInset by remember { mutableStateOf(0.dp) }
+                // Chat pages still on screen, counting one that is sliding away after Back
+                var chatPages by remember { mutableIntStateOf(0) }
                 val selectedSpaceId = (top as? Route.Space)?.id
                 val homeSelected = selectedSpaceId == null && tab != Tab.me
-                // Chats and the You screen take the whole screen: no rail, no dock. The rail and dock come and go
-                // around the content, which stays composed in one place so its push and pop slides keep running
-                val showShell = !chatOpen && tab != Tab.me
-                val contentInset = if (showShell) dockInset else 0.dp
-                Row(Modifier.fillMaxSize()) {
-                    Row(Modifier.fillMaxHeight()) {
-                        if (showShell) {
-                            SpaceRailBar(
-                                roomList,
-                                selectedSpaceId = selectedSpaceId,
-                                homeSelected = homeSelected,
-                                onHome = {
-                                    select(Tab.home)
-                                    RailSelectionStore.save(context, null)
-                                },
-                                onSpace = ::showSpace,
-                                onCreateSpace = { showCreateSpace = true },
-                                onExplore = { showExplore = true },
-                                bottomInset = dockInset,
-                                listState = railListState,
-                            )
-                            Box(Modifier.width(1.dp).fillMaxHeight().background(theme.border))
-                        }
-                    }
-                    Column(Modifier.weight(1f)) {
-                        CompositionLocalProvider(LocalBottomBarInset provides contentInset) {
-                            Box(Modifier.weight(1f)) {
-                                stateHolder.SaveableStateProvider(tab) {
-                                    TabContent(
-                                        tab,
-                                        path,
-                                        roomList,
-                                        onOpenInbox = { showInbox = true },
-                                        onCreateSpace = { showCreateSpace = true },
-                                        onExplore = { showExplore = true },
-                                        onCloseYou = ::closeYou,
-                                        backEnabled = !leavingSpaceRoot,
-                                    )
-                                }
-                            }
-                        }
+                // Chats and the You screen take the whole screen. The content always has the full width: the rail
+                // stays in place underneath it, the pages beside the rail leave its width free (TabContent) and a
+                // chat slides over it, so no page changes width during a slide. The dock sits on top of the content,
+                // so it waits until the last chat page has gone before it comes back.
+                val covered = chatOpen || chatPages > 0
+                val showDock = !covered && tab != Tab.me
+                val contentInset = if (tab == Tab.me) 0.dp else dockInset
+                if (tab != Tab.me) {
+                    // Nothing to read out or reach while a chat is over it
+                    Row(Modifier.fillMaxHeight().then(if (covered) Modifier.clearAndSetSemantics {} else Modifier)) {
+                        SpaceRailBar(
+                            roomList,
+                            selectedSpaceId = selectedSpaceId,
+                            homeSelected = homeSelected,
+                            onHome = {
+                                select(Tab.home)
+                                RailSelectionStore.save(context, null)
+                            },
+                            onSpace = ::showSpace,
+                            onCreateSpace = { showCreateSpace = true },
+                            onExplore = { showExplore = true },
+                            bottomInset = dockInset,
+                            listState = railListState,
+                        )
+                        Box(Modifier.width(1.dp).fillMaxHeight().background(theme.border))
                     }
                 }
-                if (showShell) {
+                CompositionLocalProvider(LocalBottomBarInset provides contentInset) {
+                    stateHolder.SaveableStateProvider(tab) {
+                        TabContent(
+                            tab,
+                            path,
+                            roomList,
+                            onOpenInbox = { showInbox = true },
+                            onCreateSpace = { showCreateSpace = true },
+                            onExplore = { showExplore = true },
+                            onCloseYou = ::closeYou,
+                            backEnabled = !leavingSpaceRoot,
+                            onChatPage = { chatPages += it },
+                        )
+                    }
+                }
+                // Gone at once when a chat opens, so it never sits over the incoming room
+                AnimatedVisibility(
+                    showDock,
+                    Modifier.align(Alignment.BottomCenter),
+                    enter = riseIn(),
+                    exit = ExitTransition.None,
+                ) {
                     ModernDock(
-                        Modifier.align(Alignment.BottomCenter),
+                        Modifier,
                         keyboardVisible = keyboardVisible,
                         onProfile = { ownProfile = true },
                         onSettings = { openYou() },
@@ -455,7 +466,9 @@ fun MainScreen(roomList: RoomListModel) {
                             Box(Modifier.padding(bottom = WZ.Space.space2)) { callBar() }
                         }
                     }
-                } else {
+                }
+                // Without the dock the call bar stands alone, but not in the moment before the dock returns
+                if (chatOpen || tab == Tab.me) {
                     Column(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = WZ.Space.space1)) {
                         AnimatedVisibility(showsCallBar(tab), enter = riseIn(), exit = riseOut()) {
                             callBar()
@@ -568,6 +581,7 @@ private fun TabContent(
     onExplore: () -> Unit,
     onCloseYou: () -> Unit = {},
     backEnabled: Boolean = true,
+    onChatPage: (Int) -> Unit = {},
 ) {
     val modernHeader = LocalPrefs.current.navigationStyle == NavigationStyle.rail
     if (tab == Tab.me) {
@@ -583,7 +597,8 @@ private fun TabContent(
         // Swapping one conversation for another is not a push: a short crossfade with the panes
         // barely shifting reads as a switch, where a full slide reads as going somewhere new.
         val switchingRooms = initialState.lastOrNull().isChatRoute() && targetState.lastOrNull().isChatRoute()
-        val settle = spring<IntOffset>(stiffness = Spring.StiffnessMediumLow)
+        // Ends within a pixel, so the page that left is let go (and the dock comes back) without a long tail
+        val settle = spring(stiffness = Spring.StiffnessMediumLow, visibilityThreshold = IntOffset.VisibilityThreshold)
         // Seeking a spring runs ahead of the finger, so a back gesture gets a linear slide
         val linear = tween<IntOffset>(300, easing = LinearEasing)
         when {
@@ -606,22 +621,42 @@ private fun TabContent(
         val key = route?.toString() ?: "root-$tab"
         stateHolder.SaveableStateProvider(key) {
             val previous = stack.getOrNull(stack.lastIndex - 1)
-            val isChat = route is Route.Room || route is Route.Chat || route is Route.Thread
-            if (isChat) {
+            val page: @Composable (Route?) -> Unit = { shown ->
+                if (modernHeader) {
+                    ModernPage(shown) { RouteView(tab, shown, roomList, onOpenInbox, onCreateSpace, onExplore, modernHeader) }
+                } else {
+                    RouteView(tab, shown, roomList, onOpenInbox, onCreateSpace, onExplore, modernHeader)
+                }
+            }
+            if (route.isChatRoute()) {
+                val chatPage by rememberUpdatedState(onChatPage)
+                DisposableEffect(Unit) {
+                    chatPage(1)
+                    onDispose { chatPage(-1) }
+                }
                 SwipeBack(
                     onBack = navigator.pop,
-                    underlay = {
-                        stateHolder.SaveableStateProvider("peek-$tab-$key") {
-                            RouteView(tab, previous, roomList, onOpenInbox, onCreateSpace, onExplore, modernHeader)
-                        }
-                    },
+                    underlay = { stateHolder.SaveableStateProvider("peek-$tab-$key") { page(previous) } },
                 ) {
-                    RouteView(tab, route, roomList, onOpenInbox, onCreateSpace, onExplore, modernHeader)
+                    page(route)
                 }
             } else {
-                RouteView(tab, route, roomList, onOpenInbox, onCreateSpace, onExplore, modernHeader)
+                page(route)
             }
         }
+    }
+}
+
+/**
+ * A page in Modern. A chat fills the screen and covers the rail; the other pages sit beside the rail and above the
+ * dock, also while a chat is opening or closing over them, so no page changes width during the slide.
+ */
+@Composable
+private fun ModernPage(route: Route?, content: @Composable () -> Unit) {
+    val chat = route.isChatRoute()
+    val inset = if (chat) 0.dp else LocalBottomBarInset.current
+    Box(if (chat) Modifier.fillMaxSize().background(theme.bgPrimary) else Modifier.padding(start = modernRailInset)) {
+        CompositionLocalProvider(LocalBottomBarInset provides inset, content = content)
     }
 }
 
