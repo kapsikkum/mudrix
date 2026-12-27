@@ -309,7 +309,9 @@ export async function logout(fallbackUserId?: string | null): Promise<void> {
   const next = await forgetAccount(userId);
   if (!isCurrent) return;
   setStoredUserId(next);
-  window.location.assign(publicUrl(next ? '' : 'welcome'));
+  // Reload at the app root so RequireAuth routes signed-out tabs client-side. On CEF a hard
+  // load straight to /welcome after logout can lose IPC replies on the new document (#437).
+  window.location.assign(publicUrl(''));
 }
 
 /** Another tab switched or ended the session: stop this tab's client without signing out */
