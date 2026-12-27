@@ -219,41 +219,19 @@ fn ensure_font_dpi() {
     }
 }
 
-/// CEF startup for the Linux prototype branch (#312), ported from upstream `start_cef`
-/// (`4b4829151`, fixes through `ec3651f0e`). This branch links CEF on Linux
-/// unconditionally (upstream-style selection, see `rt.rs`); non-Linux keeps Wry.
+/// Chromium command-line args for CEF on Linux (see `rt.rs` for the runtime
+/// selection); non-Linux keeps Wry.
 #[cfg(target_os = "linux")]
 fn chromium_args() -> Vec<(String, Option<String>)> {
-    use std::os::unix::fs::MetadataExt;
-    // Setuid helper staged beside the binary, or under `lib/mudrix` in a tarball install
-    // (the deb/rpm postinst owns it; packaging is a later spike step). Process-local env
-    // only: nothing on the host changes. No helper, no Chromium flags: no sandbox
-    // weakening anywhere in this prototype, so CEF fails closed where neither the helper
-    // nor user namespaces exist — startup blocker to measure in CI, never hidden here.
-    let helper = std::env::current_exe()
-        .ok()
-        .and_then(|exe| exe.canonicalize().ok())
-        .into_iter()
-        .flat_map(|exe| {
-            [
-                exe.parent().map(|dir| dir.join("chrome-sandbox")),
-                exe.parent()
-                    .and_then(|dir| dir.parent())
-                    .map(|dir| dir.join("lib/mudrix/chrome-sandbox")),
-            ]
-        })
-        .flatten()
-        .find(|path| {
-            std::fs::metadata(path).is_ok_and(|meta| meta.uid() == 0 && meta.mode() & 0o4000 != 0)
-        });
-    if let Some(helper) = helper {
-        std::env::set_var("CHROME_DEVEL_SANDBOX", helper);
-    }
+    // No sandbox-helper selection here: Chromium's native sandbox (user
+    // namespaces) is the default, and this app never points Chromium at a
+    // setuid helper or turns the sandbox off. Flatpak uses Zypak's mimic
+    // strategy instead (packaging/flatpak); other layouts rely on user
+    // namespaces and fail closed where they are unavailable.
     // Inside the Flatpak sandbox Chromium reaches webcams only through the
     // PipeWire camera portal (upstream `ec3651f0e`); without the feature the
     // page sees no camera at all. The portal still asks the person per use,
-    // and the sandbox is untouched — upstream's accompanying `--no-sandbox`
-    // is deliberately not learned here.
+    // and the sandbox is untouched.
     if std::path::Path::new("/.flatpak-info").exists() {
         return vec![(
             "--enable-features".into(),

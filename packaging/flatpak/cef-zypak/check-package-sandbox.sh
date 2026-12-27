@@ -23,6 +23,23 @@ fail=0
 err() { echo "FAIL: $*" >&2; fail=1; }
 ok() { echo "ok: $*"; }
 
+# Production app source must keep Chromium's native sandbox: no setuid-helper
+# selection (environment override, helper-path discovery, or setuid-mode
+# probing) and no quoted sandbox-weakening flags returned to CEF. Patterns
+# target code constructs (quoted strings / env names), not prose mentions.
+# Upstream's Flatpak sandbox-off branch (bb052f599) is explicitly rejected.
+check_app_source() {
+  local app_src=$1
+  local before=$fail
+  grep -Eq 'CHROME_DEVEL_SANDBOX' "$app_src" \
+    && err "app source selects a sandbox helper via CHROME_DEVEL_SANDBOX: $app_src"
+  grep -Eq '"chrome-sandbox"|0o4000' "$app_src" \
+    && err "app source discovers/selects a setuid sandbox helper: $app_src"
+  grep -Eq '"--(no-sandbox|disable-setuid-sandbox|disable-seccomp-filter-sandbox|disable-dev-shm-usage|single-process|no-zygote-sandbox)"' "$app_src" \
+    && err "app source returns a sandbox-weakening Chromium flag: $app_src"
+  [[ $fail -eq $before ]] && ok "app source selects no setuid sandbox helper and returns no sandbox-weakening flags"
+}
+
 check_tree() {
   local root=$1 metadata=${2:-}
   local expect_id=${MUDRIX_PACKAGE_EXPECT_ID:-$QA_ID}
@@ -108,14 +125,7 @@ check_tree() {
   local repo_root
   repo_root=$(cd "$(dirname "$0")/../../.." && pwd)
   if [[ -f $repo_root/apps/desktop/src-tauri/src/lib.rs ]]; then
-    if grep -Eq '"--no-sandbox"' "$repo_root/apps/desktop/src-tauri/src/lib.rs"; then
-      # The WebKit default tree has no CEF sandbox flags; the CEF spike tree
-      # must stay fail-closed. Upstream's Flatpak --no-sandbox branch
-      # (bb052f599) is explicitly rejected here.
-      err "apps/desktop/src-tauri/src/lib.rs returns --no-sandbox (upstream Flatpak shortcut)"
-    else
-      ok "app source returns no --no-sandbox"
-    fi
+    check_app_source "$repo_root/apps/desktop/src-tauri/src/lib.rs"
   fi
 
   # --- Flatpak metadata permissions ---
@@ -222,6 +232,27 @@ EOF
   sed -i '/ZYPAK_CEF_LIBRARY_PATH/a export ZYPAK_ZYGOTE_STRATEGY_SPAWN=0\nexport ZYPAK_DEBUG=1' "$prod/bin/chat.mudrix.desktop"
   fail=0; MUDRIX_PACKAGE_EXPECT_ID=chat.mudrix.desktop check_tree "$prod" "$tmp/prod/metadata"
   [[ $fail -eq 1 ]] || { echo "self-test FAIL: debug-logging product fixture accepted" >&2; return 1; }
+
+  # App-source fixtures: the production source must stay fail-closed.
+  echo "self-test: app source checks (setuid helper selection, weakening flags)"
+  local clean_src=$tmp/clean-lib.rs bad_src=$tmp/bad-lib.rs
+  cat > "$clean_src" <<'EOF'
+fn chromium_args() -> Vec<(String, Option<String>)> { Vec::new() }
+EOF
+  fail=0; check_app_source "$clean_src"
+  [[ $fail -eq 0 ]] || { echo "self-test FAIL: clean app source rejected" >&2; return 1; }
+  printf '%s\n' 'std::env::set_var("CHROME_DEVEL_SANDBOX", helper);' > "$bad_src"
+  fail=0; check_app_source "$bad_src"
+  [[ $fail -eq 1 ]] || { echo "self-test FAIL: CHROME_DEVEL_SANDBOX app source accepted" >&2; return 1; }
+  printf '%s\n' 'let p = dir.join("chrome-sandbox"); let m = meta.mode() & 0o4000 != 0;' > "$bad_src"
+  fail=0; check_app_source "$bad_src"
+  [[ $fail -eq 1 ]] || { echo "self-test FAIL: setuid helper discovery accepted" >&2; return 1; }
+  printf '%s\n' 'vec!["--disable-setuid-sandbox".into()]' > "$bad_src"
+  fail=0; check_app_source "$bad_src"
+  [[ $fail -eq 1 ]] || { echo "self-test FAIL: --disable-setuid-sandbox app source accepted" >&2; return 1; }
+  printf '%s\n' 'vec!["--no-sandbox".into()]' > "$bad_src"
+  fail=0; check_app_source "$bad_src"
+  [[ $fail -eq 1 ]] || { echo "self-test FAIL: --no-sandbox app source accepted" >&2; return 1; }
   echo "self-test PASS"
 }
 
