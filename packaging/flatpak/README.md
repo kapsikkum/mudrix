@@ -124,6 +124,14 @@ to a dropped file outside those four folders without granting the app access to 
 directory. URI-only sources can only drop files the sandbox can already read; use the attachment
 picker for other files. The portal grant lasts for the session.
 
+## CEF spike (not production)
+
+`cef-zypak/` is an opt-in, disposable QA harness for running the CEF
+spike binary (#312/#435) inside a Flatpak through Zypak's Spawn-portal
+sandbox broker, with a fail-closed package preflight. It does not
+change this manifest, the production payload, or any default. See
+`cef-zypak/README.md` for the evaluation, evidence and limits.
+
 ## Known limitations
 
 - **Not a Flathub submission.** The app id `chat.mudrix.desktop` ends in a lowercase `.desktop`, which
