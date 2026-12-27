@@ -459,7 +459,7 @@ fun ImageMessageView(
 
 /** The sender's BlurHash, or a plain tile without one, while a picture or video loads */
 @Composable
-private fun BlurhashPlaceholder(hash: String?) {
+internal fun BlurhashPlaceholder(hash: String?) {
     val image by produceState<Bitmap?>(null, hash) { value = hash?.let { MediaMetadata.blurhashImage(it) } }
     Box(Modifier.fillMaxSize().background(theme.fill)) {
         image?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds) }
