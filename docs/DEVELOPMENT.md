@@ -40,6 +40,10 @@ npm run core:web:dev
 For the other apps:
 
 - **Desktop** on Windows and Linux needs [Tauri's system dependencies](https://tauri.app/start/prerequisites/).
+  On Linux that means the apt list in `.github/actions/tauri-linux-deps/action.yml` (GTK/Tauri build
+  libraries, CEF's wrapper toolchain — `cmake`, `ninja-build`, `clang`, `libnss3`, `libnspr4`,
+  `libpipewire-0.3-dev`, `libxkbcommon-x11-0`, `rpm` — X11 input libraries and GStreamer dev
+  packages), plus enough disk for the CEF distribution the first build downloads (see below).
 - **iOS** needs Xcode (signed in with your Apple ID) and `brew install xcodegen`. The team, bundle IDs and app group come
   from `apps/ios/Config/Signing.xcconfig`. To sign with your own Apple account, copy `Local.example.xcconfig` to
   `Local.xcconfig` next to it and set `WZ_TEAM` and `WZ_BUNDLE_PREFIX`.
@@ -70,6 +74,29 @@ Don't run cargo and Gradle at the same time on a small machine; both are memory-
 | Desktop | `npm run desktop` | rebuilds the Rust side when the core changes                            |
 | iOS     | `npm run ios`     | builds the core and opens the Xcode project; run it from there          |
 | Android | `npm run android` | builds the core and installs the app on the running emulator or a phone |
+
+### Linux desktop builds and CEF
+
+On Linux the webview is CEF (the default on this integration branch; Windows/macOS are unaffected),
+and every desktop npm script goes through `apps/desktop/scripts/run-tauri.mjs`. For `dev`/`build`/
+`bundle` it sets `CEF_PATH` to the workspace `.cef/` when unset (an explicit `CEF_PATH` wins) and
+pin-verifies the distribution against `apps/desktop/cef-distribution.json` before Cargo runs;
+cef-dll-sys then downloads the pinned official distribution into `.cef/` during the first Cargo
+build, and `tauri.linux.conf.json` stages `cef-dist/` before bundling (run
+`npm run stage:cef --workspace @mudrix/desktop` manually after a `--no-bundle` build). Redirects via
+`$FLATPAK`/`$NIX_CEF_BINARY` and untrusted `CEF_DOWNLOAD_URL` values are refused.
+
+Distribution modes: the default `official` mode is the pinned stock build, which has no H.264/AAC
+decode. `MUDRIX_CEF_DIST_MODE=custom` never downloads and requires a privately pre-provisioned
+distribution at `$CEF_PATH`/`MUDRIX_CEF_DIST_DIR` that hash-matches the pin; whether a custom
+codec-enabled distribution may be built or shipped is a licensing decision that has not been made
+(see [BUILDING.md](BUILDING.md) and [CEF_CODECS.md](CEF_CODECS.md)).
+
+For bundling, `run-tauri.mjs` also prefixes `LD_LIBRARY_PATH` with the staged `cef-dist/` so
+linuxdeploy can resolve `libcef.so` for the AppImage. The built binary resolves `libcef.so` from
+`../lib/mudrix`, so the bare `target/<profile>/mudrix-desktop` will not run from the target
+directory on its own — run it through `npm run desktop`, install a bundle, or use the
+`bin/mudrix-desktop` + `lib/mudrix/` layout CI uploads (see [TESTING.md](../TESTING.md)).
 
 ## A local server to test against
 

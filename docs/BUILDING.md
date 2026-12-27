@@ -10,9 +10,29 @@
 `npm run desktop:release` builds the desktop app with updater artifacts (it needs `TAURI_SIGNING_PRIVATE_KEY` and its
 password in the environment, see [SIGNING.md](SIGNING.md)).
 
-On Linux the CEF distribution is pinned in `apps/desktop/cef-distribution.json` and verified before
-build/staging (`apps/desktop/scripts/verify-cef-distribution.mjs`); the official distribution has no
-H.264/AAC decode, and the codec-enabled candidate path plus acceptance gate are in [CEF_CODECS.md](CEF_CODECS.md).
+On Linux, CEF is the default webview on this integration branch (Windows and macOS keep
+WebView2/WKWebView). No CEF or codec-enabled build from it has been published yet; published Linux
+tarballs and installers from before the switch are still WebKitGTK builds.
+
+Desktop builds on Linux go through `apps/desktop/scripts/run-tauri.mjs`, which sets `CEF_PATH` to the
+workspace `.cef/` when unset (an explicit `CEF_PATH` wins) and pin-verifies the distribution
+(`apps/desktop/cef-distribution.json`) before Cargo runs. cef-dll-sys downloads the pinned official
+distribution into `.cef/` during the Cargo build; `tauri.linux.conf.json`'s `beforeBundleCommand` then
+stages `cef-dist/` (stripped libraries, en-US locale only, setuid/setgid bits stripped and refused),
+and `run-tauri.mjs` prefixes `LD_LIBRARY_PATH` with `cef-dist` so linuxdeploy can resolve `libcef.so`
+for the AppImage. `$FLATPAK`/`$NIX_CEF_BINARY` redirects and untrusted `CEF_DOWNLOAD_URL` values are
+refused.
+
+Two distribution modes exist. The default `official` mode uses the pinned stock distribution, which
+has no H.264/AAC decode. `MUDRIX_CEF_DIST_MODE=custom` never downloads: it requires a privately
+pre-provisioned codec-enabled distribution at `$CEF_PATH` (or `MUDRIX_CEF_DIST_DIR`) that
+hash-matches the pin. Whether a custom codec-enabled distribution may be built or shipped is a
+licensing decision that has not been made; the candidate path plus acceptance gate are in
+[CEF_CODECS.md](CEF_CODECS.md).
+
+The bare `target/<profile>/mudrix-desktop` is not runnable on its own on Linux: it resolves
+`libcef.so` from `../lib/mudrix`. CI therefore also uploads a runnable raw tree (`bin/mudrix-desktop`
+beside `lib/mudrix/*`) in the same artifact; use that copy (see [TESTING.md](../TESTING.md)).
 
 On macOS the disk image is a separate step: `npm run desktop:dmg` (after `desktop:build` or `desktop:release`) builds
 `target/release/bundle/dmg/Mudrix_<version>_<arch>.dmg` with [dmgbuild](https://pypi.org/project/dmgbuild/)
@@ -42,8 +62,11 @@ uploads them as `mudrix-arch-package`, `mudrix-fedora-package` and `mudrix-linux
 
 ### Arch (`packaging/aur/mudrix-bin/PKGBUILD`)
 
-`mudrix-bin` copies `usr/` from the release tarball and lists the libraries the prebuilt binary needs
-(`webkit2gtk-4.1`, `gtk3`, `libayatana-appindicator`, `gst-plugins-base`/`good`). CI fills `_version`, `pkgver`,
+`mudrix-bin` copies `usr/` from the release tarball (including the bundled CEF runtime in
+`/usr/lib/mudrix`) and lists the system libraries that runtime links or dlopens (`nss`, `nspr`,
+`mesa` for libgbm, `alsa-lib`, `libxkbcommon`/`-x11`, `at-spi2-core`, `libcups`, the X11 extensions,
+`dbus`, `expat`, `systemd-libs`, `pipewire`, plus `gtk3`, `libayatana-appindicator` and
+`gst-plugins-base`/`good`). CI fills `_version`, `pkgver`,
 `pkgrel` and `sha256sums` for the local tarball and runs `makepkg --nodeps --holdver` on `archlinux:latest`, because
 nothing is compiled there. `pkgrel` is 1 unless the `PKGREL` environment variable says otherwise: when the same version
 has to be packaged again (a packaging fix, not a new release), set `PKGREL=2`, then 3, and so on. To build by hand, run
@@ -51,7 +74,11 @@ has to be packaged again (a packaging fix, not a new release), set `PKGREL=2`, t
 
 ### Fedora and rpm-ostree systems (`packaging/fedora/mudrix.spec`)
 
-The spec unpacks the tarball into `/usr` and requires `webkit2gtk4.1`, `gtk3`, `libappindicator-gtk3`, `alsa-lib` and
+The spec unpacks the tarball into `/usr` (the CEF runtime lands in `/usr/lib/mudrix`, listed in
+`%files` as `%{_prefix}/lib/mudrix` even on Fedora's lib64 path) and requires the CEF runtime
+libraries (`nss`, `nspr`, `mesa-libgbm`, `libxkbcommon`/`-x11`, `at-spi2-atk`, `cups-libs`,
+`libXcomposite`/`libXdamage`/`libXfixes`/`libXrandr`, `pipewire-libs` for the dlopened
+`libpipewire-0.3.so.0`), plus `gtk3`, `libappindicator-gtk3`, `alsa-lib` and
 `gstreamer1-plugins-base`/`good`; `gstreamer1-plugins-bad-free` and `-libav` are recommended for more call codecs. A
 normal rpm is what Bazzite and other rpm-ostree systems install, for example
 `rpm-ostree install ./mudrix-<version>-1.fc43.x86_64.rpm`. RPM cannot take a `-` in a version, so a pre-release
@@ -62,7 +89,11 @@ normal rpm is what Bazzite and other rpm-ostree systems install, for example
 ### Nix (flake)
 
 `flake.nix` exposes `packages.x86_64-linux.mudrix`, `overlays.default` and `nixosModules.mudrix`. The package installs
-the same tarball with `autoPatchelfHook` and a GTK/GStreamer wrapper, so it runs against nixpkgs' WebKitGTK 4.1.
+the same tarball with `autoPatchelfHook` and a GTK/GStreamer wrapper; the bundled CEF runtime in
+`lib/mudrix` is kept first on the wrapper's `LD_LIBRARY_PATH`, with the dlopened `pipewire` and
+`fontconfig` libraries beside it. The currently published tarball predates CEF, so `nix/package.nix`
+still adds the WebKitGTK 4.1 inputs when it fetches that pinned tarball itself; a locally built CI
+tarball already bundles CEF and needs neither.
 
 ```sh
 nix build .#mudrix                       # downloads the release tarball (its sha256 must be filled in first)
@@ -92,19 +123,21 @@ In a NixOS configuration (as a flake input called `mudrix`):
 The module's `package` option defaults to the flake's own package; `overlays.default` provides the same thing as
 `pkgs.mudrix`, which is handy for `environment.systemPackages`.
 
-### CEF native package parity candidate (Linux prototype)
+### CEF Linux bundles
 
-The `fix/cef-native-packages` branch can be built with a manual Desktop
-dispatch and the `cef-spike` input. Besides the raw startup artifact, it
-tries the existing `.deb`, `.rpm`, and AppImage formats without signing
-or publishing. The default Linux bundle configuration carries these files.
-It puts the full staged runtime at `usr/lib/mudrix` relative to the
-package root, beside the binary's existing `$ORIGIN/../lib/mudrix` lookup.
-It keeps the existing GStreamer media dependencies and does not install
-a setuid helper, disable Chromium's sandbox, or change the desktop ID.
+The default Linux bundle configuration (`tauri.conf.json`, `bundle.linux`) carries the full staged
+CEF runtime: AppImage at `/usr/lib`, deb and rpm (the rpm below is built from the tarball by the
+Fedora job) at `/usr/lib/mudrix`, beside the binary's `$ORIGIN/../lib/mudrix` lookup, with the
+desktop entry as `chat.mudrix.desktop.desktop`. It keeps the existing GStreamer media dependencies,
+does not install a setuid helper (staging strips setuid/setgid bits), does not disable Chromium's
+sandbox, and does not change the desktop ID (`chat.mudrix.desktop`).
 
-This lane is for disposable QA only. In particular, check the AppImage's
-actual launch with Chromium's sandbox, normal Debian/Fedora install and
-update paths, and the extra WebKitGTK dependency currently injected into
-the native package metadata by the stock Tauri bundler. Bundle generation
-alone is not a pass for any of those checks.
+The Flatpak workflow packs the release binary the same way (`bin/` plus `lib/mudrix`, launched
+through Zypak so the renderer sandbox survives). It builds no Tauri updater artifacts and exposes no
+signing key: the sandboxed app checks the remote it was installed from through the Flatpak update
+portal, and updates arrive from that remote with `flatpak update` (or the software centre), never
+from the in-app updater.
+
+Bundle generation alone is not a pass: the AppImage's actual launch with Chromium's sandbox and the
+normal Debian/Fedora install and update paths still have to be checked by hand (see
+[TESTING.md](../TESTING.md)).

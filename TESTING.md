@@ -18,12 +18,13 @@ started by hand from **Actions → the workflow → Run workflow**. Artifacts st
 | `mudrix-android-fdroid-debug`     | Android  | `app-fdroid-debug.apk` (universal, arm64-v8a + x86_64, debug-signed, `fdroid` flavour) and `SHA256SUMS.txt`                                                           |
 | `mudrix-android-fdroid-release`   | Android  | `Mudrix-<version>-release.apk` signed with the old release key (package `chat.mudrix.mobile`) + `SHA256SUMS.txt`; only on pushes/manual runs with the signing secrets |
 | `mudrix-desktop-Windows-unsigned` | Desktop  | NSIS `*-setup.exe` (per user), `.msi`, `SHA256SUMS.txt`                                                                                                               |
-| `mudrix-desktop-Linux-unsigned`   | Desktop  | `.AppImage`, `.deb`, `SHA256SUMS.txt`                                                                                                                                 |
+| `mudrix-desktop-Linux-unsigned`   | Desktop  | CEF `.AppImage` and `.deb` (bundled CEF runtime in `usr/lib` / `usr/lib/mudrix`), `SHA256SUMS.txt`                                                                    |
 | `mudrix-desktop-macOS-unsigned`   | Desktop  | `.dmg` and a zipped `.app`, plus `SHA256SUMS.txt` (unsigned, **Apple silicon only**)                                                                                  |
-| `mudrix-linux-tarball`            | Desktop  | the Linux tarball the Arch, Fedora and Nix packages are built from, with a filled `PKGBUILD` and `.spec`                                                              |
-| `mudrix-arch-package`             | Desktop  | the `.pkg.tar.zst` Arch package built with `makepkg` on Arch                                                                                                          |
-| `mudrix-fedora-package`           | Desktop  | the `.rpm` Fedora package built with `rpmbuild` on Fedora (also installable on Bazzite via `rpm-ostree`)                                                              |
-| `mudrix-desktop-debug-<OS>`       | Desktop  | the raw debug binary, for debugging a crash                                                                                                                           |
+| `mudrix-linux-tarball`            | Desktop  | the Linux tarball the Arch, Fedora and Nix packages are built from, with a filled `PKGBUILD` and `.spec`; carries the CEF runtime in `usr/lib/mudrix`                 |
+| `mudrix-arch-package`             | Desktop  | the `.pkg.tar.zst` Arch package built with `makepkg` on Arch (`/usr/lib/mudrix` payload, CEF library depends)                                                         |
+| `mudrix-fedora-package`           | Desktop  | the `.rpm` Fedora package built with `rpmbuild` on Fedora (`/usr/lib/mudrix` payload; also installable on Bazzite via `rpm-ostree`)                                   |
+| `mudrix-flatpak-<version>`        | Flatpak  | `mudrix.flatpak` bundle + SHA-256 (CEF behind Zypak; manual runs and PRs touching the packaging, and on a version tag via Release)                                    |
+| `mudrix-desktop-debug-<OS>`       | Desktop  | the raw debug binary, for debugging a crash (on Linux also the runnable `bin/mudrix-desktop` + `lib/mudrix/` tree — see below)                                        |
 | `ios-simulator-app`               | iOS      | zipped Simulator `.app` and `bundle-id.txt` (unsigned, arm64, iOS 18+)                                                                                                |
 | `ios-screenshots`                 | iOS      | PNGs of the app right after launch, light and dark                                                                                                                    |
 | `ios-xcodebuild-logs`             | iOS      | `xcodebuild` logs and `.xcresult` bundles                                                                                                                             |
@@ -117,7 +118,11 @@ directory, not in the install directory.
 4. If you prefer the zipped `.app`: unzip it with `ditto -x -k <file>.zip .` (Finder's unzip loses
    the executable bits and the app will not start), then drag it to Applications.
 
-## Linux (AppImage / deb)
+## Linux (AppImage / deb / distro packages / Flatpak)
+
+These Linux artifacts are CI test builds with the bundled CEF runtime, from the integration branch —
+not published releases. Builds from before the switch to CEF are WebKitGTK builds and still need
+`webkit2gtk-4.1`; CEF builds do not.
 
 ```sh
 chmod +x Mudrix_<version>_amd64.AppImage    # the exec bit is lost in the download
@@ -125,11 +130,36 @@ chmod +x Mudrix_<version>_amd64.AppImage    # the exec bit is lost in the downlo
 
 # or
 sudo apt install ./Mudrix_<version>_amd64.deb
+
+# or, from the other Desktop artifacts:
+sudo pacman -U mudrix-bin-*.pkg.tar.zst        # Arch (makepkg --nodeps only builds it)
+sudo dnf install ./mudrix-*.x86_64.rpm         # Fedora (rpm-ostree install ./mudrix-*.rpm on Bazzite)
+flatpak install --user ./mudrix.flatpak        # Flatpak bundle
 ```
 
-Needs `webkit2gtk-4.1` (Debian/Ubuntu: `libwebkit2gtk-4.1-0`). The AppImage bundles the media
-framework; the deb does not, so install `gstreamer1.0-plugins-*` if calls or video playback
-misbehave.
+The AppImage bundles CEF (and the media framework) under `usr/lib`; the deb, Arch, Fedora and Nix
+packages install it under `/usr/lib/mudrix` (`$out/lib/mudrix` for Nix) beside the binary's
+`$ORIGIN/../lib/mudrix` lookup, and list the system libraries CEF links or dlopens (`libnss3`,
+`libnspr4`, `libgbm1`/`mesa-libgbm`, `libasound2`, `libgtk-3-0`, `libxkbcommon0`/`-x11-0`,
+`libatk-bridge2.0-0`, `libcups2`, `libxcomposite1`/`libxdamage1`/`libxfixes3`/`libxrandr2`,
+`libpipewire-0.3-0`, tray and GStreamer packages — see `docs/BUILDING.md`). The deb does not bundle
+the media framework, so install `gstreamer1.0-plugins-*` if calls or video playback misbehave. The
+CI Nix build uses the branch's tarball (CEF bundled); `nix build .#mudrix` without
+`MUDRIX_TARBALL` fetches the currently published tarball, which predates CEF.
+
+The raw Linux artifact is not just the binary: unzip it and run `bin/mudrix-desktop` (a copy beside
+`lib/mudrix/*`), `chmod +x` first if the download dropped the exec bit. The bare binary at the
+artifact root resolves `libcef.so` from `../lib/mudrix` and will not start there on its own.
+
+Updates differ by format. The in-app updater only applies to signed release builds. A Flatpak
+install never self-updates in-app: the app is built with no updater artifacts, checks the remote it
+was installed from through the Flatpak update portal, and updates arrive from that remote with
+`flatpak update chat.mudrix.desktop` (or the software centre). Arch, Fedora and Nix installs update
+with their system package manager.
+
+Known limitation of the stock distribution: it has no H.264/AAC decode, so H.264/AAC media (most
+Matrix mp4s and calls) may not play in CEF test builds. That is the pinned official build's limit,
+not a packaging defect; no codec-enabled build is published.
 
 ## iOS (Simulator)
 
@@ -342,7 +372,11 @@ headlines.
 - [ ] **Windows:** tray icon, close-to-tray, unread badge on the taskbar, `matrix:`/`mudrix:` deep
       link opens the app, quit from the tray
 - [ ] **macOS:** menu bar, dock badge, deep link, quit with the window closed, traffic-light spacing
-- [ ] **Linux:** AppImage starts from a different directory; deb menu entry; Wayland and X11
+- [ ] **Linux:** AppImage starts from a different directory (CEF bundled in `usr/lib`, Chromium
+      sandbox active — no `--no-sandbox` needed); deb menu entry (`chat.mudrix.desktop`); the raw
+      artifact's `bin/mudrix-desktop` starts beside `lib/mudrix/`; Wayland and X11; screen share
+      offers the PipeWire portal source; a Flatpak install launches behind Zypak and only updates
+      from its remote (`flatpak update`), never in-app
 - [ ] **Linux (KDE, Wayland):** with the window closed to the tray, a message from another account
       shows a banner and plays its sound; clicking the banner opens the room
 - [ ] **Window buttons (Windows, Linux):** Settings > Desktop > Window buttons switches between the
