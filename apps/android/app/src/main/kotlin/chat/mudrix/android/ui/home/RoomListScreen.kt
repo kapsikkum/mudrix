@@ -39,6 +39,7 @@ import androidx.compose.material3.ripple
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -61,12 +62,16 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import kotlinx.coroutines.launch
+import kotlin.math.abs
 import chat.mudrix.android.LocalPrefs
 import chat.mudrix.android.matrix.Density
 import chat.mudrix.android.matrix.MessageNotifier
@@ -848,8 +853,24 @@ private fun SwipeableRoomRow(
             val direction = state.dismissDirection
             if (direction != SwipeToDismissBoxValue.Settled) {
                 val leading = direction == SwipeToDismissBoxValue.StartToEnd
+                // Material moves the row towards the end for StartToEnd and mirrors that in RTL, so the
+                // uncovered side is the start side: left in LTR, right in RTL
+                val fromLeft = leading == (LocalLayoutDirection.current == LayoutDirection.Ltr)
                 Row(
-                    Modifier.fillMaxSize().background(if (leading) theme.accent else theme.danger).padding(horizontal = WZ.Space.space8),
+                    Modifier
+                        .fillMaxSize()
+                        // A DM card is inset from both screen edges, so a full-width colour would also show in
+                        // the gutter on the far side of the card; only what the swipe uncovers is painted.
+                        // The colour runs under the row by its corner radius so it still fills the rounded corners
+                        .drawWithContent {
+                            val gutter = if (dmRow) WZ.Space.space6.toPx() else 0f
+                            val span = SwipeReveal.span(
+                                size.width, gutter, state.requireOffset(), fromLeft, overlap = WZ.Radius.md.toPx(),
+                            )
+                            clipRect(left = span.start, right = span.endInclusive) { this@drawWithContent.drawContent() }
+                        }
+                        .background(if (leading) theme.accent else theme.danger)
+                        .padding(horizontal = WZ.Space.space8),
                     horizontalArrangement = if (leading) Arrangement.Start else Arrangement.End,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -1312,4 +1333,23 @@ private fun SectionNameDialog(title: String, initial: String, onDismiss: () -> U
         confirmButton = { BarTextButton(tr("common.save"), { onSave(name) }, bold = true) },
         dismissButton = { BarTextButton(tr("common.cancel"), onDismiss) },
     )
+}
+
+/** How much of a row's swipe background shows: only the side the row has been dragged away from */
+internal object SwipeReveal {
+    /**
+     * The horizontal span to paint, for a row [width] wide dragged by [offset]. [gutter] is the row's own inset
+     * from the edge, which is uncovered from the start; [fromLeft] is the side the drag uncovers. [overlap] is
+     * how far the span runs on under the row, where only the row's rounded corners let it show.
+     */
+    fun span(
+        width: Float,
+        gutter: Float,
+        offset: Float,
+        fromLeft: Boolean,
+        overlap: Float = 0f,
+    ): ClosedFloatingPointRange<Float> {
+        val shown = (gutter + abs(offset) + overlap).coerceIn(0f, width)
+        return if (fromLeft) 0f..shown else (width - shown)..width
+    }
 }
