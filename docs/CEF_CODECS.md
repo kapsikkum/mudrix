@@ -1,12 +1,52 @@
-# CEF media codecs: H.264/AAC blocker, candidate path, and acceptance gate (#434)
+# CEF media codecs: H.264/AAC acceptance (#434)
 
-Status: **blocker open. CEF must not become the Linux default until the gate at
-the end of this document passes on a pinned codec-enabled distribution.**
-This document is the preparation for that build: it traces exactly where the
-current CEF distribution comes from, why H.264 never paints, what a safe
-candidate distribution is, and how it is accepted. Nothing here changes the
-shipped runtime, transcodes anything, weakens the sandbox, or publishes a
+Status: **private QA codec gate passed on 2026-12-28** with the pinned source
+build (`proprietary_codecs=true`, `ffmpeg_branding="Chrome"`). The codec-enabled
+archive and binary remain on the local build host, not in this repository or a
+release: publishing or redistributing them still requires the explicit owner
+licence decision in Gate 2 below. This document traces where the CEF
+distribution comes from, why H.264/AAC need a source build, and how the
+candidate is accepted. Nothing here weakens the sandbox or publishes a
 proprietary-codec binary.
+
+## Evidence (2026-12-28, pinned source build, private QA)
+
+- Source build record: CEF commit `708dc140cbc3286826a8abef89dc23a44ff9ea72`,
+  Chromium commit `79460ebecaa5625e57a5fb679a735659e73dc687`, depot_tools
+  commit `f16280dcfa3b87960a46ddd57f019f0f6a66c683`; actual `args.gn` carries
+  `is_official_build=true`, `proprietary_codecs=true`, `ffmpeg_branding="Chrome"`,
+  `symbol_level=0`, `use_sysroot=true`.
+- Archive `cef_binary_152.0.6+g708dc14+chromium-152.0.7977.83_linux64_minimal.tar.bz2`:
+  SHA1 `0070921b30982d02abdbf1c57292b78a7e882272`; SHA256 provenance record
+  `00a7f47dd851d13931100f87900c9745dee74059037fca3f1235c9018c0c56ef`. The
+  filled `apps/desktop/cef-distribution.json` manifest has 15 files and
+  `verify-cef-distribution.mjs --mode custom` reports `byteValidated: true` on
+  the local layout.
+- In a rootless Podman Ubuntu 24.04 build rootfs with Rust 1.101.0, the repo
+  built `Mudrix_26.12.21_amd64.deb` against that layout. Extracted artifact
+  binary sha256 `bab758ca70ad7af91e38f7fc2d9b97a1d4d077ed9995990aa7a81a4ff9449265`
+  (build ID `0f7081c236f58ebe6fb7e09368735a878666b868`), staged post-strip
+  `libcef.so` sha256 `2fb206d649e0a8245e14fa78dafa64c00891d52a5bae4f5f7742acd9de666afb`;
+  no setuid/setgid files; no WebKitGTK/libjavascriptcore/libsoup NEEDED
+  entries; `check-artifact.mjs` passes.
+- Fast rootless X11 playback harness: VP9/WebM and H.264+AAC/MP4 each painted
+  red at ~0.2-0.6 s, green at ~1.0-1.6 s, blue at ~2.0-3.6 s; VP9 pause held
+  0:01 green for 0.5 s, resume resumed playback, and seek moved to 0:02 blue.
+  H.264 pause held 0:00 green (clock/frame held), resume advanced to 0:01 green,
+  and seek moved to 0:02 blue. Standalone AAC progress advanced, pause exposed
+  the play control and held progress, and resume advanced to 0:00 remaining.
+- Private PulseAudio null-sink capture of the standalone AAC tone:
+  `mudrix-aac-tone` detected at 440.0 Hz for 3.11 s, 61/61 loud windows,
+  median purity 0.6658, max RMS -20.8 dBFS. Mock delivered full bytes for
+  `vp9clip` (1296 B), `h264clip` (23900 B), and `aactone` (19715 B).
+- Sandbox evidence: no `--no-sandbox`; browser has seccomp filter 1 and nested
+  content processes show seccomp mode 2, no-new-privs 1, extra filter, and
+  separate user namespace; clean window close.
+- Existing gate on the same custom artifact: 7-stage migration/reopen/logout/
+  reset passed (WebKit login/reopen/rollback, CEF import/Home, in-process
+  logout to Welcome in 0.5 s with one logout POST, signed-out reopen, profile
+  reset, legacy WebKit registry unchanged). No codec-enabled binary or archive
+  is committed or published.
 
 ## Evidence (2026-12-27, exact build `7b091e08c`)
 
@@ -184,7 +224,8 @@ build.rs also declares `cargo::rerun-if-env-changed` for `CEF_PATH`,
 
 ### Building the custom distribution (manual source-build script + prep)
 
-Implemented as preparation — **not yet run anywhere**. Two thin entry points
+Implemented and run locally for the private QA build on 2026-12-28 (record at
+`workspace/out/cef-source-build-record.json` on the build host). Two thin entry points
 wrap the one script, `tools/cef-codecs/build-cef-source.mjs` (dry-run by
 default; `--execute` builds; it installs nothing, uploads nothing, and
 refuses `--upload*`/`--publish*`):
@@ -355,5 +396,8 @@ both H.264 video and AAC audio decode; standalone tone is a cross-check):
    test on the packaged artifact (deb/tarball layout, `chrome-sandbox` helper
    present), not just the raw CI binary.
 
-Until then the official minimal distribution remains what CI fetches, VP9
-works, H.264/AAC do not, and CEF-default stays blocked on this item alone.
+Gates 1, 3, 4 and 5 have passed privately on the 2026-12-28 build; Gate 2
+(owner licence/redistribution confirmation) and an authorised distribution
+path remain before a codec-enabled binary may be published. Ordinary CI still
+fetches the official minimal distribution by default; it contains no H.264/AAC
+codecs and no codec-enabled artifact is hosted here.

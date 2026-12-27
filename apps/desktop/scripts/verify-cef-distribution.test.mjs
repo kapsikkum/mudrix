@@ -142,8 +142,20 @@ test('custom mode refuses an explicit dir that differs from the $CEF_PATH resolu
 
 test('custom mode fails closed while the pin is unfilled (incl. staged manifest)', () => {
   const dir = fakeDistribution(officialArchive());
+  const unfilled = structuredClone(pin);
+  unfilled.custom.status = 'not-built';
+  unfilled.custom.archiveName = null;
+  unfilled.custom.archiveSha1 = null;
+  unfilled.custom.archiveSha256Provenance = null;
+  unfilled.custom.stagedFilesSha256 = {};
   assert.throws(
-    () => verifyDistribution({ mode: 'custom', pin, arch: 'linux64', env: { CEF_PATH: dir } }),
+    () =>
+      verifyDistribution({
+        mode: 'custom',
+        pin: unfilled,
+        arch: 'linux64',
+        env: { CEF_PATH: dir },
+      }),
     /custom CEF distribution is not pinned \(missing: archiveName, archiveSha1, archiveSha256Provenance, stagedFilesSha256\.libcef\.so/
   );
 });

@@ -32,11 +32,27 @@
     }
   },
   "custom": {
-    "status": "not-built",
-    "archiveName": null,
-    "archiveSha1": null,
-    "archiveSha256Provenance": null,
-    "stagedFilesSha256": {},
+    "status": "built-private-qa",
+    "archiveName": "cef_binary_152.0.6+g708dc14+chromium-152.0.7977.83_linux64_minimal.tar.bz2",
+    "archiveSha1": "0070921b30982d02abdbf1c57292b78a7e882272",
+    "archiveSha256Provenance": "00a7f47dd851d13931100f87900c9745dee74059037fca3f1235c9018c0c56ef",
+    "stagedFilesSha256": {
+      "libcef.so": "515acea053c0c9e984a5cbe3ff79888af081b8e5e545cbc257dc6f087110d8ec",
+      "libEGL.so": "9cee786b7121e5eb455348e9168a2fe6b85ae8020b63798bc495a7981b08f5bd",
+      "libGLESv2.so": "9c880e42ce5441818631103a474b39da09af87609f0a255a320e62447b609bc0",
+      "icudtl.dat": "9f48c7f9c7c94d516a14870707e910ab94d75ae640ff6842c4af53276cd26ebe",
+      "resources.pak": "d0757fb87a156627a7a14a0af1f1d0cc4e2b6b722438033befe52a115db659bd",
+      "chrome_100_percent.pak": "e469779e030e2e0371aa319dc61c006bcaace4249c7edac4dbcc774d8b92a935",
+      "chrome_200_percent.pak": "e52f88bc1fd43d1dfab365991af11d0aed4db2c28be9b4fdf098c2097762dfbc",
+      "locales/en-US.pak": "8786cfe0e66e46ec31a1286cf26d94a9909da426347fbf037924c680d61da7f5",
+      "CMakeLists.txt": "e88decb62fa65828805f663a8f2c2efadd98b7316519d4dd2b511fbfffdefc64",
+      "include/cef_api_versions.h": "3351da0975987fe3c8a28ff01060401d65b35901a6c6e302a920ad17765bee65",
+      "libvk_swiftshader.so": "768ca3a92e7c8d1e1a1eabccf9be631edeaf346cbbd28bebeb308f2f11b23b3d",
+      "libvulkan.so.1": "127d615cf2ec0ef652d997d93858dd343f74b671b4a3f99ac3776fe78d3fc2d7",
+      "vk_swiftshader_icd.json": "c9eef28b6b984fec220ef0abfecc40b502d46946706e47bfe97707027cb818bd",
+      "v8_context_snapshot.bin": "e9a68f963279ad617561fe8fcd032716fd7c91c2b8a2790d344883c7950a627f",
+      "chrome-sandbox": "d327811e29c8093b76992cf933fa2ea5efea592d75284e88e23611a9032b4f44"
+    },
     "gnDefines": [
       "is_official_build=true",
       "proprietary_codecs=true",
