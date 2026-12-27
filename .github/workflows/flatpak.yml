@@ -7,9 +7,7 @@ name: Flatpak
 # uploads the bundle as a workflow artifact, named after the version (mudrix-flatpak-<version>);
 # release.yml calls it on a version tag and publishes the bundle as a release asset.
 #
-# Two jobs: the Tauri+CEF toolchain (Node, Rust, CEF build libraries) needs the normal Ubuntu runner, while the
-# flatpak-builder action expects to run inside the Flathub GNOME container, which has flatpak-builder,
-# the SDK and the privileged bubblewrap sandbox but no Rust or Node.
+# The second runner builds as its ordinary user, with a fresh per-job Flatpak installation.
 on:
   workflow_dispatch:
   # Called by release.yml on a version tag. A tag no longer triggers this workflow directly: the
@@ -26,7 +24,7 @@ concurrency:
   # A literal name keeps this distinct from the other workflows Release calls;
   # inside a reusable workflow `github.workflow` is the caller ("Release").
   group: flatpak-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -66,13 +64,6 @@ jobs:
       - name: Tauri system libraries
         uses: ./.github/actions/tauri-linux-deps
 
-      # cef-dll-sys builds with cmake/clang; CEF links NSS/NSPR at runtime
-      # (cef-spike.yml's CEF build libraries, kept in step with it).
-      - name: CEF build libraries
-        shell: bash
-        run: |
-          sudo apt-get install -y --no-install-recommends cmake clang libnss3 libnspr4 libpipewire-0.3-dev libxkbcommon-x11-0
-
       - run: npm ci --ignore-scripts
 
       - name: Design tokens
@@ -96,21 +87,17 @@ jobs:
           bash -n packaging/flatpak/cef-zypak/check-package-sandbox.sh
           bash packaging/flatpak/cef-zypak/check-package-sandbox.sh --self-test
 
-      # Downloads the CEF distribution into $CEF_PATH (cef-dll-sys/download-cef; this is
-      # the expensive step, as in cef-spike.yml). No --features: this repo's Cargo.toml
-      # has no cef feature; the Linux target dependency selects CEF by target OS.
-      - name: Cargo build (fetches CEF)
-        shell: bash
-        run: cargo build --locked --release -p mudrix-desktop
-
-      - name: Stage CEF runtime files
-        run: node apps/desktop/scripts/stage-cef.mjs
+      - name: Verify the Linux CEF distribution pin
+        run: node apps/desktop/scripts/verify-cef-distribution.mjs
 
       # The release profile: this bundle is what people install, not a debug test build. beforeBuildCommand
       # (tsc + vite build --mode desktop) builds the web UI Tauri embeds. No updater artifacts and no
       # minisign key: Flatpak updates come from the remote, not from the app.
       - name: Tauri build (release, no bundle)
         run: npm run tauri -w @mudrix/desktop -- build --no-bundle
+
+      - name: Stage CEF runtime files
+        run: node apps/desktop/scripts/stage-cef.mjs
 
       # stage-cef.sh stages from a CEF artifact directory (bin/mudrix-desktop +
       # lib/mudrix/*, the cef-spike artifact layout) and pins the exact binary/libcef
@@ -170,15 +157,6 @@ jobs:
     name: Flatpak bundle
     needs: build
     runs-on: ubuntu-latest
-    container:
-      # Matches runtime-version '51' in the manifest, so the SDK is already in the image.
-      image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-51
-      options: --privileged
-      # The runtimes are preinstalled in the image's overlay layers; updating them there renames
-      # directories out of a lower layer and fails with "Invalid cross-device link". A named volume
-      # is seeded from the image's /var/lib/flatpak and lives on a normal filesystem.
-      volumes:
-        - flatpak-system:/var/lib/flatpak
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -193,6 +171,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          (cd packaging/flatpak/stage-cef && sha256sum -c SHA256SUMS)
           ls -lR packaging/flatpak/stage-cef
           file packaging/flatpak/stage-cef/mudrix-desktop
           cat packaging/flatpak/stage-cef/chat.mudrix.desktop.run
@@ -210,18 +189,17 @@ jobs:
           mv "packaging/flatpak/shared-modules-$commit" packaging/flatpak/shared-modules
           test -f packaging/flatpak/shared-modules/libayatana-appindicator/libayatana-appindicator-gtk3.json
 
-      - name: Build the Flatpak
-        uses: flatpak/flatpak-github-actions/flatpak-builder@v6
-        with:
-          manifest-path: packaging/flatpak/chat.mudrix.desktop-cef.yml
-          bundle: mudrix.flatpak
-          branch: stable
-          # This is the action's input name for the --runtime-repo= URL recorded in the bundle.
-          repository-url: https://flathub.org/repo/flathub.flatpakrepo
-          # The build steps above make the artifact; this uploads it with its versioned name below.
-          upload-artifact: false
-          cache-key: mudrix-cef-flatpak
-          verbose: true
+      - name: Install the builder and GNOME SDK
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends flatpak flatpak-builder appstream appstream-compose
+          flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+          flatpak install --user --noninteractive -y flathub org.gnome.Sdk//51 org.gnome.Platform//51
+
+      - name: Build the stable Flatpak as the runner user
+        run: |
+          flatpak-builder --user --disable-rofiles-fuse --default-branch=stable \
+            --repo="$RUNNER_TEMP/repo" "$RUNNER_TEMP/mudrix-app" packaging/flatpak/chat.mudrix.desktop-cef.yml
 
       # Fail closed on the builder-produced /app tree (flatpak-builder builds Zypak inside
       # the SDK, so only now can the full package-shape checker run): wrapper through
@@ -232,29 +210,19 @@ jobs:
           MUDRIX_PACKAGE_EXPECT_ID: chat.mudrix.desktop
         run: |
           set -euo pipefail
-          files=""
-          while IFS= read -r candidate; do
-            files="$candidate"
-            break
-          done < <(find . -type f -path '*/files/bin/zypak-wrapper' -print 2>/dev/null | sort)
-          if [ -z "$files" ]; then
-            echo "no builder-produced files/bin/zypak-wrapper found under:" >&2
-            find . -maxdepth 3 -type d -name files -print >&2 2>/dev/null || true
-            exit 1
-          fi
-          files=$(dirname "$(dirname "$files")")
-          echo "checking built app tree: $files"
-          bash packaging/flatpak/cef-zypak/check-package-sandbox.sh "$files" "$(dirname "$files")/metadata"
+          bash packaging/flatpak/cef-zypak/check-package-sandbox.sh \
+            "$RUNNER_TEMP/mudrix-app/files" "$RUNNER_TEMP/mudrix-app/metadata"
+          flatpak build-bundle --runtime-repo=https://flathub.org/repo/flathub.flatpakrepo \
+            "$RUNNER_TEMP/repo" mudrix.flatpak chat.mudrix.desktop stable
 
-      # Advisory: the action does not provide a linter (flatpak/flatpak-github-actions#187). The
-      # AppStream check catches metainfo mistakes; the manifest check is skipped because it rejects
+      # The AppStream check catches metainfo mistakes; the manifest check is skipped because it rejects
       # the type: dir source CI needs. Keep this step advisory so a linter rule cannot hide a broken
       # bundle.
       - name: flatpak-builder-lint (AppStream, advisory)
         continue-on-error: true
         run: |
-          flatpak install --noninteractive -y flathub org.flatpak.Builder
-          flatpak run --command=flatpak-builder-lint org.flatpak.Builder appstream \
+          flatpak install --user --noninteractive -y flathub org.flatpak.Builder
+          flatpak run --user --command=flatpak-builder-lint org.flatpak.Builder appstream \
             packaging/flatpak/stage-cef/chat.mudrix.desktop.metainfo.xml
 
       - name: Checksum

@@ -15,7 +15,7 @@ on:
 
 concurrency:
   group: cef-spike-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -36,13 +36,6 @@ jobs:
           cache-key: cef-spike
 
       - uses: ./.github/actions/tauri-linux-deps
-
-      # cef-dll-sys builds with cmake/clang; CEF links NSS/NSPR at runtime (upstream
-      # .gitlab/ci/desktop.yml build-desktop-linux apt line).
-      - name: CEF build libraries
-        shell: bash
-        run: |
-          sudo apt-get install -y --no-install-recommends cmake clang libnss3 libnspr4 libpipewire-0.3-dev libxkbcommon-x11-0
 
       - run: npm ci --ignore-scripts
 
@@ -102,7 +95,11 @@ jobs:
           bundle="$GITHUB_WORKSPACE/target/release/bundle"
           work=$(mktemp -d "$RUNNER_TEMP/cef-native-bundles.XXXXXXXX")
           dpkg-deb -x "$bundle"/deb/*.deb "$work/deb"
-          (cd "$work" && "$bundle"/appimage/*.AppImage --appimage-extract >/dev/null)
+          images=("$bundle"/appimage/*.AppImage)
+          (cd "$work" && "${images[0]}" --appimage-extract >/dev/null)
+          cmp apps/desktop/src-tauri/linux/chat.mudrix.desktop.desktop \
+            "$work/deb/usr/share/applications/chat.mudrix.desktop.desktop"
+          rpm -qlp "$bundle"/rpm/*.rpm | grep -Fx /usr/share/applications/chat.mudrix.desktop.desktop
           test -x "$work/deb/usr/bin/mudrix-desktop"
           test -f "$work/deb/usr/lib/mudrix/libcef.so"
           test -f "$work/deb/usr/lib/mudrix/locales/en-US.pak"

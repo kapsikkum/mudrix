@@ -109,7 +109,7 @@ concurrency:
   # A literal name keeps this distinct from the other workflows Release calls;
   # inside a reusable workflow `github.workflow` is the caller ("Release").
   group: desktop-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read

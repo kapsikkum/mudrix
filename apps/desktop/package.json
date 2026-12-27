@@ -3,6 +3,7 @@
   "license": "AGPL-3.0",
   "description": "Mudrix Desktop: a Matrix client",
   "scripts": {
+    "stage:cef": "node scripts/stage-cef.mjs",
     "tauri": "node scripts/run-tauri.mjs",
     "dev": "node scripts/run-tauri.mjs dev",
     "build": "node scripts/run-tauri.mjs build",
