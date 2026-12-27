@@ -14,7 +14,7 @@ final class VerificationModel: ObservableObject, Identifiable {
         case starting, waitingForOtherDevice, waitingForEmojis
         case incoming(otherUser: String, isSelf: Bool)
         case compare([VerificationEmoji])
-        case done, failed(String), cancelled
+        case done, failed, cancelled
     }
 
     let id = UUID()
@@ -57,7 +57,7 @@ final class VerificationModel: ObservableObject, Identifiable {
                 MainActor.assumeIsolated { self?.update(status) }
             }
         } catch {
-            step = .failed(error.localizedDescription)
+            fail(error)
         }
     }
 
@@ -91,15 +91,23 @@ final class VerificationModel: ObservableObject, Identifiable {
         case .done: step = .done
         case .cancelled(let cancelled):
             if case .done = step { return }
-            step = cancelled.reason.isEmpty ? .cancelled : .failed(cancelled.reason)
+            // The SDK's reason is English meant for developers: logged, and the sheet says it in the app's words
+            if !cancelled.reason.isEmpty { Runtime.log("verification", "cancelled: \(cancelled.reason)") }
+            step = .cancelled
         }
+    }
+
+    /// The error's own text (often the SDK's) goes to the log; the sheet only says that it didn't work
+    private func fail(_ error: Error) {
+        Runtime.log("verification", "failed: \(error)", warning: true)
+        step = .failed
     }
 
     private func run(_ action: @escaping (VerificationFlow) async throws -> Void) {
         guard let flow else { return }
         Task {
             do { try await action(flow) } catch {
-                step = .failed(error.localizedDescription)
+                fail(error)
             }
         }
     }
@@ -108,7 +116,7 @@ final class VerificationModel: ObservableObject, Identifiable {
         do {
             if matches { try await flow?.confirm() } else { try await flow?.mismatch() }
         } catch {
-            step = .failed(error.localizedDescription)
+            fail(error)
         }
     }
 
@@ -211,9 +219,10 @@ struct VerificationSheet: View {
                                 .multilineTextAlignment(.center)
                         }
                         Button(String(localized: "common.done")) { dismiss() }.buttonStyle(PrimaryButtonStyle())
-                    case .failed(let message):
+                    case .failed:
                         Image("ph-x-circle-regular").font(.system(size: WZ.SizeIcon.xxl)).foregroundStyle(theme.error)
-                        Text(message).multilineTextAlignment(.center)
+                        Text(String(localized: "common.somethingWentWrong")).font(.wizard(WZ.FontSize.lg, .bold))
+                            .multilineTextAlignment(.center)
                         Button(String(localized: "common.done")) { dismiss() }.buttonStyle(SecondaryButtonStyle())
                     case .cancelled:
                         Image("ph-x-circle-regular").font(.system(size: WZ.SizeIcon.xxl)).foregroundStyle(theme.textMuted)
