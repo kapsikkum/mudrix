@@ -279,7 +279,7 @@ fun ComposerView(
     var attachCovered by remember { mutableStateOf(false) }
     val pickerOpen = pickerTab != null
     val docked = pickerOpen || attachOpen || holdingDock
-    val pickerHeight = (keyboardHeights[configuration.screenWidthDp] ?: (configuration.screenHeightDp * 0.45f).dp) +
+    val pickerHeight = ComposerDock.panelHeight(keyboardHeights[configuration.screenWidthDp], configuration.screenHeightDp.dp) +
         WZ.Space.space4 - WZ.Space.space3
 
     val text = draft.text.toString()
@@ -800,7 +800,11 @@ fun ComposerView(
     val imeTarget = WindowInsets.imeAnimationTarget
     val navInsets = WindowInsets.navigationBars
     LaunchedEffect(configuration.screenWidthDp) {
-        snapshotFlow { imeInsets.getBottom(density) }
+        // Only a keyboard resting fully open counts: while it closes, a stalled frame would otherwise be
+        // remembered as its height and the docked panel would open too short to show anything
+        snapshotFlow {
+            ComposerDock.settledKeyboard(imeInsets.getBottom(density), imeTarget.getBottom(density), navInsets.getBottom(density))
+        }
             .distinctUntilChanged()
             .debounce(160)
             .collect { px -> if (px > 0) keyboardHeights[configuration.screenWidthDp] = with(density) { px.toDp() } }
@@ -811,9 +815,8 @@ fun ComposerView(
             // timeline moves while they swap
             withTimeoutOrNull(600) {
                 snapshotFlow {
-                    val target = imeTarget.getBottom(density)
-                    target > navInsets.getBottom(density) && imeInsets.getBottom(density) == target
-                }.first { it }
+                    ComposerDock.settledKeyboard(imeInsets.getBottom(density), imeTarget.getBottom(density), navInsets.getBottom(density))
+                }.first { it > 0 }
             }
             holdingDock = false
             coveredTab = null
