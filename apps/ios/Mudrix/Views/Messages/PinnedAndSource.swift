@@ -53,6 +53,9 @@ struct PinnedMessagesView: View {
             }
             .navigationTitle(String(localized: "room.header.pinnedMessages"))
             .navigationBarTitleDisplayMode(.inline)
+            // Solid like the chat's header: messages scrolling under a see-through bar run into its title
+            .toolbarBackground(theme.bgSecondary, for: .navigationBar)
+            .toolbarBackgroundVisibility(.visible, for: .navigationBar)
             .tint(theme.control)
             .task { await timeline.start() }
     }
