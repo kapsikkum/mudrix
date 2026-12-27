@@ -259,7 +259,9 @@ fn start_cef() -> bool {
         // this runs before the single-instance hand-over, so it must not mutate
         // anything: a populated legacy cache profile stays authoritative and
         // untouched (another instance may hold it), fresh profiles start under
-        // persistent XDG data (see cef_migration::resolve_cef_path). Helper
+        // persistent XDG data (see cef_migration::resolve_cef_path). Debug builds
+        // resolve to dev/cef instead and never read the release profiles (see
+        // cef_migration::cef_profile_path), mirroring store_dir. Helper
         // processes compute the identical path. The account registry itself is
         // imported separately by cef_migration, once.
         cache_path: cef_migration::cef_cache_path(),

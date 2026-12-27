@@ -46,6 +46,15 @@
 //!   profile) starts in the persistent XDG data directory. `cef_cache_path` is a
 //!   pure, read-only choice: the main process and every CEF helper process compute
 //!   exactly the same path from the same filesystem state, with no writes.
+//! - Debug builds (`debug_assertions`, e.g. a built debug binary serving
+//!   `tauri://localhost`) get their own profile under `dev/cef` — mirroring the
+//!   `dev` store root — and **never** read the populated release primary or legacy
+//!   cache profile, so the two flavours cannot share or clobber one account
+//!   registry (their core stores and migration markers already split by `dev/`).
+//!   Release resolution above is unchanged for existing users. The import itself
+//!   is unaffected in debug: the same read-only legacy WebKit file in app data is
+//!   the source, and imported stores are still checked against this build's store
+//!   root (`dev` in debug) — only the destination profile differs.
 //! - Source side effects, stated plainly: the SQLite open is read-only and issues
 //!   no checkpoint, so no database page or logical row changes. But if the legacy
 //!   database is in WAL mode with uncheckpointed frames, SQLite may create or
@@ -645,15 +654,17 @@ fn xdg_dir(var: &str, fallback_suffix: &str) -> Option<PathBuf> {
     }
 }
 
-/// Picks the CEF profile path without ever writing to the filesystem, so the main
-/// process and every helper process independently compute the identical answer
-/// and a second launch racing the single-instance hand-over cannot rename a
-/// profile the first instance may be holding. A populated data profile is
-/// authoritative; otherwise a populated legacy cache profile stays in use
-/// exactly where the unpublished spike builds put it (untouched — CEF itself
-/// keeps using it); only with no populated profile anywhere does a fresh one
-/// start under persistent XDG data. Symlinked directories never count as
-/// populated, so a planted link cannot claim either slot.
+/// Picks the release CEF profile path without ever writing to the filesystem,
+/// so the main process and every helper process independently compute the
+/// identical answer and a second launch racing the single-instance hand-over
+/// cannot rename a profile the first instance may be holding. A populated data
+/// profile is authoritative; otherwise a populated legacy cache profile stays
+/// in use exactly where the unpublished spike builds put it (untouched — CEF
+/// itself keeps using it); only with no populated profile anywhere does a
+/// fresh one start under persistent XDG data. Symlinked directories never
+/// count as populated, so a planted link cannot claim either slot. Release
+/// resolution only: debug builds never reach the legacy fallback (see
+/// `cef_profile_path`).
 pub(crate) fn resolve_cef_path(primary: &Path, legacy: Option<&Path>) -> PathBuf {
     if dir_populated(primary) {
         return primary.to_path_buf();
@@ -664,13 +675,36 @@ pub(crate) fn resolve_cef_path(primary: &Path, legacy: Option<&Path>) -> PathBuf
     primary.to_path_buf()
 }
 
+/// The CEF profile path for one build flavour, as a pure function of the app
+/// data directory and the legacy cache profile (synthetic-dir tested; no
+/// environment access here, no writes).
+///
+/// Debug builds are isolated under `dev/cef`, mirroring `crate::store_dir`:
+/// the release primary and the legacy cache profile are never candidates, so
+/// a debug binary can neither inherit nor overwrite the installed app's
+/// account registry (the `legacy_cache` argument is ignored). Release builds
+/// keep the historical resolution in `resolve_cef_path` unchanged.
+fn cef_profile_path(app_data: &Path, legacy_cache: Option<&Path>, debug: bool) -> PathBuf {
+    if debug {
+        return app_data.join("dev").join("cef");
+    }
+    resolve_cef_path(&app_data.join("cef"), legacy_cache)
+}
+
 pub(crate) fn cef_cache_path() -> Option<PathBuf> {
-    let primary = xdg_dir("XDG_DATA_HOME", ".local/share")?
-        .join("chat.mudrix.desktop")
-        .join("cef");
-    let legacy =
-        xdg_dir("XDG_CACHE_HOME", ".cache").map(|dir| dir.join("chat.mudrix.desktop").join("cef"));
-    Some(resolve_cef_path(&primary, legacy.as_deref()))
+    let app_data = xdg_dir("XDG_DATA_HOME", ".local/share")?.join("chat.mudrix.desktop");
+    // The legacy cache fallback is release-only: a debug build must never
+    // adopt a profile written by a release (or spike) build.
+    let legacy = if cfg!(debug_assertions) {
+        None
+    } else {
+        xdg_dir("XDG_CACHE_HOME", ".cache").map(|dir| dir.join("chat.mudrix.desktop").join("cef"))
+    };
+    Some(cef_profile_path(
+        &app_data,
+        legacy.as_deref(),
+        cfg!(debug_assertions),
+    ))
 }
 
 #[cfg(test)]
@@ -904,6 +938,47 @@ mod tests {
         assert_eq!(resolve_cef_path(&primary, Some(&link)), primary);
         assert!(real.join("f").exists());
         let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn debug_profile_is_isolated_from_release_and_legacy_profiles() {
+        // Both release candidate profiles populated: debug still gets its own
+        // dev/cef path (a pure choice — nothing created, nothing moved), and
+        // release resolution is unchanged (populated primary wins).
+        let base = temp_dir();
+        let app_data = base.join("data/chat.mudrix.desktop");
+        let release = app_data.join("cef");
+        let legacy = base.join("cache/chat.mudrix.desktop/cef");
+        for dir in [&release, &legacy] {
+            std::fs::create_dir_all(dir).unwrap();
+            std::fs::write(dir.join("profile-file"), b"x").unwrap();
+        }
+        let debug = cef_profile_path(&app_data, Some(&legacy), true);
+        assert_eq!(debug, app_data.join("dev").join("cef"));
+        assert!(!debug.exists());
+        assert_eq!(cef_profile_path(&app_data, Some(&legacy), false), release);
+
+        // No populated release primary: release falls back to the populated
+        // legacy cache profile, debug remains isolated from both.
+        let base2 = temp_dir();
+        let app_data2 = base2.join("data/chat.mudrix.desktop");
+        let legacy2 = base2.join("cache/chat.mudrix.desktop/cef");
+        std::fs::create_dir_all(&legacy2).unwrap();
+        std::fs::write(legacy2.join("profile-file"), b"x").unwrap();
+        assert_eq!(cef_profile_path(&app_data2, Some(&legacy2), false), legacy2);
+        assert_eq!(
+            cef_profile_path(&app_data2, Some(&legacy2), true),
+            app_data2.join("dev").join("cef")
+        );
+
+        // Neither release tree was touched, and no dev profile was created.
+        assert!(release.join("profile-file").exists());
+        assert!(legacy.join("profile-file").exists());
+        assert!(legacy2.join("profile-file").exists());
+        assert!(!app_data.join("dev").exists());
+        assert!(!app_data2.join("dev").exists());
+        let _ = std::fs::remove_dir_all(&base);
+        let _ = std::fs::remove_dir_all(&base2);
     }
 
     #[test]

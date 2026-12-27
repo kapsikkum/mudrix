@@ -49,6 +49,26 @@ registry once, before the app enumerates accounts, and then never again.
    spike profile safely would need real lifecycle exclusivity — e.g. taking
    the hand-over/lock first — which this subset deliberately does not add.)
 
+   Profile layout by build flavour (`cef_migration::cef_profile_path`; the
+   profile holds the LevelDB registry for `tauri://localhost`):
+
+   | Build | CEF profile used |
+   | ----- | ---------------- |
+   | Release | populated `$XDG_DATA_HOME/chat.mudrix.desktop/cef`, else populated legacy `$XDG_CACHE_HOME/chat.mudrix.desktop/cef`, else the data path |
+   | Debug (built binary) | `$XDG_DATA_HOME/chat.mudrix.desktop/dev/cef` — the release primary and legacy cache profiles are never read |
+
+   Debug mirrors the core-store split (`dev/` store root; the migration
+   marker likewise lives under the build's store root): the two flavours
+   cannot share or overwrite each other's registry. Without this split both
+   flavours resolved to the same populated release profile, so a debug
+   binary would have inherited the installed app's registry (pointing at
+   release stores) and its own sign-in would have overwritten it. The import
+   itself is unchanged in debug: it still reads the same read-only WebKit
+   file from app data (`localstorage/tauri_localhost_0.localstorage`) and
+   still requires imported stores under the debug (`dev/`) store root — only
+   the destination profile differs. Release resolution is unchanged for
+   existing users.
+
 ### Side effects and rollback, plainly
 
 - The legacy file is opened read-only with no checkpoint, so no database
@@ -111,3 +131,11 @@ run where this was written):
    instance and the cache profile is untouched (not renamed — check inode/
    contents). With no profile anywhere, the new profile appears under the
    data directory.
+9. Debug/release isolation: with a populated release CEF profile (and a
+   populated legacy cache profile), launch a built debug CEF binary on
+   `tauri://localhost` — it starts from its own empty `dev/cef` profile
+   (signed out), creates nothing under the release primary or legacy cache
+   profile, and signing in there does not change the registry the release
+   build sees next launch (and vice versa). A debug-WebKit registry still
+   imports into the debug CEF build exactly as before (same legacy file,
+   stores checked under `dev/`).
