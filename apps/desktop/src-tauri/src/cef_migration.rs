@@ -46,15 +46,8 @@
 //!   profile) starts in the persistent XDG data directory. `cef_cache_path` is a
 //!   pure, read-only choice: the main process and every CEF helper process compute
 //!   exactly the same path from the same filesystem state, with no writes.
-//! - Debug builds (`debug_assertions`, e.g. a built debug binary serving
-//!   `tauri://localhost`) get their own profile under `dev/cef` — mirroring the
-//!   `dev` store root — and **never** read the populated release primary or legacy
-//!   cache profile, so the two flavours cannot share or clobber one account
-//!   registry (their core stores and migration markers already split by `dev/`).
-//!   Release resolution above is unchanged for existing users. The import itself
-//!   is unaffected in debug: the same read-only legacy WebKit file in app data is
-//!   the source, and imported stores are still checked against this build's store
-//!   root (`dev` in debug) — only the destination profile differs.
+//! - Debug builds isolate their registry under `dev/cef`, alongside their own
+//!   stores and migration marker. They never adopt a release or cache profile.
 //! - Source side effects, stated plainly: the SQLite open is read-only and issues
 //!   no checkpoint, so no database page or logical row changes. But if the legacy
 //!   database is in WAL mode with uncheckpointed frames, SQLite may create or
@@ -675,15 +668,7 @@ pub(crate) fn resolve_cef_path(primary: &Path, legacy: Option<&Path>) -> PathBuf
     primary.to_path_buf()
 }
 
-/// The CEF profile path for one build flavour, as a pure function of the app
-/// data directory and the legacy cache profile (synthetic-dir tested; no
-/// environment access here, no writes).
-///
-/// Debug builds are isolated under `dev/cef`, mirroring `crate::store_dir`:
-/// the release primary and the legacy cache profile are never candidates, so
-/// a debug binary can neither inherit nor overwrite the installed app's
-/// account registry (the `legacy_cache` argument is ignored). Release builds
-/// keep the historical resolution in `resolve_cef_path` unchanged.
+/// Match the account registry to the build's store root (`crate::store_dir`).
 fn cef_profile_path(app_data: &Path, legacy_cache: Option<&Path>, debug: bool) -> PathBuf {
     if debug {
         return app_data.join("dev").join("cef");
@@ -693,13 +678,8 @@ fn cef_profile_path(app_data: &Path, legacy_cache: Option<&Path>, debug: bool) -
 
 pub(crate) fn cef_cache_path() -> Option<PathBuf> {
     let app_data = xdg_dir("XDG_DATA_HOME", ".local/share")?.join("chat.mudrix.desktop");
-    // The legacy cache fallback is release-only: a debug build must never
-    // adopt a profile written by a release (or spike) build.
-    let legacy = if cfg!(debug_assertions) {
-        None
-    } else {
-        xdg_dir("XDG_CACHE_HOME", ".cache").map(|dir| dir.join("chat.mudrix.desktop").join("cef"))
-    };
+    let legacy =
+        xdg_dir("XDG_CACHE_HOME", ".cache").map(|dir| dir.join("chat.mudrix.desktop").join("cef"));
     Some(cef_profile_path(
         &app_data,
         legacy.as_deref(),

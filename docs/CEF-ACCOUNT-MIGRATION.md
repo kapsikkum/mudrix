@@ -36,38 +36,17 @@ registry once, before the app enumerates accounts, and then never again.
    `tauri://localhost` origin also qualifies, but the Vite dev loop
    (`http://localhost:5190`) never receives migration credentials, in any
    build profile. The check is metadata-only; no store database is read.
-5. The marker is `cef-account-migration.json` in the app data directory
+5. The marker is `cef-account-migration.json` in the build's store root
    (atomic write, mode 0600). A malformed source sets no marker and writes
    nothing: the app starts signed out, and a later launch can retry. A marker
    that exists but is unreadable counts as settled (fail closed).
-6. The CEF profile is never moved by this code. Startup runs before the
-   single-instance hand-over, so another instance may hold the profile;
-   renaming it would race that instance. A populated legacy cache profile
-   stays authoritative and untouched; only a fresh profile (no populated
-   legacy one) starts under the persistent XDG data directory. The choice is
-   read-only and identical in the main and helper processes. (Moving the
-   spike profile safely would need real lifecycle exclusivity — e.g. taking
-   the hand-over/lock first — which this subset deliberately does not add.)
-
-   Profile layout by build flavour (`cef_migration::cef_profile_path`; the
-   profile holds the LevelDB registry for `tauri://localhost`):
-
-   | Build | CEF profile used |
-   | ----- | ---------------- |
-   | Release | populated `$XDG_DATA_HOME/chat.mudrix.desktop/cef`, else populated legacy `$XDG_CACHE_HOME/chat.mudrix.desktop/cef`, else the data path |
-   | Debug (built binary) | `$XDG_DATA_HOME/chat.mudrix.desktop/dev/cef` — the release primary and legacy cache profiles are never read |
-
-   Debug mirrors the core-store split (`dev/` store root; the migration
-   marker likewise lives under the build's store root): the two flavours
-   cannot share or overwrite each other's registry. Without this split both
-   flavours resolved to the same populated release profile, so a debug
-   binary would have inherited the installed app's registry (pointing at
-   release stores) and its own sign-in would have overwritten it. The import
-   itself is unchanged in debug: it still reads the same read-only WebKit
-   file from app data (`localstorage/tauri_localhost_0.localstorage`) and
-   still requires imported stores under the debug (`dev/`) store root — only
-   the destination profile differs. Release resolution is unchanged for
-   existing users.
+6. The main process and helpers choose a CEF profile without moving it:
+   another instance may still have it open during startup. Release builds use
+   `$XDG_DATA_HOME/chat.mudrix.desktop/cef`. If that directory is empty and
+   `$XDG_CACHE_HOME/chat.mudrix.desktop/cef` holds an earlier profile, they
+   keep using the earlier profile in place. Debug builds always use
+   `$XDG_DATA_HOME/chat.mudrix.desktop/dev/cef` so the account registry stays
+   with its own stores and migration marker.
 
 ### Side effects and rollback, plainly
 
