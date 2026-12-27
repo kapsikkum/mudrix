@@ -60,6 +60,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
@@ -285,8 +286,8 @@ data class MenuItem(
 )
 
 @Composable
-fun WizardMenu(expanded: Boolean, onDismiss: () -> Unit, items: List<MenuItem>) {
-    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss, containerColor = theme.bgTertiary) {
+fun WizardMenu(expanded: Boolean, onDismiss: () -> Unit, items: List<MenuItem>, offset: DpOffset = DpOffset.Zero) {
+    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss, offset = offset, containerColor = theme.bgTertiary) {
         items.forEach { item ->
             if (item.divider) HorizontalDivider(color = theme.border)
             val color = if (item.destructive) theme.danger else theme.textPrimary
