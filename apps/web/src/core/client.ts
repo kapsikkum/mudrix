@@ -57,9 +57,12 @@ function isAuthCallbackUrl(url: string): boolean {
   }
 }
 
-/** Loads and starts the wasm core once */
+/** Loads and starts the wasm core once; a failed start is retried by the next caller */
 export function loadCore(): Promise<unknown> {
-  ready ??= init();
+  ready ??= init().catch((error: unknown) => {
+    ready = null;
+    throw error;
+  });
   return ready;
 }
 

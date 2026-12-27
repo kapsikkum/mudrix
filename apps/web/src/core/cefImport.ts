@@ -108,6 +108,20 @@ export function cefStoragePopulated(storage: KeyValueStore): boolean {
   );
 }
 
+/**
+ * Whether this document must wait on the native migration check before the app may
+ * enumerate accounts. False once the profile has verified the durable marker, and
+ * false once it holds any account registry — including the empty registry a logout
+ * leaves behind — because no import can happen in either case. Documents after a
+ * sign-in, sign-out or account switch are always in that state, and they must not
+ * gate first render on a Tauri invoke: on CEF hard-navigation documents such an
+ * invoke can pend indefinitely, which left the loading shell up forever (#437).
+ * The durable marker write itself is best-effort and retried on a later launch.
+ */
+export function cefMigrationCheckNeeded(storage: KeyValueStore): boolean {
+  return !cefMigrationSettled(storage) && !cefStoragePopulated(storage);
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }

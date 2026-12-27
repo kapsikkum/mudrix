@@ -32,6 +32,13 @@ export interface TabLocks {
 const TAKEOVER = 'take-over';
 const CHANNEL_PREFIX = 'mudrix-tabs:';
 
+/**
+ * How long a takeover waits for the holding tab to stop its client and release the
+ * lock. The holder's stop path is itself bounded in places, but its client free is
+ * not, so an unbounded wait here can spin forever on a wedged holder (#437).
+ */
+export const TAKEOVER_TIMEOUT_MS = 10_000;
+
 function browserLocks(): TabLocks | null {
   if (typeof navigator === 'undefined' || !navigator.locks) return null;
   return navigator.locks as unknown as TabLocks;
@@ -92,12 +99,14 @@ export class TabLock {
   /**
    * Asks the holding tab to stop and waits for the lock, then reports whether this tab may use
    * the store. A holder that is stuck can be closed by the person; the browser releases its lock.
+   * The wait is bounded: on timeout the tab stays in `otherTab` (a late grant is released
+   * at once, never held), so the person can retry instead of waiting forever.
    */
-  async takeOver(): Promise<boolean> {
+  async takeOver(timeoutMs: number = TAKEOVER_TIMEOUT_MS): Promise<boolean> {
     if (this.state === 'acquired') return true;
     if (this.closed || !this.locks) return false;
     this.channel?.postMessage({ type: TAKEOVER, key: this.key });
-    const release = await this.request(false);
+    const release = await this.request(false, timeoutMs);
     if (!release || this.closed) {
       release?.();
       return false;
@@ -129,19 +138,30 @@ export class TabLock {
     this.change('acquired');
   }
 
-  private request(ifAvailable: boolean): Promise<(() => void) | null> {
+  private request(ifAvailable: boolean, timeoutMs?: number): Promise<(() => void) | null> {
     const locks = this.locks;
     if (!locks) return Promise.resolve(() => {});
     return new Promise((resolve) => {
       let settled = false;
+      let expired = false;
+      let timer: ReturnType<typeof setTimeout> | undefined;
       const settle = (value: (() => void) | null) => {
         if (settled) return;
         settled = true;
+        if (timer !== undefined) clearTimeout(timer);
         resolve(value);
       };
+      if (timeoutMs !== undefined) {
+        timer = setTimeout(() => {
+          expired = true;
+          settle(null);
+        }, timeoutMs);
+      }
       locks
         .request(this.key, { ifAvailable }, async (lock) => {
-          if (!lock || this.closed) {
+          // A grant that arrives after the timeout (or after dispose) is released
+          // by returning at once: holding it would leak the lock behind the waiter.
+          if (!lock || this.closed || expired) {
             settle(null);
             return;
           }

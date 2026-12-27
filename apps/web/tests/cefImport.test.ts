@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import {
   applyCefImport,
   CEF_SETTLED_KEY,
+  cefMigrationCheckNeeded,
   cefMigrationSettled,
   cefStoragePopulated,
   type CefImportEntry,
@@ -164,4 +165,20 @@ test('settled migration marker is explicit and does not populate the account reg
   assert.equal(cefMigrationSettled(storage), true);
   assert.equal(cefStoragePopulated(storage), false);
   assert.match(CEF_SETTLED_KEY, /^mudrix\.cef/);
+});
+
+test('only an unverified, unpopulated profile needs the native migration check', () => {
+  // A fresh profile: the check (and a possible import) must run before rendering.
+  assert.equal(cefMigrationCheckNeeded(memory()), true);
+
+  // The empty registry a logout leaves behind: no import can happen, so a
+  // hard-navigation document must not gate first render on the native check (#437).
+  const loggedOut = memory({ [ACCOUNTS_KEY]: '{"active":null,"accounts":{}}' });
+  assert.equal(cefStoragePopulated(loggedOut), true);
+  assert.equal(cefMigrationCheckNeeded(loggedOut), false);
+
+  // A populated profile with accounts, and a settled-but-empty one, likewise skip it.
+  const signedIn = memory({ [ACCOUNTS_KEY]: state('@a:x.invalid', ['@a:x.invalid']) });
+  assert.equal(cefMigrationCheckNeeded(signedIn), false);
+  assert.equal(cefMigrationCheckNeeded(memory({ [CEF_SETTLED_KEY]: '1' })), false);
 });

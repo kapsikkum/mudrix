@@ -95,6 +95,36 @@ test('a second tab waits, and takes over only after the first stopped', async ()
   assert.equal(second.current, 'acquired');
 });
 
+test('a takeover that times out gives up and releases the late grant', async () => {
+  const locks = new FakeLocks();
+  const bus = new Set<FakeChannel>();
+  const first = guard('store-t', locks, bus);
+  // The holder never stops: its stop path wedges inside the handler, so the
+  // lock is not released when the takeover message arrives.
+  first.subscribe({ onState: () => {}, onTakenOver: () => new Promise<void>(() => {}) });
+  await settle();
+
+  const second = guard('store-t', locks, bus);
+  second.subscribe({ onState: () => {} });
+  await settle();
+  assert.equal(second.current, 'otherTab');
+
+  assert.equal(await second.takeOver(20), false);
+  assert.equal(second.current, 'otherTab');
+
+  // The holder finally lets go: the queued grant arrives after the timeout and
+  // must be released at once, not held behind the tab that gave up waiting.
+  first.dispose();
+  await settle();
+  await settle();
+  assert.equal(second.current, 'otherTab');
+
+  const third = guard('store-t', locks, bus);
+  third.subscribe({ onState: () => {} });
+  await settle();
+  assert.equal(third.current, 'acquired');
+});
+
 test('stores are guarded apart, so another account can run beside the first', async () => {
   const bus = new Set<FakeChannel>();
   const first = guard('store-c', new FakeLocks(), bus);

@@ -49,12 +49,45 @@ export function setTransport(open: () => Promise<Transport>) {
   connect = open;
 }
 
-/** Connects to the core (loads the wasm module, or attaches to the desktop process) */
+/**
+ * Bounds work that can pend forever when a transport wedges, so the caller fails
+ * (and may retry) instead of waiting indefinitely. A late settle after the timeout
+ * is ignored, never an unhandled rejection. Used for the native connect and the
+ * CEF migration check: on CEF hard-navigation documents a Tauri invoke can pend
+ * without ever settling, which left startup stuck on the loading screen (#437).
+ */
+export function withTimeout<T>(work: Promise<T>, ms: number, label: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`${label} timed out after ${ms} ms`)), ms);
+    work.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error: unknown) => {
+        clearTimeout(timer);
+        reject(error);
+      }
+    );
+  });
+}
+
+/**
+ * Connects to the core (loads the wasm module, or attaches to the desktop process).
+ * A failed attempt is not cached: the next caller retries the connect instead of
+ * awaiting the same rejection for the rest of the page's life.
+ */
 export function ensure(): Promise<void> {
-  connected ??= (async () => {
-    if (!connect) throw new Error('no core transport');
-    transport = await connect();
-  })();
+  if (!connected) {
+    connected = (async () => {
+      if (!connect) throw new Error('no core transport');
+      transport = await connect();
+    })().catch((error: unknown) => {
+      connected = null;
+      transport = null;
+      throw error;
+    });
+  }
   return connected;
 }
 

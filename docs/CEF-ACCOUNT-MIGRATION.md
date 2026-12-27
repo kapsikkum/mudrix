@@ -10,7 +10,13 @@ registry once, before the app enumerates accounts, and then never again.
 1. On Linux CEF only, at startup the frontend asks the native side whether the
    migration is already settled (`cef_migration_status`). The native commands
    accept only the main window on one of the app's own URLs, and take no paths
-   or keys from the caller.
+   or keys from the caller. A profile that already holds an account registry
+   (including the empty one a logout leaves) or has verified the marker does
+   not wait on this check before first render: no import can happen there, so
+   the marker write runs in the background and is retried on a later launch.
+   The check itself is time-bounded, so a wedged invoke starts the app without
+   the import (and retries next launch) instead of leaving the loading screen
+   up forever (#437).
 2. If this CEF profile already holds an account registry, it is left untouched
    and the settled marker is written (so logging out here later cannot
    resurrect the old WebKit sign-in).
