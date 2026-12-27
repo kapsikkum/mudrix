@@ -1,5 +1,9 @@
 #!/usr/bin/env bash
-# Fail-closed sandbox preflight for the opt-in CEF/Zypak Flatpak QA package (#435).
+# Fail-closed sandbox preflight for CEF/Zypak Flatpak packages (#435):
+# the disposable QA package (default) and the opt-in product lane
+# (MUDRIX_PACKAGE_EXPECT_ID=chat.mudrix.desktop, which additionally
+# requires the mimic strategy pinned in the wrapper and forbids any
+# QA mock launcher in the product wrapper).
 #
 # Usage:
 #   check-package-sandbox.sh <app-files-dir> [metadata-file]
@@ -21,6 +25,7 @@ ok() { echo "ok: $*"; }
 
 check_tree() {
   local root=$1 metadata=${2:-}
+  local expect_id=${MUDRIX_PACKAGE_EXPECT_ID:-$QA_ID}
   [[ -d $root ]] || { err "not a directory: $root"; return 1; }
   [[ -z $metadata && -f $root/../metadata ]] && metadata=$root/../metadata
 
@@ -70,10 +75,14 @@ check_tree() {
     head -c 2 "$w" 2>/dev/null | grep -q '#!' && wrappers+=("$w")
   done
   [[ ${#wrappers[@]} -gt 0 ]] || err "no wrapper script in bin/"
-  local found_zypak=0 found_cefpath=0
+  local found_zypak=0 found_cefpath=0 found_mimic=0
   for w in "${wrappers[@]}"; do
     grep -q 'zypak-wrapper' "$w" && found_zypak=1
     grep -q 'ZYPAK_CEF_LIBRARY_PATH=/app/lib/mudrix/libcef.so' "$w" && found_cefpath=1
+    grep -q 'ZYPAK_ZYGOTE_STRATEGY_SPAWN=0' "$w" && found_mimic=1
+    if [[ $expect_id != "$QA_ID" ]]; then
+      grep -Fq 'mock_homeserver' "$w" && err "product wrapper must not contain the QA mock launcher: $w"
+    fi
     # Exact-token matches only: Chromium's internal --no-zygote-sandbox is
     # added by Chromium itself at runtime (also on native runs) and must not
     # be supplied by our packaging.
@@ -89,6 +98,9 @@ check_tree() {
   done
   [[ $found_zypak -eq 1 ]] || err "no wrapper invokes zypak-wrapper"
   [[ $found_cefpath -eq 1 ]] || err "no wrapper sets ZYPAK_CEF_LIBRARY_PATH=/app/lib/mudrix/libcef.so (CEF support)"
+  if [[ $expect_id != "$QA_ID" && $found_mimic -ne 1 ]]; then
+    err "product wrapper does not pin mimic strategy (ZYPAK_ZYGOTE_STRATEGY_SPAWN=0); fail closed without proven isolation"
+  fi
   ok "wrapper launch path is zypak-wrapper with ZYPAK_CEF_LIBRARY_PATH"
 
   # --- app source must not grow a sandbox-off fast path ---
@@ -107,7 +119,7 @@ check_tree() {
 
   # --- Flatpak metadata permissions ---
   if [[ -n $metadata && -f $metadata ]]; then
-    grep -Eq "^name=${QA_ID}\$" "$metadata" || err "metadata name is not the QA id $QA_ID: $metadata"
+    grep -Eq "^name=${expect_id}\$" "$metadata" || err "metadata name is not the expected id $expect_id: $metadata"
     if grep -E '^filesystems=' "$metadata" | grep -qE '(^|;|filesystems=)(host|home|/|\*)(;|$)'; then
       err "metadata grants host/home filesystem access"
     fi
@@ -120,7 +132,7 @@ check_tree() {
     if grep -E '^talk-names=' "$metadata" | grep -qE 'org\.freedesktop\.Flatpak(;|$)'; then
       err "metadata talks to org.freedesktop.Flatpak (host spawn); Zypak uses the default portal access instead"
     fi
-    [[ $fail -eq 0 ]] && ok "metadata permissions within QA bounds ($metadata)"
+    [[ $fail -eq 0 ]] && ok "metadata permissions within bounds for $expect_id ($metadata)"
   else
     err "no metadata file supplied or found (expected <files>/../metadata)"
   fi
@@ -172,6 +184,39 @@ EOF
   echo "self-test: bad fixture (--no-sandbox wrapper + system-bus) must fail"
   fail=0; check_tree "$bad" "$tmp/bad/metadata"
   [[ $fail -eq 1 ]] || { echo "self-test FAIL: bad fixture accepted" >&2; return 1; }
+
+  # Product-lane fixtures: production id, production permissions model,
+  # mimic strategy pinned in the wrapper.
+  local prod=$tmp/prod/files
+  mkdir -p "$tmp/prod"
+  cp -a "$good" "$prod"
+  rm -f "$prod/bin/$QA_ID"
+  cat > "$prod/bin/chat.mudrix.desktop" <<'EOF'
+#!/bin/sh
+export ZYPAK_CEF_LIBRARY_PATH=/app/lib/mudrix/libcef.so
+export ZYPAK_ZYGOTE_STRATEGY_SPAWN=0
+exec /app/bin/zypak-wrapper /app/bin/mudrix-desktop "$@"
+EOF
+  chmod 755 "$prod/bin/chat.mudrix.desktop"
+  cat > "$tmp/prod/metadata" <<'EOF'
+[Application]
+name=chat.mudrix.desktop
+runtime=org.gnome.Platform/x86_64/51
+sdk=org.gnome.Sdk/x86_64/51
+command=chat.mudrix.desktop
+[Context]
+shared=ipc;network;
+sockets=fallback-x11;pulseaudio;wayland;
+devices=dri;
+filesystems=xdg-download;xdg-documents;xdg-pictures;xdg-videos;
+EOF
+  echo "self-test: product fixture (mimic pinned) must pass"
+  fail=0; MUDRIX_PACKAGE_EXPECT_ID=chat.mudrix.desktop check_tree "$prod" "$tmp/prod/metadata"
+  [[ $fail -eq 0 ]] || { echo "self-test FAIL: product fixture rejected" >&2; return 1; }
+  echo "self-test: product fixture without mimic pin must fail"
+  sed -i '/ZYPAK_ZYGOTE_STRATEGY_SPAWN/d' "$prod/bin/chat.mudrix.desktop"
+  fail=0; MUDRIX_PACKAGE_EXPECT_ID=chat.mudrix.desktop check_tree "$prod" "$tmp/prod/metadata"
+  [[ $fail -eq 1 ]] || { echo "self-test FAIL: unpinned product fixture accepted" >&2; return 1; }
   echo "self-test PASS"
 }
 

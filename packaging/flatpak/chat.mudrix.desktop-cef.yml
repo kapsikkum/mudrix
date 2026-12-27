@@ -1,0 +1,100 @@
+# Opt-in CEF Flatpak manifest (#435). This lane is separate from the
+# production WebKitGTK package (chat.mudrix.desktop.yml) and from the
+# release workflow: nothing builds or publishes it by default. It uses
+# the same app id, runtime and finish-args permissions model as
+# production so it can be installed/updated/rolled back against the
+# same profile; publishing choices (branch name, bundle signing) are a
+# later, explicit decision — see cef-zypak/README.md.
+#
+# CEF cannot create its own namespace sandbox inside Flatpak and its
+# setuid helper cannot ship setuid, so Chromium's sandbox is redirected
+# onto Flatpak's Spawn portal by Zypak, pinned below and forced to the
+# mimic strategy in the launch wrapper (proven by the cef-zypak
+# harness). There is deliberately no --no-sandbox anywhere and no
+# talk-name for org.freedesktop.Flatpak (host spawn).
+#
+# Staging (packaging/flatpak/stage-cef/, gitignored) is produced by
+# cef-zypak/stage-cef.sh from a prebuilt CEF artifact, exactly like
+# the WebKit lane stages its prebuilt binary. Nothing is compiled
+# here except Zypak itself (small, SDK-only dependencies).
+app-id: chat.mudrix.desktop
+runtime: org.gnome.Platform
+runtime-version: '51'
+sdk: org.gnome.Sdk
+# The launch command is the wrapper script (installed below as
+# /app/bin/chat.mudrix.desktop), which execs the real CEF binary
+# through zypak-wrapper. The binary itself is named mudrix-desktop so
+# libcef and chrome-sandbox resolve beside it under lib/mudrix.
+command: chat.mudrix.desktop
+separate-locales: false
+
+finish-args:
+  # Matrix sync, media and the webview's connections.
+  - --share=network
+  # CEF renderer processes run in nested sub-sandboxes via Zypak; IPC
+  # is shared with the outer sandbox as in the WebKit package.
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  # GPU rendering (Zypak shares the GPU only with the GPU process).
+  - --device=dri
+  # Voice and video calls, voice messages and in-app sounds.
+  - --socket=pulseaudio
+  # Attachments: the file dialog and drag and drop read and save in the user's own folders.
+  - --filesystem=xdg-download
+  - --filesystem=xdg-pictures
+  - --filesystem=xdg-videos
+  - --filesystem=xdg-documents
+  # Portals (file dialogs, URI opening, file drops, the Flatpak Spawn
+  # portal Zypak uses, and the app's own D-Bus names) need no entry:
+  # Flatpak always grants them. There is deliberately no
+  # --talk-name=org.freedesktop.Flatpak (that would allow host spawn).
+  # Notifications.
+  - --talk-name=org.freedesktop.Notifications
+  # The playing track, when activity sharing is on: media players on the session bus.
+  - --talk-name=org.mpris.MediaPlayer2.*
+  # The tray icon registers with the StatusNotifier watcher.
+  - --talk-name=org.kde.StatusNotifierWatcher
+
+modules:
+  # Tauri's tray backend dlopens libayatana-appindicator3 at startup and panics without it.
+  # The GNOME runtime does not ship it, so the standard Flathub shared module is built in.
+  - shared-modules/libayatana-appindicator/libayatana-appindicator-gtk3.json
+  # Zypak (sandbox broker for Chromium inside Flatpak), pinned to the
+  # exact tested release/commit. Its Makefile needs only the SDK's
+  # dbus-1 and libsystemd development files. Install layout matches
+  # upstream: bin/zypak-wrapper(+sh), bin/zypak-helper, bin/zypak-sandbox,
+  # lib/libzypak-preload-*.so.
+  - name: zypak
+    buildsystem: simple
+    sources:
+      - type: git
+        url: https://github.com/refi64/zypak
+        tag: v2025.09
+        commit: 693a71c5ffa80ec9c9ce2ae03b1ccc493c698e53
+      # flatpak-builder checks out git submodules itself (verified:
+      # nickle 0ac7f5db + doctest are fetched with the Zypak source,
+      # pinned by the commit's gitlinks).
+    build-commands:
+      - make -j${FLATPAK_BUILDER_NCpus}
+      - install -Dm755 zypak-wrapper.sh /app/bin/zypak-wrapper.sh
+      - ln -sf zypak-wrapper.sh /app/bin/zypak-wrapper
+      - install -Dm755 build/zypak-helper build/zypak-sandbox /app/bin/
+      - install -Dm755 build/libzypak-preload-*.so /app/lib/
+  - name: chat.mudrix.desktop-cef
+    buildsystem: simple
+    build-commands:
+      - install -Dm755 mudrix-desktop /app/bin/mudrix-desktop
+      - cp -a lib/mudrix /app/lib/mudrix
+      - install -Dm755 chat.mudrix.desktop.run /app/bin/chat.mudrix.desktop
+      - install -Dm644 chat.mudrix.desktop.desktop /app/share/applications/chat.mudrix.desktop.desktop
+      - install -Dm644 chat.mudrix.desktop.metainfo.xml /app/share/metainfo/chat.mudrix.desktop.metainfo.xml
+      - install -Dm644 icons/32x32.png /app/share/icons/hicolor/32x32/apps/chat.mudrix.desktop.png
+      - install -Dm644 icons/128x128.png /app/share/icons/hicolor/128x128/apps/chat.mudrix.desktop.png
+      - install -Dm644 icons/256x256.png /app/share/icons/hicolor/256x256/apps/chat.mudrix.desktop.png
+      - install -Dm644 icons/512x512.png /app/share/icons/hicolor/512x512/apps/chat.mudrix.desktop.png
+    sources:
+      # Staged by cef-zypak/stage-cef.sh: mudrix-desktop, lib/mudrix/,
+      # the launch wrapper, desktop file, metainfo and icons.
+      - type: dir
+        path: stage-cef

@@ -57,6 +57,9 @@ tools/test-server/.generated/
 
 # Flatpak staging directory (packaging/flatpak/README.md): CI copies the built binary here
 /packaging/flatpak/stage/
+# Opt-in CEF lane staging + assembled candidate check (cef-zypak/stage-cef.sh)
+/packaging/flatpak/stage-cef/
+/packaging/flatpak/candidate-check/
 # Pinned Flathub shared modules (tray icon library); CI downloads them, see packaging/flatpak/README.md
 /packaging/flatpak/shared-modules/
 

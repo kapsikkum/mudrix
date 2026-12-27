@@ -132,6 +132,20 @@ sandbox broker, with a fail-closed package preflight. It does not
 change this manifest, the production payload, or any default. See
 `cef-zypak/README.md` for the evaluation, evidence and limits.
 
+**Opt-in CEF package lane (not default, not in the release
+workflow):** `chat.mudrix.desktop-cef.yml` mirrors this manifest
+(same app id, GNOME 51 runtime, finish-args permissions model) but
+packs the CEF binary + runtime with Zypak pinned at the tested
+release and the mimic strategy forced in the launch wrapper.
+`cef-zypak/stage-cef.sh` stages it from a prebuilt CEF artifact and
+runs the sandbox preflight against an assembled candidate tree
+(fail-closed); a full local flatpak-builder run of the manifest
+into a scratch repo plus isolated boot is documented there. The
+WebKit manifest, CI job and release assets above are unchanged.
+Remaining blockers before this lane could publish: the CEF binary
+lane in CI, a publishing branch decision, and Wayland/GPU/portal
+QA — all listed in `cef-zypak/README.md`.
+
 ## Known limitations
 
 - **Not a Flathub submission.** The app id `chat.mudrix.desktop` ends in a lowercase `.desktop`, which
