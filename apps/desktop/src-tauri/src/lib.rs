@@ -307,11 +307,11 @@ fn start_cef() -> bool {
             .origin
             .as_ref()
             .is_some_and(|origin| origin.is_app_local());
-        if request.webview_label != "main" || !local {
+        if request.webview_label != "main" || !local || request.is_main_frame == Some(false) {
             return responder.deny(DenyReason::InvalidOrigin);
         }
-        // Same answers as the Wry hook (`permissions::answer`): the web app has
-        // already asked the person itself before touching any of this.
+        // The shell is a backstop. The app still prompts for media/location,
+        // and Chromium and the OS keep their source pickers and device checks.
         let verdicts = request
             .kinds
             .iter()

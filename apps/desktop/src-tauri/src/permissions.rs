@@ -88,11 +88,11 @@ pub fn answer(kind: PermissionKind, app_page: bool) -> PermissionResponse {
 }
 
 /// The CEF runtime's kinds, answered as [`answer`] answers Wry's: the app's own
-/// pages — already asked by `permissionGate` — get media, location, notifications,
-/// clipboard reads and multiple downloads, and local network reaches the call
-/// server the person configured (Wry's `Other` on Windows). The CEF policy has
-/// no "default" verdict and no autoplay kind, so everything else denies. The
-/// caller (`start_cef`) applies the same origin and main-window gate first.
+/// pages get media, location, notifications, clipboard reads and multiple
+/// downloads. The CEF policy has no "default" verdict and no autoplay kind.
+/// LocalNetwork remains denied: this callback doesn't identify a configured
+/// call server and cannot scope a grant to it. The caller (`start_cef`) checks
+/// the origin, window and known frame first.
 #[cfg(target_os = "linux")]
 pub fn answer_cef(kind: tauri_runtime_cef::PermissionKind) -> tauri_runtime_cef::Verdict {
     use tauri_runtime_cef::{PermissionKind, Verdict};
@@ -103,8 +103,7 @@ pub fn answer_cef(kind: tauri_runtime_cef::PermissionKind) -> tauri_runtime_cef:
         | PermissionKind::Geolocation
         | PermissionKind::Notifications
         | PermissionKind::ClipboardRead
-        | PermissionKind::MultipleDownloads
-        | PermissionKind::LocalNetwork => Verdict::Allow,
+        | PermissionKind::MultipleDownloads => Verdict::Allow,
         _ => Verdict::Deny,
     }
 }
@@ -285,7 +284,6 @@ mod tests {
             PermissionKind::Notifications,
             PermissionKind::ClipboardRead,
             PermissionKind::MultipleDownloads,
-            PermissionKind::LocalNetwork,
         ] {
             assert_eq!(answer_cef(kind), Verdict::Allow, "{kind:?} must be allowed");
         }
@@ -293,6 +291,7 @@ mod tests {
             PermissionKind::MidiSysex,
             PermissionKind::FileSystemAccess,
             PermissionKind::Sensors,
+            PermissionKind::LocalNetwork,
             PermissionKind::Unknown(0xffff),
         ] {
             assert_eq!(answer_cef(kind), Verdict::Deny, "{kind:?} must be denied");
