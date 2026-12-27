@@ -15,6 +15,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
@@ -31,6 +32,7 @@ import chat.mudrix.android.ui.CopyToast
 import chat.mudrix.android.ui.GroupedRow
 import chat.mudrix.android.ui.GroupedSection
 import chat.mudrix.android.ui.L10n
+import chat.mudrix.android.ui.PhIcon
 import chat.mudrix.android.ui.RowDivider
 import chat.mudrix.android.ui.Spinner
 import chat.mudrix.android.ui.WizardSheet
@@ -82,7 +84,15 @@ fun ScheduleSheet(
     }
 
     LaunchedEffect(client) {
-        supported = runCatching { MSC4140 in client.serverFeatures().unstableFeatures }.getOrDefault(false)
+        // Only the server's own answer may say it lacks the feature: when the question itself fails (offline, a
+        // timeout) the sheet stays usable, and a real refusal still turns the notice on through "refused"
+        supported = try {
+            MSC4140 in client.serverFeatures().unstableFeatures
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            true
+        }
     }
     LaunchedEffect(usable) {
         if (!usable) return@LaunchedEffect
@@ -130,13 +140,18 @@ fun ScheduleSheet(
         SheetBar(title, trailing = { BarTextButton(close, onDismiss) })
         FormList {
             if (unavailable != null) {
+                // The reason is a card in the usual text colour; only the icon carries the warning colour
                 item {
-                    Text(
-                        unavailable,
-                        Modifier.fillMaxWidth().padding(horizontal = WZ.Space.space7, vertical = WZ.Space.space5),
-                        style = wizardFont(WZ.FontSize.md),
-                        color = theme.warningColor,
-                    )
+                    GroupedSection {
+                        Row(
+                            Modifier.fillMaxWidth().padding(WZ.Space.space5),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(WZ.Space.space5),
+                        ) {
+                            PhIcon("warning", size = WZ.SizeIcon.md, tint = theme.warningColor)
+                            Text(unavailable, Modifier.weight(1f), style = wizardFont(WZ.FontSize.md), color = theme.textPrimary)
+                        }
+                    }
                 }
             }
             item {
