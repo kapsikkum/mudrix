@@ -72,7 +72,7 @@ jobs:
           retention-days: 7
 
       - name: Build native CEF QA bundles
-        if: github.ref == 'refs/heads/fix/cef-native-packages'
+        if: github.ref == 'refs/heads/fix/cef-native-packages' || github.ref == 'refs/heads/feat/linux-cef-default'
         shell: bash
         run: |
           export LD_LIBRARY_PATH="$GITHUB_WORKSPACE/apps/desktop/src-tauri/cef-dist${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
@@ -80,7 +80,7 @@ jobs:
             --config src-tauri/tauri.cef-packages.conf.json --bundles deb,rpm,appimage
 
       - name: Check the AppImage and Debian payload layout without installing
-        if: github.ref == 'refs/heads/fix/cef-native-packages'
+        if: github.ref == 'refs/heads/fix/cef-native-packages' || github.ref == 'refs/heads/feat/linux-cef-default'
         shell: bash
         run: |
           bundle="$GITHUB_WORKSPACE/target/release/bundle"
@@ -95,7 +95,7 @@ jobs:
           done
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: github.ref == 'refs/heads/fix/cef-native-packages'
+        if: github.ref == 'refs/heads/fix/cef-native-packages' || github.ref == 'refs/heads/feat/linux-cef-default'
         with:
           name: cef-spike-native-bundles
           path: |
