@@ -349,6 +349,47 @@ jobs:
           test -z "$(find "$raw/bin" "$raw/lib" -type f -perm /6000 -print -quit)"
           du -sh "$raw/bin" "$raw/lib"
 
+      # Tauri's Linux bundler appends its own WebKitGTK defaults to the deb/rpm dependency lists
+      # (libwebkit2gtk-4.1-0 / libwebkit2gtk-4.1.so.0, alongside duplicates of libgtk-3 and
+      # libayatana-appindicator) whatever bundle.linux.deb/rpm.depends declares, and the config
+      # schema offers no way to drop them: only an upstream bundler change can. Verified on the
+      # CEF 26.12.21 deb/rpm, the shipped binary and libcef.so link no WebKitGTK at all (no
+      # DT_NEEDED entry, no undefined webkit symbols), so the injected dependency only installs
+      # an unused library. Repacking a signed/checksummed package to strip it is not an option.
+      # What has to hold here is that the ELFs really stay WebKit-free: if this step ever fails,
+      # the injected dependency has become a real one and packaging must be revisited.
+      - name: Assert Linux CEF ELF linkage (no WebKitGTK)
+        if: runner.os == 'Linux'
+        shell: bash
+        env:
+          PROFILE_DIR: ${{ steps.profile.outputs.dir }}
+        run: |
+          set -euo pipefail
+          raw="target/$PROFILE_DIR"
+          exe="$raw/bin/mudrix-desktop"
+          libcef="$raw/lib/mudrix/libcef.so"
+          needed() { readelf -d "$1" | sed -n 's/.*(NEEDED).*\[\(.*\)\].*/\1/p'; }
+          fail() { echo "ELF linkage assertion failed: $*" >&2; exit 1; }
+          has_needed() { needed "$1" | grep -qx "$2"; }
+          for soname in libcef.so libgtk-3.so.0 libgdk-3.so.0; do
+            has_needed "$exe" "$soname" || fail "expected $exe to NEEDED $soname"
+          done
+          readelf -d "$exe" | grep -Fq '$ORIGIN/../lib/mudrix' \
+            || fail "expected $exe RUNPATH to contain \$ORIGIN/../lib/mudrix"
+          if needed "$exe" | grep -qE '^lib(webkit2gtk|javascriptcoregtk|soup)'; then
+            fail "$exe unexpectedly links WebKitGTK/libsoup: $(needed "$exe" | grep -E '^lib(webkit2gtk|javascriptcoregtk|soup)' | tr '\n' ' ')"
+          fi
+          for soname in libnss3.so libnspr4.so libgbm.so.1 libasound.so.2 libcups.so.2 \
+            libdbus-1.so.3 libexpat.so.1 libxkbcommon.so.0 libXcomposite.so.1 libXrandr.so.2; do
+            has_needed "$libcef" "$soname" || fail "expected $libcef to NEEDED $soname"
+          done
+          if needed "$libcef" | grep -qE '^lib(webkit2gtk|javascriptcoregtk|soup)'; then
+            fail "$libcef unexpectedly links WebKitGTK/libsoup"
+          fi
+          readelf -d "$libcef" | grep -q '(SONAME).*\[libcef\.so\]' \
+            || fail "expected $libcef SONAME to be libcef.so"
+          echo "ELF linkage assertions passed for $exe and $libcef"
+
       # upload-artifact cannot carry a .app's symlinks and file modes, so the macOS app is zipped with ditto
       - name: Package the macOS app
         if: runner.os == 'macOS' && inputs.bundles != 'false'
