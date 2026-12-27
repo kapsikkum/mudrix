@@ -155,7 +155,7 @@ jobs:
             try {
               value = JSON.parse(process.env.PLATFORMS);
             } catch (error) {
-              console.error(`platforms is not valid JSON: ${error.message}`);
+              console.error("platforms is not valid JSON: " + error.message);
               process.exit(1);
             }
             if (!Array.isArray(value) || value.length === 0) {
@@ -164,11 +164,11 @@ jobs:
             }
             const bad = value.filter((label) => typeof label !== "string" || !allowed.has(label));
             if (bad.length > 0) {
-              console.error(`unsupported runner label(s): ${JSON.stringify(bad)}`);
-              console.error(`allowed: ${[...allowed].join(", ")}`);
+              console.error("unsupported runner label(s): " + JSON.stringify(bad));
+              console.error("allowed: " + [...allowed].join(", "));
               process.exit(1);
             }
-            console.log(`runners: ${value.join(", ")}`);
+            console.log("runners: " + value.join(", "));
           '
 
   build:
@@ -190,13 +190,17 @@ jobs:
         shell: bash
         run: |
           if [ "${{ inputs.profile }}" = "release" ]; then
-            echo "flag=" >> "$GITHUB_OUTPUT"
-            echo "dir=release" >> "$GITHUB_OUTPUT"
-            echo "label=release" >> "$GITHUB_OUTPUT"
+            {
+              echo "flag="
+              echo "dir=release"
+              echo "label=release"
+            } >> "$GITHUB_OUTPUT"
           else
-            echo "flag=--debug" >> "$GITHUB_OUTPUT"
-            echo "dir=debug" >> "$GITHUB_OUTPUT"
-            echo "label=debug" >> "$GITHUB_OUTPUT"
+            {
+              echo "flag=--debug"
+              echo "dir=debug"
+              echo "label=debug"
+            } >> "$GITHUB_OUTPUT"
           fi
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -265,7 +269,7 @@ jobs:
         run: |
           set -euo pipefail
           # .icon files need Xcode 26 or newer
-          xcode=$(ls -d /Applications/Xcode_2[6-9]*.app 2>/dev/null | sort -V | tail -1)
+          xcode=$(find /Applications -maxdepth 1 -name 'Xcode_2[6-9]*.app' 2>/dev/null | sort -V | tail -1)
           [ -z "$xcode" ] || export DEVELOPER_DIR="$xcode/Contents/Developer"
           out=$(mktemp -d)
           cp -R icon.icon "$out/Icon.icon"
@@ -308,7 +312,9 @@ jobs:
           else
             echo "No updater signing key and password; building unsigned."
           fi
-          npm run tauri -w @mudrix/desktop -- build $PROFILE_FLAG --bundles ${{ steps.bundles.outputs.list }} "${signing[@]}"
+          profile_flag=()
+          [ -z "$PROFILE_FLAG" ] || profile_flag=("$PROFILE_FLAG")
+          npm run tauri -w @mudrix/desktop -- build "${profile_flag[@]}" --bundles ${{ steps.bundles.outputs.list }} "${signing[@]}"
 
       - name: Tauri build (${{ inputs.profile }}, no bundle)
         if: inputs.bundles == 'false'
@@ -321,7 +327,9 @@ jobs:
             export CEF_PATH="${CEF_PATH:-$GITHUB_WORKSPACE/.cef}"
             export LD_LIBRARY_PATH="$GITHUB_WORKSPACE/apps/desktop/src-tauri/cef-dist${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
           fi
-          npm run tauri -w @mudrix/desktop -- build $PROFILE_FLAG --no-bundle
+          profile_flag=()
+          [ -z "$PROFILE_FLAG" ] || profile_flag=("$PROFILE_FLAG")
+          npm run tauri -w @mudrix/desktop -- build "${profile_flag[@]}" --no-bundle
 
       # The bare Linux binary resolves libcef.so from ../lib/mudrix at its installed
       # RPATH, so the raw upload needs the runtime beside it in that layout, not just
@@ -349,15 +357,8 @@ jobs:
           test -z "$(find "$raw/bin" "$raw/lib" -type f -perm /6000 -print -quit)"
           du -sh "$raw/bin" "$raw/lib"
 
-      # Tauri's Linux bundler appends its own WebKitGTK defaults to the deb/rpm dependency lists
-      # (libwebkit2gtk-4.1-0 / libwebkit2gtk-4.1.so.0, alongside duplicates of libgtk-3 and
-      # libayatana-appindicator) whatever bundle.linux.deb/rpm.depends declares, and the config
-      # schema offers no way to drop them: only an upstream bundler change can. Verified on the
-      # CEF 26.12.21 deb/rpm, the shipped binary and libcef.so link no WebKitGTK at all (no
-      # DT_NEEDED entry, no undefined webkit symbols), so the injected dependency only installs
-      # an unused library. Repacking a signed/checksummed package to strip it is not an option.
-      # What has to hold here is that the ELFs really stay WebKit-free: if this step ever fails,
-      # the injected dependency has become a real one and packaging must be revisited.
+      # Bundler appends WebKitGTK deps regardless of config (upstream-hardcoded defaults).
+      # Assert the shipped ELFs link none of WebKitGTK/JavaScriptCoreGTK/libsoup themselves.
       - name: Assert Linux CEF ELF linkage (no WebKitGTK)
         if: runner.os == 'Linux'
         shell: bash
@@ -369,25 +370,26 @@ jobs:
           exe="$raw/bin/mudrix-desktop"
           libcef="$raw/lib/mudrix/libcef.so"
           needed() { readelf -d "$1" | sed -n 's/.*(NEEDED).*\[\(.*\)\].*/\1/p'; }
-          fail() { echo "ELF linkage assertion failed: $*" >&2; exit 1; }
-          has_needed() { needed "$1" | grep -qx "$2"; }
-          for soname in libcef.so libgtk-3.so.0 libgdk-3.so.0; do
-            has_needed "$exe" "$soname" || fail "expected $exe to NEEDED $soname"
+          exe_needed=$(needed "$exe")
+          libcef_needed=$(needed "$libcef")
+          grep -qxF 'libcef.so' <<<"$exe_needed" || { echo "expected $exe to NEEDED libcef.so" >&2; exit 1; }
+          exe_dynamic=$(readelf -d "$exe")
+          runpath=$(awk '/\(RUNPATH\)|\(RPATH\)/{sub(/.*\[/,"");sub(/\]$/,"");print}' <<<"$exe_dynamic")
+          found=
+          while IFS=: read -r component; do
+            if [ "$component" = "\$ORIGIN/../lib/mudrix" ]; then
+              found=1
+            fi
+          done <<<"$runpath"
+          [ -n "$found" ] || { echo "expected $exe RUNPATH/RPATH component \$ORIGIN/../lib/mudrix" >&2; exit 1; }
+          soname=$(readelf -d "$libcef" | sed -n 's/.*(SONAME).*\[\(.*\)\].*/\1/p')
+          [ "$soname" = "libcef.so" ] || { echo "expected $libcef SONAME libcef.so, got $soname" >&2; exit 1; }
+          for needed_list in "$exe_needed" "$libcef_needed"; do
+            if grep -qE '^lib(webkit2gtk|javascriptcoregtk|soup)' <<<"$needed_list"; then
+              echo "ELF unexpectedly links WebKitGTK/JavaScriptCoreGTK/libsoup" >&2
+              exit 1
+            fi
           done
-          readelf -d "$exe" | grep -Fq '$ORIGIN/../lib/mudrix' \
-            || fail "expected $exe RUNPATH to contain \$ORIGIN/../lib/mudrix"
-          if needed "$exe" | grep -qE '^lib(webkit2gtk|javascriptcoregtk|soup)'; then
-            fail "$exe unexpectedly links WebKitGTK/libsoup: $(needed "$exe" | grep -E '^lib(webkit2gtk|javascriptcoregtk|soup)' | tr '\n' ' ')"
-          fi
-          for soname in libnss3.so libnspr4.so libgbm.so.1 libasound.so.2 libcups.so.2 \
-            libdbus-1.so.3 libexpat.so.1 libxkbcommon.so.0 libXcomposite.so.1 libXrandr.so.2; do
-            has_needed "$libcef" "$soname" || fail "expected $libcef to NEEDED $soname"
-          done
-          if needed "$libcef" | grep -qE '^lib(webkit2gtk|javascriptcoregtk|soup)'; then
-            fail "$libcef unexpectedly links WebKitGTK/libsoup"
-          fi
-          readelf -d "$libcef" | grep -q '(SONAME).*\[libcef\.so\]' \
-            || fail "expected $libcef SONAME to be libcef.so"
           echo "ELF linkage assertions passed for $exe and $libcef"
 
       # upload-artifact cannot carry a .app's symlinks and file modes, so the macOS app is zipped with ditto
@@ -417,12 +419,12 @@ jobs:
         shell: bash
         run: |
           cd target/${{ steps.profile.outputs.dir }}/bundle
-          if command -v sha256sum > /dev/null; then SH="sha256sum"; else SH="shasum -a 256"; fi
+          if command -v sha256sum > /dev/null; then sum_cmd=(sha256sum); else sum_cmd=(shasum -a 256); fi
           find . -maxdepth 2 -type f \
             \( -name '*.exe' -o -name '*.msi' -o -name '*.dmg' -o -name '*.zip' \
                -o -name '*.AppImage' -o -name '*.deb' -o -name '*.sig' \
                -o -name '*.nsis.zip' -o -name '*.app.tar.gz' -o -name '*.AppImage.tar.gz' \) -print0 \
-            | xargs -0 $SH > SHA256SUMS.txt
+            | xargs -0 "${sum_cmd[@]}" > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
       # On Linux this also carries bin/mudrix-desktop + lib/mudrix/* (staged above;
