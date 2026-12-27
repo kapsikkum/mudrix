@@ -5,7 +5,7 @@
       "appimage": {
         "bundleMediaFramework": true,
         "files": {
-          "/usr/lib/mudrix": "cef-dist"
+          "/usr/lib": "cef-dist"
         }
       },
       "deb": {
