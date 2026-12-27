@@ -1,5 +1,6 @@
 import MudrixCore
 import SwiftUI
+import UIKit.UIGestureRecognizerSubclass
 
 /// One image of a room pack change's preview strip
 private struct RoomPackPreviewImage: View {
@@ -1700,6 +1701,7 @@ struct MessageRow: View {
                                 UploadProgressRing(progress: nil)
                             }
                         }
+                        .modifier(MessagePressScale())
                     // Modern and Compact: the old app's shield, docked right after the message's own text with no
                     // column of its own, and only for a real warning. The bubble layout draws its own inside the bubble.
                     if !isClassic, let shield = Shields.inlineWarning(Shields.display(entry.shield)) {
@@ -2305,19 +2307,80 @@ private struct MediaWidthStack: Layout {
     }
 }
 
+private extension EnvironmentValues {
+    /// Whether a finger is resting on the message, before and while its menu opens
+    @Entry var messagePressed: Bool = false
+}
+
+/// Grows a held message a little. A view of its own, so a touch redraws this and not the whole row.
+private struct MessagePressScale: ViewModifier {
+    @Environment(\.messagePressed) private var pressed
+
+    func body(content: Content) -> some View {
+        // 3%, capped at 6pt past the top and bottom so a tall message doesn't cover the rows next to it
+        content.visualEffect { [pressed] view, proxy in
+            view.scaleEffect(pressed ? min(1.03, 1 + 12 / max(proxy.size.height, 1)) : 1)
+        }
+    }
+}
+
+/// A long press that also reports the finger going down and coming back up, or the press being given up
+private final class MenuPressRecognizer: UILongPressGestureRecognizer {
+    var onPress: (Bool) -> Void = { _ in }
+    private var isDown = false
+
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+        super.touchesBegan(touches, with: event)
+        report(state != .failed)
+    }
+
+    // A press given up for a scroll or a swipe isn't reset until the finger lifts, so it's dropped here as it fails
+    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
+        super.touchesMoved(touches, with: event)
+        if state == .failed { report(false) }
+    }
+
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
+        super.touchesEnded(touches, with: event)
+        if state == .failed { report(false) }
+    }
+
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) {
+        super.touchesCancelled(touches, with: event)
+        if state == .failed { report(false) }
+    }
+
+    override func reset() {
+        super.reset()
+        report(false)
+    }
+
+    private func report(_ down: Bool) {
+        guard down != isDown else { return }
+        isDown = down
+        onPress(down)
+    }
+}
+
 private struct MenuPressGesture: UIGestureRecognizerRepresentable {
+    let onPress: (Bool) -> Void
     let action: (MessageMenuDrag) -> Void
 
     func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
 
-    func makeUIGestureRecognizer(context: Context) -> UILongPressGestureRecognizer {
-        let press = UILongPressGestureRecognizer()
+    func makeUIGestureRecognizer(context: Context) -> MenuPressRecognizer {
+        let press = MenuPressRecognizer()
+        press.onPress = onPress
         press.minimumPressDuration = 0.35
         press.delegate = context.coordinator
         return press
     }
 
-    func handleUIGestureRecognizerAction(_ recognizer: UILongPressGestureRecognizer, context: Context) {
+    func updateUIGestureRecognizer(_ recognizer: MenuPressRecognizer, context: Context) {
+        recognizer.onPress = onPress
+    }
+
+    func handleUIGestureRecognizerAction(_ recognizer: MenuPressRecognizer, context: Context) {
         let coordinator = context.coordinator
         let point = recognizer.location(in: nil)
         switch recognizer.state {
@@ -2404,10 +2467,19 @@ private struct MessageContextMenu: ViewModifier {
     @State private var frame = FrameBox()
     @State private var tileFrames = GalleryTileFrames()
     @State private var linkFrames = LinkFrames()
+    @State private var pressed = false
+    @EnvironmentObject private var prefs: AppPreferences
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
+
+    /// A gallery is several messages, so the whole grid growing would point at the wrong one
+    private var showsPress: Bool {
+        pressed && entry.galleryItems.count < 2 && !prefs.reducesMotion(systemSetting: systemReduceMotion)
+    }
 
     func body(content: Content) -> some View {
         if entry.isContent && entry.allowsActions {
             content
+                .environment(\.messagePressed, showsPress)
                 .environment(\.linkFrames, linkFrames)
                 // Pictures sent one by one and shown as a gallery are separate messages, each with its own menu
                 .environment(\.galleryTileFrames, entry.galleryItems.count >= 2 ? tileFrames : nil)
@@ -2415,10 +2487,17 @@ private struct MessageContextMenu: ViewModifier {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { [frame] in frame.value = $0 }
-                .gesture(MenuPressGesture { [frame, tileFrames, linkFrames] drag in
+                .gesture(MenuPressGesture { down in
+                    // The delay keeps taps, scrolling and swipes to reply from growing the message
+                    withAnimation(.easeOut(duration: WZ.MotionDuration.normal).delay(down ? WZ.MotionDuration.fast : 0)) {
+                        pressed = down
+                    }
+                } action: { [frame, tileFrames, linkFrames] drag in
                     let target = tileFrames.entry(at: drag.start, in: entry.galleryItems) ?? entry
                     actions.openMenu(target, frame.value, drag, linkFrames.link(at: drag.start))
                 })
+                // Drawn over the rows next to it while it's grown
+                .zIndex(showsPress ? 1 : 0)
         } else {
             content
         }
