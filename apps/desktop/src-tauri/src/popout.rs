@@ -58,11 +58,6 @@ pub fn on_new_window(
     let builder = builder.content_protected(crate::settings::get(app).block_screen_capture);
     match builder.build() {
         Ok(window) => {
-            // The call's video plays here too; the page isn't loaded yet, so no reload is needed
-            #[cfg(any())]
-            if let Err(e) = crate::enable_calls(&window, false) {
-                eprintln!("[desktop] could not turn on WebRTC in the call window: {e}");
-            }
             let handle = app.clone();
             window.on_window_event(move |event| {
                 if let WindowEvent::Destroyed = event {

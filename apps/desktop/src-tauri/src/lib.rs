@@ -204,45 +204,6 @@ fn webview_data_folder() -> &'static str {
     }
 }
 
-// WebKitGTK before 2.52 aborts the whole app when an element goes fullscreen
-#[cfg(any())]
-fn disable_broken_fullscreen(window: &crate::rt::WebviewWindow) -> tauri::Result<()> {
-    let version = unsafe {
-        use webkit2gtk::ffi::{webkit_get_major_version, webkit_get_minor_version};
-        (webkit_get_major_version(), webkit_get_minor_version())
-    };
-    if version >= (2, 52) {
-        return Ok(());
-    }
-    window.with_webview(|webview| {
-        use webkit2gtk::{SettingsExt, WebViewExt};
-        if let Some(settings) = webview.inner().settings() {
-            settings.set_enable_fullscreen(false);
-        }
-    })
-}
-
-// WebKitGTK ships with WebRTC and getUserMedia turned off, so calls could not connect. This turns
-// them on. The WebKitGTK build has to have WebRTC compiled in, which not every distribution or
-// Flatpak runtime does; without it the web app still says that calls need WebRTC.
-// `reload`: the page already loaded without them, and only a reload lets it see them.
-#[cfg(any())]
-pub(crate) fn enable_calls(window: &crate::rt::WebviewWindow, reload: bool) -> tauri::Result<()> {
-    window.with_webview(move |webview| {
-        use webkit2gtk::{SettingsExt, WebViewExt};
-        let view = webview.inner();
-        if let Some(settings) = view.settings() {
-            if !settings.enables_webrtc() || !settings.enables_media_stream() {
-                settings.set_enable_webrtc(true);
-                settings.set_enable_media_stream(true);
-                if reload {
-                    view.reload();
-                }
-            }
-        }
-    })
-}
-
 // GTK reads the font DPI from the desktop's settings schemas. Without them it stays at -1, which
 // WebKit takes as the page's scale: everything ends up outside the window and it looks empty.
 #[cfg(target_os = "linux")]
@@ -255,39 +216,6 @@ fn ensure_font_dpi() {
             settings.set_gtk_xft_dpi(DEFAULT_DPI);
         }
     }
-}
-
-// WebKit's watchdog kills a hung web process after ~10 s; nothing would put a page back on screen
-#[cfg(any())]
-fn recover_dead_web_process(window: &crate::rt::WebviewWindow) -> tauri::Result<()> {
-    use std::sync::{
-        atomic::{AtomicU32, Ordering},
-        Arc,
-    };
-    window.with_webview(move |webview| {
-        use webkit2gtk::{LoadEvent, WebViewExt};
-        let view = webview.inner();
-        // Terminations since the page last finished loading. A page that dies while loading
-        // never reaches `Finished`, so the count keeps growing and the reloads stop.
-        let deaths = Arc::new(AtomicU32::new(0));
-        {
-            let deaths = Arc::clone(&deaths);
-            view.connect_web_process_terminated(move |view, reason| {
-                let deaths = deaths.fetch_add(1, Ordering::Relaxed) + 1;
-                eprintln!("webview: web process terminated ({reason:?}), {deaths} in a row");
-                if deaths > 3 {
-                    eprintln!("webview: web process keeps dying, leaving the page alone");
-                    return;
-                }
-                view.reload();
-            });
-        }
-        view.connect_load_changed(move |_, event| {
-            if event == LoadEvent::Finished {
-                deaths.store(0, Ordering::Relaxed);
-            }
-        });
-    })
 }
 
 /// CEF startup for the Linux prototype branch (#312), ported from upstream `start_cef`
@@ -319,6 +247,17 @@ fn chromium_args() -> Vec<(String, Option<String>)> {
         });
     if let Some(helper) = helper {
         std::env::set_var("CHROME_DEVEL_SANDBOX", helper);
+    }
+    // Inside the Flatpak sandbox Chromium reaches webcams only through the
+    // PipeWire camera portal (upstream `ec3651f0e`); without the feature the
+    // page sees no camera at all. The portal still asks the person per use,
+    // and the sandbox is untouched — upstream's accompanying `--no-sandbox`
+    // is deliberately not learned here.
+    if std::path::Path::new("/.flatpak-info").exists() {
+        return vec![(
+            "--enable-features".into(),
+            Some("WebRtcPipeWireCamera".into()),
+        )];
     }
     Vec::new()
 }
@@ -363,7 +302,7 @@ fn start_cef() -> bool {
     }
     tauri_runtime_cef::set_popup_policy(|_| false);
     tauri_runtime_cef::set_permission_policy(|request, responder| {
-        use tauri_runtime_cef::{DenyReason, PermissionKind, Verdict};
+        use tauri_runtime_cef::DenyReason;
         let local = request
             .origin
             .as_ref()
@@ -371,16 +310,12 @@ fn start_cef() -> bool {
         if request.webview_label != "main" || !local {
             return responder.deny(DenyReason::InvalidOrigin);
         }
+        // Same answers as the Wry hook (`permissions::answer`): the web app has
+        // already asked the person itself before touching any of this.
         let verdicts = request
             .kinds
             .iter()
-            .map(|kind| match kind {
-                PermissionKind::Microphone
-                | PermissionKind::Camera
-                | PermissionKind::ScreenCapture
-                | PermissionKind::Geolocation => Verdict::Allow,
-                _ => Verdict::Deny,
-            })
+            .map(|kind| permissions::answer_cef(*kind))
             .collect();
         responder.decide(verdicts)
     });
@@ -602,12 +537,11 @@ pub fn run() {
                 // screen share's loopback capture has to exclude it by its own ID
                 #[cfg(windows)]
                 screen_share::track_webview(&window);
-                #[cfg(any())]
-                disable_broken_fullscreen(&window)?;
-                #[cfg(any())]
-                recover_dead_web_process(&window)?;
-                #[cfg(any())]
-                enable_calls(&window, true)?;
+                // No CEF equivalents are installed for the old WebKitGTK hooks:
+                // Chromium needs no WebRTC/fullscreen enablement, and the pinned
+                // runtime's render-process-terminated handler is wired only on
+                // macOS/iOS, so a renderer recovery hook cannot be attached on
+                // Linux yet. Dead `cfg(any())` copies were removed with it.
                 if let Some(icon) = dev::window_icon() {
                     let _ = window.set_icon(icon);
                 }

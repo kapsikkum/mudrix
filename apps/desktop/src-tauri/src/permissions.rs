@@ -87,6 +87,28 @@ pub fn answer(kind: PermissionKind, app_page: bool) -> PermissionResponse {
     }
 }
 
+/// The CEF runtime's kinds, answered as [`answer`] answers Wry's: the app's own
+/// pages — already asked by `permissionGate` — get media, location, notifications,
+/// clipboard reads and multiple downloads, and local network reaches the call
+/// server the person configured (Wry's `Other` on Windows). The CEF policy has
+/// no "default" verdict and no autoplay kind, so everything else denies. The
+/// caller (`start_cef`) applies the same origin and main-window gate first.
+#[cfg(target_os = "linux")]
+pub fn answer_cef(kind: tauri_runtime_cef::PermissionKind) -> tauri_runtime_cef::Verdict {
+    use tauri_runtime_cef::{PermissionKind, Verdict};
+    match kind {
+        PermissionKind::Microphone
+        | PermissionKind::Camera
+        | PermissionKind::ScreenCapture
+        | PermissionKind::Geolocation
+        | PermissionKind::Notifications
+        | PermissionKind::ClipboardRead
+        | PermissionKind::MultipleDownloads
+        | PermissionKind::LocalNetwork => Verdict::Allow,
+        _ => Verdict::Deny,
+    }
+}
+
 #[derive(Deserialize, Clone, Copy, Debug)]
 #[serde(rename_all = "lowercase")]
 pub enum Device {
@@ -248,6 +270,32 @@ mod tests {
             PermissionKind::AutomaticDownloads,
         ] {
             assert_eq!(answer(kind, true), PermissionResponse::Allow);
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn cef_answers_match_the_wry_answers() {
+        use tauri_runtime_cef::{PermissionKind, Verdict};
+        for kind in [
+            PermissionKind::Microphone,
+            PermissionKind::Camera,
+            PermissionKind::ScreenCapture,
+            PermissionKind::Geolocation,
+            PermissionKind::Notifications,
+            PermissionKind::ClipboardRead,
+            PermissionKind::MultipleDownloads,
+            PermissionKind::LocalNetwork,
+        ] {
+            assert_eq!(answer_cef(kind), Verdict::Allow, "{kind:?} must be allowed");
+        }
+        for kind in [
+            PermissionKind::MidiSysex,
+            PermissionKind::FileSystemAccess,
+            PermissionKind::Sensors,
+            PermissionKind::Unknown(0xffff),
+        ] {
+            assert_eq!(answer_cef(kind), Verdict::Deny, "{kind:?} must be denied");
         }
     }
 
