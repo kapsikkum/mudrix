@@ -337,11 +337,11 @@ disposable profiles); the release workflow itself is unchanged.
   touches the real profile, session, system install, or production
   app id.
 
-No app code changes: `chromium_args()` in
-`apps/desktop/src-tauri/src/lib.rs` already returns no flags and only
-sets `CHROME_DEVEL_SANDBOX` for a root-owned setuid helper (never
-inside Flatpak), so the tested binary is bit-identical with and
-without Zypak. Production packaging adds exactly the Zypak module,
+No app code changes for the sandbox: `chromium_args()` in
+`apps/desktop/src-tauri/src/lib.rs` returns no sandbox flags and never
+selects a setuid helper, so the tested binary is bit-identical with and
+without Zypak (Flatpak's wrapper activates Zypak's mimic strategy).
+Production packaging adds exactly the Zypak module,
 the wrapper command, and the CEF layout (the manifest + `stage-cef.sh`
 
 - CI wiring above); the product wrapper carries no QA mock and no
