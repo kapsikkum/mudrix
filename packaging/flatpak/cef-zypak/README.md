@@ -153,6 +153,31 @@ flakiness as an open risk to characterise (supervisor stub-pid
 handling) before relying on it in production; the harness fails
 closed on a hang (exit 124 / non-zero is a failure, never a pass).
 
+### Functional gate: synthetic login + external reopen (mimic)
+
+`cef-flatpak-zypak-smoke.sh mimic login` extends the startup proof:
+the QA wrapper starts the trusted synthetic Matrix mock
+(`mock_homeserver.py`, sha256 recorded in the run dir) on loopback
+**inside the outer sandbox** — `--unshare=network` is kept, the mock
+shares only the app's private loopback net namespace, and no host
+network, device or display is shared and no sandbox allowance is
+added. The driver (private Xvfb, host xdotool/xclip against that
+display only) pastes `http://127.0.0.1:8765` into the server-address
+field (Podman-QA-verified coordinates for the exact 1280×820 window;
+any other geometry fails), signs in as the synthetic `qa` account,
+closes cleanly (exit 0), then reopens via a second external
+`flatpak run` against the same private profile and must land on Home
+with **exactly one** `POST /_matrix/client/v3/login` in the mock log
+across both launches. Renderer topology assertions run on the
+reopened launch, and cleanup accounting is unchanged.
+
+Evidence (2026-12-27): `/tmp/opencode/mudrix-cef-flatpak-zypak/run.wAma1uHW/`
+— PASS: login POST count 1, `signed-in`/`reopened` OCR show Home
+("Search rooms and messages", "Get started"), reopened-launch
+renderer pid satisfies all same-pid conditions, clean exit 0, no
+own leftovers (`cleanup.log`). Mock log:
+`run.wAma1uHW/home/.var/app/chat.mudrix.qa.CefZypak/qa-mock-http.log`.
+
 ## What is implemented here
 
 - `check-package-sandbox.sh` — fail-closed preflight over an assembled
@@ -228,8 +253,9 @@ ZYPAK_BUILD_DIR=/tmp/opencode/mudrix-cef-flatpak-zypak/zypak/build \
   exercised with a real GPU device.
 - **Wayland**: tested on X11/Xvfb only. Native Wayland, portals
   (file chooser, notifications, camera/mic, screen share), deep
-  links, single-instance, tray and login/media flows need the
-  existing disposable-profile QA before any rollout.
+  links, single-instance, tray and media flows need the existing
+  disposable-profile QA before any rollout. (Synthetic password
+  login + external reopen *is* proven, mimic only, above.)
 - **Real-session activation**: the broker exercised here is the real
   `flatpak-portal` binary, but manually attached to a private bus.
   On a user system it is systemd-activated on the real session bus.
@@ -249,7 +275,8 @@ ZYPAK_BUILD_DIR=/tmp/opencode/mudrix-cef-flatpak-zypak/zypak/build \
 
 ## Decision gates before any default change
 
-1. Harness passes (`auto`) on the exact production CEF artifact.
+1. Harness passes (`auto`) and the `mimic login` functional gate
+   passes on the exact production CEF artifact.
 2. GPU (`--device=dri`) and Wayland runs pass with the same topology
    assertions, on disposable profiles.
 3. Portal/media/login/upgrade QA passes (existing CEF QA suites).

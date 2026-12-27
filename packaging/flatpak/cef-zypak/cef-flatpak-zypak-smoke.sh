@@ -1,7 +1,14 @@
 #!/usr/bin/env bash
 # Opt-in, disposable CEF-in-Flatpak + Zypak smoke test (#435).
 #
-# Usage: cef-flatpak-zypak-smoke.sh [auto|spawn|mimic]
+# Usage: cef-flatpak-zypak-smoke.sh [auto|spawn|mimic] [login]
+#   login (mimic only): after welcome, drive the synthetic Matrix login
+#   against the QA mock homeserver running on loopback INSIDE the outer
+#   sandbox network namespace (--unshare=network is kept; no host
+#   network/device/display sharing, no extra sandbox allowances), close,
+#   reopen externally (second flatpak run), and require the reopened app
+#   to land on Home with exactly one login POST in the mock log. The
+#   mock and its launcher exist only in this disposable QA package.
 #
 # Builds a throwaway Flatpak (id chat.mudrix.qa.CefZypak, never the production
 # id) from a prebuilt CEF artifact plus a prebuilt Zypak, runs it under a
@@ -34,11 +41,21 @@
 #                     tray code dlopens; without them the app panics on X11.
 #   SMOKE_BASE        evidence root (default /tmp/opencode/mudrix-cef-flatpak-zypak)
 #   XDOTOOL/IMPORT/TESSERACT  screenshot/OCR tools (PATH, then this host's Nix paths)
+#   QA_MOCK_HOMESERVER        synthetic Matrix mock for `login` mode
+#                             (default: trusted product-QA mock in scratch)
+#   XCLIP                     clipboard tool for `login` mode (PATH or Nix store)
 set -uo pipefail
 umask 077
 
 mode=${1:-auto}
 case "$mode" in auto|spawn|mimic) ;; *) echo 'Expected auto|spawn|mimic' >&2; exit 2;; esac
+qa_login=${2:-}
+case "$qa_login" in ""|login) ;; *) echo 'Optional second argument must be: login' >&2; exit 2;; esac
+if [[ $qa_login == login && $mode != mimic ]]; then
+  echo "login gate is pinned to the proven mimic strategy (got mode=$mode)" >&2; exit 2
+fi
+app_timeout=55
+[[ $qa_login == login ]] && app_timeout=180
 
 script_dir=$(cd "$(dirname "$0")" && pwd)
 checker="$script_dir/check-package-sandbox.sh"
@@ -47,6 +64,8 @@ zypak_build=${ZYPAK_BUILD_DIR:-/tmp/opencode/mudrix-cef-flatpak-zypak/zypak/buil
 zypak_wrapper=${ZYPAK_WRAPPER:-$zypak_build/../zypak-wrapper.sh}
 smoke_base=${SMOKE_BASE:-/tmp/opencode/mudrix-cef-flatpak-zypak}
 id=chat.mudrix.qa.CefZypak
+qa_mock_src=${QA_MOCK_HOMESERVER:-/tmp/opencode/mudrix-flatpak-product-qa/mock_homeserver.py}
+qa_mock_log=""
 
 fail() { echo "FAIL: $*" >&2; exit 1; }
 
@@ -58,7 +77,7 @@ fail() { echo "FAIL: $*" >&2; exit 1; }
 # that already existed in the prelaunch snapshot. Host-wide process
 # listings (ps/pgrep/flatpak ps over all processes) are never used as
 # evidence and unrelated command lines are never dumped.
-app_pid= portal_pid= x_pid= bus_pid=
+app_pid= portal_pid= x_pid= bus_pid= clip_pid=
 descendants_of() {
   local root=${1:-}
   [[ -n $root && -d /proc/$root ]] || return 0
@@ -102,7 +121,7 @@ cleanup_run() {
   } > "$log" 2>/dev/null || return 0
   local own p alive="" leftovers="" mp sweep_leftovers=""
   own=$({ descendants_of "${app_pid:-}"; descendants_of "${portal_pid:-}"
-          printf '%s\n' "${app_pid:-}" "${x_pid:-}" "${portal_pid:-}" "${bus_pid:-}"; } \
+          printf '%s\n' "${app_pid:-}" "${x_pid:-}" "${portal_pid:-}" "${bus_pid:-}" "${clip_pid:-}"; } \
         | sed '/^$/d' | sort -un)
   for p in $own; do kill -TERM "$p" 2>/dev/null || true; done
   local i
@@ -160,6 +179,13 @@ marker="$out/home/.var/app/$id/cache/chat.mudrix.desktop/cef"
 printf '%s\n' "$run_token" > "$out/run-token.txt"
 printf '%s\n' "$marker" > "$out/run-marker.txt"
 trap 'cleanup_run || true' EXIT
+# Host-visible path of the mock log the in-sandbox stub appends to
+# ($HOME inside the sandbox maps to ~/.var/app/<id> in this private HOME).
+qa_mock_log="$out/home/.var/app/$id/qa-mock-http.log"
+if [[ $qa_login == login ]]; then
+  [[ -f $qa_mock_src ]] || fail "QA mock homeserver not found (login mode): $qa_mock_src — exact blocker, not running startup-only"
+  sha256sum "$qa_mock_src" > "$out/qa-mock.sha256"
+fi
 
 flatpak_bin=$(command -v flatpak) || fail "flatpak not on PATH"
 portal_bin=${FLATPAK_PORTAL_BIN:-$(dirname "$(dirname "$flatpak_bin")")/libexec/flatpak-portal}
@@ -176,6 +202,16 @@ xdotool=$(find_tool XDOTOOL xdotool /nix/store/kp3h1i4rqqn58f6wcavi2hrvl5n4nzhq-
 capture=$(find_tool IMPORT_TOOL import /nix/store/8v793n92zi6apwmazy23gqhc8raszg6p-imagemagick-7.1.2-34/bin/import)
 tess=$(find_tool TESSERACT tesseract /nix/store/zzr6g84ywcq2larlqw9scz9x5lnj98w3-tesseract-5.5.3/bin/tesseract)
 [[ -n $xdotool && -n $capture && -n $tess ]] || fail "xdotool/import/tesseract required for welcome check (set XDOTOOL/IMPORT_TOOL/TESSERACT)"
+xclip=""
+if [[ $qa_login == login ]]; then
+  xclip=$(find_tool XCLIP xclip "")
+  if [[ -z $xclip ]]; then
+    for cand in /nix/store/*-xclip-*/bin/xclip; do
+      [[ -x $cand ]] && { xclip=$cand; break; }
+    done
+  fi
+  [[ -n $xclip ]] || fail "xclip required for login clipboard paste (set XCLIP) — exact blocker"
+fi
 
 unset DISPLAY WAYLAND_DISPLAY DBUS_SESSION_BUS_ADDRESS DBUS_SYSTEM_BUS_ADDRESS XAUTHORITY \
       LD_LIBRARY_PATH CHROME_DEVEL_SANDBOX MUDRIX_WAYLAND
@@ -207,12 +243,35 @@ install -Dm755 "$zypak_wrapper" "$build/files/bin/zypak-wrapper.sh"
 ln -sf zypak-wrapper.sh "$build/files/bin/zypak-wrapper"
 install -Dm755 "$zypak_build/zypak-helper" "$zypak_build/zypak-sandbox" "$build/files/bin/"
 install -Dm755 "$zypak_build"/libzypak-preload-*.so "$build/files/lib/"
-cat > "$build/files/bin/$id" <<'EOF'
+if [[ $qa_login == login ]]; then
+  # QA-only stub: starts inside the outer sandbox (same private net
+  # namespace as the browser/network utility) on loopback, so the kept
+  # --unshare=network needs no host network, device or display sharing.
+  # It lives only in this disposable QA package, never in production.
+  mkdir -p "$build/files/lib/qa"
+  install -Dm644 "$qa_mock_src" "$build/files/lib/qa/mock_homeserver.py"
+  cat > "$build/files/bin/$id" <<'EOF'
+#!/bin/sh
+export ZYPAK_CEF_LIBRARY_PATH=/app/lib/mudrix/libcef.so
+export ZYPAK_DEBUG=1
+export SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt
+python3 /app/lib/qa/mock_homeserver.py 8765 "$HOME/.var/app/chat.mudrix.qa.CefZypak/qa-mock-http.log" >/dev/null 2>&1 &
+n=0
+while [ "$n" -lt 50 ]; do
+  python3 -c 'import socket; s=socket.socket(); s.settimeout(0.2); raise SystemExit(0 if s.connect_ex(("127.0.0.1", 8765)) == 0 else 1)' && break
+  n=$((n + 1))
+  sleep 0.1
+done
+exec /app/bin/zypak-wrapper /app/bin/mudrix-desktop "$@"
+EOF
+else
+  cat > "$build/files/bin/$id" <<'EOF'
 #!/bin/sh
 export ZYPAK_CEF_LIBRARY_PATH=/app/lib/mudrix/libcef.so
 export ZYPAK_DEBUG=1
 exec /app/bin/zypak-wrapper /app/bin/mudrix-desktop "$@"
 EOF
+fi
 chmod 755 "$build/files/bin/$id"
 cat > "$build/metadata" <<EOF
 [Application]
@@ -276,7 +335,7 @@ case "$mode" in
 esac
 # Prelaunch snapshot: anything already alive cannot belong to this run.
 { for d in /proc/[0-9]*; do basename "$d"; done | sort -n > "$out/pids-before.txt"; } 2>/dev/null || : > "$out/pids-before.txt"
-timeout 55 flatpak run "${run_args[@]}" "$id" > "$out/mudrix.log" 2>&1 &
+timeout "$app_timeout" flatpak run "${run_args[@]}" "$id" > "$out/mudrix.log" 2>&1 &
 app_pid=$!
 capture_topology() {
   # Evidence is scoped to own_pid_set() only (ancestry of this run's
@@ -338,6 +397,57 @@ capture_topology() {
   cp "$dest" "$out/topology-latest.txt" 2>/dev/null || true
   cp "$tsv" "$out/topology-latest.tsv" 2>/dev/null || true
 }
+# --- login-mode screenshot/input helpers (host-side, private Xvfb only) ---
+screenshot_ocr() {
+  local label=$1
+  timeout 15 "$capture" -window "$window" "$out/$label.png" 2>>"$out/capture.log" || return 1
+  timeout 15 "$tess" "$out/$label.png" stdout > "$out/$label-ocr.txt" 2>/dev/null || true
+}
+ocr_lower() { tr 'A-Z' 'a-z' < "$1" 2>/dev/null | tr '\n' ' '; }
+wait_ocr_contains() {
+  local label=$1 needle=$2 limit=$3 i=0
+  while (( i < limit )); do
+    screenshot_ocr "$label" || true
+    ocr_lower "$out/$label-ocr.txt" | grep -q "$needle" && return 0
+    sleep 1; i=$((i + 1))
+  done
+  return 1
+}
+is_signed_in() {
+  # Home markers only (the welcome/login screen has none of these);
+  # OCR of the reopened Home view may miss the literal word "home".
+  local label=$1 text
+  screenshot_ocr "$label" || return 1
+  text=$(ocr_lower "$out/$label-ocr.txt")
+  [[ $text != *"welcome to mudrix"* ]] \
+    && { [[ $text == *home* ]] || [[ $text == *"search rooms"* ]] || [[ $text == *"get started"* ]]; }
+}
+wait_signed_in() {
+  local label=$1 limit=$2 i=0
+  while (( i < limit )); do
+    is_signed_in "$label" && return 0
+    sleep 1; i=$((i + 1))
+  done
+  return 1
+}
+wait_mock_contains() {
+  local needle=$1 limit=$2 i=0
+  while (( i < limit )); do
+    [[ -f $qa_mock_log ]] && grep -q "$needle" "$qa_mock_log" 2>/dev/null && return 0
+    sleep 1; i=$((i + 1))
+  done
+  return 1
+}
+mock_login_count() {
+  if [[ -f $qa_mock_log ]]; then grep -c '^POST /_matrix/client/v3/login$' "$qa_mock_log" || true; else echo 0; fi
+}
+xd_click() { timeout 10 "$xdotool" mousemove --window "$window" "$1" "$2" click 1 2>>"$out/xdotool.log" || true; }
+xd_replace() {
+  timeout 10 "$xdotool" key --clearmodifiers ctrl+a 2>>"$out/xdotool.log" || true
+  timeout 10 "$xdotool" type --clearmodifiers --delay 30 -- "$1" 2>>"$out/xdotool.log" || true
+}
+xd_paste() { timeout 10 "$xdotool" key --clearmodifiers ctrl+a ctrl+v 2>>"$out/xdotool.log" || true; }
+
 welcome=0
 for ((i=0;i<45;i++)); do
   if ! kill -0 "$app_pid" 2>/dev/null; then
@@ -361,6 +471,81 @@ for ((i=0;i<45;i++)); do
   sleep 1
 done
 [[ $welcome -eq 1 ]] || { echo "FAIL: bounded hang — no welcome screen before timeout (124/hang is a failure, not a pass)" >&2; tail -n 40 "$out/mudrix.log" >&2; exit 1; }
+
+if [[ $qa_login == login ]]; then
+  # Known exact-build layout (same 1280x820 window as the Podman X11
+  # login QA). Any other geometry is an exact blocker, not a guess.
+  python3 - "$out/welcome.png" <<'PYEOF' || fail "unexpected welcome window layout (expected 1280x820 PNG) — login coordinates invalid"
+import struct, sys
+d = open(sys.argv[1], 'rb').read(24)
+sys.exit(0 if struct.unpack('!II', d[16:24]) == (1280, 820) else 1)
+PYEOF
+  xd_click 780 300
+  wait_ocr_contains edit-server 'server address' 15 || fail "server-address screen not reached after click (see $out/edit-server-ocr.txt)"
+  server_value='http://127.0.0.1:8765'
+  # xclip -in stays in the foreground serving selection requests (as in
+  # the Podman QA driver, which keeps it as a managed process): launch
+  # it backgrounded and record its pid for scoped cleanup.
+  printf '%s' "$server_value" | timeout 30 "$xclip" -selection clipboard -quiet -in 2>>"$out/xclip.log" &
+  clip_pid=$!
+  clip_ok=0
+  for ((i=0;i<8;i++)); do
+    [[ $(timeout 5 "$xclip" -selection clipboard -out 2>/dev/null) == "$server_value" ]] && { clip_ok=1; break; }
+    sleep 1
+  done
+  [[ $clip_ok -eq 1 ]] || fail "clipboard paste setup failed (xclip round-trip) — exact blocker"
+  xd_click 630 300
+  xd_paste
+  screenshot_ocr server-after-paste || true
+  if ! wait_mock_contains 'GET /_matrix/client/versions' 5; then
+    # Artifact predates first-edit focus fix (#433): retype fallback,
+    # same sequence the Podman login QA uses.
+    xd_click 630 300; xd_replace "$server_value"; screenshot_ocr server-first-typing || true
+    xd_click 630 300; xd_replace "$server_value"; screenshot_ocr server-second-typing || true
+    wait_mock_contains 'GET /_matrix/client/versions' 12 \
+      || fail "mock received no versions GET after paste+retype (in-sandbox loopback unreachable? see $out/mudrix.log and ${qa_mock_log:-no-mock-log})"
+  fi
+  if [[ -n ${clip_pid:-} ]]; then kill "$clip_pid" 2>/dev/null || true; wait "$clip_pid" 2>/dev/null || true; clip_pid=""; fi
+  screenshot_ocr server-entered || true
+  xd_click 814 251
+  applied=0
+  for ((i=0;i<15;i++)); do
+    screenshot_ocr server-applied || true
+    atext=$(ocr_lower "$out/server-applied-ocr.txt")
+    if [[ $atext == *8765* && $atext != *"server address"* ]]; then applied=1; break; fi
+    sleep 1
+  done
+  [[ $applied -eq 1 ]] || fail "server address not applied (see $out/server-applied-ocr.txt)"
+  xd_click 635 406; xd_replace 'qa'
+  xd_click 635 497; xd_replace 'public-fixture-password'
+  xd_click 635 600
+  wait_signed_in signed-in 45 || fail "not signed in within 45s (see $out/signed-in-ocr.txt, $out/mudrix.log, ${qa_mock_log:-no-mock-log})"
+  [[ $(mock_login_count) -eq 1 ]] || fail "expected exactly 1 mock login POST after first login, got $(mock_login_count) (see ${qa_mock_log:-no-mock-log})"
+  echo "ok: synthetic login reached Home, exactly one mock login POST"
+  # Close first launch cleanly, then reopen externally (second flatpak
+  # run, same private install/profile). Reopen must land on Home with
+  # no second login POST.
+  "$xdotool" windowclose "$window" 2>>"$out/xdotool.log" || true
+  rc=0; wait "$app_pid" || rc=$?; app_pid=
+  [[ $rc -eq 0 ]] || fail "first (login) launch did not exit cleanly: rc=$rc"
+  timeout 120 flatpak run "${run_args[@]}" "$id" > "$out/mudrix-reopen.log" 2>&1 &
+  app_pid=$!
+  window=""
+  for ((i=0;i<45;i++)); do
+    if ! kill -0 "$app_pid" 2>/dev/null; then
+      rc=0; wait "$app_pid" || rc=$?; app_pid=
+      echo "reopen launch exited $rc before window" >&2; tail -n 40 "$out/mudrix-reopen.log" >&2; exit 1
+    fi
+    window=$({ "$xdotool" search --onlyvisible --name '^Mudrix' 2>>"$out/xdotool.log" || true; } | head -1)
+    [[ -n $window ]] && break
+    sleep 1
+  done
+  [[ -n $window ]] || fail "reopen launch produced no window within 45s"
+  wait_signed_in reopened 45 || fail "reopened app did not land on Home (see $out/reopened-ocr.txt, $out/mudrix-reopen.log)"
+  [[ $(mock_login_count) -eq 1 ]] || fail "reopen triggered another login POST (count=$(mock_login_count), expected 1)"
+  echo "ok: external reopen landed on Home with no second login POST"
+fi
+
 capture_topology "$out/topology-final.txt"
 "$xdotool" windowclose "$window" 2>>"$out/xdotool.log" || true
 rc=0; wait "$app_pid" || rc=$?; app_pid=
@@ -440,5 +625,11 @@ case "$mode" in
     echo "ok: mimic strategy used flatpak-spawn --sandbox --no-network per child"
     ;;
 esac
+if [[ $qa_login == login ]]; then
+  [[ -f $qa_mock_log ]] || fail "in-sandbox mock log missing at $qa_mock_log (mock never started or HOME mapping differs)"
+  [[ $(mock_login_count) -eq 1 ]] || fail "mock login POST count != 1 (got $(mock_login_count); see $qa_mock_log)"
+  grep -q 'POST /_matrix/client/v3/login$' "$qa_mock_log" || fail "no login POST recorded by in-sandbox mock"
+  echo "ok: exactly one mock login POST across login + reopen (mock log: $qa_mock_log)"
+fi
 cleanup_run || fail "leftover processes of this run remain after cleanup (see $out/cleanup.log)"
 echo "PASS: disposable CEF+Zypak Flatpak ($mode) reached welcome, clean exit 0, same-pid renderer isolation, no own leftovers. Evidence: $out"
