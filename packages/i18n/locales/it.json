@@ -1243,6 +1243,7 @@
     "searchKlipy": "Cerca su KLIPY",
     "gifTabsLabel": "Fonti GIF",
     "gifNotConfiguredTooltip": "Nessuna chiave API configurata in questa build",
+    "gifTapToSend": "Tocca una GIF per inviarla. Tieni premuto per altre opzioni.",
     "gifSourceTag": "Da {{provider}}",
     "camera": "Fotocamera",
     "schedule": {

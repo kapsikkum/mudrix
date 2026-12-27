@@ -1275,6 +1275,7 @@
     "searchKlipy": "Szukaj w KLIPY",
     "gifTabsLabel": "Źródła GIF-ów",
     "gifNotConfiguredTooltip": "W tej wersji nie skonfigurowano klucza API",
+    "gifTapToSend": "Stuknij GIF-a, aby go wysłać. Przytrzymaj, aby zobaczyć więcej opcji.",
     "gifSourceTag": "Z: {{provider}}",
     "camera": "Aparat",
     "schedule": {

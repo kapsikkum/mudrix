@@ -1243,6 +1243,7 @@
     "searchKlipy": "Search KLIPY",
     "gifTabsLabel": "GIF sources",
     "gifNotConfiguredTooltip": "No API key configured in this build",
+    "gifTapToSend": "Tap a GIF to send it. Hold for more options.",
     "gifSourceTag": "From {{provider}}",
     "camera": "Camera",
     "schedule": {
