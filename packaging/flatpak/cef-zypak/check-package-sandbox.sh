@@ -82,6 +82,7 @@ check_tree() {
     grep -q 'ZYPAK_ZYGOTE_STRATEGY_SPAWN=0' "$w" && found_mimic=1
     if [[ $expect_id != "$QA_ID" ]]; then
       grep -Fq 'mock_homeserver' "$w" && err "product wrapper must not contain the QA mock launcher: $w"
+      grep -Fq 'ZYPAK_DEBUG' "$w" && err "product wrapper must not enable Zypak debug logging (QA wrappers only): $w"
     fi
     # Exact-token matches only: Chromium's internal --no-zygote-sandbox is
     # added by Chromium itself at runtime (also on native runs) and must not
@@ -217,6 +218,10 @@ EOF
   sed -i '/ZYPAK_ZYGOTE_STRATEGY_SPAWN/d' "$prod/bin/chat.mudrix.desktop"
   fail=0; MUDRIX_PACKAGE_EXPECT_ID=chat.mudrix.desktop check_tree "$prod" "$tmp/prod/metadata"
   [[ $fail -eq 1 ]] || { echo "self-test FAIL: unpinned product fixture accepted" >&2; return 1; }
+  echo "self-test: product fixture with Zypak debug logging must fail"
+  sed -i '/ZYPAK_CEF_LIBRARY_PATH/a export ZYPAK_ZYGOTE_STRATEGY_SPAWN=0\nexport ZYPAK_DEBUG=1' "$prod/bin/chat.mudrix.desktop"
+  fail=0; MUDRIX_PACKAGE_EXPECT_ID=chat.mudrix.desktop check_tree "$prod" "$tmp/prod/metadata"
+  [[ $fail -eq 1 ]] || { echo "self-test FAIL: debug-logging product fixture accepted" >&2; return 1; }
   echo "self-test PASS"
 }
 

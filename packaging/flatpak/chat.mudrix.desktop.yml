@@ -1,7 +1,9 @@
-# Flatpak manifest for the prebuilt Linux Tauri binary. CI (.github/workflows/flatpak.yml) builds the
-# desktop app on ubuntu-latest, stages the binary, desktop file, metainfo and icons in
-# packaging/flatpak/stage, and runs flatpak-builder on this file. Nothing is compiled here: a
-# from-source Tauri build would need the whole Rust and Node toolchain inside the SDK.
+# Flatpak manifest for the prebuilt Linux Tauri binary with WebKitGTK.
+# Superseded as the production path by chat.mudrix.desktop-cef.yml (the CEF
+# build through Zypak, built by .github/workflows/flatpak.yml); kept as the
+# WebKit rollback reference under the same app id and stable branch.
+# Nothing is compiled here: a from-source Tauri build would need the whole
+# Rust and Node toolchain inside the SDK.
 #
 # Runtime: GNOME 51, the current stable branch. Tauri v2 needs webkit2gtk-4.1, and the GNOME runtime
 # has shipped it since GNOME 45 (elements/sdk/webkit2gtk-4.1.bst: libwebkit2gtk-4.1.so). GNOME 46 is

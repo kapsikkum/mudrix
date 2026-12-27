@@ -1,10 +1,12 @@
-# Opt-in CEF Flatpak manifest (#435). This lane is separate from the
-# production WebKitGTK package (chat.mudrix.desktop.yml) and from the
-# release workflow: nothing builds or publishes it by default. It uses
-# the same app id, runtime and finish-args permissions model as
-# production so it can be installed/updated/rolled back against the
-# same profile; publishing choices (branch name, bundle signing) are a
-# later, explicit decision — see cef-zypak/README.md.
+# Production CEF Flatpak manifest (#435). CI (.github/workflows/flatpak.yml)
+# builds this manifest on the same triggers and release controls as the
+# former WebKitGTK lane: manual runs and pull requests only upload a
+# workflow artifact, and release.yml attaches the bundle on a version tag.
+# It uses the same app id, runtime, stable branch and finish-args
+# permissions model as chat.mudrix.desktop.yml (kept as the WebKit
+# rollback reference), so it installs, updates and reopens against the
+# same profile. See cef-zypak/README.md for the Zypak evidence and the
+# remaining GPU/Wayland/portal QA limits.
 #
 # CEF cannot create its own namespace sandbox inside Flatpak and its
 # setuid helper cannot ship setuid, so Chromium's sandbox is redirected
@@ -13,10 +15,11 @@
 # harness). There is deliberately no --no-sandbox anywhere and no
 # talk-name for org.freedesktop.Flatpak (host spawn).
 #
-# Staging (packaging/flatpak/stage-cef/, gitignored) is produced by
-# cef-zypak/stage-cef.sh from a prebuilt CEF artifact, exactly like
-# the WebKit lane stages its prebuilt binary. Nothing is compiled
-# here except Zypak itself (small, SDK-only dependencies).
+# Staging (packaging/flatpak/stage-cef/, gitignored) is produced in CI by
+# cef-zypak/stage-cef.sh from the CEF artifact the same workflow just
+# built (Tauri binary + apps/desktop/scripts/stage-cef.mjs runtime),
+# exactly like the WebKit lane staged its prebuilt binary. Nothing is
+# compiled here except Zypak itself (small, SDK-only dependencies).
 app-id: chat.mudrix.desktop
 runtime: org.gnome.Platform
 runtime-version: '51'

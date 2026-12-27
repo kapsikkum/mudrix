@@ -1,11 +1,13 @@
 name: Flatpak
 
-# Builds a Flatpak (.flatpak bundle) of the desktop app from the prebuilt Linux Tauri binary, so the
-# user gets one from CI instead of a local Windows build. On its own it only uploads the bundle as a
-# workflow artifact, named after the version (mudrix-flatpak-<version>); release.yml calls it on a
-# version tag and publishes the bundle as a release asset.
+# Builds a Flatpak (.flatpak bundle) of the desktop app from the prebuilt Linux CEF Tauri binary, so the
+# user gets one from CI instead of a local Windows build. The payload (CEF runtime in
+# lib/mudrix, launched through Zypak so Chromium's renderer sandbox survives inside Flatpak)
+# is packed by packaging/flatpak/chat.mudrix.desktop-cef.yml; on its own this workflow only
+# uploads the bundle as a workflow artifact, named after the version (mudrix-flatpak-<version>);
+# release.yml calls it on a version tag and publishes the bundle as a release asset.
 #
-# Two jobs: the Tauri toolchain (Node, Rust, webkit2gtk) needs the normal Ubuntu runner, while the
+# Two jobs: the Tauri+CEF toolchain (Node, Rust, CEF build libraries) needs the normal Ubuntu runner, while the
 # flatpak-builder action expects to run inside the Flathub GNOME container, which has flatpak-builder,
 # the SDK and the privileged bubblewrap sandbox but no Rust or Node.
 on:
@@ -41,6 +43,12 @@ jobs:
     name: Tauri binary (Linux, release)
     runs-on: ubuntu-latest
     timeout-minutes: 180
+    env:
+      # Shared CEF staging path (cef-spike.yml shape): cef-dll-sys downloads the CEF
+      # distribution here during the Cargo build, and stage-cef.mjs stages the runtime
+      # files from it. The Tauri build itself needs no CEF feature in this repo: the
+      # Linux target selects tauri-runtime-cef unconditionally (src-tauri/Cargo.toml).
+      CEF_PATH: ${{ github.workspace }}/.cef
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
@@ -58,6 +66,13 @@ jobs:
       - name: Tauri system libraries
         uses: ./.github/actions/tauri-linux-deps
 
+      # cef-dll-sys builds with cmake/clang; CEF links NSS/NSPR at runtime
+      # (cef-spike.yml's CEF build libraries, kept in step with it).
+      - name: CEF build libraries
+        shell: bash
+        run: |
+          sudo apt-get install -y --no-install-recommends cmake clang libnss3 libnspr4 libpipewire-0.3-dev libxkbcommon-x11-0
+
       - run: npm ci --ignore-scripts
 
       - name: Design tokens
@@ -71,39 +86,75 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "Building Mudrix $version."
 
+      # Fail-closed packaging checks first: both scripts must parse, and the sandbox
+      # checker must still accept a good package and reject a bad one.
+      - name: Check the CEF packaging scripts
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash -n packaging/flatpak/cef-zypak/stage-cef.sh
+          bash -n packaging/flatpak/cef-zypak/check-package-sandbox.sh
+          bash packaging/flatpak/cef-zypak/check-package-sandbox.sh --self-test
+
+      # Downloads the CEF distribution into $CEF_PATH (cef-dll-sys/download-cef; this is
+      # the expensive step, as in cef-spike.yml). No --features: this repo's Cargo.toml
+      # has no cef feature; the Linux target dependency selects CEF by target OS.
+      - name: Cargo build (fetches CEF)
+        shell: bash
+        run: cargo build --locked --release -p mudrix-desktop
+
+      - name: Stage CEF runtime files
+        run: node apps/desktop/scripts/stage-cef.mjs
+
       # The release profile: this bundle is what people install, not a debug test build. beforeBuildCommand
       # (tsc + vite build --mode desktop) builds the web UI Tauri embeds. No updater artifacts and no
       # minisign key: Flatpak updates come from the remote, not from the app.
       - name: Tauri build (release, no bundle)
         run: npm run tauri -w @mudrix/desktop -- build --no-bundle
 
+      # stage-cef.sh stages from a CEF artifact directory (bin/mudrix-desktop +
+      # lib/mudrix/*, the cef-spike artifact layout) and pins the exact binary/libcef
+      # hashes; assemble that artifact from this run's build and pin this run's hashes,
+      # never the stale defaults for an old artifact.
       - name: Stage the Flatpak sources
         shell: bash
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           set -euo pipefail
-          stage=packaging/flatpak/stage
+          stage=packaging/flatpak/stage-cef
           rm -rf "$stage"
-          mkdir -p "$stage/icons"
+
+          artifact="$RUNNER_TEMP/cef-artifact"
+          rm -rf "$artifact"
+          mkdir -p "$artifact/bin" "$artifact/lib/mudrix"
 
           test -x target/release/mudrix-desktop
           file target/release/mudrix-desktop
           ldd target/release/mudrix-desktop | sort
+          test -f apps/desktop/src-tauri/cef-dist/libcef.so
 
-          install -m755 target/release/mudrix-desktop "$stage/chat.mudrix.desktop"
-          install -m644 packaging/flatpak/chat.mudrix.desktop.desktop "$stage/chat.mudrix.desktop.desktop"
-          install -m644 packaging/flatpak/chat.mudrix.desktop.metainfo.xml "$stage/chat.mudrix.desktop.metainfo.xml"
-          install -m644 apps/desktop/src-tauri/icons/32x32.png "$stage/icons/32x32.png"
-          install -m644 apps/desktop/src-tauri/icons/128x128.png "$stage/icons/128x128.png"
-          install -m644 apps/desktop/src-tauri/icons/128x128@2x.png "$stage/icons/256x256.png"
-          install -m644 apps/desktop/src-tauri/icons/icon.png "$stage/icons/512x512.png"
+          install -m755 target/release/mudrix-desktop "$artifact/bin/mudrix-desktop"
+          cp -a apps/desktop/src-tauri/cef-dist/. "$artifact/lib/mudrix/"
 
-          # The metainfo's <release> carries the version and date of the build; the linter compares
-          # the version with the binary's.
-          sed -i "s|<release version=\"[^\"]*\" date=\"[^\"]*\"|<release version=\"$VERSION\" date=\"$(date -u +%F)\"|" \
-            "$stage/chat.mudrix.desktop.metainfo.xml"
-          grep -F "version=\"$VERSION\"" "$stage/chat.mudrix.desktop.metainfo.xml"
+          bin_sha=$(sha256sum "$artifact/bin/mudrix-desktop" | awk '{print $1}')
+          lib_sha=$(sha256sum "$artifact/lib/mudrix/libcef.so" | awk '{print $1}')
+          echo "cef-bin sha256=$bin_sha"
+          echo "cef-libcef sha256=$lib_sha"
+
+          CEF_ARTIFACT_DIR="$artifact" \
+          EXPECTED_CEF_BIN_SHA256="$bin_sha" \
+          EXPECTED_CEF_LIBCEF_SHA256="$lib_sha" \
+          METAINFO_RELEASE_VERSION="$VERSION" \
+            bash packaging/flatpak/cef-zypak/stage-cef.sh "$stage"
+
+          # stage-cef.sh already refuses a --no-sandbox wrapper, symlinks and setuid
+          # files; assert the sanctioned launch path explicitly for the log.
+          test -x "$stage/chat.mudrix.desktop.run"
+          grep -Fxq 'export ZYPAK_CEF_LIBRARY_PATH=/app/lib/mudrix/libcef.so' "$stage/chat.mudrix.desktop.run"
+          grep -Fxq 'export ZYPAK_ZYGOTE_STRATEGY_SPAWN=0' "$stage/chat.mudrix.desktop.run"
+          grep -Fxq 'exec /app/bin/zypak-wrapper /app/bin/mudrix-desktop "$@"' "$stage/chat.mudrix.desktop.run"
+          test -z "$(find "$stage" -perm /6000 -print -quit)"
 
           ls -lR "$stage"
 
@@ -111,7 +162,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: flatpak-stage
-          path: packaging/flatpak/stage/
+          path: packaging/flatpak/stage-cef/
           if-no-files-found: error
           retention-days: 1
 
@@ -136,12 +187,16 @@ jobs:
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: flatpak-stage
-          path: packaging/flatpak/stage
+          path: packaging/flatpak/stage-cef
 
       - name: Show what gets packaged
+        shell: bash
         run: |
-          ls -lR packaging/flatpak/stage
-          file packaging/flatpak/stage/chat.mudrix.desktop
+          set -euo pipefail
+          ls -lR packaging/flatpak/stage-cef
+          file packaging/flatpak/stage-cef/mudrix-desktop
+          cat packaging/flatpak/stage-cef/chat.mudrix.desktop.run
+          test -z "$(find packaging/flatpak/stage-cef -perm /6000 -print -quit)"
 
       # Tauri's Linux tray dlopens libayatana-appindicator3, which org.gnome.Platform does not
       # ship; without it the app panics in setup. This is Flathub's standard shared module, pinned
@@ -158,15 +213,38 @@ jobs:
       - name: Build the Flatpak
         uses: flatpak/flatpak-github-actions/flatpak-builder@v6
         with:
-          manifest-path: packaging/flatpak/chat.mudrix.desktop.yml
+          manifest-path: packaging/flatpak/chat.mudrix.desktop-cef.yml
           bundle: mudrix.flatpak
           branch: stable
           # This is the action's input name for the --runtime-repo= URL recorded in the bundle.
           repository-url: https://flathub.org/repo/flathub.flatpakrepo
           # The build steps above make the artifact; this uploads it with its versioned name below.
           upload-artifact: false
-          cache-key: mudrix-flatpak
+          cache-key: mudrix-cef-flatpak
           verbose: true
+
+      # Fail closed on the builder-produced /app tree (flatpak-builder builds Zypak inside
+      # the SDK, so only now can the full package-shape checker run): wrapper through
+      # zypak-wrapper with the mimic pin, no setuid, no --no-sandbox, permissions in bounds.
+      - name: Sandbox preflight on the built app tree
+        shell: bash
+        env:
+          MUDRIX_PACKAGE_EXPECT_ID: chat.mudrix.desktop
+        run: |
+          set -euo pipefail
+          files=""
+          while IFS= read -r candidate; do
+            files="$candidate"
+            break
+          done < <(find . -type f -path '*/files/bin/zypak-wrapper' -print 2>/dev/null | sort)
+          if [ -z "$files" ]; then
+            echo "no builder-produced files/bin/zypak-wrapper found under:" >&2
+            find . -maxdepth 3 -type d -name files -print >&2 2>/dev/null || true
+            exit 1
+          fi
+          files=$(dirname "$(dirname "$files")")
+          echo "checking built app tree: $files"
+          bash packaging/flatpak/cef-zypak/check-package-sandbox.sh "$files" "$(dirname "$files")/metadata"
 
       # Advisory: the action does not provide a linter (flatpak/flatpak-github-actions#187). The
       # AppStream check catches metainfo mistakes; the manifest check is skipped because it rejects
@@ -177,7 +255,7 @@ jobs:
         run: |
           flatpak install --noninteractive -y flathub org.flatpak.Builder
           flatpak run --command=flatpak-builder-lint org.flatpak.Builder appstream \
-            packaging/flatpak/stage/chat.mudrix.desktop.metainfo.xml
+            packaging/flatpak/stage-cef/chat.mudrix.desktop.metainfo.xml
 
       - name: Checksum
         run: sha256sum mudrix.flatpak > mudrix.flatpak.sha256

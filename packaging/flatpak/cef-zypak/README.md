@@ -1,9 +1,13 @@
 # CEF in Flatpak: Zypak sandbox evaluation (#435)
 
-Opt-in QA harness only. The production Flatpak
-(`packaging/flatpak/chat.mudrix.desktop.yml`) still ships the WebKitGTK
-payload and is unchanged by this directory. Nothing here is a default,
-a canary, or a release package.
+Production packaging lane plus QA harness. The production Flatpak
+(`.github/workflows/flatpak.yml` → `../chat.mudrix.desktop-cef.yml`)
+ships the CEF payload through Zypak, staged by `stage-cef.sh` in this
+directory and checked fail-closed by `check-package-sandbox.sh`. The
+smoke/migration drivers here stay disposable QA only: QA app id or
+private installs, synthetic profiles, nothing published. The former
+WebKitGTK manifest (`../chat.mudrix.desktop.yml`) is kept unbuilt as
+the rollback reference.
 
 ## Verdict
 
@@ -217,30 +221,40 @@ The checked-in driver repeated the pass with required deployment-path
 and installed-hash checks in `run.IOZyBjy5/`. It also refused to launch
 when its private scratch base was missing.
 
-### Product lane: opt-in CEF package (separate from production)
+### Product lane: production CEF package (wired into CI)
 
-`../chat.mudrix.desktop-cef.yml` is a real package lane mirroring the
-production manifest — same app id, GNOME 51 runtime/SDK, command
-name and finish-args permissions model — with three differences:
-the payload is the CEF binary plus `lib/mudrix/` runtime files, the
-launch command is a wrapper that execs it through Zypak with the
-mimic strategy pinned (`ZYPAK_ZYGOTE_STRATEGY_SPAWN=0`,
+`../chat.mudrix.desktop-cef.yml` is the production package lane: same
+app id, GNOME 51 runtime/SDK, command name, `stable` branch and
+finish-args permissions model as the former WebKit manifest, with
+three differences: the payload is the CEF binary plus `lib/mudrix/`
+runtime files, the launch command is a wrapper that execs it through
+Zypak with the mimic strategy pinned (`ZYPAK_ZYGOTE_STRATEGY_SPAWN=0`,
 `ZYPAK_CEF_LIBRARY_PATH=/app/lib/mudrix/libcef.so`), and Zypak itself
 is a manifest module pinned to `v2025.09` /
-`693a71c5ffa80ec9c9ce2ae03b1ccc493c698e53` (plus its `nickle`
-submodule source pinned separately, since this flatpak-builder has
-no git-submodule expansion). `stage-cef.sh` stages
-`packaging/flatpak/stage-cef/` from a prebuilt CEF artifact
-(hash-pinned by default), then assembles a candidate `/app` tree
-and runs `check-package-sandbox.sh` with
+`693a71c5ffa80ec9c9ce2ae03b1ccc493c698e53` (flatpak-builder fetches
+its git submodules itself, as the exercised build below verified).
+`stage-cef.sh` stages `packaging/flatpak/stage-cef/` from a prebuilt
+CEF artifact (hash-pinned; production CI overrides the pins with the
+hashes of the artifact it just built), then can assemble a candidate
+`/app` tree and run `check-package-sandbox.sh` with
 `MUDRIX_PACKAGE_EXPECT_ID=chat.mudrix.desktop`, which additionally
-requires the mimic pin and forbids any QA mock in the product
-wrapper. The checker also rejects `--no-sandbox` wrappers (tamper
-test verified), setuid files, host/home filesystems, system bus,
-all-devices, and `org.freedesktop.Flatpak` (host-spawn) talk names.
-Zypak needs no extra permission: it uses the Spawn portal that
-Flatpak always grants, with `--sandbox --no-network` sub-sandboxes
-(mimic) and GPU sharing only for the GPU process.
+requires the mimic pin and forbids any QA mock or Zypak debug logging
+in the product wrapper. The checker also rejects `--no-sandbox`
+wrappers (tamper test verified), setuid files, host/home filesystems,
+system bus, all-devices, and `org.freedesktop.Flatpak` (host-spawn)
+talk names. Zypak needs no extra permission: it uses the Spawn portal
+that Flatpak always grants, with `--sandbox --no-network`
+sub-sandboxes (mimic) and GPU sharing only for the GPU process.
+
+CI wiring (`.github/workflows/flatpak.yml`, unchanged triggers,
+concurrency cancellation, `contents: read` permissions, artifact-only
+upload on manual/PR runs and the existing `release.yml` tag call):
+the build job fetches CEF into the shared `CEF_PATH` staging path,
+stages `cef-dist` with `stage-cef.mjs`, builds the release binary,
+assembles the artifact layout above, and stages with this run's hash
+pins and metainfo version; the flatpak job builds the CEF manifest on
+the `stable` branch under the same bundle/artifact names, then runs
+the checker fail-closed on the builder-produced tree.
 
 Exercised 2026-12-27: `stage-cef.sh` PASS (candidate preflight,
 tamper `--no-sandbox` wrapper correctly rejected); a full
@@ -257,7 +271,9 @@ stable install):
 
 ```sh
 CEF_ARTIFACT_DIR=/path/to/cef-artifact \
-  packaging/flatpak/cef-zypak/stage-cef.sh   # fresh stage-cef/ required
+  EXPECTED_CEF_BIN_SHA256=$(sha256sum /path/to/cef-artifact/bin/mudrix-desktop | awk '{print $1}') \
+  EXPECTED_CEF_LIBCEF_SHA256=$(sha256sum /path/to/cef-artifact/lib/mudrix/libcef.so | awk '{print $1}') \
+  packaging/flatpak/cef-zypak/stage-cef.sh   # fresh stage-cef/ required; override the hash pins for any artifact other than the verified one
 # fetch pinned shared-modules into packaging/flatpak/shared-modules/
 # (see ../README.md "Building it locally"), then:
 flatpak-builder --disable-rofiles-fuse \
@@ -270,11 +286,12 @@ MUDRIX_PACKAGE_EXPECT_ID=chat.mudrix.desktop \
 
 (`--disable-rofiles-fuse` works around hosts that deny FUSE mounts;
 `appstreamcli` must be on PATH for the compose step — both are
-environment quirks, not manifest changes.) Publishing still needs
-an explicit branch decision (same app id: publish on a non-stable
-branch so opting in is deliberate) and a CI lane producing the CEF
-artifact/stage; neither is wired up, and the release workflow and
-production WebKit package are unchanged.
+environment quirks, not manifest changes.) The CI lane above now
+produces the artifact/stage and publishes through the existing
+controls on the `stable` branch under the same app id, so the switch
+is a normal in-place `flatpak update` against the same profile (the
+migration gate above proved WebKit→CEF→rollback continuity on
+disposable profiles); the release workflow itself is unchanged.
 
 ## What is implemented here
 
@@ -290,8 +307,9 @@ production WebKit package are unchanged.
 - `migration-flatpak.sh` — the WebKit→CEF→rollback gate above
   (exact-artifact hash checks, in-sandbox mock, real ref updates,
   core-store inventories per stage).
-- `stage-cef.sh` + `../chat.mudrix.desktop-cef.yml` — the opt-in
-  product lane above (staging, candidate preflight, manifest).
+- `stage-cef.sh` + `../chat.mudrix.desktop-cef.yml` — the production
+  product lane above (staging, candidate preflight, manifest), wired
+  into `.github/workflows/flatpak.yml` on the existing controls.
 - `cef-flatpak-zypak-smoke.sh [auto|spawn|mimic]` — assembles the QA
   package with `flatpak build-finish/build-export` (no downloads;
   GNOME 51 runtime hardlinked read-only from a private deploy),
@@ -323,9 +341,10 @@ No app code changes: `chromium_args()` in
 `apps/desktop/src-tauri/src/lib.rs` already returns no flags and only
 sets `CHROME_DEVEL_SANDBOX` for a root-owned setuid helper (never
 inside Flatpak), so the tested binary is bit-identical with and
-without Zypak. Production packaging would only add the Zypak module
-(or Electron BaseApp), the wrapper command, and the CEF layout —
-none of which is done here.
+without Zypak. Production packaging adds exactly the Zypak module,
+the wrapper command, and the CEF layout (the manifest + `stage-cef.sh`
++ CI wiring above); the product wrapper carries no QA mock and no
+debug logging.
 
 ## Building Zypak for the harness (light, pinned)
 
@@ -370,11 +389,13 @@ ZYPAK_BUILD_DIR=/tmp/opencode/mudrix-cef-flatpak-zypak/zypak/build \
 - **CEF network utility** runs with `--service-sandbox-type=none`
   (CEF baseline, also native). It is confined by the outer Flatpak
   sandbox only. Any future CEF change here must be re-baselined.
-- **Packaging proof only**: this QA package is built with
-  `build-finish`, not flatpak-builder, and carries no metainfo/icons
-  surface, signing, or update path. A production manifest (BaseApp
-  vs in-tree Zypak module, secrets, Flathub constraints) is a
-  separate, explicitly reviewed step.
+- **Packaging proof scope**: the QA packages above are built with
+  `build-finish`; the production manifest has had one full
+  flatpak-builder run into a scratch repo plus an isolated boot (see
+  Product lane), and CI now builds it on every relevant change and
+  runs the checker on the builder-produced tree. Signing/Flathub
+  submission was never in scope (unsigned bundle, `type: dir` source,
+  lowercase `.desktop` app-id suffix — see `../README.md`).
 
 ## Decision gates before any default change
 
@@ -385,5 +406,8 @@ ZYPAK_BUILD_DIR=/tmp/opencode/mudrix-cef-flatpak-zypak/zypak/build \
 3. Portal/media/login/upgrade QA passes (existing CEF QA suites).
 4. `check-package-sandbox.sh` passes on the production manifest's
    assembled output, wired into the package workflow fail-closed.
+   (Done in `.github/workflows/flatpak.yml`: self-test in the build
+   job, full preflight on the builder-produced tree in the flatpak
+   job. Gates 1–3 remain the live pre-release QA per CEF bump.)
 5. A reviewer accepts the spawn-strategy shared nested pid namespace
    (or chooses mimic), recorded here.

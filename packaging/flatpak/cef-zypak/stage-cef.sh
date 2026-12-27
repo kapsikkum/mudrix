@@ -33,7 +33,15 @@
 #   EXPECTED_CEF_BIN_SHA256 / EXPECTED_CEF_LIBCEF_SHA256  exact-artifact
 #                      pins, 64 lowercase hex, never empty. Defaults are
 #                      the exact hashes of the verified artifact; override
-#                      only to pin a different exact build.
+#                      only to pin a different exact build. Production CI
+#                      (.github/workflows/flatpak.yml) overrides both with
+#                      the hashes of the artifact it just built, so the
+#                      check ties the stage to that exact build instead of
+#                      to a stale artifact.
+#   METAINFO_RELEASE_VERSION  optional package.json version; when set, the
+#                      staged metainfo's <release> version/date are rewritten
+#                      (and verified) before SHA256SUMS is written, exactly
+#                      as production CI staged the WebKit lane.
 #
 # Example:
 #   CEF_ARTIFACT_DIR=/path/to/cef-artifact \
@@ -75,7 +83,7 @@ for f in libcef.so libEGL.so libGLESv2.so libvk_swiftshader.so libvulkan.so.1 vk
   [[ -f $artifact/lib/mudrix/$f && ! -L $artifact/lib/mudrix/$f ]] \
     || fail "CEF artifact missing regular lib/mudrix/$f"
 done
-[[ -x $checker ]] || fail "checker not executable: $checker"
+[[ -f $checker ]] || fail "checker not found: $checker"
 
 check_sha() {
   local file=$1 want=$2 label=$3
@@ -90,6 +98,11 @@ check_sha "$artifact/lib/mudrix/libcef.so" "$expect_lib_sha" cef-libcef
 mkdir -p "$(dirname "$out")" "$out/lib/mudrix" "$out/icons"
 install -Dm755 "$artifact/bin/mudrix-desktop" "$out/mudrix-desktop"
 cp -a "$artifact/lib/mudrix/." "$out/lib/mudrix/"
+# Zypak fakes the setuid helper at runtime; the shipped chrome-sandbox must
+# never carry setuid/setgid bits (Flatpak cannot ship them anyway).
+chmod 0755 "$out/lib/mudrix/chrome-sandbox"
+privileged=$(find "$out" -perm /6000 -print 2>/dev/null | head -n 5)
+[[ -z $privileged ]] || fail "staged output contains setuid/setgid file(s) (refusing): $privileged"
 # Product launch wrapper: mimic strategy pinned, CEF library path for
 # Zypak's CEF support, no debug logging, no QA mock. Chromium's own
 # sandbox is redirected by Zypak onto the Flatpak Spawn portal; there
@@ -104,10 +117,6 @@ chmod 755 "$out/chat.mudrix.desktop.run"
 if grep -Eq '(^|[[:space:]])--no-sandbox([[:space:]]|$)' "$out/chat.mudrix.desktop.run"; then
   fail "generated wrapper contains --no-sandbox"
 fi
-# Per-build digest pin for the complete staged runtime: every staged
-# file's sha256 relative to the stage root, for later comparison.
-(cd "$out" && find . -type f ! -name SHA256SUMS -print0 | LC_ALL=C sort -z | xargs -0 sha256sum) > "$out/SHA256SUMS" \
-  || fail "failed to write staged digest manifest"
 symlinks=$(find "$out" -type l -print 2>/dev/null | head -n 5)
 [[ -z $symlinks ]] || fail "staged output contains symlinks (refusing): $symlinks"
 install -Dm644 "$flatpak_dir/chat.mudrix.desktop.desktop" "$out/"
@@ -116,6 +125,22 @@ install -Dm644 "$repo_root/apps/desktop/src-tauri/icons/32x32.png" "$out/icons/3
 install -Dm644 "$repo_root/apps/desktop/src-tauri/icons/128x128.png" "$out/icons/128x128.png"
 install -Dm644 "$repo_root/apps/desktop/src-tauri/icons/128x128@2x.png" "$out/icons/256x256.png"
 install -Dm644 "$repo_root/apps/desktop/src-tauri/icons/icon.png" "$out/icons/512x512.png"
+# The metainfo's <release> carries the version and date of the build; the
+# linter compares the version with the binary's (production CI sets this).
+if [[ -n ${METAINFO_RELEASE_VERSION:-} ]]; then
+  case "$METAINFO_RELEASE_VERSION" in
+    *'"'*|*/*|*$'\n'*) fail "METAINFO_RELEASE_VERSION contains a quote, slash or newline: $METAINFO_RELEASE_VERSION";;
+  esac
+  sed -i "s|<release version=\"[^\"]*\" date=\"[^\"]*\"|<release version=\"$METAINFO_RELEASE_VERSION\" date=\"$(date -u +%F)\"|" \
+    "$out/chat.mudrix.desktop.metainfo.xml"
+  grep -Fq "version=\"$METAINFO_RELEASE_VERSION\"" "$out/chat.mudrix.desktop.metainfo.xml" \
+    || fail "staged metainfo release version was not rewritten to $METAINFO_RELEASE_VERSION"
+fi
+# Per-build digest pin for the complete staged tree: every staged file's
+# sha256 relative to the stage root (written last, after the metainfo
+# rewrite), for later comparison.
+(cd "$out" && find . -type f ! -name SHA256SUMS -print0 | LC_ALL=C sort -z | xargs -0 sha256sum) > "$out/SHA256SUMS" \
+  || fail "failed to write staged digest manifest"
 echo "staged CEF lane: $out (from $artifact)"
 
 # Candidate /app-layout tree + fail-closed preflight (production id).
@@ -152,7 +177,7 @@ org.freedesktop.Notifications=talk
 org.kde.StatusNotifierWatcher=talk
 org.mpris.MediaPlayer2.*=talk
 EOF
-  MUDRIX_PACKAGE_EXPECT_ID=chat.mudrix.desktop "$checker" "$candidate/files" "$candidate/metadata"
+  MUDRIX_PACKAGE_EXPECT_ID=chat.mudrix.desktop bash "$checker" "$candidate/files" "$candidate/metadata"
   echo "PASS: staged CEF candidate preflight (candidate: $candidate)"
 else
   echo "note: ZYPAK_BUILD_DIR unset or missing prebuilt Zypak — candidate preflight skipped (flatpak-builder builds Zypak from the pinned manifest module; run check-package-sandbox.sh on the built /app tree in CI)"
