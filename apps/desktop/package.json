@@ -3,10 +3,10 @@
   "license": "AGPL-3.0",
   "description": "Mudrix Desktop: a Matrix client",
   "scripts": {
-    "tauri": "tauri",
-    "dev": "tauri dev",
-    "build": "tauri build",
-    "build:release": "tauri build --config src-tauri/tauri.release.conf.json"
+    "tauri": "node scripts/run-tauri.mjs",
+    "dev": "node scripts/run-tauri.mjs dev",
+    "build": "node scripts/run-tauri.mjs build",
+    "build:release": "node scripts/run-tauri.mjs build --config src-tauri/tauri.release.conf.json"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.12.4"

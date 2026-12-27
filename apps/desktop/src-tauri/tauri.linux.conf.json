@@ -1,0 +1,6 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "build": {
+    "beforeBundleCommand": "for f in scripts/stage-cef.mjs apps/desktop/scripts/stage-cef.mjs ../scripts/stage-cef.mjs; do if [ -f \"$f\" ]; then exec node \"$f\"; fi; done; echo \"stage-cef.mjs not found from bundle hook cwd $PWD\" >&2; exit 1"
+  }
+}

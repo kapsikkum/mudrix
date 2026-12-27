@@ -7,6 +7,10 @@ name: Desktop
 # docs/SIGNING.md). Branch pushes, debug builds and pull requests never get the key.
 # Runs on pull requests and pushes when desktop or core files change, or by hand (the macOS leg bills 10x
 # minutes). A release is dispatched on its tag: gh workflow run desktop.yml --ref v26.12.0 -f profile=release.
+# The Linux leg builds CEF against the canonical $CEF_PATH (.cef) distribution, pin-verified
+# before Cargo (scripts/run-tauri.mjs + verify-cef-distribution.mjs; staging after Cargo via
+# tauri.linux.conf.json's beforeBundleCommand), and uploads a raw bin/+lib/mudrix tree next to
+# the bare binary so it runs standalone at its installed RPATH.
 on:
   push:
     branches: [main, next]
@@ -223,6 +227,18 @@ jobs:
       - name: Design tokens
         run: npm run tokens
 
+      # Fails closed before any Cargo build (cef-spike parity): refuses $FLATPAK/$NIX_CEF_BINARY
+      # redirects and untrusted CEF_DOWNLOAD_URL values; in custom mode (dispatch input),
+      # requires the canonical $CEF_PATH distribution to hash-match the pin. Official mode
+      # with no provisioned directory reports the pinned download cef-dll-sys is about to do.
+      - name: Verify CEF distribution pin (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        env:
+          CEF_PATH: ${{ github.workspace }}/.cef
+          MUDRIX_CEF_DIST_MODE: ${{ inputs.cef-dist-mode || 'official' }}
+        run: node apps/desktop/scripts/verify-cef-distribution.mjs --mode "$MUDRIX_CEF_DIST_MODE"
+
       # Tauri rejects a bundle target it cannot build on this OS, so each runner gets its own list.
       # nsis is per-user; msi needs WiX (Tauri downloads it) and only takes numeric versions.
       - name: Bundle targets for this runner
@@ -277,7 +293,14 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ startsWith(github.ref, 'refs/tags/v') && inputs.profile == 'release' && secrets.TAURI_SIGNING_PRIVATE_KEY || '' }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ startsWith(github.ref, 'refs/tags/v') && inputs.profile == 'release' && secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '' }}
           PROFILE_FLAG: ${{ steps.profile.outputs.flag }}
+          # Linux CEF (scripts/run-tauri.mjs applies the same defaults when these are unset):
+          # canonical distribution path, and the mode the pin check above verified.
+          MUDRIX_CEF_DIST_MODE: ${{ inputs.cef-dist-mode || 'official' }}
         run: |
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            export CEF_PATH="${CEF_PATH:-$GITHUB_WORKSPACE/.cef}"
+            export LD_LIBRARY_PATH="$GITHUB_WORKSPACE/apps/desktop/src-tauri/cef-dist${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+          fi
           signing=()
           if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ] && [ -n "$TAURI_SIGNING_PRIVATE_KEY_PASSWORD" ]; then
             signing=(--config src-tauri/tauri.release.conf.json)
@@ -292,7 +315,39 @@ jobs:
         shell: bash
         env:
           PROFILE_FLAG: ${{ steps.profile.outputs.flag }}
-        run: npm run tauri -w @mudrix/desktop -- build $PROFILE_FLAG --no-bundle
+          MUDRIX_CEF_DIST_MODE: ${{ inputs.cef-dist-mode || 'official' }}
+        run: |
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            export CEF_PATH="${CEF_PATH:-$GITHUB_WORKSPACE/.cef}"
+            export LD_LIBRARY_PATH="$GITHUB_WORKSPACE/apps/desktop/src-tauri/cef-dist${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+          fi
+          npm run tauri -w @mudrix/desktop -- build $PROFILE_FLAG --no-bundle
+
+      # The bare Linux binary resolves libcef.so from ../lib/mudrix at its installed
+      # RPATH, so the raw upload needs the runtime beside it in that layout, not just
+      # the executable: stage bin/mudrix-desktop + lib/mudrix/* next to the bare
+      # binary (the upload step below picks them up on Linux only). With bundles on,
+      # beforeBundleCommand already staged cef-dist during the Tauri build; staging
+      # again here is an idempotent copy (no second compilation) and is what covers
+      # the --no-bundle leg, where no hook runs.
+      - name: Stage the Linux CEF raw tree
+        if: runner.os == 'Linux'
+        shell: bash
+        env:
+          CEF_PATH: ${{ github.workspace }}/.cef
+          MUDRIX_CEF_DIST_MODE: ${{ inputs.cef-dist-mode || 'official' }}
+          PROFILE_DIR: ${{ steps.profile.outputs.dir }}
+        run: |
+          set -euo pipefail
+          node apps/desktop/scripts/stage-cef.mjs
+          raw="target/$PROFILE_DIR"
+          mkdir -p "$raw/bin" "$raw/lib/mudrix"
+          install -m755 "$raw/mudrix-desktop" "$raw/bin/mudrix-desktop"
+          cp -a apps/desktop/src-tauri/cef-dist/. "$raw/lib/mudrix/"
+          test -f "$raw/lib/mudrix/libcef.so"
+          test -f "$raw/lib/mudrix/locales/en-US.pak"
+          test -z "$(find "$raw/bin" "$raw/lib" -type f -perm /6000 -print -quit)"
+          du -sh "$raw/bin" "$raw/lib"
 
       # upload-artifact cannot carry a .app's symlinks and file modes, so the macOS app is zipped with ditto
       - name: Package the macOS app
@@ -329,6 +384,9 @@ jobs:
             | xargs -0 $SH > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
+      # On Linux this also carries bin/mudrix-desktop + lib/mudrix/* (staged above;
+      # absent on other runners, where those patterns simply match nothing), so the
+      # raw artifact root holds both the bare binary and the installed-RPATH layout.
       - name: Upload the binary
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -337,6 +395,8 @@ jobs:
             target/${{ steps.profile.outputs.dir }}/mudrix-desktop
             target/${{ steps.profile.outputs.dir }}/mudrix-desktop.exe
             target/${{ steps.profile.outputs.dir }}/mudrix_desktop.pdb
+            target/${{ steps.profile.outputs.dir }}/bin/mudrix-desktop
+            target/${{ steps.profile.outputs.dir }}/lib/mudrix/**
           if-no-files-found: error
           retention-days: 14
 
