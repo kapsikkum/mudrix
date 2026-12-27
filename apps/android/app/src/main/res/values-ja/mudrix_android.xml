@@ -5,7 +5,9 @@
     <string name="mobile_imageFailed">この画像を読み込めませんでした。タップして再試行します。</string>
     <string name="mobile_keepAlive_channel">バックグラウンド接続</string>
     <string name="mobile_keepAlive_text">メッセージ通知のため接続中</string>
+    <string name="mobile_listening_needsAccess">Mudrixに通知へのアクセスがないため、何も共有されません。Android設定でMudrixに許可してください。</string>
     <string name="mobile_listening_note">この端末で再生中の曲をプロフィールに表示します。Android設定で通知へのアクセスが必要です。</string>
+    <string name="mobile_listening_openAccess">通知へのアクセスの設定を開く</string>
     <string name="mobile_listening_share">聴いている曲を共有</string>
     <string name="mobile_lowPriority">低優先度</string>
     <string name="mobile_presence_invisible">オンライン状態を隠す</string>

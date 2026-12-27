@@ -5,7 +5,9 @@
     <string name="mobile_imageFailed">No se pudo cargar esta imagen. Toca para reintentar.</string>
     <string name="mobile_keepAlive_channel">Conexión en segundo plano</string>
     <string name="mobile_keepAlive_text">Conectado para notificar mensajes</string>
+    <string name="mobile_listening_needsAccess">Mudrix no tiene acceso a notificaciones, así que no se comparte nada. Actívalo para Mudrix en los ajustes de Android.</string>
     <string name="mobile_listening_note">Muestra en tu perfil la canción que suena en este teléfono. Requiere acceso a notificaciones en los ajustes de Android.</string>
+    <string name="mobile_listening_openAccess">Abrir los ajustes de acceso a notificaciones</string>
     <string name="mobile_listening_share">Compartir lo que escucho</string>
     <string name="mobile_lowPriority">Prioridad baja</string>
     <string name="mobile_presence_invisible">Invisible</string>
