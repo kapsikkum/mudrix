@@ -1525,6 +1525,7 @@
       "open": "Preview",
       "zoom": "Zoom",
       "failed": "This file can't be previewed.",
+      "noApp": "No app can open this file.",
       "showRaw": "Show raw text",
       "showFormatted": "Show formatted"
     },

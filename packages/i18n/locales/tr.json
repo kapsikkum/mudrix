@@ -1525,6 +1525,7 @@
       "open": "Önizleme",
       "zoom": "Yakınlaştır",
       "failed": "Bu dosya önizlenemiyor.",
+      "noApp": "Bu dosyayı açabilecek bir uygulama yok.",
       "showRaw": "Ham metni göster",
       "showFormatted": "Biçimlendirilmiş göster"
     },

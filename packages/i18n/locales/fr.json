@@ -1525,6 +1525,7 @@
       "open": "Aperçu",
       "zoom": "Zoom",
       "failed": "Impossible d'afficher un aperçu de ce fichier.",
+      "noApp": "Aucune application ne peut ouvrir ce fichier.",
       "showRaw": "Afficher le texte brut",
       "showFormatted": "Afficher la mise en forme"
     },

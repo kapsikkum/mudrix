@@ -1125,7 +1125,7 @@ private fun DocsList(model: TimelineModel, actions: MediaViewerActions) {
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun DocRow(entry: ChatEntry, media: ChatEntry.MediaContent, actions: MediaViewerActions) {
-    val context = LocalContext.current
+    val opener = rememberFileOpener()
     val loader = LocalMedia.current
     val scope = rememberCoroutineScope()
     val kind = remember(media.filename, media.mimetype) { FilePreview.kind(media.filename, media.mimetype) }
@@ -1136,7 +1136,7 @@ private fun DocRow(entry: ChatEntry, media: ChatEntry.MediaContent, actions: Med
         if (kind != null) {
             FilePreviewDialog(kind, file, media.filename, media.mimetype, onFallback = {
                 preview = null
-                openFile(context, file, media.mimetype)
+                opener.open(file, media.mimetype)
             }, onDismiss = { preview = null })
         }
     }
@@ -1157,7 +1157,7 @@ private fun DocRow(entry: ChatEntry, media: ChatEntry.MediaContent, actions: Med
                         } else if (kind != null) {
                             preview = file
                         } else {
-                            openFile(context, file, media.mimetype)
+                            opener.open(file, media.mimetype)
                         }
                     }
                 }

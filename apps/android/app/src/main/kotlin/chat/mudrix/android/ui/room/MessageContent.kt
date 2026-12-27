@@ -140,6 +140,7 @@ import chat.mudrix.android.media.FilePreviewKind
 import chat.mudrix.android.media.TextFile
 import chat.mudrix.android.ui.Avatar
 import chat.mudrix.android.ui.BarTextButton
+import chat.mudrix.android.ui.ConfirmDialog
 import chat.mudrix.android.ui.CopyToast
 import chat.mudrix.android.ui.L10n
 import chat.mudrix.android.ui.PhIcon
@@ -226,16 +227,54 @@ internal fun FullScreenDialog(onDismiss: () -> Unit, dark: Boolean = theme.isDar
 internal fun shareableUri(context: Context, file: File): Uri =
     FileProvider.getUriForFile(context, "${context.packageName}.files", file)
 
-/** Opens a downloaded file in another app */
-internal fun openFile(context: Context, file: File, mimetype: String?) {
+/**
+ * Opens a downloaded file in another app. False when no installed app can open it: the system's chooser
+ * would only say so and leave nothing to do, so the intent is started directly and the caller told.
+ */
+internal fun openFile(context: Context, file: File, mimetype: String?): Boolean {
     try {
         val intent = Intent(Intent.ACTION_VIEW)
             .setDataAndType(shareableUri(context, file), mimetype ?: "*/*")
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-        context.startActivity(Intent.createChooser(intent, file.name).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        context.startActivity(intent)
+    } catch (_: ActivityNotFoundException) {
+        return false
     } catch (_: Exception) {
         CopyToast.show(L10n.format("common.somethingWentWrong"), CopyToast.Kind.error)
     }
+    return true
+}
+
+/** Opens files in other apps and keeps the one no installed app could open, see [rememberFileOpener] */
+internal class FileOpener(private val context: Context) {
+    var unopened by mutableStateOf<Pair<File, String?>?>(null)
+
+    fun open(file: File, mimetype: String?) {
+        if (openFile(context, file, mimetype)) return
+        if (canSaveToDownloads || mimetype.orEmpty().startsWith("image/")) {
+            unopened = file to mimetype
+        } else {
+            CopyToast.show(L10n.format("timeline.filePreview.noApp"), CopyToast.Kind.error)
+        }
+    }
+}
+
+/** A [FileOpener] that offers to save a file no installed app can open, instead of a dead end */
+@Composable
+internal fun rememberFileOpener(): FileOpener {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val opener = remember(context) { FileOpener(context) }
+    opener.unopened?.let { (file, mimetype) ->
+        ConfirmDialog(
+            title = tr("timeline.filePreview.noApp"),
+            confirmLabel = tr("common.download"),
+            onConfirm = { scope.launch { saveFile(context, file, mimetype) } },
+            onDismiss = { opener.unopened = null },
+            destructive = false,
+        )
+    }
+    return opener
 }
 
 internal fun shareFile(context: Context, file: File, mimetype: String) {
@@ -295,9 +334,12 @@ private fun saveShared(context: Context, file: File, mimetype: String, collectio
 }
 
 /** Pictures go to Photos, everything else to Downloads */
-internal suspend fun downloadMedia(context: Context, media: ChatEntry.MediaContent, file: File) {
-    val type = media.mimetype.orEmpty()
-    if (type.startsWith("image/")) saveToPhotos(context, file, type) else saveToDownloads(context, file, media.mimetype)
+internal suspend fun downloadMedia(context: Context, media: ChatEntry.MediaContent, file: File) =
+    saveFile(context, file, media.mimetype)
+
+internal suspend fun saveFile(context: Context, file: File, mimetype: String?) {
+    val type = mimetype.orEmpty()
+    if (type.startsWith("image/")) saveToPhotos(context, file, type) else saveToDownloads(context, file, mimetype)
 }
 
 /** Shows a playing GIF/WebP drawable */
@@ -681,7 +723,7 @@ fun FileMessageView(media: ChatEntry.MediaContent, bubble: Boolean = false, ownB
 @Composable
 private fun FileRow(media: ChatEntry.MediaContent, bubble: Boolean, ownBubble: Boolean) {
     val loader = LocalMedia.current
-    val context = LocalContext.current
+    val opener = rememberFileOpener()
     val scope = rememberCoroutineScope()
     var loading by remember { mutableStateOf(false) }
     val kind = remember(media.filename, media.mimetype) { FilePreview.kind(media.filename, media.mimetype) }
@@ -690,7 +732,7 @@ private fun FileRow(media: ChatEntry.MediaContent, bubble: Boolean, ownBubble: B
         if (kind != null) {
             FilePreviewDialog(kind, file, media.filename, media.mimetype, onFallback = {
                 preview = null
-                openFile(context, file, media.mimetype)
+                opener.open(file, media.mimetype)
             }, onDismiss = { preview = null })
         }
     }
@@ -706,7 +748,7 @@ private fun FileRow(media: ChatEntry.MediaContent, bubble: Boolean, ownBubble: B
                     val file = runCatching { loader.file(media.source, media.filename) }.getOrNull()
                     loading = false
                     if (file == null) return@launch
-                    if (kind != null) preview = file else openFile(context, file, media.mimetype)
+                    if (kind != null) preview = file else opener.open(file, media.mimetype)
                 }
             }
             .padding(WZ.Space.space4),
@@ -756,13 +798,24 @@ private fun TextFileCard(media: ChatEntry.MediaContent, bubble: Boolean, ownBubb
         }
     }
 
-    fun open() {
+    val opener = rememberFileOpener()
+
+    /** Saves the file, as Download in the message menu does; before Android 10 only pictures can be saved */
+    fun download() {
         if (loader == null || loading) return
         scope.launch {
             loading = true
-            val file = runCatching { loader.file(media.source, media.filename) }.getOrNull()
-            loading = false
-            if (file != null) openFile(context, file, media.mimetype)
+            try {
+                val file = runCatching { loader.file(media.source, media.filename) }.getOrNull()
+                when {
+                    file == null -> CopyToast.show(L10n.format("common.somethingWentWrong"), CopyToast.Kind.error)
+                    canSaveToDownloads || media.mimetype.orEmpty().startsWith("image/") ->
+                        downloadMedia(context, media, file)
+                    else -> opener.open(file, media.mimetype)
+                }
+            } finally {
+                loading = false
+            }
         }
     }
 
@@ -770,7 +823,7 @@ private fun TextFileCard(media: ChatEntry.MediaContent, bubble: Boolean, ownBubb
     previewFile?.let { file ->
         FilePreviewDialog(FilePreviewKind.text, file, media.filename, media.mimetype, onFallback = {
             previewFile = null
-            openFile(context, file, media.mimetype)
+            opener.open(file, media.mimetype)
         }, onDismiss = { previewFile = null })
     }
 
@@ -863,7 +916,7 @@ private fun TextFileCard(media: ChatEntry.MediaContent, bubble: Boolean, ownBubb
                     "download-simple",
                     tint = theme.textMuted,
                     contentDescription = tr("common.download"),
-                    modifier = Modifier.clickable { open() },
+                    modifier = Modifier.clickable { download() },
                 )
             }
         }

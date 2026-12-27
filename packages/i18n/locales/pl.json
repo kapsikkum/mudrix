@@ -1565,6 +1565,7 @@
       "open": "Podgląd",
       "zoom": "Powiększenie",
       "failed": "Nie można wyświetlić podglądu tego pliku.",
+      "noApp": "Żadna aplikacja nie może otworzyć tego pliku.",
       "showRaw": "Pokaż surowy tekst",
       "showFormatted": "Pokaż sformatowany"
     },
