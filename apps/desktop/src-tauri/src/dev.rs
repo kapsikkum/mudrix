@@ -2,8 +2,8 @@
 //! or share a toast identity: its own app id, a name that says "Dev" and an icon with a badge on it. Built
 //! installers are unchanged, even the unsigned debug-profile ones CI publishes for testing.
 
+use crate::rt::AppHandle;
 use tauri::image::Image;
-use tauri::AppHandle;
 
 /// `tauri dev` runs without Tauri's `custom-protocol` feature; a `tauri build --debug` installer has it.
 pub const IS_DEV: bool = tauri::is_dev();

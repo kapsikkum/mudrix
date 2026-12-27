@@ -13,8 +13,10 @@ use base64::Engine;
 use serde::{Deserialize, Serialize};
 use tauri::{
     ipc::{Channel, InvokeResponseBody},
-    AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder, WindowEvent,
+    Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder, WindowEvent,
 };
+
+use crate::rt::AppHandle;
 
 #[cfg(target_os = "macos")]
 mod macos;

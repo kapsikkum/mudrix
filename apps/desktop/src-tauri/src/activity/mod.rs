@@ -31,7 +31,9 @@ mod scan;
 use serde::{Deserialize, Serialize};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::Duration;
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::{Emitter, Manager, State};
+
+use crate::rt::AppHandle;
 
 /// The event the main window hears when the detected activity changes.
 const EVENT: &str = "desktop://activity";

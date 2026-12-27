@@ -21,6 +21,7 @@ mod media_stream;
 mod permissions;
 mod popout;
 mod rpc;
+mod rt;
 mod screen_share;
 mod screenshare;
 mod settings;
@@ -34,7 +35,9 @@ mod video_frame;
 
 use std::sync::Mutex;
 
-use tauri::{window::Color, AppHandle, Manager, Runtime, Url, WebviewWindow, WebviewWindowBuilder};
+use tauri::{window::Color, AppHandle, Manager, Runtime, Url, WebviewWindowBuilder};
+
+use crate::rt::{Rt, WebviewWindow};
 #[cfg(debug_assertions)]
 use tauri_plugin_single_instance as _;
 use tauri_plugin_window_state::WindowExt as _;
@@ -85,7 +88,7 @@ fn is_uuid(value: &str) -> bool {
 
 /// Deletes the database directory of a signed-out account (`StoreConfig.location`)
 #[tauri::command]
-fn core_delete_store(app: AppHandle, location: String) -> Result<(), String> {
+fn core_delete_store(app: crate::rt::AppHandle, location: String) -> Result<(), String> {
     if !is_store_location(&location) {
         return Err("invalid store location".into());
     }
@@ -140,7 +143,7 @@ fn set_background_color(window: WebviewWindow, color: Color) {
 /// Restarts the whole shell: the recovery path when the webview is stuck and a page reload is
 /// not enough. The store and settings live on disk, so nothing is lost.
 #[tauri::command]
-fn restart_app(app: AppHandle) {
+fn restart_app(app: crate::rt::AppHandle) {
     app.restart();
 }
 
@@ -203,7 +206,7 @@ fn webview_data_folder() -> &'static str {
 
 // WebKitGTK before 2.52 aborts the whole app when an element goes fullscreen
 #[cfg(target_os = "linux")]
-fn disable_broken_fullscreen(window: &tauri::WebviewWindow) -> tauri::Result<()> {
+fn disable_broken_fullscreen(window: &crate::rt::WebviewWindow) -> tauri::Result<()> {
     let version = unsafe {
         use webkit2gtk::ffi::{webkit_get_major_version, webkit_get_minor_version};
         (webkit_get_major_version(), webkit_get_minor_version())
@@ -224,7 +227,7 @@ fn disable_broken_fullscreen(window: &tauri::WebviewWindow) -> tauri::Result<()>
 // Flatpak runtime does; without it the web app still says that calls need WebRTC.
 // `reload`: the page already loaded without them, and only a reload lets it see them.
 #[cfg(target_os = "linux")]
-pub(crate) fn enable_calls(window: &tauri::WebviewWindow, reload: bool) -> tauri::Result<()> {
+pub(crate) fn enable_calls(window: &crate::rt::WebviewWindow, reload: bool) -> tauri::Result<()> {
     window.with_webview(move |webview| {
         use webkit2gtk::{SettingsExt, WebViewExt};
         let view = webview.inner();
@@ -256,7 +259,7 @@ fn ensure_font_dpi() {
 
 // WebKit's watchdog kills a hung web process after ~10 s; nothing would put a page back on screen
 #[cfg(target_os = "linux")]
-fn recover_dead_web_process(window: &tauri::WebviewWindow) -> tauri::Result<()> {
+fn recover_dead_web_process(window: &crate::rt::WebviewWindow) -> tauri::Result<()> {
     use std::sync::{
         atomic::{AtomicU32, Ordering},
         Arc,
@@ -300,7 +303,7 @@ pub fn run() {
     }
 
     #[allow(unused_mut)]
-    let mut builder = tauri::Builder::default();
+    let mut builder = tauri::Builder::<Rt>::default();
     // Shipped installers are debug-profile builds (unsigned), so gate on the dev session, not
     // the profile: a `tauri dev` run may sit next to the installed app, an installer may not
     if !dev::IS_DEV {

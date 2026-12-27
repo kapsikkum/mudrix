@@ -6,10 +6,9 @@
 //! webview: WebView2 would show Edge's prompt for "localhost".
 
 use serde::{Deserialize, Serialize};
-use tauri::{
-    webview::{PermissionKind, PermissionResponse},
-    AppHandle,
-};
+use tauri::webview::{PermissionKind, PermissionResponse};
+
+use crate::rt::AppHandle;
 use tauri_plugin_opener::OpenerExt;
 
 /// The person's answer for one permission.

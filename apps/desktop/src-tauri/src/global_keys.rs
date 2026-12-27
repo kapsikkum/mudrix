@@ -10,7 +10,9 @@ use std::{
 
 use device_query::{DeviceQuery, DeviceState, Keycode};
 use serde::Serialize;
-use tauri::{AppHandle, Emitter};
+use tauri::Emitter;
+
+use crate::rt::AppHandle;
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 
 #[cfg(target_os = "linux")]

@@ -18,7 +18,9 @@ use mudrix_core::{
     CallSession, MudrixClient,
 };
 use serde_json::{json, Value};
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{Emitter, Manager};
+
+use crate::rt::AppHandle;
 use tokio::{
     io::AsyncWriteExt,
     net::{TcpListener, TcpStream},

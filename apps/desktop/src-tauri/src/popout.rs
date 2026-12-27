@@ -9,7 +9,9 @@
 
 use crate::MAIN_WINDOW;
 use tauri::webview::{NewWindowFeatures, NewWindowResponse};
-use tauri::{AppHandle, Emitter, Manager, Url, WebviewUrl, WebviewWindowBuilder, WindowEvent, Wry};
+use tauri::{Emitter, Manager, Url, WebviewUrl, WebviewWindowBuilder, WindowEvent};
+
+use crate::rt::{AppHandle, Rt};
 
 /// Label of the call window. Also on the window-state denylist (see `lib.rs`).
 pub const POPOUT_WINDOW: &str = "call-popout";
@@ -32,7 +34,7 @@ pub fn on_new_window(
     app: &AppHandle,
     url: Url,
     features: NewWindowFeatures,
-) -> NewWindowResponse<Wry> {
+) -> NewWindowResponse<Rt> {
     // Only our own page: the same origin as the window that asked, not just the same path
     let same_origin = app
         .get_webview_window(MAIN_WINDOW)

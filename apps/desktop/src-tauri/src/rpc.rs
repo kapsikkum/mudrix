@@ -34,7 +34,7 @@ impl Core {
 // Async so it runs on the Tokio runtime: `reset` stops the old clients' sync in the background
 #[tauri::command]
 pub async fn rpc_connect(
-    app: tauri::AppHandle,
+    app: crate::rt::AppHandle,
     core: tauri::State<'_, Core>,
     streams: tauri::State<'_, crate::media_stream::Streams>,
     events: Channel<String>,

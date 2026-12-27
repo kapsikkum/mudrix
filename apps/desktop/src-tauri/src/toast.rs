@@ -11,7 +11,9 @@ pub use imp::{init, show};
 
 #[cfg(windows)]
 mod imp {
-    use tauri::{AppHandle, Manager};
+    use tauri::Manager;
+
+    use crate::rt::AppHandle;
     use windows::core::{w, HSTRING, PCWSTR};
     use windows::Win32::Foundation::ERROR_SUCCESS;
     use windows::Win32::System::Registry::{

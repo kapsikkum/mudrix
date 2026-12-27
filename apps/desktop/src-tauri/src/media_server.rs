@@ -26,7 +26,7 @@ pub struct Server {
 }
 
 /// Starts the loopback server; its port goes into the URL `media_stream_open` hands the app
-pub fn start(app: tauri::AppHandle) -> std::io::Result<Server> {
+pub fn start(app: crate::rt::AppHandle) -> std::io::Result<Server> {
     let listener = std::net::TcpListener::bind(("127.0.0.1", 0))?;
     listener.set_nonblocking(true)?;
     let port = listener.local_addr()?.port();
@@ -106,7 +106,7 @@ async fn send(socket: &mut TcpStream, bytes: &[u8]) -> std::io::Result<()> {
     }
 }
 
-async fn serve(app: tauri::AppHandle, mut socket: TcpStream) -> std::io::Result<()> {
+async fn serve(app: crate::rt::AppHandle, mut socket: TcpStream) -> std::io::Result<()> {
     let mut buf = vec![0u8; 8192];
     let mut read = 0;
     let head = timeout(HEAD_TIMEOUT, async {

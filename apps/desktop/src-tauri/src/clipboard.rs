@@ -12,7 +12,7 @@ pub struct ClipboardFile {
 }
 
 #[tauri::command]
-pub async fn clipboard_files(app: tauri::AppHandle) -> Result<Vec<ClipboardFile>, String> {
+pub async fn clipboard_files(app: crate::rt::AppHandle) -> Result<Vec<ClipboardFile>, String> {
     #[cfg(target_os = "linux")]
     {
         let (tx, rx) = tokio::sync::oneshot::channel();
@@ -57,7 +57,7 @@ impl DroppedPaths {
 /// Files are only dropped on the main window, so other windows (like the share picker) can't read them.
 #[tauri::command]
 pub async fn read_file_paths(
-    window: tauri::Window,
+    window: crate::rt::Window,
     dropped: tauri::State<'_, DroppedPaths>,
     paths: Vec<String>,
 ) -> Result<Vec<ClipboardFile>, String> {
