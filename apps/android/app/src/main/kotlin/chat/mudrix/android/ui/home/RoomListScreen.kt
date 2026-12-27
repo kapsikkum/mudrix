@@ -1001,11 +1001,9 @@ fun RoomRow(
 ) {
     val dmPresence = chat.mudrix.android.ui.cosmetics.rememberPresence(room.dmUserId)
     val prefs = LocalPrefs.current
-    // A DM row is one card: nameplate or not, every row shares the box, so the list never changes height
     val nameplate = cosmetics?.nameplate != null
     // Where the row fades into the art, a halo in the row's own colour keeps the text readable
     val plateHalo = if (nameplate) Shadow(theme.bgPrimary, Offset.Zero, blurRadius = 8f) else null
-    val dmRow = room.dmUserId != null
     val avatarSize = prefs.roomAvatarSize
     val inCall = voiceChannel && room.callParticipants.isNotEmpty()
     // Notification settings don't change it: a muted room's new messages still show
@@ -1026,9 +1024,8 @@ fun RoomRow(
 
     Row(
         modifier.fillMaxWidth()
-            // One card height for the whole DM list, with or without a nameplate
-            .heightIn(min = if (dmRow) 64.dp else 0.dp)
-            .padding(vertical = if (dmRow) WZ.Space.space0 else prefs.roomRowPadding),
+            .heightIn(min = WZ.Space.space11)
+            .padding(vertical = WZ.Space.space3),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(WZ.Space.space5),
     ) {

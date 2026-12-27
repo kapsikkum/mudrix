@@ -866,14 +866,15 @@ struct RoomRow: View {
     }
 
     var body: some View {
-        if room.isDirect, let partner = room.dmUserId, !partner.isEmpty {
-            CosmeticName(userId: partner, fullBleed: true) { rowContent }
-                // Air between two cards, unclipped by the list's zero row insets
-                .padding(.vertical, WZ.Space.space1)
-        } else {
-            rowContent
-                .padding(.vertical, dmRow ? WZ.Space.space1 : 0)
+        Group {
+            if room.isDirect, let partner = room.dmUserId, !partner.isEmpty {
+                CosmeticName(userId: partner, fullBleed: true) { rowContent }
+            } else {
+                rowContent
+            }
         }
+        // Split the gap between adjacent rows so nameplates do not touch.
+        .padding(.vertical, WZ.Space.space1 / 2)
     }
 
     /// A direct message's row is a card: the art fills it, so the name and the scrim follow it
@@ -952,12 +953,8 @@ struct RoomRow: View {
             }
             UnreadIndicator(unread: UnreadState(unread: hasUnread, mentions: mentions))
         }
-        // A DM card's own edges are the list's row inset, which is where a plain row's content starts,
-        // so neither kind adds horizontal padding inside it. A DM row's avatar always fits its 64pt
-        // card, so the density padding is vertical only for plain rows
-        .padding(.vertical, dmRow ? 0 : prefs.roomRowPadding)
-        // Every DM row is one card height, with or without a nameplate, so the list never jumps
-        .frame(minHeight: dmRow ? 64 : 0)
+        .padding(.vertical, WZ.Space.space3)
+        .frame(minHeight: WZ.Space.space11)
         .contentShape(Rectangle())
         .task(id: "\(room.isDirect)|\(room.dmUserId ?? "")|\(prefs.showPresenceDots)") {
             guard prefs.showPresenceDots, room.isDirect, let partnerId = room.dmUserId, !partnerId.isEmpty,
