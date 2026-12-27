@@ -46,6 +46,13 @@ on:
         description: 'Build the isolated Linux CEF startup artifact instead of the normal desktop matrix'
         default: false
         type: boolean
+      cef-dist-mode:
+        description: 'CEF distribution for the cef-spike build: "official" (pinned Spotify minimal) or "custom" (pinned codec-enabled, provisioned on the runner; docs/CEF_CODECS.md)'
+        default: 'official'
+        type: choice
+        options:
+          - official
+          - custom
       platforms:
         description: 'Runners to build on, as a JSON array'
         default: '["windows-latest","ubuntu-latest","macos-latest"]'
@@ -112,8 +119,12 @@ env:
 
 jobs:
   cef-spike:
-    if: github.event_name == 'workflow_dispatch' && inputs.cef-spike && github.ref == 'refs/heads/spike/linux-cef-startup'
+    if: >-
+      github.event_name == 'workflow_dispatch' && inputs.cef-spike &&
+      (github.ref == 'refs/heads/spike/linux-cef-startup' || github.ref == 'refs/heads/spike/cef-codecs')
     uses: ./.github/workflows/cef-spike.yml
+    with:
+      cef-dist-mode: ${{ inputs.cef-dist-mode || 'official' }}
 
   # The free-text `platforms` input ends up as the matrix, and a label is a shell in a data centre:
   # only the standard GitHub-hosted images are accepted. This job runs first, so an unknown label fails
