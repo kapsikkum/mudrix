@@ -178,6 +178,44 @@ renderer pid satisfies all same-pid conditions, clean exit 0, no
 own leftovers (`cleanup.log`). Mock log:
 `run.wAma1uHW/home/.var/app/chat.mudrix.qa.CefZypak/qa-mock-http.log`.
 
+### Migration gate: WebKitGTK → CEF → rollback (private Flatpak deployments)
+
+`migration-flatpak.sh` (this directory) proves the engine switch as
+real Flatpak deployment changes, not a raw binary swap: same app id
+`chat.mudrix.desktop`, same private user installation and profile,
+same ref branch `qa-migration` re-exported from a private repo.
+Stage 1 installs the exact shipped WebKitGTK binary (signed
+26.12.21 Flatpak extract, sha256 in RESULTS) and signs in **once**
+against the in-sandbox loopback mock. Stage 3 exports the exact CEF
+artifact and switches deployment (named-remote reinstall — plain
+`flatpak update` cannot resolve the hardlinked runtime's origin
+remote in the private install), must land on Home with no re-login,
+same core-store directory (`.../data/chat.mudrix.desktop/mudrix-<uuid>/`),
+and passes the same-pid mimic renderer proof. Stage 4 re-exports
+WebKit and switches back, again Home with no second login POST.
+WebKit stages close via windowclose + scoped TERM (rc=143 recorded
+honestly; WebKit hides on close); the CEF stage closes cleanly rc=0.
+`--unshare=network` is kept for every launch and the mock runs only
+on loopback inside each launch's sandbox.
+
+This tests session continuity across deployments, not the production
+manifest or the updater's `flatpak update`/portal path. It does not
+cover encrypted history, multiple accounts, or logout.
+
+Evidence (2026-12-27): `/tmp/opencode/mudrix-cef-flatpak-upgrade-qa/run.VTEHQMyH/`
+— PASS: refs/commits `56168d56…` (WebKit) → `d7b8e9ed…` (CEF) →
+`45b7672d…` (rollback), installed binary hashes match the exact
+sources, core-store dir `mudrix-647403c7-…` unchanged across stages
+with per-stage `restore_session` core-log lines, mock login POST
+count 1 total, CEF renderer candidate pid satisfies all same-pid
+conditions, no own leftovers. (Regenerable repo/build/install dirs
+were pruned from the evidence run; RESULTS/inventories/topology/
+screenshots/mock log retained.)
+
+The checked-in driver repeated the pass with required deployment-path
+and installed-hash checks in `run.IOZyBjy5/`. It also refused to launch
+when its private scratch base was missing.
+
 ## What is implemented here
 
 - `check-package-sandbox.sh` — fail-closed preflight over an assembled
@@ -189,6 +227,9 @@ own leftovers (`cleanup.log`). Mock log:
   use only the QA id, no host/home filesystem, no system bus, no
   all-devices, no `org.freedesktop.Flatpak` talk name.
   `--self-test` builds good/bad fixtures and asserts both outcomes.
+- `migration-flatpak.sh` — the WebKit→CEF→rollback gate above
+  (exact-artifact hash checks, in-sandbox mock, real ref updates,
+  core-store inventories per stage).
 - `cef-flatpak-zypak-smoke.sh [auto|spawn|mimic]` — assembles the QA
   package with `flatpak build-finish/build-export` (no downloads;
   GNOME 51 runtime hardlinked read-only from a private deploy),
