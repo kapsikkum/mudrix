@@ -1,4 +1,4 @@
-import { useRef, useState, type SyntheticEvent } from 'react';
+import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
 import { QrCodeIcon } from '@phosphor-icons/react';
 import { SignInWithQrModal } from '@/app/features/qrLogin/SignInWithQrModal';
 import { useSetAtom } from 'jotai';
@@ -23,6 +23,7 @@ import { AuthField } from './AuthField';
 import { ServerPicker, type ServerPickerState } from './ServerPicker';
 import { useMediaQuery } from '@/app/hooks/useMediaQuery';
 import { interpretIdentifier, toLoginIdentifier } from './signInIdentifier';
+import { usernameFocusIntent } from './usernameFocus';
 import type { Homeserver } from './useHomeserver';
 import * as css from './WelcomePage.css';
 import { openSafeExternalUrl } from '@/util/safeUrl';
@@ -60,6 +61,12 @@ export function LoginForm({
   const [qrOpen, setQrOpen] = useState(false);
   const idRef = useRef<HTMLInputElement>(null);
   const pwRef = useRef<HTMLInputElement>(null);
+  // Username focus is handed out by the effect below, not by autoFocus on mount: the
+  // password fields unmount while a server check runs with no remembered answer, so a
+  // remount must never take focus from the server address box (or from Done's button).
+  const editorUsedRef = useRef(false);
+  const enterFocusPendingRef = useRef(false);
+  const initialFocusGivenRef = useRef(false);
 
   const oidcMetadata = capabilities?.delegatedAuth ?? false;
   const ssoProviders = capabilities?.ssoProviders ?? [];
@@ -78,6 +85,24 @@ export function LoginForm({
   const idps = ssoProviders.flatMap((idp) => (idp.id ? [{ ...idp, id: idp.id }] : []));
   const isChecking = capabilitiesLoading && !capabilities;
   const qrAvailable = oidcMetadata && !!serverUrl && !!capabilities?.qrLogin;
+
+  useEffect(() => {
+    const intent = usernameFocusIntent({
+      formReady: !isChecking && hasPassword,
+      editorOpen: picker.open,
+      editorUsed: editorUsedRef.current,
+      coarsePointer,
+      enterPending: enterFocusPendingRef.current,
+      initialGiven: initialFocusGivenRef.current,
+    });
+    if (intent === 'enter') {
+      enterFocusPendingRef.current = false;
+      idRef.current?.focus();
+    } else if (intent === 'initial') {
+      initialFocusGivenRef.current = true;
+      idRef.current?.focus();
+    }
+  }, [picker.open, isChecking, hasPassword, coarsePointer]);
 
   const identifier = interpretIdentifier(username, hs.serverName);
   const byEmail = identifier?.kind === 'email' || identifier?.kind === 'phone';
@@ -254,8 +279,19 @@ export function LoginForm({
       <ServerPicker
         hs={hs}
         label={t('welcome.serverLabelLogin')}
-        {...picker}
-        onAddressEntered={() => (hasPassword ? idRef.current?.focus() : undefined)}
+        open={picker.open}
+        onOpenChange={(open) => {
+          if (open) {
+            editorUsedRef.current = true;
+            enterFocusPendingRef.current = false;
+          }
+          picker.onOpenChange(open);
+        }}
+        onAddressEntered={() => {
+          if (!hasPassword) return;
+          if (idRef.current) idRef.current.focus();
+          else enterFocusPendingRef.current = true;
+        }}
       />
 
       {isChecking ? (
@@ -275,7 +311,6 @@ export function LoginForm({
                 inputMode="email"
                 autoComplete="username"
                 enterKeyHint="next"
-                autoFocus={hasPassword && !coarsePointer}
                 value={username}
                 onChange={(e) => {
                   setUsername(e.target.value);
