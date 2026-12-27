@@ -258,7 +258,9 @@ export async function switchAccount(userId: string): Promise<void> {
   switching = true;
   await endSession();
   setActive(userId);
-  setStoredUserId(userId);
+  // The new document reads the active account from localStorage. Notifying React here would
+  // unmount the client and cancel every listener over IPC while the page is navigating, which
+  // can leave CEF's next document with lost replies and no paint (#437).
   window.location.assign(publicUrl(''));
 }
 
@@ -306,11 +308,11 @@ export async function logout(fallbackUserId?: string | null): Promise<void> {
 
   if (!userId) return;
   await deleteAccountData(userId);
-  const next = await forgetAccount(userId);
+  await forgetAccount(userId);
   if (!isCurrent) return;
-  setStoredUserId(next);
-  // Reload at the app root so RequireAuth routes signed-out tabs client-side. On CEF a hard
-  // load straight to /welcome after logout can lose IPC replies on the new document (#437).
+  // Reload at the app root so RequireAuth routes signed-out tabs client-side. Do not notify
+  // React first: unmounting during navigation floods IPC and can break CEF's next document
+  // (#437). This document can show the old account for the instant before it is replaced.
   window.location.assign(publicUrl(''));
 }
 
