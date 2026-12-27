@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -186,8 +187,13 @@ private fun QrSheet(
 ) {
     // Signing in starts with a few steps to follow; linking from a signed-in device goes straight to the camera
     var mode by remember { mutableStateOf<QrMode?>(if (introSteps == null) QrMode.Scan else null) }
-    // Both screens are rebuilt when the mode changes, so a half-done attempt never leaks into the next
-    WizardSheet(onDismiss = {}) {
+    // Counts the tries, so "Retry" after a failure starts over in the same mode
+    var attempt by remember { mutableIntStateOf(0) }
+    // Both screens are rebuilt when the mode changes, so a half-done attempt never leaks into the next.
+    // Back hides the sheet itself, so it has to close it for real: a hidden sheet that stays composed keeps
+    // its window over the screen and swallows every tap. A swipe or a tap outside would throw away a
+    // sign-in that is half done, so those leave the sheet up.
+    WizardSheet(onDismiss = onDismiss, dismissOnSwipe = false) {
         SheetTopBar(title, leading = { CloseButton(onDismiss) })
         Box(
             Modifier
@@ -204,9 +210,10 @@ private fun QrSheet(
                     showSteps = showSteps,
                     doneKey = doneKey,
                     switchMode = { mode = if (current == QrMode.Scan) QrMode.Show else QrMode.Scan },
+                    retry = { attempt++ },
                     onClose = onDismiss,
                     work = work,
-                    key = current,
+                    key = current to attempt,
                 )
             }
         }
@@ -256,6 +263,7 @@ private fun QrAttempt(
     showSteps: List<String>,
     doneKey: String?,
     switchMode: () -> Unit,
+    retry: () -> Unit,
     onClose: () -> Unit,
     work: suspend (ByteArray?, QrLoginControl, (QrLoginStatus) -> Unit) -> Unit,
     key: Any,
@@ -354,6 +362,9 @@ private fun QrAttempt(
             is QrFlow.Step.Failed -> {
                 PhIcon("x-circle", size = WZ.SizeIcon.xxl, tint = theme.error)
                 Text(tr(step.messageKey), style = body, color = theme.textPrimary, textAlign = TextAlign.Center)
+                // Retrying a scan goes back to the camera; retrying a shown code asks for a new one
+                PrimaryButton(tr("common.retry"), retry)
+                SecondaryButton(tr(if (mode == QrMode.Scan) "auth.qr.showQrInstead" else "auth.qr.scanQrInstead"), switchMode)
                 SecondaryButton(tr("common.close"), onClose)
             }
         }
