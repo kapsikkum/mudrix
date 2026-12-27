@@ -132,12 +132,14 @@ every path). Instead **Settings → About** offers "Update now" through `org.fre
 Flatpak 1.5 and newer). The update comes from the remote and branch the app was installed from, with
 Flatpak's own signature checks, so it only appears once the kapsikkum-apps repository has published
 it. That can be later than the GitHub release: the repository is rebuilt on a 6-hour schedule unless
-it is refreshed by hand (`RELEASING.md`). Mudrix has to be closed and opened again afterwards to
-run the new version.
+it is refreshed by hand (`RELEASING.md`). Flatpak's monitor checks on its own schedule, so the
+button may not appear immediately even after an update reaches the remote. On Flatpak 1.18.4 the
+default poll interval is 30 minutes. Mudrix has to be closed and opened again afterwards to run
+the new version.
 
 A build that adds permissions, a missing portal or a host that refuses the request falls back to
-the software center or `flatpak update chat.mudrix.desktop`. The manifest needs no permission for
-this; Flatpak lets every sandboxed app talk to `org.freedesktop.portal.*` names.
+the software center or `flatpak update chat.mudrix.desktop`. A host may also ask the first time
+whether Mudrix is allowed to install its own updates. No extra sandbox access is needed.
 
 ## Known limitations
 

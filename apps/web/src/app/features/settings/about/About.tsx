@@ -18,7 +18,7 @@ import { checkForUpdate, type UpdateCheck } from '@/util/versionCheck';
 import { displayVersion } from '@/util/versionDisplay';
 import { latestWhatsNew } from '@/app/features/whatsNew';
 import { useUpdateProgress } from '@/app/hooks/useUpdateProgress';
-<import {
+import {
   aboutCheckResult,
   aboutUpdateLabel,
   isUpdateBusyError,
@@ -57,7 +57,7 @@ export function About() {
   const [updateCheck, setUpdateCheck] = useState<UpdateCheck | 'checking' | null>(null);
   const [updateMode, setUpdateMode] = useState<'flatpak' | 'selfManaged' | 'manual' | null>(null);
   const managedByFlatpak = updateMode === 'flatpak';
-<  const {
+  const {
     percent: downloadPercent,
     ready: updateReady,
     activity: updateActivity,
@@ -74,7 +74,7 @@ export function About() {
     };
   }, []);
   const { state: flatpakState, install: installFlatpak } = useFlatpakUpdate(managedByFlatpak);
-  const flatpakView = flatpakUpdateView(flatpakState);
+  const flatpakView = flatpakUpdateView(flatpakState?.update ?? null);
   const checking = updateCheck === 'checking';
   // The web analogue of a downloaded installer: this visit's own check completed and found a
   // newer deployed version. Its click only reloads. Never set on desktop, where `ready`
@@ -261,7 +261,11 @@ export function About() {
                 </button>
               )}
             {managedByFlatpak && flatpakView.button === 'updateNow' && (
-              <button type="button" className={heroCss.downloadBtn} onClick={installFlatpak}>
+              <button
+                type="button"
+                className={heroCss.downloadBtn}
+                onClick={() => void installFlatpak()}
+              >
                 <DownloadSimpleIcon size={16} />
                 {t('update.flatpakUpdateNow')}
               </button>
