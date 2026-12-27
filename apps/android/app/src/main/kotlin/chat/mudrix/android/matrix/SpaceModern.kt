@@ -145,6 +145,25 @@ object SpaceModern {
         return result
     }
 
+    /**
+     * Where [categoryId] goes when moved one place up (`delta` -1) or down (+1) among the categories beside it: its
+     * parent space and that space's children in their new order. Null when there is no category on that side. Rooms
+     * listed between two categories are stepped over, since the page shows a space's rooms above all its categories.
+     */
+    fun movedCategory(graph: List<SpaceNode>, categoryId: String, delta: Int): Pair<String, List<String>>? {
+        val parent = parentOf(graph, categoryId) ?: return null
+        val node = graph.firstOrNull { it.spaceId == parent } ?: return null
+        val spaces = graph.mapTo(mutableSetOf()) { it.spaceId }
+        val ordered = orderedChildren(node).map { it.roomId }
+        val shown = ordered.filter { it in spaces }
+        val index = shown.indexOf(categoryId)
+        if (index < 0) return null
+        val neighbour = shown.getOrNull(index + delta) ?: return null
+        val result = (ordered - categoryId).toMutableList()
+        result.add(result.indexOf(neighbour) + if (delta > 0) 1 else 0, categoryId)
+        return parent to result
+    }
+
     /** Text channels first, voice channels below them; each kind keeps its own order */
     fun <T> arrange(rooms: List<T>, isVoice: (T) -> Boolean): List<T> = rooms.filterNot(isVoice) + rooms.filter(isVoice)
 

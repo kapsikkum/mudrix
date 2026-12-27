@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -52,6 +53,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.layout.heightIn
@@ -594,6 +596,8 @@ fun RoomListScreen(
                             notificationMode = roomList.notificationMode(room),
                             onSetNotificationMode = { mode -> scope.launch { roomList.setNotificationMode(room, mode) } },
                             reorder = if (canReorder(group)) ({ offset -> move(group, index, offset) }) else null,
+                            canMoveUp = index > 0,
+                            canMoveDown = index < group.rooms.lastIndex,
                             pinned = roomList.isPinned(room),
                             onTogglePin = if (room.isDirect) {
                                 ({ scope.launch { roomList.setPinned(room, !roomList.isPinned(room)) } })
@@ -781,6 +785,13 @@ private fun RoundToolButton(
     }
 }
 
+/**
+ * Takes the taps on a greyed-out button so they stop there. A disabled button lets a tap through to whatever is
+ * behind it, and behind a room row's reorder arrows is the row itself, which would open the room.
+ */
+private fun Modifier.swallowTaps(swallow: Boolean): Modifier =
+    if (swallow) pointerInput(Unit) { detectTapGestures { } } else this
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 private fun SwipeableRoomRow(
@@ -807,6 +818,9 @@ private fun SwipeableRoomRow(
     notificationMode: NotificationMode?,
     onSetNotificationMode: (NotificationMode?) -> Unit,
     reorder: ((Int) -> Unit)?,
+    /** False for the first room of its group, which has nowhere to go up to; and for the last one going down */
+    canMoveUp: Boolean = true,
+    canMoveDown: Boolean = true,
     /** Whether this DM is pinned to the top; only DMs can be pinned */
     pinned: Boolean = false,
     onTogglePin: (() -> Unit)? = null,
@@ -897,8 +911,8 @@ private fun SwipeableRoomRow(
                     mentionCount = mentionCount,
                 )
                 if (reorder != null) {
-                    BarButton("caret-left", tr("room.sections.moveUp"), { reorder(-1) }, modifier = Modifier.rotate(90f), weight = PhWeight.bold, tint = theme.textPrimary)
-                    BarButton("caret-left", tr("room.sections.moveDown"), { reorder(1) }, modifier = Modifier.rotate(-90f), weight = PhWeight.bold, tint = theme.textPrimary)
+                    BarButton("caret-left", tr("room.sections.moveUp"), { reorder(-1) }, modifier = Modifier.rotate(90f).swallowTaps(!canMoveUp), weight = PhWeight.bold, tint = theme.textPrimary, enabled = canMoveUp)
+                    BarButton("caret-left", tr("room.sections.moveDown"), { reorder(1) }, modifier = Modifier.rotate(-90f).swallowTaps(!canMoveDown), weight = PhWeight.bold, tint = theme.textPrimary, enabled = canMoveDown)
                 }
             }
             WizardMenu(
@@ -939,8 +953,8 @@ private fun SwipeableRoomRow(
                     )
                     onMoveToSection?.let { add(MenuItem(tr("room.sections.moveTo"), "list-bullets", onClick = it)) }
                     onMoveBy?.let { move ->
-                        add(MenuItem(tr("room.moveUp"), "arrow-up") { move(-1) })
-                        add(MenuItem(tr("room.moveDown"), "arrow-down") { move(1) })
+                        add(MenuItem(tr("room.moveUp"), "arrow-up", enabled = canMoveUp) { move(-1) })
+                        add(MenuItem(tr("room.moveDown"), "arrow-down", enabled = canMoveDown) { move(1) })
                     }
                     add(MenuItem(tr("common.invite"), "user-plus", onClick = onInvite))
                     add(
