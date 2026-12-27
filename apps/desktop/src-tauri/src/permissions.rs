@@ -63,6 +63,7 @@ impl Permissions {
 
 /// The answer to a webview's request. Only the app's own pages may ask: a page that somehow loaded
 /// elsewhere gets nothing.
+#[cfg_attr(target_os = "linux", allow(dead_code))]
 pub fn answer(kind: PermissionKind, app_page: bool) -> PermissionResponse {
     if !app_page {
         return PermissionResponse::Deny;

@@ -354,8 +354,10 @@ fn decode_webkit_value(bytes: &[u8]) -> Result<String, String> {
         return Err(ERR.into());
     }
     let units: Vec<u16> = bytes
-        .chunks_exact(2)
-        .map(|pair| u16::from_le_bytes([pair[0], pair[1]]))
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|pair| u16::from_le_bytes(*pair))
         .collect();
     let value = String::from_utf16(&units).map_err(|_| ERR.to_string())?;
     if value.contains('\0') || value.chars().count() > MAX_VALUE_CHARS {
@@ -557,6 +559,7 @@ fn build_import(
     ))
 }
 
+#[cfg(test)]
 fn import_entries(rows: &BTreeMap<String, Vec<u8>>) -> Result<Vec<ImportEntry>, String> {
     build_import(rows).map(|(entries, _locations)| entries)
 }
