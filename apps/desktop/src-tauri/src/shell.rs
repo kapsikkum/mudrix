@@ -59,7 +59,9 @@ pub fn apply_window_frame<R: Runtime>(window: &WebviewWindow<R>, controls: Windo
     if window.is_decorated().ok() == Some(native) {
         return;
     }
-    #[cfg(target_os = "linux")]
+    // The GTK titlebar swap reads the Wry webview's GTK window; under CEF it and the
+    // `set_decorations` fallback below are both off until CEF frame behavior is proven.
+    #[cfg(any())]
     {
         let target = window.clone();
         let _ = window.run_on_main_thread(move || set_gtk_frame(&target, native));
@@ -71,7 +73,7 @@ pub fn apply_window_frame<R: Runtime>(window: &WebviewWindow<R>, controls: Windo
 /// Linux: tao keeps a frameless Wayland window free of server-side decorations by giving it an
 /// empty titlebar widget, so turning decorations back on only shows that widget. The titlebar is
 /// swapped with the frame (GTK re-creates the window's surface when it changes).
-#[cfg(target_os = "linux")]
+#[cfg(any())]
 fn set_gtk_frame<R: Runtime>(window: &WebviewWindow<R>, native: bool) {
     use gtk::prelude::*;
     let Ok(gtk_window) = window.gtk_window() else {
@@ -157,7 +159,7 @@ pub fn show_main_window<R: Runtime>(app: &AppHandle<R>) {
 
 /// Saves a settings patch and applies its side effects (autostart entry, tray menu), then tells
 /// the web app
-pub fn apply_settings(app: &AppHandle, patch: &SettingsPatch) -> DesktopSettings {
+pub fn apply_settings(app: &crate::rt::AppHandle, patch: &SettingsPatch) -> DesktopSettings {
     if let Some(enable) = patch.launch_at_login {
         let autolaunch = app.autolaunch();
         let result = if enable {
@@ -191,7 +193,7 @@ pub fn apply_settings(app: &AppHandle, patch: &SettingsPatch) -> DesktopSettings
 }
 
 /// The user may have removed the autostart entry in the OS settings: the OS wins
-fn sync_autostart(app: &AppHandle, current: &mut DesktopSettings) {
+fn sync_autostart(app: &crate::rt::AppHandle, current: &mut DesktopSettings) {
     if let Ok(actual) = app.autolaunch().is_enabled() {
         if actual != current.launch_at_login {
             *current = settings::update(
@@ -206,19 +208,19 @@ fn sync_autostart(app: &AppHandle, current: &mut DesktopSettings) {
 }
 
 #[tauri::command]
-pub fn get_desktop_settings(app: AppHandle) -> DesktopSettings {
+pub fn get_desktop_settings(app: crate::rt::AppHandle) -> DesktopSettings {
     let mut current = settings::get(&app);
     sync_autostart(&app, &mut current);
     current
 }
 
 #[tauri::command]
-pub fn set_desktop_settings(app: AppHandle, patch: SettingsPatch) -> DesktopSettings {
+pub fn set_desktop_settings(app: crate::rt::AppHandle, patch: SettingsPatch) -> DesktopSettings {
     apply_settings(&app, &patch)
 }
 
 /// Unread messages and rooms with a mention: tray icon and tooltip, taskbar overlay, dock badge
 #[tauri::command]
-pub fn set_unread_count(app: AppHandle, total: u32, highlight: u32) {
+pub fn set_unread_count(app: crate::rt::AppHandle, total: u32, highlight: u32) {
     tray::set_unread(&app, total, highlight);
 }

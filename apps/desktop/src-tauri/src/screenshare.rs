@@ -9,7 +9,9 @@
 //! buttons.
 
 use crate::{shell, MAIN_WINDOW};
-use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
+use tauri::{Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
+
+use crate::rt::AppHandle;
 
 /// Label of the bar window. Also on the window-state denylist (see `lib.rs`).
 pub const BAR_WINDOW: &str = "screenshare-bar";

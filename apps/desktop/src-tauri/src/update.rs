@@ -4,7 +4,9 @@
 
 use std::{sync::Mutex, time::Duration};
 
-use tauri::{utils::config::BundleType, AppHandle, Emitter, Manager, State, Url};
+use tauri::{utils::config::BundleType, Emitter, Manager, State, Url};
+
+use crate::rt::AppHandle;
 use tauri_plugin_opener::OpenerExt;
 use tauri_plugin_updater::{Update, UpdaterExt};
 

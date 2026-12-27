@@ -532,7 +532,7 @@ impl IActivateAudioInterfaceCompletionHandler_Impl for Activated_Impl {
 
 static BROWSER_PROCESS: AtomicU32 = AtomicU32::new(0);
 
-pub fn track_webview(webview: &tauri::WebviewWindow) {
+pub fn track_webview(webview: &crate::rt::WebviewWindow) {
     let _ = webview.with_webview(|webview| {
         let mut pid = 0;
         let found = unsafe {

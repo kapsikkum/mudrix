@@ -4,7 +4,9 @@
 //! are written to disk here.
 
 use base64::Engine as _;
-use tauri::{AppHandle, Manager};
+use tauri::Manager;
+
+use crate::rt::AppHandle;
 use tauri_plugin_dialog::DialogExt;
 
 /// Keeps a file name safe to create: no directories, no characters Windows rejects.

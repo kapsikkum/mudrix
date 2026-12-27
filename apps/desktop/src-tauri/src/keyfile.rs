@@ -10,7 +10,9 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-use tauri::{AppHandle, State};
+use tauri::State;
+
+use crate::rt::AppHandle;
 use tauri_plugin_dialog::{DialogExt, FilePath};
 
 /// The dialog's filter: key files are plain text (Element's format, armoured).

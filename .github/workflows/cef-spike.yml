@@ -1,0 +1,72 @@
+name: CEF spike (#312 prototype)
+
+# Called only by a manual Desktop dispatch on spike/linux-cef-startup. This builds the
+# Linux CEF binary and stages the runtime files for an isolated startup test.
+# No bundle is produced (packaging is a separate, later step) and no signing secrets
+# are exposed. The first `cargo build` downloads the CEF distribution via cef-dll-sys
+# into $CEF_PATH; that is the expensive step this workflow exists to absorb.
+on:
+  workflow_call:
+
+concurrency:
+  group: cef-spike-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build CEF binary + stage runtime
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      CEF_PATH: ${{ github.workspace }}/.cef
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: ./.github/actions/setup-rust
+        with:
+          cache-key: cef-spike
+
+      - uses: ./.github/actions/tauri-linux-deps
+
+      # cef-dll-sys builds with cmake/clang; CEF links NSS/NSPR at runtime (upstream
+      # .gitlab/ci/desktop.yml build-desktop-linux apt line).
+      - name: CEF build libraries
+        shell: bash
+        run: |
+          sudo apt-get install -y --no-install-recommends cmake clang libnss3 libnspr4 libpipewire-0.3-dev libxkbcommon-x11-0
+
+      - run: npm ci --ignore-scripts
+
+      - name: Design tokens
+        run: npm run tokens
+
+      # Downloads the CEF distribution into $CEF_PATH (cef-dll-sys/download-cef).
+      - name: Cargo build (fetches CEF)
+        shell: bash
+        run: cargo build --locked --release -p mudrix-desktop
+
+      - name: Stage CEF runtime files
+        run: node apps/desktop/scripts/stage-cef.mjs
+
+      # beforeBuildCommand (tsc + vite build --mode desktop) builds the web UI that
+      # Tauri embeds; --no-bundle keeps this a raw-binary attempt only.
+      - name: Tauri build (no bundle)
+        run: npm run tauri -w @mudrix/desktop -- build --no-bundle
+
+      - name: Stage and check the startup artifact
+        shell: bash
+        run: |
+          install -Dm755 target/release/mudrix-desktop cef-spike/bin/mudrix-desktop
+          mkdir -p cef-spike/lib/mudrix
+          cp -a apps/desktop/src-tauri/cef-dist/. cef-spike/lib/mudrix/
+          test -f cef-spike/lib/mudrix/libcef.so
+          du -sh cef-spike cef-spike/lib/mudrix/libcef.so
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cef-spike-binary
+          path: cef-spike/
+          retention-days: 7

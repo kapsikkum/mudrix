@@ -226,7 +226,7 @@ impl ShownIds {
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
 pub fn show_notification(
-    app: AppHandle,
+    app: crate::rt::AppHandle,
     shown: State<'_, Shown>,
     title: String,
     body: String,
@@ -261,7 +261,7 @@ pub fn show_notification(
 /// cannot: notify-rust has no way to remove a delivered notification there, and the Windows
 /// toasts (see `toast`) are sent without a tag to remove them by, so they stay until dismissed.
 #[tauri::command]
-pub fn close_notifications(app: AppHandle, shown: State<'_, Shown>, tag: String) {
+pub fn close_notifications(app: crate::rt::AppHandle, shown: State<'_, Shown>, tag: String) {
     let ids = shown.0.lock().unwrap().take(&tag);
     if ids.is_empty() {
         return;

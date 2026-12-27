@@ -13,7 +13,9 @@ use ashpd::desktop::{
     ResponseError, Session,
 };
 use futures_util::{stream, StreamExt};
-use tauri::{AppHandle, Emitter};
+use tauri::Emitter;
+
+use crate::rt::AppHandle;
 use tokio::sync::{mpsc, oneshot, OnceCell};
 
 use super::KeyEvent;

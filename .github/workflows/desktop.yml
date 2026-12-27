@@ -42,6 +42,10 @@ on:
       - .github/actions/**
   workflow_dispatch:
     inputs:
+      cef-spike:
+        description: 'Build the isolated Linux CEF startup artifact instead of the normal desktop matrix'
+        default: false
+        type: boolean
       platforms:
         description: 'Runners to build on, as a JSON array'
         default: '["windows-latest","ubuntu-latest","macos-latest"]'
@@ -107,10 +111,15 @@ env:
   VITE_KLIPY_API_KEY: ${{ secrets.VITE_KLIPY_API_KEY }}
 
 jobs:
+  cef-spike:
+    if: github.event_name == 'workflow_dispatch' && inputs.cef-spike && github.ref == 'refs/heads/spike/linux-cef-startup'
+    uses: ./.github/workflows/cef-spike.yml
+
   # The free-text `platforms` input ends up as the matrix, and a label is a shell in a data centre:
   # only the standard GitHub-hosted images are accepted. This job runs first, so an unknown label fails
   # here instead of asking for a runner.
   validate:
+    if: ${{ !inputs.cef-spike }}
     name: Validate the runner labels
     runs-on: ubuntu-latest
     timeout-minutes: 5

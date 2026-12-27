@@ -107,21 +107,21 @@ impl DesktopSettings {
 
 pub struct SettingsState(pub Mutex<DesktopSettings>);
 
-fn file(app: &AppHandle) -> Option<PathBuf> {
+fn file(app: &crate::rt::AppHandle) -> Option<PathBuf> {
     app.path()
         .app_config_dir()
         .ok()
         .map(|d| d.join("desktop.json"))
 }
 
-pub fn load(app: &AppHandle) -> DesktopSettings {
+pub fn load(app: &crate::rt::AppHandle) -> DesktopSettings {
     file(app)
         .and_then(|p| std::fs::read_to_string(p).ok())
         .and_then(|s| serde_json::from_str(&s).ok())
         .unwrap_or_default()
 }
 
-fn save(app: &AppHandle, settings: &DesktopSettings) {
+fn save(app: &crate::rt::AppHandle, settings: &DesktopSettings) {
     let Some(path) = file(app) else { return };
     if let Some(dir) = path.parent() {
         if let Err(e) = std::fs::create_dir_all(dir) {
@@ -146,7 +146,7 @@ fn save(app: &AppHandle, settings: &DesktopSettings) {
     }
 }
 
-pub fn get(app: &AppHandle) -> DesktopSettings {
+pub fn get(app: &crate::rt::AppHandle) -> DesktopSettings {
     app.state::<SettingsState>().0.lock().unwrap().clone()
 }
 
@@ -159,7 +159,7 @@ pub fn get_if_ready<R: tauri::Runtime>(app: &AppHandle<R>) -> Option<DesktopSett
 
 /// Apply a patch, persist it and return the new settings. Side effects (autostart
 /// entry, tray check mark) are the caller's business, see `shell::apply_settings`.
-pub fn update(app: &AppHandle, patch: &SettingsPatch) -> DesktopSettings {
+pub fn update(app: &crate::rt::AppHandle, patch: &SettingsPatch) -> DesktopSettings {
     let state = app.state::<SettingsState>();
     let mut guard = state.0.lock().unwrap();
     guard.apply(patch);

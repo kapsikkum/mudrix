@@ -8,7 +8,7 @@ mod browser_call;
 mod clipboard;
 mod dev;
 mod downloads;
-#[cfg(target_os = "linux")]
+#[cfg(any())]
 mod file_drop;
 mod global_keys;
 mod keep_awake;
@@ -21,6 +21,7 @@ mod media_stream;
 mod permissions;
 mod popout;
 mod rpc;
+mod rt;
 mod screen_share;
 mod screenshare;
 mod settings;
@@ -34,7 +35,9 @@ mod video_frame;
 
 use std::sync::Mutex;
 
-use tauri::{window::Color, AppHandle, Manager, Runtime, Url, WebviewWindow, WebviewWindowBuilder};
+use tauri::{window::Color, AppHandle, Manager, Runtime, Url, WebviewWindowBuilder};
+
+use crate::rt::{Rt, WebviewWindow};
 #[cfg(debug_assertions)]
 use tauri_plugin_single_instance as _;
 use tauri_plugin_window_state::WindowExt as _;
@@ -85,7 +88,7 @@ fn is_uuid(value: &str) -> bool {
 
 /// Deletes the database directory of a signed-out account (`StoreConfig.location`)
 #[tauri::command]
-fn core_delete_store(app: AppHandle, location: String) -> Result<(), String> {
+fn core_delete_store(app: crate::rt::AppHandle, location: String) -> Result<(), String> {
     if !is_store_location(&location) {
         return Err("invalid store location".into());
     }
@@ -140,7 +143,7 @@ fn set_background_color(window: WebviewWindow, color: Color) {
 /// Restarts the whole shell: the recovery path when the webview is stuck and a page reload is
 /// not enough. The store and settings live on disk, so nothing is lost.
 #[tauri::command]
-fn restart_app(app: AppHandle) {
+fn restart_app(app: crate::rt::AppHandle) {
     app.restart();
 }
 
@@ -202,8 +205,8 @@ fn webview_data_folder() -> &'static str {
 }
 
 // WebKitGTK before 2.52 aborts the whole app when an element goes fullscreen
-#[cfg(target_os = "linux")]
-fn disable_broken_fullscreen(window: &tauri::WebviewWindow) -> tauri::Result<()> {
+#[cfg(any())]
+fn disable_broken_fullscreen(window: &crate::rt::WebviewWindow) -> tauri::Result<()> {
     let version = unsafe {
         use webkit2gtk::ffi::{webkit_get_major_version, webkit_get_minor_version};
         (webkit_get_major_version(), webkit_get_minor_version())
@@ -223,8 +226,8 @@ fn disable_broken_fullscreen(window: &tauri::WebviewWindow) -> tauri::Result<()>
 // them on. The WebKitGTK build has to have WebRTC compiled in, which not every distribution or
 // Flatpak runtime does; without it the web app still says that calls need WebRTC.
 // `reload`: the page already loaded without them, and only a reload lets it see them.
-#[cfg(target_os = "linux")]
-pub(crate) fn enable_calls(window: &tauri::WebviewWindow, reload: bool) -> tauri::Result<()> {
+#[cfg(any())]
+pub(crate) fn enable_calls(window: &crate::rt::WebviewWindow, reload: bool) -> tauri::Result<()> {
     window.with_webview(move |webview| {
         use webkit2gtk::{SettingsExt, WebViewExt};
         let view = webview.inner();
@@ -255,8 +258,8 @@ fn ensure_font_dpi() {
 }
 
 // WebKit's watchdog kills a hung web process after ~10 s; nothing would put a page back on screen
-#[cfg(target_os = "linux")]
-fn recover_dead_web_process(window: &tauri::WebviewWindow) -> tauri::Result<()> {
+#[cfg(any())]
+fn recover_dead_web_process(window: &crate::rt::WebviewWindow) -> tauri::Result<()> {
     use std::sync::{
         atomic::{AtomicU32, Ordering},
         Arc,
@@ -287,7 +290,137 @@ fn recover_dead_web_process(window: &tauri::WebviewWindow) -> tauri::Result<()> 
     })
 }
 
+/// CEF startup for the Linux prototype branch (#312), ported from upstream `start_cef`
+/// (`4b4829151`, fixes through `ec3651f0e`). This branch links CEF on Linux
+/// unconditionally (upstream-style selection, see `rt.rs`); non-Linux keeps Wry.
+#[cfg(target_os = "linux")]
+fn chromium_args() -> Vec<(String, Option<String>)> {
+    use std::os::unix::fs::MetadataExt;
+    // Setuid helper staged beside the binary, or under `lib/mudrix` in a tarball install
+    // (the deb/rpm postinst owns it; packaging is a later spike step). Process-local env
+    // only: nothing on the host changes. No helper, no Chromium flags: no sandbox
+    // weakening anywhere in this prototype, so CEF fails closed where neither the helper
+    // nor user namespaces exist — startup blocker to measure in CI, never hidden here.
+    let helper = std::env::current_exe()
+        .ok()
+        .and_then(|exe| exe.canonicalize().ok())
+        .into_iter()
+        .flat_map(|exe| {
+            [
+                exe.parent().map(|dir| dir.join("chrome-sandbox")),
+                exe.parent()
+                    .and_then(|dir| dir.parent())
+                    .map(|dir| dir.join("lib/mudrix/chrome-sandbox")),
+            ]
+        })
+        .flatten()
+        .find(|path| {
+            std::fs::metadata(path).is_ok_and(|meta| meta.uid() == 0 && meta.mode() & 0o4000 != 0)
+        });
+    if let Some(helper) = helper {
+        std::env::set_var("CHROME_DEVEL_SANDBOX", helper);
+    }
+    Vec::new()
+}
+
+#[cfg(target_os = "linux")]
+fn wayland_window() -> bool {
+    let flatpak_wayland = std::path::Path::new("/.flatpak-info").exists()
+        && std::env::var_os("WAYLAND_DISPLAY").is_some_and(|display| !display.is_empty());
+    flatpak_wayland || std::env::var("MUDRIX_WAYLAND").is_ok_and(|value| value == "1")
+}
+
+#[cfg(target_os = "linux")]
+fn start_cef() -> bool {
+    use tauri_runtime_cef::{CefConfig, LinuxWindowing};
+    let wayland = wayland_window();
+    tauri_runtime_cef::configure(CefConfig {
+        identifier: "chat.mudrix.desktop".into(),
+        // Own cache namespace: never the WebKitGTK profile, and the engine switch needs
+        // no migration of webview data (account migration is a separate, blocked step).
+        cache_path: std::env::var_os("XDG_CACHE_HOME")
+            .map(std::path::PathBuf::from)
+            .filter(|dir| dir.is_absolute())
+            .or_else(|| {
+                std::env::var_os("HOME").map(|home| std::path::Path::new(&home).join(".cache"))
+            })
+            .map(|dir| dir.join("chat.mudrix.desktop").join("cef")),
+        // No custom media scheme: Mudrix serves timeline media over its loopback HTTP
+        // server (media_server.rs), which Chromium plays as-is.
+        custom_schemes: ["tauri", "ipc", "asset"].map(String::from).into(),
+        deep_link_schemes: vec!["chat.mudrix.desktop".into()],
+        command_line_args: chromium_args(),
+        linux_windowing: if wayland {
+            LinuxWindowing::Wayland
+        } else {
+            LinuxWindowing::X11
+        },
+        ..Default::default()
+    });
+    if std::env::args().any(|arg| arg.starts_with("--type=")) {
+        tauri_runtime_cef::run_cef_helper_process();
+        return false;
+    }
+    tauri_runtime_cef::set_popup_policy(|_| false);
+    tauri_runtime_cef::set_permission_policy(|request, responder| {
+        use tauri_runtime_cef::{DenyReason, PermissionKind, Verdict};
+        let local = request
+            .origin
+            .as_ref()
+            .is_some_and(|origin| origin.is_app_local());
+        if request.webview_label != "main" || !local {
+            return responder.deny(DenyReason::InvalidOrigin);
+        }
+        let verdicts = request
+            .kinds
+            .iter()
+            .map(|kind| match kind {
+                PermissionKind::Microphone
+                | PermissionKind::Camera
+                | PermissionKind::ScreenCapture
+                | PermissionKind::Geolocation => Verdict::Allow,
+                _ => Verdict::Deny,
+            })
+            .collect();
+        responder.decide(verdicts)
+    });
+    true
+}
+
+/// Second launch on Linux: hand args to the running instance over D-Bus before CEF
+/// starts. The single-instance plugin would do this too, but only once CEF runs, and
+/// CEF refuses to start while another instance holds its cache (upstream `7a012cfe3`).
+/// Names follow the plugin's default for our identifier
+/// (`chat.mudrix.desktop.SingleInstance`, path derived by replacing `.` with `/`).
+#[cfg(target_os = "linux")]
+fn hand_over_to_running_app() -> bool {
+    let args: Vec<String> = std::env::args_os()
+        .map(|arg| arg.to_string_lossy().into_owned())
+        .collect();
+    let cwd = std::env::current_dir().unwrap_or_default();
+    zbus::blocking::connection::Builder::session()
+        .and_then(|builder| {
+            builder
+                .method_timeout(std::time::Duration::from_secs(5))
+                .build()
+        })
+        .and_then(|bus| {
+            bus.call_method(
+                Some("chat.mudrix.desktop.SingleInstance"),
+                "/chat/mudrix/desktop/SingleInstance",
+                Some("org.SingleInstance.DBus"),
+                "ExecuteCallback",
+                &(args, cwd.to_string_lossy().as_ref()),
+            )
+        })
+        .is_ok()
+}
+
 pub fn run() {
+    #[cfg(target_os = "linux")]
+    if !start_cef() || hand_over_to_running_app() {
+        return;
+    }
     #[cfg(all(debug_assertions, windows))]
     if std::env::var_os("WEBVIEW2_USER_DATA_FOLDER").is_none() {
         if let Ok(local_data) = std::env::var("LOCALAPPDATA") {
@@ -300,7 +433,7 @@ pub fn run() {
     }
 
     #[allow(unused_mut)]
-    let mut builder = tauri::Builder::default();
+    let mut builder = tauri::Builder::<Rt>::default();
     // Shipped installers are debug-profile builds (unsigned), so gate on the dev session, not
     // the profile: a `tauri dev` run may sit next to the installed app, an installer may not
     if !dev::IS_DEV {
@@ -308,6 +441,14 @@ pub fn run() {
             focus_main(app)
         }));
     }
+
+    // Under CEF on Linux, permission verdicts come from tauri-runtime-cef's policy in
+    // `start_cef` (upstream wires the Wry hook only off-Linux); every other build keeps
+    // the Wry hook, which answers from the app's own pages only.
+    #[cfg(not(target_os = "linux"))]
+    let builder = builder.on_permission_request(|webview, kind| {
+        permissions::answer(kind, webview.url().is_ok_and(|url| is_app_url(&url)))
+    });
 
     let app = builder
         // Only the app's own pages may navigate, in every window (see the builder below too)
@@ -345,9 +486,6 @@ pub fn run() {
         .manage(screen_share::Capture::default())
         .manage(media_stream::Streams::default())
         .manage(browser_call::BrowserCall::default())
-        .on_permission_request(|webview, kind| {
-            permissions::answer(kind, webview.url().is_ok_and(|url| is_app_url(&url)))
-        })
         .on_window_event(|window, event| {
             if window.label() != MAIN_WINDOW {
                 return;
@@ -373,6 +511,16 @@ pub fn run() {
         })
         .setup(|app| {
             logs::setup(app.handle());
+            // CEF only (staged #312): GTK on Wayland next to CEF on XWayland crashes on
+            // monitor/scale changes (upstream `c73b85d9b`); keep GTK on CEF's backend.
+            #[cfg(target_os = "linux")]
+            {
+                if !wayland_window() {
+                    gtk::gdk::set_allowed_backends("x11");
+                }
+                gtk::init()?;
+                tauri_runtime_cef::install_x_error_handlers();
+            }
             // Account stores (`StoreConfig.location`) are relative paths: keep them in app data
             let data = store_dir(app.handle())?;
             std::fs::create_dir_all(&data)?;
@@ -427,13 +575,13 @@ pub fn run() {
                 // screen share's loopback capture has to exclude it by its own ID
                 #[cfg(windows)]
                 screen_share::track_webview(&window);
-                #[cfg(target_os = "linux")]
+                #[cfg(any())]
                 disable_broken_fullscreen(&window)?;
-                #[cfg(target_os = "linux")]
+                #[cfg(any())]
                 recover_dead_web_process(&window)?;
-                #[cfg(target_os = "linux")]
+                #[cfg(any())]
                 enable_calls(&window, true)?;
-                #[cfg(target_os = "linux")]
+                #[cfg(any())]
                 file_drop::install(&window)?;
                 if let Some(icon) = dev::window_icon() {
                     let _ = window.set_icon(icon);

@@ -7,7 +7,9 @@ use std::{
 };
 
 use serde::Deserialize;
-use tauri::{AppHandle, Url};
+use tauri::Url;
+
+use crate::rt::AppHandle;
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     net::{TcpListener, TcpStream},

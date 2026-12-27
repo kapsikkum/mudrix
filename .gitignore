@@ -65,3 +65,7 @@ graphify-out/
 
 # Local agent tooling state
 .serena/
+
+# CEF spike (#312 prototype): staged runtime files, never committed
+apps/desktop/src-tauri/cef-dist/
+.cef/

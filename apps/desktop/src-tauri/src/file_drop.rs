@@ -39,7 +39,7 @@ async fn portal_paths(key: &str) -> Result<Vec<PathBuf>, String> {
     Ok(paths.into_iter().map(PathBuf::from).collect())
 }
 
-pub fn install(window: &tauri::WebviewWindow) -> tauri::Result<()> {
+pub fn install(window: &crate::rt::WebviewWindow) -> tauri::Result<()> {
     let target = window.clone();
     window.with_webview(move |webview| {
         let view = webview.inner();

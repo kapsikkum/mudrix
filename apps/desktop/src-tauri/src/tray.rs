@@ -8,7 +8,9 @@ use std::sync::Mutex;
 use tauri::image::Image;
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Manager, Wry};
+use tauri::Manager;
+
+use crate::rt::{AppHandle, Rt};
 
 const TRAY_ID: &str = "main";
 
@@ -82,9 +84,9 @@ fn labels() -> TrayLabels {
 
 /// Handles kept so the menu can follow the "muted" setting and the app's language.
 pub struct TrayMenu {
-    open: MenuItem<Wry>,
-    mute: CheckMenuItem<Wry>,
-    quit: MenuItem<Wry>,
+    open: MenuItem<Rt>,
+    mute: CheckMenuItem<Rt>,
+    quit: MenuItem<Rt>,
 }
 
 pub fn build(app: &AppHandle) -> tauri::Result<()> {
