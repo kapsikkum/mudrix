@@ -4728,6 +4728,7 @@ dependencies = [
  "objc2-foundation",
  "objc2-screen-capture-kit",
  "rustix",
+ "rusqlite",
  "serde",
  "serde_json",
  "tauri",

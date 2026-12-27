@@ -1,6 +1,6 @@
 name: CEF spike (#312 prototype)
 
-# Called only by a manual Desktop dispatch on spike/linux-cef-startup. This builds the
+# Called only by a manual Desktop dispatch on an allowlisted prototype branch. This builds the
 # Linux CEF binary and stages the runtime files for an isolated startup test.
 # No bundle is produced (packaging is a separate, later step) and no signing secrets
 # are exposed. The first `cargo build` downloads the CEF distribution via cef-dll-sys

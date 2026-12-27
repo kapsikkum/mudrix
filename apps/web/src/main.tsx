@@ -14,6 +14,7 @@ import { installCompositionGuard } from '@/util/composition';
 import { installContextMenuGuard } from '@/util/contextMenuGuard';
 import { printConsoleWelcome } from '@/util/consoleWelcome';
 import { installDesktopHooks } from '@/bridge/desktop';
+import { bootstrapCefAccounts } from '@/bridge/cefBootstrap';
 import { isSharePickerWindow } from '@/bridge/sharePicker';
 import { ROUTER_BASENAME } from '@/util/publicUrl';
 import { installLogCapture } from '@/util/appLog';
@@ -93,7 +94,8 @@ if (isSharePickerWindow) {
 
   const root = document.getElementById('root');
   if (!root) throw new Error('Root element not found');
-  void Promise.all([loadClientConfig(), i18nReady]).then(() =>
+  // The CEF account import (#436) must land before anything enumerates accounts.
+  void Promise.all([loadClientConfig(), i18nReady, bootstrapCefAccounts()]).then(() =>
     createRoot(root).render(
       <StrictMode>
         <QueryClientProvider client={queryClient}>

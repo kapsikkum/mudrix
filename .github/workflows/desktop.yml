@@ -112,7 +112,10 @@ env:
 
 jobs:
   cef-spike:
-    if: github.event_name == 'workflow_dispatch' && inputs.cef-spike && github.ref == 'refs/heads/spike/linux-cef-startup'
+    if: >-
+      github.event_name == 'workflow_dispatch' && inputs.cef-spike &&
+      (github.ref == 'refs/heads/spike/linux-cef-startup' ||
+       github.ref == 'refs/heads/fix/cef-account-migration')
     uses: ./.github/workflows/cef-spike.yml
 
   # The free-text `platforms` input ends up as the matrix, and a label is a shell in a data centre:

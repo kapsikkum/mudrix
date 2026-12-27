@@ -5,6 +5,8 @@ mod activity;
 mod audio_session;
 mod badge;
 mod browser_call;
+#[cfg(target_os = "linux")]
+mod cef_migration;
 mod clipboard;
 mod dev;
 mod downloads;
@@ -334,17 +336,17 @@ fn wayland_window() -> bool {
 fn start_cef() -> bool {
     use tauri_runtime_cef::{CefConfig, LinuxWindowing};
     let wayland = wayland_window();
+    let is_helper = std::env::args().any(|arg| arg.starts_with("--type="));
     tauri_runtime_cef::configure(CefConfig {
         identifier: "chat.mudrix.desktop".into(),
-        // Own cache namespace: never the WebKitGTK profile, and the engine switch needs
-        // no migration of webview data (account migration is a separate, blocked step).
-        cache_path: std::env::var_os("XDG_CACHE_HOME")
-            .map(std::path::PathBuf::from)
-            .filter(|dir| dir.is_absolute())
-            .or_else(|| {
-                std::env::var_os("HOME").map(|home| std::path::Path::new(&home).join(".cache"))
-            })
-            .map(|dir| dir.join("chat.mudrix.desktop").join("cef")),
+        // Own profile namespace: never the WebKitGTK profile. Path choice only —
+        // this runs before the single-instance hand-over, so it must not mutate
+        // anything: a populated legacy cache profile stays authoritative and
+        // untouched (another instance may hold it), fresh profiles start under
+        // persistent XDG data (see cef_migration::resolve_cef_path). Helper
+        // processes compute the identical path. The account registry itself is
+        // imported separately by cef_migration, once.
+        cache_path: cef_migration::cef_cache_path(),
         // No custom media scheme: Mudrix serves timeline media over its loopback HTTP
         // server (media_server.rs), which Chromium plays as-is.
         custom_schemes: ["tauri", "ipc", "asset"].map(String::from).into(),
@@ -357,7 +359,7 @@ fn start_cef() -> bool {
         },
         ..Default::default()
     });
-    if std::env::args().any(|arg| arg.starts_with("--type=")) {
+    if is_helper {
         tauri_runtime_cef::run_cef_helper_process();
         return false;
     }
@@ -608,6 +610,12 @@ pub fn run() {
             rpc::rpc_release,
             rpc::rpc_cancel,
             core_delete_store,
+            #[cfg(target_os = "linux")]
+            cef_migration::cef_migration_status,
+            #[cfg(target_os = "linux")]
+            cef_migration::cef_migration_import,
+            #[cfg(target_os = "linux")]
+            cef_migration::cef_migration_mark_done,
             logs::open_log_dir,
             logs::write_web_log,
             media_stream::media_stream_open,
