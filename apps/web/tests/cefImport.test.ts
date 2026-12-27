@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   applyCefImport,
-  CEF_SETTLED_SESSION_KEY,
-  cefSessionSettled,
+  CEF_SETTLED_KEY,
+  cefMigrationSettled,
   cefStoragePopulated,
   type CefImportEntry,
 } from '../src/core/cefImport.ts';
@@ -157,11 +157,11 @@ test('active pointer repairs from the wz key only when consistent', () => {
   assert.equal(storage.data.get(STORAGE_KEY_ACTIVE_ACCOUNT), '@a:x.invalid');
 });
 
-test('settled session marker is explicit and survives only while its storage does', () => {
-  const session = memory();
-  assert.equal(cefSessionSettled(session), false);
-  session.setItem(CEF_SETTLED_SESSION_KEY, '1');
-  assert.equal(cefSessionSettled(session), true);
-  assert.equal(cefStoragePopulated(session), false);
-  assert.match(CEF_SETTLED_SESSION_KEY, /^mudrix\.cef/);
+test('settled migration marker is explicit and does not populate the account registry', () => {
+  const storage = memory();
+  assert.equal(cefMigrationSettled(storage), false);
+  storage.setItem(CEF_SETTLED_KEY, '1');
+  assert.equal(cefMigrationSettled(storage), true);
+  assert.equal(cefStoragePopulated(storage), false);
+  assert.match(CEF_SETTLED_KEY, /^mudrix\.cef/);
 });

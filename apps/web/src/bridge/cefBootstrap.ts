@@ -2,8 +2,8 @@ import { invoke } from '@tauri-apps/api/core';
 import { isLinuxDesktop } from './desktop';
 import {
   applyCefImport,
-  cefSessionSettled,
-  CEF_SETTLED_SESSION_KEY,
+  cefMigrationSettled,
+  CEF_SETTLED_KEY,
   cefStoragePopulated,
   type CefImportEntry,
 } from '@/core/cefImport';
@@ -22,17 +22,18 @@ export async function bootstrapCefAccounts(): Promise<void> {
   // Chromium's UA carries Chrome/; WebKitGTK's does not. The native commands also
   // refuse any caller that is not the main window on an app URL.
   if (!isLinuxDesktop || !/Chrome\//.test(navigator.userAgent)) return;
-  // A hard navigation (logout, account switch, reload) keeps this tab's session
-  // storage. Once the durable native marker is known set, don't gate rendering on
-  // another IPC round trip to the new document's frame.
+  // CEF hard navigations (logout, account switch, reload) get a fresh renderer
+  // frame where a redundant IPC round trip can stall before first render. The
+  // durable native marker still governs imports; this local flag only remembers
+  // that this profile already verified it, so later documents skip that check.
   try {
-    if (cefSessionSettled(sessionStorage)) return;
+    if (cefMigrationSettled(localStorage)) return;
   } catch {
     // Storage unavailable: fall through to the native check.
   }
   const rememberSettled = () => {
     try {
-      sessionStorage.setItem(CEF_SETTLED_SESSION_KEY, '1');
+      localStorage.setItem(CEF_SETTLED_KEY, '1');
     } catch {
       // The durable native marker still decides future launches.
     }
