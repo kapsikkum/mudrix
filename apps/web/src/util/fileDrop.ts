@@ -4,8 +4,9 @@
  * Tauri replaces the webview's drop target with its own, which turns off `AllowExternalDrop` and
  * with it the `dragenter`/`dragover`/`drop` events a drop zone needs, so windows call
  * `disable_drag_drop_handler()` to give the page those events back. The one exception is the main
- * window on Linux, where WebKitGTK hides dragged files from the page anyway: it keeps Tauri's
- * handler and the shell reads the paths from `onDragDropEvent` instead.
+ * window on Linux (CEF): it keeps Tauri's handler, the CEF runtime reports the dropped files'
+ * native paths, and the shell reads them back through `readFilePaths` — the shell,
+ * not the page, decides which paths may be read, and folders are filtered out there.
  */
 
 const FILES = 'Files';

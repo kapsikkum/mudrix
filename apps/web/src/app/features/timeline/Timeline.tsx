@@ -922,9 +922,13 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
     )
   );
   const clearDroppedFile = useCallback(() => setDroppedFile(null), []);
+  const nativeDrop = window.desktopAPI?.readFilePaths !== undefined;
 
-  // Linux: WebKitGTK never hands the page a dropped File, so the shell reads the paths GTK gives
-  // it. The same drag in the browser or on Windows/macOS arrives through `dropProps` above.
+  // Linux desktop: the shell reads the dropped files' native paths itself (CEF
+  // reports them, folders included; the shell keeps only readable files). The
+  // same drag in the browser or on Windows/macOS arrives through `dropProps`
+  // above, so with the native reader present the zone takes no DOM drop:
+  // Chromium would hand the page the same files again, without their paths.
   useEffect(() => {
     const readPaths = window.desktopAPI?.readFilePaths;
     if (!readPaths) return undefined;
@@ -1392,7 +1396,7 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
                 overflow: 'hidden',
                 position: 'relative',
               }}
-              {...dropProps}
+              {...(nativeDrop ? {} : dropProps)}
             >
               {isDragging && canPost && (
                 <div className={css.chatDropZone}>

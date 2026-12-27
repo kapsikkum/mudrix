@@ -10,8 +10,6 @@ mod cef_migration;
 mod clipboard;
 mod dev;
 mod downloads;
-#[cfg(any())]
-mod file_drop;
 mod global_keys;
 mod keep_awake;
 mod keyfile;
@@ -499,6 +497,15 @@ pub fn run() {
             ) {
                 shell::check_fullscreen(window.app_handle());
             }
+            // Native drops the OS hands the window itself (X11) arrive here; the
+            // CEF handler's drops arrive as webview events below. Either way the
+            // paths of the last main-window drop are remembered, so the page may
+            // read only files the user actually dropped (`read_file_paths`).
+            if let tauri::WindowEvent::DragDrop(tauri::DragDropEvent::Drop { paths, .. }) = event {
+                if let Some(dropped) = window.app_handle().try_state::<clipboard::DroppedPaths>() {
+                    dropped.set(paths);
+                }
+            }
             if matches!(event, tauri::WindowEvent::Destroyed) {
                 screenshare::close_bar(window.app_handle());
                 popout::close_popout(window.app_handle());
@@ -508,6 +515,19 @@ pub fn run() {
                 }
                 if let Some(keep_awake) = window.app_handle().try_state::<keep_awake::KeepAwake>() {
                     keep_awake.clear();
+                }
+            }
+        })
+        .on_webview_event(|webview, event| {
+            // CEF on Linux reports native drops as webview events; remember the
+            // main window's dropped paths for `read_file_paths` (see above).
+            if webview.label() == MAIN_WINDOW {
+                if let tauri::WebviewEvent::DragDrop(tauri::DragDropEvent::Drop { paths, .. }) =
+                    event
+                {
+                    if let Some(dropped) = webview.try_state::<clipboard::DroppedPaths>() {
+                        dropped.set(paths);
+                    }
                 }
             }
         })
@@ -558,7 +578,12 @@ pub fn run() {
                 let window = window.decorations(loaded.window_controls.native_frame());
                 #[cfg(windows)]
                 let window = window.content_protected(loaded.block_screen_capture);
-                // Linux installs a portal-aware GTK handler below; other shells use DOM Files.
+                // Linux (CEF) keeps Tauri's drag-and-drop handler: the CEF runtime
+                // collects the dropped files' native paths itself and reports them
+                // as drag-drop events (see `on_webview_event` below), which the
+                // page reads through `read_file_paths`. Other shells turn the
+                // handler off and use DOM `File` drops.
+                #[cfg(not(target_os = "linux"))]
                 let window = window.disable_drag_drop_handler();
                 #[cfg(all(debug_assertions, windows))]
                 let window = window
@@ -583,8 +608,6 @@ pub fn run() {
                 recover_dead_web_process(&window)?;
                 #[cfg(any())]
                 enable_calls(&window, true)?;
-                #[cfg(any())]
-                file_drop::install(&window)?;
                 if let Some(icon) = dev::window_icon() {
                     let _ = window.set_icon(icon);
                 }

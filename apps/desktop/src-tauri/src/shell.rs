@@ -59,34 +59,12 @@ pub fn apply_window_frame<R: Runtime>(window: &WebviewWindow<R>, controls: Windo
     if window.is_decorated().ok() == Some(native) {
         return;
     }
-    // The GTK titlebar swap reads the Wry webview's GTK window; under CEF it and the
-    // `set_decorations` fallback below are both off until CEF frame behavior is proven.
-    #[cfg(any())]
-    {
-        let target = window.clone();
-        let _ = window.run_on_main_thread(move || set_gtk_frame(&target, native));
-    }
-    #[cfg(not(target_os = "linux"))]
+    // CEF implements `set_decorations` on its X11 (winit) backend. Its native
+    // Wayland backend settles decorations when the window is created and
+    // ignores this call (pinned `tauri-runtime-cef`), so on Wayland a frame
+    // change takes effect on the next start. The old GTK titlebar swap cannot
+    // run under CEF: `gtk_window()` always fails there.
     let _ = window.set_decorations(native);
-}
-
-/// Linux: tao keeps a frameless Wayland window free of server-side decorations by giving it an
-/// empty titlebar widget, so turning decorations back on only shows that widget. The titlebar is
-/// swapped with the frame (GTK re-creates the window's surface when it changes).
-#[cfg(any())]
-fn set_gtk_frame<R: Runtime>(window: &WebviewWindow<R>, native: bool) {
-    use gtk::prelude::*;
-    let Ok(gtk_window) = window.gtk_window() else {
-        return;
-    };
-    if gtk_window.display().backend().is_wayland() {
-        if native {
-            gtk_window.set_titlebar(None::<&gtk::Widget>);
-        } else {
-            gtk_window.set_titlebar(Some(&gtk::EventBox::new()));
-        }
-    }
-    gtk_window.set_decorated(native);
 }
 
 /// Clicking the tray can take the focus first, so this goes by the window order instead
