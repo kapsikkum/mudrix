@@ -9,12 +9,25 @@
   autoPatchelfHook,
   wrapGAppsHook3,
   alsa-lib,
-  gtk3,
+  atk,
+  at-spi2-atk,
+  at-spi2-core,
+  cairo,
+  cups,
+  dbus,
+  expat,
+  fontconfig,
   glib-networking,
   gst_all_1,
+  gtk3,
   libayatana-appindicator,
-  libsoup_3,
-  webkitgtk_4_1,
+  libgbm,
+  libxkbcommon,
+  nss,
+  nspr,
+  pango,
+  pipewire,
+  systemd,
   xorg,
   # The release the default `tarball` comes from. It follows the root package.json, which is the source
   # of truth for the version (RELEASING.md); a pre-release is spelled out in full, as in the tarball
@@ -47,14 +60,34 @@ stdenv.mkDerivation {
     wrapGAppsHook3
   ];
 
-  # What the binary links or loads at runtime: the WebKitGTK 4.1 webview, GTK 3, the tray icon
-  # (libayatana-appindicator, which libappindicator-sys dlopens), glib-networking (https in the webview), ALSA and GStreamer for calls, and X11
-  # for input and idle detection.
+  # What the binary and the bundled CEF runtime link at runtime. The web UI now renders in
+  # libcef.so under lib/mudrix (found via the binary's $ORIGIN/../lib/mudrix runpath, whose
+  # resources, ANGLE/Vulkan helpers and chrome-sandbox ship in the tarball), so the old
+  # WebKitGTK 4.1 / libsoup inputs are gone. Unlike a nix-built GTK stack, the prebuilt
+  # libcef.so starts with only a $ORIGIN runpath, so everything it links directly is listed
+  # here for autoPatchelfHook: NSS/NSPR, GBM, ATK/AT-SPI, CUPS, D-Bus, expat, xkbcommon and
+  # the X11 extensions, on top of GTK 3 for the shell window and the tray icon
+  # (libayatana-appindicator, which libappindicator-sys dlopens). glib-networking still
+  # provides the GIO TLS modules the shell itself uses. ALSA and GStreamer serve calls.
   buildInputs = [
-    webkitgtk_4_1
-    libsoup_3
     gtk3
-    # TLS for the webview: without it WebKitGTK cannot load a single https image or video
+    atk
+    cairo
+    pango
+    at-spi2-atk
+    at-spi2-core
+    nss
+    nspr
+    libgbm
+    cups
+    dbus
+    expat
+    libxkbcommon
+    # libudev.so.1 (device enumeration) lives in systemd's lib output
+    (lib.getLib systemd)
+    # dlopened by CEF/Skia at runtime, not linked by any shipped ELF; see preFixup
+    (lib.getLib fontconfig)
+    pipewire
     glib-networking
     libayatana-appindicator
     alsa-lib
@@ -69,6 +102,11 @@ stdenv.mkDerivation {
     xorg.libXi
     xorg.libXtst
     xorg.libxcb
+    xorg.libXcomposite
+    xorg.libXdamage
+    xorg.libXext
+    xorg.libXfixes
+    xorg.libXrandr
   ];
 
   # The tarball holds usr/ (bin, applications, icons) and LICENSE at its root.
@@ -82,11 +120,15 @@ stdenv.mkDerivation {
     runHook postInstall
   '';
 
-  # Two things are found by path rather than through the rpath: the tray library, which
-  # libappindicator-sys dlopens by soname, and GStreamer's plugins. The wrapper is built in fixupPhase.
+  # Three things are found by path rather than through the rpath: the tray library, which
+  # libappindicator-sys dlopens by soname; libpipewire-0.3.so.0 and libfontconfig.so.1, which
+  # CEF dlopens (screen capture and Skia fontconfig), so autoPatchelfHook never adds them; and
+  # the bundled CEF runtime itself, whose $ORIGIN runpath the deb relies on to prefer its own
+  # ANGLE/Vulkan helpers. The sandbox helper (lib/mudrix/chrome-sandbox) is left exactly as
+  # shipped: no --no-sandbox and no setuid wrapper, matching the deb.
   preFixup = ''
     gappsWrapperArgs+=(
-      --prefix LD_LIBRARY_PATH : ${lib.makeLibraryPath [ libayatana-appindicator ]}
+      --prefix LD_LIBRARY_PATH : "$out/lib/mudrix:${lib.makeLibraryPath [ libayatana-appindicator pipewire (lib.getLib fontconfig) ]}"
       --prefix GST_PLUGIN_SYSTEM_PATH_1_0 : ${
         lib.makeSearchPath "lib/gstreamer-1.0" [
           gst_all_1.gst-plugins-base

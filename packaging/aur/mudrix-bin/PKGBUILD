@@ -7,7 +7,15 @@ pkgdesc='End-to-end encrypted Matrix client'
 arch=('x86_64')
 url='https://github.com/kapsikkum/mudrix'
 license=('AGPL-3.0-only')
-depends=('webkit2gtk-4.1' 'gtk3' 'libayatana-appindicator' 'gst-plugins-base' 'gst-plugins-good')
+# The tarball's usr/ carries the bundled CEF runtime in usr/lib/mudrix (libcef.so and its
+# ANGLE/Vulkan helpers, the pak/dat resources and chrome-sandbox), which the binary finds at
+# $ORIGIN/../lib/mudrix. These are the system libraries that runtime links or dlopens, matching
+# the deb/rpm dependency list in tauri.conf.json; the old webkit2gtk-4.1 webview is gone.
+depends=('gtk3' 'libayatana-appindicator' 'nss' 'nspr' 'mesa' 'alsa-lib'
+         'libxkbcommon' 'libxkbcommon-x11' 'at-spi2-atk' 'libcups'
+         'libxcomposite' 'libxdamage' 'libxfixes' 'libxrandr' 'libxext' 'libx11' 'libxcb'
+         'dbus' 'expat' 'systemd-libs' 'pipewire'
+         'gst-plugins-base' 'gst-plugins-good')
 optdepends=('gst-plugins-bad: voice and video calls' 'gst-libav: more video formats')
 provides=('mudrix')
 conflicts=('mudrix')
