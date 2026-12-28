@@ -18,6 +18,12 @@ export interface TabLockHandlers {
   onState?: (state: TabLockState) => void;
   /** Another tab asked for the lock: stop the client and let go of the store. */
   onTakenOver?: () => void | Promise<void>;
+  /**
+   * This guard was disposed (its lock released) while subscribed. `current` keeps its
+   * last state, so a subscriber gating on it alone would keep treating the store as
+   * held; it must drop this guard and reacquire a fresh one instead.
+   */
+  onDisposed?: () => void;
 }
 
 /** The part of the Web Locks API the guard uses, small enough to fake in tests. */
@@ -93,7 +99,17 @@ export class TabLock {
     return this.state;
   }
 
+  /** Whether `dispose()` has released this guard. Its `current` state is stale afterwards. */
+  get isClosed(): boolean {
+    return this.closed;
+  }
+
   subscribe(handlers: TabLockHandlers): () => void {
+    if (this.closed) {
+      // Never report the stale last state (often `acquired`) of a disposed guard.
+      handlers.onDisposed?.();
+      return () => {};
+    }
     this.handlers = handlers;
     handlers.onState?.(this.state);
     return () => {
@@ -108,8 +124,11 @@ export class TabLock {
    * at once, never held), so the person can retry instead of waiting forever.
    */
   async takeOver(timeoutMs: number = TAKEOVER_TIMEOUT_MS): Promise<boolean> {
+    // A disposed guard keeps its last state, often `acquired`; it holds no lock,
+    // so it must never report a takeover as granted.
+    if (this.closed) return false;
     if (this.state === 'acquired') return true;
-    if (this.closed || !this.locks) return false;
+    if (!this.locks) return false;
     this.channel?.postMessage({ type: TAKEOVER, key: this.key });
     const release = await this.request(false, timeoutMs);
     if (!release || this.closed) {
@@ -159,9 +178,13 @@ export class TabLock {
    * Releases the lock now. The page going away releases it too. A disposed guard is also
    * dropped from the registry and its takeover handlers forgotten, so the next
    * `tabLockFor` for the store builds a fresh guard instead of reusing this closed one
-   * (whose channel is shut and which a late takeover must never act through).
+   * (whose channel is shut and which a late takeover must never act through). A
+   * subscriber is notified through `onDisposed` (after the registry drop) so it can
+   * reacquire instead of restoring on a guard that no longer holds the lock.
    */
   dispose(): void {
+    if (this.closed) return;
+    const onDisposed = this.handlers.onDisposed;
     this.closed = true;
     this.handlers = {};
     this.releaseBarrier = null;
@@ -169,6 +192,9 @@ export class TabLock {
     this.release = null;
     this.channel?.close();
     if (guards.get(this.key) === this) guards.delete(this.key);
+    // Notify last, once the registry no longer holds this guard: a subscriber that
+    // reacquires synchronously must get (and register) a fresh guard, not this one.
+    onDisposed?.();
   }
 
   private async acquire(): Promise<void> {
@@ -279,6 +305,12 @@ export class TabLock {
 export function tabLockFor(storeLocation: string): TabLock {
   const key = `mudrix-store:${storeLocation}`;
   let guard = guards.get(key);
+  // `dispose()` already drops its guard from the registry; never hand a closed one
+  // out again even if a stale entry somehow survived.
+  if (guard?.isClosed) {
+    guards.delete(key);
+    guard = undefined;
+  }
   if (!guard) {
     guard = new TabLock(key);
     guards.set(key, guard);

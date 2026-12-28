@@ -6,7 +6,13 @@ import { currentRoomIdAtom, roomSearchAtom, globalSearchOpenAtom } from '@/app/s
 import { RoomSearchField } from '@/app/features/roomSearch';
 import { MODIFIER_KEY } from '@/app/util/platform';
 import { useDrawnWindowControls } from '@/bridge/windowControls';
-import { desktopPlatform, type DrawnControls } from '@/bridge/windowControlsStyle';
+import {
+  desktopPlatform,
+  shouldStartWindowDrag,
+  shouldToggleWindowMaximize,
+  titleBarDragHandling,
+  type DrawnControls,
+} from '@/bridge/windowControlsStyle';
 import { WindowControls } from './WindowControls';
 import * as css from './TitleBar.css';
 
@@ -63,27 +69,43 @@ function X11ResizeGrips({ controls }: { controls: DrawnControls | null }) {
 
 export function TitleBar({ start, center, end, fixed }: TitleBarProps) {
   const controls = useDrawnWindowControls();
-  // The CEF runtime injects no drag-region handling on X11 (Wry does), so the
-  // drawn title bar starts the window move itself there; other shells keep the
-  // injected behaviour. Native Wayland is excluded in both startup frames: a
-  // system frame owns dragging, and a custom frame is dragged through the
-  // title bar's CSS `-webkit-app-region` areas (see TitleBar.css), which the
-  // CEF Wayland runtime forwards to the compositor.
-  const linuxDrag =
-    import.meta.env.DESKTOP &&
-    desktopPlatform(navigator.userAgent) === 'linux' &&
-    window.__MUDRIX_WAYLAND__ !== true;
+  // Exactly one drag path may handle a gesture. On Linux/X11 the drawn title
+  // bar starts the window move itself (the CEF runtime is not guaranteed to
+  // inject drag-region handling there), so it must not also carry
+  // `data-tauri-drag-region`, or Tauri's injected `drag.js` handles the same
+  // press and double-click a second time. Everywhere else the attribute stays
+  // and the manual handlers stay off: native Wayland is excluded in both
+  // startup frames (a system frame owns dragging; a custom frame is dragged
+  // through the title bar's CSS `-webkit-app-region` areas, see TitleBar.css,
+  // which the CEF Wayland runtime forwards to the compositor), and
+  // macOS/Windows keep the injected behaviour.
+  const dragHandling = titleBarDragHandling(
+    import.meta.env.DESKTOP,
+    desktopPlatform(navigator.userAgent),
+    window.__MUDRIX_WAYLAND__ === true
+  );
   const onTitleMouseDown = (e: ReactMouseEvent<HTMLElement>) => {
-    if (e.button !== 0) return;
-    // The second click of a double-click must not start a move drag.
-    if (e.detail > 1) return;
-    if ((e.target as HTMLElement).closest('button, input, textarea, select, a')) return;
+    if (
+      !shouldStartWindowDrag({
+        button: e.button,
+        detail: e.detail,
+        target: e.target as HTMLElement,
+      })
+    )
+      return;
     void import('@tauri-apps/api/window')
       .then(({ getCurrentWindow }) => getCurrentWindow().startDragging())
       .catch(() => {});
   };
   const onTitleDoubleClick = (e: ReactMouseEvent<HTMLElement>) => {
-    if ((e.target as HTMLElement).closest('button, input, textarea, select, a')) return;
+    if (
+      !shouldToggleWindowMaximize({
+        button: e.button,
+        detail: e.detail,
+        target: e.target as HTMLElement,
+      })
+    )
+      return;
     void import('@tauri-apps/api/window')
       .then(({ getCurrentWindow }) => getCurrentWindow().toggleMaximize())
       .catch(() => {});
@@ -92,9 +114,9 @@ export function TitleBar({ start, center, end, fixed }: TitleBarProps) {
     <>
       <header
         className={fixed ? css.titleBarFixed : css.titleBar}
-        data-tauri-drag-region
-        onMouseDown={linuxDrag ? onTitleMouseDown : undefined}
-        onDoubleClick={linuxDrag ? onTitleDoubleClick : undefined}
+        data-tauri-drag-region={dragHandling.dragRegionAttribute ? true : undefined}
+        onMouseDown={dragHandling.manual ? onTitleMouseDown : undefined}
+        onDoubleClick={dragHandling.manual ? onTitleDoubleClick : undefined}
       >
         {start && <div className={css.start}>{start}</div>}
         {center && (
@@ -105,7 +127,7 @@ export function TitleBar({ start, center, end, fixed }: TitleBarProps) {
         {end && <div className={css.end}>{end}</div>}
         {controls && <WindowControls variant={controls} />}
       </header>
-      {linuxDrag && <X11ResizeGrips controls={controls} />}
+      {dragHandling.manual && <X11ResizeGrips controls={controls} />}
     </>
   );
 }
