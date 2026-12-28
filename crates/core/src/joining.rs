@@ -1,5 +1,5 @@
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     sync::{Arc, Mutex},
 };
 
@@ -50,6 +50,9 @@ type Rooms = HashMap<OwnedRoomId, JoinedHere>;
 /// state can take minutes to deliver it, and the room list mustn't take them for ghost rooms.
 pub(crate) struct JoinedHereState {
     rooms: Arc<Mutex<Option<Rooms>>>,
+    /// Rooms the homeserver confirms this account has left but the SDK still holds as joined
+    /// (a leave that answered not found): hidden from the room list for this session
+    dropped: Arc<Mutex<HashSet<OwnedRoomId>>>,
     changes: tokio::sync::watch::Sender<u64>,
 }
 
@@ -57,6 +60,7 @@ impl Default for JoinedHereState {
     fn default() -> Self {
         Self {
             rooms: Default::default(),
+            dropped: Default::default(),
             changes: tokio::sync::watch::channel(0).0,
         }
     }
@@ -134,6 +138,34 @@ impl MudrixClient {
         self.save_joined_here().await;
         self.joined_here.changes.send_modify(|n| *n += 1);
         added
+    }
+
+    /// A filter that is false for rooms dropped as stale (see `dropped`)
+    pub(crate) fn dropped_filter(&self) -> impl Fn(&RoomId) -> bool + Send + Sync {
+        let dropped = self.joined_here.dropped.clone();
+        move |id| dropped.lock().expect("dropped rooms").contains(id)
+    }
+
+    /// Drops a room the homeserver confirms this account has left: hidden from the list at once
+    /// (the SDK has no public way to forget a room it still counts as joined), removed from the
+    /// persisted store and the event cache, and forgotten as a room joined here.
+    pub(crate) async fn drop_stale_room(&self, room_id: &RoomId) {
+        self.joined_here
+            .dropped
+            .lock()
+            .expect("dropped rooms")
+            .insert(room_id.to_owned());
+        self.forget_join(room_id).await;
+        // Wake the room list even when the room was not one joined here, so its filter rebuilds
+        self.joined_here.changes.send_modify(|n| *n += 1);
+        if let Err(e) = self.sdk().state_store().remove_room(room_id).await {
+            tracing::warn!("Couldn't remove the stale room {room_id} from the store: {e}");
+        }
+        if let Some(cache) = self.sdk().event_cache() {
+            if let Err(e) = cache.forget_room(room_id).await {
+                tracing::warn!("Couldn't forget the stale room {room_id} in the event cache: {e}");
+            }
+        }
     }
 
     pub(crate) async fn forget_join(&self, room_id: &RoomId) {

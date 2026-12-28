@@ -201,7 +201,7 @@ impl MudrixClient {
                 };
                 sections.push(SpaceSection {
                     name: name.unwrap_or_else(|| section.space_id.clone()),
-                    avatar_url: room.and_then(|r| r.avatar_url()).map(|u| u.to_string()),
+                    avatar_url: room.and_then(|r| crate::rooms::explicit_avatar_url(r)),
                     space_id: section.space_id,
                     parent_id: section.parent_id,
                     depth: section.depth,

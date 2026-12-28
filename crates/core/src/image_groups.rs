@@ -273,7 +273,9 @@ fn can_join(first: &TimelineEntry, last: &TimelineEntry, next: &TimelineEntry) -
     }
     match (gallery_tag(first), gallery_tag(next)) {
         (Some(tag), Some(next_tag)) => tag == next_tag,
-        (Some(_), None) => matches!(send_state, Some(SendState::Sending)),
+        // A still image on its way joins the tagged group it follows; a GIF on its way has no
+        // tag yet either, but received GIFs stay out of untagged groups, so it stays alone
+        (Some(_), None) => matches!(send_state, Some(SendState::Sending)) && !is_animated(media),
         (None, Some(_)) => false,
         (None, None) => {
             !is_animated(media)
@@ -1255,6 +1257,13 @@ mod tests {
         };
         let entries = [tagged_gif("a", 0), tagged_gif("b", SEC)];
         assert_eq!(shown(&entries, &on()), ids(&[&["a", "b"]]));
+        // A GIF still sending (no tag on its local echo yet) does not join the tagged group,
+        // while a still image still sending does (see `own_image_on_its_way_joins_the_tagged_group`)
+        let entries = [
+            tagged_gif("a", 0),
+            with(gif("b", "@a:x", SEC), set_send_state(SendState::Sending)),
+        ];
+        assert_eq!(shown(&entries, &on()), ids(&[&["a"], &["b"]]));
     }
 
     #[test]

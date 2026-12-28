@@ -167,7 +167,8 @@ async fn details_of(room: &Room) -> RoomDetails {
         topic,
         topic_html,
         topic_blocks,
-        avatar_url: room.avatar_url().map(|u| u.to_string()),
+        // The room's own art only; a DM's partner picture comes from the summary's DM fields
+        avatar_url: crate::rooms::explicit_avatar_url(room),
         canonical_alias: room.canonical_alias().map(|a| a.to_string()),
         is_encrypted,
         is_public: room.is_public().unwrap_or(false),

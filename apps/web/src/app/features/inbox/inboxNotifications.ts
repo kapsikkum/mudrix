@@ -27,6 +27,29 @@ export function mergeMentionCounts(
   return merged;
 }
 
+/**
+ * How many mentions to ask the core for in one room: at least `floor`, and at least the badge
+ * count (the room's own count or the server's, whichever is higher), so the inbox can show every
+ * mention the badge counts — a room with more than `floor` mentions is not trimmed to `floor`.
+ */
+export function mentionLimitForRoom(count: number, floor = 15): number {
+  return Math.max(floor, Math.max(0, count));
+}
+
+/**
+ * A signature of the rooms' own mention counts. It changes when a receipt (marking read) or an
+ * account-state change (push rules moving a highlight) moves any count, which is when the cached
+ * server notifications stop describing the same unread set and must be refetched.
+ */
+export function mentionCountsSignature(
+  rooms: readonly { id: string; unreadMentions: number }[]
+): string {
+  return rooms
+    .filter((room) => room.unreadMentions > 0)
+    .map((room) => `${room.id}:${room.unreadMentions}`)
+    .join('|');
+}
+
 /** Rooms with unread thread replies, as the server's notifications show them */
 export function roomsWithUnreadThreads(notifications: readonly ServerNotification[]): Set<string> {
   return new Set(

@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { RoomSummary, ServerNotification } from '@mudrix/core';
 import {
+  mentionCountsSignature,
+  mentionLimitForRoom,
   mergeMentionCounts,
   roomsWithUnreadThreads,
   threadCandidates,
@@ -48,6 +50,39 @@ test('a room mention count is the higher of its own and the server count', () =>
     ])
   );
   assert.deepEqual(Object.fromEntries(merged), { '!a': 3, '!b': 2, '!c': 2 });
+});
+
+test('the per-room inbox limit covers the whole badge count, beyond the usual floor', () => {
+  assert.equal(mentionLimitForRoom(0), 15);
+  assert.equal(mentionLimitForRoom(3), 15);
+  assert.equal(mentionLimitForRoom(15), 15);
+  // A room with more than 15 unread mentions: the inbox asks for all of them
+  assert.equal(mentionLimitForRoom(20), 20);
+  assert.equal(mentionLimitForRoom(150), 150);
+  assert.equal(mentionLimitForRoom(-1), 15);
+});
+
+test('the mention signature moves when a count is marked read or appears', () => {
+  const before = [
+    { id: '!a', unreadMentions: 3 },
+    { id: '!b', unreadMentions: 0 },
+  ];
+  assert.equal(mentionCountsSignature(before), '!a:3');
+  assert.notEqual(
+    mentionCountsSignature([
+      { id: '!a', unreadMentions: 0 },
+      { id: '!b', unreadMentions: 0 },
+    ]),
+    mentionCountsSignature(before)
+  );
+  assert.notEqual(
+    mentionCountsSignature([
+      { id: '!a', unreadMentions: 4 },
+      { id: '!b', unreadMentions: 0 },
+    ]),
+    mentionCountsSignature(before)
+  );
+  assert.equal(mentionCountsSignature([{ id: '!a', unreadMentions: 0 }]), '');
 });
 
 test('without server counts the room counts stand, and rooms with none are left out', () => {

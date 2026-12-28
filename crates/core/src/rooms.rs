@@ -180,16 +180,47 @@ pub(crate) async fn room_display_name(room: &Room) -> Option<String> {
     room.display_name().await.ok().and_then(text)
 }
 
-/// A DM without its own picture shows the other person's, from the room's heroes
+/// A DM without its own picture shows the other person's, from the room's heroes. Only the direct
+/// target's hero counts: never another member's picture.
 fn dm_avatar(room: &Room) -> Option<matrix_sdk::ruma::OwnedMxcUri> {
     let target = room.direct_targets().into_iter().next()?;
     let info = room.clone_info();
-    let heroes = info.heroes();
-    heroes
+    info.heroes()
         .iter()
         .find(|hero| target.as_user_id() == Some(hero.user_id.as_ref()))
-        .or_else(|| heroes.first())
         .and_then(|hero| hero.avatar_url.clone())
+}
+
+/// The avatar a room is shown with: its own configured avatar when it has one, otherwise — only
+/// for an actual DM — the partner's. A non-DM without a room avatar (an ordinary two-member room
+/// or a space included) shows none, so the app draws a placeholder instead of a member's photo.
+fn pick_room_avatar<'a>(
+    explicit: Option<&'a str>,
+    is_direct: bool,
+    partner: Option<&'a str>,
+) -> Option<&'a str> {
+    explicit.or(if is_direct { partner } else { None })
+}
+
+/// A room's own configured avatar (`m.room.avatar`), and nothing else. For summaries and DM
+/// headers the partner's picture is layered on by [`pick_room_avatar`]; details, spaces and
+/// notifications show the room's art only.
+pub(crate) fn explicit_avatar_url(room: &Room) -> Option<String> {
+    room.avatar_url().map(|url| url.to_string())
+}
+
+/// Whether a failed SDK request is the homeserver's not-found (`M_NOT_FOUND`), the one leave
+/// failure a stale local room explains. Network, permission and other failures are not this.
+fn is_not_found(error: &matrix_sdk::Error) -> bool {
+    matches!(
+        error.client_api_error_kind(),
+        Some(matrix_sdk::ruma::api::error::ErrorKind::NotFound)
+    )
+}
+
+/// Whether the homeserver's joined-rooms list confirms the account is out of `room_id`.
+fn confirmed_left(joined_rooms: &[OwnedRoomId], room_id: &RoomId) -> bool {
+    !joined_rooms.iter().any(|id| id == room_id)
 }
 
 /// What a room list row needs beyond the room's cached info, read from the store and the event
@@ -229,6 +260,18 @@ impl RoomSummary {
         });
         let is_direct = dm_user_id.is_some();
         let unread = extras.and_then(|e| e.unread);
+        // The room's own avatar, or the partner's for a DM without one; a non-DM never borrows a
+        // member's picture (see `pick_room_avatar`)
+        let explicit_avatar = explicit_avatar_url(room);
+        let partner_avatar = extras
+            .and_then(|e| e.dm_user_avatar.clone())
+            .or_else(|| dm_avatar(room).map(|url| url.to_string()));
+        let avatar_url = pick_room_avatar(
+            explicit_avatar.as_deref(),
+            is_direct,
+            partner_avatar.as_deref(),
+        )
+        .map(ToOwned::to_owned);
         Self {
             id: room.room_id().to_string(),
             // Extras carry the name resolved without the SDK's placeholders; a row without them
@@ -243,10 +286,7 @@ impl RoomSummary {
                     RoomDisplayName::Empty => None,
                 }),
             },
-            avatar_url: room
-                .avatar_url()
-                .or_else(|| dm_avatar(room))
-                .map(|url| url.to_string()),
+            avatar_url,
             is_direct,
             is_invite: room.state() == RoomState::Invited,
             is_favourite: room.is_favourite(),
@@ -463,8 +503,11 @@ impl MudrixClient {
 
     async fn build_filter(&self, filter: &RoomFilter) -> BoxedFilterFn {
         let joined_here = self.joined_here_filter().await;
+        let dropped = self.dropped_filter();
         let mut filters: Vec<BoxedFilterFn> = vec![
             Box::new(new_filter_non_left()),
+            // Rooms dropped as stale after a verified leave: the SDK still holds them as joined
+            Box::new(move |room: &RoomListItem| !dropped(room.room_id())),
             Box::new(new_filter_deduplicate_versions()),
             Box::new(|room: &RoomListItem| !room.is_space() || room.state() == RoomState::Invited),
             // Synapse can send a declined remote invite without any state, which the SDK keeps as
@@ -921,7 +964,33 @@ impl MudrixClient {
     }
 
     pub async fn leave(&self, room_id: &str) -> Result<()> {
-        Ok(self.room(room_id)?.leave().await?)
+        self.leave_room(&self.room(room_id)?).await
+    }
+
+    /// Leaves (or declines an invite in) a room. A not-found answer can mean a stale local room
+    /// the homeserver no longer knows: then, and only then, ask the homeserver for the account's
+    /// joined rooms and drop the room if this account is not in it. Every other failure — and a
+    /// failed or contradictory check — stays an error, never a silent success.
+    async fn leave_room(&self, room: &Room) -> Result<()> {
+        use matrix_sdk::ruma::api::client::membership::get_joined_rooms;
+        let room_id = room.room_id().to_owned();
+        match room.leave().await {
+            Ok(()) => Ok(()),
+            Err(e) if is_not_found(&e) => {
+                match self.sdk().send(get_joined_rooms::v3::Request::new()).await {
+                    Ok(response) if confirmed_left(&response.joined_rooms, &room_id) => {
+                        tracing::warn!(
+                            "Left {room_id} is not found on the homeserver and the account is \
+                             not joined there; dropping the stale room"
+                        );
+                        self.drop_stale_room(&room_id).await;
+                        Ok(())
+                    }
+                    _ => Err(e.into()),
+                }
+            }
+            Err(e) => Err(e.into()),
+        }
     }
 
     pub async fn accept_invite(&self, room_id: &str) -> Result<()> {
@@ -981,7 +1050,7 @@ impl MudrixClient {
     }
 
     pub async fn decline_invite(&self, room_id: &str) -> Result<()> {
-        Ok(self.room(room_id)?.leave().await?)
+        self.leave_room(&self.room(room_id)?).await
     }
 
     pub async fn invite_info(&self, room_id: &str) -> Result<InviteInfo> {
@@ -1815,6 +1884,23 @@ fn unread_counts_from(
     }
 }
 
+/// The inbox's mentions for a room: the main-timeline scan and every thread's mentions merged,
+/// newest first, trimmed to `limit`. The same events the badge count in [`unread_counts`] is
+/// built from, so a limit at the badge count shows them all.
+fn merge_mention_events(
+    main: Vec<(Value, u64)>,
+    threads: &[ThreadScan],
+    limit: usize,
+) -> Vec<(Value, u64)> {
+    let mut found = main;
+    for thread in threads {
+        found.extend(thread.mention_events.iter().cloned());
+    }
+    found.sort_by_key(|(_, ts)| std::cmp::Reverse(*ts));
+    found.truncate(limit);
+    found
+}
+
 fn member_name(member: &RoomMember) -> String {
     let name = member.name();
     if member.name_ambiguous() {
@@ -2474,18 +2560,16 @@ fn latest_event_activity(room: &Room, is_direct: bool) -> Option<u64> {
 
 impl MudrixClient {
     /// The unread messages in a room that mention the user, in the main timeline and in its
-    /// threads, newest first (from the loaded events).
+    /// threads, newest first (from the loaded events). Scanned over the same window the room
+    /// list's badge count uses (`MAX_SCANNED_EVENTS`, in [`unread_counts`]), so the inbox can
+    /// show every mention the badge counts there; `limit` only trims the merged list.
     pub async fn unread_mentions(&self, room_id: &str, limit: u32) -> Result<Vec<UnreadMention>> {
         let room = self.room(room_id)?;
-        let Some(scan) = scan_unread(&room, limit as usize).await else {
+        let Some(scan) = scan_unread(&room, MAX_SCANNED_EVENTS).await else {
             return Ok(Vec::new());
         };
-        let mut found = scan.mentions;
-        for thread in scan_threads(&room).await {
-            found.extend(thread.mention_events);
-        }
-        found.sort_by_key(|(_, ts)| std::cmp::Reverse(*ts));
-        found.truncate(limit as usize);
+        let threads = scan_threads(&room).await;
+        let found = merge_mention_events(scan.mentions, &threads, limit as usize);
         let mut mentions = Vec::with_capacity(found.len());
         for (event, timestamp) in found {
             let thread_root = (str_at(&event, "/content/m.relates_to/rel_type")
@@ -2597,8 +2681,9 @@ mod tests {
     use serde_json::Value;
 
     use super::{
-        is_mention, is_thread_reply, preview_of_content, preview_of_event, preview_text,
-        replacement_content, strip_reply_fallback, unread_counts_from, LastMessageKind,
+        confirmed_left, is_mention, is_thread_reply, merge_mention_events, pick_room_avatar,
+        preview_of_content, preview_of_event, preview_text, replacement_content,
+        strip_reply_fallback, unread_counts_from, LastMessageKind, OwnedRoomId, ThreadScan,
         UnreadCounts,
     };
 
@@ -2972,5 +3057,68 @@ mod tests {
         assert!(!is_mention(&event(edit), &[], own, &mine));
         let plain = json!({ "body": "hi" });
         assert!(!is_mention(&event(plain), &[], own, &mine));
+    }
+
+    #[test]
+    fn a_non_dm_never_borrows_a_members_avatar() {
+        // Explicit room art wins everywhere
+        assert_eq!(
+            pick_room_avatar(Some("mxc://room"), false, Some("mxc://member")),
+            Some("mxc://room")
+        );
+        assert_eq!(
+            pick_room_avatar(Some("mxc://room"), true, Some("mxc://member")),
+            Some("mxc://room")
+        );
+        // No room art: a DM shows its partner, a non-DM (two-member room or space) shows none
+        assert_eq!(
+            pick_room_avatar(None, true, Some("mxc://partner")),
+            Some("mxc://partner")
+        );
+        assert_eq!(pick_room_avatar(None, false, Some("mxc://member")), None);
+        assert_eq!(pick_room_avatar(None, true, None), None);
+        assert_eq!(pick_room_avatar(None, false, None), None);
+    }
+
+    #[test]
+    fn only_absence_from_the_joined_rooms_confirms_a_leave() {
+        let joined: Vec<OwnedRoomId> = vec!["!a:x".try_into().unwrap()];
+        let present: OwnedRoomId = "!a:x".try_into().unwrap();
+        let absent: OwnedRoomId = "!gone:x".try_into().unwrap();
+        assert!(!confirmed_left(&joined, &present));
+        assert!(confirmed_left(&joined, &absent));
+        assert!(confirmed_left(&[], &present));
+    }
+
+    #[test]
+    fn inbox_merge_shows_every_counted_mention_and_threads_with_it() {
+        let ev = |ts: u64| (json!({ "origin_server_ts": ts }), ts);
+        // More than the old fixed per-room inbox limit of 15
+        let main: Vec<_> = (0..20u64).map(ev).collect();
+        let thread = ThreadScan {
+            root: "$root".into(),
+            unread: 2,
+            mention_events: vec![ev(100), ev(101)],
+            notifying: 2,
+            participated: true,
+        };
+        let merged = merge_mention_events(main.clone(), &[thread], 25);
+        assert_eq!(merged.len(), 22);
+        // Newest first, thread mentions interleaved with the main timeline's
+        assert_eq!(merged[0].1, 101);
+        assert_eq!(merged[1].1, 100);
+        assert_eq!(merged[2].1, 19);
+        // A smaller limit trims the merged list, newest kept
+        let thread = ThreadScan {
+            root: "$root".into(),
+            unread: 2,
+            mention_events: vec![ev(100), ev(101)],
+            notifying: 2,
+            participated: true,
+        };
+        let trimmed = merge_mention_events(main, &[thread], 15);
+        assert_eq!(trimmed.len(), 15);
+        assert_eq!(trimmed[0].1, 101);
+        assert_eq!(trimmed[14].1, 7);
     }
 }

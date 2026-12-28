@@ -1,10 +1,15 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 import { useQueries, useQueryClient } from '@tanstack/react-query';
 import type { RoomSummary, ServerNotification } from '@mudrix/core';
 import { getMatrixClientOrNull } from '@/client/initMatrix';
 import { useAllRooms } from '@/app/data';
 import { formatUserId } from '@/util/matrix';
-import { mergeMentionCounts, unreadCountsByRoom } from './inboxNotifications';
+import {
+  mentionCountsSignature,
+  mergeMentionCounts,
+  unreadCountsByRoom,
+  mentionLimitForRoom,
+} from './inboxNotifications';
 import { useServerNotifications } from './useServerNotifications';
 
 const MAX_MENTIONS = 50;
@@ -47,22 +52,51 @@ function roomLabel(room: RoomSummary): Pick<Mention, 'kind' | 'roomName' | 'room
   };
 }
 
+/**
+ * The server's cached notifications describe a moment's unread set: when the core counts move
+ * (a receipt marking a room read, an account-state change moving a highlight), refetch them
+ * instead of listing mentions the badge no longer counts (or missing ones it now does).
+ */
+function useRefetchServerNotificationsOnCountChange(rooms: RoomSummary[]): void {
+  const queryClient = useQueryClient();
+  const signature = mentionCountsSignature(rooms);
+  useEffect(() => {
+    if (signature) {
+      void queryClient.invalidateQueries({ queryKey: ['serverNotifications'] });
+    }
+  }, [queryClient, signature]);
+}
+
 export function useMentions(enabled: boolean): UseMentionsResult {
   const rooms = useAllRooms();
   const queryClient = useQueryClient();
   const server = useServerNotifications(enabled).data;
+  useRefetchServerNotificationsOnCountChange(rooms);
   const mentioned = useMemo(
     () => (enabled ? mentionedRooms(rooms, server?.highlights ?? []) : []),
     [enabled, rooms, server]
   );
+  // The badge count per room (its own, or the server's when higher): the inbox asks for at
+  // least this many mentions, so it can show everything the badge counts
+  const countsByRoom = useMemo(
+    () => mergeMentionCounts(rooms, unreadCountsByRoom(server?.highlights ?? [])),
+    [rooms, server]
+  );
 
   const results = useQueries({
-    queries: mentioned.map((room) => ({
-      queryKey: ['unreadMentions', room.id, room.unreadMentions, room.lastActivity],
-      queryFn: () => getMatrixClientOrNull()!.unreadMentions(room.id, MAX_PER_ROOM),
-      enabled: !!getMatrixClientOrNull(),
-      staleTime: Infinity,
-    })),
+    queries: mentioned.map((room) => {
+      const count = countsByRoom.get(room.id) ?? room.unreadMentions;
+      return {
+        queryKey: ['unreadMentions', room.id, room.unreadMentions, count, room.lastActivity],
+        queryFn: () =>
+          getMatrixClientOrNull()!.unreadMentions(
+            room.id,
+            mentionLimitForRoom(count, MAX_PER_ROOM)
+          ),
+        enabled: !!getMatrixClientOrNull(),
+        staleTime: Infinity,
+      };
+    }),
   });
 
   const mentions = useMemo((): Mention[] => {
@@ -118,6 +152,7 @@ export function useMentions(enabled: boolean): UseMentionsResult {
 
 export function useHasUnreadMentions(): boolean {
   const rooms = useAllRooms();
+  useRefetchServerNotificationsOnCountChange(rooms);
   const server = useServerNotifications().data;
   return useMemo(() => mentionedRooms(rooms, server?.highlights ?? []).length > 0, [rooms, server]);
 }

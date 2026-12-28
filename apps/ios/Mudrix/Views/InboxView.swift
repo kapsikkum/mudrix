@@ -107,7 +107,7 @@ struct InboxView: View {
         }
         .presentationDetents([.medium, .large])
         .task { await roomList.refreshNotifications() }
-        .task(id: roomList.mentionRooms.map { "\($0.id)|\($0.mentionCount)|\($0.lastActivity ?? 0)" }) {
+        .task(id: roomList.mentionRooms.map { "\($0.id)|\(roomList.mentionCount(of: $0))|\($0.lastActivity ?? 0)" }) {
             await loadMentions()
         }
         .alert(L10n.format("invite.declineAndBlockTitle", blockName),
@@ -252,7 +252,10 @@ struct InboxView: View {
         guard let client = session.client else { return }
         var found: [(room: RoomSummary, mention: UnreadMention)] = []
         for room in roomList.mentionRooms {
-            guard let unread = try? await client.unreadMentions(roomId: room.id, limit: 15) else { continue }
+            // At least the badge count (the room's own or the server's, whichever is higher),
+            // so a room with more than 15 mentions shows them all
+            let limit = max(15, roomList.mentionCount(of: room))
+            guard let unread = try? await client.unreadMentions(roomId: room.id, limit: limit) else { continue }
             found += unread.map { (room: room, mention: $0) }
         }
         mentions = Array(found.sorted { $0.mention.timestamp > $1.mention.timestamp }.prefix(50))
