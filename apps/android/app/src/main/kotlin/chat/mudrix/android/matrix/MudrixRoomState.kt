@@ -72,6 +72,22 @@ class MudrixRoomState(private val entries: List<Entry>) {
 }
 
 /**
+ * Tokens for in-flight room-state fetches: a fetch launched before the last stop/start belongs to the
+ * old session, so its (late) result is dropped instead of writing the new session's slots.
+ */
+internal class FetchGeneration {
+    var value = 0
+        private set
+
+    /** Starts a new session, invalidating every fetch launched before it */
+    fun advance() {
+        value += 1
+    }
+
+    fun isCurrent(token: Int): Boolean = token == value
+}
+
+/**
  * Sliding sync never delivers custom state, so a room's Mudrix state is asked from the server once (`stateEventsOfTypes`,
  * one request for all the types), kept for a minute, asked again when the room's state changes, and updated at once
  * after this device writes. At most four rooms are asked at a time.
@@ -86,6 +102,7 @@ class MudrixRoomStates {
     private val slots = HashMap<String, Slot>()
     private val queue = ArrayDeque<String>()
     private var running = 0
+    private val fetchGeneration = FetchGeneration()
     private var client: MudrixClient? = null
     private var subscription: Subscription? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -99,6 +116,9 @@ class MudrixRoomStates {
     }
 
     fun stop() {
+        // Fetches already launched still complete against the old client; their generation is now stale,
+        // so their results are dropped instead of decrementing the new session's running count
+        fetchGeneration.advance()
         subscription?.cancel()
         subscription = null
         client = null
@@ -131,8 +151,10 @@ class MudrixRoomStates {
         while (running < MAX_PARALLEL && queue.isNotEmpty()) {
             val roomId = queue.removeFirst()
             running++
+            val token = fetchGeneration.value
             scope.launch {
                 val loaded = runCatching { MudrixRoomState.from(client.stateEventsOfTypes(roomId, fetched)) }.getOrNull()
+                if (!fetchGeneration.isCurrent(token)) return@launch
                 // A room that cannot be read (left, or the server said no) simply has none of it
                 states = states + (roomId to (loaded ?: states[roomId] ?: MudrixRoomState.EMPTY))
                 slots[roomId]?.let {

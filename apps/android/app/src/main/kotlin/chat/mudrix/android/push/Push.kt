@@ -91,17 +91,22 @@ object Push {
     }
 
     /**
-     * What a push gateway forwards: `{"notification": {"event_id", "room_id", "counts": {"unread"}, ...}}`. Gives the
-     * same keys an FCM data message has (`room_id`, `event_id`, `unread`), or null when the bytes are not a notification.
+     * What a push gateway forwards: `{"notification": {"event_id", "room_id", "counts": {"unread"}, ...}, "user_id": ...}`.
+     * Gives the same keys an FCM data message has (`room_id`, `event_id`, `unread`, `user_id`), or null when the bytes
+     * are not a notification. `user_id` routes the push to its own account when several are signed in.
      */
     fun parsePayload(content: ByteArray): Map<String, String>? {
-        val notification = runCatching {
-            (Json.parseToJsonElement(content.decodeToString()) as? JsonObject)?.get("notification") as? JsonObject
+        val root = runCatching {
+            Json.parseToJsonElement(content.decodeToString()) as? JsonObject
         }.getOrNull() ?: return null
-        fun text(key: String) = (notification[key] as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it.isNotEmpty() }
+        val notification = root["notification"] as? JsonObject ?: return null
+        fun text(source: JsonObject, key: String) =
+            (source[key] as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it.isNotEmpty() }
         return buildMap {
-            text("room_id")?.let { put("room_id", it) }
-            text("event_id")?.let { put("event_id", it) }
+            text(notification, "room_id")?.let { put("room_id", it) }
+            text(notification, "event_id")?.let { put("event_id", it) }
+            // The pusher's default payload puts the account's id next to the notification, not inside it
+            (text(root, "user_id") ?: text(notification, "user_id"))?.let { put("user_id", it) }
             ((notification["counts"] as? JsonObject)?.get("unread") as? JsonPrimitive)?.content?.let { put("unread", it) }
         }.takeIf { it.isNotEmpty() }
     }

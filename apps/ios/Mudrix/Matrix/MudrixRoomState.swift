@@ -70,6 +70,17 @@ struct MudrixRoomState {
     }
 }
 
+/// Tokens for in-flight room-state fetches: a fetch launched before the last stop/start belongs to the
+/// old session, so its (late) result is dropped instead of writing the new session's slots.
+struct FetchGeneration {
+    private(set) var value = 0
+
+    /// Starts a new session, invalidating every fetch launched before it
+    mutating func advance() { value += 1 }
+
+    func isCurrent(_ token: Int) -> Bool { token == value }
+}
+
 /// Sliding sync never delivers custom state, so a room's Mudrix state is asked from the server once
 /// (`stateEventsOfTypes`, one request for all the types), kept for a minute, asked again when the room's state changes,
 /// and updated at once after this device writes. At most four rooms are asked at a time.
@@ -92,6 +103,7 @@ final class MudrixRoomStates: ObservableObject {
     private var slots: [String: Slot] = [:]
     private var queue: [String] = []
     private var running = 0
+    private var fetchGeneration = FetchGeneration()
     private var client: MudrixClient?
     private var subscription: Subscription?
     private let fetched = MudrixTypes.roomState.flatMap { MudrixTypes.typeAndLegacy($0) }
@@ -110,6 +122,9 @@ final class MudrixRoomStates: ObservableObject {
     }
 
     func stop() {
+        // Fetches already launched still complete against the old client; their generation is now stale,
+        // so their results are dropped instead of decrementing the new session's running count
+        fetchGeneration.advance()
         subscription?.cancel()
         subscription = nil
         client = nil
@@ -149,9 +164,10 @@ final class MudrixRoomStates: ObservableObject {
             let roomId = queue.removeFirst()
             running += 1
             let types = fetched
+            let token = fetchGeneration.value
             Task { [weak self] in
                 let loaded = try? await client.stateEventsOfTypes(roomId: roomId, eventTypes: types)
-                guard let self else { return }
+                guard let self, self.fetchGeneration.isCurrent(token) else { return }
                 // A room that cannot be read (left, or the server said no) simply has none of it
                 self.states[roomId] = loaded.map { MudrixRoomState(raw: $0) } ?? self.states[roomId] ?? .empty
                 var slot = self.slots[roomId] ?? Slot()

@@ -434,6 +434,8 @@ class MatrixSession(private val scope: CoroutineScope = MainScope()) {
         subscriptions = emptyList()
         roomList?.stop()
         roomList = null
+        // Member names and avatars are cached per account: the next account must not see the last one's
+        MemberDirectory.reset()
         media = null
         val client = client
         this.client = null
