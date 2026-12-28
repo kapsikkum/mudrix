@@ -34,6 +34,68 @@ fn is_app_route(path: &str) -> bool {
         && ROUTES.iter().any(|route| path.starts_with(route))
 }
 
+/// Percent-decodes `value` (the web app sends the friend's id percent-encoded); a malformed
+/// escape or non-UTF-8 result is unsafe.
+fn percent_decode(value: &str) -> Option<String> {
+    let bytes = value.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%' {
+            let hex = std::str::from_utf8(bytes.get(i + 1..i + 3)?).ok()?;
+            out.push(u8::from_str_radix(hex, 16).ok()?);
+            i += 3;
+        } else {
+            out.push(bytes[i]);
+            i += 1;
+        }
+    }
+    String::from_utf8(out).ok()
+}
+
+/// Whether a decoded friend-request value is a safe Matrix user id: `@local:domain` with both
+/// parts present and nothing (whitespace, controls, `/`, `?`, `#`, `&`, …) that could leave the
+/// query or smuggle in another parameter.
+fn is_safe_friend_request(value: &str) -> bool {
+    let Some(user) = percent_decode(value) else {
+        return false;
+    };
+    let Some(rest) = user.strip_prefix('@') else {
+        return false;
+    };
+    let Some((local, domain)) = rest.split_once(':') else {
+        return false;
+    };
+    !user.is_empty()
+        && user.len() <= 255
+        && !local.is_empty()
+        && !domain.is_empty()
+        && !user.chars().any(|c| {
+            c.is_control()
+                || c.is_whitespace()
+                || matches!(c, '"' | '\'' | '<' | '>' | '\\' | '/' | '?' | '#' | '&' | '`')
+        })
+}
+
+/// The routes a notification may open: the deep-link routes of [`is_app_route`], plus the root
+/// with a lone safe `friendRequest` query, which a friend-request notification sends so a tap
+/// opens the sender's profile over Home. Deep links keep [`is_app_route`]'s stricter set.
+fn is_notification_route(path: &str) -> bool {
+    if is_app_route(path) {
+        return true;
+    }
+    let Some(value) = path.strip_prefix("/?friendRequest=") else {
+        return false;
+    };
+    !value.is_empty()
+        && !value.chars().any(|c| {
+            c.is_control()
+                || c.is_whitespace()
+                || matches!(c, '/' | '\\' | '?' | '#' | '&')
+        })
+        && is_safe_friend_request(value)
+}
+
 /// The app path of a link: `chat.mudrix.desktop://app/r/...` and `chat.mudrix.desktop:/r/...` open
 /// `/r/...`; a link to any other route is ignored.
 fn app_path(url: &Url) -> Option<String> {
@@ -100,7 +162,7 @@ pub fn setup<R: Runtime>(app: &AppHandle<R>) {
             .notification()
             .and_then(|n| n.extra().get("roomUrl"))
             .and_then(|url| url.as_str())
-            .filter(|url| is_app_route(url));
+            .filter(|url| is_notification_route(url));
         match room {
             Some(room) => open_room(&handle, room.to_owned()),
             None => crate::focus_main(&handle),
@@ -241,7 +303,7 @@ pub fn show_notification(
         return true;
     }
     let body: String = body.chars().take(240).collect();
-    let room_url = room_url.filter(|url| is_app_route(url));
+    let room_url = room_url.filter(|url| is_notification_route(url));
     // Windows: the plugin would label an unpackaged build "Windows PowerShell" (see `toast`)
     #[cfg(windows)]
     {
@@ -393,6 +455,51 @@ mod route_tests {
         assert!(!is_app_route("/welcome/https://evil.example"));
         assert!(!is_app_route("//evil.example/r/x"));
         assert!(!is_app_route("/r/x/../../evil"));
+    }
+
+    #[test]
+    fn notification_routes_allow_friend_request_at_root() {
+        // The shape the web app sends (raw and percent-encoded), plus the ordinary room routes.
+        assert!(is_notification_route("/?friendRequest=@a:x"));
+        assert!(is_notification_route("/?friendRequest=%40alice%3Aexample.org"));
+        assert!(is_notification_route("/r/!room:server"));
+        assert!(is_notification_route("/dm/@me:server"));
+        assert!(is_notification_route("/r/!room:server?thread=$event:server"));
+    }
+
+    #[test]
+    fn notification_routes_reject_unsafe_friend_requests() {
+        for url in [
+            "/?friendRequest=",
+            "/?friendRequest=a:x",
+            "/?friendRequest=@a",
+            "/?friendRequest=@:x",
+            "/?friendRequest=@a:",
+            "/?friendRequest=@a:x&thread=$event:server",
+            "/?friendRequest=@a:x#fragment",
+            "/?friendRequest=@a:x/evil",
+            "/?friendRequest=//evil.example/x",
+            "/?friendRequest=@a:x%26thread%3Devil",
+            "/?friendRequest=@a%20:x",
+            "/?friendRequest=@a:x%2f%2fevil.example",
+            "/?friendRequest=%zz",
+            "/?friendRequest=@a:x?",
+            "/?other=@a:x",
+            "/?friendRequest=@a:x ",
+            "/welcome/https://evil.example",
+            "//evil.example/r/x",
+            "/r/x/../../evil",
+            "https://evil.example/?friendRequest=@a:x",
+        ] {
+            assert!(!is_notification_route(url), "{url} must be dropped");
+        }
+    }
+
+    #[test]
+    fn deep_links_still_reject_friend_request_at_root() {
+        // Only notifications may open the root friend-request route; a deep link to it is dropped.
+        assert_eq!(open("chat.mudrix.desktop://app/?friendRequest=@a:x"), None);
+        assert!(!is_app_route("/?friendRequest=@a:x"));
     }
 
     #[test]
