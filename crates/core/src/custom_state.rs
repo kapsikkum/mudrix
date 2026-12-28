@@ -134,14 +134,25 @@ pub struct StateEventView {
     pub origin_server_ts: u64,
 }
 
-/// The event as a view when it is one of `types`. State that was removed (empty content) isn't.
-fn view_of(room_id: &str, event: &Value, types: &HashSet<&str>) -> Option<StateEventView> {
+/// The event as a view when it is one of `types`. State that was removed (empty content) is
+/// dropped for the initial read, but the watcher passes `allow_empty` so a removal (for
+/// example clearing a space banner with `{}`) still reaches clients and clears their stale
+/// entry instead of leaving it until reload.
+fn view_of(
+    room_id: &str,
+    event: &Value,
+    types: &HashSet<&str>,
+    allow_empty: bool,
+) -> Option<StateEventView> {
     let event_type = event.get("type")?.as_str()?;
     if !types.contains(event_type) {
         return None;
     }
     let content = event.get("content")?;
-    content.as_object().filter(|o| !o.is_empty())?;
+    let object = content.as_object()?;
+    if !allow_empty && object.is_empty() {
+        return None;
+    }
     let text = |key: &str| {
         event
             .get(key)
@@ -176,7 +187,7 @@ async fn local_views(room: &Room, event_types: &[String]) -> Vec<StateEventView>
                 RawAnySyncOrStrippedState::Sync(raw) => raw
                     .deserialize_as_unchecked::<Value>()
                     .ok()
-                    .and_then(|e| view_of(room_id, &e, &wanted)),
+                    .and_then(|e| view_of(room_id, &e, &wanted, false)),
                 RawAnySyncOrStrippedState::Stripped(_) => None,
             }
         }));
@@ -215,7 +226,7 @@ impl MudrixClient {
             .room_state
             .iter()
             .filter_map(|raw| raw.deserialize_as_unchecked::<Value>().ok())
-            .filter_map(|e| view_of(room_id.as_str(), &e, &wanted))
+            .filter_map(|e| view_of(room_id.as_str(), &e, &wanted, false))
             .collect())
     }
 
@@ -238,7 +249,7 @@ impl MudrixClient {
                         return;
                     };
                     let types: HashSet<&str> = wanted.iter().map(String::as_str).collect();
-                    if let Some(view) = view_of(room.room_id().as_str(), &event, &types) {
+                    if let Some(view) = view_of(room.room_id().as_str(), &event, &types, true) {
                         let _ = sender.unbounded_send(view);
                     }
                 }
@@ -417,21 +428,46 @@ mod tests {
             "event_id": "$e", "origin_server_ts": 55, "content": { "roles": [] },
         });
         let wanted = types(&["chat.mudrix.space_roles"]);
-        let view = view_of("!r:x", &event, &wanted).unwrap();
+        let view = view_of("!r:x", &event, &wanted, false).unwrap();
         assert_eq!(view.sender, "@a:x");
         assert_eq!(view.origin_server_ts, 55);
         assert_eq!(view.event_id.as_deref(), Some("$e"));
         assert_eq!(view.room_id, "!r:x");
         assert_eq!(view.content, json!({ "roles": [] }));
-        assert!(view_of("!r:x", &event, &types(&["other"])).is_none());
+        assert!(view_of("!r:x", &event, &types(&["other"]), false).is_none());
     }
 
     #[test]
-    fn removed_or_senderless_state_is_dropped() {
+    fn removed_or_senderless_state_is_dropped_from_the_initial_read() {
         let wanted = types(&["t"]);
         let removed = json!({ "type": "t", "sender": "@a:x", "content": {} });
-        assert!(view_of("!r:x", &removed, &wanted).is_none());
+        assert!(view_of("!r:x", &removed, &wanted, false).is_none());
         let anonymous = json!({ "type": "t", "content": { "a": 1 } });
-        assert!(view_of("!r:x", &anonymous, &wanted).is_none());
+        assert!(view_of("!r:x", &anonymous, &wanted, false).is_none());
+        // Even the watcher still needs a sender to attribute the removal to.
+        assert!(view_of(
+            "!r:x",
+            &json!({ "type": "t", "content": {} }),
+            &wanted,
+            true
+        )
+        .is_none());
+    }
+
+    #[test]
+    fn a_clear_banner_event_reaches_the_watcher_with_empty_content() {
+        // `setSpaceBanner(null)` sends `{}`; the watcher must emit it so other
+        // devices clear their stale banner instead of keeping it until reload.
+        let wanted = types(&["io.github.kapsikkum.mudrix.space_banner"]);
+        let cleared = json!({
+            "type": "io.github.kapsikkum.mudrix.space_banner",
+            "state_key": "", "sender": "@a:x", "event_id": "$clear",
+            "origin_server_ts": 99, "content": {},
+        });
+        let view = view_of("!space:x", &cleared, &wanted, true).unwrap();
+        assert_eq!(view.content, json!({}));
+        assert_eq!(view.sender, "@a:x");
+        assert_eq!(view.event_id.as_deref(), Some("$clear"));
+        assert_eq!(view.origin_server_ts, 99);
     }
 }

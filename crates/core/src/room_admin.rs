@@ -2,6 +2,8 @@
 //! the full power levels, moderation lists, knocking, reports, and generic state/media access
 //! for editors built on top (emoji packs, widgets, space order).
 
+use std::time::Duration;
+
 use matrix_sdk::{
     deserialized_responses::RawAnySyncOrStrippedState,
     ruma::{
@@ -25,6 +27,36 @@ use crate::{
 };
 
 const SYNCED_STATE_TYPES: [&str; 2] = ["m.space.parent", "m.space.child"];
+
+/// How long a report request may take in total before it is given up on, so a
+/// stalled homeserver cannot hang the report call forever.
+const REPORT_TIMEOUT: Duration = Duration::from_secs(30);
+/// The most of an error body a report reads when explaining a refusal.
+const REPORT_ERROR_BODY_LIMIT: usize = 64 * 1024;
+
+/// Whether a refused report is worth one retry after refreshing the access
+/// token: a 401, or an `M_UNKNOWN_TOKEN` errcode under any status.
+fn report_needs_refresh(status: reqwest::StatusCode, errcode: Option<&str>) -> bool {
+    status == reqwest::StatusCode::UNAUTHORIZED || errcode == Some("M_UNKNOWN_TOKEN")
+}
+
+/// The `(errcode, message)` of a report refusal, read from at most the first
+/// [`REPORT_ERROR_BODY_LIMIT`] bytes of its body (the read itself is bounded
+/// the same way). An unreadable body keeps the generic refusal.
+fn parse_report_error(body: &[u8]) -> (String, String) {
+    let bounded = &body[..body.len().min(REPORT_ERROR_BODY_LIMIT)];
+    let value: Value = serde_json::from_slice(bounded).unwrap_or_default();
+    (
+        value["errcode"]
+            .as_str()
+            .unwrap_or("M_UNKNOWN")
+            .to_owned(),
+        value["error"]
+            .as_str()
+            .unwrap_or("the report was refused")
+            .to_owned(),
+    )
+}
 
 fn state_entry(event: &Value, event_types: &[String]) -> Option<(String, String, Value)> {
     let event_type = event.get("type")?.as_str()?;
@@ -644,24 +676,39 @@ impl MudrixClient {
         if let Some(reason) = reason {
             body["reason"] = serde_json::json!(reason);
         }
-        let response = reqwest::Client::new()
-            .post(url)
-            .bearer_auth(self.sdk().access_token().unwrap_or_default())
-            .json(&body)
-            .send()
-            .await
+        // Raw HTTP (ruma has no report endpoint): bounded by a timeout and by
+        // reading at most `REPORT_ERROR_BODY_LIMIT` of any error body, and an
+        // expired token gets one SDK refresh-and-retry instead of failing
+        // with `M_UNKNOWN_TOKEN`.
+        let http = reqwest::Client::builder()
+            .timeout(REPORT_TIMEOUT)
+            .build()
             .map_err(|e| Error::Sdk(e.to_string()))?;
-        if !response.status().is_success() {
-            let error: serde_json::Value = response.json().await.unwrap_or_default();
-            return Err(Error::Matrix {
-                errcode: error["errcode"].as_str().unwrap_or("M_UNKNOWN").to_owned(),
-                message: error["error"]
-                    .as_str()
-                    .unwrap_or("the report was refused")
-                    .to_owned(),
-            });
+        let mut refreshed = false;
+        loop {
+            let response = http
+                .post(url.clone())
+                .bearer_auth(self.sdk().access_token().unwrap_or_default())
+                .json(&body)
+                .send()
+                .await
+                .map_err(|e| Error::Sdk(e.to_string()))?;
+            let status = response.status();
+            if status.is_success() {
+                return Ok(());
+            }
+            let bytes = crate::net::read_limited(response, REPORT_ERROR_BODY_LIMIT)
+                .await
+                .unwrap_or_default();
+            let (errcode, message) = parse_report_error(&bytes);
+            if !refreshed && report_needs_refresh(status, Some(errcode.as_str())) {
+                refreshed = true;
+                if self.sdk().refresh_access_token().await.is_ok() {
+                    continue;
+                }
+            }
+            return Err(Error::Matrix { errcode, message });
         }
-        Ok(())
     }
 
     pub async fn report_room(&self, room_id: &str, reason: &str) -> Result<()> {
@@ -1206,5 +1253,74 @@ mod address_tests {
         let (main, alt) = without_alias(Some("#a:x".into()), strings(&["#b:x", "#c:x"]), "#b:x");
         assert_eq!(main.as_deref(), Some("#a:x"));
         assert_eq!(alt, strings(&["#c:x"]));
+    }
+}
+
+#[cfg(test)]
+mod report_tests {
+    use super::*;
+
+    #[test]
+    fn an_expired_token_is_worth_one_refresh_retry() {
+        // The states `report_event` retries on: 401 and/or M_UNKNOWN_TOKEN.
+        assert!(report_needs_refresh(
+            reqwest::StatusCode::UNAUTHORIZED,
+            Some("M_UNKNOWN_TOKEN")
+        ));
+        assert!(report_needs_refresh(
+            reqwest::StatusCode::UNAUTHORIZED,
+            None
+        ));
+        assert!(report_needs_refresh(
+            reqwest::StatusCode::FORBIDDEN,
+            Some("M_UNKNOWN_TOKEN")
+        ));
+        // Ordinary refusals are not retried.
+        assert!(!report_needs_refresh(
+            reqwest::StatusCode::FORBIDDEN,
+            Some("M_FORBIDDEN")
+        ));
+        assert!(!report_needs_refresh(
+            reqwest::StatusCode::INTERNAL_SERVER_ERROR,
+            Some("M_UNKNOWN")
+        ));
+    }
+
+    #[test]
+    fn a_report_refusal_is_read_from_a_bounded_body() {
+        assert_eq!(
+            parse_report_error(br#"{"errcode":"M_UNKNOWN_TOKEN","error":"expired"}"#),
+            ("M_UNKNOWN_TOKEN".to_owned(), "expired".to_owned())
+        );
+        // Unreadable bodies keep the generic refusal instead of failing.
+        assert_eq!(
+            parse_report_error(b"not json"),
+            (
+                "M_UNKNOWN".to_owned(),
+                "the report was refused".to_owned()
+            )
+        );
+        assert_eq!(
+            parse_report_error(b""),
+            (
+                "M_UNKNOWN".to_owned(),
+                "the report was refused".to_owned()
+            )
+        );
+        // Junk past the limit is never looked at: the JSON (padded out to the
+        // limit with spaces) in the first `REPORT_ERROR_BODY_LIMIT` bytes
+        // still parses, where the whole body would fail on the trailing junk.
+        let mut padded = br#"{"errcode":"M_FORBIDDEN","error":"no"}"#.to_vec();
+        padded.extend(vec![b' '; REPORT_ERROR_BODY_LIMIT]);
+        padded.extend(vec![b'x'; 1024]);
+        assert_eq!(
+            parse_report_error(&padded),
+            ("M_FORBIDDEN".to_owned(), "no".to_owned())
+        );
+        // The request itself is bounded too, so a stalled server fails by
+        // timeout (the client built with `REPORT_TIMEOUT` in `report_event`)
+        // instead of hanging the call.
+        assert_eq!(REPORT_TIMEOUT, Duration::from_secs(30));
+        assert!(REPORT_ERROR_BODY_LIMIT > 0);
     }
 }

@@ -1,8 +1,14 @@
 //! Room widgets: web apps pinned to a room. Written as Element's `im.vector.modular.widgets`, which
 //! other clients read too; `m.widget` and this app's older `m.room.widget` are read as well.
 
+use std::time::Duration;
+
+use futures_util::StreamExt;
 use matrix_sdk::ruma::{
-    api::client::state::{get_state_event_for_key, get_state_events},
+    api::{
+        client::state::{get_state_event_for_key, get_state_events},
+        error::ErrorKind,
+    },
     events::{AnySyncStateEvent, StateEventType},
     serde::Raw,
 };
@@ -60,6 +66,75 @@ fn parse_widget(event: &Value) -> Option<Widget> {
             .map(ToOwned::to_owned),
         data: content.get("data").cloned().unwrap_or_else(|| json!({})),
     })
+}
+
+/// Whether a failed widget-state lookup means the widget simply isn't there
+/// (`M_NOT_FOUND`). Every other failure (500s, network, permissions) is a real
+/// error the caller must see, never a missing widget.
+fn widget_lookup_missing(kind: Option<ErrorKind>) -> bool {
+    matches!(kind, Some(ErrorKind::NotFound))
+}
+
+/// The widget content in a raw state event: `None` for a removed widget (empty
+/// content) or a non-object body, an error for a body that isn't JSON at all.
+fn widget_content_from_raw(raw: &str) -> Result<Option<Value>> {
+    let content: Value =
+        serde_json::from_str(raw).map_err(|e| Error::Sdk(format!("widget state: {e}")))?;
+    Ok(content
+        .as_object()
+        .filter(|o| !o.is_empty())
+        .cloned()
+        .map(Value::Object))
+}
+
+/// How long to wait before re-fetching widgets after `failures` failures in a
+/// row: 1s, 2s, 4s, … capped, so a watch neither spins nor gives up.
+fn widget_retry_backoff(failures: u32) -> Duration {
+    let shift = failures.saturating_sub(1).min(5);
+    Duration::from_secs((1u64 << shift).min(30))
+}
+
+/// The `watch_widgets` loop, driven by a fetch closure and a state-event
+/// receiver so tests can script failures. A failed fetch is logged and retried
+/// after a backoff (or at once when a widget state event arrives), keeping the
+/// last list the caller already has; the stream only ends when the receiver
+/// closes. Before this, one failed fetch propagated out and left the panel on
+/// its loading spinner forever.
+async fn run_widget_watch<F, Fut>(
+    mut fetch: F,
+    mut receiver: futures_channel::mpsc::UnboundedReceiver<()>,
+    mut on_widgets: impl FnMut(Vec<Widget>),
+) -> Result<()>
+where
+    F: FnMut() -> Fut,
+    Fut: std::future::Future<Output = Result<Vec<Widget>>>,
+{
+    let mut failures = 0u32;
+    loop {
+        match fetch().await {
+            Ok(widgets) => {
+                failures = 0;
+                on_widgets(widgets);
+            }
+            Err(error) => {
+                failures = failures.saturating_add(1);
+                tracing::warn!("couldn't fetch widgets, will retry: {error}");
+                // Wait out the backoff, but a state event wakes the retry at once.
+                match crate::net::with_timeout(
+                    receiver.next(),
+                    widget_retry_backoff(failures),
+                )
+                .await
+                {
+                    Some(None) => return Ok(()),
+                    Some(Some(())) | None => continue,
+                }
+            }
+        }
+        if receiver.next().await.is_none() {
+            return Ok(());
+        }
+    }
 }
 
 /// Fills in the widget URL's `$placeholders` (from the spec and from the widget's data).
@@ -404,12 +479,17 @@ impl MudrixClient {
             },
         );
         let _guard = self.sdk().event_handler_drop_guard(handle);
-        loop {
-            on_widgets(self.widgets(room_id).await?);
-            if futures_util::StreamExt::next(&mut receiver).await.is_none() {
-                return Ok(());
-            }
-        }
+        let client = self;
+        let target = room_id.to_owned();
+        run_widget_watch(
+            move || {
+                let target = target.clone();
+                async move { client.widgets(&target).await }
+            },
+            receiver,
+            on_widgets,
+        )
+        .await
     }
 
     /// Adds a widget showing a web page, or replaces the one with this id. Kept for the mobile
@@ -475,7 +555,7 @@ impl MudrixClient {
         let url = web_url(url).ok_or(Error::InvalidWidgetLink)?;
         let room = self.room(room_id)?;
         for event_type in WIDGET_EVENTS {
-            let Some(mut content) = self.widget_content(room_id, event_type, id).await else {
+            let Some(mut content) = self.widget_content(room_id, event_type, id).await? else {
                 continue;
             };
             content["name"] = json!(name.trim());
@@ -489,23 +569,33 @@ impl MudrixClient {
         Err(Error::InvalidId(format!("unknown widget {id}")))
     }
 
-    async fn widget_content(&self, room_id: &str, event_type: &str, id: &str) -> Option<Value> {
-        let room = self.room(room_id).ok()?;
+    /// The stored content of one widget, or `None` when it isn't there. Only a
+    /// not-found answer is a missing widget; every other lookup failure is
+    /// propagated, so `remove_widget` can't report success without removing
+    /// and `edit_widget` can't report an unknown widget for a server error.
+    async fn widget_content(
+        &self,
+        room_id: &str,
+        event_type: &str,
+        id: &str,
+    ) -> Result<Option<Value>> {
+        let room = self.room(room_id)?;
         let request = get_state_event_for_key::v3::Request::new(
             room.room_id().to_owned(),
             StateEventType::from(event_type),
             id.to_owned(),
         );
-        let response = self.sdk().send(request).await.ok()?;
-        serde_json::from_str::<Value>(response.event_or_content.get())
-            .ok()
-            .filter(|c| c.as_object().is_some_and(|o| !o.is_empty()))
+        match self.sdk().send(request).await {
+            Ok(response) => widget_content_from_raw(response.event_or_content.get()),
+            Err(error) if widget_lookup_missing(error.client_api_error_kind()) => Ok(None),
+            Err(error) => Err(error.into()),
+        }
     }
 
     pub async fn remove_widget(&self, room_id: &str, id: &str) -> Result<()> {
         let room = self.room(room_id)?;
         for event_type in WIDGET_EVENTS {
-            if self.widget_content(room_id, event_type, id).await.is_some() {
+            if self.widget_content(room_id, event_type, id).await?.is_some() {
                 room.send_state_event_raw(event_type, id, json!({})).await?;
             }
         }
@@ -674,5 +764,104 @@ mod tests {
             board.len(),
             "https://excalidraw.com/#room=".len() + 20 + 1 + 22
         );
+    }
+
+    #[test]
+    fn only_a_not_found_lookup_is_a_missing_widget() {
+        assert!(widget_lookup_missing(Some(ErrorKind::NotFound)));
+        // A 500 (or any other failure) must propagate so remove/edit don't
+        // falsely report success / an unknown widget.
+        assert!(!widget_lookup_missing(Some(ErrorKind::Forbidden)));
+        assert!(!widget_lookup_missing(Some(ErrorKind::Unrecognized)));
+        assert!(!widget_lookup_missing(None));
+    }
+
+    #[test]
+    fn widget_content_reads_present_and_removed_state() {
+        assert_eq!(widget_content_from_raw("{}").unwrap(), None);
+        assert_eq!(widget_content_from_raw("123").unwrap(), None);
+        assert_eq!(
+            widget_content_from_raw(r#"{"type":"m.custom","url":"https://w.example/"}"#)
+                .unwrap(),
+            Some(json!({ "type": "m.custom", "url": "https://w.example/" }))
+        );
+        // Malformed state is an error, not a missing widget.
+        assert!(widget_content_from_raw("not json").is_err());
+    }
+
+    #[test]
+    fn widget_retry_backoff_grows_and_caps() {
+        assert_eq!(widget_retry_backoff(0), Duration::from_secs(1));
+        assert_eq!(widget_retry_backoff(1), Duration::from_secs(1));
+        assert_eq!(widget_retry_backoff(2), Duration::from_secs(2));
+        assert_eq!(widget_retry_backoff(3), Duration::from_secs(4));
+        assert_eq!(widget_retry_backoff(100), Duration::from_secs(30));
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_failed_widget_fetch_retries_then_emits() {
+        use std::{
+            collections::VecDeque,
+            sync::{Arc, Mutex},
+        };
+
+        let widget = |id: &str| Widget {
+            id: id.to_owned(),
+            kind: "m.custom".to_owned(),
+            name: None,
+            url: "https://w.example/".to_owned(),
+            creator: None,
+            data: json!({}),
+        };
+        let first = vec![widget("w1")];
+        let second = vec![widget("w2")];
+        let script = Arc::new(Mutex::new(VecDeque::from([
+            Err("boom".to_owned()),
+            Ok(first.clone()),
+            Ok(second.clone()),
+        ])));
+        let fetch_script = script.clone();
+        let emitted = Arc::new(Mutex::new(Vec::<Vec<Widget>>::new()));
+        let seen = emitted.clone();
+        let (sender, receiver) = futures_channel::mpsc::unbounded::<()>();
+        let watch = tokio::spawn(run_widget_watch(
+            move || {
+                let result = fetch_script
+                    .lock()
+                    .unwrap()
+                    .pop_front()
+                    .unwrap_or_else(|| Ok(Vec::new()));
+                async move { result.map_err(|e| Error::Sdk(e)) }
+            },
+            receiver,
+            move |widgets| seen.lock().unwrap().push(widgets),
+        ));
+        let emitted_count = |emitted: &Arc<Mutex<Vec<Vec<Widget>>>>| {
+            emitted.lock().unwrap().len()
+        };
+        // The first fetch fails; a state event wakes the retry at once instead
+        // of waiting out the backoff, and the success is emitted.
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        sender.unbounded_send(()).unwrap();
+        for _ in 0..200 {
+            if emitted_count(&emitted) >= 1 {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        assert_eq!(*emitted.lock().unwrap(), vec![first.clone()]);
+        // A later state event fetches and emits again, preserving the last list
+        // in between (nothing is emitted for the failure itself).
+        sender.unbounded_send(()).unwrap();
+        for _ in 0..200 {
+            if emitted_count(&emitted) >= 2 {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        assert_eq!(*emitted.lock().unwrap(), vec![first, second]);
+        drop(sender);
+        watch.await.unwrap().unwrap();
     }
 }
