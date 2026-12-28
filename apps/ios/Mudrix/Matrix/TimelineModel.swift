@@ -856,10 +856,10 @@ final class TimelineModel: ObservableObject {
                 ready[0].caption = text
                 ready[0].replyTo = reply
                 let file = ready[0]
-                if !await report({ try await timeline.sendUploaded(file: file) }) { sent = false }
+                if !(await report({ try await timeline.sendUploaded(file: file) })) { sent = false }
             } else if !ready.isEmpty {
                 let gallery = GalleryFiles(items: ready, caption: text, replyTo: reply)
-                if !await report({ try await timeline.sendGallery(gallery: gallery) }) { sent = false }
+                if !(await report({ try await timeline.sendGallery(gallery: gallery) })) { sent = false }
             } else {
                 sent = false
             }
