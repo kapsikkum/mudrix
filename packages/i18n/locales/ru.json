@@ -1275,6 +1275,7 @@
     "searchKlipy": "Поиск в KLIPY",
     "gifTabsLabel": "Источники GIF",
     "gifNotConfiguredTooltip": "В этой сборке не настроен API-ключ",
+    "gifTapToSend": "Нажмите на GIF, чтобы отправить его. Удерживайте, чтобы открыть другие действия.",
     "gifSourceTag": "Из {{provider}}",
     "camera": "Камера",
     "schedule": {

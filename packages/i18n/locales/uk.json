@@ -1275,6 +1275,7 @@
     "searchKlipy": "Шукати в KLIPY",
     "gifTabsLabel": "Джерела GIF",
     "gifNotConfiguredTooltip": "У цій збірці не налаштовано ключ API",
+    "gifTapToSend": "Торкніться GIF, щоб надіслати його. Утримуйте, щоб побачити інші дії.",
     "gifSourceTag": "З {{provider}}",
     "camera": "Камера",
     "schedule": {

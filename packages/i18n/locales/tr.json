@@ -1243,6 +1243,7 @@
     "searchKlipy": "KLIPY'de ara",
     "gifTabsLabel": "GIF kaynakları",
     "gifNotConfiguredTooltip": "Bu derlemede API anahtarı yapılandırılmamış",
+    "gifTapToSend": "Göndermek için bir GIF'e dokunun. Diğer seçenekler için basılı tutun.",
     "gifSourceTag": "{{provider}} kaynağından",
     "camera": "Kamera",
     "schedule": {

@@ -1243,6 +1243,7 @@
     "searchKlipy": "KLIPYを検索",
     "gifTabsLabel": "GIFのソース",
     "gifNotConfiguredTooltip": "このビルドにはAPIキーが設定されていません",
+    "gifTapToSend": "GIFをタップすると送信されます。長押しでその他のオプションを表示します。",
     "gifSourceTag": "{{provider}} から",
     "camera": "カメラ",
     "schedule": {

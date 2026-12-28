@@ -25,9 +25,11 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridState
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
 import androidx.compose.foundation.lazy.staggeredgrid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -200,14 +202,26 @@ fun GifPicker(search: String? = null, onPick: suspend (GiphyGif) -> Unit) {
             verticalArrangement = Arrangement.spacedBy(WZ.Space.space5, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            PhIcon("images", size = WZ.SizeIcon.xxl, tint = theme.accent)
-            Text(tr("composer.gifConsentTitle"), style = wizardFont(WZ.FontSize.xl, FontWeight.Bold), color = theme.textPrimary)
-            Text(
-                tr("composer.gifConsentBody", "api.giphy.com, *.giphy.com", "api.klipy.com, *.klipy.com"),
-                style = wizardFont(WZ.FontSize.md),
-                color = theme.textMuted,
-                textAlign = TextAlign.Center,
-            )
+            // The explanation is longer than the docked picker is tall, so it scrolls above the button, which stays in view
+            Column(
+                Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(WZ.Space.space5),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                PhIcon("images", size = WZ.SizeIcon.xxl, tint = theme.accent)
+                Text(
+                    tr("composer.gifConsentTitle"),
+                    style = wizardFont(WZ.FontSize.xl, FontWeight.Bold),
+                    color = theme.textPrimary,
+                    textAlign = TextAlign.Center,
+                )
+                Text(
+                    tr("composer.gifConsentBody", "api.giphy.com, *.giphy.com", "api.klipy.com, *.klipy.com"),
+                    style = wizardFont(WZ.FontSize.md),
+                    color = theme.textMuted,
+                    textAlign = TextAlign.Center,
+                )
+            }
             PrimaryButton(tr("composer.gifConsentEnable"), {
                 consented = true
                 composerDefaults.edit().putBoolean(CONSENT_KEY, true).apply()
@@ -233,6 +247,9 @@ fun GifPicker(search: String? = null, onPick: suspend (GiphyGif) -> Unit) {
         else -> results
     }
     val gifTabsLabel = tr("composer.gifTabsLabel")
+    val sendLabel = tr("common.send")
+    val moreLabel = tr("common.moreOptions")
+    val tapToSend = tr("composer.gifTapToSend")
 
     Column(Modifier.fillMaxSize()) {
         // The providers, then the two local lists, like the web's tabs
@@ -288,6 +305,19 @@ fun GifPicker(search: String? = null, onPick: suspend (GiphyGif) -> Unit) {
                 horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3),
                 verticalItemSpacing = WZ.Space.space3,
             ) {
+                // A tap sends at once, with no draft to look over first, so the list starts by saying so. It sits
+                // above the GIFs, where the keyboard of the search sheet doesn't cover it, and scrolls away with them
+                if (shown.isNotEmpty()) {
+                    item(key = "tapToSend", span = StaggeredGridItemSpan.FullLine) {
+                        Text(
+                            tapToSend,
+                            Modifier.fillMaxWidth(),
+                            style = wizardFont(WZ.FontSize.xs),
+                            color = theme.textMuted,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                }
                 items(shown, key = { "${it.provider}:${it.id}" }) { gif ->
                     val isFavourite = GifFavourites.shared.isFavourite(gif.url)
                     val favouriteLabel = tr(if (isFavourite) "room.removeFavourite" else "room.addFavourite")
@@ -305,14 +335,18 @@ fun GifPicker(search: String? = null, onPick: suspend (GiphyGif) -> Unit) {
                                 .fillMaxWidth()
                                 .aspectRatio(gif.width.coerceAtLeast(1).toFloat() / gif.height.coerceAtLeast(1))
                                 .clip(RoundedCornerShape(WZ.Radius.lg))
-                                .combinedClickable(onLongClick = { menu = true }) { pick(gif) },
+                                .combinedClickable(
+                                    onClickLabel = sendLabel,
+                                    onLongClickLabel = moreLabel,
+                                    onLongClick = { menu = true },
+                                ) { pick(gif) },
                         )
                         WizardMenu(
                             menu,
                             { menu = false },
                             listOfNotNull(
                                 MenuItem(favouriteLabel, "star") { rememberFavourite(gif) },
-                                MenuItem(tr("common.send"), "paper-plane-right") { pick(gif) },
+                                MenuItem(sendLabel, "paper-plane-right") { pick(gif) },
                                 // A favourite kept on the homeserver (`mxc://`) has no link to share
                                 if (gif.url.startsWith("mxc://")) null
                                 else MenuItem(tr("common.copyLink"), "link-simple") {
