@@ -116,9 +116,28 @@ fn is_in_front<R: Runtime>(window: &tauri::WebviewWindow<R>) -> bool {
     window.hwnd().is_ok_and(|own| own.0 == front.0)
 }
 
+/// Linux/macOS expose no Tauri Z-order query: the window is in front when it holds keyboard
+/// focus (the key/active window), so a visible but unfocused window is raised instead of hidden.
 #[cfg(not(windows))]
-fn is_in_front<R: Runtime>(_window: &tauri::WebviewWindow<R>) -> bool {
-    true
+fn is_in_front<R: Runtime>(window: &tauri::WebviewWindow<R>) -> bool {
+    window.is_focused().unwrap_or(false)
+}
+
+/// What a tray click does with the main window.
+#[derive(Debug, PartialEq, Eq)]
+enum ToggleAction {
+    Hide,
+    Focus,
+}
+
+/// Hide only a window that is both showing (visible, not minimized) and already in front; a
+/// hidden, minimized or backgrounded window comes to the front instead.
+fn toggle_action(showing: bool, in_front: bool) -> ToggleAction {
+    if showing && in_front {
+        ToggleAction::Hide
+    } else {
+        ToggleAction::Focus
+    }
 }
 
 pub fn toggle_main_window<R: Runtime>(app: &AppHandle<R>) {
@@ -127,10 +146,9 @@ pub fn toggle_main_window<R: Runtime>(app: &AppHandle<R>) {
     };
     let showing = window.is_visible().unwrap_or(false) && !window.is_minimized().unwrap_or(false);
     // Behind another window it comes to the front instead
-    if showing && is_in_front(&window) {
-        hide_main_window(app);
-    } else {
-        crate::focus_main(app);
+    match toggle_action(showing, showing && is_in_front(&window)) {
+        ToggleAction::Hide => hide_main_window(app),
+        ToggleAction::Focus => crate::focus_main(app),
     }
 }
 
@@ -204,4 +222,28 @@ pub fn set_desktop_settings(app: crate::rt::AppHandle, patch: SettingsPatch) -> 
 #[tauri::command]
 pub fn set_unread_count(app: crate::rt::AppHandle, total: u32, highlight: u32) {
     tray::set_unread(&app, total, highlight);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{toggle_action, ToggleAction};
+
+    #[test]
+    fn tray_toggle_hides_only_a_showing_window_in_front() {
+        assert_eq!(toggle_action(true, true), ToggleAction::Hide);
+    }
+
+    #[test]
+    fn tray_toggle_raises_a_visible_backgrounded_window() {
+        // #517: visible behind another app (not focused/in front) on Linux/macOS must come
+        // to the front, not be hidden.
+        assert_eq!(toggle_action(true, false), ToggleAction::Focus);
+    }
+
+    #[test]
+    fn tray_toggle_focuses_a_hidden_or_minimized_window() {
+        // Callers pass `showing = visible && !minimized`, so both land here as `false`.
+        assert_eq!(toggle_action(false, true), ToggleAction::Focus);
+        assert_eq!(toggle_action(false, false), ToggleAction::Focus);
+    }
 }
