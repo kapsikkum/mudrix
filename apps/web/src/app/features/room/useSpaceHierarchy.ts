@@ -3,34 +3,19 @@ import type { RoomSummary, SpaceNode } from '@mudrix/core';
 import { childrenOf, useAllRooms, useSpaceGraph } from '@/app/data';
 import { isDmRoom } from '@/util/matrix';
 import { NO_UNREAD, roomUnreadState, sumUnread, type UnreadState } from '@/util/mentions';
-import { buildRoomEntry, type RoomEntry } from './useRooms';
+import { buildRoomEntry } from './useRooms';
+import {
+  buildHierarchyItems,
+  type HierarchyItem,
+  type HierarchyRoomItem,
+} from './spaceHierarchyTree';
 import {
   resolveSpaceChildren,
   useJoinedSpaceInfo,
   useSpaceHierarchyMap,
 } from '@/app/features/space/spaceHierarchy';
 
-export interface HierarchySpaceItem {
-  kind: 'space';
-  roomId: string;
-  categoryKey: string;
-  name: string;
-  avatarMxc: string | null;
-  unread: UnreadState;
-  isRoot: boolean;
-  depth: number;
-}
-
-export interface HierarchyRoomItem {
-  kind: 'room';
-  roomId: string;
-  parentSpaceId: string;
-  categoryKey: string;
-  entry: RoomEntry;
-  depth: number;
-}
-
-export type HierarchyItem = HierarchySpaceItem | HierarchyRoomItem;
+export type { HierarchyItem, HierarchyRoomItem, HierarchySpaceItem } from './spaceHierarchyTree';
 
 const EMPTY_FAVOURITES: ReadonlySet<string> = new Set<string>();
 
@@ -62,18 +47,6 @@ function spaceUnreadState(
     states.push(roomUnreadState(child));
   }
   return sumUnread(states);
-}
-
-interface SubspaceNode {
-  header: HierarchySpaceItem;
-  rooms: HierarchyRoomItem[];
-  spaces: SubspaceNode[];
-}
-
-interface BuiltSubtree {
-  rooms: HierarchyRoomItem[];
-  spaces: SubspaceNode[];
-  activeChain: boolean;
 }
 
 export function useSpaceHierarchy(
@@ -119,94 +92,46 @@ export function useSpaceHierarchy(
       depth,
     });
 
-    const claimed = new Set<string>();
-    const buildTree = (
-      nodeId: string,
-      depth: number,
-      catPrefix: string,
-      ancestorsJoined: boolean
-    ): BuiltSubtree => {
-      const children = childIds(nodeId);
-      const activeChain = ancestorsJoined && joinedSpaces.has(nodeId);
-
-      const childSubtrees: Array<{ id: string; catKey: string; sub: BuiltSubtree }> = [];
-      for (const childId of children) {
-        if (!isSpace(childId)) continue;
-        const sub = buildTree(childId, depth + 1, `${catPrefix}::${childId}`, activeChain);
-        childSubtrees.push({ id: childId, catKey: `${catPrefix}::${childId}`, sub });
-      }
-
-      const spaces: SubspaceNode[] = [];
-      for (const { id, catKey, sub } of childSubtrees) {
+    return buildHierarchyItems(spaceId, {
+      childIds,
+      isSpace,
+      isJoinedSpace: (id) => joinedSpaces.has(id),
+      includeEmpty,
+      roomItem: (childId, parentSpaceId, categoryKey, depth) => {
+        const local = roomsById.get(childId);
+        if (!local) return null;
+        if (local.isInvite) return null;
+        if (local.isTombstoned) return null;
+        if (isDmRoom(local)) return null;
+        return makeRoom(local, parentSpaceId, categoryKey, depth);
+      },
+      spaceHeader: (id, categoryKey, depth, isRoot) => {
         const local = spaceInfo.get(id);
-        const hasContent = sub.rooms.length > 0 || sub.spaces.length > 0;
-        if (!(sub.activeChain && (hasContent || includeEmpty))) continue;
-        const summ = serverMap.get(id);
         const unread = spaceUnreadState(id, graph, roomsById, exclude);
-        spaces.push({
-          header: {
+        if (isRoot) {
+          return {
             kind: 'space',
             roomId: id,
-            categoryKey: catKey,
-            name: local?.name ?? summ?.name ?? id,
-            avatarMxc: local?.avatarUrl ?? summ?.avatar_url ?? null,
+            categoryKey,
+            name: local?.name ?? id,
+            avatarMxc: local?.avatarUrl ?? null,
             unread,
-            isRoot: false,
-            depth: depth + 1,
-          },
-          rooms: sub.activeChain ? sub.rooms : [],
-          spaces: sub.spaces,
-        });
-      }
-
-      const rooms: HierarchyRoomItem[] = [];
-      for (const childId of children) {
-        if (isSpace(childId)) continue;
-        if (claimed.has(childId)) continue;
-        const local = roomsById.get(childId);
-        if (!local) continue;
-        if (local.isInvite) continue;
-        if (local.isTombstoned) continue;
-        if (isDmRoom(local)) continue;
-        if (!activeChain) continue;
-        claimed.add(childId);
-        rooms.push(makeRoom(local, nodeId, catPrefix, depth + 1));
-      }
-
-      return { rooms, spaces, activeChain };
-    };
-
-    const rootCategoryKey = `${spaceId}::${spaceId}`;
-    const tree = buildTree(spaceId, 0, rootCategoryKey, true);
-
-    const result: HierarchyItem[] = [];
-
-    const emitSpaces = (sections: SubspaceNode[]) => {
-      for (const section of sections) {
-        result.push(section.header);
-        for (const room of section.rooms) result.push(room);
-        emitSpaces(section.spaces);
-      }
-    };
-
-    if (tree.rooms.length > 0 || includeEmpty) {
-      const rootUnread = spaceUnreadState(spaceId, graph, roomsById, exclude);
-      const root = spaceInfo.get(spaceId);
-      result.push({
-        kind: 'space',
-        roomId: spaceId,
-        categoryKey: rootCategoryKey,
-        name: root?.name ?? spaceId,
-        avatarMxc: root?.avatarUrl ?? null,
-        unread: rootUnread,
-        isRoot: true,
-        depth: 0,
-      });
-      for (const room of tree.rooms) result.push(room);
-    }
-
-    emitSpaces(tree.spaces);
-
-    return result;
+            isRoot: true,
+            depth,
+          };
+        }
+        const summ = serverMap.get(id);
+        return {
+          kind: 'space',
+          roomId: id,
+          categoryKey,
+          name: local?.name ?? summ?.name ?? id,
+          avatarMxc: local?.avatarUrl ?? summ?.avatar_url ?? null,
+          unread,
+          isRoot: false,
+          depth,
+        };
+      },
+    });
   }, [allRooms, graph, joinedSpaceIds, spaceInfo, spaceId, exclude, serverMap, includeEmpty]);
 }
