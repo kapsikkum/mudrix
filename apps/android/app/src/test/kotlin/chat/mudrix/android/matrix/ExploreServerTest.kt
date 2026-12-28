@@ -26,7 +26,7 @@ class ExploreServerTest {
             "example.org:0", "example.org:", "-bad.example.org", "bad-.example.org",
             "example..org", "exam_ple.org", "::1",
         )) {
-            assertNull(ExploreServer.normalize(bad), bad)
+            assertNull(bad, ExploreServer.normalize(bad))
         }
     }
 
