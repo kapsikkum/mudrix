@@ -174,6 +174,7 @@ struct EncryptionSetupScreen: View {
     @State private var showRecoveryKeyEntry = false
     @State private var confirmReset = false
     @State private var confirmSkip = false
+    @State private var confirmLogout = false
 
     static let skippedKey = "verifySkippedDevice"
 
@@ -221,6 +222,7 @@ struct EncryptionSetupScreen: View {
                                 Button(String(localized: "verification.session.skipConfirm"), role: .destructive) {
                                     skippedDevice = session.deviceId ?? ""
                                 }
+                                Button(String(localized: "common.cancel"), role: .cancel) {}
                             } message: {
                                 Text(String(localized: "verification.session.skipConfirmBody"))
                             }
@@ -228,8 +230,14 @@ struct EncryptionSetupScreen: View {
                 }
                 if model.recoveryKey == nil {
                     ToolbarItem(placement: .primaryAction) {
-                        Button(String(localized: "settings.account.logout")) { Task { await session.logout() } }
+                        Button(String(localized: "settings.account.logout")) { confirmLogout = true }
                             .disabled(model.busy)
+                            .confirmationDialog(String(localized: "settings.account.logout"), isPresented: $confirmLogout, titleVisibility: .visible) {
+                                Button(String(localized: "settings.account.logout"), role: .destructive) { Task { await session.logout() } }
+                                Button(String(localized: "common.cancel"), role: .cancel) {}
+                            } message: {
+                                Text(String(localized: "settings.accounts.logoutConfirm"))
+                            }
                     }
                 }
             }
@@ -276,6 +284,7 @@ struct EncryptionSetupScreen: View {
                     .disabled(model.busy)
                     .confirmationDialog(String(localized: "verification.setupOverwritesTitle"), isPresented: $confirmReset, titleVisibility: .visible) {
                         Button(String(localized: "settings.encryption.resetButton"), role: .destructive) { model.run(session) }
+                        Button(String(localized: "common.cancel"), role: .cancel) {}
                     } message: {
                         Text(String(localized: "verification.setupOverwritesConfirm"))
                     }

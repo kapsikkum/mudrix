@@ -1459,6 +1459,7 @@
     "roomUpgradedFrom": "このルームは以前のルームの続きです",
     "viewOldRoom": "以前のルームを表示",
     "loadFailed": "メッセージの読み込みに失敗しました",
+    "loadingSlow": "メッセージを読み込み中…",
     "decryptUnverifiedSession": "このメッセージを読むには、このセッションを検証してください",
     "decryptWithheld": "送信者はこのメッセージの鍵をこのセッションと共有しませんでした",
     "decryptUnverifiedSender": "未検証のデバイスから送信されました",
@@ -2402,6 +2403,7 @@
     },
     "accounts": {
       "logoutOf": "{{name}} からログアウト",
+      "logoutConfirm": "このデバイスでこのアカウントからサインアウトします。アカウントとメッセージはサーバーに残り、いつでも再度サインインできます。",
       "switch": "アカウント切替",
       "add": "アカウントを追加",
       "manageTitle": "アカウントを管理"
@@ -3020,6 +3022,7 @@
       "excludeInsecure": "安全でないセッションを除外",
       "excludeInsecureNote": "オンにすると、暗号化メッセージは未検証のセッションと共有されず、未検証のセッションから送信されたメッセージはエラーとして表示されます。セッションを検証していない相手とはチャットできなくなる場合があります。",
       "excludeInsecureReload": "変更は再読み込み後に適用されます",
+      "excludeInsecureReloadConfirm": "今すぐ再読み込みして暗号化されたメッセージにこの変更を適用するか、キャンセルして現在の設定を維持してください。",
       "setUpRecoveryKey": "リカバリーキーを設定",
       "recoveryKey": "リカバリーキー",
       "recoveryKeyMissingNote": "リカバリーキーがまだありません。すべてのデバイスからログアウトすると、暗号化されたメッセージを二度と読めなくなります。",

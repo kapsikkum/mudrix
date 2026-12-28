@@ -355,6 +355,9 @@ final class TimelineModel: ObservableObject {
     @Published var sendError: String?
     /// The last page of older messages failed or timed out; the composer offers a retry
     @Published var loadFailed = false
+    /// Where the very first load stands, so a slow, empty or failed open says so on screen instead
+    /// of leaving placeholder rows up with no way to retry
+    @Published private(set) var initialLoad: InitialTimelineLoad = .loading
     @Published private(set) var unreadStart: UnreadStart?
     @Published private(set) var pinnedIds: Set<String> = []
     /// False while it shows the messages around the read marker instead of the latest ones
@@ -437,6 +440,8 @@ final class TimelineModel: ObservableObject {
 
     deinit {
         subscriptions.forEach { $0.cancel() }
+        slowNotice?.cancel()
+        initialSlowTask?.cancel()
     }
 
     func start() async {
@@ -447,6 +452,25 @@ final class TimelineModel: ObservableObject {
         await opening.value
     }
 
+    /// Tries the first load again after it failed. While a load is still running (slow included)
+    /// there is nothing to retry, and the running attempt is left to deliver on its own
+    func retryInitialLoad() async {
+        guard timeline == nil, let retrying = InitialTimelineLoad.retrying(current: initialLoad) else { return }
+        initialLoad = retrying
+        await start()
+    }
+
+    /// Stops the timers and background uploads that would otherwise keep working on a chat the
+    /// person has left. The opening itself is deliberately not cancelled (see `start`), but no
+    /// retry or timeout notice fires in the background any more
+    func stopBackgroundRetries() {
+        slowNotice?.cancel()
+        slowNotice = nil
+        initialSlowTask?.cancel()
+        initialSlowTask = nil
+        cancelPreuploads()
+    }
+
     /// The timeline to send with. A message written while the chat is still loading waits for it.
     private func opened() async -> RoomTimeline? {
         await start()
@@ -455,6 +479,9 @@ final class TimelineModel: ObservableObject {
 
     private func open() async {
         defer { opening = nil }
+        // From the first attempt, not from the timeline handle: an open that hangs before the
+        // handle exists must still turn slow, and eventually say it failed, on screen
+        armInitialSlowNotice()
         await AppServices.notifier.catchUp(client, roomId: roomId)
         // Beside the opening, not before it: only the message menu needs them
         Task { await loadPinned() }
@@ -493,7 +520,11 @@ final class TimelineModel: ObservableObject {
                 })
             }
         } catch {
-            sendError = readableError(error)
+            initialSlowTask?.cancel()
+            initialSlowTask = nil
+            let message = readableError(error)
+            initialLoad = .failed(message)
+            sendError = message
         }
     }
 
@@ -587,6 +618,25 @@ final class TimelineModel: ObservableObject {
     @Published private(set) var historyPaused = false
 
     private var slowNotice: Task<Void, Never>?
+    private var initialSlowTask: Task<Void, Never>?
+
+    /// How long the first load may take before the chat says it is slow (still trying, not failed).
+    /// Encrypted rooms can legitimately need several seconds to decrypt their first messages
+    private let initialSlowAfter: Duration = .seconds(8)
+
+    /// The first load is still under way after `initialSlowAfter` with nothing delivered: say so,
+    /// so slow progress is not mistaken for an empty room or a stall. Delivering messages, reaching
+    /// the start of history or failing cancels the wait
+    private func armInitialSlowNotice() {
+        initialSlowTask?.cancel()
+        let threshold = initialSlowAfter
+        initialSlowTask = Task { [weak self] in
+            try? await Task.sleep(for: threshold)
+            guard !Task.isCancelled, let self else { return }
+            initialLoad = InitialTimelineLoad.slowIfStillWaiting(current: initialLoad, hasItems: !items.isEmpty,
+                                                                 reachedStart: reachedStart)
+        }
+    }
 
     /// A page that takes longer than 25 seconds shows a retry instead of loading forever. The call
     /// itself can't be cancelled, so it still delivers its messages, and that takes the notice away
@@ -1143,6 +1193,17 @@ final class TimelineModel: ObservableObject {
             }
         }
         self.entries = entries
+        // The first load is over once anything at all has been delivered, undecryptable rows
+        // included: from here on emptiness and decryption are what the rows themselves say
+        let initial = InitialTimelineLoad.readyIfDelivered(current: initialLoad, hasItems: !items.isEmpty,
+                                                           reachedStart: reachedStart)
+        if initial != initialLoad {
+            initialLoad = initial
+            if initial == .ready {
+                initialSlowTask?.cancel()
+                initialSlowTask = nil
+            }
+        }
         dropShownUploads()
     }
 

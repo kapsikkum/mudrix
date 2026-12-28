@@ -1459,6 +1459,7 @@
     "roomUpgradedFrom": "Deze kamer is een vervolg op een eerdere kamer",
     "viewOldRoom": "Vorige kamer bekijken",
     "loadFailed": "Berichten laden mislukt",
+    "loadingSlow": "Berichten laden nog…",
     "decryptUnverifiedSession": "Verifieer deze sessie om dit bericht te lezen",
     "decryptWithheld": "De afzender heeft de sleutel voor dit bericht niet met deze sessie gedeeld",
     "decryptUnverifiedSender": "Verstuurd vanaf een niet-geverifieerd apparaat",
@@ -2402,6 +2403,7 @@
     },
     "accounts": {
       "logoutOf": "Uitloggen bij {{name}}",
+      "logoutConfirm": "Je wordt op dit apparaat uit dit account uitgelogd. Je account en berichten blijven op de server staan en je kunt op elk moment opnieuw inloggen.",
       "switch": "Account wisselen",
       "add": "Account toevoegen",
       "manageTitle": "Accounts beheren"
@@ -3020,6 +3022,7 @@
       "excludeInsecure": "Onveilige sessies uitsluiten",
       "excludeInsecureNote": "Als dit aan staat, worden versleutelde berichten niet gedeeld met niet-geverifieerde sessies en worden berichten die vanuit niet-geverifieerde sessies zijn verstuurd als fout getoond. Mogelijk kun je niet chatten met mensen die hun sessies niet hebben geverifieerd.",
       "excludeInsecureReload": "De wijziging wordt van kracht na een herlaadbeurt",
+      "excludeInsecureReloadConfirm": "Herlaad nu om deze wijziging toe te passen op versleutelde berichten. Annuleer om de huidige instelling te behouden.",
       "setUpRecoveryKey": "Herstelsleutel instellen",
       "recoveryKey": "Herstelsleutel",
       "recoveryKeyMissingNote": "Je hebt nog geen herstelsleutel. Zonder sleutel kun je je versleutelde berichten niet meer lezen als je op al je apparaten uitlogt.",

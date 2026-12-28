@@ -17,24 +17,36 @@ struct RoomKeysSection: View {
     @State private var exported: URL?
 
     var body: some View {
-        SettingsSection(title: "settings.roomKeys.title", note: "settings.roomKeys.description") {
-            Button(String(localized: "settings.roomKeys.exportBtn")) {
-                passphrase = ""
-                confirm = ""
-                status = nil
-                exporting = true
+        // The presenters hang off this section itself: on an `EmptyView` inside the settings list
+        // they never presented, so Export and Import appeared to do nothing
+        Group {
+            SettingsSection(title: "settings.roomKeys.title", note: "settings.roomKeys.description") {
+                Button {
+                    passphrase = ""
+                    confirm = ""
+                    status = nil
+                    exporting = true
+                } label: {
+                    Text(String(localized: "settings.roomKeys.exportBtn"))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
+                }
+                .disabled(busy)
+                Button {
+                    status = nil
+                    pickingFile = true
+                } label: {
+                    Text(String(localized: "settings.roomKeys.importBtn"))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
+                }
+                .disabled(busy)
             }
-            .disabled(busy)
-            Button(String(localized: "settings.roomKeys.importBtn")) {
-                status = nil
-                pickingFile = true
-            }
-            .disabled(busy)
+            if let status { StatusText(text: status.text) }
         }
-        if let status { StatusText(text: status.text) }
-        EmptyView()
-            .fileImporter(isPresented: $pickingFile, allowedContentTypes: [.data, .plainText]) { result in
-                guard case .success(let url) = result else { return }
+        .fileImporter(isPresented: $pickingFile, allowedContentTypes: [.data, .plainText]) { result in
+            switch result {
+            case .success(let url):
                 let scoped = url.startAccessingSecurityScopedResource()
                 defer { if scoped { url.stopAccessingSecurityScopedResource() } }
                 let copy = FileManager.default.temporaryDirectory.appendingPathComponent("room-keys-import.txt")
@@ -47,31 +59,44 @@ struct RoomKeysSection: View {
                 } catch {
                     status = (L10n.format("settings.roomKeys.importFailed", error.localizedDescription), true)
                 }
+            case .failure(let error) where !RoomKeyFiles.isCancellation(error):
+                status = (L10n.format("settings.roomKeys.importFailed", error.localizedDescription), true)
+            case .failure:
+                break
             }
-            .alert(String(localized: "settings.roomKeys.exportTitle"), isPresented: $exporting) {
-                SecureField(String(localized: "settings.roomKeys.passphrase"), text: $passphrase)
-                SecureField(String(localized: "settings.roomKeys.confirmPassphrase"), text: $confirm)
-                Button(String(localized: "settings.roomKeys.exportBtn")) { Task { await export() } }
-                Button(String(localized: "common.cancel"), role: .cancel) {}
-            } message: {
-                if let problem = RoomKeyFiles.exportProblem(passphrase: passphrase, confirm: confirm), !confirm.isEmpty {
-                    Text(L10n.format(problem))
-                }
+        }
+        .alert(String(localized: "settings.roomKeys.exportTitle"), isPresented: $exporting) {
+            SecureField(String(localized: "settings.roomKeys.passphrase"), text: $passphrase)
+            SecureField(String(localized: "settings.roomKeys.confirmPassphrase"), text: $confirm)
+            Button(String(localized: "settings.roomKeys.exportBtn")) { Task { await export() } }
+                .disabled(RoomKeyFiles.exportProblem(passphrase: passphrase, confirm: confirm) != nil)
+            Button(String(localized: "common.cancel"), role: .cancel) {
+                passphrase = ""
+                confirm = ""
             }
-            .alert(String(localized: "settings.roomKeys.importTitle"), isPresented: $importing) {
-                SecureField(String(localized: "settings.roomKeys.passphrase"), text: $passphrase)
-                Button(String(localized: "settings.roomKeys.importBtn")) { Task { await runImport() } }
-                Button(String(localized: "common.cancel"), role: .cancel) {
-                    if let importFile { try? FileManager.default.removeItem(at: importFile) }
-                }
+        } message: {
+            if let problem = RoomKeyFiles.exportProblem(passphrase: passphrase, confirm: confirm), !confirm.isEmpty {
+                Text(L10n.format(problem))
             }
-            .sheet(item: Binding(get: { exported.map { IdentifiedString(id: $0.path) } }, set: { if $0 == nil { cleanExport() } })) { item in
-                ShareLink(item: URL(fileURLWithPath: item.id)) {
-                    Label(String(localized: "settings.roomKeys.exportBtn"), image: "ph-export-regular")
-                }
-                .padding(WZ.Space.space7)
-                .presentationDetents([.height(160)])
+        }
+        .alert(String(localized: "settings.roomKeys.importTitle"), isPresented: $importing) {
+            SecureField(String(localized: "settings.roomKeys.passphrase"), text: $passphrase)
+            Button(String(localized: "settings.roomKeys.importBtn")) { Task { await runImport() } }
+            Button(String(localized: "common.cancel"), role: .cancel) { cancelImport() }
+        }
+        .sheet(item: Binding(get: { exported.map { IdentifiedString(id: $0.path) } }, set: { if $0 == nil { cleanExport() } })) { item in
+            ShareLink(item: URL(fileURLWithPath: item.id)) {
+                Label(String(localized: "settings.roomKeys.exportBtn"), image: "ph-export-regular")
             }
+            .padding(WZ.Space.space7)
+            .presentationDetents([.height(160)])
+        }
+    }
+
+    private func cancelImport() {
+        if let importFile { try? FileManager.default.removeItem(at: importFile) }
+        importFile = nil
+        passphrase = ""
     }
 
     private func export() async {
@@ -79,7 +104,12 @@ struct RoomKeysSection: View {
             status = (L10n.format(problem), true)
             return
         }
-        guard let client = session.client else { return }
+        guard let client = session.client else {
+            status = (String(localized: "settings.roomKeys.cryptoNotAvailable"), true)
+            passphrase = ""
+            confirm = ""
+            return
+        }
         busy = true
         defer { busy = false }
         let file = FileManager.default.temporaryDirectory.appendingPathComponent("mudrix-room-keys.txt")
@@ -101,7 +131,12 @@ struct RoomKeysSection: View {
     }
 
     private func runImport() async {
-        guard let client = session.client, let file = importFile else { return }
+        guard let file = importFile else { return }
+        guard let client = session.client else {
+            status = (String(localized: "settings.roomKeys.cryptoNotAvailable"), true)
+            cancelImport()
+            return
+        }
         busy = true
         defer {
             busy = false

@@ -104,8 +104,8 @@ struct ForwardSheet: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(theme.accent)
-                .opacity(selected.isEmpty ? 0.4 : 1)
-                .allowsHitTesting(!selected.isEmpty && !sending)
+                // Really disabled, not just untappable: dimmed by the style and announced as such
+                .disabled(selected.isEmpty || sending)
             }
         }
         .padding(WZ.Space.space6)

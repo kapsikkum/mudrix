@@ -295,6 +295,8 @@ private struct RemoveDeviceSheet: View {
                         .foregroundStyle(theme.textOnAccent)
                         .frame(maxWidth: .infinity, minHeight: WZ.Space.space10)
                         .background(theme.danger, in: RoundedRectangle(cornerRadius: MudrixTheme.radiusMd))
+                        // Disabled does not dim a custom background, so say so with opacity as well
+                        .opacity(busy || password.isEmpty ? 0.4 : 1)
                         .disabled(busy || password.isEmpty)
                 }
                 if let error { StatusText(text: error) }

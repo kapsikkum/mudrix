@@ -1459,6 +1459,7 @@
     "roomUpgradedFrom": "Esta sala é uma continuação de uma sala anterior",
     "viewOldRoom": "Ver sala anterior",
     "loadFailed": "Falha ao carregar mensagens",
+    "loadingSlow": "Ainda carregando mensagens…",
     "decryptUnverifiedSession": "Verifica esta sessão para leres esta mensagem",
     "decryptWithheld": "O remetente não partilhou a chave desta mensagem com esta sessão",
     "decryptUnverifiedSender": "Enviada de um dispositivo não verificado",
@@ -2402,6 +2403,7 @@
     },
     "accounts": {
       "logoutOf": "Terminar sessão em {{name}}",
+      "logoutConfirm": "Você sairá desta conta neste dispositivo. Sua conta e suas mensagens permanecem no servidor e você pode entrar novamente a qualquer momento.",
       "switch": "Trocar conta",
       "add": "Adicionar conta",
       "manageTitle": "Gerir contas"
@@ -3020,6 +3022,7 @@
       "excludeInsecure": "Excluir sessões inseguras",
       "excludeInsecureNote": "Quando ativado, as mensagens criptografadas não são compartilhadas com sessões não verificadas, e as mensagens enviadas de sessões não verificadas aparecem como erro. Você pode não conseguir conversar com quem não verificou suas sessões.",
       "excludeInsecureReload": "A alteração aplica-se após recarregar",
+      "excludeInsecureReloadConfirm": "Recarregue agora para aplicar esta alteração às mensagens criptografadas. Cancele para manter a configuração atual.",
       "setUpRecoveryKey": "Configurar chave de recuperação",
       "recoveryKey": "Chave de recuperação",
       "recoveryKeyMissingNote": "Você ainda não tem uma chave de recuperação. Sem ela, não poderá ler suas mensagens criptografadas novamente se sair de todos os seus dispositivos.",

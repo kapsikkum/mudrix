@@ -9,6 +9,12 @@ enum RoomKeyFiles {
         return nil
     }
 
+    /// Whether a file picker result is the person backing out, which is not an import failure
+    static func isCancellation(_ error: Error) -> Bool {
+        let nsError = error as NSError
+        return nsError.domain == NSCocoaErrorDomain && nsError.code == NSUserCancelledError
+    }
+
     /// The notice for an import that failed, from what the core says about the file; nil when unknown
     static func importErrorKey(_ message: String?) -> String? {
         guard let text = message?.lowercased() else { return nil }

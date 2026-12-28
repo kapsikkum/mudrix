@@ -229,6 +229,7 @@ struct RoomListScreen: View {
                                     set: { if !$0 { newSectionFor = nil; renaming = nil } })) {
             TextField("", text: $sectionName)
             Button(String(localized: "common.save")) { Task { await saveSectionName() } }
+                .disabled(!RoomSectionName.canSave(name: sectionName, existingName: renaming?.name))
             Button(String(localized: "common.cancel"), role: .cancel) {}
         }
         .confirmationDialog(L10n.format("room.sections.deleteTitle", deleting?.name ?? ""),
@@ -707,7 +708,7 @@ struct RoomListScreen: View {
     }
 
     private func saveSectionName() async {
-        let name = sectionName.trimmingCharacters(in: .whitespaces)
+        let name = RoomSectionName.normalized(sectionName)
         let section = renaming
         let roomId = newSectionFor
         newSectionFor = nil

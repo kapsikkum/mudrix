@@ -10,6 +10,13 @@ struct EncryptionSettings: View {
     /// nil while checking
     @State private var hasIdentity: Bool?
     @State private var excludeInsecure = false
+    /// The stored value: the switch's pending position is only saved on Reload now, so Cancel
+    /// in the prompt restores this and the old setting is what the next start applies
+    @State private var excludeInsecureSaved = false
+
+    private var excludeChange: ExcludeInsecureChange {
+        ExcludeInsecureChange(saved: excludeInsecureSaved, pending: excludeInsecure)
+    }
     @State private var confirmReset = false
     @State private var confirmReload = false
     @State private var confirmChangeKey = false
@@ -47,8 +54,7 @@ struct EncryptionSettings: View {
             SettingsSection(note: "settings.encryption.excludeInsecureNote") {
                 ToggleRow(label: "settings.encryption.excludeInsecure",
                           isOn: Binding(get: { excludeInsecure }, set: { value in
-                              excludeInsecure = value
-                              session.setExcludeInsecureDevices(value)
+                              excludeInsecure = excludeChange.toggling(to: value).pending
                               confirmReload = true
                           }))
             }
@@ -80,7 +86,8 @@ struct EncryptionSettings: View {
             if let error = setup.error { StatusText(text: error) }
         }
         .task {
-            excludeInsecure = session.excludesInsecureDevices
+            excludeInsecureSaved = session.excludesInsecureDevices
+            excludeInsecure = excludeInsecureSaved
             hasIdentity = await session.hasEncryptionIdentity()
         }
         .onChange(of: setup.recoveryKey) { _, _ in
@@ -88,19 +95,27 @@ struct EncryptionSettings: View {
         }
         .confirmationDialog(String(localized: "verification.setupOverwritesTitle"), isPresented: $confirmReset, titleVisibility: .visible) {
             Button(String(localized: "settings.encryption.resetButton"), role: .destructive) { setup.run(session) }
+            Button(String(localized: "common.cancel"), role: .cancel) {}
         } message: {
             Text(String(localized: "verification.setupOverwritesConfirm"))
         }
         .confirmationDialog(String(localized: "settings.encryption.changeRecoveryKey"), isPresented: $confirmChangeKey, titleVisibility: .visible) {
             Button(String(localized: "settings.encryption.changeRecoveryKey"), role: .destructive) { createRecoveryKey(replace: true) }
+            Button(String(localized: "common.cancel"), role: .cancel) {}
         } message: {
             Text(String(localized: "settings.encryption.changeRecoveryKeyConfirm"))
         }
         .alert(String(localized: "settings.encryption.excludeInsecure"), isPresented: $confirmReload) {
-            Button(String(localized: "common.reloadNow")) { Task { await session.restart() } }
-            Button(String(localized: "common.cancel"), role: .cancel) {}
+            Button(String(localized: "common.reloadNow")) {
+                session.setExcludeInsecureDevices(excludeChange.afterConfirm)
+                excludeInsecureSaved = excludeChange.afterConfirm
+                Task { await session.restart() }
+            }
+            Button(String(localized: "common.cancel"), role: .cancel) {
+                excludeInsecure = excludeChange.afterCancel
+            }
         } message: {
-            Text(String(localized: "settings.encryption.excludeInsecureReload"))
+            Text(String(localized: "settings.encryption.excludeInsecureReloadConfirm"))
         }
         .modifier(EncryptionSetupPrompts(model: setup))
         .sheet(item: Binding(get: { setup.recoveryKey.map { IdentifiedString(id: $0) } },

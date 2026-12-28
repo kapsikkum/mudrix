@@ -162,6 +162,16 @@ private struct ChangePasswordSheet: View {
     }
 }
 
+/// Whether the Add email prompt's address can be sent to the server for a token
+enum EmailAddressEntry {
+    static func isValid(_ address: String) -> Bool {
+        let trimmed = address.trimmingCharacters(in: .whitespacesAndNewlines)
+        let parts = trimmed.split(separator: "@", omittingEmptySubsequences: false)
+        return parts.count == 2 && parts.allSatisfy { !$0.isEmpty }
+            && !trimmed.contains(where: \.isWhitespace)
+    }
+}
+
 private struct EmailSection: View {
     @EnvironmentObject private var session: MatrixSession
     @Environment(\.theme) private var theme
@@ -220,7 +230,7 @@ private struct EmailSection: View {
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
             Button(String(localized: "settings.account.addEmail")) { Task { await requestToken() } }
-                .disabled(!newEmail.contains("@"))
+                .disabled(!EmailAddressEntry.isValid(newEmail))
             Button(String(localized: "common.cancel"), role: .cancel) {}
         }
         .alert(String(localized: "settings.account.verify"), isPresented: $verifying) {
@@ -302,6 +312,8 @@ private struct DeactivateSheet: View {
                 .foregroundStyle(theme.textOnAccent)
                 .frame(maxWidth: .infinity, minHeight: WZ.Space.space10)
                 .background(theme.danger, in: RoundedRectangle(cornerRadius: MudrixTheme.radiusMd))
+                // Disabled does not dim a custom background, so say so with opacity as well
+                .opacity(busy || password.isEmpty ? 0.4 : 1)
                 .disabled(busy || password.isEmpty)
                 if let error { StatusText(text: error) }
                 Spacer()

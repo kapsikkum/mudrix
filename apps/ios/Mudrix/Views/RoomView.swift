@@ -23,6 +23,20 @@ private struct RoomPackPreviewImage: View {
     }
 }
 
+/// Which header a chat shows, decided from the route alone. While a thread is being pushed the
+/// parent view already counts as the thread header, so its Call, Search and More controls leave
+/// with the tap that starts the push instead of lingering over the arriving thread
+enum RoomThreadHeader {
+    enum Mode: Equatable {
+        case room
+        case thread
+    }
+
+    static func mode(threadRoot: String?, openThreadId: String?) -> Mode {
+        threadRoot != nil || openThreadId != nil ? .thread : .room
+    }
+}
+
 struct RoomView: View {
     let room: RoomSummary
     let threadRoot: String?
@@ -60,6 +74,8 @@ struct RoomView: View {
     @State private var keyboardMoving = false
     @State private var fillsScreen = true
     @State private var loadingOlder = false
+    /// The "keep loading while the chat is too short" loop, kept so leaving the room stops it
+    @State private var loadOlderTask: Task<Void, Never>?
     /// Set once the chat has been scrolled to the newest message after opening. Until then
     /// the top placeholder can look "visible" during the first layout and must not load history.
     @State private var positioned = false
@@ -146,6 +162,12 @@ struct RoomView: View {
         !isAtBottom && (!timeline.isLive || (userScrolledAway && (farFromBottom || newWhileAway > 0)))
     }
 
+    /// The thread header from the moment the push starts (and the room header from the moment the
+    /// pop starts), never the parent's controls over the thread while it is still arriving
+    private var headerMode: RoomThreadHeader.Mode {
+        RoomThreadHeader.mode(threadRoot: threadRoot, openThreadId: openThread?.id)
+    }
+
     var body: some View {
         GeometryReader { outer in
             ScrollViewReader { proxy in
@@ -176,6 +198,14 @@ struct RoomView: View {
                     }
 
                     .overlay(alignment: .top) { unreadBar(proxy) }
+                    .overlay(alignment: .center) {
+                        if timeline.entries.isEmpty && timeline.initialLoad != .ready {
+                            InitialTimelineNotice(state: timeline.initialLoad) {
+                                Task { await timeline.retryInitialLoad() }
+                            }
+                            .padding(.horizontal, WZ.Space.space7)
+                        }
+                    }
                     .overlay(alignment: .bottomTrailing) {
                         ZStack {
                             if showsJumpButton {
@@ -315,7 +345,7 @@ struct RoomView: View {
         .toolbarBackgroundVisibility(.visible, for: .navigationBar)
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
-                if threadRoot != nil {
+                if headerMode == .thread {
                     ThreadTitle(room: room, width: RoomTitle.maxWidth(barWidth: barWidth, buttons: 1))
                         .padding(.horizontal, WZ.Space.space2)
                 } else {
@@ -329,7 +359,7 @@ struct RoomView: View {
                 }
             }
             .glassBackgroundHidden()
-            if threadRoot == nil {
+            if headerMode == .room {
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     Menu {
                         Button { startCall(video: false) } label: {
@@ -554,6 +584,11 @@ struct RoomView: View {
         .onDisappear {
             if threadRoot == nil, notifier.activeRoomId == room.id { notifier.activeRoomId = nil }
             timeline.setTyping(false)
+            // Nothing keeps paging or timing out in the background for a room that was left
+            loadOlderTask?.cancel()
+            loadOlderTask = nil
+            loadingOlder = false
+            timeline.stopBackgroundRetries()
         }
     }
 
@@ -724,6 +759,10 @@ struct RoomView: View {
                         UndecryptableHistoryNotice(loading: timeline.isPaginating) {
                             Task { await timeline.paginateBackwards(manual: true) }
                         }
+                    } else if timeline.entries.isEmpty && timeline.initialLoad != .ready {
+                        // Nothing has arrived yet: the centered initial-load notice (loading, slow
+                        // or failed, with Retry) says which, instead of skeleton rows alone
+                        EmptyView()
                     } else {
                         // Skeleton rows that load the next page of history only once they
                         // actually scroll into view.
@@ -912,8 +951,8 @@ struct RoomView: View {
     private func loadOlder() {
         guard !loadingOlder, !timeline.reachedStart else { return }
         loadingOlder = true
-        Task {
-            defer { loadingOlder = false }
+        loadOlderTask = Task {
+            defer { loadingOlder = false; loadOlderTask = nil }
             repeat {
                 await timeline.paginateBackwards()
                 try? await Task.sleep(for: .milliseconds(80))
@@ -1182,6 +1221,50 @@ private struct JumpToNewestButton: View {
         .buttonStyle(.plain)
         .accessibilityLabel(newCount > 0 ? L10n.format("timeline.jumpToNewestNew", newCount) : String(localized: "timeline.jumpToNewest"))
         .sensoryFeedback(.impact(weight: .light), trigger: newCount)
+    }
+}
+
+/// What the chat shows while its first messages have not arrived: loading, then slow, then failed
+/// with Retry. Empty history and unreadable messages are not this — once anything arrives the
+/// timeline is ready and those are the start/undecryptable rows themselves
+private struct InitialTimelineNotice: View {
+    let state: InitialTimelineLoad
+    let onRetry: () -> Void
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        VStack(spacing: WZ.Space.space5) {
+            switch state {
+            case .loading:
+                ProgressView().tint(theme.accent)
+                Text(String(localized: "common.loading"))
+                    .font(.wizard(WZ.FontSize.md))
+                    .foregroundStyle(theme.textMuted)
+            case .slow:
+                ProgressView().tint(theme.accent)
+                Text(String(localized: "timeline.loadingSlow"))
+                    .font(.wizard(WZ.FontSize.md))
+                    .foregroundStyle(theme.textMuted)
+                    .multilineTextAlignment(.center)
+            case .failed(let message):
+                Image("ph-warning-circle-regular")
+                    .font(.system(size: WZ.SizeIcon.xl))
+                    .foregroundStyle(theme.danger)
+                Text(String(localized: "timeline.loadFailed"))
+                    .font(.wizard(WZ.FontSize.md, .semibold))
+                    .foregroundStyle(theme.textPrimary)
+                Text(message)
+                    .font(.wizard(WZ.FontSize.sm))
+                    .foregroundStyle(theme.textMuted)
+                    .multilineTextAlignment(.center)
+                Button(String(localized: "common.retry")) { onRetry() }
+                    .buttonStyle(SecondaryButtonStyle())
+            case .ready:
+                EmptyView()
+            }
+        }
+        .multilineTextAlignment(.center)
+        .accessibilityElement(children: .contain)
     }
 }
 
