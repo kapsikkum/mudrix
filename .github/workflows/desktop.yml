@@ -59,7 +59,7 @@ on:
           - custom
       platforms:
         description: 'Runners to build on, as a JSON array'
-        default: '["windows-latest","ubuntu-latest","macos-latest"]'
+        default: '["windows-latest","ubuntu-latest","macos-26"]'
         type: string
       bundles:
         description: 'Build installers ("true") or compile only ("false")'
@@ -81,7 +81,7 @@ on:
     inputs:
       platforms:
         description: 'Runners to build on, as a JSON array'
-        default: '["windows-latest","ubuntu-latest","macos-latest"]'
+        default: '["windows-latest","ubuntu-latest","macos-26"]'
         type: string
       bundles:
         description: 'Build installers ("true") or compile only ("false")'
@@ -140,14 +140,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Only windows-latest, ubuntu-latest and macos-latest
+      - name: Only standard GitHub-hosted labels
         shell: bash
         env:
-          PLATFORMS: ${{ inputs.platforms || '["windows-latest","ubuntu-latest","macos-latest"]' }}
+          PLATFORMS: ${{ inputs.platforms || '["windows-latest","ubuntu-latest","macos-26"]' }}
         run: |
           set -euo pipefail
           node -e '
-            const allowed = new Set(["windows-latest", "ubuntu-latest", "macos-latest"]);
+            const allowed = new Set(["windows-latest", "ubuntu-latest", "macos-latest", "macos-26"]);
             let value;
             try {
               value = JSON.parse(process.env.PLATFORMS);
@@ -178,7 +178,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(inputs.platforms || '["windows-latest","ubuntu-latest","macos-latest"]') }}
+        os: ${{ fromJSON(inputs.platforms || '["windows-latest","ubuntu-latest","macos-26"]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -525,7 +525,7 @@ jobs:
     needs: [validate, build]
     if: >-
       !cancelled() && needs.validate.result == 'success' && inputs.bundles != 'false' &&
-      contains(fromJSON(inputs.platforms || '["windows-latest","ubuntu-latest","macos-latest"]'), 'ubuntu-latest')
+      contains(fromJSON(inputs.platforms || '["windows-latest","ubuntu-latest","macos-26"]'), 'ubuntu-latest')
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -594,7 +594,7 @@ jobs:
     needs: [validate, build]
     if: >-
       !cancelled() && needs.validate.result == 'success' && inputs.bundles != 'false' &&
-      contains(fromJSON(inputs.platforms || '["windows-latest","ubuntu-latest","macos-latest"]'), 'ubuntu-latest')
+      contains(fromJSON(inputs.platforms || '["windows-latest","ubuntu-latest","macos-26"]'), 'ubuntu-latest')
     continue-on-error: ${{ inputs.profile == 'release' }}
     runs-on: ubuntu-latest
     container: archlinux:latest
@@ -630,7 +630,7 @@ jobs:
     needs: [validate, build]
     if: >-
       !cancelled() && needs.validate.result == 'success' && inputs.bundles != 'false' &&
-      contains(fromJSON(inputs.platforms || '["windows-latest","ubuntu-latest","macos-latest"]'), 'ubuntu-latest')
+      contains(fromJSON(inputs.platforms || '["windows-latest","ubuntu-latest","macos-26"]'), 'ubuntu-latest')
     runs-on: ubuntu-latest
     container: fedora:latest
     timeout-minutes: 30
@@ -668,7 +668,7 @@ jobs:
     needs: [validate, build]
     if: >-
       !cancelled() && needs.validate.result == 'success' && inputs.bundles != 'false' &&
-      contains(fromJSON(inputs.platforms || '["windows-latest","ubuntu-latest","macos-latest"]'), 'ubuntu-latest')
+      contains(fromJSON(inputs.platforms || '["windows-latest","ubuntu-latest","macos-26"]'), 'ubuntu-latest')
     continue-on-error: ${{ inputs.profile == 'release' }}
     # Not the nixos/nix container: that image has no FHS loader, so the runner's Node binary, which
     # actions/checkout needs, cannot execute inside it (exec /__e/node24/bin/node: no such file).
