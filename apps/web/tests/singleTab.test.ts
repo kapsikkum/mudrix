@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { TabLock, type TabLocks, type TabLockState } from '../src/client/singleTab.ts';
+import {
+  TabLock,
+  tabLockFor,
+  tabLockIfHeld,
+  type TabLocks,
+  type TabLockState,
+} from '../src/client/singleTab.ts';
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -324,6 +330,130 @@ test('re-registering completion work replaces the earlier registration', async (
   await settle();
   assert.equal(reacquired.current, 'acquired');
   reacquired.dispose();
+});
+
+test('dispose notifies onDisposed once and leaves a stale state behind a closed guard (#479)', async () => {
+  const locks = new FakeLocks();
+  const tab = guard('store-disposed-notify', locks, new Set());
+  let disposed = 0;
+  tab.subscribe({ onState: () => {}, onDisposed: () => void (disposed += 1) });
+  await settle();
+  assert.equal(tab.current, 'acquired');
+  assert.equal(tab.isClosed, false);
+
+  tab.dispose();
+  // The last state survives disposal, so `current` alone still reads `acquired`:
+  // a holder gating only on it (RequireAuth before the fix) restores lock-free.
+  assert.equal(tab.isClosed, true);
+  assert.equal(tab.current, 'acquired');
+  assert.equal(disposed, 1);
+
+  tab.dispose();
+  assert.equal(disposed, 1);
+  assert.equal(await tab.takeOver(), false);
+});
+
+test('subscribing to a disposed guard reports disposal, not its stale acquired state (#479)', async () => {
+  const locks = new FakeLocks();
+  const tab = guard('store-disposed-subscribe', locks, new Set());
+  await settle();
+  assert.equal(tab.current, 'acquired');
+  tab.dispose();
+
+  const states: TabLockState[] = [];
+  let disposed = 0;
+  tab.subscribe({
+    onState: (state) => states.push(state),
+    onDisposed: () => void (disposed += 1),
+  });
+  assert.deepEqual(states, []);
+  assert.equal(disposed, 1);
+});
+
+test('a deferred A disposal landing under a mounted holder reacquires a fresh held guard (#479)', async () => {
+  const locks = new FakeLocks();
+  const bus = new Set<FakeChannel>();
+  const holderA = guard('store-retiring-479', locks, bus);
+  await settle();
+  assert.equal(holderA.current, 'acquired');
+
+  // The RequireAuth pattern: the held reference plus its subscribed state. A switch
+  // away from A defers A's disposal; coming back to A resubscribes the same guard.
+  let held: TabLock = holderA;
+  let heldState: TabLockState = holderA.current;
+  let completeDisposal: () => void = () => {};
+  holderA.releaseWhenCompleted(
+    new Promise<void>((resolve) => {
+      completeDisposal = resolve;
+    })
+  );
+  let disposeNotified: TabLock | null = null;
+  const unsubscribe = holderA.subscribe({
+    onState: (state) => void (heldState = state),
+    onDisposed: () => {
+      disposeNotified = held;
+    },
+  });
+  assert.equal(heldState, 'acquired');
+
+  completeDisposal();
+  await settle();
+  await settle();
+
+  assert.equal(disposeNotified, holderA);
+  // RequireAuth reacquires on the rerender the notification schedules, not
+  // synchronously inside dispose(); mirror that here.
+  held = guard('store-retiring-479', locks, bus);
+  held.subscribe({ onState: (state) => void (heldState = state) });
+  await settle();
+  await settle();
+
+  assert.equal(holderA.isClosed, true);
+  assert.notEqual(held, holderA);
+  assert.equal(held.isClosed, false);
+  // The retry that used to restore through the closed A guard now waits on, and
+  // then acquires through, a guard that actually holds the Web Lock.
+  assert.equal(heldState, 'acquired');
+  assert.equal(held.current, 'acquired');
+  unsubscribe();
+  held.dispose();
+});
+
+test('tabLockFor never re-hands a disposed guard after a deferred disposal (A -> B -> retry A) (#479)', async () => {
+  // Registry guards use the runtime defaults (real BroadcastChannel, and
+  // navigator.locks where the runtime provides it); what is under test is the
+  // registry/disposal contract RequireAuth's retry relies on.
+  const storeA = 'store-retry-479-a';
+  const first = tabLockFor(storeA);
+  let disposed = 0;
+  first.subscribe({ onState: () => {}, onDisposed: () => void (disposed += 1) });
+  await settle();
+  assert.equal(first.current, 'acquired');
+  assert.equal(tabLockIfHeld(storeA), first);
+
+  // Switching A -> B defers A's disposal; logging out B back to A retries A.
+  let completeDisposal: () => void = () => {};
+  first.releaseWhenCompleted(
+    new Promise<void>((resolve) => {
+      completeDisposal = resolve;
+    })
+  );
+  completeDisposal();
+  await settle();
+  await settle();
+
+  assert.equal(first.isClosed, true);
+  assert.equal(disposed, 1);
+  assert.equal(tabLockIfHeld(storeA), null);
+
+  const retried = tabLockFor(storeA);
+  assert.notEqual(retried, first);
+  assert.equal(retried.isClosed, false);
+  await settle();
+  await settle();
+  assert.equal(retried.current, 'acquired');
+  assert.equal(tabLockIfHeld(storeA), retried);
+  retried.dispose();
 });
 
 test('stores are guarded apart, so another account can run beside the first', async () => {

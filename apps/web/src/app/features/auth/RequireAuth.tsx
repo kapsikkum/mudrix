@@ -12,7 +12,7 @@ import {
   endSessionForOtherTab,
   retiringDisposalForStore,
 } from '@/client/initMatrix';
-import { tabLockFor, type TabLock, type TabLockState } from '@/client/singleTab';
+import { tabLockFor, tabLockIfHeld, type TabLock, type TabLockState } from '@/client/singleTab';
 import { AppLoading, FADE_OUT_MS } from '@/app/components/AppLoading';
 import { DataSync } from '@/app/data';
 import { fetchServerUploadLimit } from '@/util/serverCapabilities';
@@ -36,6 +36,9 @@ export function RequireAuth({ children }: Props) {
   const storeLocation = creds?.store.location ?? null;
   const [tabLock, setTabLock] = useState<TabLock | null>(null);
   const [tabState, setTabState] = useState<TabLockState>('pending');
+  // Bumped when the held guard is disposed under this mount, so the effect below
+  // reacquires a fresh guard instead of restoring through the closed one.
+  const [lockGeneration, setLockGeneration] = useState(0);
   const [takingOver, setTakingOver] = useState(false);
   /** The restore under way, so a takeover can wait for it before stopping the client. */
   const resumeRef = useRef<Promise<unknown> | null>(null);
@@ -63,8 +66,15 @@ export function RequireAuth({ children }: Props) {
     // of reopening the store under the draining client. The provider is evaluated when a
     // takeover arrives, covering disposals deferred after this effect mounted.
     lock.holdReleaseUntil(() => retiringDisposalForStore(storeLocation));
-    return lock.subscribe({ onState: setTabState, onTakenOver });
-  }, [storeLocation, onTakenOver]);
+    return lock.subscribe({
+      onState: setTabState,
+      onTakenOver,
+      // A deferred disposal (or a soft logout) can release this store's guard while
+      // it is still the guard mounted here: reacquire a fresh one rather than
+      // keeping a stale `acquired` state on a lock this tab no longer holds.
+      onDisposed: () => setLockGeneration((generation) => generation + 1),
+    });
+  }, [storeLocation, onTakenOver, lockGeneration]);
 
   useEffect(() => {
     if (!creds) {
@@ -74,6 +84,18 @@ export function RequireAuth({ children }: Props) {
     // One tab owns the account's store: a second client on it is the same Matrix device twice,
     // and their syncs would split the room keys between them.
     if (tabState !== 'acquired') return;
+    // `acquired` can be stale: the guard kept its last state after disposal (a deferred
+    // disposal landing after a switch away and back, or a retry after one). Never
+    // restore through a closed guard or one the registry no longer holds for this
+    // store; reacquire a fresh guard and let its state gate the restore again.
+    if (
+      tabLock?.isClosed ||
+      (tabLock && storeLocation && tabLockIfHeld(storeLocation) !== tabLock)
+    ) {
+      setLockGeneration((generation) => generation + 1);
+      return;
+    }
+    if (!tabLock) return;
 
     let cancelled = false;
     setStatus('pending');
@@ -124,10 +146,14 @@ export function RequireAuth({ children }: Props) {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [attempt, tabState]);
+  }, [attempt, tabState, tabLock, storeLocation]);
 
   const useThisTab = useCallback(() => {
     if (!tabLock || takingOver) return;
+    if (tabLock.isClosed || (storeLocation && tabLockIfHeld(storeLocation) !== tabLock)) {
+      setLockGeneration((generation) => generation + 1);
+      return;
+    }
     setTakingOver(true);
     void tabLock
       .takeOver()
@@ -141,7 +167,7 @@ export function RequireAuth({ children }: Props) {
         window.location.reload();
       })
       .catch(() => setTakingOver(false));
-  }, [tabLock, takingOver]);
+  }, [tabLock, takingOver, storeLocation]);
 
   if (!creds) {
     return <Navigate to="/welcome" replace />;
