@@ -7,6 +7,33 @@ enum MessageLayout: String, CaseIterable { case modern, classic, compact }
 /// The mobile shell: the space rail, or the earlier bottom tabs
 enum NavigationStyle: String, CaseIterable { case rail, classic }
 enum Density: String, CaseIterable { case compact, `default`, spacious }
+
+/// The chat list row's sizes at each density, shared by iOS and Android (#416): one standard
+/// height for DMs, group chats and rooms, with or without nameplates. A row is at least
+/// `minHeight` tall — the avatar plus the row padding at that density — and grows past it when
+/// larger text needs the room, so nothing is ever clipped down to the standard size.
+/// At the default density that is a 56pt row, before the small inter-row gap.
+enum RoomRowMetrics {
+    static func avatarSize(_ density: Density) -> CGFloat {
+        switch density {
+        case .compact: return 32
+        case .default: return 44
+        case .spacious: return 52
+        }
+    }
+
+    static func rowPadding(_ density: Density) -> CGFloat {
+        switch density {
+        case .compact: return 6
+        case .default: return 6
+        case .spacious: return 12
+        }
+    }
+
+    static func minHeight(_ density: Density) -> CGFloat {
+        avatarSize(density) + rowPadding(density) * 2
+    }
+}
 enum ReducedMotion: String, CaseIterable { case system, on, off }
 enum MediaVisibility: String, CaseIterable { case always, `private`, never }
 /// Which rooms get the homeserver's link previews attached to sent messages (MSC4095)
@@ -453,8 +480,9 @@ final class AppPreferences: ObservableObject {
         }
     }
 
-    var roomAvatarSize: CGFloat { [Density.compact: 32, .default: 44, .spacious: 52][uiDensity]! }
-    var roomRowPadding: CGFloat { [Density.compact: 6, .default: 9, .spacious: 12][uiDensity]! }
+    var roomAvatarSize: CGFloat { RoomRowMetrics.avatarSize(uiDensity) }
+    var roomRowPadding: CGFloat { RoomRowMetrics.rowPadding(uiDensity) }
+    var roomRowMinHeight: CGFloat { RoomRowMetrics.minHeight(uiDensity) }
 
     func reducesMotion(systemSetting: Bool) -> Bool {
         switch reducedMotion {

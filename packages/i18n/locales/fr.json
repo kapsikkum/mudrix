@@ -3224,7 +3224,9 @@
     "fetchError": "Impossible de charger les salons : {{error}}",
     "filterLabel": "Filtrer",
     "tryADifferentSearch": "Essaie un autre terme de recherche",
-    "memberCount": "{{count}} membres"
+    "memberCount": "{{count}} membres",
+    "serverInvalid": "Saisis un serveur comme matrix.org",
+    "takingLong": "En attente du serveur — cela peut prendre du temps."
   },
   "getApps": {
     "title": "Obtenir les applications",
@@ -3307,7 +3309,10 @@
       "justStarted": "vient de commencer",
       "title": "Activité récente",
       "none": "Aucun message de cet utilisateur dans ce salon pour l'instant",
-      "localNote": "Basé sur les messages déjà chargés dans ce salon"
+      "localNote": "Basé sur les messages déjà chargés dans ce salon",
+      "empty": "Aucune activité actuelle",
+      "unavailable": "Activité indisponible",
+      "unavailableBody": "L'activité de cette personne n'a pas pu être chargée."
     },
     "accent": {
       "title": "Couleur d'accent du profil",

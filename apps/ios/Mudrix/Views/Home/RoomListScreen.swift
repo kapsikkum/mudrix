@@ -953,11 +953,12 @@ struct RoomRow: View {
             UnreadIndicator(unread: UnreadState(unread: hasUnread, mentions: mentions))
         }
         // A DM card's own edges are the list's row inset, which is where a plain row's content starts,
-        // so neither kind adds horizontal padding inside it. A DM row's avatar always fits its 64pt
-        // card, so the density padding is vertical only for plain rows
+        // so neither kind adds horizontal padding inside it. A DM row's avatar always fits its card,
+        // so the density padding is vertical only for plain rows
         .padding(.vertical, dmRow ? 0 : prefs.roomRowPadding)
-        // Every DM row is one card height, with or without a nameplate, so the list never jumps
-        .frame(minHeight: dmRow ? 64 : 0)
+        // The one standard row height at this density, DM card or plain row, nameplate or not
+        // (#416): a minimum, so larger text grows the row instead of being clipped
+        .frame(minHeight: prefs.roomRowMinHeight)
         .contentShape(Rectangle())
         .task(id: "\(room.isDirect)|\(room.dmUserId ?? "")|\(prefs.showPresenceDots)") {
             guard prefs.showPresenceDots, room.isDirect, let partnerId = room.dmUserId, !partnerId.isEmpty,

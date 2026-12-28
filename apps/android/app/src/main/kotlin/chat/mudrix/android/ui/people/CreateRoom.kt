@@ -1,6 +1,7 @@
 package chat.mudrix.android.ui.people
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -138,7 +139,11 @@ fun CreateRoomSheet(
                     }
                 },
             )
-            FormList(Modifier.weight(1f)) {
+            // The sheet's own bottom edge sits behind the navigation bar, so the last section
+            // (the toggles, and the founders section with its footer once that loads) was cut
+            // off at first sight; clear the bar in the initial viewport, not only at scroll-end
+            // where the list's trailing spacer puts it (#413)
+            FormList(Modifier.weight(1f).navigationBarsPadding()) {
                 item {
                     GroupedSection {
                         FormField(name, { name = it }, tr("common.name"))

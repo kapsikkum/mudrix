@@ -22,6 +22,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -44,9 +45,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.util.Locale
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import chat.mudrix.android.LocalSession
 import chat.mudrix.android.matrix.ExploreModel
+import chat.mudrix.android.matrix.ExploreServer
 import chat.mudrix.android.matrix.RoomListModel
 import chat.mudrix.android.ui.Avatar
 import chat.mudrix.android.ui.L10n
@@ -77,6 +80,8 @@ fun ExploreSheet(roomList: RoomListModel, onDismiss: () -> Unit, onPreview: (Roo
     var joining by remember { mutableStateOf(setOf<String>()) }
     var knocked by remember { mutableStateOf(setOf<String>()) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var serverError by remember { mutableStateOf<String?>(null) }
+    var slowHint by remember { mutableStateOf(false) }
 
     val homeServer = session.userId?.split(":", limit = 2)?.getOrNull(1) ?: "your server"
     val currentServer = when (tab) {
@@ -96,11 +101,19 @@ fun ExploreSheet(roomList: RoomListModel, onDismiss: () -> Unit, onPreview: (Roo
 
     fun select(newTab: ExploreTab) {
         tab = newTab
+        serverError = null
         reload()
     }
 
     fun goToOtherServer() {
-        if (otherServer.isEmpty()) return
+        // Say what is wrong with the address instead of asking the directory and failing there (#408)
+        val name = ExploreServer.normalize(otherServer)
+        if (name == null) {
+            serverError = tr("explore.serverInvalid")
+            return
+        }
+        otherServer = name
+        serverError = null
         select(ExploreTab.other)
     }
 
@@ -140,6 +153,20 @@ fun ExploreSheet(roomList: RoomListModel, onDismiss: () -> Unit, onPreview: (Roo
 
     LaunchedEffect(model) { reload() }
 
+    // A directory that has said nothing for a while gets a word, not just a spinner (#408);
+    // the effect restarts whenever the load or its emptiness changes, cancelling the wait
+    LaunchedEffect(model?.isLoading, model?.rooms?.isEmpty()) {
+        slowHint = false
+        if (model?.isLoading == true && model?.rooms?.isEmpty() == true) {
+            delay(ExploreServer.TAKING_LONG_MS)
+            slowHint = ExploreServer.isTakingLong(
+                loading = model?.isLoading == true,
+                hasRooms = model?.rooms?.isEmpty() == false,
+                elapsedMs = ExploreServer.TAKING_LONG_MS,
+            )
+        }
+    }
+
     WizardSheet(onDismiss) {
         SheetTopBar(
             tr("explore.title"),
@@ -178,7 +205,7 @@ fun ExploreSheet(roomList: RoomListModel, onDismiss: () -> Unit, onPreview: (Roo
                 ) {
                     InlineField(
                         otherServer,
-                        { otherServer = it },
+                        { otherServer = it; serverError = null },
                         tr("settings.privacy.other"),
                         wizardFont(WZ.FontSize.sm, FontWeight.Medium),
                         KeyboardType.Uri,
@@ -192,6 +219,9 @@ fun ExploreSheet(roomList: RoomListModel, onDismiss: () -> Unit, onPreview: (Roo
                     }
                 }
             }
+            serverError?.let { message ->
+                Text(message, style = wizardFont(WZ.FontSize.sm), color = theme.error)
+            }
             if (tab != ExploreTab.featured) {
                 WizardSearchField(search, { search = it }, tr("explore.searchPlaceholder"), onSearch = ::reload)
             }
@@ -203,6 +233,8 @@ fun ExploreSheet(roomList: RoomListModel, onDismiss: () -> Unit, onPreview: (Roo
                     isKnocked = ::isKnocked,
                     joining = joining,
                     errorMessage = errorMessage,
+                    slowHint = slowHint,
+                    onRetry = ::reload,
                     onJoin = ::join,
                     onPreview = { room -> onPreview(RoomPreviewRequest(room.id, listOf(currentServer ?: homeServer), room)) },
                 )
@@ -268,6 +300,8 @@ private fun Results(
     isKnocked: (PublicRoom) -> Boolean,
     joining: Set<String>,
     errorMessage: String?,
+    slowHint: Boolean,
+    onRetry: () -> Unit,
     onJoin: (PublicRoom) -> Unit,
     onPreview: (PublicRoom) -> Unit,
 ) {
@@ -285,7 +319,23 @@ private fun Results(
         }
         val error = errorMessage ?: model.error?.let { L10n.format("explore.fetchError", it) }
         if (error != null) {
-            item(key = "error") { Text(error, style = wizardFont(WZ.FontSize.sm), color = theme.error) }
+            item(key = "error") {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(error, Modifier.weight(1f), style = wizardFont(WZ.FontSize.sm), color = theme.error)
+                    // A failed directory load can simply be asked again (#408); a failed join is
+                    // retried from its card's button, so it gets no second way to retry here
+                    if (errorMessage == null) {
+                        TextButton(onClick = onRetry) {
+                            Text(tr("common.retry"), style = wizardFont(WZ.FontSize.sm, FontWeight.SemiBold), color = theme.control)
+                        }
+                    }
+                }
+            }
+        }
+        if (slowHint && model.isLoading && model.rooms.isEmpty()) {
+            item(key = "slow") {
+                Text(tr("explore.takingLong"), style = wizardFont(WZ.FontSize.sm), color = theme.textMuted)
+            }
         }
         if (model.rooms.isEmpty() && !model.isLoading && model.error == null) {
             item(key = "empty") {

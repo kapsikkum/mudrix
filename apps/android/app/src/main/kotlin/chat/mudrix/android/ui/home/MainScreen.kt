@@ -61,6 +61,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -253,6 +254,7 @@ fun MainScreen(roomList: RoomListModel) {
         else -> true
     }
 
+    val keyboard = LocalSoftwareKeyboardController.current
     val navigator = remember(tab) {
         Navigator(
             openRoom = { show(it) },
@@ -262,7 +264,12 @@ fun MainScreen(roomList: RoomListModel) {
                 val opensSheet = route is Route.Room && opensVoiceSheet(route.id)
                 if (!opensSheet && path.lastOrNull() != route) paths[tab] = path + route
             },
-            pop = { paths[tab] = paths[tab].orEmpty().dropLast(1) },
+            // A committed pop is a room exit: the keyboard goes with the page being left,
+            // at once, instead of hanging over the page underneath until the exit settles (#420)
+            pop = {
+                keyboard?.hide()
+                paths[tab] = paths[tab].orEmpty().dropLast(1)
+            },
             preview = { preview = it },
         )
     }

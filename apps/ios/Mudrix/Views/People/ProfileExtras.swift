@@ -126,14 +126,50 @@ private struct ActivityCard: View {
     }
 }
 
-/// What a person is playing or listening to, as the cards the web shows on a profile (its Activity tab)
+/// What a person is playing or listening to, as the cards the web shows on a profile (its Activity tab).
+/// While the profile is on its way, failed, or reports nothing live, the tab says so (#408)
 struct ProfileActivityCards: View {
     let profile: ExtendedProfile
+    /// Whether the profile request answered (or failed); see `ProfileFields.activityState`
+    var loaded = false
+    var failed = false
+
+    @Environment(\.theme) private var theme
 
     private var activities: [ProfileActivity] { ProfileFields.live(profile.activities) }
+    private var state: ProfileFields.ActivityState {
+        ProfileFields.activityState(loaded: loaded, failed: failed, liveCount: activities.count)
+    }
 
     var body: some View {
-        if !activities.isEmpty {
+        switch state {
+        case .loading:
+            Section {
+                HStack(spacing: WZ.Space.space3) {
+                    ProgressView().tint(theme.accent)
+                    Text(String(localized: "common.loading"))
+                        .font(.wizard(WZ.FontSize.sm))
+                        .foregroundStyle(theme.textMuted)
+                }
+            }
+        case .unavailable:
+            Section {
+                VStack(alignment: .leading, spacing: WZ.Space.space2) {
+                    Text(String(localized: "profile.activity.unavailable"))
+                        .font(.wizard(WZ.FontSize.md, .semibold))
+                        .foregroundStyle(theme.textPrimary)
+                    Text(String(localized: "profile.activity.unavailableBody"))
+                        .font(.wizard(WZ.FontSize.sm))
+                        .foregroundStyle(theme.textMuted)
+                }
+            }
+        case .empty:
+            Section {
+                Text(String(localized: "profile.activity.empty"))
+                    .font(.wizard(WZ.FontSize.md))
+                    .foregroundStyle(theme.textMuted)
+            }
+        case .shown:
             Section {
                 ForEach(Array(activities.enumerated()), id: \.offset) { _, activity in
                     ActivityCard(activity: activity)

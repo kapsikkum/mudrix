@@ -3224,7 +3224,9 @@
     "fetchError": "Impossibile caricare le stanze: {{error}}",
     "filterLabel": "Filtra",
     "tryADifferentSearch": "Prova con un altro termine di ricerca",
-    "memberCount": "{{count}} membri"
+    "memberCount": "{{count}} membri",
+    "serverInvalid": "Inserisci un server come matrix.org",
+    "takingLong": "In attesa del server: può volerci un po'."
   },
   "getApps": {
     "title": "Scarica le app",
@@ -3307,7 +3309,10 @@
       "justStarted": "appena iniziato",
       "title": "Attività recente",
       "none": "Nessun messaggio di questo utente in questa stanza",
-      "localNote": "Basato sui messaggi caricati finora in questa stanza"
+      "localNote": "Basato sui messaggi caricati finora in questa stanza",
+      "empty": "Nessuna attività attuale",
+      "unavailable": "Attività non disponibile",
+      "unavailableBody": "Impossibile caricare l'attività di questa persona."
     },
     "accent": {
       "title": "Colore di accento del profilo",

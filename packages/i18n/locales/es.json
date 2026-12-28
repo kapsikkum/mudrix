@@ -3224,7 +3224,9 @@
     "fetchError": "No se pudieron cargar las salas: {{error}}",
     "filterLabel": "Filtrar",
     "tryADifferentSearch": "Prueba con otro término de búsqueda",
-    "memberCount": "{{count}} miembros"
+    "memberCount": "{{count}} miembros",
+    "serverInvalid": "Escribe un servidor como matrix.org",
+    "takingLong": "Seguimos esperando al servidor: puede tardar."
   },
   "getApps": {
     "title": "Obtén las aplicaciones",
@@ -3307,7 +3309,10 @@
       "justStarted": "acaba de empezar",
       "title": "Actividad reciente",
       "none": "Este usuario aún no tiene mensajes en esta sala",
-      "localNote": "Basado en los mensajes cargados hasta ahora en esta sala"
+      "localNote": "Basado en los mensajes cargados hasta ahora en esta sala",
+      "empty": "Sin actividad actual",
+      "unavailable": "Actividad no disponible",
+      "unavailableBody": "No se pudo cargar la actividad de esta persona."
     },
     "accent": {
       "title": "Color de acento del perfil",

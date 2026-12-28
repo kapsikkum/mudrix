@@ -1061,8 +1061,9 @@ fun RoomRow(
 
     Row(
         modifier.fillMaxWidth()
-            // One card height for the whole DM list, with or without a nameplate
-            .heightIn(min = if (dmRow) 64.dp else 0.dp)
+            // The one standard row height at this density, DM card or plain row, nameplate or
+            // not (#416): a minimum, so larger text grows the row instead of being clipped
+            .heightIn(min = prefs.roomRowMinHeight)
             .padding(vertical = if (dmRow) WZ.Space.space0 else prefs.roomRowPadding),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(WZ.Space.space5),

@@ -3224,7 +3224,9 @@
     "fetchError": "Kamers konden niet worden geladen: {{error}}",
     "filterLabel": "Filter",
     "tryADifferentSearch": "Probeer een andere zoekterm",
-    "memberCount": "{{count}} leden"
+    "memberCount": "{{count}} leden",
+    "serverInvalid": "Voer een server in zoals matrix.org",
+    "takingLong": "Nog steeds geen antwoord van de server — dit kan even duren."
   },
   "getApps": {
     "title": "Download de apps",
@@ -3307,7 +3309,10 @@
       "justStarted": "net begonnen",
       "title": "Recente activiteit",
       "none": "Nog geen berichten van deze gebruiker in deze kamer",
-      "localNote": "Gebaseerd op tot nu toe geladen berichten in deze kamer"
+      "localNote": "Gebaseerd op tot nu toe geladen berichten in deze kamer",
+      "empty": "Geen huidige activiteit",
+      "unavailable": "Activiteit niet beschikbaar",
+      "unavailableBody": "De activiteit van deze persoon kan niet worden geladen."
     },
     "accent": {
       "title": "Profielaccentkleur",

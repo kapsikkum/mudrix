@@ -3224,7 +3224,9 @@
     "fetchError": "Odalar yüklenemedi: {{error}}",
     "filterLabel": "Filtre",
     "tryADifferentSearch": "Başka bir arama terimi dene",
-    "memberCount": "{{count}} üye"
+    "memberCount": "{{count}} üye",
+    "serverInvalid": "matrix.org gibi bir sunucu gir",
+    "takingLong": "Sunucudan hâlâ yanıt bekleniyor — bu biraz sürebilir."
   },
   "getApps": {
     "title": "Uygulamaları edin",
@@ -3307,7 +3309,10 @@
       "justStarted": "yeni başladı",
       "title": "Son etkinlik",
       "none": "Bu kullanıcının bu odada henüz mesajı yok",
-      "localNote": "Bu odada şu ana kadar yüklenen mesajlara göre"
+      "localNote": "Bu odada şu ana kadar yüklenen mesajlara göre",
+      "empty": "Geçerli etkinlik yok",
+      "unavailable": "Etkinlik kullanılamıyor",
+      "unavailableBody": "Bu kişinin etkinliği yüklenemedi."
     },
     "accent": {
       "title": "Profil vurgu rengi",

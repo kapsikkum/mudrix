@@ -141,4 +141,14 @@ class ProfileFieldsTest {
         assertEquals(DotPresence.online, ProfileFields.effectiveDotPresence("online", null))
         assertNull(ProfileFields.effectiveDotPresence(null, null))
     }
+
+    @Test
+    fun theActivityTabDistinguishesLoadingEmptyUnavailableAndShown() {
+        assertEquals(ProfileFields.ActivityState.loading, ProfileFields.activityState(loaded = false, failed = false, liveCount = 0))
+        assertEquals(ProfileFields.ActivityState.loading, ProfileFields.activityState(loaded = false, failed = false, liveCount = 2))
+        assertEquals(ProfileFields.ActivityState.unavailable, ProfileFields.activityState(loaded = false, failed = true, liveCount = 0))
+        assertEquals(ProfileFields.ActivityState.unavailable, ProfileFields.activityState(loaded = true, failed = true, liveCount = 0))
+        assertEquals(ProfileFields.ActivityState.empty, ProfileFields.activityState(loaded = true, failed = false, liveCount = 0))
+        assertEquals(ProfileFields.ActivityState.shown, ProfileFields.activityState(loaded = true, failed = false, liveCount = 1))
+    }
 }

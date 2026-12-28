@@ -163,10 +163,14 @@ struct RoomView: View {
                     .contentMargins(.bottom, visualTopMargin + 8, for: .scrollContent)
                     .contentMargins(.bottom, visualTopMargin, for: .scrollIndicators)
                     .hidingScrollEdgeEffects()
+                    // The list ignores the safe areas inside the flip, and gets the whole window
+                    // outside it: SwiftUI mirrors the keyboard's area around the list, so in the
+                    // space left by a tall composer it would land in the wrong place and change
+                    // the gap above the composer as the composer grows (#420, after 38a9a9ffc)
+                    .ignoresSafeArea(edges: .vertical)
                     .flippedVertically()
                     .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { listBottom = $0 }
-                    .ignoresSafeArea(.container, edges: .vertical)
-                    .ignoresSafeArea(.keyboard)
+                    .fillingWindow()
                     .opacity(positioned && opening ? 0 : 1)
                     .overlay(alignment: .top) {
                         Color.clear
@@ -3129,4 +3133,6 @@ extension View {
     }
 
     func flippedVertically() -> some View { scaleEffect(x: 1, y: -1, anchor: .center) }
+
+    func fillingWindow() -> some View { GeometryReader { _ in self }.ignoresSafeArea(edges: .vertical) }
 }
