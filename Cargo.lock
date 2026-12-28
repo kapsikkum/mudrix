@@ -4717,6 +4717,7 @@ dependencies = [
  "gtk",
  "jpeg-encoder",
  "keepawake",
+ "libc",
  "macos-accessibility-client",
  "mudrix-core",
  "objc2",

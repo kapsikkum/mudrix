@@ -12,7 +12,7 @@ minutes bill 10x; see
 | [check.yml](../.github/workflows/check.yml)                 | push to `main`, `next`, every pull request                                                                                                          | The root `npm run check` as jobs, plus a web build (`mudrix-web-dist`) and web tests                                                                                                                                                                                                                  |
 | [android.yml](../.github/workflows/android.yml)             | push to `main` or `next` / PR touching `apps/android`, `crates`, `packages` (and build inputs), manual                                              | Core for Android, `fdroid` debug APK (+ `SHA256SUMS.txt`), unit tests; a release-signed `fdroid` APK when the signing secrets exist                                                                                                                                                                   |
 | [ios.yml](../.github/workflows/ios.yml)                     | push to `main` / PR touching `apps/ios`, `crates`, `packages` (and build inputs), manual                                                            | Core for iOS, `xcodegen`, unsigned Simulator build, XCTest, `.app` + screenshots + raw logs                                                                                                                                                                                                           |
-| [desktop.yml](../.github/workflows/desktop.yml)             | push to `main` or `next` / PR touching `apps/desktop`, `apps/web`, `crates`, `packages`, `packaging`, `flake.nix`, `nix` (and build inputs), manual | `tauri build --debug` on Windows, Linux and macOS: installers + raw binary; then Arch (`makepkg`), Fedora (`rpmbuild`) and Nix (`nix build` + module) packages from the Linux tarball                                                                                                                 |
+| [desktop.yml](../.github/workflows/desktop.yml)             | push to `main` or `next` / PR touching `apps/desktop`, `apps/web`, `crates`, `packages`, `packaging`, `flake.nix`, `nix` (and build inputs), manual | `tauri build --debug` on Windows, Linux and macOS: installers + raw binary; then Arch (`makepkg`), Fedora (`rpmbuild`) and Nix (`nix build` + module) packages from the Linux tarball, and an install test of the deb on Ubuntu                                                                       |
 | [flatpak.yml](../.github/workflows/flatpak.yml)             | manual, PR touching `packaging/flatpak/**` or the workflow, called by `release.yml`                                                                 | Release CEF binary (`--no-bundle`, no updater artifacts) staged as `bin/` + `lib/mudrix`, packed behind Zypak with a sandbox preflight; uploads `mudrix-flatpak-<version>` (`mudrix.flatpak` + SHA-256). Updates come from the installed remote via the Flatpak update portal, not the in-app updater |
 | [release.yml](../.github/workflows/release.yml)             | `v*` tag, manual with a tag                                                                                                                         | Calls the four build workflows on the tag, assembles the release assets with `tools/ci/assemble-release.mjs` and publishes the GitHub release                                                                                                                                                         |
 | [pages.yml](../.github/workflows/pages.yml)                 | push to `main` or `next`, `v*` tag (pre-release tags do not deploy), manual                                                                         | Builds the newest stable tag and the pushed branch (or `next`/`main`) web builds and deploys them to GitHub Pages (`/app/` and `/next/`), with the front page and the help pages                                                                                                                      |
@@ -90,7 +90,8 @@ Run by hand: Actions -> iOS -> Run workflow.
 
 ### desktop.yml
 
-Matrix `windows-latest`, `ubuntu-latest`, `macos-latest` (`fail-fast: false`). Each: `npm ci --ignore-scripts`,
+Matrix `windows-latest`, `ubuntu-latest`, `macos-latest` (`fail-fast: false`). The Linux leg runs on `ubuntu-24.04`,
+because its glibc is the oldest the packages then open with. Each: `npm ci --ignore-scripts`,
 `npm run tokens`, then `npm run tauri -w @mudrix/desktop -- build --debug --bundles <list>` (Tauri's
 `beforeBuildCommand` runs `tsc` and `vite build --mode desktop`). The bundle list is per runner, because Tauri rejects a
 target it cannot build there: `nsis,msi` on Windows (`nsis` alone for a pre-release, because WiX rejects a
@@ -107,7 +108,9 @@ matching profile directory. On Linux the raw artifact also carries the runnable 
 (`bin/mudrix-desktop` beside `lib/mudrix/*`): the bare binary resolves `libcef.so` from
 `../lib/mudrix`, so it only runs standalone in that layout. The Linux leg also uploads
 `mudrix-linux-tarball` (the tarball with its filled `PKGBUILD` and `mudrix.spec`, which the Arch,
-Fedora and Nix jobs install, each asserting `/usr/lib/mudrix/libcef.so` ends up packaged); the
+Fedora and Nix jobs install, each asserting `/usr/lib/mudrix/libcef.so` ends up packaged). The Ubuntu
+job installs the deb on a runner that has Ubuntu's user namespace restriction, checks that the app opens
+with Chromium's sandbox on, and that the AppImage says why it can't; the
 `pkgrel` input (default 1) sets the PKGBUILD's `pkgrel`. The installers themselves are not code-signed, so
 SmartScreen and Gatekeeper complain.
 

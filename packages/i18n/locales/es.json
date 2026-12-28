@@ -3546,6 +3546,11 @@
     "noPermissionHint": "Permítelo en Ajustes del Sistema y reinicia Mudrix.",
     "openSettings": "Abrir Ajustes del Sistema"
   },
+  "desktopSandbox": {
+    "title": "Mudrix no puede abrirse en este sistema",
+    "ubuntu": "Ubuntu impide que esta copia de Mudrix use el entorno aislado de seguridad que necesita. Instala la versión .deb o Flatpak desde {{url}} y abre Mudrix desde el menú de aplicaciones.",
+    "system": "Este sistema no permite el entorno aislado de seguridad que Mudrix necesita. Permite los espacios de nombres de usuario sin privilegios y vuelve a abrir Mudrix."
+  },
   "status": {
     "title": "Estado",
     "customStatus": "Estado personalizado",

@@ -1,0 +1,16 @@
+#!/bin/sh
+# Takes back the AppArmor profile postinst wrote; dpkg does not know about it.
+set -e
+
+profile=/etc/apparmor.d/mudrix-desktop
+
+case "$1" in
+  remove | purge)
+    if [ -e "$profile" ]; then
+      if ! ischroot && aa-enabled --quiet 2> /dev/null; then
+        apparmor_parser --remove "$profile" || true
+      fi
+      rm -f "$profile"
+    fi
+    ;;
+esac

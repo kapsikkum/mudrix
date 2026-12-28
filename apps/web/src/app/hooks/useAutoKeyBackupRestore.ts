@@ -3,8 +3,11 @@ import { useAtomValue } from 'jotai';
 import type { MudrixClient as MatrixClient } from '@mudrix/core';
 import { sessionVerificationAtom } from '@/app/store/atoms';
 
-/** One restore per app run, however many rooms show unreadable messages first. */
-let attempted = false;
+/**
+ * One restore per signed-in client, however many rooms show unreadable messages first. Not one per
+ * app run: on Linux the next account continues in the same page and has a backup of its own.
+ */
+const attempted = new WeakSet<MatrixClient>();
 
 /**
  * Older messages do not trigger the SDK's automatic backup download: that listens for new sync
@@ -32,8 +35,8 @@ export function useAutoKeyBackupRestore(client: MatrixClient, hasUnreadable: boo
   }, [client, verification.status]);
 
   useEffect(() => {
-    if (!hasUnreadable || !backupReadable || attempted) return;
-    attempted = true;
+    if (!hasUnreadable || !backupReadable || attempted.has(client)) return;
+    attempted.add(client);
     void client
       .restoreKeyBackup(() => {})
       .catch((error) => {

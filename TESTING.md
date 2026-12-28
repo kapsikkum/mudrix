@@ -147,6 +147,11 @@ native video previews; CEF handles playback. The
 CI Nix build uses the branch's tarball (CEF bundled); `nix build .#mudrix` without
 `MUDRIX_TARBALL` fetches the currently published tarball, which predates CEF.
 
+Ubuntu 23.10 and later allow Chromium's sandbox only to programs with an AppArmor profile. The deb
+installs one (`/etc/apparmor.d/mudrix-desktop`), so the app opens from `/usr/bin`. An AppImage or an
+unpacked tarball cannot, and shows a dialog that points to the deb and the Flatpak. Don't get around
+it by turning the sandbox off.
+
 The raw Linux artifact is not just the binary: unzip it and run `bin/mudrix-desktop` (a copy beside
 `lib/mudrix/*`), `chmod +x` first if the download dropped the exec bit. The bare binary at the
 artifact root resolves `libcef.so` from `../lib/mudrix` and will not start there on its own.
@@ -376,6 +381,9 @@ headlines.
       artifact's `bin/mudrix-desktop` starts beside `lib/mudrix/`; Wayland and X11; screen share
       offers the PipeWire portal source; Flatpak launches behind Zypak and only installs from its
       remote after an explicit click. Check that 100% stays busy until `Done` and reopen externally.
+- [ ] **Linux (stock Ubuntu 24.04 or later):** the installed deb opens from the app menu and
+      `sudo aa-status` lists `mudrix-desktop`; the AppImage shows the sandbox dialog in the system's
+      language, with a working Close button; removing the package removes the profile
 - [ ] **Linux (KDE, Wayland):** with the window closed to the tray, a message from another account
       shows a banner and plays its sound; clicking the banner opens the room
 - [ ] **Window buttons (Windows, Linux):** Settings > Desktop > Window buttons switches between the

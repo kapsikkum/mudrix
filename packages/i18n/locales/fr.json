@@ -3546,6 +3546,11 @@
     "noPermissionHint": "Autorisez-le dans les Réglages Système, puis redémarrez Mudrix.",
     "openSettings": "Ouvrir les Réglages Système"
   },
+  "desktopSandbox": {
+    "title": "Mudrix ne peut pas s'ouvrir sur ce système",
+    "ubuntu": "Ubuntu empêche cette copie de Mudrix d'utiliser le bac à sable de sécurité dont elle a besoin. Installez la version .deb ou Flatpak depuis {{url}}, puis ouvrez Mudrix depuis le menu des applications.",
+    "system": "Ce système n'autorise pas le bac à sable de sécurité dont Mudrix a besoin. Autorisez les espaces de noms utilisateur non privilégiés, puis rouvrez Mudrix."
+  },
   "status": {
     "title": "Statut",
     "customStatus": "Statut personnalisé",

@@ -3546,6 +3546,11 @@
     "noPermissionHint": "Consentilo in Impostazioni di Sistema, poi riavvia Mudrix.",
     "openSettings": "Apri Impostazioni di Sistema"
   },
+  "desktopSandbox": {
+    "title": "Mudrix non può aprirsi su questo sistema",
+    "ubuntu": "Ubuntu impedisce a questa copia di Mudrix di usare la sandbox di sicurezza di cui ha bisogno. Installa la versione .deb o Flatpak da {{url}}, poi apri Mudrix dal menu delle applicazioni.",
+    "system": "Questo sistema non consente la sandbox di sicurezza di cui Mudrix ha bisogno. Consenti gli user namespace non privilegiati, poi riapri Mudrix."
+  },
   "status": {
     "title": "Stato",
     "customStatus": "Stato personalizzato",

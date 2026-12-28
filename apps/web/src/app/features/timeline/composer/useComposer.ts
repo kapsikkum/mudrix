@@ -20,6 +20,7 @@ import {
   composerAttachmentsAtom,
   sendAsGalleryAtom,
   composerDraftKey,
+  composerDraftsAtom,
   composerFocusRequestAtom,
   mentionInsertAtom,
   commandActionsAtom,
@@ -85,11 +86,9 @@ import { scheduleMessage } from './delayedEvents';
 import { emptyDocument, type CustomEditor, type MentionElement } from './editor/types';
 
 const EMPTY_ATTACHMENTS: ComposerAttachment[] = [];
-/** Unsent composer text per room and thread, kept while switching between them this session. */
-const drafts = new Map<string, Descendant[]>();
 
 /** Forgets a draft that was sent from a composer that has since moved to another room or thread. */
-function forgetSentDraft(key: string, sentText: string) {
+function forgetSentDraft(drafts: Map<string, Descendant[]>, key: string, sentText: string) {
   const saved = drafts.get(key);
   if (saved && toMarkdown(saved).markdown.trim() === sentText) drafts.delete(key);
 }
@@ -266,6 +265,7 @@ export function useComposer({
     },
     [editor]
   );
+  const drafts = useAtomValue(composerDraftsAtom);
   const draftKey = composerDraftKey(roomId, threadId);
   const draftKeyRef = useRef(draftKey);
   draftKeyRef.current = draftKey;
@@ -278,12 +278,12 @@ export function useComposer({
     editor.children = doc;
     editor.onChange();
     setEditorValue(doc);
-  }, [draftKey, editor, setEditorValue]);
+  }, [drafts, draftKey, editor, setEditorValue]);
 
   const clearEditor = useCallback(() => {
     clearEditorValue();
     drafts.delete(draftKey);
-  }, [clearEditorValue, draftKey]);
+  }, [clearEditorValue, drafts, draftKey]);
 
   /** Puts a draft that was cleared for sending back into the editor, formatting and all. */
   const restoreEditorValue = useCallback(
@@ -293,7 +293,7 @@ export function useComposer({
       drafts.set(draftKey, value);
       Transforms.select(editor, Editor.end(editor, []));
     },
-    [editor, setEditorValue, draftKey]
+    [editor, setEditorValue, drafts, draftKey]
   );
   const draftText = useMemo(
     () => (isEmpty ? '' : toMarkdown(editorValue).markdown.trim()),
@@ -397,7 +397,7 @@ export function useComposer({
       if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
       typingTimerRef.current = setTimeout(() => sendTyping(false), 4000);
     },
-    [handleRichChange, sendTyping, draftKey]
+    [handleRichChange, sendTyping, drafts, draftKey]
   );
 
   const sendingRef = useRef(false);
@@ -525,7 +525,7 @@ export function useComposer({
     // sent from is forgotten so the sent text does not come back.
     const clearDraftIfUnchanged = (sentText: string) => {
       if (draftKeyRef.current !== sentDraftKey) {
-        forgetSentDraft(sentDraftKey, sentText);
+        forgetSentDraft(drafts, sentDraftKey, sentText);
         return;
       }
       if (toMarkdown(editor.children).markdown.trim() !== sentText) return;
@@ -706,6 +706,7 @@ export function useComposer({
     setComposerText,
     editor,
     restoreEditorValue,
+    drafts,
     draftKey,
   ]);
 
@@ -752,7 +753,7 @@ export function useComposer({
       await scheduleMessage(client, roomId, built.content, delayMs);
       // The user may have typed a new draft meanwhile: only clear the text that was scheduled.
       if (draftKeyRef.current !== scheduledDraftKey) {
-        forgetSentDraft(scheduledDraftKey, text);
+        forgetSentDraft(drafts, scheduledDraftKey, text);
         return;
       }
       if (toMarkdown(editor.children).markdown.trim() !== text) return;
@@ -774,6 +775,7 @@ export function useComposer({
       encryptionKnown,
       t,
       integrationCommands,
+      drafts,
       draftKey,
     ]
   );
