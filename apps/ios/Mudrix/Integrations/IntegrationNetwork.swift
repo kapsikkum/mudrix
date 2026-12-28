@@ -299,8 +299,11 @@ final class IntegrationNetwork: NSObject, URLSessionTaskDelegate, @unchecked Sen
         case refused(String)
     }
 
-    /// Whether this address may be requested for an allow-list. Pure.
-    static func checkRequestURL(_ raw: String, allow: [String]) -> URLCheck {
+    /// The scheme, port and host rules on their own, with no allow-list: https only, the default
+    /// port, no credentials, and never an IP literal or a local-looking name. Link previews, whose
+    /// host is whatever the message links to, are checked with this (as the web's
+    /// `checkPublicHttpsUrl`) before the homeserver is asked or a card destination is opened. Pure.
+    static func checkPublicHttpsURL(_ raw: String) -> URLCheck {
         if raw.count > maxURLLength { return .refused("invalid address") }
         guard let parts = URLComponents(string: raw) else { return .refused("invalid address") }
         guard parts.scheme?.lowercased() == "https" else { return .refused("only https addresses are allowed") }
@@ -309,11 +312,27 @@ final class IntegrationNetwork: NSObject, URLSessionTaskDelegate, @unchecked Sen
         if parts.port != nil { return .refused("addresses with a port are not allowed") }
         guard let host = parts.host?.lowercased(), !host.isEmpty else { return .refused("invalid address") }
         if isForbiddenHost(host) { return .refused("\(host) is not allowed") }
-        if !allow.contains(host) { return .refused("\(host) is not allowed here") }
         // Rebuilt from the raw parts, so nothing is decoded or re-encoded; the fragment is dropped
         var text = "https://" + host + parts.percentEncodedPath
         if let query = parts.percentEncodedQuery { text += "?" + query }
         guard let url = URL(string: text) else { return .refused("invalid address") }
+        return .ok(url: url, host: host)
+    }
+
+    /// Whether this is a public https address (see `checkPublicHttpsURL`). Pure.
+    static func isPublicHttpsURL(_ raw: String) -> Bool {
+        if case .ok = checkPublicHttpsURL(raw) { return true }
+        return false
+    }
+
+    /// Whether this already-parsed address is a public https address. Pure.
+    static func isPublicHttpsURL(_ url: URL) -> Bool { isPublicHttpsURL(url.absoluteString) }
+
+    /// Whether this address may be requested for an allow-list. Pure.
+    static func checkRequestURL(_ raw: String, allow: [String]) -> URLCheck {
+        let checked = checkPublicHttpsURL(raw)
+        guard case .ok(let url, let host) = checked else { return checked }
+        if !allow.contains(host) { return .refused("\(host) is not allowed here") }
         return .ok(url: url, host: host)
     }
 

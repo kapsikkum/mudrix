@@ -14,7 +14,11 @@ struct LinkPreviewData {
 
     init?(_ preview: UrlPreview, url: URL) {
         guard let title = preview.title?.trimmingCharacters(in: .whitespacesAndNewlines), !title.isEmpty else { return nil }
+        // A preview is untrusted data: its destination must be a public https address (the
+        // web's rule) before a card is built from it, whatever the core already checked
+        guard IntegrationNetwork.isPublicHttpsURL(url) else { return nil }
         let pageUrl = URL(string: preview.url) ?? url
+        guard IntegrationNetwork.isPublicHttpsURL(pageUrl) else { return nil }
         let host = (pageUrl.host ?? url.host ?? "").replacingOccurrences(of: "^www\\.", with: "", options: .regularExpression)
         self.url = url
         self.title = title
@@ -36,6 +40,8 @@ final class LinkPreviewLoader {
     init(client: MudrixClient) { self.client = client }
 
     func preview(for url: URL) async -> LinkPreviewData? {
+        // Never point the homeserver at a plain-http, private or credentialled address
+        guard IntegrationNetwork.isPublicHttpsURL(url) else { return nil }
         let key = url.absoluteString
         if let cached = Self.cache[key] { return cached }
         if let running = Self.inFlight[key] { return await running.value }
@@ -74,10 +80,11 @@ enum LinkPreviewPick {
             for preview in attached {
                 if let url = URL(string: preview.url), let data = LinkPreviewData(preview, url: url) { return .attached(data) }
             }
-            guard canFetch, let asked = attached.first, let url = URL(string: asked.url) else { return nil }
+            guard canFetch, let asked = attached.first, let url = URL(string: asked.url),
+                  IntegrationNetwork.isPublicHttpsURL(url) else { return nil }
             return .fetch(url)
         }
-        guard canFetch, let firstURL else { return nil }
+        guard canFetch, let firstURL, IntegrationNetwork.isPublicHttpsURL(firstURL) else { return nil }
         return .fetch(firstURL)
     }
 
@@ -112,7 +119,9 @@ struct LinkPreviewCard: View {
                 if let onRemove {
                     composerCard(data, onRemove: onRemove)
                 } else {
-                    Button { openURL(data.url) } label: { card(data) }
+                    Button {
+                        if IntegrationNetwork.isPublicHttpsURL(data.url) { openURL(data.url) }
+                    } label: { card(data) }
                         .buttonStyle(.plain)
                         .accessibilityElement(children: .combine)
                         .accessibilityHint(String(localized: "timeline.opensTheLink"))
@@ -131,7 +140,7 @@ struct LinkPreviewCard: View {
             guard let imageUrl = data?.imageUrl else { return }
             if imageUrl.hasPrefix("mxc://") {
                 image = await mediaLoader?.thumbnail(imageUrl, size: 400)
-            } else if let remote = URL(string: imageUrl),
+            } else if let remote = URL(string: imageUrl), IntegrationNetwork.isPublicHttpsURL(remote),
                       let (bytes, _) = try? await URLSession.shared.data(from: remote) {
                 image = AnimatedImage.image(from: bytes, animated: false)
             }

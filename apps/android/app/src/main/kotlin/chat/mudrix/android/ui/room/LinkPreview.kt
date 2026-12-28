@@ -1,7 +1,6 @@
 package chat.mudrix.android.ui.room
 
 import android.graphics.Bitmap
-import android.net.Uri
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -38,7 +37,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import java.net.URI
-import java.net.URISyntaxException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -67,7 +65,12 @@ data class LinkPreviewData(
     companion object {
         fun of(preview: UrlPreview, url: String): LinkPreviewData? {
             val title = preview.title?.trim()?.takeIf { it.isNotEmpty() } ?: return null
-            val host = (Uri.parse(preview.url).host ?: Uri.parse(url).host ?: "").removePrefix("www.")
+            // A preview is untrusted data: its destination must be a public https address (the
+            // web's rule) before a card is built from it, whatever the core already checked
+            if (!IntegrationNetwork.isPublicHttpsUrl(url)) return null
+            if (preview.url.isNotBlank() && !IntegrationNetwork.isPublicHttpsUrl(preview.url)) return null
+            val host = (runCatching { URI(preview.url) }.getOrNull()?.host
+                ?: runCatching { URI(url) }.getOrNull()?.host ?: "").removePrefix("www.")
             return LinkPreviewData(url, title, preview.description?.trim(), preview.siteName ?: host, preview.imageUrl, preview.imageSource)
         }
     }
@@ -80,6 +83,8 @@ data class LinkPreviewData(
 class LinkPreviewLoader(val client: MudrixClient) {
     /** Call from the main thread */
     suspend fun preview(url: String): LinkPreviewData? {
+        // Never point the homeserver at a plain-http, private or credentialled address
+        if (!IntegrationNetwork.isPublicHttpsUrl(url)) return null
         if (cache.containsKey(url)) return cache[url]
         inFlight[url]?.let { return it.await() }
         val deferred = CompletableDeferred<LinkPreviewData?>()
@@ -108,14 +113,8 @@ private const val MAX_PREVIEW_SIDE = 2048
  * (an `http` image, a local host, an answer that failed a rule) simply yields no image.
  */
 internal suspend fun fetchPreviewImage(imageUrl: String, maxSide: Int = MAX_PREVIEW_SIDE): Bitmap? {
-    val uri = try {
-        URI(imageUrl)
-    } catch (_: URISyntaxException) {
-        return null
-    }
-    if (!uri.scheme.equals("https", ignoreCase = true)) return null
-    val host = uri.host?.lowercase() ?: return null
-    if (IntegrationNetwork.isForbiddenHost(host)) return null
+    val checked = IntegrationNetwork.checkPublicHttpsUrl(imageUrl) as? IntegrationNetwork.UrlCheck.Ok ?: return null
+    val host = checked.host
     val result = IntegrationNetwork.fetch(
         IntegrationNetwork.Request(
             url = imageUrl,
@@ -155,10 +154,10 @@ sealed interface LinkPreviewPick {
                 attached.firstNotNullOfOrNull { preview -> LinkPreviewData.of(preview, preview.url) }
                     ?.let { return Attached(it) }
                 val asked = attached.firstOrNull()
-                return if (canFetch && asked != null) Fetch(asked.url) else null
+                return if (canFetch && asked != null && IntegrationNetwork.isPublicHttpsUrl(asked.url)) Fetch(asked.url) else null
             }
             if (!canFetch) return null
-            return firstUrl?.let(::Fetch)
+            return firstUrl?.takeIf(IntegrationNetwork::isPublicHttpsUrl)?.let(::Fetch)
         }
 
         /** Whether messages sent with [setting] carry previews, once the room's encryption is known */
@@ -202,7 +201,7 @@ fun LinkPreviewCard(pick: LinkPreviewPick, loader: LinkPreviewLoader?, onRemove:
             .height(IntrinsicSize.Min)
             .clip(RoundedCornerShape(WZ.Radius.lg))
             .background(theme.fill)
-            .clickable { runCatching { uriHandler.openUri(preview.url) } }
+            .clickable { if (IntegrationNetwork.isPublicHttpsUrl(preview.url)) runCatching { uriHandler.openUri(preview.url) } }
             .semantics { contentDescription = "${preview.siteName} ${preview.title} $hint" }
             .padding(WZ.Space.space4),
         horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4),

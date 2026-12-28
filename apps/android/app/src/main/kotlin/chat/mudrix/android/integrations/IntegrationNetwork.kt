@@ -216,8 +216,13 @@ object IntegrationNetwork {
         class Refused(val error: String) : UrlCheck
     }
 
-    /** Whether this address may be requested for an allow-list. Pure. */
-    fun checkRequestUrl(raw: String, allow: List<String>): UrlCheck {
+    /**
+     * The scheme, port and host rules on their own, with no allow-list: https only, the default
+     * port, no credentials, and never an IP literal or a local-looking name. Link previews, whose
+     * host is whatever the message links to, are checked with this (as the web's
+     * `checkPublicHttpsUrl`) before the homeserver is asked or a card destination is opened.
+     */
+    fun checkPublicHttpsUrl(raw: String): UrlCheck {
         if (raw.length > MAX_URL_LENGTH) return UrlCheck.Refused("invalid address")
         val uri = try {
             URI(raw)
@@ -230,7 +235,6 @@ object IntegrationNetwork {
         if (uri.port != -1) return UrlCheck.Refused("addresses with a port are not allowed")
         val host = uri.host?.lowercase() ?: return UrlCheck.Refused("invalid address")
         if (isForbiddenHost(host)) return UrlCheck.Refused("$host is not allowed")
-        if (host !in allow) return UrlCheck.Refused("$host is not allowed here")
         // Rebuilt from the raw parts, so nothing is decoded or re-encoded; the fragment is dropped
         val text = buildString {
             append("https://").append(host)
@@ -238,6 +242,17 @@ object IntegrationNetwork {
             uri.rawQuery?.let { append('?').append(it) }
         }
         return UrlCheck.Ok(URI(text), host)
+    }
+
+    /** Whether this is a public https address (see [checkPublicHttpsUrl]). Pure. */
+    fun isPublicHttpsUrl(raw: String): Boolean = checkPublicHttpsUrl(raw) is UrlCheck.Ok
+
+    /** Whether this address may be requested for an allow-list. Pure. */
+    fun checkRequestUrl(raw: String, allow: List<String>): UrlCheck {
+        val checked = checkPublicHttpsUrl(raw)
+        if (checked !is UrlCheck.Ok) return checked
+        if (checked.host !in allow) return UrlCheck.Refused("${checked.host} is not allowed here")
+        return checked
     }
 
     /** The raster types a link preview may be; nothing a browser would render as markup */
