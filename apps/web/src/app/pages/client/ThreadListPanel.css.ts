@@ -207,7 +207,7 @@ export const markReadButton = style({
   justifyContent: 'center',
   width: '24px',
   height: '24px',
-  marginLeft: 'auto',
+  marginInlineStart: 'auto',
   border: 'none',
   borderRadius: '6px',
   background: 'transparent',
