@@ -6,7 +6,7 @@ import org.junit.Test
 
 class RoomStateGenerationTest {
     @Test
-    fun `a fetch from before a stop/start does not land in the new session`() {
+    fun `a fetch from before a stop or restart does not land in the new session`() {
         val generation = FetchGeneration()
         // A fetch launched against the old session's client
         val deferred = generation.value

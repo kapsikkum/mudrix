@@ -136,7 +136,8 @@ jobs:
 
   ios:
     name: iOS
-    needs: check-tag
+    # Serialize macOS hosted jobs: desktop macos-26 and iOS share the one available macOS runner slot.
+    needs: [check-tag, desktop]
     uses: ./.github/workflows/ios.yml
     with:
       device-ipa: true
