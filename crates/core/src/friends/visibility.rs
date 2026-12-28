@@ -1,0 +1,304 @@
+//! Live friendship-room visibility and DM-hint verification (#443 audit fixes).
+//!
+//! The room-list filter used to snapshot the validated friendship IDs (and wait on a
+//! serial `sync_members` per room) when it was built, so a friendship accepted after
+//! that stayed visible, and a room that stopped being a friendship (rejected, or a
+//! third member joined) stayed hidden. Instead the filter reads a live set
+//! ([`crate::joining::JoinedHereState`]) that a background refresh recomputes from
+//! local state after hydrating members off the startup path; the set changing bumps
+//! the joins-changed watch, which rebuilds the room-list filter.
+//!
+//! Joined-here hints drop only inside that same publish: a pass hydrates
+//! (bounded concurrency), recomputes validation from local state, rechecks
+//! each stored join against its current room state, and then installs the
+//! validated set and drops the classified hints under one wake
+//! (`JoinedHereState::publish_friendship_visibility`). Settling joins from
+//! anywhere else — a room-list diff, or a pass that drops the hint before
+//! storing validation — flashes a valid friendship into the list in the gap,
+//! because the rebuild the drop wakes reads an empty validated set. A room
+//! still `Unknown` after its bounded hydration attempt is classified by that
+//! attempt: its hint drops with it not validated, so it shows as an unknown
+//! (or, when the classification is definite, ordinary) room until a later
+//! pass hydrates and validates it.
+//!
+//! The DM link in a friendship room is only a hint. [`dm_hint_verified`] is the pure
+//! decision behind following it: the target must be a plain two-person direct room
+//! with that user — never a space, a group, or another friendship room.
+
+use std::collections::HashSet;
+
+use futures_util::{StreamExt, stream};
+use matrix_sdk::{
+    Client, Room,
+    ruma::{OwnedRoomId, RoomId},
+};
+
+use super::{
+    FRIENDSHIP_DM_EVENT, claims_friendship_type, create_of, local_event, local_events,
+    room_type_string, snapshot_of,
+};
+use crate::{
+    friends::state::{RoomSnapshot, SnapshotSource, Validation, validate},
+    joining::JoinedHereState,
+};
+
+/// Whether the room-list filter must hide a room as a friendship. All three inputs are
+/// live (recomputed per filter evaluation): the room is in the validated set, it is an
+/// invite claiming the friendship type, or it was joined here from such an invite and
+/// has not settled yet. A room in none of them — rejected after joining, a third
+/// member arrived, its join settled — is an ordinary visible room.
+///
+/// Sampling order matters for the last two inputs: callers must read
+/// `joined_here_hint` before `validated` (see `rooms.rs::build_filter` and
+/// `JoinedHereState::publish_friendship_visibility`), so a publish racing the
+/// read yields the old pair or the new pair, never a dropped hint beside a
+/// stale validated set.
+pub(crate) fn friendship_room_hidden(
+    validated: bool,
+    invited_claimed: bool,
+    joined_here_hint: bool,
+) -> bool {
+    validated || invited_claimed || joined_here_hint
+}
+
+/// Whether an invite capture hides a room. The capture is a snapshot taken when
+/// the filter was built (plus the live type check for invites arriving since),
+/// so it is only ever a hint about the past: it counts only while the room's
+/// *current* state is `Invited`. A captured id whose room has since been
+/// joined — and rejected by validation — must not stay hidden on the capture
+/// alone; once joined, only the validated set or a still-live joined-here
+/// hint (sampled before the validated set, see `rooms.rs::build_filter`) may
+/// hide it, and both are published atomically with the classification.
+pub(crate) fn invited_friendship_hidden(
+    is_actually_invited: bool,
+    captured_at_build: bool,
+    live_type_claims: bool,
+) -> bool {
+    is_actually_invited && (captured_at_build || live_type_claims)
+}
+
+/// Whether a friendship room's DM hint may be followed to the linked room. Every input
+/// must hold: the linked room is not a space, not friendship-typed, not itself a
+/// validated friendship, not the friendship room carrying the hint, marked direct with
+/// exactly this user (`m.direct` metadata), both people joined in it, and it has
+/// exactly two active members (never a group). Anything else is rejected and the
+/// caller falls back to the ordinary direct-chat lookup.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn dm_hint_verified(
+    is_space: bool,
+    is_friendship_typed: bool,
+    is_validated_friendship: bool,
+    is_hint_carrier: bool,
+    direct_target_is_exactly_user: bool,
+    user_joined: bool,
+    own_joined: bool,
+    two_active_members: bool,
+) -> bool {
+    !is_space
+        && !is_friendship_typed
+        && !is_validated_friendship
+        && !is_hint_carrier
+        && direct_target_is_exactly_user
+        && user_joined
+        && own_joined
+        && two_active_members
+}
+
+/// A joined room's snapshot from local state only (no member fetch, no network).
+/// Mirrors `joined_snapshot_inner(room, false)`; completeness is the SDK's flag, so
+/// an unsynced room stays `Unknown` and is never validated from this.
+async fn local_snapshot(room: &Room) -> RoomSnapshot {
+    let member_events = local_events(room, "m.room.member").await;
+    let mut other_events = member_events.clone();
+    for event_type in ["m.room.create", "m.room.join_rules", FRIENDSHIP_DM_EVENT] {
+        if let Some(event) = local_event(room, event_type).await {
+            other_events.push(event);
+        }
+    }
+    let (create_type, _) = create_of(&other_events);
+    snapshot_of(
+        room.room_id().as_str(),
+        SnapshotSource::JoinedLocal,
+        room.are_members_synced(),
+        room_type_string(room).or(create_type),
+        &member_events,
+        &other_events,
+    )
+}
+
+/// The currently validated friendship room IDs from local state, claimed rooms only,
+/// read concurrently. Never fetches members: hydration is the caller's separate step.
+async fn validated_local(client: &Client, own_user_id: &str) -> HashSet<OwnedRoomId> {
+    let claimed: Vec<Room> = client
+        .joined_rooms()
+        .into_iter()
+        .filter(claims_friendship_type)
+        .collect();
+    let own = own_user_id.to_owned();
+    let found: Vec<Option<OwnedRoomId>> = stream::iter(claimed)
+        .map(|room| {
+            let own = own.clone();
+            async move {
+                let snap = local_snapshot(&room).await;
+                (validate(&snap, &own) == Validation::Valid).then(|| room.room_id().to_owned())
+            }
+        })
+        .buffer_unordered(8)
+        .collect()
+        .await;
+    found.into_iter().flatten().collect()
+}
+
+/// Background refresh of the live validated set: hydrate the members of
+/// friendship-typed rooms in bounded concurrency, recompute the validated set
+/// from local state, classify every stored join against its current room
+/// state, and publish set and hint drops atomically (one wake, only when
+/// either changed). Looking at what is stored, not at any room list, matters:
+/// a room the filter hides produces no list diff, so settling from diffs
+/// would never classify it. No hint drops before this publish — settling at
+/// the start of the pass, or from a diff, dropped the hint ahead of the
+/// validation landing and flashed valid friendships into the list. A room
+/// still `Unknown` after this pass's hydration attempt is classified by the
+/// attempt: joined with its create event present, it is not validated, so
+/// its hint drops and it shows until a later pass validates it. A refresh
+/// requested while one runs is coalesced into one more pass.
+pub(crate) async fn refresh_validated_friendships(
+    client: Client,
+    own_user_id: &str,
+    state: JoinedHereState,
+) {
+    loop {
+        state.clear_friendship_refresh_pending();
+        let unsynced: Vec<Room> = client
+            .joined_rooms()
+            .into_iter()
+            .filter(|room| !room.are_members_synced() && claims_friendship_type(room))
+            .collect();
+        let mut hydration = stream::iter(unsynced)
+            .map(|room| async move {
+                if let Err(error) = room.sync_members().await {
+                    tracing::debug!(
+                        "friendship room {} members couldn't be fetched: {error}",
+                        room.room_id()
+                    );
+                }
+            })
+            .buffer_unordered(4);
+        while hydration.next().await.is_some() {}
+        let ids = validated_local(&client, own_user_id).await;
+        // Classify synchronously from the rooms as they are now, with no
+        // await between this read and the publish's own recheck.
+        let classified: HashSet<OwnedRoomId> = state
+            .joined_room_ids()
+            .into_iter()
+            .filter(|id| join_hint_droppable_now(&client, id))
+            .collect();
+        let removed = state.publish_friendship_visibility(ids, &classified, |id| {
+            join_hint_droppable_now(&client, id)
+        });
+        if removed {
+            state.save(&client).await;
+        }
+        if !state.take_friendship_refresh_pending() {
+            break;
+        }
+    }
+    state.end_friendship_refresh();
+}
+
+/// A stored join's current drop classification, read sync from the client:
+/// gone rooms and non-joined/non-invited rooms drop outright, joined rooms
+/// only with their create event (hydration for claimed rooms already ran
+/// above), invited rooms never — their create is stripped invite state.
+fn join_hint_droppable_now(client: &Client, room_id: &RoomId) -> bool {
+    match client.get_room(room_id) {
+        Some(room) => {
+            crate::joining::join_hint_droppable(Some(room.state()), room.create_content().is_some())
+        }
+        None => crate::joining::join_hint_droppable(None, false),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn validated_rooms_hide_and_unvalidated_rooms_show() {
+        // a successful new friendship joins the live set and hides
+        assert!(friendship_room_hidden(true, false, false));
+        // rejected after joining (settle dropped the hint, validation failed): visible
+        assert!(!friendship_room_hidden(false, false, false));
+        // a third member arrived: validation drops the room from the set, so it shows
+        // again as an ordinary room instead of staying hidden from a stale snapshot
+        assert!(!friendship_room_hidden(false, false, false));
+        // ordinary rooms were never hidden
+        assert!(!friendship_room_hidden(false, false, false));
+    }
+
+    #[test]
+    fn invites_and_the_join_gap_hide_only_while_they_apply() {
+        // an invite claiming the type never reaches the room list as an unnamed room
+        assert!(friendship_room_hidden(false, true, false));
+        // joined here from such an invite, create not arrived yet: still hidden
+        assert!(friendship_room_hidden(false, false, true));
+        // once settled and unvalidated, both are gone and the room is ordinary
+        assert!(!friendship_room_hidden(false, false, false));
+    }
+
+    #[test]
+    fn captured_invites_hide_only_while_actually_invited() {
+        // captured at build, still invited: hidden
+        assert!(invited_friendship_hidden(true, true, false));
+        // arrived after the filter was built, live type check catches it
+        assert!(invited_friendship_hidden(true, false, true));
+        // captured at build but joined since — the rejected-join case: the
+        // capture alone must not keep it hidden once classification settles
+        assert!(!invited_friendship_hidden(false, true, true));
+        // neither capture nor live type: an ordinary invite shows
+        assert!(!invited_friendship_hidden(true, false, false));
+        assert!(!invited_friendship_hidden(false, false, false));
+    }
+
+    #[test]
+    fn a_rejected_join_stops_hiding_at_every_transition() {
+        // while invited, the capture hides it
+        assert!(friendship_room_hidden(
+            false,
+            invited_friendship_hidden(true, true, false),
+            false,
+        ));
+        // joined from that invite, create not arrived: the hint hides it
+        assert!(friendship_room_hidden(false, false, true));
+        // classified and rejected: capture gated off (joined), hint dropped
+        // by the atomic publish, not validated — visible at last
+        assert!(!friendship_room_hidden(
+            false,
+            invited_friendship_hidden(false, true, true),
+            false,
+        ));
+        // and a later valid classification hides it again on validation alone
+        assert!(friendship_room_hidden(true, false, false));
+    }
+
+    #[test]
+    fn a_dm_hint_must_be_a_plain_two_person_direct_room() {
+        let ok = |space, typed, validated, carrier, direct, them, me, two| {
+            dm_hint_verified(space, typed, validated, carrier, direct, them, me, two)
+        };
+        // the linked DM itself: every check holds
+        assert!(ok(false, false, false, false, true, true, true, true));
+        // never a space, never a friendship room (typed, validated, or the carrier)
+        assert!(!ok(true, false, false, false, true, true, true, true));
+        assert!(!ok(false, true, false, false, true, true, true, true));
+        assert!(!ok(false, false, true, false, true, true, true, true));
+        assert!(!ok(false, false, false, true, true, true, true, true));
+        // never a group: more (or fewer) than the two active members
+        assert!(!ok(false, false, false, false, true, true, true, false));
+        // never without direct metadata naming exactly this user
+        assert!(!ok(false, false, false, false, false, true, true, true));
+        // never when either side isn't actually joined in the linked room
+        assert!(!ok(false, false, false, false, true, false, true, true));
+        assert!(!ok(false, false, false, false, true, true, false, true));
+    }
+}

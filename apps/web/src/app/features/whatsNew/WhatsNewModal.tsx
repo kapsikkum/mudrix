@@ -8,9 +8,11 @@ import { Dialog } from '@/app/components/Dialog/Dialog';
 import { Tooltip } from '@/app/components/Tooltip';
 import { whatsNewOpenAtom, whatsNewSeenAtom } from '@/app/store/atoms';
 import { useSyncReady } from '@/app/hooks/useSync';
+import { useMediaQuery } from '@/app/hooks/useMediaQuery';
 import { SOURCE_URL } from '@/const/links';
 import { parseMatrixToUrl } from '@/util/matrixTo';
 import { latestWhatsNew } from './whatsNew';
+import { isWhatsNewAutoOpen } from './whatsNewPanelState';
 import * as css from './WhatsNewModal.css';
 import { ArrowSquareOutIcon } from '@/app/components/icons/directional';
 
@@ -28,6 +30,7 @@ function formatDate(date: string, language: string): string | null {
 export function WhatsNewModal() {
   const { t, i18n } = useTranslation();
   const syncReady = useSyncReady();
+  const isNarrow = useMediaQuery('(max-width: 768px)');
   const [openedManually, setOpenedManually] = useAtom(whatsNewOpenAtom);
   const [seen, setSeen] = useAtom(whatsNewSeenAtom);
 
@@ -44,7 +47,12 @@ export function WhatsNewModal() {
   }, [syncReady, seen, version, setSeen]);
 
   if (!entry) return null;
-  const open = openedManually || (syncReady && seen !== null && seen !== entry.version);
+  // The panel on wide screens replaces this dialog: there the unread dot shows instead, and the
+  // dialog only opens when asked. At 768px and below there is no panel column, so keep the
+  // automatic dialog. Resizing across the breakpoint re-derives this without marking it seen.
+  const open =
+    openedManually ||
+    (syncReady && isWhatsNewAutoOpen({ seen, version: entry.version, isNarrow }));
   const date = entry.date && formatDate(entry.date, i18n.language);
 
   const close = () => {

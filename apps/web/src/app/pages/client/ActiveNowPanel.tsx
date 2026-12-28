@@ -11,6 +11,7 @@ import { activityText } from '@/app/hooks/useExtendedProfile';
 import { useProfile } from '@/app/data';
 import { useActiveVoiceCards, type ActiveVoicePerson } from './useActiveVoiceCards';
 import { useFriendActivities } from './useFriendActivities';
+import { WhatsNewPanel } from '@/app/features/whatsNew/WhatsNewPanel';
 import * as sidebarCss from './MembersSidebar.css';
 import * as css from './ActiveNowPanel.css';
 
@@ -155,6 +156,7 @@ export function ActiveNowPanel({ client }: { client: MudrixClient }) {
           </>
         )}
       </div>
+      <WhatsNewPanel variant="footer" />
     </aside>
   );
 }

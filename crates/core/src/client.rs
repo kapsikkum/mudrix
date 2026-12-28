@@ -1,28 +1,28 @@
 use std::{
     collections::HashMap,
-    sync::{atomic::AtomicU64, Arc, Mutex},
+    sync::{Arc, Mutex, atomic::AtomicU64},
     time::Duration,
 };
 
 use matrix_sdk::{
+    Client, ClientBuilder, SessionMeta, ThreadingSupport,
     authentication::{
+        SessionTokens,
         matrix::MatrixSession,
         oauth::{ClientId, OAuthSession, UserSession},
-        SessionTokens,
     },
     config::RequestConfig,
     cross_process_lock::CrossProcessLockConfig,
     encryption::{BackupDownloadStrategy, EncryptionSettings},
     media::{MediaFormat, MediaRequestParameters, MediaThumbnailSettings},
     ruma::{
+        OwnedDeviceId, OwnedMxcUri, OwnedRoomId, OwnedUserId, TransactionId, UInt,
         api::client::media::get_content_thumbnail::v3::Method,
         events::{
-            push_rules::PushRulesEventContent, room::MediaSource, GlobalAccountDataEventType,
+            GlobalAccountDataEventType, push_rules::PushRulesEventContent, room::MediaSource,
         },
-        OwnedDeviceId, OwnedMxcUri, OwnedRoomId, OwnedUserId, TransactionId, UInt,
     },
     store::RoomLoadSettings,
-    Client, ClientBuilder, SessionMeta, ThreadingSupport,
 };
 use matrix_sdk_ui::{
     room_list_service,
@@ -33,9 +33,9 @@ use serde::Serialize;
 use serde_json::Value;
 
 use crate::{
-    auth::LoginIdentifier,
-    media_download::{media_too_large, MAX_MEDIA_BYTES},
     Error, Result, Session, StoreConfig,
+    auth::LoginIdentifier,
+    media_download::{MAX_MEDIA_BYTES, media_too_large},
 };
 
 /// Events the room list keeps per room from sync. The SDK's default of one never reaches a
@@ -206,6 +206,11 @@ pub struct MudrixClient {
     pub(crate) role_tags: crate::role_tags::RoleTagsCache,
     pub(crate) stores: crate::store_pause::StoreGate,
     pub(crate) catch_ups: crate::catch_up::CatchUps,
+    /// Friendship subsystem state (rooms being cleaned up; see `friends`)
+    pub(crate) friends: crate::friends::FriendsState,
+    /// Serializes `start_dm` opens on this account and remembers DMs created this
+    /// session while their `m.direct` entry is still syncing (see `rooms`)
+    pub(crate) dm_opens: crate::rooms::DmOpenState,
 }
 
 impl MudrixClient {
@@ -313,6 +318,8 @@ impl MudrixClient {
             role_tags,
             stores: Default::default(),
             catch_ups: Default::default(),
+            friends: Default::default(),
+            dm_opens: Default::default(),
         }
     }
 
@@ -930,7 +937,7 @@ const PUSH_MAX_RETRY_TIME: Duration = Duration::from_secs(5);
 
 #[cfg(not(target_arch = "wasm32"))]
 fn sqlite_config(store: &StoreConfig) -> matrix_sdk::SqliteStoreConfig {
-    use base64::{engine::general_purpose::STANDARD, Engine};
+    use base64::{Engine, engine::general_purpose::STANDARD};
     let config = if store.push_room.is_some() {
         matrix_sdk::SqliteStoreConfig::with_low_memory_config(&store.location)
     } else {

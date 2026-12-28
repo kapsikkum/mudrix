@@ -1,18 +1,18 @@
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     sync::{Arc, Mutex},
 };
 
-use futures_util::{stream, Stream};
+use futures_util::{Stream, stream};
 use matrix_sdk::{
+    Client, Room, RoomState,
     ruma::{OwnedRoomId, RoomId},
-    Room, RoomState,
 };
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    rooms::{parse_user_id, RoomSummary},
     Error, MudrixClient, Result,
+    rooms::{RoomSummary, parse_user_id},
 };
 
 /// Where the rooms joined here are kept in the state store
@@ -26,6 +26,11 @@ pub(crate) struct JoinedHere {
     dm_user_id: Option<String>,
     dm_user_name: Option<String>,
     dm_user_avatar: Option<String>,
+    /// The invite claimed the friendship room type, so the room stays out of the list
+    /// while its create event is still missing. Stored before this field existed in
+    /// older data parses as `false`.
+    #[serde(default)]
+    is_friendship: bool,
 }
 
 impl JoinedHere {
@@ -36,7 +41,16 @@ impl JoinedHere {
             dm_user_id: summary.dm_user_id.clone(),
             dm_user_name: summary.dm_user_name.clone(),
             dm_user_avatar: summary.dm_user_avatar.clone(),
+            is_friendship: false,
         }
+    }
+
+    pub(crate) fn is_friendship(&self) -> bool {
+        self.is_friendship
+    }
+
+    pub(crate) fn set_is_friendship(&mut self, is_friendship: bool) {
+        self.is_friendship = is_friendship;
     }
 
     pub(crate) fn dm_user_id(&self) -> Option<&str> {
@@ -48,9 +62,25 @@ type Rooms = HashMap<OwnedRoomId, JoinedHere>;
 
 /// Rooms joined on this device whose `m.room.create` hasn't synced yet. A remote join with partial
 /// state can take minutes to deliver it, and the room list mustn't take them for ghost rooms.
+///
+/// Also holds the live validated-friendship set the room-list filter reads (see
+/// `friends::visibility`): it is recomputed in the background, never snapshotted into
+/// a filter at build time, so friendships appear and disappear from the list as their
+/// validation changes.
+#[derive(Clone)]
 pub(crate) struct JoinedHereState {
     rooms: Arc<Mutex<Option<Rooms>>>,
     changes: tokio::sync::watch::Sender<u64>,
+    validated_friendships: Arc<Mutex<HashSet<OwnedRoomId>>>,
+    friendship_refresh: Arc<Mutex<FriendshipRefresh>>,
+}
+
+/// One background validated-set refresh at a time; a request made while one runs is
+/// coalesced into a single further pass (`pending`).
+#[derive(Default)]
+struct FriendshipRefresh {
+    inflight: bool,
+    pending: bool,
 }
 
 impl Default for JoinedHereState {
@@ -58,13 +88,214 @@ impl Default for JoinedHereState {
         Self {
             rooms: Default::default(),
             changes: tokio::sync::watch::channel(0).0,
+            validated_friendships: Default::default(),
+            friendship_refresh: Default::default(),
         }
     }
 }
 
-fn pending(room: &Room) -> bool {
-    room.create_content().is_none()
-        && matches!(room.state(), RoomState::Joined | RoomState::Invited)
+impl JoinedHereState {
+    fn bump(&self) {
+        self.changes.send_modify(|n| *n += 1);
+    }
+
+    /// A filter over the live validated-friendship set: true for rooms that may be
+    /// hidden as friendships right now, including rooms validated after the filter
+    /// was built and excluding rooms that stopped validating since.
+    pub(crate) fn validated_friendship_filter(&self) -> impl Fn(&RoomId) -> bool + Send + Sync {
+        let validated = self.validated_friendships.clone();
+        move |id| {
+            validated
+                .lock()
+                .expect("validated friendships")
+                .contains(id)
+        }
+    }
+
+    pub(crate) fn is_validated_friendship(&self, room_id: &RoomId) -> bool {
+        self.validated_friendships
+            .lock()
+            .expect("validated friendships")
+            .contains(room_id)
+    }
+
+    /// Replaces the live validated set, waking the room list only when it changed.
+    /// Returns whether it changed.
+    #[cfg(test)]
+    pub(crate) fn store_validated_friendships(&self, ids: HashSet<OwnedRoomId>) -> bool {
+        let changed = {
+            let mut current = self
+                .validated_friendships
+                .lock()
+                .expect("validated friendships");
+            if *current == ids {
+                false
+            } else {
+                *current = ids;
+                true
+            }
+        };
+        if changed {
+            self.bump();
+        }
+        changed
+    }
+
+    /// Whether this room's joined-here record still carries the friendship hint.
+    pub(crate) fn has_friendship_hint(&self, room_id: &RoomId) -> bool {
+        self.rooms
+            .lock()
+            .expect("joined here")
+            .as_ref()
+            .is_some_and(|rooms| rooms.get(room_id).is_some_and(|info| info.is_friendship()))
+    }
+
+    /// Claims the background refresh slot. False means one is already running and the
+    /// caller should instead mark it pending.
+    pub(crate) fn begin_friendship_refresh(&self) -> bool {
+        let mut refresh = self.friendship_refresh.lock().expect("friendship refresh");
+        if refresh.inflight {
+            return false;
+        }
+        refresh.inflight = true;
+        refresh.pending = false;
+        true
+    }
+
+    pub(crate) fn mark_friendship_refresh_pending(&self) {
+        self.friendship_refresh
+            .lock()
+            .expect("friendship refresh")
+            .pending = true;
+    }
+
+    pub(crate) fn clear_friendship_refresh_pending(&self) {
+        let mut refresh = self.friendship_refresh.lock().expect("friendship refresh");
+        refresh.pending = false;
+    }
+
+    /// Takes (and clears) a pending request made while the refresh ran: true means
+    /// run one more pass before releasing the slot.
+    pub(crate) fn take_friendship_refresh_pending(&self) -> bool {
+        let mut refresh = self.friendship_refresh.lock().expect("friendship refresh");
+        std::mem::take(&mut refresh.pending)
+    }
+
+    pub(crate) fn end_friendship_refresh(&self) {
+        let mut refresh = self.friendship_refresh.lock().expect("friendship refresh");
+        refresh.inflight = false;
+        refresh.pending = false;
+    }
+
+    /// The joined-here room IDs currently stored, friendship-hinted or not.
+    pub(crate) fn joined_room_ids(&self) -> Vec<OwnedRoomId> {
+        self.rooms
+            .lock()
+            .expect("joined here")
+            .as_ref()
+            .map(|rooms| rooms.keys().cloned().collect())
+            .unwrap_or_default()
+    }
+
+    /// Publishes one visibility pass atomically: installs the validated set, drops
+    /// the joined-here records classified in this pass, and wakes the room list
+    /// once, only if either changed. The validated set is stored before any hint
+    /// is dropped and the single bump comes last, so a filter rebuild triggered
+    /// by the wake already sees the new validated set; the filter predicate
+    /// samples the hint before the validated set (`rooms.rs::build_filter`),
+    /// which makes a rebuild racing the publish read either the old pair (hint
+    /// still present: hidden) or the new pair, never a dropped hint beside a
+    /// stale empty validated set — a valid friendship therefore never flashes
+    /// into the list between the hint dropping and its validation landing.
+    ///
+    /// `classified_joins` is what the pass computed (hydration attempted for
+    /// claimed rooms, validation read from local state); `drop_allowed`
+    /// rechecks each candidate against the room's *current* state before any
+    /// lock is taken, so a classification gone stale mid-pass (the room was
+    /// invited again, its create has not arrived after all) keeps its hint.
+    /// Dropping happens only for ids in both. Returns whether any hint was
+    /// dropped; the caller saves.
+    pub(crate) fn publish_friendship_visibility(
+        &self,
+        validated: HashSet<OwnedRoomId>,
+        classified_joins: &HashSet<OwnedRoomId>,
+        drop_allowed: impl Fn(&RoomId) -> bool,
+    ) -> bool {
+        let droppable: HashSet<OwnedRoomId> = classified_joins
+            .iter()
+            .filter(|id| drop_allowed(id))
+            .cloned()
+            .collect();
+        let mut validated_guard = self
+            .validated_friendships
+            .lock()
+            .expect("validated friendships");
+        let validated_changed = *validated_guard != validated;
+        if validated_changed {
+            *validated_guard = validated;
+        }
+        let hints_removed = {
+            let mut guard = self.rooms.lock().expect("joined here");
+            match guard.as_mut() {
+                Some(rooms) => {
+                    let before = rooms.len();
+                    rooms.retain(|id, _| !droppable.contains(id));
+                    rooms.len() != before
+                }
+                None => false,
+            }
+        };
+        drop(validated_guard);
+        if validated_changed || hints_removed {
+            self.bump();
+        }
+        hints_removed
+    }
+
+    /// Persists the joined-here rooms to the state store.
+    pub(crate) async fn save(&self, client: &Client) {
+        let bytes = {
+            let rooms = self.rooms.lock().expect("joined here");
+            serde_json::to_vec(rooms.as_ref().unwrap_or(&Rooms::new())).unwrap_or_default()
+        };
+        if let Err(e) = client
+            .state_store()
+            .set_custom_value(STORE_KEY, bytes)
+            .await
+        {
+            tracing::warn!("Couldn't save the rooms joined here: {e}");
+        }
+    }
+}
+
+/// Whether a joined-here record may be dropped for a room in this state.
+/// `None` is a room the client no longer knows. A joined room is droppable
+/// only once its create event arrived — the caller must have run the bounded
+/// hydration attempt for claimed rooms and computed validation before
+/// treating it as classified (see `friends::visibility`) — because dropping
+/// it earlier is what dropped the friendship hint ahead of its validation
+/// going live. An invited room is never droppable here: its create event is
+/// stripped, unsigned display state, not a joined classification, and the
+/// invite gate in the room-list filter is what hides it meanwhile. Any
+/// other state (left, knocked, …) has no joined room to hide, so the record
+/// goes, as it did under the old pending-only retain.
+pub(crate) fn join_hint_droppable(state: Option<RoomState>, has_create: bool) -> bool {
+    match state {
+        None => true,
+        Some(RoomState::Joined) => has_create,
+        Some(RoomState::Invited) => false,
+        Some(_) => true,
+    }
+}
+
+/// Whether a stored record survives the load-time prune. Deliberately weaker
+/// than [`join_hint_droppable`]: a joined room whose create already arrived
+/// is kept, because at load the validated set is still empty and dropping
+/// its hint here would flash a valid friendship before the first background
+/// refresh publishes its validation. The refresh's atomic publish
+/// (`publish_friendship_visibility`) is what drops it, after hydration.
+pub(crate) fn join_hint_kept_at_load(state: Option<RoomState>) -> bool {
+    matches!(state, Some(RoomState::Joined | RoomState::Invited))
 }
 
 impl MudrixClient {
@@ -83,7 +314,12 @@ impl MudrixClient {
             .and_then(|bytes| serde_json::from_slice(&bytes).ok())
             .unwrap_or_default();
         let before = stored.len();
-        stored.retain(|id, _| self.sdk().get_room(id).is_some_and(|room| pending(&room)));
+        // Keep joined rooms whose create arrived too (see `join_hint_kept_at_load`):
+        // dropping them here, before any validation is published, is the flash
+        // the atomic publish in the background refresh exists to prevent.
+        stored.retain(|id, _| {
+            join_hint_kept_at_load(self.sdk().get_room(id).map(|room| room.state()))
+        });
         let pruned = stored.len() != before;
         {
             let mut rooms = state.rooms.lock().expect("joined here");
@@ -98,18 +334,7 @@ impl MudrixClient {
     }
 
     async fn save_joined_here(&self) {
-        let bytes = {
-            let rooms = self.joined_here.rooms.lock().expect("joined here");
-            serde_json::to_vec(rooms.as_ref().unwrap_or(&Rooms::new())).unwrap_or_default()
-        };
-        if let Err(e) = self
-            .sdk()
-            .state_store()
-            .set_custom_value(STORE_KEY, bytes)
-            .await
-        {
-            tracing::warn!("Couldn't save the rooms joined here: {e}");
-        }
+        self.joined_here.save(self.sdk()).await;
     }
 
     /// Remembers a room this device is joining before the join request, so the room list shows
@@ -124,7 +349,13 @@ impl MudrixClient {
                     *existing = info;
                     false
                 }
-                Some(_) => false,
+                Some(existing) => {
+                    // A later snapshot must not drop a friendship flag an earlier one set
+                    if info.is_friendship {
+                        existing.is_friendship = true;
+                    }
+                    false
+                }
                 None => {
                     rooms.insert(room_id.to_owned(), info);
                     true
@@ -151,24 +382,85 @@ impl MudrixClient {
         }
     }
 
-    /// Drops the rooms among `rooms` whose state has arrived or that were left
-    pub(crate) async fn settle_joins(&self, rooms: &[Room]) {
-        let removed = {
-            let mut guard = self.joined_here.rooms.lock().expect("joined here");
-            let Some(joined) = guard.as_mut() else {
-                return;
-            };
-            let before = joined.len();
-            for room in rooms {
-                if !pending(room) {
-                    joined.remove(room.room_id());
-                }
-            }
-            joined.len() != before
-        };
-        if removed {
-            self.save_joined_here().await;
+    // There is no settle-from-diffs path any more: dropping a hint because a
+    // room-list diff showed the create event arrived raced the validated set
+    // (the diff carried no validation), and rooms the filter hides produce no
+    // diff to settle from at all. Records drop only in the background
+    // refresh's atomic publish (`publish_friendship_visibility`), which looks
+    // at what is stored, not at any room list.
+
+    /// A filter over the live validated-friendship set (see `JoinedHereState`):
+    /// `build_filter` captures this closure, never a snapshot of the set, and never
+    /// waits on membership hydration to build it.
+    pub(crate) fn friendship_validated_filter(&self) -> impl Fn(&RoomId) -> bool + Send + Sync {
+        self.joined_here.validated_friendship_filter()
+    }
+
+    /// Whether this room is in the live validated set right now.
+    pub(crate) fn friendship_validated_cached(&self, room_id: &RoomId) -> bool {
+        self.joined_here.is_validated_friendship(room_id)
+    }
+
+    /// Starts the background validated-set refresh (hydration plus local
+    /// recomputation) unless one is already running, in which case that run is
+    /// asked for one more pass. Never blocks the caller on the network.
+    pub(crate) fn spawn_friendship_visibility_refresh(&self) {
+        if !self.joined_here.begin_friendship_refresh() {
+            self.joined_here.mark_friendship_refresh_pending();
+            return;
         }
+        let Some(own) = self.user_id() else {
+            self.joined_here.end_friendship_refresh();
+            return;
+        };
+        let client = self.sdk().clone();
+        let state = self.joined_here.clone();
+        matrix_sdk::executor::spawn(async move {
+            crate::friends::visibility::refresh_validated_friendships(client, &own, state).await;
+        });
+    }
+
+    /// Yields whenever a room that could be a friendship changes — it claims the
+    /// friendship type, is in the validated set, or still carries the joined-here
+    /// hint — including changes to rooms the filter currently hides, which produce
+    /// no room-list diff to react to. Lagging yields too: missed updates may have
+    /// changed a membership.
+    pub(crate) fn friendship_room_updates(&self) -> impl Stream<Item = ()> {
+        let client = self.sdk().clone();
+        let state = self.joined_here.clone();
+        stream::unfold(
+            client.subscribe_to_all_room_updates(),
+            move |mut updates| {
+                let client = client.clone();
+                let state = state.clone();
+                async move {
+                    loop {
+                        match updates.recv().await {
+                            Ok(update) => {
+                                let relevant = update.iter_all_room_ids().any(|id| {
+                                    state.is_validated_friendship(id)
+                                        || state.has_friendship_hint(id)
+                                        || client.get_room(id).is_some_and(|room| {
+                                            room.room_type().is_some_and(|t| {
+                                                t.to_string() == crate::FRIENDSHIP_ROOM_TYPE
+                                            })
+                                        })
+                                });
+                                if relevant {
+                                    return Some(((), updates));
+                                }
+                            }
+                            Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => {
+                                return Some(((), updates));
+                            }
+                            Err(tokio::sync::broadcast::error::RecvError::Closed) => {
+                                return None;
+                            }
+                        }
+                    }
+                }
+            },
+        )
     }
 
     /// A filter that is true for rooms joined here that are still waiting for their state
@@ -180,6 +472,21 @@ impl MudrixClient {
                 .expect("joined here")
                 .as_ref()
                 .is_some_and(|rooms| rooms.contains_key(id))
+        }
+    }
+
+    /// Like [`Self::joined_here_filter`], but only for rooms whose invite claimed the
+    /// friendship type: `build_filter` keeps those out even while they have no state.
+    pub(crate) async fn friendship_joined_here_filter(
+        &self,
+    ) -> impl Fn(&RoomId) -> bool + Send + Sync {
+        let rooms = self.joined_here_rooms().await;
+        move |id| {
+            rooms
+                .lock()
+                .expect("joined here")
+                .as_ref()
+                .is_some_and(|rooms| rooms.get(id).is_some_and(|info| info.is_friendship()))
         }
     }
 
@@ -259,5 +566,242 @@ mod tests {
         let bytes = serde_json::to_vec(&rooms).unwrap();
         let back: Rooms = serde_json::from_slice(&bytes).unwrap();
         assert_eq!(back, rooms);
+    }
+
+    #[test]
+    fn old_stored_rooms_parse_without_the_friendship_flag() {
+        // Data stored before the flag existed has no `is_friendship` key
+        let old = r#"{"!abc:hs1":{"name":"Alice","avatar_url":null,"dm_user_id":"@alice:hs1","dm_user_name":null,"dm_user_avatar":null}}"#;
+        let rooms: Rooms = serde_json::from_str(old).unwrap();
+        let room_id: OwnedRoomId = "!abc:hs1".try_into().unwrap();
+        assert!(!rooms[&room_id].is_friendship());
+    }
+
+    #[test]
+    fn the_friendship_flag_round_trips() {
+        let mut info = JoinedHere {
+            name: Some("Alice".into()),
+            ..Default::default()
+        };
+        assert!(!info.is_friendship());
+        info.set_is_friendship(true);
+        assert!(info.is_friendship());
+        let mut rooms = Rooms::new();
+        rooms.insert("!abc".try_into().unwrap(), info);
+        let bytes = serde_json::to_vec(&rooms).unwrap();
+        let back: Rooms = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(back, rooms);
+        assert!(back.values().next().unwrap().is_friendship());
+    }
+
+    #[test]
+    fn the_validated_set_is_live_and_only_wakes_on_change() {
+        let state = JoinedHereState::default();
+        let filter = state.validated_friendship_filter();
+        let room: OwnedRoomId = "!abc:hs1".try_into().unwrap();
+        let third: OwnedRoomId = "!def:hs1".try_into().unwrap();
+        assert!(!filter(&room));
+        // a successful new friendship validates: the already-built filter hides it
+        assert!(state.store_validated_friendships(HashSet::from([room.clone()])));
+        assert!(filter(&room));
+        assert!(state.is_validated_friendship(&room));
+        // storing the same set again changes nothing and wakes nobody
+        let generation = *state.changes.borrow();
+        assert!(!state.store_validated_friendships(HashSet::from([room.clone()])));
+        assert_eq!(*state.changes.borrow(), generation);
+        // a third member (or a rejection) drops it from the set: visible again
+        assert!(state.store_validated_friendships(HashSet::from([third])));
+        assert!(!filter(&room));
+        assert!(state.store_validated_friendships(HashSet::new()));
+        assert!(*state.changes.borrow() > generation);
+    }
+
+    #[test]
+    fn refresh_requests_coalesce_into_one_more_pass() {
+        let state = JoinedHereState::default();
+        assert!(state.begin_friendship_refresh());
+        // a second start is refused while one runs...
+        assert!(!state.begin_friendship_refresh());
+        // ...but its request is remembered for exactly one further pass
+        state.mark_friendship_refresh_pending();
+        assert!(state.take_friendship_refresh_pending());
+        assert!(!state.take_friendship_refresh_pending());
+        state.end_friendship_refresh();
+        assert!(state.begin_friendship_refresh());
+        assert!(!state.take_friendship_refresh_pending());
+        state.end_friendship_refresh();
+    }
+
+    fn state_with_hint(room_id: &RoomId, friendship: bool) -> JoinedHereState {
+        let state = JoinedHereState::default();
+        let mut info = JoinedHere::default();
+        info.set_is_friendship(friendship);
+        let mut rooms = state.rooms.lock().expect("joined here");
+        let _ = rooms
+            .get_or_insert_with(Rooms::new)
+            .insert(room_id.to_owned(), info);
+        drop(rooms);
+        state
+    }
+
+    /// The filter's-eye view, sampled in `build_filter`'s order: hint first,
+    /// then the validated set.
+    fn hidden_now(state: &JoinedHereState, room_id: &RoomId) -> bool {
+        let hint = state.has_friendship_hint(room_id);
+        state.is_validated_friendship(room_id) || hint
+    }
+
+    #[test]
+    fn only_classified_joined_rooms_drop_their_hint() {
+        // joined, create arrived: classified (caller hydrated + validated first)
+        assert!(join_hint_droppable(Some(RoomState::Joined), true));
+        // joined, create still missing: the join gap, hint must stay
+        assert!(!join_hint_droppable(Some(RoomState::Joined), false));
+        // invited: stripped create is not a joined classification, never drop
+        assert!(!join_hint_droppable(Some(RoomState::Invited), true));
+        assert!(!join_hint_droppable(Some(RoomState::Invited), false));
+        // gone, or any state with no joined room to hide: drop
+        assert!(join_hint_droppable(None, false));
+        assert!(join_hint_droppable(Some(RoomState::Left), true));
+        assert!(join_hint_droppable(Some(RoomState::Knocked), false));
+    }
+
+    #[test]
+    fn load_keeps_joined_and_invited_regardless_of_create() {
+        // a joined room whose create arrived is kept at load: the validated
+        // set is still empty then, and the refresh publish drops it later
+        assert!(join_hint_kept_at_load(Some(RoomState::Joined)));
+        assert!(join_hint_kept_at_load(Some(RoomState::Invited)));
+        assert!(!join_hint_kept_at_load(Some(RoomState::Left)));
+        assert!(!join_hint_kept_at_load(Some(RoomState::Knocked)));
+        assert!(!join_hint_kept_at_load(None));
+    }
+
+    #[test]
+    fn a_valid_join_never_flashes_when_its_hint_drops() {
+        let room: OwnedRoomId = "!abc:hs1".try_into().unwrap();
+        let state = state_with_hint(&room, true);
+        assert!(hidden_now(&state, &room));
+        let generation = *state.changes.borrow();
+        // the atomic publish: validated lands and the classified hint drops
+        // together, under a single wake
+        let removed = state.publish_friendship_visibility(
+            HashSet::from([room.clone()]),
+            &HashSet::from([room.clone()]),
+            |_| true,
+        );
+        assert!(removed);
+        assert!(!state.has_friendship_hint(&room));
+        // hidden before (by the hint) and hidden after (by validation): no gap
+        assert!(hidden_now(&state, &room));
+        // exactly one rebuild wake for the pair of changes
+        assert_eq!(*state.changes.borrow(), generation + 1);
+    }
+
+    #[test]
+    fn a_rejected_join_shows_once_classified() {
+        let room: OwnedRoomId = "!abc:hs1".try_into().unwrap();
+        let state = state_with_hint(&room, true);
+        assert!(hidden_now(&state, &room));
+        let generation = *state.changes.borrow();
+        // classified joined but not validated: hint drops, set stays empty
+        let removed = state.publish_friendship_visibility(
+            HashSet::new(),
+            &HashSet::from([room.clone()]),
+            |_| true,
+        );
+        assert!(removed);
+        assert!(!hidden_now(&state, &room));
+        assert_eq!(*state.changes.borrow(), generation + 1);
+    }
+
+    #[test]
+    fn an_unknown_after_hydration_shows_then_hides_when_validated() {
+        let room: OwnedRoomId = "!abc:hs1".try_into().unwrap();
+        let state = state_with_hint(&room, true);
+        // hydration attempt ran but members are still incomplete: the pass
+        // classified it joined-and-create-present, unvalidated — the hint
+        // drops with the (empty) validation published atomically, so the
+        // unknown room is visible, as docs say for unknown rooms
+        let removed = state.publish_friendship_visibility(
+            HashSet::new(),
+            &HashSet::from([room.clone()]),
+            |_| true,
+        );
+        assert!(removed);
+        assert!(!hidden_now(&state, &room));
+        // a later pass hydrates successfully: validation alone hides it now,
+        // no hint needed (and none is resurrected)
+        let generation = *state.changes.borrow();
+        let removed = state.publish_friendship_visibility(
+            HashSet::from([room.clone()]),
+            &HashSet::new(),
+            |_| false,
+        );
+        assert!(!removed);
+        assert!(hidden_now(&state, &room));
+        assert_eq!(*state.changes.borrow(), generation + 1);
+    }
+
+    #[test]
+    fn a_pending_join_keeps_its_hint_and_a_noop_publish_stays_silent() {
+        let room: OwnedRoomId = "!abc:hs1".try_into().unwrap();
+        let state = state_with_hint(&room, true);
+        let generation = *state.changes.borrow();
+        // create not arrived: not classified, nothing to drop, set unchanged —
+        // no wake, so no filter rebuild and no refresh loop
+        let removed =
+            state.publish_friendship_visibility(HashSet::new(), &HashSet::new(), |_| true);
+        assert!(!removed);
+        assert!(state.has_friendship_hint(&room));
+        assert!(hidden_now(&state, &room));
+        assert_eq!(*state.changes.borrow(), generation);
+    }
+
+    #[test]
+    fn a_stale_classification_is_rechecked_before_the_hint_drops() {
+        let room: OwnedRoomId = "!abc:hs1".try_into().unwrap();
+        let state = state_with_hint(&room, true);
+        // the pass classified the room, but by publish time it is invited
+        // again (its create is stripped invite state): the recheck vetoes
+        let now: HashMap<OwnedRoomId, (Option<RoomState>, bool)> =
+            HashMap::from([(room.clone(), (Some(RoomState::Invited), true))]);
+        let generation = *state.changes.borrow();
+        let removed = state.publish_friendship_visibility(
+            HashSet::new(),
+            &HashSet::from([room.clone()]),
+            |id| {
+                now.get(id)
+                    .is_some_and(|(state, has_create)| join_hint_droppable(*state, *has_create))
+            },
+        );
+        assert!(!removed);
+        assert!(state.has_friendship_hint(&room));
+        assert_eq!(*state.changes.borrow(), generation);
+    }
+
+    #[test]
+    fn validating_without_a_drop_still_wakes_once() {
+        let room: OwnedRoomId = "!abc:hs1".try_into().unwrap();
+        let state = state_with_hint(&room, true);
+        let generation = *state.changes.borrow();
+        // validation lands while the room is still in the join gap (hint kept)
+        let removed = state.publish_friendship_visibility(
+            HashSet::from([room.clone()]),
+            &HashSet::new(),
+            |_| false,
+        );
+        assert!(!removed);
+        assert!(state.has_friendship_hint(&room));
+        assert!(state.is_validated_friendship(&room));
+        assert_eq!(*state.changes.borrow(), generation + 1);
+        // publishing the identical pair again changes nothing and wakes nobody
+        let removed = state.publish_friendship_visibility(
+            HashSet::from([room.clone()]),
+            &HashSet::new(),
+            |_| false,
+        );
+        assert!(!removed);
+        assert_eq!(*state.changes.borrow(), generation + 1);
     }
 }

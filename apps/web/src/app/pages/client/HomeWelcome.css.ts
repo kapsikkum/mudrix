@@ -63,24 +63,24 @@ export const section = style({
   gap: '12px',
 });
 
-/** One column on a phone; the main column and a side column once the pane is wide. */
-export const columns = style({
+/** The mention and invite lists: stacked on a phone, side by side once the pane is wide. */
+export const lists = style({
   display: 'grid',
   gridTemplateColumns: 'minmax(0, 1fr)',
   gap: '24px',
   alignItems: 'start',
   '@container': {
-    '(min-width: 720px)': { gridTemplateColumns: 'minmax(0, 1.5fr) minmax(0, 1fr)' },
+    '(min-width: 720px)': { gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' },
   },
   '@media': { [PHONE]: { gap: '20px' } },
 });
 
-export const column = style({
-  display: 'flex',
-  flexDirection: 'column',
+/** One list alone takes the full width instead of half of it. */
+export const listsSingle = style({
+  display: 'grid',
+  gridTemplateColumns: 'minmax(0, 1fr)',
   gap: '24px',
-  minWidth: 0,
-  selectors: { '&:empty': { display: 'none' } },
+  alignItems: 'start',
   '@media': { [PHONE]: { gap: '20px' } },
 });
 
@@ -392,6 +392,47 @@ export const inlineIcon = style({
   color: vars.color.success,
 });
 
+// ---------- pending invites ----------
+
+/** The row button and its Accept/Decline buttons are siblings, so no button nests in another. */
+export const inviteRow = style({
+  display: 'flex',
+  alignItems: 'center',
+  gap: '8px',
+  minWidth: 0,
+  paddingBlock: '6px',
+  paddingInlineStart: '16px',
+  paddingInlineEnd: '8px',
+});
+
+export const inviteMain = style({
+  flex: '1 1 auto',
+  minWidth: 0,
+  display: 'flex',
+  alignItems: 'center',
+  gap: '12px',
+  minHeight: '48px',
+  padding: '4px 8px',
+  border: 'none',
+  borderRadius: vars.radius.sm,
+  background: 'none',
+  color: vars.color.textPrimary,
+  font: 'inherit',
+  textAlign: 'start',
+  cursor: 'pointer',
+  transition: 'background-color 150ms',
+  ':hover': { backgroundColor: vars.color.bgHover },
+  ':active': { backgroundColor: vars.color.bgActive },
+  ...focusRing,
+});
+
+export const inviteActions = style({
+  display: 'flex',
+  alignItems: 'center',
+  gap: '6px',
+  flexShrink: 0,
+});
+
 // ---------- jump back in ----------
 
 export const roomGrid = style({
@@ -502,7 +543,7 @@ globalStyle(`${chip} > svg`, { color: vars.color.accent, flexShrink: 0 });
 
 /** On a wide screen the Active now panel beside Home already shows these. */
 export const liveOnlyNarrow = style({
-  '@media': { '(min-width: 769px)': { display: 'none' } },
+  '@media': { '(width > 768px)': { display: 'none' } },
 });
 
 export const liveRow = style({
@@ -532,54 +573,6 @@ export const stackMore = style({
   fontWeight: 600,
   color: vars.color.textMuted,
 });
-
-// ---------- what's new ----------
-
-export const whatsNew = style({
-  paddingBottom: '16px',
-});
-
-export const versionPill = style({
-  flexShrink: 0,
-  marginInlineStart: 'auto',
-  // Taller than the heading's text, which must stay level with the headings beside it
-  marginBlock: '-3px',
-  padding: '2px 10px',
-  borderRadius: vars.radius.pill,
-  fontSize: fontSize.xs,
-  fontWeight: 600,
-  color: vars.color.accent,
-  backgroundColor: `rgba(${vars.color.accentRgb}, 0.16)`,
-});
-
-export const notes = style({
-  display: 'flex',
-  flexDirection: 'column',
-  gap: '8px',
-  margin: 0,
-  padding: '20px 16px 12px',
-  listStyle: 'none',
-});
-
-export const note = style({
-  position: 'relative',
-  paddingInlineStart: '16px',
-  fontSize: fontSize.sm,
-  lineHeight: 1.45,
-  color: vars.color.textSecondary,
-  '::before': {
-    content: '""',
-    position: 'absolute',
-    insetInlineStart: '2px',
-    top: '0.55em',
-    width: '6px',
-    height: '6px',
-    borderRadius: '50%',
-    backgroundColor: vars.color.accent,
-  },
-});
-
-globalStyle(`${whatsNew} > button`, { alignSelf: 'flex-start', marginInline: '14px' });
 
 // ---------- keyboard tip ----------
 

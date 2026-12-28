@@ -502,6 +502,41 @@ export type EventVersion = {
 };
 
 /**
+ * One person and their friendship with us, as the apps show it. Calls take a user, never a
+ * room, so apps never deal with duplicates.
+ */
+export type Friend = {
+  userId: string;
+  displayName?: string | null;
+  avatarUrl?: string | null;
+  status: FriendStatus;
+  /**
+   * Both sides sent a pending request for this person (an incoming and an outgoing room
+   * both exist), whatever the representative `status` above. A crossed request is the
+   * sender's yes to ours, so closing friend requests never declines it — callers counting
+   * what a close would decline must leave these out.
+   */
+  crossed: boolean;
+  roomId: string;
+  dmRoomId?: string | null;
+  /**
+   * The winning room's creation time, ms since the epoch
+   */
+  since?: number | null;
+};
+
+/**
+ * Whether someone's profile says they take friend requests. Anything but an explicit boolean
+ * is `Unknown`: missing is not a no (the server may not share extended profiles).
+ */
+export type FriendRequestsOpen = 'yes' | 'no' | 'unknown';
+
+/**
+ * A friendship's status across all rooms shared with one person
+ */
+export type FriendStatus = 'friend' | 'incoming' | 'outgoing';
+
+/**
  * Files uploaded with `uploadFile`, to send as one message with `sendGallery`
  */
 export type GalleryFiles = {
@@ -963,7 +998,7 @@ export type Notification = {
    */
   ts: number;
   /**
-   * A plain message, a file, a sticker, a poll or an invite
+   * A plain message, a file, a sticker, a poll, an invite or a friend request
    */
   kind: NotificationKind;
   /**
@@ -985,7 +1020,8 @@ export type NotificationKind =
   | 'location'
   | 'sticker'
   | 'poll'
-  | 'invite';
+  | 'invite'
+  | 'friendRequest';
 
 /**
  * How much a room notifies
@@ -2176,6 +2212,60 @@ export type UiaOutcome =
     };
 
 /**
+ * One unread event worth answering, newest first across every room: a mention, an unread reply
+ * in a thread the user takes part in, or an unread DM. Built from the loaded events the unread
+ * counts already scan, so a row can only name an event that is already on this device.
+ */
+export type UnreadFeedItem = {
+  /**
+   * The event's ID: jump to it (in its thread, when `thread_root` is set)
+   */
+  eventId: string;
+  kind: UnreadFeedKind;
+  roomId: string;
+  /**
+   * The room's name; for a DM, the other person's name when known
+   */
+  roomName: string | null;
+  roomAvatarUrl: string | null;
+  isDirect: boolean;
+  /**
+   * The other person in a direct chat
+   */
+  dmUserId: string | null;
+  dmUserName: string | null;
+  dmUserAvatarUrl: string | null;
+  /**
+   * The thread the message is in
+   */
+  threadRoot: string | null;
+  senderId: string;
+  senderName: string | null;
+  senderAvatarUrl: string | null;
+  /**
+   * Per-message profile (MSC4144) the message was sent with
+   */
+  persona: PersonaView | null;
+  /**
+   * Milliseconds since the Unix epoch of the message
+   */
+  timestamp: number;
+  /**
+   * One-line snippet from the same preview as the room list: reply quotes stripped, spoiler
+   * text masked. Empty for every non-text kind and for a message that can't be shown
+   * (not yet decrypted), where the app shows its usual generic label for `preview_kind`.
+   */
+  body: string;
+  previewKind: LastMessageKind;
+};
+
+/**
+ * Why an event is in the unread feed. One event gets one row: a mention that is also a DM or a
+ * thread reply is a `Mention`, not one row per reason.
+ */
+export type UnreadFeedKind = 'mention' | 'threadReply' | 'directMessage';
+
+/**
  * A message that mentions the user and hasn't been read yet
  */
 export type UnreadMention = {
@@ -2992,6 +3082,14 @@ export class MudrixClient extends Remote {
     return runtime.call('MudrixClient.unreadMentions', this, [roomId, limit]) as Promise<
       Array<UnreadMention>
     >;
+  }
+
+  /**
+   * Everything waiting unread across every room, newest first: mentions, unread replies
+   * in threads the user takes part in, and unread DMs, one row per event, with a snippet.
+   */
+  unreadFeed(limit: number): Promise<Array<UnreadFeedItem>> {
+    return runtime.call('MudrixClient.unreadFeed', this, [limit]) as Promise<Array<UnreadFeedItem>>;
   }
 
   /** Every thread in the room with unread replies, and how many of them mention the user. */
@@ -3992,6 +4090,110 @@ export class MudrixClient extends Remote {
   /** Has the server send a delayed event right now. */
   sendDelayedEventNow(delayId: string): Promise<void> {
     return runtime.call('MudrixClient.sendDelayedEventNow', this, [delayId]) as Promise<void>;
+  }
+
+  /**
+   * Calls `listener` with the full friends list (friends, incoming and outgoing
+   * requests) now and on every change. Also runs the automatic clean-ups: ended and
+   * duplicate rooms, unseen declines while requests are closed, ignored users.
+   */
+  watchFriends(listener: (value: Array<Friend>) => void): Subscription {
+    return runtime.watch('MudrixClient.watchFriends', this, [listener], Subscription);
+  }
+
+  /**
+   * Calls `listener` with whether this account takes friend requests (the switch and
+   * "Block all invites" combined) now and on every change, keeping the public profile
+   * copy in step.
+   */
+  watchFriendRequestsOpen(listener: (value: boolean) => void): Subscription {
+    return runtime.watch('MudrixClient.watchFriendRequestsOpen', this, [listener], Subscription);
+  }
+
+  /**
+   * The counterparty of a hidden friendship room, for routing a direct `/r/` or `/dm/`
+   * link to it (any duplicate room resolves, not just the friends-list representative).
+   * Null for ordinary, unknown, ended or suppressed rooms: a request declined unseen
+   * while requests are closed, or from an ignored user, never reveals its sender here.
+   */
+  friendshipPeerForRoom(roomId: string): Promise<string | null> {
+    return runtime.call('MudrixClient.friendshipPeerForRoom', this, [roomId]) as Promise<
+      string | null
+    >;
+  }
+
+  /**
+   * Sets whether this account takes friend requests. Turning it off declines waiting
+   * requests unseen; friends and sent requests stay.
+   */
+  setFriendRequestsOpen(open: boolean): Promise<void> {
+    return runtime.call('MudrixClient.setFriendRequestsOpen', this, [open]) as Promise<void>;
+  }
+
+  /**
+   * Rewrites the public `friend_requests_open` profile field from the switch and
+   * "Block all invites"; resolves to the effective state. For the app to call after
+   * toggling "Block all invites".
+   */
+  reconcileFriendRequestsOpen(): Promise<boolean> {
+    return runtime.call('MudrixClient.reconcileFriendRequestsOpen', this, []) as Promise<boolean>;
+  }
+
+  /**
+   * Whether `user_id`'s profile says they take friend requests: "yes", "no" or
+   * "unknown" (missing, not a boolean, or unreadable — never a no).
+   */
+  friendRequestsOpenFor(userId: string): Promise<FriendRequestsOpen> {
+    return runtime.call('MudrixClient.friendRequestsOpenFor', this, [
+      userId,
+    ]) as Promise<FriendRequestsOpen>;
+  }
+
+  /**
+   * Sends a friend request to `user_id` and resolves to the friendship room ID.
+   * Re-reads their profile first: "no" fails, "unknown" fails unless
+   * `even_if_unknown`. Accepts instead when they already asked; a no-op (same room)
+   * when ours is already out or we're already friends.
+   */
+  sendFriendRequest(userId: string, evenIfUnknown: boolean): Promise<string> {
+    return runtime.call('MudrixClient.sendFriendRequest', this, [
+      userId,
+      evenIfUnknown,
+    ]) as Promise<string>;
+  }
+
+  /**
+   * Accepts `user_id`'s friend request: joins the room and checks its real state
+   * before it may be hidden as a friendship.
+   */
+  acceptFriendRequest(userId: string): Promise<void> {
+    return runtime.call('MudrixClient.acceptFriendRequest', this, [userId]) as Promise<void>;
+  }
+
+  /** Declines `user_id`'s friend request. The sender is told nothing. */
+  declineFriendRequest(userId: string): Promise<void> {
+    return runtime.call('MudrixClient.declineFriendRequest', this, [userId]) as Promise<void>;
+  }
+
+  /**
+   * Cancels our outgoing request to `user_id`: the invite is withdrawn first, then
+   * the room left and forgotten, so it disappears from their list too.
+   */
+  cancelFriendRequest(userId: string): Promise<void> {
+    return runtime.call('MudrixClient.cancelFriendRequest', this, [userId]) as Promise<void>;
+  }
+
+  /** Ends the friendship with `user_id` in every room shared with them. */
+  removeFriend(userId: string): Promise<void> {
+    return runtime.call('MudrixClient.removeFriend', this, [userId]) as Promise<void>;
+  }
+
+  /**
+   * Blocks `user_id` and ends the friendship: ignore first (the server then stops
+   * their requests), then withdraw/decline, leave and forget. Not a ban.
+   */
+  blockFriend(userId: string): Promise<void> {
+    return runtime.call('MudrixClient.blockFriend', this, [userId]) as Promise<void>;
   }
 
   /** Calls `listener` when tokens are refreshed (store the new session) or the session ends. */

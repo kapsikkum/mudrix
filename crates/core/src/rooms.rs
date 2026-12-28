@@ -4,19 +4,22 @@ use std::{
 };
 
 use eyeball_im::VectorDiff;
-use futures_util::{pin_mut, stream, Stream, StreamExt};
+use futures_util::{Stream, StreamExt, pin_mut, stream};
 use matrix_sdk::{
+    Room, RoomDisplayName, RoomState,
     deserialized_responses::{SyncOrStrippedState, TimelineEventKind},
     event_cache::{EventCacheDropHandles, RoomEventCache},
     latest_events::{LatestEventValue, LatestEvents, LocalLatestEventValue},
     room::RoomMember,
     ruma::RoomVersionId,
     ruma::{
+        OwnedRoomId, OwnedServerName, RoomId, RoomOrAliasId, UserId,
         api::client::room::{
-            create_room::v3::{CreationContent, Request as CreateRoomRequest, RoomPreset},
             Visibility,
+            create_room::v3::{CreationContent, Request as CreateRoomRequest, RoomPreset},
         },
         events::{
+            InitialStateEvent, SyncStateEvent,
             room::{
                 create::RoomCreateEventContent,
                 encryption::RoomEncryptionEventContent,
@@ -24,22 +27,19 @@ use matrix_sdk::{
             },
             space::{child::SpaceChildEventContent, parent::SpaceParentEventContent},
             tag::{TagInfo, TagName, UserTagName},
-            InitialStateEvent, SyncStateEvent,
         },
         room::RoomType,
         serde::Raw,
-        OwnedRoomId, OwnedServerName, RoomId, RoomOrAliasId, UserId,
     },
-    Room, RoomDisplayName, RoomState,
 };
 use matrix_sdk_ui::room_list_service::{
-    filters::{
-        new_filter_all, new_filter_category, new_filter_deduplicate_versions, new_filter_favourite,
-        new_filter_identifiers, new_filter_invite, new_filter_non_left,
-        new_filter_normalized_match_room_name, new_filter_read_receipts, BoxedFilterFn,
-        ReadReceiptsCategory, RoomCategory,
-    },
     RoomListItem,
+    filters::{
+        BoxedFilterFn, ReadReceiptsCategory, RoomCategory, new_filter_all, new_filter_category,
+        new_filter_deduplicate_versions, new_filter_favourite, new_filter_identifiers,
+        new_filter_invite, new_filter_non_left, new_filter_normalized_match_room_name,
+        new_filter_read_receipts,
+    },
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -416,6 +416,92 @@ pub(crate) fn parse_user_id(id: &str) -> Result<&UserId> {
     <&UserId>::try_from(id).map_err(|e| Error::InvalidId(e.to_string()))
 }
 
+/// Per-account state for `start_dm`: one gate serializing every open on this
+/// client, and the DMs this client created this session, by user.
+///
+/// The registry is memory only. It is populated solely from a successful
+/// `create_dm` return in this session — never from a friendship-room hint or a
+/// room scan — so reusing an entry cannot launder an unverified server hint into
+/// a DM. It covers the window where the SDK has already written `m.direct` on
+/// the server but sync has not delivered it here yet, so the ordinary
+/// `get_dm_rooms` lookup still misses the room that was just made. Entries are
+/// re-checked on every reuse (see `pending_created_dm_usable`) and dropped as
+/// soon as they stop being a joined two-person room.
+pub(crate) struct DmOpenState {
+    /// Held across a whole open (hint check, `m.direct` check, creation, linking):
+    /// a concurrent caller waits, then repeats those checks and finds the first
+    /// caller's room instead of creating a second one.
+    gate: tokio::sync::Mutex<()>,
+    /// Rooms created as DMs by this client this session, keyed by the other user
+    created: std::sync::Mutex<HashMap<matrix_sdk::ruma::OwnedUserId, OwnedRoomId>>,
+}
+
+impl Default for DmOpenState {
+    fn default() -> Self {
+        Self {
+            gate: tokio::sync::Mutex::new(()),
+            created: std::sync::Mutex::new(HashMap::new()),
+        }
+    }
+}
+
+impl DmOpenState {
+    async fn lock<'a>(&'a self) -> tokio::sync::MutexGuard<'a, ()> {
+        self.gate.lock().await
+    }
+
+    fn remember(&self, user_id: &UserId, room_id: &RoomId) {
+        self.created
+            .lock()
+            .unwrap()
+            .insert(user_id.to_owned(), room_id.to_owned());
+    }
+
+    fn created_for(&self, user_id: &UserId) -> Option<OwnedRoomId> {
+        self.created.lock().unwrap().get(user_id).cloned()
+    }
+
+    /// Drops `user_id`'s entry only if it still names `room_id`: a stale check must
+    /// never evict a newer room created for the same person in the meantime.
+    fn forget(&self, user_id: &UserId, room_id: &RoomId) {
+        let owned = room_id.to_owned();
+        let mut created = self.created.lock().unwrap();
+        if created.get(user_id) == Some(&owned) {
+            created.remove(user_id);
+        }
+    }
+}
+
+/// Whether a room this client created as a DM this session may be returned again
+/// while `m.direct` has not synced here yet. `user_known_inactive` and
+/// `own_known_not_joined` are each true only when a local member record is present
+/// and says so: a just-created room often has no member records locally yet
+/// (`active_members_count` 0), and that unknown is accepted on the strength of the
+/// in-memory provenance alone — an entry exists only because this very client
+/// created that room for that user moments ago. Anything positively known to be a
+/// group, a space, a friendship room, or a room either side left is rejected, so
+/// an unrelated group is never returned through this path.
+#[allow(clippy::too_many_arguments)]
+fn pending_created_dm_usable(
+    joined: bool,
+    is_space: bool,
+    is_friendship_typed: bool,
+    is_validated_friendship: bool,
+    is_winner: bool,
+    active_members_count: u64,
+    user_known_inactive: bool,
+    own_known_not_joined: bool,
+) -> bool {
+    joined
+        && !is_space
+        && !is_friendship_typed
+        && !is_validated_friendship
+        && !is_winner
+        && active_members_count <= 2
+        && !user_known_inactive
+        && !own_known_not_joined
+}
+
 impl MudrixClient {
     pub(crate) fn room(&self, room_id: &str) -> Result<Room> {
         let id = parse_room_id(room_id)?;
@@ -452,10 +538,12 @@ impl MudrixClient {
         match self.sdk().get_room(room_id) {
             Some(room) if room.state() == RoomState::Invited => {
                 let extras = room_extras(self, &room).await;
-                crate::joining::JoinedHere::from_summary(&RoomSummary::with_extras(
+                let mut info = crate::joining::JoinedHere::from_summary(&RoomSummary::with_extras(
                     &room,
                     Some(&extras),
-                ))
+                ));
+                info.set_is_friendship(self.friendship_snapshot_of_invite(&room));
+                info
             }
             _ => Default::default(),
         }
@@ -463,6 +551,26 @@ impl MudrixClient {
 
     async fn build_filter(&self, filter: &RoomFilter) -> BoxedFilterFn {
         let joined_here = self.joined_here_filter().await;
+        let friendship_joined_here = self.friendship_joined_here_filter().await;
+        // A live view over the validated set, refreshed in the background (see
+        // `spawn_friendship_visibility_refresh`): never a snapshot taken here, and
+        // never waited on, so building the filter at startup doesn't block on
+        // membership hydration and a friendship that validates (or stops
+        // validating) after this filter was built is hidden (or shown) as soon as
+        // the refresh publishes it.
+        let validated_friendships = self.friendship_validated_filter();
+        // A build-time capture of invited rooms claiming the friendship type.
+        // It goes stale the moment a captured room is joined, so the filter
+        // below gates it on the room still actually being invited
+        // (`invited_friendship_hidden`): a captured id whose join validation
+        // rejected must show, not stay hidden on the capture.
+        let invited_friendships: HashSet<String> = self
+            .sdk()
+            .invited_rooms()
+            .iter()
+            .filter(|room| self.friendship_invite_hint(room))
+            .map(|room| room.room_id().to_string())
+            .collect();
         let mut filters: Vec<BoxedFilterFn> = vec![
             Box::new(new_filter_non_left()),
             Box::new(new_filter_deduplicate_versions()),
@@ -474,6 +582,33 @@ impl MudrixClient {
                 room.state() != RoomState::Joined
                     || room.create_content().is_some()
                     || joined_here(room.room_id())
+            }),
+            // Friendship rooms are never listed (they live in the friends list): validated
+            // joined rooms, invites claiming the friendship type, and rooms joined here
+            // from such an invite while their create event is still missing. This filter
+            // wins over the joined-here one above: `new_filter_all` needs every filter to
+            // pass. The live type check covers invites that arrive after this filter was
+            // built; the captured set covers the ones known at build, gated on
+            // the room still actually being invited (see above).
+            Box::new(move |room: &RoomListItem| {
+                let id = room.room_id();
+                // Sample the joined-here hint before the validated set: the
+                // refresh publishes validation first and drops hints second,
+                // under one wake, so this order reads the old hidden pair or
+                // the new pair — never a dropped hint beside a stale empty
+                // validated set (a valid join flashing into the list).
+                let joined_here_hint = friendship_joined_here(id);
+                let invited_claimed = crate::friends::visibility::invited_friendship_hidden(
+                    room.state() == RoomState::Invited,
+                    invited_friendships.contains(id.as_str()),
+                    room.room_type()
+                        .is_some_and(|t| t.to_string() == crate::FRIENDSHIP_ROOM_TYPE),
+                );
+                !crate::friends::visibility::friendship_room_hidden(
+                    validated_friendships(id),
+                    invited_claimed,
+                    joined_here_hint,
+                )
             }),
         ];
         match filter.kind {
@@ -516,6 +651,10 @@ impl MudrixClient {
         let (entries, controller) = list.entries_with_dynamic_adapters(page_size);
         let mut current = RoomFilter::default();
         controller.set_filter(self.build_filter(&current).await);
+        // Hydrate friendship memberships and publish the validated set in the
+        // background; the filter above reads the live set, so this never blocks
+        // the first paint.
+        self.spawn_friendship_visibility_refresh();
         // A space's rooms change as children are added or synced, so its filter is rebuilt then
         let (_, space_changes) = self
             .space_service()
@@ -534,6 +673,9 @@ impl MudrixClient {
             /// A room was joined here, or its join failed: the filter keeps it while it has no
             /// state
             JoinsChanged,
+            /// A room that could be a friendship changed, hidden or not: refresh the
+            /// live validated set in the background
+            FriendshipChanged,
         }
         // The SDK updates a room's notification mode without telling the room list, so a change
         // from another device would only show after the room's next event
@@ -628,7 +770,11 @@ impl MudrixClient {
             ),
             stream::select(
                 row_changes,
-                self.joined_here_changes().map(|_| Update::JoinsChanged),
+                stream::select(
+                    self.joined_here_changes().map(|_| Update::JoinsChanged),
+                    self.friendship_room_updates()
+                        .map(|_| Update::FriendshipChanged),
+                ),
             ),
         );
         pin_mut!(updates);
@@ -671,6 +817,9 @@ impl MudrixClient {
                     }
                 }
                 Update::Tick => {
+                    // A hidden friendship room's membership can change without any
+                    // update reaching this loop; re-check its validation now and then.
+                    self.spawn_friendship_visibility_refresh();
                     let mut changed = Vec::new();
                     for (index, item) in shown.iter().enumerate() {
                         let Some(before) = in_call.get(item.room_id()) else {
@@ -707,7 +856,14 @@ impl MudrixClient {
                             _ => Vec::new(),
                         })
                         .collect();
-                    self.settle_joins(&rooms).await;
+                    // No settle here, deliberately: dropping a joined-here hint
+                    // because a diff showed the create arriving dropped it ahead
+                    // of the validation landing (a valid friendship flashing
+                    // into the list on the rebuild the drop woke), and rooms the
+                    // filter hides produce no diff to settle from anyway. Hints
+                    // drop only in the background refresh's atomic publish
+                    // (hydration, validation, then one wake), which reads what
+                    // is stored rather than these diffs.
                     for room in &rooms {
                         sent_modes.insert(
                             room.room_id().to_owned(),
@@ -841,6 +997,9 @@ impl MudrixClient {
                 Update::SpacesChanged => {}
                 Update::JoinsChanged => {
                     controller.set_filter(self.build_filter(&current).await);
+                }
+                Update::FriendshipChanged => {
+                    self.spawn_friendship_visibility_refresh();
                 }
             }
             let listed: HashSet<OwnedRoomId> =
@@ -1039,10 +1198,12 @@ impl MudrixClient {
         } else {
             request.preset = Some(RoomPreset::PrivateChat);
             if !options.is_space && options.encrypted != Some(false) {
-                request.initial_state = vec![InitialStateEvent::with_empty_state_key(
-                    RoomEncryptionEventContent::with_recommended_defaults(),
-                )
-                .to_raw_any()];
+                request.initial_state = vec![
+                    InitialStateEvent::with_empty_state_key(
+                        RoomEncryptionEventContent::with_recommended_defaults(),
+                    )
+                    .to_raw_any(),
+                ];
             }
             let join_rule = match options.access.as_deref() {
                 Some("knock") => Some(serde_json::json!({ "join_rule": "knock" })),
@@ -1171,12 +1332,151 @@ impl MudrixClient {
     }
 
     /// Opens the existing direct chat with a user, or starts a new encrypted one.
+    ///
+    /// Opens on one client are serialized: a concurrent open waits for the first
+    /// to finish, then repeats the lookups and finds its room. A DM created by
+    /// the first open is also remembered in memory (see `DmOpenState`), because
+    /// the SDK writes `m.direct` on the server during creation but this client
+    /// only learns it from the next sync — until then neither the `m.direct`
+    /// lookup nor a friendship link pointing at the new room (whose strict
+    /// verification needs that same `m.direct` entry) can find it, and an
+    /// immediate second open would create a duplicate.
+    ///
+    /// A mutual friendship's linked DM (verified by `friendship_dm_room` to be a
+    /// plain two-person direct room — never a group, space or friendship room)
+    /// wins over `m.direct`; anything unverifiable falls back to the ordinary
+    /// direct-chat lookup, then to a DM this client created this session, then to
+    /// creating a new one. After a DM exists it is linked back to the friendship's
+    /// winning room, best-effort. The friendship room itself is never returned as
+    /// the DM and is never marked direct here. The winner and the verified hint
+    /// come from one targeted local resolution, so opening a DM never waits on
+    /// hydrating every friendship's members.
     pub async fn start_dm(&self, user_id: &str) -> Result<String> {
         let user_id = parse_user_id(user_id)?;
-        if let Some(room) = self.sdk().get_dm_room(user_id) {
-            return Ok(room.room_id().to_string());
+        let _open = self.dm_opens.lock().await;
+        self.open_dm_locked(user_id).await
+    }
+
+    /// `start_dm` with `dm_opens` already held: lookup, creation and linking are
+    /// one serialized unit, so no second open can slip between "no DM found" and
+    /// "DM created" on this client.
+    async fn open_dm_locked(&self, user_id: &UserId) -> Result<String> {
+        let (winner, hint) = self.friendship_dm_target(user_id.as_str()).await;
+        let mut dm_room_id: Option<String> = None;
+        if let Some(hint) = hint {
+            if winner.as_deref() != Some(hint.as_str()) {
+                dm_room_id = Some(hint);
+            }
         }
-        Ok(self.sdk().create_dm(user_id).await?.room_id().to_string())
+        if dm_room_id.is_none() {
+            for room in self.sdk().get_dm_rooms(user_id) {
+                let id = room.room_id();
+                if winner.as_deref() == Some(id.as_str()) {
+                    continue;
+                }
+                // A room someone turned into a group keeps its `m.direct` entry;
+                // it is no longer a DM with this person alone.
+                if room.is_space()
+                    || room
+                        .room_type()
+                        .is_some_and(|t| t.to_string() == crate::FRIENDSHIP_ROOM_TYPE)
+                    || self.friendship_validated_cached(id)
+                    || room.active_members_count() > 2
+                {
+                    continue;
+                }
+                dm_room_id = Some(id.to_string());
+                break;
+            }
+        }
+        if dm_room_id.is_none() {
+            // Not in `m.direct` here (yet): a DM this client just created, whose
+            // `m.direct` entry is still on its way through sync, must not be
+            // created a second time. Memory only, and only for a room the
+            // re-check still sees as a joined two-person room.
+            dm_room_id = self.pending_created_dm(user_id, winner.as_deref()).await;
+        }
+        let dm_room_id = match dm_room_id {
+            Some(id) => id,
+            None => {
+                let room = self.sdk().create_dm(user_id).await?;
+                let room_id = room.room_id().to_owned();
+                self.dm_opens.remember(user_id, &room_id);
+                room_id.to_string()
+            }
+        };
+        if winner.as_deref() == Some(dm_room_id.as_str()) {
+            return Err(Error::Unsupported(
+                "the friendship room can't be used as a direct chat".into(),
+            ));
+        }
+        if let Some(winner) = winner.filter(|winner| winner != &dm_room_id) {
+            if let Err(error) = self.set_friendship_dm_link(&winner, &dm_room_id).await {
+                tracing::warn!(
+                    "friendship DM link couldn't be set in {winner} for {dm_room_id}: {error}"
+                );
+            }
+        }
+        Ok(dm_room_id)
+    }
+
+    /// The DM this client created for `user_id` earlier this session, while its
+    /// `m.direct` entry has not synced here yet — if that room is still known
+    /// and still passes the two-person-room checks. A room that fails them is
+    /// forgotten, so a later open creates a fresh DM instead of returning a
+    /// room that turned into a group (or was left).
+    async fn pending_created_dm(&self, user_id: &UserId, winner: Option<&str>) -> Option<String> {
+        let room_id = self.dm_opens.created_for(user_id)?;
+        let usable = match self.sdk().get_room(&room_id) {
+            Some(room) => {
+                use matrix_sdk::ruma::events::room::member::MembershipState;
+                let joined = room.state() == RoomState::Joined;
+                // No member record locally yet counts as unknown, not inactive:
+                // a room created moments ago may not have synced its member
+                // events, and the entry's provenance is this client's own
+                // `create_dm` return, never a server-supplied hint.
+                let user_known_inactive = if joined {
+                    match room.get_member_no_sync(user_id).await.ok().flatten() {
+                        Some(member) => !matches!(
+                            member.membership(),
+                            MembershipState::Join | MembershipState::Invite
+                        ),
+                        None => false,
+                    }
+                } else {
+                    false
+                };
+                let own_known_not_joined = if joined {
+                    match self.sdk().user_id() {
+                        Some(own) => match room.get_member_no_sync(own).await.ok().flatten() {
+                            Some(member) => !matches!(member.membership(), MembershipState::Join),
+                            None => false,
+                        },
+                        None => true,
+                    }
+                } else {
+                    false
+                };
+                pending_created_dm_usable(
+                    joined,
+                    room.is_space(),
+                    room.room_type()
+                        .is_some_and(|t| t.to_string() == crate::FRIENDSHIP_ROOM_TYPE),
+                    self.friendship_validated_cached(room.room_id()),
+                    winner == Some(room.room_id().as_str()),
+                    room.active_members_count(),
+                    user_known_inactive,
+                    own_known_not_joined,
+                )
+            }
+            None => false,
+        };
+        if usable {
+            Some(room_id.to_string())
+        } else {
+            self.dm_opens.forget(user_id, &room_id);
+            None
+        }
     }
 
     pub async fn invite(&self, room_id: &str, user_id: &str) -> Result<()> {
@@ -1385,10 +1685,66 @@ pub struct UnreadMention {
     pub timestamp: u64,
 }
 
+/// The most rows one [`MudrixClient::unread_feed`] call returns, whatever limit the app asks for
+const MAX_UNREAD_FEED_ITEMS: usize = 100;
+
+/// Why an event is in the unread feed. One event gets one row: a mention that is also a DM or a
+/// thread reply is a `Mention`, not one row per reason.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "typegen", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub enum UnreadFeedKind {
+    /// A highlight from the push rules (intentional mention, keyword or room mention), or a
+    /// reply to one of the user's own messages: the same test as the unread mention count
+    Mention,
+    /// An unread reply in a thread the user started, replied in or follows
+    ThreadReply,
+    /// An unread message in a direct chat
+    DirectMessage,
+}
+
+/// One unread event worth answering, newest first across every room: a mention, an unread reply
+/// in a thread the user takes part in, or an unread DM. Built from the loaded events the unread
+/// counts already scan, so a row can only name an event that is already on this device.
+#[derive(Clone, Debug, Serialize)]
+#[cfg_attr(feature = "typegen", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub struct UnreadFeedItem {
+    /// The event's ID: jump to it (in its thread, when `thread_root` is set)
+    pub event_id: String,
+    pub kind: UnreadFeedKind,
+    pub room_id: String,
+    /// The room's name; for a DM, the other person's name when known
+    pub room_name: Option<String>,
+    pub room_avatar_url: Option<String>,
+    pub is_direct: bool,
+    /// The other person in a direct chat
+    pub dm_user_id: Option<String>,
+    pub dm_user_name: Option<String>,
+    pub dm_user_avatar_url: Option<String>,
+    /// The thread the message is in
+    pub thread_root: Option<String>,
+    pub sender_id: String,
+    pub sender_name: Option<String>,
+    pub sender_avatar_url: Option<String>,
+    /// Per-message profile (MSC4144) the message was sent with
+    pub persona: Option<crate::PersonaView>,
+    /// Milliseconds since the Unix epoch of the message
+    pub timestamp: u64,
+    /// One-line snippet from the same preview as the room list: reply quotes stripped, spoiler
+    /// text masked. Empty for every non-text kind and for a message that can't be shown
+    /// (not yet decrypted), where the app shows its usual generic label for `preview_kind`.
+    pub body: String,
+    pub preview_kind: LastMessageKind,
+}
+
 struct UnreadScan {
     messages: u64,
     count: u64,
     mentions: Vec<(Value, u64)>,
+    /// Every unread event the feed may show in a DM, when the caller asked for them; empty
+    /// otherwise (the counts never need them, only the feed does)
+    unread: Vec<(Value, u64)>,
     boundary_found: bool,
 }
 
@@ -1404,8 +1760,14 @@ fn is_thread_reply(event: &Value) -> bool {
 
 /// Walks the loaded events after the user's read receipts (or their own latest message), newest
 /// first, counting notifying messages and collecting the ones that mention the user: a highlight
-/// from the push rules, an intentional mention or a reply to one of their messages.
-async fn scan_unread(room: &Room, mention_limit: usize) -> Option<UnreadScan> {
+/// from the push rules, an intentional mention or a reply to one of their messages. With
+/// `collect_unread` (a DM the unread feed shows), the other unread events are kept too, as far as
+/// a room row could preview one.
+async fn scan_unread(
+    room: &Room,
+    mention_limit: usize,
+    collect_unread: bool,
+) -> Option<UnreadScan> {
     use matrix_sdk::ruma::events::receipt::{ReceiptThread, ReceiptType};
     let own = room.own_user_id().to_owned();
     let (cache, _handles) = event_cache_of(room).await.ok()?;
@@ -1462,6 +1824,7 @@ async fn scan_unread(room: &Room, mention_limit: usize) -> Option<UnreadScan> {
         messages: 0,
         count: 0,
         mentions: Vec::new(),
+        unread: Vec::new(),
         boundary_found: boundary.is_some(),
     };
     for (index, (event, actions)) in events.iter().enumerate().rev().take(MAX_SCANNED_EVENTS) {
@@ -1511,6 +1874,18 @@ async fn scan_unread(room: &Room, mention_limit: usize) -> Option<UnreadScan> {
             scan.mentions
                 .push((event.clone(), ts_of(event).unwrap_or_default()));
         }
+        // The feed's DM rows: previewable unread events only, judged by the room row's own
+        // preview (plus an encrypted event, whose snippet stays the empty placeholder). The
+        // loop already stops at `MAX_SCANNED_EVENTS`, so this stays bounded the same way.
+        if collect_unread
+            && (event_type == "m.room.encrypted"
+                || event
+                    .get("content")
+                    .is_some_and(|content| preview_of_content(event_type, content).is_some()))
+        {
+            scan.unread
+                .push((event.clone(), ts_of(event).unwrap_or_default()));
+        }
         if NOTIFYING_TYPES.contains(&event_type) && actions.iter().any(|a| a.should_notify()) {
             scan.count += 1;
         }
@@ -1557,9 +1932,13 @@ struct ThreadScan {
     unread: u64,
     /// The unread replies that mention the user, with their timestamps
     mention_events: Vec<(Value, u64)>,
+    /// Every unread reply, with its timestamp, when the caller asked for them (the unread
+    /// feed); empty otherwise, so the room list's counts keep no copies it doesn't need
+    unread_events: Vec<(Value, u64)>,
     /// Unread replies that notify under the push rules, for the app icon
     notifying: u64,
-    /// The user started the thread or replied in it
+    /// The user started the thread, replied in it or follows it (the root's
+    /// `current_user_participated` as loaded): the server's say-so, through the loaded root
     participated: bool,
 }
 
@@ -1576,8 +1955,9 @@ impl ThreadScan {
 
 /// Walks the loaded thread replies and finds the threads with replies the user hasn't read: newer
 /// than the thread's own receipt, an unthreaded receipt ("mark as read" reads every thread) and
-/// the user's own latest reply in it.
-async fn scan_threads(room: &Room) -> Vec<ThreadScan> {
+/// the user's own latest reply in it. With `collect_replies` (the unread feed), every unread
+/// reply is kept beside the mentions; the counts only need the mentions.
+async fn scan_threads(room: &Room, collect_replies: bool) -> Vec<ThreadScan> {
     use matrix_sdk::ruma::events::receipt::{ReceiptThread, ReceiptType};
     let own = room.own_user_id().to_owned();
     let Ok((cache, _handles)) = event_cache_of(room).await else {
@@ -1702,6 +2082,12 @@ async fn scan_threads(room: &Room) -> Vec<ThreadScan> {
             continue;
         }
         let mut mention_events = Vec::new();
+        let mut unread_events = Vec::new();
+        if collect_replies {
+            for &i in &unread {
+                unread_events.push((events[i].0.clone(), ts_of(&events[i].0)));
+            }
+        }
         let mut notifying = 0;
         for &i in &unread {
             let (event, actions) = &events[i];
@@ -1728,6 +2114,7 @@ async fn scan_threads(room: &Room) -> Vec<ThreadScan> {
             root,
             unread: unread.len() as u64,
             mention_events,
+            unread_events,
             notifying,
             participated,
         });
@@ -1770,7 +2157,7 @@ async fn unread_counts(room: &Room, threads: &[ThreadScan]) -> Option<UnreadCoun
             mentions: thread_mentions,
         });
     }
-    let scan = scan_unread(room, MAX_SCANNED_EVENTS).await?;
+    let scan = scan_unread(room, MAX_SCANNED_EVENTS, false).await?;
     let counts = unread_counts_from(
         scan.boundary_found,
         UnreadCounts {
@@ -1813,6 +2200,191 @@ fn unread_counts_from(
         mentions: scanned.mentions.max(sdk.mentions),
         ..sdk
     }
+}
+
+/// The thread an event belongs to, when it is in one
+fn thread_root_of(event: &Value) -> Option<String> {
+    (str_at(event, "/content/m.relates_to/rel_type") == Some("m.thread"))
+        .then(|| str_at(event, "/content/m.relates_to/event_id"))
+        .flatten()
+        .map(str::to_owned)
+}
+
+/// The snippet of a feed row: the room row's preview of the event, so a reply shows no quote and
+/// formatted spoiler text is masked. An encrypted event (not yet decrypted) and anything with no
+/// previewable kind get the empty `Other` placeholder the room row uses for an event that can't
+/// be shown; ciphertext and bodies are never surfaced here.
+fn feed_preview_of_event(event: &Value) -> (LastMessageKind, String) {
+    let event_type = str_at(event, "/type").unwrap_or_default();
+    if event_type == "m.room.encrypted" {
+        return (LastMessageKind::Other, String::new());
+    }
+    event
+        .get("content")
+        .and_then(|content| preview_of_content(event_type, content))
+        .unwrap_or((LastMessageKind::Other, String::new()))
+}
+
+/// One unread event that may belong in the feed, before the rows are merged, sorted and cut.
+/// `muted_direct` marks a muted DM, where only a mention may show.
+#[derive(Clone, Debug)]
+struct FeedCandidate {
+    room_id: String,
+    event_id: String,
+    timestamp: u64,
+    thread_root: Option<String>,
+    mention: bool,
+    thread_reply: bool,
+    direct_message: bool,
+    muted_direct: bool,
+    event: Value,
+}
+
+fn feed_kind(candidate: &FeedCandidate) -> UnreadFeedKind {
+    if candidate.mention {
+        UnreadFeedKind::Mention
+    } else if candidate.thread_reply {
+        UnreadFeedKind::ThreadReply
+    } else {
+        UnreadFeedKind::DirectMessage
+    }
+}
+
+/// Merges the candidates into rows: the same event reached as a mention, a thread reply and a DM
+/// is one row, mention first. A muted DM contributes only its mentions. Newest first, ties by
+/// room then event ID, so the order never depends on the scan's. At most
+/// `MAX_UNREAD_FEED_ITEMS` rows, and none for a zero limit.
+fn build_unread_feed(candidates: Vec<FeedCandidate>, limit: u32) -> Vec<FeedCandidate> {
+    let limit = (limit as usize).min(MAX_UNREAD_FEED_ITEMS);
+    if limit == 0 {
+        return Vec::new();
+    }
+    let mut by_event: HashMap<(String, String), FeedCandidate> = HashMap::new();
+    for candidate in candidates {
+        if candidate.event_id.is_empty() {
+            continue;
+        }
+        match by_event.get_mut(&(candidate.room_id.clone(), candidate.event_id.clone())) {
+            Some(found) => {
+                found.mention |= candidate.mention;
+                found.thread_reply |= candidate.thread_reply;
+                found.direct_message |= candidate.direct_message;
+                found.muted_direct |= candidate.muted_direct;
+                if found.thread_root.is_none() {
+                    found.thread_root = candidate.thread_root;
+                }
+                found.timestamp = found.timestamp.max(candidate.timestamp);
+            }
+            None => {
+                by_event.insert(
+                    (candidate.room_id.clone(), candidate.event_id.clone()),
+                    candidate,
+                );
+            }
+        }
+    }
+    let mut found: Vec<FeedCandidate> = by_event
+        .into_values()
+        .filter(|candidate| {
+            (candidate.mention || candidate.thread_reply || candidate.direct_message)
+                && !(candidate.muted_direct && !candidate.mention)
+        })
+        .collect();
+    found.sort_by(|a, b| {
+        b.timestamp
+            .cmp(&a.timestamp)
+            .then_with(|| a.room_id.cmp(&b.room_id))
+            .then_with(|| a.event_id.cmp(&b.event_id))
+    });
+    found.truncate(limit);
+    found
+}
+
+/// The feed candidates of one room's scans: main-timeline mentions, the DM's other unread events
+/// the scan kept, and the unread replies of threads the user takes part in; in a thread they
+/// don't take part in, only the replies that mention them (the same lines the thread counts
+/// draw, `ThreadScan::involves_user`).
+fn feed_candidates_for_room(
+    room_id: &str,
+    is_direct: bool,
+    muted: bool,
+    main: Option<&UnreadScan>,
+    threads: &[ThreadScan],
+) -> Vec<FeedCandidate> {
+    let muted_direct = is_direct && muted;
+    let new = |event: &Value,
+               timestamp: u64,
+               thread_root: Option<String>,
+               mention: bool,
+               thread_reply: bool,
+               direct_message: bool|
+     -> FeedCandidate {
+        FeedCandidate {
+            room_id: room_id.to_owned(),
+            event_id: str_at(event, "/event_id").unwrap_or_default().to_owned(),
+            timestamp,
+            thread_root,
+            mention,
+            thread_reply,
+            direct_message,
+            muted_direct,
+            event: event.clone(),
+        }
+    };
+    let mut found = Vec::new();
+    if let Some(main) = main {
+        for (event, timestamp) in &main.mentions {
+            found.push(new(
+                event,
+                *timestamp,
+                thread_root_of(event),
+                true,
+                false,
+                is_direct,
+            ));
+        }
+        for (event, timestamp) in &main.unread {
+            found.push(new(
+                event,
+                *timestamp,
+                thread_root_of(event),
+                false,
+                false,
+                is_direct,
+            ));
+        }
+    }
+    for thread in threads {
+        let mentions: HashSet<&str> = thread
+            .mention_events
+            .iter()
+            .filter_map(|(event, _)| str_at(event, "/event_id"))
+            .collect();
+        if thread.participated {
+            for (event, timestamp) in &thread.unread_events {
+                let mention = str_at(event, "/event_id").is_some_and(|id| mentions.contains(id));
+                found.push(new(
+                    event,
+                    *timestamp,
+                    Some(thread.root.clone()),
+                    mention,
+                    true,
+                    is_direct,
+                ));
+            }
+        }
+        for (event, timestamp) in &thread.mention_events {
+            found.push(new(
+                event,
+                *timestamp,
+                Some(thread.root.clone()),
+                true,
+                thread.participated,
+                is_direct,
+            ));
+        }
+    }
+    found
 }
 
 fn member_name(member: &RoomMember) -> String {
@@ -2367,7 +2939,7 @@ pub(crate) async fn room_extras(client: &MudrixClient, room: &Room) -> RoomExtra
     }
     extras.dm_user_id = partner;
     let threads = if room.state() == RoomState::Joined {
-        scan_threads(room).await
+        scan_threads(room, false).await
     } else {
         Vec::new()
     };
@@ -2472,16 +3044,102 @@ fn latest_event_activity(room: &Room, is_direct: bool) -> Option<u64> {
     latest.timestamp().map(|ts| u64::from(ts.0))
 }
 
+/// What a feed row shows of its room, read from local state only (no request): the cached name,
+/// and for a DM the partner's name and picture from their membership or the room's heroes.
+#[derive(Clone)]
+struct RoomFeedInfo {
+    name: Option<String>,
+    avatar_url: Option<String>,
+    is_direct: bool,
+    dm_user_id: Option<String>,
+    dm_user_name: Option<String>,
+    dm_user_avatar_url: Option<String>,
+}
+
+/// The room's name as cached, without the SDK's placeholders and without computing one (the read
+/// that could touch membership): `None` until a name has been synced.
+fn cached_room_name(room: &Room) -> Option<String> {
+    let name = match room.cached_display_name()? {
+        RoomDisplayName::Named(name)
+        | RoomDisplayName::Aliased(name)
+        | RoomDisplayName::Calculated(name)
+        | RoomDisplayName::EmptyWas(name) => name.trim().to_owned(),
+        RoomDisplayName::Empty => return None,
+    };
+    (!name.is_empty()).then_some(name)
+}
+
+async fn room_feed_info(room: &Room) -> RoomFeedInfo {
+    let dm_user_id = room
+        .direct_targets()
+        .into_iter()
+        .next()
+        .map(|target| target.to_string());
+    let (mut dm_user_name, mut dm_user_avatar_url) = (None, None);
+    if let Some(id) = dm_user_id.as_deref().and_then(|id| parse_user_id(id).ok()) {
+        if let Ok(Some(member)) = room.get_member_no_sync(id).await {
+            dm_user_name = Some(member.name().to_owned());
+            dm_user_avatar_url = member.avatar_url().map(ToString::to_string);
+        }
+    }
+    if dm_user_name.is_none() || dm_user_avatar_url.is_none() {
+        if let Some(hero) = room
+            .clone_info()
+            .heroes()
+            .iter()
+            .find(|hero| Some(hero.user_id.as_str()) == dm_user_id.as_deref())
+        {
+            if dm_user_name.is_none() {
+                dm_user_name = hero.display_name.clone();
+            }
+            if dm_user_avatar_url.is_none() {
+                dm_user_avatar_url = hero.avatar_url.as_ref().map(ToString::to_string);
+            }
+        }
+    }
+    let is_direct = dm_user_id.is_some();
+    let name = if is_direct {
+        dm_user_name.clone().or_else(|| cached_room_name(room))
+    } else {
+        cached_room_name(room)
+    };
+    RoomFeedInfo {
+        name,
+        avatar_url: room
+            .avatar_url()
+            .or_else(|| dm_avatar(room))
+            .map(|url| url.to_string()),
+        is_direct,
+        dm_user_id,
+        dm_user_name,
+        dm_user_avatar_url,
+    }
+}
+
+/// A sender's name and picture from their loaded membership, read from the store (no sync).
+async fn feed_member_info(room: &Room, sender_id: &str) -> (Option<String>, Option<String>) {
+    match parse_user_id(sender_id) {
+        Ok(id) => match room.get_member_no_sync(id).await.ok().flatten() {
+            Some(member) => (
+                Some(member_name(&member)),
+                member.avatar_url().map(ToString::to_string),
+            ),
+            None => (None, None),
+        },
+        Err(_) => (None, None),
+    }
+}
+
 impl MudrixClient {
     /// The unread messages in a room that mention the user, in the main timeline and in its
     /// threads, newest first (from the loaded events).
     pub async fn unread_mentions(&self, room_id: &str, limit: u32) -> Result<Vec<UnreadMention>> {
         let room = self.room(room_id)?;
-        let Some(scan) = scan_unread(&room, limit as usize).await else {
+        let Some(scan) = scan_unread(&room, limit as usize, false).await else {
             return Ok(Vec::new());
         };
         let mut found = scan.mentions;
-        for thread in scan_threads(&room).await {
+        for thread in scan_threads(&room, false).await {
             found.extend(thread.mention_events);
         }
         found.sort_by_key(|(_, ts)| std::cmp::Reverse(*ts));
@@ -2513,6 +3171,128 @@ impl MudrixClient {
         }
         Ok(mentions)
     }
+
+    /// Everything waiting unread across the joined rooms, newest first, at most `limit` rows
+    /// (`MAX_UNREAD_FEED_ITEMS` at most): mentions (the push-rule test the counts use, so
+    /// keyword and reply highlights included), unread replies in threads the user takes part
+    /// in, and unread DMs. One event is one row even when it qualifies twice, and a muted DM
+    /// contributes only its mentions. Spaces, invites and the old half of an upgraded room
+    /// stay out, as they do from the mention list.
+    ///
+    /// From the same loaded-event scans as the counts (`scan_unread`, `scan_threads`):
+    /// nothing is fetched per room, no timeline is restored and nothing is decrypted here, so
+    /// an event that isn't loaded yet, a keyword inside a message that can't be decrypted, and
+    /// a followed thread whose root isn't loaded are simply absent rather than fetched.
+    /// Validated friendship rooms are skipped: they are hidden rooms, not unread mail.
+    pub async fn unread_feed(&self, limit: u32) -> Result<Vec<UnreadFeedItem>> {
+        let limit = (limit as usize).min(MAX_UNREAD_FEED_ITEMS);
+        if limit == 0 {
+            return Ok(Vec::new());
+        }
+        // Validated friendship rooms are hidden rooms, not unread mail: compute the set
+        // once and keep them out of the scan entirely.
+        let validated_friendships = self.validated_friendship_room_ids().await;
+        let rooms: Vec<Room> = self
+            .sdk()
+            .rooms()
+            .into_iter()
+            .filter(|room| {
+                room.state() == RoomState::Joined
+                    && !room.is_space()
+                    && !room.is_tombstoned()
+                    && !validated_friendships.contains(room.room_id().as_str())
+            })
+            .collect();
+        let scanned: Vec<(Room, Option<UnreadScan>, Vec<ThreadScan>, bool, bool)> =
+            stream::iter(rooms)
+                .map(|room| async move {
+                    let is_direct = !room.direct_targets().is_empty();
+                    let muted = is_muted(&room);
+                    // A muted DM surfaces only mentions, which the scan collects either way.
+                    let main = scan_unread(&room, MAX_SCANNED_EVENTS, is_direct && !muted).await;
+                    let threads = scan_threads(&room, true).await;
+                    (room, main, threads, is_direct, muted)
+                })
+                .buffer_unordered(8)
+                .collect()
+                .await;
+        let mut room_by_id: HashMap<String, Room> = HashMap::new();
+        let mut candidates = Vec::new();
+        for (room, main, threads, is_direct, muted) in scanned {
+            let room_id = room.room_id().to_string();
+            candidates.extend(feed_candidates_for_room(
+                &room_id,
+                is_direct,
+                muted,
+                main.as_ref(),
+                &threads,
+            ));
+            room_by_id.insert(room_id, room);
+        }
+        let feed = build_unread_feed(candidates, limit as u32);
+        // Names and pictures only for the rows that survive, once per room and sender; every
+        // read is local state, so a miss leaves the field empty instead of failing the feed.
+        let mut room_infos: HashMap<String, RoomFeedInfo> = HashMap::new();
+        let mut senders: HashMap<(String, String), (Option<String>, Option<String>)> =
+            HashMap::new();
+        let mut items = Vec::with_capacity(feed.len());
+        for candidate in feed {
+            let Some(room) = room_by_id.get(&candidate.room_id).cloned() else {
+                continue;
+            };
+            let info = match room_infos.get(&candidate.room_id) {
+                Some(info) => info.clone(),
+                None => {
+                    let info = room_feed_info(&room).await;
+                    room_infos.insert(candidate.room_id.clone(), info.clone());
+                    info
+                }
+            };
+            let sender_id = str_at(&candidate.event, "/sender")
+                .unwrap_or_default()
+                .to_owned();
+            let key = (candidate.room_id.clone(), sender_id.clone());
+            let (found_name, member_avatar) = match senders.get(&key) {
+                Some(found) => found.clone(),
+                None => {
+                    let found = feed_member_info(&room, &sender_id).await;
+                    senders.insert(key, found.clone());
+                    found
+                }
+            };
+            let persona = crate::persona::persona_in(candidate.event.get("content"));
+            let sender_name = persona
+                .as_ref()
+                .and_then(|persona| persona.display_name.clone())
+                .or(found_name);
+            let sender_avatar_url = match &persona {
+                Some(persona) if persona.clears_avatar => None,
+                Some(persona) => persona.avatar_url.clone().or(member_avatar),
+                None => member_avatar,
+            };
+            let (preview_kind, body) = feed_preview_of_event(&candidate.event);
+            items.push(UnreadFeedItem {
+                kind: feed_kind(&candidate),
+                event_id: candidate.event_id,
+                room_id: candidate.room_id,
+                room_name: info.name,
+                room_avatar_url: info.avatar_url,
+                is_direct: info.is_direct,
+                dm_user_id: info.dm_user_id,
+                dm_user_name: info.dm_user_name,
+                dm_user_avatar_url: info.dm_user_avatar_url,
+                thread_root: candidate.thread_root,
+                sender_id,
+                sender_name,
+                sender_avatar_url,
+                persona,
+                timestamp: candidate.timestamp,
+                body,
+                preview_kind,
+            });
+        }
+        Ok(items)
+    }
 }
 
 impl MudrixClient {
@@ -2522,7 +3302,7 @@ impl MudrixClient {
         if room.state() != RoomState::Joined {
             return Ok(Vec::new());
         }
-        Ok(scan_threads(&room)
+        Ok(scan_threads(&room, false)
             .await
             .into_iter()
             .map(|thread| ThreadUnread {
@@ -2593,13 +3373,15 @@ impl MudrixClient {
 #[cfg(test)]
 mod tests {
     use super::is_activity;
-    use serde_json::json;
     use serde_json::Value;
+    use serde_json::json;
 
     use super::{
-        is_mention, is_thread_reply, preview_of_content, preview_of_event, preview_text,
-        replacement_content, strip_reply_fallback, unread_counts_from, LastMessageKind,
-        UnreadCounts,
+        DmOpenState, FeedCandidate, LastMessageKind, MAX_UNREAD_FEED_ITEMS, ThreadScan,
+        UnreadCounts, UnreadFeedKind, UnreadScan, build_unread_feed, feed_candidates_for_room,
+        feed_kind, feed_preview_of_event, is_mention, is_thread_reply, pending_created_dm_usable,
+        preview_of_content, preview_of_event, preview_text, replacement_content,
+        strip_reply_fallback, thread_root_of, unread_counts_from,
     };
 
     /// Messages, notifications and mentions, in that order
@@ -2972,5 +3754,365 @@ mod tests {
         assert!(!is_mention(&event(edit), &[], own, &mine));
         let plain = json!({ "body": "hi" });
         assert!(!is_mention(&event(plain), &[], own, &mine));
+    }
+
+    fn feed_event(id: &str, sender: &str, timestamp: u64, content: Value) -> Value {
+        json!({
+            "type": "m.room.message",
+            "event_id": id,
+            "sender": sender,
+            "origin_server_ts": timestamp,
+            "content": content,
+        })
+    }
+
+    fn candidate(
+        room_id: &str,
+        event_id: &str,
+        timestamp: u64,
+        thread_root: Option<&str>,
+        mention: bool,
+        thread_reply: bool,
+        direct_message: bool,
+        muted_direct: bool,
+    ) -> FeedCandidate {
+        FeedCandidate {
+            room_id: room_id.to_owned(),
+            event_id: event_id.to_owned(),
+            timestamp,
+            thread_root: thread_root.map(str::to_owned),
+            mention,
+            thread_reply,
+            direct_message,
+            muted_direct,
+            event: feed_event(event_id, "@a:x", timestamp, json!({ "body": "hi" })),
+        }
+    }
+
+    #[test]
+    fn feed_is_newest_first_with_room_and_event_tie_breaks() {
+        // Same timestamp: room ID, then event ID decides, never the order candidates arrived in
+        let feed = build_unread_feed(
+            vec![
+                candidate("!b:x", "$2", 10, None, true, false, false, false),
+                candidate("!a:x", "$9", 10, None, true, false, false, false),
+                candidate("!a:x", "$1", 10, None, true, false, false, false),
+                candidate("!c:x", "$1", 20, None, true, false, false, false),
+            ],
+            10,
+        );
+        let order: Vec<(&str, &str)> = feed
+            .iter()
+            .map(|c| (c.room_id.as_str(), c.event_id.as_str()))
+            .collect();
+        assert_eq!(
+            order,
+            vec![
+                ("!c:x", "$1"),
+                ("!a:x", "$1"),
+                ("!a:x", "$9"),
+                ("!b:x", "$2")
+            ]
+        );
+        // A zero limit asks for nothing, and a limit past the cap is cut at the cap
+        assert!(
+            build_unread_feed(
+                vec![candidate("!a:x", "$1", 1, None, true, false, false, false)],
+                0,
+            )
+            .is_empty()
+        );
+        let many: Vec<FeedCandidate> = (0..MAX_UNREAD_FEED_ITEMS as u64 + 5)
+            .map(|i| candidate("!a:x", &format!("${i}"), i, None, true, false, false, false))
+            .collect();
+        let feed = build_unread_feed(many, u32::MAX);
+        assert_eq!(feed.len(), MAX_UNREAD_FEED_ITEMS);
+        assert_eq!(feed[0].timestamp, MAX_UNREAD_FEED_ITEMS as u64 + 4);
+    }
+
+    #[test]
+    fn one_event_is_one_row_mention_first() {
+        let feed = build_unread_feed(
+            vec![
+                candidate("!dm:x", "$m", 5, None, false, false, true, false),
+                candidate("!dm:x", "$m", 5, Some("$root"), false, true, true, false),
+                candidate("!dm:x", "$m", 5, None, true, false, true, false),
+                candidate("!dm:x", "$t", 4, Some("$root"), false, true, true, false),
+                candidate("!dm:x", "$d", 3, None, false, false, true, false),
+            ],
+            10,
+        );
+        assert_eq!(feed.len(), 3);
+        assert_eq!(feed_kind(&feed[0]), UnreadFeedKind::Mention);
+        assert_eq!(feed[0].thread_root.as_deref(), Some("$root"));
+        assert_eq!(feed_kind(&feed[1]), UnreadFeedKind::ThreadReply);
+        assert_eq!(feed_kind(&feed[2]), UnreadFeedKind::DirectMessage);
+    }
+
+    #[test]
+    fn a_muted_dm_shows_only_its_mentions() {
+        let feed = build_unread_feed(
+            vec![
+                candidate("!dm:x", "$plain", 9, None, false, false, true, true),
+                candidate("!dm:x", "$thread", 8, Some("$r"), false, true, true, true),
+                candidate("!dm:x", "$mention", 7, None, true, false, true, true),
+                // A muted room that isn't a DM keeps its participated thread replies
+                candidate(
+                    "!room:x",
+                    "$reply",
+                    6,
+                    Some("$r"),
+                    false,
+                    true,
+                    false,
+                    false,
+                ),
+            ],
+            10,
+        );
+        let ids: Vec<&str> = feed.iter().map(|c| c.event_id.as_str()).collect();
+        assert_eq!(ids, vec!["$mention", "$reply"]);
+    }
+
+    #[test]
+    fn unqualified_and_id_less_candidates_never_reach_the_feed() {
+        let feed = build_unread_feed(
+            vec![
+                candidate("!a:x", "", 9, None, true, false, false, false),
+                candidate("!a:x", "$plain", 8, None, false, false, false, false),
+            ],
+            10,
+        );
+        assert!(feed.is_empty());
+    }
+
+    #[test]
+    fn thread_root_comes_from_the_thread_relation_only() {
+        let thread = feed_event(
+            "$r1",
+            "@a:x",
+            1,
+            json!({ "body": "hi", "m.relates_to": { "rel_type": "m.thread", "event_id": "$root" } }),
+        );
+        assert_eq!(thread_root_of(&thread).as_deref(), Some("$root"));
+        let reply = feed_event(
+            "$r2",
+            "@a:x",
+            1,
+            json!({ "body": "hi", "m.relates_to": { "m.in_reply_to": { "event_id": "$mine" } } }),
+        );
+        assert_eq!(thread_root_of(&reply), None);
+        assert_eq!(
+            thread_root_of(&feed_event("$r3", "@a:x", 1, json!({ "body": "hi" }))),
+            None
+        );
+    }
+
+    #[test]
+    fn candidates_follow_the_scans_lines() {
+        let mention = feed_event("$mention", "@a:x", 30, json!({ "body": "hi @me:x" }));
+        let dm_plain = feed_event("$dm", "@a:x", 20, json!({ "body": "hello" }));
+        let main = UnreadScan {
+            messages: 2,
+            count: 2,
+            mentions: vec![(mention.clone(), 30)],
+            unread: vec![(mention.clone(), 30), (dm_plain.clone(), 20)],
+            boundary_found: true,
+        };
+        let thread_mention = feed_event(
+            "$tmention",
+            "@a:x",
+            40,
+            json!({ "body": "hi", "m.relates_to": { "rel_type": "m.thread", "event_id": "$root" } }),
+        );
+        let thread_plain = feed_event(
+            "$treply",
+            "@a:x",
+            35,
+            json!({ "body": "reply", "m.relates_to": { "rel_type": "m.thread", "event_id": "$root" } }),
+        );
+        let participated = ThreadScan {
+            root: "$root".to_owned(),
+            unread: 2,
+            mention_events: vec![(thread_mention.clone(), 40)],
+            unread_events: vec![(thread_plain.clone(), 35), (thread_mention.clone(), 40)],
+            notifying: 2,
+            participated: true,
+        };
+        // A thread not taken part in: its plain replies stay out, its mention stays in
+        let other_plain = feed_event(
+            "$other",
+            "@a:x",
+            45,
+            json!({ "body": "reply", "m.relates_to": { "rel_type": "m.thread", "event_id": "$otherroot" } }),
+        );
+        let other_mention = feed_event(
+            "$omention",
+            "@a:x",
+            44,
+            json!({ "body": "hi", "m.relates_to": { "rel_type": "m.thread", "event_id": "$otherroot" } }),
+        );
+        let not_participated = ThreadScan {
+            root: "$otherroot".to_owned(),
+            unread: 2,
+            mention_events: vec![(other_mention.clone(), 44)],
+            unread_events: vec![(other_plain.clone(), 45), (other_mention.clone(), 44)],
+            notifying: 1,
+            participated: false,
+        };
+        let candidates = feed_candidates_for_room(
+            "!dm:x",
+            true,
+            false,
+            Some(&main),
+            &[participated, not_participated],
+        );
+        let feed = build_unread_feed(candidates, 10);
+        let rows: Vec<(&str, UnreadFeedKind, Option<&str>)> = feed
+            .iter()
+            .map(|c| (c.event_id.as_str(), feed_kind(c), c.thread_root.as_deref()))
+            .collect();
+        assert_eq!(
+            rows,
+            vec![
+                ("$omention", UnreadFeedKind::Mention, Some("$otherroot")),
+                ("$tmention", UnreadFeedKind::Mention, Some("$root")),
+                ("$treply", UnreadFeedKind::ThreadReply, Some("$root")),
+                ("$mention", UnreadFeedKind::Mention, None),
+                ("$dm", UnreadFeedKind::DirectMessage, None),
+            ]
+        );
+        // The same scans in a group room: no DM rows, mentions and participated replies remain
+        let group_main = UnreadScan {
+            mentions: vec![(mention.clone(), 30)],
+            unread: vec![(mention, 30), (dm_plain, 20)],
+            ..main
+        };
+        let feed = build_unread_feed(
+            feed_candidates_for_room("!room:x", false, false, Some(&group_main), &[]),
+            10,
+        );
+        assert_eq!(feed.len(), 1);
+        assert_eq!(feed_kind(&feed[0]), UnreadFeedKind::Mention);
+    }
+
+    #[test]
+    fn a_feed_snippet_masks_spoilers_and_strips_reply_quotes() {
+        let spoiler = feed_event(
+            "$s",
+            "@a:x",
+            1,
+            json!({
+                "msgtype": "m.text",
+                "body": "hi secretword end",
+                "format": "org.matrix.custom.html",
+                "formatted_body": "<p>hi <span data-mx-spoiler=\"why\">secretword</span> end</p>",
+            }),
+        );
+        assert_eq!(
+            feed_preview_of_event(&spoiler),
+            (LastMessageKind::Text, "hi [Spoiler] end".to_owned())
+        );
+        let reply = feed_event(
+            "$r",
+            "@a:x",
+            1,
+            json!({
+                "msgtype": "m.text",
+                "body": "> <@me:x> the original\n\nmy answer",
+                "m.relates_to": { "m.in_reply_to": { "event_id": "$mine" } },
+            }),
+        );
+        assert_eq!(
+            feed_preview_of_event(&reply),
+            (LastMessageKind::Text, "my answer".to_owned())
+        );
+        let picture = feed_event(
+            "$p",
+            "@a:x",
+            1,
+            json!({ "msgtype": "m.image", "body": "photo.jpg" }),
+        );
+        assert_eq!(
+            feed_preview_of_event(&picture),
+            (LastMessageKind::Image, String::new())
+        );
+    }
+
+    #[test]
+    fn an_undecrypted_event_gets_the_empty_placeholder_never_its_ciphertext() {
+        let encrypted = json!({
+            "type": "m.room.encrypted",
+            "event_id": "$e",
+            "sender": "@a:x",
+            "origin_server_ts": 1,
+            "content": { "ciphertext": "SECRET", "session_id": "s" },
+        });
+        let (kind, body) = feed_preview_of_event(&encrypted);
+        assert_eq!(kind, LastMessageKind::Other);
+        assert_eq!(body, "");
+        assert!(!body.contains("SECRET"));
+        // No content at all is the same placeholder, not a panic
+        let bare = json!({ "type": "m.room.message", "event_id": "$b", "sender": "@a:x" });
+        assert_eq!(
+            feed_preview_of_event(&bare),
+            (LastMessageKind::Other, String::new())
+        );
+    }
+
+    #[test]
+    fn a_pending_created_dm_is_reusable_only_while_it_stays_a_plain_room() {
+        let usable =
+            |joined, space, typed, validated, winner, members, user_inactive, own_not_joined| {
+                pending_created_dm_usable(
+                    joined,
+                    space,
+                    typed,
+                    validated,
+                    winner,
+                    members,
+                    user_inactive,
+                    own_not_joined,
+                )
+            };
+        // Just created, member state not synced yet: no known members, and no
+        // member record positively says either side is inactive. The in-memory
+        // provenance (this client created it for this user) carries it.
+        assert!(usable(true, false, false, false, false, 0, false, false));
+        assert!(usable(true, false, false, false, false, 2, false, false));
+        // A known third member makes it a group, never a DM to return
+        assert!(!usable(true, false, false, false, false, 3, false, false));
+        // Not joined, a space, a friendship room (typed or validated), or the
+        // friendship winner itself
+        assert!(!usable(false, false, false, false, false, 2, false, false));
+        assert!(!usable(true, true, false, false, false, 2, false, false));
+        assert!(!usable(true, false, true, false, false, 2, false, false));
+        assert!(!usable(true, false, false, true, false, 2, false, false));
+        assert!(!usable(true, false, false, false, true, 2, false, false));
+        // Either side positively known to have left, or not joined
+        assert!(!usable(true, false, false, false, false, 2, true, false));
+        assert!(!usable(true, false, false, false, false, 2, false, true));
+    }
+
+    #[test]
+    fn created_dms_are_remembered_per_user_and_forgotten_by_room() {
+        let state = DmOpenState::default();
+        let user = super::parse_user_id("@bob:example.org").unwrap();
+        let other = super::parse_user_id("@carol:example.org").unwrap();
+        let first: matrix_sdk::ruma::OwnedRoomId = "!first:example.org".try_into().unwrap();
+        let second: matrix_sdk::ruma::OwnedRoomId = "!second:example.org".try_into().unwrap();
+        assert_eq!(state.created_for(user), None);
+        state.remember(user, &first);
+        assert_eq!(state.created_for(user), Some(first.clone()));
+        assert_eq!(state.created_for(other), None);
+        // Forgetting by a different room leaves the entry; by its own drops it
+        state.forget(user, &second);
+        assert_eq!(state.created_for(user), Some(first.clone()));
+        state.forget(user, &first);
+        assert_eq!(state.created_for(user), None);
+        // A newer creation for the same person replaces the remembered room
+        state.remember(user, &first);
+        state.remember(user, &second);
+        assert_eq!(state.created_for(user), Some(second));
     }
 }

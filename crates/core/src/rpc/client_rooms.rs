@@ -6,7 +6,7 @@ use super::{Bytes, Listener, Subscription};
 use crate::{
     EventSource, ListDiff, MemberEntry, MudrixClient, RoleTagChange, RoleTagCopy, RoomRoles,
     RoomSettings, ServerCapabilities, SpaceHierarchy, SpaceSummary, ThirdPartyId, ThreadUnread,
-    UnreadMention,
+    UnreadFeedItem, UnreadMention,
 };
 
 rpc_methods! {
@@ -26,6 +26,12 @@ rpc_methods! {
         /// replies to them), newest first.
         call fn unreadMentions(room_id: String, limit: u32) -> Vec<UnreadMention> {
             this.unread_mentions(&room_id, limit).await
+        }
+
+        /// Everything waiting unread across every room, newest first: mentions, unread replies
+        /// in threads the user takes part in, and unread DMs, one row per event, with a snippet.
+        call fn unreadFeed(limit: u32) -> Vec<UnreadFeedItem> {
+            this.unread_feed(limit).await
         }
 
         /// Every thread in the room with unread replies, and how many of them mention the user.

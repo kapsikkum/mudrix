@@ -19,10 +19,13 @@ export interface Invite {
 export function useInvites(): Invite[] {
   const rooms = useAllRooms();
   const invited = useMemo(() => rooms.filter((room) => room.isInvite), [rooms]);
+  // Scoped by account: two accounts can be invited to the same room, and `staleTime:
+  // Infinity` must not serve one account's inviter details to the other.
+  const userId = getMatrixClientOrNull()?.userId() ?? null;
 
   const inviters = useQueries({
     queries: invited.map((room) => ({
-      queryKey: ['inviteInfo', room.id],
+      queryKey: ['inviteInfo', userId, room.id],
       queryFn: () => getMatrixClientOrNull()!.inviteInfo(room.id),
       enabled: !!getMatrixClientOrNull(),
       staleTime: Infinity,

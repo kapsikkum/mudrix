@@ -41,6 +41,8 @@
     "locationNotification": "位置情報を共有しました",
     "pollNotification": "アンケート: {{question}}",
     "inviteNotification": "{{name}}さんから招待されました",
+    "friendRequestNotification": "{{name}}さんから友達リクエストが届きました",
+    "friendAcceptedNotification": "{{name}}さんが友達リクエストを承認しました",
     "notificationTitle": "{{sender}}（{{room}}）",
     "emoji": "絵文字",
     "members": "メンバー",
@@ -1583,7 +1585,12 @@
       "inCall_other": "通話中 {{count}} 人",
       "friendsHeading": "フレンドのアクティビティ",
       "whatsNewHeading": "新機能",
-      "readAll": "すべて読む"
+      "readAll": "すべて読む",
+      "unreadMentionsHeading": "未読のメンション",
+      "pendingInvitesHeading": "保留中の招待",
+      "spaceLabel": "スペース",
+      "acceptInvite": "「{{name}}」への招待を承認",
+      "declineInvite": "「{{name}}」への招待を辞退"
     },
     "undecryptable": {
       "group_one": "{{count}} 件のメッセージを復号できませんでした",
@@ -2018,6 +2025,7 @@
   "inbox": {
     "title": "受信トレイ",
     "tabInvites": "招待",
+    "tabFriends": "友達",
     "tabMentions": "メンション",
     "invitedBy": "{{name}} からの招待",
     "emptyInvites": "保留中の招待はありません",
@@ -2039,6 +2047,27 @@
     "newMessages_one": "新着メッセージ{{count}}件",
     "newMessages_other": "新着メッセージ{{count}}件",
     "calledYou": "{{name}} から着信"
+  },
+  "friends": {
+    "addFriend": "友達を追加",
+    "requestSent": "リクエストを送信済み",
+    "cancelRequest": "リクエストを取り消す",
+    "removeFriend": "友達を削除",
+    "incomingLabel": "友達リクエスト",
+    "friendLabel": "友達",
+    "friendSince": "{{when}}から友達",
+    "notTakingRequests": "{{name}}さんは友達リクエストを受け付けていません",
+    "unknownMudrix": "{{name}}さんは友達リクエストを見るためにMudrixを更新する必要があるかもしれません。",
+    "unknownGeneric": "相手のアプリは友達リクエストに対応していないかもしれません。",
+    "unknownTitle": "{{name}}さんに友達リクエストを送りますか？",
+    "removeTitle": "{{name}}さんを友達から削除しますか？",
+    "removeBody": "友達ではなくなります。後で新しい友達リクエストを送ることができます。",
+    "actionFailed": "友達操作に失敗しました: {{error}}",
+    "declineAndBlock": "辞退してブロック",
+    "declineAndBlockTitle": "{{name}}さんを辞退してブロックしますか？",
+    "declineAndBlockBody": "友達リクエストを辞退し、{{id}}さんをブロックします。その人のメッセージは表示されず、今後の友達リクエストも届きません。その人のプロフィールから元に戻せます。",
+    "declineAndBlockFailed": "辞退してブロックできませんでした: {{error}}",
+    "emptyFriends": "まだ友達はいません"
   },
   "invite": {
     "inviteTo": "{{name}} に招待",
@@ -2608,6 +2637,17 @@
       "blockInvites": "すべての招待をブロック",
       "blockInvitesNote": "誰もあなたをルームに招待したり、ダイレクトメッセージを始めたりできなくなります。ホームサーバーが招待を拒否します。",
       "blockInvitesFailed": "招待ブロックの更新に失敗しました: {{error}}",
+      "friendRequests": "友達リクエスト",
+      "friendRequestsNote": "他の人はあなたに友達リクエストを送ることができます。オフにすると、届いたリクエストは表示されずに辞退されます。",
+      "friendRequestsPrivacyNote": "あなたの設定は公開プロフィールに表示されるため、誰でも友達リクエストを受け付けるかどうかを確認できます。サーバーは誰が誰と友達で、いつから友達かを見ることができます。このデバイスで友達関係を忘れても、サーバー上のルームは削除されません。",
+      "friendRequestsFailed": "友達リクエストの設定に失敗しました: {{error}}",
+      "friendRequestsTurnOffTitle": "友達リクエストをオフにしますか？",
+      "friendRequestsTurnOffBody_one": "保留中の友達リクエストが1件あります。友達リクエストをオフにすると、表示されずに辞退されます。",
+      "friendRequestsTurnOffBody_other": "保留中の友達リクエストが{{count}}件あります。友達リクエストをオフにすると、表示されずに辞退されます。",
+      "friendRequestsBlockedNote": "「すべての招待をブロック」がオンの間はブロックされます。オフにすると、上の選択が再び適用されます。",
+      "blockInvitesConfirmTitle": "すべての招待をブロックしますか？",
+      "blockInvitesConfirmBody_one": "保留中の友達リクエストが1件あります。すべての招待をブロックすると、他の招待と同様に、表示されずに辞退されます。",
+      "blockInvitesConfirmBody_other": "保留中の友達リクエストが{{count}}件あります。すべての招待をブロックすると、他の招待と同様に、表示されずに辞退されます。",
       "showPresence": "ユーザーのオンライン状態を表示",
       "showPresenceNote": "ユーザーがオンライン、オフライン、または取り込み中かを表示します。あなたの状態も他のユーザーに表示されます。",
       "showHomeserverSoftware": "サーバーソフトウェアを表示",
@@ -3529,7 +3569,8 @@
     "fullChangelog": "GitHubで変更履歴をすべて見る",
     "version": "バージョン {{version}}",
     "dateVersion": "{{date}} · バージョン {{version}}",
-    "website": "ウェブサイト"
+    "website": "ウェブサイト",
+    "unread": "未読"
   },
   "desktopPicker": {
     "title": "画面を共有",

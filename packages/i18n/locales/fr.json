@@ -41,6 +41,8 @@
     "locationNotification": "A partagé une position",
     "pollNotification": "Sondage : {{question}}",
     "inviteNotification": "{{name}} vous a invité",
+    "friendRequestNotification": "{{name}} vous a envoyé une demande d'ami",
+    "friendAcceptedNotification": "{{name}} a accepté votre demande d'ami",
     "notificationTitle": "{{sender}} dans {{room}}",
     "emoji": "Émoji",
     "members": "Membres",
@@ -1583,7 +1585,12 @@
       "inCall_other": "{{count}} personnes dans l'appel",
       "friendsHeading": "Activité de vos amis",
       "whatsNewHeading": "Nouveautés",
-      "readAll": "Tout lire"
+      "readAll": "Tout lire",
+      "unreadMentionsHeading": "Mentions non lues",
+      "pendingInvitesHeading": "Invitations en attente",
+      "spaceLabel": "Espace",
+      "acceptInvite": "Accepter l’invitation à {{name}}",
+      "declineInvite": "Refuser l’invitation à {{name}}"
     },
     "undecryptable": {
       "group_one": "{{count}} message n'a pas pu être déchiffré",
@@ -2018,6 +2025,7 @@
   "inbox": {
     "title": "Boîte de réception",
     "tabInvites": "Invitations",
+    "tabFriends": "Amis",
     "tabMentions": "Mentions",
     "invitedBy": "Invité par {{name}}",
     "emptyInvites": "Aucune invitation en attente",
@@ -2039,6 +2047,27 @@
     "newMessages_one": "{{count}} nouveau message",
     "newMessages_other": "{{count}} nouveaux messages",
     "calledYou": "{{name}} a appelé"
+  },
+  "friends": {
+    "addFriend": "Ajouter un ami",
+    "requestSent": "Demande envoyée",
+    "cancelRequest": "Annuler la demande",
+    "removeFriend": "Retirer l'ami",
+    "incomingLabel": "Demande d'ami",
+    "friendLabel": "Ami",
+    "friendSince": "Amis depuis {{when}}",
+    "notTakingRequests": "{{name}} n'accepte pas les demandes d'ami",
+    "unknownMudrix": "{{name}} doit peut-être mettre à jour Mudrix pour voir les demandes d'ami.",
+    "unknownGeneric": "Son application ne prend peut-être pas en charge les demandes d'ami.",
+    "unknownTitle": "Envoyer une demande d'ami à {{name}} ?",
+    "removeTitle": "Retirer {{name}} de vos amis ?",
+    "removeBody": "Vous ne serez plus amis. Vous pourrez envoyer une nouvelle demande d'ami plus tard.",
+    "actionFailed": "Échec de l'action d'ami : {{error}}",
+    "declineAndBlock": "Refuser et bloquer",
+    "declineAndBlockTitle": "Refuser et bloquer {{name}} ?",
+    "declineAndBlockBody": "Ceci refuse la demande d’ami et bloque {{id}}. Vous ne verrez pas ses messages et ne recevrez plus de demandes d’ami de sa part. Vous pouvez annuler ceci depuis son profil.",
+    "declineAndBlockFailed": "Échec du refus et du blocage : {{error}}",
+    "emptyFriends": "Aucun ami pour le moment"
   },
   "invite": {
     "inviteTo": "Inviter dans {{name}}",
@@ -2608,6 +2637,17 @@
       "blockInvites": "Bloquer toutes les invitations",
       "blockInvitesNote": "Personne ne peut vous inviter dans des salons ni démarrer de messages privés avec vous. Votre serveur d'accueil rejette les invitations.",
       "blockInvitesFailed": "Échec de la mise à jour du blocage des invitations : {{error}}",
+      "friendRequests": "Demandes d'ami",
+      "friendRequestsNote": "Les gens peuvent vous envoyer des demandes d'ami. Lorsqu'elles sont désactivées, les demandes entrantes sont refusées sans vous être montrées.",
+      "friendRequestsPrivacyNote": "Votre choix figure dans votre profil public, donc tout le monde peut voir si vous acceptez les demandes d'ami. Les serveurs peuvent voir qui est ami avec qui, et depuis quand. Oublier une amitié sur cet appareil ne supprime pas ses salons sur le serveur.",
+      "friendRequestsFailed": "Impossible de mettre à jour les demandes d'ami : {{error}}",
+      "friendRequestsTurnOffTitle": "Désactiver les demandes d'ami ?",
+      "friendRequestsTurnOffBody_one": "Vous avez une demande d'ami en attente. Désactiver les demandes d'ami la refusera sans vous la montrer.",
+      "friendRequestsTurnOffBody_other": "Vous avez {{count}} demandes d'ami en attente. Désactiver les demandes d'ami les refusera sans vous les montrer.",
+      "friendRequestsBlockedNote": "Bloqué tant que « Bloquer toutes les invitations » est activé. Votre choix ci-dessus s’appliquera à nouveau lorsque vous le désactiverez.",
+      "blockInvitesConfirmTitle": "Bloquer toutes les invitations ?",
+      "blockInvitesConfirmBody_one": "Vous avez une demande d’ami en attente. Bloquer toutes les invitations la refusera sans vous la montrer, comme toute autre invitation.",
+      "blockInvitesConfirmBody_other": "Vous avez {{count}} demandes d’ami en attente. Bloquer toutes les invitations les refusera sans vous les montrer, comme toute autre invitation.",
       "showPresence": "Afficher la présence des utilisateurs",
       "showPresenceNote": "Indique si les utilisateurs sont en ligne, hors ligne ou indisponibles. Votre présence sera visible par les autres.",
       "showHomeserverSoftware": "Afficher le logiciel du serveur",
@@ -3529,7 +3569,8 @@
     "fullChangelog": "Journal des modifications complet sur GitHub",
     "version": "Version {{version}}",
     "dateVersion": "{{date}} · Version {{version}}",
-    "website": "Site web"
+    "website": "Site web",
+    "unread": "Non lu"
   },
   "desktopPicker": {
     "title": "Partager l'écran",

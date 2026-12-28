@@ -15,8 +15,11 @@ async function resolveEventType(client: MatrixClient): Promise<string | null> {
 }
 
 export function useInviteBlocking(client: MatrixClient | null) {
+  // Scoped by account: the capability is the homeserver's, and the user id carries its
+  // server, so another account's cached answer can never leak into this one's toggle.
+  const userId = client?.userId() ?? null;
   const { data: eventType } = useQuery({
-    queryKey: ['invite-blocking-support'],
+    queryKey: ['invite-blocking-support', userId],
     queryFn: () => resolveEventType(client!),
     enabled: !!client,
     staleTime: Infinity,
@@ -27,6 +30,14 @@ export function useInviteBlocking(client: MatrixClient | null) {
     async (blocked: boolean) => {
       if (!client || !eventType) return;
       await client.setAccountData(eventType, blocked ? { default_action: 'block' } : {});
+      // "Block all invites" also closes friend requests in the public profile field; keep that
+      // copy in step now. Best effort: the block itself already landed, and the core's
+      // friend-requests watcher reconciles the field again on its own.
+      try {
+        await client.reconcileFriendRequestsOpen();
+      } catch {
+        // The profile field is a copy; a failed rewrite must not report the block as failed.
+      }
     },
     [client, eventType]
   );

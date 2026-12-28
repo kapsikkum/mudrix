@@ -41,6 +41,8 @@
     "locationNotification": "Hat einen Standort geteilt",
     "pollNotification": "Umfrage: {{question}}",
     "inviteNotification": "{{name}} hat dich eingeladen",
+    "friendRequestNotification": "{{name}} hat dir eine Freundschaftsanfrage gesendet",
+    "friendAcceptedNotification": "{{name}} hat deine Freundschaftsanfrage angenommen",
     "notificationTitle": "{{sender}} in {{room}}",
     "emoji": "Emoji",
     "members": "Mitglieder",
@@ -1583,7 +1585,12 @@
       "inCall_other": "{{count}} Personen im Anruf",
       "friendsHeading": "Aktivität deiner Freunde",
       "whatsNewHeading": "Neuigkeiten",
-      "readAll": "Alles lesen"
+      "readAll": "Alles lesen",
+      "unreadMentionsHeading": "Ungelesene Erwähnungen",
+      "pendingInvitesHeading": "Ausstehende Einladungen",
+      "spaceLabel": "Space",
+      "acceptInvite": "Einladung zu {{name}} annehmen",
+      "declineInvite": "Einladung zu {{name}} ablehnen"
     },
     "undecryptable": {
       "group_one": "{{count}} Nachricht konnte nicht entschlüsselt werden",
@@ -2018,6 +2025,7 @@
   "inbox": {
     "title": "Posteingang",
     "tabInvites": "Einladungen",
+    "tabFriends": "Freunde",
     "tabMentions": "Erwähnungen",
     "invitedBy": "Eingeladen von {{name}}",
     "emptyInvites": "Keine ausstehenden Einladungen",
@@ -2039,6 +2047,27 @@
     "newMessages_one": "{{count}} neue Nachricht",
     "newMessages_other": "{{count}} neue Nachrichten",
     "calledYou": "{{name}} hat angerufen"
+  },
+  "friends": {
+    "addFriend": "Freund hinzufügen",
+    "requestSent": "Anfrage gesendet",
+    "cancelRequest": "Anfrage zurückziehen",
+    "removeFriend": "Freund entfernen",
+    "incomingLabel": "Freundschaftsanfrage",
+    "friendLabel": "Freund",
+    "friendSince": "Freunde seit {{when}}",
+    "notTakingRequests": "{{name}} nimmt keine Freundschaftsanfragen an",
+    "unknownMudrix": "{{name}} muss Mudrix möglicherweise aktualisieren, um Freundschaftsanfragen zu sehen.",
+    "unknownGeneric": "Ihre App unterstützt möglicherweise keine Freundschaftsanfragen.",
+    "unknownTitle": "Freundschaftsanfrage an {{name}} senden?",
+    "removeTitle": "{{name}} als Freund entfernen?",
+    "removeBody": "Dann seid ihr keine Freunde mehr. Du kannst später eine neue Freundschaftsanfrage senden.",
+    "actionFailed": "Freundschaftsaktion fehlgeschlagen: {{error}}",
+    "declineAndBlock": "Ablehnen und blockieren",
+    "declineAndBlockTitle": "{{name}} ablehnen und blockieren?",
+    "declineAndBlockBody": "Dadurch wird die Freundschaftsanfrage abgelehnt und {{id}} blockiert. Sie sehen deren Nachrichten nicht mehr und erhalten keine weiteren Freundschaftsanfragen von ihnen. Dies können Sie in deren Profil rückgängig machen.",
+    "declineAndBlockFailed": "Ablehnen und blockieren fehlgeschlagen: {{error}}",
+    "emptyFriends": "Noch keine Freunde"
   },
   "invite": {
     "inviteTo": "Einladen zu {{name}}",
@@ -2608,6 +2637,17 @@
       "blockInvites": "Alle Einladungen blockieren",
       "blockInvitesNote": "Niemand kann dich in Räume einladen oder DMs mit dir starten. Dein Homeserver lehnt die Einladungen ab.",
       "blockInvitesFailed": "Einladungsblockierung konnte nicht geändert werden: {{error}}",
+      "friendRequests": "Freundschaftsanfragen",
+      "friendRequestsNote": "Personen können dir Freundschaftsanfragen senden. Wenn dies ausgeschaltet ist, werden eingehende Anfragen abgelehnt, ohne dir gezeigt zu werden.",
+      "friendRequestsPrivacyNote": "Deine Auswahl steht in deinem öffentlichen Profil, sodass jeder sehen kann, ob du Freundschaftsanfragen annimmst. Server können sehen, wer mit wem befreundet ist und seit wann. Das Vergessen einer Freundschaft auf diesem Gerät löscht ihre Räume auf dem Server nicht.",
+      "friendRequestsFailed": "Freundschaftsanfragen konnten nicht aktualisiert werden: {{error}}",
+      "friendRequestsTurnOffTitle": "Freundschaftsanfragen deaktivieren?",
+      "friendRequestsTurnOffBody_one": "Du hast eine wartende Freundschaftsanfrage. Das Deaktivieren von Freundschaftsanfragen lehnt sie ungesehen ab.",
+      "friendRequestsTurnOffBody_other": "Du hast {{count}} wartende Freundschaftsanfragen. Das Deaktivieren von Freundschaftsanfragen lehnt sie ungesehen ab.",
+      "friendRequestsBlockedNote": "Blockiert, solange „Alle Einladungen blockieren“ aktiviert ist. Ihre Auswahl oben gilt wieder, wenn Sie dies deaktivieren.",
+      "blockInvitesConfirmTitle": "Alle Einladungen blockieren?",
+      "blockInvitesConfirmBody_one": "Sie haben eine wartende Freundschaftsanfrage. Das Blockieren aller Einladungen lehnt sie ungesehen ab, ebenso wie alle anderen Einladungen.",
+      "blockInvitesConfirmBody_other": "Sie haben {{count}} wartende Freundschaftsanfragen. Das Blockieren aller Einladungen lehnt sie ungesehen ab, ebenso wie alle anderen Einladungen.",
       "showPresence": "Benutzerpräsenz anzeigen",
       "showPresenceNote": "Zeigt an, wenn Benutzer online, offline oder nicht verfügbar sind. Deine Präsenz ist für andere sichtbar.",
       "showHomeserverSoftware": "Homeserver-Software anzeigen",
@@ -3529,7 +3569,8 @@
     "fullChangelog": "Vollständiges Änderungsprotokoll auf GitHub",
     "version": "Version {{version}}",
     "dateVersion": "{{date}} · Version {{version}}",
-    "website": "Website"
+    "website": "Website",
+    "unread": "Ungelesen"
   },
   "desktopPicker": {
     "title": "Bildschirm teilen",

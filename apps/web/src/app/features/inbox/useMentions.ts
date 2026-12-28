@@ -56,9 +56,12 @@ export function useMentions(enabled: boolean): UseMentionsResult {
     [enabled, rooms, server]
   );
 
+  // Scoped by account for the same reason as `useInvites`: the cached mentions are
+  // `staleTime: Infinity`, keyed beyond that by the room's own unread state.
+  const userId = getMatrixClientOrNull()?.userId() ?? null;
   const results = useQueries({
     queries: mentioned.map((room) => ({
-      queryKey: ['unreadMentions', room.id, room.unreadMentions, room.lastActivity],
+      queryKey: ['unreadMentions', userId, room.id, room.unreadMentions, room.lastActivity],
       queryFn: () => getMatrixClientOrNull()!.unreadMentions(room.id, MAX_PER_ROOM),
       enabled: !!getMatrixClientOrNull(),
       staleTime: Infinity,

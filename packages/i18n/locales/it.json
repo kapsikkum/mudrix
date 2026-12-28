@@ -41,6 +41,8 @@
     "locationNotification": "Ha condiviso una posizione",
     "pollNotification": "Sondaggio: {{question}}",
     "inviteNotification": "{{name}} ti ha invitato",
+    "friendRequestNotification": "{{name}} ti ha inviato una richiesta di amicizia",
+    "friendAcceptedNotification": "{{name}} ha accettato la tua richiesta di amicizia",
     "notificationTitle": "{{sender}} in {{room}}",
     "emoji": "Emoji",
     "members": "Membri",
@@ -1583,7 +1585,12 @@
       "inCall_other": "{{count}} persone nella chiamata",
       "friendsHeading": "Attività dei tuoi amici",
       "whatsNewHeading": "Novità",
-      "readAll": "Leggi tutto"
+      "readAll": "Leggi tutto",
+      "unreadMentionsHeading": "Menzioni non lette",
+      "pendingInvitesHeading": "Inviti in sospeso",
+      "spaceLabel": "Spazio",
+      "acceptInvite": "Accetta l’invito a {{name}}",
+      "declineInvite": "Rifiuta l’invito a {{name}}"
     },
     "undecryptable": {
       "group_one": "{{count}} messaggio non è stato decifrato",
@@ -2018,6 +2025,7 @@
   "inbox": {
     "title": "Posta in arrivo",
     "tabInvites": "Inviti",
+    "tabFriends": "Amici",
     "tabMentions": "Menzioni",
     "invitedBy": "Invitato da {{name}}",
     "emptyInvites": "Nessun invito in sospeso",
@@ -2039,6 +2047,27 @@
     "newMessages_one": "{{count}} nuovo messaggio",
     "newMessages_other": "{{count}} nuovi messaggi",
     "calledYou": "{{name}} ha chiamato"
+  },
+  "friends": {
+    "addFriend": "Aggiungi amico",
+    "requestSent": "Richiesta inviata",
+    "cancelRequest": "Annulla richiesta",
+    "removeFriend": "Rimuovi amico",
+    "incomingLabel": "Richiesta di amicizia",
+    "friendLabel": "Amico",
+    "friendSince": "Amici dal {{when}}",
+    "notTakingRequests": "{{name}} non accetta richieste di amicizia",
+    "unknownMudrix": "{{name}} potrebbe dover aggiornare Mudrix per vedere le richieste di amicizia.",
+    "unknownGeneric": "La sua app potrebbe non supportare le richieste di amicizia.",
+    "unknownTitle": "Inviare una richiesta di amicizia a {{name}}?",
+    "removeTitle": "Rimuovere {{name}} dagli amici?",
+    "removeBody": "Non sarete più amici. Potrai inviare una nuova richiesta di amicizia in seguito.",
+    "actionFailed": "Azione di amicizia non riuscita: {{error}}",
+    "declineAndBlock": "Rifiuta e blocca",
+    "declineAndBlockTitle": "Rifiutare e bloccare {{name}}?",
+    "declineAndBlockBody": "Ciò rifiuterà la richiesta di amicizia e bloccherà {{id}}. Non vedrai i suoi messaggi né riceverai altre richieste di amicizia da questa persona. Puoi annullarlo dal suo profilo.",
+    "declineAndBlockFailed": "Impossibile rifiutare e bloccare: {{error}}",
+    "emptyFriends": "Nessun amico ancora"
   },
   "invite": {
     "inviteTo": "Invita in {{name}}",
@@ -2608,6 +2637,17 @@
       "blockInvites": "Blocca tutti gli inviti",
       "blockInvitesNote": "Nessuno può invitarti nelle stanze o avviare messaggi diretti con te. Il tuo homeserver rifiuta gli inviti.",
       "blockInvitesFailed": "Aggiornamento del blocco inviti non riuscito: {{error}}",
+      "friendRequests": "Richieste di amicizia",
+      "friendRequestsNote": "Le persone possono inviarti richieste di amicizia. Quando è disattivato, le richieste in arrivo vengono rifiutate senza mostrartela.",
+      "friendRequestsPrivacyNote": "La tua scelta è nel tuo profilo pubblico, quindi chiunque può vedere se accetti richieste di amicizia. I server possono vedere chi è amico di chi e da quando. Dimenticare un'amicizia su questo dispositivo non elimina le sue stanze sul server.",
+      "friendRequestsFailed": "Impossibile aggiornare le richieste di amicizia: {{error}}",
+      "friendRequestsTurnOffTitle": "Disattivare le richieste di amicizia?",
+      "friendRequestsTurnOffBody_one": "Hai una richiesta di amicizia in attesa. Disattivare le richieste di amicizia la rifiuterà senza mostrarla.",
+      "friendRequestsTurnOffBody_other": "Hai {{count}} richieste di amicizia in attesa. Disattivare le richieste di amicizia le rifiuterà senza mostrarle.",
+      "friendRequestsBlockedNote": "Bloccato finché «Blocca tutti gli inviti» è attivo. La tua scelta sopra si applicherà di nuovo quando lo disattivi.",
+      "blockInvitesConfirmTitle": "Bloccare tutti gli inviti?",
+      "blockInvitesConfirmBody_one": "Hai una richiesta di amicizia in attesa. Bloccare tutti gli inviti la rifiuterà senza mostrarla, come qualsiasi altro invito.",
+      "blockInvitesConfirmBody_other": "Hai {{count}} richieste di amicizia in attesa. Bloccare tutti gli inviti le rifiuterà senza mostrarle, come qualsiasi altro invito.",
       "showPresence": "Mostra presenza utenti",
       "showPresenceNote": "Mostra se gli utenti sono online, offline o non disponibili. La tua presenza sarà visibile agli altri.",
       "showHomeserverSoftware": "Mostra il software del server",
@@ -3529,7 +3569,8 @@
     "fullChangelog": "Elenco completo delle modifiche su GitHub",
     "version": "Versione {{version}}",
     "dateVersion": "{{date}} · Versione {{version}}",
-    "website": "Sito web"
+    "website": "Sito web",
+    "unread": "Non letto"
   },
   "desktopPicker": {
     "title": "Condividi schermo",
