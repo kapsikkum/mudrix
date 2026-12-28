@@ -47,6 +47,10 @@ struct NotificationPreview: Equatable {
     var threadId: String? = nil
     /// An invite: a tap opens the inbox, where it can be answered
     var isInvite = false
+    /// A friend request: a tap opens the sender's profile, never the hidden friendship room
+    var isFriendRequest = false
+    /// The friend request's sender, whose profile a tap opens
+    var friendRequestSender: String? = nil
     /// A mention: a tap scrolls to the message instead of the first unread one
     var isMention = false
 
@@ -67,6 +71,10 @@ struct NotificationPreview: Equatable {
         if let ts { info["ts"] = String(ts) }
         if let threadId { info["threadId"] = threadId }
         if isInvite { info["invite"] = "1" }
+        if isFriendRequest {
+            info["friendRequest"] = "1"
+            if let friendRequestSender { info["friendRequestSender"] = friendRequestSender }
+        }
         if isMention { info["mention"] = "1" }
         return info
     }
@@ -114,23 +122,27 @@ enum NotificationPreviewBuilder {
 
     /// A message the core could decrypt: the room or the sender as the title, the text as the body,
     /// the same way the app's own local notifications read.
-    /// An invite's text already names who sent it, so it goes without the sender's name.
+    /// An invite's or friend request's text already names who sent it, so it goes without the
+    /// sender's name; neither is a room conversation yet, so neither carries the reply/mark-read
+    /// category (a nil categoryIdentifier), and a friend request is titled by its sender.
     static func message(roomId: String, eventId: String, userId: String?, sender: String,
                         senderName: String?, roomName: String?, body: String, isDirect: Bool,
                         highlight: Bool, ts: Int? = nil, threadId: String? = nil, isInvite: Bool = false,
+                        isFriendRequest: Bool = false,
                         hideContent: Bool = false,
                         strings: NotificationPreview.Strings = .localized) -> NotificationPreview {
         let name = (senderName?.isEmpty == false ? senderName : nil) ?? sender
-        let title = (roomName?.isEmpty == false ? roomName : nil) ?? name
+        let title = isFriendRequest ? name : ((roomName?.isEmpty == false ? roomName : nil) ?? name)
         var text = body
         if hideContent {
             text = strings.hidden
         } else if text.isEmpty {
             // Spoilers and messages whose keys are missing arrive without text
             text = strings.newMessage
-        } else if !isDirect, !isInvite, roomName?.isEmpty == false {
+        } else if !isDirect, !isInvite, !isFriendRequest, roomName?.isEmpty == false {
             text = "\(name): \(text)"
         }
+        let inviteLike = isInvite || isFriendRequest
         return NotificationPreview(
             roomId: roomId,
             eventId: eventId,
@@ -138,11 +150,13 @@ enum NotificationPreviewBuilder {
             title: title,
             body: text,
             threadIdentifier: roomId,
-            categoryIdentifier: messageCategory,
+            categoryIdentifier: inviteLike ? nil : messageCategory,
             priority: highlight || isDirect,
             ts: ts,
             threadId: threadId,
             isInvite: isInvite,
+            isFriendRequest: isFriendRequest,
+            friendRequestSender: isFriendRequest ? sender : nil,
             isMention: highlight)
     }
 

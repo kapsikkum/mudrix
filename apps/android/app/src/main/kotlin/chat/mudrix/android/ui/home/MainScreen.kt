@@ -97,6 +97,7 @@ import chat.mudrix.android.ui.composer.GIF_FAVOURITES_LEGACY_KEY
 import chat.mudrix.android.ui.composer.composerDefaults
 import chat.mudrix.android.ui.ConnectionBanner
 import chat.mudrix.android.ui.CopyToastView
+import chat.mudrix.android.ui.people.UserProfileSheet
 import chat.mudrix.android.ui.LocalBottomBarInset
 import chat.mudrix.android.ui.PhIcon
 import chat.mudrix.android.ui.PhWeight
@@ -165,6 +166,8 @@ fun MainScreen(roomList: RoomListModel) {
     var showCreateSpace by remember { mutableStateOf(false) }
     var showExplore by remember { mutableStateOf(false) }
     var preview by remember { mutableStateOf<RoomPreviewRequest?>(null) }
+    /** The sender whose profile a tapped friend-request notification opens */
+    var profileUserId by remember { mutableStateOf<String?>(null) }
     val context = androidx.compose.ui.platform.LocalContext.current
     var whatsNew by remember { mutableStateOf<chat.mudrix.android.ui.settings.WhatsNew.Entry?>(null) }
     LaunchedEffect(roomList.isLoaded) {
@@ -361,6 +364,14 @@ fun MainScreen(roomList: RoomListModel) {
         val opensChat = notifier.opensChat
         notifier.opensChat = false
         if (thread != null) showThread(roomId, thread) else show(roomId, chat = opensChat)
+    }
+    // A tapped friend-request notification: the sender's profile, never the hidden friendship room.
+    // Waits like a room tap for its account to be the open one and the room list to have loaded.
+    LaunchedEffect(notifier.profileToOpen, notifier.accountToOpen, roomList.isLoaded) {
+        val sender = notifier.profileToOpen ?: return@LaunchedEffect
+        if (!roomList.isLoaded || notifier.accountToOpen != null) return@LaunchedEffect
+        notifier.profileToOpen = null
+        profileUserId = sender
     }
     val totalUnread = roomList.joinedRooms.sumOf { it.unreadCount }
     LaunchedEffect(totalUnread) { notifier.updateBadge(totalUnread) }
@@ -579,6 +590,7 @@ fun MainScreen(roomList: RoomListModel) {
                 if (isSpace) showSpace(id) else show(id)
             }
         }
+        profileUserId?.let { UserProfileSheet(it, null, onDismiss = { profileUserId = null }) }
         VerificationRequests.shared.presented?.let { model ->
             VerificationSheet(model) { VerificationRequests.shared.presented = null }
         }

@@ -1,5 +1,6 @@
 package chat.mudrix.android.matrix
 
+import chat.mudrix.core.NotificationKind
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -40,5 +41,38 @@ class MessageNotifierTest {
         assertTrue(actionClearsNotification(succeeded = true))
         // A failed mark-read (offline, room never showed up) leaves the room unread and notified
         assertFalse(actionClearsNotification(succeeded = false))
+    }
+
+    @Test
+    fun `a friend request is invite-like, an ordinary message is not`() {
+        assertTrue(isInviteLikeNotification(NotificationKind.invite))
+        assertTrue(isInviteLikeNotification(NotificationKind.friendRequest))
+        assertFalse(isInviteLikeNotification(NotificationKind.message))
+        assertFalse(isInviteLikeNotification(NotificationKind.image))
+    }
+
+    @Test
+    fun `only a room message carries reply and mark-read actions`() {
+        assertTrue(notificationHasMessageActions(NotificationKind.message))
+        assertTrue(notificationHasMessageActions(NotificationKind.image))
+        assertFalse(notificationHasMessageActions(NotificationKind.invite))
+        assertFalse(notificationHasMessageActions(NotificationKind.friendRequest))
+    }
+
+    @Test
+    fun `an invite-like push does not preload its event, a message does`() {
+        assertTrue(notificationPreloadsEvent(NotificationKind.message))
+        assertFalse(notificationPreloadsEvent(NotificationKind.invite))
+        assertFalse(notificationPreloadsEvent(NotificationKind.friendRequest))
+    }
+
+    @Test
+    fun `an invite-like text goes without the sender prefix a group message gets`() {
+        // Group room message: "Alice: hello"; group friend request: the text already names Alice
+        assertTrue(notificationPrefixesSender(NotificationKind.message, isDirect = false, hasRoomName = true))
+        assertFalse(notificationPrefixesSender(NotificationKind.friendRequest, isDirect = false, hasRoomName = true))
+        assertFalse(notificationPrefixesSender(NotificationKind.invite, isDirect = false, hasRoomName = true))
+        assertFalse(notificationPrefixesSender(NotificationKind.message, isDirect = true, hasRoomName = true))
+        assertFalse(notificationPrefixesSender(NotificationKind.message, isDirect = false, hasRoomName = false))
     }
 }

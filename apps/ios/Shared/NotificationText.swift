@@ -9,6 +9,7 @@ enum NotificationText {
     static func text(of notification: MudrixCore.Notification) -> String {
         switch notification.kind {
         case .invite: return L10n.format("common.inviteNotification", notification.senderName ?? notification.sender)
+        case .friendRequest: return L10n.format("common.friendRequestNotification", notification.senderName ?? notification.sender)
         case .poll: return L10n.format("common.pollNotification", notification.body)
         case .image: return String(localized: "common.imageNotification")
         case .video: return String(localized: "common.videoNotification")

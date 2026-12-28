@@ -26,7 +26,7 @@ import chat.mudrix.android.matrix.MessageNotifier
 import chat.mudrix.android.matrix.SessionClients
 import chat.mudrix.android.matrix.SessionStore
 import chat.mudrix.android.matrix.StoredSession
-import chat.mudrix.core.NotificationKind
+import chat.mudrix.android.matrix.notificationPreloadsEvent
 import chat.mudrix.core.PusherConfig
 import chat.mudrix.core.SyncState
 
@@ -153,7 +153,8 @@ object Push {
             val notification = withTimeout(FETCH_TIMEOUT_MS) { client.pushedNotification(roomId, eventId) }
             if (notification != null) {
                 MessageNotifier.shared.show(notification, client)
-                if (notification.kind != NotificationKind.invite) preload(stored, roomId, eventId)
+                // An invite or friend request has no room conversation to load ahead of the tap
+                if (notificationPreloadsEvent(notification.kind)) preload(stored, roomId, eventId)
             }
         } catch (_: Exception) {
             MessageNotifier.shared.showPlaceholder(userId, roomId, eventId, receivedAt)

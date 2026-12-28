@@ -20,6 +20,8 @@ struct MainTabView: View {
     @State private var showInbox = false
     /// The invite whose notification opened the inbox
     @State private var inboxInvite: String?
+    /// The sender whose profile a tapped friend-request notification opens
+    @State private var friendRequestProfile: IdentifiedString?
     @State private var showExplore = false
     @State private var showAccounts = false
     @State private var showSettings = false
@@ -155,14 +157,18 @@ struct MainTabView: View {
         notifications
             .animation(.easeOut(duration: WZ.MotionDuration.normal), value: calls.isInCall)
             .onChange(of: notifier.roomToOpen) { _, _ in openNotificationRoom() }
+            .onChange(of: notifier.profileToOpen) { _, _ in openFriendRequestProfile() }
             .onChange(of: notifier.spaceToOpen) { _, _ in openNotificationSpace() }
-            .onAppear(perform: openNotificationRoom)
-            .onChange(of: roomList.isLoaded) { _, _ in openNotificationRoom() }
+            .onAppear { openNotificationRoom(); openFriendRequestProfile() }
+            .onChange(of: roomList.isLoaded) { _, _ in openNotificationRoom(); openFriendRequestProfile() }
             .sheet(item: $whatsNew) { entry in
                 WhatsNewSheet(entry: entry)
             }
             .onChange(of: roomList.isLoaded, initial: true) { _, loaded in
                 if loaded, whatsNew == nil { whatsNew = WhatsNew.unseen }
+            }
+            .sheet(item: $friendRequestProfile) { item in
+                UserProfileSheet(userId: item.id)
             }
             .sheet(isPresented: $showInbox, onDismiss: { inboxInvite = nil }) {
                 InboxView(roomList: roomList, onOpenRoom: { show($0) }, onOpenMessage: { roomId, eventId in
@@ -503,6 +509,14 @@ struct MainTabView: View {
         }
         showInbox = false
         show(roomId, chat: chat || notifier.eventToFocus?.roomId == roomId || notifier.threadToOpen?.roomId == roomId)
+    }
+
+    /// A tapped friend-request notification: the sender's profile, never the hidden friendship room.
+    /// Waits like a room tap for its account to be the open one and the room list to have loaded.
+    private func openFriendRequestProfile() {
+        guard let sender = notifier.profileToOpen, notifier.accountToOpen == nil, roomList.isLoaded else { return }
+        notifier.profileToOpen = nil
+        friendRequestProfile = IdentifiedString(sender)
     }
 
     private func openNotificationSpace() {
