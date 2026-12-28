@@ -20,6 +20,13 @@ export const timelineContainer = style({
   flexDirection: 'column-reverse',
 });
 
+/** A message row keeps clear of the header/composer edges when scrolled into view (its
+ *  scroll-margin), so a reply target never lands hidden under the header. */
+export const timelineRow = style({
+  scrollMarginTop: '44px',
+  scrollMarginBottom: '44px',
+});
+
 export const timelineBody = style({
   display: 'flex',
   flexDirection: 'column',

@@ -219,6 +219,28 @@ export function EmojiPicker({
     setActiveNav(RECENT_ID);
   }, [embedded, picker]);
 
+  // The floating picker takes focus into its search box on open (below) and gives it back to
+  // whatever opened it on close, when focus has not moved on to something else meanwhile. This
+  // runs before the search-focus effect so the opener is still the active element here. (Opened
+  // from a message menu, the menu item itself is already gone at this point; the search box
+  // still takes focus, and closing leaves focus where the browser puts it.)
+  useEffect(() => {
+    if (embedded || naked || !picker) return;
+    const active = document.activeElement;
+    const wrap = wrapRef.current;
+    const opener =
+      active instanceof HTMLElement && active !== document.body && !wrap?.contains(active)
+        ? active
+        : null;
+    return () => {
+      if (!opener?.isConnected) return;
+      const current = document.activeElement;
+      if (!current || current === document.body || wrap?.contains(current)) {
+        opener.focus({ preventScroll: true });
+      }
+    };
+  }, [embedded, naked, picker]);
+
   useEffect(() => {
     if (ctx && !coarse) {
       searchRef.current?.focus();

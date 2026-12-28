@@ -129,7 +129,8 @@ export function openMessageContextMenu(
           {
             label: t('timeline.react'),
             icon: createElement(SmileyIcon, { size: 14 }),
-            keepOpen: true,
+            // The menu closes as the picker opens (anchored where the menu was), so the two
+            // overlays are never on screen together.
             onClick: (menuEl?: HTMLElement | null) => callbacks.onReact(event, menuEl ?? undefined),
           },
         ]

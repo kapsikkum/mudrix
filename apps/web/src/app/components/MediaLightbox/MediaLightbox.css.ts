@@ -27,6 +27,12 @@ export const overlay = style({
 export const overlayWithStrip = style({});
 const STRIP_HEIGHT = 'calc(68px + env(safe-area-inset-bottom))';
 const withStrip = `${overlayWithStrip} &`;
+// A fitted picture must stay clear of the close button and of the toolbar (and, when present, the
+// thumbnail strip under it). The viewer measures those and sets the reserves as CSS variables on
+// the overlay, so a toolbar that wraps on a narrow screen reserves its real height; the fallbacks
+// suit the usual single-row bar.
+const FIT_MAX_HEIGHT =
+  'calc(100dvh - var(--lb-top-reserve, 64px) - var(--lb-bottom-reserve, 76px))';
 
 // The dimming behind the picture; on phones it is solid black and fades as the picture is dragged away.
 export const backdrop = style({
@@ -50,9 +56,12 @@ export const dragLayer = style({
   justifyContent: 'center',
   // Touches belong to the viewer's own pinch, pan and swipe handling.
   touchAction: 'none',
-  selectors: {
-    [withStrip]: { bottom: STRIP_HEIGHT },
-  },
+  outline: 'none',
+  // Centre the picture between the reserves, not in the whole viewport: with a tall wrapped
+  // toolbar the bottom reserve is much larger than the top one, and centring in the full
+  // viewport would still tuck the picture's foot behind the toolbar.
+  paddingTop: 'var(--lb-top-reserve, 64px)',
+  paddingBottom: 'var(--lb-bottom-reserve, 76px)',
 });
 
 // The close button and toolbar; a tap on the picture hides them.
@@ -75,17 +84,16 @@ export const mediaWrap = style({
   alignItems: 'center',
   justifyContent: 'center',
   maxWidth: '90vw',
-  maxHeight: '90vh',
+  maxHeight: FIT_MAX_HEIGHT,
   position: 'relative',
   willChange: 'transform',
   selectors: {
     // The zoomed picture is laid out against the window (position: fixed), and `will-change: transform`
     // would make this wrapper its reference instead, sending the picture to the wrapper's corner.
     '&[data-zoomed="true"]': { willChange: 'auto' },
-    [withStrip]: { maxHeight: `calc(100dvh - ${STRIP_HEIGHT} - 10vh)` },
   },
   '@media': {
-    [PANEL_OVERLAY_QUERY]: { maxWidth: '100vw', maxHeight: '100dvh' },
+    [PANEL_OVERLAY_QUERY]: { maxWidth: '100vw', maxHeight: FIT_MAX_HEIGHT },
   },
 });
 
@@ -93,6 +101,7 @@ export const spoilerSlide = style({
   position: 'relative',
   width: 'min(80vw, 560px)',
   height: 'min(70vh, 420px)',
+  maxHeight: FIT_MAX_HEIGHT,
   borderRadius: vars.radius.sm,
   overflow: 'hidden',
   backgroundColor: 'rgba(0,0,0,0.35)',
@@ -102,6 +111,7 @@ export const placeholder = style({
   position: 'relative',
   width: 'min(80vw, 560px)',
   height: 'min(70vh, 420px)',
+  maxHeight: FIT_MAX_HEIGHT,
   borderRadius: vars.radius.sm,
   overflow: 'hidden',
   backgroundColor: '#000',
@@ -109,18 +119,15 @@ export const placeholder = style({
 
 export const image = style({
   maxWidth: '90vw',
-  maxHeight: '90vh',
+  maxHeight: FIT_MAX_HEIGHT,
   objectFit: 'contain',
   borderRadius: vars.radius.sm,
   userSelect: 'none',
   cursor: 'zoom-in',
   willChange: 'transform',
-  selectors: {
-    [withStrip]: { maxHeight: `calc(100dvh - ${STRIP_HEIGHT} - 10vh)` },
-  },
   '@media': {
     // Edge to edge on phones, like a photo viewer.
-    [PANEL_OVERLAY_QUERY]: { maxWidth: '100vw', maxHeight: '100dvh', borderRadius: 0 },
+    [PANEL_OVERLAY_QUERY]: { maxWidth: '100vw', maxHeight: FIT_MAX_HEIGHT, borderRadius: 0 },
   },
 });
 
@@ -142,13 +149,10 @@ export const imageDragging = style({ cursor: 'grabbing' });
 
 export const video = style({
   maxWidth: '90vw',
-  maxHeight: '90vh',
+  maxHeight: FIT_MAX_HEIGHT,
   borderRadius: vars.radius.sm,
   backgroundColor: '#000',
   outline: 'none',
-  selectors: {
-    [withStrip]: { maxHeight: `calc(100dvh - ${STRIP_HEIGHT} - 10vh)` },
-  },
 });
 
 export const fullResLoading = style({

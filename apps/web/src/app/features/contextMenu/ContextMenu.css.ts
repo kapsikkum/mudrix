@@ -13,6 +13,9 @@ export const menu = style({
   position: 'fixed',
   zIndex: 9999,
   minWidth: '180px',
+  // On short windows the menu itself scrolls instead of running under the header/composer.
+  maxHeight: 'calc(100dvh - 16px)',
+  overflowY: 'auto',
   backgroundColor: vars.color.bgTertiary,
   border: `1px solid ${vars.color.border}`,
   borderRadius: vars.radius.md,
@@ -27,6 +30,8 @@ export const menuSubmenu = style({
   zIndex: 10000,
   minWidth: '168px',
   maxWidth: '220px',
+  maxHeight: 'calc(100dvh - 16px)',
+  overflowY: 'auto',
   backgroundColor: vars.color.bgTertiary,
   border: `1px solid ${vars.color.border}`,
   borderRadius: vars.radius.md,

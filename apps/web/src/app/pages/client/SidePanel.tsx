@@ -36,6 +36,7 @@ export function SidePanel({ title, label, icon, className, onClose, children }: 
   return (
     <aside
       ref={sheetRef}
+      data-side-panel=""
       data-swipe-back="panel"
       data-swipe-drawer={overlay ? undefined : 'right'}
       data-no-swipe={overlay ? true : undefined}

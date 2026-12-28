@@ -9,8 +9,12 @@ const blink = keyframes({
 });
 
 export const tile = style({
-  flexShrink: 0,
+  // Narrow phones: the text and waveform shrink (and the row wraps) before the controls —
+  // Retry/Cancel, Send — are pushed off the edge.
+  flexShrink: 1,
+  minWidth: 0,
   display: 'flex',
+  flexWrap: 'wrap',
   alignItems: 'center',
   gap: '8px',
   padding: '2px 4px',
@@ -45,7 +49,8 @@ export const timerWarn = style({
 
 export const waveform = style({
   width: '96px',
-  flexShrink: 0,
+  flex: '1 1 64px',
+  minWidth: 0,
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'flex-start',
@@ -119,6 +124,8 @@ export const statusRow = style({
   display: 'flex',
   alignItems: 'center',
   gap: '6px',
+  flex: '1 1 auto',
+  minWidth: 0,
   maxWidth: '200px',
   fontSize: fontSize.rem85,
   color: vars.color.textMuted,
@@ -128,10 +135,11 @@ export const statusRow = style({
 });
 
 export const errorText = style({
-  maxWidth: '220px',
+  // Wraps (or, for a long word, shrink-wraps) instead of holding a fixed width that pushes the
+  // Retry/Cancel controls off a narrow screen.
+  flex: '1 1 140px',
+  minWidth: 0,
   fontSize: fontSize.rem85,
   color: vars.color.danger,
-  whiteSpace: 'nowrap',
-  overflow: 'hidden',
-  textOverflow: 'ellipsis',
+  overflowWrap: 'break-word',
 });
