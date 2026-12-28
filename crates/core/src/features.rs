@@ -102,6 +102,8 @@ pub enum NotificationKind {
     Sticker,
     Poll,
     Invite,
+    /// An invite to a friendship room, so the app can word it as a friend request
+    FriendRequest,
 }
 
 /// An event someone deleted, so its notification can go too
@@ -138,7 +140,7 @@ pub struct Notification {
     pub is_direct: bool,
     /// When the message was sent, in milliseconds since the Unix epoch
     pub ts: u64,
-    /// A plain message, a file, a sticker, a poll or an invite
+    /// A plain message, a file, a sticker, a poll, an invite or a friend request
     pub kind: NotificationKind,
     /// The thread's root event when the message is a thread reply, so a tap opens the thread
     pub thread_id: Option<String>,
@@ -564,7 +566,7 @@ impl MudrixClient {
             };
             for (room, raw, actions) in events {
                 let Some(notification) =
-                    notification_for(&room, &raw, actions, &own_user, since).await
+                    notification_for(self, &room, &raw, actions, &own_user, since).await
                 else {
                     continue;
                 };
@@ -596,6 +598,10 @@ impl MudrixClient {
             request.only = Some("highlight".to_owned());
         }
         let response = self.sdk().send(request).await?;
+        // Validated friendship rooms are hidden rooms: drop their history rows (call
+        // notifications included) using the local set, computed once — never the
+        // per-room server re-read in `is_validated_friendship_room`.
+        let validated_friendships = self.validated_friendship_room_ids().await;
         let mut found: Vec<ServerNotification> = response
             .notifications
             .into_iter()
@@ -625,6 +631,7 @@ impl MudrixClient {
                 })
             })
             .collect();
+        found.retain(|notification| !validated_friendships.contains(notification.room_id.as_str()));
         for notification in found.iter_mut().filter(|n| n.sender_name.is_none()) {
             notification.sender_name = self
                 .known_member_name(&notification.room_id, &notification.sender)
@@ -695,6 +702,7 @@ async fn is_muted(room: &Room) -> bool {
 }
 
 pub(crate) async fn notification_for(
+    client: &MudrixClient,
     room: &Room,
     raw: &Raw<AnySyncTimelineEvent>,
     actions: Option<Vec<Action>>,
@@ -710,6 +718,11 @@ pub(crate) async fn notification_for(
     };
     let sender = event.get("sender")?.as_str()?;
     if sender == own_user.as_str() || sent_at(&event) < since {
+        return None;
+    }
+    // Hidden friendship rooms never notify: the local check only reads state for rooms
+    // claiming the friendship type, and ordinary rooms cost one type check.
+    if client.is_locally_validated_friendship_room(room).await {
         return None;
     }
     let content = event.get("content")?;
@@ -945,5 +958,17 @@ mod tests {
             assert_eq!(message_kind(&gallery("")), NotificationKind::Video);
             assert_eq!(message_kind(&gallery("Look")), NotificationKind::Message);
         }
+    }
+
+    #[test]
+    fn a_friend_request_is_its_own_kind() {
+        assert_eq!(
+            serde_json::to_string(&NotificationKind::FriendRequest).unwrap(),
+            "\"friendRequest\""
+        );
+        assert_eq!(
+            serde_json::to_string(&NotificationKind::Invite).unwrap(),
+            "\"invite\""
+        );
     }
 }

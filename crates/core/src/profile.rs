@@ -326,10 +326,16 @@ impl MudrixClient {
         Ok(complete.then_some(false))
     }
 
-    /// Ignores a user and declines their pending invites
+    /// Ignores a user and declines their pending invites. Also ends any friendship with
+    /// them (best-effort: a failure is logged, never fails the ignore).
     pub async fn ignore_user(&self, user_id: &str) -> Result<()> {
         let user_id = parse_user_id(user_id)?;
         self.sdk().account().ignore_user(user_id).await?;
+        if let Err(error) = self.end_friendship_after_ignore(user_id.as_str()).await {
+            tracing::warn!(
+                "ending the friendship with {user_id} after ignoring them failed: {error}"
+            );
+        }
         for room in self.sdk().invited_rooms() {
             let Ok(invite) = room.invite_details().await else {
                 continue;

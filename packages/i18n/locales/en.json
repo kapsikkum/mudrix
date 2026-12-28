@@ -41,6 +41,8 @@
     "locationNotification": "Shared a location",
     "pollNotification": "Poll: {{question}}",
     "inviteNotification": "{{name}} invited you",
+    "friendRequestNotification": "{{name}} sent you a friend request",
+    "friendAcceptedNotification": "{{name}} accepted your friend request",
     "notificationTitle": "{{sender}} in {{room}}",
     "emoji": "Emoji",
     "members": "Members",
@@ -1583,7 +1585,12 @@
       "inCall_other": "{{count}} people in the call",
       "friendsHeading": "Friends activity",
       "whatsNewHeading": "What's new",
-      "readAll": "Read all"
+      "readAll": "Read all",
+      "unreadMentionsHeading": "Unread mentions",
+      "pendingInvitesHeading": "Pending invites",
+      "spaceLabel": "Space",
+      "acceptInvite": "Accept invitation to {{name}}",
+      "declineInvite": "Decline invitation to {{name}}"
     },
     "undecryptable": {
       "group_one": "{{count}} message couldn't be decrypted",
@@ -2018,6 +2025,7 @@
   "inbox": {
     "title": "Inbox",
     "tabInvites": "Invites",
+    "tabFriends": "Friends",
     "tabMentions": "Mentions",
     "invitedBy": "Invited by {{name}}",
     "emptyInvites": "No pending invites",
@@ -2039,6 +2047,27 @@
     "newMessages_one": "{{count}} new message",
     "newMessages_other": "{{count}} new messages",
     "calledYou": "{{name}} called"
+  },
+  "friends": {
+      "addFriend": "Add friend",
+      "requestSent": "Request sent",
+      "cancelRequest": "Cancel request",
+      "removeFriend": "Remove friend",
+      "incomingLabel": "Friend request",
+      "friendLabel": "Friend",
+      "friendSince": "Friends since {{when}}",
+      "notTakingRequests": "{{name}} isn't taking friend requests",
+      "unknownMudrix": "{{name}} may need to update Mudrix to see friend requests.",
+      "unknownGeneric": "Their app may not support friend requests.",
+      "unknownTitle": "Send a friend request to {{name}}?",
+      "removeTitle": "Remove {{name}} as a friend?",
+      "removeBody": "You will stop being friends. You can send a new friend request later.",
+      "actionFailed": "Friend action failed: {{error}}",
+      "declineAndBlock": "Decline and block",
+      "declineAndBlockTitle": "Decline and block {{name}}?",
+      "declineAndBlockBody": "This declines the friend request and blocks {{id}}. You won't see their messages or receive further friend requests from them. You can undo this from their profile.",
+      "declineAndBlockFailed": "Failed to decline and block: {{error}}",
+      "emptyFriends": "No friends yet"
   },
   "invite": {
     "inviteTo": "Invite to {{name}}",
@@ -2608,6 +2637,17 @@
       "blockInvites": "Block all invites",
       "blockInvitesNote": "Nobody can invite you to rooms or start DMs with you. Your homeserver rejects the invites.",
       "blockInvitesFailed": "Failed to update invite blocking: {{error}}",
+      "friendRequests": "Friend requests",
+      "friendRequestsNote": "People can send you friend requests. When this is off, incoming requests are declined without showing them to you.",
+      "friendRequestsPrivacyNote": "Your choice is in your public profile, so anyone can tell whether you take friend requests. Servers can see who is friends with whom and since when. Forgetting a friendship on this device does not delete its rooms on the server.",
+      "friendRequestsFailed": "Failed to update friend requests: {{error}}",
+      "friendRequestsTurnOffTitle": "Turn off friend requests?",
+      "friendRequestsTurnOffBody_one": "You have a friend request waiting. Turning friend requests off will decline it unseen.",
+      "friendRequestsTurnOffBody_other": "You have {{count}} friend requests waiting. Turning friend requests off will decline them unseen.",
+      "friendRequestsBlockedNote": "Blocked while \"Block all invites\" is on. Your choice above applies again when you turn it off.",
+      "blockInvitesConfirmTitle": "Block all invites?",
+      "blockInvitesConfirmBody_one": "You have a friend request waiting. Blocking all invites will decline it unseen, along with any other invites.",
+      "blockInvitesConfirmBody_other": "You have {{count}} friend requests waiting. Blocking all invites will decline them unseen, along with any other invites.",
       "showPresence": "Show user presence",
       "showPresenceNote": "Display when users are online, offline, or unavailable. Your presence will be visible to others.",
       "showHomeserverSoftware": "Show homeserver software",
@@ -3529,7 +3569,8 @@
     "fullChangelog": "Full changelog on GitHub",
     "version": "Version {{version}}",
     "dateVersion": "{{date}} · Version {{version}}",
-    "website": "Website"
+    "website": "Website",
+    "unread": "Unread"
   },
   "desktopPicker": {
     "title": "Share your screen",

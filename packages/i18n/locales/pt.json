@@ -41,6 +41,8 @@
     "locationNotification": "Compartilhou uma localização",
     "pollNotification": "Enquete: {{question}}",
     "inviteNotification": "{{name}} convidou você",
+    "friendRequestNotification": "{{name}} enviou a você um pedido de amizade",
+    "friendAcceptedNotification": "{{name}} aceitou seu pedido de amizade",
     "notificationTitle": "{{sender}} em {{room}}",
     "emoji": "Emoji",
     "members": "Membros",
@@ -1583,7 +1585,12 @@
       "inCall_other": "{{count}} pessoas na chamada",
       "friendsHeading": "Atividade dos amigos",
       "whatsNewHeading": "Novidades",
-      "readAll": "Ler tudo"
+      "readAll": "Ler tudo",
+      "unreadMentionsHeading": "Menções não lidas",
+      "pendingInvitesHeading": "Convites pendentes",
+      "spaceLabel": "Espaço",
+      "acceptInvite": "Aceitar convite para {{name}}",
+      "declineInvite": "Recusar convite para {{name}}"
     },
     "undecryptable": {
       "group_one": "{{count}} mensagem não pôde ser descriptografada",
@@ -2018,6 +2025,7 @@
   "inbox": {
     "title": "Caixa de entrada",
     "tabInvites": "Convites",
+    "tabFriends": "Amigos",
     "tabMentions": "Menções",
     "invitedBy": "Convidado por {{name}}",
     "emptyInvites": "Nenhum convite pendente",
@@ -2039,6 +2047,27 @@
     "newMessages_one": "{{count}} nova mensagem",
     "newMessages_other": "{{count}} novas mensagens",
     "calledYou": "{{name}} ligou"
+  },
+  "friends": {
+    "addFriend": "Adicionar amigo",
+    "requestSent": "Pedido enviado",
+    "cancelRequest": "Cancelar pedido",
+    "removeFriend": "Remover amigo",
+    "incomingLabel": "Pedido de amizade",
+    "friendLabel": "Amigo",
+    "friendSince": "Amigos desde {{when}}",
+    "notTakingRequests": "{{name}} não aceita pedidos de amizade",
+    "unknownMudrix": "{{name}} pode precisar atualizar o Mudrix para ver pedidos de amizade.",
+    "unknownGeneric": "O aplicativo deles pode não suportar pedidos de amizade.",
+    "unknownTitle": "Enviar um pedido de amizade para {{name}}?",
+    "removeTitle": "Remover {{name}} dos amigos?",
+    "removeBody": "Vocês deixarão de ser amigos. Você pode enviar um novo pedido de amizade depois.",
+    "actionFailed": "Ação de amizade falhou: {{error}}",
+    "declineAndBlock": "Recusar e bloquear",
+    "declineAndBlockTitle": "Recusar e bloquear {{name}}?",
+    "declineAndBlockBody": "Isso recusará o pedido de amizade e bloqueará {{id}}. Você não verá as mensagens dessa pessoa nem receberá mais pedidos de amizade dela. Você pode desfazer isso no perfil dela.",
+    "declineAndBlockFailed": "Falha ao recusar e bloquear: {{error}}",
+    "emptyFriends": "Nenhum amigo ainda"
   },
   "invite": {
     "inviteTo": "Convidar para {{name}}",
@@ -2608,6 +2637,17 @@
       "blockInvites": "Bloquear todos os convites",
       "blockInvitesNote": "Ninguém pode te convidar para salas nem iniciar conversas diretas com você. Seu homeserver rejeita os convites.",
       "blockInvitesFailed": "Falha ao atualizar o bloqueio de convites: {{error}}",
+      "friendRequests": "Pedidos de amizade",
+      "friendRequestsNote": "As pessoas podem enviar pedidos de amizade para você. Quando desativado, os pedidos recebidos são recusados sem serem mostrados.",
+      "friendRequestsPrivacyNote": "Sua escolha fica no seu perfil público, então qualquer pessoa pode ver se você aceita pedidos de amizade. Os servidores podem ver quem é amigo de quem e desde quando. Esquecer uma amizade neste dispositivo não exclui as salas dela no servidor.",
+      "friendRequestsFailed": "Falha ao atualizar pedidos de amizade: {{error}}",
+      "friendRequestsTurnOffTitle": "Desativar pedidos de amizade?",
+      "friendRequestsTurnOffBody_one": "Você tem um pedido de amizade aguardando. Desativar os pedidos de amizade o recusará sem mostrá-lo.",
+      "friendRequestsTurnOffBody_other": "Você tem {{count}} pedidos de amizade aguardando. Desativar os pedidos de amizade os recusará sem mostrá-los.",
+      "friendRequestsBlockedNote": "Bloqueado enquanto “Bloquear todos os convites” estiver ativado. Sua escolha acima voltará a valer quando você desativá-lo.",
+      "blockInvitesConfirmTitle": "Bloquear todos os convites?",
+      "blockInvitesConfirmBody_one": "Você tem um pedido de amizade aguardando. Bloquear todos os convites o recusará sem mostrá-lo, como qualquer outro convite.",
+      "blockInvitesConfirmBody_other": "Você tem {{count}} pedidos de amizade aguardando. Bloquear todos os convites os recusará sem mostrá-los, como qualquer outro convite.",
       "showPresence": "Mostrar presença do usuário",
       "showPresenceNote": "Exibe quando os usuários estão online, offline ou indisponíveis. Sua presença ficará visível para os outros.",
       "showHomeserverSoftware": "Mostrar o software do servidor",
@@ -3529,7 +3569,8 @@
     "fullChangelog": "Registo de alterações completo no GitHub",
     "version": "Versão {{version}}",
     "dateVersion": "{{date}} · Versão {{version}}",
-    "website": "Site"
+    "website": "Site",
+    "unread": "Não lido"
   },
   "desktopPicker": {
     "title": "Compartilhar tela",

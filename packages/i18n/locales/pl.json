@@ -41,6 +41,8 @@
     "locationNotification": "Udostępniono lokalizację",
     "pollNotification": "Ankieta: {{question}}",
     "inviteNotification": "{{name}} zaprasza cię",
+    "friendRequestNotification": "Zaproszenie do znajomych od {{name}}",
+    "friendAcceptedNotification": "Zaproszenie do znajomych od {{name}} zostało zaakceptowane",
     "notificationTitle": "{{sender}} w {{room}}",
     "emoji": "Emoji",
     "members": "Członkowie",
@@ -1629,7 +1631,12 @@
       "inCall_many": "{{count}} osób w rozmowie",
       "friendsHeading": "Aktywność znajomych",
       "whatsNewHeading": "Nowości",
-      "readAll": "Czytaj wszystko"
+      "readAll": "Czytaj wszystko",
+      "unreadMentionsHeading": "Nieprzeczytane wzmianki",
+      "pendingInvitesHeading": "Oczekujące zaproszenia",
+      "spaceLabel": "Przestrzeń",
+      "acceptInvite": "Zaakceptuj zaproszenie do {{name}}",
+      "declineInvite": "Odrzuć zaproszenie do {{name}}"
     },
     "undecryptable": {
       "group_one": "{{count}} wiadomość nie została odszyfrowana",
@@ -2116,6 +2123,7 @@
   "inbox": {
     "title": "Skrzynka",
     "tabInvites": "Zaproszenia",
+    "tabFriends": "Znajomi",
     "tabMentions": "Wzmianki",
     "invitedBy": "Zaproszenie od {{name}}",
     "emptyInvites": "Brak oczekujących zaproszeń",
@@ -2141,6 +2149,27 @@
     "newMessages_few": "{{count}} nowe wiadomości",
     "newMessages_many": "{{count}} nowych wiadomości",
     "calledYou": "Połączenie od {{name}}"
+  },
+  "friends": {
+    "addFriend": "Dodaj znajomego",
+    "requestSent": "Wysłano zaproszenie",
+    "cancelRequest": "Anuluj zaproszenie",
+    "removeFriend": "Usuń znajomego",
+    "incomingLabel": "Zaproszenie do znajomych",
+    "friendLabel": "Znajomy",
+    "friendSince": "Znajomi od {{when}}",
+    "notTakingRequests": "{{name}} nie przyjmuje zaproszeń do znajomych",
+    "unknownMudrix": "{{name}} może wymagać aktualizacji Mudrix, aby zobaczyć zaproszenia do znajomych.",
+    "unknownGeneric": "Ich aplikacja może nie obsługiwać zaproszeń do znajomych.",
+    "unknownTitle": "Wysłać zaproszenie do znajomych do {{name}}?",
+    "removeTitle": "Usunąć {{name}} ze znajomych?",
+    "removeBody": "Przestaniecie być znajomymi. Później możesz wysłać nowe zaproszenie do znajomych.",
+    "actionFailed": "Nie udało się wykonać akcji znajomości: {{error}}",
+    "declineAndBlock": "Odrzuć i zablokuj",
+    "declineAndBlockTitle": "Odrzucić i zablokować {{name}}?",
+    "declineAndBlockBody": "Spowoduje to odrzucenie zaproszenia do znajomych i zablokowanie {{id}}. Nie będziesz widzieć ich wiadomości ani otrzymywać od nich kolejnych zaproszeń do znajomych. Możesz cofnąć to z ich profilu.",
+    "declineAndBlockFailed": "Nie udało się odrzucić i zablokować: {{error}}",
+    "emptyFriends": "Brak znajomych"
   },
   "invite": {
     "inviteTo": "Zaproś do: {{name}}",
@@ -2718,6 +2747,19 @@
       "blockInvites": "Blokuj wszystkie zaproszenia",
       "blockInvitesNote": "Nikt nie może zapraszać cię do pokojów ani zaczynać z tobą wiadomości prywatnych. Twój serwer domowy odrzuca zaproszenia.",
       "blockInvitesFailed": "Nie udało się zaktualizować blokowania zaproszeń: {{error}}",
+      "friendRequests": "Zaproszenia do znajomych",
+      "friendRequestsNote": "Ludzie mogą wysyłać ci zaproszenia do znajomych. Gdy jest wyłączone, przychodzące zaproszenia są odrzucane bez pokazywania ich tobie.",
+      "friendRequestsPrivacyNote": "Twój wybór znajduje się w twoim publicznym profilu, więc każdy może zobaczyć, czy przyjmujesz zaproszenia do znajomych. Serwery mogą widzieć, kto z kim się przyjaźni i od kiedy. Zapomnienie znajomości na tym urządzeniu nie usuwa jej pokoi z serwera.",
+      "friendRequestsFailed": "Nie udało się zaktualizować zaproszeń do znajomych: {{error}}",
+      "friendRequestsTurnOffTitle": "Wyłączyć zaproszenia do znajomych?",
+      "friendRequestsTurnOffBody_one": "Masz oczekujące zaproszenie do znajomych. Wyłączenie zaproszeń do znajomych odrzuci je bez pokazywania.",
+      "friendRequestsTurnOffBody_other": "Masz {{count}} oczekujących zaproszeń do znajomych. Wyłączenie zaproszeń do znajomych odrzuci je bez pokazywania.",
+      "friendRequestsBlockedNote": "Zablokowane, gdy włączona jest opcja „Blokuj wszystkie zaproszenia”. Twój wybór powyżej będzie obowiązywał ponownie po jej wyłączeniu.",
+      "blockInvitesConfirmTitle": "Zablokować wszystkie zaproszenia?",
+      "blockInvitesConfirmBody_one": "Masz oczekujące zaproszenie do znajomych. Zablokowanie wszystkich zaproszeń odrzuci je bez pokazywania, podobnie jak każde inne zaproszenie.",
+      "blockInvitesConfirmBody_other": "Masz {{count}} oczekujących zaproszeń do znajomych. Zablokowanie wszystkich zaproszeń odrzuci je bez pokazywania, podobnie jak każde inne zaproszenie.",
+      "friendRequestsTurnOffBody_few": "Masz {{count}} oczekujące zaproszenia do znajomych. Wyłączenie zaproszeń do znajomych odrzuci je bez pokazywania.",
+      "friendRequestsTurnOffBody_many": "Masz {{count}} oczekujących zaproszeń do znajomych. Wyłączenie zaproszeń do znajomych odrzuci je bez pokazywania.",
       "showPresence": "Pokazuj obecność użytkowników",
       "showPresenceNote": "Pokazuj, kiedy użytkownicy są online, offline lub niedostępni. Twoja obecność będzie widoczna dla innych.",
       "showHomeserverSoftware": "Pokazuj oprogramowanie serwera",
@@ -2740,7 +2782,9 @@
       "ignoredUsersHidden_one": "{{count}} ignorowany użytkownik, ukryty w trybie streamera",
       "ignoredUsersHidden_few": "{{count}} ignorowani użytkownicy, ukryci w trybie streamera",
       "ignoredUsersHidden_many": "{{count}} ignorowanych użytkowników, ukrytych w trybie streamera",
-      "ignoredUsersHidden_other": "{{count}} ignorowanego użytkownika, ukrytego w trybie streamera"
+      "ignoredUsersHidden_other": "{{count}} ignorowanego użytkownika, ukrytego w trybie streamera",
+      "blockInvitesConfirmBody_few": "Masz {{count}} oczekujące zaproszenia do znajomych. Zablokowanie wszystkich zaproszeń odrzuci je bez pokazywania, podobnie jak każde inne zaproszenie.",
+      "blockInvitesConfirmBody_many": "Masz {{count}} oczekujących zaproszeń do znajomych. Zablokowanie wszystkich zaproszeń odrzuci je bez pokazywania, podobnie jak każde inne zaproszenie."
     },
     "language": {
       "title": "Język",
@@ -3657,7 +3701,8 @@
     "fullChangelog": "Pełny dziennik zmian na GitHubie",
     "version": "Wersja {{version}}",
     "dateVersion": "{{date}} · Wersja {{version}}",
-    "website": "Strona internetowa"
+    "website": "Strona internetowa",
+    "unread": "Nieprzeczytane"
   },
   "desktopPicker": {
     "title": "Udostępnij ekran",

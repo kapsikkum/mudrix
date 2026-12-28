@@ -9,6 +9,7 @@ import { useAtom, useAtomValue, useSetAtom } from 'jotai';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
+import type { FriendRequestsOpen } from '@mudrix/core';
 import {
   ChatCircleIcon,
   HardDrivesIcon,
@@ -65,6 +66,8 @@ import { formatPronouns } from '@/util/profileFields';
 import { useToast } from '@/app/hooks/useToast';
 import { useIgnoredUsers, useUnignoreUser } from '@/app/hooks/useIgnoredUsers';
 import { startDm } from '@/app/hooks/useDms';
+import { friendForUser, useFriendsState } from '@/app/features/inbox/useFriends';
+import { useFriendActions } from '@/app/features/inbox/useFriendActions';
 import { fetchMediaBlobUrl, useAvatarBlobUrl } from '@/app/components/Avatar';
 import { getErrorMessage } from '@/util/error';
 import { MediaLightbox } from '@/app/components/MediaLightbox/MediaLightbox';
@@ -203,6 +206,35 @@ export function UserProfilePopup() {
   const syncReady = useSyncReady();
   const confirmDialog = useConfirm();
   const cropImage = useCropImage();
+  const { friends, loaded: friendsLoaded } = useFriendsState(client);
+  const {
+    busyAction: friendBusyAction,
+    begin: beginFriendAction,
+    end: endFriendAction,
+    run: runFriendActionShared,
+  } = useFriendActions(client);
+  const [friendRequestsOpenFor, setFriendRequestsOpenFor] = useState<FriendRequestsOpen | null>(
+    null
+  );
+
+  // Whether this person takes friend requests, from their public profile field. Missing or
+  // unreadable stays "unknown" (never a no); the core reads it again when the request is sent.
+  useEffect(() => {
+    setFriendRequestsOpenFor(null);
+    if (!client || isOwn || !profileState?.userId) return;
+    let cancelled = false;
+    client
+      .friendRequestsOpenFor(profileState.userId)
+      .then((value) => {
+        if (!cancelled) setFriendRequestsOpenFor(value);
+      })
+      .catch(() => {
+        if (!cancelled) setFriendRequestsOpenFor('unknown');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [client, isOwn, profileState?.userId]);
 
   const presence: PresenceState | undefined = (() => {
     if (!showPresence || !syncReady) return undefined;
@@ -572,6 +604,96 @@ export function UserProfilePopup() {
     }
   }, [client, profile, setCurrentRoom, setSidebarView, navigate, handleClose, toast, t]);
 
+  // The shared runner owns the synchronous busy claim (a request to someone we ignore
+  // fails in the core with its unblock message, and the shared runner toasts it).
+  const runFriendAction = useCallback(
+    async (busy: string, run: (userId: string) => Promise<unknown>) => {
+      const userId = profileState?.userId;
+      if (!client || !userId) return;
+      await runFriendActionShared(userId, busy, (target) => run(target));
+    },
+    [client, profileState?.userId, runFriendActionShared]
+  );
+
+  const handleAddFriend = useCallback(async () => {
+    const userId = profileState?.userId;
+    // Until the friends list has loaded, `friendEntry` below is unknown rather than absent:
+    // offering Add Friend then could silently accept this person's own incoming request
+    // (the core treats a send to someone who already asked as their yes).
+    if (!client || !userId || friendBusyAction || friendRequestsOpenFor === null || !friendsLoaded)
+      return;
+    if (friendRequestsOpenFor === 'unknown') {
+      const name = profile?.displayName ?? userId;
+      const ok = await confirmDialog({
+        title: t('friends.unknownTitle', { name }),
+        message: extFields?.isMudrixUser
+          ? t('friends.unknownMudrix', { name })
+          : t('friends.unknownGeneric'),
+        confirmLabel: t('friends.addFriend'),
+      });
+      if (!ok) return;
+    }
+    await runFriendAction('send', (target) =>
+      client.sendFriendRequest(target, friendRequestsOpenFor === 'unknown')
+    );
+  }, [
+    client,
+    profileState?.userId,
+    profile?.displayName,
+    extFields?.isMudrixUser,
+    friendBusyAction,
+    friendRequestsOpenFor,
+    friendsLoaded,
+    confirmDialog,
+    runFriendAction,
+    t,
+  ]);
+
+  const handleAcceptFriend = useCallback(
+    () => runFriendAction('accept', (target) => client!.acceptFriendRequest(target)),
+    [client, runFriendAction]
+  );
+
+  const handleDeclineFriend = useCallback(
+    () => runFriendAction('decline', (target) => client!.declineFriendRequest(target)),
+    [client, runFriendAction]
+  );
+
+  const handleCancelFriendRequest = useCallback(
+    () => runFriendAction('cancel', (target) => client!.cancelFriendRequest(target)),
+    [client, runFriendAction]
+  );
+
+  const handleRemoveFriend = useCallback(async () => {
+    const userId = profileState?.userId;
+    if (!client || !userId) return;
+    if (!beginFriendAction(userId, 'remove')) return;
+    try {
+      const name = profile?.displayName ?? userId;
+      const ok = await confirmDialog({
+        title: t('friends.removeTitle', { name }),
+        message: t('friends.removeBody'),
+        confirmLabel: t('friends.removeFriend'),
+        danger: true,
+      });
+      if (!ok) return;
+      await client.removeFriend(userId);
+    } catch (err) {
+      toast.error(t('friends.actionFailed', { error: getErrorMessage(err) }));
+    } finally {
+      endFriendAction(userId);
+    }
+  }, [
+    client,
+    profileState?.userId,
+    profile?.displayName,
+    confirmDialog,
+    beginFriendAction,
+    endFriendAction,
+    toast,
+    t,
+  ]);
+
   const handleStartCall = useCallback(async () => {
     const roomId = profileState?.roomId;
     if (!callActions || !roomId) return;
@@ -779,6 +901,21 @@ export function UserProfilePopup() {
     </div>
   );
 
+  const friendEntry = friendForUser(friends, profileState?.userId);
+  const friendBusy = friendBusyAction !== null;
+  const messageButton = (variant: 'primary' | 'secondary') => (
+    <Button
+      variant={variant}
+      className={css.primaryBtn}
+      loading={startingDm}
+      spinnerWhileLoading
+      onClick={handleStartDm}
+    >
+      <ChatCircleIcon size={16} />
+      {t('profile.message')}
+    </Button>
+  );
+
   const primaryActions = isOwn ? (
     <div className={css.primaryRow}>
       <Button variant="secondary" className={css.primaryBtn} onClick={openAccountSettings}>
@@ -787,29 +924,91 @@ export function UserProfilePopup() {
       </Button>
     </div>
   ) : (
-    profileState.roomId && (
+    <>
       <div className={css.primaryRow}>
-        <Button
-          variant="primary"
-          className={css.primaryBtn}
-          loading={startingDm}
-          onClick={handleStartDm}
-        >
-          <ChatCircleIcon size={16} />
-          {t('profile.message')}
-        </Button>
-        {canCall && (
-          <IconButton
-            size="md"
-            tooltip={t('call.startCall')}
-            aria-label={t('call.startCall')}
-            disabled={startingCall}
-            onClick={handleStartCall}
-          >
-            <PhoneIcon size={18} />
-          </IconButton>
+        {friendEntry?.status === 'friend' && (
+          <>
+            {messageButton('primary')}
+            {canCall && (
+              <IconButton
+                size="md"
+                tooltip={t('call.startCall')}
+                aria-label={t('call.startCall')}
+                disabled={startingCall}
+                onClick={handleStartCall}
+              >
+                <PhoneIcon size={18} />
+              </IconButton>
+            )}
+          </>
         )}
-        {hasModActions && (
+        {friendEntry?.status === 'incoming' && (
+          <>
+            <Button
+              variant="secondary"
+              className={css.primaryBtn}
+              loading={friendBusyAction === 'decline'}
+              spinnerWhileLoading
+              disabled={friendBusy}
+              onClick={handleDeclineFriend}
+            >
+              <XIcon size={16} />
+              {t('common.decline')}
+            </Button>
+            <Button
+              variant="primary"
+              className={css.primaryBtn}
+              loading={friendBusyAction === 'accept'}
+              spinnerWhileLoading
+              disabled={friendBusy}
+              onClick={handleAcceptFriend}
+            >
+              <CheckIcon size={16} />
+              {t('common.accept')}
+            </Button>
+          </>
+        )}
+        {friendEntry?.status === 'outgoing' && (
+          <>
+            <Button variant="secondary" className={css.primaryBtn} disabled>
+              {t('friends.requestSent')}
+            </Button>
+            <Button
+              variant="secondary"
+              className={css.primaryBtn}
+              loading={friendBusyAction === 'cancel'}
+              spinnerWhileLoading
+              disabled={friendBusy}
+              onClick={handleCancelFriendRequest}
+            >
+              <XIcon size={16} />
+              {t('friends.cancelRequest')}
+            </Button>
+          </>
+        )}
+        {friendsLoaded &&
+          !friendEntry &&
+          (friendRequestsOpenFor === 'yes' || friendRequestsOpenFor === 'unknown') && (
+            <>
+              <Button
+                variant="primary"
+                className={css.primaryBtn}
+                loading={friendBusyAction === 'send'}
+                spinnerWhileLoading
+                disabled={friendBusy}
+                onClick={handleAddFriend}
+              >
+                <UserPlusIcon size={16} />
+                {t('friends.addFriend')}
+              </Button>
+              {profileState.roomId && messageButton('secondary')}
+            </>
+          )}
+        {!friendEntry &&
+          (friendRequestsOpenFor === 'no' || friendRequestsOpenFor === null) &&
+          profileState.roomId &&
+          messageButton('primary')}
+        {profileState.roomId && hasModActions && (
           <IconButton
             ref={modMenuBtnRef}
             size="md"
@@ -828,7 +1027,24 @@ export function UserProfilePopup() {
           </IconButton>
         )}
       </div>
-    )
+      {friendEntry?.status === 'friend' && (
+        <div className={css.modActions}>
+          <Button
+            variant="secondary"
+            className={css.modActionBtn}
+            loading={friendBusyAction === 'remove'}
+            spinnerWhileLoading
+            disabled={friendBusy}
+            onClick={handleRemoveFriend}
+          >
+            {t('friends.removeFriend')}
+          </Button>
+        </div>
+      )}
+      {friendsLoaded && !friendEntry && friendRequestsOpenFor === 'no' && (
+        <p className={css.note}>{t('friends.notTakingRequests', { name: profile.displayName })}</p>
+      )}
+    </>
   );
 
   const detailRows = (

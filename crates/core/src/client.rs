@@ -206,6 +206,11 @@ pub struct MudrixClient {
     pub(crate) role_tags: crate::role_tags::RoleTagsCache,
     pub(crate) stores: crate::store_pause::StoreGate,
     pub(crate) catch_ups: crate::catch_up::CatchUps,
+    /// Friendship subsystem state (rooms being cleaned up; see `friends`)
+    pub(crate) friends: crate::friends::FriendsState,
+    /// Serializes `start_dm` opens on this account and remembers DMs created this
+    /// session while their `m.direct` entry is still syncing (see `rooms`)
+    pub(crate) dm_opens: crate::rooms::DmOpenState,
 }
 
 impl MudrixClient {
@@ -313,6 +318,8 @@ impl MudrixClient {
             role_tags,
             stores: Default::default(),
             catch_ups: Default::default(),
+            friends: Default::default(),
+            dm_opens: Default::default(),
         }
     }
 

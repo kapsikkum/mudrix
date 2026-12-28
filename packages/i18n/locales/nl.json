@@ -41,6 +41,8 @@
     "locationNotification": "Heeft een locatie gedeeld",
     "pollNotification": "Peiling: {{question}}",
     "inviteNotification": "{{name}} heeft je uitgenodigd",
+    "friendRequestNotification": "{{name}} heeft je een vriendschapsverzoek gestuurd",
+    "friendAcceptedNotification": "{{name}} heeft je vriendschapsverzoek geaccepteerd",
     "notificationTitle": "{{sender}} in {{room}}",
     "emoji": "Emoji",
     "members": "Leden",
@@ -1583,7 +1585,12 @@
       "inCall_other": "{{count}} personen in het gesprek",
       "friendsHeading": "Activiteit van vrienden",
       "whatsNewHeading": "Nieuw",
-      "readAll": "Alles lezen"
+      "readAll": "Alles lezen",
+      "unreadMentionsHeading": "Ongelezen vermeldingen",
+      "pendingInvitesHeading": "Openstaande uitnodigingen",
+      "spaceLabel": "Space",
+      "acceptInvite": "Uitnodiging voor {{name}} accepteren",
+      "declineInvite": "Uitnodiging voor {{name}} afwijzen"
     },
     "undecryptable": {
       "group_one": "{{count}} bericht kon niet worden ontsleuteld",
@@ -2018,6 +2025,7 @@
   "inbox": {
     "title": "Postvak",
     "tabInvites": "Uitnodigingen",
+    "tabFriends": "Vrienden",
     "tabMentions": "Vermeldingen",
     "invitedBy": "Uitgenodigd door {{name}}",
     "emptyInvites": "Geen openstaande uitnodigingen",
@@ -2039,6 +2047,27 @@
     "newMessages_one": "{{count}} nieuw bericht",
     "newMessages_other": "{{count}} nieuwe berichten",
     "calledYou": "{{name}} heeft gebeld"
+  },
+  "friends": {
+    "addFriend": "Vriend toevoegen",
+    "requestSent": "Verzoek verzonden",
+    "cancelRequest": "Verzoek annuleren",
+    "removeFriend": "Vriend verwijderen",
+    "incomingLabel": "Vriendschapsverzoek",
+    "friendLabel": "Vriend",
+    "friendSince": "Vrienden sinds {{when}}",
+    "notTakingRequests": "{{name}} accepteert geen vriendschapsverzoeken",
+    "unknownMudrix": "{{name}} moet Mudrix mogelijk bijwerken om vriendschapsverzoeken te zien.",
+    "unknownGeneric": "Hun app ondersteunt mogelijk geen vriendschapsverzoeken.",
+    "unknownTitle": "Een vriendschapsverzoek naar {{name}} sturen?",
+    "removeTitle": "{{name}} als vriend verwijderen?",
+    "removeBody": "Jullie zijn dan geen vrienden meer. Je kunt later een nieuw vriendschapsverzoek sturen.",
+    "actionFailed": "Vriendschapsactie mislukt: {{error}}",
+    "declineAndBlock": "Afwijzen en blokkeren",
+    "declineAndBlockTitle": "{{name}} afwijzen en blokkeren?",
+    "declineAndBlockBody": "Dit wijst het vriendschapsverzoek af en blokkeert {{id}}. Je ziet hun berichten niet meer en ontvangt geen verdere vriendschapsverzoeken van hen. Je kunt dit ongedaan maken via hun profiel.",
+    "declineAndBlockFailed": "Afwijzen en blokkeren mislukt: {{error}}",
+    "emptyFriends": "Nog geen vrienden"
   },
   "invite": {
     "inviteTo": "Uitnodigen voor {{name}}",
@@ -2608,6 +2637,17 @@
       "blockInvites": "Alle uitnodigingen blokkeren",
       "blockInvitesNote": "Niemand kan je uitnodigen voor kamers of een DM met je starten. Je homeserver weigert de uitnodigingen.",
       "blockInvitesFailed": "Uitnodigingen blokkeren bijwerken mislukt: {{error}}",
+      "friendRequests": "Vriendschapsverzoeken",
+      "friendRequestsNote": "Mensen kunnen je vriendschapsverzoeken sturen. Als dit uit staat, worden binnenkomende verzoeken afgewezen zonder ze aan je te tonen.",
+      "friendRequestsPrivacyNote": "Je keuze staat in je openbare profiel, dus iedereen kan zien of je vriendschapsverzoeken accepteert. Servers kunnen zien wie met wie bevriend is en sinds wanneer. Een vriendschap op dit apparaat vergeten verwijdert de kamers op de server niet.",
+      "friendRequestsFailed": "Bijwerken van vriendschapsverzoeken mislukt: {{error}}",
+      "friendRequestsTurnOffTitle": "Vriendschapsverzoeken uitschakelen?",
+      "friendRequestsTurnOffBody_one": "Je hebt een wachtend vriendschapsverzoek. Vriendschapsverzoeken uitschakelen wijst het af zonder het te tonen.",
+      "friendRequestsTurnOffBody_other": "Je hebt {{count}} wachtende vriendschapsverzoeken. Vriendschapsverzoeken uitschakelen wijst ze af zonder ze te tonen.",
+      "friendRequestsBlockedNote": "Geblokkeerd zolang ‘Alle uitnodigingen blokkeren’ is ingeschakeld. Je keuze hierboven geldt weer wanneer je dit uitschakelt.",
+      "blockInvitesConfirmTitle": "Alle uitnodigingen blokkeren?",
+      "blockInvitesConfirmBody_one": "Je hebt een wachtend vriendschapsverzoek. Alle uitnodigingen blokkeren wijst het af zonder het te tonen, net als elke andere uitnodiging.",
+      "blockInvitesConfirmBody_other": "Je hebt {{count}} wachtende vriendschapsverzoeken. Alle uitnodigingen blokkeren wijst ze af zonder ze te tonen, net als elke andere uitnodiging.",
       "showPresence": "Aanwezigheid van gebruikers tonen",
       "showPresenceNote": "Toon wanneer gebruikers online, offline of niet beschikbaar zijn. Je aanwezigheid is zichtbaar voor anderen.",
       "showHomeserverSoftware": "Homeserver-software tonen",
@@ -3529,7 +3569,8 @@
     "fullChangelog": "Volledige changelog op GitHub",
     "version": "Versie {{version}}",
     "dateVersion": "{{date}} · Versie {{version}}",
-    "website": "Website"
+    "website": "Website",
+    "unread": "Ongelezen"
   },
   "desktopPicker": {
     "title": "Scherm delen",

@@ -580,6 +580,48 @@ data class EventVersion(
     val masked: String? = null,
 )
 
+/**
+ * One person and their friendship with us, as the apps show it. Calls take a user, never a
+ * room, so apps never deal with duplicates.
+ */
+@Serializable
+data class Friend(
+    val userId: String,
+    val displayName: String? = null,
+    val avatarUrl: String? = null,
+    val status: FriendStatus,
+    /**
+     * Both sides sent a pending request for this person (an incoming and an outgoing room
+     * both exist), whatever the representative `status` above. A crossed request is the
+     * sender's yes to ours, so closing friend requests never declines it — callers counting
+     * what a close would decline must leave these out.
+     */
+    val crossed: Boolean,
+    val roomId: String,
+    val dmRoomId: String? = null,
+    /** The winning room's creation time, ms since the epoch */
+    val since: Long? = null,
+)
+
+/**
+ * Whether someone's profile says they take friend requests. Anything but an explicit boolean
+ * is `Unknown`: missing is not a no (the server may not share extended profiles).
+ */
+@Serializable
+enum class FriendRequestsOpen {
+    @SerialName("yes") yes,
+    @SerialName("no") no,
+    @SerialName("unknown") unknown,
+}
+
+/** A friendship's status across all rooms shared with one person */
+@Serializable
+enum class FriendStatus {
+    @SerialName("friend") friend,
+    @SerialName("incoming") incoming,
+    @SerialName("outgoing") outgoing,
+}
+
 /** Files uploaded with `uploadFile`, to send as one message with `sendGallery` */
 @Serializable
 data class GalleryFiles(
@@ -1171,7 +1213,7 @@ data class Notification(
     val isDirect: Boolean,
     /** When the message was sent, in milliseconds since the Unix epoch */
     val ts: Long,
-    /** A plain message, a file, a sticker, a poll or an invite */
+    /** A plain message, a file, a sticker, a poll, an invite or a friend request */
     val kind: NotificationKind,
     /** The thread's root event when the message is a thread reply, so a tap opens the thread */
     val threadId: String? = null,
@@ -1190,6 +1232,7 @@ enum class NotificationKind {
     @SerialName("sticker") sticker,
     @SerialName("poll") poll,
     @SerialName("invite") invite,
+    @SerialName("friendRequest") friendRequest,
 }
 
 /** How much a room notifies */
@@ -2521,6 +2564,54 @@ sealed interface UiaOutcome {
     }
 }
 
+/**
+ * One unread event worth answering, newest first across every room: a mention, an unread reply
+ * in a thread the user takes part in, or an unread DM. Built from the loaded events the unread
+ * counts already scan, so a row can only name an event that is already on this device.
+ */
+@Serializable
+data class UnreadFeedItem(
+    /** The event's ID: jump to it (in its thread, when `thread_root` is set) */
+    val eventId: String,
+    val kind: UnreadFeedKind,
+    val roomId: String,
+    /** The room's name; for a DM, the other person's name when known */
+    val roomName: String? = null,
+    val roomAvatarUrl: String? = null,
+    val isDirect: Boolean,
+    /** The other person in a direct chat */
+    val dmUserId: String? = null,
+    val dmUserName: String? = null,
+    val dmUserAvatarUrl: String? = null,
+    /** The thread the message is in */
+    val threadRoot: String? = null,
+    val senderId: String,
+    val senderName: String? = null,
+    val senderAvatarUrl: String? = null,
+    /** Per-message profile (MSC4144) the message was sent with */
+    val persona: PersonaView? = null,
+    /** Milliseconds since the Unix epoch of the message */
+    val timestamp: Long,
+    /**
+     * One-line snippet from the same preview as the room list: reply quotes stripped, spoiler
+     * text masked. Empty for every non-text kind and for a message that can't be shown
+     * (not yet decrypted), where the app shows its usual generic label for `preview_kind`.
+     */
+    val body: String,
+    val previewKind: LastMessageKind,
+)
+
+/**
+ * Why an event is in the unread feed. One event gets one row: a mention that is also a DM or a
+ * thread reply is a `Mention`, not one row per reason.
+ */
+@Serializable
+enum class UnreadFeedKind {
+    @SerialName("mention") mention,
+    @SerialName("threadReply") threadReply,
+    @SerialName("directMessage") directMessage,
+}
+
 /** A message that mentions the user and hasn't been read yet */
 @Serializable
 data class UnreadMention(
@@ -3230,6 +3321,13 @@ class MudrixClient(handle: Long, props: JsonObject) : Remote(handle, props) {
     suspend fun unreadMentions(roomId: String, limit: Long): List<UnreadMention> =
         Runtime.call("MudrixClient.unreadMentions", handle, listOf(Arg.value<String>(roomId), Arg.value<Long>(limit)))
 
+    /**
+     * Everything waiting unread across every room, newest first: mentions, unread replies
+     * in threads the user takes part in, and unread DMs, one row per event, with a snippet.
+     */
+    suspend fun unreadFeed(limit: Long): List<UnreadFeedItem> =
+        Runtime.call("MudrixClient.unreadFeed", handle, listOf(Arg.value<Long>(limit)))
+
     /** Every thread in the room with unread replies, and how many of them mention the user. */
     suspend fun threadUnreads(roomId: String): List<ThreadUnread> =
         Runtime.call("MudrixClient.threadUnreads", handle, listOf(Arg.value<String>(roomId)))
@@ -3900,6 +3998,97 @@ class MudrixClient(handle: Long, props: JsonObject) : Remote(handle, props) {
     /** Has the server send a delayed event right now. */
     suspend fun sendDelayedEventNow(delayId: String) {
         Runtime.callUnit("MudrixClient.sendDelayedEventNow", handle, listOf(Arg.value<String>(delayId)))
+    }
+
+    /**
+     * Calls `listener` with the full friends list (friends, incoming and outgoing
+     * requests) now and on every change. Also runs the automatic clean-ups: ended and
+     * duplicate rooms, unseen declines while requests are closed, ignored users.
+     */
+    fun watchFriends(listener: (List<Friend>) -> Unit): Subscription =
+        Runtime.watch("MudrixClient.watchFriends", handle, listOf(Arg.listener<List<Friend>>(listener)), ::Subscription)
+
+    /**
+     * Calls `listener` with whether this account takes friend requests (the switch and
+     * "Block all invites" combined) now and on every change, keeping the public profile
+     * copy in step.
+     */
+    fun watchFriendRequestsOpen(listener: (Boolean) -> Unit): Subscription =
+        Runtime.watch("MudrixClient.watchFriendRequestsOpen", handle, listOf(Arg.listener<Boolean>(listener)), ::Subscription)
+
+    /**
+     * The counterparty of a hidden friendship room, for routing a direct `/r/` or `/dm/`
+     * link to it (any duplicate room resolves, not just the friends-list representative).
+     * Null for ordinary, unknown, ended or suppressed rooms: a request declined unseen
+     * while requests are closed, or from an ignored user, never reveals its sender here.
+     */
+    suspend fun friendshipPeerForRoom(roomId: String): String? =
+        Runtime.call("MudrixClient.friendshipPeerForRoom", handle, listOf(Arg.value<String>(roomId)))
+
+    /**
+     * Sets whether this account takes friend requests. Turning it off declines waiting
+     * requests unseen; friends and sent requests stay.
+     */
+    suspend fun setFriendRequestsOpen(open: Boolean) {
+        Runtime.callUnit("MudrixClient.setFriendRequestsOpen", handle, listOf(Arg.value<Boolean>(open)))
+    }
+
+    /**
+     * Rewrites the public `friend_requests_open` profile field from the switch and
+     * "Block all invites"; resolves to the effective state. For the app to call after
+     * toggling "Block all invites".
+     */
+    suspend fun reconcileFriendRequestsOpen(): Boolean =
+        Runtime.call("MudrixClient.reconcileFriendRequestsOpen", handle, listOf())
+
+    /**
+     * Whether `user_id`'s profile says they take friend requests: "yes", "no" or
+     * "unknown" (missing, not a boolean, or unreadable — never a no).
+     */
+    suspend fun friendRequestsOpenFor(userId: String): FriendRequestsOpen =
+        Runtime.call("MudrixClient.friendRequestsOpenFor", handle, listOf(Arg.value<String>(userId)))
+
+    /**
+     * Sends a friend request to `user_id` and resolves to the friendship room ID.
+     * Re-reads their profile first: "no" fails, "unknown" fails unless
+     * `even_if_unknown`. Accepts instead when they already asked; a no-op (same room)
+     * when ours is already out or we're already friends.
+     */
+    suspend fun sendFriendRequest(userId: String, evenIfUnknown: Boolean): String =
+        Runtime.call("MudrixClient.sendFriendRequest", handle, listOf(Arg.value<String>(userId), Arg.value<Boolean>(evenIfUnknown)))
+
+    /**
+     * Accepts `user_id`'s friend request: joins the room and checks its real state
+     * before it may be hidden as a friendship.
+     */
+    suspend fun acceptFriendRequest(userId: String) {
+        Runtime.callUnit("MudrixClient.acceptFriendRequest", handle, listOf(Arg.value<String>(userId)))
+    }
+
+    /** Declines `user_id`'s friend request. The sender is told nothing. */
+    suspend fun declineFriendRequest(userId: String) {
+        Runtime.callUnit("MudrixClient.declineFriendRequest", handle, listOf(Arg.value<String>(userId)))
+    }
+
+    /**
+     * Cancels our outgoing request to `user_id`: the invite is withdrawn first, then
+     * the room left and forgotten, so it disappears from their list too.
+     */
+    suspend fun cancelFriendRequest(userId: String) {
+        Runtime.callUnit("MudrixClient.cancelFriendRequest", handle, listOf(Arg.value<String>(userId)))
+    }
+
+    /** Ends the friendship with `user_id` in every room shared with them. */
+    suspend fun removeFriend(userId: String) {
+        Runtime.callUnit("MudrixClient.removeFriend", handle, listOf(Arg.value<String>(userId)))
+    }
+
+    /**
+     * Blocks `user_id` and ends the friendship: ignore first (the server then stops
+     * their requests), then withdraw/decline, leave and forget. Not a ban.
+     */
+    suspend fun blockFriend(userId: String) {
+        Runtime.callUnit("MudrixClient.blockFriend", handle, listOf(Arg.value<String>(userId)))
     }
 
     /** Calls `listener` when tokens are refreshed (store the new session) or the session ends. */

@@ -13,7 +13,6 @@ import {
   EnvelopeSimpleIcon,
   LinkIcon,
   ShieldWarningIcon,
-  NewspaperIcon,
   SpeakerHighIcon,
   XIcon,
 } from '@phosphor-icons/react';
@@ -22,22 +21,30 @@ import {
   exploreOpenAtom,
   inboxOpenAtom,
   newDmOpenAtom,
+  openRoomThreadAtom,
   pendingEventJumpAtom,
   sessionVerificationAtom,
   settingsOpenAtom,
   settingsPageAtom,
+  toggleUserProfileAtom,
   verifySkippedDeviceAtom,
-  whatsNewOpenAtom,
   type SettingsPage,
 } from '@/app/store/atoms';
 import { Avatar } from '@/app/components/Avatar';
 import { Button } from '@/app/components/Button';
 import { parentSpacesOf, useAllJoinedSpaces, useProfile, useSpaceGraph } from '@/app/data';
 import { useInvites, type Invite } from '@/app/features/inbox/useInvites';
-import { useMentions, type Mention } from '@/app/features/inbox/useMentions';
+import { useUnreadFeed } from '@/app/features/inbox/useUnreadFeed';
+import { unreadFeedSnippet, type UnreadFeedItem } from '@/app/features/inbox/unreadFeed';
+import { personaAvatar, personaColorId } from '@/app/features/timeline/message/entry';
 import { useJoinVoiceRoom } from '@/app/features/calls/useJoinVoiceRoom';
 import { useRoomEntries, type RoomEntry } from '@/app/features/roomSwitcher/roomEntries';
-import { latestWhatsNew } from '@/app/features/whatsNew';
+import { useInviteActions } from '@/app/features/inbox/useInviteActions';
+import { useFriendActions } from '@/app/features/inbox/useFriendActions';
+import { mergePendingInvites } from '@/app/features/inbox/friendRequests';
+import { incomingFriendRequests, useFriends, type Friend } from '@/app/features/inbox/useFriends';
+import { useOpenRoomPreview } from '@/app/features/roomPreview/roomPreviewAtom';
+import { WhatsNewPanel } from '@/app/features/whatsNew/WhatsNewPanel';
 import { formatUserId } from '@/util/matrix';
 import { MODIFIER_KEY } from '@/app/util/platform';
 import { PersonAvatar } from './ActiveNowPanel';
@@ -45,12 +52,11 @@ import { useActiveVoiceCards } from './useActiveVoiceCards';
 import * as css from './HomeWelcome.css';
 import { CaretRightIcon } from '@/app/components/icons/directional';
 
-const CATCH_UP_INVITES = 3;
-const CATCH_UP_MENTIONS = 4;
+const HOME_INVITES_SHOWN = 3;
+const HOME_MENTIONS_SHOWN = 6;
 const RECENT_ROOMS = 6;
 const LIVE_ROOMS = 4;
 const LIVE_AVATARS = 4;
-const NOTES_SHOWN = 4;
 
 /** Puts a block in line for the staggered entrance. */
 const step = (i: number) => ({ '--i': i }) as CSSProperties;
@@ -81,27 +87,6 @@ function relativeTime(t: TFunction, language: string, ts: number): string {
   const days = Math.floor(hours / 24);
   if (days < 30) return rtf.format(-days, 'day');
   return new Intl.DateTimeFormat(language, { month: 'short', day: 'numeric' }).format(ts);
-}
-
-/** The first few bullets of the release notes as plain text (links, code and emphasis stripped). */
-function noteHighlights(markdown: string): string[] {
-  const notes: string[] = [];
-  let sections = 0;
-  for (const line of markdown.split(/\r?\n/)) {
-    // Only the first section (what is new); the next one lists fixes.
-    if (/^##\s/.test(line)) sections += 1;
-    if (sections > 1) break;
-    const match = /^\s*[-*]\s+(.+)$/.exec(line);
-    if (!match) continue;
-    notes.push(
-      match[1]
-        .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
-        .replace(/[`*_]/g, '')
-        .trim()
-    );
-    if (notes.length >= NOTES_SHOWN) break;
-  }
-  return notes;
 }
 
 function Panel({
@@ -152,7 +137,9 @@ export function HomeWelcome({ client }: { client: MudrixClient }) {
   const setSettingsPage = useSetAtom(settingsPageAtom);
   const setInboxOpen = useSetAtom(inboxOpenAtom);
   const setPendingJump = useSetAtom(pendingEventJumpAtom);
-  const setWhatsNewOpen = useSetAtom(whatsNewOpenAtom);
+  const setOpenRoomThread = useSetAtom(openRoomThreadAtom);
+  const openRoomPreview = useOpenRoomPreview();
+  const toggleProfile = useSetAtom(toggleUserProfileAtom);
   const { status: verification } = useAtomValue(sessionVerificationAtom);
   const [skippedDevice, setSkippedDevice] = useAtom(verifySkippedDeviceAtom);
   const deviceId = client.session().deviceId;
@@ -164,7 +151,17 @@ export function HomeWelcome({ client }: { client: MudrixClient }) {
   const graph = useSpaceGraph();
 
   const invites = useInvites();
-  const { mentions } = useMentions(true);
+  const friends = useFriends(client);
+  const friendInvites = useMemo(
+    () => incomingFriendRequests(friends).sort((a, b) => (b.since ?? 0) - (a.since ?? 0)),
+    [friends]
+  );
+  const {
+    busyId: friendBusyId,
+    acceptingId: friendAcceptingId,
+    run: runFriendActionShared,
+  } = useFriendActions(client);
+  const unreadItems = useUnreadFeed(client, HOME_MENTIONS_SHOWN);
 
   const openSettings = (page: SettingsPage) => {
     setSettingsPage(page);
@@ -185,22 +182,70 @@ export function HomeWelcome({ client }: { client: MudrixClient }) {
 
   const live = useActiveVoiceCards(client);
 
-  const whatsNew = useMemo(() => latestWhatsNew(i18n.language), [i18n.language]);
-  const highlights = useMemo(() => (whatsNew ? noteHighlights(whatsNew.markdown) : []), [whatsNew]);
+  // One newest-first list across friend requests and room invites: timestamped rows first
+  // (a friend request's `since` is null until the core can read it, and no timestamp is
+  // invented for it), unknown-time rows after, capped together so neither kind can crowd
+  // the other out of Home entirely.
+  const shownInvites = useMemo(
+    () => mergePendingInvites(friendInvites, invites, HOME_INVITES_SHOWN),
+    [friendInvites, invites]
+  );
+  const shownMentions = unreadItems.slice(0, HOME_MENTIONS_SHOWN);
+  const hasMentions = shownMentions.length > 0;
+  const hasInvites = shownInvites.length > 0;
+  const hasLists = hasMentions || hasInvites;
 
-  const shownInvites = invites.slice(0, CATCH_UP_INVITES);
-  const shownMentions = mentions.slice(0, CATCH_UP_MENTIONS);
-  const hasCatchUp = shownInvites.length + shownMentions.length > 0;
+  // Accepting opens the room, space or DM, as in the Inbox. Friend requests below go through
+  // the core friend calls instead (never `acceptInvite` on their hidden rooms) and stay on Home.
+  const inviteActions = useInviteActions({
+    client,
+    onAccepted: (invite) => navigate(roomPath(invite.kind, invite.roomId)),
+  });
+
+  const friendInviteName = (friend: Friend) => friend.displayName ?? formatUserId(friend.userId);
+
+  // Friend actions and room-invite actions serialize against each other (see Inbox).
+  const anyActionBusy = friendBusyId !== null || inviteActions.busyId !== null;
+
+  const runFriendAction = async (friend: Friend, run: () => Promise<void>, accepting = false) => {
+    if (inviteActions.busyId) return;
+    await runFriendActionShared(friend.userId, 'friend', () => run(), accepting);
+  };
+
+  const openFriendProfile = (friend: Friend, element: HTMLElement) => {
+    const rect = element.getBoundingClientRect();
+    toggleProfile({
+      userId: friend.userId,
+      anchorRect: { top: rect.top, left: rect.left, width: rect.width, height: rect.height },
+      triggerElement: element,
+    });
+  };
 
   const spaceNameOf = (roomId: string) => {
     const parentId = parentSpacesOf(graph, roomId)[0];
     return parentId ? (spaces.find((s) => s.id === parentId)?.name ?? null) : null;
   };
 
-  const openMention = (mention: Mention) => {
-    if (mention.eventId) setPendingJump({ roomId: mention.roomId, eventId: mention.eventId });
-    navigate(roomPath(mention.kind, mention.roomId));
+  // As in the Inbox: an item in a thread opens that thread, anything else jumps to the exact event.
+  const openUnreadItem = (item: UnreadFeedItem) => {
+    const kind = item.isDirect ? 'dm' : 'room';
+    if (item.threadRoot) {
+      setOpenRoomThread({ roomId: item.roomId, rootEventId: item.threadRoot });
+      navigate(roomPath(kind, item.roomId));
+      return;
+    }
+    if (item.eventId) setPendingJump({ roomId: item.roomId, eventId: item.eventId });
+    navigate(roomPath(kind, item.roomId));
   };
+
+  const inviteKindLabel = (invite: Invite) =>
+    invite.kind === 'space'
+      ? t('timeline.home.spaceLabel')
+      : invite.kind === 'dm'
+        ? t('timeline.home.dmLabel')
+        : t('timeline.home.roomLabel');
+
+  const previewInvite = (invite: Invite) => openRoomPreview({ idOrAlias: invite.roomId });
 
   const inviteLine = (invite: Invite) =>
     invite.inviterDisplayName || invite.inviterUserId
@@ -276,10 +321,10 @@ export function HomeWelcome({ client }: { client: MudrixClient }) {
   const next = () => place++;
 
   const quickIndex = next();
-  const catchUpIndex = hasCatchUp ? next() : 0;
   const recentIndex = recent.length > 0 ? next() : 0;
+  const mentionsIndex = hasMentions ? next() : 0;
+  const invitesIndex = hasInvites ? next() : 0;
   const liveIndex = live.length > 0 ? next() : 0;
-  const whatsNewIndex = whatsNew ? next() : 0;
 
   const startGrid = (
     <section className={css.section} aria-labelledby="home-start-heading">
@@ -381,14 +426,68 @@ export function HomeWelcome({ client }: { client: MudrixClient }) {
           </section>
         )}
 
-        <div className={css.columns}>
-          <div className={css.column}>
-            {hasCatchUp && (
+        {recent.length > 0 && (
+          <section
+            className={`${css.section} ${css.enter}`}
+            style={step(recentIndex)}
+            aria-labelledby="home-recent-heading"
+          >
+            <h2 id="home-recent-heading" className={css.sectionLabel}>
+              <ClockCounterClockwiseIcon size={14} aria-hidden /> {t('timeline.home.recentHeading')}
+            </h2>
+            <ul className={css.roomGrid}>
+              {recent.map((entry) => (
+                <li key={entry.roomId} className={css.gridItem}>
+                  <button
+                    type="button"
+                    className={css.roomCard}
+                    onClick={() => navigate(roomPath(entry.kind, entry.roomId))}
+                  >
+                    <Avatar
+                      name={entry.name}
+                      id={entry.roomId}
+                      mxcUrl={entry.avatarMxc}
+                      client={client}
+                      size="md"
+                    />
+                    <span className={css.rowText}>
+                      <span className={css.rowTitle}>
+                        {entry.isVoice && (
+                          <SpeakerHighIcon size={14} weight="fill" className={css.inlineIcon} />
+                        )}
+                        {entry.name}
+                      </span>
+                      <span className={css.rowSub}>{roomSubtitle(entry)}</span>
+                    </span>
+                    {entry.mentions > 0 ? (
+                      <span
+                        className={css.badgeMention}
+                        aria-label={t('timeline.home.mentionBadge', { count: entry.mentions })}
+                      >
+                        {entry.mentions > 99 ? '99+' : entry.mentions}
+                      </span>
+                    ) : entry.unread ? (
+                      <span
+                        className={css.unreadDot}
+                        role="img"
+                        aria-label={t('timeline.home.unreadDot')}
+                      />
+                    ) : null}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {hasLists && (
+          <div className={hasMentions && hasInvites ? css.lists : css.listsSingle}>
+            {hasMentions && (
               <Panel
-                id="home-catchup-heading"
-                index={catchUpIndex}
+                id="home-mentions-heading"
+                index={mentionsIndex}
                 icon={<BellRingingIcon size={16} weight="fill" />}
-                title={t('timeline.home.catchUpHeading')}
+                title={t('timeline.home.unreadMentionsHeading')}
                 action={
                   <button
                     type="button"
@@ -400,194 +499,237 @@ export function HomeWelcome({ client }: { client: MudrixClient }) {
                 }
               >
                 <ul className={css.rows}>
-                  {shownInvites.map((invite) => (
-                    <li key={invite.roomId}>
-                      <button type="button" className={css.row} onClick={() => setInboxOpen(true)}>
-                        <Avatar
-                          name={invite.name}
-                          id={invite.roomId}
-                          mxcUrl={invite.avatarMxc}
-                          client={client}
-                          size="md"
-                        />
-                        <span className={css.rowText}>
-                          <span className={css.rowTitle}>{invite.name}</span>
-                          <span className={css.rowSub}>{inviteLine(invite)}</span>
-                        </span>
-                        <span className={css.rowTag}>
-                          <EnvelopeSimpleIcon size={14} weight="fill" aria-hidden />
-                          {invite.ts ? relativeTime(t, i18n.language, invite.ts) : null}
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-                  {shownMentions.map((mention) => (
-                    <li key={mention.eventId || `${mention.roomId}:${mention.ts}`}>
-                      <button
-                        type="button"
-                        className={css.row}
-                        onClick={() => openMention(mention)}
-                      >
-                        <Avatar
-                          name={mention.roomName}
-                          id={mention.roomId}
-                          mxcUrl={mention.roomAvatarMxc}
-                          client={client}
-                          size="md"
-                        />
-                        <span className={css.rowText}>
-                          <span className={css.rowTitle}>{mention.roomName}</span>
-                          <span className={css.rowSub}>
-                            {t(mention.isCall ? 'inbox.calledYou' : 'timeline.home.mentionedYou', {
-                              name: mention.senderName,
-                            })}
+                  {shownMentions.map((item) => {
+                    const senderName =
+                      item.persona?.displayName || item.senderName || formatUserId(item.senderId);
+                    const roomName = item.isDirect
+                      ? (item.dmUserName ?? senderName)
+                      : (item.roomName ?? item.roomId);
+                    const space = item.isDirect ? null : spaceNameOf(item.roomId);
+                    const snippet = unreadFeedSnippet(item, t);
+                    return (
+                      <li key={item.eventId || `${item.roomId}:${item.timestamp}`}>
+                        <button
+                          type="button"
+                          className={css.row}
+                          onClick={() => openUnreadItem(item)}
+                        >
+                          <Avatar
+                            name={senderName}
+                            id={personaColorId(item.persona, item.senderId)}
+                            mxcUrl={personaAvatar(item.persona, item.senderAvatarUrl)}
+                            client={client}
+                            size="md"
+                          />
+                          <span className={css.rowText}>
+                            <span className={css.rowTitle}>
+                              {roomName}
+                              {space ? ` · ${space}` : ''}
+                            </span>
+                            <span className={css.rowSub}>
+                              {item.isDirect ? snippet : `${senderName}: ${snippet}`}
+                            </span>
                           </span>
-                        </span>
-                        <span className={css.rowTag}>
-                          {relativeTime(t, i18n.language, mention.ts)}
-                        </span>
-                      </button>
-                    </li>
-                  ))}
+                          <span className={css.rowTag}>
+                            {relativeTime(t, i18n.language, item.timestamp)}
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
                 </ul>
               </Panel>
             )}
 
-            {recent.length > 0 && (
-              <section
-                className={`${css.section} ${css.enter}`}
-                style={step(recentIndex)}
-                aria-labelledby="home-recent-heading"
-              >
-                <h2 id="home-recent-heading" className={css.sectionLabel}>
-                  <ClockCounterClockwiseIcon size={14} aria-hidden />{' '}
-                  {t('timeline.home.recentHeading')}
-                </h2>
-                <ul className={css.roomGrid}>
-                  {recent.map((entry) => (
-                    <li key={entry.roomId} className={css.gridItem}>
-                      <button
-                        type="button"
-                        className={css.roomCard}
-                        onClick={() => navigate(roomPath(entry.kind, entry.roomId))}
-                      >
-                        <Avatar
-                          name={entry.name}
-                          id={entry.roomId}
-                          mxcUrl={entry.avatarMxc}
-                          client={client}
-                          size="md"
-                        />
-                        <span className={css.rowText}>
-                          <span className={css.rowTitle}>
-                            {entry.isVoice && (
-                              <SpeakerHighIcon size={14} weight="fill" className={css.inlineIcon} />
-                            )}
-                            {entry.name}
-                          </span>
-                          <span className={css.rowSub}>{roomSubtitle(entry)}</span>
-                        </span>
-                        {entry.mentions > 0 ? (
-                          <span
-                            className={css.badgeMention}
-                            aria-label={t('timeline.home.mentionBadge', { count: entry.mentions })}
-                          >
-                            {entry.mentions > 99 ? '99+' : entry.mentions}
-                          </span>
-                        ) : entry.unread ? (
-                          <span
-                            className={css.unreadDot}
-                            role="img"
-                            aria-label={t('timeline.home.unreadDot')}
-                          />
-                        ) : null}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )}
-          </div>
-
-          <div className={css.column}>
-            {live.length > 0 && (
+            {hasInvites && (
               <Panel
-                id="home-live-heading"
-                index={liveIndex}
-                icon={<SpeakerHighIcon size={16} weight="fill" />}
-                title={t('timeline.home.liveHeading')}
-                className={css.liveOnlyNarrow}
+                id="home-invites-heading"
+                index={invitesIndex}
+                icon={<EnvelopeSimpleIcon size={16} weight="fill" />}
+                title={t('timeline.home.pendingInvitesHeading')}
+                action={
+                  <button
+                    type="button"
+                    className={css.panelAction}
+                    onClick={() => setInboxOpen(true)}
+                  >
+                    {t('timeline.home.inboxLink')}
+                  </button>
+                }
               >
                 <ul className={css.rows}>
-                  {live.slice(0, LIVE_ROOMS).map((room) => (
-                    <li key={room.roomId} className={css.liveRow}>
-                      <span className={css.rowText}>
-                        <span className={css.rowTitle}>{room.roomName}</span>
-                        <span className={css.rowSub}>
-                          {[
-                            t('timeline.home.inCall', { count: room.people.length }),
-                            room.spaceName,
-                          ]
-                            .filter(Boolean)
-                            .join(' · ')}
-                        </span>
-                        <span className={css.avatarStack}>
-                          {room.people.slice(0, LIVE_AVATARS).map((person) => (
-                            <span key={person.userId} className={css.stackItem}>
-                              <PersonAvatar person={person} client={client} size="sm" />
+                  {shownInvites.map((row) => {
+                    if (row.kind === 'friend') {
+                      const friend = row.friend;
+                      const name = friendInviteName(friend);
+                      return (
+                        <li key={friend.userId} className={css.inviteRow}>
+                          <button
+                            type="button"
+                            className={css.inviteMain}
+                            onClick={(e) => openFriendProfile(friend, e.currentTarget)}
+                          >
+                            <Avatar
+                              name={name}
+                              id={friend.userId}
+                              mxcUrl={friend.avatarUrl ?? null}
+                              client={client}
+                              size="md"
+                            />
+                            <span className={css.rowText}>
+                              <span className={css.rowTitle}>{name}</span>
+                              <span className={css.rowSub}>{t('friends.incomingLabel')}</span>
                             </span>
-                          ))}
-                          {room.people.length > LIVE_AVATARS && (
-                            <span className={css.stackMore}>
-                              +{room.people.length - LIVE_AVATARS}
+                            {friend.since != null && (
+                              <span className={css.rowTag}>
+                                {relativeTime(t, i18n.language, friend.since)}
+                              </span>
+                            )}
+                          </button>
+                          <span className={css.inviteActions}>
+                            <Button
+                              size="sm"
+                              variant="primary"
+                              loading={friendAcceptingId === friend.userId}
+                              spinnerWhileLoading
+                              disabled={anyActionBusy}
+                              aria-label={t('timeline.home.acceptInvite', { name })}
+                              onClick={() =>
+                                void runFriendAction(
+                                  friend,
+                                  () => client.acceptFriendRequest(friend.userId),
+                                  true
+                                )
+                              }
+                            >
+                              {t('common.accept')}
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              disabled={anyActionBusy}
+                              aria-label={t('timeline.home.declineInvite', { name })}
+                              onClick={() =>
+                                void runFriendAction(friend, () =>
+                                  client.declineFriendRequest(friend.userId)
+                                )
+                              }
+                            >
+                              {t('common.decline')}
+                            </Button>
+                          </span>
+                        </li>
+                      );
+                    }
+                    const invite = row.invite;
+                    return (
+                      <li key={invite.roomId} className={css.inviteRow}>
+                        <button
+                          type="button"
+                          className={css.inviteMain}
+                          onClick={() => previewInvite(invite)}
+                        >
+                          <Avatar
+                            name={invite.name}
+                            id={invite.roomId}
+                            mxcUrl={invite.avatarMxc}
+                            client={client}
+                            size="md"
+                            square={invite.kind === 'space'}
+                          />
+                          <span className={css.rowText}>
+                            <span className={css.rowTitle}>{invite.name}</span>
+                            <span className={css.rowSub}>
+                              {inviteKindLabel(invite)} · {inviteLine(invite)}
                             </span>
-                          )}
+                          </span>
+                          {invite.ts ? (
+                            <span className={css.rowTag}>
+                              {relativeTime(t, i18n.language, invite.ts)}
+                            </span>
+                          ) : null}
+                        </button>
+                        <span className={css.inviteActions}>
+                          <Button
+                            size="sm"
+                            variant="primary"
+                            loading={inviteActions.acceptingId === invite.roomId}
+                            spinnerWhileLoading
+                            disabled={anyActionBusy}
+                            aria-label={t('timeline.home.acceptInvite', {
+                              name: invite.name,
+                            })}
+                            onClick={() => void inviteActions.accept(invite)}
+                          >
+                            {t('common.accept')}
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            disabled={anyActionBusy}
+                            aria-label={t('timeline.home.declineInvite', {
+                              name: invite.name,
+                            })}
+                            onClick={() => void inviteActions.decline(invite)}
+                          >
+                            {t('common.decline')}
+                          </Button>
                         </span>
-                      </span>
-                      <Button
-                        size="sm"
-                        variant={room.includesMe ? 'secondary' : 'primary'}
-                        onClick={() => {
-                          if (room.includesMe) navigate(roomPath('room', room.roomId));
-                          else void joinVoiceRoom(room.roomId);
-                        }}
-                      >
-                        {room.includesMe ? t('common.open') : t('common.join')}
-                      </Button>
-                    </li>
-                  ))}
+                      </li>
+                    );
+                  })}
                 </ul>
               </Panel>
             )}
-
-            {whatsNew && (
-              <section
-                className={`${css.section} ${css.enter}`}
-                style={step(whatsNewIndex)}
-                aria-labelledby="home-whatsnew-heading"
-              >
-                <h2 id="home-whatsnew-heading" className={css.sectionLabel}>
-                  <NewspaperIcon size={14} aria-hidden /> {t('timeline.home.whatsNewHeading')}
-                  <span className={css.versionPill}>{whatsNew.version}</span>
-                </h2>
-                <div className={`${css.panel} ${css.whatsNew}`}>
-                  {highlights.length > 0 && (
-                    <ul className={css.notes}>
-                      {highlights.map((note) => (
-                        <li key={note} className={css.note}>
-                          {note}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                  <Button size="sm" variant="secondary" onClick={() => setWhatsNewOpen(true)}>
-                    {t('timeline.home.readAll')}
-                  </Button>
-                </div>
-              </section>
-            )}
           </div>
-        </div>
+        )}
+
+        {live.length > 0 && (
+          <Panel
+            id="home-live-heading"
+            index={liveIndex}
+            icon={<SpeakerHighIcon size={16} weight="fill" />}
+            title={t('timeline.home.liveHeading')}
+            className={css.liveOnlyNarrow}
+          >
+            <ul className={css.rows}>
+              {live.slice(0, LIVE_ROOMS).map((room) => (
+                <li key={room.roomId} className={css.liveRow}>
+                  <span className={css.rowText}>
+                    <span className={css.rowTitle}>{room.roomName}</span>
+                    <span className={css.rowSub}>
+                      {[t('timeline.home.inCall', { count: room.people.length }), room.spaceName]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </span>
+                    <span className={css.avatarStack}>
+                      {room.people.slice(0, LIVE_AVATARS).map((person) => (
+                        <span key={person.userId} className={css.stackItem}>
+                          <PersonAvatar person={person} client={client} size="sm" />
+                        </span>
+                      ))}
+                      {room.people.length > LIVE_AVATARS && (
+                        <span className={css.stackMore}>+{room.people.length - LIVE_AVATARS}</span>
+                      )}
+                    </span>
+                  </span>
+                  <Button
+                    size="sm"
+                    variant={room.includesMe ? 'secondary' : 'primary'}
+                    onClick={() => {
+                      if (room.includesMe) navigate(roomPath('room', room.roomId));
+                      else void joinVoiceRoom(room.roomId);
+                    }}
+                  >
+                    {room.includesMe ? t('common.open') : t('common.join')}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          </Panel>
+        )}
+
+        <WhatsNewPanel variant="home" />
 
         <p className={`${css.hint} ${css.enter}`} style={step(place + 4)}>
           <Trans

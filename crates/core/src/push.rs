@@ -22,7 +22,7 @@ use serde_json::{json, Value};
 
 use crate::{
     features::{notification_for, NotificationKind},
-    rooms::parse_room_id,
+    rooms::{parse_room_id, parse_user_id},
     timeline::parse_event_id,
     Error, MudrixClient, Notification, Result,
 };
@@ -92,7 +92,24 @@ impl MudrixClient {
         if raw.get_field::<String>("type").ok().flatten().as_deref() != Some("m.sticker") {
             return None;
         }
-        notification_for(&room, raw, None, own_user, 0).await
+        notification_for(self, &room, raw, None, own_user, 0).await
+    }
+
+    /// Whether a friend-request push from `sender` must be dropped: the sender is ignored,
+    /// or requests are closed here and this is not a crossed request (we have an outgoing
+    /// request to them, from local state only). Reads only this device's stored account
+    /// data and rooms, never the network: the push opening has a few seconds at most.
+    async fn friend_request_push_is_suppressed(&self, sender: &str) -> bool {
+        let Ok(user) = parse_user_id(sender) else {
+            return false;
+        };
+        let user = user.to_owned();
+        let ignored = self.sdk().is_user_ignored(&user).await;
+        let requests_open = !ignored && self.friend_requests_open_cached().await;
+        let crossed = !ignored
+            && !requests_open
+            && self.has_outgoing_friendship_to_local(user.as_str()).await;
+        friend_request_push_suppressed(requests_open, ignored, crossed)
     }
 
     /// Which of `room_ids` have nothing left to notify about (no unread notifications or
@@ -230,13 +247,50 @@ impl MudrixClient {
         let raw = match &item.raw_event {
             RawNotificationEvent::Timeline(raw) => raw,
             RawNotificationEvent::Invite(invite) => {
-                return Ok(invite_notification(
+                // `NotificationItem` carries no room type, so look the room up: an invite
+                // whose stripped create claims the friendship type is a friend request.
+                // Unknown room (not in this store) falls back to a plain invite.
+                // Positive evidence from *either* room: the SDK's room and the notification
+                // client's room can disagree mid-sync (one has the stripped create, the
+                // other does not yet). Checking only the first room found would miss the
+                // friendship type, tag the push as a plain invite, and bypass the closed
+                // suppression below, which only applies to friend requests.
+                let sdk_is_friendship = self
+                    .sdk()
+                    .get_room(room_id)
+                    .is_some_and(|room| self.friendship_invite_hint(&room));
+                let client_is_friendship = client
+                    .get_room(room_id)
+                    .is_some_and(|room| self.friendship_invite_hint(&room));
+                let is_friendship =
+                    positive_friendship_evidence(sdk_is_friendship, client_is_friendship);
+                let notification = invite_notification(
                     &item,
                     invite,
                     &own_user,
                     room_id.as_str(),
                     event_id.as_str(),
-                ));
+                    is_friendship,
+                );
+                // A friend request that arrives while requests are closed is declined
+                // unseen by the app, so it must not notify either (the homeserver will
+                // still have pushed it before any client could decline it). The crossed
+                // exception — we already asked this sender — is preserved, using only
+                // local state: this path runs inside the push time budget.
+                let notification = match notification {
+                    Some(notification) if notification.kind == NotificationKind::FriendRequest => {
+                        if self
+                            .friend_request_push_is_suppressed(&notification.sender)
+                            .await
+                        {
+                            None
+                        } else {
+                            Some(notification)
+                        }
+                    }
+                    other => other,
+                };
+                return Ok(notification);
             }
         };
         let Some(room) = self
@@ -248,10 +302,17 @@ impl MudrixClient {
         };
         let undecrypted =
             raw.get_field::<String>("type").ok().flatten().as_deref() == Some("m.room.encrypted");
+        // Timeline events are dropped for validated friendship rooms inside
+        // `notification_for`; undecrypted ones bypass it, so they are dropped here
+        // with the same local check (no network, claiming rooms only).
         let notification = if undecrypted {
-            undecrypted_notification(room_id.as_str(), raw, &own_user)
+            if self.is_locally_validated_friendship_room(&room).await {
+                None
+            } else {
+                undecrypted_notification(room_id.as_str(), raw, &own_user)
+            }
         } else {
-            notification_for(&room, raw, item.actions.clone(), &own_user, 0).await
+            notification_for(self, &room, raw, item.actions.clone(), &own_user, 0).await
         };
         let content: Option<Value> = raw.get_field("content").ok().flatten();
         Ok(notification.map(|n| {
@@ -269,12 +330,31 @@ impl MudrixClient {
     }
 }
 
+/// Whether a friend-request push is dropped instead of shown: while requests are closed
+/// (switch off or "Block all invites" on) the request is declined unseen, so notifying
+/// would announce something the app is about to throw away. A crossed request (we already
+/// asked this sender; theirs is their yes) is kept, and an ignored sender never notifies.
+fn friend_request_push_suppressed(requests_open: bool, ignored: bool, crossed: bool) -> bool {
+    ignored || (!requests_open && !crossed)
+}
+
+/// Whether an invite push is a friend request, from the friendship hint on the SDK's room
+/// and on the notification client's room for the same room id. Either one claiming the
+/// friendship type is positive evidence: the two rooms are snapshots of one room taken at
+/// different moments, so a missing hint in one (its stripped create has not arrived) must
+/// not outvote a present hint in the other — that would mis-tag the push as a plain invite
+/// and let it slip past the closed-request suppression above.
+fn positive_friendship_evidence(sdk_hint: bool, notification_client_hint: bool) -> bool {
+    sdk_hint || notification_client_hint
+}
+
 fn invite_notification(
     item: &NotificationItem,
     invite: &Raw<StrippedRoomMemberEvent>,
     own_user: &UserId,
     room_id: &str,
     event_id: &str,
+    is_friendship: bool,
 ) -> Option<Notification> {
     let event = invite.deserialize().ok()?;
     if event.state_key != own_user || event.content.membership != MembershipState::Invite {
@@ -296,7 +376,11 @@ fn invite_notification(
         sound: true,
         is_direct: item.is_direct_message_room || event.content.is_direct == Some(true),
         ts: u64::from(MilliSecondsSinceUnixEpoch::now().get()),
-        kind: NotificationKind::Invite,
+        kind: if is_friendship {
+            NotificationKind::FriendRequest
+        } else {
+            NotificationKind::Invite
+        },
         thread_id: None,
     })
 }
@@ -366,7 +450,10 @@ fn pusher_default_payload(user_id: &str, extra: Option<serde_json::Value>) -> se
 
 #[cfg(test)]
 mod tests {
-    use super::{is_relation, pusher_default_payload};
+    use super::{
+        friend_request_push_suppressed, is_relation, positive_friendship_evidence,
+        pusher_default_payload,
+    };
 
     #[test]
     fn encrypted_relations_are_not_messages() {
@@ -380,6 +467,38 @@ mod tests {
         }
         assert!(!is_relation(Some(&serde_json::json!({ "body": "hi" }))));
         assert!(!is_relation(None));
+    }
+
+    #[test]
+    fn closed_requests_suppress_their_push_but_crossed_and_open_do_not() {
+        // open: the request shows and notifies as a friend request
+        assert!(!friend_request_push_suppressed(true, false, false));
+        assert!(!friend_request_push_suppressed(true, false, true));
+        // closed: declined unseen, so the push is dropped too...
+        assert!(friend_request_push_suppressed(false, false, false));
+        // ...except a crossed request, whose sender is answering ours and which the app
+        // accepts automatically instead of declining
+        assert!(!friend_request_push_suppressed(false, false, true));
+        // an ignored sender never notifies, crossed or not
+        assert!(friend_request_push_suppressed(true, true, false));
+        assert!(friend_request_push_suppressed(false, true, true));
+    }
+
+    #[test]
+    fn friendship_evidence_from_either_room_makes_it_a_friend_request() {
+        // The SDK room and the notification client's room each hold a snapshot of the same
+        // room; either one claiming the friendship type is enough.
+        assert!(positive_friendship_evidence(true, true));
+        assert!(positive_friendship_evidence(true, false));
+        assert!(positive_friendship_evidence(false, true));
+        assert!(!positive_friendship_evidence(false, false));
+        // The bypass this prevents: requests closed, only the notification client's room
+        // carries the hint. Treated as a plain invite the push would notify; tagged as a
+        // friend request (evidence from either room) it is suppressed like any other
+        // closed request, crossed exception aside.
+        let is_friendship = positive_friendship_evidence(false, true);
+        assert!(is_friendship && friend_request_push_suppressed(false, false, false));
+        assert!(is_friendship && !friend_request_push_suppressed(false, false, true));
     }
 
     #[test]

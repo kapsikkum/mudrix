@@ -29,7 +29,7 @@ use crate::{rooms::parse_room_id, MudrixClient, Result};
 const NAMESPACES: [&str; 2] = ["io.github.kapsikkum.mudrix", "chat.mudrix"];
 
 /// State types Mudrix keeps in rooms and spaces, without the namespace
-const NAMES: [&str; 8] = [
+const NAMES: [&str; 9] = [
     "space_list_style",
     "space_banner",
     "space_auto_join",
@@ -38,6 +38,9 @@ const NAMES: [&str; 8] = [
     "voice_channel",
     "soundboard",
     "soundboard.settings",
+    // The friendship room's DM link (without it sync would never deliver the event). The
+    // `chat.mudrix.` form is asked for too, harmlessly, like every other name here.
+    "friendship.dm",
 ];
 
 /// State the room list's own sync delivers
@@ -85,6 +88,25 @@ fn list_required_state() -> Vec<(StateEventType, String)> {
     let mut state = identity_state();
     state.extend(required_state());
     state
+}
+
+/// What the friendship list asks for in every friendship room: everyone's memberships (the
+/// main room list only ever carries `$LAZY`/`$ME`, and a friendship room's other membership
+/// is its whole state, so it never arrives there), the create event that types the room, the
+/// join rules the post-join check needs, and the DM link.
+fn friendship_required_state() -> Vec<(StateEventType, String)> {
+    [
+        (StateEventType::RoomCreate, ""),
+        (StateEventType::RoomMember, "*"),
+        (
+            StateEventType::from(crate::friends::FRIENDSHIP_DM_EVENT),
+            "",
+        ),
+        (StateEventType::from("m.room.join_rules"), ""),
+    ]
+    .into_iter()
+    .map(|(event_type, key)| (event_type, key.to_owned()))
+    .collect()
 }
 
 /// Whether the client already has every one of these types from sync
@@ -273,9 +295,25 @@ async fn state_sync_once(client: &Client) -> std::result::Result<(), matrix_sdk:
         .filters(Some(assign!(http::request::ListFilters::default(), {
             is_invite: Some(false),
         })));
+    // A second list on the same connection, for friendship rooms only: treats membership
+    // state the room list never asks for (see `friendship_required_state`). Invites are not
+    // asked for here — incoming requests come from the normal room list, whose invite already
+    // carries the type and sender even where a server can't filter invites by type yet; the
+    // core checks the type itself either way.
+    let friendships = SlidingSyncList::builder("mudrix_friendships")
+        .sync_mode(SlidingSyncMode::new_growing(20))
+        .no_timeline_limit()
+        .required_state(friendship_required_state())
+        .filters(Some(assign!(http::request::ListFilters::default(), {
+            room_types: vec![matrix_sdk::ruma::directory::RoomTypeFilter::from(Some(
+                crate::friends::FRIENDSHIP_ROOM_TYPE,
+            ))],
+            is_invite: Some(false),
+        })));
     let sync = client
         .sliding_sync(CONNECTION_ID)?
         .add_list(list)
+        .add_list(friendships)
         .build()
         .await?;
     let stream = sync.sync();
@@ -333,6 +371,31 @@ mod tests {
             list_required_state().len(),
             identity_state().len() + required_state().len()
         );
+    }
+
+    #[test]
+    fn the_dm_link_is_a_mudrix_type_under_both_namespaces() {
+        let all = mudrix_state_types();
+        assert!(all.contains(&"io.github.kapsikkum.mudrix.friendship.dm".to_owned()));
+        assert!(all.contains(&"chat.mudrix.friendship.dm".to_owned()));
+        let own = vec!["io.github.kapsikkum.mudrix.friendship.dm".to_owned()];
+        assert!(synced_locally(&own));
+    }
+
+    #[test]
+    fn the_friendship_list_asks_for_every_member() {
+        let asked: Vec<String> = friendship_required_state()
+            .iter()
+            .map(|(t, key)| format!("{t}|{key}"))
+            .collect();
+        for wanted in [
+            "m.room.create|",
+            "m.room.member|*",
+            "m.room.join_rules|",
+            "io.github.kapsikkum.mudrix.friendship.dm|",
+        ] {
+            assert!(asked.iter().any(|a| a == wanted), "{wanted}");
+        }
     }
 
     #[test]

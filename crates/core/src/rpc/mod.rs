@@ -19,6 +19,7 @@ mod client;
 mod client_account;
 mod client_events;
 mod client_extras;
+mod client_friends;
 mod client_rooms;
 mod client_security;
 mod login;
@@ -665,6 +666,7 @@ async fn route(call: &mut Call, class: &str, method: &str) -> Option<Result<Repl
         client_rooms,
         client_extras,
         client_events,
+        client_friends,
         client_security,
         login,
         login::pending,
@@ -686,6 +688,7 @@ pub fn routes(types: &mut typegen::Types) -> Vec<typegen::Route> {
         client_rooms::routes(types),
         client_extras::routes(types),
         client_events::routes(types),
+        client_friends::routes(types),
         client_security::routes(types),
         login::routes(types),
         login::pending::routes(types),

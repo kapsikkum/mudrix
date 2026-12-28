@@ -16,6 +16,7 @@ import {
   STORAGE_KEY_MEMBERS_PANEL,
   STORAGE_KEY_VERIFY_SKIPPED_DEVICE,
   STORAGE_KEY_WHATS_NEW_SEEN,
+  STORAGE_KEY_WHATS_NEW_PANEL,
 } from '@/const/storageKeys';
 import {
   THREAD_PANEL_WIDTH_MIN,
@@ -32,6 +33,7 @@ import {
   WIDGETS_PANEL_WIDTH_DEFAULT,
 } from '@/const/panelWidths';
 import { atomWithAccountStorage } from './accountStorage';
+import type { WhatsNewPanelState } from '@/app/features/whatsNew/whatsNewPanelState';
 import type { CustomEditor } from '@/app/features/timeline/composer/editor/types';
 
 export {
@@ -626,6 +628,11 @@ export const whatsNewOpenAtom = atom(false);
 
 export const whatsNewSeenAtom = atomWithAccountStorage<string | null>(
   STORAGE_KEY_WHATS_NEW_SEEN,
+  null
+);
+
+export const whatsNewPanelStateAtom = atomWithAccountStorage<WhatsNewPanelState | null>(
+  STORAGE_KEY_WHATS_NEW_PANEL,
   null
 );
 

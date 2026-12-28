@@ -41,6 +41,8 @@
     "locationNotification": "Ha compartido una ubicación",
     "pollNotification": "Encuesta: {{question}}",
     "inviteNotification": "{{name}} te ha invitado",
+    "friendRequestNotification": "{{name}} te ha enviado una solicitud de amistad",
+    "friendAcceptedNotification": "{{name}} ha aceptado tu solicitud de amistad",
     "notificationTitle": "{{sender}} en {{room}}",
     "emoji": "Emoji",
     "members": "Miembros",
@@ -1583,7 +1585,12 @@
       "inCall_other": "{{count}} personas en la llamada",
       "friendsHeading": "Actividad de tus amigos",
       "whatsNewHeading": "Novedades",
-      "readAll": "Leer todo"
+      "readAll": "Leer todo",
+      "unreadMentionsHeading": "Menciones sin leer",
+      "pendingInvitesHeading": "Invitaciones pendientes",
+      "spaceLabel": "Espacio",
+      "acceptInvite": "Aceptar la invitación a {{name}}",
+      "declineInvite": "Rechazar la invitación a {{name}}"
     },
     "undecryptable": {
       "group_one": "{{count}} mensaje no se pudo descifrar",
@@ -2018,6 +2025,7 @@
   "inbox": {
     "title": "Bandeja de entrada",
     "tabInvites": "Invitaciones",
+    "tabFriends": "Amigos",
     "tabMentions": "Menciones",
     "invitedBy": "Invitado por {{name}}",
     "emptyInvites": "No hay invitaciones pendientes",
@@ -2039,6 +2047,27 @@
     "newMessages_one": "{{count}} mensaje nuevo",
     "newMessages_other": "{{count}} mensajes nuevos",
     "calledYou": "{{name}} ha llamado"
+  },
+  "friends": {
+    "addFriend": "Añadir amigo",
+    "requestSent": "Solicitud enviada",
+    "cancelRequest": "Cancelar solicitud",
+    "removeFriend": "Eliminar amigo",
+    "incomingLabel": "Solicitud de amistad",
+    "friendLabel": "Amigo",
+    "friendSince": "Amigos desde {{when}}",
+    "notTakingRequests": "{{name}} no acepta solicitudes de amistad",
+    "unknownMudrix": "{{name}} puede que necesite actualizar Mudrix para ver las solicitudes de amistad.",
+    "unknownGeneric": "Es posible que su aplicación no admita solicitudes de amistad.",
+    "unknownTitle": "¿Enviar una solicitud de amistad a {{name}}?",
+    "removeTitle": "¿Eliminar a {{name}} de tus amigos?",
+    "removeBody": "Dejaréis de ser amigos. Puedes enviar una nueva solicitud de amistad más tarde.",
+    "actionFailed": "La acción de amistad falló: {{error}}",
+    "declineAndBlock": "Rechazar y bloquear",
+    "declineAndBlockTitle": "¿Rechazar y bloquear a {{name}}?",
+    "declineAndBlockBody": "Esto rechaza la solicitud de amistad y bloquea a {{id}}. No verás sus mensajes ni recibirás más solicitudes de amistad de esa persona. Puedes deshacerlo desde su perfil.",
+    "declineAndBlockFailed": "No se pudo rechazar y bloquear: {{error}}",
+    "emptyFriends": "Aún no hay amigos"
   },
   "invite": {
     "inviteTo": "Invitar a {{name}}",
@@ -2608,6 +2637,17 @@
       "blockInvites": "Bloquear todas las invitaciones",
       "blockInvitesNote": "Nadie puede invitarte a salas ni iniciar mensajes directos contigo. Tu servidor doméstico rechaza las invitaciones.",
       "blockInvitesFailed": "No se pudo actualizar el bloqueo de invitaciones: {{error}}",
+      "friendRequests": "Solicitudes de amistad",
+      "friendRequestsNote": "Las personas pueden enviarte solicitudes de amistad. Cuando está desactivado, las solicitudes entrantes se rechazan sin mostrártelas.",
+      "friendRequestsPrivacyNote": "Tu elección está en tu perfil público, así que cualquiera puede ver si aceptas solicitudes de amistad. Los servidores pueden ver quién es amigo de quién y desde cuándo. Olvidar una amistad en este dispositivo no elimina sus salas en el servidor.",
+      "friendRequestsFailed": "No se pudieron actualizar las solicitudes de amistad: {{error}}",
+      "friendRequestsTurnOffTitle": "¿Desactivar las solicitudes de amistad?",
+      "friendRequestsTurnOffBody_one": "Tienes una solicitud de amistad en espera. Desactivar las solicitudes de amistad la rechazará sin mostrarla.",
+      "friendRequestsTurnOffBody_other": "Tienes {{count}} solicitudes de amistad en espera. Desactivar las solicitudes de amistad las rechazará sin mostrarlas.",
+      "friendRequestsBlockedNote": "Bloqueado mientras «Bloquear todas las invitaciones» esté activado. Tu elección anterior se aplicará de nuevo al desactivarlo.",
+      "blockInvitesConfirmTitle": "¿Bloquear todas las invitaciones?",
+      "blockInvitesConfirmBody_one": "Tienes una solicitud de amistad en espera. Bloquear todas las invitaciones la rechazará sin mostrarla, igual que cualquier otra invitación.",
+      "blockInvitesConfirmBody_other": "Tienes {{count}} solicitudes de amistad en espera. Bloquear todas las invitaciones las rechazará sin mostrarlas, igual que cualquier otra invitación.",
       "showPresence": "Mostrar presencia de usuarios",
       "showPresenceNote": "Muestra si los usuarios están en línea, desconectados o no disponibles. Tu presencia será visible para los demás.",
       "showHomeserverSoftware": "Mostrar el software del servidor",
@@ -3529,7 +3569,8 @@
     "fullChangelog": "Registro de cambios completo en GitHub",
     "version": "Versión {{version}}",
     "dateVersion": "{{date}} · Versión {{version}}",
-    "website": "Sitio web"
+    "website": "Sitio web",
+    "unread": "Sin leer"
   },
   "desktopPicker": {
     "title": "Compartir pantalla",

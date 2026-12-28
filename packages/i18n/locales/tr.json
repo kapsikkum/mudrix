@@ -41,6 +41,8 @@
     "locationNotification": "Bir konum paylaştı",
     "pollNotification": "Anket: {{question}}",
     "inviteNotification": "{{name}} seni davet etti",
+    "friendRequestNotification": "{{name}} sana bir arkadaşlık isteği gönderdi",
+    "friendAcceptedNotification": "{{name}} arkadaşlık isteğini kabul etti",
     "notificationTitle": "{{sender}} ({{room}})",
     "emoji": "Emoji",
     "members": "Üyeler",
@@ -1583,7 +1585,12 @@
       "inCall_other": "Aramada {{count}} kişi",
       "friendsHeading": "Arkadaş etkinliği",
       "whatsNewHeading": "Yenilikler",
-      "readAll": "Tümünü oku"
+      "readAll": "Tümünü oku",
+      "unreadMentionsHeading": "Okunmamış bahsetmeler",
+      "pendingInvitesHeading": "Bekleyen davetler",
+      "spaceLabel": "Alan",
+      "acceptInvite": "{{name}} davetini kabul et",
+      "declineInvite": "{{name}} davetini reddet"
     },
     "undecryptable": {
       "group_one": "{{count}} mesajın şifresi çözülemedi",
@@ -2018,6 +2025,7 @@
   "inbox": {
     "title": "Gelen kutusu",
     "tabInvites": "Davetler",
+    "tabFriends": "Arkadaşlar",
     "tabMentions": "Bahsetmeler",
     "invitedBy": "{{name}} tarafından davet edildi",
     "emptyInvites": "Bekleyen davet yok",
@@ -2039,6 +2047,27 @@
     "newMessages_one": "{{count}} yeni mesaj",
     "newMessages_other": "{{count}} yeni mesaj",
     "calledYou": "{{name}} aradı"
+  },
+  "friends": {
+    "addFriend": "Arkadaş ekle",
+    "requestSent": "İstek gönderildi",
+    "cancelRequest": "İsteği iptal et",
+    "removeFriend": "Arkadaşı kaldır",
+    "incomingLabel": "Arkadaşlık isteği",
+    "friendLabel": "Arkadaş",
+    "friendSince": "{{when}} tarihinden beri arkadaş",
+    "notTakingRequests": "{{name}} arkadaşlık isteklerini kabul etmiyor",
+    "unknownMudrix": "{{name}} arkadaşlık isteklerini görmek için Mudrix'i güncellemek zorunda kalabilir.",
+    "unknownGeneric": "Uygulamaları arkadaşlık isteklerini desteklemiyor olabilir.",
+    "unknownTitle": "{{name}} kullanıcısına arkadaşlık isteği gönderilsin mi?",
+    "removeTitle": "{{name}} arkadaşlardan kaldırılsın mı?",
+    "removeBody": "Artık arkadaş olmayacaksınız. Daha sonra yeni bir arkadaşlık isteği gönderebilirsiniz.",
+    "actionFailed": "Arkadaşlık işlemi başarısız: {{error}}",
+    "declineAndBlock": "Reddet ve engelle",
+    "declineAndBlockTitle": "{{name}} reddedilsin ve engellensin mi?",
+    "declineAndBlockBody": "Bu, arkadaşlık isteğini reddeder ve {{id}} kullanıcısını engeller. Onların mesajlarını görmeyecek ve onlardan başka arkadaşlık istekleri almayacaksınız. Bunu profilinden geri alabilirsiniz.",
+    "declineAndBlockFailed": "Reddetme ve engelleme başarısız: {{error}}",
+    "emptyFriends": "Henüz arkadaş yok"
   },
   "invite": {
     "inviteTo": "{{name}} odasına davet et",
@@ -2608,6 +2637,17 @@
       "blockInvites": "Tüm davetleri engelle",
       "blockInvitesNote": "Kimse sizi odalara davet edemez veya sizinle DM başlatamaz. Ana sunucunuz davetleri reddeder.",
       "blockInvitesFailed": "Davet engelleme güncellenemedi: {{error}}",
+      "friendRequests": "Arkadaşlık istekleri",
+      "friendRequestsNote": "Kişiler sana arkadaşlık isteği gönderebilir. Bu kapalıyken gelen istekler sana gösterilmeden reddedilir.",
+      "friendRequestsPrivacyNote": "Seçimin herkese açık profilinde yer alır, bu yüzden herkes arkadaşlık isteklerini kabul edip etmediğini görebilir. Sunucular kiminle ne zamandan beri arkadaş olduğunu görebilir. Bu cihazda bir arkadaşlığı unutmak, sunucudaki odalarını silmez.",
+      "friendRequestsFailed": "Arkadaşlık istekleri güncellenemedi: {{error}}",
+      "friendRequestsTurnOffTitle": "Arkadaşlık istekleri kapatılsın mı?",
+      "friendRequestsTurnOffBody_one": "Bekleyen bir arkadaşlık isteğin var. Arkadaşlık isteklerini kapatmak onu göstermeden reddeder.",
+      "friendRequestsTurnOffBody_other": "Bekleyen {{count}} arkadaşlık isteğin var. Arkadaşlık isteklerini kapatmak onları göstermeden reddeder.",
+      "friendRequestsBlockedNote": "“Tüm davetleri engelle” açıkken engellenir. Bunu kapattığınızda yukarıdaki seçiminiz yeniden geçerli olur.",
+      "blockInvitesConfirmTitle": "Tüm davetler engellensin mi?",
+      "blockInvitesConfirmBody_one": "Bekleyen bir arkadaşlık isteğin var. Tüm davetleri engellemek, onu göstermeden reddeder; diğer davetlerde de durum aynıdır.",
+      "blockInvitesConfirmBody_other": "Bekleyen {{count}} arkadaşlık isteğin var. Tüm davetleri engellemek, onları göstermeden reddeder; diğer davetlerde de durum aynıdır.",
       "showPresence": "Kullanıcı durumunu göster",
       "showPresenceNote": "Kullanıcıların çevrimiçi, çevrimdışı veya müsait olmadığını gösterin. Durumunuz diğerlerine görünür olacak.",
       "showHomeserverSoftware": "Sunucu yazılımını göster",
@@ -3529,7 +3569,8 @@
     "fullChangelog": "GitHub'daki tam değişiklik günlüğü",
     "version": "Sürüm {{version}}",
     "dateVersion": "{{date}} · Sürüm {{version}}",
-    "website": "Web sitesi"
+    "website": "Web sitesi",
+    "unread": "Okunmadı"
   },
   "desktopPicker": {
     "title": "Ekranını paylaş",

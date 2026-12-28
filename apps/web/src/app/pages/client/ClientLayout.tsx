@@ -39,6 +39,7 @@ import {
   callEffectiveViewAtom,
   settingsOpenAtom,
   settingsPageAtom,
+  userProfileAtom,
 } from '@/app/store/atoms';
 import { commandActionsAtom } from '@/app/store/atoms/call';
 import type { SidebarView } from '@/app/store/atoms';
@@ -123,6 +124,12 @@ import { InviteScreen } from '@/app/features/inbox/InviteScreen';
 import { HomeWelcome } from './HomeWelcome';
 import { NotJoinedScreen } from './NotJoinedScreen';
 import { useNotJoined } from './hooks/useNotJoined';
+import { useFriendsState } from '@/app/features/inbox/useFriends';
+import {
+  FRIENDSHIP_LINK_LOOKUP_TIMEOUT_MS,
+  friendshipLinkDecision,
+  friendshipRedirectKey,
+} from './friendshipLink';
 import * as css from './ClientLayout.css';
 
 // Small and rarely opened: loaded the first time someone edits a theme.
@@ -145,12 +152,95 @@ function HomePage() {
 const RoomPage = memo(function RoomPage() {
   const { roomId } = useParams<{ roomId: string }>();
   const client = getMatrixClientOrNull();
-  const room = useRoom(roomId ? decodeURIComponent(roomId) : null);
+  const decodedRoomId = roomId ? decodeURIComponent(roomId) : null;
+  const room = useRoom(decodedRoomId);
   // A text room can be dedicated as a voice channel; the flag loads here for the room being opened.
-  useVoiceChannelFlag(roomId ? decodeURIComponent(roomId) : null);
-  const notJoined = useNotJoined(roomId ? decodeURIComponent(roomId) : null);
-  if (!client || !roomId) return null;
-  const decodedRoomId = decodeURIComponent(roomId);
+  useVoiceChannelFlag(decodedRoomId);
+  const notJoined = useNotJoined(decodedRoomId);
+  const navigate = useNavigate();
+  const location = useLocation();
+  const setUserProfile = useSetAtom(userProfileAtom);
+  const { friends, loaded: friendsLoaded } = useFriendsState(client);
+  // A direct /r/ or /dm/ link to a hidden friendship room opens the counterparty's profile, not
+  // a timeline. Validated friendship rooms are never listed, so a listed room (ordinary, or a
+  // friendship-typed room the core left visible) is never intercepted and never looked up.
+  // An unlisted room is resolved by the core's per-room lookup, which covers duplicate
+  // friendship rooms individually and applies the closed/ignored privacy rules; the loaded
+  // friends list is only a fast path while that lookup is pending (see friendshipLink.ts).
+  // Any lookup failure — an error or the timeout below — settles as ordinary, so an unlisted
+  // room (not joined, unknown) always reaches the normal page instead of waiting forever.
+  // The redirect replaces the history entry (pushing Home would make Back revisit the friendship
+  // link and redirect again, a loop) and the once-per-navigation guard keeps a re-render or a
+  // strict double effect from firing it twice for the identical URL; a different room — or the
+  // same room at a different URL, e.g. after the notification param stripping in
+  // useClientNotifications navigates back to this route without its query — re-arms it.
+  const roomListed = room !== null;
+  const [peerLookup, setPeerLookup] = useState<{
+    roomId: string;
+    peerUserId: string | null;
+  } | null>(null);
+  useEffect(() => {
+    if (!client || !decodedRoomId) return;
+    if (roomListed) {
+      // A room that (re)appears in the list is ordinary; forget any settled lookup for it so
+      // a later re-hiding looks it up again instead of reusing a stale ordinary answer.
+      setPeerLookup((prev) => (prev?.roomId === decodedRoomId ? null : prev));
+      return;
+    }
+    if (peerLookup?.roomId === decodedRoomId) return;
+    let cancelled = false;
+    let finished = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const settle = (peerUserId: string | null) => {
+      if (cancelled || finished) return;
+      finished = true;
+      if (timer !== undefined) clearTimeout(timer);
+      setPeerLookup({ roomId: decodedRoomId, peerUserId });
+    };
+    timer = setTimeout(() => settle(null), FRIENDSHIP_LINK_LOOKUP_TIMEOUT_MS);
+    void (async () => {
+      try {
+        settle((await client.friendshipPeerForRoom(decodedRoomId)) ?? null);
+      } catch {
+        settle(null);
+      }
+    })();
+    return () => {
+      cancelled = true;
+      if (timer !== undefined) clearTimeout(timer);
+    };
+  }, [client, decodedRoomId, peerLookup, roomListed]);
+  const friendshipDecision = friendshipLinkDecision({
+    roomId: decodedRoomId,
+    roomListed,
+    peerUserId:
+      peerLookup && peerLookup.roomId === decodedRoomId ? peerLookup.peerUserId : undefined,
+    friendsLoaded,
+    friends,
+    ownUserId: client?.userId() ?? null,
+  });
+  const friendshipUserId =
+    friendshipDecision.kind === 'friendship' ? friendshipDecision.userId : null;
+  const redirectedRef = useRef<string | null>(null);
+  const routeKey = location.pathname + location.search + location.hash;
+  useEffect(() => {
+    if (!friendshipUserId || !decodedRoomId) return;
+    const key = friendshipRedirectKey(`${decodedRoomId}\n${routeKey}`, friendshipUserId);
+    if (redirectedRef.current === key) return;
+    redirectedRef.current = key;
+    setUserProfile({
+      userId: friendshipUserId,
+      anchorRect: {
+        top: window.innerHeight / 2,
+        left: window.innerWidth / 2,
+        width: 1,
+        height: 1,
+      },
+    });
+    navigate('/', { replace: true });
+  }, [decodedRoomId, friendshipUserId, navigate, routeKey, setUserProfile]);
+  if (!client || !decodedRoomId) return null;
+  if (friendshipDecision.kind !== 'ordinary') return null;
   if (room?.isInvite) return <InviteScreen roomId={decodedRoomId} />;
   if (notJoined) return <NotJoinedScreen roomId={decodedRoomId} />;
   if (room && isVoiceRoom(room)) {

@@ -901,6 +901,50 @@ public struct EventVersion: Codable, Hashable, Sendable {
     }
 }
 
+/// One person and their friendship with us, as the apps show it. Calls take a user, never a
+/// room, so apps never deal with duplicates.
+public struct Friend: Codable, Hashable, Sendable {
+    public var userId: String
+    public var displayName: String?
+    public var avatarUrl: String?
+    public var status: FriendStatus
+    /// Both sides sent a pending request for this person (an incoming and an outgoing room
+    /// both exist), whatever the representative `status` above. A crossed request is the
+    /// sender's yes to ours, so closing friend requests never declines it — callers counting
+    /// what a close would decline must leave these out.
+    public var crossed: Bool
+    public var roomId: String
+    public var dmRoomId: String?
+    /// The winning room's creation time, ms since the epoch
+    public var since: Int?
+
+    public init(userId: String, displayName: String? = nil, avatarUrl: String? = nil, status: FriendStatus, crossed: Bool, roomId: String, dmRoomId: String? = nil, since: Int? = nil) {
+        self.userId = userId
+        self.displayName = displayName
+        self.avatarUrl = avatarUrl
+        self.status = status
+        self.crossed = crossed
+        self.roomId = roomId
+        self.dmRoomId = dmRoomId
+        self.since = since
+    }
+}
+
+/// Whether someone's profile says they take friend requests. Anything but an explicit boolean
+/// is `Unknown`: missing is not a no (the server may not share extended profiles).
+public enum FriendRequestsOpen: String, Codable, Hashable, Sendable, CaseIterable {
+    case yes = "yes"
+    case no = "no"
+    case unknown = "unknown"
+}
+
+/// A friendship's status across all rooms shared with one person
+public enum FriendStatus: String, Codable, Hashable, Sendable, CaseIterable {
+    case friend = "friend"
+    case incoming = "incoming"
+    case outgoing = "outgoing"
+}
+
 /// Files uploaded with `uploadFile`, to send as one message with `sendGallery`
 public struct GalleryFiles: Codable, Hashable, Sendable {
     /// Their own `caption`, `mentions` and `replyTo` aren't used
@@ -1751,7 +1795,7 @@ public struct Notification: Codable, Hashable, Sendable {
     public var isDirect: Bool
     /// When the message was sent, in milliseconds since the Unix epoch
     public var ts: Int
-    /// A plain message, a file, a sticker, a poll or an invite
+    /// A plain message, a file, a sticker, a poll, an invite or a friend request
     public var kind: NotificationKind
     /// The thread's root event when the message is a thread reply, so a tap opens the thread
     public var threadId: String?
@@ -1789,6 +1833,7 @@ public enum NotificationKind: String, Codable, Hashable, Sendable, CaseIterable 
     case sticker = "sticker"
     case poll = "poll"
     case invite = "invite"
+    case friendRequest = "friendRequest"
 }
 
 /// How much a room notifies
@@ -3782,6 +3827,66 @@ public enum UiaOutcome: Codable, Hashable, Sendable {
     }
 }
 
+/// One unread event worth answering, newest first across every room: a mention, an unread reply
+/// in a thread the user takes part in, or an unread DM. Built from the loaded events the unread
+/// counts already scan, so a row can only name an event that is already on this device.
+public struct UnreadFeedItem: Codable, Hashable, Sendable {
+    /// The event's ID: jump to it (in its thread, when `thread_root` is set)
+    public var eventId: String
+    public var kind: UnreadFeedKind
+    public var roomId: String
+    /// The room's name; for a DM, the other person's name when known
+    public var roomName: String?
+    public var roomAvatarUrl: String?
+    public var isDirect: Bool
+    /// The other person in a direct chat
+    public var dmUserId: String?
+    public var dmUserName: String?
+    public var dmUserAvatarUrl: String?
+    /// The thread the message is in
+    public var threadRoot: String?
+    public var senderId: String
+    public var senderName: String?
+    public var senderAvatarUrl: String?
+    /// Per-message profile (MSC4144) the message was sent with
+    public var persona: PersonaView?
+    /// Milliseconds since the Unix epoch of the message
+    public var timestamp: Int
+    /// One-line snippet from the same preview as the room list: reply quotes stripped, spoiler
+    /// text masked. Empty for every non-text kind and for a message that can't be shown
+    /// (not yet decrypted), where the app shows its usual generic label for `preview_kind`.
+    public var body: String
+    public var previewKind: LastMessageKind
+
+    public init(eventId: String, kind: UnreadFeedKind, roomId: String, roomName: String? = nil, roomAvatarUrl: String? = nil, isDirect: Bool, dmUserId: String? = nil, dmUserName: String? = nil, dmUserAvatarUrl: String? = nil, threadRoot: String? = nil, senderId: String, senderName: String? = nil, senderAvatarUrl: String? = nil, persona: PersonaView? = nil, timestamp: Int, body: String, previewKind: LastMessageKind) {
+        self.eventId = eventId
+        self.kind = kind
+        self.roomId = roomId
+        self.roomName = roomName
+        self.roomAvatarUrl = roomAvatarUrl
+        self.isDirect = isDirect
+        self.dmUserId = dmUserId
+        self.dmUserName = dmUserName
+        self.dmUserAvatarUrl = dmUserAvatarUrl
+        self.threadRoot = threadRoot
+        self.senderId = senderId
+        self.senderName = senderName
+        self.senderAvatarUrl = senderAvatarUrl
+        self.persona = persona
+        self.timestamp = timestamp
+        self.body = body
+        self.previewKind = previewKind
+    }
+}
+
+/// Why an event is in the unread feed. One event gets one row: a mention that is also a DM or a
+/// thread reply is a `Mention`, not one row per reason.
+public enum UnreadFeedKind: String, Codable, Hashable, Sendable, CaseIterable {
+    case mention = "mention"
+    case threadReply = "threadReply"
+    case directMessage = "directMessage"
+}
+
 /// A message that mentions the user and hasn't been read yet
 public struct UnreadMention: Codable, Hashable, Sendable {
     public var eventId: String
@@ -4592,6 +4697,12 @@ public final class MudrixClient: Remote, @unchecked Sendable {
         try await call("MudrixClient.unreadMentions", [.value(roomId), .value(limit)])
     }
 
+    /// Everything waiting unread across every room, newest first: mentions, unread replies
+    /// in threads the user takes part in, and unread DMs, one row per event, with a snippet.
+    public func unreadFeed(limit: Int) async throws -> [UnreadFeedItem] {
+        try await call("MudrixClient.unreadFeed", [.value(limit)])
+    }
+
     /// Every thread in the room with unread replies, and how many of them mention the user.
     public func threadUnreads(roomId: String) async throws -> [ThreadUnread] {
         try await call("MudrixClient.threadUnreads", [.value(roomId)])
@@ -5305,6 +5416,85 @@ public final class MudrixClient: Remote, @unchecked Sendable {
     /// Has the server send a delayed event right now.
     public func sendDelayedEventNow(delayId: String) async throws {
         _ = try await call("MudrixClient.sendDelayedEventNow", [.value(delayId)]) as Empty
+    }
+
+    /// Calls `listener` with the full friends list (friends, incoming and outgoing
+    /// requests) now and on every change. Also runs the automatic clean-ups: ended and
+    /// duplicate rooms, unseen declines while requests are closed, ignored users.
+    @discardableResult
+    public func watchFriends(listener: @escaping @Sendable ([Friend]) -> Void) -> Subscription {
+        watch("MudrixClient.watchFriends", [.listener([Friend].self, listener)])
+    }
+
+    /// Calls `listener` with whether this account takes friend requests (the switch and
+    /// "Block all invites" combined) now and on every change, keeping the public profile
+    /// copy in step.
+    @discardableResult
+    public func watchFriendRequestsOpen(listener: @escaping @Sendable (Bool) -> Void) -> Subscription {
+        watch("MudrixClient.watchFriendRequestsOpen", [.listener(Bool.self, listener)])
+    }
+
+    /// The counterparty of a hidden friendship room, for routing a direct `/r/` or `/dm/`
+    /// link to it (any duplicate room resolves, not just the friends-list representative).
+    /// Null for ordinary, unknown, ended or suppressed rooms: a request declined unseen
+    /// while requests are closed, or from an ignored user, never reveals its sender here.
+    public func friendshipPeerForRoom(roomId: String) async throws -> String? {
+        try await call("MudrixClient.friendshipPeerForRoom", [.value(roomId)])
+    }
+
+    /// Sets whether this account takes friend requests. Turning it off declines waiting
+    /// requests unseen; friends and sent requests stay.
+    public func setFriendRequestsOpen(`open`: Bool) async throws {
+        _ = try await call("MudrixClient.setFriendRequestsOpen", [.value(`open`)]) as Empty
+    }
+
+    /// Rewrites the public `friend_requests_open` profile field from the switch and
+    /// "Block all invites"; resolves to the effective state. For the app to call after
+    /// toggling "Block all invites".
+    public func reconcileFriendRequestsOpen() async throws -> Bool {
+        try await call("MudrixClient.reconcileFriendRequestsOpen", [])
+    }
+
+    /// Whether `user_id`'s profile says they take friend requests: "yes", "no" or
+    /// "unknown" (missing, not a boolean, or unreadable — never a no).
+    public func friendRequestsOpenFor(userId: String) async throws -> FriendRequestsOpen {
+        try await call("MudrixClient.friendRequestsOpenFor", [.value(userId)])
+    }
+
+    /// Sends a friend request to `user_id` and resolves to the friendship room ID.
+    /// Re-reads their profile first: "no" fails, "unknown" fails unless
+    /// `even_if_unknown`. Accepts instead when they already asked; a no-op (same room)
+    /// when ours is already out or we're already friends.
+    public func sendFriendRequest(userId: String, evenIfUnknown: Bool) async throws -> String {
+        try await call("MudrixClient.sendFriendRequest", [.value(userId), .value(evenIfUnknown)])
+    }
+
+    /// Accepts `user_id`'s friend request: joins the room and checks its real state
+    /// before it may be hidden as a friendship.
+    public func acceptFriendRequest(userId: String) async throws {
+        _ = try await call("MudrixClient.acceptFriendRequest", [.value(userId)]) as Empty
+    }
+
+    /// Declines `user_id`'s friend request. The sender is told nothing.
+    public func declineFriendRequest(userId: String) async throws {
+        _ = try await call("MudrixClient.declineFriendRequest", [.value(userId)]) as Empty
+    }
+
+    /// Cancels our outgoing request to `user_id`: the invite is withdrawn first, then
+    /// the room left and forgotten, so it disappears from their list too.
+    public func cancelFriendRequest(userId: String) async throws {
+        _ = try await call("MudrixClient.cancelFriendRequest", [.value(userId)]) as Empty
+    }
+
+    /// Ends the friendship with `user_id` in every room shared with them.
+    public func removeFriend(userId: String) async throws {
+        _ = try await call("MudrixClient.removeFriend", [.value(userId)]) as Empty
+    }
+
+    /// Blocks `user_id` and ends the friendship: ignore first (the server then stops
+    /// their requests), then withdraw/decline, leave and forget. Not a ban.
+    public func blockFriend(userId: String) async throws {
+        _ = try await call("MudrixClient.blockFriend", [.value(userId)]) as Empty
     }
 
     /// Calls `listener` when tokens are refreshed (store the new session) or the session ends.

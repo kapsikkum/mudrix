@@ -8,6 +8,8 @@ import {
   whatsNewSeenAtom,
 } from '@/app/store/atoms';
 import { latestWhatsNew } from '@/app/features/whatsNew/whatsNew';
+import { isWhatsNewAutoOpen } from '@/app/features/whatsNew/whatsNewPanelState';
+import { useMediaQuery } from '@/app/hooks/useMediaQuery';
 import { takeFreshSignIn } from '@/core/client';
 
 /**
@@ -25,11 +27,19 @@ export function useSignInVerificationPrompt() {
   const setSettingsOpen = useSetAtom(settingsOpenAtom);
   const setSettingsPage = useSetAtom(settingsPageAtom);
   const handled = useRef(false);
+  const isNarrow = useMediaQuery('(max-width: 768px)');
 
-  // On a device that hasn't seen this version's notes, "What's new" opens by itself right after
-  // sign-in; wait for it to be dismissed rather than stacking two dialogs.
+  // At 768px and below an unseen version still auto-opens its dialog after sign-in, so wait for
+  // it to be dismissed rather than stacking two dialogs. Above that the What's new panel shows
+  // the unread dot instead of a dialog, so there is nothing to wait for. The handled ref still
+  // makes this once per sign-in: crossing the breakpoint later neither duplicates the prompt
+  // nor revives it, and crossing to wide while waiting lets it through on the next effect.
   const notes = latestWhatsNew(i18n.language);
-  const whatsNewOpen = !!notes && seenWhatsNew !== null && seenWhatsNew !== notes.version;
+  const whatsNewOpen = isWhatsNewAutoOpen({
+    seen: seenWhatsNew,
+    version: notes?.version ?? null,
+    isNarrow,
+  });
 
   useEffect(() => {
     if (handled.current || status === 'checking' || whatsNewOpen) return;
