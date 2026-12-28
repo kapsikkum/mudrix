@@ -2278,7 +2278,8 @@ impl MudrixClient {
         if forgotten.is_ok() {
             // The room is gone: a send remembered for it is over, so a later send
             // to that person creates a fresh room instead of returning this one.
-            self.friends.forget_outgoing_friendship_room(room_id.as_str());
+            self.friends
+                .forget_outgoing_friendship_room(room_id.as_str());
         }
         self.unmute_forgotten_room(room_id.as_str()).await;
         forgotten

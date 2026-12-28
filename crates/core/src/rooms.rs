@@ -1179,8 +1179,8 @@ impl MudrixClient {
             }
         }
         let info = self.invite_snapshot(room.room_id()).await;
-        let dm_with = accept_dm_partner(info.is_friendship(), info.dm_user_id())
-            .map(ToOwned::to_owned);
+        let dm_with =
+            accept_dm_partner(info.is_friendship(), info.dm_user_id()).map(ToOwned::to_owned);
         let added = self.remember_join(room.room_id(), info).await;
         // After the join, the SDK loads the members to mark a DM, which the server holds back
         // until a remote join has its full state. The room is joined before that, so this
@@ -3500,9 +3500,9 @@ mod tests {
 
     use super::{
         accept_dm_partner, build_unread_feed, confirmed_left, feed_candidates_for_room, feed_kind,
-        feed_preview_of_event, invite_dm_partner, is_mention, is_thread_reply, merge_mention_events,
-        pending_created_dm_usable, pick_room_avatar, preview_of_content, preview_of_event,
-        preview_text, replacement_content, strip_reply_fallback, thread_root_of,
+        feed_preview_of_event, invite_dm_partner, is_mention, is_thread_reply,
+        merge_mention_events, pending_created_dm_usable, pick_room_avatar, preview_of_content,
+        preview_of_event, preview_text, replacement_content, strip_reply_fallback, thread_root_of,
         unread_counts_from, DmOpenState, FeedCandidate, LastMessageKind, OwnedRoomId, ThreadScan,
         UnreadCounts, UnreadFeedKind, UnreadScan, MAX_UNREAD_FEED_ITEMS,
     };
@@ -4291,10 +4291,7 @@ mod tests {
             invite_dm_partner(&invite, false).as_deref(),
             Some("@evil:x")
         );
-        assert_eq!(
-            accept_dm_partner(false, Some("@evil:x")),
-            Some("@evil:x")
-        );
+        assert_eq!(accept_dm_partner(false, Some("@evil:x")), Some("@evil:x"));
         // No (or malformed) `is_direct`, or no sender: never a DM partner either way
         for content in [
             json!({ "membership": "invite" }),
