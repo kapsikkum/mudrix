@@ -127,6 +127,9 @@ struct AccountsEditor: View {
             Button(String(localized: "settings.account.logout"), role: .destructive) {
                 Task { await session.logout(account.userId) }
             }
+            Button(String(localized: "common.cancel"), role: .cancel) {}
+        } message: { _ in
+            Text(String(localized: "settings.accounts.logoutConfirm"))
         }
     }
 }

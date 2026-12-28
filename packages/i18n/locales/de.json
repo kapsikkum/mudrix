@@ -1454,6 +1454,7 @@
     "roomUpgradedFrom": "Dieser Raum ist eine Fortsetzung eines vorherigen Raums",
     "viewOldRoom": "Vorherigen Raum anzeigen",
     "loadFailed": "Nachrichten konnten nicht geladen werden",
+    "loadingSlow": "Nachrichten werden noch geladen…",
     "decryptUnverifiedSession": "Verifiziere diese Sitzung, um diese Nachricht zu lesen",
     "decryptWithheld": "Der Absender hat den Schlüssel für diese Nachricht nicht mit dieser Sitzung geteilt",
     "decryptUnverifiedSender": "Von einem nicht verifizierten Gerät gesendet",
@@ -2367,6 +2368,7 @@
     },
     "accounts": {
       "logoutOf": "Von {{name}} abmelden",
+      "logoutConfirm": "Du wirst auf diesem Gerät von diesem Konto abgemeldet. Das Konto und seine Nachrichten bleiben auf dem Server, und du kannst dich jederzeit wieder anmelden.",
       "switch": "Konto wechseln",
       "add": "Konto hinzufügen",
       "manageTitle": "Konten verwalten"
@@ -2974,6 +2976,7 @@
       "excludeInsecure": "Unsichere Sitzungen ausschließen",
       "excludeInsecureNote": "Wenn aktiv, werden verschlüsselte Nachrichten nicht mit unverifizierten Sitzungen geteilt, und Nachrichten von unverifizierten Sitzungen werden als Fehler angezeigt. Mit Personen, die ihre Sitzungen nicht verifiziert haben, kannst du dann eventuell nicht schreiben.",
       "excludeInsecureReload": "Die Änderung wird nach einem Neuladen wirksam",
+      "excludeInsecureReloadConfirm": "Jetzt neu laden, um diese Änderung für verschlüsselte Nachrichten anzuwenden. Abbrechen behält die aktuelle Einstellung.",
       "setUpRecoveryKey": "Wiederherstellungsschlüssel einrichten",
       "recoveryKey": "Wiederherstellungsschlüssel",
       "recoveryKeyMissingNote": "Du hast noch keinen Wiederherstellungsschlüssel. Ohne ihn kannst du deine verschlüsselten Nachrichten nicht mehr lesen, wenn du dich auf allen Geräten abmeldest.",

@@ -1454,6 +1454,7 @@
     "roomUpgradedFrom": "Bu oda, önceki bir odanın devamıdır",
     "viewOldRoom": "Önceki odayı görüntüle",
     "loadFailed": "Mesajlar yüklenemedi",
+    "loadingSlow": "Mesajlar hâlâ yükleniyor…",
     "decryptUnverifiedSession": "Bu mesajı okumak için bu oturumu doğrula",
     "decryptWithheld": "Gönderen bu mesajın anahtarını bu oturumla paylaşmadı",
     "decryptUnverifiedSender": "Doğrulanmamış bir cihazdan gönderildi",
@@ -2367,6 +2368,7 @@
     },
     "accounts": {
       "logoutOf": "{{name}} hesabından çıkış yap",
+      "logoutConfirm": "Bu cihazda bu hesaptan oturumunuz kapatılacak. Hesabınız ve mesajlarınız sunucuda kalır ve istediğiniz zaman tekrar oturum açabilirsiniz.",
       "switch": "Hesap değiştir",
       "add": "Hesap ekle",
       "manageTitle": "Hesapları yönet"
@@ -2974,6 +2976,7 @@
       "excludeInsecure": "Güvenli olmayan oturumları hariç tut",
       "excludeInsecureNote": "Açıkken, şifreli mesajlar doğrulanmamış oturumlarla paylaşılmaz ve doğrulanmamış oturumlardan gönderilen mesajlar hata olarak görünür. Oturumlarını doğrulamamış kişilerle sohbet edemeyebilirsiniz.",
       "excludeInsecureReload": "Değişiklik yeniden yüklemeden sonra uygulanır",
+      "excludeInsecureReloadConfirm": "Şifrelenmiş mesajlara bu değişikliği uygulamak için şimdi yeniden yükleyin. Geçerli ayarı korumak için iptal edin.",
       "setUpRecoveryKey": "Kurtarma anahtarı oluştur",
       "recoveryKey": "Kurtarma anahtarı",
       "recoveryKeyMissingNote": "Henüz bir kurtarma anahtarın yok. Tüm cihazlarından çıkış yaparsan, anahtar olmadan şifreli mesajlarını bir daha okuyamazsın.",

@@ -251,7 +251,7 @@ struct MainTabView: View {
         .background(LastTabLongPress { showAccounts = true })
         .sheet(isPresented: $showAccounts) { AccountSwitchSheet() }
         .safeAreaInset(edge: .top, spacing: 0) { StreamerIndicatorBar(action: openPrivacySettings) }
-        .modifier(MinimizeTabBarOnScroll())
+        .modifier(AlwaysVisibleTabBar())
         .modifier(CallAccessoryModifier(show: showsCallBar(in: tab), namespace: callTransition, onOpen: openCall))
     }
 
@@ -536,10 +536,13 @@ private struct CallAccessoryModifier: ViewModifier {
     }
 }
 
-private struct MinimizeTabBarOnScroll: ViewModifier {
+/// The tab bar stays put while scrolling: minimizing it on scroll down shrank it to the selected
+/// tab alone, so in Classic Settings every other tab (and its tap target) disappeared until the
+/// selected tab was tapped to expand it again
+private struct AlwaysVisibleTabBar: ViewModifier {
     func body(content: Content) -> some View {
         if #available(iOS 26, *) {
-            content.tabBarMinimizeBehavior(.onScrollDown)
+            content.tabBarMinimizeBehavior(.never)
         } else {
             content
         }

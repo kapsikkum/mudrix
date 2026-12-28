@@ -1494,6 +1494,7 @@
     "roomUpgradedFrom": "Ten pokój jest kontynuacją poprzedniego pokoju",
     "viewOldRoom": "Zobacz poprzedni pokój",
     "loadFailed": "Nie udało się wczytać wiadomości",
+    "loadingSlow": "Wiadomości są nadal ładowane…",
     "decryptUnverifiedSession": "Zweryfikuj tę sesję, aby przeczytać tę wiadomość",
     "decryptWithheld": "Nadawca nie udostępnił klucza do tej wiadomości tej sesji",
     "decryptUnverifiedSender": "Wysłano z niezweryfikowanego urządzenia",
@@ -2477,6 +2478,7 @@
     },
     "accounts": {
       "logoutOf": "Wyloguj z konta {{name}}",
+      "logoutConfirm": "Zostaniesz wylogowany z tego konta na tym urządzeniu. Twoje konto i wiadomości pozostają na serwerze i możesz zalogować się ponownie w dowolnym momencie.",
       "switch": "Zmień konto",
       "add": "Dodaj konto",
       "manageTitle": "Zarządzaj kontami"
@@ -3090,6 +3092,7 @@
       "excludeInsecure": "Wyklucz niezabezpieczone sesje",
       "excludeInsecureNote": "Gdy włączone, zaszyfrowane wiadomości nie są udostępniane niezweryfikowanym sesjom, a wiadomości wysłane z niezweryfikowanych sesji pokazują się jako błąd. Możesz nie móc rozmawiać z osobami, które nie zweryfikowały swoich sesji.",
       "excludeInsecureReload": "Zmiana zadziała po ponownym wczytaniu",
+      "excludeInsecureReloadConfirm": "Przeładuj teraz, aby zastosować tę zmianę do zaszyfrowanych wiadomości. Anuluj, aby zachować bieżące ustawienie.",
       "setUpRecoveryKey": "Skonfiguruj klucz odzyskiwania",
       "recoveryKey": "Klucz odzyskiwania",
       "recoveryKeyMissingNote": "Nie masz jeszcze klucza odzyskiwania. Bez niego nie odczytasz ponownie zaszyfrowanych wiadomości, jeśli wylogujesz się ze wszystkich urządzeń.",

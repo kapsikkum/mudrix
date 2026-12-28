@@ -1454,6 +1454,7 @@
     "roomUpgradedFrom": "This room is a continuation of a previous room",
     "viewOldRoom": "View previous room",
     "loadFailed": "Failed to load messages",
+    "loadingSlow": "Still loading messages…",
     "decryptUnverifiedSession": "Verify this session to read this message",
     "decryptWithheld": "The sender didn't share the key for this message with this session",
     "decryptUnverifiedSender": "Sent from an unverified device",
@@ -2367,6 +2368,7 @@
     },
     "accounts": {
       "logoutOf": "Log out of {{name}}",
+      "logoutConfirm": "You'll be signed out of this account on this device. Your account and messages stay on the server, and you can sign in again any time.",
       "switch": "Switch accounts",
       "add": "Add account",
       "manageTitle": "Manage accounts"
@@ -2974,6 +2976,7 @@
       "excludeInsecure": "Exclude insecure sessions",
       "excludeInsecureNote": "When on, encrypted messages aren't shared with unverified sessions, and messages sent from unverified sessions show as an error. You might not be able to chat with people who haven't verified their sessions.",
       "excludeInsecureReload": "The change applies after a reload",
+      "excludeInsecureReloadConfirm": "Reload now to apply this change to encrypted messages. Cancel to keep the current setting.",
       "setUpRecoveryKey": "Set up recovery key",
       "recoveryKey": "Recovery key",
       "recoveryKeyMissingNote": "You don't have a recovery key yet. Without one, you can't read your encrypted messages again if you sign out of all your devices.",

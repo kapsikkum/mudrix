@@ -1454,6 +1454,7 @@
     "roomUpgradedFrom": "Questa stanza è la continuazione di una stanza precedente",
     "viewOldRoom": "Visualizza la stanza precedente",
     "loadFailed": "Impossibile caricare i messaggi",
+    "loadingSlow": "Caricamento dei messaggi in corso…",
     "decryptUnverifiedSession": "Verifica questa sessione per leggere questo messaggio",
     "decryptWithheld": "Il mittente non ha condiviso con questa sessione la chiave di questo messaggio",
     "decryptUnverifiedSender": "Inviato da un dispositivo non verificato",
@@ -2367,6 +2368,7 @@
     },
     "accounts": {
       "logoutOf": "Esci da {{name}}",
+      "logoutConfirm": "Verrai disconnesso da questo account su questo dispositivo. Il tuo account e i tuoi messaggi restano sul server e potrai accedere di nuovo in qualsiasi momento.",
       "switch": "Cambia account",
       "add": "Aggiungi account",
       "manageTitle": "Gestisci account"
@@ -2974,6 +2976,7 @@
       "excludeInsecure": "Escludi le sessioni non sicure",
       "excludeInsecureNote": "Se attivo, i messaggi cifrati non vengono condivisi con le sessioni non verificate, e i messaggi inviati da sessioni non verificate vengono mostrati come errore. Potresti non riuscire a chattare con chi non ha verificato le proprie sessioni.",
       "excludeInsecureReload": "La modifica si applica dopo un ricaricamento",
+      "excludeInsecureReloadConfirm": "Ricarica ora per applicare questa modifica ai messaggi crittografati. Annulla per mantenere l'impostazione attuale.",
       "setUpRecoveryKey": "Configura chiave di recupero",
       "recoveryKey": "Chiave di recupero",
       "recoveryKeyMissingNote": "Non hai ancora una chiave di recupero. Senza, non potrai più leggere i tuoi messaggi crittografati se ti disconnetti da tutti i tuoi dispositivi.",

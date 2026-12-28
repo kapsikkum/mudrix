@@ -14,6 +14,13 @@ final class RoomKeyFilesTests: XCTestCase {
         XCTAssertNil(RoomKeyFiles.exportProblem(passphrase: "secret", confirm: "secret"))
     }
 
+    func testFilePickerCancellationIsNotAFailure() {
+        let cancelled = NSError(domain: NSCocoaErrorDomain, code: NSUserCancelledError)
+        XCTAssertTrue(RoomKeyFiles.isCancellation(cancelled))
+        XCTAssertFalse(RoomKeyFiles.isCancellation(NSError(domain: NSCocoaErrorDomain, code: NSFileReadNoPermissionError)))
+        XCTAssertFalse(RoomKeyFiles.isCancellation(NSError(domain: "Mudrix", code: NSUserCancelledError)))
+    }
+
     func testImportErrorsMapToTheirNotice() {
         XCTAssertEqual(RoomKeyFiles.importErrorKey("Unsupported version 3"), "settings.roomKeys.error_version")
         XCTAssertEqual(RoomKeyFiles.importErrorKey("invalid rounds"), "settings.roomKeys.error_rounds")
