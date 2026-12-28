@@ -73,7 +73,10 @@ fn is_safe_friend_request(value: &str) -> bool {
         && !user.chars().any(|c| {
             c.is_control()
                 || c.is_whitespace()
-                || matches!(c, '"' | '\'' | '<' | '>' | '\\' | '/' | '?' | '#' | '&' | '`')
+                || matches!(
+                    c,
+                    '"' | '\'' | '<' | '>' | '\\' | '/' | '?' | '#' | '&' | '`'
+                )
         })
 }
 
@@ -89,9 +92,7 @@ fn is_notification_route(path: &str) -> bool {
     };
     !value.is_empty()
         && !value.chars().any(|c| {
-            c.is_control()
-                || c.is_whitespace()
-                || matches!(c, '/' | '\\' | '?' | '#' | '&')
+            c.is_control() || c.is_whitespace() || matches!(c, '/' | '\\' | '?' | '#' | '&')
         })
         && is_safe_friend_request(value)
 }
@@ -461,10 +462,14 @@ mod route_tests {
     fn notification_routes_allow_friend_request_at_root() {
         // The shape the web app sends (raw and percent-encoded), plus the ordinary room routes.
         assert!(is_notification_route("/?friendRequest=@a:x"));
-        assert!(is_notification_route("/?friendRequest=%40alice%3Aexample.org"));
+        assert!(is_notification_route(
+            "/?friendRequest=%40alice%3Aexample.org"
+        ));
         assert!(is_notification_route("/r/!room:server"));
         assert!(is_notification_route("/dm/@me:server"));
-        assert!(is_notification_route("/r/!room:server?thread=$event:server"));
+        assert!(is_notification_route(
+            "/r/!room:server?thread=$event:server"
+        ));
     }
 
     #[test]
