@@ -5,7 +5,9 @@
     <string name="mobile_imageFailed">Couldn\'t load this picture. Tap to try again.</string>
     <string name="mobile_keepAlive_channel">Background connection</string>
     <string name="mobile_keepAlive_text">Connected for message notifications</string>
+    <string name="mobile_listening_needsAccess">Mudrix doesn\'t have Notification access, so nothing is shared. Turn it on for Mudrix in Android settings.</string>
     <string name="mobile_listening_note">Shows the song playing on this phone on your profile. Needs Notification access in Android settings.</string>
+    <string name="mobile_listening_openAccess">Open Notification access settings</string>
     <string name="mobile_listening_share">Share what I\'m listening to</string>
     <string name="mobile_lowPriority">Low priority</string>
     <string name="mobile_presence_invisible">Invisible</string>

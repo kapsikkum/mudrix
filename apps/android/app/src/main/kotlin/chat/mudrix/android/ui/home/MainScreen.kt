@@ -60,6 +60,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import kotlinx.coroutines.delay
 import chat.mudrix.android.LocalPrefs
 import chat.mudrix.android.LocalSession
@@ -300,6 +301,12 @@ fun MainScreen(roomList: RoomListModel) {
     }
     LaunchedEffect(session.client, prefs.shareListening) {
         if (session.client != null && prefs.shareListening) ListeningSharing.start(session) else ListeningSharing.stop()
+    }
+    // Notification access is given and taken away in Android's settings: start() does nothing when already
+    // running and stops without the access
+    LifecycleResumeEffect(session.client, prefs.shareListening) {
+        if (session.client != null && prefs.shareListening) ListeningSharing.start(session)
+        onPauseOrDispose {}
     }
     // Also when another device changes the setting
     LaunchedEffect(session.client, prefs.showPresence, prefs.presenceChoice) {
