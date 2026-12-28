@@ -469,6 +469,9 @@ export const threadsPanelViewAtom = atom<ThreadsPanelView | null, [ThreadsUpdate
 
 export const threadFilterAtom = atom<'all' | 'my'>('all');
 
+/** Thread list order: by latest reply, or by when the thread started. */
+export const threadSortAtom = atom<'activity' | 'newest'>('activity');
+
 export const openRoomChatAtom = atom(null, (get, set, roomId: string) => {
   setRoomChat(get, set, roomId);
 });

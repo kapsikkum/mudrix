@@ -152,7 +152,7 @@ struct InboxThreadsList: View {
                 AvatarView(name: item.room.displayName, url: item.room.avatarUrl, id: item.room.avatarId, size: WZ.SizeAvatar.sm,
                            initial: !item.room.isDirect)
                 VStack(alignment: .leading, spacing: WZ.Space.space0) {
-                    Text(item.thread.body.split(separator: "\n").first.map(String.init) ?? "")
+                    Text(item.thread.title.isEmpty ? item.thread.body.split(separator: "\n").first.map(String.init) ?? "" : item.thread.title)
                         .font(.wizard(WZ.FontSize.md, .semibold))
                         .foregroundStyle(theme.textPrimary)
                     Text("\(item.room.displayName) \u{00B7} \(L10n.format("timeline.threadReplies", item.thread.replies))")

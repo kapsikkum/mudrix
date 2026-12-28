@@ -135,7 +135,7 @@ internal fun InboxThreads(roomList: RoomListModel, filter: ThreadFilter, onDismi
                             Avatar(item.room.displayName, item.room.avatarUrl, WZ.SizeAvatar.sm, initial = !item.room.isDirect, id = item.room.avatarId)
                             Column(Modifier.weight(1f)) {
                                 Text(
-                                    item.thread.body.lineSequence().firstOrNull().orEmpty(),
+                                    item.thread.title.ifEmpty { item.thread.body.lineSequence().firstOrNull().orEmpty() },
                                     style = wizardFont(WZ.FontSize.md, FontWeight.SemiBold),
                                     color = theme.textPrimary,
                                     maxLines = 1,

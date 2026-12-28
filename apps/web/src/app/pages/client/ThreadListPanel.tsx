@@ -1,12 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useAtom } from 'jotai';
+import { useAtom, useAtomValue, useSetAtom } from 'jotai';
+import { useQueryClient } from '@tanstack/react-query';
 import type { ThreadInfo, MudrixClient } from '@mudrix/core';
 import { prefetchThreadOnHover } from '@/app/features/timeline/prefetchThread';
+import { threadUnreadsKey, useThreadUnreads } from '@/app/hooks/useHasUnreadThreads';
+import { anchorFromElement, useContextMenu } from '@/app/hooks/useContextMenu';
 import {
   ChatDotsIcon,
   XIcon,
   LockIcon,
+  EnvelopeSimpleOpenIcon,
+  SortAscendingIcon,
   ArrowsInSimpleIcon,
   ArrowsOutSimpleIcon,
 } from '@phosphor-icons/react';
@@ -18,6 +23,9 @@ import { formatUserId } from '@/util/matrix';
 import { useMembers, useRoom } from '@/app/data';
 import {
   threadFilterAtom,
+  threadSortAtom,
+  threadLastSeenAtom,
+  sendReadReceiptsAtom,
   threadPanelWidthAtom,
   threadPanelExpandedAtom,
   THREAD_PANEL_WIDTH_MIN,
@@ -69,6 +77,12 @@ export function ThreadListPanel({
   const colorFor = useUsernameColor();
   const roleColorFor = useRoleNameColor(roomId);
   const [filter, setFilter] = useAtom(threadFilterAtom);
+  const [sort, setSort] = useAtom(threadSortAtom);
+  const setThreadLastSeen = useSetAtom(threadLastSeenAtom);
+  const sendReadReceipts = useAtomValue(sendReadReceiptsAtom);
+  const queryClient = useQueryClient();
+  const { openContextMenuAt } = useContextMenu();
+  const threadUnreads = useThreadUnreads(roomId);
   const [threadPanelWidth, setThreadPanelWidth] = useAtom(threadPanelWidthAtom);
   const [expanded, setExpanded] = useAtom(threadPanelExpandedAtom);
   // Phones and touch tablets: a bottom sheet that a drag down closes.
@@ -140,8 +154,59 @@ export function ThreadListPanel({
 
   const threads = useMemo(() => {
     const list = filter === 'my' ? allThreads.filter((th) => th.participated) : allThreads;
-    return [...list].sort((a, b) => latestTs(b) - latestTs(a));
-  }, [allThreads, filter]);
+    const sortTs = sort === 'newest' ? (th: ThreadInfo) => th.timestamp : latestTs;
+    return [...list].sort((a, b) => sortTs(b) - sortTs(a));
+  }, [allThreads, filter, sort]);
+
+  const hasAnyUnread = allThreads.some((th) => threadUnreads.has(th.rootEventId));
+
+  const sendThreadReceipt = useCallback(
+    (rootEventId: string) => {
+      client
+        .timelineOf(roomId, { type: 'thread', rootEventId })
+        .then((timeline) => timeline.markAsRead(!sendReadReceipts))
+        .then(() => queryClient.invalidateQueries({ queryKey: threadUnreadsKey(roomId) }))
+        .catch(() => {});
+    },
+    [client, roomId, sendReadReceipts, queryClient]
+  );
+
+  const markThreadRead = useCallback(
+    (th: ThreadInfo) => {
+      setThreadLastSeen((prev) => ({ ...prev, [th.rootEventId]: String(latestTs(th)) }));
+      sendThreadReceipt(th.rootEventId);
+    },
+    [sendThreadReceipt, setThreadLastSeen]
+  );
+
+  const markAllRead = useCallback(() => {
+    const unreadRoots = allThreads.filter((th) => threadUnreads.has(th.rootEventId));
+    if (unreadRoots.length === 0) return;
+    setThreadLastSeen((prev) => {
+      const next = { ...prev };
+      for (const th of unreadRoots) next[th.rootEventId] = String(latestTs(th));
+      return next;
+    });
+    for (const th of unreadRoots) sendThreadReceipt(th.rootEventId);
+  }, [allThreads, threadUnreads, sendThreadReceipt, setThreadLastSeen]);
+
+  const openSortChoices = (el: HTMLElement) =>
+    openContextMenuAt(
+      [
+        {
+          label: t('timeline.threadsSortActivity'),
+          checked: sort === 'activity',
+          onClick: () => setSort('activity'),
+        },
+        {
+          label: t('timeline.threadsSortNewest'),
+          checked: sort === 'newest',
+          onClick: () => setSort('newest'),
+        },
+      ],
+      anchorFromElement(el),
+      el
+    );
 
   return (
     <aside
@@ -164,6 +229,29 @@ export function ThreadListPanel({
       )}
       <div className={panelCss.sidePanelHeader}>
         <h2 className={panelCss.sidePanelTitle}>{t('timeline.threads')}</h2>
+        {hasAnyUnread && (
+          <Tooltip content={t('common.markAllRead')}>
+            <button
+              type="button"
+              className={css.headerAction}
+              onClick={markAllRead}
+              aria-label={t('common.markAllRead')}
+            >
+              <EnvelopeSimpleOpenIcon size={16} />
+            </button>
+          </Tooltip>
+        )}
+        <Tooltip content={t('roomList.sort')}>
+          <button
+            type="button"
+            className={css.headerAction}
+            onClick={(e) => openSortChoices(e.currentTarget)}
+            aria-label={t('roomList.sort')}
+            aria-haspopup="menu"
+          >
+            <SortAscendingIcon size={16} />
+          </button>
+        </Tooltip>
         {isDesktop && (
           <Tooltip content={expanded ? t('common.collapse') : t('common.expand')}>
             <button
@@ -248,9 +336,16 @@ export function ThreadListPanel({
               persona?.displayName ?? member?.displayName ?? formatUserId(senderId);
             const senderAvatar = personaAvatar(persona, member?.avatarUrl);
             const colorId = personaColorId(persona, senderId);
-            const body = thread.body;
             const rootIsUndecryptable = false;
-            const lastTs = latestTs(thread);
+            const shownTitle = thread.title || t('timeline.threadPanel');
+            const unread = threadUnreads.get(rootId);
+            const lastTs = sort === 'newest' ? thread.timestamp : latestTs(thread);
+            const latestSenderId = thread.latestSender;
+            const latestName = latestSenderId
+              ? (thread.latestPersona?.displayName ??
+                memberById.get(latestSenderId)?.displayName ??
+                formatUserId(latestSenderId))
+              : null;
 
             return (
               <div
@@ -280,6 +375,28 @@ export function ThreadListPanel({
                 <div className={css.threadItemContent}>
                   <div className={css.threadItemMeta}>
                     <span
+                      className={`${css.threadItemTitle}${unread ? ` ${css.threadItemTitleUnread}` : ''}`}
+                    >
+                      {rootIsUndecryptable ? (
+                        <span className={css.threadItemBodyUndecryptable}>
+                          <LockIcon size={12} /> {shownTitle}
+                        </span>
+                      ) : (
+                        shownTitle
+                      )}
+                    </span>
+                    <span className={css.threadItemTime}>
+                      {relativeTime(lastTs, i18n.language)}
+                    </span>
+                    {unread && (
+                      <span
+                        className={`${css.threadItemDot}${unread.mentions > 0 ? ` ${css.threadItemDotDanger}` : ''}`}
+                      />
+                    )}
+                  </div>
+                  {thread.preview && <div className={css.threadItemPreview}>{thread.preview}</div>}
+                  <div className={css.threadItemFooter}>
+                    <span
                       className={css.threadItemSender}
                       style={{
                         color: roleColorFor(senderId, member?.powerLevel ?? 0) ?? colorFor(colorId),
@@ -287,24 +404,33 @@ export function ThreadListPanel({
                     >
                       {senderName}
                     </span>
-                    <span className={css.threadItemTime}>
-                      {relativeTime(lastTs, i18n.language)}
-                    </span>
-                  </div>
-                  <div className={css.threadItemBody}>
-                    {rootIsUndecryptable ? (
-                      <span className={css.threadItemBodyUndecryptable}>
-                        <LockIcon size={12} /> {body}
-                      </span>
-                    ) : (
-                      body
-                    )}
-                  </div>
-                  <div className={css.threadItemFooter}>
-                    <span className={css.threadItemReplyCount}>
+                    <span
+                      className={css.threadItemReplyCount}
+                      aria-label={t('timeline.threadReplies', { count: thread.replies })}
+                    >
                       <ChatDotsIcon size={12} />
                       {thread.replies}
                     </span>
+                    {latestSenderId && thread.latestTitle && latestName && (
+                      <span className={css.threadItemLatest}>
+                        <bdi>{latestName}</bdi>: <bdi>{thread.latestTitle}</bdi>
+                      </span>
+                    )}
+                    {unread && (
+                      <Tooltip placement="left" content={t('common.markRead')}>
+                        <button
+                          type="button"
+                          className={css.markReadButton}
+                          aria-label={t('common.markRead')}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            markThreadRead(thread);
+                          }}
+                        >
+                          <EnvelopeSimpleOpenIcon size={16} />
+                        </button>
+                      </Tooltip>
+                    )}
                   </div>
                 </div>
               </div>

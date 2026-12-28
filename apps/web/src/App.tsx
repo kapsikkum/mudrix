@@ -37,6 +37,7 @@ import { useReducedMotionSync } from '@/app/hooks/useReducedMotion';
 import { useChatDisplaySync } from '@/app/hooks/useChatDisplaySync';
 import { useUiDensitySync } from '@/app/hooks/useUiDensitySync';
 import { useMessageLayout } from '@/app/hooks/useMessageLayout';
+import { useLinkContextMenu } from '@/app/hooks/useLinkContextMenu';
 import { STORAGE_KEY_PENDING_LINK } from '@/const/storageKeys';
 
 function MatrixToLink() {
@@ -67,6 +68,7 @@ export function App() {
   useReducedMotionSync();
   useChatDisplaySync();
   useUiDensitySync();
+  useLinkContextMenu();
 
   useLayoutEffect(() => {
     const root = document.documentElement;

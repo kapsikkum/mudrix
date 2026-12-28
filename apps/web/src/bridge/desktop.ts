@@ -4,6 +4,7 @@ import { getCurrentWindow } from '@tauri-apps/api/window';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import i18n from '@/i18n';
 import { parseMatrixToUrl } from '@/util/matrixTo';
+import { externalLinkHref } from '@/util/linkContextMenu';
 import { desktopApi, onDesktopEvent } from './desktopApi';
 import { installPermissionGate } from './permissions';
 import { startWindowControls } from './windowControls';
@@ -115,21 +116,13 @@ export function deleteDesktopStore(location: string): Promise<void> {
   return invoke('core_delete_store', { location });
 }
 
-/** Schemes the app hands to the system; anything else stays in the app or is dropped. */
-const EXTERNAL_PROTOCOLS = ['http:', 'https:', 'mailto:'];
-
 /**
  * The absolute URL to open outside the app, or null when it is not a scheme the system may be
  * asked to open. Relative and protocol-relative links do not count: they would resolve against
  * a protocol they only appear to have.
  */
 function externalUrl(url: string): string | null {
-  try {
-    const parsed = new URL(url);
-    return EXTERNAL_PROTOCOLS.includes(parsed.protocol) ? parsed.href : null;
-  } catch {
-    return null;
-  }
+  return externalLinkHref(url);
 }
 
 /** Whether a link stays inside the app: a relative path or this app's own origin. */

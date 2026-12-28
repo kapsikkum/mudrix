@@ -189,6 +189,7 @@ class AppPreferences(context: Context) {
     var groupImages by pref(defaults.getBoolean("groupImages", true), boolCodec("groupImages")) { putBoolean("groupImages", it) }
     /** Send pictures and videos picked together as one gallery message; the last choice, kept on this device */
     var sendAsGallery by pref(defaults.getBoolean("sendAsGallery", false)) { putBoolean("sendAsGallery", it) }
+    var threadSort by pref(enumPref("threadSort", ThreadSort.activity)) { putString("threadSort", it.name) }
     var themedAppIcon by pref(defaults.getBoolean("themedAppIcon", false), boolCodec("themedAppIcon")) { putBoolean("themedAppIcon", it) }
     var showRoomAvatars by pref(defaults.getBoolean("showRoomAvatars", true), boolCodec("showRoomAvatars")) { putBoolean("showRoomAvatars", it) }
     var avatarPlaceholder by pref(enumPref("avatarPlaceholder", AvatarPlaceholderStyle.logo), avatarPlaceholderCodec()) {

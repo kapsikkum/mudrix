@@ -220,6 +220,7 @@ import chat.mudrix.core.RichBlock
 import chat.mudrix.core.RichSpan
 import chat.mudrix.core.RoomSummary
 import chat.mudrix.core.ThreadUnread
+import chat.mudrix.core.TimelineKind
 import chat.mudrix.core.UnreadStart
 import chat.mudrix.android.matrix.UnreadState
 import chat.mudrix.android.ui.UnreadDot
@@ -699,9 +700,18 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
     var threadUnreads by remember(room.id) { mutableStateOf(emptyMap<String, ThreadUnread>()) }
     val threadSignature = timeline.entries.mapNotNull { e -> e.thread?.let { "${e.id}|${it.replies}|${it.latestEventId}" } } +
         listOf("${room.unreadMessages}|${room.unreadMentions}|${room.unreadThreads}|$showThreads")
+    suspend fun loadThreadUnreads() {
+        runCatching { client.threadUnreads(room.id) }.onSuccess { list -> threadUnreads = list.associateBy { it.rootEventId } }
+    }
+    fun markThreadRead(root: String) {
+        scope.launch {
+            runCatching { client.timelineOf(room.id, TimelineKind.Thread(root)).markAsRead(!prefs.sendReadReceipts) }
+            loadThreadUnreads()
+        }
+    }
     LaunchedEffect(threadSignature) {
         if (threadRoot != null) return@LaunchedEffect
-        runCatching { client.threadUnreads(room.id) }.onSuccess { list -> threadUnreads = list.associateBy { it.rootEventId } }
+        loadThreadUnreads()
     }
     Box(Modifier.fillMaxSize()) {
     ChatBackground(Modifier.matchParentSize())
@@ -925,7 +935,7 @@ fun RoomScreen(room: RoomSummary, client: MudrixClient, onBack: () -> Unit, thre
     if (showThreads) {
         // The thread list shows senders' role colours like the timeline does
         CompositionLocalProvider(LocalRoomRoles provides roomRoles) {
-            ThreadListSheet(room, client, threadUnreads, onDismiss = { showThreads = false }) { root ->
+            ThreadListSheet(room, client, threadUnreads, onDismiss = { showThreads = false }, onMarkRead = ::markThreadRead) { root ->
                 showThreads = false
                 navigator.push(Route.Thread(room.id, root))
             }

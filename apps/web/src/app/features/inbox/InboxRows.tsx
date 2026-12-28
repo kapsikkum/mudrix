@@ -49,10 +49,10 @@ export function ThreadRow({ client, item, onOpen }: ThreadRowProps) {
   const { room, info, unread, ts } = item;
   const { kind, name, avatarMxc } = rowRoom(room, room.id);
   const fallback = t('common.newMessage');
-  const rootLine = useLine(info.sender, info.body, fallback, info.persona?.displayName);
+  const rootLine = useLine(info.sender, info.title, fallback, info.persona?.displayName);
   const replyLine = useLine(
     info.latestSender,
-    info.latestBody ?? '',
+    info.latestTitle ?? '',
     fallback,
     info.latestPersona?.displayName
   );
