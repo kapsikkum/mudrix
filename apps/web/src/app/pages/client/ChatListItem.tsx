@@ -15,6 +15,7 @@ import { RoomVoiceParticipants } from '@/app/features/voice/VoiceParticipants';
 import { getMatrixClientOrNull } from '@/client/initMatrix';
 import { useTouchUi } from '@/app/hooks/useUiDensitySync';
 import { isMenuOpenKey, syntheticMouseEvent } from '@/app/hooks/useContextMenu';
+import { isDirectKeyTarget, isRowActivationKey } from '@/app/features/keyboardShortcuts/keyEvents';
 import * as css from './ChatListItem.css';
 import type { UnreadState } from '@/util/mentions';
 import { vars } from '@/theme/vars.css';
@@ -190,12 +191,12 @@ export function ChatListItem({
         tabIndex={0}
         aria-current={isActive ? 'page' : undefined}
         onKeyDown={(e) => {
-          if (isMenuOpenKey(e)) {
+          if (isDirectKeyTarget(e) && isMenuOpenKey(e)) {
             e.preventDefault();
             openMenuAt(0, 0);
             return;
           }
-          if (e.key === 'Enter' || e.key === ' ') {
+          if (isRowActivationKey(e)) {
             e.preventDefault();
             onClick();
           }

@@ -39,6 +39,7 @@ import { useMentions, useHasUnreadMentions, type Mention } from './useMentions';
 import { useInboxCounts } from './useInboxCounts';
 import { countLabel, unreadRooms } from './inboxCounts';
 import { SavedRow, ThreadRow, type RowKind } from './InboxRows';
+import { isRowActivationKey } from '@/app/features/keyboardShortcuts/keyEvents';
 import { useThreadsInbox, type InboxThread } from './useThreadsInbox';
 import { useInviteActions } from './useInviteActions';
 import { useFriendActions } from './useFriendActions';
@@ -744,7 +745,7 @@ function InboxContent({ mobile = false }: { mobile?: boolean }) {
                 tabIndex={0}
                 onClick={() => openRoom(kind, room.id)}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
+                  if (isRowActivationKey(e)) {
                     e.preventDefault();
                     openRoom(kind, room.id);
                   }
@@ -820,7 +821,7 @@ function InboxContent({ mobile = false }: { mobile?: boolean }) {
               tabIndex={0}
               onClick={() => handleOpenMention(mention)}
               onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
+                if (isRowActivationKey(e)) {
                   e.preventDefault();
                   handleOpenMention(mention);
                 }
