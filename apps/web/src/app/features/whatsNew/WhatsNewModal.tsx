@@ -51,8 +51,7 @@ export function WhatsNewModal() {
   // dialog only opens when asked. At 768px and below there is no panel column, so keep the
   // automatic dialog. Resizing across the breakpoint re-derives this without marking it seen.
   const open =
-    openedManually ||
-    (syncReady && isWhatsNewAutoOpen({ seen, version: entry.version, isNarrow }));
+    openedManually || (syncReady && isWhatsNewAutoOpen({ seen, version: entry.version, isNarrow }));
   const date = entry.date && formatDate(entry.date, i18n.language);
 
   const close = () => {

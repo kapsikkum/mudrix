@@ -1530,7 +1530,7 @@ impl MudrixClient {
             .sdk()
             .joined_rooms()
             .into_iter()
-            .filter(|room| claims_friendship_type(room))
+            .filter(claims_friendship_type)
             .collect();
         let mut snapshots: Vec<RoomSnapshot> = futures_util::stream::iter(claimed)
             .map(|room| async move { self.joined_snapshot_inner(&room, fetch_members).await })
@@ -1681,7 +1681,7 @@ impl MudrixClient {
             .sdk()
             .joined_rooms()
             .into_iter()
-            .filter(|room| claims_friendship_type(room))
+            .filter(claims_friendship_type)
             .collect();
         let found: Vec<Option<matrix_sdk::ruma::OwnedRoomId>> = futures_util::stream::iter(claimed)
             .map(|room| {
@@ -1768,7 +1768,7 @@ impl MudrixClient {
             .sdk()
             .joined_rooms()
             .into_iter()
-            .filter(|room| claims_friendship_type(room))
+            .filter(claims_friendship_type)
             .collect();
         let shared: Vec<Option<Room>> = futures_util::stream::iter(claimed)
             .map(|room| {
@@ -3163,9 +3163,8 @@ impl MudrixClient {
                     && classify(snap, &own) == RoomClass::Unknown
             });
             return Err(Error::Unsupported(if not_loaded {
-                format!(
-                    "that friend request's members haven't loaded yet; try accepting again in a moment"
-                )
+                "that friend request's members haven't loaded yet; try accepting again in a moment"
+                    .to_string()
             } else {
                 format!("no friend request from {user_id}")
             }));
@@ -4445,12 +4444,13 @@ mod tests {
             created_at_ms: None,
         };
         let resolved = vec![resolve("@them:x", "@me:x", std::slice::from_ref(&snap))];
-        let closed = MudrixClient::friend_rows(&resolved, &[snap.clone()], "@me:x", false);
+        let closed =
+            MudrixClient::friend_rows(&resolved, std::slice::from_ref(&snap), "@me:x", false);
         assert!(
             closed.is_empty(),
             "closed requests decline unseen, not shown"
         );
-        let open = MudrixClient::friend_rows(&resolved, &[snap.clone()], "@me:x", true);
+        let open = MudrixClient::friend_rows(&resolved, std::slice::from_ref(&snap), "@me:x", true);
         assert_eq!(open.len(), 1);
         assert_eq!(open[0].status, FriendStatus::Incoming);
         assert_eq!(open[0].user_id, "@them:x");

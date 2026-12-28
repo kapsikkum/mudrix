@@ -171,9 +171,7 @@ pub(crate) fn intent_decision(
             // could not invite into: an `End` recorded for its rollback may
             // still drop it. Any other repurposed room is left untouched,
             // unless a withdraw already completed under the guard.
-            return if sole_member && kind == End {
-                IntentDecision::Act(LeaveAndForget)
-            } else if phase == CleanupPhase::Withdrawn {
+            return if (sole_member && kind == End) || phase == CleanupPhase::Withdrawn {
                 IntentDecision::Act(LeaveAndForget)
             } else {
                 IntentDecision::NotApplicable

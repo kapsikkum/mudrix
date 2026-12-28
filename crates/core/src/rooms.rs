@@ -1123,20 +1123,20 @@ impl MudrixClient {
     }
 
     pub async fn leave(&self, room_id: &str) -> Result<()> {
-        self.leave_room(&self.room(room_id)?).await
+        self.leave_room_checked(&self.room(room_id)?).await
     }
 
     /// Leaves (or declines an invite in) a room. A not-found answer can mean a stale local room
     /// the homeserver no longer knows: then, and only then, ask the homeserver for the account's
     /// joined rooms and drop the room if this account is not in it. Every other failure — and a
     /// failed or contradictory check — stays an error, never a silent success.
-    async fn leave_room(&self, room: &Room) -> Result<()> {
-        use matrix_sdk::ruma::api::client::membership::get_joined_rooms;
+    async fn leave_room_checked(&self, room: &Room) -> Result<()> {
+        use matrix_sdk::ruma::api::client::membership::joined_rooms;
         let room_id = room.room_id().to_owned();
         match room.leave().await {
             Ok(()) => Ok(()),
             Err(e) if is_not_found(&e) => {
-                match self.sdk().send(get_joined_rooms::v3::Request::new()).await {
+                match self.sdk().send(joined_rooms::v3::Request::new()).await {
                     Ok(response) if confirmed_left(&response.joined_rooms, &room_id) => {
                         tracing::warn!(
                             "Left {room_id} is not found on the homeserver and the account is \
@@ -1209,7 +1209,7 @@ impl MudrixClient {
     }
 
     pub async fn decline_invite(&self, room_id: &str) -> Result<()> {
-        self.leave_room(&self.room(room_id)?).await
+        self.leave_room_checked(&self.room(room_id)?).await
     }
 
     pub async fn invite_info(&self, room_id: &str) -> Result<InviteInfo> {
@@ -3285,19 +3285,19 @@ impl MudrixClient {
                     && !validated_friendships.contains(room.room_id().as_str())
             })
             .collect();
-        let scanned: Vec<(Room, Option<UnreadScan>, Vec<ThreadScan>, bool, bool)> =
-            stream::iter(rooms)
-                .map(|room| async move {
-                    let is_direct = !room.direct_targets().is_empty();
-                    let muted = is_muted(&room);
-                    // A muted DM surfaces only mentions, which the scan collects either way.
-                    let main = scan_unread(&room, MAX_SCANNED_EVENTS, is_direct && !muted).await;
-                    let threads = scan_threads(&room, true).await;
-                    (room, main, threads, is_direct, muted)
-                })
-                .buffer_unordered(8)
-                .collect()
-                .await;
+        type RoomScan = (Room, Option<UnreadScan>, Vec<ThreadScan>, bool, bool);
+        let scanned: Vec<RoomScan> = stream::iter(rooms)
+            .map(|room| async move {
+                let is_direct = !room.direct_targets().is_empty();
+                let muted = is_muted(&room);
+                // A muted DM surfaces only mentions, which the scan collects either way.
+                let main = scan_unread(&room, MAX_SCANNED_EVENTS, is_direct && !muted).await;
+                let threads = scan_threads(&room, true).await;
+                (room, main, threads, is_direct, muted)
+            })
+            .buffer_unordered(8)
+            .collect()
+            .await;
         let mut room_by_id: HashMap<String, Room> = HashMap::new();
         let mut candidates = Vec::new();
         for (room, main, threads, is_direct, muted) in scanned {
@@ -3849,6 +3849,7 @@ mod tests {
         })
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn candidate(
         room_id: &str,
         event_id: &str,
