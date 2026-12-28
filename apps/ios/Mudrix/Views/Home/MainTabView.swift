@@ -516,7 +516,7 @@ struct MainTabView: View {
     private func openFriendRequestProfile() {
         guard let sender = notifier.profileToOpen, notifier.accountToOpen == nil, roomList.isLoaded else { return }
         notifier.profileToOpen = nil
-        friendRequestProfile = IdentifiedString(sender)
+        friendRequestProfile = IdentifiedString(id: sender)
     }
 
     private func openNotificationSpace() {
