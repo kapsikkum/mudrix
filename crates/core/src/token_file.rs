@@ -21,8 +21,11 @@ const NONCE_LEN: usize = 12;
 struct Stored {
     access_token: String,
     refresh_token: Option<String>,
-    /// Whose tokens these are. Absent in token files written before this was recorded; such
-    /// files are adopted as-is (nothing to check them against) and stamped on the next write.
+    /// Whose tokens these are. Absent in token files written before this was recorded. A known
+    /// session never adopts such an unowned file (#442: a stale legacy file once replaced a
+    /// still-valid saved session, and every request then failed); restore may still try it as
+    /// a deferred candidate when the saved tokens are proven rejected. The next write stamps
+    /// the owner either way.
     #[serde(default)]
     user_id: Option<String>,
     #[serde(default)]
@@ -41,7 +44,9 @@ impl Stored {
         }
     }
 
-    /// Whether these tokens may belong to `owner` (the session being restored).
+    /// Whether these tokens may belong to `owner` (the session being restored). Missing
+    /// fields count as a match: used only to decide whether a write may stamp over the file,
+    /// never to adopt its tokens for a known session.
     fn matches_owner(&self, owner: Option<&(String, String)>) -> bool {
         let Some((user_id, device_id)) = owner else {
             return true;
@@ -53,6 +58,20 @@ impl Stored {
                 .device_id
                 .as_deref()
                 .is_none_or(|d| d == device_id.as_str())
+    }
+
+    /// Whether the file was stamped for exactly this owner (both fields present and equal).
+    /// Only such a file may be adopted over a saved session: a legacy file written before
+    /// stamping existed carries no proof it belongs to this session (#442).
+    fn strictly_owned_by(&self, owner: &(String, String)) -> bool {
+        self.user_id.as_deref() == Some(owner.0.as_str())
+            && self.device_id.as_deref() == Some(owner.1.as_str())
+    }
+
+    /// Whether a known session may adopt these tokens: an ownerless reader takes anything,
+    /// a known owner only its own stamped tokens.
+    fn adoptable(&self, owner: Option<&(String, String)>) -> bool {
+        owner.is_none_or(|owner| self.strictly_owned_by(owner))
     }
 }
 
@@ -108,10 +127,11 @@ impl TokenFile {
         serde_json::from_slice(&plain).ok()
     }
 
-    /// The stored tokens, unless they belong to another session than this one's.
+    /// The stored tokens, unless they belong to another session than this one's, or carry no
+    /// owner stamp for a known session (a legacy file; see [`Self::peek_unowned`]).
     pub(crate) fn read(&self) -> Option<SessionTokens> {
         let stored = self.read_stored()?;
-        if !stored.matches_owner(self.owner.as_ref()) {
+        if !stored.adoptable(self.owner.as_ref()) {
             return None;
         }
         let mut generation = self.generation.lock().unwrap();
@@ -123,7 +143,17 @@ impl TokenFile {
     /// still be refused if it would overwrite tokens another process stored meanwhile.
     pub(crate) fn peek(&self) -> Option<SessionTokens> {
         self.read_stored()
-            .filter(|stored| stored.matches_owner(self.owner.as_ref()))
+            .filter(|stored| stored.adoptable(self.owner.as_ref()))
+            .map(|stored| stored.tokens())
+    }
+
+    /// The stored tokens of a legacy file with no owner stamp matching this session: never
+    /// adopted outright, but restore may defer to them when the saved tokens are proven
+    /// rejected (an older build may have refreshed since the session was saved).
+    pub(crate) fn peek_unowned(&self) -> Option<SessionTokens> {
+        let owner = self.owner.as_ref()?;
+        self.read_stored()
+            .filter(|stored| stored.matches_owner(Some(owner)) && !stored.strictly_owned_by(owner))
             .map(|stored| stored.tokens())
     }
 
@@ -285,14 +315,10 @@ mod tests {
         fs::remove_dir_all(&dir).unwrap();
     }
 
-    #[test]
-    fn a_legacy_file_without_owner_or_generation_still_reads() {
-        let dir = std::env::temp_dir().join(format!("mudrix-token-legacy-{}", std::process::id()));
-        fs::create_dir_all(&dir).unwrap();
-        let file = TokenFile::for_owner(&store(&dir, "secret"), "@ash:x.org", "DEV1").unwrap();
+    fn write_legacy(dir: &std::path::Path, file: &TokenFile, access: &str) {
         let plain = serde_json::to_vec(&serde_json::json!({
-            "access_token": "old",
-            "refresh_token": "old-refresh",
+            "access_token": access,
+            "refresh_token": format!("{access}-refresh"),
         }))
         .unwrap();
         let nonce = [7u8; NONCE_LEN];
@@ -303,12 +329,66 @@ mod tests {
         let mut bytes = nonce.to_vec();
         bytes.extend_from_slice(&ciphertext);
         fs::write(dir.join(FILE_NAME), bytes).unwrap();
-        assert_eq!(file.read().unwrap().access_token, "old");
+    }
+
+    #[test]
+    fn a_legacy_file_without_owner_or_generation_is_deferred_not_adopted() {
+        // #442: a stale legacy file must not replace the saved session, report itself as a
+        // newer superseding session, or be adopted through the reload path; restore may
+        // still reach it through peek_unowned, and the next write stamps it for the owner.
+        let dir = std::env::temp_dir().join(format!("mudrix-token-legacy-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let config = store(&dir, "secret");
+        let file = TokenFile::for_owner(&config, "@ash:x.org", "DEV1").unwrap();
+        write_legacy(&dir, &file, "old");
+        assert!(file.read().is_none());
+        assert!(file.peek().is_none());
+        assert_eq!(file.peek_unowned().unwrap().access_token, "old");
+        assert_eq!(
+            file.peek_unowned().unwrap().refresh_token.as_deref(),
+            Some("old-refresh")
+        );
+        // An ownerless reader (the pre-stamp tests) still takes the file as-is.
+        assert_eq!(
+            TokenFile::new(&config)
+                .unwrap()
+                .peek()
+                .unwrap()
+                .access_token,
+            "old"
+        );
         assert!(file.write(&tokens("new")).unwrap());
         let stored = file.read_stored().unwrap();
         assert_eq!(stored.user_id.as_deref(), Some("@ash:x.org"));
         assert_eq!(stored.device_id.as_deref(), Some("DEV1"));
         assert_eq!(stored.generation, 1);
+        assert_eq!(file.read().unwrap().access_token, "new");
+        assert!(file.peek_unowned().is_none());
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_partially_stamped_file_is_unowned_too() {
+        let dir = std::env::temp_dir().join(format!("mudrix-token-partial-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let config = store(&dir, "secret");
+        let file = TokenFile::for_owner(&config, "@ash:x.org", "DEV1").unwrap();
+        let plain = serde_json::to_vec(&serde_json::json!({
+            "access_token": "old",
+            "refresh_token": "old-refresh",
+            "user_id": "@ash:x.org",
+        }))
+        .unwrap();
+        let nonce = [3u8; NONCE_LEN];
+        let ciphertext = file
+            .cipher
+            .encrypt(&Nonce::from(nonce), plain.as_slice())
+            .unwrap();
+        let mut bytes = nonce.to_vec();
+        bytes.extend_from_slice(&ciphertext);
+        fs::write(dir.join(FILE_NAME), bytes).unwrap();
+        assert!(file.read().is_none());
+        assert_eq!(file.peek_unowned().unwrap().access_token, "old");
         fs::remove_dir_all(&dir).unwrap();
     }
 

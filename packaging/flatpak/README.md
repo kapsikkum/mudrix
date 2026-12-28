@@ -243,8 +243,71 @@ default poll interval is 30 minutes. Mudrix has to be closed and opened again af
 the new version.
 
 A build that adds permissions, a missing portal or a host that refuses the request falls back to
-the software center or `flatpak update chat.mudrix.desktop`. A host may also ask the first time
+the software center or `flatpak update --user chat.mudrix.desktop//stable` (see "Branches and
+the launcher" below for why the full ref matters). A host may also ask the first time
 whether Mudrix is allowed to install its own updates. No extra sandbox access is needed.
+
+## Branches, the launcher, and QA builds
+
+The published app is `chat.mudrix.desktop` on the **`stable` branch only**. If a machine also
+has another branch of the same app id installed (an old test branch such as `local-test`),
+commands that name only the app id are ambiguous, and the desktop launcher follows whichever
+branch is _current_ — which may be the test branch, so the launcher quietly opens the old
+build (#430). Target the stable ref in full whenever more than one branch might exist:
+
+```sh
+flatpak install --user kapsikkum-apps chat.mudrix.desktop//stable   # or: --branch=stable
+flatpak run --branch=stable chat.mudrix.desktop
+flatpak update --user chat.mudrix.desktop//stable
+flatpak list --user --app --columns=name,application,branch,version  # see what is really installed
+```
+
+To make stable the launcher's branch again without removing the test branch:
+
+```sh
+flatpak make-current --user chat.mudrix.desktop stable
+```
+
+(`flatpak uninstall --user chat.mudrix.desktop//local-test` removes a test branch for good;
+mention the full ref there too.)
+
+**Disposable QA builds never take over this app id.** A QA/test build installed under
+`chat.mudrix.desktop` in the real user installation shares the production profile — the same
+store and token files — which is how a stale test-branch `session-tokens.bin` later shadowed
+the stable session (#442). QA builds instead use:
+
+- a **separate app id** — the Zypak harnesses in `cef-zypak/` build `chat.mudrix.qa.CefZypak`;
+  a production-manifest build under test keeps `chat.mudrix.desktop` only inside a private
+  installation (the migration harness's pattern: same id, `qa-migration` branch, private repo),
+- a **private installation** — `FLATPAK_USER_DIR=$(mktemp -d)` (plus private `XDG_DATA_HOME` /
+  `XDG_CONFIG_HOME` / `XDG_RUNTIME_DIR`), as in the local-build recipe above and the
+  `cef-zypak/` drivers; never the real `--user` installation, never `--system`,
+- a **fake account** — the in-sandbox loopback mock homeserver (`cef-flatpak-zypak-smoke.sh`,
+  `migration-flatpak.sh`), never a real account, and nothing published to any remote.
+
+**Verifying that a previous stable updates cleanly** (do this in a private installation with a
+fake account, never against the real profile):
+
+1. Refresh the catalog first, so a stale AppStream cache is not mistaken for a failed update
+   (a cached catalog once displayed 26.12.19 while the published commit was 26.12.21, #430):
+   `flatpak update --appstream kapsikkum-apps`.
+2. Read what the signed remote actually publishes:
+   `flatpak remote-ls --user kapsikkum-apps` — the `chat.mudrix.desktop` / `stable` row's
+   version is the target version.
+3. Deploy the previous stable (install the older release's bundle, or
+   `flatpak install --user --commit=<previous-commit> kapsikkum-apps chat.mudrix.desktop//stable`),
+   then `flatpak update --user chat.mudrix.desktop//stable` and make it current:
+   `flatpak make-current --user chat.mudrix.desktop stable`.
+4. Check all three agree: `flatpak list --user --app` shows the remote's version on `stable`;
+   `flatpak run --branch=stable chat.mudrix.desktop` opens that build (Settings → About
+   shows the same version); the software center agrees after an AppStream refresh. If the
+   center still shows the older version, refresh again before concluding the update failed.
+
+Evidence (2026-12-29): on the reporting machine `flatpak remote-ls --user kapsikkum-apps`
+shows `chat.mudrix.desktop` `stable` **26.12.21**, matching the deployed user install
+(`flatpak list`: `chat.mudrix.desktop stable 26.12.21`). The full previous-stable →
+current update run (steps 3–4) is a private-install QA procedure; it was not run against
+the real user installation.
 
 ## Known limitations
 
