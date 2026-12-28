@@ -11,6 +11,7 @@ import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SOURCE, baseKey, flatten } from '../languages.js';
+import { androidFormat } from './android-format.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const dist = join(root, 'dist');
@@ -154,16 +155,9 @@ for (const [key, { localizations }] of Object.entries(catalog.strings)) {
 }
 if (misplaced.length) throw new Error(`i18n check failed:\n  ${misplaced.join('\n  ')}`);
 
-// Android
+// Android (string formatting, including escaping literal % for Java's Formatter, lives in
+// android-format.mjs so build.test.mjs can exercise it directly)
 const androidName = (key) => key.replace(/[.-]/g, '_');
-const androidEscape = (text) =>
-  text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/'/g, "\\'").replace(/"/g, '\\"');
-function androidFormat(text, order) {
-  return androidEscape(text).replace(/\{\{\s*(\w+)\s*\}\}/g, (_, name) => {
-    const pos = order.indexOf(name) + 1;
-    return name === 'count' ? `%${pos}$d` : `%${pos}$s`;
-  });
-}
 function androidXml(strings, source) {
   const lines = [];
   for (const [key, { plural, forms }] of grouped(strings)) {
