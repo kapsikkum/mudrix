@@ -164,7 +164,8 @@ struct ComposerView: View {
                 recordingBar
                     .floatingGlass(in: Capsule())
             } else {
-                HStack(alignment: .bottom, spacing: WZ.Space.space4) {
+                // The buttons at the sides stay level with the text, not with a formatting bar under it
+                HStack(alignment: .composerTextRow, spacing: WZ.Space.space4) {
                     if editing == nil { plusBubble }
                     VStack(spacing: WZ.Space.space0) {
                         if let replyTo { contextBar(icon: "ph-arrow-bend-up-left-regular",
@@ -190,13 +191,22 @@ struct ComposerView: View {
                             PersonaChip(client: timeline.client, roomId: room.id, text: trimmed)
                         }
                         sendAsGalleryRow
-                        if formatting || (focused && hasSelection) {
+                        // Only while text is selected: this stays over the text, as putting it under would move
+                        // the text out from under the finger that is selecting it
+                        if !formatting, focused, hasSelection {
                             formatBar
-                                .padding(.horizontal, WZ.Space.space4)
                                 .padding(.top, WZ.Space.space2)
                                 .transition(.opacity)
                         }
                         inputField
+                            .alignmentGuide(.composerTextRow) { $0[.bottom] }
+                        // Switched on from the menu: under the text, not over it. The system's Paste callout
+                        // opens above the cursor, which is where this bar used to sit
+                        if formatting {
+                            formatBar
+                                .padding(.bottom, WZ.Space.space2)
+                                .transition(.opacity)
+                        }
                     }
                     .floatingGlass(in: RoundedRectangle(cornerRadius: WZ.Radius.xl, style: .continuous))
                     trailingBubble
@@ -216,6 +226,7 @@ struct ComposerView: View {
         .padding(.bottom, WZ.Space.space4)
         .padding(.top, WZ.Space.space2)
         .animation(.easeOut(duration: WZ.MotionDuration.fast), value: formatting || (focused && hasSelection))
+        .animation(.easeOut(duration: WZ.MotionDuration.fast), value: formatting)
         .animation(.spring(duration: WZ.MotionDuration.slow), value: isRecording)
         // The picker opens as tall as the keyboard, so swapping them doesn't move the composer
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
@@ -582,6 +593,18 @@ struct ComposerView: View {
                     formatButton("ph-x-regular", label: "common.close") { formatting = false }
                         .foregroundStyle(theme.textMuted)
                 }
+            }
+        }
+        // The row is wider than a phone, so it scrolls: a button that doesn't fit fades out at the
+        // bubble's edge instead of being cut in half short of it
+        .contentMargins(.horizontal, WZ.Space.space4, for: .scrollContent)
+        .mask {
+            HStack(spacing: WZ.Space.space0) {
+                LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing)
+                    .frame(width: WZ.Space.space6)
+                Color.black
+                LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing)
+                    .frame(width: WZ.Space.space6)
             }
         }
         .foregroundStyle(theme.textPrimary)
@@ -1385,6 +1408,15 @@ struct ComposerView: View {
         sent += 1
         if pickerTab == nil { focused = false }
     }
+}
+
+private extension VerticalAlignment {
+    /// The bottom of the composer's text row, or of the whole bubble when nothing sets it
+    private enum ComposerTextRow: AlignmentID {
+        static func defaultValue(in context: ViewDimensions) -> CGFloat { context[.bottom] }
+    }
+
+    static let composerTextRow = VerticalAlignment(ComposerTextRow.self)
 }
 
 /// A video from the photo library, copied as a file
