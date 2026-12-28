@@ -76,13 +76,8 @@ internal fun SpaceChannelsScreen(spaceId: String, roomList: RoomListModel, onBac
     }
 
     fun moveCategory(categoryId: String, delta: Int) {
-        val parent = SpaceModern.parentOf(graph, categoryId) ?: return
-        val node = graph.firstOrNull { it.spaceId == parent } ?: return
-        val siblings = SpaceModern.orderedChildren(node).map { it.roomId }.toMutableList()
-        val index = siblings.indexOf(categoryId)
-        if (index + delta !in siblings.indices) return
-        java.util.Collections.swap(siblings, index, index + delta)
-        run { client -> client.reorderSpaceChildren(parent, siblings, categoryId) }
+        val (parent, ordered) = SpaceModern.movedCategory(graph, categoryId, delta) ?: return
+        run { client -> client.reorderSpaceChildren(parent, ordered, categoryId) }
     }
 
     fun moveToCategory(roomId: String, from: String, to: String) {
@@ -111,8 +106,11 @@ internal fun SpaceChannelsScreen(spaceId: String, roomList: RoomListModel, onBac
                             overflow = TextOverflow.Ellipsis,
                         )
                         if (canManage && categoryId != null) {
-                            BarButton("caret-up", tr("room.settings.roles.moveUp"), { moveCategory(categoryId, -1) }, size = WZ.SizeIcon.md)
-                            BarButton("caret-down", tr("room.settings.roles.moveDown"), { moveCategory(categoryId, 1) }, size = WZ.SizeIcon.md)
+                            // Greyed out where there is no category to swap with, so the arrow never does nothing
+                            val canMoveUp = remember(graph, categoryId) { SpaceModern.movedCategory(graph, categoryId, -1) != null }
+                            val canMoveDown = remember(graph, categoryId) { SpaceModern.movedCategory(graph, categoryId, 1) != null }
+                            BarButton("caret-up", tr("room.settings.roles.moveUp"), { moveCategory(categoryId, -1) }, size = WZ.SizeIcon.md, enabled = canMoveUp)
+                            BarButton("caret-down", tr("room.settings.roles.moveDown"), { moveCategory(categoryId, 1) }, size = WZ.SizeIcon.md, enabled = canMoveDown)
                         }
                     }
                 }
@@ -133,8 +131,9 @@ internal fun SpaceChannelsScreen(spaceId: String, roomList: RoomListModel, onBac
                             overflow = TextOverflow.Ellipsis,
                         )
                         if (canManage) {
-                            BarButton("caret-up", tr("room.settings.roles.moveUp"), { moveRoom(roomId, category, -1) }, size = WZ.SizeIcon.md)
-                            BarButton("caret-down", tr("room.settings.roles.moveDown"), { moveRoom(roomId, category, 1) }, size = WZ.SizeIcon.md)
+                            val index = category.roomIds.indexOf(roomId)
+                            BarButton("caret-up", tr("room.settings.roles.moveUp"), { moveRoom(roomId, category, -1) }, size = WZ.SizeIcon.md, enabled = index > 0)
+                            BarButton("caret-down", tr("room.settings.roles.moveDown"), { moveRoom(roomId, category, 1) }, size = WZ.SizeIcon.md, enabled = index < category.roomIds.lastIndex)
                             Box {
                                 BarButton("dots-three", tr("common.more"), { moving = roomId to categoryId }, size = WZ.SizeIcon.md)
                                 WizardMenu(

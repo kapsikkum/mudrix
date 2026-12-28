@@ -98,6 +98,27 @@ class SpaceModernTest {
     }
 
     @Test
+    fun `a category moves past the rooms between it and the next category, and not past the ends`() {
+        val graph = listOf(
+            SpaceNode("!top", listOf(link("!general", "1"), link("!cat1", "2"), link("!room", "3"), link("!cat2", "4"), link("!away", "5"))),
+            SpaceNode("!cat1", emptyList()),
+            SpaceNode("!cat2", emptyList()),
+        )
+        // The first category has a room before it and the last one a room after it: neither is a place to move to
+        assertNull(SpaceModern.movedCategory(graph, "!cat1", -1))
+        assertNull(SpaceModern.movedCategory(graph, "!cat2", 1))
+        assertNull(SpaceModern.movedCategory(graph, "!general", 1))
+        assertEquals(
+            "!top" to listOf("!general", "!room", "!cat2", "!cat1", "!away"),
+            SpaceModern.movedCategory(graph, "!cat1", 1),
+        )
+        assertEquals(
+            "!top" to listOf("!general", "!cat2", "!cat1", "!room", "!away"),
+            SpaceModern.movedCategory(graph, "!cat2", -1),
+        )
+    }
+
+    @Test
     fun `categories are the sub-spaces with the space's own rooms first`() {
         val graph = listOf(
             SpaceNode("!top", listOf(link("!general", "1"), link("!cat1", "2"), link("!cat2", "3"), link("!away", "4"))),

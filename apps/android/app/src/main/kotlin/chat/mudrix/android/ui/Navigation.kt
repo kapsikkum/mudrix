@@ -281,6 +281,8 @@ data class MenuItem(
     val destructive: Boolean = false,
     val divider: Boolean = false,
     val checked: Boolean = false,
+    /** False greys the item out and makes it untappable: the action exists but can't be done right now */
+    val enabled: Boolean = true,
     val onClick: () -> Unit,
 )
 
@@ -289,11 +291,14 @@ fun WizardMenu(expanded: Boolean, onDismiss: () -> Unit, items: List<MenuItem>) 
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss, containerColor = theme.bgTertiary) {
         items.forEach { item ->
             if (item.divider) HorizontalDivider(color = theme.border)
-            val color = if (item.destructive) theme.danger else theme.textPrimary
+            val color = (if (item.destructive) theme.danger else theme.textPrimary).let {
+                if (item.enabled) it else it.copy(alpha = WZ.Opacity.disabled)
+            }
             DropdownMenuItem(
                 text = { Text(item.label, style = wizardFont(WZ.FontSize.lg), color = color) },
                 leadingIcon = item.icon?.let { { PhIcon(it, tint = color) } },
                 trailingIcon = if (item.checked) ({ PhIcon("check", PhWeight.bold, tint = theme.control) }) else null,
+                enabled = item.enabled,
                 onClick = {
                     onDismiss()
                     item.onClick()
