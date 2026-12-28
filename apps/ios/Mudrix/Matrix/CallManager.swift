@@ -1090,7 +1090,7 @@ extension CallManager {
             ringLog("ring \(call.eventId) from sync")
             let caller = call.senderName ?? call.sender
             Task {
-                guard await !callKit.reportIncoming(id, caller: caller, video: call.intent == "video"),
+                guard !(await callKit.reportIncoming(id, caller: caller, video: call.intent == "video")),
                       incomingCallId == id else { return }
                 incomingCallId = nil
                 if incoming?.roomId == call.roomId, ringtone == nil { ringtone = Sounds.loop(.ring) }
