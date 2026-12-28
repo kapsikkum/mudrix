@@ -507,6 +507,23 @@ const CALL_SERVER_TIMEOUT_MS: u64 = 20_000;
 /// Discovery must never hold up a call list
 const RTC_DISCOVERY_TIMEOUT_MS: u64 = 5_000;
 
+/// Fetches a `.well-known/matrix/client` document (send and body read), giving up after
+/// `timeout_ms`: a stalled homeserver must not leave discovery pending forever. `None` on any
+/// failure, so callers stay lenient.
+async fn fetch_client_well_known(url: &str, timeout_ms: u64) -> Option<Value> {
+    within(timeout_ms, async {
+        let response = reqwest::Client::new().get(url).send().await.ok()?;
+        if response.status().is_success() {
+            let content: Value = response.json().await.ok()?;
+            Some(content)
+        } else {
+            None
+        }
+    })
+    .await
+    .flatten()
+}
+
 /// The account server's `.well-known/matrix/client`, fetched once per session; `None` when it
 /// can't be read.
 async fn account_well_known(client: &matrix_sdk::Client) -> Option<Value> {
@@ -520,18 +537,11 @@ async fn account_well_known(client: &matrix_sdk::Client) -> Option<Value> {
     if cached.is_some() {
         return cached;
     }
-    let response = reqwest::Client::new()
-        .get(format!(
-            "https://{}/.well-known/matrix/client",
-            user_id.server_name()
-        ))
-        .send()
-        .await
-        .ok()?;
-    if !response.status().is_success() {
-        return None;
-    }
-    let content: Value = response.json().await.ok()?;
+    let url = format!(
+        "https://{}/.well-known/matrix/client",
+        user_id.server_name()
+    );
+    let content = fetch_client_well_known(&url, RTC_DISCOVERY_TIMEOUT_MS).await?;
     WELL_KNOWN
         .lock()
         .unwrap()
@@ -701,6 +711,22 @@ async fn within<T>(ms: u64, future: impl Future<Output = T>) -> Option<T> {
     match select(future, timer).await {
         Either::Left((value, _)) => Some(value),
         Either::Right(_) => None,
+    }
+}
+
+/// Runs `notify`; when it fails, runs `leave` (bounded) before returning the error, so a
+/// membership just sent doesn't linger as a ghost until it expires. `leave` isn't run when
+/// `notify` succeeds.
+async fn notify_or_leave_on_failure(
+    notify: impl Future<Output = Result<()>>,
+    leave: impl Future<Output = Result<()>>,
+) -> Result<()> {
+    match notify.await {
+        Ok(()) => Ok(()),
+        Err(error) => {
+            let _ = within(5_000, leave).await;
+            Err(error)
+        }
     }
 }
 
@@ -1206,7 +1232,11 @@ impl MudrixClient {
         if ring && !running && !is_voice_room(&session.room) {
             let membership = session.state.lock().unwrap().membership_event_id.clone();
             if let Some(membership) = membership {
-                session.notify(&membership).await?;
+                notify_or_leave_on_failure(
+                    session.notify(&membership),
+                    session.leave(),
+                )
+                .await?;
             }
         }
         Ok(session)
@@ -1639,6 +1669,31 @@ struct OutboundKey {
     /// Members whose key didn't go out (their device wasn't known yet, or the send failed), to
     /// try again on the next pass
     undelivered: Vec<(String, String, u64)>,
+}
+
+/// The outbound key after a send attempt: the delivered members are shared, every other
+/// recipient stays undelivered for the next pass. With nobody delivered (a failed send) the
+/// key and all its recipients are kept undelivered, so the tick retry can deliver it later.
+fn key_after_send(
+    key: OutboundKey,
+    recipients: &[(String, String, u64)],
+    delivered: &[(String, String, u64)],
+) -> OutboundKey {
+    let mut shared = key;
+    shared.undelivered.extend(
+        recipients
+            .iter()
+            .filter(|target| !delivered.contains(target))
+            .cloned(),
+    );
+    shared.shared_with.extend(delivered.iter().cloned());
+    shared
+}
+
+fn has_undelivered(outbound: &Option<OutboundKey>) -> bool {
+    outbound
+        .as_ref()
+        .is_some_and(|key| !key.undelivered.is_empty())
 }
 
 enum Input {
@@ -2688,6 +2743,11 @@ impl CallSession {
         let encoded = STANDARD.encode(key.key);
         let mut delivered: Vec<(String, String, u64)> = Vec::new();
         if !recipients.is_empty() {
+            // Kept as undelivered before sending: if the send below fails, the tick retry
+            // finds these recipients instead of the key vanishing with the error. A successful
+            // send overwrites this with who actually got it.
+            self.state.lock().unwrap().outbound =
+                Some(key_after_send(key.clone(), &recipients, &[]));
             let content = json!({
                 "keys": { "index": key.index, "key": encoded },
                 "room_id": self.room.room_id(),
@@ -2744,15 +2804,8 @@ impl CallSession {
                 .map(|(target, _)| (*target).clone())
                 .collect();
         }
-        let mut shared = key.clone();
         // Whatever didn't go out is tried again on the next pass
-        shared.undelivered.extend(
-            recipients
-                .iter()
-                .filter(|t| !delivered.contains(t))
-                .cloned(),
-        );
-        shared.shared_with.extend(delivered);
+        let shared = key_after_send(key.clone(), &recipients, &delivered);
         let delay = changed && !recipients.is_empty();
         self.state.lock().unwrap().outbound = Some(shared);
         Ok(changed.then(|| {
@@ -2783,12 +2836,7 @@ impl CallSession {
     }
 
     fn has_undelivered_key(&self) -> bool {
-        self.state
-            .lock()
-            .unwrap()
-            .outbound
-            .as_ref()
-            .is_some_and(|key| !key.undelivered.is_empty())
+        has_undelivered(&self.state.lock().unwrap().outbound)
     }
 
     /// Rings the others again (when nobody answered); returns false when someone is in the call.
@@ -2845,10 +2893,10 @@ impl CallSession {
                     Some(response.response.event_id.to_string());
             }
             (false, Some(event_id)) => {
-                self.state.lock().unwrap().own_hand_event_id = None;
                 let event_id =
                     matrix_sdk::ruma::OwnedEventId::try_from(event_id).map_err(call_error)?;
-                self.room.redact(&event_id, None, None).await?;
+                let redacted = self.room.redact(&event_id, None, None).await;
+                self.state.lock().unwrap().clear_raised_hand(redacted)?;
             }
             _ => {}
         }
@@ -2901,6 +2949,18 @@ impl CallSession {
 }
 
 impl SessionState {
+    /// Forgets the raised-hand event only once its redaction succeeded, so a failed redaction
+    /// keeps the ID for a retry instead of leaving the hand raised for everyone else. The
+    /// redaction's outcome is passed through to the caller.
+    fn clear_raised_hand<T, E>(
+        &mut self,
+        redacted: std::result::Result<T, E>,
+    ) -> std::result::Result<(), E> {
+        redacted?;
+        self.own_hand_event_id = None;
+        Ok(())
+    }
+
     /// The status to send now, if it changed. Only once the platform reports its media: then
     /// joining that takes too long, or media that stays down, ends the call (in `fatal`).
     fn next_status(&mut self, now: u64) -> Option<CallStatus> {
@@ -3442,5 +3502,152 @@ mod tests {
             state.renew_at(&CallTimings::default()),
             NO_DELAY_MEMBERSHIP_EXPIRES_MS - 60_000
         );
+    }
+
+    #[test]
+    fn a_failed_key_send_stays_undelivered_until_the_tick_retry_delivers_it() {
+        let recipients = vec![
+            ("@b:x".to_string(), "B".to_string(), 1),
+            ("@c:x".to_string(), "C".to_string(), 2),
+        ];
+        let key = OutboundKey {
+            index: 3,
+            key: [7; 16],
+            created_at: 100,
+            shared_with: Vec::new(),
+            undelivered: Vec::new(),
+        };
+        // A partial send shares with who got it and retries the rest
+        let partial = key_after_send(key.clone(), &recipients, &recipients[..1]);
+        assert_eq!(partial.shared_with.as_slice(), &recipients[..1]);
+        assert_eq!(partial.undelivered.as_slice(), &recipients[1..]);
+
+        // The send fails outright: the key and every recipient stay undelivered, which is
+        // what makes the tick retry fire
+        let failed = key_after_send(key, &recipients, &[]);
+        assert_eq!(failed.undelivered, recipients);
+        assert!(failed.shared_with.is_empty());
+        assert!(has_undelivered(&Some(failed.clone())));
+
+        // The retry takes the undelivered recipients; this time they all get the key
+        let mut retrying = failed;
+        let retry_recipients = std::mem::take(&mut retrying.undelivered);
+        let delivered = key_after_send(retrying, &retry_recipients, &retry_recipients);
+        assert_eq!(delivered.index, 3);
+        assert_eq!(delivered.shared_with, recipients);
+        assert!(delivered.undelivered.is_empty());
+        assert!(!has_undelivered(&Some(delivered)));
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_stalled_well_known_resolves_promptly_as_none() {
+        use std::{net::TcpListener, time::Instant};
+
+        // Accepts the connection and then never answers
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        std::thread::spawn(move || {
+            for stream in listener.incoming().flatten() {
+                let _stream = stream;
+                std::thread::sleep(Duration::from_secs(10));
+            }
+        });
+        let started = Instant::now();
+        let found = fetch_client_well_known(
+            &format!("http://{addr}/.well-known/matrix/client"),
+            100,
+        )
+        .await;
+        assert_eq!(found, None);
+        assert!(
+            started.elapsed() < Duration::from_secs(2),
+            "stalled well-known took {:?}",
+            started.elapsed()
+        );
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_well_known_fetch_returns_the_document() {
+        use std::{
+            io::{Read, Write},
+            net::TcpListener,
+        };
+
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        std::thread::spawn(move || {
+            for mut stream in listener.incoming().flatten() {
+                let mut request = [0; 1024];
+                let _ = stream.read(&mut request);
+                let body = r#"{"m.homeserver":{"base_url":"https://x"}}"#;
+                let _ = write!(
+                    stream,
+                    "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\n\
+                     content-length: {}\r\nconnection: close\r\n\r\n{body}",
+                    body.len()
+                );
+            }
+        });
+        let found = fetch_client_well_known(
+            &format!("http://{addr}/.well-known/matrix/client"),
+            2_000,
+        )
+        .await
+        .unwrap();
+        assert_eq!(found["m.homeserver"]["base_url"], "https://x");
+    }
+
+    #[tokio::test]
+    async fn a_failed_ring_notification_leaves_the_call() {
+        use std::sync::atomic::{AtomicBool, Ordering};
+
+        let left = Arc::new(AtomicBool::new(false));
+        let leaving = left.clone();
+        let result = notify_or_leave_on_failure(
+            async { Err(Error::Call("ring failed".into())) },
+            async move {
+                leaving.store(true, Ordering::SeqCst);
+                Ok(())
+            },
+        )
+        .await;
+        assert!(result.is_err());
+        assert!(
+            left.load(Ordering::SeqCst),
+            "membership must be left, not ghosted"
+        );
+
+        // A working notification leaves the call future unrun
+        let left = Arc::new(AtomicBool::new(false));
+        let leaving = left.clone();
+        let result = notify_or_leave_on_failure(
+            async { Ok(()) },
+            async move {
+                leaving.store(true, Ordering::SeqCst);
+                Ok(())
+            },
+        )
+        .await;
+        assert!(result.is_ok());
+        assert!(!left.load(Ordering::SeqCst));
+    }
+
+    #[test]
+    fn a_failed_hand_redaction_keeps_the_event_until_a_retry_succeeds() {
+        let mut state = SessionState {
+            own_hand_event_id: Some("$hand:x".to_string()),
+            ..Default::default()
+        };
+        let failed: Result<(), Error> = Err(Error::Call("boom".into()));
+        assert!(state.clear_raised_hand(failed).is_err());
+        assert_eq!(
+            state.own_hand_event_id.as_deref(),
+            Some("$hand:x"),
+            "a retry must still see the raised hand"
+        );
+        assert!(state.clear_raised_hand(Ok::<(), Error>(())).is_ok());
+        assert_eq!(state.own_hand_event_id, None);
     }
 }
