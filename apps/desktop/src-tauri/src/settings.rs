@@ -51,6 +51,9 @@ pub struct DesktopSettings {
     pub window_controls: WindowControls,
     /// Keep the app's windows out of screenshots, recordings and screen shares (Windows only).
     pub block_screen_capture: bool,
+    /// Check the `-next` pre-release feed as well as the stable one. Native (not only the web
+    /// page's localStorage) because the background update poll reads it before any page exists.
+    pub include_prereleases: bool,
     /// What the person lets the app use.
     pub permissions: Permissions,
 }
@@ -64,6 +67,7 @@ impl Default for DesktopSettings {
             notifications_muted: false,
             window_controls: WindowControls::Auto,
             block_screen_capture: false,
+            include_prereleases: false,
             permissions: Permissions::default(),
         }
     }
@@ -78,6 +82,7 @@ pub struct SettingsPatch {
     pub notifications_muted: Option<bool>,
     pub window_controls: Option<WindowControls>,
     pub block_screen_capture: Option<bool>,
+    pub include_prereleases: Option<bool>,
     pub permissions: PermissionsPatch,
 }
 
@@ -100,6 +105,9 @@ impl DesktopSettings {
         }
         if let Some(v) = patch.block_screen_capture {
             self.block_screen_capture = v;
+        }
+        if let Some(v) = patch.include_prereleases {
+            self.include_prereleases = v;
         }
         self.permissions.apply(&patch.permissions);
     }
@@ -155,6 +163,40 @@ pub fn get_if_ready<R: tauri::Runtime>(app: &AppHandle<R>) -> Option<DesktopSett
     let state = app.try_state::<SettingsState>()?;
     let settings = state.0.lock().ok()?.clone();
     Some(settings)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{DesktopSettings, SettingsPatch};
+
+    #[test]
+    fn prereleases_default_off_and_patch_turns_them_on() {
+        // The background poll must not follow `-next` builds until the user opts in.
+        let mut settings = DesktopSettings::default();
+        assert!(!settings.include_prereleases);
+        settings.apply(&SettingsPatch {
+            include_prereleases: Some(true),
+            ..Default::default()
+        });
+        assert!(settings.include_prereleases);
+        settings.apply(&SettingsPatch {
+            include_prereleases: Some(false),
+            ..Default::default()
+        });
+        assert!(!settings.include_prereleases);
+    }
+
+    #[test]
+    fn a_settings_file_without_the_field_reads_as_off() {
+        // Files written before the field existed must load (serde `default` on the struct).
+        let settings: DesktopSettings =
+            serde_json::from_str(r#"{"keepRunningInBackground":true}"#).unwrap();
+        assert!(!settings.include_prereleases);
+        assert!(settings.keep_running_in_background);
+        let settings: DesktopSettings =
+            serde_json::from_str(r#"{"includePrereleases":true}"#).unwrap();
+        assert!(settings.include_prereleases);
+    }
 }
 
 /// Apply a patch, persist it and return the new settings. Side effects (autostart

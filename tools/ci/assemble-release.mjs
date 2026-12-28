@@ -187,6 +187,9 @@ function signatureFor(path) {
   return text === '' ? null : text;
 }
 
+// No linux-x86_64-deb/-rpm entries: the feed's only Linux bundle is the AppImage, and the
+// desktop app treats deb/rpm installs as Manual (they open the release instead of downloading
+// the wrong-format AppImage); pre-releases ship no deb/rpm to point such entries at anyway.
 const updater = {
   'windows-x86_64': plan.find((item) => item.name.endsWith('-setup.exe')),
   'darwin-aarch64': plan.find((item) => item.name === 'Mudrix.app.tar.gz'),
@@ -201,6 +204,10 @@ const latest = {
 };
 const failures = [];
 for (const [platform, item] of Object.entries(updater)) {
+  if (!item) {
+    failures.push(`no updater bundle for ${platform}`);
+    continue;
+  }
   const signature = signatureFor(item.path);
   if (!signature) {
     failures.push(`no signature next to ${item.name}`);
@@ -218,8 +225,7 @@ if (failures.length > 0) {
 
 if (dryRun) {
   for (const item of plan) console.log(`would ship ${item.name}  <- ${item.path}`);
-  if (!prerelease)
-    console.log(`would ship latest.json (${Object.keys(latest.platforms).join(', ')})`);
+  console.log(`would ship latest.json (${Object.keys(latest.platforms).join(', ')})`);
   console.log('would ship SHA256SUMS');
   process.exit(0);
 }
@@ -234,12 +240,13 @@ for (const item of plan) {
   copyFileSync(item.path, join(out, item.name));
   shipped.push(item.name);
 }
-// A pre-release is never offered to the updater: it reads releases/latest/download/latest.json and
-// GitHub's "latest" ignores pre-releases, so there is nothing to point it at.
-if (!prerelease) {
-  writeFileSync(join(out, 'latest.json'), `${JSON.stringify(latest, null, 2)}\n`);
-  shipped.push('latest.json');
-}
+// Every release ships its latest.json, pre-releases included. A stable tag's feed is the one
+// the updater reads at releases/latest/download/latest.json, and GitHub's "latest" ignores
+// pre-releases, so a pre-release's own latest.json (its platform URLs point at its version tag)
+// cannot leak into the stable channel; release.yml also copies it onto the rolling `next`
+// release, the feed the opt-in pre-release checkbox reads.
+writeFileSync(join(out, 'latest.json'), `${JSON.stringify(latest, null, 2)}\n`);
+shipped.push('latest.json');
 
 /** `sha256sum` format: the digest, two spaces, the file name. Sorted, so the file is reproducible. */
 const sums = shipped

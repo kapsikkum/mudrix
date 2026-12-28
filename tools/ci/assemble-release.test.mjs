@@ -129,6 +129,8 @@ test('stable run ships every file, latest.json and a sorted SHA256SUMS', () => {
   assert.equal(latest.version, VERSION);
   assert.equal(latest.notes, `Mudrix ${VERSION}`);
   assert.match(latest.pub_date, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/);
+  // No linux-x86_64-deb/-rpm: the AppImage is the only Linux updater bundle, and the
+  // desktop app treats deb/rpm installs as Manual rather than downloading the AppImage.
   assert.deepEqual(Object.keys(latest.platforms).sort(), [
     'darwin-aarch64',
     'linux-x86_64',
@@ -145,7 +147,7 @@ test('stable run ships every file, latest.json and a sorted SHA256SUMS', () => {
   );
 });
 
-test('a pre-release skips the msi, deb, rpm and latest.json', () => {
+test('a pre-release skips the msi, deb and rpm but ships a signed latest.json for the next feed', () => {
   const version = `${VERSION}-next.1`;
   const files = stableFiles(version);
   // Even files a pre-release build produced (an msi, a deb, a stable-named rpm) never ship.
@@ -167,8 +169,42 @@ test('a pre-release skips the msi, deb, rpm and latest.json', () => {
     shipped.some((name) => /\.(msi|deb|rpm)$/.test(name)),
     false
   );
-  assert.equal(shipped.includes('latest.json'), false);
   assert.equal(shipped.includes('Mudrix.app.tar.gz'), true);
+  // release.yml copies this onto the rolling `next` release (the opt-in pre-release feed);
+  // its URLs point at this version tag, never at the stable channel's "latest".
+  assert.equal(shipped.includes('latest.json'), true);
+  const latest = JSON.parse(readFileSync(join(out, 'latest.json'), 'utf8'));
+  assert.equal(latest.version, version);
+  assert.deepEqual(Object.keys(latest.platforms).sort(), [
+    'darwin-aarch64',
+    'linux-x86_64',
+    'windows-x86_64',
+  ]);
+  assert.equal(
+    latest.platforms['linux-x86_64'].url,
+    `https://github.com/kapsikkum/mudrix/releases/download/v${version}/Mudrix_${version}_amd64.AppImage`
+  );
+  assert.equal(latest.platforms['linux-x86_64'].signature, 'untrusted comment: linux');
+});
+
+test('an unsigned pre-release updater bundle fails instead of publishing a next feed', () => {
+  const version = `${VERSION}-next.1`;
+  const files = stableFiles(version, { msi: false, distro: false });
+  delete files['mudrix-desktop-updater-Linux'][`appimage/Mudrix_${version}_amd64.AppImage.sig`];
+  const { artifacts, out } = fixture(files);
+  const { status, stderr } = runFailing([
+    '--artifacts',
+    artifacts,
+    '--out',
+    out,
+    '--version',
+    version,
+    '--tag',
+    `v${version}`,
+    '--prerelease',
+  ]);
+  assert.equal(status, 1);
+  assert.match(stderr, /not signed/);
 });
 
 test('a missing required file fails and names what is missing', () => {

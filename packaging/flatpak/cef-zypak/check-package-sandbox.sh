@@ -143,6 +143,12 @@ check_tree() {
     if grep -E '^talk-names=' "$metadata" | grep -qE 'org\.freedesktop\.Flatpak(;|$)'; then
       err "metadata talks to org.freedesktop.Flatpak (host spawn); Zypak uses the default portal access instead"
     fi
+    # Flatpak metadata also encodes talk permissions under [Session Bus Policy] as
+    # `name=talk` lines (stage-cef.sh), which the talk-names check above cannot see:
+    # `org.freedesktop.Flatpak=talk` there is the same host-spawn grant.
+    if grep -Eq '^[[:space:]]*org\.freedesktop\.Flatpak(\.\*)?[[:space:]]*=[[:space:]]*talk([[:space:];]|$)' "$metadata"; then
+      err "metadata [Session Bus Policy] talks to org.freedesktop.Flatpak (host spawn); Zypak uses the default portal access instead"
+    fi
     [[ $fail -eq 0 ]] && ok "metadata permissions within bounds for $expect_id ($metadata)"
   else
     err "no metadata file supplied or found (expected <files>/../metadata)"
@@ -195,6 +201,25 @@ EOF
   echo "self-test: bad fixture (--no-sandbox wrapper + system-bus) must fail"
   fail=0; check_tree "$bad" "$tmp/bad/metadata"
   [[ $fail -eq 1 ]] || { echo "self-test FAIL: bad fixture accepted" >&2; return 1; }
+
+  # Tampered fixture: only the [Session Bus Policy] host-spawn grant is wrong (the good
+  # tree and wrapper), so passing it would mean the D-Bus check above is blind.
+  local tampered=$tmp/tampered
+  cp -a "$tmp/good" "$tampered"
+  cat > "$tampered/metadata" <<EOF
+[Application]
+name=$QA_ID
+runtime=org.gnome.Platform/x86_64/51
+command=$QA_ID
+[Context]
+shared=ipc;
+sockets=x11;
+[Session Bus Policy]
+org.freedesktop.Flatpak=talk
+EOF
+  echo "self-test: tampered fixture (org.freedesktop.Flatpak=talk in [Session Bus Policy]) must fail"
+  fail=0; check_tree "$tampered/files" "$tampered/metadata"
+  [[ $fail -eq 1 ]] || { echo "self-test FAIL: session-bus-policy tampered fixture accepted" >&2; return 1; }
 
   # Product-lane fixtures: production id, production permissions model,
   # mimic strategy pinned in the wrapper.

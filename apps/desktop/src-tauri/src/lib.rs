@@ -606,6 +606,9 @@ pub fn run() {
                 }
             }
         })
+        // A finished main-page load logs `mudrix::web` (see `logs::on_page_load`): the
+        // marker the sandbox job greps for, in every profile's stderr and log file.
+        .on_page_load(logs::on_page_load)
         .setup(|app| {
             logs::setup(app.handle());
             // CEF only (staged #312): GTK on Wayland next to CEF on XWayland crashes on

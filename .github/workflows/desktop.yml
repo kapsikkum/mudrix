@@ -552,11 +552,16 @@ jobs:
           grep -F 'Ubuntu keeps this copy of Mudrix from using the security sandbox' appimage.log
 
       # A process in a user namespace of its own with a seccomp filter is Chromium's sandbox at work.
-      # The web app's own line in the log says that a page got to run in it.
+      # The web app's own line in the log says that a page got to run in it: the same filtered
+      # layer now reaches stderr in release builds too, and the app's own log file is the fallback.
       - name: The installed app opens with its sandbox
         run: |
           xvfb-run -a dbus-run-session -- mudrix-desktop > app.log 2>&1 &
           own=$(readlink /proc/self/ns/user)
+          app_log="$HOME/.local/state/chat.mudrix.desktop/logs/mudrix.log"
+          web_marker() {
+            grep -q 'mudrix::web' app.log || { [ -f "$app_log" ] && grep -q 'mudrix::web' "$app_log"; }
+          }
           sandboxed=
           for _ in $(seq 60); do
             : > processes.txt
@@ -566,14 +571,15 @@ jobs:
               echo "$pid $namespace seccomp=$filter $(tr '\0' ' ' < "/proc/$pid/cmdline")" >> processes.txt
               if [ "$namespace" != "$own" ] && [ "$filter" = 2 ]; then sandboxed=$pid; fi
             done
-            if [ -n "$sandboxed" ] && grep -q 'mudrix::web' app.log; then break; fi
+            if [ -n "$sandboxed" ] && web_marker; then break; fi
             sleep 1
           done
           cat app.log
+          cat "$app_log" 2>/dev/null || true
           echo "this shell: $own"
           cut -c1-200 processes.txt
           test -n "$sandboxed"
-          grep -q 'mudrix::web' app.log
+          web_marker
           if grep -E -e '--no-sandbox( |$)' processes.txt; then exit 1; fi
           pkill -x mudrix-desktop || true
 

@@ -51,6 +51,8 @@ interface DesktopSettings {
   windowControls: 'auto' | 'system' | 'windows' | 'kde' | 'mac';
   /** Keeps the app's windows out of screenshots, recordings and screen shares (Windows only) */
   blockScreenCapture: boolean;
+  /** Check the `-next` pre-release updater feed too; the shell's background poll reads this */
+  includePrereleases: boolean;
   /** What the person lets the app use */
   permissions: DesktopPermissions;
 }
