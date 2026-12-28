@@ -3393,7 +3393,9 @@
     "fetchError": "Nie udało się wczytać pokojów: {{error}}",
     "filterLabel": "Filtr",
     "tryADifferentSearch": "Spróbuj innej frazy",
-    "memberCount": "{{count}} członka"
+    "memberCount": "{{count}} członka",
+    "serverInvalid": "Wpisz serwer, na przykład matrix.org",
+    "takingLong": "Nadal czekamy na serwer — może to potrwać."
   },
   "getApps": {
     "title": "Pobierz aplikacje",
@@ -3480,7 +3482,10 @@
       "justStarted": "dopiero zaczął",
       "title": "Ostatnia aktywność",
       "none": "Ten użytkownik nie napisał jeszcze żadnej wiadomości w tym pokoju",
-      "localNote": "Na podstawie wiadomości wczytanych dotychczas w tym pokoju"
+      "localNote": "Na podstawie wiadomości wczytanych dotychczas w tym pokoju",
+      "empty": "Brak bieżącej aktywności",
+      "unavailable": "Aktywność niedostępna",
+      "unavailableBody": "Nie udało się wczytać aktywności tej osoby."
     },
     "accent": {
       "title": "Kolor akcentu profilu",

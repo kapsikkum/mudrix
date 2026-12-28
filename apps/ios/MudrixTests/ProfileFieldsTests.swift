@@ -76,4 +76,13 @@ final class ProfileFieldsTests: XCTestCase {
         XCTAssertEqual(notes, ["@a:b": "hello"])
         XCTAssertEqual(ProfileFields.parseNotes(ProfileFields.notesValue(notes)), notes)
     }
+
+    func testTheActivityTabDistinguishesLoadingEmptyUnavailableAndShown() {
+        XCTAssertEqual(ProfileFields.activityState(loaded: false, failed: false, liveCount: 0), .loading)
+        XCTAssertEqual(ProfileFields.activityState(loaded: false, failed: false, liveCount: 2), .loading)
+        XCTAssertEqual(ProfileFields.activityState(loaded: false, failed: true, liveCount: 0), .unavailable)
+        XCTAssertEqual(ProfileFields.activityState(loaded: true, failed: true, liveCount: 0), .unavailable)
+        XCTAssertEqual(ProfileFields.activityState(loaded: true, failed: false, liveCount: 0), .empty)
+        XCTAssertEqual(ProfileFields.activityState(loaded: true, failed: false, liveCount: 1), .shown)
+    }
 }

@@ -386,6 +386,10 @@ struct UserProfileSheet: View {
     @State private var avatarUrl: String?
     @State private var statusText: String?
     @State private var extended = ExtendedProfile()
+    /// Whether the extended-profile request answered (or failed), so the Activity tab can tell
+    /// loading, no activity and unavailable apart instead of showing a blank page (#408)
+    @State private var extendedLoaded = false
+    @State private var extendedFailed = false
     @State private var software: HomeserverSoftware?
     @State private var rights = RoleRights(ownLevel: 0, canEditLevels: false)
     @State private var level: Int64 = 0
@@ -629,7 +633,7 @@ struct UserProfileSheet: View {
                         }
                     }
                 case .activity:
-                    ProfileActivityCards(profile: extended)
+                    ProfileActivityCards(profile: extended, loaded: extendedLoaded, failed: extendedFailed)
                 case .mutual:
                     if !isMe {
                         MutualRoomsSection(
@@ -724,6 +728,8 @@ struct UserProfileSheet: View {
     private func load() async {
         isNonMember = false
         canInvite = false
+        extendedLoaded = false
+        extendedFailed = false
         if let roomId, let client = session.client,
            let member = (try? await client.members(roomId: roomId))?.first(where: { $0.userId == userId }) {
             name = member.displayName
@@ -756,11 +762,21 @@ struct UserProfileSheet: View {
                 canRemoveMessages = permissions.redactOthers && level < rights.ownLevel
             }
         }
-        // The whole profile in one request; a server without extended profiles just has nothing extra
+        // The whole profile in one request; a server without extended profiles just has nothing extra.
+        // The outcome is kept either way, so the Activity tab distinguishes a failure from an
+        // honest "no activity" (#408)
         var statusEmoji = ""
-        if let client = session.client, let fields = try? await client.profileFields(userId: userId) {
-            extended = ProfileFields.parse(fields)
-            statusEmoji = StatusFields.keys.lazy.compactMap { fields.object?[$0] }.first.map { StatusFields.emoji(of: $0) } ?? ""
+        if let client = session.client {
+            do {
+                let fields = try await client.profileFields(userId: userId)
+                extended = ProfileFields.parse(fields)
+                extendedLoaded = true
+                statusEmoji = StatusFields.keys.lazy.compactMap { fields.object?[$0] }.first.map { StatusFields.emoji(of: $0) } ?? ""
+            } catch {
+                extendedFailed = true
+            }
+        } else {
+            extendedFailed = true
         }
         if let profile = await session.profile(of: userId) {
             name = name ?? profile.displayName

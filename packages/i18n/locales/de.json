@@ -3273,7 +3273,9 @@
     "fetchError": "Räume konnten nicht geladen werden: {{error}}",
     "filterLabel": "Filter",
     "tryADifferentSearch": "Versuche einen anderen Suchbegriff",
-    "memberCount": "{{count}} Mitglieder"
+    "memberCount": "{{count}} Mitglieder",
+    "serverInvalid": "Gib einen Server wie matrix.org ein",
+    "takingLong": "Warte noch auf den Server – das kann dauern."
   },
   "getApps": {
     "title": "Apps herunterladen",
@@ -3356,7 +3358,10 @@
       "justStarted": "gerade gestartet",
       "title": "Letzte Aktivität",
       "none": "Noch keine Nachrichten von diesem Nutzer in diesem Raum",
-      "localNote": "Basierend auf bisher geladenen Nachrichten in diesem Raum"
+      "localNote": "Basierend auf bisher geladenen Nachrichten in diesem Raum",
+      "empty": "Keine aktuelle Aktivität",
+      "unavailable": "Aktivität nicht verfügbar",
+      "unavailableBody": "Die Aktivität dieser Person konnte nicht geladen werden."
     },
     "accent": {
       "title": "Profil-Akzentfarbe",

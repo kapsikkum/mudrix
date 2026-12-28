@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -52,6 +53,7 @@ import chat.mudrix.android.ui.GroupedRow
 import chat.mudrix.android.ui.GroupedSection
 import chat.mudrix.android.ui.L10n
 import chat.mudrix.android.ui.MenuItem
+import chat.mudrix.android.ui.Note
 import chat.mudrix.android.ui.PhWeight
 import chat.mudrix.android.ui.RowDivider
 import chat.mudrix.android.ui.SecondaryButton
@@ -319,6 +321,10 @@ fun UserProfileSheet(
     val closeParents = LocalCloseParents.current
     val scope = rememberCoroutineScope()
     var extended by remember { mutableStateOf(ExtendedProfile()) }
+    // Whether the extended-profile request answered (or failed), so the Activity tab can tell
+    // loading, no activity and unavailable apart instead of showing a blank page (#408)
+    var extendedLoaded by remember(userId) { mutableStateOf(false) }
+    var extendedFailed by remember(userId) { mutableStateOf(false) }
     var software by remember { mutableStateOf<HomeserverSoftware?>(null) }
     var name by remember { mutableStateOf<String?>(null) }
     var avatarUrl by remember { mutableStateOf<String?>(null) }
@@ -355,6 +361,8 @@ fun UserProfileSheet(
         val client = session.client
         isNonMember = false
         canInvite = false
+        extendedLoaded = false
+        extendedFailed = false
         val member = if (roomId != null && client != null) {
             runCatching { client.members(roomId) }.getOrNull()?.firstOrNull { it.userId == userId }
         } else {
@@ -410,8 +418,16 @@ fun UserProfileSheet(
                 }
             }
         }
-        // The whole profile in one request; a server without extended profiles just has nothing extra
-        client?.let { c -> runCatching { c.profileFields(userId) }.getOrNull() }?.let { extended = ProfileFields.parse(it) }
+        // The whole profile in one request; a server without extended profiles just has nothing extra.
+        // The outcome is kept either way, so the Activity tab distinguishes a failure from an
+        // honest "no activity" (#408)
+        val fields = client?.let { c -> runCatching { c.profileFields(userId) } }
+        if (fields?.isSuccess == true) {
+            extended = ProfileFields.parse(fields.getOrThrow())
+            extendedLoaded = true
+        } else {
+            extendedFailed = true
+        }
         presenceState = client?.let { c -> runCatching { c.presence(userId) }.getOrNull() }?.state?.name
         run {
             session.profile(userId)?.let { profile ->
@@ -736,7 +752,33 @@ fun UserProfileSheet(
                         }
                     }
                 }
-                ProfileTab.Activity -> item { Column(Modifier.padding(horizontal = WZ.Space.space6)) { ProfileActivities(ProfileFields.live(extended.activities)) } }
+                ProfileTab.Activity -> item {
+                    val live = ProfileFields.live(extended.activities)
+                    Column(Modifier.padding(horizontal = WZ.Space.space6)) {
+                        when (ProfileFields.activityState(extendedLoaded, extendedFailed, live.size)) {
+                            ProfileFields.ActivityState.loading -> Row(
+                                Modifier.fillMaxWidth().padding(vertical = WZ.Space.space6),
+                                horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3, Alignment.CenterHorizontally),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Spinner(size = WZ.SizeIcon.sm)
+                                Text(tr("common.loading"), style = wizardFont(WZ.FontSize.sm), color = theme.textMuted)
+                            }
+                            ProfileFields.ActivityState.unavailable -> Column(
+                                Modifier.padding(vertical = WZ.Space.space6),
+                                verticalArrangement = Arrangement.spacedBy(WZ.Space.space2),
+                            ) {
+                                Text(tr("profile.activity.unavailable"), style = wizardFont(WZ.FontSize.md, FontWeight.SemiBold), color = theme.textPrimary)
+                                Text(tr("profile.activity.unavailableBody"), style = wizardFont(WZ.FontSize.sm), color = theme.textMuted)
+                            }
+                            ProfileFields.ActivityState.empty -> Note(
+                                tr("profile.activity.empty"),
+                                Modifier.padding(vertical = WZ.Space.space6),
+                            )
+                            ProfileFields.ActivityState.shown -> ProfileActivities(live)
+                        }
+                    }
+                }
                 ProfileTab.Mutual -> item {
                     MutualRoomsList(mutual) { entry, isSpace ->
                         onDismiss()
@@ -752,8 +794,10 @@ fun UserProfileSheet(
         SheetPage(body)
     } else {
         // No bar of its own: the sheet closes by swipe, outside tap or back, and the banner starts
-        // directly under the drag handle
-        WizardSheet(onDismiss) { body() }
+        // directly under the drag handle. The sheet keeps most of the screen's height even while
+        // the profile is still loading or a tab is empty, so its tabs never sink to the bottom
+        // edge as the content comes and goes (#408)
+        WizardSheet(onDismiss) { Column(Modifier.fillMaxHeight(0.85f)) { body() } }
     }
 
     if (messagesToRemove.isNotEmpty()) {

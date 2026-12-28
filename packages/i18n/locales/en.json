@@ -3275,7 +3275,9 @@
     "fetchError": "Could not load rooms: {{error}}",
     "filterLabel": "Filter",
     "tryADifferentSearch": "Try a different search term",
-    "memberCount": "{{count}} members"
+    "memberCount": "{{count}} members",
+    "serverInvalid": "Enter a server like matrix.org",
+    "takingLong": "Still waiting for the server — this can take a while."
   },
   "getApps": {
     "title": "Get the apps",
@@ -3358,7 +3360,10 @@
       "justStarted": "just started",
       "title": "Recent activity",
       "none": "No messages from this user in this room yet",
-      "localNote": "Based on messages loaded in this room so far"
+      "localNote": "Based on messages loaded in this room so far",
+      "empty": "No current activity",
+      "unavailable": "Activity unavailable",
+      "unavailableBody": "This person's activity couldn't be loaded."
     },
     "accent": {
       "title": "Profile accent colour",

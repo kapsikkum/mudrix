@@ -235,6 +235,18 @@ enum ProfileFields {
         return activities.filter { $0.expiresAt > ms }
     }
 
+    /// What a profile's Activity tab shows before it can show activities (#408)
+    enum ActivityState { case loading, empty, unavailable, shown }
+
+    /// The Activity tab's state from the profile request's outcome: still waiting, the request
+    /// failed, it answered with no live activity, or it answered with some. A blank tab never
+    /// has to guess which of these it is.
+    static func activityState(loaded: Bool, failed: Bool, liveCount: Int) -> ActivityState {
+        if failed { return .unavailable }
+        if !loaded { return .loading }
+        return liveCount > 0 ? .shown : .empty
+    }
+
     /// Only an id or a pack value is read from a profile, never anything that could become a URL
     static func parse(_ raw: JSONValue?) -> ExtendedProfile {
         guard let object = raw?.object else { return ExtendedProfile() }

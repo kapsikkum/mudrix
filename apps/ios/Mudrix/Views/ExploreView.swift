@@ -18,6 +18,7 @@ struct ExploreView: View {
     @State private var joining: Set<String> = []
     @State private var knocked: Set<String> = []
     @State private var errorMessage: String?
+    @State private var serverError = false
     @State private var preview: RoomPreviewRequest?
 
     private var homeServer: String {
@@ -28,6 +29,12 @@ struct ExploreView: View {
         NavigationStack {
             VStack(spacing: WZ.Space.space5) {
                 tabs
+                if serverError {
+                    Text(String(localized: "explore.serverInvalid"))
+                        .font(.wizard(WZ.FontSize.sm))
+                        .foregroundStyle(theme.error)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
                 if tab != .featured {
                     HStack(spacing: WZ.Space.space3) {
                         Image("ph-magnifying-glass-regular")
@@ -81,6 +88,7 @@ struct ExploreView: View {
                     .autocorrectionDisabled()
                     .keyboardType(.URL)
                     .onSubmit(goToOtherServer)
+                    .onChange(of: otherServer) { _, _ in serverError = false }
                 if !otherServer.isEmpty {
                     Button(action: goToOtherServer) {
                         Image("ph-arrow-right-bold")
@@ -101,6 +109,7 @@ struct ExploreView: View {
     private func pill(_ title: String, tab: Tab) -> some View {
         Button {
             self.tab = tab
+            serverError = false
             reload()
         } label: {
             Text(title)
@@ -124,6 +133,7 @@ struct ExploreView: View {
                 isKnocked: isKnocked,
                 joining: joining,
                 errorMessage: errorMessage,
+                onRetry: reload,
                 onJoin: join,
                 onPreview: { preview = RoomPreviewRequest($0.id, via: via, initial: $0) }
             )
@@ -143,7 +153,13 @@ struct ExploreView: View {
     }
 
     private func goToOtherServer() {
-        guard !otherServer.isEmpty else { return }
+        // Say what is wrong with the address instead of asking the directory and failing there (#408)
+        guard let name = ExploreServer.normalize(otherServer) else {
+            serverError = true
+            return
+        }
+        otherServer = name
+        serverError = false
         tab = .other
         reload()
     }
@@ -191,9 +207,11 @@ private struct ResultsList: View {
     let isKnocked: (PublicRoom) -> Bool
     let joining: Set<String>
     let errorMessage: String?
+    let onRetry: () -> Void
     let onJoin: (PublicRoom) -> Void
     let onPreview: (PublicRoom) -> Void
     @Environment(\.theme) private var theme
+    @State private var slowHint = false
 
     var body: some View {
         ScrollView {
@@ -203,9 +221,23 @@ private struct ResultsList: View {
                     .kerning(0.5)
                     .foregroundStyle(theme.textMuted)
                 if let error = errorMessage ?? model.error.map({ L10n.format("explore.fetchError", "\($0)") }) {
-                    Text(error)
+                    HStack(spacing: WZ.Space.space3) {
+                        Text(error)
+                            .font(.wizard(WZ.FontSize.sm))
+                            .foregroundStyle(theme.error)
+                        Spacer(minLength: 0)
+                        // A failed directory load can simply be asked again (#408); a failed join
+                        // is retried from its card's button, so it gets no second way here
+                        if errorMessage == nil {
+                            Button(String(localized: "common.retry"), action: onRetry)
+                                .font(.wizard(WZ.FontSize.sm, .semibold))
+                        }
+                    }
+                }
+                if slowHint, model.isLoading, model.rooms.isEmpty {
+                    Text(String(localized: "explore.takingLong"))
                         .font(.wizard(WZ.FontSize.sm))
-                        .foregroundStyle(theme.error)
+                        .foregroundStyle(theme.textMuted)
                 }
                 if model.rooms.isEmpty && !model.isLoading && model.error == nil {
                     VStack(spacing: WZ.Space.space2) {
@@ -233,6 +265,18 @@ private struct ResultsList: View {
             .padding(.bottom, WZ.Space.space6)
         }
         .scrollDismissesKeyboard(.immediately)
+        // A directory that has said nothing for a while gets a word, not just a spinner (#408);
+        // the task restarts whenever the load or its emptiness changes, cancelling the wait
+        .task(id: "\(model.isLoading)|\(model.rooms.isEmpty)") {
+            slowHint = false
+            guard model.isLoading, model.rooms.isEmpty else { return }
+            try? await Task.sleep(for: .seconds(ExploreServer.takingLongMs / 1000))
+            if !Task.isCancelled {
+                slowHint = ExploreServer.isTakingLong(loading: model.isLoading,
+                                                       hasRooms: !model.rooms.isEmpty,
+                                                       elapsedMs: ExploreServer.takingLongMs)
+            }
+        }
     }
 }
 

@@ -70,7 +70,9 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onLongClick
@@ -603,6 +605,8 @@ internal fun OwnProfilePage(userId: String, onClose: () -> Unit, onOpenSettings:
 @Composable
 internal fun SwipeBack(onBack: () -> Unit, underlay: @Composable () -> Unit, content: @Composable () -> Unit) {
     val density = LocalDensity.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
     val still = rememberReducedMotion()
     var offset by remember { mutableFloatStateOf(0f) }
     val scope = rememberCoroutineScope()
@@ -650,6 +654,10 @@ internal fun SwipeBack(onBack: () -> Unit, underlay: @Composable () -> Unit, con
                                 totalY += dy
                                 if (totalX > viewConfiguration.touchSlop && totalX > abs(totalY)) {
                                     dragging = true
+                                    // The chat is leaving over the list in the peek: its keyboard
+                                    // goes too, instead of hovering over the list below (#420)
+                                    keyboard?.hide()
+                                    focusManager.clearFocus()
                                 } else if (abs(totalX) > viewConfiguration.touchSlop || abs(totalY) > viewConfiguration.touchSlop) {
                                     giveUp = true
                                     break

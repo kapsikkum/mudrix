@@ -330,6 +330,16 @@ fun ComposerView(
         if (on) runCatching { focusRequester.requestFocus() } else focusManager.clearFocus()
     }
 
+    // Leaving the room takes the keyboard with it (#420, after WizardChat's a01945120): this
+    // composer only lives in a room, so its disposal — back, a tab switch, another room
+    // replacing this one — is the room exit. Nothing here autofocuses on the way back in.
+    DisposableEffect(Unit) {
+        onDispose {
+            keyboard?.hide()
+            focusManager.clearFocus()
+        }
+    }
+
     /** The picker takes the keyboard's place, so the keyboard goes away first */
     fun openPicker(tab: MediaPickerTab) {
         keyboard?.hide()

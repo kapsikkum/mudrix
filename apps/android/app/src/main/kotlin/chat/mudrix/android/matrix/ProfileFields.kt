@@ -209,6 +209,21 @@ object ProfileFields {
     /** The activities that have not run out yet */
     fun live(activities: List<ProfileActivity>, now: Long = System.currentTimeMillis()) = activities.filter { it.expiresAt > now }
 
+    /** What a profile's Activity tab shows before it can show activities (#408) */
+    enum class ActivityState { loading, empty, unavailable, shown }
+
+    /**
+     * The Activity tab's state from the profile request's outcome: still waiting, the request
+     * failed, it answered with no live activity, or it answered with some. A blank tab never
+     * has to guess which of these it is.
+     */
+    fun activityState(loaded: Boolean, failed: Boolean, liveCount: Int): ActivityState = when {
+        failed -> ActivityState.unavailable
+        !loaded -> ActivityState.loading
+        liveCount > 0 -> ActivityState.shown
+        else -> ActivityState.empty
+    }
+
     // --- Custom status ---
 
     /** The emoji of a status, kept whole or dropped when it is implausibly long */

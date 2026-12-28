@@ -3273,7 +3273,9 @@
     "fetchError": "ルームを読み込めませんでした: {{error}}",
     "filterLabel": "フィルター",
     "tryADifferentSearch": "別の検索語をお試しください",
-    "memberCount": "{{count}} 人のメンバー"
+    "memberCount": "{{count}} 人のメンバー",
+    "serverInvalid": "matrix.org のようなサーバーを入力してください",
+    "takingLong": "サーバーの応答を待っています。しばらくかかることがあります。"
   },
   "getApps": {
     "title": "アプリを入手",
@@ -3356,7 +3358,10 @@
       "justStarted": "始めたばかり",
       "title": "最近のアクティビティ",
       "none": "このルームにはまだこのユーザーのメッセージがありません",
-      "localNote": "このルームで読み込まれたメッセージに基づきます"
+      "localNote": "このルームで読み込まれたメッセージに基づきます",
+      "empty": "現在のアクティビティはありません",
+      "unavailable": "アクティビティを利用できません",
+      "unavailableBody": "この人のアクティビティを読み込めませんでした。"
     },
     "accent": {
       "title": "プロフィールのアクセントカラー",

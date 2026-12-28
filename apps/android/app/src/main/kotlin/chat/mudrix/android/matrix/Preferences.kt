@@ -35,6 +35,29 @@ enum class MessageLayout { modern, classic, compact }
 /** The mobile shell: the space rail, or the earlier bottom pill navigation */
 enum class NavigationStyle { rail, classic }
 enum class Density { compact, default, spacious }
+
+/**
+ * The chat list row's sizes at each density, shared by Android and iOS (#416): one standard
+ * height for DMs, group chats and rooms, with or without nameplates. A row is at least
+ * [minHeight] tall — the avatar plus the row padding at that density — and grows past it when
+ * larger text needs the room, so nothing is ever clipped down to the standard size.
+ * At the default density that is a 56dp row, before the list's small inter-row gap.
+ */
+object RoomRowMetrics {
+    fun avatarSize(density: Density): Dp = when (density) {
+        Density.compact -> 32.dp
+        Density.default -> 44.dp
+        Density.spacious -> 52.dp
+    }
+
+    fun rowPadding(density: Density): Dp = when (density) {
+        Density.compact -> 6.dp
+        Density.default -> 6.dp
+        Density.spacious -> 12.dp
+    }
+
+    fun minHeight(density: Density): Dp = avatarSize(density) + rowPadding(density) * 2
+}
 enum class ReducedMotion { system, on, off }
 /** What avatars of people without a picture show: the Mudrix logo or the name's first letter (rooms always show a letter) */
 enum class AvatarPlaceholderStyle { logo, letter }
@@ -523,8 +546,9 @@ class AppPreferences(context: Context) {
             Density.spacious -> 1.8f
         }
 
-    val roomAvatarSize: Dp get() = when (uiDensity) { Density.compact -> 32.dp; Density.default -> 44.dp; Density.spacious -> 52.dp }
-    val roomRowPadding: Dp get() = when (uiDensity) { Density.compact -> 6.dp; Density.default -> 9.dp; Density.spacious -> 12.dp }
+    val roomAvatarSize: Dp get() = RoomRowMetrics.avatarSize(uiDensity)
+    val roomRowPadding: Dp get() = RoomRowMetrics.rowPadding(uiDensity)
+    val roomRowMinHeight: Dp get() = RoomRowMetrics.minHeight(uiDensity)
 
     fun reducesMotion(systemSetting: Boolean) = when (reducedMotion) {
         ReducedMotion.system -> systemSetting
