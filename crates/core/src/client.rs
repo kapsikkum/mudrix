@@ -1,6 +1,9 @@
 use std::{
     collections::HashMap,
-    sync::{atomic::AtomicU64, Arc, Mutex},
+    sync::{
+        atomic::{AtomicBool, AtomicU64, Ordering},
+        Arc, Mutex,
+    },
     time::Duration,
 };
 
@@ -146,6 +149,50 @@ pub enum LoadState {
     Synced,
 }
 
+fn same_tokens(a: &SessionTokens, b: &SessionTokens) -> bool {
+    a.access_token == b.access_token && a.refresh_token == b.refresh_token
+}
+
+/// Which token sets a restore tries, in order (#442). A token file stamped for this session
+/// (`adopted`) wins over the saved session, with the saved tokens as the fallback when the
+/// adopted pair is proven rejected. A legacy unowned file (`legacy`) is never adopted
+/// outright: the saved tokens go first, and the legacy pair is only the fallback when they
+/// are proven rejected (an older build may have refreshed since the session was saved).
+pub(crate) fn restore_candidates(
+    saved: SessionTokens,
+    adopted: Option<SessionTokens>,
+    legacy: Option<SessionTokens>,
+) -> Vec<SessionTokens> {
+    match adopted {
+        Some(adopted) if !same_tokens(&adopted, &saved) => vec![adopted, saved],
+        Some(adopted) => vec![adopted],
+        None => match legacy {
+            Some(legacy) if !same_tokens(&legacy, &saved) => vec![saved, legacy],
+            _ => vec![saved],
+        },
+    }
+}
+
+/// Whether a terminal sync-service state carries a proven token rejection (the SDK's own
+/// offline-mode supervisor only stops for a hard `M_UNKNOWN_TOKEN`; a 403 refresh rejection
+/// loops between offline and running forever, #442).
+fn sync_state_token_rejected(state: &sync_service::State) -> bool {
+    let sync_service::State::Error(error) = state else {
+        return false;
+    };
+    let inner: &matrix_sdk::Error = match &**error {
+        sync_service::Error::RoomList(room_list_service::Error::SlidingSync(error)) => error,
+        sync_service::Error::EncryptionSync(
+            matrix_sdk_ui::encryption_sync_service::Error::SlidingSync(error),
+        ) => error,
+        _ => return false,
+    };
+    match inner {
+        matrix_sdk::Error::Http(http) => crate::auth::proven_token_rejection(http),
+        _ => false,
+    }
+}
+
 fn has_synced(state: &room_list_service::State) -> bool {
     use room_list_service::State::*;
     match state {
@@ -161,6 +208,13 @@ pub struct MudrixClient {
     restored: bool,
     /// The newest tokens another instance on the same store refreshed (another browser tab)
     shared_tokens: Arc<Mutex<Option<SessionTokens>>>,
+    /// The server has *provenly* rejected this session's tokens (see
+    /// `crate::auth::proven_token_rejection`): sync must not retry against them (#442), and
+    /// `watch_session` reports the session invalid (or superseded, when another process
+    /// already stored newer tokens) instead of waiting for a broadcast that may never come.
+    pub(crate) token_rejected: Arc<AtomicBool>,
+    /// Wakes `watch_session` when `token_rejected` is set outside its broadcast loop.
+    pub(crate) token_fatal: tokio::sync::broadcast::Sender<()>,
     /// Where those shared tokens live on disk, for clients restored or signed in with a
     /// passphrase-protected store; the file is deleted on logout so the ended session's tokens
     /// can't be adopted by a later restore on the same store. There is no token file on wasm.
@@ -294,6 +348,8 @@ impl MudrixClient {
             client,
             restored: false,
             shared_tokens: Arc::new(Mutex::new(None)),
+            token_rejected: Arc::new(AtomicBool::new(false)),
+            token_fatal: tokio::sync::broadcast::channel(16).0,
             #[cfg(not(target_arch = "wasm32"))]
             token_file: None,
             sync: Mutex::new(None),
@@ -364,27 +420,22 @@ impl MudrixClient {
 
     /// Restores a session saved from [`Self::session`], without signing in again.
     pub async fn restore(session: Session, store: StoreConfig) -> Result<Self> {
-        let client = Self::build_restored_client(&session.homeserver_url, &store).await?;
         let user_id = OwnedUserId::try_from(session.user_id.as_str())
             .map_err(|e| Error::InvalidId(e.to_string()))?;
         let device_id: OwnedDeviceId = session.device_id.as_str().into();
         let meta = SessionMeta { user_id, device_id };
-        let room_load = match store.push_room.as_deref() {
-            Some(room) => RoomLoadSettings::One(
-                OwnedRoomId::try_from(room).map_err(|e| Error::InvalidId(e.to_string()))?,
-            ),
-            None => RoomLoadSettings::All,
-        };
-        #[cfg_attr(target_arch = "wasm32", allow(unused_mut))]
-        let mut tokens = SessionTokens {
-            access_token: session.access_token,
-            refresh_token: session.refresh_token,
+        let oauth_client_id = session.oauth_client_id.clone();
+        let saved_tokens = SessionTokens {
+            access_token: session.access_token.clone(),
+            refresh_token: session.refresh_token.clone(),
         };
         // Another process on this store (the notification extension, or the app after a restart)
         // may have refreshed since this session was saved; its tokens are the only ones the
         // server still accepts.
         // The token file is stamped with this session's owner: another account's tokens
-        // left on the store are neither adopted here nor overwritten by our refreshes.
+        // left on the store are neither adopted here nor overwritten by our refreshes. A
+        // legacy unowned file is not adopted over the saved session either (#442): it is
+        // only a deferred candidate, tried when the first pair is proven rejected.
         #[cfg(not(target_arch = "wasm32"))]
         let token_file = crate::token_file::TokenFile::for_owner(
             &store,
@@ -393,42 +444,89 @@ impl MudrixClient {
         )
         .map(Arc::new);
         #[cfg(not(target_arch = "wasm32"))]
-        if let Some(mut newer) = token_file.as_ref().and_then(|file| file.read()) {
-            // Without a refresh token the caller must not refresh: only OAuth has a cross-process
-            // lock, so a native-login refresh here would rotate out the token the app holds
-            if tokens.refresh_token.is_none() {
-                newer.refresh_token = None;
+        let (mut adopted, mut legacy) = match &token_file {
+            Some(file) => (file.read(), file.peek_unowned()),
+            None => (None, None),
+        };
+        #[cfg(target_arch = "wasm32")]
+        let (adopted, legacy) = (None::<SessionTokens>, None::<SessionTokens>);
+        // Without a refresh token the caller must not refresh: only OAuth has a cross-process
+        // lock, so a native-login refresh here would rotate out the token the app holds.
+        #[cfg(not(target_arch = "wasm32"))]
+        if saved_tokens.refresh_token.is_none() {
+            if let Some(tokens) = &mut adopted {
+                tokens.refresh_token = None;
             }
-            tokens = newer;
-        }
-        let shared_tokens = Self::share_tokens(
-            &client,
-            &tokens,
-            #[cfg(not(target_arch = "wasm32"))]
-            token_file.clone(),
-        )?;
-        match session.oauth_client_id {
-            Some(client_id) => {
-                Self::enable_refresh_lock(&client).await?;
-                client
-                    .restore_session_with(
-                        OAuthSession {
-                            client_id: ClientId::new(client_id),
-                            user: UserSession { meta, tokens },
-                        },
-                        room_load,
-                    )
-                    .await?
-            }
-            None => {
-                client
-                    .restore_session_with(MatrixSession { meta, tokens }, room_load)
-                    .await?
+            if let Some(tokens) = &mut legacy {
+                tokens.refresh_token = None;
             }
         }
+        let candidates = restore_candidates(saved_tokens, adopted, legacy);
+        // With a single candidate there is nothing to fall back to and restore stays
+        // network-free (an offline start must not wait on the server); the sync probe and
+        // `watch_session` catch a proven rejection later. With two, ask the server which
+        // pair it still accepts (`whoami` proves it) and retry the other pair once.
+        let validate = candidates.len() > 1;
+        let mut chosen: Option<(Client, Arc<Mutex<Option<SessionTokens>>>)> = None;
+        let mut rejected = false;
+        for (index, tokens) in candidates.iter().enumerate() {
+            let client = Self::build_restored_client(&session.homeserver_url, &store).await?;
+            let room_load = match store.push_room.as_deref() {
+                Some(room) => RoomLoadSettings::One(
+                    OwnedRoomId::try_from(room).map_err(|e| Error::InvalidId(e.to_string()))?,
+                ),
+                None => RoomLoadSettings::All,
+            };
+            let shared = Self::share_tokens(
+                &client,
+                tokens,
+                #[cfg(not(target_arch = "wasm32"))]
+                token_file.clone(),
+            )?;
+            match &oauth_client_id {
+                Some(client_id) => {
+                    Self::enable_refresh_lock(&client).await?;
+                    client
+                        .restore_session_with(
+                            OAuthSession {
+                                client_id: ClientId::new(client_id.clone()),
+                                user: UserSession {
+                                    meta: meta.clone(),
+                                    tokens: tokens.clone(),
+                                },
+                            },
+                            room_load,
+                        )
+                        .await?
+                }
+                None => {
+                    client
+                        .restore_session_with(
+                            MatrixSession {
+                                meta: meta.clone(),
+                                tokens: tokens.clone(),
+                            },
+                            room_load,
+                        )
+                        .await?
+                }
+            }
+            rejected = validate
+                && matches!(client.whoami().await, Err(error) if crate::auth::proven_token_rejection(&error));
+            if rejected && index + 1 < candidates.len() {
+                tracing::warn!(
+                    "restored tokens were rejected by the server; retrying with the other token set"
+                );
+                continue;
+            }
+            chosen = Some((client, shared));
+            break;
+        }
+        let (client, shared_tokens) = chosen.expect("the last candidate is always kept");
         Ok(Self {
             restored: true,
             shared_tokens,
+            token_rejected: Arc::new(AtomicBool::new(rejected)),
             #[cfg(not(target_arch = "wasm32"))]
             token_file,
             ..Self::from_sdk(client)
@@ -558,6 +656,9 @@ impl MudrixClient {
         {
             return;
         }
+        // Another instance handed this one live tokens: a rejection proven against the old
+        // pair no longer describes the session.
+        self.token_rejected.store(false, Ordering::SeqCst);
         let stale = self
             .client
             .session_tokens()
@@ -605,8 +706,23 @@ impl MudrixClient {
             .ok_or(Error::SyncNotStarted)
     }
 
+    /// Marks the session's tokens proven rejected: sync stops retrying against them and
+    /// `watch_session` reports the session (invalid, or superseded when another process
+    /// already stored newer tokens). First call wins; later ones change nothing.
+    fn mark_token_rejected(&self) {
+        if !self.token_rejected.swap(true, Ordering::SeqCst) {
+            tracing::warn!("the server rejected this session's tokens; stopping sync");
+            let _ = self.token_fatal.send(());
+        }
+    }
+
     /// Starts (or resumes) the background sync. Room list and timelines need it running.
     pub async fn start_sync(&self) -> Result<()> {
+        // A proven rejected token stays rejected: restarting would only loop against the
+        // server (#442, where the web layer restarts sync on error/offline states).
+        if self.token_rejected.load(Ordering::SeqCst) {
+            return Ok(());
+        }
         let _open = self.stores.open().await;
         self.built_sync_service().await?.start().await;
         self.start_state_sync();
@@ -645,13 +761,42 @@ impl MudrixClient {
         }
     }
 
+    /// Stops the sync service when `state` proves the server rejected the session's tokens.
+    /// The SDK's offline supervisor only stops for a hard unknown-token error: a rejected
+    /// refresh token (403) sends it toggling offline/running forever (#442), so on entering
+    /// offline mode, ask the server about the current token — only a proven rejection
+    /// (not a network failure) is fatal.
+    async fn stop_sync_if_token_rejected(
+        &self,
+        service: &SyncService,
+        state: &sync_service::State,
+    ) {
+        if self.token_rejected.load(Ordering::SeqCst) {
+            return;
+        }
+        let rejected = match state {
+            sync_service::State::Error(_) => sync_state_token_rejected(state),
+            sync_service::State::Offline => {
+                matches!(self.client.whoami().await, Err(error) if crate::auth::proven_token_rejection(&error))
+            }
+            _ => false,
+        };
+        if rejected {
+            self.mark_token_rejected();
+            service.stop().await;
+        }
+    }
+
     /// Reports the sync state now and on every change, until the sync service goes away.
     pub async fn watch_sync_state(&self, mut on_change: impl FnMut(SyncState)) -> Result<()> {
         let service = self.sync_service()?;
         let mut states = service.state();
-        on_change(SyncState::from(&states.get()));
+        let initial = states.get();
+        on_change(SyncState::from(&initial));
+        self.stop_sync_if_token_rejected(&service, &initial).await;
         while let Some(state) = states.next().await {
             on_change(SyncState::from(&state));
+            self.stop_sync_if_token_rejected(&service, &state).await;
         }
         Ok(())
     }
@@ -990,6 +1135,56 @@ mod tests {
             "http://matrix.example.org"
         );
         assert!(normalize_restored_homeserver("ftp://matrix.example.org").is_err());
+    }
+
+    fn token_pair(access: &str) -> SessionTokens {
+        SessionTokens {
+            access_token: access.into(),
+            refresh_token: Some(format!("{access}-refresh")),
+        }
+    }
+
+    #[test]
+    fn restore_candidates_prefer_stamped_file_then_saved() {
+        // Another process refreshed and stamped the file: adopted first, saved as fallback.
+        assert_eq!(
+            restore_candidates(token_pair("saved"), Some(token_pair("file")), None),
+            vec![token_pair("file"), token_pair("saved")]
+        );
+        // The file holds the very tokens the session was saved with: one candidate only.
+        assert_eq!(
+            restore_candidates(token_pair("saved"), Some(token_pair("saved")), None),
+            vec![token_pair("saved")]
+        );
+        // No file at all: the saved session alone, no network validation at restore.
+        assert_eq!(
+            restore_candidates(token_pair("saved"), None, None),
+            vec![token_pair("saved")]
+        );
+    }
+
+    #[test]
+    fn restore_candidates_defer_a_legacy_file_behind_the_saved_session() {
+        // #442: a stale legacy file must not replace a saved session that may still work;
+        // it is tried only when the saved pair is proven rejected.
+        assert_eq!(
+            restore_candidates(token_pair("saved"), None, Some(token_pair("legacy"))),
+            vec![token_pair("saved"), token_pair("legacy")]
+        );
+        // A legacy file holding the saved tokens is not a second candidate.
+        assert_eq!(
+            restore_candidates(token_pair("saved"), None, Some(token_pair("saved"))),
+            vec![token_pair("saved")]
+        );
+        // A stamped file outranks a legacy one entirely.
+        assert_eq!(
+            restore_candidates(
+                token_pair("saved"),
+                Some(token_pair("file")),
+                Some(token_pair("legacy"))
+            ),
+            vec![token_pair("file"), token_pair("saved")]
+        );
     }
 
     #[test]

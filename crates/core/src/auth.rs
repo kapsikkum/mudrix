@@ -195,6 +195,52 @@ fn token_rejected(error: &matrix_sdk::HttpError) -> bool {
         )
 }
 
+/// Whether a failed request *proves* the server rejected this session's tokens, as opposed
+/// to a network or server failure. Stricter than [`token_rejected`]: a refresh that merely
+/// didn't get through (offline, 5xx) proves nothing and must not end a session. The legacy
+/// Matrix refresh rejection matters here: servers answer a rotated-out refresh token with
+/// `403 M_FORBIDDEN`, which the SDK's own session-rejection check (401 `M_UNKNOWN_TOKEN`
+/// only) lets pass unbroadcast — the loop behind #442.
+pub(crate) fn proven_token_rejection(error: &matrix_sdk::HttpError) -> bool {
+    use matrix_sdk::ruma::api::error::ErrorKind;
+    match error {
+        matrix_sdk::HttpError::Cached(inner) => proven_token_rejection(inner),
+        matrix_sdk::HttpError::RefreshToken(
+            matrix_sdk::RefreshTokenError::RefreshTokenRequired,
+        ) => true,
+        matrix_sdk::HttpError::RefreshToken(matrix_sdk::RefreshTokenError::MatrixAuth(inner)) => {
+            // The refresh itself was refused by the server: unknown token (401), or the
+            // refresh token no longer recognized (403 M_FORBIDDEN / "Refresh token is
+            // unrecognized"). A network failure inside `inner` has no client API error.
+            inner.as_client_api_error().is_some_and(|api| {
+                matches!(api.error_kind(), Some(ErrorKind::UnknownToken(_)))
+                    || api.status_code.as_u16() == 401
+                    || (api.status_code.as_u16() == 403
+                        && matches!(api.error_kind(), Some(ErrorKind::Forbidden)))
+            })
+        }
+        matrix_sdk::HttpError::RefreshToken(matrix_sdk::RefreshTokenError::OAuth(inner)) => {
+            oauth_refresh_rejected(inner)
+        }
+        _ => error.as_client_api_error().is_some_and(|api| {
+            api.status_code.as_u16() == 401
+                || matches!(api.error_kind(), Some(ErrorKind::UnknownToken(_)))
+        }),
+    }
+}
+
+/// Whether an OAuth refresh was refused with `invalid_grant`: the refresh token is gone.
+fn oauth_refresh_rejected(error: &matrix_sdk::authentication::oauth::error::OAuthError) -> bool {
+    use matrix_sdk::authentication::oauth::error::{
+        BasicErrorResponseType, OAuthError, RequestTokenError,
+    };
+    matches!(
+        error,
+        OAuthError::RefreshToken(RequestTokenError::ServerResponse(response))
+            if *response.error() == BasicErrorResponseType::InvalidGrant
+    )
+}
+
 /// A random one-time value that ties an SSO callback to the login that started it.
 fn new_sso_nonce() -> Result<String> {
     let mut bytes = [0u8; 16];
@@ -565,8 +611,33 @@ impl MudrixClient {
         // Set once `Invalid` is reported: the revalidation below makes the SDK broadcast the
         // same rejection again, and reporting it (and re-checking) forever would spin.
         let mut invalid_reported = false;
+        // A proven rejected token found outside the broadcast (restore validation, or the
+        // sync probe in `watch_sync_state`: the SDK does not broadcast a 403 refresh
+        // rejection, #442) lands here: `token_rejected` is set and this channel wakes the
+        // loop. The flag check at the top also covers a rejection proven before this
+        // watcher subscribed.
+        let mut fatal = self.token_fatal.subscribe();
         loop {
-            match changes.recv().await {
+            use std::sync::atomic::Ordering;
+            if self.token_rejected.load(Ordering::SeqCst) && !invalid_reported {
+                invalid_reported = true;
+                if self.stored_tokens_differ() {
+                    on_event(SessionEvent::Superseded);
+                } else {
+                    on_event(SessionEvent::Invalid { soft_logout: false });
+                }
+                continue;
+            }
+            let change = changes.recv();
+            let rejection = fatal.recv();
+            futures_util::pin_mut!(change, rejection);
+            let change = match futures_util::future::select(change, rejection).await {
+                futures_util::future::Either::Left((change, _)) => change,
+                // Woken by a proven rejection (or a lagged notice; the flag decides):
+                // loop back to the check above.
+                futures_util::future::Either::Right(_) => continue,
+            };
+            match change {
                 Ok(SessionChange::TokensRefreshed) => {
                     if let Ok(session) = self.session() {
                         on_event(SessionEvent::Refreshed { session });
@@ -809,6 +880,67 @@ mod tests {
         assert!(rescues_soft_logout(true, Some("t2"), Some("t3")));
         // No session means no refresh token to spend.
         assert!(!rescues_soft_logout(true, None, None));
+    }
+
+    fn matrix_error(
+        status: u16,
+        kind: matrix_sdk::ruma::api::error::ErrorKind,
+    ) -> matrix_sdk::HttpError {
+        use matrix_sdk::ruma::api::{
+            client::uiaa::UiaaResponse,
+            error::{Error, ErrorBody, FromHttpResponseError, StandardErrorBody},
+        };
+        use matrix_sdk::ruma::exports::http::StatusCode;
+        matrix_sdk::HttpError::Api(Box::new(FromHttpResponseError::Server(
+            UiaaResponse::MatrixError(Error::new(
+                StatusCode::from_u16(status).unwrap(),
+                ErrorBody::Standard(StandardErrorBody::new(
+                    kind,
+                    "Refresh token is unrecognized.".into(),
+                )),
+            )),
+        )))
+    }
+
+    #[test]
+    fn a_rejected_refresh_token_is_proven_rejection() {
+        use matrix_sdk::ruma::api::error::{ErrorKind, UnknownTokenErrorData};
+        use matrix_sdk::{HttpError, RefreshTokenError};
+        let wrap = |http: HttpError| -> HttpError {
+            HttpError::RefreshToken(RefreshTokenError::MatrixAuth(http.into()))
+        };
+        // #442's shape: the adopted access token is unknown (401), the refresh with the
+        // stale file's refresh token is refused 403 M_FORBIDDEN.
+        assert!(proven_token_rejection(&wrap(matrix_error(
+            403,
+            ErrorKind::Forbidden
+        ))));
+        assert!(proven_token_rejection(&wrap(matrix_error(
+            401,
+            ErrorKind::UnknownToken(UnknownTokenErrorData::default())
+        ))));
+        // A refresh that never got through (5xx here) proves nothing.
+        assert!(!proven_token_rejection(&wrap(matrix_error(
+            500,
+            ErrorKind::Forbidden
+        ))));
+        // No refresh token at all: nothing can rescue this access token.
+        assert!(proven_token_rejection(&HttpError::RefreshToken(
+            RefreshTokenError::RefreshTokenRequired
+        )));
+        // Direct answers: 401 / M_UNKNOWN_TOKEN prove rejection; a plain 403 (a permission
+        // refusal on some other request) does not.
+        let direct = |status: u16, kind: ErrorKind| -> HttpError { matrix_error(status, kind) };
+        assert!(proven_token_rejection(&direct(
+            401,
+            ErrorKind::UnknownToken(UnknownTokenErrorData::default())
+        )));
+        assert!(proven_token_rejection(&direct(401, ErrorKind::Forbidden)));
+        assert!(!proven_token_rejection(&direct(403, ErrorKind::Forbidden)));
+        assert!(!proven_token_rejection(&direct(
+            404,
+            ErrorKind::Unrecognized
+        )));
     }
 
     #[test]

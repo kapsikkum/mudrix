@@ -1,4 +1,4 @@
-import { useRef, useState, type SyntheticEvent } from 'react';
+import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
 import { QrCodeIcon } from '@phosphor-icons/react';
 import { SignInWithQrModal } from '@/app/features/qrLogin/SignInWithQrModal';
 import { useSetAtom } from 'jotai';
@@ -23,6 +23,7 @@ import { AuthField } from './AuthField';
 import { ServerPicker, type ServerPickerState } from './ServerPicker';
 import { useMediaQuery } from '@/app/hooks/useMediaQuery';
 import { interpretIdentifier, toLoginIdentifier } from './signInIdentifier';
+import { mayAutofocusUsername } from './initialFocus';
 import type { Homeserver } from './useHomeserver';
 import * as css from './WelcomePage.css';
 import { openSafeExternalUrl } from '@/util/safeUrl';
@@ -75,6 +76,31 @@ export function LoginForm({
     !!username ||
     !!password;
   const coarsePointer = useMediaQuery('(pointer: coarse)');
+  // One-time initial focus, gated (see `mayAutofocusUsername`): the username field mounts
+  // and unmounts as the typed server's capabilities change, so React's `autoFocus` would
+  // steal focus from the server address box on the first keystroke that mounts it (#432).
+  const initialFocusSettled = useRef(false);
+  useEffect(() => {
+    if (initialFocusSettled.current || !hasPassword) return;
+    const active = document.activeElement;
+    const focusHeldElsewhere = !!active && active !== document.body && active !== idRef.current;
+    if (
+      mayAutofocusUsername({
+        settled: false,
+        hasPassword,
+        coarsePointer,
+        pickerOpen: picker.open,
+        focusHeldElsewhere,
+      })
+    ) {
+      idRef.current?.focus();
+      initialFocusSettled.current = true;
+    } else if (focusHeldElsewhere) {
+      // Focus already belongs somewhere (the server editor, its Change button): the one
+      // chance is spent, and the field must never take it later.
+      initialFocusSettled.current = true;
+    }
+  }, [hasPassword, coarsePointer, picker.open]);
   const idps = ssoProviders.flatMap((idp) => (idp.id ? [{ ...idp, id: idp.id }] : []));
   const isChecking = capabilitiesLoading && !capabilities;
   const qrAvailable = oidcMetadata && !!serverUrl && !!capabilities?.qrLogin;
@@ -275,7 +301,6 @@ export function LoginForm({
                 inputMode="email"
                 autoComplete="username"
                 enterKeyHint="next"
-                autoFocus={hasPassword && !coarsePointer}
                 value={username}
                 onChange={(e) => {
                   setUsername(e.target.value);
