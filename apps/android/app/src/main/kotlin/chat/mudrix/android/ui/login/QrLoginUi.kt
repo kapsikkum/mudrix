@@ -59,6 +59,22 @@ import chat.mudrix.tokens.WZ
 
 private enum class QrMode { Scan, Show }
 
+/**
+ * What the QR flow may open: a web page with a host, never a scheme the server chose for us.
+ * The same rule as iOS's `QrApproval`: https, a host, and no credentials.
+ */
+internal object QrApproval {
+    fun isSafe(raw: String): Boolean {
+        val uri = runCatching { java.net.URI(raw.trim()) }.getOrNull() ?: return false
+        return uri.scheme.equals("https", ignoreCase = true) &&
+            !uri.host.isNullOrEmpty() &&
+            uri.rawUserInfo == null
+    }
+
+    /** [raw] trimmed, when it is safe to open; otherwise null */
+    fun safeUrl(raw: String): String? = raw.trim().takeIf(::isSafe)
+}
+
 /** Where a QR sign-in is: what to show next and what to ask for */
 internal class QrFlow(private val scope: CoroutineScope) {
     sealed interface Step {
@@ -113,7 +129,15 @@ internal class QrFlow(private val scope: CoroutineScope) {
             }
             is QrLoginStatus.WaitingForApproval -> step = Step.ShowCode(checkCode, status.user_code?.takeIf { it.isNotEmpty() })
             is QrLoginStatus.ApproveInBrowser -> {
-                step = Step.Approve(status.url)
+                // The server picks this page: open it only if it is a web page (https, a host, no
+                // credentials), and stop rather than confirm a sign-in whose link cannot be opened safely
+                val url = QrApproval.safeUrl(status.url)
+                if (url == null) {
+                    step = Step.Failed("auth.qr.failGeneric")
+                    cancel()
+                    return
+                }
+                step = Step.Approve(url)
                 scope.launch {
                     try {
                         control?.confirm()
@@ -347,8 +371,8 @@ private fun QrAttempt(
             is QrFlow.Step.Approve -> {
                 Text(tr("auth.qr.approveInBrowser"), style = body, color = theme.textPrimary, textAlign = TextAlign.Center)
                 Spinner()
-                SecondaryButton(tr("auth.qr.openApproval"), { uriHandler.openUri(step.url) })
-                LaunchedEffect(step.url) { uriHandler.openUri(step.url) }
+                SecondaryButton(tr("auth.qr.openApproval"), { if (QrApproval.isSafe(step.url)) uriHandler.openUri(step.url) })
+                LaunchedEffect(step.url) { if (QrApproval.isSafe(step.url)) uriHandler.openUri(step.url) }
             }
             QrFlow.Step.Done -> {
                 if (doneKey != null) {

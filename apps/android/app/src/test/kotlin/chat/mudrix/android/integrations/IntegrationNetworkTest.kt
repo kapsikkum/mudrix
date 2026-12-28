@@ -79,6 +79,21 @@ class IntegrationNetworkTest {
         assertTrue(IntegrationNetwork.checkRequestUrl("x".repeat(3000), allow) is IntegrationNetwork.UrlCheck.Refused)
     }
 
+    @Test fun publicHttpsCheckNeedsNoAllowList() {
+        // The link-preview rule (the web's checkPublicHttpsUrl): public https only
+        assertTrue(IntegrationNetwork.checkPublicHttpsUrl("https://example.org/x") is IntegrationNetwork.UrlCheck.Ok)
+        assertTrue(IntegrationNetwork.isPublicHttpsUrl("https://sub.example.co.uk/x?y=1"))
+        val bad = listOf(
+            "http://example.org/x", "intent://example.org/x", "javascript:alert(1)", "tel:+123",
+            "https://127.0.0.1/x", "https://192.168.0.1/x", "https://8.8.8.8/x", "https://[::1]/x",
+            "https://localhost/x", "https://printer.local/x", "https://example.internal/x",
+            "https://user@example.org/x", "https://user:pw@example.org/x", "https://example.org:8443/x",
+            "https://example.org./x", "https://singlelabel/x",
+        )
+        val accepted = bad.filter(IntegrationNetwork::isPublicHttpsUrl)
+        assertTrue("accepted: $accepted", accepted.isEmpty())
+    }
+
     @Test fun localAndPrivateLookingHostsAreNeverAllowedEvenWhenListed() {
         listOf("localhost", "nas.local", "router.lan", "intranet", "10.0.0.1", "192.168.1.1", "169.254.1.1", "[::1]", "1.2.3.4", "a.b.internal", "").forEach {
             assertTrue(it, IntegrationNetwork.isForbiddenHost(it))

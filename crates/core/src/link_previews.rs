@@ -12,6 +12,7 @@ use matrix_sdk::{
 };
 use serde::Deserialize;
 use serde_json::{json, Map, Value};
+use url::{Host, Url};
 
 use crate::{Error, Result, UrlPreview};
 
@@ -22,6 +23,56 @@ const UNSTABLE_ENCRYPTED_IMAGE_KEYS: [&str; 2] =
     ["beeper:image:encryption", "matrix:image:encryption"];
 const BUNDLE_TIMEOUT: Duration = Duration::from_secs(8);
 const MAX_IMAGE_BYTES: usize = 2 * 1024 * 1024;
+/// As the web's `checkPublicHttpsUrl` (`integrationFetch.ts`): a preview address is at most this long
+const MAX_PREVIEW_URL_LENGTH: usize = 2000;
+/// Local-looking suffixes the web guard refuses; a single-label host (incl. `localhost`) is refused too
+const LOCAL_SUFFIXES: [&str; 7] = [
+    ".local",
+    ".localhost",
+    ".internal",
+    ".lan",
+    ".home",
+    ".corp",
+    ".intranet",
+];
+
+/// Whether `raw` may be previewed at all: a public https address, as the web enforces in
+/// `checkPublicHttpsUrl`. HTTPS only, the default port only, no credentials, and never an IP
+/// literal (v4 or v6, in any spelling the parser normalizes to one) or a local-looking name.
+/// Applies to homeserver fetches (so an untrusted message cannot point the server at a private
+/// or plain-HTTP address) and to sender-attached previews alike (so a card can never carry a
+/// non-web destination for a reader to open). A public-looking name that resolves to a private
+/// address is not resolved here, matching the web; the homeserver fetches, not this client.
+fn is_public_https_url(raw: &str) -> bool {
+    if raw.is_empty() || raw.len() > MAX_PREVIEW_URL_LENGTH {
+        return false;
+    }
+    let Ok(url) = Url::parse(raw) else {
+        return false;
+    };
+    if url.scheme() != "https" {
+        return false;
+    }
+    if !url.username().is_empty() || url.password().is_some() {
+        return false;
+    }
+    // The default port only (the parser elides an explicit `:443`); another port is another service
+    if url.port().is_some() {
+        return false;
+    }
+    let Some(Host::Domain(domain)) = url.host() else {
+        return false;
+    };
+    let host = domain.to_ascii_lowercase();
+    if host.is_empty()
+        || !host.contains('.')
+        || host.ends_with('.')
+        || host.bytes().all(|b| b.is_ascii_digit() || b == b'.')
+    {
+        return false;
+    }
+    !LOCAL_SUFFIXES.iter().any(|suffix| host.ends_with(suffix))
+}
 
 /// What a text message says about previews of its links (MSC4095)
 #[derive(Clone, Debug, Deserialize)]
@@ -35,6 +86,10 @@ pub enum LinkPreviewChoice {
 }
 
 async fn open_graph(client: &Client, url: &str) -> Result<Option<Value>> {
+    // The one choke point for asking the homeserver: never point it at a non-public-https address
+    if !is_public_https_url(url) {
+        return Ok(None);
+    }
     let response = client
         .send(get_media_preview::v1::Request::new(url.to_owned()))
         .await?;
@@ -90,7 +145,9 @@ fn previews_in(content: &Value) -> Option<&Vec<Value>> {
 
 fn bundled_preview(entry: &Value, body: &str) -> Option<UrlPreview> {
     let matched = text(entry, "matrix:matched_url").or_else(|| text(entry, "matched_url"))?;
-    if !body.contains(&matched) {
+    // An attached preview is untrusted sender data: only a public https destination is kept, so
+    // it can never carry an `intent:`/`tel:`/private address a reader's client would open
+    if !is_public_https_url(&matched) || !body.contains(&matched) {
         return None;
     }
     let encrypted = std::iter::once(ENCRYPTED_IMAGE_KEY)
@@ -298,5 +355,85 @@ mod tests {
             bundled(Some(&hiding_edit), Some(&original), "https://a.org").map(|p| p.len()),
             Some(0)
         );
+    }
+
+    #[test]
+    fn only_public_https_addresses_are_previewable() {
+        for good in [
+            "https://example.org",
+            "https://example.org/a?b=1#frag",
+            "https://sub.example.co.uk/x",
+            "https://EXAMPLE.org/x",
+            // The default port, as the web's URL parser also elides it
+            "https://example.org:443/x",
+        ] {
+            assert!(is_public_https_url(good), "accepted wanted: {good}");
+        }
+        for bad in [
+            "http://example.org/x",
+            "intent://example.org/#Intent;scheme=https;end",
+            "intent:foo",
+            "javascript:alert(1)",
+            "tel:+123",
+            "ftp://example.org/x",
+            "//example.org/x",
+            "example.org/x",
+            "",
+            "not a url",
+            "https://127.0.0.1/x",
+            "https://192.168.0.1/x",
+            "https://10.0.0.1/x",
+            // Any IP literal is refused, public ones included, as on the web
+            "https://8.8.8.8/x",
+            "https://[::1]/x",
+            "https://[2606:4700:4700::1111]/x",
+            "https://localhost/x",
+            "https://printer.local/x",
+            "https://example.local/x",
+            "https://example.internal/x",
+            "https://host.lan/x",
+            "https://singlelabel/x",
+            "https://example.org./x",
+            "https://user@example.org/x",
+            "https://user:pw@example.org/x",
+            "https://example.org:8443/x",
+            "https:///x",
+        ] {
+            assert!(!is_public_https_url(bad), "rejected wanted: {bad}");
+        }
+        assert!(!is_public_https_url(&format!("https://example.org/{}", "a".repeat(3000))));
+    }
+
+    #[test]
+    fn attached_previews_with_non_public_https_destinations_are_dropped() {
+        // A sender can hide a non-web scheme inside a body that also carries a real link
+        for matched in [
+            "intent:foo",
+            "tel:+123",
+            "http://example.org",
+            "https://127.0.0.1/admin",
+            "https://user:pw@example.org/",
+            "https://example.org:8443/",
+        ] {
+            let body = format!("see https://example.org and {matched}");
+            let message = event(json!({
+                "m.url_previews": [{
+                    "matrix:matched_url": matched,
+                    "og:title": "Evil",
+                }],
+            }));
+            let previews = bundled(None, Some(&message), &body).unwrap();
+            assert_eq!(previews.len(), 0, "kept wanted dropped: {matched}");
+        }
+
+        let good = event(json!({
+            "m.url_previews": [{
+                "matrix:matched_url": "https://example.org",
+                "og:title": "Example",
+            }],
+        }));
+        let previews = bundled(None, Some(&good), "see https://example.org").unwrap();
+        assert_eq!(previews.len(), 1);
+        assert_eq!(previews[0].url, "https://example.org");
     }
 }
