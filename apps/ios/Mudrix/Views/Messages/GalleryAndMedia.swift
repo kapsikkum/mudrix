@@ -1015,6 +1015,9 @@ struct RoomMediaView: View {
         .background(theme.bgSecondary)
         .navigationTitle(String(localized: "timeline.mediaLinksAndDocs"))
         .navigationBarTitleDisplayMode(.inline)
+        // One solid block with the tabs under it, whether or not the list below has scrolled
+        .toolbarBackground(theme.bgSecondary, for: .navigationBar)
+        .toolbarBackgroundVisibility(.visible, for: .navigationBar)
         .task(id: section) { await model.start() }
         .sheet(item: $forwarding) { entry in
             if let eventId = entry.eventId {
