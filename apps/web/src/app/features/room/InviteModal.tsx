@@ -121,6 +121,7 @@ export function InviteModal() {
           onPick={handleSelect}
           onSubmit={() => void handleInvite()}
           label={t('invite.userId')}
+          helperText={t('invite.escapeStages')}
           autoFocus
           excludeUserIds={memberIds}
         />

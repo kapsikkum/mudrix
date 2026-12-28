@@ -42,6 +42,9 @@ export const memberName = style({
   overflow: 'hidden',
   textOverflow: 'ellipsis',
   whiteSpace: 'nowrap',
+  // Over a nameplate the muted text meets artwork, not just panel: a surface halo keeps
+  // it readable in light and dark themes alike, wherever a bright patch reaches it.
+  textShadow: `0 1px 2px ${vars.scrim.deep}`,
 });
 
 /** Name with the custom status underneath it (Discord style). */
@@ -59,6 +62,8 @@ export const memberStatus = style({
   minWidth: 0,
   fontSize: fontSize.rem78,
   color: vars.color.textMuted,
+  // Same halo as the name: the status line is smaller and runs furthest into the art.
+  textShadow: `0 1px 2px ${vars.scrim.deep}`,
 });
 
 export const memberStatusEmoji = style({

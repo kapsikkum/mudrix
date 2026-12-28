@@ -77,7 +77,7 @@ import { isInCallAtom } from '@/app/store/atoms/call';
 import { matchesComboDown, parseCombo } from '@/app/features/keyboardShortcuts/keyCombo';
 import { IS_MAC } from '@/app/util/platform';
 import * as css from '../Composer.css';
-import { PaperPlaneRightIcon } from '@/app/components/icons/directional';
+import { PaperPlaneRightIcon, ArrowBendUpLeftIcon } from '@/app/components/icons/directional';
 import { isRtl } from '@/i18n/direction';
 
 interface Props {
@@ -208,6 +208,9 @@ function ComposerForm({
     updateAttachment,
     setVideoQuality,
     draftText,
+    cancelReply,
+    replyCancelledNotice,
+    dismissReplyCancelledNotice,
     integrationOwner,
     linkPreview,
   } = useComposer({
@@ -541,10 +544,26 @@ function ComposerForm({
             {replyTo && (
               <ReplyPreview
                 replyTo={replyTo}
-                onClear={onClearReply}
+                onClear={cancelReply}
                 client={client}
                 roomId={roomId}
               />
+            )}
+            {replyCancelledNotice && !replyTo && (
+              <div className={css.statusStrip} role="status">
+                <ArrowBendUpLeftIcon size={14} className={css.replyIcon} />
+                <span className={css.replyText}>{t('composer.replyCancelled')}</span>
+                <Tooltip content={t('common.close')}>
+                  <button
+                    type="button"
+                    className={css.replyCancel}
+                    onClick={dismissReplyCancelledNotice}
+                    aria-label={t('common.close')}
+                  >
+                    <XIcon size={14} />
+                  </button>
+                </Tooltip>
+              </div>
             )}
             <AttachmentTray
               attachments={attachments}

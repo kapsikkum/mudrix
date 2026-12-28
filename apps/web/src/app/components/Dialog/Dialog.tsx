@@ -1,7 +1,9 @@
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
-import { XIcon } from '@phosphor-icons/react';
+import { XIcon, CaretDownIcon } from '@phosphor-icons/react';
+import { vars } from '@/theme/vars.css';
+import { hasMoreBelow } from './scrollAffordance';
 import { FocusTrap } from 'focus-trap-react';
 import { IconButton } from '@/app/components/Button';
 import { useBackToClose } from '@/app/hooks/useBackToClose';
@@ -67,7 +69,10 @@ export function Dialog({
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
   const panelRef = useRef<HTMLDivElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
   const pressedOnOverlay = useRef(false);
+  // Whether the body hides more below the fold, for the fade affordance under it.
+  const [moreBelow, setMoreBelow] = useState(false);
   // The back button or an edge swipe closes the dialog instead of leaving the page behind it.
   useBackToClose(open && !!onClose, () => onCloseRef.current?.());
 
@@ -130,6 +135,33 @@ export function Dialog({
       }
     };
   }, [rendered, doc]);
+
+  useEffect(() => {
+    if (!rendered) return undefined;
+    const body = bodyRef.current;
+    if (!body) return undefined;
+    const update = () => setMoreBelow(hasMoreBelow(body));
+    update();
+    const frame = requestAnimationFrame(update);
+    const timer = setTimeout(update, 100);
+    body.addEventListener('scroll', update, { passive: true });
+    body.addEventListener('load', update, true);
+    window.addEventListener('resize', update);
+    const observer = new MutationObserver(update);
+    observer.observe(body, { childList: true, subtree: true, attributes: true });
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(update) : null;
+    ro?.observe(body);
+    if (panelRef.current && ro) ro.observe(panelRef.current);
+    return () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(timer);
+      body.removeEventListener('scroll', update);
+      body.removeEventListener('load', update, true);
+      window.removeEventListener('resize', update);
+      observer.disconnect();
+      ro?.disconnect();
+    };
+  }, [rendered]);
 
   if (!rendered) return null;
 
@@ -211,7 +243,29 @@ export function Dialog({
             </div>
           )}
 
-          <div className={`${css.body}${bodyClassName ? ` ${bodyClassName}` : ''}`}>{children}</div>
+          <div className={css.bodyWrap}>
+            <div ref={bodyRef} className={`${css.body}${bodyClassName ? ` ${bodyClassName}` : ''}`}>
+              {children}
+            </div>
+            {moreBelow && (
+              <>
+                <div
+                  className={css.scrollFade}
+                  style={{
+                    background: `linear-gradient(to bottom, transparent, ${
+                      surface === 'primary' ? vars.color.bgPrimary : vars.color.bgSecondary
+                    })`,
+                  }}
+                  aria-hidden="true"
+                >
+                  <CaretDownIcon size={16} />
+                </div>
+                <span className={css.visuallyHidden} role="status">
+                  {t('common.scrollForMore')}
+                </span>
+              </>
+            )}
+          </div>
 
           {footer && (
             <div className={`${css.footer}${footerClassName ? ` ${footerClassName}` : ''}`}>

@@ -213,6 +213,12 @@ export const headerBtnActive = style([
   },
 ]);
 
+/** Tooltip anchor around the call button: a disabled button takes no hover of its own. */
+export const callBtnWrap = style({
+  display: 'inline-flex',
+  flexShrink: 0,
+});
+
 export const headerThreadIconWrap = style({
   position: 'relative',
   display: 'inline-flex',

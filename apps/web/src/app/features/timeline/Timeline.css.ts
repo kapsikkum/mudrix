@@ -635,6 +635,12 @@ export const videoMetaChip = style({
   fontSize: chatSize(0.8),
   lineHeight: '1.5',
   pointerEvents: 'none',
+  // A long duration on a tiny tile ellipsises inside it instead of clipping at the edge.
+  maxWidth: 'calc(100% - 16px)',
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
+  boxSizing: 'border-box',
 });
 
 export const videoProgressPanel = style({
@@ -924,9 +930,9 @@ export const animatedImageBadge = style({
   top: '6px',
   insetInlineStart: '6px',
   zIndex: 1,
-  padding: '0 6px',
-  lineHeight: '18px',
-  fontSize: '10px',
+  padding: '1px 7px',
+  lineHeight: '20px',
+  fontSize: '11px',
   fontWeight: 700,
   letterSpacing: '0.5px',
   color: '#fff',
@@ -934,6 +940,11 @@ export const animatedImageBadge = style({
   borderRadius: '6px',
   pointerEvents: 'none',
   userSelect: 'none',
+  // On a tiny tile the badge must shrink into the picture, not spill past its edge.
+  maxWidth: 'calc(100% - 12px)',
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
 });
 
 export const gallery = style({
@@ -986,8 +997,10 @@ export const galleryPlayBadge = style({
   display: 'inline-flex',
   alignItems: 'center',
   justifyContent: 'center',
-  width: '40px',
-  height: '40px',
+  // 32px, not 40px: on the smallest gallery tiles the bigger badge was clipped by the
+  // tile's own overflow on every side.
+  width: '32px',
+  height: '32px',
   borderRadius: '999px',
   backgroundColor: 'rgba(0,0,0,0.6)',
   color: '#fff',
@@ -2552,6 +2565,16 @@ export const readReceiptAvatar = style({
   marginInlineStart: '-6px',
   ':first-child': { marginInlineStart: 0 },
   cursor: 'default',
+  '@media': {
+    // A finger cannot aim at 16px, and the reader is the whole point of the avatar:
+    // on touch they grow to a recognisable, tappable size (tap opens the readers list).
+    '(pointer: coarse)': {
+      width: '24px',
+      height: '24px',
+      fontSize: chatSize(0.72),
+      marginInlineStart: '-8px',
+    },
+  },
 });
 
 export const readReceiptAvatarImg = style({
@@ -2591,6 +2614,17 @@ export const readReceiptOverflowBtn = style({
   fontFamily: 'inherit',
   transition: `color ${fast}`,
   ':hover': { color: vars.color.textPrimary },
+  '@media': {
+    // The "+N readers" count is the way in on touch, where there is no hover tooltip:
+    // give it a finger-sized target and a readable size.
+    '(pointer: coarse)': {
+      fontSize: chatSize(0.75),
+      minHeight: '24px',
+      display: 'inline-flex',
+      alignItems: 'center',
+      padding: '2px 6px',
+    },
+  },
 });
 
 export const receiptPopoverTitle = style({

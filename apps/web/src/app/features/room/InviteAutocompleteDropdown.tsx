@@ -10,6 +10,8 @@ interface Props {
   maxRecent?: number;
   onSelect: (suggestion: UserSuggestion) => void;
   listId: string;
+  /** Overrides the "press Invite" hint where the confirm button says something else (Start chat). */
+  hint?: string;
 }
 
 function UserRow({
@@ -58,6 +60,7 @@ export function InviteAutocompleteDropdown({
   maxRecent = 3,
   onSelect,
   listId,
+  hint,
 }: Props) {
   const { t } = useTranslation();
   const recentItems = state.suggestions.filter((s) => s.source === 'recent').slice(0, maxRecent);
@@ -126,7 +129,9 @@ export function InviteAutocompleteDropdown({
       )}
 
       {/* Hint */}
-      {(hasRecent || hasDirectory) && <div className={css.selectHint}>{t('invite.hint')}</div>}
+      {(hasRecent || hasDirectory) && (
+        <div className={css.selectHint}>{hint ?? t('invite.hint')}</div>
+      )}
     </div>
   );
 }

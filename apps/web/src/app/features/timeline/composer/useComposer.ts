@@ -83,6 +83,8 @@ import { GALLERY_CONTENT_KEY, type GalleryTag } from '../message/gallery';
 import { splitGalleries, type GalleryBatch } from './galleryBatch';
 import { hasGifConsent, parseGifLink, resolveGifLink } from './gifProviders';
 import { scheduleMessage } from './delayedEvents';
+import { hasEscapeLayer } from '@/app/hooks/escapeLayers';
+import { replyEscapeAction, showReplyCancelledNotice } from './replyEscape';
 import { emptyDocument, type CustomEditor, type MentionElement } from './editor/types';
 
 const EMPTY_ATTACHMENTS: ComposerAttachment[] = [];
@@ -138,6 +140,14 @@ export interface ComposerState {
   scheduleSend: (delayMs: number) => Promise<void>;
   /** Plain-text preview of the composer content (empty when there is none). */
   draftText: string;
+  /**
+   * Detaches the reply target but keeps the draft, and keeps saying so until it is sent:
+   * the text is about to go out as a regular message, not as the reply it was written for.
+   */
+  cancelReply: () => void;
+  /** Whether that notice is showing (a draft remains that lost its reply target). */
+  replyCancelledNotice: boolean;
+  dismissReplyCancelledNotice: () => void;
   /** Identifies this composer to the integration dialogs it opens (api confirmation). */
   integrationOwner: string;
   isEmpty: boolean;
@@ -299,6 +309,21 @@ export function useComposer({
     () => (isEmpty ? '' : toMarkdown(editorValue).markdown.trim()),
     [isEmpty, editorValue]
   );
+  // Losing the reply target (Escape, or the preview's ×) keeps the draft: say so until it is
+  // sent, so nobody sends a regular message thinking it still replies to the quoted message.
+  const [replyCancelled, setReplyCancelled] = useState(false);
+  useEffect(() => {
+    if (replyTo) setReplyCancelled(false);
+  }, [replyTo]);
+  // The notice belongs to the draft it was raised for, not to whatever room comes next.
+  useEffect(() => {
+    setReplyCancelled(false);
+  }, [draftKey]);
+  const cancelReply = useCallback(() => {
+    setReplyCancelled(true);
+    onClearReply();
+  }, [onClearReply]);
+  const dismissReplyCancelledNotice = useCallback(() => setReplyCancelled(false), []);
   const linkPreview = useComposerLinkPreview(draftText, room?.isEncrypted, true);
   const { choiceFor: linkPreviewChoiceFor, reset: resetLinkPreview } = linkPreview;
 
@@ -308,6 +333,11 @@ export function useComposer({
 
   const [allAttachments, setAllAttachments] = useAtom(composerAttachmentsAtom);
   const attachments = allAttachments[draftKey] ?? EMPTY_ATTACHMENTS;
+  const replyCancelledNotice = showReplyCancelledNotice({
+    cancelled: replyCancelled,
+    hasReply: !!replyTo,
+    hasDraft: !isEmpty || attachments.length > 0,
+  });
   const setAttachments = useCallback(
     (update: (prev: ComposerAttachment[]) => ComposerAttachment[]) =>
       setAllAttachments((all) => {
@@ -783,9 +813,21 @@ export function useComposer({
   const handleEditorKeyDown = useCallback(
     (e: KeyboardEvent<HTMLDivElement>) => {
       if (handleRichKeyDown(e)) return;
-      if (e.key === 'Escape' && replyTo) {
-        e.preventDefault();
-        onClearReply();
+      if (e.key === 'Escape') {
+        // A menu, picker or dialog above the composer takes this press (its window layer
+        // closes it); only then does Escape reach the reply target. Cancelling keeps the
+        // draft and shows the reply-cancelled notice until it is sent.
+        const action = replyEscapeAction({
+          key: e.key,
+          isComposing: e.nativeEvent.isComposing,
+          defaultPrevented: e.defaultPrevented,
+          hasReply: !!replyTo,
+          hasEscapeLayer: hasEscapeLayer(window),
+        });
+        if (action === 'cancel-reply') {
+          e.preventDefault();
+          cancelReply();
+        }
         return;
       }
       const plain = !e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey;
@@ -799,7 +841,7 @@ export function useComposer({
     [
       handleRichKeyDown,
       replyTo,
-      onClearReply,
+      cancelReply,
       isEmpty,
       attachments.length,
       client,
@@ -1277,6 +1319,9 @@ export function useComposer({
     sendMessage,
     scheduleSend,
     draftText,
+    cancelReply,
+    replyCancelledNotice,
+    dismissReplyCancelledNotice,
     integrationOwner,
     isEmpty,
     linkPreview,

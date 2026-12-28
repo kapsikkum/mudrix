@@ -37,10 +37,12 @@ export const listNameplateScrim = style({
   position: 'absolute',
   inset: 0,
   background: [
-    // The surface: opaque under the avatar and a short name, gone by three-quarters of the card
-    `linear-gradient(90deg, ${vars.color.bgPrimary} 0%, ${vars.color.bgPrimary} 40%, transparent 74%)`,
+    // The surface: opaque under the avatar, the name and its status line, gone by four-fifths
+    // of the card. The member status runs further right than a DM preview, and muted small
+    // text on bare art fails contrast in both themes.
+    `linear-gradient(90deg, ${vars.color.bgPrimary} 0%, ${vars.color.bgPrimary} 52%, transparent 82%)`,
     // A quiet dim that carries the name's last characters without hiding the art on the right
-    `linear-gradient(90deg, ${vars.scrim.soft} 0%, ${vars.scrim.soft} 66%, transparent 100%)`,
+    `linear-gradient(90deg, ${vars.scrim.soft} 0%, ${vars.scrim.soft} 72%, transparent 100%)`,
   ].join(', '),
 });
 

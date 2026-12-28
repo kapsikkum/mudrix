@@ -112,6 +112,39 @@ export const titleIcon = style({
   color: vars.color.accent,
 });
 
+/** Holds the scrolling body and the below-fold fade, so the fade sits above the footer. */
+export const bodyWrap = style({
+  position: 'relative',
+  display: 'flex',
+  flexDirection: 'column',
+  flex: 1,
+  minHeight: 0,
+});
+
+/** Gradient into the panel colour with a chevron: more content waits below the fold. */
+export const scrollFade = style({
+  position: 'absolute',
+  insetInline: 0,
+  bottom: 0,
+  height: '40px',
+  display: 'flex',
+  alignItems: 'flex-end',
+  justifyContent: 'center',
+  paddingBottom: '6px',
+  pointerEvents: 'none',
+  color: vars.color.textMuted,
+  zIndex: zIndex.raised,
+});
+
+export const visuallyHidden = style({
+  position: 'absolute',
+  width: '1px',
+  height: '1px',
+  overflow: 'hidden',
+  clip: 'rect(0 0 0 0)',
+  whiteSpace: 'nowrap',
+});
+
 export const body = style({
   padding: '20px 24px',
   display: 'flex',
