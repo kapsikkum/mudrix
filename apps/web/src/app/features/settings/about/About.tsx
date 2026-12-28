@@ -98,7 +98,29 @@ export function About() {
   const togglePrereleases = (on: boolean) => {
     setPrereleases(on);
     localStorage.setItem('mudrix.updates.prereleases', on ? '1' : '0');
+    // The shell's background poll cannot read localStorage: it reads its own persisted
+    // setting, so the checkbox writes both.
+    if (isTauriDesktop()) {
+      void window.desktopAPI?.setSettings?.({ includePrereleases: on })?.catch(() => {});
+    }
   };
+  // Seed the checkbox (and the shell setting) once: the shell setting wins, with a
+  // pre-existing localStorage opt-in migrated into it for users from before it existed.
+  useEffect(() => {
+    if (!isTauriDesktop()) return;
+    void window.desktopAPI
+      ?.getSettings?.()
+      .then((settings) => {
+        if (!settings) return;
+        if (settings.includePrereleases) {
+          setPrereleases(true);
+        } else if (localStorage.getItem('mudrix.updates.prereleases') === '1') {
+          setPrereleases(true);
+          void window.desktopAPI?.setSettings?.({ includePrereleases: true })?.catch(() => {});
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const handleCheck = async () => {
     // One flight at a time, whatever the click source: the shell is single-flight too,

@@ -5,7 +5,9 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { cpSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
+
+import { assertSignatureVersion, signerSignArgs } from './linux-signer.mjs';
 
 const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
 // The PKGBUILD's pkgrel: 1 for a new version, raised when the same version is packaged again
@@ -22,12 +24,13 @@ function find(dir, suffix) {
 
 const deb = find('deb', '.deb');
 for (const file of [deb, find('rpm', '.rpm')]) {
-  if (existsSync(`${file}.sig`)) continue;
-  execFileSync(
-    'npm',
-    ['exec', '-w', '@mudrix/desktop', '--', 'tauri', 'signer', 'sign', resolve(file)],
-    { stdio: 'inherit' }
-  );
+  // `--app-version` binds the signature to this release: the updater's requireSignedVersion
+  // rejects a manually signed package whose trusted comment names no (or another) version.
+  // A pre-existing `.sig` is checked too, so a stale signature never ships silently.
+  if (!existsSync(`${file}.sig`)) {
+    execFileSync('npm', signerSignArgs(file, version), { stdio: 'inherit' });
+  }
+  assertSignatureVersion(readFileSync(`${file}.sig`, 'utf8'), version, file);
 }
 
 const marker = /__TAURI_BUNDLE_TYPE_VAR_(DEB|RPM|APP)/g;

@@ -29,6 +29,28 @@ pub fn open_log_dir<R: Runtime>(app: AppHandle<R>) -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
+/// The line a finished main-page load logs under `mudrix::web`, or `None` when this
+/// load event is not the main page finishing: the Ubuntu sandbox job waits for this
+/// marker (in the release build's stderr, which carries the same layer as the file)
+/// as proof a page actually ran in the sandbox.
+fn page_loaded_message(label: &str, finished: bool) -> Option<&'static str> {
+    (finished && label == crate::MAIN_WINDOW).then_some("web page loaded")
+}
+
+/// Page-load hook for the builder: logs the `mudrix::web` marker above when the main
+/// page finishes loading, in every profile.
+pub fn on_page_load<R: Runtime>(
+    webview: &tauri::Webview<R>,
+    payload: &tauri::webview::PageLoadPayload<'_>,
+) {
+    if let Some(line) = page_loaded_message(
+        webview.label(),
+        payload.event() == tauri::webview::PageLoadEvent::Finished,
+    ) {
+        tracing::info!(target: "mudrix::web", "{line}");
+    }
+}
+
 /// A warning or error from the web app's console, at most 4000 characters
 #[tauri::command]
 pub fn write_web_log(error: bool, line: String) {
@@ -50,4 +72,22 @@ pub fn setup<R: Runtime>(app: &AppHandle<R>) {
     }
     let info = app.package_info();
     tracing::info!(target: "mudrix", "{} {}", info.name, info.version);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::page_loaded_message;
+    use crate::MAIN_WINDOW;
+
+    #[test]
+    fn only_a_finished_main_page_load_logs_the_web_marker() {
+        assert_eq!(
+            page_loaded_message(MAIN_WINDOW, true),
+            Some("web page loaded")
+        );
+        // A load that merely started has run no page yet.
+        assert_eq!(page_loaded_message(MAIN_WINDOW, false), None);
+        // Popouts and helper windows finishing must not speak for the main page.
+        assert_eq!(page_loaded_message("popout", true), None);
+    }
 }

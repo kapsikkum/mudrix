@@ -1,6 +1,7 @@
 //! Updates from Mudrix' GitHub releases: checked
 //! every 10 minutes, downloaded in the background, installed when the user clicks the update button.
-//! The Linux tarball and Arch package can't install updates, so there the button opens the release.
+//! The Linux tarball, Arch, deb and rpm packages can't install updates through the updater feed
+//! (it carries no per-bundle-type Linux entries), so there the button opens the release.
 
 use std::{sync::Mutex, time::Duration};
 
@@ -10,9 +11,9 @@ use crate::rt::AppHandle;
 use tauri_plugin_opener::OpenerExt;
 use tauri_plugin_updater::{Update, UpdaterExt};
 
-/// The feed Mudrix publishes with every release (`latest.json`, signed with the minisign key whose
-/// public half is `plugins.updater.pubkey`). GitHub's "latest" is the newest release that is not a
-/// pre-release, so `-next` builds follow it too until pre-releases get a feed of their own.
+/// The feed Mudrix publishes with every stable release (`latest.json`, signed with the minisign key
+/// whose public half is `plugins.updater.pubkey`). GitHub's "latest" is the newest release that is
+/// not a pre-release, so this feed never carries a `-next` build.
 const FEED: &str = "https://github.com/kapsikkum/mudrix/releases/latest/download/latest.json";
 /// Feed of the pre-release channel: the release tagged `next`, whose assets CI replaces on every `-next` build.
 const NEXT_FEED: &str = "https://github.com/kapsikkum/mudrix/releases/download/next/latest.json";
@@ -267,15 +268,20 @@ pub(crate) fn is_flatpak() -> bool {
     std::path::Path::new("/.flatpak-info").exists()
 }
 
+/// Which Linux bundle types self-install: only the AppImage. The feed's Linux entry is the
+/// AppImage, so a deb or rpm install would download that AppImage and the updater would reject
+/// it as the wrong format — deb/rpm are Manual instead (the release page carries their packages;
+/// pre-releases ship no deb at all, so no `-deb`/`-rpm` feed entries could cover both channels).
+fn bundle_installable(bundle_type: Option<BundleType>) -> bool {
+    matches!(bundle_type, Some(BundleType::AppImage))
+}
+
 /// CI marks the AppImage, deb and rpm binaries; the tarball and Arch package are left unmarked
 fn can_install() -> bool {
     if !cfg!(target_os = "linux") || std::env::var_os("APPIMAGE").is_some() {
         return true;
     }
-    matches!(
-        tauri::utils::platform::bundle_type(),
-        Some(BundleType::AppImage | BundleType::Deb | BundleType::Rpm)
-    )
+    bundle_installable(tauri::utils::platform::bundle_type())
 }
 
 /// How this build gets its updates, so the About page asks the right thing of the user
@@ -284,9 +290,10 @@ fn can_install() -> bool {
 pub enum UpdateMode {
     /// The Flatpak repository: the software center or `flatpak update` installs new versions
     Flatpak,
-    /// The app downloads its own bundle and installs it (Windows, macOS, AppImage, deb, rpm)
+    /// The app downloads its own bundle and installs it (Windows, macOS, AppImage)
     SelfManaged,
-    /// A package manager or a manual download; the app only points at the release
+    /// A package manager or a manual download — the Linux tarball, Arch, deb and rpm packages,
+    /// whose updater feed entries do not exist; the app only points at the release
     Manual,
 }
 
@@ -452,20 +459,32 @@ pub async fn check_for_update(
         .map_err(|e| e.to_string())
 }
 
+/// The feed one background poll asks, from the user's own pre-release setting (the native
+/// shell setting the About checkbox writes): the rolling `next` feed when it is on, the
+/// stable feed when it is off — read fresh on every poll, so toggling it takes effect
+/// without a restart.
+fn poll_feed(app: &AppHandle) -> Option<Url> {
+    let include_prereleases =
+        crate::settings::get_if_ready(app).is_some_and(|settings| settings.include_prereleases);
+    feed_url(include_prereleases)
+}
+
 pub fn start(app: AppHandle) {
     if !has_pubkey(&app) || is_flatpak() {
         return;
     }
-    let Ok(feed) = Url::parse(FEED) else {
-        return;
-    };
     // Linux keeps its downloads explicit: a background check reports a new version, and only the
     // user asking for it downloads the bundle. Windows and macOS still fetch ahead of time.
     let install = can_install() && !cfg!(target_os = "linux");
     tauri::async_runtime::spawn(async move {
         loop {
-            if let Err(error) = check(&app, &feed, install).await {
-                eprintln!("[update] {error}");
+            match poll_feed(&app) {
+                Some(feed) => {
+                    if let Err(error) = check(&app, &feed, install).await {
+                        eprintln!("[update] {error}");
+                    }
+                }
+                None => eprintln!("[update] bad feed url"),
             }
             tokio::time::sleep(INTERVAL).await;
         }
@@ -614,6 +633,17 @@ mod tests {
         assert_eq!(mode_for(true, false), UpdateMode::Flatpak);
         assert_eq!(mode_for(false, true), UpdateMode::SelfManaged);
         assert_eq!(mode_for(false, false), UpdateMode::Manual);
+    }
+
+    #[test]
+    fn only_the_appimage_bundle_self_installs_on_linux() {
+        // The feed's Linux entry is the AppImage: a deb/rpm install offered "Update now"
+        // would download it and fail on format, so both are Manual (release link) instead.
+        assert!(bundle_installable(Some(BundleType::AppImage)));
+        assert!(!bundle_installable(Some(BundleType::Deb)));
+        assert!(!bundle_installable(Some(BundleType::Rpm)));
+        // Unmarked binaries (tarball, Arch, a bare dev build) never self-install either.
+        assert!(!bundle_installable(None));
     }
 
     #[test]

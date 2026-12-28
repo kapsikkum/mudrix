@@ -100,7 +100,8 @@ mod file {
     }
 
     /// The log file `{name}.log` in `dir`, at most 10 MB with the newest lines kept, plus stderr
-    /// in debug builds. `MUDRIX_LOG` replaces the filter
+    /// in every profile, so release lines (the web app's `mudrix::web` warnings included) reach a
+    /// terminal or CI capture, not only the file. `MUDRIX_LOG` replaces the filter
     pub fn start_log_file(
         dir: &Path,
         name: &str,
@@ -131,12 +132,12 @@ mod file {
                     .with_writer(move || file)
                     .with_filter(filter()),
             )
-            .with(cfg!(debug_assertions).then(|| {
+            .with(
                 fmt::layer()
                     .with_ansi(false)
                     .with_writer(io::stderr)
-                    .with_filter(filter())
-            }))
+                    .with_filter(filter()),
+            )
             .try_init()?;
         let previous = std::panic::take_hook();
         std::panic::set_hook(Box::new(move |info| {

@@ -7,8 +7,10 @@ name: Release
 # request: every signing secret is only reachable through this workflow's tag run.
 #
 # A tag with a '-' is a pre-release (v26.12.6-next.1): it must be reachable from `next`, it is
-# published as a pre-release and never as "latest", it leaves out the msi/deb/rpm and it ships no
-# latest.json, so the desktop updater never offers it. A stable tag must be reachable from `main`.
+# published as a pre-release and never as "latest", it leaves out the msi/deb/rpm, and its signed
+# latest.json is also copied onto the rolling `next` release — the feed the opt-in "include
+# pre-releases" updater setting reads (GitHub's "latest" still ignores it for everyone else).
+# A stable tag must be reachable from `main`.
 #
 # Re-running a failed release: `gh workflow run release.yml --ref v<version> -f tag=v<version>
 # -f replace=true`, or the same tag picked in the UI's "Use workflow from" (a dispatch from a
@@ -226,6 +228,25 @@ jobs:
           set -euo pipefail
           gh release upload "$TAG" release/* --clobber
           gh release edit "$TAG" --title "Mudrix $VERSION" --notes-file body.md
+
+      # The desktop updater's pre-release feed is releases/download/next/latest.json: a rolling
+      # `next` release (created on the first -next publish, its tag pointing at that build's
+      # commit) whose only asset is the new build's signed latest.json, replaced in place.
+      # It stays a pre-release, so GitHub never serves it as "latest" to the stable channel.
+      - name: Publish the rolling next updater feed
+        if: ${{ needs.check-tag.outputs.prerelease == 'true' }}
+        run: |
+          set -euo pipefail
+          if gh release view next >/dev/null 2>&1; then
+            gh release upload next release/latest.json --clobber
+            gh release edit next --prerelease --title "Mudrix next (rolling pre-releases)"
+          else
+            gh release create next --prerelease \
+              --target "$GITHUB_SHA" \
+              --title "Mudrix next (rolling pre-releases)" \
+              --notes "Rolling updater feed for the newest -next build; the installers live on its version-tagged pre-release." \
+              release/latest.json
+          fi
 
       # Advisory: creating a release does not notify kapsikkum/apps, and its own schedule only runs
       # every 6 hours. Without the token this step is skipped, never failed.
