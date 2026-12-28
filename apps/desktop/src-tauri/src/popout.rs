@@ -6,6 +6,11 @@
 //! call itself (the call engine, the core, the media) stays in the main window. The browser's own
 //! Document Picture-in-Picture cannot do this: WebView2 offers the API but has no window to put it
 //! in ("Internal error: no window"). Any other `window.open` is refused, as before.
+//!
+//! Linux CEF cannot invoke this handler (its features need a WebKitGTK view the runtime cannot
+//! construct), so there the shell instead allows this page as a native CEF popup through the
+//! popup policy in `lib.rs` — which only the X11 backend can show (#476): the native-Wayland
+//! runtime is single-window (#478), and the page hides its pop-out button there.
 
 use crate::MAIN_WINDOW;
 use tauri::webview::{NewWindowFeatures, NewWindowResponse};

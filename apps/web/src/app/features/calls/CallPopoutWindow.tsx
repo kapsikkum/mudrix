@@ -27,12 +27,17 @@ const WINDOW_FEATURES = 'popup,width=960,height=640';
 const ROOT_ID = 'mudrix-call-root';
 /** How often the window is checked: still there, still our page, styles and theme up to date. */
 const CHECK_INTERVAL_MS = 250;
+/** A window whose page never becomes ours (failed navigation) is given up on after this long. */
+const LOAD_TIMEOUT_MS = 5000;
 
 /** The window the shell made for us. It is only ever set while `callPopoutOpenAtom` is true. */
 let popoutWindow: Window | null = null;
 
 export function canOpenCallPopoutWindow(): boolean {
-  return isTauriDesktop();
+  // Native Wayland's CEF runtime has a single top-level window and closes
+  // popups (#478), so there is no pop-out to offer there yet; on the X11
+  // backend the shell allows this page as a native CEF popup (#476).
+  return isTauriDesktop() && window.__MUDRIX_WAYLAND__ !== true;
 }
 
 function hideCallPopout(): void {
@@ -166,8 +171,16 @@ export function CallPopoutWindow() {
     if (!open || !win) return undefined;
     let root: HTMLElement | null = null;
     let signature = '';
+    const startedAt = performance.now();
     const check = () => {
       if (win.closed) {
+        setOpen(false);
+        return;
+      }
+      if (!root && performance.now() - startedAt > LOAD_TIMEOUT_MS) {
+        // The window never became our page (its navigation failed): give it
+        // up rather than leaving the pop-out open over nothing.
+        console.warn('[calls] call window did not load');
         setOpen(false);
         return;
       }

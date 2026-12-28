@@ -922,13 +922,14 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
     )
   );
   const clearDroppedFile = useCallback(() => setDroppedFile(null), []);
-  const nativeDrop = window.desktopAPI?.readFilePaths !== undefined;
 
   // Linux desktop: the shell reads the dropped files' native paths itself (CEF
   // reports them, folders included; the shell keeps only readable files). The
-  // same drag in the browser or on Windows/macOS arrives through `dropProps`
-  // above, so with the native reader present the zone takes no DOM drop:
-  // Chromium would hand the page the same files again, without their paths.
+  // zone keeps its DOM `dropProps` alongside the native listener below: the
+  // native drop resolves after the DOM one and overwrites it (folders and
+  // all), while on a backend whose runtime never reports native drops (an
+  // unpatched native-Wayland build) the DOM files are the fallback that
+  // still attaches. See `wayland-drag-drop.patch` in the desktop app.
   useEffect(() => {
     const readPaths = window.desktopAPI?.readFilePaths;
     if (!readPaths) return undefined;
@@ -1410,7 +1411,7 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
                 overflow: 'hidden',
                 position: 'relative',
               }}
-              {...(nativeDrop ? {} : dropProps)}
+              {...dropProps}
             >
               {isDragging && canPost && (
                 <div className={css.chatDropZone}>

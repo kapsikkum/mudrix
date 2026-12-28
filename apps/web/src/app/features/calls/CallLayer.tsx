@@ -111,11 +111,11 @@ export function CallLayer({ client }: Props) {
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return undefined;
-    el.style.visibility = isPip && popoutOpen ? 'hidden' : '';
+    el.style.visibility = isPip && popoutOpen && popoutRoot ? 'hidden' : '';
     return () => {
       el.style.visibility = '';
     };
-  }, [containerRef, isPip, popoutOpen]);
+  }, [containerRef, isPip, popoutOpen, popoutRoot]);
 
   const joined = ui.phase === 'joined';
   const callSession = useAtomValue(callSessionAtom);
@@ -378,7 +378,9 @@ export function CallLayer({ client }: Props) {
 
   // The call's interface goes into the window of its own when there is one, otherwise into the
   // container in the app. In the window it is always shown, whatever the main window is showing.
-  const uiEl = popoutOpen ? popoutRoot : containerEl;
+  // Until the pop-out's root exists (it is still loading, or its page failed), the interface
+  // stays here rather than vanishing into a window that is not ready.
+  const uiEl = popoutOpen && popoutRoot ? popoutRoot : containerEl;
   const showUi = popoutOpen || !isHidden;
   const inUi = (node: React.ReactNode) =>
     uiEl &&

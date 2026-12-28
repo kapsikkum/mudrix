@@ -1,0 +1,113 @@
+diff --git a/src/cef_impl/client/life_span.rs b/src/cef_impl/client/life_span.rs
+index f84e6a8..a420c1f 100644
+--- a/src/cef_impl/client/life_span.rs
++++ b/src/cef_impl/client/life_span.rs
+@@ -52,14 +52,20 @@ wrap_life_span_handler! {
+     context: RuntimeContext<T>,
+     new_window_handler: Option<Arc<crate::compat::NewWindowHandler>>,
+     initial_url: Option<String>,
++    scheme_registry: crate::cef_impl::request_handler::SchemeRegistry,
+   }
+ 
+   impl LifeSpanHandler {
+     fn on_after_created(&self, browser: Option<&mut Browser>) {
+-      if let Some(browser) = browser
+-        && browser.is_popup() == 0
+-        && let Some(initial_url) = &self.initial_url
+-      {
++      let Some(browser) = browser else { return };
++      if browser.is_popup() != 0 {
++        // A native popup browser has its own id, so the per-browser scheme
++        // registry misses it and its `tauri://` page never loads. Register
++        // the opener's schemes for it (removed again in on_before_close).
++        self.register_popup_schemes(browser.identifier());
++        return;
++      }
++      if let Some(initial_url) = &self.initial_url {
+         check_and_reload_if_blank(browser.clone(), initial_url.clone());
+       }
+     }
+@@ -101,7 +107,9 @@ wrap_life_span_handler! {
+     }
+ 
+     fn on_before_close(&self, browser: Option<&mut Browser>) {
+-      if browser.is_none_or(|browser| browser.is_popup() != 0) {
++      let Some(browser) = browser else { return };
++      if browser.is_popup() != 0 {
++        self.unregister_popup_schemes(browser.identifier());
+         return;
+       }
+       // Any permission prompt still open over this webview can no longer be
+@@ -115,3 +123,28 @@ wrap_life_span_handler! {
+     }
+   }
+ }
++
++impl<T: UserEvent> TauriCefChildLifeSpanHandler<T> {
++  /// Registers the opener webview's custom-scheme handlers for a popup
++  /// browser (same label), so the popup can load app pages. Entries are
++  /// keyed by browser id and removed when the popup closes.
++  fn register_popup_schemes(&self, popup_browser_id: i32) {
++    let mut registry = self.scheme_registry.lock().unwrap();
++    let opener_entries: Vec<_> = registry
++      .iter()
++      .filter(|(_, (label, _, _))| label == &self.webview_label)
++      .map(|((_, scheme), value)| (scheme.clone(), value.clone()))
++      .collect();
++    for (scheme, value) in opener_entries {
++      registry.insert((popup_browser_id, scheme), value);
++    }
++  }
++
++  fn unregister_popup_schemes(&self, popup_browser_id: i32) {
++    self
++      .scheme_registry
++      .lock()
++      .unwrap()
++      .retain(|(id, _), _| *id != popup_browser_id);
++  }
++}
+diff --git a/src/cef_impl/client/mod.rs b/src/cef_impl/client/mod.rs
+index b1993f2..e8dde94 100644
+--- a/src/cef_impl/client/mod.rs
++++ b/src/cef_impl/client/mod.rs
+@@ -78,6 +78,7 @@ wrap_client! {
+     pub(crate) handlers: TauriCefBrowserClientHandlers<T>,
+     proxy: WinitEventLoopProxy,
+     sender: Sender<Message<T>>,
++    scheme_registry: request_handler::SchemeRegistry,
+   }
+ 
+   impl Client {
+@@ -110,6 +111,7 @@ wrap_client! {
+         self.context.clone(),
+         self.handlers.new_window_handler.clone(),
+         self.initial_url.clone(),
++        self.scheme_registry.clone(),
+       ))
+     }
+ 
+diff --git a/src/wayland/webview.rs b/src/wayland/webview.rs
+index 7561847..092f9d7 100644
+--- a/src/wayland/webview.rs
++++ b/src/wayland/webview.rs
+@@ -90,6 +90,7 @@ pub(super) fn build<T: UserEvent>(
+     handlers,
+     context.proxy.clone(),
+     context.sender.clone(),
++    scheme_registry.clone(),
+   );
+   let settings = browser_settings(&pending.webview_attributes);
+   let custom_protocol_scheme = if pending.webview_attributes.use_https_scheme {
+diff --git a/src/webview.rs b/src/webview.rs
+index 6d135d9..df08be0 100644
+--- a/src/webview.rs
++++ b/src/webview.rs
+@@ -383,6 +383,7 @@ impl<T: UserEvent> WinitCefApp<T> {
+       handlers,
+       context.proxy.clone(),
+       context.sender.clone(),
++      scheme_registry.clone(),
+     );
+ 
+     // If the bounds are not specified, default to the parent window's size and position.

@@ -357,6 +357,13 @@ const PICKER_SIZE: (f64, f64) = (760.0, 520.0);
 /// a share while Mudrix is in the background). Closing it without a choice sends `null`.
 #[tauri::command]
 pub async fn open_share_picker(app: AppHandle, title: String) -> Result<(), String> {
+    // Native Wayland's runtime has one top-level window (#478), so no
+    // picker window can open there; failing here makes the web app fall
+    // back to its in-page picker (see pickSource in screenCapture.ts).
+    #[cfg(target_os = "linux")]
+    if crate::wayland_window() {
+        return Err("share picker window unavailable on native Wayland".into());
+    }
     if let Some(window) = app.get_webview_window(PICKER_WINDOW) {
         let _ = window.set_focus();
         return Ok(());
