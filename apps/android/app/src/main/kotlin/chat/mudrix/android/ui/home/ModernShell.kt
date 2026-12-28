@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -79,6 +80,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
@@ -116,6 +118,10 @@ private val railSlotHeight = 56.dp
 private val railAvatar = 44.dp
 private val railCorner = 16.dp
 private val railCornerSelected = 8.dp
+private val railBadgeSize = 18.dp
+
+// The mention count follows the system text size only this far, so the badge stays on the avatar's corner
+private val railBadgeMaxFont = 16.dp
 
 /** Which rail slot was last open, kept on this device so a restart returns to it */
 internal object RailSelectionStore {
@@ -341,7 +347,8 @@ private fun RailSpaceItem(
             )
             Avatar(name, avatarUrl, railAvatar, cornerRadius = radius, initial = true, id = spaceId)
         }
-        SpaceMenu(menuOpen, spaceId, unreadState, onMarkRead) { onMenu(false) }
+        // The slot starts at the screen edge; the menu opens in line with the avatar, as the add button's does
+        SpaceMenu(menuOpen, spaceId, unreadState, onMarkRead, offset = DpOffset((railWidth - railAvatar) / 2, 0.dp)) { onMenu(false) }
     }
 }
 
@@ -411,19 +418,29 @@ private fun RailSlotItem(
         Box(Modifier.align(Alignment.Center)) {
             content()
             SpaceRail.badge(mentions)?.let { text ->
+                val density = LocalDensity.current
+                val fontSize = with(density) { WZ.FontSize.xs.toDp().coerceAtMost(railBadgeMaxFont) }
+                // Large system text makes the count taller than the badge was, so the badge grows with it, in both
+                // directions so a single digit stays in a circle
+                val badgeSize = maxOf(railBadgeSize, fontSize * 1.25f)
                 Box(
                     Modifier
                         .align(Alignment.BottomEnd)
                         .offset(x = WZ.Space.space1, y = WZ.Space.space1)
-                        .widthIn(min = 18.dp)
-                        .height(18.dp)
+                        .widthIn(min = badgeSize)
+                        .heightIn(min = badgeSize)
                         .clip(CircleShape)
                         .background(theme.danger)
                         .border(2.dp, theme.bgSecondary, CircleShape)
                         .padding(horizontal = 3.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(text, style = wizardFont(WZ.FontSize.xs, FontWeight.Bold), color = androidx.compose.ui.graphics.Color.White, maxLines = 1)
+                    Text(
+                        text,
+                        style = wizardFont(with(density) { fontSize.toSp() }, FontWeight.Bold),
+                        color = androidx.compose.ui.graphics.Color.White,
+                        maxLines = 1,
+                    )
                 }
             }
         }

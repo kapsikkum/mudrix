@@ -37,6 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import chat.mudrix.android.matrix.RoomListModel
 import chat.mudrix.android.matrix.SidebarSelection
@@ -141,7 +142,14 @@ private fun SpaceGridItem(space: SpaceSummary, unread: UnreadState, onMarkRead: 
 
 /** The menu a space offers when long-pressed, in the grid and on the rail */
 @Composable
-internal fun SpaceMenu(expanded: Boolean, spaceId: String, unread: UnreadState, onMarkRead: () -> Unit, onDismiss: () -> Unit) {
+internal fun SpaceMenu(
+    expanded: Boolean,
+    spaceId: String,
+    unread: UnreadState,
+    onMarkRead: () -> Unit,
+    offset: DpOffset = DpOffset.Zero,
+    onDismiss: () -> Unit,
+) {
     WizardMenu(
         expanded,
         onDismiss,
@@ -151,6 +159,7 @@ internal fun SpaceMenu(expanded: Boolean, spaceId: String, unread: UnreadState, 
                 copyToClipboard("https://matrix.to/#/$spaceId", L10n.format("timeline.linkCopied"))
             },
         ),
+        offset,
     )
 }
 
