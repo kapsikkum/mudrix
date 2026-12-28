@@ -74,7 +74,7 @@ function findMxcShortcode(packs: Map<string, ImagePackImage>, mxcUrl: string): s
   return null;
 }
 
-const MAX_REACTOR_NAMES = 6;
+import { formatReactorNames } from './reactorNames';
 
 /** The one-tap reactions at the top of a message's touch sheet. */
 const QUICK_REACTION_KEYS = ['👍', '❤️', '😂', '😮', '😢', '🎉'];
@@ -84,18 +84,6 @@ const MAX_HIDDEN_MEDIA_EVENTS = 500;
 function wrapShortcode(value: string | null | undefined): string | null {
   if (!value) return null;
   return value.startsWith(':') ? value : `:${value}:`;
-}
-
-function formatReactors(names: string[]): string {
-  if (names.length === 0) return '';
-  if (names.length === 1) return names[0];
-  if (names.length === 2) return `${names[0]} and ${names[1]}`;
-  if (names.length <= MAX_REACTOR_NAMES) {
-    return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
-  }
-  const shown = names.slice(0, MAX_REACTOR_NAMES - 1).join(', ');
-  const others = names.length - (MAX_REACTOR_NAMES - 1);
-  return `${shown} and ${others} others`;
 }
 
 import {
@@ -1093,7 +1081,11 @@ export const Message = memo(function Message({
                   className={r.isOwn ? css.reactionChipOwn : css.reactionChip}
                   aria-label={t('timeline.reactedWith', {
                     emoji: shortcode,
-                    names: formatReactors(senders.map((s) => s.name)),
+                    names: formatReactorNames(
+                      senders.map((s) => s.name),
+                      i18n.language,
+                      t
+                    ),
                     count: senders.length,
                   })}
                 >

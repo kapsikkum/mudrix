@@ -1372,6 +1372,8 @@
     "originalSource": "Özgün olay kaynağı",
     "reactedWith_one": "{{names}}, {{emoji}} ile tepki verdi",
     "reactedWith_other": "{{names}}, {{emoji}} ile tepki verdi",
+    "reactedWithOthers_one": "bir kişi daha",
+    "reactedWithOthers_other": "{{count}} kişi daha",
     "reactions": "Tepkiler",
     "threadReplies_one": "{{count}} yanıt",
     "threadReplies_other": "{{count}} yanıt",

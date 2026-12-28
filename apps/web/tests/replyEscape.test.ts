@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  nextReplyCancelled,
   replyEscapeAction,
   showReplyCancelledNotice,
   type ReplyEscapeInput,
@@ -44,6 +45,22 @@ test('the reply-cancelled notice shows until the draft is sent or a reply attach
   assert.equal(notice({ hasReply: true }), false);
   // Never cancelled: no notice.
   assert.equal(notice({ cancelled: false }), false);
+});
+
+test('emptying or sending the draft clears the flag so the next draft shows no notice', () => {
+  let cancelled = true;
+  // Draft still present: the flag carries over and the notice shows.
+  cancelled = nextReplyCancelled({ cancelled, hasReply: false, hasDraft: true });
+  assert.equal(cancelled, true);
+  // Draft sent/emptied: the flag itself clears.
+  cancelled = nextReplyCancelled({ cancelled, hasReply: false, hasDraft: false });
+  assert.equal(cancelled, false);
+  // Typing the next, unrelated draft: no notice leaks into it.
+  cancelled = nextReplyCancelled({ cancelled, hasReply: false, hasDraft: true });
+  assert.equal(cancelled, false);
+  assert.equal(showReplyCancelledNotice({ cancelled, hasReply: false, hasDraft: true }), false);
+  // Attaching a new reply also clears it.
+  assert.equal(nextReplyCancelled({ cancelled: true, hasReply: true, hasDraft: true }), false);
 });
 
 test('a registered layer above the composer takes the press before the reply is cancelled', () => {

@@ -3,7 +3,7 @@ import {
   useCosmeticActions,
   buildCosmeticCategories,
 } from './CosmeticChooserModal';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAtom } from 'jotai';
 import { Toggle } from '@/app/components/Toggle';
@@ -85,7 +85,9 @@ import {
   type ProfileEffectId,
   type NameplateId,
   type ProfileFrameId,
+  type MudrixCosmetics,
 } from '@/util/profileCosmetics';
+import { mergeStyleDraft, styleDraftFromFields } from '@/util/profileDrafts';
 import {
   BUILTIN_FRAMES,
   BUILTIN_NAMEPLATES,
@@ -936,14 +938,34 @@ export function ProfileStyle() {
     return id.replace(/^mxc:\/\/[^/]+\//, '');
   };
 
+  // Seed on first load / account change only; a refetch triggered by saving bio/banner in
+  // the same view must not revert style drafts that are still being edited.
+  const styleDraftRef = useRef({ accent, decoration, effect, nameplate, profileFrame });
+  styleDraftRef.current = { accent, decoration, effect, nameplate, profileFrame };
+  const seededForRef = useRef<string | null>(null);
+  const prevFieldsRef = useRef<MudrixCosmetics | null>(null);
   useEffect(() => {
     if (!fields) return;
-    setAccent(fields.accent ?? '');
-    setDecoration(fields.avatarDecoration);
-    setEffect(fields.profileEffect);
-    setNameplate(fields.nameplate);
-    setProfileFrame(fields.profileFrame);
-  }, [fields]);
+    const accountKey = myId ?? '';
+    const prevFields = prevFieldsRef.current;
+    if (seededForRef.current !== accountKey || !prevFields) {
+      const seeded = styleDraftFromFields(fields);
+      setAccent(seeded.accent);
+      setDecoration(seeded.decoration);
+      setEffect(seeded.effect);
+      setNameplate(seeded.nameplate);
+      setProfileFrame(seeded.profileFrame);
+    } else {
+      const merged = mergeStyleDraft(prevFields, fields, styleDraftRef.current);
+      setAccent(merged.accent);
+      setDecoration(merged.decoration);
+      setEffect(merged.effect);
+      setNameplate(merged.nameplate);
+      setProfileFrame(merged.profileFrame);
+    }
+    seededForRef.current = accountKey;
+    prevFieldsRef.current = fields;
+  }, [fields, myId]);
 
   if (!client) return null;
 
@@ -978,6 +1000,8 @@ export function ProfileStyle() {
         nameplate: nameplateChanged ? nameplate : undefined,
         profileFrame: frameChanged ? profileFrame : undefined,
       });
+      // The save landed: reset the accent draft to its stored (normalised) form explicitly.
+      if (accentChanged) setAccent(accentHex ?? '');
       toast.success(t('settings.account.profileSaved'));
     } catch (err) {
       toast.error(t('common.saveFailed', { error: getErrorMessage(err) }));

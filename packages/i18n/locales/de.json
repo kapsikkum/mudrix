@@ -1372,6 +1372,8 @@
     "originalSource": "Originale Ereignisquelle",
     "reactedWith_one": "{{names}} hat mit {{emoji}} reagiert",
     "reactedWith_other": "{{names}} haben mit {{emoji}} reagiert",
+    "reactedWithOthers_one": "eine weitere Person",
+    "reactedWithOthers_other": "{{count}} weitere Personen",
     "reactions": "Reaktionen",
     "threadReplies_one": "{{count}} Antwort",
     "threadReplies_other": "{{count}} Antworten",

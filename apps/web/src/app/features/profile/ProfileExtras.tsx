@@ -144,12 +144,22 @@ export function NotesSection({
   userId: string;
 }) {
   const { t } = useTranslation();
-  const { getNote, saveNote } = useUserNotes(client);
+  const { getNote, saveNote, flushPending } = useUserNotes(client);
   const stored = getNote(userId);
   const [draft, setDraft] = useState(stored);
   const [showSaved, setShowSaved] = useState(false);
   const savedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastUserIdRef = useRef(userId);
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
+  const storedRef = useRef(stored);
+  storedRef.current = stored;
+  const userIdRef = useRef(userId);
+  userIdRef.current = userId;
+  const saveNoteRef = useRef(saveNote);
+  saveNoteRef.current = saveNote;
+  const flushPendingRef = useRef(flushPending);
+  flushPendingRef.current = flushPending;
 
   // Reset the draft when the popup switches to a different user.
   if (lastUserIdRef.current !== userId) {
@@ -165,6 +175,11 @@ export function NotesSection({
   useEffect(
     () => () => {
       if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
+      // Closing without a blur (outside click, Escape, tab switch): save the typed draft now.
+      if (draftRef.current !== storedRef.current) {
+        void saveNoteRef.current(userIdRef.current, draftRef.current).catch(() => {});
+        void flushPendingRef.current().catch(() => {});
+      }
     },
     []
   );
@@ -184,10 +199,19 @@ export function NotesSection({
         onChange={(e) => setDraft(e.target.value)}
         onBlur={() => {
           if (draft === stored) return;
-          saveNote(userId, draft);
-          setShowSaved(true);
-          if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
-          savedTimerRef.current = setTimeout(() => setShowSaved(false), 1500);
+          void (async () => {
+            try {
+              // Flush now and only claim "Saved" once the write has actually succeeded.
+              await saveNote(userId, draft);
+              await flushPending();
+            } catch {
+              setShowSaved(false);
+              return;
+            }
+            setShowSaved(true);
+            if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
+            savedTimerRef.current = setTimeout(() => setShowSaved(false), 1500);
+          })();
         }}
       />
       <span className={css.notesSaved} data-visible={showSaved}>

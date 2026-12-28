@@ -6,6 +6,8 @@ import { roomsByIdAtom } from '@/app/data';
 import { callActionsAtom, callUiAtom, type IncomingCall } from '@/app/store/atoms/call';
 import { notificationBannersAtom } from '@/app/store/atoms/settings';
 import { closeBrowserNotification, showBrowserNotification } from '@/app/hooks/useNotifications';
+import { isAppFocused } from '@/bridge/windowActivity';
+import { shouldRequestAttentionForIncomingCall } from '@/bridge/backgroundAlerts';
 import { formatUserId, isDmRoom } from '@/util/matrix';
 import { useOpenCallRoom } from './useReturnToCall';
 import { loopSoundKind } from '@/util/notificationSounds';
@@ -112,7 +114,7 @@ export function useIncomingCall(client: MudrixClient | null) {
           roomName: isDmRoom(room) ? null : (call.roomName ?? room.name),
         },
       }));
-      if (!shown && !document.hasFocus()) {
+      if (!shown && shouldRequestAttentionForIncomingCall(isAppFocused())) {
         window.desktopAPI?.requestAttention?.(true);
         notify(call, tRef.current('call.isCalling', { name: callerName }), ringTag(call.roomId));
       }

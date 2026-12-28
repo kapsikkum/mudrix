@@ -1372,6 +1372,8 @@
     "originalSource": "元のイベントのソース",
     "reactedWith_one": "{{names}} が {{emoji}} でリアクションしました",
     "reactedWith_other": "{{names}} が {{emoji}} でリアクションしました",
+    "reactedWithOthers_one": "他1人",
+    "reactedWithOthers_other": "他{{count}}人",
     "reactions": "リアクション",
     "threadReplies_one": "返信 {{count}} 件",
     "threadReplies_other": "返信 {{count}} 件",
