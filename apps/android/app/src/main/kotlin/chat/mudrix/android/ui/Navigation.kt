@@ -37,6 +37,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -240,10 +241,15 @@ fun CloseButton(onClick: () -> Unit) = BarButton("x", tr("common.close"), onClic
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun WizardSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+fun WizardSheet(onDismiss: () -> Unit, dismissOnSwipe: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        // A sheet holding a flow that a stray swipe or a tap outside must not throw away stays up for
+        // those: it springs back, and only Back or its own buttons close it
+        sheetState = rememberModalBottomSheetState(
+            skipPartiallyExpanded = true,
+            confirmValueChange = if (dismissOnSwipe) AnySheetValue else NotHidden,
+        ),
         containerColor = theme.bgPrimary,
         contentColor = theme.textPrimary,
         dragHandle = {
@@ -259,6 +265,12 @@ fun WizardSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Un
         WithToasts { Column(Modifier.fillMaxWidth().nestedScroll(KeepFlingInSheet), content = content) }
     }
 }
+
+@OptIn(ExperimentalMaterial3Api::class)
+private val AnySheetValue: (SheetValue) -> Boolean = { true }
+
+@OptIn(ExperimentalMaterial3Api::class)
+private val NotHidden: (SheetValue) -> Boolean = { it != SheetValue.Hidden }
 
 /** The content of a window of its own (a sheet or dialog), with the short messages over it: the app's are behind it */
 @Composable
