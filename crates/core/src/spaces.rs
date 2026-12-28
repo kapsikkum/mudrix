@@ -148,7 +148,7 @@ fn known_child(room: &Room, link: &SpaceLink, name: Option<String>, children: u6
         id: room.room_id().to_string(),
         name: name.unwrap_or_default(),
         topic: room.topic(),
-        avatar_url: room.avatar_url().map(|u| u.to_string()),
+        avatar_url: crate::rooms::explicit_avatar_url(room),
         canonical_alias: room.canonical_alias().map(|a| a.to_string()),
         member_count: room.joined_members_count(),
         is_space: room.is_space(),
@@ -348,7 +348,7 @@ impl MudrixClient {
                 name: room_display_name(&room)
                     .await
                     .unwrap_or_else(|| room.room_id().to_string()),
-                avatar_url: room.avatar_url().map(|u| u.to_string()),
+                avatar_url: crate::rooms::explicit_avatar_url(&room),
                 children_count: children.len() as u64,
                 member_count: room.joined_members_count(),
                 topic: room.topic(),

@@ -782,7 +782,8 @@ pub(crate) async fn notification_for(
     let mut notification = Notification {
         room_id: room.room_id().to_string(),
         room_name: crate::rooms::room_display_name(room).await,
-        room_avatar_url: room.avatar_url().map(|url| url.to_string()),
+        // The room's own art only; clients layer a DM partner's picture on for direct chats
+        room_avatar_url: crate::rooms::explicit_avatar_url(room),
         event_id: event.get("event_id")?.as_str()?.to_owned(),
         sender: sender.to_owned(),
         sender_name,

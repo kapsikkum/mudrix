@@ -1436,7 +1436,7 @@ private struct RoomChatTitle: View {
             CosmeticAvatar(userId: partnerId, name: room.displayName, url: partner?.avatarUrl ?? room.dmUserAvatar,
                            size: WZ.SizeAvatar.sm, presence: partner?.presence?.state, presenceRingColor: theme.bgSecondary)
         } else if prefs.showRoomAvatars || room.isDirect {
-            AvatarView(name: room.displayName, url: room.avatarUrl ?? room.dmUserAvatar, id: room.avatarId, size: WZ.SizeAvatar.sm,
+            AvatarView(name: room.displayName, url: room.avatarUrl ?? (room.isDirect ? room.dmUserAvatar : nil), id: room.avatarId, size: WZ.SizeAvatar.sm,
                        initial: !room.isDirect)
         }
     }
@@ -1472,7 +1472,7 @@ struct RoomTitle: View {
         HStack(spacing: startedAt == nil ? WZ.Space.space3 : WZ.Space.space4) {
             // A DM always shows the other person's picture
             if prefs.showRoomAvatars || room.isDirect {
-                AvatarView(name: room.displayName, url: room.avatarUrl ?? room.dmUserAvatar, id: room.avatarId,
+                AvatarView(name: room.displayName, url: room.avatarUrl ?? (room.isDirect ? room.dmUserAvatar : nil), id: room.avatarId,
                            size: startedAt == nil ? WZ.SizeAvatar.xs : WZ.SizeAvatar.sm, initial: !room.isDirect)
             }
             VStack(alignment: .leading, spacing: WZ.Space.space0) {

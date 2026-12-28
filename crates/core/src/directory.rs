@@ -140,7 +140,12 @@ impl MudrixClient {
             alias: summary.canonical_alias,
             name: summary.name.or(summary.dm_user_name),
             topic: summary.topic,
-            avatar_url: summary.avatar_url.or(summary.dm_user_avatar),
+            // A DM's partner picture only for an actual DM; a non-DM shows its own art or none
+            avatar_url: summary.avatar_url.or(if summary.is_direct {
+                summary.dm_user_avatar.clone()
+            } else {
+                None
+            }),
             member_count: summary.member_count,
             is_space: summary.is_space,
             join_rule: room.join_rule().map(|r| r.as_str().to_owned()),

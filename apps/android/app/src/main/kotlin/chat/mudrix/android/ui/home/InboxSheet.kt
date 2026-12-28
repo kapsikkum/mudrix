@@ -95,10 +95,12 @@ fun InboxSheet(
     var blocking by remember { mutableStateOf<RoomSummary?>(null) }
     LaunchedEffect(Unit) { roomList.refreshNotifications() }
     var mentions by remember { mutableStateOf<List<Pair<RoomSummary, UnreadMention>>>(emptyList()) }
-    LaunchedEffect(roomList.mentionRooms.map { Triple(it.id, it.mentionCount, it.lastActivity) }) {
+    LaunchedEffect(roomList.mentionRooms.map { Triple(it.id, roomList.mentionCountOf(it), it.lastActivity) }) {
         val client = session.client ?: return@LaunchedEffect
         mentions = roomList.mentionRooms
-            .flatMap { room -> runCatching { client.unreadMentions(room.id, MENTIONS_PER_ROOM) }.getOrDefault(emptyList()).map { room to it } }
+            // At least the badge count (the room's own or the server's, whichever is higher),
+            // so a room with more than MENTIONS_PER_ROOM mentions shows them all
+            .flatMap { room -> runCatching { client.unreadMentions(room.id, maxOf(MENTIONS_PER_ROOM, roomList.mentionCountOf(room).toLong())) }.getOrDefault(emptyList()).map { room to it } }
             .sortedByDescending { it.second.timestamp }
             .take(MAX_MENTIONS)
     }
