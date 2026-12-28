@@ -1706,7 +1706,9 @@
       "openImage": "画像を表示",
       "seek": "クリップの再生位置"
     },
-    "cannotPost": "このルームではメッセージを送信できません"
+    "cannotPost": "このルームではメッセージを送信できません",
+    "threadsSortActivity": "最近のアクティビティ",
+    "threadsSortNewest": "新しい順"
   },
   "call": {
     "event": {

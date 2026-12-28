@@ -1706,7 +1706,9 @@
       "openImage": "Ver imagen",
       "seek": "Posición en el fragmento"
     },
-    "cannotPost": "No puedes enviar mensajes en esta sala"
+    "cannotPost": "No puedes enviar mensajes en esta sala",
+    "threadsSortActivity": "Actividad reciente",
+    "threadsSortNewest": "Más recientes primero"
   },
   "call": {
     "event": {

@@ -1706,7 +1706,9 @@
       "openImage": "Bild ansehen",
       "seek": "Position im Ausschnitt"
     },
-    "cannotPost": "Du kannst in diesem Raum keine Nachrichten senden"
+    "cannotPost": "Du kannst in diesem Raum keine Nachrichten senden",
+    "threadsSortActivity": "Letzte Aktivität",
+    "threadsSortNewest": "Neueste zuerst"
   },
   "call": {
     "event": {

@@ -1706,7 +1706,9 @@
       "openImage": "Görseli görüntüle",
       "seek": "Klipteki konum"
     },
-    "cannotPost": "Bu odada mesaj gönderemezsin"
+    "cannotPost": "Bu odada mesaj gönderemezsin",
+    "threadsSortActivity": "Son etkinlik",
+    "threadsSortNewest": "Önce en yeni"
   },
   "call": {
     "event": {

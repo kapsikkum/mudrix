@@ -1784,7 +1784,9 @@
       "openImage": "Zobacz obraz",
       "seek": "Pozycja we fragmencie"
     },
-    "cannotPost": "Nie możesz wysyłać wiadomości w tym pokoju"
+    "cannotPost": "Nie możesz wysyłać wiadomości w tym pokoju",
+    "threadsSortActivity": "Ostatnia aktywność",
+    "threadsSortNewest": "Najnowsze najpierw"
   },
   "call": {
     "event": {

@@ -1706,7 +1706,9 @@
       "openImage": "Afbeelding bekijken",
       "seek": "Positie in het fragment"
     },
-    "cannotPost": "Je kunt geen berichten sturen in deze kamer"
+    "cannotPost": "Je kunt geen berichten sturen in deze kamer",
+    "threadsSortActivity": "Recente activiteit",
+    "threadsSortNewest": "Nieuwste eerst"
   },
   "call": {
     "event": {

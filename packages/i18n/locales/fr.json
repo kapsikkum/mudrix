@@ -1706,7 +1706,9 @@
       "openImage": "Voir l'image",
       "seek": "Position dans l'extrait"
     },
-    "cannotPost": "Vous ne pouvez pas envoyer de messages dans ce salon"
+    "cannotPost": "Vous ne pouvez pas envoyer de messages dans ce salon",
+    "threadsSortActivity": "Activité récente",
+    "threadsSortNewest": "Plus récents d’abord"
   },
   "call": {
     "event": {
