@@ -38,14 +38,46 @@ enum ShareInbox {
     }
 
     struct Item: Codable, Identifiable {
+        /// What one room is still owed: the files not yet sent to it, and its text while that is unsent.
+        /// A room no longer listed here has received everything, so a retry never resends to it.
+        struct PendingTarget: Codable, Equatable {
+            let roomId: String
+            var files: [String]
+            var text: String?
+        }
+
         let id: UUID
         let roomId: String
         /// Every room the share goes to; missing in items queued before a share could go to several
         var roomIds: [String]? = nil
         let text: String?
         let files: [String]
+        /// Per-room progress once a send has partly succeeded; missing in items queued by older versions,
+        /// which are then owed the whole share in every room
+        var pendingTargets: [PendingTarget]? = nil
 
         var targets: [String] { roomIds ?? [roomId] }
+
+        /// The rooms still to send to, with what each is still owed
+        var effectiveTargets: [PendingTarget] {
+            pendingTargets ?? targets.map { PendingTarget(roomId: $0, files: files, text: text) }
+        }
+
+        /// This item with `roomId`'s sent files (and its text, if `textSent`) no longer owed to it;
+        /// nil when nothing is owed anywhere any more. The original `text`/`files` stay as the record
+        /// of what was shared; only the per-room remainder changes.
+        func removingSent(roomId: String, sentFiles: Set<String>, textSent: Bool) -> Item? {
+            var remaining = effectiveTargets
+            guard remaining.contains(where: { $0.roomId == roomId }) else { return self }
+            for index in remaining.indices where remaining[index].roomId == roomId {
+                remaining[index].files.removeAll { sentFiles.contains($0) }
+                if textSent { remaining[index].text = nil }
+            }
+            remaining.removeAll { $0.roomId == roomId && $0.files.isEmpty && $0.text == nil }
+            if remaining.isEmpty { return nil }
+            return Item(id: id, roomId: self.roomId, roomIds: roomIds, text: text, files: files,
+                        pendingTargets: remaining)
+        }
     }
 
     static func saveTheme(_ name: String) {
@@ -165,6 +197,16 @@ enum ShareInbox {
 
     static func fileURL(_ name: String, in item: Item) -> URL? {
         outbox?.appendingPathComponent(item.id.uuidString).appendingPathComponent(name)
+    }
+
+    /// Rewrites a queued item with its remaining per-room progress, so a retry (or a kill mid-send)
+    /// only ever sends what is still owed
+    static func update(_ item: Item) {
+        guard let itemFile = outbox?.appendingPathComponent(item.id.uuidString)
+            .appendingPathComponent("item.json"),
+              let data = try? JSONEncoder().encode(item) else { return }
+        try? data.write(to: itemFile, options: [.atomic, .completeFileProtection])
+        protect(itemFile)
     }
 
     static func remove(_ item: Item) {

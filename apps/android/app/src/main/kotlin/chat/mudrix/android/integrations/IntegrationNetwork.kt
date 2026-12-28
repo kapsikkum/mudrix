@@ -231,8 +231,10 @@ object IntegrationNetwork {
         }
         if (uri.scheme?.lowercase() != "https") return UrlCheck.Refused("only https addresses are allowed")
         if (uri.rawUserInfo != null) return UrlCheck.Refused("addresses with credentials are not allowed")
-        // The default port only: an approved host on another port is a different service
-        if (uri.port != -1) return UrlCheck.Refused("addresses with a port are not allowed")
+        // The default port only: an approved host on another port is a different service. An explicit
+        // :443 is the default port spelled out (other parsers elide it), so it is allowed; the rebuilt
+        // address below omits the port either way.
+        if (uri.port != -1 && uri.port != 443) return UrlCheck.Refused("addresses with a port are not allowed")
         val host = uri.host?.lowercase() ?: return UrlCheck.Refused("invalid address")
         if (isForbiddenHost(host)) return UrlCheck.Refused("$host is not allowed")
         // Rebuilt from the raw parts, so nothing is decoded or re-encoded; the fragment is dropped

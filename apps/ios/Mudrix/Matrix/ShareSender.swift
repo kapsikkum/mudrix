@@ -16,10 +16,12 @@ enum ShareSender {
         case pending
     }
 
-    /// What a finished pass over [resolved] rooms, [sent] of them reached, comes to
-    nonisolated static func outcome(resolved: Int, sent: Int, failed: Bool) -> Outcome {
-        guard resolved > 0 else { return .pending }
-        return failed || sent < resolved ? .failed : .sent
+    /// What a finished pass comes to, from what is still owed (`remaining` targets) and how many
+    /// rooms it could resolve (`resolved`): nothing owed is sent, nothing resolved yet is pending
+    /// (quietly), anything in between failed with a trimmed item left queued
+    nonisolated static func outcome(remaining: Int, resolved: Int) -> Outcome {
+        if remaining == 0 { return .sent }
+        return resolved > 0 ? .failed : .pending
     }
 
     static func sendPending(roomList: RoomListModel, notifier: MessageNotifier, prefs: AppPreferences,
@@ -34,37 +36,60 @@ enum ShareSender {
         let pending = ShareInbox.pending()
         if !pending.isEmpty { await BackgroundSync.openStores() }
         for item in pending {
-            let rooms = item.targets.compactMap { roomList.room(id: $0) }
-            guard !rooms.isEmpty else { continue }
+            // What is still owed, trimmed and persisted as each piece lands: a retry (or a kill
+            // mid-send) resends only the rooms and files that never arrived, never the successes
+            var current: ShareInbox.Item? = item
+            let targets = item.effectiveTargets
             // Only a share to a single room opens it
-            if rooms.count == 1 { openRoom(rooms[0].id, notifier: notifier) }
-            var failed = false
-            var sent = 0
-            for room in rooms {
+            if targets.count == 1, let room = roomList.room(id: targets[0].roomId) {
+                openRoom(room.id, notifier: notifier)
+            }
+            var resolved = 0
+            var sentRooms: [RoomSummary] = []
+            func markSent(roomId: String, files: Set<String>, textSent: Bool) {
+                guard let before = current else { return }
+                if let updated = before.removingSent(roomId: roomId, sentFiles: files, textSent: textSent) {
+                    current = updated
+                    ShareInbox.update(updated)
+                } else {
+                    current = nil
+                }
+            }
+            for target in targets {
+                guard let now = current, now.effectiveTargets.contains(where: { $0.roomId == target.roomId }),
+                      let room = roomList.room(id: target.roomId) else { continue }
+                resolved += 1
                 let timeline = TimelineModel(client: roomList.client, roomId: room.id)
                 await timeline.start()
                 var roomFailed = false
-                for name in item.files {
+                for name in target.files {
                     guard let url = ShareInbox.fileURL(name, in: item) else { roomFailed = true; continue }
-                    if !await timeline.sendFile(at: url, prep: prep) { roomFailed = true }
+                    if await timeline.sendFile(at: url, prep: prep) {
+                        markSent(roomId: target.roomId, files: [name], textSent: false)
+                    } else { roomFailed = true }
                 }
-                if let text = item.text, !await timeline.send(text) { roomFailed = true }
-                if roomFailed {
-                    failed = true
-                } else {
-                    sent += 1
+                if let text = target.text {
+                    if await timeline.send(text) {
+                        markSent(roomId: target.roomId, files: [], textSent: true)
+                    } else { roomFailed = true }
+                }
+                if !roomFailed {
+                    sentRooms.append(room)
                     let avatar = room.avatarUrl.flatMap(ShareInbox.avatarFile).flatMap { UIImage(contentsOfFile: $0.path) }
                     donate(room, avatar: avatar)
                 }
             }
-            // Only a share that reached every room is done with: a failed send keeps its item queued
-            switch outcome(resolved: rooms.count, sent: sent, failed: failed) {
+            // Only a share owed nowhere any more is done with: a failed send keeps its (trimmed) item queued
+            switch outcome(remaining: current?.effectiveTargets.count ?? 0, resolved: resolved) {
             case .sent:
                 ShareInbox.remove(item)
-                CopyToast.shared.show(rooms.count == 1
-                    ? L10n.format("share.sentTo", rooms[0].displayName)
-                    : L10n.plural("share.sentToRooms", count: rooms.count, rooms.count))
+                if sentRooms.count == 1 {
+                    CopyToast.shared.show(L10n.format("share.sentTo", sentRooms[0].displayName))
+                } else if !sentRooms.isEmpty {
+                    CopyToast.shared.show(L10n.plural("share.sentToRooms", count: sentRooms.count, sentRooms.count))
+                }
             case .failed:
+                if let current { ShareInbox.update(current) }
                 CopyToast.shared.show(L10n.format("timeline.sendFailedGeneric"), .error)
             case .pending:
                 break

@@ -8,6 +8,7 @@ final class LinkPreviewSecurityTests: XCTestCase {
 
     func testPublicHttpsCheckNeedsNoAllowList() {
         XCTAssertTrue(IntegrationNetwork.isPublicHttpsURL("https://example.org/x"))
+        XCTAssertTrue(IntegrationNetwork.isPublicHttpsURL("https://example.org:443/x"))
         XCTAssertTrue(IntegrationNetwork.isPublicHttpsURL("https://sub.example.co.uk/x?y=1"))
         XCTAssertTrue(IntegrationNetwork.isPublicHttpsURL(URL(string: "https://example.org")!))
         let bad = [
