@@ -8,6 +8,7 @@ import { readFileSync } from 'node:fs';
 const NOT_KEYS = new Set([
   'calendar.google.com',
   'composer.keyboardHeight',
+  'composer.pickerTab',
   'integrations.grants',
   'integrations.installed',
   'integrations.repositories',
