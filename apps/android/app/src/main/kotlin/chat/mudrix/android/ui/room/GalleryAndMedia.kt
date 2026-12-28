@@ -95,6 +95,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -133,6 +134,7 @@ import chat.mudrix.android.ui.Spinner
 import chat.mudrix.android.ui.WizardMenu
 import chat.mudrix.android.ui.WizardTopBar
 import chat.mudrix.android.ui.copyToClipboard
+import chat.mudrix.android.ui.shimmer
 import chat.mudrix.android.ui.theme.theme
 import chat.mudrix.android.ui.theme.wizardFont
 import chat.mudrix.android.ui.tr
@@ -1010,14 +1012,20 @@ private fun LoadMoreFooter(model: TimelineModel, isEmpty: Boolean, emptyText: St
         Box(Modifier.fillMaxWidth().padding(WZ.Space.space8), contentAlignment = Alignment.Center) {
             Spinner(color = theme.textMuted)
         }
-        LaunchedEffect(model) {
-            while (isActive && !model.reachedStart) {
-                model.paginateBackwards()
-                delay(150)
-            }
-        }
+        LoadOlderWhileShown(model)
     } else if (isEmpty) {
         EmptyState(tr(emptyText), emptyIcon, Modifier.padding(top = WZ.Space.space10))
+    }
+}
+
+/** Keeps loading older history for as long as this stays on screen and there is more to load */
+@Composable
+private fun LoadOlderWhileShown(model: TimelineModel) {
+    LaunchedEffect(model) {
+        while (isActive && !model.reachedStart) {
+            model.paginateBackwards()
+            delay(150)
+        }
     }
 }
 
@@ -1037,6 +1045,9 @@ internal fun EmptyState(title: String, icon: String, modifier: Modifier = Modifi
     }
 }
 
+/** How many empty tiles stand in for a room's pictures while the first of them load: four rows of three */
+private const val PLACEHOLDER_TILES = 12
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun MediaGrid(model: TimelineModel, actions: MediaViewerActions) {
@@ -1050,6 +1061,11 @@ private fun MediaGrid(model: TimelineModel, actions: MediaViewerActions) {
     }
     // Newest first, under a heading per month
     val sections = items.indices.groupBy { Formats.monthYear(items[it].first.timestamp) }
+    val loadingFirst = items.isEmpty() && !model.reachedStart
+    val loadingLabel = tr("common.loading")
+    // The footer below does the loading once there is something to show; until then it is done here,
+    // so it never depends on a footer that the placeholder tiles could push off the screen
+    if (loadingFirst) LoadOlderWhileShown(model)
     LazyVerticalGrid(
         GridCells.Fixed(3),
         Modifier.fillMaxSize(),
@@ -1057,6 +1073,23 @@ private fun MediaGrid(model: TimelineModel, actions: MediaViewerActions) {
         horizontalArrangement = Arrangement.spacedBy(WZ.Space.space1),
         verticalArrangement = Arrangement.spacedBy(WZ.Space.space1),
     ) {
+        // Before the first pictures arrive the grid shows where they will be, not a spinner on an empty page
+        if (loadingFirst) {
+            items(PLACEHOLDER_TILES) { tile ->
+                // The fill is drawn inside the shimmer so the sweep has something to light up; a screen reader
+                // hears "Loading" once, on the first tile, not twelve times
+                Box(
+                    Modifier
+                        .aspectRatio(1f)
+                        .shimmer()
+                        .background(theme.fill)
+                        .then(
+                            if (tile == 0) Modifier.semantics { contentDescription = loadingLabel }
+                            else Modifier.clearAndSetSemantics {},
+                        ),
+                )
+            }
+        }
         sections.forEach { (month, indices) ->
             item(key = "month:$month", span = { GridItemSpan(maxLineSpan) }) { MonthHeader(month) }
             gridItems(indices, key = { items[it].first.id }) { index ->
@@ -1068,8 +1101,10 @@ private fun MediaGrid(model: TimelineModel, actions: MediaViewerActions) {
                 }
             }
         }
-        item(span = { GridItemSpan(maxLineSpan) }) {
-            LoadMoreFooter(model, items.isEmpty(), "timeline.noPhotosOrVideos", "images")
+        if (!loadingFirst) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                LoadMoreFooter(model, items.isEmpty(), "timeline.noPhotosOrVideos", "images")
+            }
         }
     }
     openIndex?.let { start ->
@@ -1082,13 +1117,41 @@ private fun MediaGrid(model: TimelineModel, actions: MediaViewerActions) {
 private fun MediaThumb(media: ChatEntry.MediaContent, isVideo: Boolean) {
     val loader = LocalMedia.current
     var image by remember(media.source) { mutableStateOf<Bitmap?>(null) }
+    var failure by remember(media.source) { mutableStateOf<MediaFailure?>(null) }
+    val source = if (isVideo) media.thumbnail else media.thumbnail ?: media.source
     LaunchedEffect(media.source, loader) {
-        val source = if (isVideo) media.thumbnail else media.thumbnail ?: media.source
-        if (loader != null && source != null) image = loader.image(source, 300)
+        if (loader == null || source == null) return@LaunchedEffect
+        loader.loadImage(source, 300)
+            .onSuccess { image = it }
+            .onFailure { failure = MediaFailure.of(it) }
     }
-    val label = if (isVideo) tr("timeline.summary.video") else tr("timeline.photo")
-    Box(Modifier.fillMaxSize().background(theme.fill).clipToBounds().semantics { contentDescription = label }) {
-        image?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+    val shown = image
+    val failed = failure
+    val kind = if (isVideo) tr("timeline.summary.video") else tr("timeline.photo")
+    // A failed tile is only an icon, so a screen reader is told what went wrong
+    val label = when (failed) {
+        null -> kind
+        MediaFailure.Decrypt -> kind + ", " + tr("timeline.mediaDecryptFailed")
+        else -> kind + ", " + tr("timeline.mediaLoadFailed")
+    }
+    Box(
+        Modifier.fillMaxSize().background(theme.fill).clipToBounds().semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) {
+        when {
+            shown != null -> Image(shown.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            failed != null -> FailedPicture(failed, compact = true)
+            // Still loading: the sender's blurred preview, or what kind of thing is coming; a video with no
+            // thumbnail to load stays as its icon
+            else -> {
+                Box(Modifier.fillMaxSize().then(if (source != null) Modifier.shimmer() else Modifier)) {
+                    BlurhashPlaceholder(media.blurhash)
+                }
+                if (media.blurhash == null) {
+                    PhIcon(if (isVideo) "play" else "image", size = WZ.SizeIcon.lg, tint = theme.textMuted)
+                }
+            }
+        }
         if (isVideo) {
             Row(
                 Modifier.align(Alignment.BottomStart).padding(WZ.Space.space2),
