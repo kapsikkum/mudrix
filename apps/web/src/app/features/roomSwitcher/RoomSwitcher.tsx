@@ -27,6 +27,7 @@ import { KeyCaps } from '@/app/components/KeyCaps';
 import * as css from './RoomSwitcher.css';
 import { HighlightedText, useRoomEntries, type RoomEntry } from './roomEntries';
 import { useKeyboardHints } from '@/app/hooks/useKeyboardHints';
+import { isComboboxKeyTarget } from '@/app/features/keyboardShortcuts/keyEvents';
 import { ArrowBendUpRightIcon } from '@/app/components/icons/directional';
 
 function pickerEligible(
@@ -224,8 +225,11 @@ export function RoomSwitcher() {
   useEffect(() => {
     if (!dialogOpen) return;
     const handler = (e: KeyboardEvent) => {
-      // The optional message field handles its own keys (Enter sends).
-      if ((e.target as HTMLElement | null)?.dataset?.forwardMessage) return;
+      // Navigation keys belong to the search combobox only. Enter/Arrows on
+      // dialog buttons (e.g. Send), links, or the forward-message field
+      // (which sends on Enter) must keep their native meaning instead of
+      // selecting the highlighted room.
+      if (!isComboboxKeyTarget(e.target)) return;
       if (e.key === 'ArrowDown') {
         e.preventDefault();
         setHighlightedIndex((i) => Math.min(i + 1, displayed.length - 1));

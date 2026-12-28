@@ -34,6 +34,7 @@ import {
 } from '@/app/store/atoms';
 import { useMediaQuery } from '@/app/hooks/useMediaQuery';
 import { useSwipeDownDismiss } from '@/app/hooks/useSwipeDownDismiss';
+import { isRowActivationKey } from '@/app/features/keyboardShortcuts/keyEvents';
 import { SIDE_PANEL_OVERLAY_QUERY } from '@/const/breakpoints';
 import { PanelResizer } from '@/app/components/PanelResizer/PanelResizer';
 import * as css from './ThreadListPanel.css';
@@ -356,7 +357,7 @@ export function ThreadListPanel({
                 onClick={() => onSelectThread(rootId)}
                 {...prefetchThreadOnHover(client, roomId, rootId)}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
+                  if (isRowActivationKey(e)) {
                     e.preventDefault();
                     onSelectThread(rootId);
                   }

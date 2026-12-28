@@ -9,6 +9,7 @@ import { formatRelativeTime } from '@/util/format';
 import { formatUserId } from '@/util/matrix';
 import { stripReplyFallback } from '@/app/features/timeline/message/textContent';
 import { resolveSavedEvent, type EventPreview, type SavedMessage } from '@/util/savedMessages';
+import { isRowActivationKey } from '@/app/features/keyboardShortcuts/keyEvents';
 import type { InboxThread } from './useThreadsInbox';
 import * as css from './Inbox.css';
 
@@ -65,7 +66,7 @@ export function ThreadRow({ client, item, onOpen }: ThreadRowProps) {
       tabIndex={0}
       onClick={open}
       onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
+        if (isRowActivationKey(e)) {
           e.preventDefault();
           open();
         }
@@ -134,7 +135,7 @@ export function SavedRow({ client, saved, onOpen, onRemove }: SavedRowProps) {
       tabIndex={0}
       onClick={open}
       onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
+        if (isRowActivationKey(e)) {
           e.preventDefault();
           open();
         }
