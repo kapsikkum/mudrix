@@ -1148,7 +1148,12 @@ private fun MediaThumb(media: ChatEntry.MediaContent, isVideo: Boolean) {
                     BlurhashPlaceholder(media.blurhash)
                 }
                 if (media.blurhash == null) {
-                    PhIcon(if (isVideo) "play" else "image", size = WZ.SizeIcon.lg, tint = theme.textMuted)
+                    PhIcon(
+                        if (isVideo) "play" else "image",
+                        weight = if (isVideo) PhWeight.fill else PhWeight.regular,
+                        size = WZ.SizeIcon.lg,
+                        tint = theme.textMuted,
+                    )
                 }
             }
         }
