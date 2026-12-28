@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const HAS_EXTENSION = /\.(?:ts|tsx|js|mjs|cjs|json)$/;
@@ -18,4 +18,13 @@ export function resolve(specifier, context, nextResolve) {
     }
   }
   return nextResolve(specifier, context);
+}
+
+/** App modules import JSON assets (builtin cosmetics); serve them as default exports. */
+export function load(url, context, nextLoad) {
+  if (url.endsWith('.json') && url.startsWith('file:')) {
+    const source = readFileSync(new URL(url), 'utf8');
+    return { format: 'module', source: `export default ${source};`, shortCircuit: true };
+  }
+  return nextLoad(url, context);
 }

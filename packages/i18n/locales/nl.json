@@ -1372,6 +1372,8 @@
     "originalSource": "Oorspronkelijke gebeurtenisbron",
     "reactedWith_one": "{{names}} reageerde met {{emoji}}",
     "reactedWith_other": "{{names}} reageerden met {{emoji}}",
+    "reactedWithOthers_one": "één ander",
+    "reactedWithOthers_other": "{{count}} anderen",
     "reactions": "Reacties",
     "threadReplies_one": "{{count}} antwoord",
     "threadReplies_other": "{{count}} antwoorden",

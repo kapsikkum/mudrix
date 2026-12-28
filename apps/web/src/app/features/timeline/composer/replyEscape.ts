@@ -36,3 +36,17 @@ export function showReplyCancelledNotice(input: {
 }): boolean {
   return input.cancelled && !input.hasReply && input.hasDraft;
 }
+
+/**
+ * The cancelled flag after the draft changes: once the draft is empty (sent or deleted) the
+ * flag clears, so the notice does not leak into the next, unrelated draft in the same room;
+ * a new reply target clears it too. Otherwise it carries over.
+ */
+export function nextReplyCancelled(input: {
+  cancelled: boolean;
+  hasReply: boolean;
+  hasDraft: boolean;
+}): boolean {
+  if (input.hasReply || !input.hasDraft) return false;
+  return input.cancelled;
+}

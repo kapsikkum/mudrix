@@ -1372,6 +1372,8 @@
     "originalSource": "Código-fonte original do evento",
     "reactedWith_one": "{{names}} reagiu com {{emoji}}",
     "reactedWith_other": "{{names}} reagiram com {{emoji}}",
+    "reactedWithOthers_one": "mais uma pessoa",
+    "reactedWithOthers_other": "mais {{count}} pessoas",
     "reactions": "Reações",
     "threadReplies_one": "{{count}} resposta",
     "threadReplies_other": "{{count}} respostas",

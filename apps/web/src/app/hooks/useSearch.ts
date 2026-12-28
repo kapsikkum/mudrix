@@ -1,6 +1,7 @@
 import { useState, useMemo, useCallback, useRef, useEffect } from 'react';
 import type { TimelineItem } from './useTimeline';
 import { entryBody, entryHtml, entryMasked } from '@/app/features/timeline/message/entry';
+import { createLatestDebouncer, type LatestDebouncer } from './searchDebounce';
 
 export interface SearchState {
   query: string;
@@ -34,27 +35,35 @@ const DEBOUNCE_MS = 150;
 
 export function useSearch(items: TimelineItem[]) {
   const [search, setSearch] = useState<SearchState>(EMPTY);
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const itemsRef = useRef(items);
   itemsRef.current = items;
 
-  const setQuery = useCallback((query: string) => {
-    if (debounceRef.current !== null) clearTimeout(debounceRef.current);
-
-    if (!query.trim()) {
-      setSearch(EMPTY);
-      return;
-    }
-
-    debounceRef.current = setTimeout(() => {
-      debounceRef.current = null;
+  const debouncerRef = useRef<LatestDebouncer<string> | null>(null);
+  if (!debouncerRef.current) {
+    debouncerRef.current = createLatestDebouncer<string>(DEBOUNCE_MS, (query) => {
       const matchIndices: number[] = [];
       itemsRef.current.forEach((item, i) => {
         if (itemMatchesQuery(item, query)) matchIndices.push(i);
       });
       setSearch({ query, matchIndices, activeMatch: 0 });
-    }, DEBOUNCE_MS);
-  }, []);
+    });
+  }
+  const debouncer = debouncerRef.current;
+
+  // A timer left pending by a closed search must not fire into the cleared state afterwards.
+  useEffect(() => () => debouncer.cancel(), [debouncer]);
+
+  const setQuery = useCallback(
+    (query: string) => {
+      if (!query.trim()) {
+        debouncer.cancel();
+        setSearch(EMPTY);
+        return;
+      }
+      debouncer.schedule(query);
+    },
+    [debouncer]
+  );
 
   useEffect(() => {
     const query = search.query;
@@ -93,7 +102,10 @@ export function useSearch(items: TimelineItem[]) {
     });
   }, []);
 
-  const clear = useCallback(() => setSearch(EMPTY), []);
+  const clear = useCallback(() => {
+    debouncer.cancel();
+    setSearch(EMPTY);
+  }, [debouncer]);
 
   const filteredItems = useMemo(() => {
     if (!search.query.trim()) return items;

@@ -9,6 +9,8 @@ import { useSyncReady } from '@/app/hooks/useSync';
 import { useToast } from '@/app/hooks/useToast';
 import { useFirstAccountData } from '@/app/hooks/useFirstAccountData';
 import { showBrowserNotification } from '@/app/hooks/useNotifications';
+import { isAppFocused, isAppVisible } from '@/bridge/windowActivity';
+import { shouldNotifyReminderInBackground } from '@/bridge/backgroundAlerts';
 import { stripReplyFallback } from '@/app/features/timeline/message/textContent';
 import { formatUserId } from '@/util/matrix';
 import { resolveSavedEvent } from '@/util/savedMessages';
@@ -85,7 +87,7 @@ export function useReminderDelivery(client: MudrixClient | null): void {
         actionLabel: t('reminders.open'),
         onClick: open,
       });
-      if (document.hidden || !document.hasFocus()) {
+      if (shouldNotifyReminderInBackground(isAppVisible(), isAppFocused())) {
         void showBrowserNotification(t('reminders.title'), summary, route);
       }
     },

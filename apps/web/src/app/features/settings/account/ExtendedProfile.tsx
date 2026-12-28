@@ -27,7 +27,9 @@ import {
   listTimeZones,
   parsePronounsInput,
   sanitizeBio,
+  type ExtendedProfileFields,
 } from '@/util/profileFields';
+import { extendedDraftFromFields, mergeExtendedDraft } from '@/util/profileDrafts';
 import * as settingsCss from '@/app/components/Settings/Settings.css';
 import { isTouchDevice } from '@/util/touch';
 import { ProfileStyle } from './ProfileStyle';
@@ -190,13 +192,32 @@ export function ExtendedProfile() {
   const [bio, setBio] = useState('');
   const [pronouns, setPronouns] = useState('');
   const [timezone, setTimezone] = useState('');
+  const draftRef = useRef({ bio, pronouns, timezone });
+  draftRef.current = { bio, pronouns, timezone };
+  const seededForRef = useRef<string | null>(null);
+  const prevFieldsRef = useRef<ExtendedProfileFields | null>(null);
 
+  // Seed the drafts on first load / account change only. A refetch (banner or style save
+  // invalidates this query) must not revert drafts the user is still editing: clean fields
+  // follow the server, dirty ones are preserved.
   useEffect(() => {
     if (!fields) return;
-    setBio(fields.bio);
-    setPronouns(formatPronouns(fields.pronouns));
-    setTimezone(fields.timezone ?? '');
-  }, [fields]);
+    const accountKey = client?.userId() ?? '';
+    const prevFields = prevFieldsRef.current;
+    if (seededForRef.current !== accountKey || !prevFields) {
+      const seeded = extendedDraftFromFields(fields);
+      setBio(seeded.bio);
+      setPronouns(seeded.pronouns);
+      setTimezone(seeded.timezone);
+    } else {
+      const merged = mergeExtendedDraft(prevFields, fields, draftRef.current);
+      setBio(merged.bio);
+      setPronouns(merged.pronouns);
+      setTimezone(merged.timezone);
+    }
+    seededForRef.current = accountKey;
+    prevFieldsRef.current = fields;
+  }, [fields, client]);
 
   const browserTz = useMemo(() => browserTimeZone(), []);
   const timezoneOptions = useMemo(() => {
@@ -234,6 +255,9 @@ export function ExtendedProfile() {
         pronouns: pronounsChanged ? parsedPronouns : undefined,
         timezone: timezoneChanged ? timezone || null : undefined,
       });
+      // The save landed: reset the saved drafts to their stored form explicitly.
+      if (bioChanged) setBio(cleanBio);
+      if (pronounsChanged) setPronouns(formatPronouns(parsedPronouns));
       toast.success(t('settings.account.profileSaved'));
     } catch (err) {
       toast.error(t('common.saveFailed', { error: getErrorMessage(err) }));

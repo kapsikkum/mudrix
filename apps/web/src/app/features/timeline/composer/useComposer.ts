@@ -84,7 +84,7 @@ import { splitGalleries, type GalleryBatch } from './galleryBatch';
 import { hasGifConsent, parseGifLink, resolveGifLink } from './gifProviders';
 import { scheduleMessage } from './delayedEvents';
 import { hasEscapeLayer } from '@/app/hooks/escapeLayers';
-import { replyEscapeAction, showReplyCancelledNotice } from './replyEscape';
+import { nextReplyCancelled, replyEscapeAction, showReplyCancelledNotice } from './replyEscape';
 import { emptyDocument, type CustomEditor, type MentionElement } from './editor/types';
 
 const EMPTY_ATTACHMENTS: ComposerAttachment[] = [];
@@ -338,6 +338,14 @@ export function useComposer({
     hasReply: !!replyTo,
     hasDraft: !isEmpty || attachments.length > 0,
   });
+  // Sending or emptying the draft ends the notice for good: clear the flag itself so it
+  // cannot resurface on the next unrelated draft typed in this room.
+  const hasComposerDraft = !isEmpty || attachments.length > 0;
+  useEffect(() => {
+    setReplyCancelled((prev) =>
+      nextReplyCancelled({ cancelled: prev, hasReply: !!replyTo, hasDraft: hasComposerDraft })
+    );
+  }, [hasComposerDraft, replyTo]);
   const setAttachments = useCallback(
     (update: (prev: ComposerAttachment[]) => ComposerAttachment[]) =>
       setAllAttachments((all) => {
