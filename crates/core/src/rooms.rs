@@ -614,8 +614,11 @@ impl MudrixClient {
         let dropped = self.dropped_filter();
         let mut filters: Vec<BoxedFilterFn> = vec![
             Box::new(new_filter_non_left()),
-            // Rooms dropped as stale after a verified leave: the SDK still holds them as joined
-            Box::new(move |room: &RoomListItem| !dropped(room.room_id())),
+            // Rooms dropped as stale after a verified leave: the SDK still holds them as joined.
+            // Only joined rooms are hidden, so a fresh invite for the same room shows again.
+            Box::new(move |room: &RoomListItem| {
+                !crate::joining::stale_dropped_hides(room.state(), dropped(room.room_id()))
+            }),
             Box::new(new_filter_deduplicate_versions()),
             Box::new(|room: &RoomListItem| !room.is_space() || room.state() == RoomState::Invited),
             // Synapse can send a declined remote invite without any state, which the SDK keeps as
@@ -1099,6 +1102,8 @@ impl MudrixClient {
         };
         match self.sdk().join_room_by_id_or_alias(target, &servers).await {
             Ok(room) => {
+                // Joined again after being dropped as stale: show the room again.
+                self.clear_dropped(room.room_id());
                 if known.is_none() {
                     self.remember_join(room.room_id(), Default::default()).await;
                 }
@@ -1109,6 +1114,7 @@ impl MudrixClient {
                     if self.sdk().get_room(id).map(|r| r.state()) == Some(RoomState::Joined) =>
                 {
                     tracing::warn!("Joined {id}, but finishing the join failed: {e}");
+                    self.clear_dropped(&id);
                     Ok(id.to_string())
                 }
                 Some(id) => {
@@ -1200,6 +1206,8 @@ impl MudrixClient {
             }
             _ => {}
         }
+        // Invited (and now joined) again after being dropped as stale: show it again.
+        self.clear_dropped(room.room_id());
         if let Some(user) = dm_with {
             if let Err(e) = self.mark_direct(room.room_id(), &user).await {
                 tracing::warn!("Couldn't mark the joined room as a DM: {e}");
@@ -2640,7 +2648,10 @@ fn preview_of_content(event_type: &str, content: &Value) -> Option<(LastMessageK
         | "m.call.negotiate"
         | "m.call.candidates"
         | "m.call.hangup"
-        | "m.rtc.notification" => (LastMessageKind::Call, String::new()),
+        | "m.rtc.notification"
+        | "org.matrix.msc4075.rtc.notification"
+        | "m.call.notify"
+        | "org.matrix.msc4075.call.notify" => (LastMessageKind::Call, String::new()),
         _ => return None,
     })
 }
@@ -3711,6 +3722,20 @@ mod tests {
             preview_of_content("m.call.invite", &json!({})),
             Some((LastMessageKind::Call, String::new()))
         );
+        // Stable and unstable (MSC4075) call notifications — plus both
+        // `call.notify` spellings, matching what activity counts — preview as calls.
+        for call_type in [
+            "m.rtc.notification",
+            "org.matrix.msc4075.rtc.notification",
+            "m.call.notify",
+            "org.matrix.msc4075.call.notify",
+        ] {
+            assert_eq!(
+                preview_of_content(call_type, &json!({})),
+                Some((LastMessageKind::Call, String::new())),
+                "{call_type}"
+            );
+        }
         // A gallery reads as its caption, or as a picture without one
         for msgtype in crate::content::GALLERY_MSGTYPES {
             let gallery = |body: &str| {

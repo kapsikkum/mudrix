@@ -934,9 +934,7 @@ impl MudrixClient {
             .await?;
         // The SDK only returns a finished buffer, so the ceiling is checked once it is here;
         // returning it would hand the app an unbounded allocation.
-        if bytes.len() as u64 > MAX_MEDIA_BYTES {
-            return Err(media_too_large(MAX_MEDIA_BYTES));
-        }
+        ensure_media_within_limit(bytes.len() as u64)?;
         Ok(bytes)
     }
 
@@ -954,11 +952,15 @@ impl MudrixClient {
                 source,
                 format: MediaFormat::File,
             };
-            return Ok(self
+            let bytes = self
                 .client
                 .media()
                 .get_media_content(&request, true)
-                .await?);
+                .await?;
+            // The encrypted branch downloads the whole file (there is no server thumbnail),
+            // so it must pass the same ceiling as every other media path.
+            ensure_media_within_limit(bytes.len() as u64)?;
+            return Ok(bytes);
         }
         let uri: OwnedMxcUri = mxc.into();
         let method = if crop { Method::Crop } else { Method::Scale };
@@ -975,9 +977,7 @@ impl MudrixClient {
             .media()
             .get_media_content(&request, true)
             .await?;
-        if bytes.len() as u64 > MAX_MEDIA_BYTES {
-            return Err(media_too_large(MAX_MEDIA_BYTES));
-        }
+        ensure_media_within_limit(bytes.len() as u64)?;
         Ok(bytes)
     }
 
@@ -993,6 +993,16 @@ impl MudrixClient {
             .insert(mxc.to_owned(), color.clone());
         Ok(color)
     }
+}
+
+/// Refuses a finished download longer than [`MAX_MEDIA_BYTES`]. Every media path that
+/// returns a buffer from the SDK (plain, thumbnail and the encrypted-persona-avatar
+/// branch) goes through this, so no branch can hand the app an unbounded allocation.
+fn ensure_media_within_limit(len: u64) -> Result<()> {
+    if len > MAX_MEDIA_BYTES {
+        return Err(media_too_large(MAX_MEDIA_BYTES));
+    }
+    Ok(())
 }
 
 const LOGOUT_TIMEOUT: Duration = Duration::from_secs(10);
@@ -1135,6 +1145,18 @@ mod tests {
             "http://matrix.example.org"
         );
         assert!(normalize_restored_homeserver("ftp://matrix.example.org").is_err());
+    }
+
+    #[test]
+    fn media_over_the_ceiling_is_refused_on_every_path() {
+        // At (and under) the limit every path may return its buffer.
+        assert!(ensure_media_within_limit(0).is_ok());
+        assert!(ensure_media_within_limit(MAX_MEDIA_BYTES).is_ok());
+        // One byte over is refused: the encrypted persona avatar branch in
+        // `thumbnail` uses this same check as `media` and plain thumbnails.
+        let error = ensure_media_within_limit(MAX_MEDIA_BYTES + 1).unwrap_err();
+        assert!(error.to_string().contains("100 MiB"), "{error}");
+        assert!(ensure_media_within_limit(u64::MAX).is_err());
     }
 
     fn token_pair(access: &str) -> SessionTokens {

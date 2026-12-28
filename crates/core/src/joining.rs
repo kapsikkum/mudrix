@@ -145,6 +145,44 @@ impl JoinedHereState {
         changed
     }
 
+    /// Marks a room dropped as stale: hidden from the room list (while it is
+    /// still counted as joined) for this session.
+    pub(crate) fn mark_dropped(&self, room_id: &RoomId) {
+        self.dropped
+            .lock()
+            .expect("dropped rooms")
+            .insert(room_id.to_owned());
+    }
+
+    /// Clears a room's dropped mark, waking the room list when it had one: a
+    /// room that is invited or joined again after being dropped as stale must
+    /// show again in this session, not stay hidden until a restart.
+    pub(crate) fn clear_dropped(&self, room_id: &RoomId) -> bool {
+        let removed = self
+            .dropped
+            .lock()
+            .expect("dropped rooms")
+            .remove(room_id);
+        if removed {
+            self.bump();
+        }
+        removed
+    }
+
+    #[cfg(test)]
+    pub(crate) fn is_dropped(&self, room_id: &RoomId) -> bool {
+        self.dropped
+            .lock()
+            .expect("dropped rooms")
+            .contains(room_id)
+    }
+
+    /// A filter that is true for rooms dropped as stale (see `dropped`)
+    pub(crate) fn dropped_filter(&self) -> impl Fn(&RoomId) -> bool + Send + Sync {
+        let dropped = self.dropped.clone();
+        move |id| dropped.lock().expect("dropped rooms").contains(id)
+    }
+
     /// Whether this room's joined-here record still carries the friendship hint.
     pub(crate) fn has_friendship_hint(&self, room_id: &RoomId) -> bool {
         self.rooms
@@ -292,6 +330,14 @@ pub(crate) fn join_hint_droppable(state: Option<RoomState>, has_create: bool) ->
     }
 }
 
+/// Whether a dropped-as-stale mark hides a room in this state. The mark exists
+/// for a stale room the SDK still counts as joined, so it only hides joined
+/// rooms: a fresh invite (or any other state) for the same room shows again
+/// even before the mark is cleared on the next successful join.
+pub(crate) fn stale_dropped_hides(state: RoomState, is_dropped: bool) -> bool {
+    is_dropped && state == RoomState::Joined
+}
+
 /// Whether a stored record survives the load-time prune. Deliberately weaker
 /// than [`join_hint_droppable`]: a joined room whose create already arrived
 /// is kept, because at load the validated set is still empty and dropping
@@ -373,19 +419,20 @@ impl MudrixClient {
 
     /// A filter that is false for rooms dropped as stale (see `dropped`)
     pub(crate) fn dropped_filter(&self) -> impl Fn(&RoomId) -> bool + Send + Sync {
-        let dropped = self.joined_here.dropped.clone();
-        move |id| dropped.lock().expect("dropped rooms").contains(id)
+        self.joined_here.dropped_filter()
+    }
+
+    /// Clears a room's dropped-as-stale mark after it is invited or joined
+    /// again, so the room shows in the list without a client restart.
+    pub(crate) fn clear_dropped(&self, room_id: &RoomId) {
+        self.joined_here.clear_dropped(room_id);
     }
 
     /// Drops a room the homeserver confirms this account has left: hidden from the list at once
     /// (the SDK has no public way to forget a room it still counts as joined), removed from the
     /// persisted store and the event cache, and forgotten as a room joined here.
     pub(crate) async fn drop_stale_room(&self, room_id: &RoomId) {
-        self.joined_here
-            .dropped
-            .lock()
-            .expect("dropped rooms")
-            .insert(room_id.to_owned());
+        self.joined_here.mark_dropped(room_id);
         self.forget_join(room_id).await;
         // Wake the room list even when the room was not one joined here, so its filter rebuilds
         self.joined_here.changes.send_modify(|n| *n += 1);
@@ -835,5 +882,37 @@ mod tests {
         );
         assert!(!removed);
         assert_eq!(*state.changes.borrow(), generation + 1);
+    }
+
+    #[test]
+    fn a_dropped_room_shows_again_when_the_mark_clears_on_reinvite_or_rejoin() {
+        let room: OwnedRoomId = "!abc:hs1".try_into().unwrap();
+        let state = JoinedHereState::default();
+        let dropped = state.dropped_filter();
+        assert!(!dropped(&room));
+        // Dropped as stale after a verified leave-not-found: hidden.
+        state.mark_dropped(&room);
+        assert!(state.is_dropped(&room));
+        assert!(dropped(&room));
+        let generation = *state.changes.borrow();
+        // Invited/joined again: the clear wakes the room list exactly once and
+        // the already-built filter lets the room show.
+        assert!(state.clear_dropped(&room));
+        assert!(!state.is_dropped(&room));
+        assert!(!dropped(&room));
+        assert_eq!(*state.changes.borrow(), generation + 1);
+        // Clearing a room that was never dropped changes and wakes nothing.
+        assert!(!state.clear_dropped(&room));
+        assert_eq!(*state.changes.borrow(), generation + 1);
+    }
+
+    #[test]
+    fn a_dropped_mark_only_hides_a_room_still_counted_as_joined() {
+        // A fresh invite for a dropped room shows even before the mark clears
+        // on accept (the stale ghost this hides is the locally-joined one).
+        assert!(stale_dropped_hides(RoomState::Joined, true));
+        assert!(!stale_dropped_hides(RoomState::Invited, true));
+        assert!(!stale_dropped_hides(RoomState::Joined, false));
+        assert!(!stale_dropped_hides(RoomState::Invited, false));
     }
 }
