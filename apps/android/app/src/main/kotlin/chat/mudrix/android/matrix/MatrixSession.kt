@@ -24,6 +24,8 @@ import chat.mudrix.android.push.KeepAliveService
 import chat.mudrix.android.push.Push
 import chat.mudrix.android.push.PushProvider
 import chat.mudrix.android.ui.L10n
+import chat.mudrix.android.ui.composer.DraftStore
+import chat.mudrix.android.ui.composer.VoiceRecorder
 import chat.mudrix.core.AppInfo
 import chat.mudrix.core.CustomStatus
 import chat.mudrix.core.EncryptionStatus
@@ -130,9 +132,7 @@ class MatrixSession(private val scope: CoroutineScope = MainScope()) {
                         return
                     }
                     SessionStore.remove(stored.session.userId)
-                    MudrixApplication.instance.prefs.forgetChatBackground(stored.session.userId)
-                    clearDecryptedCaches()
-                    MessageNotifier.shared.removeDelivered(stored.session.userId)
+                    purgeAccount(stored.session.userId)
                     reloadAccounts()
                 }
             }
@@ -149,9 +149,10 @@ class MatrixSession(private val scope: CoroutineScope = MainScope()) {
     suspend fun switchAccount(userId: String) {
         if (userId == this.userId || isRestoring || accounts.none { it.userId == userId }) return
         toCompletion {
+            val outgoing = this.userId
             close()
             // The cache is shared by every account, so the next one must not find the last one's files
-            clearDecryptedCaches()
+            if (outgoing != null) discardAccountData(outgoing)
             SessionStore.setActive(userId)
             state = State.Restoring
             restore()
@@ -367,7 +368,7 @@ class MatrixSession(private val scope: CoroutineScope = MainScope()) {
         runCatching { MudrixClient.logoutSession(other.session) }
         Push.forget(userId)
         SessionStore.remove(userId)
-        MessageNotifier.shared.removeDelivered(userId)
+        purgeAccount(userId)
         reloadAccounts()
     }
 
@@ -413,9 +414,10 @@ class MatrixSession(private val scope: CoroutineScope = MainScope()) {
 
     private suspend fun remember(client: MudrixClient, folder: String, store: StoreConfig) = toCompletion {
         val stored = StoredSession(client.session, folder, store.passphrase ?: "")
+        val previous = userId
         close()
         // Signing in replaces whoever was active, so the shared cache must not carry their files over
-        clearDecryptedCaches()
+        if (previous != null && previous != stored.session.userId) discardAccountData(previous) else clearDecryptedCaches()
         SessionStore.all().firstOrNull { it.session.userId == stored.session.userId }
             ?.takeIf { it.storeFolder != folder }
             ?.let { SessionStore.removeStore(it.storeFolder) }
@@ -430,6 +432,8 @@ class MatrixSession(private val scope: CoroutineScope = MainScope()) {
     private suspend fun close() {
         CallManager.shared.signedOut()
         ShareShortcuts.clear(MudrixApplication.instance)
+        // The reminders' timers belong to the account being closed; a pending one must not fire for the next
+        Reminders.shared.stop()
         subscriptions.forEach { it.cancel() }
         subscriptions = emptyList()
         roomList?.stop()
@@ -529,13 +533,29 @@ class MatrixSession(private val scope: CoroutineScope = MainScope()) {
         SessionClients.remove(stored.session.userId)
         Push.forget(stored.session.userId)
         SessionStore.remove(stored.session.userId)
-        MudrixApplication.instance.prefs.forgetChatBackground(stored.session.userId)
-        clearDecryptedCaches()
-        MessageNotifier.shared.removeDelivered(stored.session.userId)
+        purgeAccount(stored.session.userId)
         reloadAccounts()
         KeepAliveService.apply(MudrixApplication.instance)
         state = State.Restoring
         restore()
+    }
+
+    /**
+     * What the device kept for an account that is switched away from: its drafts, the shared
+     * decrypted caches (media, share inbox and voice recordings — every account reads the same
+     * folders, so they go wholesale) and its delivered notifications, reminders included.
+     * The timers themselves stop in [close]. Used by every path that leaves an account behind.
+     */
+    private suspend fun discardAccountData(userId: String) {
+        DraftStore.clearAccount(userId)
+        MessageNotifier.shared.removeDelivered(userId)
+        clearDecryptedCaches()
+    }
+
+    /** [discardAccountData] plus the account's own preferences: the one cleanup a sign-out runs, active or saved */
+    private suspend fun purgeAccount(userId: String) {
+        discardAccountData(userId)
+        MudrixApplication.instance.prefs.forgetChatBackground(userId)
     }
 
     /**
@@ -547,6 +567,8 @@ class MatrixSession(private val scope: CoroutineScope = MainScope()) {
     private suspend fun clearDecryptedCaches() = withContext(Dispatchers.IO) {
         val cache = MudrixApplication.instance.cacheDir
         DECRYPTED_CACHES.forEach { File(cache, it).deleteRecursively() }
+        // Voice recordings are files of their own in the cache root, not a folder
+        cache.listFiles()?.filter { VoiceRecorder.isVoiceFile(it.name) }?.forEach { it.delete() }
     }
 
     companion object {

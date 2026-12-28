@@ -7,6 +7,21 @@ import UIKit
 enum ShareSender {
     private static var busy = false
 
+    enum Outcome: Equatable {
+        /// Every target was sent to: the queued item goes and the share is reported sent
+        case sent
+        /// Something failed: the item stays queued and the failure is shown instead
+        case failed
+        /// No target could be resolved yet: the item stays queued, quietly
+        case pending
+    }
+
+    /// What a finished pass over [resolved] rooms, [sent] of them reached, comes to
+    nonisolated static func outcome(resolved: Int, sent: Int, failed: Bool) -> Outcome {
+        guard resolved > 0 else { return .pending }
+        return failed || sent < resolved ? .failed : .sent
+    }
+
     static func sendPending(roomList: RoomListModel, notifier: MessageNotifier, prefs: AppPreferences,
                             uploadLimit: Int64) async {
         guard !busy else { return }
@@ -23,21 +38,37 @@ enum ShareSender {
             guard !rooms.isEmpty else { continue }
             // Only a share to a single room opens it
             if rooms.count == 1 { openRoom(rooms[0].id, notifier: notifier) }
+            var failed = false
+            var sent = 0
             for room in rooms {
                 let timeline = TimelineModel(client: roomList.client, roomId: room.id)
                 await timeline.start()
+                var roomFailed = false
                 for name in item.files {
-                    guard let url = ShareInbox.fileURL(name, in: item) else { continue }
-                    await timeline.sendFile(at: url, prep: prep)
+                    guard let url = ShareInbox.fileURL(name, in: item) else { roomFailed = true; continue }
+                    if !await timeline.sendFile(at: url, prep: prep) { roomFailed = true }
                 }
-                if let text = item.text { await timeline.send(text) }
-                let avatar = room.avatarUrl.flatMap(ShareInbox.avatarFile).flatMap { UIImage(contentsOfFile: $0.path) }
-                donate(room, avatar: avatar)
+                if let text = item.text, !await timeline.send(text) { roomFailed = true }
+                if roomFailed {
+                    failed = true
+                } else {
+                    sent += 1
+                    let avatar = room.avatarUrl.flatMap(ShareInbox.avatarFile).flatMap { UIImage(contentsOfFile: $0.path) }
+                    donate(room, avatar: avatar)
+                }
             }
-            ShareInbox.remove(item)
-            CopyToast.shared.show(rooms.count == 1
-                ? L10n.format("share.sentTo", rooms[0].displayName)
-                : L10n.plural("share.sentToRooms", count: rooms.count, rooms.count))
+            // Only a share that reached every room is done with: a failed send keeps its item queued
+            switch outcome(resolved: rooms.count, sent: sent, failed: failed) {
+            case .sent:
+                ShareInbox.remove(item)
+                CopyToast.shared.show(rooms.count == 1
+                    ? L10n.format("share.sentTo", rooms[0].displayName)
+                    : L10n.plural("share.sentToRooms", count: rooms.count, rooms.count))
+            case .failed:
+                CopyToast.shared.show(L10n.format("timeline.sendFailedGeneric"), .error)
+            case .pending:
+                break
+            }
         }
     }
 

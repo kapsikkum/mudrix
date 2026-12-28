@@ -156,7 +156,16 @@ class MessageNotifier {
         badge = count
     }
 
-    fun removeDelivered(userId: String) = cancel { it.tag?.startsWith("$userId|") == true }
+    /**
+     * Drops everything shown for [userId]: its room notifications, the reminders that fell due
+     * and the unsent-reply notices, and the summary over them. Reminder and unsent tags carry the
+     * account too (`reminder|<userId>|<event>`, `unsent|<userId>|<room>`); tags written before
+     * they did have no account in them and are dropped for whichever account is being purged.
+     */
+    fun removeDelivered(userId: String) {
+        cancel { notificationBelongsToAccount(it.tag, userId) }
+        manager.cancel("summary|$userId", SUMMARY_ID)
+    }
 
     /** Drops the notifications of one room, e.g. when it is opened */
     fun clear(roomId: String) {
@@ -279,7 +288,8 @@ class MessageNotifier {
         val system = context.getSystemService(NotificationManager::class.java) ?: return
         val cancelled = system.activeNotifications.filter { it.tag?.startsWith("summary|") != true && matches(it) }
         cancelled.forEach { manager.cancel(it.tag, it.id) }
-        cancelled.mapNotNull { it.tag?.substringBefore('|') }.distinct().forEach(::refreshSummary)
+        // Only room tags start with the account; reminder/unsent tags would name a bogus summary
+        cancelled.mapNotNull { it.tag?.substringBefore('|') }.filter { it.startsWith("@") }.distinct().forEach(::refreshSummary)
     }
 
     private val inForeground get() = ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
@@ -581,7 +591,7 @@ class MessageNotifier {
         createChannels()
         val open = PendingIntent.getActivity(
             context,
-            "reminder|$eventId".hashCode(),
+            "reminder|$userId|$eventId".hashCode(),
             Intent(context, NotifierActivity::class.java)
                 .putExtra(EXTRA_ROOM, roomId)
                 .putExtra(EXTRA_USER, userId)
@@ -599,7 +609,7 @@ class MessageNotifier {
             .setContentIntent(open)
             .build()
         try {
-            manager.notify("reminder|$eventId", eventId.hashCode(), notification)
+            manager.notify("reminder|$userId|$eventId", eventId.hashCode(), notification)
         } catch (_: SecurityException) {
         }
     }
@@ -766,7 +776,7 @@ class MessageNotifier {
             .setContentIntent(openIntent(roomId, userId))
             .build()
         try {
-            manager.notify("unsent|$roomId", text.hashCode(), notification)
+            manager.notify("unsent|$userId|$roomId", text.hashCode(), notification)
         } catch (_: SecurityException) {
         }
     }
@@ -824,6 +834,19 @@ internal fun actionUsesStoredClient(userId: String?, activeUserId: String?): Boo
 
 /** Whether a finished notification action takes its notification down: only once the action worked */
 internal fun actionClearsNotification(succeeded: Boolean): Boolean = succeeded
+
+/**
+ * Whether a notification [tag] belongs to [userId]: a room tag (`<userId>|<room>`), the summary
+ * over them, or a reminder/unsent tag naming the account. Legacy reminder/unsent tags
+ * (`reminder|<event>`, `unsent|<room>`) name no account; they belong to whichever purge finds them.
+ */
+internal fun notificationBelongsToAccount(tag: String?, userId: String): Boolean {
+    if (tag == null) return false
+    if (tag == "summary|$userId") return true
+    if (tag.startsWith("$userId|") || tag.startsWith("reminder|$userId|") || tag.startsWith("unsent|$userId|")) return true
+    val legacy = tag.substringAfter('|', "")
+    return (tag.startsWith("reminder|") || tag.startsWith("unsent|")) && '|' !in legacy
+}
 
 /** Whether a read room's latest activity covers a notification posted for an event at [notificationTs] */
 internal fun isSeen(latestActivity: Long, notificationTs: Long): Boolean = latestActivity >= notificationTs
