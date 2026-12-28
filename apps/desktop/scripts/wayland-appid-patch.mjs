@@ -1,8 +1,9 @@
 // Generates a patched tauri-runtime-cef copy at build time (no vendoring):
 // cargo metadata (locked) -> git archive of the pinned rev -> git apply.
-// Two temporary patches (Wayland app-id, Wayland frameless drag regions) are
-// applied to the copy; each auto-skips when the pinned source already carries
-// an equivalent upstream fix (marker check, then reverse-apply check) and
+// Four temporary patches (Wayland app-id, Wayland frameless drag regions,
+// native-Wayland drag-and-drop, CEF popup scheme registration) are applied
+// to the copy; each auto-skips when the pinned source already carries an
+// equivalent upstream fix (marker check, then reverse-apply check) and
 // fails clearly on drift. Caller cleans up via the returned cleanup().
 // Linux dev/build only.
 import { spawnSync } from 'node:child_process';
@@ -59,6 +60,38 @@ export function framelessPatchAction(sources) {
   const hasBoundsSupport = /window_bounds_changed/.test(text) && /Resized/.test(text);
   if (hasDragHandler && hasBoundsSupport) return 'skip';
   return 'apply';
+}
+
+/** Pinned-runtime sources the native-Wayland drag-drop patch touches. */
+export const DRAG_DROP_SOURCE_FILES = {
+  waylandMod: 'src/wayland/mod.rs',
+  waylandWebview: 'src/wayland/webview.rs',
+};
+
+/**
+ * Whether the pinned source already delivers native-Wayland drag-drop
+ * upstream: the script events are converted and emitted as window events,
+ * and the webview build no longer forces the handler off. A partial match
+ * still tries to apply (and then fails clearly on drift).
+ */
+export function dragDropPatchAction(sources) {
+  const text = typeof sources === 'string' ? sources : Object.values(sources ?? {}).join('\n');
+  const handled = /event_from_script_event/.test(text) && /WindowEvent::DragDrop/.test(text);
+  const enabled = !/drag_drop_handler_enabled\s*=\s*false/.test(text);
+  if (handled && enabled) return 'skip';
+  return 'apply';
+}
+
+/** The one pinned-runtime source the CEF popup patch touches. */
+export const POPUP_SOURCE_FILE = 'src/cef_impl/client/life_span.rs';
+
+/**
+ * Whether the pinned source already registers custom schemes for native
+ * popup browsers upstream (the marker is the registration helper itself).
+ */
+export function popupPatchAction(source) {
+  const text = typeof source === 'string' ? source : Object.values(source ?? {}).join('\n');
+  return /register_popup_schemes/.test(text) ? 'skip' : 'apply';
 }
 
 /**
@@ -154,9 +187,32 @@ const PATCH_DEFS = {
     driftHint:
       'Check whether upstream added the drag-region handler (set_draggable_regions) and Resized/bounds support; otherwise refresh apps/desktop/patches/wayland-frameless.patch.',
   },
+  'wayland-drag-drop': {
+    label: 'wayland-drag-drop workaround',
+    driftHint:
+      'Check whether upstream stopped forcing drag_drop_handler_enabled off on Wayland and forwards DragDropScriptEvent as WindowEvent::DragDrop; otherwise refresh apps/desktop/patches/wayland-drag-drop.patch.',
+  },
+  'cef-popup-schemes': {
+    label: 'cef-popup-schemes workaround',
+    driftHint:
+      'Check whether upstream registers custom schemes for native popup browsers (register_popup_schemes in life_span.rs); otherwise refresh apps/desktop/patches/cef-popup-schemes.patch.',
+  },
 };
 
-function normalizePatches({ patchPath, framelessPatchPath, patchPaths }) {
+function idFromPatchPath(path) {
+  if (path.includes('frameless')) return 'wayland-frameless';
+  if (path.includes('drag-drop')) return 'wayland-drag-drop';
+  if (path.includes('popup')) return 'cef-popup-schemes';
+  return 'wayland-appid';
+}
+
+function normalizePatches({
+  patchPath,
+  framelessPatchPath,
+  dragDropPatchPath,
+  popupPatchPath,
+  patchPaths,
+}) {
   const entries = [];
   const add = (id, path) => {
     if (!path) return;
@@ -169,19 +225,18 @@ function normalizePatches({ patchPath, framelessPatchPath, patchPaths }) {
   if (patchPaths?.length) {
     for (const entry of patchPaths) {
       if (typeof entry === 'string') {
-        add(entry.includes('frameless') ? 'wayland-frameless' : 'wayland-appid', entry);
+        add(idFromPatchPath(entry), entry);
       } else {
         const entryPath = entry.path ?? entry.patchPath;
-        add(
-          entry.id ?? (entryPath?.includes('frameless') ? 'wayland-frameless' : 'wayland-appid'),
-          entryPath
-        );
+        add(entry.id ?? idFromPatchPath(entryPath ?? ''), entryPath);
       }
     }
     return entries;
   }
   add('wayland-appid', patchPath);
   add('wayland-frameless', framelessPatchPath);
+  add('wayland-drag-drop', dragDropPatchPath);
+  add('cef-popup-schemes', popupPatchPath);
   return entries;
 }
 
@@ -193,6 +248,8 @@ export function generatePatchedRuntime({
   manifestPath,
   patchPath,
   framelessPatchPath,
+  dragDropPatchPath,
+  popupPatchPath,
   patchPaths,
   triple = linuxTargetTriple(),
 }) {
@@ -214,7 +271,13 @@ export function generatePatchedRuntime({
       `cargo metadata: ${e.message} (a present Cargo.lock is required; it is never modified)`
     );
   }
-  const patches = normalizePatches({ patchPath, framelessPatchPath, patchPaths });
+  const patches = normalizePatches({
+    patchPath,
+    framelessPatchPath,
+    dragDropPatchPath,
+    popupPatchPath,
+    patchPaths,
+  });
   const root = mkdtempSync(join(tmpdir(), 'mudrix-runtime-patches-'));
   const dir = join(root, 'tauri-runtime-cef');
   try {
@@ -235,12 +298,25 @@ export function generatePatchedRuntime({
         key === 'waylandWindow' ? winSource : readIfExists(join(dir, rel)),
       ])
     );
+    const dragDropSources = Object.fromEntries(
+      Object.entries(DRAG_DROP_SOURCE_FILES).map(([key, rel]) => [
+        key,
+        readIfExists(join(dir, rel)),
+      ])
+    );
+    const popupSource = readIfExists(join(dir, POPUP_SOURCE_FILE));
     const pristineSkip = new Set();
     for (const patch of patches) {
       if (patch.id === 'wayland-appid' && runtimePatchAction(winSource) === 'skip') {
         pristineSkip.add(patch.id);
       }
       if (patch.id === 'wayland-frameless' && framelessPatchAction(framelessSources) === 'skip') {
+        pristineSkip.add(patch.id);
+      }
+      if (patch.id === 'wayland-drag-drop' && dragDropPatchAction(dragDropSources) === 'skip') {
+        pristineSkip.add(patch.id);
+      }
+      if (patch.id === 'cef-popup-schemes' && popupPatchAction(popupSource) === 'skip') {
         pristineSkip.add(patch.id);
       }
     }

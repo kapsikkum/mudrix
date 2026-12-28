@@ -300,6 +300,20 @@ fn select_backend(
     }
 }
 
+/// Whether a CEF popup may open as a native window (pure, for tests): only
+/// the call popout page, only from the main window, only on the app's own
+/// origins. The caller additionally excludes native Wayland, whose runtime
+/// is single-window and closes popups (#478), so allowing the popup there
+/// would only churn a window that dies at once.
+#[cfg(target_os = "linux")]
+fn popout_popup_allowed(label: &str, url: &str) -> bool {
+    if label != MAIN_WINDOW {
+        return false;
+    }
+    Url::parse(url)
+        .is_ok_and(|url| url.path() == "/desktop/call-window.html" && is_app_url(&url))
+}
+
 /// Whether the window is created with server decorations (pure, for tests).
 /// A frameless-capable build honours the setting (`System` only); without
 /// the fix a native Wayland window is always decorated.
@@ -413,7 +427,15 @@ fn start_cef() -> bool {
         tauri_runtime_cef::run_cef_helper_process();
         return false;
     }
-    tauri_runtime_cef::set_popup_policy(|_| false);
+    // Popups are denied except the call popout page, and only off native
+    // Wayland (single-window runtime, see `popout_popup_allowed`). The
+    // cef-popup-schemes runtime patch registers the app schemes for the
+    // popup browser, whose id the per-browser registry would otherwise
+    // miss; without it the popup page would not load (#476).
+    let allow_native_popup = !wayland;
+    tauri_runtime_cef::set_popup_policy(move |request| {
+        allow_native_popup && popout_popup_allowed(request.webview_label, request.url)
+    });
     tauri_runtime_cef::set_permission_policy(|request, responder| {
         use tauri_runtime_cef::DenyReason;
         let local = request
@@ -880,7 +902,10 @@ mod store_location_tests {
 
 #[cfg(all(test, target_os = "linux"))]
 mod backend_selection_tests {
-    use super::{linux_decorations, select_backend, wayland_startup_frame, LinuxBackend};
+    use super::{
+        linux_decorations, popout_popup_allowed, select_backend, wayland_startup_frame,
+        LinuxBackend,
+    };
 
     #[test]
     fn custom_styles_use_x11_whenever_a_display_exists() {
@@ -1038,6 +1063,39 @@ mod backend_selection_tests {
         assert!(linux_decorations(false, true, false));
         assert!(linux_decorations(true, true, false));
         assert!(!linux_decorations(false, false, false));
+    }
+
+    #[test]
+    fn only_the_call_popout_page_from_the_main_window_may_popup() {
+        assert!(popout_popup_allowed(
+            "main",
+            "tauri://localhost/desktop/call-window.html"
+        ));
+        // The Vite dev origin counts only in debug builds (see is_app_url).
+        assert_eq!(
+            popout_popup_allowed("main", "http://localhost:5190/desktop/call-window.html"),
+            cfg!(debug_assertions)
+        );
+        for (label, url) in [
+            // Another webview asking is not the call popout.
+            ("share-picker", "tauri://localhost/desktop/call-window.html"),
+            // The right path on a foreign origin is not our page.
+            ("main", "https://example.com/desktop/call-window.html"),
+            ("main", "http://localhost:5180/desktop/call-window.html"),
+            ("main", "http://tauri.localhost.evil.com/desktop/call-window.html"),
+            // App origin, wrong page.
+            ("main", "tauri://localhost/desktop/screenshare-bar.html"),
+            ("main", "tauri://localhost/desktop/call-window.html/extra"),
+            ("main", "tauri://localhost/"),
+            ("main", "about:blank"),
+            ("main", "not a url"),
+            ("main", ""),
+        ] {
+            assert!(
+                !popout_popup_allowed(label, url),
+                "{label} {url:?} must be refused"
+            );
+        }
     }
 
     #[test]

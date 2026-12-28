@@ -6,11 +6,13 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import {
+  dragDropPatchAction,
   framelessPatchAction,
   generatePatchedRuntime,
   insertPathsOverride,
   linuxTargetTriple,
   parsePinnedRuntime,
+  popupPatchAction,
   runtimePatchAction,
   waylandFramelessEnvValue,
 } from './wayland-appid-patch.mjs';
@@ -18,6 +20,8 @@ import {
 const scriptsDir = dirname(fileURLToPath(import.meta.url));
 const patchPath = join(scriptsDir, '..', 'patches', 'wayland-appid.patch');
 const framelessPatchPath = join(scriptsDir, '..', 'patches', 'wayland-frameless.patch');
+const dragDropPatchPath = join(scriptsDir, '..', 'patches', 'wayland-drag-drop.patch');
+const popupPatchPath = join(scriptsDir, '..', 'patches', 'cef-popup-schemes.patch');
 const DIR = '/tmp/with space/tauri-runtime-cef';
 
 test('insertPathsOverride: after first --, app args preserved, spaces safe', () => {
@@ -119,6 +123,63 @@ test('framelessPatchAction skips only when handler and bounds support are both p
   assert.equal(framelessPatchAction('fn unrelated() {}'), 'apply');
 });
 
+test('drag-drop patch file: enables the handler and emits WindowEvent::DragDrop, no eprintln', () => {
+  const patch = readFileSync(dragDropPatchPath, 'utf8');
+  assert.match(patch, /event_from_script_event/);
+  assert.match(patch, /WindowEvent::DragDrop/);
+  assert.match(patch, /pending\.webview_attributes\.drag_drop_handler_enabled,/);
+  // The forced-off line must be removed, never added.
+  assert.ok(!/^\+.*drag_drop_handler_enabled = false/m.test(patch));
+  assert.ok(!patch.includes('eprintln'));
+  const files = [...patch.matchAll(/^diff --git a\/(\S+) b\/(\S+)$/gm)].map((m) => m[1]);
+  assert.deepEqual(files, ['src/wayland/mod.rs', 'src/wayland/webview.rs']);
+});
+
+test('dragDropPatchAction skips only when events are handled and the handler is not forced off', () => {
+  const fixed =
+    'if let Some(event) = event_from_script_event(&state, event) { ' +
+    'self.emit_window_event(window_id, WindowEvent::DragDrop(event)); }';
+  assert.equal(dragDropPatchAction(fixed), 'skip');
+  assert.equal(dragDropPatchAction({ waylandMod: fixed, waylandWebview: '' }), 'skip');
+  // Pinned behaviour: script events discarded and handler forced off.
+  assert.equal(
+    dragDropPatchAction(
+      'Message::DragDropScriptEvent { .. } => {} pending.webview_attributes.drag_drop_handler_enabled = false;'
+    ),
+    'apply'
+  );
+  // Partial upstream fixes are not the full fix: still apply (then drift-check).
+  assert.equal(
+    dragDropPatchAction('pending.webview_attributes.drag_drop_handler_enabled'),
+    'apply'
+  );
+  assert.equal(dragDropPatchAction('WindowEvent::DragDrop(event);'), 'apply');
+  assert.equal(dragDropPatchAction('fn unrelated() {}'), 'apply');
+});
+
+test('popup patch file: registers popup schemes and carries the registry, no eprintln', () => {
+  const patch = readFileSync(popupPatchPath, 'utf8');
+  assert.match(patch, /register_popup_schemes/);
+  assert.match(patch, /unregister_popup_schemes/);
+  assert.match(patch, /scheme_registry: request_handler::SchemeRegistry/);
+  assert.match(patch, /scheme_registry\.clone\(\)/);
+  assert.ok(!patch.includes('eprintln'));
+  const files = [...patch.matchAll(/^diff --git a\/(\S+) b\/(\S+)$/gm)].map((m) => m[1]);
+  assert.deepEqual(files, [
+    'src/cef_impl/client/life_span.rs',
+    'src/cef_impl/client/mod.rs',
+    'src/wayland/webview.rs',
+    'src/webview.rs',
+  ]);
+});
+
+test('popupPatchAction skips only when popup scheme registration is present', () => {
+  assert.equal(popupPatchAction('fn register_popup_schemes(&self, id: i32) {}'), 'skip');
+  assert.equal(popupPatchAction({ lifeSpan: 'register_popup_schemes' }), 'skip');
+  assert.equal(popupPatchAction('fn on_after_created(..) {}'), 'apply');
+  assert.equal(popupPatchAction(''), 'apply');
+});
+
 test('waylandFramelessEnvValue: only Linux dev/build, custom mode, pin flag true', () => {
   const base = {
     platform: 'linux',
@@ -163,7 +224,13 @@ test('generatePatchedRuntime end-to-end (needs cargo + a locked manifest)', () =
   if (spawnSync('cargo', ['--version'], { encoding: 'utf8' }).status !== 0) return;
   const manifestPath = join(scriptsDir, '..', 'src-tauri', 'Cargo.toml');
   if (!existsSync(manifestPath)) return; // only runs inside the Mudrix tree
-  const result = generatePatchedRuntime({ manifestPath, patchPath, framelessPatchPath });
+  const result = generatePatchedRuntime({
+    manifestPath,
+    patchPath,
+    framelessPatchPath,
+    dragDropPatchPath,
+    popupPatchPath,
+  });
   try {
     assert.match(result.rev, /^[0-9a-f]{40}$/);
     if (result.upstream) {
@@ -178,6 +245,17 @@ test('generatePatchedRuntime end-to-end (needs cargo + a locked manifest)', () =
         assert.ok(drag.includes('on_draggable_regions_changed'));
         assert.ok(drag.includes('set_draggable_regions'));
         assert.ok(win.includes('on_window_bounds_changed'));
+      }
+      if (result.applied.includes('wayland-drag-drop')) {
+        const waylandMod = readFileSync(join(result.dir, 'src/wayland/mod.rs'), 'utf8');
+        const waylandWebview = readFileSync(join(result.dir, 'src/wayland/webview.rs'), 'utf8');
+        assert.ok(waylandMod.includes('WindowEvent::DragDrop(event)'));
+        assert.ok(!waylandWebview.includes('drag_drop_handler_enabled = false'));
+      }
+      if (result.applied.includes('cef-popup-schemes')) {
+        const lifeSpan = readFileSync(join(result.dir, 'src/cef_impl/client/life_span.rs'), 'utf8');
+        assert.ok(lifeSpan.includes('register_popup_schemes'));
+        assert.ok(lifeSpan.includes('unregister_popup_schemes'));
       }
     }
   } finally {

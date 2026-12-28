@@ -73,6 +73,21 @@ pub async fn show_screen_share_bar(
         }
         let _ = bar.show();
     } else {
+        // Native Wayland's runtime has one top-level window (#478), so the
+        // bar can never open there: skip the doomed creation instead of
+        // erroring on every share. Stop-sharing stays reachable from the
+        // call window itself.
+        #[cfg(target_os = "linux")]
+        if crate::wayland_window() {
+            static LOGGED: std::sync::Once = std::sync::Once::new();
+            LOGGED.call_once(|| {
+                eprintln!(
+                    "[desktop] screen share bar unavailable on native Wayland; \
+                     stop sharing from the call window"
+                );
+            });
+            return Ok(());
+        }
         let mut builder = WebviewWindowBuilder::new(&app, BAR_WINDOW, WebviewUrl::App(path.into()))
             .title(crate::dev::name(&app))
             .inner_size(BAR_WIDTH, BAR_HEIGHT)

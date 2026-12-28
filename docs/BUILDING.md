@@ -28,16 +28,37 @@ For local `MUDRIX_CEF_DIST_MODE=custom` builds, provision the same distribution 
 first. `MUDRIX_CEF_DIST_DIR`, if set, must resolve to that directory. See [CEF_CODECS.md](CEF_CODECS.md).
 
 The Linux `dev` and `build` wrapper also handles the temporary runtime patches in
-`apps/desktop/patches/` (`wayland-appid.patch`, `wayland-frameless.patch`) for a temporary
-copy of the locked `tauri-runtime-cef` revision using Git and tar, injected through a
-temporary Cargo paths override. Direct `cargo build` skips this override (and the capability
-flag below), so it never gets native frameless windows. The app-id patch works around cef-rs
-152 dropping the app ID when returning Linux window properties; the frameless patch forwards
-CEF's `-webkit-app-region` drag regions to the Wayland window and reports bounds resizes, so
-a custom-style start can run without server decorations on native Wayland. Each patch
-auto-skips when the pinned runtime already carries the equivalent upstream fix (marker
-check, then reverse-apply check) and fails clearly on drift. Once upstream carries a fix and
-the pin includes that revision, delete its patch file and wrapper hook.
+`apps/desktop/patches/` (`wayland-appid.patch`, `wayland-frameless.patch`,
+`wayland-drag-drop.patch`, `cef-popup-schemes.patch`; see `apps/desktop/patches/README.md`)
+for a temporary copy of the locked `tauri-runtime-cef` revision using Git and tar, injected
+through a temporary Cargo paths override. Direct `cargo build` skips this override (and the
+capability flag below), so it never gets native frameless windows. The app-id patch works
+around cef-rs 152 dropping the app ID when returning Linux window properties; the frameless
+patch forwards CEF's `-webkit-app-region` drag regions to the Wayland window and reports
+bounds resizes, so a custom-style start can run without server decorations on native
+Wayland; the drag-drop patch stops the native-Wayland webview build forcing the drag-drop
+handler off and forwards its script events as window events, so files dropped from a file
+manager attach again (#477; the timeline also keeps its DOM drop as a fallback); the popup
+patch registers the opener's custom schemes for native CEF popup browsers, whose ids the
+per-browser scheme registry would otherwise miss, so the call pop-out page can load in a
+native popup (#476). Each patch auto-skips when the pinned runtime already carries the
+equivalent upstream fix (marker check, then reverse-apply check) and fails clearly on drift.
+Once upstream carries a fix and the pin includes that revision, delete its patch file and
+wrapper hook.
+
+Two native-Wayland runtime limits remain, by design of the pinned runtime rather than the
+app (#478): it keeps a single top-level window (`src/wayland/mod.rs` rejects every further
+`CreateWindow`, and its popup delegate closes native popups), so secondary windows cannot
+open there at all — no call pop-out (the page hides the button), no screen-share bar (the
+shell skips it and logs once; stop sharing from the call window), and no share-picker
+window (the command fails and the web app falls back to its in-page picker). Giving the
+runtime real multi-window support is an upstream-shaped redesign of its Wayland app (one
+`window` field drives all routing, closing and exit), not a build-time patch; until then
+`MUDRIX_WAYLAND=0` (with `DISPLAY` present) remains the escape to the X11 backend, which
+supports every window. The call pop-out on X11 goes through the runtime's popup policy
+(`popout_popup_allowed` in `lib.rs` allows only the call page from the main window); the
+Tauri `on_new_window` handler itself cannot run under CEF, whose
+`NewWindowFeatures` would need a WebKitGTK view.
 
 The frameless patch alone does not switch the app over: `run-tauri.mjs` sets
 `MUDRIX_CEF_WAYLAND_FRAMELESS=1` (the `wayland_frameless` cfg in `src-tauri/build.rs`) only

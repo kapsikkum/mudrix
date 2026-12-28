@@ -17,11 +17,12 @@
 //   - $LD_LIBRARY_PATH prefixed with the staged cef-dist directory so
 //     linuxdeploy (AppImage bundling) can resolve libcef.so.
 // Linux `dev`/`build` only (never `bundle`): a build-time generated,
-// patched tauri-runtime-cef copy (the temporary Wayland app-id and
-// frameless drag-region fixes in patches/, see wayland-appid-patch.mjs) is
-// injected via a temporary Cargo paths override after the first `--`. No
-// vendoring, no Cargo.lock changes. Each patch auto-skips when the pinned
-// runtime already carries the equivalent upstream fix.
+// patched tauri-runtime-cef copy (the temporary Wayland app-id, frameless
+// drag-region, native-Wayland drag-and-drop and CEF popup scheme fixes in
+// patches/, see wayland-appid-patch.mjs) is injected via a temporary Cargo
+// paths override after the first `--`. No vendoring, no Cargo.lock changes.
+// Each patch auto-skips when the pinned runtime already carries the
+// equivalent upstream fix.
 // $MUDRIX_CEF_WAYLAND_FRAMELESS=1 (the `wayland_frameless` cfg in
 // src-tauri/build.rs) is set only for a Linux dev/build in custom
 // distribution mode whose pin marks the custom CEF as frameless-capable
@@ -90,10 +91,12 @@ if (isLinuxCefBuild && command !== 'bundle') {
       manifestPath: join(desktopDir, 'src-tauri/Cargo.toml'),
       patchPath: join(scriptsDir, '..', 'patches', 'wayland-appid.patch'),
       framelessPatchPath: join(scriptsDir, '..', 'patches', 'wayland-frameless.patch'),
+      dragDropPatchPath: join(scriptsDir, '..', 'patches', 'wayland-drag-drop.patch'),
+      popupPatchPath: join(scriptsDir, '..', 'patches', 'cef-popup-schemes.patch'),
     });
     if (patchedRuntime.upstream) {
       console.log(
-        'Linux CEF: pinned runtime already handles the Wayland app id and frameless drag regions; no patches applied'
+        'Linux CEF: pinned runtime already carries the temporary fixes; no patches applied'
       );
     } else {
       console.log(

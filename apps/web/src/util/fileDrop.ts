@@ -4,9 +4,11 @@
  * Tauri replaces the webview's drop target with its own, which turns off `AllowExternalDrop` and
  * with it the `dragenter`/`dragover`/`drop` events a drop zone needs, so windows call
  * `disable_drag_drop_handler()` to give the page those events back. The one exception is the main
- * window on Linux (CEF): it keeps Tauri's handler, the CEF runtime reports the dropped files'
- * native paths, and the shell reads them back through `readFilePaths` — the shell,
- * not the page, decides which paths may be read, and folders are filtered out there.
+ * window on Linux (CEF): it keeps Tauri's handler (the CEF bridge script does not block the DOM
+ * events), the CEF runtime reports the dropped files' native paths, and the shell reads them
+ * back through `readFilePaths` — the shell, not the page, decides which paths may be read, and
+ * folders are filtered out there. The timeline listens to both: the native paths win when they
+ * arrive, the DOM files cover backends whose runtime reports no native drop.
  */
 
 const FILES = 'Files';

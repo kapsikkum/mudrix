@@ -1,0 +1,50 @@
+diff --git a/src/wayland/mod.rs b/src/wayland/mod.rs
+index f82c614..f399a9c 100644
+--- a/src/wayland/mod.rs
++++ b/src/wayland/mod.rs
+@@ -155,7 +155,21 @@ impl<T: UserEvent> App<T> {
+           webview::handle_message(window_id, window, message);
+         }
+       }
+-      Message::DragDropScriptEvent { .. } => {}
++      Message::DragDropScriptEvent {
++        window_id,
++        drag_drop_state,
++        event,
++        ..
++      } => {
++        // The CEF drag handler collected the dropped paths and the injected
++        // script reported the positions; hand the drop to Tauri as a window
++        // event, exactly as the X11 runtime does (runtime.rs).
++        if let Some(event) =
++          crate::cef_impl::client::event_from_script_event(&drag_drop_state, event)
++        {
++          self.emit_window_event(window_id, WindowEvent::DragDrop(event));
++        }
++      }
+       Message::Task(task) => task(),
+       Message::RequestExit(code) => {
+         if self.request_exit(Some(code)) {
+diff --git a/src/wayland/webview.rs b/src/wayland/webview.rs
+index a46ae1b..7561847 100644
+--- a/src/wayland/webview.rs
++++ b/src/wayland/webview.rs
+@@ -54,7 +54,8 @@ pub(super) fn build<T: UserEvent>(
+   theme: Option<Theme>,
+   mut pending: PendingWebview<T, CefRuntime<T>>,
+ ) -> Option<(AppWebview, NativeWindow)> {
+-  pending.webview_attributes.drag_drop_handler_enabled = false;
++  // Keep the caller's drag-drop setting (the main window enables it): forcing
++  // it off here also drops the bridge init script, so no drop ever arrives.
+   let scripts = initialization_scripts(&mut pending.webview_attributes);
+   let uri_scheme_protocols: Arc<HashMap<String, Arc<Box<UriSchemeProtocolHandler>>>> = Arc::new(
+     pending
+@@ -84,7 +85,7 @@ pub(super) fn build<T: UserEvent>(
+     (cfg!(debug_assertions) || cfg!(feature = "devtools"))
+       && pending.webview_attributes.devtools.unwrap_or(true),
+     browser_client::DragDropEventTarget::Window,
+-    false,
++    pending.webview_attributes.drag_drop_handler_enabled,
+     Arc::new(Mutex::new(browser_client::DragDropState::default())),
+     handlers,
+     context.proxy.clone(),
