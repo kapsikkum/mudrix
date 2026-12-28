@@ -19,7 +19,7 @@ pub(crate) mod link;
 pub(crate) mod pending;
 pub(crate) mod seen_invites;
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, Weak};
 use std::time::Duration;
 
@@ -185,6 +185,27 @@ fn auto_verify_exhausted(attempts: u32) -> bool {
     attempts.saturating_add(1) >= AUTO_ACCEPT_VERIFY_ATTEMPTS
 }
 
+/// Whether a room remembered from a successful outgoing send (see
+/// `FriendsState::outgoing_sent`) may be returned again by a later send: we are
+/// still joined to it. The room type is immutable and this client created the room
+/// as a friendship room moments ago, so no type re-check could add anything (and
+/// the cached type may not have synced yet). A room we have since left or been
+/// banned from is dropped instead, so the later send proceeds to a fresh room as
+/// after any ended request.
+fn fresh_outgoing_room_usable(is_joined: bool) -> bool {
+    is_joined
+}
+
+/// Whether a locally known room state is one the left/banned friendship clean-up
+/// scan may forget from: we are out of the room (left, or banned by the other side)
+/// and it can never be re-joined from here. Banned rooms are omitted by every
+/// snapshot path, so without this a friendship room banned by another device would
+/// never be seen by the clean-up and would sit in the store (and its mute rule)
+/// forever.
+fn friendship_forget_candidate_state(state: RoomState) -> bool {
+    matches!(state, RoomState::Left | RoomState::Banned)
+}
+
 /// One room-scoped pending intent (see `pending`): retries only ever touch this
 /// room, so an intent recorded for an incomplete room can never fire on a newer
 /// friendship with the same person.
@@ -295,6 +316,14 @@ pub(crate) struct FriendsState {
     /// then re-reads snapshots and finds the first one's room (cross-device duplicates are
     /// still possible and resolve through the crossed-request rule).
     send_lock: tokio::sync::Mutex<()>,
+    /// Rooms this client successfully sent a friend request to this session, by the
+    /// invited user: the raw invite stores no local target member, and the targeted
+    /// snapshot prefilter excludes a fresh joined room with no member event for the
+    /// target yet, so without this a second send before sync would create a duplicate
+    /// room. Entries are re-checked on every reuse (still joined by us) and dropped
+    /// when the room is forgotten or stops being usable, so a stale entry can never
+    /// swallow a later, legitimate new request.
+    outgoing_sent: Mutex<HashMap<String, String>>,
     /// Serializes consent-changing actions against each other: accepting (above all the
     /// crossed-request auto-join, which re-resolves its winner immediately before joining),
     /// cancelling, declining, removing/blocking, and the queued retries of those. Without
@@ -342,6 +371,7 @@ impl Default for FriendsState {
             cleanup_inflight: Mutex::default(),
             seen_invited_friendships: Mutex::default(),
             send_lock: tokio::sync::Mutex::new(()),
+            outgoing_sent: Mutex::default(),
             consent_lock: tokio::sync::Mutex::new(()),
             unverified_autoaccepts: Mutex::default(),
             pending: Mutex::default(),
@@ -564,6 +594,36 @@ impl FriendsState {
             .lock()
             .unwrap()
             .forget(room_id);
+    }
+
+    /// Remembers a just-sent outgoing request's room for `user_id` (see `outgoing_sent`).
+    fn remember_outgoing_friendship(&self, user_id: &str, room_id: &str) {
+        self.outgoing_sent
+            .lock()
+            .unwrap()
+            .insert(user_id.to_owned(), room_id.to_owned());
+    }
+
+    fn outgoing_friendship_room(&self, user_id: &str) -> Option<String> {
+        self.outgoing_sent.lock().unwrap().get(user_id).cloned()
+    }
+
+    /// Drops `user_id`'s remembered room only if it still names `room_id`: a stale
+    /// check must never evict a newer send for the same person.
+    fn forget_outgoing_friendship(&self, user_id: &str, room_id: &str) {
+        let mut sent = self.outgoing_sent.lock().unwrap();
+        if sent.get(user_id).is_some_and(|room| room == room_id) {
+            sent.remove(user_id);
+        }
+    }
+
+    /// Drops whichever user's remembered room `room_id` is (a forgotten room's send
+    /// is over, whichever path forgot it).
+    fn forget_outgoing_friendship_room(&self, room_id: &str) {
+        self.outgoing_sent
+            .lock()
+            .unwrap()
+            .retain(|_, room| room != room_id);
     }
 
     fn retain_seen_invited_friendships_to_known(&self, known_room_ids: &HashSet<String>) {
@@ -2215,6 +2275,11 @@ impl MudrixClient {
     async fn forget_room(&self, room: &Room) -> Result<()> {
         let room_id = room.room_id().to_owned();
         let forgotten = self.forget_room_inner(room, &room_id).await;
+        if forgotten.is_ok() {
+            // The room is gone: a send remembered for it is over, so a later send
+            // to that person creates a fresh room instead of returning this one.
+            self.friends.forget_outgoing_friendship_room(room_id.as_str());
+        }
         self.unmute_forgotten_room(room_id.as_str()).await;
         forgotten
     }
@@ -2313,12 +2378,13 @@ impl MudrixClient {
         Ok(true)
     }
 
-    /// Forgets left friendship rooms (cancelled/withdrawn invites land here: the kick
-    /// moves the invitee's room to `Left`, which the joined/invited snapshots never see,
-    /// so no resolution ever cleans it up — the room would sit in the store forever).
+    /// Forgets left or banned friendship rooms (cancelled/withdrawn invites land here: the kick
+    /// moves the invitee's room to `Left`, and a ban by the other side to `Banned`, neither of
+    /// which the joined/invited snapshots ever see, so no resolution ever cleans it up — the
+    /// room would sit in the store forever).
     /// Bounded scan: every locally known room is checked by cached state + claimed type
     /// only (no event reads, no network); member events are read solely for the rare
-    /// left rooms claiming the friendship type. Called before the watch loop emits, so
+    /// left/banned rooms claiming the friendship type. Called before the watch loop emits, so
     /// the forget has happened even if the consumer drops the watch on that emission.
     async fn forget_left_friendship_rooms(&self) {
         let Ok(own) = self.own_user_id() else {
@@ -2337,7 +2403,9 @@ impl MudrixClient {
             .retain_seen_invited_friendships_to_known(&known_room_ids);
         let candidates: Vec<Room> = known_rooms
             .into_iter()
-            .filter(|room| room.state() == RoomState::Left && claims_friendship_type(room))
+            .filter(|room| {
+                friendship_forget_candidate_state(room.state()) && claims_friendship_type(room)
+            })
             .collect();
         for room in &candidates {
             let room_id = room.room_id().to_string();
@@ -3068,6 +3136,23 @@ impl MudrixClient {
                 return Ok(room_id.clone());
             }
         }
+        // The snapshots above miss a request this client sent moments ago (`send_lock`
+        // only serialised the sends; the fresh room has no local target member for the
+        // targeted prefilter to find until sync lands). Return that room instead of
+        // creating a duplicate. Checked after resolution, so a crossed or mutual
+        // friendship sync has landed on still wins; a remembered room we are no
+        // longer joined to is dropped and the send proceeds.
+        if let Some(room_id) = self.friends.outgoing_friendship_room(user.as_str()) {
+            let usable = crate::rooms::parse_room_id(&room_id)
+                .ok()
+                .and_then(|id| self.sdk().get_room(id))
+                .is_some_and(|room| fresh_outgoing_room_usable(room.state() == RoomState::Joined));
+            if usable {
+                return Ok(room_id);
+            }
+            self.friends
+                .forget_outgoing_friendship(user.as_str(), &room_id);
+        }
         match self.friend_requests_open_for(user.as_str()).await {
             FriendRequestsOpen::Yes => {}
             FriendRequestsOpen::No => {
@@ -3130,6 +3215,10 @@ impl MudrixClient {
             }
             return Err(error);
         }
+        // Remember before returning: a second send before sync must find this room
+        // (see the check above) instead of creating a duplicate.
+        self.friends
+            .remember_outgoing_friendship(user.as_str(), room_id.as_str());
         self.hush_friendship_room(room_id.as_str()).await;
         Ok(room_id.to_string())
     }
@@ -4708,6 +4797,75 @@ mod tests {
         assert_eq!(ids.len(), 2);
         let first_room: OwnedRoomId = "!a:x".try_into().unwrap();
         assert!(ids.contains(&first_room));
+    }
+
+    #[test]
+    fn a_second_send_before_sync_returns_the_first_outgoing_room() {
+        // Only a room we are still joined to may be handed back
+        assert!(fresh_outgoing_room_usable(true));
+        assert!(!fresh_outgoing_room_usable(false));
+
+        let state = FriendsState::default();
+        assert_eq!(state.outgoing_friendship_room("@them:x"), None);
+        // First successful send: the room is remembered, so the second rapid send (its
+        // snapshots still see no target member for the fresh room) returns this room
+        // instead of creating a duplicate.
+        state.remember_outgoing_friendship("@them:x", "!a:x");
+        assert_eq!(
+            state.outgoing_friendship_room("@them:x").as_deref(),
+            Some("!a:x")
+        );
+        assert_eq!(state.outgoing_friendship_room("@other:x"), None);
+        // Forgetting by a different room leaves the entry; by its own room (or by the
+        // room, on the cleanup/forget path) drops it, so a later send starts fresh
+        state.forget_outgoing_friendship("@them:x", "!different:x");
+        assert_eq!(
+            state.outgoing_friendship_room("@them:x").as_deref(),
+            Some("!a:x")
+        );
+        state.forget_outgoing_friendship("@them:x", "!a:x");
+        assert_eq!(state.outgoing_friendship_room("@them:x"), None);
+
+        state.remember_outgoing_friendship("@them:x", "!a:x");
+        state.forget_outgoing_friendship_room("!different:x");
+        assert_eq!(
+            state.outgoing_friendship_room("@them:x").as_deref(),
+            Some("!a:x")
+        );
+        state.forget_outgoing_friendship_room("!a:x");
+        assert_eq!(state.outgoing_friendship_room("@them:x"), None);
+        // A newer send for the same person replaces the remembered room
+        state.remember_outgoing_friendship("@them:x", "!a:x");
+        state.remember_outgoing_friendship("@them:x", "!b:x");
+        assert_eq!(
+            state.outgoing_friendship_room("@them:x").as_deref(),
+            Some("!b:x")
+        );
+    }
+
+    #[test]
+    fn banned_friendship_rooms_are_forget_candidates_and_clear_like_left_ones() {
+        // The clean-up scan's state gate: out of the room by leave or by ban either
+        // way, never while still joined/invited to it
+        assert!(friendship_forget_candidate_state(RoomState::Left));
+        assert!(friendship_forget_candidate_state(RoomState::Banned));
+        assert!(!friendship_forget_candidate_state(RoomState::Joined));
+        assert!(!friendship_forget_candidate_state(RoomState::Invited));
+
+        // A banned room's own membership is `ban`, which the eligibility guard has
+        // always accepted: with the scan now seeing banned rooms, such a room is
+        // forgotten (and, through `forget_room`, its mute rule deleted and its
+        // pending clean-up cleared on the `Ok(true)` path) instead of sitting in
+        // the store forever.
+        assert!(left_room_forget_eligible(
+            Some(FRIENDSHIP_ROOM_TYPE),
+            "@me:x",
+            Some(Membership::Ban),
+            2,
+            Some("invite"),
+            Some("@them:x"),
+            false
+        ));
     }
 
     #[test]
