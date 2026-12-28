@@ -2782,7 +2782,9 @@
       "ignoredUsersHidden_one": "{{count}} ignorowany użytkownik, ukryty w trybie streamera",
       "ignoredUsersHidden_few": "{{count}} ignorowani użytkownicy, ukryci w trybie streamera",
       "ignoredUsersHidden_many": "{{count}} ignorowanych użytkowników, ukrytych w trybie streamera",
-      "ignoredUsersHidden_other": "{{count}} ignorowanego użytkownika, ukrytego w trybie streamera"
+      "ignoredUsersHidden_other": "{{count}} ignorowanego użytkownika, ukrytego w trybie streamera",
+      "blockInvitesConfirmBody_few": "Masz {{count}} oczekujące zaproszenia do znajomych. Zablokowanie wszystkich zaproszeń odrzuci je bez pokazywania, podobnie jak każde inne zaproszenie.",
+      "blockInvitesConfirmBody_many": "Masz {{count}} oczekujących zaproszeń do znajomych. Zablokowanie wszystkich zaproszeń odrzuci je bez pokazywania, podobnie jak każde inne zaproszenie."
     },
     "language": {
       "title": "Język",

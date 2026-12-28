@@ -16,10 +16,10 @@
 
 use matrix_sdk::RoomState;
 
-use super::{AcceptConsent, RoomClass, accept_consent, claims_friendship_type, classify};
+use super::{accept_consent, claims_friendship_type, classify, AcceptConsent, RoomClass};
 use crate::{
-    MudrixClient,
     rooms::{parse_room_id, parse_user_id},
+    MudrixClient,
 };
 
 /// Whether a friendship room's peer may be revealed to the apps for a direct link, from the

@@ -98,7 +98,10 @@ fn friendship_required_state() -> Vec<(StateEventType, String)> {
     [
         (StateEventType::RoomCreate, ""),
         (StateEventType::RoomMember, "*"),
-        (StateEventType::from(crate::friends::FRIENDSHIP_DM_EVENT), ""),
+        (
+            StateEventType::from(crate::friends::FRIENDSHIP_DM_EVENT),
+            "",
+        ),
         (StateEventType::from("m.room.join_rules"), ""),
     ]
     .into_iter()

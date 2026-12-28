@@ -37,7 +37,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use super::state::{CleanupAction, Membership, RoomClass, RoomCleanup, cleanup_for};
+use super::state::{cleanup_for, CleanupAction, Membership, RoomClass, RoomCleanup};
 
 /// What a recorded per-room intent should do once the room's state is known enough
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -722,14 +722,12 @@ mod tests {
         assert_eq!(queue.room_intents()[0].intent, RoomIntentKind::Decline);
         // against an absent snapshot with nothing recorded since, it lands
         let mut empty = PendingQueue::default();
-        assert!(
-            empty
-                .record_if_current(
-                    PendingEntry::RoomIntent(intent("!a:x", RoomIntentKind::End)),
-                    None
-                )
-                .is_some()
-        );
+        assert!(empty
+            .record_if_current(
+                PendingEntry::RoomIntent(intent("!a:x", RoomIntentKind::End)),
+                None
+            )
+            .is_some());
         assert_eq!(empty.room_intents()[0].intent, RoomIntentKind::End);
     }
 

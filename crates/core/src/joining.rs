@@ -3,16 +3,16 @@ use std::{
     sync::{Arc, Mutex},
 };
 
-use futures_util::{Stream, stream};
+use futures_util::{stream, Stream};
 use matrix_sdk::{
-    Client, Room, RoomState,
     ruma::{OwnedRoomId, RoomId},
+    Client, Room, RoomState,
 };
 use serde::{Deserialize, Serialize};
 
 use crate::{
+    rooms::{parse_user_id, RoomSummary},
     Error, MudrixClient, Result,
-    rooms::{RoomSummary, parse_user_id},
 };
 
 /// Where the rooms joined here are kept in the state store

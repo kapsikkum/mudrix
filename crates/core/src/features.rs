@@ -631,9 +631,7 @@ impl MudrixClient {
                 })
             })
             .collect();
-        found.retain(|notification| {
-            !validated_friendships.contains(notification.room_id.as_str())
-        });
+        found.retain(|notification| !validated_friendships.contains(notification.room_id.as_str()));
         for notification in found.iter_mut().filter(|n| n.sender_name.is_none()) {
             notification.sender_name = self
                 .known_member_name(&notification.room_id, &notification.sender)

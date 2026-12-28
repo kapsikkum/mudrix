@@ -25,27 +25,27 @@ use std::time::Duration;
 
 use futures_util::StreamExt;
 use matrix_sdk::{
-    Room, RoomState,
     deserialized_responses::RawAnySyncOrStrippedState,
     ruma::{
-        OwnedRoomId, OwnedUserId, RoomId,
         api::client::room::create_room::v3::{
             CreationContent, Request as CreateRoomRequest, RoomPreset,
         },
         events::{AnyGlobalAccountDataEvent, StateEventType},
         room::RoomType,
         serde::Raw,
+        OwnedRoomId, OwnedUserId, RoomId,
     },
+    Room, RoomState,
 };
 use serde::Serialize;
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 
-use crate::{Error, MudrixClient, NotificationMode, Result, rooms::parse_user_id};
+use crate::{rooms::parse_user_id, Error, MudrixClient, NotificationMode, Result};
 
 pub use state::{
-    AcceptConsent, CleanupAction, FRIENDSHIP_ROOM_TYPE, FriendStatus, Membership, RejectReason,
-    ResolvedFriendship, RoomClass, RoomCleanup, RoomSnapshot, SnapshotSource, Validation,
-    accept_consent, classify, resolve, validate, validate_acceptance,
+    accept_consent, classify, resolve, validate, validate_acceptance, AcceptConsent, CleanupAction,
+    FriendStatus, Membership, RejectReason, ResolvedFriendship, RoomClass, RoomCleanup,
+    RoomSnapshot, SnapshotSource, Validation, FRIENDSHIP_ROOM_TYPE,
 };
 
 /// The state event linking a friendship room to its DM (`content.room_id`), key `""`

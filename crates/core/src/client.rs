@@ -1,28 +1,28 @@
 use std::{
     collections::HashMap,
-    sync::{Arc, Mutex, atomic::AtomicU64},
+    sync::{atomic::AtomicU64, Arc, Mutex},
     time::Duration,
 };
 
 use matrix_sdk::{
-    Client, ClientBuilder, SessionMeta, ThreadingSupport,
     authentication::{
-        SessionTokens,
         matrix::MatrixSession,
         oauth::{ClientId, OAuthSession, UserSession},
+        SessionTokens,
     },
     config::RequestConfig,
     cross_process_lock::CrossProcessLockConfig,
     encryption::{BackupDownloadStrategy, EncryptionSettings},
     media::{MediaFormat, MediaRequestParameters, MediaThumbnailSettings},
     ruma::{
-        OwnedDeviceId, OwnedMxcUri, OwnedRoomId, OwnedUserId, TransactionId, UInt,
         api::client::media::get_content_thumbnail::v3::Method,
         events::{
-            GlobalAccountDataEventType, push_rules::PushRulesEventContent, room::MediaSource,
+            push_rules::PushRulesEventContent, room::MediaSource, GlobalAccountDataEventType,
         },
+        OwnedDeviceId, OwnedMxcUri, OwnedRoomId, OwnedUserId, TransactionId, UInt,
     },
     store::RoomLoadSettings,
+    Client, ClientBuilder, SessionMeta, ThreadingSupport,
 };
 use matrix_sdk_ui::{
     room_list_service,
@@ -33,9 +33,9 @@ use serde::Serialize;
 use serde_json::Value;
 
 use crate::{
-    Error, Result, Session, StoreConfig,
     auth::LoginIdentifier,
-    media_download::{MAX_MEDIA_BYTES, media_too_large},
+    media_download::{media_too_large, MAX_MEDIA_BYTES},
+    Error, Result, Session, StoreConfig,
 };
 
 /// Events the room list keeps per room from sync. The SDK's default of one never reaches a
@@ -937,7 +937,7 @@ const PUSH_MAX_RETRY_TIME: Duration = Duration::from_secs(5);
 
 #[cfg(not(target_arch = "wasm32"))]
 fn sqlite_config(store: &StoreConfig) -> matrix_sdk::SqliteStoreConfig {
-    use base64::{Engine, engine::general_purpose::STANDARD};
+    use base64::{engine::general_purpose::STANDARD, Engine};
     let config = if store.push_room.is_some() {
         matrix_sdk::SqliteStoreConfig::with_low_memory_config(&store.location)
     } else {

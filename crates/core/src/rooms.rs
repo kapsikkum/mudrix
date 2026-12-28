@@ -4,22 +4,19 @@ use std::{
 };
 
 use eyeball_im::VectorDiff;
-use futures_util::{Stream, StreamExt, pin_mut, stream};
+use futures_util::{pin_mut, stream, Stream, StreamExt};
 use matrix_sdk::{
-    Room, RoomDisplayName, RoomState,
     deserialized_responses::{SyncOrStrippedState, TimelineEventKind},
     event_cache::{EventCacheDropHandles, RoomEventCache},
     latest_events::{LatestEventValue, LatestEvents, LocalLatestEventValue},
     room::RoomMember,
     ruma::RoomVersionId,
     ruma::{
-        OwnedRoomId, OwnedServerName, RoomId, RoomOrAliasId, UserId,
         api::client::room::{
-            Visibility,
             create_room::v3::{CreationContent, Request as CreateRoomRequest, RoomPreset},
+            Visibility,
         },
         events::{
-            InitialStateEvent, SyncStateEvent,
             room::{
                 create::RoomCreateEventContent,
                 encryption::RoomEncryptionEventContent,
@@ -27,19 +24,22 @@ use matrix_sdk::{
             },
             space::{child::SpaceChildEventContent, parent::SpaceParentEventContent},
             tag::{TagInfo, TagName, UserTagName},
+            InitialStateEvent, SyncStateEvent,
         },
         room::RoomType,
         serde::Raw,
+        OwnedRoomId, OwnedServerName, RoomId, RoomOrAliasId, UserId,
     },
+    Room, RoomDisplayName, RoomState,
 };
 use matrix_sdk_ui::room_list_service::{
-    RoomListItem,
     filters::{
-        BoxedFilterFn, ReadReceiptsCategory, RoomCategory, new_filter_all, new_filter_category,
-        new_filter_deduplicate_versions, new_filter_favourite, new_filter_identifiers,
-        new_filter_invite, new_filter_non_left, new_filter_normalized_match_room_name,
-        new_filter_read_receipts,
+        new_filter_all, new_filter_category, new_filter_deduplicate_versions, new_filter_favourite,
+        new_filter_identifiers, new_filter_invite, new_filter_non_left,
+        new_filter_normalized_match_room_name, new_filter_read_receipts, BoxedFilterFn,
+        ReadReceiptsCategory, RoomCategory,
     },
+    RoomListItem,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -1198,12 +1198,10 @@ impl MudrixClient {
         } else {
             request.preset = Some(RoomPreset::PrivateChat);
             if !options.is_space && options.encrypted != Some(false) {
-                request.initial_state = vec![
-                    InitialStateEvent::with_empty_state_key(
-                        RoomEncryptionEventContent::with_recommended_defaults(),
-                    )
-                    .to_raw_any(),
-                ];
+                request.initial_state = vec![InitialStateEvent::with_empty_state_key(
+                    RoomEncryptionEventContent::with_recommended_defaults(),
+                )
+                .to_raw_any()];
             }
             let join_rule = match options.access.as_deref() {
                 Some("knock") => Some(serde_json::json!({ "join_rule": "knock" })),
@@ -3373,15 +3371,15 @@ impl MudrixClient {
 #[cfg(test)]
 mod tests {
     use super::is_activity;
-    use serde_json::Value;
     use serde_json::json;
+    use serde_json::Value;
 
     use super::{
-        DmOpenState, FeedCandidate, LastMessageKind, MAX_UNREAD_FEED_ITEMS, ThreadScan,
-        UnreadCounts, UnreadFeedKind, UnreadScan, build_unread_feed, feed_candidates_for_room,
-        feed_kind, feed_preview_of_event, is_mention, is_thread_reply, pending_created_dm_usable,
-        preview_of_content, preview_of_event, preview_text, replacement_content,
-        strip_reply_fallback, thread_root_of, unread_counts_from,
+        build_unread_feed, feed_candidates_for_room, feed_kind, feed_preview_of_event, is_mention,
+        is_thread_reply, pending_created_dm_usable, preview_of_content, preview_of_event,
+        preview_text, replacement_content, strip_reply_fallback, thread_root_of,
+        unread_counts_from, DmOpenState, FeedCandidate, LastMessageKind, ThreadScan, UnreadCounts,
+        UnreadFeedKind, UnreadScan, MAX_UNREAD_FEED_ITEMS,
     };
 
     /// Messages, notifications and mentions, in that order
@@ -3815,13 +3813,11 @@ mod tests {
             ]
         );
         // A zero limit asks for nothing, and a limit past the cap is cut at the cap
-        assert!(
-            build_unread_feed(
-                vec![candidate("!a:x", "$1", 1, None, true, false, false, false)],
-                0,
-            )
-            .is_empty()
-        );
+        assert!(build_unread_feed(
+            vec![candidate("!a:x", "$1", 1, None, true, false, false, false)],
+            0,
+        )
+        .is_empty());
         let many: Vec<FeedCandidate> = (0..MAX_UNREAD_FEED_ITEMS as u64 + 5)
             .map(|i| candidate("!a:x", &format!("${i}"), i, None, true, false, false, false))
             .collect();

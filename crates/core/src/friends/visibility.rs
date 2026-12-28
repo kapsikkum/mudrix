@@ -27,18 +27,18 @@
 
 use std::collections::HashSet;
 
-use futures_util::{StreamExt, stream};
+use futures_util::{stream, StreamExt};
 use matrix_sdk::{
-    Client, Room,
     ruma::{OwnedRoomId, RoomId},
+    Client, Room,
 };
 
 use super::{
-    FRIENDSHIP_DM_EVENT, claims_friendship_type, create_of, local_event, local_events,
-    room_type_string, snapshot_of,
+    claims_friendship_type, create_of, local_event, local_events, room_type_string, snapshot_of,
+    FRIENDSHIP_DM_EVENT,
 };
 use crate::{
-    friends::state::{RoomSnapshot, SnapshotSource, Validation, validate},
+    friends::state::{validate, RoomSnapshot, SnapshotSource, Validation},
     joining::JoinedHereState,
 };
 

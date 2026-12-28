@@ -1,30 +1,30 @@
 use matrix_sdk::ruma::{
-    EventId, MilliSecondsSinceUnixEpoch, RoomId, UserId,
     api::client::{
         filter::{FilterDefinition, RoomEventFilter},
         push::{PusherIds, PusherInit, PusherKind},
         sync::sync_events,
     },
     events::{
-        AnySyncTimelineEvent,
         room::member::{MembershipState, StrippedRoomMemberEvent},
+        AnySyncTimelineEvent,
     },
     presence::PresenceState,
     push::{HttpPusherData, PushFormat},
     serde::Raw,
+    EventId, MilliSecondsSinceUnixEpoch, RoomId, UserId,
 };
 use matrix_sdk_ui::notification_client::{
     NotificationClient, NotificationItem, NotificationProcessSetup, NotificationStatus,
     RawNotificationEvent,
 };
 use serde::Deserialize;
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 
 use crate::{
-    Error, MudrixClient, Notification, Result,
-    features::{NotificationKind, notification_for},
+    features::{notification_for, NotificationKind},
     rooms::{parse_room_id, parse_user_id},
     timeline::parse_event_id,
+    Error, MudrixClient, Notification, Result,
 };
 
 #[derive(Clone, Debug, Deserialize)]

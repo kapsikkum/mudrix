@@ -14,7 +14,7 @@
 use std::collections::HashSet;
 
 use super::pending::{PendingQueue, RoomIntentKind};
-use super::state::{ResolvedFriendship, RoomClass, RoomSnapshot, SnapshotSource, classify};
+use super::state::{classify, ResolvedFriendship, RoomClass, RoomSnapshot, SnapshotSource};
 
 /// Room IDs with a `VerifyAutoAccept` intent queued: rooms an auto-join already
 /// joined but whose real state has not verified them yet. The in-memory
@@ -124,7 +124,7 @@ mod tests {
     use super::*;
     use crate::friends::pending::{CleanupPhase, PendingCleanup, PendingEntry, PendingRoomIntent};
     use crate::friends::state::{
-        CleanupAction, FRIENDSHIP_ROOM_TYPE, MemberSnapshot, Membership, RoomCleanup,
+        CleanupAction, MemberSnapshot, Membership, RoomCleanup, FRIENDSHIP_ROOM_TYPE,
     };
 
     const ME: &str = "@me:x";
@@ -190,7 +190,7 @@ mod tests {
 
     #[test]
     fn an_unverified_mutual_cannot_retire_the_outgoing_request() {
-        use crate::friends::state::{FriendStatus, resolve};
+        use crate::friends::state::{resolve, FriendStatus};
         use Membership::*;
         // the crossed pair after the smaller incoming room was auto-joined:
         // local state shows it mutual, our original outgoing is still pending
@@ -214,7 +214,7 @@ mod tests {
 
     #[test]
     fn masking_only_touches_unverified_autoaccepts() {
-        use crate::friends::state::{FriendStatus, resolve};
+        use crate::friends::state::{resolve, FriendStatus};
         use Membership::*;
         // a mutual room nobody auto-joined for this session is untouched and
         // still resolves (and retires its outgoing duplicate) as before
