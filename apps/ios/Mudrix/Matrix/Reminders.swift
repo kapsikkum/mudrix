@@ -74,10 +74,37 @@ final class Reminders: ObservableObject {
         timers.values.forEach { $0.cancel() }
         timers = [:]
         contents = [:]
+        // The timers were only half of it: the scheduled requests would still fire while closed
+        let pending = scheduled.map { notificationId($0) }
+        if !pending.isEmpty {
+            UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: pending)
+        }
         scheduled = []
         delivering = []
         items = []
         client = nil
+    }
+
+    /// Takes down every reminder notification of [userId], scheduled or already shown — including
+    /// requests restored from before the app last ran, which no live timer remembers. For sign-out
+    /// and account switches, where `stop()` alone cannot know them.
+    static func cancelAll(for userId: String) {
+        guard !userId.isEmpty else { return }
+        let center = UNUserNotificationCenter.current()
+        center.getPendingNotificationRequests { requests in
+            let ids = requests.filter { request in
+                request.identifier.hasPrefix("reminder|\(userId)|")
+                    || request.content.userInfo["userId"] as? String == userId
+            }.map(\.identifier)
+            if !ids.isEmpty { center.removePendingNotificationRequests(withIdentifiers: ids) }
+        }
+        center.getDeliveredNotifications { delivered in
+            let ids = delivered.filter { notification in
+                notification.request.identifier.hasPrefix("reminder|\(userId)|")
+                    || notification.request.content.userInfo["userId"] as? String == userId
+            }.map(\.request.identifier)
+            if !ids.isEmpty { center.removeDeliveredNotifications(withIdentifiers: ids) }
+        }
     }
 
     func add(client: MudrixClient, roomId: String, eventId: String, at: Int64) async throws {

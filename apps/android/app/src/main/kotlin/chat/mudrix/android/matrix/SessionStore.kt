@@ -129,19 +129,28 @@ object SessionStore {
     }
 
     private fun write(state: StoredAccounts) {
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.ENCRYPT_MODE, key())
-        val sealed = cipher.doFinal(CoreJson.encodeToString(StoredAccounts.serializer(), state).encodeToByteArray())
+        val sealed = encipher(CoreJson.encodeToString(StoredAccounts.serializer(), state).encodeToByteArray())
         val tmp = File(file.path + ".tmp")
-        tmp.writeBytes(cipher.iv + sealed)
+        tmp.writeBytes(sealed)
         tmp.renameTo(file)
     }
 
     private fun decrypt(file: File): String? = runCatching {
         val bytes = file.takeIf { it.exists() }?.readBytes() ?: return null
+        decipher(bytes)?.decodeToString()
+    }.getOrNull()
+
+    /** [bytes] sealed with the keystore key, IV first; [decipher] is its inverse. Other private stores use the same key. */
+    fun encipher(bytes: ByteArray): ByteArray {
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, key())
+        return cipher.iv + cipher.doFinal(bytes)
+    }
+
+    fun decipher(bytes: ByteArray): ByteArray? = runCatching {
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, bytes, 0, 12))
-        cipher.doFinal(bytes, 12, bytes.size - 12).decodeToString()
+        cipher.doFinal(bytes, 12, bytes.size - 12)
     }.getOrNull()
 
     fun storePath(folder: String): File = File(MudrixApplication.instance.filesDir, "accounts/$folder")

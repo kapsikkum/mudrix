@@ -96,9 +96,7 @@ final class MatrixSession: ObservableObject {
                 // Only forget the account when the server says it's gone; anything else (offline,
                 // a bug) keeps it so the user isn't signed out
                 SessionStore.remove(stored.session.userId)
-                MessageNotifier.removeDelivered(userId: stored.session.userId)
-                Self.discardAccountData(stored.session.userId)
-                AppPreferences.forgetChatBackground(stored.session.userId)
+                Self.purgeAccount(stored.session.userId)
                 reloadAccounts()
             } catch {
                 state = .restoreFailed(error.localizedDescription)
@@ -326,7 +324,8 @@ final class MatrixSession: ObservableObject {
         guard let other = SessionStore.all().first(where: { $0.session.userId == userId }) else { return }
         try? await MudrixClient.logoutSession(session: other.session)
         SessionStore.remove(userId)
-        MessageNotifier.removeDelivered(userId: userId)
+        // A saved account signs out through the same purge as the open one
+        Self.purgeAccount(userId)
         reloadAccounts()
     }
 
@@ -479,23 +478,33 @@ final class MatrixSession: ObservableObject {
 
     private func forget(_ stored: StoredSession) async {
         await close()
-        Self.discardAccountData(stored.session.userId)
-        // Only a real sign-out drops the chat background, not switching away from the account
-        AppPreferences.forgetChatBackground(stored.session.userId)
         SessionStore.remove(stored.session.userId)
-        MessageNotifier.removeDelivered(userId: stored.session.userId)
+        Self.purgeAccount(stored.session.userId)
         reloadAccounts()
         state = .restoring
         await restore()
     }
 
     /// What the device kept for an account that signs out, is switched away from or is thrown out:
-    /// drafts, decrypted media, shares still waiting to be sent and the rooms iOS suggests as share targets.
+    /// drafts, decrypted media, shares still waiting to be sent, the rooms iOS suggests as share
+    /// targets, its reminder and message notifications (scheduled ones included) and voice recordings.
     private static func discardAccountData(_ userId: String) {
         DraftStore.shared.clear(account: userId)
         MediaLoader.purge(account: userId)
         ShareInbox.clear()
         INInteraction.deleteAll(completion: nil)
+        Reminders.cancelAll(for: userId)
+        MessageNotifier.removePending(userId: userId)
+        VoiceRecorder.purgeRecordings()
+    }
+
+    /// [discardAccountData] plus the account's own chat background and shown notifications: the
+    /// one cleanup a sign-out runs, whether the account was open or only saved on the device.
+    /// Only a real sign-out drops the chat background, not switching away from the account.
+    private static func purgeAccount(_ userId: String) {
+        discardAccountData(userId)
+        AppPreferences.forgetChatBackground(userId)
+        MessageNotifier.removeDelivered(userId: userId)
     }
 }
 

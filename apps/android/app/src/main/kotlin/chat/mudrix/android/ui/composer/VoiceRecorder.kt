@@ -115,11 +115,19 @@ class VoiceRecorder(private val context: Context, private val scope: CoroutineSc
         reset()
     }
 
+    /** The composer going away: nothing may keep recording (or its file) past it */
+    fun dispose() {
+        cancel()
+        samples = emptyList()
+        elapsed = 0.0
+    }
+
     private fun reset() {
         ticker?.cancel()
         ticker = null
         recorder?.release()
         recorder = null
+        file = null
         state = State.idle
     }
 
@@ -136,6 +144,9 @@ class VoiceRecorder(private val context: Context, private val scope: CoroutineSc
     }
 
     companion object {
+        /** Whether [name] is one of the temporary voice recordings kept in the cache directory */
+        fun isVoiceFile(name: String): Boolean = name.startsWith("voice-") && name.endsWith(".m4a")
+
         /** The loudest sample per bucket */
         fun resample(samples: List<Float>, count: Int): List<Float> {
             if (samples.isEmpty()) return List(count) { 0.1f }

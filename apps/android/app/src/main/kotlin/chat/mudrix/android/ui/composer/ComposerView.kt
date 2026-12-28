@@ -309,7 +309,7 @@ fun ComposerView(
     val canSend = (trimmed.isNotEmpty() || attachments.isNotEmpty() || editing?.hasEditableCaption == true) && preparing == 0
     val isRecording = recorder.state == VoiceRecorder.State.recording || recorder.state == VoiceRecorder.State.paused
     val hasSelection = !draft.selection.collapsed
-    val draftKey = threadRoot?.let { "draft.${room.id}.$it" } ?: "draft.${room.id}"
+    val draftKey = DraftStore.key(room.id, threadRoot)
 
     // The first link's preview is attached to the message (MSC4095) where the setting allows it
     val attachesLinkPreviews = editing == null && LinkPreviewPick.attaches(prefs.linkPreviews, room.isEncrypted)
@@ -337,6 +337,9 @@ fun ComposerView(
         onDispose {
             keyboard?.hide()
             focusManager.clearFocus()
+            // A recording that is still running belongs to this composer: stop it and take its file
+            recorder.dispose()
+            DraftStore.flush()
         }
     }
 
@@ -792,13 +795,10 @@ fun ComposerView(
     LaunchedEffect(room.id) { packStore.load(session, room.id) }
     LaunchedEffect(room.id) { members = timeline.members() }
     LaunchedEffect(room.id) {
-        if (draft.text.isEmpty() && currentEditing == null) composerDefaults.getString(draftKey, null)?.let { setDraft(it) }
+        if (draft.text.isEmpty() && currentEditing == null) DraftStore.get(session.userId, draftKey)?.let { setDraft(it) }
         snapshotFlow { draft.text.toString() }.collect { value ->
             currentOnTyping(value.isNotEmpty())
-            if (currentEditing == null) {
-                if (value.isEmpty()) composerDefaults.edit().remove(draftKey).apply()
-                else composerDefaults.edit().putString(draftKey, value).apply()
-            }
+            if (currentEditing == null) DraftStore.set(session.userId, draftKey, value)
         }
     }
     LaunchedEffect(editing?.id) {

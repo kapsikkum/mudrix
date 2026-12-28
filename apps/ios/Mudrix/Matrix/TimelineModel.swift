@@ -677,11 +677,13 @@ final class TimelineModel: ObservableObject {
         historyPaused = unreadable.paused
     }
 
+    /// Whether the message went; false also when there was nothing to send or the room would not open
+    @discardableResult
     func send(_ text: String, html: String? = nil, emote: Bool = false, replyTo: String? = nil, mentions: Mentions? = nil,
-              linkPreview: LinkPreviewChoice? = nil) async {
+              linkPreview: LinkPreviewChoice? = nil) async -> Bool {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, let timeline = await opened() else { return }
-        await report {
+        guard !trimmed.isEmpty, let timeline = await opened() else { return false }
+        return await report {
             try await timeline.sendMessage(kind: emote ? .emote : .text, body: trimmed, html: html, replyTo: replyTo, mentions: mentions,
                                            linkPreview: linkPreview)
         }
@@ -719,8 +721,10 @@ final class TimelineModel: ObservableObject {
         await report { try await timeline.toggleReaction(itemKey: itemKey, key: key) }
     }
 
+    /// Whether the file was sent; a file that cannot be prepared or uploaded reports false
+    @discardableResult
     func sendFile(at url: URL, caption: String? = nil, replyTo: String? = nil, spoiler: Bool = false,
-                  prep: UploadPrep? = nil) async {
+                  prep: UploadPrep? = nil) async -> Bool {
         await sendFiles([(url, nil)], caption: caption, replyTo: replyTo, spoiler: spoiler, prep: prep)
     }
 
@@ -804,15 +808,18 @@ final class TimelineModel: ObservableObject {
 
     /// The caption and reply go with the first file; with `prep`, photos are cleaned and shrunk and
     /// big videos re-encoded first, as the settings say
+    @discardableResult
     func sendFiles(_ files: [(url: URL, preview: UIImage?)], caption: String? = nil, replyTo: String? = nil,
-                   spoiler: Bool = false, prep: UploadPrep? = nil) async {
+                   spoiler: Bool = false, prep: UploadPrep? = nil) async -> Bool {
         await sendFiles(files.map { OutgoingUpload(url: $0.url, preview: $0.preview, id: nil) },
                         caption: caption, replyTo: replyTo, spoiler: spoiler, prep: prep)
     }
 
-    /// Sends files that may already be uploading in the background: those are waited for and reused
+    /// Sends files that may already be uploading in the background: those are waited for and reused.
+    /// Whether every file went: a file that failed to prepare, upload or send reports false for the lot
+    @discardableResult
     func sendFiles(_ files: [OutgoingUpload], caption: String? = nil, replyTo: String? = nil,
-                   spoiler: Bool = false, prep: UploadPrep? = nil, asGallery: Bool = false) async {
+                   spoiler: Bool = false, prep: UploadPrep? = nil, asGallery: Bool = false) async -> Bool {
         // Two or more pictures sent together are tagged so every client of ours shows them as one set
         let mimeTypes = files.map { Self.mimetype(of: $0.url) }
         let tags = GalleryTags.plan(mimeTypes: mimeTypes, id: UUID().uuidString.lowercased())
@@ -829,16 +836,18 @@ final class TimelineModel: ObservableObject {
         uploads.append(contentsOf: pending)
         guard let timeline = await opened() else {
             finishUploads(pending.map(\.id))
-            return
+            return false
         }
+        var sent = true
         for (number, batch) in galleries.enumerated() {
             var ready: [UploadedFile] = []
             for index in batch {
-                await upload(files[index].url, as: pending[index].id, prep: prep, preuploadId: files[index].id) { file in
+                let uploaded = await upload(files[index].url, as: pending[index].id, prep: prep, preuploadId: files[index].id) { file in
                     var file = file
                     file.spoiler = spoiler
                     ready.append(file)
                 }
+                if !uploaded { sent = false }
             }
             let text = number == 0 ? caption : nil
             let reply = number == 0 ? replyTo : nil
@@ -847,10 +856,12 @@ final class TimelineModel: ObservableObject {
                 ready[0].caption = text
                 ready[0].replyTo = reply
                 let file = ready[0]
-                await report { try await timeline.sendUploaded(file: file) }
+                if !await report({ try await timeline.sendUploaded(file: file) }) { sent = false }
             } else if !ready.isEmpty {
                 let gallery = GalleryFiles(items: ready, caption: text, replyTo: reply)
-                await report { try await timeline.sendGallery(gallery: gallery) }
+                if !await report({ try await timeline.sendGallery(gallery: gallery) }) { sent = false }
+            } else {
+                sent = false
             }
             finishUploads(batch.map { pending[$0].id })
         }
@@ -858,7 +869,7 @@ final class TimelineModel: ObservableObject {
         for (index, (file, item)) in zip(files, pending).enumerated() where !inGallery.contains(index) {
             let isFirst = index == 0 && galleries.isEmpty
             let tag = galleries.isEmpty && tags.indices.contains(index) ? tags[index] : nil
-            await upload(file.url, as: item.id, prep: prep, preuploadId: file.id) { uploaded in
+            let uploaded = await upload(file.url, as: item.id, prep: prep, preuploadId: file.id) { uploaded in
                 var uploaded = uploaded
                 uploaded.caption = isFirst ? caption : nil
                 uploaded.replyTo = isFirst ? replyTo : nil
@@ -866,8 +877,10 @@ final class TimelineModel: ObservableObject {
                 uploaded.extraContent = tag.map { GalleryTags.content($0) }
                 try await timeline.sendUploaded(file: uploaded)
             }
+            if !uploaded { sent = false }
             finishUploads([item.id])
         }
+        return sent
     }
 
     /// Takes away the rows of files that were sent, once their message shows, and of files that weren't
@@ -890,15 +903,17 @@ final class TimelineModel: ObservableObject {
         uploads.removeAll { $0.sentKey.map(shown.contains) == true }
     }
 
+    /// Whether the file was uploaded and its send went through
+    @discardableResult
     private func upload(_ original: URL, as id: UUID, prep: UploadPrep?, preuploadId: UUID? = nil,
-                        send: (UploadedFile) async throws -> Void) async {
-        guard let timeline else { return }
+                        send: (UploadedFile) async throws -> Void) async -> Bool {
+        guard let timeline else { return false }
         // The attachment's background upload is done with once this file is sent, or dropped
         defer { if let preuploadId { cancelPreupload(preuploadId) } }
         var url = original
         if let prep {
             // A file that cannot be prepared is not sent (the reason is in sendError)
-            guard let prepared = await prepare(original, id: id, prep: prep) else { return }
+            guard let prepared = await prepare(original, id: id, prep: prep) else { return false }
             url = prepared
         }
         defer {
@@ -933,7 +948,7 @@ final class TimelineModel: ObservableObject {
         } else if type.conforms(to: .audio) {
             file.durationMs = await MediaMetadata.duration(at: url).map { Int($0 * 1000) }
         }
-        await report {
+        return await report {
             if let preuploaded {
                 file.source = preuploaded
             } else {
@@ -1049,8 +1064,11 @@ final class TimelineModel: ObservableObject {
         uploads[index].cancel = nil
     }
 
-    func sendVoiceMessage(at url: URL, duration: TimeInterval, waveform: [Float], replyTo: String?) async {
-        guard let timeline = await opened() else { return }
+    /// Whether the voice message went. The recording is a temporary file: it goes once the send is done, sent or not
+    @discardableResult
+    func sendVoiceMessage(at url: URL, duration: TimeInterval, waveform: [Float], replyTo: String?) async -> Bool {
+        defer { try? FileManager.default.removeItem(at: url) }
+        guard let timeline = await opened() else { return false }
         let options = AttachmentOptions(
             filename: url.lastPathComponent,
             mimetype: "audio/mp4",
@@ -1059,7 +1077,7 @@ final class TimelineModel: ObservableObject {
             waveform: waveform.map { Int(($0 * 1024).rounded()) },
             replyTo: replyTo
         )
-        await report {
+        return await report {
             let data = try Data(contentsOf: url)
             try await timeline.sendFile(bytes: data, options: options)
         }
@@ -1118,11 +1136,15 @@ final class TimelineModel: ObservableObject {
         await report { try await timeline.sendLocation(body: body, geoUri: geoUri, description: description) }
     }
 
-    private func report(_ work: () async throws -> Void) async {
+    /// Whether [work] succeeded; a failure is shown as [sendError] as before
+    @discardableResult
+    private func report(_ work: () async throws -> Void) async -> Bool {
         do {
             try await work()
+            return true
         } catch {
             sendError = readableError(error)
+            return false
         }
     }
 

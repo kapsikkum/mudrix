@@ -373,6 +373,19 @@ final class MessageNotifier: NSObject, ObservableObject, UNUserNotificationCente
         }
     }
 
+    /// The still-scheduled requests of [userId] (reminders above all): sign-out takes them down
+    /// too, delivered ones being only half of what could still show the old account's previews
+    static func removePending(userId: String) {
+        let center = UNUserNotificationCenter.current()
+        center.getPendingNotificationRequests { pending in
+            let ids = pending.filter { request in
+                request.content.userInfo["userId"] as? String == userId
+                    || request.identifier.hasPrefix("reminder|\(userId)|")
+            }.map(\.identifier)
+            if !ids.isEmpty { center.removePendingNotificationRequests(withIdentifiers: ids) }
+        }
+    }
+
     /// A push iOS already delivered for the event is the generic one; the local notice replaces it
     private static func removeDeliveredPushes(eventId: String) {
         let center = UNUserNotificationCenter.current()

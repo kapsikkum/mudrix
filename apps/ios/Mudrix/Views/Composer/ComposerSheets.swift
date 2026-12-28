@@ -280,6 +280,27 @@ final class VoiceRecorder: NSObject, ObservableObject {
         recorder?.stop()
         recorder?.deleteRecording()
         reset()
+        if let fileURL { try? FileManager.default.removeItem(at: fileURL) }
+    }
+
+    /// The composer going away: an active recording is cancelled and its file taken, as [cancel] does
+    func dispose() {
+        if recorder != nil { cancel() }
+    }
+
+    /// Whether [name] is one of the temporary voice recordings kept in the temporary directory
+    nonisolated static func isRecordingFile(_ name: String) -> Bool {
+        name.hasPrefix("voice-") && name.hasSuffix(".m4a")
+    }
+
+    /// Drops every temporary voice recording: what an account leaves behind when it signs out
+    static func purgeRecordings() {
+        let directory = FileManager.default.temporaryDirectory
+        guard let files = try? FileManager.default.contentsOfDirectory(
+            at: directory, includingPropertiesForKeys: [.isDirectoryKey]) else { return }
+        for file in files where isRecordingFile(file.lastPathComponent) {
+            try? FileManager.default.removeItem(at: file)
+        }
     }
 
     private func reset() {

@@ -262,6 +262,8 @@ struct ComposerView: View {
         // the draft while it is still this account's
         .onDisappear {
             timeline.cancelPreuploads()
+            // A recording still running when the composer goes away is cancelled with its file
+            if isRecording { recorder.cancel() }
             DraftStore.shared.flush()
         }
         .onChange(of: editing?.id) { _, _ in
