@@ -105,6 +105,51 @@ final class NotificationPreviewTests: XCTestCase {
         XCTAssertEqual(preview.body, "Alice invited you")
     }
 
+    func testFriendRequestGoesWithoutTheSendersNameAndCarriesNoMessageActions() {
+        let preview = NotificationPreviewBuilder.message(
+            roomId: "!friend:x", eventId: "$e", userId: "@me:x", sender: "@alice:x", senderName: "Alice",
+            roomName: "Design", body: "Alice sent you a friend request", isDirect: false, highlight: false,
+            isFriendRequest: true, strings: strings)
+        // Titled by the sender, not the hidden room; the text already names her, so no prefix
+        XCTAssertEqual(preview.title, "Alice")
+        XCTAssertEqual(preview.body, "Alice sent you a friend request")
+        // No reply/mark-read category, unlike an ordinary message's
+        XCTAssertNil(preview.categoryIdentifier)
+        // A tap routes to the sender's profile, carrying her id with the room's
+        XCTAssertTrue(preview.isFriendRequest)
+        XCTAssertEqual(preview.friendRequestSender, "@alice:x")
+        XCTAssertEqual(preview.userInfo["friendRequest"], "1")
+        XCTAssertEqual(preview.userInfo["friendRequestSender"], "@alice:x")
+        XCTAssertNil(preview.userInfo["invite"])
+    }
+
+    func testFriendRequestWithoutADisplayNameFallsBackToTheSenderId() {
+        let preview = NotificationPreviewBuilder.message(
+            roomId: "!friend:x", eventId: "$e", userId: nil, sender: "@alice:x", senderName: nil,
+            roomName: "Design", body: "sent you a friend request", isDirect: false, highlight: false,
+            isFriendRequest: true, strings: strings)
+        XCTAssertEqual(preview.title, "@alice:x")
+        XCTAssertEqual(preview.userInfo["friendRequestSender"], "@alice:x")
+    }
+
+    func testInviteCarriesNoMessageActionsEither() {
+        let preview = NotificationPreviewBuilder.message(
+            roomId: "!r:x", eventId: "$e", userId: nil, sender: "@alice:x", senderName: "Alice",
+            roomName: "Design", body: "Alice invited you", isDirect: false, highlight: false,
+            isInvite: true, strings: strings)
+        XCTAssertNil(preview.categoryIdentifier)
+        XCTAssertEqual(preview.userInfo["invite"], "1")
+    }
+
+    func testOrdinaryMessageKeepsTheReplyAndMarkReadCategory() {
+        let preview = NotificationPreviewBuilder.message(
+            roomId: "!r:x", eventId: "$e", userId: nil, sender: "@alice:x", senderName: "Alice",
+            roomName: "Design", body: "Hello", isDirect: false, highlight: false, strings: strings)
+        XCTAssertEqual(preview.categoryIdentifier, "message")
+        XCTAssertNil(preview.userInfo["friendRequest"])
+        XCTAssertNil(preview.userInfo["invite"])
+    }
+
     func testSenderWithoutADisplayNameIsTheUserId() {
         let preview = NotificationPreviewBuilder.message(
             roomId: "!dm:y", eventId: "$e", userId: nil, sender: "@alice:x", senderName: "",

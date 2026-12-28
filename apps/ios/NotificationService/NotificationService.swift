@@ -138,11 +138,15 @@ final class NotificationService: UNNotificationServiceExtension {
             sender: message.sender, senderName: message.senderName, roomName: message.roomName,
             body: NotificationText.text(of: message), isDirect: message.isDirect, highlight: message.highlight,
             ts: message.ts, threadId: message.threadId, isInvite: message.kind == .invite,
+            isFriendRequest: message.kind == .friendRequest,
             hideContent: ShareInbox.hideContent)
         content.title = preview.title
         content.body = preview.body
         content.threadIdentifier = preview.threadIdentifier ?? ""
-        content.categoryIdentifier = preview.categoryIdentifier ?? NotificationPreviewBuilder.messageCategory
+        // An invite or friend request carries no reply/mark-read actions (the preview's nil
+        // category); an empty identifier is no category, where a message keeps its actions
+        let inviteLike = message.kind == .invite || message.kind == .friendRequest
+        content.categoryIdentifier = inviteLike ? "" : (preview.categoryIdentifier ?? NotificationPreviewBuilder.messageCategory)
         var info: [AnyHashable: Any] = [:]
         for (key, value) in preview.userInfo { info[key] = value }
         content.userInfo = info

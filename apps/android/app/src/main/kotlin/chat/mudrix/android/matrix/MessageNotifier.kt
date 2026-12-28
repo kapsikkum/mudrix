@@ -67,6 +67,8 @@ class MessageNotifier {
     var threadToOpen: String? = null
     /** `roomToOpen` is an invite: open the inbox, where it can be answered */
     var inviteToOpen = false
+    /** A tapped friend-request notification: the sender whose profile opens instead of the hidden room */
+    var profileToOpen by mutableStateOf<String?>(null)
     /** `roomToOpen` comes from a message's notification: its chat opens, also in a voice room */
     var opensChat = false
     /** A message to scroll to once its room is open (room ID, event ID) */
@@ -108,9 +110,20 @@ class MessageNotifier {
      * Opens a tapped notification's room. [focus] scrolls to the event, for a mention or a reminder; otherwise the
      * room opens at its first unread message. [isNew] loads the event into the room first when it isn't there yet.
      */
-    internal fun open(userId: String?, roomId: String, threadId: String?, invite: Boolean, eventId: String?, focus: Boolean, isNew: Boolean) {
+    internal fun open(userId: String?, roomId: String, threadId: String?, invite: Boolean, eventId: String?, focus: Boolean, isNew: Boolean, friendRequestSender: String? = null) {
         val current = MudrixApplication.instance.session.userId
         if (userId != null && userId != current) accountToOpen = userId
+        // A friend request opens the sender's profile, never its hidden friendship room: no
+        // room, thread, event focus or catch-up, exactly unlike a message tap
+        if (friendRequestSender != null) {
+            threadToOpen = null
+            inviteToOpen = false
+            opensChat = false
+            eventToFocus = null
+            arriving = null
+            profileToOpen = friendRequestSender
+            return
+        }
         threadToOpen = threadId
         inviteToOpen = invite
         opensChat = notificationOpensChat(invite, eventId)
@@ -227,7 +240,8 @@ class MessageNotifier {
             userId = userId,
             roomId = roomId,
             threadId = extras.getString(EXTRA_THREAD_ID),
-            invite = extras.getBoolean(EXTRA_INVITE_FLAG),
+            inviteLike = extras.getBoolean(EXTRA_INVITE_FLAG),
+            friendRequestSender = extras.getString(EXTRA_FRIEND_REQUEST_SENDER),
             style = rebuilt,
             eventIds = remainingIds,
             title = extras.getCharSequence(android.app.Notification.EXTRA_TITLE),
@@ -314,11 +328,13 @@ class MessageNotifier {
         if (shown.size >= MAX_SHOWN) shown.clear()
         if (!shown.add("$userId|${notification.eventId}")) return
         val senderName = notification.senderName ?: notification.sender
-        // An invite isn't a message in a room yet: no faces for it
-        val invite = notification.kind == NotificationKind.invite
+        // Like an invite, a friend request isn't a message in a room yet: no faces for it, no
+        // reply/mark-read actions, and no event to preload (see Push); a tap opens the sender
+        val inviteLike = isInviteLikeNotification(notification.kind)
+        val friendRequestSender = notification.sender.takeIf { notification.kind == NotificationKind.friendRequest }
         // Without a picture: the same placeholder the app shows, in the theme in use
         val placeholders = placeholderTheme(context, prefs)
-        val senderIcon = if (invite) {
+        val senderIcon = if (inviteLike) {
             null
         } else {
             // A message sent with a persona carries the persona's avatar
@@ -328,7 +344,7 @@ class MessageNotifier {
                 ?: placeholderBitmap(placeholders, prefs.placeholderLogo(person = true), notification.sender, senderName, PLACEHOLDER_SIZE)
         }
         val largeIcon = when {
-            invite -> null
+            inviteLike -> null
             notification.isDirect -> avatarBitmap(roomAvatar, client) ?: senderIcon
             else -> avatarBitmap(roomAvatar, client) ?: placeholderBitmap(
                 placeholders,
@@ -368,10 +384,12 @@ class MessageNotifier {
             userId = userId,
             roomId = notification.roomId,
             threadId = notification.threadId,
-            invite = invite,
+            inviteLike = inviteLike,
+            friendRequestSender = friendRequestSender,
             style = style,
             eventIds = previousIds + notification.eventId,
-            title = notification.roomName ?: senderName,
+            // A friend request is titled by its sender, not by the hidden room
+            title = friendRequestSender?.let { senderName } ?: notification.roomName ?: senderName,
             text = if (streamer) hidden else bodyOf(notification),
             largeIcon = largeIcon?.let { Icon.createWithBitmap(it) },
             highlight = notification.highlight,
@@ -386,7 +404,8 @@ class MessageNotifier {
         userId: String,
         roomId: String,
         threadId: String?,
-        invite: Boolean,
+        inviteLike: Boolean,
+        friendRequestSender: String?,
         style: NotificationCompat.MessagingStyle,
         eventIds: List<String>,
         title: CharSequence?,
@@ -396,18 +415,18 @@ class MessageNotifier {
         time: Long,
     ) {
         val tag = "$userId|$roomId"
-        val replyInput = RemoteInput.Builder(KEY_REPLY).setLabel(L10n.format("composer.typeMessage")).build()
-        val reply = NotificationCompat.Action.Builder(
+        // An invite or friend request isn't a conversation yet: no reply or mark-read actions for it
+        val reply = if (!inviteLike) NotificationCompat.Action.Builder(
             PhIcons.id("arrow-bend-up-left"),
             L10n.format("timeline.reply"),
             actionIntent(ACTION_REPLY, roomId, userId, tag, ROOM_ID, mutable = true),
-        ).addRemoteInput(replyInput).setAllowGeneratedReplies(false)
-            .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_REPLY).build()
-        val markRead = NotificationCompat.Action.Builder(
+        ).addRemoteInput(RemoteInput.Builder(KEY_REPLY).setLabel(L10n.format("composer.typeMessage")).build()).setAllowGeneratedReplies(false)
+            .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_REPLY).build() else null
+        val markRead = if (!inviteLike) NotificationCompat.Action.Builder(
             PhIcons.id("envelope-simple-open"),
             L10n.format("common.markRead"),
             actionIntent(ACTION_MARK_READ, roomId, userId, tag, ROOM_ID, mutable = false),
-        ).setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_MARK_AS_READ).build()
+        ).setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_MARK_AS_READ).build() else null
         val builder = NotificationCompat.Builder(context, CHANNEL_SILENT)
             .setSmallIcon(smallIcon())
             .setColor(brandColor)
@@ -429,11 +448,13 @@ class MessageNotifier {
                 putString(EXTRA_EVENT_ID, eventIds.lastOrNull())
                 putStringArrayList(EXTRA_EVENT_IDS, ArrayList(eventIds.takeLast(style.messages.size)))
                 putString(EXTRA_THREAD_ID, threadId)
-                putBoolean(EXTRA_INVITE_FLAG, invite)
+                putBoolean(EXTRA_INVITE_FLAG, inviteLike)
+                friendRequestSender?.let { putString(EXTRA_FRIEND_REQUEST_SENDER, it) }
             })
-            .setContentIntent(openIntent(roomId, userId, threadId, invite, eventIds.lastOrNull(), highlight))
-            .addAction(reply)
-            .addAction(markRead)
+            // Only a plain invite goes to the inbox; a friend request carries its sender instead
+            .setContentIntent(openIntent(roomId, userId, threadId, inviteLike && friendRequestSender == null, eventIds.lastOrNull(), highlight, friendRequestSender))
+        reply?.let(builder::addAction)
+        markRead?.let(builder::addAction)
         largeIcon?.let(builder::setLargeIcon)
         try {
             manager.notify(tag, ROOM_ID, builder.build())
@@ -466,7 +487,7 @@ class MessageNotifier {
     /** The notification's text: the message, after its sender's name in group rooms */
     private fun bodyOf(notification: Notification): String {
         val text = textOf(notification)
-        if (notification.kind == NotificationKind.invite || notification.isDirect || notification.roomName == null) return text
+        if (!notificationPrefixesSender(notification.kind, notification.isDirect, notification.roomName != null)) return text
         return "${notification.senderName ?: notification.sender}: $text"
     }
 
@@ -644,13 +665,15 @@ class MessageNotifier {
         invite: Boolean = false,
         eventId: String? = null,
         mention: Boolean = false,
+        friendRequestSender: String? = null,
     ): PendingIntent =
         PendingIntent.getActivity(
             context,
             "$userId|$roomId".hashCode(),
             Intent(context, NotifierActivity::class.java).putExtra(EXTRA_ROOM, roomId).putExtra(EXTRA_USER, userId)
                 .putExtra(EXTRA_THREAD, threadId).putExtra(EXTRA_INVITE, invite)
-                .putExtra(EXTRA_EVENT, eventId).putExtra(EXTRA_MENTION, mention),
+                .putExtra(EXTRA_EVENT, eventId).putExtra(EXTRA_MENTION, mention)
+                .apply { friendRequestSender?.let { putExtra(EXTRA_FRIEND_REQUEST_SENDER, it) } },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
@@ -802,6 +825,7 @@ class MessageNotifier {
         internal const val EXTRA_PERMISSION = "requestPermission"
         internal const val EXTRA_THREAD = "threadId"
         internal const val EXTRA_INVITE = "invite"
+        internal const val EXTRA_FRIEND_REQUEST_SENDER = "friendRequestSender"
         private const val EXTRA_TS = "chat.mudrix.ts"
         /** When a placeholder's push came; only placeholders carry it */
         private const val EXTRA_RECEIVED_AT = "chat.mudrix.receivedAt"
@@ -817,6 +841,27 @@ class MessageNotifier {
         private const val TAG = "MessageNotifier"
     }
 }
+
+/**
+ * Whether a notification kind isn't a message in a room yet: an invite, or a friend request (an
+ * invite to a hidden friendship room, tapped through to the sender's profile). Both get the
+ * invite layout — no faces, no reply/mark-read actions, no event preload, no sender prefix.
+ */
+internal fun isInviteLikeNotification(kind: NotificationKind): Boolean =
+    kind == NotificationKind.invite || kind == NotificationKind.friendRequest
+
+/** Whether a notification carries the reply and mark-as-read actions: only a room message does */
+internal fun notificationHasMessageActions(kind: NotificationKind): Boolean = !isInviteLikeNotification(kind)
+
+/** Whether a pushed event is loaded into its room ahead of a tap: not for an invite-like kind */
+internal fun notificationPreloadsEvent(kind: NotificationKind): Boolean = !isInviteLikeNotification(kind)
+
+/**
+ * Whether the notification text is prefixed with its sender's name: in group rooms only, since a
+ * direct chat already titles by the sender and an invite-like text already names them.
+ */
+internal fun notificationPrefixesSender(kind: NotificationKind, isDirect: Boolean, hasRoomName: Boolean): Boolean =
+    !isInviteLikeNotification(kind) && !isDirect && hasRoomName
 
 /**
  * Whether tapping a notification opens the room's chat rather than its voice view (or the inbox for
@@ -893,6 +938,7 @@ class NotifierActivity : Activity() {
                 eventId = eventId,
                 focus = reminder || intent.getBooleanExtra(MessageNotifier.EXTRA_MENTION, false),
                 isNew = !reminder,
+                friendRequestSender = intent.getStringExtra(MessageNotifier.EXTRA_FRIEND_REQUEST_SENDER),
             )
         }
         startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))

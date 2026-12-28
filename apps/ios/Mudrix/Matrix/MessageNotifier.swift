@@ -14,6 +14,8 @@ final class MessageNotifier: NSObject, ObservableObject, UNUserNotificationCente
     @Published var threadToOpen: (roomId: String, rootId: String)?
     /// `roomToOpen` is an invite: the inbox opens instead, where it can be answered
     var inviteToOpen = false
+    /// A tapped friend-request notification: the sender whose profile opens instead of the hidden room
+    @Published var profileToOpen: String?
     /// `roomToOpen` comes from a message's notification: its chat opens, also in a voice room
     var opensChat = false
     @Published var accountToOpen: String?
@@ -101,16 +103,19 @@ final class MessageNotifier: NSObject, ObservableObject, UNUserNotificationCente
               !isOnScreen(notification.roomId), !isOpening(notification.roomId) else { return }
         let content = UNMutableNotificationContent()
         let sender = notification.senderName ?? notification.sender
-        content.title = notification.roomName ?? sender
+        // Like an invite, a friend request isn't a conversation yet: no sender prefix, no
+        // reply/mark-read actions, and its title is the sender, not the hidden room
+        let inviteLike = notification.kind == .invite || notification.kind == .friendRequest
+        content.title = notification.kind == .friendRequest ? sender : (notification.roomName ?? sender)
         var text = NotificationText.text(of: notification)
         if text.isEmpty { text = String(localized: "common.newMessage") }
-        // An invite's text already names who sent it
-        content.body = notification.kind == .invite || notification.isDirect || notification.roomName == nil
+        // An invite's or friend request's text already names who sent it
+        content.body = inviteLike || notification.isDirect || notification.roomName == nil
             ? text : "\(sender): \(text)"
         // Streamer mode keeps message text out of banners, so it does not end up on a stream
         if prefs.streamerModeActive { content.body = String(localized: "settings.privacy.streamer.notificationBody") }
         content.threadIdentifier = notification.roomId
-        content.categoryIdentifier = Self.messageCategory
+        content.categoryIdentifier = inviteLike ? "" : Self.messageCategory
         // A mention, direct message or invite plays the mention sound, other messages the message sound
         let priority = notification.highlight || notification.isDirect
         var info = ["roomId": notification.roomId, "eventId": notification.eventId,
@@ -118,6 +123,10 @@ final class MessageNotifier: NSObject, ObservableObject, UNUserNotificationCente
         if let userId = roomList?.client.userId { info["userId"] = userId }
         if let threadId = notification.threadId { info["threadId"] = threadId }
         if notification.kind == .invite { info["invite"] = "1" }
+        if notification.kind == .friendRequest {
+            info["friendRequest"] = "1"
+            info["friendRequestSender"] = notification.sender
+        }
         if notification.highlight { info["mention"] = "1" }
         content.userInfo = info
         if prefs.notificationSounds && notification.sound { content.sound = Sounds.notificationSound(priority: priority) }
@@ -157,8 +166,9 @@ final class MessageNotifier: NSObject, ObservableObject, UNUserNotificationCente
 
     private func withAvatar(_ content: UNMutableNotificationContent,
                             for notification: MudrixCore.Notification) async -> UNNotificationContent {
-        // An invite isn't a conversation yet: no picture for it
-        guard notification.kind != .invite, let client = roomList?.client else { return content }
+        // An invite or friend request isn't a conversation yet: no picture for it
+        guard notification.kind != .invite, notification.kind != .friendRequest,
+              let client = roomList?.client else { return content }
         let roomAvatar = roomList?.room(id: notification.roomId)?.avatarUrl
         var avatar = roomAvatar
         if notification.isDirect, avatar == nil {
@@ -224,6 +234,18 @@ final class MessageNotifier: NSObject, ObservableObject, UNUserNotificationCente
             default:
                 let current = roomList?.client.userId ?? SessionStore.active()?.session.userId
                 if let userId, userId != current { accountToOpen = userId }
+                // A friend request opens the sender's profile, never its hidden friendship room:
+                // no room, thread, event focus or catch-up, exactly unlike a message tap
+                if info["friendRequest"] != nil,
+                   let sender = info["friendRequestSender"] as? String, !sender.isEmpty {
+                    inviteToOpen = false
+                    opensChat = false
+                    threadToOpen = nil
+                    eventToFocus = nil
+                    arriving = nil
+                    profileToOpen = sender
+                    return
+                }
                 // An invite opens the inbox; a thread reply opens its thread, which the room picks up once it
                 // is on screen; a mention is scrolled to, anything else opens at the first unread message
                 let eventId = info["eventId"] as? String
