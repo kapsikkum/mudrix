@@ -308,8 +308,10 @@ final class IntegrationNetwork: NSObject, URLSessionTaskDelegate, @unchecked Sen
         guard let parts = URLComponents(string: raw) else { return .refused("invalid address") }
         guard parts.scheme?.lowercased() == "https" else { return .refused("only https addresses are allowed") }
         if parts.user != nil || parts.password != nil { return .refused("addresses with credentials are not allowed") }
-        // The default port only: an approved host on another port is a different service
-        if parts.port != nil { return .refused("addresses with a port are not allowed") }
+        // The default port only: an approved host on another port is a different service. An explicit
+        // :443 is the default port spelled out (other parsers elide it), so it is allowed; the rebuilt
+        // address below omits the port either way.
+        if let port = parts.port, port != 443 { return .refused("addresses with a port are not allowed") }
         guard let host = parts.host?.lowercased(), !host.isEmpty else { return .refused("invalid address") }
         if isForbiddenHost(host) { return .refused("\(host) is not allowed") }
         // Rebuilt from the raw parts, so nothing is decoded or re-encoded; the fragment is dropped

@@ -95,6 +95,10 @@ final class IntegrationNetworkTests: XCTestCase {
         let allow = ["api.example.com"]
         XCTAssertTrue(isOk(Net.checkRequestURL("https://api.example.com/x", allow: allow)))
         XCTAssertTrue(isOk(Net.checkRequestURL("https://API.Example.com/x", allow: allow)))
+        // An explicit default port is allowed and normalized away, like the parsers that elide it
+        if case .ok(let url, _) = Net.checkRequestURL("https://api.example.com:443/x?y=1", allow: allow) {
+            XCTAssertEqual(url.absoluteString, "https://api.example.com/x?y=1")
+        } else { XCTFail("expected explicit :443 to be accepted") }
         let bad = [
             "http://api.example.com/x", "ftp://api.example.com/x", "javascript:alert(1)", "data:application/json,{}",
             "blob:https://api.example.com/1", "wss://api.example.com/x", "//api.example.com/x", "api.example.com/x",

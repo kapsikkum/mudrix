@@ -65,6 +65,9 @@ class IntegrationNetworkTest {
         val allow = listOf("api.example.com")
         assertTrue(IntegrationNetwork.checkRequestUrl("https://api.example.com/x", allow) is IntegrationNetwork.UrlCheck.Ok)
         assertTrue(IntegrationNetwork.checkRequestUrl("https://API.Example.com/x", allow) is IntegrationNetwork.UrlCheck.Ok)
+        // An explicit default port is allowed and normalized away, like the parsers that elide it
+        val explicitPort = IntegrationNetwork.checkRequestUrl("https://api.example.com:443/x?y=1", allow) as IntegrationNetwork.UrlCheck.Ok
+        assertEquals("https://api.example.com/x?y=1", explicitPort.uri.toString())
         val bad = listOf(
             "http://api.example.com/x", "ftp://api.example.com/x", "javascript:alert(1)", "data:application/json,{}",
             "blob:https://api.example.com/1", "wss://api.example.com/x", "//api.example.com/x", "api.example.com/x",
@@ -82,6 +85,7 @@ class IntegrationNetworkTest {
     @Test fun publicHttpsCheckNeedsNoAllowList() {
         // The link-preview rule (the web's checkPublicHttpsUrl): public https only
         assertTrue(IntegrationNetwork.checkPublicHttpsUrl("https://example.org/x") is IntegrationNetwork.UrlCheck.Ok)
+        assertTrue(IntegrationNetwork.checkPublicHttpsUrl("https://example.org:443/x") is IntegrationNetwork.UrlCheck.Ok)
         assertTrue(IntegrationNetwork.isPublicHttpsUrl("https://sub.example.co.uk/x?y=1"))
         val bad = listOf(
             "http://example.org/x", "intent://example.org/x", "javascript:alert(1)", "tel:+123",
