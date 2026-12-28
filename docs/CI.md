@@ -90,7 +90,8 @@ Run by hand: Actions -> iOS -> Run workflow.
 
 ### desktop.yml
 
-Matrix `windows-latest`, `ubuntu-latest`, `macos-latest` (`fail-fast: false`). Each: `npm ci --ignore-scripts`,
+Matrix `windows-latest`, `ubuntu-latest`, `macos-latest` (`fail-fast: false`). The Linux leg runs on `ubuntu-24.04`,
+because its glibc is the oldest the packages then open with. Each: `npm ci --ignore-scripts`,
 `npm run tokens`, then `npm run tauri -w @mudrix/desktop -- build --debug --bundles <list>` (Tauri's
 `beforeBuildCommand` runs `tsc` and `vite build --mode desktop`). The bundle list is per runner, because Tauri rejects a
 target it cannot build there: `nsis,msi` on Windows (`nsis` alone for a pre-release, because WiX rejects a

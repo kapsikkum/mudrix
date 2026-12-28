@@ -174,7 +174,9 @@ jobs:
   build:
     name: ${{ matrix.os }}
     needs: validate
-    runs-on: ${{ matrix.os }}
+    # The oldest Ubuntu the Linux builds open on. ubuntu-latest moved to 26.04, and what is built or
+    # bundled there needs its glibc (2.43), so nothing started on 24.04 (2.39).
+    runs-on: ${{ matrix.os == 'ubuntu-latest' && 'ubuntu-24.04' || matrix.os }}
     timeout-minutes: 180
     strategy:
       fail-fast: false
