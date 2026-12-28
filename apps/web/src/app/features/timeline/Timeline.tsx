@@ -975,6 +975,20 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
   const [replyTo, setReplyTo] = useState<EventEntry | null>(null);
   const clearReply = useCallback(() => setReplyTo(null), []);
 
+  // Showing the reply strip grows the composer and shrinks the timeline, which can push the
+  // replied-to message up under the header. Once that layout has settled, reveal it again
+  // (its scroll-margin keeps it clear of the edges).
+  useEffect(() => {
+    if (!replyTo) return;
+    const eventId = entryEventId(replyTo);
+    if (!eventId) return;
+    const raf = requestAnimationFrame(() => {
+      const el = scrollRef.current?.querySelector(`[data-event-id="${CSS.escape(eventId)}"]`);
+      el?.scrollIntoView({ block: 'nearest', behavior: scrollBehavior() });
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [replyTo]);
+
   const handleEdit = useCallback(
     (event: EventEntry) => {
       if (event.sendState === 'failed') {
@@ -1277,7 +1291,7 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
         {...{ [ROW_KEY_ATTR]: timelineItem.event.id }}
         data-event-id={eventId}
         {...(typeof opts.index === 'number' ? { 'data-message-item': String(opts.index) } : {})}
-        className={itemClass}
+        className={[css.timelineRow, itemClass].filter(Boolean).join(' ')}
       >
         <div
           className={css.dateSeparator}

@@ -494,6 +494,33 @@ export function ClientLayout() {
     requestClose: closeMediaPanel,
     cancel: cancelMediaClose,
   } = useClosingPanel(mediaPanelVisible, hideMediaPanel, SIDE_PANEL_OVERLAY_QUERY);
+  // Closing the Media sheet gives focus back to whatever opened it (the header's More menu, the
+  // media toggle, …), when that element is still there and focus has not already moved on.
+  const mediaOpenerRef = useRef<HTMLElement | null>(null);
+  const mediaWasVisibleRef = useRef(false);
+  useEffect(() => {
+    const wasVisible = mediaWasVisibleRef.current;
+    if (mediaPanelVisible && !wasVisible) {
+      const active = document.activeElement;
+      if (active instanceof HTMLElement && active !== document.body) {
+        mediaOpenerRef.current = active;
+      }
+    } else if (!mediaPanelVisible && wasVisible) {
+      const opener = mediaOpenerRef.current;
+      mediaOpenerRef.current = null;
+      const active = document.activeElement;
+      const focusInPanel =
+        active instanceof HTMLElement && active.closest('[data-side-panel]') !== null;
+      const focusStillWithOpener = active === opener;
+      if (
+        opener?.isConnected &&
+        (active === document.body || focusInPanel || focusStillWithOpener)
+      ) {
+        opener.focus({ preventScroll: true });
+      }
+    }
+    mediaWasVisibleRef.current = mediaPanelVisible;
+  }, [mediaPanelVisible]);
   const roomChatRoomId = useAtomValue(roomChatRoomIdAtom);
   const closeRoomChat = useSetAtom(closeRoomChatAtom);
   const openRoomChat = useSetAtom(openRoomChatAtom);
@@ -646,6 +673,7 @@ export function ClientLayout() {
       !membersPanelVisible &&
       !threadsPanelView &&
       !roomChatOpen &&
+      !mediaPanelVisible &&
       !widgetsPanelVisible,
     openRight: () => setMembersVisible(true),
     leftEdgeOwned: isMobile,
@@ -668,6 +696,9 @@ export function ClientLayout() {
   useBackToClose(backCloses && !!threadsPanelView, closeThreads);
   useBackToClose(backCloses && roomChatOpen, closeRoomChatPanel);
   useBackToClose(backCloses && widgetsPanelVisible, closeWidgetsPanel);
+  // The Media sheet is a layer like the others: Back pops it before the room entry below it, and
+  // a photo opened from it (registered later, on top) still closes first.
+  useBackToClose(backCloses && mediaPanelVisible, closeMediaPanel);
   const [themeEditorId, setThemeEditorId] = useAtom(themeEditorAtom);
   const closeThemeEditor = useCallback(() => setThemeEditorId(null), [setThemeEditorId]);
   useBackToClose(backCloses && themeEditorId !== null, closeThemeEditor);
@@ -685,6 +716,7 @@ export function ClientLayout() {
   useEscape(panelsOverlay && !!threadsPanelView && !threadsClosing, closeThreads);
   useEscape(panelsOverlay && roomChatOpen && !roomChatClosing, closeRoomChatPanel);
   useEscape(panelsOverlay && widgetsPanelVisible, closeWidgetsPanel);
+  useEscape(panelsOverlay && mediaPanelVisible && !mediaClosing, closeMediaPanel);
   useEscape(drawerOpen && !mobileListOpen, () => setDrawerOpen(false));
   const [listFromBack, setListFromBack] = useState(false);
   useEffect(() => {
@@ -822,6 +854,7 @@ export function ClientLayout() {
                   role="presentation"
                   data-back-dismiss
                   {...{ [SWIPE_SCRIM_ATTR]: 'right' }}
+                  style={widgetsClosing ? { pointerEvents: 'none' } : undefined}
                   onClick={closeWidgetsPanel}
                 />
               </>
@@ -842,6 +875,9 @@ export function ClientLayout() {
                   role="presentation"
                   data-back-dismiss
                   {...{ [SWIPE_SCRIM_ATTR]: 'right' }}
+                  // Once closing starts the scrim must not take taps meant for the chat again, not
+                  // even in the brief slide-out (with reduced motion the sheet is already gone).
+                  style={mediaClosing ? { pointerEvents: 'none' } : undefined}
                   onClick={closeMediaPanel}
                 />
               </>

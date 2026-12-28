@@ -1,4 +1,4 @@
-import { memo, useCallback } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { EventEntry as MatrixEvent } from './entry';
 import { Tooltip } from '@/app/components/Tooltip';
@@ -14,6 +14,7 @@ import {
 } from '@phosphor-icons/react';
 import * as css from '../Timeline.css';
 import { ArrowBendUpLeftIcon } from '@/app/components/icons/directional';
+import { shouldPlaceActionsBelowRow } from './toolbarPlacement';
 
 interface MessageActionToolbarProps {
   event: MatrixEvent;
@@ -57,6 +58,26 @@ export const MessageActionToolbar = memo(function MessageActionToolbar({
 }: MessageActionToolbarProps) {
   const { t } = useTranslation();
 
+  // Near the top of the timeline the toolbar's usual spot above the row is clipped by the scroll
+  // container (under the room header) and cannot be clicked, so it flips below the row. The
+  // toolbar mounts when the row is hovered/focused, so measuring on mount (before paint), on
+  // entering it, and as the timeline scrolls keeps it on screen.
+  const toolbarRef = useRef<HTMLDivElement>(null);
+  const [below, setBelow] = useState(false);
+  const measure = useCallback(() => {
+    const el = toolbarRef.current;
+    if (!el) return;
+    const anchor = el.offsetParent instanceof HTMLElement ? el.offsetParent : el;
+    const container = el.closest(`.${css.timelineContainer}`);
+    const containerTop = container?.getBoundingClientRect().top ?? 0;
+    setBelow(shouldPlaceActionsBelowRow(anchor.getBoundingClientRect().top, containerTop));
+  }, []);
+  useLayoutEffect(measure, [measure]);
+  useEffect(() => {
+    window.addEventListener('scroll', measure, { capture: true, passive: true });
+    return () => window.removeEventListener('scroll', measure, true);
+  }, [measure]);
+
   const handleReply = useCallback(() => onReply(event), [onReply, event]);
   const handleThreadClick = useCallback(() => onThreadClick?.(event), [onThreadClick, event]);
   const handleReact = useCallback(
@@ -68,7 +89,17 @@ export const MessageActionToolbar = memo(function MessageActionToolbar({
 
   return (
     <div
+      ref={toolbarRef}
       className={`${css.msgActions} ${css.actionsVisible}${beside ? ` ${css.msgActionsBeside}` : ''}`}
+      style={
+        below
+          ? beside
+            ? { transform: 'translateY(6px)' }
+            : { top: 'auto', bottom: '-30px' }
+          : undefined
+      }
+      onMouseEnter={measure}
+      onFocus={measure}
     >
       {canReply && (
         <Tooltip content={t('timeline.reply')} placement="top">

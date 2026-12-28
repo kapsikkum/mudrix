@@ -12,6 +12,9 @@ export const pickerDrawer = {
   width: 'auto',
   // About the height of the on-screen keyboard.
   height: 'clamp(300px, 40dvh, 440px)',
+  // The drawer spans the screen itself; the popover's viewport caps must not shrink it.
+  maxWidth: 'none',
+  maxHeight: 'none',
   borderRadius: `${SHEET_RADIUS} ${SHEET_RADIUS} 0 0`,
   paddingBottom: 'env(safe-area-inset-bottom)',
 } satisfies StyleRule;
@@ -21,6 +24,10 @@ export const pickerPopover = (width: string, height: string) =>
   ({
     width,
     height,
+    // Never taller/wider than the viewport: on short or narrow windows the picker shrinks and
+    // its body scrolls instead of running under the header or the composer.
+    maxWidth: 'calc(100vw - 16px)',
+    maxHeight: 'calc(100dvh - 16px)',
     backgroundColor: vars.color.bgSecondary,
     border: `1px solid ${vars.color.border}`,
     borderRadius: vars.radius.md,

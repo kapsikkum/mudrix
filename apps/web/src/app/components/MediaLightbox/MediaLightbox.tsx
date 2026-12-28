@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useLayoutEffect, useCallback, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { MudrixClient as MatrixClient } from '@mudrix/core';
@@ -24,6 +24,7 @@ import { useEscape } from '@/app/hooks/useEscape';
 import { useLocalMediaMenu } from '@/app/features/contextMenu/LocalMediaMenu';
 import { formatShortDateLabel, formatTime } from '@/util/format';
 import * as css from './MediaLightbox.css';
+import { DEFAULT_LIGHTBOX_RESERVES, lightboxReserves, type LightboxReserves } from './lightboxFit';
 import { useLightboxTouch } from './useLightboxTouch';
 import { CaretLeftIcon, CaretRightIcon } from '@/app/components/icons/directional';
 import { isRtl } from '@/i18n/direction';
@@ -154,6 +155,10 @@ export function MediaLightbox({
   const pinchPair = useRef<[number, number] | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const hasStartedPlayback = useRef(false);
+  const closeBtnRef = useRef<HTMLButtonElement>(null);
+  const toolbarRef = useRef<HTMLDivElement>(null);
+  /** What had focus when the viewer opened, to give it back on close. */
+  const openerRef = useRef<HTMLElement | null>(null);
 
   // The wheel, gesture and pointer handlers run outside a render and need the view as it is now.
   const view = useRef({ zoomed, zoomFactor, offset, fitW, fitH });
@@ -213,6 +218,59 @@ export function MediaLightbox({
     onPrev: () => onPrev?.(),
     onNext: () => onNext?.(),
   });
+
+  // Modal keyboard behaviour: focus starts inside the viewer (on Close) and stays there — Tab
+  // cycles through the viewer's own controls instead of the covered timeline — and closing
+  // gives focus back to whatever opened it.
+  useLayoutEffect(() => {
+    const active = document.activeElement;
+    openerRef.current = active instanceof HTMLElement && active !== document.body ? active : null;
+    (closeBtnRef.current ?? dragRef.current)?.focus({ preventScroll: true });
+    return () => {
+      const opener = openerRef.current;
+      if (opener?.isConnected) opener.focus({ preventScroll: true });
+    };
+  }, []);
+
+  const handleOverlayKeyDown = useCallback((e: KeyboardEvent) => {
+    if (e.key !== 'Tab' || e.isComposing || e.defaultPrevented) return;
+    const root = overlayRef.current;
+    if (!root) return;
+    const selector =
+      'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), ' +
+      'textarea:not([disabled]), [tabindex]:not([tabindex="-1"]), video[controls], audio[controls]';
+    const focusable = [...root.querySelectorAll<HTMLElement>(selector)].filter(
+      (el) =>
+        el.getClientRects().length > 0 &&
+        !el.closest('[data-hidden="true"]') &&
+        el.getAttribute('aria-hidden') !== 'true'
+    );
+    if (focusable.length === 0) {
+      e.preventDefault();
+      dragRef.current?.focus({ preventScroll: true });
+      return;
+    }
+    const current = focusable.indexOf(document.activeElement as HTMLElement);
+    const next = e.shiftKey
+      ? current <= 0
+        ? focusable[focusable.length - 1]
+        : focusable[current - 1]
+      : current === -1 || current === focusable.length - 1
+        ? focusable[0]
+        : focusable[current + 1];
+    if (next) {
+      e.preventDefault();
+      next.focus({ preventScroll: true });
+    }
+  }, []);
+
+  // Listening on the window (capture) keeps the trap even if a click on the backdrop drops focus
+  // to the body: Tab can then neither leave for the covered timeline nor be lost.
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => handleOverlayKeyDown(e);
+    window.addEventListener('keydown', handler, true);
+    return () => window.removeEventListener('keydown', handler, true);
+  }, [handleOverlayKeyDown]);
 
   useEffect(() => {
     if (!isCarousel) return;
@@ -545,8 +603,37 @@ export function MediaLightbox({
   const canZoomIn = showsImage && fitW > 0 && (!zoomed || zoomFactor < MAX_ZOOM);
   const canZoomOut = zoomed;
 
+  // Space the fitted picture must keep clear of the chrome, measured from the real toolbar and
+  // close button (their height varies with wrapping and with the thumbnail strip), shared with
+  // the stylesheet as CSS variables on the overlay.
+  const [reserves, setReserves] = useState<LightboxReserves>(DEFAULT_LIGHTBOX_RESERVES);
+  const measureReserves = useCallback(() => {
+    const toolbar = toolbarRef.current;
+    const close = closeBtnRef.current;
+    const next = lightboxReserves(
+      window.innerHeight,
+      toolbar ? toolbar.getBoundingClientRect().top : null,
+      close ? close.getBoundingClientRect().bottom : null
+    );
+    setReserves((prev) => (prev.top === next.top && prev.bottom === next.bottom ? prev : next));
+  }, []);
+  useLayoutEffect(() => {
+    measureReserves();
+    window.addEventListener('resize', measureReserves);
+    return () => window.removeEventListener('resize', measureReserves);
+  }, [
+    measureReserves,
+    curKey,
+    curFilename,
+    curName,
+    zoomPercent,
+    thumbnails,
+    items?.length,
+    i18n.language,
+  ]);
+
   const toolbarContent = (
-    <div className={css.toolbar}>
+    <div ref={toolbarRef} className={css.toolbar}>
       {curName ? (
         <>
           <Avatar
@@ -692,14 +779,22 @@ export function MediaLightbox({
     <div
       ref={overlayRef}
       className={thumbnails ? `${css.overlay} ${css.overlayWithStrip}` : css.overlay}
-      role="presentation"
+      role="dialog"
+      aria-modal="true"
+      aria-label={curFilename || curName || undefined}
       data-back-escape
+      style={
+        {
+          '--lb-top-reserve': `${reserves.top}px`,
+          '--lb-bottom-reserve': `${reserves.bottom}px`,
+        } as React.CSSProperties
+      }
       onPointerDown={handleOverlayPointerDown}
       onClick={handleOverlayClick}
       onContextMenu={handleContextMenu}
     >
       <div ref={backdropRef} className={css.backdrop} aria-hidden="true" />
-      <div ref={dragRef} className={css.dragLayer}>
+      <div ref={dragRef} className={css.dragLayer} tabIndex={-1}>
         <div className={css.mediaWrap} ref={wrapRef} data-zoomed={isZoomed ? 'true' : undefined}>
           {isCarousel && current?.isSpoiler && !current.revealed ? (
             <div className={css.spoilerSlide}>
@@ -774,6 +869,7 @@ export function MediaLightbox({
           data-hidden={chromeHidden ? 'true' : undefined}
         >
           <button
+            ref={closeBtnRef}
             type="button"
             className={css.closeBtn}
             onClick={onClose}

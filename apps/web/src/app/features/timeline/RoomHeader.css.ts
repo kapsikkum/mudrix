@@ -63,7 +63,10 @@ export const roomName = style({
   overflow: 'hidden',
   textOverflow: 'ellipsis',
   whiteSpace: 'nowrap',
-  flexShrink: 0,
+  // The name gives way (ellipsis) instead of pushing the encryption lock out of the header on
+  // narrow screens.
+  flexShrink: 1,
+  minWidth: 0,
 });
 
 export const roomNameSkeleton = style({
@@ -95,6 +98,10 @@ export const encryptionBtn = style([
   {
     color: vars.color.textSecondary,
     ':hover': { backgroundColor: vars.color.bgHover, color: vars.color.textPrimary },
+    '@media': {
+      // A full header-sized tap target on phones, like the buttons beside it.
+      '(max-width: 768px)': { width: '32px', height: '32px' },
+    },
   },
 ]);
 
@@ -104,6 +111,9 @@ export const encryptionBtnOff = style([
     color: vars.color.textMuted,
     opacity: 0.75,
     ':hover': { backgroundColor: vars.color.bgHover, opacity: 1 },
+    '@media': {
+      '(max-width: 768px)': { width: '32px', height: '32px' },
+    },
   },
 ]);
 
