@@ -278,7 +278,15 @@ final class CallManager: NSObject, ObservableObject {
             switch error {
             case is CancellationError: await fail(nil, room: room)
             case JoinFailure.noSfu: await fail(String(localized: "call.noSfuBackup"), room: room, offerCallServer: true)
-            default: await fail(L10n.format("call.failed", error.localizedDescription), room: room)
+            default:
+                // The error's own text (the homeserver's or the SDK's) goes to the app's log; the alert uses the web's words
+                Runtime.log("calls", "joining failed: \(error)", warning: true)
+                // A Matrix error code means the homeserver answered and said no. Without one nothing
+                // answered (offline, a timeout), which is said as a connection problem.
+                let refused = (error as? WizardError)?.errcode != nil
+                let reason = refused ? String(localized: "call.errorMembership")
+                    : String(localized: "call.errorConnection")
+                await fail(L10n.format("call.failed", reason), room: room)
             }
         }
     }
@@ -481,7 +489,7 @@ final class CallManager: NSObject, ObservableObject {
                 case .disconnected: String(localized: "call.disconnected")
                 case .replaced: String(localized: "call.replaced")
                 case .removed: String(localized: "call.removed")
-                case .membership: L10n.format("call.failed", error.message)
+                case .membership: L10n.format("call.failed", String(localized: "call.errorMembership"))
                 }
                 // The call server picked in settings didn't answer: offer to pick another
                 let offer = error.kind == .timeout && Self.callServer(for: client?.userId) != nil
