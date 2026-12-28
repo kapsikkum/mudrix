@@ -36,11 +36,17 @@ pub struct ThreadInfo {
     pub sender: String,
     pub persona: Option<crate::PersonaView>,
     pub body: String,
+    /// The first line of `body`, without Markdown
+    pub title: String,
+    /// The rest of `body` on one line
+    pub preview: String,
     pub timestamp: u64,
     pub replies: u64,
     pub latest_sender: Option<String>,
     pub latest_persona: Option<crate::PersonaView>,
     pub latest_body: Option<String>,
+    /// The first line of `latest_body`, without Markdown
+    pub latest_title: Option<String>,
     pub latest_timestamp: Option<u64>,
     /// The user wrote in it or started it
     pub participated: bool,
@@ -95,6 +101,9 @@ impl MudrixClient {
                 let summary = root.pointer("/unsigned/m.relations/m.thread");
                 let latest = summary.and_then(|s| s.get("latest_event"));
                 let sender = text(&root, "/sender")?;
+                let body = crate::persona::authored_body(&root).unwrap_or_default();
+                let (title, preview) = crate::thread_title::thread_title(&body);
+                let latest_body = latest.and_then(crate::persona::authored_body);
                 Some(ThreadInfo {
                     root_event_id: text(&root, "/event_id")?,
                     participated: sender == own
@@ -104,7 +113,9 @@ impl MudrixClient {
                             .unwrap_or(false),
                     sender,
                     persona: crate::persona::persona_in(root.get("content")),
-                    body: crate::persona::authored_body(&root).unwrap_or_default(),
+                    body,
+                    title,
+                    preview,
                     timestamp: root
                         .get("origin_server_ts")
                         .and_then(Value::as_u64)
@@ -116,7 +127,11 @@ impl MudrixClient {
                     latest_sender: latest.and_then(|l| text(l, "/sender")),
                     latest_persona: latest
                         .and_then(|l| crate::persona::persona_in(l.get("content"))),
-                    latest_body: latest.and_then(crate::persona::authored_body),
+                    latest_title: latest_body
+                        .as_deref()
+                        .map(|body| crate::thread_title::thread_title(body).0)
+                        .filter(|title| !title.is_empty()),
+                    latest_body,
                     latest_timestamp: latest
                         .and_then(|l| l.get("origin_server_ts"))
                         .and_then(Value::as_u64),

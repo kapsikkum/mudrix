@@ -48,12 +48,20 @@ export function anchorFromElement(el: HTMLElement | null): ContextMenuAnchor {
   return { x: 0, y: 0, width: 0, height: 0, placement: 'bottom-start' };
 }
 
-function anchorFromMouseEvent(e: MenuOpenEvent): ContextMenuAnchor {
-  if (e.anchor) return e.anchor;
+/** Where a menu opens for a pointer event: at the pointer, else anchored to an element. */
+export function anchorFromMouseEvent(
+  e: Pick<MouseEvent, 'clientX' | 'clientY'>,
+  el: HTMLElement | null
+): ContextMenuAnchor {
   if (e.clientX !== 0 || e.clientY !== 0) {
     return { x: e.clientX, y: e.clientY, width: 0, height: 0, placement: 'bottom-start' };
   }
-  return anchorFromElement(currentTargetEl(e));
+  return anchorFromElement(el);
+}
+
+function anchorForMenuOpen(e: MenuOpenEvent): ContextMenuAnchor {
+  if (e.anchor) return e.anchor;
+  return anchorFromMouseEvent(e, currentTargetEl(e));
 }
 
 export function useContextMenu() {
@@ -66,7 +74,7 @@ export function useContextMenu() {
       if (items.length === 0) return;
       setMenu({
         items,
-        anchor: anchorFromMouseEvent(e),
+        anchor: anchorForMenuOpen(e),
         opener: currentTargetEl(e),
         quickReactions,
       });

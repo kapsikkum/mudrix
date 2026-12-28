@@ -3418,25 +3418,34 @@ public struct ThreadInfo: Codable, Hashable, Sendable {
     public var sender: String
     public var persona: PersonaView?
     public var body: String
+    /// The first line of `body`, without Markdown
+    public var title: String
+    /// The rest of `body` on one line
+    public var preview: String
     public var timestamp: Int
     public var replies: Int
     public var latestSender: String?
     public var latestPersona: PersonaView?
     public var latestBody: String?
+    /// The first line of `latest_body`, without Markdown
+    public var latestTitle: String?
     public var latestTimestamp: Int?
     /// The user wrote in it or started it
     public var participated: Bool
 
-    public init(rootEventId: String, sender: String, persona: PersonaView? = nil, body: String, timestamp: Int, replies: Int, latestSender: String? = nil, latestPersona: PersonaView? = nil, latestBody: String? = nil, latestTimestamp: Int? = nil, participated: Bool) {
+    public init(rootEventId: String, sender: String, persona: PersonaView? = nil, body: String, title: String, preview: String, timestamp: Int, replies: Int, latestSender: String? = nil, latestPersona: PersonaView? = nil, latestBody: String? = nil, latestTitle: String? = nil, latestTimestamp: Int? = nil, participated: Bool) {
         self.rootEventId = rootEventId
         self.sender = sender
         self.persona = persona
         self.body = body
+        self.title = title
+        self.preview = preview
         self.timestamp = timestamp
         self.replies = replies
         self.latestSender = latestSender
         self.latestPersona = latestPersona
         self.latestBody = latestBody
+        self.latestTitle = latestTitle
         self.latestTimestamp = latestTimestamp
         self.participated = participated
     }

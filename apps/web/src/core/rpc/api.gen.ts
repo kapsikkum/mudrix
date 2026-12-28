@@ -2006,11 +2006,23 @@ export type ThreadInfo = {
   sender: string;
   persona: PersonaView | null;
   body: string;
+  /**
+   * The first line of `body`, without Markdown
+   */
+  title: string;
+  /**
+   * The rest of `body` on one line
+   */
+  preview: string;
   timestamp: number;
   replies: number;
   latestSender: string | null;
   latestPersona: PersonaView | null;
   latestBody: string | null;
+  /**
+   * The first line of `latest_body`, without Markdown
+   */
+  latestTitle: string | null;
   latestTimestamp: number | null;
   /**
    * The user wrote in it or started it

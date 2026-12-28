@@ -11,6 +11,7 @@ import { LogoHover } from '@/app/components/AppLoading';
 import { Button } from '@/app/components/Button';
 import { Select } from '@/app/components/Select';
 import { TitleBar } from '@/app/components/TitleBar';
+import { ContextMenu } from '@/app/features/contextMenu/ContextMenu';
 import { isDesktop } from '@/bridge/desktop';
 import { loadCredentials, loadCore } from '@/client/initMatrix';
 import { languageAtom } from '@/app/store/atoms';
@@ -113,6 +114,7 @@ function WelcomeContent({ canGoBack }: { canGoBack: boolean }) {
   return (
     <div className={css.page}>
       {isDesktop && <TitleBar fixed />}
+      {isDesktop && <ContextMenu />}
       <div className={css.column}>
         {canGoBack && (
           <Button variant="ghost" size="sm" className={css.back} onClick={goBack}>

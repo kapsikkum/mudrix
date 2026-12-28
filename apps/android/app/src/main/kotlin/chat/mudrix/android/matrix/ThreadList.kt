@@ -5,6 +5,9 @@ import chat.mudrix.core.ThreadInfo
 /** The Inbox thread list's All / My tabs, as the web's `ThreadListPanel` filter */
 enum class ThreadFilter { all, my }
 
+/** Thread list order: by latest reply, or by when the thread started */
+enum class ThreadSort { activity, newest }
+
 /** Which threads a filter shows, and the labels and empty text that go with it */
 object ThreadList {
     val FILTERS = listOf(ThreadFilter.all, ThreadFilter.my)
@@ -15,12 +18,17 @@ object ThreadList {
     fun emptyKey(filter: ThreadFilter): String =
         if (filter == ThreadFilter.my) "timeline.threadListEmptyMy" else "timeline.threadListEmpty"
 
+    /** The time a thread sorts (and is labelled) by: its latest reply's, or its root's when newest-first */
+    fun timeOf(thread: ThreadInfo, sort: ThreadSort): Long =
+        if (sort == ThreadSort.newest) thread.timestamp else thread.latestTimestamp ?: thread.timestamp
+
     /**
      * The threads a filter shows, newest first. "My" is the threads you started or wrote in (the core's
-     * `participated`), and the order is by the latest reply, falling back to the root's own time.
+     * `participated`), and the order is by the latest reply, falling back to the root's own time,
+     * unless newest-first puts the root's own time first.
      */
-    fun visible(threads: List<ThreadInfo>, filter: ThreadFilter): List<ThreadInfo> =
+    fun visible(threads: List<ThreadInfo>, filter: ThreadFilter, sort: ThreadSort = ThreadSort.activity): List<ThreadInfo> =
         threads
             .filter { filter == ThreadFilter.all || it.participated }
-            .sortedByDescending { it.latestTimestamp ?: it.timestamp }
+            .sortedByDescending { timeOf(it, sort) }
 }

@@ -5,7 +5,7 @@ import MudrixCore
 /// The Inbox threads tab: both first pages asked for once, All / My pick between them
 final class InboxThreadListTests: XCTestCase {
     private func thread(_ root: String, participated: Bool, latest: Int?, rootTs: Int) -> ThreadInfo {
-        ThreadInfo(rootEventId: root, sender: "@a:example.org", body: root, timestamp: rootTs,
+        ThreadInfo(rootEventId: root, sender: "@a:example.org", body: root, title: root, preview: "", timestamp: rootTs,
                    replies: 1, latestTimestamp: latest, participated: participated)
     }
 

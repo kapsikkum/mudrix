@@ -158,6 +158,20 @@ struct RoomView: View {
              "\(room.unreadMessages)|\(room.unreadMentions)|\(room.unreadThreads)"]
     }
 
+    private func loadThreadUnreads() async {
+        guard threadRoot == nil,
+              let unreads = try? await timeline.client.threadUnreads(roomId: room.id) else { return }
+        threadUnreads = Dictionary(unreads.map { ($0.rootEventId, $0) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    private func markThreadRead(_ root: String) {
+        Task {
+            let thread = try? await timeline.client.timelineOf(roomId: room.id, kind: .thread(.init(rootEventId: root)))
+            try? await thread?.markAsRead(_private: !prefs.sendReadReceipts)
+            await loadThreadUnreads()
+        }
+    }
+
     private var showsJumpButton: Bool {
         !isAtBottom && (!timeline.isLive || (userScrolledAway && (farFromBottom || newWhileAway > 0)))
     }
@@ -412,9 +426,7 @@ struct RoomView: View {
         }
         .environment(\.threadUnreads, threadUnreads)
         .task(id: threadSignature) {
-            guard threadRoot == nil,
-                  let unreads = try? await timeline.client.threadUnreads(roomId: room.id) else { return }
-            threadUnreads = Dictionary(unreads.map { ($0.rootEventId, $0) }, uniquingKeysWith: { first, _ in first })
+            await loadThreadUnreads()
         }
         .navigationDestination(item: $openThread) { root in
             RoomView(room: room, client: timeline.client, threadRoot: root.id)
@@ -435,7 +447,7 @@ struct RoomView: View {
             }
         }
         .sheet(isPresented: $showThreads) {
-            ThreadListView(room: room, client: timeline.client, unreads: threadUnreads) { root in
+            ThreadListView(room: room, client: timeline.client, unreads: threadUnreads, onMarkRead: markThreadRead) { root in
                 showThreads = false
                 openThread = IdentifiedString(id: root)
             }

@@ -348,10 +348,17 @@ function activeSound(kind: SoundKind): { url: string; volume: number } | null {
 let current: HTMLAudioElement | null = null;
 let currentGeneration = 0;
 
-/** Play the notification sound for an incoming message (a mention, DM or invite is `priority`). */
+/**
+ * Play the notification sound for an incoming message (a mention, DM or invite is `priority`).
+ * Messages arriving in one burst share a single sound: repeats inside the burst window are
+ * grouped away, except that a priority message still upgrades a plain sound already playing.
+ */
 export function playNotificationSoundFor(priority: boolean): void {
   const sound = activeSound(priority ? 'mention' : 'message');
   if (!sound) return;
+  const plan = planNotificationBurst(notificationBurst, priority, performance.now());
+  notificationBurst = plan.burst;
+  if (!plan.play) return;
   const generation = ++currentGeneration;
   current?.pause();
   playAudio(
@@ -363,6 +370,34 @@ export function playNotificationSoundFor(priority: boolean): void {
     () => generation !== currentGeneration
   );
 }
+
+/** How long after a notification sound a burst of more messages stays grouped with it. */
+export const NOTIFICATION_BURST_MS = 2000;
+
+export interface NotificationBurst {
+  /** When the sound now playing started, on the clock `playNotificationSoundFor` reads. */
+  since: number;
+  /** Whether the sound now playing is a priority (mention/DM/invite) one. */
+  priority: boolean;
+}
+
+/**
+ * Whether a message arriving at `now` should start its own sound, given the burst state.
+ * Inside the burst window only a priority message upgrades a plain sound (replacing it);
+ * every other repeat is grouped into the sound already playing. Playing resets the window.
+ */
+export function planNotificationBurst(
+  burst: NotificationBurst | null,
+  priority: boolean,
+  now: number
+): { play: boolean; burst: NotificationBurst | null } {
+  if (burst && now - burst.since < NOTIFICATION_BURST_MS && !(priority && !burst.priority)) {
+    return { play: false, burst };
+  }
+  return { play: true, burst: { since: now, priority } };
+}
+
+let notificationBurst: NotificationBurst | null = null;
 
 /** Play a call or voice sound once, as the settings say. Own audio element, so messages do not cut it. */
 export function playSoundKind(kind: SoundKind): void {

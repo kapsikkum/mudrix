@@ -9,6 +9,8 @@ class ThreadListTest {
         rootEventId = root,
         sender = "@a:example.org",
         body = root,
+        title = root,
+        preview = "",
         timestamp = root_ts,
         replies = 1,
         latestTimestamp = latest,
@@ -35,6 +37,15 @@ class ThreadListTest {
     fun aThreadWithNoReplyYetSortsByItsRoot() {
         val sorted = ThreadList.visible(listOf(thread("old", true, null, 10), thread("new", true, null, 20)), ThreadFilter.all)
         assertEquals(listOf("new", "old"), sorted.map { it.rootEventId })
+    }
+
+    @Test
+    fun newestSortsByTheRootNotTheLatestReply() {
+        // a has the newest root, b the newest reply: activity and newest-first disagree
+        assertEquals(listOf("b", "a", "c"), ThreadList.visible(all, ThreadFilter.all).map { it.rootEventId })
+        assertEquals(listOf("b", "c", "a"), ThreadList.visible(all, ThreadFilter.all, ThreadSort.newest).map { it.rootEventId })
+        assertEquals(500L, ThreadList.timeOf(all[1], ThreadSort.activity))
+        assertEquals(400L, ThreadList.timeOf(all[1], ThreadSort.newest))
     }
 
     @Test

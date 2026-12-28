@@ -2290,11 +2290,17 @@ data class ThreadInfo(
     val sender: String,
     val persona: PersonaView? = null,
     val body: String,
+    /** The first line of `body`, without Markdown */
+    val title: String,
+    /** The rest of `body` on one line */
+    val preview: String,
     val timestamp: Long,
     val replies: Long,
     val latestSender: String? = null,
     val latestPersona: PersonaView? = null,
     val latestBody: String? = null,
+    /** The first line of `latest_body`, without Markdown */
+    val latestTitle: String? = null,
     val latestTimestamp: Long? = null,
     /** The user wrote in it or started it */
     val participated: Boolean,

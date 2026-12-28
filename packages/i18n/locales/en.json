@@ -1378,6 +1378,8 @@
     "threads": "Threads",
     "threadsAll": "All threads",
     "threadsMy": "My threads",
+    "threadsSortActivity": "Recent activity",
+    "threadsSortNewest": "Newest first",
     "threadListEmpty": "No threads yet",
     "threadListEmptyMy": "You haven't participated in any threads yet",
     "threadListLoadFailed": "Couldn't load threads",

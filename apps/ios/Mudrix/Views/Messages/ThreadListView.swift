@@ -1,19 +1,33 @@
 import SwiftUI
 import MudrixCore
 
+private enum ThreadSort: String {
+    case activity, newest
+}
+
 struct ThreadListView: View {
     let room: RoomSummary
     let client: MudrixClient
     var unreads: [String: ThreadUnread] = [:]
+    let onMarkRead: (String) -> Void
     let onOpen: (String) -> Void
 
     @Environment(\.theme) private var theme
     @Environment(\.dismiss) private var dismiss
+    @AppStorage("threadSort") private var sort: ThreadSort = .activity
     @State private var mine = false
     @State private var threads: [ThreadInfo] = []
     @State private var next: String?
     @State private var loading = true
     @State private var error: String?
+
+    private var sorted: [ThreadInfo] {
+        threads.sorted { time(of: $0) > time(of: $1) }
+    }
+
+    private func time(of thread: ThreadInfo) -> Int {
+        sort == .newest ? thread.timestamp : thread.latestTimestamp ?? thread.timestamp
+    }
 
     var body: some View {
         NavigationStack {
@@ -36,14 +50,21 @@ struct ThreadListView: View {
                         .padding(.vertical, WZ.Space.space8)
                         .listRowBackground(Color.clear)
                 }
-                ForEach(threads, id: \.rootEventId) { thread in
+                ForEach(sorted, id: \.rootEventId) { thread in
                     Button { onOpen(thread.rootEventId) } label: {
-                        ThreadRow(thread: thread, roomId: room.id, unread: unreads[thread.rootEventId])
+                        ThreadRow(thread: thread, roomId: room.id, time: time(of: thread), unread: unreads[thread.rootEventId])
                     }
                     .buttonStyle(.plain)
                     .listRowBackground(theme.groupedRow)
+                    .contextMenu {
+                        if unreads[thread.rootEventId] != nil {
+                            Button { onMarkRead(thread.rootEventId) } label: {
+                                Label(String(localized: "common.markRead"), systemImage: "envelope.open")
+                            }
+                        }
+                    }
                     .onAppear {
-                        if thread.rootEventId == threads.last?.rootEventId, next != nil { Task { await load(more: true) } }
+                        if thread.rootEventId == sorted.last?.rootEventId, next != nil { Task { await load(more: true) } }
                     }
                 }
                 if loading {
@@ -58,6 +79,18 @@ struct ThreadListView: View {
             .navigationTitle(String(localized: "timeline.threads"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Menu {
+                        Picker(String(localized: "roomList.sort"), selection: $sort) {
+                            Text(String(localized: "timeline.threadsSortActivity")).tag(ThreadSort.activity)
+                            Text(String(localized: "timeline.threadsSortNewest")).tag(ThreadSort.newest)
+                        }
+                        .pickerStyle(.inline)
+                    } label: {
+                        Image.ph("sort-ascending")
+                    }
+                    .accessibilityLabel(String(localized: "roomList.sort"))
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(String(localized: "common.done")) { dismiss() }
                 }
@@ -88,6 +121,7 @@ struct ThreadListView: View {
 private struct ThreadRow: View {
     let thread: ThreadInfo
     let roomId: String
+    let time: Int
     let unread: ThreadUnread?
     @EnvironmentObject private var session: MatrixSession
     @Environment(\.theme) private var theme
@@ -98,40 +132,54 @@ private struct ThreadRow: View {
     @State private var latestName: String?
 
     var body: some View {
-        HStack(alignment: .top, spacing: WZ.Space.space5) {
-            CosmeticAvatar(userId: thread.sender, name: rootName, url: thread.persona.avatar(or: avatarUrl), size: WZ.SizeAvatar.sm)
-            VStack(alignment: .leading, spacing: WZ.Space.space1) {
-                HStack(spacing: WZ.Space.space3) {
-                    Text(rootName)
-                        .font(.wizard(WZ.FontSize.md, .semibold))
-                        .foregroundStyle(roomRoles.color(of: thread.sender) ?? theme.textPrimary)
-                        .lineLimit(1)
-                    Spacer(minLength: WZ.Space.space0)
-                    Text(verbatim: Formats.threadAge(thread.latestTimestamp ?? thread.timestamp, prefs.dateFormat))
-                        .font(.wizard(WZ.FontSize.xs))
-                        .foregroundStyle(theme.textMuted)
-                    if let unread { UnreadDot(mention: unread.mentions > 0) }
-                }
-                Text(thread.body)
-                    .font(.wizard(WZ.FontSize.md))
+        VStack(alignment: .leading, spacing: WZ.Space.space2) {
+            HStack(alignment: .firstTextBaseline, spacing: WZ.Space.space3) {
+                Text(thread.title.isEmpty ? String(localized: "timeline.threadPanel") : thread.title)
+                    .font(.wizard(WZ.FontSize.lg, unread == nil ? .medium : .bold))
                     .foregroundStyle(theme.textPrimary)
-                    .lineLimit(2)
+                    .lineLimit(thread.preview.isEmpty ? 2 : 1)
+                Spacer(minLength: WZ.Space.space0)
+                Text(verbatim: Formats.threadAge(time, prefs.dateFormat))
+                    .font(.wizard(WZ.FontSize.xs))
+                    .foregroundStyle(theme.textMuted)
+                    .lineLimit(1)
+                    .fixedSize()
+                if let unread { UnreadDot(mention: unread.mentions > 0) }
+            }
+            if !thread.preview.isEmpty {
+                Text(thread.preview)
+                    .font(.wizard(WZ.FontSize.md))
+                    .foregroundStyle(theme.textMuted)
+                    .lineLimit(1)
+            }
+            HStack(spacing: WZ.Space.space4) {
+                CosmeticAvatar(userId: thread.sender, name: rootName, url: thread.persona.avatar(or: avatarUrl), size: WZ.SizeAvatar.xs)
+                Text(rootName)
+                    .font(.wizard(WZ.FontSize.sm, .semibold))
+                    .foregroundStyle(roomRoles.color(of: thread.sender) ?? theme.textPrimary)
+                    .lineLimit(1)
                 HStack(spacing: WZ.Space.space2) {
-                    Text(L10n.format("timeline.threadReplies", thread.replies))
-                        .font(.wizard(WZ.FontSize.sm, .semibold))
-                        .foregroundStyle(theme.accent)
-                    if let latest = thread.latestBody?.split(separator: "\n").first {
-                        Text((thread.latestPersona?.displayName ?? latestName).map { "\($0): \(latest)" } ?? String(latest))
-                            .font(.wizard(WZ.FontSize.sm))
-                            .foregroundStyle(theme.textMuted)
-                            .lineLimit(1)
-                    }
+                    Image.ph("chat-dots")
+                        .resizable()
+                        .frame(width: WZ.SizeIcon.sm, height: WZ.SizeIcon.sm)
+                    Text(verbatim: "\(thread.replies)")
+                        .font(.wizard(WZ.FontSize.sm))
+                }
+                .fixedSize()
+                .foregroundStyle(theme.textMuted)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(L10n.format("timeline.threadReplies", thread.replies))
+                if let latestSender = thread.latestSender, let latestTitle = thread.latestTitle {
+                    Text("\(thread.latestPersona?.displayName ?? latestName ?? latestSender): \(latestTitle)")
+                        .font(.wizard(WZ.FontSize.sm))
+                        .foregroundStyle(theme.textMuted)
+                        .lineLimit(1)
                 }
             }
         }
         .padding(.vertical, WZ.Space.space2)
         .contentShape(Rectangle())
-        .task(id: thread.rootEventId) {
+        .task(id: [thread.rootEventId, thread.latestSender]) {
             let profile = await session.memberProfile(thread.sender, in: roomId)
             name = profile.name
             avatarUrl = profile.avatarUrl

@@ -140,6 +140,86 @@ export const threadItemFooter = style({
   marginTop: '2px',
 });
 
+export const headerAction = style({
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  width: '28px',
+  height: '28px',
+  border: 'none',
+  borderRadius: '6px',
+  background: 'transparent',
+  color: vars.color.textMuted,
+  cursor: 'pointer',
+  flexShrink: 0,
+  ':hover': {
+    color: vars.color.textPrimary,
+    backgroundColor: vars.color.bgHover,
+  },
+});
+
+export const threadItemTitle = style({
+  fontSize: fontSize.sm,
+  fontWeight: 600,
+  color: vars.color.textPrimary,
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
+  minWidth: 0,
+});
+
+export const threadItemTitleUnread = style({
+  fontWeight: 700,
+});
+
+export const threadItemPreview = style({
+  fontSize: fontSize.sm,
+  color: vars.color.textMuted,
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
+});
+
+export const threadItemLatest = style({
+  fontSize: fontSize.xs,
+  color: vars.color.textMuted,
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
+  minWidth: 0,
+});
+
+export const threadItemDot = style({
+  width: '8px',
+  height: '8px',
+  borderRadius: '50%',
+  backgroundColor: vars.color.accent,
+  flexShrink: 0,
+});
+
+export const threadItemDotDanger = style({
+  backgroundColor: vars.color.danger,
+});
+
+export const markReadButton = style({
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  width: '24px',
+  height: '24px',
+  marginLeft: 'auto',
+  border: 'none',
+  borderRadius: '6px',
+  background: 'transparent',
+  color: vars.color.textMuted,
+  cursor: 'pointer',
+  flexShrink: 0,
+  ':hover': {
+    color: vars.color.textPrimary,
+    backgroundColor: vars.color.bgHover,
+  },
+});
+
 export const threadItemReplyCount = style({
   fontSize: fontSize.xs,
   color: vars.color.textMuted,
