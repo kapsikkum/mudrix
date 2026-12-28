@@ -1527,6 +1527,7 @@
       "open": "Pré-visualizar",
       "zoom": "Zoom",
       "failed": "Não é possível pré-visualizar este arquivo.",
+      "noApp": "Nenhum aplicativo consegue abrir este arquivo.",
       "showRaw": "Mostrar texto simples",
       "showFormatted": "Mostrar formatado"
     },

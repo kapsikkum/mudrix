@@ -74,6 +74,7 @@ internal fun FilePreviewDialog(
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
+    val opener = rememberFileOpener()
     FullScreenDialog(onDismiss) {
         Column(Modifier.fillMaxSize().background(theme.bgPrimary)) {
             SheetTopBar(
@@ -82,7 +83,7 @@ internal fun FilePreviewDialog(
                 leading = { BarButton("x", tr("common.close"), onDismiss) },
                 trailing = {
                     BarButton("export", tr("desktopPicker.share"), { shareFile(context, file, mimetype ?: "*/*") })
-                    BarButton("arrow-square-out", tr("common.open"), { openFile(context, file, mimetype) })
+                    BarButton("arrow-square-out", tr("common.open"), { opener.open(file, mimetype) })
                 },
             )
             Box(Modifier.weight(1f).fillMaxWidth()) {
