@@ -2929,6 +2929,7 @@
       "blockScreenCaptureNote": "Mantiene Mudrix fuera de capturas, grabaciones y pantallas compartidas, incluidas las tuyas.",
       "windowControls": "Botones de ventana",
       "windowControlsNote": "El estilo de los botones de minimizar, maximizar y cerrar. Automático sigue tu sistema.",
+      "windowControlsWaylandNote": "En Wayland nativo, el marco se fija al iniciar: los botones de ventana y el arrastre siguen el marco con el que se inició la ventana. Un cambio aquí se aplica al reiniciar Mudrix.",
       "windowControls_auto": "Automático",
       "windowControls_windows": "Windows",
       "windowControls_kde": "KDE",

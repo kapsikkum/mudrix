@@ -2929,6 +2929,7 @@
       "blockScreenCaptureNote": "Houdt Mudrix buiten schermafbeeldingen, opnamen en gedeelde schermen, ook die van jezelf.",
       "windowControls": "Vensterknoppen",
       "windowControlsNote": "De stijl van de knoppen voor minimaliseren, maximaliseren en sluiten. Automatisch volgt je systeem.",
+      "windowControlsWaylandNote": "Op native Wayland staat het frame bij het opstarten vast: vensterknoppen en slepen volgen het frame waarmee het venster is gestart. Een wijziging hier wordt van kracht na het herstarten van Mudrix.",
       "windowControls_auto": "Automatisch",
       "windowControls_windows": "Windows",
       "windowControls_kde": "KDE",

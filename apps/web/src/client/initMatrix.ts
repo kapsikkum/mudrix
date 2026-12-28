@@ -23,6 +23,7 @@ import { clearCoreMediaCache } from '@/core/media';
 import { queryClient } from '@/app/queryClient';
 import { publicUrl } from '@/util/publicUrl';
 import { toCredentials } from './accounts';
+import { tabLockIfHeld } from './singleTab';
 import type { MatrixCredentials } from './types';
 
 export { DEVICE_NAME, appInfo, loadCore };
@@ -59,6 +60,68 @@ async function freeClient(target: MudrixClient): Promise<void> {
   if (pending) await pending;
   pendingClientWork.delete(target);
   target.free();
+}
+
+/**
+ * `freeClient` for the deferred switch disposal only: waits until the native side has
+ * acknowledged removing the old client, not merely until the release was dispatched.
+ * On the desktop transport an ordinary `free()` returns as soon as the release command
+ * is sent, while the native client still holds the store. Every other path (restore,
+ * takeover stop, logout, unload/GC) keeps the ordinary fire-and-forget `free()`.
+ */
+async function freeClientAndWait(target: MudrixClient): Promise<void> {
+  const pending = pendingClientWork.get(target);
+  if (pending) await pending;
+  pendingClientWork.delete(target);
+  await target.freeAndWait();
+}
+
+/**
+ * Stores whose previous client is being freed in the background after a switch (see
+ * `deferFreeClient`). Keyed by store location, not user id: a store must not be reopened
+ * in this document while its old client is still draining, however the account record
+ * spells it. An entry clears only when the free has completed, acknowledgment
+ * included; a failed acknowledgment closes the store for this document's lifetime.
+ */
+const retiringStores = new Map<string, Promise<void>>();
+
+/** The deferred disposal still running for a store, or null when the store may be reopened */
+export function retiringDisposalForStore(storeLocation: string): Promise<void> | null {
+  return retiringStores.get(storeLocation) ?? null;
+}
+
+function trackRetiringStore(key: string, disposal: Promise<void>): void {
+  let tracked = disposal;
+  const clear = () => {
+    if (retiringStores.get(key) === tracked) retiringStores.delete(key);
+  };
+  // Only a completed disposal reopens the store. A rejected disposal (the native
+  // release acknowledgment failed, so the old client's status is unknown) leaves the
+  // entry in place for the rest of this document and the tracked promise never
+  // settles, so nobody awaiting it — a takeover barrier above all — can slip past.
+  tracked = disposal.then(clear, () => new Promise<void>(() => {}));
+  retiringStores.set(key, tracked);
+}
+
+/**
+ * Registers the background disposal of a switched-away client synchronously, before the
+ * caller awaits `ending`: a takeover arriving during `endSession`'s bounded waits sees
+ * the store as retiring. The free itself runs only after `ending`, and `freeClientAndWait`
+ * still gates it on the tracked work settling, so it never runs under outstanding work;
+ * the healthy path frees in the same tick or shortly after.
+ *
+ * This tab also still holds the store's Web Lock: the account's screen unmounts on the
+ * in-place switch, but its guard is a page singleton that nothing else releases. Once
+ * the old client is actually freed — including the native release acknowledgment —
+ * the guard is released with it, so another tab can take the store on its own; until
+ * then the lock (and the takeover barrier over it) stays exactly as held. A failed
+ * acknowledgment leaves the store closed and the lock held until this document exits;
+ * the status is unknown, so nothing may hand the store over.
+ */
+function deferFreeClient(previous: MudrixClient, storeKey: string, ending: Promise<void>): void {
+  const freed = ending.then(() => freeClientAndWait(previous));
+  trackRetiringStore(storeKey, freed);
+  tabLockIfHeld(storeKey)?.releaseWhenCompleted(freed);
 }
 
 /** Runs `handler` when the server ends the session (signed out elsewhere, token revoked) */
@@ -145,6 +208,13 @@ export async function resume(
   if (resuming?.userId !== credentials.userId && client?.userId() === credentials.userId) {
     if (onFirstSync) whenLoaded(client, onFirstSync);
     return client;
+  }
+  // A previous client on this store is still draining in this document (deferred disposal
+  // after a switch): reopening it now would run two clients on one store. Decline until
+  // it clears so the caller can retry; this also covers a logout falling back to the
+  // retiring account. Other stores restore as before.
+  if (retiringStores.has(credentials.store.location)) {
+    throw new Error('This account is still closing in this tab. Try again in a moment.');
   }
   // A second caller (React runs effects twice in development) shares the restore in flight,
   // which only resolves once the sync is running
@@ -280,13 +350,31 @@ function resetSessionInPlace(userId: string | null): void {
 
 /** Switches to another stored account (the page reloads into it) */
 export async function switchAccount(userId: string): Promise<void> {
-  if (switching || activeAccount()?.session.userId === userId || !storedAccount(userId)) return;
+  if (switching || activeAccount()?.session.userId === userId) return;
+  const target = storedAccount(userId);
+  if (!target) return;
+  // The target store still has a draining client in this document: decline until its
+  // disposal clears rather than reopening the store under it. The current account (and
+  // its client) stay untouched.
+  if (retiringStores.has(target.store.location)) return;
   switching = true;
   try {
     const previous = client;
-    await endSession();
-    if (usesSoftAccountTransition()) {
-      if (previous) await freeClient(previous);
+    const previousUserId = previous?.userId() ?? activeAccount()?.session.userId ?? null;
+    const previousStoreKey =
+      (previousUserId ? storedAccount(previousUserId)?.store.location : undefined) ??
+      activeAccount()?.store.location ??
+      previousUserId;
+    const soft = usesSoftAccountTransition();
+    const ending = endSession();
+    // CEF only: register retirement synchronously, before awaiting the bounded ending,
+    // so the store is closed throughout `endSession`'s waits (a competing takeover
+    // waits on the disposal instead of re-ending this same client). Only the bounded
+    // ending is awaited here; switching to a different store never re-waits the raw
+    // pending work, and the old store stays closed until the free actually happens.
+    if (soft && previous && previousStoreKey) deferFreeClient(previous, previousStoreKey, ending);
+    await ending;
+    if (soft) {
       setActive(userId);
       resetSessionInPlace(userId);
       return;
@@ -328,6 +416,9 @@ export async function logout(fallbackUserId?: string | null): Promise<void> {
   const currentId = current?.userId() ?? null;
   const isCurrent = !!userId && (currentId ? userId === currentId : userId === activeId);
   const stored = userId ? storedAccount(userId) : null;
+  // Only the recorded store for the account being signed out may be released below;
+  // without a record there is no location to name (and no other account's lock to touch).
+  const storeLocation = stored?.store.location ?? null;
 
   if (isCurrent) await endSession();
   if (isCurrent && current) {
@@ -345,6 +436,12 @@ export async function logout(fallbackUserId?: string | null): Promise<void> {
   const next = await forgetAccount(userId);
   if (!isCurrent) return;
   if (usesSoftAccountTransition()) {
+    // Successful in-place sign-out: the client was freed above and the account is
+    // forgotten, so this tab's hold on its store is stale in exactly the way a switch
+    // leaves one. Release it here, synchronously, only once every step above succeeded;
+    // this adds no wait of its own (a wedged free above still blocks as before). The
+    // reload path is untouched: the page unload drops the lock there.
+    if (storeLocation) tabLockIfHeld(storeLocation)?.dispose();
     resetSessionInPlace(next);
     return;
   }

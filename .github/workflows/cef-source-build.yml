@@ -1,21 +1,31 @@
 name: CEF source build (#434 candidate, manual self-hosted only)
 
-# Manual-only preparation for a codec-enabled CEF distribution build.
-# This workflow is NOT a runnable production/release path:
+# Manual-only rebuild path for the codec-enabled CEF distribution.
+# Shipping no longer goes through this job directly: since the 2026-12-28
+# owner decision, desktop/flatpak builds download the pinned hosted archive
+# recorded in apps/desktop/cef-distribution.json (custom.hostedArchive) and
+# byte-verify it. This workflow exists to rebuild that distribution when the
+# pin changes:
 # - It runs only on a specifically labelled, maintainer-approved self-hosted
 #   runner (`mudrix-cef-source-build`). No such runner is registered yet —
 #   dispatching before one exists just queues the job; do not dispatch
-#   expecting it to run. GitHub-hosted runners never run this job.
-# - This file exists only on spike/cef-codecs. GitHub's workflow_dispatch UI
-#   lists workflows from the default branch, so UI dispatch may not offer it
-#   until merged; the supported path today is the local script
-#   (tools/cef-codecs/build-cef-source.mjs, --dry-run by default), which is
-#   independent of this file. Once GitHub registers the workflow and a
-#   labelled runner exists, dispatch must target the allowlisted branch.
-# - Nothing is uploaded or published: there is deliberately no
-#   upload-artifact/release step. Outputs (distribution layout, hashes,
-#   args.gn record) stay on the runner under $RUNNER_TEMP and are printed to
-#   the job log. Redistribution is not approved (see docs/CEF_CODECS.md).
+#   expecting it to run. GitHub-hosted runners never run this job. The local
+#   script (tools/cef-codecs/build-cef-source.mjs, --dry-run by default) is
+#   the same build without CI.
+# - The build script runs in ordered phases: fetch pinned sources
+#   (automate-git.py --no-build --no-distrib on fresh dirs), apply source
+#   patches to chromium/src/cef with git apply (frameless-wayland.patch when
+#   custom.waylandFrameless is true in the pin; auto-skip with status
+#   skipped-upstream if upstream already carries the equivalent Wayland
+#   frameless fix, drift fails the job), then build the patched tree
+#   (--no-update --force-build --force-distrib). Patch status is written to
+#   cef-source-patches.json and copied into cef-source-build-record.json as
+#   sourcePatches [{file, sha256, status}].
+# - Nothing is uploaded or published by this job: outputs (distribution
+#   layout, hashes, args.gn record, patch status) stay on the runner under
+#   $RUNNER_TEMP and are printed to the job log. Publishing a rebuilt
+#   distribution means uploading its tarball to a kapsikkum/mudrix-cef
+#   release under a new tag and updating the pin (docs/CEF_CODECS.md).
 # A CEF/Chromium source build needs >=150GB free disk and >=16GB RAM on the
 # runner (script preflight enforces; CEF docs recommend 200GB for full
 # multi-config official builds) and can take hours.
@@ -42,9 +52,11 @@ jobs:
     name: Build pinned CEF source (codec candidate, local outputs only)
     # Dedicated approved host only — never a general self-hosted pool:
     # this job executes build tooling fetched at the pinned revision.
-    if: github.ref == 'refs/heads/spike/cef-codecs'
+    if: github.ref == 'refs/heads/next'
     runs-on: [self-hosted, linux, mudrix-cef-source-build]
+    timeout-minutes: 1440
     env:
+      ARCH: ${{ inputs.arch }}
       BUILD_ID: ${{ github.run_id }}-${{ github.run_attempt }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -59,7 +71,7 @@ jobs:
         shell: bash
         run: |
           node tools/cef-codecs/build-cef-source.mjs --dry-run \
-            --arch "${{ inputs.arch }}" \
+            --arch "$ARCH" \
             --download-dir "$RUNNER_TEMP/cef-download-$BUILD_ID" \
             --out-dir "$RUNNER_TEMP/cef-source-out-$BUILD_ID"
 
@@ -67,14 +79,14 @@ jobs:
         shell: bash
         run: |
           node tools/cef-codecs/build-cef-source.mjs --execute \
-            --arch "${{ inputs.arch }}" \
+            --arch "$ARCH" \
             --download-dir "$RUNNER_TEMP/cef-download-$BUILD_ID" \
             --out-dir "$RUNNER_TEMP/cef-source-out-$BUILD_ID"
 
-      - name: Print local build record (args.gn values, hashes, layout)
+      - name: Print local build record (args.gn values, hashes, layout, sourcePatches)
         shell: bash
         run: cat "$RUNNER_TEMP/cef-source-out-$BUILD_ID/cef-source-build-record.json"
 
-      # Deliberately NO upload-artifact / release step: codec-enabled
-      # binaries must not be published before the licence review and
-      # acceptance gates in docs/CEF_CODECS.md pass.
+      # Deliberately NO upload step here: publishing a rebuilt distribution
+      # is a maintainer action (hostedArchive asset + pin update), so a stray
+      # dispatch can never publish an unreviewed build.

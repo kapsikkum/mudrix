@@ -3,6 +3,11 @@ import { vars } from '@/theme/vars.css';
 import { fast } from '@/theme/animations.css';
 import { fontSize } from '@/theme/typeScale';
 
+// The overlay is dragged by its own pointer handling: keep it out of the
+// window's drag region (frameless native Wayland) so a press near the top
+// of a short window moves the overlay, not the window.
+const noDrag = { WebkitAppRegion: 'no-drag' } as Record<string, string>;
+
 const slideIn = keyframes({
   from: { opacity: 0, transform: 'translateY(8px)' },
   to: { opacity: 1, transform: 'translateY(0)' },
@@ -15,6 +20,7 @@ const ring = keyframes({
 });
 
 export const overlay = style({
+  ...noDrag,
   position: 'fixed',
   bottom: '20px',
   insetInlineEnd: '20px',

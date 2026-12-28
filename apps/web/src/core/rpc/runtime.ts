@@ -19,6 +19,12 @@ export interface Encoded {
 export interface Transport {
   call(method: string, self: number | null, args: Encoded): Promise<Encoded>;
   release(handle: number): void;
+  /**
+   * Optional acknowledged release: resolves only once the native side has actually
+   * removed the handle. Transports without it acknowledge by dispatching `release`
+   * (exact for the synchronous wasm release; dispatch-only where no ack exists).
+   */
+  releaseAsync?(handle: number): Promise<void>;
   cancel(listener: number): void;
 }
 
@@ -267,13 +273,47 @@ export class Remote {
     });
   }
 
-  free() {
+  /**
+   * Local detach shared by `free` and `freeAndWait`: stops the session watch and
+   * unregisters finalization, then hands back the handle for the caller to release.
+   * The handle is gone from this object either way, so neither path can dispatch twice.
+   */
+  private detach(): number | null {
     this.sessionWatch?.cancel();
     this.sessionWatch = null;
-    if (this.handle === null) return;
-    released.unregister(this);
-    transport?.release(this.handle);
-    this.handle = null;
+    const handle = this.handle;
+    if (handle !== null) {
+      released.unregister(this);
+      this.handle = null;
+    }
+    return handle;
+  }
+
+  free() {
+    const handle = this.detach();
+    if (handle !== null) transport?.release(handle);
+  }
+
+  /**
+   * Like `free`, but resolves only once the native side has acknowledged removing the
+   * handle (or, on transports without an acknowledgment, once the release is
+   * dispatched). For callers that must not hand the object's store to anyone else
+   * before the native object is gone; ordinary `free` stays fire-and-forget for
+   * every other contract (GC, dispose, non-deferred paths). A rejection means the
+   * native status is unknown; the handle stays detached here and is not retried.
+   */
+  async freeAndWait(): Promise<void> {
+    const handle = this.detach();
+    if (handle === null) return;
+    if (transport?.releaseAsync) {
+      try {
+        await transport.releaseAsync(handle);
+      } catch (error) {
+        throw toError(error);
+      }
+      return;
+    }
+    transport?.release(handle);
   }
 
   [Symbol.dispose]() {

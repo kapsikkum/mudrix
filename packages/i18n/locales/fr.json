@@ -2929,6 +2929,7 @@
       "blockScreenCaptureNote": "Exclut Mudrix des captures, enregistrements et partages d'écran, y compris les vôtres.",
       "windowControls": "Boutons de fenêtre",
       "windowControlsNote": "Le style des boutons réduire, agrandir et fermer. Automatique suit votre système.",
+      "windowControlsWaylandNote": "Sous Wayland natif, le cadre est fixé au lancement : les boutons de fenêtre et le déplacement suivent le cadre avec lequel la fenêtre a démarré. Un changement ici s'applique après le redémarrage de Mudrix.",
       "windowControls_auto": "Automatique",
       "windowControls_windows": "Windows",
       "windowControls_kde": "KDE",

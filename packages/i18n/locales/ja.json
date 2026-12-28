@@ -2929,6 +2929,7 @@
       "blockScreenCaptureNote": "スクリーンショット、録画、画面共有に Mudrix が映らないようにします。自分で行う場合も同じです。",
       "windowControls": "ウィンドウボタン",
       "windowControlsNote": "最小化・最大化・閉じるボタンのスタイルです。「自動」はお使いのシステムに合わせます。",
+      "windowControlsWaylandNote": "ネイティブ Wayland ではフレームが起動時に固定されます。ウィンドウボタンとドラッグは起動時のフレームに従います。ここでの変更は Mudrix の再起動後に適用されます。",
       "windowControls_auto": "自動",
       "windowControls_windows": "Windows",
       "windowControls_kde": "KDE",

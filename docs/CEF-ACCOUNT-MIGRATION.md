@@ -14,9 +14,11 @@ registry once, before the app enumerates accounts, and then never again.
    (including the empty one a logout leaves) or has verified the marker does
    not wait on this check before first render: no import can happen there, so
    the marker write runs in the background and is retried on a later launch.
-   The check itself is time-bounded, so a wedged invoke starts the app without
-   the import (and retries next launch) instead of leaving the loading screen
-   up forever (#437).
+   A hard 3.5 s total deadline in `cefBootstrap.ts` caps the sequential
+   status+import pair (each call also keeps its own 3 s timeout), so a wedged
+   invoke starts the app without the import (and retries next launch) instead of
+   leaving the loading screen up forever (#437). Past the deadline nothing is
+   applied this launch, so startup awaits the bootstrap outright.
 2. If this CEF profile already holds an account registry, it is left untouched
    and the settled marker is written (so logging out here later cannot
    resurrect the old WebKit sign-in).
@@ -30,7 +32,8 @@ registry once, before the app enumerates accounts, and then never again.
    back to a WebKit build still signs in.
 4. The frontend re-validates, writes the entries into its own local storage,
    verifies the result, and rolls its own writes back on any failure. Only a
-   verified import (or the already-populated case above) sets the marker.
+   verified import (or the already-populated case above) sets the marker; that
+   write runs in the background (3 s timeout) without delaying first render.
    Before returning anything, the native side also checks that every imported
    account's store already exists in _this_ build's store root (app data in
    release, app data/dev in debug) as a real directory containing a `.sqlite3`
@@ -83,6 +86,9 @@ Synthetic tests (no real account data):
 
 ```sh
 cd apps/web && node --import ./tests/register.mjs --test tests/cefImport.test.ts
+# Total-deadline behaviour (over-budget pair, wedged IPC, background marker);
+# also runs under plain `npm test`
+cd apps/web && node --import ./tests/register.mjs --test tests/cefBootstrap.test.ts
 # Rust: cargo test -p mudrix-desktop cef_migration  (covers decoding, validation,
 # allowlist, marker, profile-path and store-root decisions against synthetic fixtures)
 ```
@@ -124,3 +130,7 @@ run where this was written):
    build sees next launch (and vice versa). A debug-WebKit registry still
    imports into the debug CEF build exactly as before (same legacy file,
    stores checked under `dev/`).
+10. Slow native answers (synthetic delay only): with the status check taking
+    ~2.4 s and the import ~1.6 s — each inside its own timeout, together past
+    the 3.5 s total — CEF starts signed out at 3.5 s and never switches account
+    afterwards; removing the delay imports normally on the next launch.

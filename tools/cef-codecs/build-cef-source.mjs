@@ -1,9 +1,13 @@
 #!/usr/bin/env node
 // Manual-only CEF source-build preparation for the #434 codec candidate.
 // Dry-run by default: prints the exact pinned upstream invocation and runs
-// preflights (disk/RAM/tools). --execute actually runs it. This script never
-// uploads or publishes anything; its only outputs are files under --out-dir
-// on this machine (distribution layout, hashes, args.gn record). Building
+// preflights (disk/RAM/tools). --execute actually runs it in three ordered
+// phases: fetch pinned sources (automate-git.py, no build/distrib), apply
+// local source patches to the fetched chromium/src/cef copy (git apply,
+// auto-skip when upstream already carries the equivalent fix), then build
+// (automate-git.py, no update). This script never uploads or publishes
+// anything; its only outputs are files under --out-dir on this machine
+// (distribution layout, hashes, args.gn record, patch status). Building
 // or distributing a codec-enabled CEF still needs the gates in
 // docs/CEF_CODECS.md (licence review before distributing, acceptance test).
 //
@@ -20,6 +24,7 @@ import { createHash } from 'node:crypto';
 import {
   cpSync,
   createReadStream,
+  existsSync,
   lstatSync,
   mkdirSync,
   readFileSync,
@@ -28,7 +33,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { computeManifest, loadPin } from '../../apps/desktop/scripts/cef-distribution.mjs';
 
@@ -64,28 +69,140 @@ export function composeGnDefines(arch, pin) {
   return [...merged.values()];
 }
 
+// --- Source patches applied between the fetch and build phases -------------
+//
+// Local patches in ./patches/ are applied with `git apply` to the fetched
+// CEF copy at <downloadDir>/chromium/src/cef (never to the pristine
+// <downloadDir>/cef checkout automate-git.py manages, and never via any
+// network fetch). Selection is gated by the pin: a patch runs only when its
+// capability flag in cef-distribution.json is true, so an upstream pin bump
+// can drop/keep patches by pin data alone.
+export const FRAMELESS_WAYLAND_PATCH_FILE = 'frameless-wayland.patch';
+export const FRAMELESS_WAYLAND_TARGET_FILE = 'libcef/browser/views/window_view.cc';
+export const SOURCE_PATCH_STATUS_FILE = 'cef-source-patches.json';
+export const SOURCE_PATCH_STATUS_APPLIED = 'applied';
+export const SOURCE_PATCH_STATUS_SKIPPED_UPSTREAM = 'skipped-upstream';
+
+const PATCHES_DIR = join(dirname(fileURLToPath(import.meta.url)), 'patches');
+
+export function sourcePatchFilePath(file) {
+  return join(PATCHES_DIR, file);
+}
+
+// The CEF copy inside the Chromium checkout: the tree automate-git.py copies
+// from <downloadDir>/cef and the tree the build actually compiles.
+export function cefSourceDir(downloadDir) {
+  return join(downloadDir, 'chromium', 'src', 'cef');
+}
+
+export function sha256Hex(value) {
+  return createHash('sha256').update(value).digest('hex');
+}
+
+// Pure patch selection from pin data. `custom.waylandFrameless: true` is the
+// capability flag for the frameless-Wayland patch (upstream CEF PR 4274
+// against the pinned 708dc140 window_view.cc; the ozone_platform.h header it
+// relies on is already included there under IS_OZONE). Any other value
+// (absent/false) selects no patches.
+export function selectSourcePatches(pin) {
+  if (pin?.custom?.waylandFrameless !== true) return [];
+  return [
+    {
+      file: FRAMELESS_WAYLAND_PATCH_FILE,
+      targetFile: FRAMELESS_WAYLAND_TARGET_FILE,
+      verify: 'wayland-frameless',
+    },
+  ];
+}
+
+// Does this window_view.cc source already carry the frameless-Wayland fix?
+// True only when BOTH halves are present: a Wayland platform check tied to
+// Ozone, and a frameless branch conditioned on that check. The pinned
+// (unpatched) source has neither the helper nor the `"wayland"` platform
+// comparison, so this cannot false-positive on it; an upstream rewording of
+// the same fix still matches. Pure string logic, no I/O.
+export function hasWaylandFramelessFix(sourceText = '') {
+  const waylandPlatformCheck =
+    /IsRunningOnWayland\s*\(/.test(sourceText) ||
+    /OzonePlatform[\s\S]{0,240}["']wayland["']/.test(sourceText) ||
+    /GetPlatformName\w*\s*\(\s*\)\s*==\s*["']wayland["']/.test(sourceText);
+  const framelessWaylandBranch =
+    /is_frameless_\s*&&\s*[A-Za-z_]\w*[Ww]ayland\w*\s*\(/.test(sourceText) ||
+    /[A-Za-z_]\w*[Ww]ayland\w*\s*\(\s*\)\s*&&\s*is_frameless_/.test(sourceText) ||
+    /is_frameless_\s*&&[\s\S]{0,160}["']wayland["']/.test(sourceText);
+  return waylandPlatformCheck && framelessWaylandBranch;
+}
+
+// Pure classification of a patch against the fetched source:
+// - 'skipped-upstream': the fix is already there — either the patch reverse-
+//   applies exactly, or the source carries the equivalent Wayland frameless
+//   branch. Skip takes precedence over a forward apply.
+// - 'apply': not present yet, and the patch forward-applies cleanly.
+// - 'drift': neither present nor applicable — the caller must fail clearly
+//   instead of building against drifted pinned source.
+export function classifySourcePatch({
+  forwardApplies = false,
+  reverseApplies = false,
+  sourceText = '',
+} = {}) {
+  if (reverseApplies || hasWaylandFramelessFix(sourceText)) return 'skipped-upstream';
+  if (forwardApplies) return 'apply';
+  return 'drift';
+}
+
 // The exact automate-git.py argv (official Linux config shape, verified
-// against the pinned commit's tools/automate/automate-git.py). Deviations
-// from the full official config, all deliberate and documented in
-// docs/CEF_CODECS.md: --minimal-distrib-only + --no-debug-build (release
-// minimal is the only layout cef-dll-sys consumes), pinned --checkout, and
-// symbol_level=0 via the pin. No --url/--chromium-url/--depot-tools-archive:
-// CEF, Chromium (compat-file tag) and depot_tools come from official URLs.
-export function automateArgs({ arch, downloadDir, pin }) {
+// against the pinned commit's tools/automate/automate-git.py), split into the
+// two invocations the patch step sits between. Deviations from the full
+// official config, all deliberate and documented in docs/CEF_CODECS.md:
+// --minimal-distrib-only + --no-debug-build (release minimal is the only
+// layout cef-dll-sys consumes), pinned --checkout, and symbol_level=0 via
+// the pin. No --url/--chromium-url/--depot-tools-archive: CEF, Chromium
+// (compat-file tag) and depot_tools come from official URLs.
+//
+// Phase 1 (fetch) runs on the fresh download dir this script creates and
+// enforces, so no clean-checkout pass is needed: it checks out depot_tools,
+// Chromium at the compat tag and CEF at the pinned commit, and copies CEF
+// into chromium/src/cef — then stops (--no-build/--no-distrib) so the patch
+// step below edits that copy before anything compiles it. The arch flag and
+// pgo-profiles flag ride along here too: they shape the gclient config/hooks
+// the fetch creates. Phase 2 (build) repeats the pinned config with
+// --no-update (the fetched trees, patches included, are left untouched) plus
+// --force-build/--force-distrib so the patched sources actually rebuild and
+// re-distribute; automate-git.py also forces a distribution whenever it
+// builds, so the explicit distrib flag is belt-and-braces, never harmful.
+function pinnedAutomateBase({ arch, downloadDir, pin }) {
   const sb = pin.custom.sourceBuild;
   const args = [
     `--download-dir=${downloadDir}`,
     `--branch=${sb.branch}`,
     `--checkout=${sb.commit}`,
-    '--minimal-distrib-only',
-    '--force-clean',
     '--no-chromium-history',
-    '--no-debug-build',
-    '--build-target=cefsimple',
     arch === 'linux64' ? '--x64-build' : '--arm64-build',
   ];
   if (arch === 'linux64') args.push('--with-pgo-profiles'); // official linux64 config
   return args;
+}
+
+export function fetchAutomateArgs({ arch, downloadDir, pin }) {
+  return [...pinnedAutomateBase({ arch, downloadDir, pin }), '--no-build', '--no-distrib'];
+}
+
+export function buildAutomateArgs({ arch, downloadDir, pin }) {
+  return [
+    ...pinnedAutomateBase({ arch, downloadDir, pin }),
+    '--no-update',
+    '--force-build',
+    '--force-distrib',
+    '--minimal-distrib-only',
+    '--no-debug-build',
+    '--build-target=cefsimple',
+  ];
+}
+
+// Back-compat alias: the single-invocation argv of the old one-shot flow is
+// gone; this now names the build-phase argv (phase 2 above).
+export function automateArgs({ arch, downloadDir, pin }) {
+  return buildAutomateArgs({ arch, downloadDir, pin });
 }
 
 export function buildEnv(arch, pin, baseEnv = process.env) {
@@ -99,12 +216,19 @@ export function buildEnv(arch, pin, baseEnv = process.env) {
 }
 
 // Ordered steps for --execute (also printed by --dry-run). Pure: no I/O.
-export function buildSteps({ arch, downloadDir, outDir, pin }) {
+// Order is the contract: extract automate-git.py, fetch pinned sources
+// (no build/distrib), apply selected source patches to chromium/src/cef,
+// build+distribute the patched tree (no update), then record. The patch
+// step appears only when selectSourcePatches(pin) is non-empty; its
+// executor is applySourcePatches (per-patch checks, see there), of which
+// this git-apply argv is the dry-run representation.
+export function buildSteps({ arch, downloadDir, outDir, pin, patches }) {
   const sb = pin.custom.sourceBuild;
+  const selected = patches ?? selectSourcePatches(pin);
   const env = buildEnv(arch, pin, {});
   const previewEnv = { GN_DEFINES: env.GN_DEFINES, CEF_ARCHIVE_FORMAT: env.CEF_ARCHIVE_FORMAT };
   if (env.CEF_INSTALL_SYSROOT) previewEnv.CEF_INSTALL_SYSROOT = env.CEF_INSTALL_SYSROOT;
-  return [
+  const steps = [
     {
       label: 'fetch pinned automate-git.py from the pinned CEF commit (git, official CEF repo)',
       cmd: 'git',
@@ -125,18 +249,45 @@ export function buildSteps({ arch, downloadDir, outDir, pin }) {
     },
     {
       label:
-        'automate-git.py: depot_tools + Chromium (compat tag) + CEF (pinned checkout), release minimal distribution',
+        'automate-git.py fetch: depot_tools + Chromium (compat tag) + CEF (pinned checkout) into chromium/src/cef; --no-build --no-distrib on fresh dirs',
       cmd: 'python3',
-      args: [join(outDir, 'automate-git.py'), ...automateArgs({ arch, downloadDir, pin })],
+      args: [join(outDir, 'automate-git.py'), ...fetchAutomateArgs({ arch, downloadDir, pin })],
+      env: previewEnv,
+    },
+  ];
+  if (selected.length > 0) {
+    steps.push({
+      kind: 'source-patches',
+      label:
+        `apply source patch(es) ${selected.map((p) => p.file).join(', ')} to ${cefSourceDir(downloadDir)} ` +
+        'with git apply (auto-skip when upstream already carries the equivalent fix; forward-check otherwise; drift fails)',
+      cmd: 'git',
+      args: [
+        '-C',
+        cefSourceDir(downloadDir),
+        'apply',
+        ...selected.map((p) => sourcePatchFilePath(p.file)),
+      ],
+      sourcePatches: selected.map((p) => p.file),
+    });
+  }
+  steps.push(
+    {
+      label:
+        'automate-git.py build: patched tree, --no-update --force-build --force-distrib, release minimal distribution',
+      cmd: 'python3',
+      args: [join(outDir, 'automate-git.py'), ...buildAutomateArgs({ arch, downloadDir, pin })],
       env: previewEnv,
     },
     {
+      kind: 'record',
       label:
-        'record: layout merge + args.gn values + hashes into cef-source-build-record.json (local only, no upload)',
+        'record: layout merge + args.gn values + hashes + sourcePatches into cef-source-build-record.json (local only, no upload)',
       cmd: 'node',
       args: ['(this script, post-build record step)'],
-    },
-  ];
+    }
+  );
+  return steps;
 }
 
 export function checkDisk(freeBytes, { minFreeBytes }) {
@@ -291,6 +442,131 @@ function runStep(step) {
   if (step.stdoutTo) writeFileSync(step.stdoutTo, r.stdout);
 }
 
+// --- Source-patch execution (the buildSteps 'source-patches' step) --------
+// Local-only: `git apply` against the fetched tree, no network. Per patch:
+// reverse-apply check + equivalent-fix detection first (auto-skip when
+// upstream already has the fix), forward check only when not already there,
+// drift (neither) fails loudly before any build starts. After apply/skip the
+// target source is re-read and verified to actually carry the fix.
+function gitApplyCheck(cefDir, patchPath, { reverse = false } = {}) {
+  const r = spawnSync(
+    'git',
+    ['-C', cefDir, 'apply', '--check', ...(reverse ? ['--reverse'] : []), patchPath],
+    { encoding: 'utf8' }
+  );
+  if (r.error) throw r.error;
+  return { ok: r.status === 0, output: (r.stderr || r.stdout || '').trim() };
+}
+
+function gitApply(cefDir, patchPath) {
+  const r = spawnSync('git', ['-C', cefDir, 'apply', patchPath], { encoding: 'utf8' });
+  if (r.error) throw r.error;
+  return { ok: r.status === 0, output: (r.stderr || r.stdout || '').trim() };
+}
+
+export function sourcePatchStatusPath(outDir) {
+  return join(outDir, SOURCE_PATCH_STATUS_FILE);
+}
+
+export function writeSourcePatchStatus(outDir, sourcePatches) {
+  mkdirSync(outDir, { recursive: true });
+  const path = sourcePatchStatusPath(outDir);
+  writeFileSync(path, JSON.stringify({ sourcePatches }, null, 2) + '\n');
+  return path;
+}
+
+export function readSourcePatchStatus(outDir) {
+  const path = sourcePatchStatusPath(outDir);
+  if (!existsSync(path)) return [];
+  const parsed = JSON.parse(readFileSync(path, 'utf8'));
+  const list = Array.isArray(parsed) ? parsed : parsed.sourcePatches;
+  if (!Array.isArray(list)) {
+    throw new Error(`source patch status ${path} does not contain a sourcePatches array`);
+  }
+  return list;
+}
+
+// Apply (or skip) every selected patch under <downloadDir>/chromium/src/cef,
+// write the status file under outDir, and return [{file, sha256, status}]
+// for the build record. `patches`/`patchesDir` are injectable for tests.
+export function applySourcePatches({ downloadDir, outDir, pin, patches, patchesDir } = {}) {
+  const selected = patches ?? selectSourcePatches(pin);
+  if (selected.length === 0) {
+    writeSourcePatchStatus(outDir, []);
+    return [];
+  }
+  const cefDir = cefSourceDir(downloadDir);
+  if (!existsSync(cefDir)) {
+    throw new Error(
+      `fetched CEF source not found at ${cefDir}; run the fetch step (--no-build --no-distrib) first`
+    );
+  }
+  const sourcePatches = [];
+  for (const patch of selected) {
+    const patchPath = patchesDir ? join(patchesDir, patch.file) : sourcePatchFilePath(patch.file);
+    if (!existsSync(patchPath)) throw new Error(`source patch not found: ${patchPath}`);
+    const sha256 = sha256Hex(readFileSync(patchPath));
+    const targetPath = join(cefDir, patch.targetFile);
+    const before = existsSync(targetPath) ? readFileSync(targetPath, 'utf8') : '';
+    const reverse = gitApplyCheck(cefDir, patchPath, { reverse: true });
+
+    let classification;
+    if (reverse.ok || (patch.verify === 'wayland-frameless' && hasWaylandFramelessFix(before))) {
+      // Upstream already carries the equivalent fix: skip without touching
+      // the tree (and without needing a forward check).
+      classification = classifySourcePatch({
+        reverseApplies: reverse.ok,
+        sourceText: before,
+      });
+    } else {
+      const forward = gitApplyCheck(cefDir, patchPath);
+      classification = classifySourcePatch({
+        forwardApplies: forward.ok,
+        reverseApplies: false,
+        sourceText: before,
+      });
+      if (classification === 'drift') {
+        throw new Error(
+          `source patch drift: ${patch.file} does not apply cleanly to ${targetPath} ` +
+            `and no equivalent upstream fix was detected (reverse apply failed: ${reverse.output || 'patch does not apply'}; ` +
+            `forward check failed: ${forward.output || 'patch does not apply'}). ` +
+            'Refusing to build against drifted pinned source; update the patch or the pin deliberately.'
+        );
+      }
+      const applied = gitApply(cefDir, patchPath);
+      if (!applied.ok) {
+        throw new Error(`git apply ${patchPath} failed in ${cefDir}: ${applied.output}`);
+      }
+    }
+    const status =
+      classification === 'skipped-upstream'
+        ? SOURCE_PATCH_STATUS_SKIPPED_UPSTREAM
+        : SOURCE_PATCH_STATUS_APPLIED;
+
+    // Verify the post-patch source really carries the fix, whichever path
+    // got us here. A status that cannot be re-detected in the tree fails.
+    const after = existsSync(targetPath) ? readFileSync(targetPath, 'utf8') : '';
+    if (patch.verify === 'wayland-frameless' && !hasWaylandFramelessFix(after)) {
+      throw new Error(
+        `verifying source patch ${patch.file}: Wayland frameless fix not present in ${targetPath} ` +
+          `after ${status}; refusing to build`
+      );
+    }
+    if (
+      status === SOURCE_PATCH_STATUS_APPLIED &&
+      !gitApplyCheck(cefDir, patchPath, { reverse: true }).ok
+    ) {
+      throw new Error(
+        `verifying source patch ${patch.file}: reverse apply no longer succeeds in ${cefDir} after apply; refusing to build`
+      );
+    }
+    sourcePatches.push({ file: patch.file, sha256, status });
+    console.log(`source patch ${patch.file}: ${status} (sha256 ${sha256}) in ${cefDir}`);
+  }
+  writeSourcePatchStatus(outDir, sourcePatches);
+  return sourcePatches;
+}
+
 export function findMinimalDistribution(distribRoot, arch, version) {
   const name = `cef_binary_${version}_${arch}_minimal`;
   const directory = join(distribRoot, name);
@@ -323,9 +599,16 @@ function gitRevision(dir, rev = 'HEAD') {
   return result.stdout.trim();
 }
 
-// Post-build local record. Writes only under outDir.
-export async function writeRecord({ arch, downloadDir, outDir, pin }) {
+// Post-build local record. Writes only under outDir. `sourcePatches`
+// ([{file, sha256, status}]) comes from the patch step; when omitted it is
+// read back from the status file the patch step wrote under outDir, so the
+// record stays complete even if the two steps ran in separate processes.
+// Note the CEF revision is read from the pristine <downloadDir>/cef
+// checkout: patches were applied to the chromium/src/cef copy the build
+// compiled, which does not move that revision.
+export async function writeRecord({ arch, downloadDir, outDir, pin, sourcePatches }) {
   const { commit, chromiumCheckout, chromiumCommit } = pin.custom.sourceBuild;
+  const patchesForRecord = sourcePatches ?? readSourcePatchStatus(outDir);
   const cefCommitActual = gitRevision(join(downloadDir, 'cef'));
   const chromiumRoot = join(downloadDir, 'chromium/src');
   const chromiumCommitActual = gitRevision(chromiumRoot);
@@ -357,6 +640,7 @@ export async function writeRecord({ arch, downloadDir, outDir, pin }) {
     gnDefinesComposed: composeGnDefines(arch, pin),
     argsGnActual: argsGn,
     argsGnPath,
+    sourcePatches: patchesForRecord,
     distributionDir: dist.directory,
     layoutDir,
     archive,
@@ -436,12 +720,29 @@ if (isMain) {
   }
   mkdirSync(outDir);
   mkdirSync(downloadDir);
-  for (const step of buildSteps({ arch, downloadDir, outDir, pin }).slice(0, 3)) runStep(step);
-  const record = await writeRecord({ arch, downloadDir, outDir, pin });
+  // Ordered execution: fetch sources, patch chromium/src/cef, build the
+  // patched tree, then record. The record step is writeRecord below, not a
+  // spawnable command.
+  let sourcePatches;
+  for (const step of buildSteps({ arch, downloadDir, outDir, pin })) {
+    if (step.kind === 'record') continue;
+    if (step.kind === 'source-patches') {
+      sourcePatches = applySourcePatches({ downloadDir, outDir, pin });
+      console.log(`Source patch status written (local only): ${sourcePatchStatusPath(outDir)}`);
+      continue;
+    }
+    runStep(step);
+  }
+  const record = await writeRecord({ arch, downloadDir, outDir, pin, sourcePatches });
   console.log(`\nRecord written (local only): ${join(outDir, 'cef-source-build-record.json')}`);
   console.log(
     JSON.stringify(
-      { argsGnActual: record.argsGnActual, archive: record.archive, layoutDir: record.layoutDir },
+      {
+        argsGnActual: record.argsGnActual,
+        archive: record.archive,
+        layoutDir: record.layoutDir,
+        sourcePatches: record.sourcePatches,
+      },
       null,
       2
     )

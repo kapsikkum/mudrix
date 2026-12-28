@@ -51,8 +51,8 @@ on:
         default: false
         type: boolean
       cef-dist-mode:
-        description: 'CEF distribution for the cef-spike build: "official" (pinned Spotify minimal) or "custom" (pinned codec-enabled, provisioned on the runner; docs/CEF_CODECS.md)'
-        default: 'official'
+        description: 'CEF distribution for Linux builds: "custom" (pinned codec-enabled, downloaded and hash-verified from the pin; default since the 2026-12-28 owner decision) or "official" (pinned Spotify minimal, no proprietary codecs; docs/CEF_CODECS.md)'
+        default: 'custom'
         type: choice
         options:
           - official
@@ -125,14 +125,11 @@ jobs:
   cef-spike:
     if: >-
       github.event_name == 'workflow_dispatch' && inputs.cef-spike &&
-      (github.ref == 'refs/heads/spike/linux-cef-startup' ||
-       github.ref == 'refs/heads/spike/cef-codecs' ||
-       github.ref == 'refs/heads/fix/cef-account-migration' ||
-       github.ref == 'refs/heads/fix/cef-native-packages' ||
-       github.ref == 'refs/heads/feat/linux-cef-default')
+      (github.ref == 'refs/heads/next' ||
+       github.ref == 'refs/heads/main')
     uses: ./.github/workflows/cef-spike.yml
     with:
-      cef-dist-mode: ${{ inputs.cef-dist-mode || 'official' }}
+      cef-dist-mode: ${{ inputs.cef-dist-mode || 'custom' }}
 
   # The free-text `platforms` input ends up as the matrix, and a label is a shell in a data centre:
   # only the standard GitHub-hosted images are accepted. This job runs first, so an unknown label fails
@@ -231,6 +228,26 @@ jobs:
       - name: Design tokens
         run: npm run tokens
 
+      # Custom mode (default): fetch the pinned codec-enabled distribution recorded in
+      # apps/desktop/cef-distribution.json (custom.hostedArchive), SHA-256-verify the
+      # archive, and extract it at the canonical $CEF_PATH. The URL and hash come from
+      # the pin file in this repo, never from caller-controlled env.
+      - name: Provision codec-enabled CEF distribution (Linux, custom mode)
+        if: runner.os == 'Linux' && (inputs.cef-dist-mode || 'custom') == 'custom'
+        shell: bash
+        env:
+          CEF_PATH: ${{ github.workspace }}/.cef
+        run: |
+          set -euo pipefail
+          name=$(node -p "require('./apps/desktop/cef-distribution.json').custom.hostedArchive.name")
+          url=$(node -p "require('./apps/desktop/cef-distribution.json').custom.hostedArchive.downloadUrl")
+          sha=$(node -p "require('./apps/desktop/cef-distribution.json').custom.hostedArchive.sha256")
+          archive="$RUNNER_TEMP/$name"
+          curl --fail --location --silent --show-error -o "$archive" "$url"
+          echo "$sha  $archive" | sha256sum -c -
+          mkdir -p "$CEF_PATH"
+          tar -xjf "$archive" -C "$CEF_PATH"
+
       # Fails closed before any Cargo build (cef-spike parity): refuses $FLATPAK/$NIX_CEF_BINARY
       # redirects and untrusted CEF_DOWNLOAD_URL values; in custom mode (dispatch input),
       # requires the canonical $CEF_PATH distribution to hash-match the pin. Official mode
@@ -240,7 +257,7 @@ jobs:
         shell: bash
         env:
           CEF_PATH: ${{ github.workspace }}/.cef
-          MUDRIX_CEF_DIST_MODE: ${{ inputs.cef-dist-mode || 'official' }}
+          MUDRIX_CEF_DIST_MODE: ${{ inputs.cef-dist-mode || 'custom' }}
         run: node apps/desktop/scripts/verify-cef-distribution.mjs --mode "$MUDRIX_CEF_DIST_MODE"
 
       # Tauri rejects a bundle target it cannot build on this OS, so each runner gets its own list.
@@ -299,7 +316,7 @@ jobs:
           PROFILE_FLAG: ${{ steps.profile.outputs.flag }}
           # Linux CEF (scripts/run-tauri.mjs applies the same defaults when these are unset):
           # canonical distribution path, and the mode the pin check above verified.
-          MUDRIX_CEF_DIST_MODE: ${{ inputs.cef-dist-mode || 'official' }}
+          MUDRIX_CEF_DIST_MODE: ${{ inputs.cef-dist-mode || 'custom' }}
         run: |
           if [ "$RUNNER_OS" = "Linux" ]; then
             export CEF_PATH="${CEF_PATH:-$GITHUB_WORKSPACE/.cef}"
@@ -321,7 +338,7 @@ jobs:
         shell: bash
         env:
           PROFILE_FLAG: ${{ steps.profile.outputs.flag }}
-          MUDRIX_CEF_DIST_MODE: ${{ inputs.cef-dist-mode || 'official' }}
+          MUDRIX_CEF_DIST_MODE: ${{ inputs.cef-dist-mode || 'custom' }}
         run: |
           if [ "$RUNNER_OS" = "Linux" ]; then
             export CEF_PATH="${CEF_PATH:-$GITHUB_WORKSPACE/.cef}"
@@ -343,7 +360,7 @@ jobs:
         shell: bash
         env:
           CEF_PATH: ${{ github.workspace }}/.cef
-          MUDRIX_CEF_DIST_MODE: ${{ inputs.cef-dist-mode || 'official' }}
+          MUDRIX_CEF_DIST_MODE: ${{ inputs.cef-dist-mode || 'custom' }}
           PROFILE_DIR: ${{ steps.profile.outputs.dir }}
         run: |
           set -euo pipefail

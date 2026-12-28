@@ -5,7 +5,13 @@ import { PANEL_OVERLAY_QUERY } from '@/const/breakpoints';
 import { fontSize } from '@/theme/typeScale';
 import { safeInlineEnd } from '@/theme/direction.css';
 
+// The lightbox covers the title bar: keep its area (and the backdrop under
+// the picture) out of the window's drag region on frameless native Wayland,
+// so picture drags and clicks stay with the viewer.
+const noDrag = { WebkitAppRegion: 'no-drag' } as Record<string, string>;
+
 export const overlay = style({
+  ...noDrag,
   position: 'fixed',
   inset: 0,
   zIndex: 8000,
@@ -24,6 +30,7 @@ const withStrip = `${overlayWithStrip} &`;
 
 // The dimming behind the picture; on phones it is solid black and fades as the picture is dragged away.
 export const backdrop = style({
+  ...noDrag,
   position: 'absolute',
   inset: 0,
   willChange: 'opacity',
@@ -35,6 +42,7 @@ export const backdrop = style({
 
 // Everything that follows the finger when the viewer is swiped down.
 export const dragLayer = style({
+  ...noDrag,
   position: 'absolute',
   inset: 0,
   display: 'flex',

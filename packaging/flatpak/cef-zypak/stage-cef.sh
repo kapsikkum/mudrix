@@ -169,7 +169,7 @@ sdk=org.gnome.Sdk/x86_64/51
 command=chat.mudrix.desktop
 [Context]
 shared=ipc;network;
-sockets=fallback-x11;pulseaudio;wayland;
+sockets=x11;pulseaudio;wayland;
 devices=dri;
 filesystems=xdg-download;xdg-documents;xdg-pictures;xdg-videos;
 [Session Bus Policy]

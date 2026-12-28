@@ -22,6 +22,7 @@ export function DesktopSettings() {
   const [error, setError] = useState<string | null>(null);
   const platform = api?.getPlatform?.();
   const isMac = platform === 'darwin';
+  const nativeWayland = window.__MUDRIX_WAYLAND__ === true;
 
   useEffect(() => {
     if (!api?.getSettings) return undefined;
@@ -112,7 +113,9 @@ export function DesktopSettings() {
                 <div className={css.settingInfo}>
                   <span className={css.settingLabel}>{t('settings.desktop.windowControls')}</span>
                   <span className={css.settingNote}>
-                    {t('settings.desktop.windowControlsNote')}
+                    {nativeWayland
+                      ? t('settings.desktop.windowControlsWaylandNote')
+                      : t('settings.desktop.windowControlsNote')}
                   </span>
                 </div>
                 <Select

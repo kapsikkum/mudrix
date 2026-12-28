@@ -1,0 +1,92 @@
+--- a/src/cef_impl/client/drag.rs
++++ b/src/cef_impl/client/drag.rs
+@@ -161,6 +161,26 @@ wrap_drag_handler! {
+       // report over/drop/leave with accurate viewport positions.
+       0
+     }
++
++    // Native Wayland only: hand the page's `-webkit-app-region` areas to the CEF
++    // window, which turns a press there into `xdg_toplevel.move`. On X11 the
++    // top-level window is winit's, and `start_dragging` covers it.
++    #[cfg(target_os = "linux")]
++    fn on_draggable_regions_changed(
++      &self,
++      browser: Option<&mut Browser>,
++      _frame: Option<&mut Frame>,
++      regions: Option<&[DraggableRegion]>,
++    ) {
++      if !crate::config::native_wayland() {
++        return;
++      }
++      if let Some(window) =
++        browser_view_get_for_browser(browser).and_then(|view| view.window())
++      {
++        window.set_draggable_regions(regions);
++      }
++    }
+   }
+ }
+ 
+--- a/src/cef_impl/client/mod.rs
++++ b/src/cef_impl/client/mod.rs
+@@ -82,8 +82,11 @@ wrap_client! {
+ 
+   impl Client {
+     fn drag_handler(&self) -> Option<DragHandler> {
+-      self
+-        .drag_drop_handler_enabled
++      #[cfg(target_os = "linux")]
++      let wants_drag_regions = crate::config::native_wayland();
++      #[cfg(not(target_os = "linux"))]
++      let wants_drag_regions = false;
++      (self.drag_drop_handler_enabled || wants_drag_regions)
+         .then(|| TauriCefDragHandler::new(self.drag_drop_state.clone()))
+     }
+ 
+--- a/src/wayland/mod.rs
++++ b/src/wayland/mod.rs
+@@ -296,6 +296,16 @@ impl<T: UserEvent> App<T> {
+         }
+         self.emit_window_event(window_id, WindowEvent::Focused(focused));
+       }
++      window::Event::Resized(size) => {
++        let Some(window) = self.window.as_mut().filter(|window| window.id == window_id) else {
++          return;
++        };
++        if window.initial_surface_size == size {
++          return;
++        }
++        window.initial_surface_size = size;
++        self.emit_window_event(window_id, WindowEvent::Resized(size));
++      }
+     }
+   }
+ 
+--- a/src/wayland/window.rs
++++ b/src/wayland/window.rs
+@@ -30,6 +30,7 @@ pub(super) enum Event {
+   CloseRequested,
+   Destroyed,
+   Focused(bool),
++  Resized(PhysicalSize<u32>),
+ }
+ 
+ #[derive(Clone)]
+@@ -441,6 +442,17 @@ wrap_window_delegate! {
+       (self.config.emit)(Event::Focused(active != 0));
+     }
+ 
++    fn on_window_bounds_changed(&self, _window: Option<&mut Window>, new_bounds: Option<&Rect>) {
++      let Some(bounds) = new_bounds.filter(|bounds| bounds.width > 0 && bounds.height > 0) else {
++        return;
++      };
++      let scale = self.config.initial_scale_factor;
++      (self.config.emit)(Event::Resized(PhysicalSize::new(
++        (f64::from(bounds.width) * scale).round() as u32,
++        (f64::from(bounds.height) * scale).round() as u32,
++      )));
++    }
++
+     fn initial_bounds(&self, _window: Option<&mut Window>) -> Rect {
+       self.config.bounds.clone()
+     }

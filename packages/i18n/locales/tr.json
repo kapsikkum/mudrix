@@ -2929,6 +2929,7 @@
       "blockScreenCaptureNote": "Mudrix'i ekran görüntülerinin, kayıtların ve ekran paylaşımlarının dışında tutar; sizinkiler dahil.",
       "windowControls": "Pencere düğmeleri",
       "windowControlsNote": "Simge durumuna küçültme, büyütme ve kapatma düğmelerinin stili. Otomatik, sisteminizi izler.",
+      "windowControlsWaylandNote": "Yerel Wayland'de çerçeve başlatırken sabitlenir: pencere düğmeleri ve taşıma, pencerenin başlatıldığı çerçeveyi izler. Buradaki değişiklik Mudrix yeniden başlatıldıktan sonra geçerli olur.",
       "windowControls_auto": "Otomatik",
       "windowControls_windows": "Windows",
       "windowControls_kde": "KDE",

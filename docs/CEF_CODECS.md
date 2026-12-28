@@ -1,13 +1,21 @@
 # CEF media codecs: H.264/AAC acceptance (#434)
 
-Status: **private QA codec gate passed on 2026-12-28** with the pinned source
-build (`proprietary_codecs=true`, `ffmpeg_branding="Chrome"`). The codec-enabled
-archive and binary remain on the local build host, not in this repository or a
-release: publishing or redistributing them still requires the explicit owner
-licence decision in Gate 2 below. This document traces where the CEF
+Status: **codec-enabled CEF is the Linux default since 2026-12-28.** The
+private QA codec gate passed the same day with the pinned source build
+(`proprietary_codecs=true`, `ffmpeg_branding="Chrome"`), and the project owner
+then confirmed redistribution (Gate 2 below). Linux release builds
+(`desktop.yml`, `flatpak.yml`) now default to `custom`: they download the
+pinned archive from [mudrix-cef releases](https://github.com/kapsikkum/mudrix-cef/releases), recorded in `apps/desktop/cef-distribution.json`
+(`custom.hostedArchive`), SHA-256-verify it, extract it at `$CEF_PATH`, and
+byte-verify the staged manifest before any Cargo build. `official` remains
+available as a dispatch choice. This document traces where the CEF
 distribution comes from, why H.264/AAC need a source build, and how the
-candidate is accepted. Nothing here weakens the sandbox or publishes a
-proprietary-codec binary.
+candidate was accepted.
+
+Publish rebuilt CEF archives in `kapsikkum/mudrix-cef` under a new tag. Update
+`custom.hostedArchive` and the unpacked file hashes in Mudrix together. Keep
+the Mudrix releases page for app installers and updates. The pinned
+`cef-custom-152.0.6-wayland` archive includes the frameless Wayland patch.
 
 ## Evidence (2026-12-28, pinned source build, private QA)
 
@@ -184,11 +192,12 @@ Implemented in this branch — build preparation and QA only:
   deliberately not verified against the unpacked directory (the archive is
   not an input to the app build once provisioned); trust in the unpacked
   bytes comes from the manifest, not from that record or from `archive.json`.
-- `.github/workflows/desktop.yml` gains a dispatch-only `cef-dist-mode`
-  choice (`official` default, `custom`), passed to the `cef-spike` job, whose
-  branch gate now also allows `spike/cef-codecs`. `.github/workflows/cef-spike.yml`
-  runs `verify-cef-distribution.mjs --mode <input>` before `cargo build`.
-  Nothing is dispatched by this change.
+- `.github/workflows/desktop.yml` has a dispatch-only `cef-dist-mode`
+  choice (`custom` default since 2026-12-28, `official` still offered),
+  passed to the `cef-spike` job. In custom mode the workflows download
+  `custom.hostedArchive` from the pin (URL and SHA-256 read from
+  `cef-distribution.json`, never from caller env), extract it at `$CEF_PATH`,
+  then run `verify-cef-distribution.mjs --mode <input>` before `cargo build`.
 - `tools/cef-codecs/` — the offline acceptance kit (below).
 
 ### Exact `cef-dll-sys` 152.3.0 resolution (verified against crate source)
@@ -235,13 +244,35 @@ refuses `--upload*`/`--publish*`):
   then the same with `--execute` on an approved build host.
 - `.github/workflows/cef-source-build.yml` — `workflow_dispatch` only, on
   runners labelled `[self-hosted, linux, mudrix-cef-source-build]`. **No
-  such runner is registered yet**, and this file exists only on
-  `spike/cef-codecs`: GitHub's dispatch UI lists workflows from the default
-  branch, and the job only accepts dispatches targeting `spike/cef-codecs`.
-  Until the workflow is registered and a labelled runner exists, use the
-  local script instead. The
-  workflow has deliberately no upload/release step; outputs stay on the
-  runner under `$RUNNER_TEMP` and only the JSON record is printed to the log.
+  such runner is registered yet**, and the job only accepts dispatches
+  targeting `next`. Dispatch also requires the workflow on the default
+  branch. Until both are available, use the local script
+  instead. The workflow has deliberately no upload/release step; outputs
+  stay on the runner under `$RUNNER_TEMP` and only the JSON record
+  (including `sourcePatches`) is printed to the log. Publishing a rebuilt
+  archive is a separate maintainer action in `kapsikkum/mudrix-cef` releases
+  (new tag), followed by a pin update here.
+
+Routine desktop and Flatpak builds reuse the pinned archive. Normal CI runs
+the packaging and verification tests on fixtures, without compiling Chromium.
+For a new linux64 build, package the finished layout locally, then verify
+the extracted bytes against the generated candidate pin:
+
+```sh
+node tools/cef-codecs/package-cef-candidate.mjs \
+  --record "$OUT/cef-source-build-record.json" --out-dir "$CANDIDATE"
+(cd "$CANDIDATE" && sha256sum -c *.sha256)
+export CEF_PATH="$(mktemp -d)"
+tar -xjf "$CANDIDATE"/*.tar.bz2 -C "$CEF_PATH"
+node apps/desktop/scripts/verify-cef-distribution.mjs --mode custom \
+  --pin "$CANDIDATE/cef-distribution.candidate.json"
+```
+
+Use a fresh `$CANDIDATE` directory outside the build output. Require
+`byteValidated: true`. The candidate has no download URL or frameless
+capability marker. Add the marker only after confirming the source patch
+record and testing the rebuilt library on KDE. Publish separately and use
+the actual release URL when updating the shipped pin.
 
 Use a dedicated Linux build environment with a dedicated scratch volume.
 The regular hosted Desktop runner is too small for the source checkout and
@@ -265,17 +296,35 @@ against the CEF repo at that revision):
    (CEF docs suggest the latest master script; we pin script+source together
    for reproducibility — every flag used exists at this revision, checked)
    and invokes it in the official Linux configuration shape
-   (CEF Automated Build Setup): `GN_DEFINES` = official base
+   (CEF Automated Build Setup) in two phases with the source-patch step
+   between them: `GN_DEFINES` = official base
    (`linux64`: `use_sysroot=true is_cfi=false …`; `linuxarm64` adds
    `use_thin_lto=false chrome_pgo_phase=0` + `CEF_INSTALL_SYSROOT=arm64`)
    merged with the pin's `proprietary_codecs=true ffmpeg_branding=Chrome
-symbol_level=0`, `CEF_ARCHIVE_FORMAT=tar.bz2`, `--minimal-distrib-only
---force-clean --no-chromium-history --no-debug-build --build-target=cefsimple
---x64-build/--arm64-build` (+ `--with-pgo-profiles` on linux64, as
-   official). Deliberate deviations, recorded here: minimal-only +
-   release-only (the only layout cef-dll-sys consumes; also what makes the
-   disk floor below plausible), `symbol_level=0` (size; official base is 1),
-   pinned script/commit (reproducibility). Preflight (enforced before any
+symbol_level=0`, `CEF_ARCHIVE_FORMAT=tar.bz2`, carried by both phases.
+
+   - Fetch: automate-git.py `--no-build --no-distrib` on fresh
+     download/out dirs (no clean-checkout pass needed): depot_tools,
+     Chromium at the compat tag, and CEF at the pinned commit, copied into
+     `chromium/src/cef`. `--x64-build`/`--arm64-build` (+ `--with-pgo-profiles`
+     on linux64, as official) ride along so the gclient config/hooks created
+     during fetch carry the pinned arch/profile choice.
+   - Patch: the selected patches from `tools/cef-codecs/patches/` are applied
+     with `git apply` to `<downloadDir>/chromium/src/cef` (local only, no
+     network; selection and auto-skip below).
+   - Build: automate-git.py `--no-update --force-build --force-distrib
+--minimal-distrib-only --no-chromium-history --no-debug-build
+--build-target=cefsimple --x64-build/--arm64-build`
+     (+ `--with-pgo-profiles` on linux64). `--no-update` leaves the
+     fetched/patched trees untouched; `--force-build` recompiles the patched
+     sources and, in automate-git.py, forces a distribution —
+     `--force-distrib` states that explicitly.
+
+   Deliberate deviations, recorded here: minimal-only + release-only (the only
+   layout cef-dll-sys consumes; also what makes the disk floor below
+   plausible), `symbol_level=0` (size; official base is 1), pinned
+   script/commit (reproducibility), and the split fetch/patch/build phases
+   (so a local patch lands before anything compiles it). Preflight (enforced before any
    fetch): ≥150GB free disk (Chromium guidance ≥100GB + margin for this
    reduced config; CEF's full official configs recommend 200GB — the script
    prints both numbers), ≥5GB free on the output filesystem, and ≥16 GiB
@@ -284,6 +333,44 @@ symbol_level=0`, `CEF_ARCHIVE_FORMAT=tar.bz2`, `--minimal-distrib-only
    (`build/install-build-deps.sh` per CEF docs) is manual host prep by the
    build-host owner, never done by this script. No sandbox-related GN or
    runtime change is made anywhere in this path.
+
+   #### Frameless Wayland source patch
+
+   `custom.waylandFrameless: true` in the pin is the build wrapper's
+   capability flag selecting `tools/cef-codecs/patches/frameless-wayland.patch`
+   (byte-exact upstream CEF PR 4274) for this pipeline. It applies to the
+   pinned `708dc140` `libcef/browser/views/window_view.cc`: it adds
+   `IsRunningOnWayland()` — the `ui/ozone/public/ozone_platform.h` header it
+   uses is already included in that file under `IS_OZONE`, so no include
+   changes — and an `#elif BUILDFLAG(IS_OZONE)` branch so a frameless window
+   on Wayland sets `remove_standard_frame` (requesting client-side
+   decorations) instead of keeping the standard frame.
+
+   Patch application is upstream-aware, local-only (`git apply`, no network):
+
+   - Auto-skip: if the patch reverse-applies cleanly, or the fetched source
+     already carries the equivalent Wayland frameless branch (a Wayland
+     platform check tied to a frameless-conditioned
+     `remove_standard_frame`), the patch is skipped untouched with status
+     `skipped-upstream`. This is what keeps the pipeline working unchanged
+     once upstream merges PR 4274 (or an equivalent) into a future pin.
+   - Otherwise a forward `git apply --check` must pass, then the patch is
+     applied (`status: applied`). If neither holds — drift between patch and
+     pinned source — the script fails with a message naming the patch, the
+     target file and both check failures, and builds nothing.
+   - After apply/skip the target is re-read and verified to actually carry
+     the Wayland frameless fix (an applied patch must also reverse-apply
+     again). The patch phase writes `<out-dir>/cef-source-patches.json`
+     (`[{file, sha256, status}]`); the post-build record carries the same
+     array as `sourcePatches`.
+
+   On 2026-12-29, `cef-custom-152.0.6-wayland` passed nested KDE testing
+   without a window rule. Custom controls requested `set_mode(1)` and
+   received `configure(1)`; System frame requested `set_mode(2)`. Both
+   passed all eight resize directions. The wrapper requires both the source
+   flag and `custom.hostedArchive.waylandFrameless: true` so the earlier
+   archive still falls back to XWayland for custom controls.
+
 2. Package the result exactly like an official minimal archive
    (`cef_binary_<version>_<platform>_minimal.tar.bz2` containing
    `Release/`, `Resources/`, `CMakeLists.txt`, `cmake/`, `include/`,
@@ -310,6 +397,8 @@ file name>,"sha1":<archive sha1>}` plus the files in `MANIFEST_FILES`
    `proprietary_codecs`, `ffmpeg_branding`, `symbol_level`, `use_sysroot` —
    the script refuses to record a build whose `args.gn` lacks
    `proprietary_codecs=true` / Chrome branding), actual source revisions,
+   `sourcePatches` (`[{file, sha256, status}]` from the patch status file;
+   empty when no patch is selected),
    the merged cef-dll-sys layout (make_distrib root + `Release/*` and
    `Resources/*` promoted), archive metadata and provenance SHA256, and
    `stagedFilesSha256` computed over that layout. From the record, fill
@@ -396,8 +485,19 @@ both H.264 video and AAC audio decode; standalone tone is a cross-check):
    test on the packaged artifact (deb/tarball layout, `chrome-sandbox` helper
    present), not just the raw CI binary.
 
-Gates 1, 3, 4 and 5 have passed privately on the 2026-12-28 build; Gate 2
-(owner licence/redistribution confirmation) and an authorised distribution
-path remain before a codec-enabled binary may be published. Ordinary CI still
-fetches the official minimal distribution by default; it contains no H.264/AAC
-codecs and no codec-enabled artifact is hosted here.
+Gates 1, 3 and 4 passed privately on the 2026-12-28 build. Gate 2 was
+confirmed by the project owner on 2026-12-28 (ship codec-enabled CEF), and
+Gate 5's flip is applied: `desktop.yml`, `cef-spike.yml` and `flatpak.yml`
+default to `custom` and provision the pinned hosted archive
+(`custom.hostedArchive` in `cef-distribution.json`). The packaged-artifact
+acceptance was re-run on 2026-12-28 on a freshly built custom-CEF Debian
+package (`Mudrix_26.12.21_amd64.deb` sha256
+`ce409fbc602ccf990dd6e718a76f6463b3dfeebe866f9abc81566011091bc481`;
+extracted binary `319e2b6f…`, custom `libcef.so` `2fb206d6…`): VP9/WebM and
+H.264/AAC/MP4 painted frames (including H.264 red/green/blue progression),
+mock delivered full bytes for all three fixtures, and the private PulseAudio
+null-sink capture detected the standalone AAC tone at 440.0 Hz for 3.45 s
+(28 loud windows, purity 0.6661, −20.9 dBFS). The first custom-default CI
+release build still has to run, but the packaged layout itself passed. The
+official minimal distribution remains available via the `official` dispatch
+choice; it contains no H.264/AAC codecs.

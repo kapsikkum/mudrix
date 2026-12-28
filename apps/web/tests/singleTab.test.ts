@@ -125,6 +125,207 @@ test('a takeover that times out gives up and releases the late grant', async () 
   assert.equal(third.current, 'acquired');
 });
 
+test('a deferred disposal holds the lock against takeover until it settles, without a duplicate takeover stop', async () => {
+  const locks = new FakeLocks();
+  const bus = new Set<FakeChannel>();
+  const holder = guard('store-retiring', locks, bus);
+  let takenOver = false;
+  holder.subscribe({
+    onState: () => {},
+    onTakenOver: () => void (takenOver = true),
+  });
+  await settle();
+  assert.equal(holder.current, 'acquired');
+
+  // A switch away is already ending this store's client and its disposal is draining
+  // in the background. Registering twice replaces (setter), it does not accumulate.
+  holder.holdReleaseUntil(new Promise<void>(() => {}));
+  let settleDisposal: () => void = () => {};
+  holder.holdReleaseUntil(
+    new Promise<void>((resolve) => {
+      settleDisposal = resolve;
+    })
+  );
+
+  const second = guard('store-retiring', locks, bus);
+  second.subscribe({ onState: () => {} });
+  await settle();
+  assert.equal(second.current, 'otherTab');
+  assert.equal(await second.takeOver(30), false);
+  // The barrier was present, so the ordinary takeover stop was not run against the
+  // same client a switch is already ending.
+  assert.equal(takenOver, false);
+
+  const third = guard('store-retiring', locks, bus);
+  third.subscribe({ onState: () => {} });
+  await settle();
+  assert.equal(third.current, 'otherTab');
+
+  settleDisposal();
+  await settle();
+  await settle();
+
+  const fourth = guard('store-retiring', locks, bus);
+  fourth.subscribe({ onState: () => {} });
+  await settle();
+  assert.equal(fourth.current, 'acquired');
+  assert.equal(takenOver, false);
+});
+
+test('a barrier that rejects holds the lock: no holder stop, no release to the takeover', async () => {
+  const locks = new FakeLocks();
+  const bus = new Set<FakeChannel>();
+  const holder = guard('store-barrier-failed', locks, bus);
+  let takenOver = false;
+  holder.subscribe({
+    onState: () => {},
+    onTakenOver: () => void (takenOver = true),
+  });
+  await settle();
+  assert.equal(holder.current, 'acquired');
+
+  // The disposal's native acknowledgment failed: its outcome is unknown, so the
+  // takeover must not slip past on the rejection.
+  const failed = Promise.reject(new Error('native release failed'));
+  failed.catch(() => {});
+  holder.holdReleaseUntil(failed);
+
+  const second = guard('store-barrier-failed', locks, bus);
+  second.subscribe({ onState: () => {} });
+  await settle();
+  assert.equal(second.current, 'otherTab');
+  assert.equal(await second.takeOver(30), false);
+  assert.equal(takenOver, false);
+
+  const third = guard('store-barrier-failed', locks, bus);
+  third.subscribe({ onState: () => {} });
+  await settle();
+  // Still held: a fresh tab cannot take the store either.
+  assert.equal(third.current, 'otherTab');
+  assert.equal(takenOver, false);
+
+  holder.dispose();
+  await settle();
+  await settle();
+  const fourth = guard('store-barrier-failed', locks, bus);
+  fourth.subscribe({ onState: () => {} });
+  await settle();
+  assert.equal(fourth.current, 'acquired');
+  assert.equal(takenOver, false);
+});
+
+test('completing registered work releases the lock without a takeover, with no premature release', async () => {
+  const locks = new FakeLocks();
+  const bus = new Set<FakeChannel>();
+  const holder = guard('store-released', locks, bus);
+  // Stands in for stopping the current client: after this guard let go of its store,
+  // nothing it receives may run this against whatever the tab serves now.
+  let takenOver = false;
+  holder.subscribe({
+    onState: () => {},
+    onTakenOver: () => void (takenOver = true),
+  });
+  await settle();
+  assert.equal(holder.current, 'acquired');
+
+  let completeWork: () => void = () => {};
+  holder.releaseWhenCompleted(
+    new Promise<void>((resolve) => {
+      completeWork = resolve;
+    })
+  );
+
+  const waiter = guard('store-released', locks, bus);
+  waiter.subscribe({ onState: () => {} });
+  await settle();
+  // The disposal is still unresolved, so the store is not handed over early.
+  assert.equal(waiter.current, 'otherTab');
+
+  completeWork();
+  await settle();
+  await settle();
+
+  // Released on completion alone: a fresh tab takes the store with no takeover message
+  // sent and no holder stop run (reacquisition after release is a clean new guard).
+  const reacquired = guard('store-released', locks, new Set());
+  reacquired.subscribe({ onState: () => {} });
+  await settle();
+  assert.equal(reacquired.current, 'acquired');
+  assert.equal(takenOver, false);
+
+  // A stale takeover aimed at the released guard afterwards does not resurrect it or
+  // run its handler; the tab that timed out stays out, and the new holder is untouched.
+  assert.equal(await waiter.takeOver(20), false);
+  assert.equal(takenOver, false);
+  assert.equal(reacquired.current, 'acquired');
+
+  reacquired.dispose();
+  await settle();
+  await settle();
+  assert.equal(waiter.current, 'otherTab');
+  assert.equal(takenOver, false);
+});
+
+test('registered work that fails leaves the lock held', async () => {
+  const locks = new FakeLocks();
+  const bus = new Set<FakeChannel>();
+  const holder = guard('store-failed-free', locks, bus);
+  holder.subscribe({ onState: () => {} });
+  await settle();
+  assert.equal(holder.current, 'acquired');
+
+  holder.releaseWhenCompleted(Promise.reject(new Error('free failed')));
+  await settle();
+  await settle();
+
+  const waiter = guard('store-failed-free', locks, bus);
+  waiter.subscribe({ onState: () => {} });
+  await settle();
+  assert.equal(holder.current, 'acquired');
+  assert.equal(waiter.current, 'otherTab');
+  holder.dispose();
+});
+
+test('re-registering completion work replaces the earlier registration', async () => {
+  const locks = new FakeLocks();
+  const bus = new Set<FakeChannel>();
+  const holder = guard('store-replaced-work', locks, bus);
+  holder.subscribe({ onState: () => {} });
+  await settle();
+  assert.equal(holder.current, 'acquired');
+
+  let completeFirst: () => void = () => {};
+  let completeSecond: () => void = () => {};
+  holder.releaseWhenCompleted(
+    new Promise<void>((resolve) => {
+      completeFirst = resolve;
+    })
+  );
+  holder.releaseWhenCompleted(
+    new Promise<void>((resolve) => {
+      completeSecond = resolve;
+    })
+  );
+
+  completeFirst();
+  await settle();
+  await settle();
+  const waiter = guard('store-replaced-work', locks, bus);
+  waiter.subscribe({ onState: () => {} });
+  await settle();
+  // The replaced work settling must not release the lock under the current disposal.
+  assert.equal(waiter.current, 'otherTab');
+
+  completeSecond();
+  await settle();
+  await settle();
+  const reacquired = guard('store-replaced-work', locks, new Set());
+  reacquired.subscribe({ onState: () => {} });
+  await settle();
+  assert.equal(reacquired.current, 'acquired');
+  reacquired.dispose();
+});
+
 test('stores are guarded apart, so another account can run beside the first', async () => {
   const bus = new Set<FakeChannel>();
   const first = guard('store-c', new FakeLocks(), bus);

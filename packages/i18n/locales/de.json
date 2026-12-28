@@ -2929,6 +2929,7 @@
       "blockScreenCaptureNote": "Hält Mudrix aus Screenshots, Aufnahmen und Bildschirmübertragungen heraus, auch aus deinen eigenen.",
       "windowControls": "Fensterknöpfe",
       "windowControlsNote": "Stil der Schaltflächen zum Minimieren, Maximieren und Schließen. Automatisch folgt deinem System.",
+      "windowControlsWaylandNote": "Unter nativem Wayland ist der Rahmen beim Start festgelegt: Fensterknöpfe und Ziehen folgen dem Rahmen, mit dem das Fenster gestartet ist. Eine Änderung hier wirkt nach einem Neustart von Mudrix.",
       "windowControls_auto": "Automatisch",
       "windowControls_windows": "Windows",
       "windowControls_kde": "KDE",

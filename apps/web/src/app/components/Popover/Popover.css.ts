@@ -2,7 +2,12 @@ import { globalStyle, style } from '@vanilla-extract/css';
 import { vars } from '@/theme/vars.css';
 import { SHEET_RADIUS, SHEET_SCRIM, SHEET_SHADOW } from '@/theme/sheet';
 
+// Popovers/backdrops can sit over the title bar: keep them out of the
+// window's drag region on frameless native Wayland.
+const noDrag = { WebkitAppRegion: 'no-drag' } as Record<string, string>;
+
 export const popover = style({
+  ...noDrag,
   position: 'fixed',
   zIndex: 9000,
   minWidth: '220px',
@@ -38,6 +43,7 @@ export const popoverDense = style({
 });
 
 export const sheetBackdrop = style({
+  ...noDrag,
   position: 'fixed',
   inset: 0,
   zIndex: 8999,

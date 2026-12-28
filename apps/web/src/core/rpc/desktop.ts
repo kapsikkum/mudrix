@@ -25,6 +25,11 @@ setTransport(async () => {
       return unframe(await invoke<ArrayBuffer>('rpc_call', frame(method, self, args)));
     },
     release: (handle) => void invoke('rpc_release', { handle }).catch(() => {}),
+    // Acknowledged form: `rpc_release` returns only after the native side removed the
+    // handle, so awaiting the invoke is awaiting that removal — not just dispatch.
+    releaseAsync: async (handle) => {
+      await invoke('rpc_release', { handle });
+    },
     cancel: (listener) => void invoke('rpc_cancel', { listener }).catch(() => {}),
   };
 });

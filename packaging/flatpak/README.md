@@ -89,6 +89,60 @@ Bump all three together:
 CEF supplies playback codecs. GStreamer supplies video previews. See the
 [codec acceptance checks](../../docs/CEF_CODECS.md).
 
+## Which backend runs: native Wayland or XWayland
+
+Mudrix reads **Settings → Desktop → Window buttons** before starting CEF.
+The Flatpak grants both `--socket=wayland` and `--socket=x11` because
+`fallback-x11` would hide XWayland on a Wayland desktop.
+
+- **Frameless-capable builds** (the pinned custom CEF archive and source
+  configuration both mark `waylandFrameless` true): both custom styles
+  and System run on native Wayland whenever one is offered
+  (`WAYLAND_DISPLAY` set). A custom-style start is created without server
+  decorations: the app draws its own buttons and the title bar drags through
+  CEF's CSS drag regions. A System start keeps the compositor's frame, which
+  provides the buttons and owns dragging.
+- **Fallback builds** (no frameless fix in the binary): custom styles
+  (Automatic, Windows, KDE, macOS — the default) run on the X11/XWayland
+  backend whenever a display exists (`DISPLAY` set; on a Wayland host that is
+  the host's XWayland through the x11 socket), drawing their own buttons and
+  dragging by script. System prefers native Wayland when offered (CEF there
+  always requests server decorations), and on a Wayland-only session without
+  XWayland a custom style is forced onto native Wayland with the system frame
+  for that launch only (saved preference untouched, duplicates suppressed).
+
+On native Wayland the frame settles when the window is created and never
+changes during that run, whichever build: changing the setting applies on
+the next restart (which may then launch on XWayland in a fallback build).
+The Settings selector stays enabled and shows the stored setting; on a
+custom-start native window, switching it to System keeps the drawn buttons
+until restart rather than leaving the window with none. On X11, switching
+frame still applies live.
+
+`MUDRIX_WAYLAND=0` with a `DISPLAY` forces the X11 escape for either style
+in a frameless-capable build, and for System in a fallback build; `=1` never
+overrides a custom preference there. For example, to run the System frame on
+XWayland for one launch:
+
+```sh
+flatpak run --env=MUDRIX_WAYLAND=0 chat.mudrix.desktop
+```
+
+That still needs a host XWayland. On a Wayland-only session without one there
+is no X11 to fall back to, so the app runs natively there instead.
+
+Outside Flatpak the same selection applies to the desktop binary.
+
+Both sockets stay unconditional for the same reason: the backend is chosen
+from the setting at launch, native Wayland needs the Wayland socket, and
+the X11/XWayland launch and the `MUDRIX_WAYLAND=0` escape need the X11
+socket even on a Wayland host. The CI Flatpak binary is built through
+`run-tauri.mjs`, so it gets the same temporary runtime patches as a local
+build (see [BUILDING.md](../../docs/BUILDING.md)): the Wayland app-id and
+frameless fixes are applied to a throwaway copy of the pinned
+`tauri-runtime-cef`, each auto-skipping when upstream carries the equivalent
+fix and failing the build on drift instead of patching blindly.
+
 ## Building it locally (Linux)
 
 ```sh
@@ -134,7 +188,7 @@ stale `<release>` in the repository is harmless.
 
 ## Permissions
 
-Network, IPC (CEF's processes), Wayland with an X11 fallback, GPU (`dri`), PulseAudio, the four
+Network, IPC (CEF's processes), Wayland and X11 sockets (both unconditional; the backend is chosen from the setting at launch), GPU (`dri`), PulseAudio, the four
 document folders (attachments and drag and drop), notifications, MPRIS media players (the playing
 track, when activity sharing is on) and the StatusNotifier watcher for the tray. No host filesystem,
 no session or system bus, and deliberately no `org.freedesktop.Flatpak` talk name (that would allow

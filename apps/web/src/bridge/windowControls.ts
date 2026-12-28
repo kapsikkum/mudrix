@@ -10,6 +10,7 @@ import {
   desktopPlatform,
   drawnControls,
   type DrawnControls,
+  type WaylandStartupFrame,
   type WindowControlsSetting,
 } from './windowControlsStyle';
 
@@ -17,8 +18,21 @@ const isDesktop = import.meta.env.DESKTOP;
 const platform = desktopPlatform(navigator.userAgent);
 const listeners = new Set<() => void>();
 
+// Native Wayland (shell init script, before page code). The frame the window
+// started with never changes until restart: a custom start draws buttons
+// per the live setting, a system start never does. A native launch whose
+// shell predates the frame marker reads as a system start.
+const nativeWayland = platform === 'linux' && window.__MUDRIX_WAYLAND__ === true;
+const startupFrame: WaylandStartupFrame | null = nativeWayland
+  ? window.__MUDRIX_WAYLAND_FRAME__ === 'custom'
+    ? 'custom'
+    : 'system'
+  : null;
+
 // Until the shell answers, the platform's own style: what most people have
-let current: DrawnControls | null = isDesktop ? drawnControls('auto', platform) : null;
+let current: DrawnControls | null = isDesktop
+  ? drawnControls('auto', platform, startupFrame)
+  : null;
 
 function applyClasses(): void {
   const root = document.documentElement;
@@ -29,7 +43,7 @@ function applyClasses(): void {
 }
 
 function set(setting: WindowControlsSetting | undefined): void {
-  const next = drawnControls(setting, platform);
+  const next = drawnControls(setting, platform, startupFrame, current);
   if (next === current) return;
   current = next;
   applyClasses();

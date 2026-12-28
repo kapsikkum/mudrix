@@ -6,7 +6,12 @@ import { Avatar } from '@/app/components/Avatar';
 import { userIdAtom } from '@/app/store/atoms';
 import { useContextMenu, syntheticMouseEvent } from '@/app/hooks/useContextMenu';
 import type { ContextMenuItem } from '@/app/features/contextMenu/contextMenuAtom';
-import { getMatrixClientOrNull, logout, switchAccount } from '@/client/initMatrix';
+import {
+  getMatrixClientOrNull,
+  logout,
+  retiringDisposalForStore,
+  switchAccount,
+} from '@/client/initMatrix';
 import {
   getActiveAccountId,
   listAccounts,
@@ -36,6 +41,7 @@ export function AccountSwitcher({ onAddAccount }: { onAddAccount: () => void }) 
           label: acc.userId,
           icon: <AccountAvatar userId={acc.userId} />,
           checked: isActive,
+          disabled: retiringDisposalForStore(acc.store.location) !== null,
           onClick: () => {
             if (!isActive) void switchAccount(acc.userId);
           },

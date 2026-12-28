@@ -55,15 +55,18 @@ pub fn hide_main_window<R: Runtime>(app: &AppHandle<R>) {
 /// macOS keeps its native traffic lights under the overlay title bar whatever the setting says.
 #[cfg(not(target_os = "macos"))]
 pub fn apply_window_frame<R: Runtime>(window: &WebviewWindow<R>, controls: WindowControls) {
+    // Native Wayland: the frame (system or custom) settles when the window is
+    // created and never changes in this process; a settings change applies
+    // on the next restart. X11 keeps the live switch below.
+    #[cfg(target_os = "linux")]
+    if crate::wayland_window() {
+        return;
+    }
     let native = controls.native_frame();
     if window.is_decorated().ok() == Some(native) {
         return;
     }
-    // CEF implements `set_decorations` on its X11 (winit) backend. Its native
-    // Wayland backend settles decorations when the window is created and
-    // ignores this call (pinned `tauri-runtime-cef`), so on Wayland a frame
-    // change takes effect on the next start. The old GTK titlebar swap cannot
-    // run under CEF: `gtk_window()` always fails there.
+    // No GTK titlebar swap under CEF (`gtk_window()` always fails there).
     let _ = window.set_decorations(native);
 }
 

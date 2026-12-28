@@ -53,9 +53,14 @@ function browserChannel(name: string): BroadcastChannel | null {
   }
 }
 
+/** Guards created through `tabLockFor`, one per store key, shared by a page's mounts. */
+const guards = new Map<string, TabLock>();
+
 export class TabLock {
   private state: TabLockState = 'pending';
   private release: (() => void) | null = null;
+  private releaseBarrier: (() => Promise<void> | null) | null = null;
+  private releaseGeneration = 0;
   private handlers: TabLockHandlers = {};
   private closed = false;
   private readonly key: string;
@@ -116,12 +121,54 @@ export class TabLock {
     return true;
   }
 
-  /** Releases the lock now. The page going away releases it too. */
+  /**
+   * Delays a takeover releasing this lock until the registered work settles. A deferred
+   * client disposal (account switch on CEF) registers here: the old client is still
+   * draining its store, so another tab must not be handed the store until it is actually
+   * freed. A provider is evaluated at takeover time, so work registered after this guard
+   * mounted (or after its screen unmounted) is still honoured. This is a setter, not a
+   * list: re-registering (e.g. a remount) replaces the previous barrier. Without a
+   * takeover the lock stays held until `dispose()` or `releaseWhenCompleted` lets it go.
+   */
+  holdReleaseUntil(work: Promise<void> | (() => Promise<void> | null)): void {
+    this.releaseBarrier = typeof work === 'function' ? work : () => work;
+  }
+
+  /**
+   * Releases this lock once `work` completes, with no takeover needed. A transition that
+   * has already ended this store's client in the background (an in-place account switch)
+   * registers its disposal here: the lock must outlive the draining client, then go in
+   * the same breath, or this tab keeps the store from every other tab until its page
+   * dies. Only fulfilment releases — if the disposal itself fails, the lock stays held
+   * (a takeover or the page going away still frees it) rather than handing the store
+   * over under a client whose free did not finish. Registering again replaces the
+   * earlier work, mirroring `holdReleaseUntil`.
+   */
+  releaseWhenCompleted(work: Promise<void>): void {
+    if (this.closed) return;
+    const generation = ++this.releaseGeneration;
+    void work.then(
+      () => {
+        if (!this.closed && generation === this.releaseGeneration) this.dispose();
+      },
+      () => {}
+    );
+  }
+
+  /**
+   * Releases the lock now. The page going away releases it too. A disposed guard is also
+   * dropped from the registry and its takeover handlers forgotten, so the next
+   * `tabLockFor` for the store builds a fresh guard instead of reusing this closed one
+   * (whose channel is shut and which a late takeover must never act through).
+   */
   dispose(): void {
     this.closed = true;
+    this.handlers = {};
+    this.releaseBarrier = null;
     this.release?.();
     this.release = null;
     this.channel?.close();
+    if (guards.get(this.key) === this) guards.delete(this.key);
   }
 
   private async acquire(): Promise<void> {
@@ -171,15 +218,53 @@ export class TabLock {
     });
   }
 
+  /**
+   * Awaits the current release barrier. `'failed'` means the barrier work rejected (or
+   * its provider threw): the guarded work's status is unknown, so a takeover must
+   * neither run the holder's stop nor release the lock — it holds until unload.
+   */
+  private async awaitReleaseBarrier(): Promise<'none' | 'done' | 'failed'> {
+    let barrier: Promise<void> | null = null;
+    try {
+      barrier = this.releaseBarrier?.() ?? null;
+    } catch {
+      return 'failed';
+    }
+    if (!barrier) return 'none';
+    try {
+      await barrier;
+      return 'done';
+    } catch {
+      return 'failed';
+    }
+  }
+
   private async stopForOtherTab(): Promise<void> {
-    if (this.state !== 'acquired') return;
+    // A guard released by its own transition (`releaseWhenCompleted`/`dispose`) is gone:
+    // a takeover message still in flight for it must not stop whatever client this tab
+    // serves now.
+    if (this.closed || this.state !== 'acquired') return;
     // Show the notice first: the app's screens must not keep using a client that is being freed.
     this.change('otherTab');
+    let failed = false;
     try {
-      await this.handlers.onTakenOver?.();
+      // A retiring disposal in flight owns this store's client (a switch is already
+      // ending it): await that instead of running `onTakenOver`, which would end the
+      // same client a second time. With no barrier, run the ordinary takeover, then
+      // recheck in case a barrier was registered while it ran. A failed barrier means
+      // the disposal's outcome is unknown: do not stop anything and do not let go.
+      const first = await this.awaitReleaseBarrier();
+      if (first === 'failed') {
+        failed = true;
+      } else if (first === 'none') {
+        await this.handlers.onTakenOver?.();
+        if ((await this.awaitReleaseBarrier()) === 'failed') failed = true;
+      }
     } finally {
-      this.release?.();
-      this.release = null;
+      if (!failed) {
+        this.release?.();
+        this.release = null;
+      }
     }
   }
 
@@ -190,8 +275,6 @@ export class TabLock {
   }
 }
 
-const guards = new Map<string, TabLock>();
-
 /** The guard for one store, shared by everything a page mounts on it. */
 export function tabLockFor(storeLocation: string): TabLock {
   const key = `mudrix-store:${storeLocation}`;
@@ -201,4 +284,14 @@ export function tabLockFor(storeLocation: string): TabLock {
     guards.set(key, guard);
   }
   return guard;
+}
+
+/**
+ * The guard this page currently holds for a store, if any, without creating one.
+ * Store transitions use it to release exactly the lock this tab holds once its client
+ * is disposed; creating a guard there would briefly contend for a store this tab may
+ * never have served.
+ */
+export function tabLockIfHeld(storeLocation: string): TabLock | null {
+  return guards.get(`mudrix-store:${storeLocation}`) ?? null;
 }

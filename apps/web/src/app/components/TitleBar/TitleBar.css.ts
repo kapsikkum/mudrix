@@ -249,3 +249,48 @@ export const macButton = style({
 export const macClose = style({ backgroundColor: '#ff5f57' });
 export const macMinimize = style({ backgroundColor: '#febc2e' });
 export const macMaximize = style({ backgroundColor: '#28c840' });
+
+// X11 frameless windows have no window-manager resize border. These invisible
+// grips call startResizeDragging, which winit turns into _NET_WM_MOVERESIZE.
+/* eslint-disable rtl/logical-properties -- physical window edges, not text direction */
+const resizeGrip = style({
+  ...noDrag,
+  position: 'fixed',
+  zIndex: 12,
+});
+const edge = 4;
+const corner = 8;
+
+export const resizeNorth = style([
+  resizeGrip,
+  { top: 0, left: 0, right: 0, height: edge, cursor: 'ns-resize' },
+]);
+export const resizeSouth = style([
+  resizeGrip,
+  { bottom: 0, left: 0, right: 0, height: edge, cursor: 'ns-resize' },
+]);
+export const resizeEast = style([
+  resizeGrip,
+  { top: 0, bottom: 0, right: 0, width: edge, cursor: 'ew-resize' },
+]);
+export const resizeWest = style([
+  resizeGrip,
+  { top: 0, bottom: 0, left: 0, width: edge, cursor: 'ew-resize' },
+]);
+export const resizeNorthEast = style([
+  resizeGrip,
+  { top: 0, right: 0, width: corner, height: corner, cursor: 'nesw-resize' },
+]);
+export const resizeNorthWest = style([
+  resizeGrip,
+  { top: 0, left: 0, width: corner, height: corner, cursor: 'nwse-resize' },
+]);
+export const resizeSouthEast = style([
+  resizeGrip,
+  { bottom: 0, right: 0, width: corner, height: corner, cursor: 'nwse-resize' },
+]);
+export const resizeSouthWest = style([
+  resizeGrip,
+  { bottom: 0, left: 0, width: corner, height: corner, cursor: 'nesw-resize' },
+]);
+/* eslint-enable rtl/logical-properties */

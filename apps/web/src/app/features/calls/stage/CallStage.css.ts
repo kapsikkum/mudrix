@@ -7,7 +7,12 @@ import { DOCKED_BUBBLE, DOCKED_GAP, DOCKED_RING, DOCKED_VIDEO } from './dockedSc
 const CONTROL_BAR_SPACE = 76;
 const DISCORD_SPEAKING = '#23a55a';
 
+// The stage fills the call view up to the title bar: keep it (and the tile
+// user menu) out of the window's drag region on frameless native Wayland.
+const noDrag = { WebkitAppRegion: 'no-drag' } as Record<string, string>;
+
 export const stage = style({
+  ...noDrag,
   position: 'relative',
   width: '100%',
   height: '100%',
@@ -532,6 +537,7 @@ export const watchBtn = style({
 });
 
 export const userMenu = style({
+  ...noDrag,
   position: 'fixed',
   zIndex: 6500,
   width: '220px',

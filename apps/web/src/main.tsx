@@ -99,10 +99,12 @@ if (isSharePickerWindow) {
   const renderAfter = <T,>(work: Promise<T>, ms: number): Promise<T | void> =>
     Promise.race([work, new Promise<void>((resolve) => setTimeout(resolve, ms))]);
   // The CEF account import (#436) must land before anything enumerates accounts.
+  // It owns its 3.5 s total deadline and resolves with no post-deadline mutation,
+  // so await it outright — racing it here rendered under a late import.
   void Promise.all([
     renderAfter(loadClientConfig(), 2000),
     renderAfter(i18nReady, 2000),
-    renderAfter(bootstrapCefAccounts(), 3500),
+    bootstrapCefAccounts(),
   ]).then(() =>
     createRoot(root).render(
       <StrictMode>

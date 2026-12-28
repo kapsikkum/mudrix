@@ -37,8 +37,10 @@ finish-args:
   # CEF renderer processes run in nested sub-sandboxes via Zypak; IPC
   # is shared with the outer sandbox as in the WebKit package.
   - --share=ipc
+  # Both sockets always: custom window styles launch on X11/XWayland,
+  # the System frame on native Wayland (chosen from the setting at start).
   - --socket=wayland
-  - --socket=fallback-x11
+  - --socket=x11
   # GPU rendering (Zypak shares the GPU only with the GPU process).
   - --device=dri
   # Voice and video calls, voice messages and in-app sounds.

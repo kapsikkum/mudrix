@@ -5,7 +5,12 @@ import { fadeIn, scaleIn, med } from '@/theme/animations.css';
 import { zIndex } from '@/theme/zIndex';
 import { fontSize } from '@/theme/typeScale';
 
+// Overlays sit over the title bar: keep their whole area out of the window's
+// drag region on frameless native Wayland (inner clicks are unaffected).
+const noDrag = { WebkitAppRegion: 'no-drag' } as Record<string, string>;
+
 export const overlay = style({
+  ...noDrag,
   position: 'fixed',
   inset: 0,
   backgroundColor: vars.scrim.modal,
@@ -25,6 +30,7 @@ export const overlay = style({
 });
 
 const panelBase = style({
+  ...noDrag,
   backgroundColor: vars.color.bgSecondary,
   border: `1px solid ${vars.color.border}`,
   borderRadius: vars.radius.md,

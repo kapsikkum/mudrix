@@ -9,8 +9,8 @@ on:
   workflow_call:
     inputs:
       cef-dist-mode:
-        description: 'CEF distribution to build against: "official" (pinned Spotify minimal, no proprietary codecs) or "custom" (pinned codec-enabled distribution provisioned at $CEF_PATH; see docs/CEF_CODECS.md)'
-        default: 'official'
+        description: 'CEF distribution to build against: "custom" (pinned codec-enabled distribution downloaded and hash-verified from the pin into $CEF_PATH; default) or "official" (pinned Spotify minimal, no proprietary codecs; see docs/CEF_CODECS.md)'
+        default: 'custom'
         type: string
 
 concurrency:
@@ -27,7 +27,7 @@ jobs:
     timeout-minutes: 180
     env:
       CEF_PATH: ${{ github.workspace }}/.cef
-      MUDRIX_CEF_DIST_MODE: ${{ inputs.cef-dist-mode || 'official' }}
+      MUDRIX_CEF_DIST_MODE: ${{ inputs.cef-dist-mode || 'custom' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -41,6 +41,23 @@ jobs:
 
       - name: Design tokens
         run: npm run tokens
+
+      # Custom mode (default): fetch the pinned codec-enabled distribution recorded in
+      # apps/desktop/cef-distribution.json (custom.hostedArchive), SHA-256-verify the
+      # archive, and extract it at the canonical $CEF_PATH.
+      - name: Provision codec-enabled CEF distribution (custom mode)
+        if: env.MUDRIX_CEF_DIST_MODE == 'custom'
+        shell: bash
+        run: |
+          set -euo pipefail
+          name=$(node -p "require('./apps/desktop/cef-distribution.json').custom.hostedArchive.name")
+          url=$(node -p "require('./apps/desktop/cef-distribution.json').custom.hostedArchive.downloadUrl")
+          sha=$(node -p "require('./apps/desktop/cef-distribution.json').custom.hostedArchive.sha256")
+          archive="$RUNNER_TEMP/$name"
+          curl --fail --location --silent --show-error -o "$archive" "$url"
+          echo "$sha  $archive" | sha256sum -c -
+          mkdir -p "$CEF_PATH"
+          tar -xjf "$archive" -C "$CEF_PATH"
 
       # Fails closed before any build: refuses $FLATPAK/$NIX_CEF_BINARY (which would redirect
       # cef-dll-sys resolution away from $CEF_PATH) and untrusted CEF_DOWNLOAD_URL values; in
@@ -81,7 +98,7 @@ jobs:
           retention-days: 7
 
       - name: Build native CEF QA bundles
-        if: github.ref == 'refs/heads/fix/cef-native-packages' || github.ref == 'refs/heads/feat/linux-cef-default'
+        if: github.ref == 'refs/heads/next' || github.ref == 'refs/heads/main'
         shell: bash
         run: |
           export LD_LIBRARY_PATH="$GITHUB_WORKSPACE/apps/desktop/src-tauri/cef-dist${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
@@ -89,7 +106,7 @@ jobs:
             --bundles deb,rpm,appimage
 
       - name: Check the AppImage and Debian payload layout without installing
-        if: github.ref == 'refs/heads/fix/cef-native-packages' || github.ref == 'refs/heads/feat/linux-cef-default'
+        if: github.ref == 'refs/heads/next' || github.ref == 'refs/heads/main'
         shell: bash
         run: |
           bundle="$GITHUB_WORKSPACE/target/release/bundle"
@@ -114,7 +131,7 @@ jobs:
           test -z "$(find "$app/lib" -type f -perm /6000 -print -quit)"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: github.ref == 'refs/heads/fix/cef-native-packages' || github.ref == 'refs/heads/feat/linux-cef-default'
+        if: github.ref == 'refs/heads/next' || github.ref == 'refs/heads/main'
         with:
           name: cef-spike-native-bundles
           path: |

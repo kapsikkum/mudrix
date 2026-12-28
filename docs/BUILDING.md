@@ -11,8 +11,7 @@
 password in the environment, see [SIGNING.md](SIGNING.md)).
 
 On Linux, CEF is the default webview on this integration branch (Windows and macOS keep
-WebView2/WKWebView). No CEF or codec-enabled build from it has been published yet; published Linux
-tarballs and installers from before the switch are still WebKitGTK builds.
+WebView2/WKWebView). Linux installers from before the switch use WebKitGTK.
 
 Desktop builds on Linux go through `apps/desktop/scripts/run-tauri.mjs`, which sets `CEF_PATH` to the
 workspace `.cef/` when unset (an explicit `CEF_PATH` wins) and pin-verifies the distribution
@@ -23,12 +22,29 @@ and `run-tauri.mjs` prefixes `LD_LIBRARY_PATH` with `cef-dist` so linuxdeploy ca
 for the AppImage. `$FLATPAK`/`$NIX_CEF_BINARY` redirects and untrusted `CEF_DOWNLOAD_URL` values are
 refused.
 
-Two distribution modes exist. The default `official` mode uses the pinned stock distribution, which
-has no H.264/AAC decode. `MUDRIX_CEF_DIST_MODE=custom` never downloads: it requires a privately
-pre-provisioned codec-enabled distribution at `$CEF_PATH` that hash-matches the pin.
-`MUDRIX_CEF_DIST_DIR`, if set, must resolve to the same distribution. Redistribution needs
-separate approval; the candidate path and acceptance checks are in
-[CEF_CODECS.md](CEF_CODECS.md).
+Local builds default to `official` (no H.264/AAC decode). Linux CI defaults to `custom` and
+downloads the SHA-256-pinned archive from `kapsikkum/mudrix-cef` before invoking the wrapper.
+For local `MUDRIX_CEF_DIST_MODE=custom` builds, provision the same distribution at `$CEF_PATH`
+first. `MUDRIX_CEF_DIST_DIR`, if set, must resolve to that directory. See [CEF_CODECS.md](CEF_CODECS.md).
+
+The Linux `dev` and `build` wrapper also handles the temporary runtime patches in
+`apps/desktop/patches/` (`wayland-appid.patch`, `wayland-frameless.patch`) for a temporary
+copy of the locked `tauri-runtime-cef` revision using Git and tar, injected through a
+temporary Cargo paths override. Direct `cargo build` skips this override (and the capability
+flag below), so it never gets native frameless windows. The app-id patch works around cef-rs
+152 dropping the app ID when returning Linux window properties; the frameless patch forwards
+CEF's `-webkit-app-region` drag regions to the Wayland window and reports bounds resizes, so
+a custom-style start can run without server decorations on native Wayland. Each patch
+auto-skips when the pinned runtime already carries the equivalent upstream fix (marker
+check, then reverse-apply check) and fails clearly on drift. Once upstream carries a fix and
+the pin includes that revision, delete its patch file and wrapper hook.
+
+The frameless patch alone does not switch the app over: `run-tauri.mjs` sets
+`MUDRIX_CEF_WAYLAND_FRAMELESS=1` (the `wayland_frameless` cfg in `src-tauri/build.rs`) only
+for a Linux `dev`/`build` with `MUDRIX_CEF_DIST_MODE=custom` when both
+`custom.waylandFrameless` and `custom.hostedArchive.waylandFrameless` are `true`.
+The first flag requests the source patch. The second confirms the pinned archive has it.
+Official builds and older archives use X11/XWayland for custom styles when available.
 
 The bare `target/<profile>/mudrix-desktop` is not runnable on its own on Linux: it resolves
 `libcef.so` from `../lib/mudrix`. CI therefore also uploads a runnable raw tree (`bin/mudrix-desktop`

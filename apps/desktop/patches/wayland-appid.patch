@@ -1,0 +1,22 @@
+diff --git a/src/wayland/window.rs b/src/wayland/window.rs
+index 158c818..6fb121c 100644
+--- a/src/wayland/window.rs
++++ b/src/wayland/window.rs
+@@ -486,7 +486,16 @@ wrap_window_delegate! {
+       properties: Option<&mut LinuxWindowProperties>,
+     ) -> i32 {
+       let Some(properties) = properties else { return 0 };
+-      properties.wayland_app_id = CefString::from(self.config.app_id.as_str());
++      // SAFETY ownership: `CefString::from(&str)` produces a `Clear`-owned
++      // string, but conversion back to a raw CEF string only supports
++      // `Borrowed` in cef-rs 152. Build the raw UTF-16 string directly via
++      // `cef_string_utf8_to_utf16` and convert that raw (Borrowed) value.
++      let id = self.config.app_id.as_bytes();
++      let mut raw = cef::sys::_cef_string_utf16_t { str_: std::ptr::null_mut(), length: 0, dtor: None };
++      if unsafe { cef::sys::cef_string_utf8_to_utf16(id.as_ptr().cast(), id.len(), &mut raw) } == 0 {
++        return 0;
++      }
++      properties.wayland_app_id = raw.into();
+       1
+     }
+   }

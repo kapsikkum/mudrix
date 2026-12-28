@@ -222,4 +222,12 @@ interface FlatpakUpdateSnapshot {
 
 interface Window {
   desktopAPI?: DesktopAPI;
+  /** Set by the shell's initialization script on native Wayland only. */
+  __MUDRIX_WAYLAND__?: boolean;
+  /**
+   * The frame the native Wayland window was created with (same init script):
+   * `custom` only for a frameless-capable build started on a custom style,
+   * otherwise `system`. Absent on older shells (read as `system`).
+   */
+  __MUDRIX_WAYLAND_FRAME__?: 'system' | 'custom';
 }

@@ -4,7 +4,12 @@ import { fast, fadeIn } from '@/theme/animations.css';
 import { SHEET_RADIUS, SHEET_SCRIM, SHEET_SHADOW } from '@/theme/sheet';
 import { fontSize } from '@/theme/typeScale';
 
+// Menus can open over the title bar: keep them (and the sheet backdrop) out
+// of the window's drag region on frameless native Wayland.
+const noDrag = { WebkitAppRegion: 'no-drag' } as Record<string, string>;
+
 export const menu = style({
+  ...noDrag,
   position: 'fixed',
   zIndex: 9999,
   minWidth: '180px',
@@ -17,6 +22,7 @@ export const menu = style({
 });
 
 export const menuSubmenu = style({
+  ...noDrag,
   position: 'fixed',
   zIndex: 10000,
   minWidth: '168px',
@@ -131,6 +137,7 @@ const sheetIn = keyframes({
 });
 
 export const sheetBackdrop = style({
+  ...noDrag,
   position: 'fixed',
   inset: 0,
   zIndex: 9998,

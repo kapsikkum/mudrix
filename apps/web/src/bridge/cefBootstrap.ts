@@ -14,6 +14,9 @@ import { setStoredUserId } from '@/const/accountStorage';
 /** Native migration IPC is local and fast; anything past this is wedged, not slow (#437) */
 const MIGRATION_IPC_TIMEOUT_MS = 3000;
 
+/** Hard total for the sequential status+import pair, owned here (not raced in main). */
+export const CEF_MIGRATION_TOTAL_TIMEOUT_MS = 3500;
+
 /**
  * Linux/CEF only (#436): before the app enumerates accounts or renders, ask the native
  * side whether the WebKitGTK account registry was already settled, and if not and this
@@ -31,9 +34,11 @@ const MIGRATION_IPC_TIMEOUT_MS = 3000;
  * background (retried on a later launch) instead of gating `createRoot`: on CEF
  * hard-navigation documents a Tauri invoke can pend indefinitely, which left the
  * loading shell up forever while an external relaunch worked. The remaining invokes
- * (a genuinely empty profile) are bounded by a timeout for the same reason: a wedged
- * invoke degrades to this launch starting without the import, as a failed import
- * already does, never to a loader that never resolves.
+ * (a genuinely empty profile) share the total deadline below — each call bounded by
+ * min(3 s, remaining) — so this resolves within budget with no account mutation
+ * after it, and `main.tsx` awaits it outright. The marker after a verified import
+ * is background too: the imported registry reads as populated next launch, which
+ * retries the marker there, never a second import.
  */
 export async function bootstrapCefAccounts(): Promise<void> {
   // Chromium's UA carries Chrome/; WebKitGTK's does not. The native commands also
@@ -65,12 +70,30 @@ export async function bootstrapCefAccounts(): Promise<void> {
     }
     return;
   }
+  // One total deadline: min(3s, remaining) per call, timer race for clocks whose
+  // monotonic reading lags their timers, monotonic check for a stalled event loop.
+  // Past it: no invoke, no commit, no marker — the next launch retries.
+  const monotonicNow = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+  const startedAt = monotonicNow();
+  const remainingMs = () => CEF_MIGRATION_TOTAL_TIMEOUT_MS - (monotonicNow() - startedAt);
+  const timedOut = () =>
+    new Error(`cef migration timed out after ${CEF_MIGRATION_TOTAL_TIMEOUT_MS} ms`);
+  let rejectDeadline: (error: Error) => void = () => {};
+  const deadline = new Promise<never>((_resolve, reject) => {
+    rejectDeadline = reject;
+  });
+  void deadline.catch(() => {});
+  const deadlineTimer = setTimeout(
+    () => rejectDeadline(timedOut()),
+    CEF_MIGRATION_TOTAL_TIMEOUT_MS
+  );
+  const bounded = <T>(work: Promise<T>): Promise<T> => {
+    const ms = Math.min(MIGRATION_IPC_TIMEOUT_MS, remainingMs());
+    if (ms <= 0) throw timedOut();
+    return Promise.race([withTimeout(work, ms, 'cef migration'), deadline]);
+  };
   try {
-    const status = await withTimeout(
-      invoke<{ done: boolean }>('cef_migration_status'),
-      MIGRATION_IPC_TIMEOUT_MS,
-      'cef migration'
-    );
+    const status = await bounded(invoke<{ done: boolean }>('cef_migration_status'));
     if (status.done) {
       rememberSettled();
       return;
@@ -79,22 +102,21 @@ export async function bootstrapCefAccounts(): Promise<void> {
       markDoneInBackground();
       return;
     }
-    const payload = await withTimeout(
-      invoke<{ entries: CefImportEntry[] }>('cef_migration_import'),
-      MIGRATION_IPC_TIMEOUT_MS,
-      'cef migration'
-    );
+    if (remainingMs() <= 0) return;
+    const payload = await bounded(invoke<{ entries: CefImportEntry[] }>('cef_migration_import'));
+    if (remainingMs() <= 0) return;
+    // Commit, in-budget and pre-render only; marker background (see doc comment).
     const active = applyCefImport(localStorage, payload.entries);
     if (!active) return;
     setStoredUserId(active);
-    await withTimeout(invoke('cef_migration_mark_done'), MIGRATION_IPC_TIMEOUT_MS, 'cef migration')
-      .then(rememberSettled)
-      .catch(() => {});
+    markDoneInBackground();
   } catch (error) {
     // No marker was set by us: a later launch may retry once the source is fixed.
     // A timeout is worth a log line: it means the invoke wedged (#437), not that
     // the legacy source was missing or malformed.
     if (error instanceof Error && error.message.includes('timed out'))
       console.warn('[cef] migration check timed out; starting without it', error);
+  } finally {
+    clearTimeout(deadlineTimer);
   }
 }

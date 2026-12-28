@@ -1,9 +1,14 @@
 import { style } from '@vanilla-extract/css';
 import { vars } from '@/theme/vars.css';
 
+// Keep the strip out of any window drag region (frameless native Wayland):
+// it belongs to the media viewer above the title bar's drag areas.
+const noDrag = { WebkitAppRegion: 'no-drag' } as Record<string, string>;
+
 // The thumbnail strip across the bottom of the room media viewer. The current picture is kept in
 // the middle, so the strip is padded by half its width on either side.
 export const strip = style({
+  ...noDrag,
   position: 'fixed',
   bottom: 0,
   insetInlineStart: 0,

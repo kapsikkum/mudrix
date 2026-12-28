@@ -32,12 +32,20 @@
     }
   },
   "custom": {
-    "status": "built-private-qa",
+    "status": "shipped",
     "archiveName": "cef_binary_152.0.6+g708dc14+chromium-152.0.7977.83_linux64_minimal.tar.bz2",
-    "archiveSha1": "0070921b30982d02abdbf1c57292b78a7e882272",
-    "archiveSha256Provenance": "00a7f47dd851d13931100f87900c9745dee74059037fca3f1235c9018c0c56ef",
+    "archiveSha1": "0d4f979c84ea44cc9cc4c809c0422c5a098e15e7",
+    "archiveSha256Provenance": "27efbafdc76866aaa16e2b028e07224e841ac6360b199b10254d66eb9fb50a77",
+    "hostedArchive": {
+      "name": "mudrix-cef-custom-152.0.6-wayland-linux64.tar.bz2",
+      "sha256": "d24bee3272d6d04cc31c87f3bcc2ae812c72370780c9f9ef19212b586b9789b2",
+      "size": 160661732,
+      "waylandFrameless": true,
+      "downloadUrl": "https://github.com/kapsikkum/mudrix-cef/releases/download/cef-custom-152.0.6-wayland/mudrix-cef-custom-152.0.6-wayland-linux64.tar.bz2"
+    },
+    "waylandFrameless": true,
     "stagedFilesSha256": {
-      "libcef.so": "515acea053c0c9e984a5cbe3ff79888af081b8e5e545cbc257dc6f087110d8ec",
+      "libcef.so": "3b9891de2d34f0f6024f6da2497206274bc3a94ac2eb2d83f30dabd0a8ee73c3",
       "libEGL.so": "9cee786b7121e5eb455348e9168a2fe6b85ae8020b63798bc495a7981b08f5bd",
       "libGLESv2.so": "9c880e42ce5441818631103a474b39da09af87609f0a255a320e62447b609bc0",
       "icudtl.dat": "9f48c7f9c7c94d516a14870707e910ab94d75ae640ff6842c4af53276cd26ebe",
@@ -46,7 +54,7 @@
       "chrome_200_percent.pak": "e52f88bc1fd43d1dfab365991af11d0aed4db2c28be9b4fdf098c2097762dfbc",
       "locales/en-US.pak": "8786cfe0e66e46ec31a1286cf26d94a9909da426347fbf037924c680d61da7f5",
       "CMakeLists.txt": "e88decb62fa65828805f663a8f2c2efadd98b7316519d4dd2b511fbfffdefc64",
-      "include/cef_api_versions.h": "3351da0975987fe3c8a28ff01060401d65b35901a6c6e302a920ad17765bee65",
+      "include/cef_api_versions.h": "57ac0fd3c0ffae2f477b277719c814d17d4060474882411cc7d9169005ce1000",
       "libvk_swiftshader.so": "768ca3a92e7c8d1e1a1eabccf9be631edeaf346cbbd28bebeb308f2f11b23b3d",
       "libvulkan.so.1": "127d615cf2ec0ef652d997d93858dd343f74b671b4a3f99ac3776fe78d3fc2d7",
       "vk_swiftshader_icd.json": "c9eef28b6b984fec220ef0abfecc40b502d46946706e47bfe97707027cb818bd",
@@ -70,8 +78,8 @@
       "minFreeDiskBytes": 150000000000,
       "minRamBytes": 17179869184,
       "runnerLabels": ["self-hosted", "linux", "mudrix-cef-source-build"],
-      "notes": "Pinned by tools/cef-codecs/build-cef-source.mjs. cef commit is the 152.0.6+g708dc14 build's commit on CEF branch 7977; chromiumCheckout is that commit's CHROMIUM_BUILD_COMPATIBILITY.txt value (automate-git.py default — never overridden). Disk floor 150GB = Chromium >=100GB guidance plus margin for this release-only minimal build; CEF Automated Build Setup recommends 200GB/16GB RAM for full multi-config official builds. No runner with runnerLabels is registered yet; nothing may be dispatched expecting one."
+      "notes": "Pinned by tools/cef-codecs/build-cef-source.mjs. cef commit is the 152.0.6+g708dc14 build's commit on CEF branch 7977; chromiumCheckout is that commit's CHROMIUM_BUILD_COMPATIBILITY.txt value (automate-git.py default — never overridden). Disk floor 150GB = Chromium >=100GB guidance plus margin for this release-only minimal build; CEF Automated Build Setup recommends 200GB/16GB RAM for full multi-config official builds. No runner with runnerLabels is registered yet; nothing may be dispatched expecting one. Source builds fetch with automate-git.py --no-build --no-distrib on fresh dirs, apply patches/frameless-wayland.patch to chromium/src/cef when custom.waylandFrameless is true (auto-skip if upstream already carries the equivalent fix), then build with --no-update --force-build --force-distrib; no clean-checkout pass is used."
     },
-    "notes": "Fill from a CI CEF source build at cefBinaryVersion with gnDefines set (see docs/CEF_CODECS.md): archiveName must start with cef_binary_152.0.6+ (cef-dll-sys check_archive_json pattern); archiveName/archiveSha1 are cross-checked against the unpacked dir's self-reported archive.json only; archiveSha256Provenance is provenance RECORD ONLY (the build job's archive hash, never verified against the unpacked directory); byte trust comes from stagedFilesSha256, the hash manifest over every built/staged file, generated with verify-cef-distribution.mjs --emit-manifest and reviewed into this pin. Missing/empty entries fail closed: custom mode refuses to build or stage anything until a tested, approved distribution is pinned here."
+    "notes": "Shipped since the 2026-12-28 owner redistribution decision (Gate 2, docs/CEF_CODECS.md). archiveName must start with cef_binary_152.0.6+ (cef-dll-sys check_archive_json pattern); archiveName/archiveSha1 are cross-checked against the unpacked dir's self-reported archive.json only; archiveSha256Provenance is provenance RECORD ONLY (the build job's archive hash, never verified against the unpacked directory); byte trust comes from stagedFilesSha256, the hash manifest over every built/staged file, generated with verify-cef-distribution.mjs --emit-manifest and reviewed into this pin. hostedArchive is the downloadable tarball of the flattened distribution layout consumed by the desktop/flatpak workflows (SHA-256 checked before extraction; the manifest above remains the trust anchor for the unpacked bytes). Missing/empty entries fail closed: custom mode refuses to build or stage anything until a tested, approved distribution is pinned here. The source flag waylandFrameless selects the build-time CEF patch (upstream PR 4274). hostedArchive.waylandFrameless confirms the 2026-12-29 archive was tested with native KDE client-side decorations. Both flags are required."
   }
 }

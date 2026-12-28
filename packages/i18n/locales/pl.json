@@ -3045,6 +3045,7 @@
       "blockScreenCaptureNote": "Ukrywa Mudrix na zrzutach ekranu, nagraniach i udostępnianym ekranie, także na Twoich własnych.",
       "windowControls": "Przyciski okna",
       "windowControlsNote": "Styl przycisków minimalizowania, maksymalizowania i zamykania. Automatyczny podąża za twoim systemem.",
+      "windowControlsWaylandNote": "W natywnym Waylandzie ramka jest ustalana przy uruchomieniu: przyciski okna i przeciąganie podążają za ramką, z którą uruchomiono okno. Zmiana tutaj obowiązuje po ponownym uruchomieniu Mudrix.",
       "windowControls_auto": "Automatyczny",
       "windowControls_windows": "Windows",
       "windowControls_kde": "KDE",

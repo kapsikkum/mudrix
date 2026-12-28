@@ -1,4 +1,13 @@
 fn main() {
+    // Native Wayland frameless/custom styles: only set (by run-tauri.mjs) for a
+    // Linux dev/build against the custom CEF distribution whose pin carries
+    // the frameless fix. Declared unconditionally so other platforms and
+    // direct `cargo build`s can name the cfg without warnings.
+    println!("cargo:rustc-check-cfg=cfg(wayland_frameless)");
+    println!("cargo:rerun-if-env-changed=MUDRIX_CEF_WAYLAND_FRAMELESS");
+    if std::env::var("MUDRIX_CEF_WAYLAND_FRAMELESS").is_ok_and(|v| v == "1") {
+        println!("cargo:rustc-cfg=wayland_frameless");
+    }
     // The Linux package installs the executable in bin/ and CEF in lib/mudrix/.
     if std::env::var("CARGO_CFG_TARGET_OS").is_ok_and(|os| os == "linux") {
         println!("cargo:rustc-link-arg=-Wl,-rpath,$ORIGIN/../lib/mudrix");

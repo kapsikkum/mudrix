@@ -47,6 +47,9 @@ jobs:
       # files from it. The Tauri build itself needs no CEF feature in this repo: the
       # Linux target selects tauri-runtime-cef unconditionally (src-tauri/Cargo.toml).
       CEF_PATH: ${{ github.workspace }}/.cef
+      # Codec-enabled custom CEF (default since the 2026-12-28 owner decision);
+      # provisioned below from the pin and byte-verified before the build.
+      MUDRIX_CEF_DIST_MODE: custom
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
@@ -87,8 +90,24 @@ jobs:
           bash -n packaging/flatpak/cef-zypak/check-package-sandbox.sh
           bash packaging/flatpak/cef-zypak/check-package-sandbox.sh --self-test
 
+      # Fetch the pinned codec-enabled distribution recorded in
+      # apps/desktop/cef-distribution.json (custom.hostedArchive), SHA-256-verify
+      # the archive, and extract it at the canonical $CEF_PATH.
+      - name: Provision codec-enabled CEF distribution
+        shell: bash
+        run: |
+          set -euo pipefail
+          name=$(node -p "require('./apps/desktop/cef-distribution.json').custom.hostedArchive.name")
+          url=$(node -p "require('./apps/desktop/cef-distribution.json').custom.hostedArchive.downloadUrl")
+          sha=$(node -p "require('./apps/desktop/cef-distribution.json').custom.hostedArchive.sha256")
+          archive="$RUNNER_TEMP/$name"
+          curl --fail --location --silent --show-error -o "$archive" "$url"
+          echo "$sha  $archive" | sha256sum -c -
+          mkdir -p "$CEF_PATH"
+          tar -xjf "$archive" -C "$CEF_PATH"
+
       - name: Verify the Linux CEF distribution pin
-        run: node apps/desktop/scripts/verify-cef-distribution.mjs
+        run: node apps/desktop/scripts/verify-cef-distribution.mjs --mode custom
 
       # The release profile: this bundle is what people install, not a debug test build. beforeBuildCommand
       # (tsc + vite build --mode desktop) builds the web UI Tauri embeds. No updater artifacts and no

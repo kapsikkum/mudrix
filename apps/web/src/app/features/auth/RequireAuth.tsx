@@ -10,6 +10,7 @@ import {
   logout,
   getMatrixClientOrNull,
   endSessionForOtherTab,
+  retiringDisposalForStore,
 } from '@/client/initMatrix';
 import { tabLockFor, type TabLock, type TabLockState } from '@/client/singleTab';
 import { AppLoading, FADE_OUT_MS } from '@/app/components/AppLoading';
@@ -57,6 +58,11 @@ export function RequireAuth({ children }: Props) {
     }
     const lock = tabLockFor(storeLocation);
     setTabLock(lock);
+    // A switch away from this store may defer freeing its client: this tab still holds
+    // the store lock, so a takeover from another tab must wait for that disposal instead
+    // of reopening the store under the draining client. The provider is evaluated when a
+    // takeover arrives, covering disposals deferred after this effect mounted.
+    lock.holdReleaseUntil(() => retiringDisposalForStore(storeLocation));
     return lock.subscribe({ onState: setTabState, onTakenOver });
   }, [storeLocation, onTakenOver]);
 

@@ -45,6 +45,11 @@ use tauri_plugin_window_state::WindowExt as _;
 
 pub const MAIN_WINDOW: &str = "main";
 
+/// Linux app id: must match `tauri.conf.json` and the Flatpak/desktop entry
+/// (Wayland pairs the surface app id with the desktop entry by name).
+#[cfg(target_os = "linux")]
+const APP_ID: &str = "chat.mudrix.desktop";
+
 /// Where the window's size and place are kept. A dev build gets a file of its own, or it would
 /// open exactly over the installed app's window.
 const WINDOW_STATE_FILE: &str = if cfg!(debug_assertions) {
@@ -238,14 +243,138 @@ fn chromium_args() -> Vec<(String, Option<String>)> {
             Some("WebRtcPipeWireCamera".into()),
         )];
     }
-    Vec::new()
+    // QA only: packaged fault-injection drives the real frontend over CDP with the
+    // port named here. Unset in every shipped configuration.
+    match std::env::var("MUDRIX_CEF_REMOTE_DEBUGGING_PORT") {
+        Ok(port) if !port.is_empty() => {
+            vec![("--remote-debugging-port".into(), Some(port))]
+        }
+        _ => Vec::new(),
+    }
+}
+
+#[cfg(target_os = "linux")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum LinuxBackend {
+    Wayland,
+    X11,
+}
+
+/// Backend from the persisted setting + session env (pure, for tests).
+///
+/// Without the frameless-capable build (`wayland_frameless` cfg, set only for
+/// the custom CEF pin that carries the fix): custom styles (anything but
+/// System) use X11 whenever `DISPLAY` exists (XWayland counts); with no
+/// `DISPLAY` they are forced onto native Wayland for that launch only
+/// (saved preference untouched, drawn buttons suppressed by the page
+/// marker). System prefers native Wayland when offered, unless
+/// `MUDRIX_WAYLAND=0` with a `DISPLAY`. `MUDRIX_WAYLAND` never overrides a
+/// custom preference.
+///
+/// With the frameless fix both styles use native Wayland whenever it is
+/// offered; `MUDRIX_WAYLAND=0` with a `DISPLAY` still forces the X11 escape,
+/// and no `WAYLAND_DISPLAY` at all falls back to X11.
+#[cfg(target_os = "linux")]
+fn select_backend(
+    system_frame: bool,
+    mudrix_wayland: Option<&str>,
+    wayland_display: bool,
+    display: bool,
+    wayland_frameless: bool,
+) -> LinuxBackend {
+    if wayland_frameless {
+        if mudrix_wayland == Some("0") && display {
+            LinuxBackend::X11
+        } else if wayland_display {
+            LinuxBackend::Wayland
+        } else {
+            LinuxBackend::X11
+        }
+    } else if wayland_display && (!display || (system_frame && mudrix_wayland != Some("0"))) {
+        LinuxBackend::Wayland
+    } else {
+        LinuxBackend::X11
+    }
+}
+
+/// Whether the window is created with server decorations (pure, for tests).
+/// A frameless-capable build honours the setting (`System` only); without
+/// the fix a native Wayland window is always decorated.
+#[cfg(target_os = "linux")]
+fn linux_decorations(system_frame: bool, wayland: bool, wayland_frameless: bool) -> bool {
+    if wayland_frameless {
+        system_frame
+    } else {
+        system_frame || wayland
+    }
+}
+
+/// The frame a native Wayland launch actually starts with (pure, for tests):
+/// `custom` only when the frameless fix is in the build and the setting is
+/// not System; every other native launch starts with the system frame.
+#[cfg(target_os = "linux")]
+fn wayland_startup_frame(system_frame: bool, wayland_frameless: bool) -> &'static str {
+    if wayland_frameless && !system_frame {
+        "custom"
+    } else {
+        "system"
+    }
+}
+
+/// `desktop.json` under the same config dir Tauri uses (`$XDG_CONFIG_HOME`
+/// or `$HOME/.config`, plus the identifier; dev builds have no suffix on
+/// Linux, Flatpak inherits the sandbox `XDG_CONFIG_HOME`).
+#[cfg(target_os = "linux")]
+fn desktop_config_path() -> Option<std::path::PathBuf> {
+    let base = std::env::var_os("XDG_CONFIG_HOME")
+        .map(std::path::PathBuf::from)
+        .filter(|p| p.is_absolute())
+        .or_else(|| {
+            std::env::var_os("HOME")
+                .filter(|v| !v.is_empty())
+                .map(|h| std::path::PathBuf::from(h).join(".config"))
+        })?;
+    Some(base.join(APP_ID).join("desktop.json"))
+}
+
+#[cfg(target_os = "linux")]
+fn persisted_system_frame() -> bool {
+    desktop_config_path()
+        .and_then(|p| std::fs::read_to_string(p).ok())
+        .and_then(|s| serde_json::from_str::<settings::DesktopSettings>(&s).ok())
+        .is_some_and(|s| matches!(s.window_controls, settings::WindowControls::System))
+}
+
+/// CEF passes its selected Ozone platform to helpers. Never let a later
+/// settings change switch GTK to a different backend in this process.
+#[cfg(target_os = "linux")]
+fn chosen_backend() -> LinuxBackend {
+    use std::sync::OnceLock;
+    static CACHE: OnceLock<LinuxBackend> = OnceLock::new();
+    *CACHE.get_or_init(|| {
+        if std::env::args().any(|arg| arg.starts_with("--type=")) {
+            for arg in std::env::args() {
+                match arg.as_str() {
+                    "--ozone-platform=wayland" => return LinuxBackend::Wayland,
+                    "--ozone-platform=x11" => return LinuxBackend::X11,
+                    _ => {}
+                }
+            }
+        }
+        let present = |name: &str| std::env::var_os(name).is_some_and(|v| !v.is_empty());
+        select_backend(
+            persisted_system_frame(),
+            std::env::var("MUDRIX_WAYLAND").ok().as_deref(),
+            present("WAYLAND_DISPLAY"),
+            present("DISPLAY"),
+            cfg!(wayland_frameless),
+        )
+    })
 }
 
 #[cfg(target_os = "linux")]
 fn wayland_window() -> bool {
-    let flatpak_wayland = std::path::Path::new("/.flatpak-info").exists()
-        && std::env::var_os("WAYLAND_DISPLAY").is_some_and(|display| !display.is_empty());
-    flatpak_wayland || std::env::var("MUDRIX_WAYLAND").is_ok_and(|value| value == "1")
+    chosen_backend() == LinuxBackend::Wayland
 }
 
 #[cfg(target_os = "linux")]
@@ -254,7 +383,7 @@ fn start_cef() -> bool {
     let wayland = wayland_window();
     let is_helper = std::env::args().any(|arg| arg.starts_with("--type="));
     tauri_runtime_cef::configure(CefConfig {
-        identifier: "chat.mudrix.desktop".into(),
+        identifier: APP_ID.into(),
         // Own profile namespace: never the WebKitGTK profile. Path choice only —
         // this runs before the single-instance hand-over, so it must not mutate
         // anything: a populated legacy cache profile stays authoritative and
@@ -268,7 +397,7 @@ fn start_cef() -> bool {
         // No custom media scheme: Mudrix serves timeline media over its loopback HTTP
         // server (media_server.rs), which Chromium plays as-is.
         custom_schemes: ["tauri", "ipc", "asset"].map(String::from).into(),
-        deep_link_schemes: vec!["chat.mudrix.desktop".into()],
+        deep_link_schemes: vec![APP_ID.into()],
         command_line_args: chromium_args(),
         linux_windowing: if wayland {
             LinuxWindowing::Wayland
@@ -491,8 +620,31 @@ pub fn run() {
                 });
                 // The app draws its own title bar and, unless the setting asks for the system's
                 // frame, the window buttons too. macOS keeps its native traffic lights.
-                #[cfg(not(target_os = "macos"))]
+                // Without the frameless fix CEF on Wayland always requests server
+                // decorations, so a native launch gets the system frame there; with
+                // it the setting decides at creation. The markers (init script,
+                // before page code) tell the page which frame the window started
+                // with, since a native frame never changes until restart.
+                #[cfg(all(not(target_os = "macos"), not(target_os = "linux")))]
                 let window = window.decorations(loaded.window_controls.native_frame());
+                #[cfg(target_os = "linux")]
+                let window = window.decorations(linux_decorations(
+                    loaded.window_controls.native_frame(),
+                    wayland_window(),
+                    cfg!(wayland_frameless),
+                ));
+                #[cfg(target_os = "linux")]
+                let window = if wayland_window() {
+                    let frame = wayland_startup_frame(
+                        loaded.window_controls.native_frame(),
+                        cfg!(wayland_frameless),
+                    );
+                    window.initialization_script(format!(
+                        "window.__MUDRIX_WAYLAND__ = true; window.__MUDRIX_WAYLAND_FRAME__ = {frame:?};"
+                    ))
+                } else {
+                    window
+                };
                 #[cfg(windows)]
                 let window = window.content_protected(loaded.block_screen_capture);
                 // Linux (CEF) keeps Tauri's drag-and-drop handler: the CEF runtime
@@ -715,5 +867,220 @@ mod store_location_tests {
             "mudrix-{}",
             UUID.replace("a456", "0456")
         )));
+    }
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod backend_selection_tests {
+    use super::{linux_decorations, select_backend, wayland_startup_frame, LinuxBackend};
+
+    #[test]
+    fn custom_styles_use_x11_whenever_a_display_exists() {
+        // X11 session, Wayland+XWayland, and Flatpak (unconditional x11
+        // socket) all carry DISPLAY: custom never goes native there.
+        assert_eq!(
+            select_backend(false, None, false, true, false),
+            LinuxBackend::X11
+        );
+        assert_eq!(
+            select_backend(false, None, true, true, false),
+            LinuxBackend::X11
+        );
+    }
+
+    #[test]
+    fn custom_on_pure_wayland_is_forced_native_for_that_launch_only() {
+        assert_eq!(
+            select_backend(false, None, true, false, false),
+            LinuxBackend::Wayland
+        );
+        // No display server at all: X11 attempt (nothing can connect).
+        assert_eq!(
+            select_backend(false, None, false, false, false),
+            LinuxBackend::X11
+        );
+    }
+
+    #[test]
+    fn mudrix_wayland_never_overrides_a_custom_preference() {
+        assert_eq!(
+            select_backend(false, Some("1"), true, true, false),
+            LinuxBackend::X11
+        );
+        assert_eq!(
+            select_backend(false, Some("1"), true, false, false),
+            LinuxBackend::Wayland
+        );
+        assert_eq!(
+            select_backend(false, Some("0"), true, true, false),
+            LinuxBackend::X11
+        );
+    }
+
+    #[test]
+    fn system_prefers_native_wayland_when_offered() {
+        assert_eq!(
+            select_backend(true, None, true, true, false),
+            LinuxBackend::Wayland
+        );
+        assert_eq!(
+            select_backend(true, None, true, false, false),
+            LinuxBackend::Wayland
+        );
+        assert_eq!(
+            select_backend(true, None, false, true, false),
+            LinuxBackend::X11
+        );
+        assert_eq!(
+            select_backend(true, Some("1"), false, true, false),
+            LinuxBackend::X11
+        );
+    }
+
+    #[test]
+    fn mudrix_wayland_0_moves_system_to_x11_only_where_a_display_exists() {
+        assert_eq!(
+            select_backend(true, Some("0"), true, true, false),
+            LinuxBackend::X11
+        );
+        assert_eq!(
+            select_backend(true, Some("0"), true, false, false),
+            LinuxBackend::Wayland
+        );
+        assert_eq!(
+            select_backend(true, Some("0"), false, true, false),
+            LinuxBackend::X11
+        );
+    }
+
+    #[test]
+    fn unknown_values_are_unset() {
+        assert_eq!(
+            select_backend(true, Some("yes"), true, false, false),
+            LinuxBackend::Wayland
+        );
+        assert_eq!(
+            select_backend(false, Some(""), true, true, false),
+            LinuxBackend::X11
+        );
+        assert_eq!(
+            select_backend(true, Some("true"), false, true, false),
+            LinuxBackend::X11
+        );
+    }
+
+    #[test]
+    fn frameless_builds_use_native_wayland_for_both_styles_when_offered() {
+        // Custom with a DISPLAY (XWayland available) no longer escapes to X11.
+        assert_eq!(
+            select_backend(false, None, true, true, true),
+            LinuxBackend::Wayland
+        );
+        assert_eq!(
+            select_backend(false, None, true, false, true),
+            LinuxBackend::Wayland
+        );
+        assert_eq!(
+            select_backend(true, None, true, true, true),
+            LinuxBackend::Wayland
+        );
+        assert_eq!(
+            select_backend(true, Some("1"), true, false, true),
+            LinuxBackend::Wayland
+        );
+    }
+
+    #[test]
+    fn frameless_builds_keep_the_x11_escape_and_fallback() {
+        // MUDRIX_WAYLAND=0 with a DISPLAY forces X11 for either style.
+        assert_eq!(
+            select_backend(false, Some("0"), true, true, true),
+            LinuxBackend::X11
+        );
+        assert_eq!(
+            select_backend(true, Some("0"), true, true, true),
+            LinuxBackend::X11
+        );
+        // No DISPLAY to escape to: native Wayland is the only launch that works.
+        assert_eq!(
+            select_backend(false, Some("0"), true, false, true),
+            LinuxBackend::Wayland
+        );
+        // No Wayland offered at all: X11 attempt for either style.
+        assert_eq!(
+            select_backend(false, None, false, true, true),
+            LinuxBackend::X11
+        );
+        assert_eq!(
+            select_backend(true, None, false, false, true),
+            LinuxBackend::X11
+        );
+    }
+
+    #[test]
+    fn decorations_follow_the_fix_and_the_setting() {
+        // Frameless-capable: System keeps decorations, custom styles do not,
+        // on either backend.
+        assert!(linux_decorations(true, true, true));
+        assert!(!linux_decorations(false, true, true));
+        assert!(linux_decorations(true, false, true));
+        assert!(!linux_decorations(false, false, true));
+        // Without the fix a native Wayland launch is always decorated;
+        // X11 still follows the setting live.
+        assert!(linux_decorations(false, true, false));
+        assert!(linux_decorations(true, true, false));
+        assert!(!linux_decorations(false, false, false));
+    }
+
+    #[test]
+    fn startup_frame_is_custom_only_for_frameless_custom_launches() {
+        assert_eq!(wayland_startup_frame(false, true), "custom");
+        assert_eq!(wayland_startup_frame(true, true), "system");
+        assert_eq!(wayland_startup_frame(false, false), "system");
+        assert_eq!(wayland_startup_frame(true, false), "system");
+    }
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod app_id_pairing_tests {
+    use super::APP_ID;
+
+    /// Tauri identifier, CEF app id, Flatpak manifest, desktop entry and
+    /// metainfo must all name the same app (Wayland pairs by name).
+    #[test]
+    fn the_tauri_flatpak_and_desktop_entry_ids_agree() {
+        let tauri_conf = include_str!("../tauri.conf.json");
+        assert!(
+            tauri_conf.contains(&format!(r#""identifier": "{APP_ID}""#)),
+            "tauri.conf.json identifier must be {APP_ID}"
+        );
+
+        let manifest = include_str!("../../../../packaging/flatpak/chat.mudrix.desktop-cef.yml");
+        assert!(
+            manifest.contains(&format!("app-id: {APP_ID}")),
+            "Flatpak app-id must be {APP_ID}"
+        );
+
+        let desktop_entry =
+            include_str!("../../../../packaging/flatpak/chat.mudrix.desktop.desktop");
+        assert!(
+            desktop_entry.contains(&format!("Exec={APP_ID} ")),
+            "Flatpak Exec must run the {APP_ID} wrapper"
+        );
+        assert!(
+            desktop_entry.contains(&format!("Icon={APP_ID}")),
+            "Flatpak Icon must be {APP_ID}"
+        );
+
+        let metainfo =
+            include_str!("../../../../packaging/flatpak/chat.mudrix.desktop.metainfo.xml");
+        assert!(
+            metainfo.contains(&format!("<id>{APP_ID}</id>")),
+            "metainfo id must be {APP_ID}"
+        );
+        assert!(
+            metainfo.contains(&format!("{APP_ID}.desktop")),
+            "metainfo launchable must be {APP_ID}.desktop"
+        );
     }
 }

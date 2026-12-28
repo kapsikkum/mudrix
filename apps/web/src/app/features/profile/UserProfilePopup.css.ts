@@ -18,6 +18,10 @@ import { iconDanger } from '@/app/components/Button/Button.css';
 import { zIndex } from '@/theme/zIndex';
 import { fontSize } from '@/theme/typeScale';
 
+// The modal overlay covers the title bar: keep it (and the modal, which can
+// reach the top) out of the window's drag region on frameless native Wayland.
+const noDrag = { WebkitAppRegion: 'no-drag' } as Record<string, string>;
+
 export const coverWrap = style({
   margin: '-20px -20px 0',
   position: 'relative',
@@ -278,6 +282,7 @@ export const note = style({
 });
 
 export const fullModalOverlay = style({
+  ...noDrag,
   position: 'fixed',
   inset: 0,
   zIndex: zIndex.dialog,
@@ -293,6 +298,7 @@ export const fullModalOverlay = style({
 });
 
 export const fullModal = style({
+  ...noDrag,
   position: 'fixed',
   top: '50%',
   left: '50%',
@@ -623,6 +629,7 @@ export const accountSwitcherSlot = style({
 export const popoverCard = style({
   selectors: {
     '&[data-popover]': {
+      ...noDrag,
       width: '320px',
       minWidth: 0,
       padding: 0,

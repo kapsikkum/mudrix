@@ -381,7 +381,17 @@ headlines.
 - [ ] **Window buttons (Windows, Linux):** Settings > Desktop > Window buttons switches between the
       Windows, KDE and macOS styles at once; "System frame" brings the window manager's title bar
       back; the default is Windows on Windows and KDE on Linux; the window still drags, resizes and
-      maximises on double-click in every style (the setting is hidden on macOS)
+      maximises on double-click in every style (the setting is hidden on macOS). Which backend runs
+      is chosen from this setting at startup. With the pinned `cef-custom-152.0.6-wayland` archive,
+      custom styles and System both prefer native Wayland when offered: a custom start
+      draws the app's buttons and drags via CEF's CSS drag regions, a System start uses the
+      compositor frame. Fallback builds launch custom styles on X11/XWayland (the Flatpak grants
+      `--socket=x11` unconditionally beside `--socket=wayland` for this and the escape below),
+      prefer native Wayland for System, and force a custom style onto native Wayland with
+      duplicates suppressed on Wayland-only sessions. On native Wayland the frame is fixed at
+      creation: style changes apply after restart (the selector stays enabled and shows the
+      stored setting), and switching to System on a custom-start window keeps the drawn buttons
+      until then. `MUDRIX_WAYLAND=0` with a `DISPLAY` forces X11 (see `packaging/flatpak/README.md`).
 - [ ] **Android:** back gesture at the room list, rotation, notification tap opens the room, share
       sheet target, battery/doze behaviour for notifications
 - [ ] **iOS Simulator:** share extension appears in Photos/Safari, notification service extension
