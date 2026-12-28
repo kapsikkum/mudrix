@@ -16,6 +16,38 @@ class PushTest {
     }
 
     @Test
+    fun theAccountIdNextToTheNotificationRoutesThePushToItsOwnAccount() {
+        // The pusher's default payload puts `user_id` at the top level, next to `notification`:
+        // a push for inactive account B must not fall back to the active account A in `handle`
+        val data = parse(
+            """{"notification":{"event_id":"${'$'}e","room_id":"!r:x","counts":{"unread":1}},"user_id":"@b:x"}""",
+        )
+        assertEquals("@b:x", data?.get("user_id"))
+        assertEquals("!r:x", data?.get("room_id"))
+        assertEquals("\$e", data?.get("event_id"))
+    }
+
+    @Test
+    fun theAccountIdInsideTheNotificationIsReadToo() {
+        val data = parse("""{"notification":{"event_id":"${'$'}e","room_id":"!r:x","user_id":"@b:x"}}""")
+        assertEquals("@b:x", data?.get("user_id"))
+    }
+
+    @Test
+    fun theTopLevelAccountIdWinsOverTheNotifications() {
+        val data = parse("""{"user_id":"@b:x","notification":{"room_id":"!r:x","user_id":"@a:x"}}""")
+        assertEquals("@b:x", data?.get("user_id"))
+    }
+
+    @Test
+    fun aClearedBadgeForAnotherAccountStillCarriesItsId() {
+        assertEquals(
+            mapOf("user_id" to "@b:x", "unread" to "0"),
+            parse("""{"user_id":"@b:x","notification":{"counts":{"unread":0}}}"""),
+        )
+    }
+
+    @Test
     fun aClearedBadgeHasOnlyTheCount() {
         assertEquals(mapOf("unread" to "0"), parse("""{"notification":{"counts":{"unread":0}}}"""))
     }

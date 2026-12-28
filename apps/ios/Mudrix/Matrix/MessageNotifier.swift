@@ -367,7 +367,8 @@ final class MessageNotifier: NSObject, ObservableObject, UNUserNotificationCente
     static func removeDelivered(userId: String) {
         let center = UNUserNotificationCenter.current()
         center.getDeliveredNotifications { delivered in
-            let ids = delivered.filter { $0.request.content.userInfo["userId"] as? String == userId }
+            // Local notifications carry `userId`; a gateway push iOS showed carries the pusher's `user_id`
+            let ids = delivered.filter { Self.userId(of: $0) == userId }
                 .map(\.request.identifier)
             center.removeDeliveredNotifications(withIdentifiers: ids)
         }

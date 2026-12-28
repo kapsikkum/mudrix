@@ -67,6 +67,8 @@ class MessageNotifier {
     var threadToOpen: String? = null
     /** `roomToOpen` is an invite: open the inbox, where it can be answered */
     var inviteToOpen = false
+    /** `roomToOpen` comes from a message's notification: its chat opens, also in a voice room */
+    var opensChat = false
     /** A message to scroll to once its room is open (room ID, event ID) */
     var eventToFocus by mutableStateOf<Pair<String, String>?>(null)
     var accountToOpen by mutableStateOf<String?>(null)
@@ -111,6 +113,7 @@ class MessageNotifier {
         if (userId != null && userId != current) accountToOpen = userId
         threadToOpen = threadId
         inviteToOpen = invite
+        opensChat = notificationOpensChat(invite, eventId)
         val target = eventId?.takeIf { focus && threadId == null }
         tapped = Tapped(roomId, SystemClock.elapsedRealtime(), target != null)
         arriving = eventId?.takeIf { isNew && !invite }?.let { Arriving(userId, roomId, it) }
@@ -658,31 +661,69 @@ class MessageNotifier {
         val id = intent.getIntExtra(EXTRA_ID, 0)
         scope.launch {
             var unsent: String? = null
+            var succeeded = false
             try {
-                if (userId != null) openAccount(userId)
+                val target = actionTarget(userId)
                 when (intent.action) {
                     ACTION_REPLY -> {
                         val text = RemoteInput.getResultsFromIntent(intent)?.getCharSequence(KEY_REPLY)?.toString()?.trim()
-                        if (!text.isNullOrEmpty() && !reply(text, roomId)) unsent = text
+                        if (!text.isNullOrEmpty()) {
+                            succeeded = target != null && reply(text, roomId, target)
+                            if (!succeeded) unsent = text
+                        }
                     }
-                    ACTION_MARK_READ -> room(roomId)?.let { currentRoomList()?.setRead(it, read = true) }
+                    ACTION_MARK_READ -> succeeded = target != null && markRead(roomId, target)
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Log.w(TAG, "notification action ${intent.action} failed", e)
             } finally {
-                if (userId != null) clear(userId, roomId) else manager.cancel(tag, id)
+                // Only a worked action takes the notification down: a failed mark-read (offline, or the
+                // room never showed up) leaves the room unread, so its notification stays up
+                if (actionClearsNotification(succeeded)) {
+                    if (userId != null) clear(userId, roomId) else manager.cancel(tag, id)
+                }
                 unsent?.let { showUnsentReply(it, roomId, userId ?: return@let) }
                 done()
             }
         }
     }
 
-    private suspend fun openAccount(userId: String) {
+    /** The client a notification action runs on, and whether it is the open account's */
+    private data class ActionTarget(val client: MudrixClient, val active: Boolean)
+
+    /**
+     * The account a notification belongs to, as a client of its own: the open account's once it is
+     * restored, another signed-in account's stored client otherwise. Never switches the open
+     * account — only tapping the notification itself may do that (in [open]).
+     */
+    private suspend fun actionTarget(userId: String?): ActionTarget? {
         val session = MudrixApplication.instance.session
-        if (session.state == MatrixSession.State.Restoring) runCatching { session.restore() }
-        if (session.userId != userId) session.switchAccount(userId)
+        val activeUserId = session.userId ?: SessionStore.active()?.session?.userId
+        if (!actionUsesStoredClient(userId, activeUserId)) {
+            if (session.state == MatrixSession.State.Restoring || session.client == null) {
+                runCatching { session.restore() }
+            }
+            session.client?.let { return ActionTarget(it, active = true) }
+        }
+        val stored = SessionStore.all().firstOrNull { it.session.userId == userId } ?: return null
+        val client = runCatching { SessionClients.restore(stored) }.getOrNull() ?: return null
+        return ActionTarget(client, active = false)
+    }
+
+    /** Whether the room is marked read; a failure leaves the room unread, so its notification stays up */
+    private suspend fun markRead(roomId: String, target: ActionTarget): Boolean {
+        if (target.active) {
+            val room = room(roomId) ?: return false
+            val roomList = currentRoomList() ?: return false
+            return runCatching { roomList.setRead(room, read = true) }.isSuccess
+        }
+        // Another account has no room list here: the read receipts go straight through its own client
+        return runCatching {
+            target.client.markRoomAsRead(roomId, !MudrixApplication.instance.prefs.sendReadReceipts)
+            runCatching { target.client.setMarkedUnread(roomId, false) }
+        }.isSuccess
     }
 
     private fun currentRoomList() = roomList ?: MudrixApplication.instance.session.roomList
@@ -698,10 +739,10 @@ class MessageNotifier {
     }
 
     /** Whether the reply is on its way; the send queue retries from there */
-    private suspend fun reply(text: String, roomId: String): Boolean {
-        if (room(roomId) == null) return false
-        val client = currentRoomList()?.client ?: return false
-        val timeline = runCatching { client.timeline(roomId) }.getOrNull() ?: return false
+    private suspend fun reply(text: String, roomId: String, target: ActionTarget): Boolean {
+        // The open account's room must have shown up first; another account's client goes to its timeline directly
+        if (target.active && room(roomId) == null) return false
+        val timeline = runCatching { target.client.timeline(roomId) }.getOrNull() ?: return false
         if (runCatching { timeline.sendText(text) }.isFailure) return false
         runCatching { timeline.markAsRead(!MudrixApplication.instance.prefs.sendReadReceipts) }
         // Give the send queue a moment before the process may be stopped again
@@ -765,6 +806,24 @@ class MessageNotifier {
         private const val TAG = "MessageNotifier"
     }
 }
+
+/**
+ * Whether tapping a notification opens the room's chat rather than its voice view (or the inbox for
+ * an invite): any ordinary message notification does, a mention or reminder included, whether or
+ * not it also scrolls to the event ([MessageNotifier.open]'s `focus`).
+ */
+internal fun notificationOpensChat(invite: Boolean, eventId: String?): Boolean = !invite && eventId != null
+
+/**
+ * Whether a notification action must restore the account's stored client instead of using the open
+ * account's: the notification belongs to another signed-in account. Running the action itself must
+ * never switch the open account (only tapping the notification may).
+ */
+internal fun actionUsesStoredClient(userId: String?, activeUserId: String?): Boolean =
+    userId != null && userId != activeUserId
+
+/** Whether a finished notification action takes its notification down: only once the action worked */
+internal fun actionClearsNotification(succeeded: Boolean): Boolean = succeeded
 
 /** Whether a read room's latest activity covers a notification posted for an event at [notificationTs] */
 internal fun isSeen(latestActivity: Long, notificationTs: Long): Boolean = latestActivity >= notificationTs

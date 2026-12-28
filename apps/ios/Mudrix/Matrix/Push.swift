@@ -85,9 +85,19 @@ enum Push {
     /// would show the same message twice. Only a "you have read everything" push still clears the
     /// delivered notifications. Keep-alive mode never gets here.
     static func handle(_ userInfo: [AnyHashable: Any]) async {
-        guard let payload = PushPayload.parse(userInfo), let client = AppServices.session.client else { return }
+        guard let payload = PushPayload.parse(userInfo) else { return }
         guard payload.roomId == nil || payload.eventId == nil else { return }
-        if payload.unread == 0 { MessageNotifier.removeDelivered(userId: client.userId ?? "") }
+        let activeUserId = AppServices.session.client?.userId ?? SessionStore.active()?.session.userId
+        guard let userId = allReadAccount(payload: payload, activeUserId: activeUserId) else { return }
+        MessageNotifier.removeDelivered(userId: userId)
+    }
+
+    /// The account a "you have read everything" push clears: the push's own (`payload.userId`, from the
+    /// pusher's default payload) when it names one, else the active account's; nil for any other push.
+    /// An inactive signed-in account's push must not clear the active account's notifications.
+    nonisolated static func allReadAccount(payload: PushPayload, activeUserId: String?) -> String? {
+        guard payload.unread == 0 else { return nil }
+        return payload.userId ?? activeUserId
     }
 
     // MARK: background refresh

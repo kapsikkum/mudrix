@@ -358,7 +358,9 @@ fun MainScreen(roomList: RoomListModel) {
         preview = null
         // A notification for a message opens the chat, also in a voice room
         // and one for a thread reply its thread, over the room
-        if (thread != null) showThread(roomId, thread) else show(roomId, chat = notifier.eventToFocus?.first == roomId)
+        val opensChat = notifier.opensChat
+        notifier.opensChat = false
+        if (thread != null) showThread(roomId, thread) else show(roomId, chat = opensChat)
     }
     val totalUnread = roomList.joinedRooms.sumOf { it.unreadCount }
     LaunchedEffect(totalUnread) { notifier.updateBadge(totalUnread) }
