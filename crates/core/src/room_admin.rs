@@ -47,10 +47,7 @@ fn parse_report_error(body: &[u8]) -> (String, String) {
     let bounded = &body[..body.len().min(REPORT_ERROR_BODY_LIMIT)];
     let value: Value = serde_json::from_slice(bounded).unwrap_or_default();
     (
-        value["errcode"]
-            .as_str()
-            .unwrap_or("M_UNKNOWN")
-            .to_owned(),
+        value["errcode"].as_str().unwrap_or("M_UNKNOWN").to_owned(),
         value["error"]
             .as_str()
             .unwrap_or("the report was refused")
@@ -1295,17 +1292,11 @@ mod report_tests {
         // Unreadable bodies keep the generic refusal instead of failing.
         assert_eq!(
             parse_report_error(b"not json"),
-            (
-                "M_UNKNOWN".to_owned(),
-                "the report was refused".to_owned()
-            )
+            ("M_UNKNOWN".to_owned(), "the report was refused".to_owned())
         );
         assert_eq!(
             parse_report_error(b""),
-            (
-                "M_UNKNOWN".to_owned(),
-                "the report was refused".to_owned()
-            )
+            ("M_UNKNOWN".to_owned(), "the report was refused".to_owned())
         );
         // Junk past the limit is never looked at: the JSON (padded out to the
         // limit with spaces) in the first `REPORT_ERROR_BODY_LIMIT` bytes

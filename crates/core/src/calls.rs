@@ -1232,11 +1232,7 @@ impl MudrixClient {
         if ring && !running && !is_voice_room(&session.room) {
             let membership = session.state.lock().unwrap().membership_event_id.clone();
             if let Some(membership) = membership {
-                notify_or_leave_on_failure(
-                    session.notify(&membership),
-                    session.leave(),
-                )
-                .await?;
+                notify_or_leave_on_failure(session.notify(&membership), session.leave()).await?;
             }
         }
         Ok(session)
@@ -3554,11 +3550,8 @@ mod tests {
             }
         });
         let started = Instant::now();
-        let found = fetch_client_well_known(
-            &format!("http://{addr}/.well-known/matrix/client"),
-            100,
-        )
-        .await;
+        let found =
+            fetch_client_well_known(&format!("http://{addr}/.well-known/matrix/client"), 100).await;
         assert_eq!(found, None);
         assert!(
             started.elapsed() < Duration::from_secs(2),
@@ -3590,12 +3583,10 @@ mod tests {
                 );
             }
         });
-        let found = fetch_client_well_known(
-            &format!("http://{addr}/.well-known/matrix/client"),
-            2_000,
-        )
-        .await
-        .unwrap();
+        let found =
+            fetch_client_well_known(&format!("http://{addr}/.well-known/matrix/client"), 2_000)
+                .await
+                .unwrap();
         assert_eq!(found["m.homeserver"]["base_url"], "https://x");
     }
 
@@ -3622,13 +3613,10 @@ mod tests {
         // A working notification leaves the call future unrun
         let left = Arc::new(AtomicBool::new(false));
         let leaving = left.clone();
-        let result = notify_or_leave_on_failure(
-            async { Ok(()) },
-            async move {
-                leaving.store(true, Ordering::SeqCst);
-                Ok(())
-            },
-        )
+        let result = notify_or_leave_on_failure(async { Ok(()) }, async move {
+            leaving.store(true, Ordering::SeqCst);
+            Ok(())
+        })
         .await;
         assert!(result.is_ok());
         assert!(!left.load(Ordering::SeqCst));

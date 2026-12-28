@@ -158,11 +158,7 @@ impl JoinedHereState {
     /// room that is invited or joined again after being dropped as stale must
     /// show again in this session, not stay hidden until a restart.
     pub(crate) fn clear_dropped(&self, room_id: &RoomId) -> bool {
-        let removed = self
-            .dropped
-            .lock()
-            .expect("dropped rooms")
-            .remove(room_id);
+        let removed = self.dropped.lock().expect("dropped rooms").remove(room_id);
         if removed {
             self.bump();
         }

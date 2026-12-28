@@ -120,11 +120,8 @@ where
                 failures = failures.saturating_add(1);
                 tracing::warn!("couldn't fetch widgets, will retry: {error}");
                 // Wait out the backoff, but a state event wakes the retry at once.
-                match crate::net::with_timeout(
-                    receiver.next(),
-                    widget_retry_backoff(failures),
-                )
-                .await
+                match crate::net::with_timeout(receiver.next(), widget_retry_backoff(failures))
+                    .await
                 {
                     Some(None) => return Ok(()),
                     Some(Some(())) | None => continue,
@@ -458,10 +455,10 @@ impl MudrixClient {
     pub async fn watch_widgets(
         &self,
         room_id: &str,
-        mut on_widgets: impl FnMut(Vec<Widget>),
+        on_widgets: impl FnMut(Vec<Widget>),
     ) -> Result<()> {
         let room = self.awaited_room(room_id).await?;
-        let (sender, mut receiver) = futures_channel::mpsc::unbounded::<()>();
+        let (sender, receiver) = futures_channel::mpsc::unbounded::<()>();
         let handle = self.sdk().add_room_event_handler(
             room.room_id(),
             move |raw: Raw<AnySyncStateEvent>| {
@@ -587,7 +584,7 @@ impl MudrixClient {
         );
         match self.sdk().send(request).await {
             Ok(response) => widget_content_from_raw(response.event_or_content.get()),
-            Err(error) if widget_lookup_missing(error.client_api_error_kind()) => Ok(None),
+            Err(error) if widget_lookup_missing(error.client_api_error_kind().cloned()) => Ok(None),
             Err(error) => Err(error.into()),
         }
     }
@@ -595,7 +592,11 @@ impl MudrixClient {
     pub async fn remove_widget(&self, room_id: &str, id: &str) -> Result<()> {
         let room = self.room(room_id)?;
         for event_type in WIDGET_EVENTS {
-            if self.widget_content(room_id, event_type, id).await?.is_some() {
+            if self
+                .widget_content(room_id, event_type, id)
+                .await?
+                .is_some()
+            {
                 room.send_state_event_raw(event_type, id, json!({})).await?;
             }
         }
@@ -781,8 +782,7 @@ mod tests {
         assert_eq!(widget_content_from_raw("{}").unwrap(), None);
         assert_eq!(widget_content_from_raw("123").unwrap(), None);
         assert_eq!(
-            widget_content_from_raw(r#"{"type":"m.custom","url":"https://w.example/"}"#)
-                .unwrap(),
+            widget_content_from_raw(r#"{"type":"m.custom","url":"https://w.example/"}"#).unwrap(),
             Some(json!({ "type": "m.custom", "url": "https://w.example/" }))
         );
         // Malformed state is an error, not a missing widget.
@@ -837,9 +837,7 @@ mod tests {
             receiver,
             move |widgets| seen.lock().unwrap().push(widgets),
         ));
-        let emitted_count = |emitted: &Arc<Mutex<Vec<Vec<Widget>>>>| {
-            emitted.lock().unwrap().len()
-        };
+        let emitted_count = |emitted: &Arc<Mutex<Vec<Vec<Widget>>>>| emitted.lock().unwrap().len();
         // The first fetch fails; a state event wakes the retry at once instead
         // of waiting out the backoff, and the success is emitted.
         tokio::time::sleep(Duration::from_millis(50)).await;
