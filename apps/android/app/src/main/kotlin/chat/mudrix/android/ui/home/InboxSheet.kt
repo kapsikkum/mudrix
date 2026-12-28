@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -39,6 +41,7 @@ import kotlinx.coroutines.launch
 import chat.mudrix.android.LocalSession
 import chat.mudrix.android.matrix.RoomListModel
 import chat.mudrix.android.matrix.SavedMessages
+import chat.mudrix.android.matrix.ThreadFilter
 import chat.mudrix.android.matrix.displayName
 import chat.mudrix.android.matrix.ignore
 import chat.mudrix.android.matrix.mentionCount
@@ -83,6 +86,7 @@ fun InboxSheet(
     val session = LocalSession.current
     val scope = rememberCoroutineScope()
     var tab by remember { mutableStateOf(InboxTab.invites) }
+    var threadFilter by remember { mutableStateOf(ThreadFilter.all) }
     var busyId by remember { mutableStateOf<String?>(null) }
     var acceptingId by remember { mutableStateOf<String?>(null) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
@@ -154,7 +158,8 @@ fun InboxSheet(
             tr("inbox.title"),
             leading = { CloseButton(onDismiss) },
         )
-        Column(Modifier.fillMaxWidth().background(theme.bgSecondary)) {
+        // Full height whatever the tab holds, so the tabs stay put and only the list below them scrolls
+        Column(Modifier.fillMaxWidth().fillMaxHeight().background(theme.bgSecondary)) {
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = WZ.Space.space5, vertical = WZ.Space.space4),
                 horizontalArrangement = Arrangement.spacedBy(WZ.Space.space2),
@@ -167,8 +172,11 @@ fun InboxSheet(
             errorMessage?.let {
                 Text(it, Modifier.padding(horizontal = WZ.Space.space8, vertical = WZ.Space.space3), style = wizardFont(WZ.FontSize.sm), color = theme.error)
             }
+            if (tab == InboxTab.threads) InboxThreadFilters(threadFilter) { threadFilter = it }
             LazyColumn(
-                Modifier.weight(1f, fill = false),
+                Modifier.weight(1f),
+                // A fresh position per tab and thread filter, so one long list does not leave the next scrolled part way down
+                state = remember(tab, threadFilter) { LazyListState() },
                 contentPadding = PaddingValues(vertical = WZ.Space.space3),
                 verticalArrangement = Arrangement.spacedBy(WZ.Space.space6),
             ) {
@@ -242,7 +250,7 @@ fun InboxSheet(
                             }
                         }
                     }
-                    InboxTab.threads -> item(key = "threads") { InboxThreads(roomList, onDismiss) }
+                    InboxTab.threads -> item(key = "threads") { InboxThreads(roomList, threadFilter, onDismiss) }
                     InboxTab.saved -> item(key = "saved") { InboxSaved(roomList, onOpenMessage, onDismiss) }
                 }
             }

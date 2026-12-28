@@ -62,13 +62,25 @@ private data class InboxThread(val room: RoomSummary, val thread: ThreadInfo) {
     val time get() = thread.latestTimestamp ?: thread.timestamp
 }
 
-/** Threads across the busiest rooms, with the web's All / My filters and its time labels */
+/** The web's All / My filters for the Threads tab, kept above the list so they do not scroll away with it */
 @Composable
-internal fun InboxThreads(roomList: RoomListModel, onDismiss: () -> Unit) {
+internal fun InboxThreadFilters(filter: ThreadFilter, onSelect: (ThreadFilter) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = WZ.Space.space4, vertical = WZ.Space.space2),
+        horizontalArrangement = Arrangement.spacedBy(WZ.Space.space2, Alignment.CenterHorizontally),
+    ) {
+        ThreadList.FILTERS.forEach { option ->
+            Chip(tr(ThreadList.titleKey(option)), filter == option, { onSelect(option) })
+        }
+    }
+}
+
+/** Threads across the busiest rooms, narrowed by the All / My filter, with the web's time labels */
+@Composable
+internal fun InboxThreads(roomList: RoomListModel, filter: ThreadFilter, onDismiss: () -> Unit) {
     val session = LocalSession.current
     val client = session.client
     val navigator = LocalNavigator.current
-    var filter by remember { mutableStateOf(ThreadFilter.all) }
     var threads by remember { mutableStateOf<List<InboxThread>?>(null) }
     // Asked again when a room has new activity, not on every recomposition
     val activity = roomList.joinedRooms.sumOf { it.lastActivity ?: 0L }
@@ -98,14 +110,6 @@ internal fun InboxThreads(roomList: RoomListModel, onDismiss: () -> Unit) {
             val shown = ThreadList.visible(list.map { it.thread }, filter)
             val byRoot = list.associateBy { it.thread.rootEventId }
             Column {
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = WZ.Space.space4, vertical = WZ.Space.space2),
-                    horizontalArrangement = Arrangement.spacedBy(WZ.Space.space2, Alignment.CenterHorizontally),
-                ) {
-                    ThreadList.FILTERS.forEach { option ->
-                        Chip(tr(ThreadList.titleKey(option)), filter == option, { filter = option })
-                    }
-                }
                 if (shown.isEmpty()) {
                     InboxEmpty(tr(ThreadList.emptyKey(filter)))
                 } else {
