@@ -98,6 +98,11 @@ export type PendingInviteRow =
  * `since` is null until its create event is readable (the core says so), and inventing one
  * would misorder the list — unknown-time rows keep their relative order after every
  * timestamped row instead of crowding dated invites out of the capped list.
+ *
+ * When a cap leaves room for both kinds, one slot is reserved for each non-empty kind (its
+ * first row in the ordered list) before the remaining slots are filled by time, so newer
+ * rows of one kind cannot hide every row of the other. The result stays in the ordered
+ * (newest-first, unknown times last) order.
  */
 export function mergePendingInvites(
   friends: readonly Friend[],
@@ -124,5 +129,20 @@ export function mergePendingInvites(
       return bTs - aTs || a.index - b.index;
     })
     .map(({ row }) => row);
-  return limit === undefined ? ordered : ordered.slice(0, Math.max(0, limit));
+  if (limit === undefined) return ordered;
+  const cap = Math.max(0, limit);
+  if (cap === 0 || cap >= ordered.length) return ordered.slice(0, cap);
+  const kinds = new Set(ordered.map((row) => row.kind));
+  // A cap too small to hold one row per kind cannot reserve a slot for each; keep newest.
+  if (kinds.size < 2 || cap < kinds.size) return ordered.slice(0, cap);
+  const selected = new Set<PendingInviteRow>();
+  for (const kind of kinds) {
+    const head = ordered.find((row) => row.kind === kind);
+    if (head) selected.add(head);
+  }
+  for (const row of ordered) {
+    if (selected.size >= cap) break;
+    selected.add(row);
+  }
+  return ordered.filter((row) => selected.has(row));
 }

@@ -143,6 +143,16 @@ test('pending invites merge newest-first by known timestamps, unknown times last
   assert.deepEqual(mergePendingInvites(friends, invites, 0), []);
 });
 
+test('three newer room invites do not hide an older friend request under the Home cap', () => {
+  const friends = [friend('@older-friend:example.org', { since: 100 })];
+  const invites = [invite('!newest', 400), invite('!newer', 300), invite('!new', 200)];
+  const merged = mergePendingInvites(friends, invites, 3);
+  assert.deepEqual(
+    merged.map((row) => (row.kind === 'friend' ? row.friend.userId : row.invite.roomId)),
+    ['!newest', '!newer', '@older-friend:example.org']
+  );
+});
+
 test('unknown-time rows keep their relative order and are never given a fake timestamp', () => {
   const friends = [friend('@first:example.org'), friend('@second:example.org')];
   const merged = mergePendingInvites(friends, [invite('!dated', 10)]);
