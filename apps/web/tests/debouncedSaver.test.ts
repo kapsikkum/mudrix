@@ -67,6 +67,28 @@ test('flush writes immediately instead of dropping the pending save (blur/unmoun
   assert.equal(written.length, 1);
 });
 
+test('schedule then flush synchronously (the blur pattern) writes before the 600ms delay', async () => {
+  const timers = fakeTimers();
+  const written: string[] = [];
+  const saver = createDebouncedSaver({
+    delayMs: 600,
+    write: async () => {
+      written.push('note');
+    },
+    setTimeoutFn: timers.setTimeoutFn,
+    clearTimeoutFn: timers.clearTimeoutFn,
+  });
+  // Blur: start the save and flush in the same tick, then await both. Awaiting the
+  // debounced save before flushing would not write until the timer fires.
+  const saving = saver.schedule();
+  const flushing = saver.flush();
+  assert.deepEqual(written, ['note']);
+  assert.equal(timers.pending.size, 0);
+  await Promise.all([saving, flushing]);
+  timers.runAll();
+  assert.deepEqual(written, ['note']);
+});
+
 test('flush with nothing pending is a no-op', async () => {
   let writes = 0;
   const saver = createDebouncedSaver({
@@ -140,7 +162,12 @@ test('the notes hook flushes on unmount and the popup only shows Saved after a s
     'utf8'
   );
   const blur = popup.slice(popup.indexOf('onBlur='));
-  assert.ok(blur.indexOf('await flushPending()') > -1);
-  assert.ok(blur.indexOf('await flushPending()') < blur.indexOf('setShowSaved(true)'));
+  // The flush must start synchronously after the save, before any await: awaiting the
+  // 600ms-debounced save first would delay the write (and "Saved") past the debounce.
+  assert.ok(blur.indexOf('saveNote(userId, draft)') > -1);
+  assert.ok(blur.indexOf('flushPending()') > blur.indexOf('saveNote(userId, draft)'));
+  assert.ok(blur.indexOf('flushPending()') < blur.indexOf('await Promise.all'));
+  assert.ok(blur.indexOf('await Promise.all') < blur.indexOf('setShowSaved(true)'));
+  assert.doesNotMatch(blur.slice(0, blur.indexOf('await Promise.all')), /await\s+saveNote/);
   assert.match(popup, /saveNoteRef\.current\(userIdRef\.current, draftRef\.current\)/);
 });

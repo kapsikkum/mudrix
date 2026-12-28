@@ -201,9 +201,13 @@ export function NotesSection({
           if (draft === stored) return;
           void (async () => {
             try {
-              // Flush now and only claim "Saved" once the write has actually succeeded.
-              await saveNote(userId, draft);
-              await flushPending();
+              // Start the save, then flush it synchronously: awaiting the debounced
+              // save first would only resolve after the 600ms timer fires, so the
+              // flush must be kicked off before any await. Only claim "Saved" once
+              // the write has actually succeeded.
+              const saving = saveNote(userId, draft);
+              const flushing = flushPending();
+              await Promise.all([saving, flushing]);
             } catch {
               setShowSaved(false);
               return;

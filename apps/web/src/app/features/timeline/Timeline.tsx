@@ -103,6 +103,7 @@ import { ImagePacksProvider } from '@/app/hooks/useImagePacks';
 import { Tooltip } from '@/app/components/Tooltip';
 import * as css from './Timeline.css';
 import { useFileDrop } from './useFileDrop';
+import { createDropDeduplicator } from '@/util/fileDrop';
 import { scrollBehavior } from '@/app/hooks/useReducedMotion';
 
 interface Props {
@@ -913,10 +914,14 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
 
   const canPost = useRoomDetails(roomId)?.permissions.sendMessages !== false;
   const [droppedFile, setDroppedFile] = useState<File[] | null>(null);
+  // One attachment per drop gesture. The DOM drop and the native drop below report the
+  // same files on Linux; the deduplicator holds the DOM files once a native drag is
+  // announced and lets the native paths win (see `createDropDeduplicator`).
+  const dropDedupRef = useRef(createDropDeduplicator());
   const { isDragging, setDragging, dropProps } = useFileDrop(
     useCallback(
       (files: File[]) => {
-        if (canPost) setDroppedFile(files);
+        if (canPost && dropDedupRef.current.domDrop(files) === 'emit') setDroppedFile(files);
       },
       [canPost]
     )
@@ -925,14 +930,16 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
 
   // Linux desktop: the shell reads the dropped files' native paths itself (CEF
   // reports them, folders included; the shell keeps only readable files). The
-  // zone keeps its DOM `dropProps` alongside the native listener below: the
-  // native drop resolves after the DOM one and overwrites it (folders and
-  // all), while on a backend whose runtime never reports native drops (an
-  // unpatched native-Wayland build) the DOM files are the fallback that
-  // still attaches. See `wayland-drag-drop.patch` in the desktop app.
+  // zone keeps its DOM `dropProps` alongside the native listener below, but the
+  // deduplicator emits only one source per gesture: a native drag holds/replaces the
+  // DOM files (folders filtered by the shell, held DOM discarded on a folder-only
+  // native result), while a backend whose runtime never reports native drops (an
+  // unpatched native-Wayland build) attaches through the DOM files alone. See
+  // `wayland-drag-drop.patch` in the desktop app.
   useEffect(() => {
     const readPaths = window.desktopAPI?.readFilePaths;
     if (!readPaths) return undefined;
+    const dedup = dropDedupRef.current;
     let cancelled = false;
     let stop: (() => void) | undefined;
     void import('@tauri-apps/api/webview')
@@ -940,18 +947,30 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
         getCurrentWebview().onDragDropEvent((event) => {
           const payload = event.payload;
           if (payload.type === 'enter') {
+            dedup.nativeEnter();
             setDragging(true);
           } else if (payload.type === 'leave') {
+            dedup.nativeLeave();
             setDragging(false);
           } else if (payload.type === 'drop') {
+            dedup.nativeDrop();
             setDragging(false);
-            if (payload.paths.length === 0 || !canPost) return;
+            if (payload.paths.length === 0 || !canPost) {
+              dedup.nativeResolved([]);
+              return;
+            }
             void readPaths(payload.paths)
               .then((files) => {
-                if (!cancelled && files.length > 0) setDroppedFile(files);
+                if (cancelled) return;
+                const emit = dedup.nativeResolved(files);
+                if (emit) setDroppedFile(emit);
               })
               .catch((error) => {
-                if (!cancelled) toast.error(getErrorMessage(error));
+                if (cancelled) return;
+                toast.error(getErrorMessage(error));
+                // Fall back to the held DOM files (folder-filtered by `droppedFiles`).
+                const fallback = dedup.nativeFailed();
+                if (fallback && canPost) setDroppedFile(fallback);
               });
           }
         })
@@ -967,6 +986,7 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
       });
     return () => {
       cancelled = true;
+      dedup.reset();
       stop?.();
     };
   }, [toast, canPost, setDragging]);
