@@ -109,7 +109,7 @@ fun ExploreSheet(roomList: RoomListModel, onDismiss: () -> Unit, onPreview: (Roo
         // Say what is wrong with the address instead of asking the directory and failing there (#408)
         val name = ExploreServer.normalize(otherServer)
         if (name == null) {
-            serverError = tr("explore.serverInvalid")
+            serverError = L10n.format("explore.serverInvalid")
             return
         }
         otherServer = name

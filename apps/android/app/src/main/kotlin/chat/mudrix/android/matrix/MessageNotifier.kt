@@ -447,6 +447,7 @@ class MessageNotifier {
         val sender = notification.senderName ?: notification.sender
         return when (notification.kind) {
             NotificationKind.invite -> L10n.format("common.inviteNotification", sender)
+            NotificationKind.friendRequest -> L10n.format("common.friendRequestNotification", sender)
             NotificationKind.poll -> L10n.format("common.pollNotification", notification.body)
             NotificationKind.image -> L10n.format("common.imageNotification")
             NotificationKind.video -> L10n.format("common.videoNotification")
