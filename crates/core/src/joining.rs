@@ -53,6 +53,12 @@ impl JoinedHere {
         self.is_friendship = is_friendship;
     }
 
+    /// Drops any DM partner this record carries: a friendship room is never a DM,
+    /// whatever its invite claimed.
+    pub(crate) fn clear_dm_user_id(&mut self) {
+        self.dm_user_id = None;
+    }
+
     pub(crate) fn dm_user_id(&self) -> Option<&str> {
         self.dm_user_id.as_deref()
     }
@@ -607,19 +613,28 @@ impl MudrixClient {
             .avatar_url
             .take()
             .or_else(|| info.avatar_url.clone());
-        summary.dm_user_id = summary
-            .dm_user_id
-            .take()
-            .or_else(|| info.dm_user_id.clone());
-        summary.dm_user_name = summary
-            .dm_user_name
-            .take()
-            .or_else(|| info.dm_user_name.clone());
-        summary.dm_user_avatar = summary
-            .dm_user_avatar
-            .take()
-            .or_else(|| info.dm_user_avatar.clone());
-        summary.is_direct = summary.dm_user_id.is_some();
+        // A friendship room is never shown as a DM, whatever a stored record (or the
+        // invite it came from) claimed: its partner fields stay out of the summary.
+        if !info.is_friendship {
+            summary.dm_user_id = summary
+                .dm_user_id
+                .take()
+                .or_else(|| info.dm_user_id.clone());
+            summary.dm_user_name = summary
+                .dm_user_name
+                .take()
+                .or_else(|| info.dm_user_name.clone());
+            summary.dm_user_avatar = summary
+                .dm_user_avatar
+                .take()
+                .or_else(|| info.dm_user_avatar.clone());
+            summary.is_direct = summary.dm_user_id.is_some();
+        } else {
+            summary.dm_user_id = None;
+            summary.dm_user_name = None;
+            summary.dm_user_avatar = None;
+            summary.is_direct = false;
+        }
     }
 }
 

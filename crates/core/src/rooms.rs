@@ -582,7 +582,13 @@ impl MudrixClient {
                     &room,
                     Some(&extras),
                 ));
-                info.set_is_friendship(self.friendship_snapshot_of_invite(&room));
+                let is_friendship = self.friendship_snapshot_of_invite(&room);
+                info.set_is_friendship(is_friendship);
+                if is_friendship {
+                    // A friendship room is never a DM, whatever the sender crafted
+                    // into the invite: never carry a DM partner for it.
+                    info.clear_dm_user_id();
+                }
                 info
             }
             _ => Default::default(),
@@ -1173,7 +1179,8 @@ impl MudrixClient {
             }
         }
         let info = self.invite_snapshot(room.room_id()).await;
-        let dm_with = info.dm_user_id().map(ToOwned::to_owned);
+        let dm_with = accept_dm_partner(info.is_friendship(), info.dm_user_id())
+            .map(ToOwned::to_owned);
         let added = self.remember_join(room.room_id(), info).await;
         // After the join, the SDK loads the members to mark a DM, which the server holds back
         // until a remote join has its full state. The room is joined before that, so this
@@ -2994,6 +3001,33 @@ async fn set_room_archived_tag(room: &Room, archived: bool, at: u64) -> Result<(
     Ok(())
 }
 
+/// The DM partner an invite claims, from its own member event: the sender, only when
+/// the invite says `is_direct`. That flag is sender-controlled, so a friendship-typed
+/// invite never counts as a DM from it — accepting one must not write the friendship
+/// room into `m.direct`.
+fn invite_dm_partner(invite: &Value, is_friendship: bool) -> Option<String> {
+    if is_friendship {
+        return None;
+    }
+    (invite
+        .pointer("/content/is_direct")
+        .and_then(Value::as_bool)
+        == Some(true))
+    .then(|| str_at(invite, "/sender").map(ToOwned::to_owned))
+    .flatten()
+}
+
+/// The partner `accept_invite` may mark direct after a join: nobody for a friendship
+/// room (see [`invite_dm_partner`]), even when a stored joined-here record predates
+/// the guard and still carries a partner for it.
+fn accept_dm_partner(is_friendship: bool, dm_user_id: Option<&str>) -> Option<&str> {
+    if is_friendship {
+        None
+    } else {
+        dm_user_id
+    }
+}
+
 pub(crate) async fn room_extras(client: &MudrixClient, room: &Room) -> RoomExtras {
     let mut extras = RoomExtras {
         name: room_display_name(room).await,
@@ -3001,12 +3035,7 @@ pub(crate) async fn room_extras(client: &MudrixClient, room: &Room) -> RoomExtra
     };
     let partner = if room.state() == RoomState::Invited {
         own_invite(room).await.and_then(|invite| {
-            (invite
-                .pointer("/content/is_direct")
-                .and_then(Value::as_bool)
-                == Some(true))
-            .then(|| str_at(&invite, "/sender").map(ToOwned::to_owned))
-            .flatten()
+            invite_dm_partner(&invite, client.friendship_snapshot_of_invite(room))
         })
     } else {
         room.direct_targets()
@@ -3470,8 +3499,8 @@ mod tests {
     use serde_json::Value;
 
     use super::{
-        build_unread_feed, confirmed_left, feed_candidates_for_room, feed_kind,
-        feed_preview_of_event, is_mention, is_thread_reply, merge_mention_events,
+        accept_dm_partner, build_unread_feed, confirmed_left, feed_candidates_for_room, feed_kind,
+        feed_preview_of_event, invite_dm_partner, is_mention, is_thread_reply, merge_mention_events,
         pending_created_dm_usable, pick_room_avatar, preview_of_content, preview_of_event,
         preview_text, replacement_content, strip_reply_fallback, thread_root_of,
         unread_counts_from, DmOpenState, FeedCandidate, LastMessageKind, OwnedRoomId, ThreadScan,
@@ -4242,6 +4271,52 @@ mod tests {
         assert_eq!(pick_room_avatar(None, false, Some("mxc://member")), None);
         assert_eq!(pick_room_avatar(None, true, None), None);
         assert_eq!(pick_room_avatar(None, false, None), None);
+    }
+
+    #[test]
+    fn a_crafted_is_direct_on_a_friendship_invite_never_makes_a_dm() {
+        // The sender crafted `is_direct: true` into a friendship invite: the room is
+        // not a DM, and accepting it must leave `m.direct` unchanged (no partner to
+        // mark direct), even from a stored record that predates the guard.
+        let invite = json!({
+            "type": "m.room.member",
+            "sender": "@evil:x",
+            "state_key": "@me:x",
+            "content": { "membership": "invite", "is_direct": true },
+        });
+        assert_eq!(invite_dm_partner(&invite, true), None);
+        assert_eq!(accept_dm_partner(true, Some("@evil:x")), None);
+        // A plain (non-friendship) direct invite still counts as a DM from its sender
+        assert_eq!(
+            invite_dm_partner(&invite, false).as_deref(),
+            Some("@evil:x")
+        );
+        assert_eq!(
+            accept_dm_partner(false, Some("@evil:x")),
+            Some("@evil:x")
+        );
+        // No (or malformed) `is_direct`, or no sender: never a DM partner either way
+        for content in [
+            json!({ "membership": "invite" }),
+            json!({ "membership": "invite", "is_direct": false }),
+            json!({ "membership": "invite", "is_direct": "yes" }),
+        ] {
+            let invite = json!({
+                "type": "m.room.member",
+                "sender": "@evil:x",
+                "state_key": "@me:x",
+                "content": content,
+            });
+            assert_eq!(invite_dm_partner(&invite, false), None);
+            assert_eq!(invite_dm_partner(&invite, true), None);
+        }
+        let senderless = json!({
+            "type": "m.room.member",
+            "state_key": "@me:x",
+            "content": { "membership": "invite", "is_direct": true },
+        });
+        assert_eq!(invite_dm_partner(&senderless, false), None);
+        assert_eq!(accept_dm_partner(false, None), None);
     }
 
     #[test]
