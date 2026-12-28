@@ -534,7 +534,8 @@
         "historyAnyone": "Anyone",
         "historyShared": "Everyone with access",
         "historyInvited": "Members since invited",
-        "historyMembersSinceJoin": "Members since joined"
+        "historyMembersSinceJoin": "Members since joined",
+        "readOnly": "You can't change some of these settings. Permissions you don't have: {{permissions}}"
       },
       "emojis": {
         "title": "Emojis & stickers",

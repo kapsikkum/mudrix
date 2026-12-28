@@ -55,6 +55,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -185,9 +186,24 @@ internal fun NavRow(title: String, icon: String, onClick: () -> Unit, value: Str
 
 /** A row with a switch */
 @Composable
-internal fun ToggleRow(title: String, checked: Boolean, onChange: (Boolean) -> Unit, icon: String? = null, subtitle: String? = null) {
-    GroupedRow(title, icon = icon, iconTint = theme.control, subtitle = subtitle, onClick = { onChange(!checked) }) {
-        WizardSwitch(checked, onChange)
+internal fun ToggleRow(
+    title: String,
+    checked: Boolean,
+    onChange: (Boolean) -> Unit,
+    icon: String? = null,
+    subtitle: String? = null,
+    enabled: Boolean = true,
+) {
+    // A row that can't be tapped still has to read as one item, or the switch is announced with no name
+    GroupedRow(
+        title,
+        modifier = if (enabled) Modifier else Modifier.semantics(mergeDescendants = true) {},
+        icon = icon,
+        iconTint = theme.control,
+        subtitle = subtitle,
+        onClick = if (enabled) ({ onChange(!checked) }) else null,
+    ) {
+        WizardSwitch(checked, onChange, enabled = enabled)
     }
 }
 

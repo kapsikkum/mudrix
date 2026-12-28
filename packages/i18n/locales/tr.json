@@ -534,7 +534,8 @@
         "historyAnyone": "Herkes",
         "historyShared": "Erişimi olan herkes",
         "historyInvited": "Davet edildiğinden beri üyeler",
-        "historyMembersSinceJoin": "Katıldığından beri üyeler"
+        "historyMembersSinceJoin": "Katıldığından beri üyeler",
+        "readOnly": "Bu ayarların bazılarını değiştiremezsin. Sahip olmadığın izinler: {{permissions}}"
       },
       "emojis": {
         "title": "Emoji ve çıkartmalar",

@@ -544,7 +544,8 @@
         "historyAnyone": "Все",
         "historyShared": "Все участники с доступом",
         "historyInvited": "Участники с момента приглашения",
-        "historyMembersSinceJoin": "Участники с момента входа"
+        "historyMembersSinceJoin": "Участники с момента входа",
+        "readOnly": "Вы не можете изменить некоторые из этих настроек. Недостающие права: {{permissions}}"
       },
       "emojis": {
         "title": "Эмодзи и стикеры",

@@ -16,6 +16,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import kotlinx.coroutines.launch
@@ -50,6 +51,16 @@ private val HISTORY = listOf(
     "shared" to "room.settings.security.historyShared",
     "invited" to "room.settings.security.historyInvited",
     "joined" to "room.settings.security.historyMembersSinceJoin",
+)
+
+/**
+ * The permissions (as their ids on the Roles & permissions page) that "Security & privacy" needs and this person lacks.
+ * Listing in the room directory goes by the main address permission, which is what homeservers check for it.
+ */
+internal fun missingSecurityPermissions(canJoinRules: Boolean, canHistory: Boolean, canPublish: Boolean): List<String> = listOfNotNull(
+    "change_join_rules".takeIf { !canJoinRules },
+    "change_history_visibility".takeIf { !canHistory },
+    "change_alias".takeIf { !canPublish },
 )
 
 /**
@@ -163,9 +174,17 @@ internal fun RoomGeneralScreen(roomId: String, onBack: () -> Unit) {
             val access = RoomAccess.of(room.joinRule)
             val canJoinRules = can("m.room.join_rules")
             val canHistory = can("m.room.history_visibility")
+            val canPublish = can("m.room.canonical_alias")
+            val missing = missingSecurityPermissions(canJoinRules, canHistory, canPublish)
             item {
-                GroupedSection(header = tr("room.settings.security.title")) {
-                    Box {
+                // Without the permission a row only shows its value, and the footer names what is missing
+                val readOnly = if (missing.isEmpty()) {
+                    null
+                } else {
+                    tr("room.settings.security.readOnly", missing.map { tr(rowLabelKey(it, room.isSpace)) }.joinToString(", "))
+                }
+                GroupedSection(header = tr("room.settings.security.title"), footer = readOnly) {
+                    Box(Modifier.alpha(if (canJoinRules) 1f else WZ.Opacity.disabled)) {
                         GroupedRow(
                             tr("room.settings.security.access"),
                             onClick = if (canJoinRules && !busy) ({ accessMenu = true }) else null,
@@ -177,7 +196,7 @@ internal fun RoomGeneralScreen(roomId: String, onBack: () -> Unit) {
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
-                            PhIcon("caret-up-down", size = WZ.SizeIcon.xs, tint = theme.textMuted)
+                            if (canJoinRules) PhIcon("caret-up-down", size = WZ.SizeIcon.xs, tint = theme.textMuted)
                         }
                         PickMenu(
                             accessMenu,
@@ -192,7 +211,7 @@ internal fun RoomGeneralScreen(roomId: String, onBack: () -> Unit) {
                         )
                     }
                     RowDivider()
-                    Box {
+                    Box(Modifier.alpha(if (canHistory) 1f else WZ.Opacity.disabled)) {
                         GroupedRow(
                             tr("room.settings.security.messageHistory"),
                             subtitle = tr("room.settings.security.historyNote"),
@@ -205,7 +224,7 @@ internal fun RoomGeneralScreen(roomId: String, onBack: () -> Unit) {
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
-                            PhIcon("caret-up-down", size = WZ.SizeIcon.xs, tint = theme.textMuted)
+                            if (canHistory) PhIcon("caret-up-down", size = WZ.SizeIcon.xs, tint = theme.textMuted)
                         }
                         PickMenu(
                             historyMenu,
@@ -218,11 +237,14 @@ internal fun RoomGeneralScreen(roomId: String, onBack: () -> Unit) {
                         )
                     }
                     RowDivider()
+                    // The directory only takes public rooms; a listed one can always be taken off the list
+                    val listable = room.published || room.joinRule == "public"
                     ToggleRow(
                         tr("mobile.publish.title"),
                         room.published,
                         { value -> if (!busy) save { session.requireClient.setPublished(roomId, value) } },
-                        subtitle = tr("mobile.publish.note"),
+                        subtitle = tr(if (listable) "mobile.publish.note" else "room.settings.addresses.publishNeedsPublic"),
+                        enabled = canPublish && listable && !busy,
                     )
                 }
             }

@@ -534,7 +534,8 @@
         "historyAnyone": "Cualquiera",
         "historyShared": "Todos los que tienen acceso",
         "historyInvited": "Miembros desde que fueron invitados",
-        "historyMembersSinceJoin": "Miembros desde que se unieron"
+        "historyMembersSinceJoin": "Miembros desde que se unieron",
+        "readOnly": "No puedes cambiar algunos de estos ajustes. Permisos que no tienes: {{permissions}}"
       },
       "emojis": {
         "title": "Emojis y stickers",

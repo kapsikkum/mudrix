@@ -534,7 +534,8 @@
         "historyAnyone": "Tout le monde",
         "historyShared": "Toutes les personnes ayant accès",
         "historyInvited": "Membres depuis leur invitation",
-        "historyMembersSinceJoin": "Membres depuis leur arrivée"
+        "historyMembersSinceJoin": "Membres depuis leur arrivée",
+        "readOnly": "Vous ne pouvez pas modifier certains de ces paramètres. Permissions qui vous manquent : {{permissions}}"
       },
       "emojis": {
         "title": "Émojis et autocollants",
