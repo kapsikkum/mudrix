@@ -107,6 +107,8 @@
           "libxrandr2",
           "libpipewire-0.3-0t64 | libpipewire-0.3-0"
         ],
+        "postInstallScript": "linux/postinst",
+        "postRemoveScript": "linux/postrm",
         "files": {
           "/usr/lib/mudrix": "cef-dist",
           "/usr/share/applications/chat.mudrix.desktop.desktop": "linux/chat.mudrix.desktop.desktop"

@@ -3542,6 +3542,11 @@
     "noPermissionHint": "Sistem Ayarları'nda izin verin, ardından Mudrix'i yeniden başlatın.",
     "openSettings": "Sistem Ayarları'nı aç"
   },
+  "desktopSandbox": {
+    "title": "Mudrix bu sistemde açılamıyor",
+    "ubuntu": "Ubuntu, Mudrix'in bu kopyasının ihtiyaç duyduğu güvenlik korumalı alanını kullanmasını engelliyor. {{url}} adresinden .deb veya Flatpak sürümünü yükleyin, ardından Mudrix'i uygulama menünüzden açın.",
+    "system": "Bu sistem, Mudrix'in ihtiyaç duyduğu güvenlik korumalı alanına izin vermiyor. Ayrıcalıksız kullanıcı ad alanlarına izin verin, ardından Mudrix'i yeniden açın."
+  },
   "status": {
     "title": "Durum",
     "customStatus": "Özel durum",

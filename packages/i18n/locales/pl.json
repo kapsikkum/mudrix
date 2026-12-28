@@ -3670,6 +3670,11 @@
     "noPermissionHint": "Zezwól na to w Ustawieniach systemowych, a potem uruchom Mudrix ponownie.",
     "openSettings": "Otwórz Ustawienia systemowe"
   },
+  "desktopSandbox": {
+    "title": "Nie można otworzyć Mudrix w tym systemie",
+    "ubuntu": "Ubuntu nie pozwala tej kopii Mudrix używać piaskownicy bezpieczeństwa, której potrzebuje. Zainstaluj wersję .deb lub Flatpak ze strony {{url}}, a potem otwórz Mudrix z menu aplikacji.",
+    "system": "Ten system nie pozwala na piaskownicę bezpieczeństwa, której potrzebuje Mudrix. Zezwól na nieuprzywilejowane przestrzenie nazw użytkownika, a potem otwórz Mudrix ponownie."
+  },
   "status": {
     "title": "Status",
     "customStatus": "Własny status",

@@ -132,6 +132,12 @@ desktop entry as `chat.mudrix.desktop.desktop`. It keeps the existing GStreamer 
 does not install a setuid helper (staging strips setuid/setgid bits), does not disable Chromium's
 sandbox, and does not change the desktop ID (`chat.mudrix.desktop`).
 
+The deb's `postinst` (`src-tauri/linux/`) writes and loads an AppArmor profile that lets
+`/usr/bin/mudrix-desktop` create user namespaces, which Ubuntu 23.10 and later otherwise deny;
+`postrm` removes it. AppArmor older than 4.0 cannot read the profile and does not need it, so it is
+skipped there. A copy without a profile (AppImage, unpacked tarball) checks for the sandbox before CEF
+starts (`src/sandbox.rs`) and says what to install instead.
+
 The Flatpak workflow packs the release binary the same way (`bin/` plus `lib/mudrix`, launched
 through Zypak so the renderer sandbox survives). It builds no Tauri updater artifacts and exposes no
 signing key: the sandboxed app checks the remote it was installed from through the Flatpak update

@@ -498,6 +498,72 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  # Ubuntu keeps user namespaces, which Chromium's sandbox is built on, from programs without an
+  # AppArmor profile (23.10 and later), and its runners do too. The installed deb brings a profile
+  # and has to open with the sandbox on; the AppImage cannot, and has to say why instead of vanishing.
+  ubuntu:
+    name: Ubuntu deb and AppImage
+    needs: [validate, build]
+    if: >-
+      !cancelled() && needs.validate.result == 'success' && inputs.bundles != 'false' &&
+      contains(fromJSON(inputs.platforms || '["windows-latest","ubuntu-latest","macos-latest"]'), 'ubuntu-latest')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mudrix-desktop-Linux-${{ inputs.profile == 'release' && 'release' || 'debug' }}
+          path: dist
+
+      - name: Install the deb
+        run: |
+          test "$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns)" = 1
+          sudo apt-get update
+          sudo apt-get install -y xvfb dbus "$PWD"/dist/deb/*.deb
+          sudo grep '^mudrix-desktop ' /sys/kernel/security/apparmor/profiles
+
+      - name: The AppImage says why it cannot open
+        run: |
+          chmod +x dist/appimage/*.AppImage
+          status=0
+          env -u DISPLAY -u WAYLAND_DISPLAY LC_ALL=C APPIMAGE_EXTRACT_AND_RUN=1 \
+            timeout 120 dist/appimage/*.AppImage > appimage.log 2>&1 || status=$?
+          cat appimage.log
+          test "$status" = 1
+          grep -F 'Ubuntu keeps this copy of Mudrix from using the security sandbox' appimage.log
+
+      # A process in a user namespace of its own with a seccomp filter is Chromium's sandbox at work.
+      # The web app's own line in the log says that a page got to run in it.
+      - name: The installed app opens with its sandbox
+        run: |
+          xvfb-run -a dbus-run-session -- mudrix-desktop > app.log 2>&1 &
+          own=$(readlink /proc/self/ns/user)
+          sandboxed=
+          for _ in $(seq 60); do
+            : > processes.txt
+            for pid in $(pgrep -x mudrix-desktop); do
+              namespace=$(sudo readlink "/proc/$pid/ns/user") || continue
+              filter=$(awk '/^Seccomp:/ { print $2 }' "/proc/$pid/status") || continue
+              echo "$pid $namespace seccomp=$filter $(tr '\0' ' ' < "/proc/$pid/cmdline")" >> processes.txt
+              if [ "$namespace" != "$own" ] && [ "$filter" = 2 ]; then sandboxed=$pid; fi
+            done
+            if [ -n "$sandboxed" ] && grep -q 'mudrix::web' app.log; then break; fi
+            sleep 1
+          done
+          cat app.log
+          echo "this shell: $own"
+          cut -c1-200 processes.txt
+          test -n "$sandboxed"
+          grep -q 'mudrix::web' app.log
+          if grep -E -e '--no-sandbox( |$)' processes.txt; then exit 1; fi
+          pkill -x mudrix-desktop || true
+
+      - name: Removing the deb takes the profile along
+        run: |
+          sudo apt-get remove -y mudrix
+          test ! -e /etc/apparmor.d/mudrix-desktop
+          if sudo grep '^mudrix-desktop ' /sys/kernel/security/apparmor/profiles; then exit 1; fi
+
   # The three distro packages install the same tarball the Linux leg made. They only build: nothing is
   # published (docs/BUILDING.md, "Distribution packages"). The Fedora rpm is a release asset
   # (assemble-release.mjs ships it), so that job stays blocking; the Arch and Nix packages are not

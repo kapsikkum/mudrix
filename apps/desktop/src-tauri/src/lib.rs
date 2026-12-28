@@ -23,6 +23,8 @@ mod permissions;
 mod popout;
 mod rpc;
 mod rt;
+#[cfg(target_os = "linux")]
+mod sandbox;
 mod screen_share;
 mod screenshare;
 mod settings;
@@ -227,7 +229,8 @@ fn chromium_args() -> Vec<(String, Option<String>)> {
     // namespaces) is the default, and this app never points Chromium at a
     // setuid helper or turns the sandbox off. Flatpak uses Zypak's mimic
     // strategy instead (packaging/flatpak); other layouts rely on user
-    // namespaces and fail closed where they are unavailable.
+    // namespaces and fail closed where they are unavailable (sandbox.rs says
+    // why, and the deb's AppArmor profile allows them on Ubuntu).
     // Inside the Flatpak sandbox Chromium reaches webcams only through the
     // PipeWire camera portal (upstream `ec3651f0e`); without the feature the
     // page sees no camera at all. The portal still asks the person per use,
@@ -336,6 +339,11 @@ pub fn run() {
     #[cfg(target_os = "linux")]
     if !start_cef() || hand_over_to_running_app() {
         return;
+    }
+    #[cfg(target_os = "linux")]
+    if let Some(blocked) = sandbox::blocked() {
+        sandbox::explain(blocked);
+        std::process::exit(1);
     }
     #[cfg(all(debug_assertions, windows))]
     if std::env::var_os("WEBVIEW2_USER_DATA_FOLDER").is_none() {

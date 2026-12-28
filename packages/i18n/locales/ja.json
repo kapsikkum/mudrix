@@ -3542,6 +3542,11 @@
     "noPermissionHint": "システム設定で許可してから、Mudrix を再起動してください。",
     "openSettings": "システム設定を開く"
   },
+  "desktopSandbox": {
+    "title": "このシステムでは Mudrix を開けません",
+    "ubuntu": "この Mudrix に必要なセキュリティサンドボックスが、Ubuntu によって制限されています。{{url}} から .deb 版または Flatpak 版をインストールし、アプリメニューから Mudrix を開いてください。",
+    "system": "このシステムでは、Mudrix に必要なセキュリティサンドボックスが許可されていません。非特権ユーザー名前空間を許可してから、Mudrix を開き直してください。"
+  },
   "status": {
     "title": "ステータス",
     "customStatus": "カスタムステータス",

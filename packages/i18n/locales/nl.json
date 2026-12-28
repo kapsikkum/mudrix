@@ -3542,6 +3542,11 @@
     "noPermissionHint": "Sta het toe in Systeeminstellingen en start Mudrix daarna opnieuw.",
     "openSettings": "Systeeminstellingen openen"
   },
+  "desktopSandbox": {
+    "title": "Mudrix kan niet openen op dit systeem",
+    "ubuntu": "Ubuntu staat niet toe dat deze kopie van Mudrix de beveiligingssandbox gebruikt die nodig is. Installeer de .deb- of Flatpak-versie van {{url}} en open Mudrix daarna via je appmenu.",
+    "system": "Dit systeem staat de beveiligingssandbox niet toe die Mudrix nodig heeft. Sta user namespaces zonder rootrechten toe en open Mudrix daarna opnieuw."
+  },
   "status": {
     "title": "Status",
     "customStatus": "Aangepaste status",

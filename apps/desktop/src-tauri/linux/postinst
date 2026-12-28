@@ -1,0 +1,32 @@
+#!/bin/sh
+# Chromium's sandbox needs user namespaces. Ubuntu 23.10 and later keep them from programs without
+# an AppArmor profile that allows them, so Mudrix brings one. Like the profile Ubuntu ships for
+# Chrome it allows only that and confines nothing: the sandbox itself is Chromium's.
+set -e
+
+profile=/etc/apparmor.d/mudrix-desktop
+
+if [ "$1" = configure ] && [ -d /etc/apparmor.d ] && command -v apparmor_parser > /dev/null; then
+  new=$(mktemp)
+  cat > "$new" << 'EOF'
+# Written by the Mudrix package. Put changes in local/mudrix-desktop: an update replaces this file.
+abi <abi/4.0>,
+include <tunables/global>
+
+profile mudrix-desktop /usr/bin/mudrix-desktop flags=(unconfined) {
+  userns,
+
+  include if exists <local/mudrix-desktop>
+}
+EOF
+  # AppArmor before 4.0 (Ubuntu 22.04, Debian 12) cannot read this, and does not need it.
+  if apparmor_parser --skip-kernel-load --skip-cache "$new" > /dev/null 2>&1; then
+    install -m 644 "$new" "$profile"
+    # An image being built in a chroot gets the profile loaded when it boots.
+    if ! ischroot && aa-enabled --quiet 2> /dev/null; then
+      apparmor_parser --replace --write-cache --skip-read-cache "$profile" ||
+        echo "mudrix: could not load $profile; restart before opening Mudrix" >&2
+    fi
+  fi
+  rm -f "$new"
+fi
