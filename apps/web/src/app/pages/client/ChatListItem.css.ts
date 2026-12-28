@@ -290,9 +290,11 @@ export const itemMenuButton = style({
   alignItems: 'center',
   justifyContent: 'center',
   flexShrink: 0,
-  width: '0px',
+  // Always there, quiet until the row is active or hovered: the menu (room settings and
+  // the rest) must be findable without knowing to hover the row first.
+  width: '18px',
   height: '18px',
-  marginInlineStart: '0px',
+  marginInlineStart: '8px',
   padding: 0,
   overflow: 'hidden',
   borderRadius: vars.radius.sm,
@@ -300,8 +302,8 @@ export const itemMenuButton = style({
   border: 'none',
   cursor: 'pointer',
   color: vars.color.textMuted,
-  opacity: 0,
-  pointerEvents: 'none',
+  opacity: 0.55,
+  pointerEvents: 'auto',
   transition: `width ${fast}, margin-left ${fast}, opacity ${fast}, color ${fast}`,
   selectors: {
     [`${roomItem}:hover &, ${roomItem}[data-active="true"] &`]: {

@@ -105,6 +105,8 @@ export function NewDmModal() {
           onPick={handleSelect}
           onSubmit={() => void handleStart()}
           label={t('invite.userId')}
+          helperText={t('invite.escapeStages')}
+          dropdownHint={t('room.dm.suggestionsHint')}
           autoFocus
         />
       )}

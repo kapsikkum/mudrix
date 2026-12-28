@@ -47,7 +47,9 @@ export function ComposerMediaPicker({
   const drawer = usePickerDrawer(wrapperRef, onClose);
 
   useBackToClose(drawer, onClose);
-  useEscape(drawer, onClose);
+  // Always a layer while open (also floating): Escape closes the picker before it can
+  // reach anything underneath, like cancelling a reply in the composer.
+  useEscape(true, onClose);
   useOutsideDismiss(wrapperRef, onClose, !drawer);
 
   return (

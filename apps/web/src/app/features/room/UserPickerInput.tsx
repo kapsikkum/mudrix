@@ -15,6 +15,8 @@ interface UserPickerInputProps {
   onSubmit: () => void;
   label: string;
   helperText?: string;
+  /** Hint shown under the suggestions; defaults to the invite wording in the dropdown. */
+  dropdownHint?: string;
   autoFocus?: boolean;
   suggestOnFocus?: boolean;
   excludeUserIds?: ReadonlySet<string>;
@@ -28,6 +30,7 @@ export function UserPickerInput({
   onSubmit,
   label,
   helperText,
+  dropdownHint,
   autoFocus,
   suggestOnFocus,
   excludeUserIds,
@@ -116,6 +119,7 @@ export function UserPickerInput({
             maxRecent={MAX_RECENT_SHOWN}
             onSelect={pick}
             listId={listId}
+            hint={dropdownHint}
           />
         </div>
       )}

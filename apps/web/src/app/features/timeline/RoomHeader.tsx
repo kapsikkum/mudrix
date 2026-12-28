@@ -119,12 +119,28 @@ export function RoomHeader({
         : othersInCall
           ? t('call.joinCall')
           : t('call.startCall');
+  // Why the button cannot act, said out loud where the button is: a bare disabled phone
+  // gives no hint, and its tooltip never opens while it stays disabled.
+  const callDisabledReason = callActive
+    ? null
+    : isVoice
+      ? t('call.voiceRoomJoinFromList')
+      : !canJoinCall
+        ? t('call.noPermission')
+        : null;
+  const callButtonLabel = callDisabledReason ? `${callLabel}: ${callDisabledReason}` : callLabel;
   const callTooltip =
     inCallElsewhere && !callActive && !isVoice ? (
       <>
         {t('call.inCallElsewhere')}
         <br />
         {callLabel}
+      </>
+    ) : callDisabledReason ? (
+      <>
+        {callLabel}
+        <br />
+        {callDisabledReason}
       </>
     ) : (
       callLabel
@@ -241,15 +257,19 @@ export function RoomHeader({
         {/* Call button - available in DM and group rooms */}
         {callSupported && onStartCall && (
           <Tooltip content={callTooltip}>
-            <button
-              type="button"
-              className={callLive ? css.headerBtnActive : css.headerBtn}
-              aria-label={callLabel}
-              onClick={() => onStartCall(roomId, !joinsRunningCall)}
-              disabled={callDisabled}
-            >
-              <PhoneIcon size={16} weight={callLive ? 'fill' : 'regular'} />
-            </button>
+            {/* The span takes the tooltip: a disabled button never hovers, so its reason
+                would be unreachable. The button still says why in its label. */}
+            <span className={css.callBtnWrap}>
+              <button
+                type="button"
+                className={callLive ? css.headerBtnActive : css.headerBtn}
+                aria-label={callButtonLabel}
+                onClick={() => onStartCall(roomId, !joinsRunningCall)}
+                disabled={callDisabled}
+              >
+                <PhoneIcon size={16} weight={callLive ? 'fill' : 'regular'} />
+              </button>
+            </span>
           </Tooltip>
         )}
 
