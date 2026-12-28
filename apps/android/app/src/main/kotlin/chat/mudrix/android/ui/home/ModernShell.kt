@@ -114,6 +114,10 @@ import chat.mudrix.android.ui.theme.wizardFont
 import chat.mudrix.tokens.WZ
 
 private val railWidth = 72.dp
+
+/** The width the rail and its border take beside the content */
+internal val modernRailInset = railWidth + 1.dp
+
 private val railSlotHeight = 56.dp
 private val railAvatar = 44.dp
 private val railCorner = 16.dp
