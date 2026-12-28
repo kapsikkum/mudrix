@@ -401,7 +401,10 @@ mod tests {
         ] {
             assert!(!is_public_https_url(bad), "rejected wanted: {bad}");
         }
-        assert!(!is_public_https_url(&format!("https://example.org/{}", "a".repeat(3000))));
+        assert!(!is_public_https_url(&format!(
+            "https://example.org/{}",
+            "a".repeat(3000)
+        )));
     }
 
     #[test]

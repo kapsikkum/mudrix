@@ -310,8 +310,7 @@ fn popout_popup_allowed(label: &str, url: &str) -> bool {
     if label != MAIN_WINDOW {
         return false;
     }
-    Url::parse(url)
-        .is_ok_and(|url| url.path() == "/desktop/call-window.html" && is_app_url(&url))
+    Url::parse(url).is_ok_and(|url| url.path() == "/desktop/call-window.html" && is_app_url(&url))
 }
 
 /// Whether the window is created with server decorations (pure, for tests).
@@ -1082,7 +1081,10 @@ mod backend_selection_tests {
             // The right path on a foreign origin is not our page.
             ("main", "https://example.com/desktop/call-window.html"),
             ("main", "http://localhost:5180/desktop/call-window.html"),
-            ("main", "http://tauri.localhost.evil.com/desktop/call-window.html"),
+            (
+                "main",
+                "http://tauri.localhost.evil.com/desktop/call-window.html",
+            ),
             // App origin, wrong page.
             ("main", "tauri://localhost/desktop/screenshare-bar.html"),
             ("main", "tauri://localhost/desktop/call-window.html/extra"),
