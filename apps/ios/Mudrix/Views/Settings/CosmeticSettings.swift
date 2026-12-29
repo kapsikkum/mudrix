@@ -41,8 +41,8 @@ struct CosmeticSettings: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: WZ.Space.space6) {
                 intro
-                CosmeticPreviewCard(profile: store.worn)
-                chips
+                CosmeticPreview(profile: store.worn, kind: kind)
+                wornRow
                 tabs
                 if showsSearch { searchField }
                 groups
@@ -124,60 +124,67 @@ struct CosmeticSettings: View {
         .background(theme.fill, in: RoundedRectangle(cornerRadius: WZ.Radius.lg, style: .continuous))
     }
 
+    /// What you wear of the open kind, with a button that takes it off
     @ViewBuilder
-    private var chips: some View {
-        let list = CosmeticCatalog.chips(of: store.worn)
-        if !list.isEmpty {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: WZ.Space.space3) {
-                    ForEach(list, id: \.kind) { chip in chipButton(chip) }
-                }
-            }
-        }
-    }
-
-    private func chipName(_ chip: CosmeticChip) -> String {
-        let packs = [store.uploadsPack].compactMap { $0 } + store.packs
-        return CosmeticCatalog.name(of: chip.url, kind: chip.kind, builtin: CosmeticCatalog.builtinItems(chip.kind), packs: packs)
-            ?? NSLocalizedString(chip.kind.titleKey, comment: "")
-    }
-
-    private func chipButton(_ chip: CosmeticChip) -> some View {
-        let name = chipName(chip)
-        return Button { Task { await store.wear(chip.kind, nil) } } label: {
+    private var wornRow: some View {
+        if let url = CosmeticCatalog.wornURL(of: store.worn, kind: kind) {
+            let name = wornName(url)
             HStack(spacing: WZ.Space.space3) {
+                Text(NSLocalizedString("settings.cosmetics.kind.\(kind.rawValue)", comment: ""))
+                    .font(.wizard(WZ.FontSize.sm))
+                    .foregroundStyle(theme.textMuted)
                 Text(verbatim: name)
-                    .font(.wizard(WZ.FontSize.sm, .medium))
+                    .font(.wizard(WZ.FontSize.md, .medium))
                     .lineLimit(1)
-                Image("ph-x-regular").font(.system(size: WZ.SizeIcon.xs))
+                Spacer(minLength: 0)
+                Button { Task { await store.wear(kind, nil) } } label: {
+                    Image("ph-x-regular")
+                        .font(.system(size: WZ.SizeIcon.sm))
+                        .foregroundStyle(theme.textSecondary)
+                        .frame(width: WZ.Size.touchTarget, height: WZ.Size.touchTarget)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .disabled(!store.supported)
+                .accessibilityLabel(L10n.format("settings.cosmetics.takeOff", name))
             }
-            .foregroundStyle(theme.textPrimary)
-            .padding(.horizontal, WZ.Space.space4)
-            .minTouchTarget()
-            .background(theme.fill, in: Capsule())
+            .padding(.leading, WZ.Space.space5)
+            .background(theme.fill, in: RoundedRectangle(cornerRadius: WZ.Radius.lg, style: .continuous))
         }
-        .buttonStyle(.plain)
-        .disabled(!store.supported)
-        .accessibilityLabel(L10n.format("settings.cosmetics.takeOff", name))
+    }
+
+    private func wornName(_ url: String) -> String {
+        let packs = [store.uploadsPack].compactMap { $0 } + store.packs
+        return CosmeticCatalog.name(of: url, kind: kind, builtin: builtin, packs: packs)
+            ?? NSLocalizedString(kind.titleKey, comment: "")
     }
 
     // MARK: Tabs and search
 
+    /// All four tabs in one row, or two rows of two when they do not fit
     private var tabs: some View {
-        HStack(spacing: 0) {
-            ForEach(CosmeticKind.allCases) { tab in tabButton(tab) }
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 0) {
+                ForEach(CosmeticKind.allCases) { tab in tabButton(tab, lines: 1) }
+            }
+            VStack(spacing: 0) {
+                HStack(spacing: 0) { ForEach(CosmeticKind.allCases.prefix(2)) { tab in tabButton(tab, lines: 2) } }
+                HStack(spacing: 0) { ForEach(CosmeticKind.allCases.suffix(2)) { tab in tabButton(tab, lines: 2) } }
+            }
         }
         .overlay(alignment: .bottom) { Divider() }
     }
 
-    private func tabButton(_ tab: CosmeticKind) -> some View {
+    private func tabButton(_ tab: CosmeticKind, lines: Int) -> some View {
         let selected = tab == kind
         return Button { kind = tab } label: {
             Text(NSLocalizedString("settings.cosmetics.tab.\(tab.rawValue)", comment: ""))
                 .font(.wizard(WZ.FontSize.sm, .semibold))
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
+                .lineLimit(lines)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: lines == 1, vertical: true)
                 .foregroundStyle(selected ? theme.textPrimary : theme.textMuted)
+                .padding(.horizontal, WZ.Space.space3)
                 .frame(maxWidth: .infinity, minHeight: WZ.Size.touchTarget)
                 .overlay(alignment: .bottom) {
                     if selected { Rectangle().fill(theme.accent).frame(height: 2) }
@@ -185,7 +192,7 @@ struct CosmeticSettings: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAddTraits(selected ? [AccessibilityTraits.isButton, .isSelected] : AccessibilityTraits.isButton)
     }
 
     private var searchField: some View {
@@ -380,38 +387,46 @@ extension CosmeticSection where Trailing == EmptyView {
     }
 }
 
-/// A compact profile card of your own, with what you wear on it as it changes
-private struct CosmeticPreviewCard: View {
+/// Your own profile as other people see it, with what you wear on it as it changes: the card, or on the Nameplates tab
+/// your row in a members list, since the card has no nameplate. Only to look at.
+private struct CosmeticPreview: View {
     let profile: ExtendedProfile
+    let kind: CosmeticKind
 
     @EnvironmentObject private var session: MatrixSession
+    @EnvironmentObject private var prefs: AppPreferences
     @Environment(\.theme) private var theme
+    @State private var software: HomeserverSoftware?
+
+    private var userId: String { session.userId ?? "" }
+    private var name: String { session.displayName ?? userId }
+    private var framed: Bool { profile.profileFrame != nil }
 
     var body: some View {
-        let name = session.displayName ?? session.userId ?? ""
-        VStack(spacing: 0) {
-            ProfileBannerHeader(userId: session.userId ?? "", name: name, avatarUrl: session.avatarUrl,
-                                accent: profile.accent, decoration: profile.avatarDecoration,
-                                profileFrame: profile.profileFrame, effect: profile.profileEffect) { EmptyView() }
-            CosmeticNameplate(value: profile.nameplate) { identity(name) }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(WZ.Space.space4)
+        Group {
+            if kind == .nameplate { row } else { card }
         }
-        .background(theme.bgSecondary, in: RoundedRectangle(cornerRadius: WZ.Radius.xl, style: .continuous))
-        .accessibilityElement(children: .combine)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+        .task(id: "\(userId)|\(prefs.showHomeserverSoftware)") {
+            software = prefs.showHomeserverSoftware ? await session.homeserverSoftware(of: userId) : nil
+        }
     }
 
-    private func identity(_ name: String) -> some View {
-        VStack(alignment: .leading, spacing: WZ.Space.space1) {
-            Text(verbatim: name)
-                .font(.wizard(WZ.FontSize.xl, .semibold))
-                .foregroundStyle(theme.textPrimary)
-                .lineLimit(1)
-            Text(verbatim: session.userId ?? "")
-                .font(.wizard(WZ.FontSize.sm))
-                .foregroundStyle(theme.textMuted)
-                .lineLimit(1)
-                .sensitive()
-        }
+    private var card: some View {
+        ProfileCardView(userId: userId, name: name, avatarUrl: session.avatarUrl, status: ProfileFields.liveStatus(profile),
+                    profile: profile, software: software, corner: WZ.Radius.xl,
+                    menu: { EmptyView() }, handleBadge: { EmptyView() }, below: { EmptyView() })
+            .background(theme.bgSecondary, in: RoundedRectangle(cornerRadius: WZ.Radius.xl, style: .continuous))
+            .padding(.top, framed ? WZ.Space.space9 : 0)
+            .padding(.bottom, framed ? WZ.Space.space9 : 0)
+    }
+
+    private var row: some View {
+        MemberRow(member: Member(userId: userId, displayName: name, avatarUrl: session.avatarUrl, powerLevel: 0, isInvite: false),
+                  worn: profile)
+            .padding(WZ.Space.space4)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(theme.groupedRow, in: RoundedRectangle(cornerRadius: WZ.Radius.lg, style: .continuous))
     }
 }

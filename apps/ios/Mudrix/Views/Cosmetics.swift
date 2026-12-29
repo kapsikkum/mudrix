@@ -175,22 +175,28 @@ struct CosmeticAvatar: View {
     var initial = false
     /// Picks the placeholder colour when it isn't [userId] (a room)
     var colorId: String? = nil
+    /// What to draw instead of what the person has saved, for a preview
+    var worn: ExtendedProfile? = nil
 
     @EnvironmentObject private var session: MatrixSession
     @EnvironmentObject private var prefs: AppPreferences
     @State private var profile: ExtendedProfile?
 
+    private var decoration: CosmeticValue? {
+        if let worn { return worn.avatarDecoration }
+        return CosmeticPacks.resolve((profile ?? CosmeticCache.shared.lastKnown(userId))?.avatarDecoration, showPacks: prefs.showCosmeticPacks)
+    }
+
     var body: some View {
         AvatarView(name: name, url: url, id: colorId ?? (userId.isEmpty ? nil : userId), size: size, cornerRadius: cornerRadius,
-                   decoration: CosmeticPacks.resolve((profile ?? CosmeticCache.shared.lastKnown(userId))?.avatarDecoration, showPacks: prefs.showCosmeticPacks),
-                   initial: initial)
+                   decoration: decoration, initial: initial)
             .overlay(alignment: .bottomTrailing) {
                 if dot != nil || presence != nil {
                     PresenceDot(presence: presence, dot: dot, size: size, ringColor: presenceRingColor)
                 }
             }
             .task(id: "\(userId)|\(prefs.showCosmeticPacks)") {
-                guard prefs.showCosmeticPacks, !userId.isEmpty, let client = session.client else { return }
+                guard worn == nil, prefs.showCosmeticPacks, !userId.isEmpty, let client = session.client else { return }
                 profile = await CosmeticCache.shared.profile(userId, client: client)
             }
     }
@@ -261,59 +267,25 @@ struct CosmeticName<Content: View>: View {
     let userId: String
     /// A list row's nameplate is the row's whole card, so its art reaches the row's edges
     var fullBleed = false
+    /// What to draw instead of what the person has saved, for a preview
+    var worn: ExtendedProfile? = nil
     @ViewBuilder let content: () -> Content
 
     @EnvironmentObject private var session: MatrixSession
     @EnvironmentObject private var prefs: AppPreferences
     @State private var profile: ExtendedProfile?
 
+    private var nameplate: CosmeticValue? {
+        if let worn { return worn.nameplate }
+        return CosmeticPacks.resolve((profile ?? CosmeticCache.shared.lastKnown(userId))?.nameplate, showPacks: prefs.showCosmeticPacks)
+    }
+
     var body: some View {
-        CosmeticNameplate(value: CosmeticPacks.resolve((profile ?? CosmeticCache.shared.lastKnown(userId))?.nameplate, showPacks: prefs.showCosmeticPacks),
-                          fullBleed: fullBleed, content: content)
+        CosmeticNameplate(value: nameplate, fullBleed: fullBleed, content: content)
             .task(id: "\(userId)|\(prefs.showCosmeticPacks)") {
-                guard prefs.showCosmeticPacks, !userId.isEmpty, let client = session.client else { return }
+                guard worn == nil, prefs.showCosmeticPacks, !userId.isEmpty, let client = session.client else { return }
                 profile = await CosmeticCache.shared.profile(userId, client: client)
             }
-    }
-}
-
-/// A profile frame's pieces for one layer, placed around the avatar by position
-struct CosmeticFramePieces: View {
-    let value: CosmeticValue?
-    let layer: String
-    let size: CGFloat
-
-    private var pieces: [CosmeticFramePiece] {
-        switch value {
-        case .frame(let url, let pieces)?:
-            if !pieces.isEmpty { return pieces.filter { ($0.layer ?? "front") == layer } }
-            guard !url.isEmpty, layer == "front" else { return [] }
-            return [CosmeticFramePiece(url: url, pos: "center", layer: "front")]
-        case .id(let url)? where url.hasPrefix("mxc://"):
-            return layer == "front" ? [CosmeticFramePiece(url: url, pos: "center", layer: "front")] : []
-        default: return []
-        }
-    }
-
-    private var builtinPieces: [BuiltinFrameArt] {
-        guard case .id(let id)? = value, !id.hasPrefix("mxc://") else { return [] }
-        return BuiltinCosmetics.frame(id).filter { $0.layer == layer }
-    }
-
-    var body: some View {
-        if !pieces.isEmpty {
-            ZStack {
-                ForEach(Array(pieces.enumerated()), id: \.offset) { _, piece in
-                    CosmeticImage(url: piece.url)
-                        .frame(width: size, height: piece.pos == "center" ? size : max(1, size * 0.45))
-                        .offset(y: piece.pos == "top" ? -size * 0.3 : piece.pos == "bottom" ? size * 0.3 : 0)
-                }
-            }
-            .frame(width: size, height: size)
-            .allowsHitTesting(false)
-        } else if !builtinPieces.isEmpty {
-            BuiltinFrameArtLayer(pieces: builtinPieces, size: size)
-        }
     }
 }
 
