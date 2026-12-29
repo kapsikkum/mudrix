@@ -1,7 +1,8 @@
 // Generates a patched tauri-runtime-cef copy at build time (no vendoring):
 // cargo metadata (locked) -> git archive of the pinned rev -> git apply.
-// Four temporary patches (Wayland app-id, Wayland frameless drag regions,
-// native-Wayland drag-and-drop, CEF popup scheme registration) are applied
+// Five temporary patches (Wayland app-id, Wayland frameless drag regions,
+// native-Wayland drag-and-drop, CEF popup scheme registration, native-Wayland
+// window-state geometry) are applied
 // to the copy; each auto-skips when the pinned source already carries an
 // equivalent upstream fix (marker check, then reverse-apply check) and
 // fails clearly on drift. Caller cleans up via the returned cleanup().
@@ -92,6 +93,24 @@ export const POPUP_SOURCE_FILE = 'src/cef_impl/client/life_span.rs';
 export function popupPatchAction(source) {
   const text = typeof source === 'string' ? source : Object.values(source ?? {}).join('\n');
   return /register_popup_schemes/.test(text) ? 'skip' : 'apply';
+}
+
+/** The one pinned-runtime source the native-Wayland window-state patch touches. */
+export const WINDOW_STATE_SOURCE_FILE = 'src/wayland/window.rs';
+
+/**
+ * Whether the pinned source already restores size and maximized state on
+ * native Wayland upstream: `set_size` resizes the native window
+ * (`set_bounds`), and the unminimize arm is guarded by the native minimized
+ * state so showing a maximized window does not restore it to normal.
+ * Partial matches still try to apply (and then fail clearly on drift).
+ */
+export function windowStatePatchAction(source) {
+  const text = typeof source === 'string' ? source : Object.values(source ?? {}).join('\n');
+  const resizes = /set_bounds\(Some\(&bounds\)\)/.test(text);
+  const guardedUnminimize = /Unminimize => \{[^}]*is_minimized\(\) != 0/s.test(text);
+  if (resizes && guardedUnminimize) return 'skip';
+  return 'apply';
 }
 
 /**
@@ -197,12 +216,18 @@ const PATCH_DEFS = {
     driftHint:
       'Check whether upstream registers custom schemes for native popup browsers (register_popup_schemes in life_span.rs); otherwise refresh apps/desktop/patches/cef-popup-schemes.patch.',
   },
+  'wayland-window-state': {
+    label: 'wayland-window-state workaround',
+    driftHint:
+      'Check whether upstream made set_size resize the native Wayland window (set_bounds) and guarded unminimize against maximized windows; otherwise refresh apps/desktop/patches/wayland-window-state.patch.',
+  },
 };
 
 function idFromPatchPath(path) {
   if (path.includes('frameless')) return 'wayland-frameless';
   if (path.includes('drag-drop')) return 'wayland-drag-drop';
   if (path.includes('popup')) return 'cef-popup-schemes';
+  if (path.includes('window-state')) return 'wayland-window-state';
   return 'wayland-appid';
 }
 
@@ -211,6 +236,7 @@ function normalizePatches({
   framelessPatchPath,
   dragDropPatchPath,
   popupPatchPath,
+  windowStatePatchPath,
   patchPaths,
 }) {
   const entries = [];
@@ -237,6 +263,7 @@ function normalizePatches({
   add('wayland-frameless', framelessPatchPath);
   add('wayland-drag-drop', dragDropPatchPath);
   add('cef-popup-schemes', popupPatchPath);
+  add('wayland-window-state', windowStatePatchPath);
   return entries;
 }
 
@@ -250,6 +277,7 @@ export function generatePatchedRuntime({
   framelessPatchPath,
   dragDropPatchPath,
   popupPatchPath,
+  windowStatePatchPath,
   patchPaths,
   triple = linuxTargetTriple(),
 }) {
@@ -276,6 +304,7 @@ export function generatePatchedRuntime({
     framelessPatchPath,
     dragDropPatchPath,
     popupPatchPath,
+    windowStatePatchPath,
     patchPaths,
   });
   const root = mkdtempSync(join(tmpdir(), 'mudrix-runtime-patches-'));
@@ -317,6 +346,9 @@ export function generatePatchedRuntime({
         pristineSkip.add(patch.id);
       }
       if (patch.id === 'cef-popup-schemes' && popupPatchAction(popupSource) === 'skip') {
+        pristineSkip.add(patch.id);
+      }
+      if (patch.id === 'wayland-window-state' && windowStatePatchAction(winSource) === 'skip') {
         pristineSkip.add(patch.id);
       }
     }

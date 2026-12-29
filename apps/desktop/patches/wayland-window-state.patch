@@ -1,0 +1,94 @@
+diff --git a/src/wayland/window.rs b/src/wayland/window.rs
+index 158c818..5d59347 100644
+--- a/src/wayland/window.rs
++++ b/src/wayland/window.rs
+@@ -143,7 +143,20 @@ pub(crate) fn handle_window_message(
+       _ = tx.send(Ok(PhysicalPosition::new(0, 0)))
+     }
+     WindowMessage::InnerSize(tx) | WindowMessage::OuterSize(tx) => {
+-      _ = tx.send(Ok(appwindow.initial_surface_size))
++      // Answer with the native window's current size when there is one, so
++      // `tauri-plugin-window-state` saves the size the user actually has
++      // (creation size plus resizes), not the frozen creation size.
++      let size = native
++        .map(|native| {
++          let size = native.window.size();
++          PhysicalSize::new(
++            (f64::from(size.width.max(0)) * appwindow.initial_scale_factor).round() as u32,
++            (f64::from(size.height.max(0)) * appwindow.initial_scale_factor).round() as u32,
++          )
++        })
++        .filter(|size| size.width > 0 && size.height > 0)
++        .unwrap_or(appwindow.initial_surface_size);
++      _ = tx.send(Ok(size))
+     }
+     WindowMessage::IsFullscreen(tx) => {
+       _ = tx.send(Ok(
+@@ -233,7 +246,11 @@ pub(crate) fn handle_window_message(
+       }
+     }
+     WindowMessage::Unminimize => {
+-      if let Some(native) = native {
++      // `restore()` leaves minimized and maximized state alike, so only
++      // unminimize a window that is actually minimized: an explicit launch
++      // (show + focus) of a restored maximized window must not undo the
++      // maximize it just applied.
++      if native.is_some_and(|native| native.window.is_minimized() != 0) {
+         native.window.restore();
+       }
+     }
+@@ -250,9 +267,15 @@ pub(crate) fn handle_window_message(
+       }
+     }
+     WindowMessage::SetFullscreen(fullscreen) => {
++      let was_fullscreen = appwindow.attrs.inner.fullscreen.is_some();
+       appwindow.attrs.inner.fullscreen =
+         fullscreen.then_some(winit::monitor::Fullscreen::Borderless(None));
+-      if let Some(native) = native {
++      // Only forward a real change: the window-state plugin re-asserts
++      // `set_fullscreen(false)` on every restore, and a redundant call on a
++      // maximized window must not disturb its maximized state.
++      if was_fullscreen != fullscreen
++        && let Some(native) = native
++      {
+         native.window.set_fullscreen(i32::from(fullscreen));
+       }
+     }
+@@ -305,16 +328,28 @@ pub(crate) fn handle_window_message(
+     // `DragHandler::on_draggable_regions_changed` -> `Window::set_draggable_regions`
+     // and inject the `-webkit-app-region` stylesheet (see `src/native_wayland/drag.rs`
+     // in commit ddd270e).
+-    // ponytail: geometry is frozen at creation. Getters answer from
+-    // `initial_surface_size` / `PhysicalPosition(0, 0)` and the setters do nothing, so
+-    // `tauri-plugin-window-state` will persist the creation size at 0,0. Upgrade path
+-    // for size: `native.window.size()` / `set_bounds()` (already in scope, see
+-    // `IsFullscreen` above). Position is a genuine Wayland protocol limit -- there are
+-    // no global window coordinates -- so it stays stubbed.
+-    WindowMessage::SetSize(_) | WindowMessage::SetPosition(_) => {
++    // Size is a request the Wayland compositor honours, so `SetSize`
++    // resizes the native window in place and records the new surface size:
++    // that is what lets `tauri-plugin-window-state` restore a saved size
++    // after creation (it runs while the window is still hidden). The
++    // compositor-chosen origin from the current bounds is kept as-is.
++    WindowMessage::SetSize(size) => {
++      appwindow.initial_surface_size =
++        size.to_physical::<u32>(appwindow.initial_scale_factor);
++      if let Some(native) = native {
++        let mut bounds = native.window.bounds();
++        let cef_size = cef_size_from_tauri(size, appwindow.initial_scale_factor);
++        bounds.width = cef_size.width;
++        bounds.height = cef_size.height;
++        native.window.set_bounds(Some(&bounds));
++      }
++    }
++    // Position is a genuine Wayland protocol limit -- there are no global
++    // window coordinates and the compositor places the window -- so it
++    // stays stubbed and callers must not persist the reported (0, 0).
++    WindowMessage::SetPosition(_) => {
+       log::warn!(
+-        "set_size/set_position are unsupported on native Wayland; window geometry is \
+-         fixed at the creation size and any persisted window state will be inaccurate"
++        "set_position is unsupported on native Wayland; the compositor places the window"
+       );
+     }
+     WindowMessage::StartDragging | WindowMessage::StartResizeDragging(_) => {

@@ -20,7 +20,25 @@ pub struct FullscreenState(AtomicBool);
 
 /// What gets remembered (and restored) of the window
 pub fn window_state_flags() -> StateFlags {
-    StateFlags::SIZE | StateFlags::POSITION | StateFlags::MAXIMIZED | StateFlags::FULLSCREEN
+    // Native Wayland: the compositor places windows, there are no global
+    // client coordinates, and the CEF runtime reports (0, 0) for the window
+    // position. Persisting POSITION there would overwrite a usable X11
+    // position with (0, 0) and restore would invent that corner later, so
+    // position is neither saved nor restored on that backend. Size and
+    // maximized/fullscreen are compositor-honoured requests and stay.
+    #[cfg(target_os = "linux")]
+    let include_position = !crate::wayland_window();
+    #[cfg(not(target_os = "linux"))]
+    let include_position = true;
+    state_flags(include_position)
+}
+
+fn state_flags(include_position: bool) -> StateFlags {
+    let mut flags = StateFlags::SIZE | StateFlags::MAXIMIZED | StateFlags::FULLSCREEN;
+    if include_position {
+        flags |= StateFlags::POSITION;
+    }
+    flags
 }
 
 /// Tells the main window when it enters or leaves fullscreen (the web app drops the macOS
@@ -226,7 +244,26 @@ pub fn set_unread_count(app: crate::rt::AppHandle, total: u32, highlight: u32) {
 
 #[cfg(test)]
 mod tests {
-    use super::{toggle_action, ToggleAction};
+    use super::{state_flags, toggle_action, ToggleAction};
+    use tauri_plugin_window_state::StateFlags;
+
+    #[test]
+    fn native_wayland_never_persists_position_but_keeps_size_and_states() {
+        let flags = state_flags(false);
+        assert!(!flags.contains(StateFlags::POSITION));
+        assert!(flags.contains(StateFlags::SIZE));
+        assert!(flags.contains(StateFlags::MAXIMIZED));
+        assert!(flags.contains(StateFlags::FULLSCREEN));
+    }
+
+    #[test]
+    fn x11_and_other_platforms_keep_position_restore() {
+        let flags = state_flags(true);
+        assert!(flags.contains(StateFlags::POSITION));
+        assert!(flags.contains(StateFlags::SIZE));
+        assert!(flags.contains(StateFlags::MAXIMIZED));
+        assert!(flags.contains(StateFlags::FULLSCREEN));
+    }
 
     #[test]
     fn tray_toggle_hides_only_a_showing_window_in_front() {

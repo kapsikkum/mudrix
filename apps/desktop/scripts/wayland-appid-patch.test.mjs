@@ -15,6 +15,7 @@ import {
   popupPatchAction,
   runtimePatchAction,
   waylandFramelessEnvValue,
+  windowStatePatchAction,
 } from './wayland-appid-patch.mjs';
 
 const scriptsDir = dirname(fileURLToPath(import.meta.url));
@@ -22,6 +23,7 @@ const patchPath = join(scriptsDir, '..', 'patches', 'wayland-appid.patch');
 const framelessPatchPath = join(scriptsDir, '..', 'patches', 'wayland-frameless.patch');
 const dragDropPatchPath = join(scriptsDir, '..', 'patches', 'wayland-drag-drop.patch');
 const popupPatchPath = join(scriptsDir, '..', 'patches', 'cef-popup-schemes.patch');
+const windowStatePatchPath = join(scriptsDir, '..', 'patches', 'wayland-window-state.patch');
 const DIR = '/tmp/with space/tauri-runtime-cef';
 
 test('insertPathsOverride: after first --, app args preserved, spaces safe', () => {
@@ -180,6 +182,44 @@ test('popupPatchAction skips only when popup scheme registration is present', ()
   assert.equal(popupPatchAction(''), 'apply');
 });
 
+test('window-state patch file: native resize and minimized-only unminimize, no eprintln', () => {
+  const patch = readFileSync(windowStatePatchPath, 'utf8');
+  assert.match(patch, /set_bounds\(Some\(&bounds\)\)/);
+  assert.match(patch, /cef_size_from_tauri\(size, appwindow\.initial_scale_factor\)/);
+  assert.match(patch, /WindowMessage::Unminimize => \{[^}]*is_minimized\(\) != 0/s);
+  assert.match(patch, /was_fullscreen != fullscreen/);
+  // Position stays a compositor decision: the patch must not invent coordinates.
+  assert.ok(!/^\+.*set_position\(/m.test(patch));
+  assert.ok(!patch.includes('eprintln'));
+  const files = [...patch.matchAll(/^diff --git a\/(\S+) b\/(\S+)$/gm)].map((m) => m[1]);
+  assert.deepEqual(files, ['src/wayland/window.rs']);
+});
+
+test('windowStatePatchAction skips only when resize and guarded unminimize are both present', () => {
+  const fixed =
+    'WindowMessage::SetSize(size) => { native.window.set_bounds(Some(&bounds)); } ' +
+    'WindowMessage::Unminimize => { if native.window.is_minimized() != 0 { native.window.restore(); } }';
+  assert.equal(windowStatePatchAction(fixed), 'skip');
+  assert.equal(windowStatePatchAction({ waylandWindow: fixed }), 'skip');
+  // Pinned behaviour: set_size/set_position no-op, unminimize unconditional.
+  assert.equal(
+    windowStatePatchAction(
+      'WindowMessage::SetSize(_) | WindowMessage::SetPosition(_) => { log::warn!(..) } ' +
+        'WindowMessage::Unminimize => { native.window.restore(); }'
+    ),
+    'apply'
+  );
+  // Partial upstream fixes are not the full fix: still apply (then drift-check).
+  assert.equal(windowStatePatchAction('native.window.set_bounds(Some(&bounds));'), 'apply');
+  assert.equal(
+    windowStatePatchAction(
+      'WindowMessage::Unminimize => { if native.window.is_minimized() != 0 { native.window.restore(); } }'
+    ),
+    'apply'
+  );
+  assert.equal(windowStatePatchAction('fn unrelated() {}'), 'apply');
+});
+
 test('waylandFramelessEnvValue: only Linux dev/build, custom mode, pin flag true', () => {
   const base = {
     platform: 'linux',
@@ -230,6 +270,7 @@ test('generatePatchedRuntime end-to-end (needs cargo + a locked manifest)', () =
     framelessPatchPath,
     dragDropPatchPath,
     popupPatchPath,
+    windowStatePatchPath,
   });
   try {
     assert.match(result.rev, /^[0-9a-f]{40}$/);
@@ -256,6 +297,10 @@ test('generatePatchedRuntime end-to-end (needs cargo + a locked manifest)', () =
         const lifeSpan = readFileSync(join(result.dir, 'src/cef_impl/client/life_span.rs'), 'utf8');
         assert.ok(lifeSpan.includes('register_popup_schemes'));
         assert.ok(lifeSpan.includes('unregister_popup_schemes'));
+      }
+      if (result.applied.includes('wayland-window-state')) {
+        assert.ok(win.includes('set_bounds(Some(&bounds))'));
+        assert.ok(win.includes('is_minimized() != 0'));
       }
     }
   } finally {

@@ -162,7 +162,14 @@ static HIDE_AFTER_FULLSCREEN: std::sync::atomic::AtomicU64 = std::sync::atomic::
 pub(crate) fn focus_main<R: Runtime>(app: &AppHandle<R>) {
     HIDE_AFTER_FULLSCREEN.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
     if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
-        let _ = window.unminimize();
+        // Only unminimize a minimized window. On native Wayland the runtime
+        // implements unminimize as a CEF restore, which also leaves the
+        // maximized state, so showing a restored maximized window used to
+        // undo its maximize at every explicit launch. A hidden (tray) or
+        // visible window must keep its maximized state here.
+        if window.is_minimized().unwrap_or(false) {
+            let _ = window.unminimize();
+        }
         let _ = window.show();
         let _ = window.set_focus();
     }

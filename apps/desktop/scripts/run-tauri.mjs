@@ -18,8 +18,9 @@
 //     linuxdeploy (AppImage bundling) can resolve libcef.so.
 // Linux `dev`/`build` only (never `bundle`): a build-time generated,
 // patched tauri-runtime-cef copy (the temporary Wayland app-id, frameless
-// drag-region, native-Wayland drag-and-drop and CEF popup scheme fixes in
-// patches/, see wayland-appid-patch.mjs) is injected via a temporary Cargo
+// drag-region, native-Wayland drag-and-drop, CEF popup scheme and
+// native-Wayland window-state geometry fixes in patches/, see
+// wayland-appid-patch.mjs) is injected via a temporary Cargo
 // paths override after the first `--`. No vendoring, no Cargo.lock changes.
 // Each patch auto-skips when the pinned runtime already carries the
 // equivalent upstream fix.
@@ -93,6 +94,7 @@ if (isLinuxCefBuild && command !== 'bundle') {
       framelessPatchPath: join(scriptsDir, '..', 'patches', 'wayland-frameless.patch'),
       dragDropPatchPath: join(scriptsDir, '..', 'patches', 'wayland-drag-drop.patch'),
       popupPatchPath: join(scriptsDir, '..', 'patches', 'cef-popup-schemes.patch'),
+      windowStatePatchPath: join(scriptsDir, '..', 'patches', 'wayland-window-state.patch'),
     });
     if (patchedRuntime.upstream) {
       console.log(
