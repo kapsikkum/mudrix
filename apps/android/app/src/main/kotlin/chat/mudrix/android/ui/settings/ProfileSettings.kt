@@ -59,9 +59,9 @@ import chat.mudrix.android.ui.theme.wizardFont
 import chat.mudrix.android.ui.tr
 import chat.mudrix.tokens.WZ
 
-/** How others see you: avatar, status, banner, display name, About me and cosmetics */
+/** How others see you: avatar, status, banner, display name and About me, with a way into the cosmetics page */
 @Composable
-internal fun ProfileSettings(onBack: () -> Unit) {
+internal fun ProfileSettings(onBack: () -> Unit, onOpenCosmetics: () -> Unit) {
     val session = LocalSession.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -109,7 +109,12 @@ internal fun ProfileSettings(onBack: () -> Unit) {
             BannerSettingsItem { status = it to true }
         }
         AboutMeSection()
-        CosmeticsSection()
+        SettingsSection {
+            RowFrame(onClick = onOpenCosmetics) {
+                RowLabel(tr("settings.cosmetics.change"), tr("settings.cosmetics.changeNote"), Modifier.weight(1f))
+                PhIcon("caret-right", size = WZ.SizeIcon.sm, tint = theme.textMuted)
+            }
+        }
 
         status?.let { StatusText(it.first, it.second) }
     }

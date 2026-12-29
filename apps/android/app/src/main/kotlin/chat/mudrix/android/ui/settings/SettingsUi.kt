@@ -108,7 +108,7 @@ fun SettingsScreen(isTab: Boolean, onDismiss: (() -> Unit)? = null) {
     PredictiveBackStack(stack, pop, "settings") { path ->
         when (path.lastOrNull()) {
             null -> SettingsRoot(isTab, onDismiss) { if (stack.lastOrNull() != it) stack = stack + it }
-            SettingsPageId.profile -> ProfileSettings(pop)
+            SettingsPageId.profile -> ProfileSettings(pop) { if (stack.lastOrNull() != SettingsPageId.cosmetics) stack = stack + SettingsPageId.cosmetics }
             SettingsPageId.account -> AccountSettings(pop) { if (stack.lastOrNull() != SettingsPageId.accounts) stack = stack + SettingsPageId.accounts }
             SettingsPageId.privacy -> PrivacySettings(pop)
             SettingsPageId.emojis -> EmojisSettings(pop)

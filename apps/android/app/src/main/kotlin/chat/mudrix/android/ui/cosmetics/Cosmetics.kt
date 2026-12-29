@@ -289,6 +289,8 @@ fun NameplateBox(
     modifier: Modifier = Modifier,
     fullBleed: Boolean = false,
     shape: Shape = RectangleShape,
+    animate: Boolean = true,
+    artWidth: Int = ART_WIDTH,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val tint = numberList(CosmeticCatalog.PALETTES[nameplate?.palette] ?: "0, 0, 0").let { Color(it[0] / 255f, it[1] / 255f, it[2] / 255f) }
@@ -313,7 +315,7 @@ fun NameplateBox(
                         },
                 ) {
                     if (fullBleed) Box(Modifier.matchParentSize().background(tintBrush))
-                    CosmeticImage(nameplate.image, Modifier.matchParentSize(), contentScale = ContentScale.Crop, animate = true)
+                    CosmeticImage(nameplate.image, Modifier.matchParentSize(), contentScale = ContentScale.Crop, animate = animate, width = artWidth)
                     if (fullBleed) {
                         // A quiet dim that carries a long name's last characters over a bright patch of art
                         Box(
@@ -338,23 +340,29 @@ private fun numberList(rgb: String): List<Float> =
 
 /** Content inside a profile frame: the back pieces behind it, the top and bottom ones over its edges */
 @Composable
-fun FrameBox(pieces: List<FrameArt>, modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
+fun FrameBox(
+    pieces: List<FrameArt>,
+    modifier: Modifier = Modifier,
+    animate: Boolean = true,
+    artWidth: Int = ART_WIDTH,
+    content: @Composable BoxScope.() -> Unit,
+) {
     Box(modifier) {
-        pieces.filter { it.layer == "back" }.forEach { piece(it) }
+        pieces.filter { it.layer == "back" }.forEach { piece(it, animate, artWidth) }
         content()
-        pieces.filter { it.layer != "back" }.forEach { piece(it) }
+        pieces.filter { it.layer != "back" }.forEach { piece(it, animate, artWidth) }
     }
 }
 
 @Composable
-private fun BoxScope.piece(piece: FrameArt) {
+private fun BoxScope.piece(piece: FrameArt, animate: Boolean, artWidth: Int) {
     val alignment = when (piece.pos) {
         "top" -> Alignment.TopCenter
         "bottom" -> Alignment.BottomCenter
         else -> Alignment.Center
     }
     val fit = if (piece.pos == "center") Modifier.matchParentSize() else Modifier.fillMaxWidth().align(alignment)
-    CosmeticImage(piece.image, fit, contentScale = if (piece.pos == "center") ContentScale.FillBounds else ContentScale.FillWidth, animate = true)
+    CosmeticImage(piece.image, fit, contentScale = if (piece.pos == "center") ContentScale.FillBounds else ContentScale.FillWidth, animate = animate, width = artWidth)
 }
 
 /** How long a pack effect's intro plays before its loop, when the intro cannot say */

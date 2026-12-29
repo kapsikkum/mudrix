@@ -68,6 +68,10 @@ object CosmeticUploads {
     fun bodyOf(fileName: String, fallback: String): String =
         fileName.trim().replace(Regex("\\.[^.]+$"), "").trim().ifEmpty { fallback }
 
+    /** The cosmetics in a personal pack, of every kind */
+    fun itemsOf(content: JsonObject?): List<CosmeticPacks.Item> =
+        CosmeticPacks.parsePack(null, "personal", listOf(content))?.items.orEmpty()
+
     /** The pack content with an upload in it, and the shortcode the upload got */
     class Added(val content: JsonObject, val shortcode: String)
 
