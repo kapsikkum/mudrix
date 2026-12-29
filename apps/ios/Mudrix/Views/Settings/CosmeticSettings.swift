@@ -1,7 +1,8 @@
+import PhotosUI
 import SwiftUI
 import MudrixCore
 
-/// Settings > Cosmetics: the show-packs switch, the built-in set and the packs the account is subscribed to
+/// Settings > Cosmetics: your own uploads, the show-packs switch, the built-in set and the packs the account is subscribed to
 struct CosmeticSettings: View {
     @EnvironmentObject private var session: MatrixSession
     @EnvironmentObject private var prefs: AppPreferences
@@ -9,11 +10,19 @@ struct CosmeticSettings: View {
 
     @State private var profile = ExtendedProfile()
     @State private var packs: [CosmeticPack] = []
+    @State private var uploads: [CosmeticPackItem] = []
+    @State private var uploadsUnreadable = false
     @State private var loading = true
     @State private var supported = true
     @State private var pickingPacks = false
-    @State private var uploadKind: CosmeticKind?
+    @State private var pickKind: CosmeticKind?
+    @State private var pickingFile = false
+    @State private var pickingPhoto = false
+    @State private var photo: PhotosPickerItem?
     @State private var deleting: CosmeticPackItem?
+    @State private var renameItem: CosmeticPackItem?
+    @State private var renaming = false
+    @State private var renameText = ""
     @State private var error: String?
 
     var body: some View {
@@ -36,6 +45,7 @@ struct CosmeticSettings: View {
 
             ForEach(CosmeticKind.allCases) { kind in
                 SettingsSection(title: LocalizedStringKey(kind.titleKey)) {
+                    uploadsGrid(kind)
                     grid(title: String(localized: "profile.cosmetics.builtin")) {
                         tile(label: String(localized: "profile.decoration.none"), selected: current(kind) == nil) {
                             Task { await choose(kind, value: nil) }
@@ -54,6 +64,9 @@ struct CosmeticSettings: View {
                         }
                     }
                     if prefs.showCosmeticPacks {
+                        Text(String(localized: "settings.cosmetics.packs"))
+                            .font(.wizard(WZ.FontSize.sm, .semibold))
+                            .foregroundStyle(theme.textMuted)
                         // Plain text, never a spinner: the built-in tiles above are already usable.
                         if loading {
                             Text(String(localized: "common.loading"))
@@ -71,15 +84,6 @@ struct CosmeticSettings: View {
                             }
                         }
                     }
-                    if supported {
-                        Button { uploadKind = kind } label: {
-                            Label(String(localized: uploadTitleKey(kind)), image: "ph-plus-circle-regular")
-                                .font(.wizard(WZ.FontSize.md, .semibold))
-                                .foregroundStyle(theme.control)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                        }
-                        .buttonStyle(.plain)
-                    }
                 }
             }
 
@@ -96,27 +100,121 @@ struct CosmeticSettings: View {
                 if let error { StatusText(text: error) }
             }
         }
+        .task { await loadProfile() }
         .task(id: prefs.showCosmeticPacks) { await load() }
-        .fileImporter(isPresented: Binding(get: { uploadKind != nil }, set: { if !$0 { uploadKind = nil } }),
-                      allowedContentTypes: [.image]) { result in
-            guard let kind = uploadKind, case .success(let url) = result else { return }
-            Task { await upload(url, kind: kind) }
+        .photosPicker(isPresented: $pickingPhoto, selection: $photo, matching: .images, preferredItemEncoding: .current)
+        .onChange(of: photo) { _, item in
+            guard let item else { return }
+            photo = nil
+            guard let kind = pickKind else { return }
+            Task { await upload(item, kind: kind) }
         }
-        .confirmationDialog(String(localized: "profile.cosmetics.deleteCustom"), isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
-                            titleVisibility: .visible) {
-            Button(String(localized: "common.delete"), role: .destructive) {
-                if let item = deleting { Task { await deleteUpload(item) } }
-            }
+        .fileImporter(isPresented: $pickingFile, allowedContentTypes: [.image]) { result in
+            guard let kind = pickKind, case .success(let url) = result else { return }
+            Task { await upload(fileAt: url, kind: kind) }
+        }
+        .textEntryAlert("settings.cosmetics.renameTitle", isPresented: $renaming, text: $renameText, placeholder: "",
+                        confirm: "common.save", capitalization: .sentences) { name in
+            guard let item = renameItem else { return }
+            Task { await rename(item, to: name) }
+        }
+        .confirmationDialog(deleting.map { L10n.format("settings.cosmetics.deleteTitle", $0.name) } ?? "",
+                            isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
+                            titleVisibility: .visible, presenting: deleting) { item in
+            Button(String(localized: "common.delete"), role: .destructive) { Task { await deleteUpload(item) } }
+        } message: { _ in
+            Text(String(localized: "settings.cosmetics.deleteBody"))
         }
         .sheet(isPresented: $pickingPacks, onDismiss: { Task { await load() } }) {
             CosmeticPacksSheet()
         }
     }
 
+    /// Your own uploads of one kind, with the button to add one
+    @ViewBuilder
+    private func uploadsGrid(_ kind: CosmeticKind) -> some View {
+        let items = uploads.filter { $0.kind == kind }
+        HStack(spacing: WZ.Space.space4) {
+            Text(String(localized: "profile.cosmetics.myUploads"))
+                .font(.wizard(WZ.FontSize.sm, .semibold))
+                .foregroundStyle(theme.textMuted)
+            Spacer(minLength: WZ.Space.space4)
+            if supported {
+                Menu {
+                    Button { pick(kind, photo: true) } label: {
+                        Label(menu: String(localized: "timeline.photo"), icon: "ph-images-regular")
+                    }
+                    Button { pick(kind, photo: false) } label: {
+                        Label(menu: String(localized: "composer.file"), icon: "ph-file-regular")
+                    }
+                } label: {
+                    Label(String(localized: uploadTitleKey(kind)), image: "ph-plus-circle-regular")
+                        .font(.wizard(WZ.FontSize.md, .semibold))
+                        .foregroundStyle(theme.control)
+                        .lineLimit(1)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        if uploadsUnreadable {
+            Text(String(localized: "settings.cosmetics.unreadable"))
+                .font(.wizard(WZ.FontSize.sm))
+                .foregroundStyle(theme.error)
+        } else if items.isEmpty {
+            Text(L10n.format("settings.cosmetics.noUploads", CosmeticUpload.maxMegabytes(of: kind)))
+                .font(.wizard(WZ.FontSize.sm))
+                .foregroundStyle(theme.textMuted)
+        }
+        if !items.isEmpty {
+            grid {
+                ForEach(items, id: \.shortcode) { item in
+                    uploadTile(item)
+                }
+            }
+        }
+    }
+
+    private func uploadTile(_ item: CosmeticPackItem) -> some View {
+        let wearing = CosmeticUpload.isWearing(current(item.kind), url: item.url)
+        return ZStack(alignment: .topTrailing) {
+            tile(label: item.name, caption: wearing ? String(localized: "settings.cosmetics.wearing") : nil,
+                 spoken: L10n.format(wearing ? "settings.cosmetics.takeOff" : "settings.cosmetics.wear", item.name),
+                 selected: wearing) {
+                Task { await wear(item) }
+            } art: {
+                CosmeticUploadPreview(item: item)
+            }
+            Menu { uploadActions(item) } label: {
+                Image("ph-dots-three-bold")
+                    .font(.system(size: WZ.SizeIcon.md))
+                    .foregroundStyle(theme.textSecondary)
+                    .frame(width: 28, height: 28)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text(verbatim: "\(String(localized: "common.more")), \(item.name)"))
+        }
+        .contextMenu { uploadActions(item) }
+    }
+
+    @ViewBuilder
+    private func uploadActions(_ item: CosmeticPackItem) -> some View {
+        Button {
+            renameItem = item
+            renameText = item.name
+            renaming = true
+        } label: {
+            Label(menu: String(localized: "settings.cosmetics.rename"), icon: "ph-pencil-simple-regular")
+        }
+        Button(role: .destructive) { deleting = item } label: {
+            Label(menu: String(localized: "common.delete"), icon: "ph-trash-regular", destructive: true)
+        }
+    }
+
     @ViewBuilder
     private func packGrid(_ pack: CosmeticPack, items: [CosmeticPackItem]) -> some View {
         VStack(alignment: .leading, spacing: WZ.Space.space3) {
-            Text(pack.roomId == nil ? String(localized: "profile.cosmetics.myUploads") : pack.displayName)
+            Text(pack.displayName)
                 .font(.wizard(WZ.FontSize.sm, .semibold))
                 .foregroundStyle(theme.textMuted)
             grid {
@@ -125,13 +223,6 @@ struct CosmeticSettings: View {
                         Task { await choose(item.kind, item: item) }
                     } art: {
                         CosmeticItemPreview(item: item)
-                    }
-                    .contextMenu {
-                        if pack.roomId == nil {
-                            Button(role: .destructive) { deleting = item } label: {
-                                Label(menu: String(localized: "profile.cosmetics.deleteCustom"), icon: "ph-trash-regular", destructive: true)
-                            }
-                        }
                     }
                 }
             }
@@ -150,8 +241,9 @@ struct CosmeticSettings: View {
         }
     }
 
-    private func tile<Art: View>(label: String, selected: Bool, action: @escaping () -> Void,
-                                 @ViewBuilder art: () -> Art) -> some View {
+    /// One tile; `spoken` is what VoiceOver reads instead of the label, `caption` a line under it
+    private func tile<Art: View>(label: String, caption: String? = nil, spoken: String? = nil, selected: Bool,
+                                 action: @escaping () -> Void, @ViewBuilder art: () -> Art) -> some View {
         Button(action: action) {
             VStack(spacing: WZ.Space.space2) {
                 art()
@@ -161,6 +253,12 @@ struct CosmeticSettings: View {
                     .font(.wizard(WZ.FontSize.xs))
                     .foregroundStyle(theme.textSecondary)
                     .lineLimit(1)
+                if let caption {
+                    Text(caption)
+                        .font(.wizard(WZ.FontSize.xs, .semibold))
+                        .foregroundStyle(theme.accent)
+                        .lineLimit(1)
+                }
             }
             .padding(WZ.Space.space3)
             .frame(maxWidth: .infinity)
@@ -171,6 +269,8 @@ struct CosmeticSettings: View {
             }
         }
         .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(spoken ?? (selected ? label : L10n.format("settings.cosmetics.wear", label)))
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
     }
 
@@ -218,16 +318,37 @@ struct CosmeticSettings: View {
         guard supported else { return }
         error = nil
         do {
-            try await session.writeProfileField(keys(kind), value)
-            let parsed = parse(kind, value)
-            switch kind {
-            case .decoration: profile.avatarDecoration = parsed
-            case .effect: profile.profileEffect = parsed
-            case .nameplate: profile.nameplate = parsed
-            case .profileFrame: profile.profileFrame = parsed
-            }
-            if let userId = session.userId { CosmeticCache.shared.forget(userId) }
+            try await write(kind, value)
         } catch {
+            report(error)
+        }
+    }
+
+    private func write(_ kind: CosmeticKind, _ value: JSONValue?) async throws {
+        try await session.writeProfileField(keys(kind), value)
+        let parsed = parse(kind, value)
+        switch kind {
+        case .decoration: profile.avatarDecoration = parsed
+        case .effect: profile.profileEffect = parsed
+        case .nameplate: profile.nameplate = parsed
+        case .profileFrame: profile.profileFrame = parsed
+        }
+        if let userId = session.userId { CosmeticCache.shared.forget(userId) }
+    }
+
+    /// Wears an upload, or takes it off when it is the one worn
+    private func wear(_ item: CosmeticPackItem) async {
+        if CosmeticUpload.isWearing(current(item.kind), url: item.url) {
+            await choose(item.kind, value: nil)
+        } else {
+            await choose(item.kind, item: item)
+        }
+    }
+
+    private func report(_ error: Error) {
+        if error is AccountDataUnreadable {
+            self.error = String(localized: "settings.cosmetics.unreadable")
+        } else {
             self.error = L10n.format("common.saveFailed", error.localizedDescription)
         }
     }
@@ -236,7 +357,8 @@ struct CosmeticSettings: View {
         switch kind {
         case .decoration: return "profile.decoration.uploadDecoration"
         case .effect: return "profile.effect.uploadEffectOrBorder"
-        case .nameplate, .profileFrame: return "settings.emojisStickers.upload"
+        case .nameplate: return "profile.nameplate.upload"
+        case .profileFrame: return "profile.frame.upload"
         }
     }
 
@@ -249,67 +371,137 @@ struct CosmeticSettings: View {
         }
     }
 
-    /// Puts a picture into your personal pack as a custom cosmetic of this kind, as the web does
-    private func upload(_ url: URL, kind: CosmeticKind) async {
+    private func pick(_ kind: CosmeticKind, photo: Bool) {
+        pickKind = kind
+        if photo { pickingPhoto = true } else { pickingFile = true }
+    }
+
+    private func upload(_ item: PhotosPickerItem, kind: CosmeticKind) async {
+        error = nil
+        do {
+            guard let data = try await item.loadTransferable(type: Data.self) else {
+                error = String(localized: "profile.cosmetics.unsupportedFormat")
+                return
+            }
+            await upload(data, fileName: CosmeticUpload.fallbackName(of: kind), kind: kind)
+        } catch {
+            report(error)
+        }
+    }
+
+    /// A picture from the Files app: its type and size are checked from the first bytes before it is read whole
+    private func upload(fileAt url: URL, kind: CosmeticKind) async {
         error = nil
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
-        let mimetype = CosmeticUpload.mimetype(fileName: url.lastPathComponent)
-        switch CosmeticUpload.check(mimetype: mimetype, size: size) {
-        case .unsupported?:
-            error = String(localized: "profile.cosmetics.unsupportedFormat")
-            return
-        case .tooLarge?:
-            error = L10n.format("profile.cosmetics.sizeLimit", CosmeticUpload.maxMegabytes)
-            return
-        case nil:
-            break
+        var head = Data()
+        if let handle = try? FileHandle(forReadingFrom: url) {
+            head = (try? handle.read(upToCount: 12)) ?? Data()
+            try? handle.close()
         }
-        guard let mimetype, let data = try? Data(contentsOf: url) else { return }
+        if let problem = CosmeticUpload.check(mimetype: CosmeticUpload.mimetype(of: head), size: size, kind: kind) {
+            show(problem, kind: kind)
+            return
+        }
         do {
-            let mxc = try await session.uploadMedia(data, mimeType: mimetype)
-            let current = await session.accountDataJSON(CosmeticPacks.userPackType)
-            let added = CosmeticUpload.adding(to: current, kind: kind, fileName: url.lastPathComponent, url: mxc,
-                                              mimetype: mimetype)
-            try await session.setAccountDataJSON(CosmeticPacks.userPackType, added.content)
-            CosmeticPackLibrary.forgetVisible()
-            CopyToast.shared.show(L10n.format(uploadedKey(kind), added.name))
-            await load()
+            let data = try Data(contentsOf: url)
+            await upload(data, fileName: url.lastPathComponent, kind: kind)
         } catch {
-            self.error = L10n.format("common.saveFailed", error.localizedDescription)
+            report(error)
         }
     }
 
-    private func deleteUpload(_ item: CosmeticPackItem) async {
-        defer { deleting = nil }
-        let current = await session.accountDataJSON(CosmeticPacks.userPackType)
-        guard let content = CosmeticUpload.removing(url: item.url, from: current) else { return }
-        do {
-            try await session.setAccountDataJSON(CosmeticPacks.userPackType, content)
-            CosmeticPackLibrary.forgetVisible()
-            CopyToast.shared.show(String(localized: "profile.cosmetics.deletedCustom"))
-            await load()
-        } catch {
-            self.error = L10n.format("common.saveFailed", error.localizedDescription)
+    private func show(_ problem: CosmeticUpload.Problem, kind: CosmeticKind) {
+        switch problem {
+        case .unsupported: error = String(localized: "profile.cosmetics.unsupportedFormat")
+        case .tooLarge: error = L10n.format("profile.cosmetics.sizeLimit", CosmeticUpload.maxMegabytes(of: kind))
         }
     }
+
+    /// Puts a picture, as it is, into your personal pack as a custom cosmetic of this kind
+    private func upload(_ data: Data, fileName: String, kind: CosmeticKind) async {
+        let mimetype = CosmeticUpload.mimetype(of: data)
+        if let problem = CosmeticUpload.check(mimetype: mimetype, size: data.count, kind: kind) {
+            show(problem, kind: kind)
+            return
+        }
+        guard let mimetype else { return }
+        do {
+            let mxc = try await session.uploadMedia(data, mimeType: mimetype)
+            var addedName = fileName
+            try await session.changePersonalPack { pack in
+                let added = try CosmeticUpload.adding(to: pack, kind: kind, fileName: fileName, url: mxc, mimetype: mimetype)
+                addedName = added.name
+                return added.content
+            }
+            CosmeticPackLibrary.forgetVisible()
+            CopyToast.shared.show(L10n.format(uploadedKey(kind), addedName))
+            await loadUploads()
+        } catch {
+            report(error)
+        }
+    }
+
+    private func rename(_ item: CosmeticPackItem, to name: String) async {
+        error = nil
+        do {
+            try await session.changePersonalPack { try CosmeticUpload.renaming(shortcode: item.shortcode, to: name, in: $0) }
+            CosmeticPackLibrary.forgetVisible()
+            await loadUploads()
+        } catch {
+            report(error)
+        }
+    }
+
+    /// Removes an upload from the pack; when you wear it, it comes off your profile first
+    private func deleteUpload(_ item: CosmeticPackItem) async {
+        deleting = nil
+        error = nil
+        do {
+            await loadProfile()
+            if CosmeticUpload.isWearing(current(item.kind), url: item.url) { try await write(item.kind, nil) }
+            try await session.changePersonalPack { try CosmeticUpload.removing(shortcode: item.shortcode, from: $0) }
+            CosmeticPackLibrary.forgetVisible()
+            CopyToast.shared.show(String(localized: "profile.cosmetics.deletedCustom"))
+            await loadUploads()
+        } catch {
+            report(error)
+        }
+    }
+
+    /// Your uploads come from your own pack alone, whether or not the rooms' packs are shown or loaded
+    private func loadUploads() async {
+        do {
+            let content = try await session.readAccountData(CosmeticPacks.userPackType)
+            let pack = content.flatMap {
+                CosmeticPacks.parsePack(roomId: nil, stateKey: "personal", contents: [JSONValue(any: $0)])
+            }
+            uploads = pack?.items ?? []
+            uploadsUnreadable = false
+        } catch {
+            uploadsUnreadable = true
+        }
+    }
+
+    private func loadProfile() async {
+        guard let userId = session.userId, let client = session.client else { return }
+        supported = ((try? await client.supportsExtendedProfiles()) ?? true)
+        if let fields = try? await client.profileFields(userId: userId) {
+            profile = ProfileFields.parse(fields)
+        }
+    }
+
     private func load() async {
         error = nil
         loading = true
         // Whatever happens below, the page stops saying it is loading
         defer { loading = false }
-        // The pack list is read first: one slow profile request must not hold back the packs
+        await loadUploads()
         if prefs.showCosmeticPacks {
-            packs = await CosmeticPackLibrary.subscribedPacks(session: session)
+            packs = await CosmeticPackLibrary.subscribedPacks(session: session).filter { $0.roomId != nil }
         } else {
             packs = []
-        }
-        if let userId = session.userId, let client = session.client {
-            supported = ((try? await client.supportsExtendedProfiles()) ?? true)
-            if let fields = try? await client.profileFields(userId: userId) {
-                profile = ProfileFields.parse(fields)
-            }
         }
     }
 }
@@ -377,11 +569,25 @@ private struct CosmeticItemPreview: View {
     }
 }
 
+/// The preview of one of your uploads, animated when the picture is
+private struct CosmeticUploadPreview: View {
+    let item: CosmeticPackItem
+
+    var body: some View {
+        if item.kind == .nameplate {
+            NameplateStrip(palette: item.palette, url: item.url, animated: true)
+        } else {
+            CosmeticAnimatedImage(url: item.url)
+        }
+    }
+}
+
 /// A small nameplate: its art under its palette tint
 private struct NameplateStrip: View {
     let palette: String?
     var url: String? = nil
     var image: String? = nil
+    var animated = false
 
     var body: some View {
         let color = CosmeticPacks.paletteColor(palette)
@@ -392,7 +598,11 @@ private struct NameplateStrip: View {
                 if let image {
                     Image(image).resizable().scaledToFill().clipped()
                 } else if let url {
-                    CosmeticImage(url: url, contentMode: .fill).clipped()
+                    if animated {
+                        CosmeticAnimatedImage(url: url)
+                    } else {
+                        CosmeticImage(url: url, contentMode: .fill).clipped()
+                    }
                 }
             }
     }
