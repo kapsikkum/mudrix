@@ -30,7 +30,53 @@ struct ExtendedProfile: Equatable {
     var statusExpiresAt: Int64 = 0
 }
 
+/// A cosmetic that was picked and is being saved: `value` is nil when it was taken off
+struct CosmeticDraft: Equatable {
+    let value: CosmeticValue?
+}
+
+extension ExtendedProfile {
+    /// What the profile wears of one kind
+    func worn(_ kind: CosmeticKind) -> CosmeticValue? {
+        switch kind {
+        case .decoration: return avatarDecoration
+        case .effect: return profileEffect
+        case .nameplate: return nameplate
+        case .profileFrame: return profileFrame
+        }
+    }
+
+    /// The profile wearing `value` of one kind instead
+    func wearing(_ value: CosmeticValue?, as kind: CosmeticKind) -> ExtendedProfile {
+        var next = self
+        switch kind {
+        case .decoration: next.avatarDecoration = value
+        case .effect: next.profileEffect = value
+        case .nameplate: next.nameplate = value
+        case .profileFrame: next.profileFrame = value
+        }
+        return next
+    }
+
+    /// The profile with the picks that are still being saved on top
+    func applying(_ drafts: [CosmeticKind: CosmeticDraft]) -> ExtendedProfile {
+        var next = self
+        for (kind, draft) in drafts { next = next.wearing(draft.value, as: kind) }
+        return next
+    }
+}
+
 enum ProfileFields {
+    /// The profile fields (stable and legacy name) a cosmetic kind is stored in
+    static func keys(for kind: CosmeticKind) -> [String] {
+        switch kind {
+        case .decoration: return decorationKeys
+        case .effect: return effectKeys
+        case .nameplate: return nameplateKeys
+        case .profileFrame: return frameKeys
+        }
+    }
+
     static let bio = "m.biography"
     static let bioUnstable = "gay.fomx.biography"
     static let pronouns = "m.pronouns"
