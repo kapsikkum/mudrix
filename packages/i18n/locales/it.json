@@ -3166,6 +3166,12 @@
         "effect": "Effetti",
         "nameplate": "Targhette nome",
         "profile_frame": "Cornici"
+      },
+      "kind": {
+        "decoration": "Decorazione",
+        "effect": "Effetto",
+        "nameplate": "Targhetta",
+        "profile_frame": "Cornice"
       }
     },
     "userSettings": "Impostazioni utente",

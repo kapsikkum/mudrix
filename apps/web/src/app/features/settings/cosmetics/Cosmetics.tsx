@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { useAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
 import {
@@ -16,11 +17,16 @@ import { Button, IconButton } from '@/app/components/Button';
 import { Input } from '@/app/components/Input';
 import { Spinner } from '@/app/components/Spinner';
 import { ToggleRow } from '@/app/components/Toggle';
+import {
+  SETTINGS_ASIDE_QUERY,
+  SettingsAsideContext,
+} from '@/app/components/Settings/SettingsAside';
 import * as panelCss from '@/app/components/Settings/Settings.css';
 import { ProfilePreview } from '@/app/features/profile/ProfilePreview';
 import { useRoomNames } from '@/app/features/settings/emojis/roomNames';
 import { useContextMenu } from '@/app/hooks/useContextMenu';
 import { COSMETIC_FILE_ACCEPT, useCosmeticUploads } from '@/app/hooks/useCosmeticUploads';
+import { useMediaQuery } from '@/app/hooks/useMediaQuery';
 import { useToast } from '@/app/hooks/useToast';
 import { lookupPackImage, setPackAdded, useCosmeticCatalog } from '@/app/hooks/useUserPacks';
 import { useWornCosmetics } from '@/app/hooks/useWornCosmetics';
@@ -87,6 +93,8 @@ function CosmeticsPage({ client }: { client: MudrixClient }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const builtins = useMemo(() => builtinCosmetics(t), [t]);
   const disabled = !supported && !supportLoading;
+  const aside = useContext(SettingsAsideContext);
+  const floating = useMediaQuery(SETTINGS_ASIDE_QUERY) && aside !== null;
 
   const uploadFiles = async (files: File[]) => {
     if (files.length === 0) return;
@@ -229,6 +237,39 @@ function CosmeticsPage({ client }: { client: MudrixClient }) {
     tabs[next]?.focus();
   };
 
+  const preview = (
+    <div className={floating ? css.floating : css.inPage}>
+      <ProfilePreview
+        client={client}
+        draft={drafts}
+        only={floating ? undefined : kind === 'nameplate' ? 'row' : 'card'}
+      />
+      <ul className={css.worn}>
+        {(floating ? COSMETIC_KINDS : [kind]).map((k) => {
+          const url = urls[k];
+          if (!url) return null;
+          const name = nameOf(k, url);
+          return (
+            <li key={k} className={css.wornRow}>
+              <span className={css.wornKind}>{t(`settings.cosmetics.kind.${k}`)}</span>
+              <bdi className={css.name} title={name}>
+                {name}
+              </bdi>
+              <IconButton
+                size="xs"
+                tooltip={t('settings.cosmetics.takeOff', { name })}
+                aria-label={t('settings.cosmetics.takeOff', { name })}
+                onClick={() => void wear(k, null)}
+              >
+                <XIcon size={12} />
+              </IconButton>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+
   const hasFiles = (event: React.DragEvent) => event.dataTransfer.types.includes('Files');
 
   return (
@@ -268,165 +309,140 @@ function CosmeticsPage({ client }: { client: MudrixClient }) {
         </div>
       )}
 
-      <div className={css.layout}>
-        <div className={css.main}>
-          <div className={css.tabs} role="tablist">
-            {COSMETIC_KINDS.map((k) => (
-              <button
-                key={k}
-                type="button"
-                role="tab"
-                aria-selected={k === kind}
-                tabIndex={k === kind ? 0 : -1}
-                className={css.tab}
-                onClick={() => setKind(k)}
-                onKeyDown={onTabKey}
-              >
-                {t(`settings.cosmetics.tab.${k}`)}
-              </button>
-            ))}
-          </div>
-          {total > SEARCH_FROM && (
-            <Input
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder={t('settings.cosmetics.search')}
-              aria-label={t('settings.cosmetics.search')}
-            />
-          )}
+      {floating ? createPortal(preview, aside) : preview}
 
-          <input
-            ref={fileRef}
-            type="file"
-            multiple
-            accept={COSMETIC_FILE_ACCEPT}
-            className={panelCss.hiddenInput}
-            onChange={(event) => {
-              const files = Array.from(event.target.files ?? []);
-              event.target.value = '';
-              void uploadFiles(files);
-            }}
-          />
-          {(!needle || own.length > 0) && (
-            <section className={css.group}>
-              <div className={css.groupHeader}>
-                <h4 className={css.groupTitle}>{t('profile.cosmetics.myUploads')}</h4>
-              </div>
-              <ItemGrid
-                key={kind}
-                items={own}
-                kind={kind}
-                first={
-                  needle ? undefined : (
-                    <li>
-                      <button
-                        type="button"
-                        className={css.upload}
-                        data-over={over || undefined}
-                        aria-busy={uploads.uploading || undefined}
-                        onClick={() => fileRef.current?.click()}
-                      >
-                        {uploads.uploading ? <Spinner size="sm" /> : <UploadSimpleIcon size={20} />}
-                        {t(over ? 'settings.cosmetics.dropHere' : 'settings.emojisStickers.upload')}
-                        <span className={css.uploadLimit}>
-                          {t('settings.cosmetics.uploadLimit', { mb: COSMETIC_MAX_MB[kind] })}
-                        </span>
-                      </button>
-                    </li>
-                  )
-                }
-              >
-                {(item) => (
-                  <CosmeticTile
-                    key={`${item.kind}/${item.shortcode}`}
-                    client={client}
-                    item={item}
-                    worn={item.url === urls[kind]}
-                    disabled={disabled}
-                    animated
-                    onPress={press}
-                    onMenu={openMenu}
-                    menu={
-                      <IconButton
-                        size="sm"
-                        aria-label={`${t('common.more')}: ${item.name}`}
-                        tooltip={t('common.more')}
-                        aria-haspopup="menu"
-                        onClick={(event) => openMenu(event, item)}
-                      >
-                        <DotsThreeIcon size={18} weight="bold" />
-                      </IconButton>
-                    }
-                  />
-                )}
-              </ItemGrid>
-            </section>
-          )}
-
-          {added.map(({ pack, items }) => packSection(pack, items, true))}
-
-          {builtin.length > 0 && (
-            <section className={css.group}>
-              <div className={css.groupHeader}>
-                <h4 className={css.groupTitle}>{t('profile.cosmetics.builtin')}</h4>
-              </div>
-              <ItemGrid key={kind} items={builtin} kind={kind}>
-                {tile}
-              </ItemGrid>
-            </section>
-          )}
-
-          {more.length > 0 && (
-            <>
-              <div className={panelCss.divider} />
-              <h3 className={panelCss.sectionTitle} style={{ margin: 0 }}>
-                {t('settings.cosmetics.more')}
-              </h3>
-              {more.map(({ pack, items }) => packSection(pack, items, false))}
-            </>
-          )}
-          {catalog.error ? (
-            <div className={css.notice} style={{ marginTop: 24 }}>
-              <span className={panelCss.settingNote}>
-                {t('settings.emojisStickers.packsLoadFailed')}
-              </span>
-              <Button variant="secondary" size="sm" onClick={catalog.retry}>
-                {t('common.retry')}
-              </Button>
-            </div>
-          ) : (
-            needle &&
-            nothing && (
-              <p className={panelCss.settingNote} style={{ marginTop: 24 }}>
-                {t('common.noResults')}
-              </p>
-            )
-          )}
-        </div>
-
-        <div className={css.side}>
-          <ProfilePreview client={client} draft={drafts} compact />
-          <div className={css.chips}>
-            {COSMETIC_KINDS.map((k) => {
-              const url = urls[k];
-              if (!url) return null;
-              const name = nameOf(k, url);
-              return (
-                <button
-                  key={k}
-                  type="button"
-                  className={css.chip}
-                  aria-label={t('settings.cosmetics.takeOff', { name })}
-                  onClick={() => void wear(k, null)}
-                >
-                  <bdi className={css.name}>{name}</bdi>
-                  <XIcon size={12} />
-                </button>
-              );
-            })}
-          </div>
-        </div>
+      <div className={css.tabs} role="tablist">
+        {COSMETIC_KINDS.map((k) => (
+          <button
+            key={k}
+            type="button"
+            role="tab"
+            aria-selected={k === kind}
+            tabIndex={k === kind ? 0 : -1}
+            className={css.tab}
+            onClick={() => setKind(k)}
+            onKeyDown={onTabKey}
+          >
+            {t(`settings.cosmetics.tab.${k}`)}
+          </button>
+        ))}
       </div>
+      {total > SEARCH_FROM && (
+        <Input
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder={t('settings.cosmetics.search')}
+          aria-label={t('settings.cosmetics.search')}
+        />
+      )}
+
+      <input
+        ref={fileRef}
+        type="file"
+        multiple
+        accept={COSMETIC_FILE_ACCEPT}
+        className={panelCss.hiddenInput}
+        onChange={(event) => {
+          const files = Array.from(event.target.files ?? []);
+          event.target.value = '';
+          void uploadFiles(files);
+        }}
+      />
+      {(!needle || own.length > 0) && (
+        <section className={css.group}>
+          <div className={css.groupHeader}>
+            <h4 className={css.groupTitle}>{t('profile.cosmetics.myUploads')}</h4>
+          </div>
+          <ItemGrid
+            key={kind}
+            items={own}
+            kind={kind}
+            first={
+              needle ? undefined : (
+                <li>
+                  <button
+                    type="button"
+                    className={css.upload}
+                    data-over={over || undefined}
+                    aria-busy={uploads.uploading || undefined}
+                    onClick={() => fileRef.current?.click()}
+                  >
+                    {uploads.uploading ? <Spinner size="sm" /> : <UploadSimpleIcon size={20} />}
+                    {t(over ? 'settings.cosmetics.dropHere' : 'settings.emojisStickers.upload')}
+                    <span className={css.uploadLimit}>
+                      {t('settings.cosmetics.uploadLimit', { mb: COSMETIC_MAX_MB[kind] })}
+                    </span>
+                  </button>
+                </li>
+              )
+            }
+          >
+            {(item) => (
+              <CosmeticTile
+                key={`${item.kind}/${item.shortcode}`}
+                client={client}
+                item={item}
+                worn={item.url === urls[kind]}
+                disabled={disabled}
+                animated
+                onPress={press}
+                onMenu={openMenu}
+                menu={
+                  <IconButton
+                    size="sm"
+                    aria-label={`${t('common.more')}: ${item.name}`}
+                    tooltip={t('common.more')}
+                    aria-haspopup="menu"
+                    onClick={(event) => openMenu(event, item)}
+                  >
+                    <DotsThreeIcon size={18} weight="bold" />
+                  </IconButton>
+                }
+              />
+            )}
+          </ItemGrid>
+        </section>
+      )}
+
+      {added.map(({ pack, items }) => packSection(pack, items, true))}
+
+      {builtin.length > 0 && (
+        <section className={css.group}>
+          <div className={css.groupHeader}>
+            <h4 className={css.groupTitle}>{t('profile.cosmetics.builtin')}</h4>
+          </div>
+          <ItemGrid key={kind} items={builtin} kind={kind}>
+            {tile}
+          </ItemGrid>
+        </section>
+      )}
+
+      {more.length > 0 && (
+        <>
+          <div className={panelCss.divider} />
+          <h3 className={panelCss.sectionTitle} style={{ margin: 0 }}>
+            {t('settings.cosmetics.more')}
+          </h3>
+          {more.map(({ pack, items }) => packSection(pack, items, false))}
+        </>
+      )}
+      {catalog.error ? (
+        <div className={css.notice} style={{ marginTop: 24 }}>
+          <span className={panelCss.settingNote}>
+            {t('settings.emojisStickers.packsLoadFailed')}
+          </span>
+          <Button variant="secondary" size="sm" onClick={catalog.retry}>
+            {t('common.retry')}
+          </Button>
+        </div>
+      ) : (
+        needle &&
+        nothing && (
+          <p className={panelCss.settingNote} style={{ marginTop: 24 }}>
+            {t('common.noResults')}
+          </p>
+        )
+      )}
 
       <div className={panelCss.divider} />
       <ToggleRow

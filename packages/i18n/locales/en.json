@@ -3166,6 +3166,12 @@
         "effect": "Effects",
         "nameplate": "Nameplates",
         "profile_frame": "Frames"
+      },
+      "kind": {
+        "decoration": "Decoration",
+        "effect": "Effect",
+        "nameplate": "Nameplate",
+        "profile_frame": "Frame"
       }
     },
     "userSettings": "User settings",

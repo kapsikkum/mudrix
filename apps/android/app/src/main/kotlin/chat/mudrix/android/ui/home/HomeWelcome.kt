@@ -13,6 +13,7 @@ import androidx.compose.runtime.setValue
 import chat.mudrix.android.ui.PhIcon
 import chat.mudrix.android.ui.WizardSheet
 import chat.mudrix.android.ui.avatarId
+import chat.mudrix.android.ui.settings.CosmeticsSettings
 import chat.mudrix.android.ui.settings.ProfileSettings
 import chat.mudrix.android.ui.settings.SessionsSheet
 import chat.mudrix.android.ui.settings.WhatsNew
@@ -120,7 +121,10 @@ fun HomeWelcome(
     when (sheet) {
         SetupSheet.sessions -> SessionsSheet { sheet = null }
         SetupSheet.account -> WizardSheet({ sheet = null }) {
-            Box(Modifier.fillMaxWidth().fillMaxHeight(0.92f)) { ProfileSettings { sheet = null } }
+            var cosmetics by remember { mutableStateOf(false) }
+            Box(Modifier.fillMaxWidth().fillMaxHeight(0.92f)) {
+                if (cosmetics) CosmeticsSettings { cosmetics = false } else ProfileSettings({ sheet = null }) { cosmetics = true }
+            }
         }
         null -> Unit
     }

@@ -3166,6 +3166,12 @@
         "effect": "Efectos",
         "nameplate": "Placas de nombre",
         "profile_frame": "Marcos"
+      },
+      "kind": {
+        "decoration": "Decoración",
+        "effect": "Efecto",
+        "nameplate": "Placa",
+        "profile_frame": "Marco"
       }
     },
     "userSettings": "Ajustes de usuario",

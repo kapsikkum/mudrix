@@ -3288,6 +3288,12 @@
         "effect": "Efekty",
         "nameplate": "Tabliczki z nazwą",
         "profile_frame": "Ramki"
+      },
+      "kind": {
+        "decoration": "Dekoracja",
+        "effect": "Efekt",
+        "nameplate": "Tabliczka",
+        "profile_frame": "Ramka"
       }
     },
     "userSettings": "Ustawienia użytkownika",

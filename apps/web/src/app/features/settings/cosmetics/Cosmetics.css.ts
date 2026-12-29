@@ -4,90 +4,86 @@ import { fontSize } from '@/theme/typeScale';
 import { vars } from '@/theme/vars.css';
 import { zIndex } from '@/theme/zIndex';
 
-const NARROW = 'screen and (max-width: 900px)';
-
-export const layout = style({
-  display: 'flex',
-  alignItems: 'flex-start',
-  gap: '24px',
-  '@media': { [NARROW]: { flexDirection: 'column', gap: '16px' } },
-});
-
-export const main = style({
-  flex: '1 1 0',
-  minWidth: 0,
-  '@media': { [NARROW]: { width: '100%', order: 1 } },
-});
-
-export const side = style({
-  position: 'sticky',
-  top: '64px',
-  flex: '0 0 220px',
+/** Beside the settings window */
+export const floating = style({
   display: 'flex',
   flexDirection: 'column',
   gap: '12px',
-  '@media': {
-    [NARROW]: {
-      position: 'static',
-      flex: 'none',
-      width: '100%',
-      maxWidth: '320px',
-      margin: '0 auto',
-    },
-  },
+  minHeight: 0,
 });
 
-export const chips = style({ display: 'flex', flexWrap: 'wrap', gap: '6px' });
+/** On top of the page, where the window has no room beside it */
+export const inPage = style({
+  display: 'flex',
+  flexDirection: 'column',
+  gap: '12px',
+  width: '100%',
+  maxWidth: '320px',
+  margin: '0 auto 16px',
+});
 
-export const chip = style({
-  display: 'inline-flex',
+export const worn = style({
+  flexShrink: 0,
+  margin: 0,
+  padding: '4px 0',
+  listStyle: 'none',
+  borderRadius: vars.radius.md,
+  border: `1px solid ${vars.color.border}`,
+  backgroundColor: vars.color.bgPrimary,
+  selectors: { '&:empty': { display: 'none' } },
+});
+
+export const wornRow = style({
+  display: 'flex',
   alignItems: 'center',
-  gap: '6px',
-  maxWidth: '100%',
-  minHeight: '28px',
+  gap: '8px',
   paddingBlock: '2px',
-  paddingInline: '10px 8px',
-  border: 'none',
-  borderRadius: vars.radius.pill,
-  backgroundColor: vars.color.bgTertiary,
-  color: vars.color.textPrimary,
-  fontSize: fontSize.sm,
-  cursor: 'pointer',
-  transition: `background-color ${fast}`,
-  selectors: {
-    '&:hover:not(:disabled)': { backgroundColor: vars.color.bgHover },
-    '&:focus-visible': { outline: `2px solid ${vars.color.accent}`, outlineOffset: '2px' },
-  },
+  paddingInline: '12px 6px',
 });
 
+export const wornKind = style({
+  flex: '0 0 84px',
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
+  fontSize: fontSize.sm,
+  color: vars.color.textMuted,
+});
+
+// Wraps instead of scrolling, so every kind is always in sight
 export const tabs = style({
   display: 'flex',
+  flexWrap: 'wrap',
   gap: '4px',
   marginBottom: '16px',
-  borderBottom: `1px solid ${vars.color.border}`,
-  overflowX: 'auto',
-  scrollbarWidth: 'none',
+  padding: '4px',
+  borderRadius: vars.radius.md,
+  backgroundColor: vars.color.bgTertiary,
 });
 
 export const tab = style({
   flex: '1 0 auto',
-  minHeight: '40px',
-  padding: '8px 10px',
+  minHeight: '36px',
+  paddingBlock: '6px',
+  paddingInline: '10px',
   border: 'none',
-  borderBottom: '2px solid transparent',
+  borderRadius: vars.radius.sm,
   background: 'transparent',
   color: vars.color.textMuted,
   fontSize: fontSize.sm,
   fontWeight: 600,
-  whiteSpace: 'nowrap',
   cursor: 'pointer',
+  transition: `background-color ${fast}, color ${fast}`,
   selectors: {
-    '&:hover': { color: vars.color.textPrimary },
-    '&[aria-selected="true"]': {
+    '&:hover:not([aria-selected="true"])': {
+      backgroundColor: vars.color.bgHover,
       color: vars.color.textPrimary,
-      borderBottomColor: vars.color.accent,
     },
-    '&:focus-visible': { outline: `2px solid ${vars.color.accent}`, outlineOffset: '-2px' },
+    '&[aria-selected="true"]': {
+      backgroundColor: vars.color.accent,
+      color: vars.color.onAccent,
+    },
+    '&:focus-visible': { outline: `2px solid ${vars.color.accent}`, outlineOffset: '2px' },
   },
 });
 
@@ -261,6 +257,21 @@ export const frameArt = style({
   height: '100%',
   maxWidth: 'none',
   objectFit: 'fill',
+});
+
+export const framePicture = style({
+  width: '78px',
+  height: '104px',
+  objectFit: 'contain',
+});
+
+export const wait = style({
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  width: '100%',
+  height: '100%',
+  minHeight: '72px',
 });
 
 export const plate = style({

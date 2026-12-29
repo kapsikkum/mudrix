@@ -3288,6 +3288,12 @@
         "effect": "Ефекти",
         "nameplate": "Іменні таблички",
         "profile_frame": "Рамки"
+      },
+      "kind": {
+        "decoration": "Прикраса",
+        "effect": "Ефект",
+        "nameplate": "Табличка",
+        "profile_frame": "Рамка"
       }
     },
     "userSettings": "Налаштування користувача",

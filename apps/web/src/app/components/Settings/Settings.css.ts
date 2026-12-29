@@ -664,3 +664,22 @@ export const navBadge = style({
   fontSize: fontSize.xs,
   fontWeight: 600,
 });
+
+export const aside = style({
+  width: '320px',
+  flexShrink: 0,
+  marginInlineStart: '32px',
+  maxHeight: '100%',
+  minHeight: 0,
+  display: 'flex',
+  flexDirection: 'column',
+  selectors: { '&:empty': { display: 'none' } },
+  '@media': {
+    // Enough room on both sides: the window stays centred instead of moving over
+    '(min-width: 1660px)': {
+      position: 'absolute',
+      insetInlineStart: 'calc(50% + 450px)',
+      maxHeight: 'calc(100% - 48px)',
+    },
+  },
+});

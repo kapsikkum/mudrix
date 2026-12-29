@@ -1,9 +1,10 @@
-import { memo, useState, type ReactNode } from 'react';
+import { memo, useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CheckIcon } from '@phosphor-icons/react';
 import type { MudrixClient } from '@mudrix/core';
 import { Avatar } from '@/app/components/Avatar';
 import { useMediaBlobUrl } from '@/app/components/Avatar/useMediaBlobUrl';
+import { Spinner } from '@/app/components/Spinner';
 import { ProfileEffect } from '@/app/features/profile/ProfileEffect';
 import { ProfileFrame } from '@/app/features/profile/ProfileFrame';
 import { useInView } from '@/app/hooks/useInView';
@@ -24,6 +25,33 @@ interface ArtProps {
   live: boolean;
 }
 
+const SAMPLE_PX = 24;
+
+/** Whether nothing can be seen in a picture */
+function useIsEmptyImage(src: string | undefined): boolean {
+  const [emptySrc, setEmptySrc] = useState<string | null>(null);
+  useEffect(() => {
+    if (!src) return undefined;
+    let cancelled = false;
+    const image = new Image();
+    image.onload = () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = SAMPLE_PX;
+      canvas.height = SAMPLE_PX;
+      const context = canvas.getContext('2d', { willReadFrequently: true });
+      if (cancelled || !context) return;
+      context.drawImage(image, 0, 0, SAMPLE_PX, SAMPLE_PX);
+      const { data } = context.getImageData(0, 0, SAMPLE_PX, SAMPLE_PX);
+      if (data.every((value, i) => i % 4 !== 3 || value < 16)) setEmptySrc(src);
+    };
+    image.src = src;
+    return () => {
+      cancelled = true;
+    };
+  }, [src]);
+  return !!src && emptySrc === src;
+}
+
 /** The picture of a pack item. It shows even while packs are switched off, so it can be managed. */
 function useItemSrc({ client, item, inView, live }: ArtProps): string | undefined {
   const url = item.url.startsWith('mxc://') ? item.url : null;
@@ -34,8 +62,13 @@ function useItemSrc({ client, item, inView, live }: ArtProps): string | undefine
     enabled: inView,
     queue: true,
   });
-  const { src: full } = useMediaBlobUrl(client, url, { enabled: inView && live, queue: true });
-  return full ?? still;
+  // Many animations start on an empty picture, which says nothing about them
+  const empty = useIsEmptyImage(still);
+  const { src: full } = useMediaBlobUrl(client, url, {
+    enabled: inView && (live || empty),
+    queue: true,
+  });
+  return full ?? (empty ? undefined : still);
 }
 
 function DecorationArt(props: ArtProps) {
@@ -77,6 +110,14 @@ function NameplateArt(props: ArtProps) {
   );
 }
 
+function Wait() {
+  return (
+    <span className={css.wait}>
+      <Spinner size="sm" />
+    </span>
+  );
+}
+
 /** A small stand-in for a profile card, drawn large and scaled down so its art keeps its size */
 function CardStage({ children }: { children: ReactNode }) {
   return (
@@ -98,18 +139,29 @@ function EffectArt(props: ArtProps) {
     <CardStage>
       {builtin && inView && <ProfileEffect effect={item.url as never} />}
       {src && <img src={src} alt="" className={css.effectArt} draggable={false} />}
+      {!builtin && !src && <Wait />}
     </CardStage>
   );
 }
 
 function FrameArt(props: ArtProps) {
-  const { client, item, inView } = props;
-  const whole = item.url.startsWith('mxc://') && !item.pieces;
+  const { client, item, inView, live } = props;
   const src = useItemSrc(props);
+  const isMedia = item.url.startsWith('mxc://');
+  // A frame in pieces takes several large files; until it plays, its one flat picture will do
+  if (isMedia && item.pieces && !live) {
+    return src ? <img src={src} alt="" className={css.framePicture} draggable={false} /> : <Wait />;
+  }
+  if (!isMedia || item.pieces) {
+    return (
+      <CardStage>
+        {inView && <ProfileFrame frame={cosmeticValueOf(item)} client={client} />}
+      </CardStage>
+    );
+  }
   return (
     <CardStage>
-      {!whole && inView && <ProfileFrame frame={cosmeticValueOf(item)} client={client} />}
-      {whole && src && <img src={src} alt="" className={css.frameArt} draggable={false} />}
+      {src ? <img src={src} alt="" className={css.frameArt} draggable={false} /> : <Wait />}
     </CardStage>
   );
 }
