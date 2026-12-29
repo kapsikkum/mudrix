@@ -140,9 +140,10 @@ struct CosmeticTile: View {
         }
         .buttonStyle(.plain)
         .disabled(!enabled)
+        .opacity(enabled ? 1 : 0.5)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(L10n.format(worn ? "settings.cosmetics.takeOff" : "settings.cosmetics.wear", item.name))
-        .accessibilityAddTraits(worn ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAddTraits(worn ? [AccessibilityTraits.isButton, .isSelected] : AccessibilityTraits.isButton)
     }
 
     private var wornMark: some View {
@@ -204,7 +205,7 @@ private struct CosmeticArt: View {
         case .decoration: DecorationArt(item: item, me: me, live: live)
         case .effect: EffectArt(item: item, live: live)
         case .nameplate: NameplateArt(item: item, me: me, live: live)
-        case .profileFrame: FrameArt(item: item, me: me)
+        case .profileFrame: FrameArt(item: item, live: live)
         }
     }
 }
@@ -219,8 +220,8 @@ private struct DecorationArt: View {
     var body: some View {
         ZStack {
             AvatarView(name: me.name, url: me.url, id: me.id, size: size)
-            if live, item.url.hasPrefix("mxc://") {
-                CosmeticAnimatedImage(url: item.url)
+            if item.url.hasPrefix("mxc://") {
+                CosmeticTilePicture(url: item.url, live: live)
                     .frame(width: size * 1.2, height: size * 1.2)
                     .allowsHitTesting(false)
             } else {
@@ -230,11 +231,20 @@ private struct DecorationArt: View {
     }
 }
 
-/// A stand-in for a profile card, for the effects to play over
+/// A stand-in for a profile card, for effects to play over and frames to go around
 private struct MiniCard: View {
+    var frame: CosmeticValue? = nil
+
     @Environment(\.theme) private var theme
 
     var body: some View {
+        card
+            .background { ProfileCardFrame(value: frame, layer: "back", pixels: 320) }
+            .overlay { ProfileCardFrame(value: frame, layer: "front", pixels: 320) }
+            .padding(frame == nil ? WZ.Space.space3 : WZ.Space.space6)
+    }
+
+    private var card: some View {
         VStack(spacing: 0) {
             theme.accent.opacity(0.55).frame(height: 26)
             theme.bgPrimary
@@ -248,7 +258,6 @@ private struct MiniCard: View {
                 .padding(.top, 13)
         }
         .clipShape(RoundedRectangle(cornerRadius: WZ.Radius.sm, style: .continuous))
-        .padding(WZ.Space.space3)
     }
 }
 
@@ -263,12 +272,10 @@ private struct EffectArt: View {
 
     @ViewBuilder
     private var effect: some View {
-        if !item.url.hasPrefix("mxc://") {
-            BuiltinEffectPreview(id: item.url)
-        } else if live {
-            CosmeticAnimatedImage(url: item.url)
+        if item.url.hasPrefix("mxc://") {
+            CosmeticTilePicture(url: item.url, live: live)
         } else {
-            CosmeticImage(url: item.url)
+            BuiltinEffectPreview(id: item.url)
         }
     }
 }
@@ -298,26 +305,93 @@ private struct NameplateArt: View {
     private var art: some View {
         if let image = BuiltinCosmetics.nameplate(item.url)?.image {
             Image(image).resizable().scaledToFill()
-        } else if live {
-            CosmeticAnimatedImage(url: item.url)
         } else if item.url.hasPrefix("mxc://") {
-            CosmeticImage(url: item.url, contentMode: .fill)
+            CosmeticTilePicture(url: item.url, live: live, contentMode: .fill)
         }
     }
 }
 
+/// A frame in pieces takes several large files, so until it is worn its one flat picture stands in for it
 private struct FrameArt: View {
     let item: CosmeticPackItem
-    let me: CosmeticMe
+    let live: Bool
 
-    private let size: CGFloat = 44
+    private var isMedia: Bool { item.url.hasPrefix("mxc://") }
 
     var body: some View {
-        let value = CosmeticPacks.parse(.profileFrame, CosmeticPacks.profileValue(of: item))
-        ZStack {
-            CosmeticFramePieces(value: value, layer: "back", size: size)
-            AvatarView(name: me.name, url: me.url, id: me.id, size: size)
-            CosmeticFramePieces(value: value, layer: "front", size: size)
+        if isMedia, !item.pieces.isEmpty, !live {
+            CosmeticTilePicture(url: item.url, live: false)
+                .padding(WZ.Space.space3)
+        } else {
+            MiniCard(frame: item.pieces.isEmpty ? .id(item.url) : .frame(url: item.url, pieces: item.pieces))
         }
+    }
+}
+
+/// A pack cosmetic's picture on a tile: a small still from the server, or the real file when it should play or when the
+/// still is empty (many animations start on a picture with nothing in it). A spinner shows while it comes.
+struct CosmeticTilePicture: View {
+    let url: String
+    var live = false
+    var contentMode: ContentMode = .fit
+
+    @Environment(\.mediaLoader) private var mediaLoader
+    @State private var image: UIImage?
+    @State private var shownURL: String?
+    @State private var loading = true
+
+    var body: some View {
+        ZStack {
+            if let image {
+                picture(image)
+            } else if loading {
+                ProgressView().controlSize(.small)
+            }
+        }
+        .task(id: "\(url)|\(live)") { await load() }
+    }
+
+    @ViewBuilder
+    private func picture(_ image: UIImage) -> some View {
+        if image.images != nil {
+            AnimatedImageView(image: image, contentMode: contentMode == .fill ? .scaleAspectFill : .scaleAspectFit)
+                .allowsHitTesting(false)
+        } else {
+            Image(uiImage: image).resizable().aspectRatio(contentMode: contentMode)
+        }
+    }
+
+    private func load() async {
+        if shownURL != url {
+            image = nil
+            shownURL = url
+        }
+        loading = true
+        defer { loading = false }
+        let still = await mediaLoader?.thumbnail(url, size: 320)
+        let empty = still?.isFullyTransparent ?? true
+        if let still, !empty { image = still }
+        guard live || empty else { return }
+        if let full = await mediaLoader?.image(for: .object(["url": .string(url)]), thumbnailSize: nil, animated: true) {
+            image = full
+        }
+    }
+}
+
+extension UIImage {
+    /// Whether nothing can be seen in the picture
+    var isFullyTransparent: Bool {
+        guard let source = cgImage else { return false }
+        let side = 24
+        var pixels = [UInt8](repeating: 0, count: side * side * 4)
+        let drawn = pixels.withUnsafeMutableBytes { buffer -> Bool in
+            guard let context = CGContext(data: buffer.baseAddress, width: side, height: side, bitsPerComponent: 8,
+                                          bytesPerRow: side * 4, space: CGColorSpaceCreateDeviceRGB(),
+                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+            context.draw(source, in: CGRect(x: 0, y: 0, width: side, height: side))
+            return true
+        }
+        guard drawn else { return false }
+        return stride(from: 3, to: pixels.count, by: 4).allSatisfy { pixels[$0] < 16 }
     }
 }

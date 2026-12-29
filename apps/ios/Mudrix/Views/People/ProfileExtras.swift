@@ -9,22 +9,24 @@ extension Color {
     }
 }
 
-/// The profile picture, with a ring in the person's accent colour when they chose one, inside their frame
+extension MatrixSession {
+    /// The software a person's homeserver runs; nil when it is not known
+    func homeserverSoftware(of userId: String) async -> HomeserverSoftware? {
+        let server = ProfileFields.serverName(of: userId)
+        guard !server.isEmpty, let client else { return nil }
+        return (try? await client.homeserverSoftware(serverName: server)) ?? nil
+    }
+}
+
+/// The profile picture, with a ring in the person's accent colour when they chose one
 struct AccentAvatar: View {
     let userId: String
     let name: String
     let url: String?
     let accent: String?
     var decoration: CosmeticValue? = nil
-    var frame: CosmeticValue? = nil
 
-    var body: some View {
-        ZStack {
-            CosmeticFramePieces(value: frame, layer: "back", size: WZ.SizeAvatar.xl)
-            picture
-            CosmeticFramePieces(value: frame, layer: "front", size: WZ.SizeAvatar.xl)
-        }
-    }
+    var body: some View { picture }
 
     @ViewBuilder
     private var picture: some View {
@@ -38,7 +40,7 @@ struct AccentAvatar: View {
     }
 }
 
-/// Pronouns, local time, what they are playing and the bio, under the name
+/// Local time, what they are playing and the bio, under the name
 struct ProfileAboutView: View {
     let profile: ExtendedProfile
 
@@ -56,11 +58,6 @@ struct ProfileAboutView: View {
 
     var body: some View {
         VStack(spacing: WZ.Space.space3) {
-            if !profile.pronouns.isEmpty {
-                Text(profile.pronouns.joined(separator: ", "))
-                    .font(.wizard(WZ.FontSize.md))
-                    .foregroundStyle(theme.textSecondary)
-            }
             if let timezone = profile.timezone, let local = ProfileFields.localTime(timezone) {
                 Text("\(local.time) \u{00B7} \(relative(local.offsetHours))")
                     .font(.wizard(WZ.FontSize.sm))

@@ -137,18 +137,17 @@ final class CosmeticCatalogTests: XCTestCase {
 
     // MARK: Worn
 
-    func testChipsAreOnePerWornKindInOrderAndSkipWhatIsNotWorn() {
+    func testTheWornAddressIsThatOfTheKindAskedFor() {
         var profile = ExtendedProfile()
-        XCTAssertTrue(CosmeticCatalog.chips(of: profile).isEmpty)
+        XCTAssertNil(CosmeticCatalog.wornURL(of: profile, kind: .decoration))
         profile.profileFrame = .id("vines")
         profile.avatarDecoration = .id("mxc://s/ring")
         profile.nameplate = .nameplate(url: "mxc://s/plate", palette: nil)
         profile.profileEffect = .frame(url: "", pieces: [])
-        XCTAssertEqual(CosmeticCatalog.chips(of: profile), [
-            CosmeticChip(kind: .decoration, url: "mxc://s/ring"),
-            CosmeticChip(kind: .nameplate, url: "mxc://s/plate"),
-            CosmeticChip(kind: .profileFrame, url: "vines"),
-        ])
+        XCTAssertEqual(CosmeticCatalog.wornURL(of: profile, kind: .decoration), "mxc://s/ring")
+        XCTAssertEqual(CosmeticCatalog.wornURL(of: profile, kind: .nameplate), "mxc://s/plate")
+        XCTAssertEqual(CosmeticCatalog.wornURL(of: profile, kind: .profileFrame), "vines")
+        XCTAssertNil(CosmeticCatalog.wornURL(of: profile, kind: .effect))
     }
 
     func testAWornNameIsFoundInTheBuiltInSetAndInPacksOfThatKind() {

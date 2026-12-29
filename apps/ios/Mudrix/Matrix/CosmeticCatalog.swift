@@ -8,12 +8,6 @@ struct CosmeticPackEntry: Equatable, Identifiable {
     var id: String { "\(pack.roomId ?? "")|\(pack.stateKey)" }
 }
 
-/// One worn cosmetic, as a chip that takes it off
-struct CosmeticChip: Equatable {
-    let kind: CosmeticKind
-    let url: String
-}
-
 /// What Settings > Cosmetics lists for one kind, in the order it is drawn
 struct CosmeticLayout: Equatable {
     var uploads: [CosmeticPackItem] = []
@@ -111,12 +105,10 @@ enum CosmeticCatalog {
         }
     }
 
-    /// One chip per worn cosmetic
-    static func chips(of profile: ExtendedProfile) -> [CosmeticChip] {
-        CosmeticKind.allCases.compactMap { kind in
-            guard let url = profile.worn(kind)?.url, !url.isEmpty else { return nil }
-            return CosmeticChip(kind: kind, url: url)
-        }
+    /// The address of what the profile wears of one kind; nil when it wears nothing there
+    static func wornURL(of profile: ExtendedProfile, kind: CosmeticKind) -> String? {
+        guard let url = profile.worn(kind)?.url, !url.isEmpty else { return nil }
+        return url
     }
 
     /// The name of a worn cosmetic, looked up in the built-in set and the packs; nil when none has it
