@@ -87,7 +87,7 @@ export function EmojiVerificationModal() {
               ? isUserVerification
                 ? t('verification.waitingForConfirmUser', { user: state.otherUserId })
                 : t('verification.waitingForConfirm')
-              : state.otherUserId
+              : isUserVerification
                 ? t('verification.waitingFor', { user: state.otherUserId })
                 : t('verification.waitingForOther')}
           </span>
@@ -122,7 +122,7 @@ export function EmojiVerificationModal() {
           <CheckCircleIcon size={32} style={{ color: vars.color.success }} />
           <span className={css.doneMsgTitle}>{t('verification.complete')}</span>
           <span className={css.doneMsgSubtitle}>
-            {state.otherUserId
+            {isUserVerification
               ? t('verification.deviceVerified', { user: state.otherUserId })
               : t('verification.deviceVerifiedOther')}
           </span>

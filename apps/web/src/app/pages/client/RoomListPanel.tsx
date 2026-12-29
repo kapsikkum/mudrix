@@ -170,7 +170,7 @@ const HOME_DMS_CATEGORY = 'home-dms';
 const DM_FILTER_LABEL_KEYS: Record<DmFilterMode, string> = {
   all: 'explore.filterAll',
   unread: 'whatsNew.unread',
-  friends: 'inbox.tabFriends',
+  friends: 'friends.title',
   favourites: 'nav.favourites',
 };
 

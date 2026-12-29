@@ -205,7 +205,7 @@ internal fun VerificationSheet(model: VerificationModel, onDismiss: () -> Unit) 
                 is VerificationModel.Step.Incoming -> {
                     PhIcon("shield-warning", size = WZ.SizeIcon.xxl, tint = theme.warningColor)
                     val text = if (step.isSelf) {
-                        L10n.format("verification.newSignInDetected", step.otherUser)
+                        tr("verification.newSignInDetected")
                     } else {
                         L10n.format("verification.verificationRequestFrom", step.otherUser)
                     }
