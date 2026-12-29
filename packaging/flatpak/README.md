@@ -341,11 +341,11 @@ fake account, never against the real profile):
    shows the same version); the software center agrees after an AppStream refresh. If the
    center still shows the older version, refresh again before concluding the update failed.
 
-Evidence (2026-12-29): on the reporting machine `flatpak remote-ls --user kapsikkum-apps`
-shows `chat.mudrix.desktop` `stable` **26.12.21**, matching the deployed user install
-(`flatpak list`: `chat.mudrix.desktop stable 26.12.21`). The full previous-stable →
-current update run (steps 3–4) is a private-install QA procedure; it was not run against
-the real user installation.
+Evidence (2026-12-29): a private installation seeded with the checksum-verified 26.12.20
+bundle from a disposable signed repository updated to **26.12.21** from the signed public
+`kapsikkum-apps` remote. The refreshed AppStream XML, `remote-ls` and `flatpak list` agreed
+on 26.12.21. The exported launcher resolved to the active `stable` commit `690d111e24c8`.
+This checked the deployment and catalog, not the About screen or a graphical software center.
 
 ## Known limitations
 
