@@ -3,7 +3,10 @@ package chat.mudrix.android.matrix
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 
 /** Reads the cosmetic packs a room, a subscription or the account's own uploads hold, and keeps them for a while */
 object CosmeticPackStore {
@@ -13,6 +16,7 @@ object CosmeticPackStore {
 
     private val roomPacks = HashMap<String, Entry>()
     private val introByUrl = HashMap<String, String>()
+    private val personalLock = Mutex()
     private var introAt = 0L
 
     /** Drops what has been read, after a pack was subscribed to or edited */
@@ -95,58 +99,69 @@ object CosmeticPackStore {
         forget()
     }
 
+    /** What a new upload got: the `mxc://` URL for the profile field, its shortcode in the pack and the name it shows */
+    class Uploaded(val url: String, val shortcode: String, val body: String)
+
     /**
-     * Uploads a picture as a custom cosmetic of [kind]: the media goes to the media repo, and the personal pack
+     * Uploads a file as a custom cosmetic of [kind]: the original bytes go to the media repo, and the personal pack
      * (`im.ponies.user_emotes`, the one the web uploads to) gets an entry with that kind's usage.
-     * Returns the `mxc://` URL to store in the profile field.
+     * [fileName] names the upload. Nothing is written when the pack cannot be read.
      */
     suspend fun uploadPersonal(
         session: MatrixSession,
         kind: CosmeticKind,
         bytes: ByteArray,
         mimetype: String,
-        name: String,
-    ): String {
+        fileName: String,
+    ): Uploaded {
         val client = session.client ?: error("not signed in")
         val url = client.uploadMedia(bytes, mimetype)
-        val existing = session.accountDataJSON(CosmeticPacks.USER_PACK) as? kotlinx.serialization.json.JsonObject
-        val previousImages = existing?.get("images") as? kotlinx.serialization.json.JsonObject
-        val base = name.lowercase()
-            .replace(Regex("[^a-z0-9_-]"), "_")
-            .replace(Regex("_+"), "_")
-            .trim('_')
-            .ifEmpty { kind.name }
-        var shortcode = base
-        var counter = 1
-        while (previousImages?.containsKey(shortcode) == true) shortcode = "${base}_${counter++}"
-        val usage = when (kind) {
-            CosmeticKind.decoration -> listOf("avatar_decoration", "profile_decoration", "avatar_frame")
-            CosmeticKind.effect -> listOf("profile_effect")
-            CosmeticKind.nameplate -> listOf("nameplate")
-            CosmeticKind.profile_frame -> listOf("profile_frame")
+        var shortcode = ""
+        updatePersonal(session) { existing ->
+            CosmeticUploads.withUpload(existing, kind, url, mimetype, bytes.size.toLong(), fileName)
+                .also { shortcode = it.shortcode }
+                .content
         }
-        val images = LinkedHashMap<String, JsonElement>()
-        previousImages?.forEach { (key, value) -> images[key] = value }
-        images[shortcode] = kotlinx.serialization.json.buildJsonObject {
-            put("url", kotlinx.serialization.json.JsonPrimitive(url))
-            put("usage", kotlinx.serialization.json.JsonArray(usage.map { kotlinx.serialization.json.JsonPrimitive(it) }))
-            put("body", kotlinx.serialization.json.JsonPrimitive(name))
-            put("mimetype", kotlinx.serialization.json.JsonPrimitive(mimetype))
-        }
-        val fields = LinkedHashMap<String, JsonElement>()
-        existing?.forEach { (key, value) -> if (key != "images") fields[key] = value }
-        if ("displayName" !in fields) fields["displayName"] = kotlinx.serialization.json.JsonPrimitive("personal")
-        if ("usage" !in fields) {
-            fields["usage"] = kotlinx.serialization.json.JsonArray(
-                listOf("emoticon", "sticker").map { kotlinx.serialization.json.JsonPrimitive(it) },
-            )
-        }
-        fields["images"] = kotlinx.serialization.json.JsonObject(images)
-        val content = kotlinx.serialization.json.JsonObject(fields)
-        session.setAccountDataJSON(CosmeticPacks.USER_PACK, content)
-        forget()
-        return url
+        return Uploaded(url, shortcode, CosmeticUploads.bodyOf(fileName, kind.name))
     }
+
+    /** Changes the name an upload is shown under */
+    suspend fun renamePersonal(session: MatrixSession, shortcode: String, body: String) {
+        updatePersonal(session) { CosmeticUploads.renamed(it, shortcode, body) }
+    }
+
+    /** Removes one upload from the personal pack */
+    suspend fun deletePersonal(session: MatrixSession, shortcode: String) {
+        updatePersonal(session) { CosmeticUploads.without(it, shortcode) }
+    }
+
+    /**
+     * Reads the personal pack from the server, changes it and writes it back. One change runs at a time, and a read
+     * that fails throws before anything is written. The emoji and sticker settings go through here too.
+     */
+    suspend fun updatePersonal(session: MatrixSession, change: (JsonObject?) -> JsonObject): JsonObject =
+        personalLock.withLock {
+            val client = session.client ?: error("not signed in")
+            try {
+                CosmeticUploads.readChangeWrite(
+                    read = { client.accountData(CosmeticPacks.USER_PACK) },
+                    write = { client.setAccountData(CosmeticPacks.USER_PACK, it) },
+                    change = change,
+                )
+            } finally {
+                forget()
+            }
+        }
+
+    /** The personal pack as the server has it (null when there is none); a failed read throws */
+    suspend fun readPersonal(session: MatrixSession): JsonObject? {
+        val client = session.client ?: error("not signed in")
+        return CosmeticUploads.existingOf(client.accountData(CosmeticPacks.USER_PACK))
+    }
+
+    /** The account's own uploaded cosmetics, of every kind; a failed read throws instead of looking like none */
+    suspend fun uploads(session: MatrixSession): List<CosmeticPacks.Item> =
+        CosmeticPacks.parsePack(null, "personal", listOf(readPersonal(session)))?.items.orEmpty()
 
     /** The one-shot image a pack effect opens with, looked up among the packs this account can see */
     suspend fun effectIntro(session: MatrixSession, mxc: String): String? {
