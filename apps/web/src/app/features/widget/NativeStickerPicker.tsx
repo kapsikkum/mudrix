@@ -9,6 +9,7 @@ import { getErrorMessage } from '@/util/error';
 import { useAtom } from 'jotai';
 import { roomSettingsRoomIdAtom, roomSettingsTabAtom } from '@/app/store/atoms';
 import { useRoomImagePacks, type ImagePack, type ImagePackImage } from '@/app/hooks/useImagePacks';
+import { useFreshImagePacks } from '@/app/hooks/useUserPacks';
 import { useDelayedFlag } from '@/app/hooks/useDelayedFlag';
 import { AuthMediaImg } from '@/app/components/AuthMediaImg';
 import { Tooltip } from '@/app/components/Tooltip';
@@ -125,6 +126,7 @@ export function NativeStickerPicker({
     });
   }, []);
 
+  useFreshImagePacks(client);
   const imagePacks = useRoomImagePacks(client, roomId);
   const grouped = useMemo(() => imagePacks && stickerGroups(imagePacks), [imagePacks]);
   const loading = grouped === null;

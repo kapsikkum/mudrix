@@ -557,7 +557,7 @@
         "usage": "Utilizzo",
         "usageSticker": "Adesivo",
         "usageEmoji": "Emoji (reazioni)",
-        "usageBoth": "Entrambi",
+        "usageBoth": "Adesivi ed emoji",
         "images": "Immagini",
         "addImages": "Aggiungi immagini",
         "someSkipped_one": "{{count}} file saltato: formato non supportato",

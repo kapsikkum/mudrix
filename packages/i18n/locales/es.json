@@ -557,7 +557,7 @@
         "usage": "Uso",
         "usageSticker": "Sticker",
         "usageEmoji": "Emoji (reacciones)",
-        "usageBoth": "Ambos",
+        "usageBoth": "Stickers y emoji",
         "images": "Imágenes",
         "addImages": "Añadir imágenes",
         "someSkipped_one": "{{count}} archivo omitido: formato no compatible",

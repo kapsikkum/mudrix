@@ -557,7 +557,7 @@
         "usage": "Uso",
         "usageSticker": "Figurinha",
         "usageEmoji": "Emoji (reações)",
-        "usageBoth": "Ambos",
+        "usageBoth": "Figurinhas e emoji",
         "images": "Imagens",
         "addImages": "Adicionar imagens",
         "someSkipped_one": "{{count}} arquivo ignorado: formato não suportado",

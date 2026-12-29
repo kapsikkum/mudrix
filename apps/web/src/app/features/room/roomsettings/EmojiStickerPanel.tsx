@@ -13,7 +13,12 @@ import { useConfirm } from '@/app/hooks/useConfirm';
 import { useToast } from '@/app/hooks/useToast';
 import { useCanSendState } from '@/app/hooks/useCanSendState';
 import { useRoomDetails } from '@/app/data';
-import { invalidateImagePacks, packKindOf, type PackKind } from '@/app/hooks/useUserPacks';
+import {
+  packKindOf,
+  showSavedPack,
+  useRoomPackContents,
+  type PackKind,
+} from '@/app/hooks/useUserPacks';
 import { getErrorMessage } from '@/util/error';
 import { Button, IconButton } from '@/app/components/Button';
 import { Input } from '@/app/components/Input';
@@ -24,7 +29,6 @@ import { vars } from '@/theme/vars.css';
 import {
   ROOM_PACK_STABLE,
   ROOM_PACK_UNSTABLE,
-  ROOM_PACK_TYPES,
   mergePackImageMap,
   mergePackInfo,
 } from '@/app/features/settings/emojis/imagePackTypes';
@@ -73,37 +77,6 @@ type Scope = 'emoji' | 'cosmetic';
 function usageModeToArray(mode: string): string[] {
   if (mode === 'both') return ['emoticon', 'sticker'];
   return [mode];
-}
-
-function isMeaningfulPackContent(content: Record<string, unknown> | undefined): boolean {
-  if (!content || typeof content !== 'object') return false;
-  const pack = content.pack;
-  if (pack && typeof pack === 'object' && Object.keys(pack as Record<string, unknown>).length > 0) {
-    return true;
-  }
-  const images = content.images;
-  return !!images && typeof images === 'object' && Object.keys(images).length > 0;
-}
-
-async function readRoomPackContents(
-  client: MudrixClient,
-  roomId: string
-): Promise<Map<string, Record<string, unknown>[]>> {
-  const byStateKey = new Map<string, Record<string, unknown>[]>();
-  const results = await Promise.all(
-    ROOM_PACK_TYPES.map((type) => client.stateEventsOfType(roomId, type).catch(() => []))
-  );
-  for (const events of results) {
-    for (const [stateKey, content] of events) {
-      const list = byStateKey.get(stateKey);
-      if (list) list.push(content);
-      else byStateKey.set(stateKey, [content]);
-    }
-  }
-  for (const [stateKey, contents] of byStateKey) {
-    if (!contents.some(isMeaningfulPackContent)) byStateKey.delete(stateKey);
-  }
-  return byStateKey;
 }
 
 function getPackEvents(
@@ -204,7 +177,8 @@ export function EmojiStickerPanel({ client, roomId, scope = 'emoji' }: Props) {
 
   const can = useCanSendState(roomId);
   const canManage = can(PONIES_ROOM_EMOTES);
-  const [packs, setPacks] = useState<PackData[]>([]);
+  const packContents = useRoomPackContents(client, roomId);
+  const packs = useMemo(() => parsePacks(packContents), [packContents]);
   const [editing, setEditing] = useState<PackData | null>(null);
   // The pack open in the read-only preview (cosmetics only).
   const [previewing, setPreviewing] = useState<{ pack: PackData; kind: PackKind } | null>(null);
@@ -233,39 +207,6 @@ export function EmojiStickerPanel({ client, roomId, scope = 'emoji' }: Props) {
   // State keys for the packs of the current plan, so a retried save is idempotent.
   const planKeysRef = useRef<string[]>([]);
 
-  const reload = useCallback(async () => {
-    const packEvents = await readRoomPackContents(client, roomId);
-    setPacks(parsePacks(packEvents));
-  }, [client, roomId]);
-
-  useEffect(() => {
-    let cancelled = false;
-    setPacks([]);
-    readRoomPackContents(client, roomId)
-      .then((packEvents) => {
-        if (!cancelled) setPacks(parsePacks(packEvents));
-      })
-      .catch(() => {});
-    const onState = (event: Event) => {
-      const { roomId: changedRoom, eventType } = (
-        event as CustomEvent<{ roomId: string; eventType: string }>
-      ).detail;
-      if (changedRoom !== roomId || !(ROOM_PACK_TYPES as readonly string[]).includes(eventType)) {
-        return;
-      }
-      readRoomPackContents(client, roomId)
-        .then((packEvents) => {
-          if (!cancelled) setPacks(parsePacks(packEvents));
-        })
-        .catch(() => {});
-    };
-    window.addEventListener('mudrix:state', onState);
-    return () => {
-      cancelled = true;
-      window.removeEventListener('mudrix:state', onState);
-    };
-  }, [client, roomId]);
-
   useEffect(() => () => uploadAbortRef.current?.abort(), []);
 
   const canCreatePack = newPackName.trim().length > 0 && canManage;
@@ -282,8 +223,7 @@ export function EmojiStickerPanel({ client, roomId, scope = 'emoji' }: Props) {
         images: {},
       };
       await sendPackStateEvents(client, roomId, stateKey, content);
-      void reload();
-      invalidateImagePacks();
+      showSavedPack(client, roomId, stateKey, content);
       setCreateModalOpen(false);
       setNewPackName('');
       setNewPackUsage(defaultUsage);
@@ -293,7 +233,7 @@ export function EmojiStickerPanel({ client, roomId, scope = 'emoji' }: Props) {
       creatingRef.current = false;
       setCreating(false);
     }
-  }, [canCreatePack, newPackName, newPackUsage, defaultUsage, client, roomId, reload, toast, t]);
+  }, [canCreatePack, newPackName, newPackUsage, defaultUsage, client, roomId, toast, t]);
 
   // Plan for the upload dialog: shortcodes, estimated size and how many packs it will take.
   const uploadPlan = useMemo(() => {
@@ -406,6 +346,7 @@ export function EmojiStickerPanel({ client, roomId, scope = 'emoji' }: Props) {
           content,
           controller.signal
         );
+        showSavedPack(client, roomId, planKeysRef.current[i], content);
       }
 
       toast.success(
@@ -423,8 +364,6 @@ export function EmojiStickerPanel({ client, roomId, scope = 'emoji' }: Props) {
       setUploadPackName('');
       setUploadFiles([]);
       setUploadPackUsage(defaultUsage);
-      void reload();
-      invalidateImagePacks();
     } catch (err) {
       toast.error(
         isTooLargeError(err)
@@ -448,7 +387,6 @@ export function EmojiStickerPanel({ client, roomId, scope = 'emoji' }: Props) {
     roomId,
     isSpace,
     resetUploadPlan,
-    reload,
     toast,
     t,
   ]);
@@ -456,12 +394,12 @@ export function EmojiStickerPanel({ client, roomId, scope = 'emoji' }: Props) {
   const handleSavePack = useCallback(
     async (updated: PackData) => {
       // Incremental: unchanged event types are not re-sent, and nothing waits for the sync echo.
-      await sendPackStateEvents(client, roomId, updated.stateKey, buildPackContent(updated));
-      void reload();
-      invalidateImagePacks();
+      const content = buildPackContent(updated);
+      await sendPackStateEvents(client, roomId, updated.stateKey, content);
+      showSavedPack(client, roomId, updated.stateKey, content);
       setEditing(null);
     },
-    [client, roomId, reload]
+    [client, roomId]
   );
 
   const handleSplitPack = useCallback(
@@ -471,14 +409,14 @@ export function EmojiStickerPanel({ client, roomId, scope = 'emoji' }: Props) {
         const stateKey = part.stateKey || crypto.randomUUID();
         // Packs are saved one after another; each already honours the rate limit.
 
-        await sendPackStateEvents(client, roomId, stateKey, buildPackContent(part));
+        const content = buildPackContent(part);
+        await sendPackStateEvents(client, roomId, stateKey, content);
+        showSavedPack(client, roomId, stateKey, content);
       }
       toast.success(t('room.settings.emojis.splitDone', { count: parts.length }));
-      void reload();
-      invalidateImagePacks();
       setEditing(null);
     },
-    [client, roomId, reload, toast, t]
+    [client, roomId, toast, t]
   );
 
   const handleDelete = useCallback(
@@ -497,13 +435,12 @@ export function EmojiStickerPanel({ client, roomId, scope = 'emoji' }: Props) {
             withRateLimitRetry(() => client.setStateEvent(roomId, type, pack.stateKey, empty))
           )
         );
-        void reload();
-        invalidateImagePacks();
+        showSavedPack(client, roomId, pack.stateKey, empty);
       } catch (err) {
         toast.error(t('common.saveFailed', { error: getErrorMessage(err) }));
       }
     },
-    [client, confirmDialog, roomId, reload, toast, t]
+    [client, confirmDialog, roomId, toast, t]
   );
 
   if (editing) {

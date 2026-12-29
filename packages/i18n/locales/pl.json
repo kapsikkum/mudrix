@@ -567,7 +567,7 @@
         "usage": "Użycie",
         "usageSticker": "Naklejka",
         "usageEmoji": "Emoji (reakcje)",
-        "usageBoth": "Oba",
+        "usageBoth": "Naklejki i emoji",
         "images": "Obrazy",
         "addImages": "Dodaj obrazy",
         "someSkipped_one": "Pominięto: {{count}}. Nieobsługiwany format pliku",
