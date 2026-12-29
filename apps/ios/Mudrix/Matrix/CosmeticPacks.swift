@@ -220,9 +220,6 @@ enum CosmeticPacks {
         return url
     }
 
-    /// The id a value is compared against when a picker shows what is selected
-    static func storedId(_ value: CosmeticValue?) -> String? { value?.url }
-
     /// The palette of a nameplate value, from the value or the built-in list
     static func nameplatePalette(_ value: CosmeticValue?) -> String? {
         switch value {
@@ -348,6 +345,16 @@ enum CosmeticPacks {
     /// The items of one pack that are of `kind`
     static func items(of pack: CosmeticPack, kind: CosmeticKind) -> [CosmeticPackItem] {
         pack.items.filter { $0.kind == kind }
+    }
+
+    /// A stored value of `kind`, read the way the profile fields are
+    static func parse(_ kind: CosmeticKind, _ value: JSONValue?) -> CosmeticValue? {
+        switch kind {
+        case .decoration: return parseDecoration(value)
+        case .effect: return parseEffect(value)
+        case .nameplate: return parseNameplate(value)
+        case .profileFrame: return parseFrame(value)
+        }
     }
 
     /// The profile value of a pack item, in the shape the profile readers read back
