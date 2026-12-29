@@ -32,6 +32,8 @@ export function WhatsNewPanel({ variant }: { variant: WhatsNewPanelVariant }) {
   if (!entry) return null;
 
   const expanded = resolveWhatsNewExpanded(stored, entry.version);
+  // The footer opens upward from the bottom of the sidebar; Home opens downward.
+  const pointsUp = variant === 'footer' ? !expanded : expanded;
   const unread = isWhatsNewUnread(seen, entry.version);
 
   const toggle = () => {
@@ -68,7 +70,7 @@ export function WhatsNewPanel({ variant }: { variant: WhatsNewPanelVariant }) {
               <span className={css.srOnly}>{t('whatsNew.unread')}</span>
             </>
           )}
-          {expanded ? (
+          {pointsUp ? (
             <CaretUpIcon size={16} className={css.chevron} aria-hidden />
           ) : (
             <CaretDownIcon size={16} className={css.chevron} aria-hidden />
