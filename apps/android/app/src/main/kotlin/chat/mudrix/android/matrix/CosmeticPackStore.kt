@@ -17,6 +17,7 @@ object CosmeticPackStore {
     private val roomPacks = HashMap<String, Entry>()
     private val introByUrl = HashMap<String, String>()
     private val personalLock = Mutex()
+    private val subscriptionLock = Mutex()
     private var introAt = 0L
 
     /** Drops what has been read, after a pack was subscribed to or edited */
@@ -91,12 +92,26 @@ object CosmeticPackStore {
         return results.flatMap { it.first }.sortedBy { it.displayName.lowercase() }
     }
 
-    /** Writes both subscription events, so clients that only know one of them see the same list */
-    suspend fun saveSubscriptions(session: MatrixSession, rooms: Map<String, Map<String, JsonElement>>) {
-        val content = CosmeticPacks.subscriptionsJson(rooms)
-        for (type in CosmeticPacks.SUBSCRIPTION_TYPES) session.setAccountDataJSON(type, content)
-        // The just-picked packs are read again at once instead of after the cache expires.
-        forget()
+    /**
+     * Changes the subscription list. Both events are read from the server first and written back with the change, one
+     * change at a time; a read that fails writes nothing.
+     */
+    suspend fun updateSubscriptions(
+        session: MatrixSession,
+        change: (Map<String, Map<String, JsonElement>>) -> Map<String, Map<String, JsonElement>>,
+    ): Map<String, Map<String, JsonElement>> = subscriptionLock.withLock {
+        val client = session.client ?: error("not signed in")
+        try {
+            CosmeticPacks.readChangeWriteSubscriptions(
+                types = CosmeticPacks.SUBSCRIPTION_TYPES,
+                read = { client.accountData(it) },
+                write = { type, content -> client.setAccountData(type, content) },
+                change = change,
+            )
+        } finally {
+            // The just-picked packs are read again at once instead of after the cache expires.
+            forget()
+        }
     }
 
     /** What a new upload got: the `mxc://` URL for the profile field, its shortcode in the pack and the name it shows */

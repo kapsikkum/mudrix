@@ -352,15 +352,21 @@ internal fun CosmeticsSettings(onBack: () -> Unit) {
     }
 
     // What is worn comes from the server each time it matters, so a stale screen never wears or removes the wrong thing
-    suspend fun currentProfile(): ExtendedProfile {
-        val client = session.client
-        if (client != null && me != null) {
-            runCatching { client.profileFields(me) }.getOrNull()?.let { profile = ProfileFields.parse(it) }
-        }
+    suspend fun freshProfile(): ExtendedProfile {
+        val client = session.client ?: throw IllegalStateException("not signed in")
+        val id = me ?: throw IllegalStateException("not signed in")
+        profile = ProfileFields.parse(client.profileFields(id))
         return profile
     }
 
-    LaunchedEffect(session.client, me) { currentProfile() }
+    // Wearing may fall back to what is shown when the profile cannot be read
+    suspend fun shownProfile(): ExtendedProfile = try {
+        freshProfile()
+    } catch (_: Exception) {
+        profile
+    }
+
+    LaunchedEffect(session.client, me) { shownProfile() }
     LaunchedEffect(session.client) { reloadUploads() }
     LaunchedEffect(session.client, showPacks) { reloadPacks() }
 
@@ -388,8 +394,7 @@ internal fun CosmeticsSettings(onBack: () -> Unit) {
         val roomId = pack.roomId ?: return
         scope.launch {
             try {
-                val existing = CosmeticPackStore.subscriptions(session)
-                CosmeticPackStore.saveSubscriptions(session, CosmeticPacks.withSubscription(existing, roomId, pack.stateKey, on))
+                CosmeticPackStore.updateSubscriptions(session) { CosmeticPacks.withSubscription(it, roomId, pack.stateKey, on) }
                 reloadPacks()
             } catch (e: Exception) {
                 error = L10n.format("common.saveFailed", e.message ?: "")
@@ -400,7 +405,7 @@ internal fun CosmeticsSettings(onBack: () -> Unit) {
     fun toggleWear(item: CosmeticPacks.Item) {
         scope.launch {
             try {
-                val worn = storedKey(valueOf(currentProfile(), item.kind)) == item.url
+                val worn = storedKey(valueOf(shownProfile(), item.kind)) == item.url
                 val stored = if (worn) null else CosmeticPacks.valueOf(item)
                 session.writeProfileField(keysOf(item.kind), stored)
                 profile = withValue(profile, item.kind, stored?.let { CosmeticPacks.parseValue(it) })
@@ -427,13 +432,17 @@ internal fun CosmeticsSettings(onBack: () -> Unit) {
     fun delete(item: CosmeticPacks.Item) {
         scope.launch {
             try {
-                CosmeticPackStore.deletePersonal(session, item.shortcode)
-                reloadUploads()
-                if (storedKey(valueOf(currentProfile(), item.kind)) == item.url) {
+                // Taken off first: a failure after this leaves an upload that is still there, never a worn one that is gone
+                if (storedKey(valueOf(freshProfile(), item.kind)) == item.url) {
                     session.writeProfileField(keysOf(item.kind), null)
                     profile = withValue(profile, item.kind, null)
                     if (me != null) ProfileCosmeticsCache.invalidate(me)
+                    if (storedKey(valueOf(freshProfile(), item.kind)) == item.url) {
+                        throw IllegalStateException(L10n.format("common.somethingWentWrong"))
+                    }
                 }
+                CosmeticPackStore.deletePersonal(session, item.shortcode)
+                reloadUploads()
                 error = null
             } catch (e: Exception) {
                 error = L10n.format("common.saveFailed", e.text)

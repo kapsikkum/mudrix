@@ -114,6 +114,25 @@ object CosmeticUploads {
         return JsonObject(fields)
     }
 
+    /**
+     * [existing] with an emoji or sticker added under [wanted], which replaces an emoji of that name. A cosmetic with
+     * that name is never replaced: the emoji gets a free shortcode instead.
+     */
+    fun withEmoji(existing: JsonObject?, wanted: String, url: String, mimetype: String): Added {
+        val images = imagesOf(existing)
+        val shortcode = if (images[wanted]?.let { CosmeticPacks.isCosmeticImage(existing, it) } == true) {
+            PackUpload.uniqueShortcode(wanted, images.keys.toMutableSet())
+        } else {
+            wanted
+        }
+        val image = linkedMapOf<String, JsonElement>(
+            "url" to JsonPrimitive(url),
+            "body" to JsonPrimitive(wanted),
+            "info" to JsonObject(linkedMapOf<String, JsonElement>("mimetype" to JsonPrimitive(mimetype))),
+        )
+        return Added(withImage(existing, shortcode, JsonObject(image)), shortcode)
+    }
+
     /** [existing] with the name of one image changed; nothing else in it is touched */
     fun renamed(existing: JsonObject?, shortcode: String, body: String): JsonObject {
         val images = imagesOf(existing)

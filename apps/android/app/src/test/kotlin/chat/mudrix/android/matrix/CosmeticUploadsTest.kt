@@ -289,4 +289,48 @@ class CosmeticUploadsTest {
         assertEquals(CosmeticUploads.Check.Accepted("image/png"), CosmeticUploads.check(CosmeticKind.effect, png(ten + 1)))
         assertEquals(CosmeticUploads.Check.TooLarge(15), CosmeticUploads.check(CosmeticKind.effect, png(fifteen + 1)))
     }
+
+    @Test
+    fun anEmojiTakesTheShortcodeItWasGivenWhenFree() {
+        val existing = json(personalPack)
+        val added = CosmeticUploads.withEmoji(existing, "wave", "mxc://example.org/wave", "image/gif")
+        assertEquals("wave", added.shortcode)
+        val image = added.content["images"]!!.jsonObject["wave"]!!.jsonObject
+        assertEquals("wave", image["body"]!!.jsonPrimitive.content)
+        assertEquals("image/gif", image["info"]!!.jsonObject["mimetype"]!!.jsonPrimitive.content)
+        assertEquals(existing["pack"], added.content["pack"])
+        assertEquals(existing["org.example.unknown"], added.content["org.example.unknown"])
+    }
+
+    @Test
+    fun anEmojiReplacesAnEmojiOfTheSameName() {
+        val added = CosmeticUploads.withEmoji(json(personalPack), "smile", "mxc://example.org/new", "image/png")
+        assertEquals("smile", added.shortcode)
+        assertEquals("mxc://example.org/new", added.content["images"]!!.jsonObject["smile"]!!.jsonObject["url"]!!.jsonPrimitive.content)
+    }
+
+    @Test
+    fun anEmojiNeverReplacesACosmeticOfTheSameName() {
+        val existing = json(personalPack)
+        val added = CosmeticUploads.withEmoji(existing, "halo", "mxc://example.org/new", "image/png")
+        assertEquals("halo_2", added.shortcode)
+        val images = added.content["images"]!!.jsonObject
+        assertEquals(existing["images"]!!.jsonObject["halo"], images["halo"])
+        assertEquals("mxc://example.org/new", images["halo_2"]!!.jsonObject["url"]!!.jsonPrimitive.content)
+        assertEquals("halo", images["halo_2"]!!.jsonObject["body"]!!.jsonPrimitive.content)
+    }
+
+    @Test
+    fun theFreeShortcodeSkipsEverythingTaken() {
+        val existing = json(
+            """{"images":{"halo":{"url":"mxc://x/h","usage":["profile_decoration"]},"halo_2":{"url":"mxc://x/h2"}}}""",
+        )
+        assertEquals("halo_3", CosmeticUploads.withEmoji(existing, "halo", "mxc://x/new", "image/png").shortcode)
+    }
+
+    @Test
+    fun anEmojiInAPackOfCosmeticsStillNeverReplacesOne() {
+        val existing = json("""{"pack":{"usage":["nameplate"]},"images":{"plate":{"url":"mxc://x/p"}}}""")
+        assertEquals("plate_2", CosmeticUploads.withEmoji(existing, "plate", "mxc://x/new", "image/png").shortcode)
+    }
 }
