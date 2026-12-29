@@ -1,7 +1,7 @@
 import Foundation
 
 /// Uploading your own decorations, effects, nameplates and profile frames into your personal pack
-/// (`im.ponies.user_emotes`), as the web's `uploadUser*` and `deleteUser*` in `useUserPacks.ts`
+/// (`im.ponies.user_emotes`), as the web's `personalPack.ts`
 enum CosmeticUpload {
     /// The largest picture taken for a custom cosmetic of this kind
     static func maxMegabytes(of kind: CosmeticKind) -> Int {
