@@ -1,8 +1,8 @@
 // Generates a patched tauri-runtime-cef copy at build time (no vendoring):
 // cargo metadata (locked) -> git archive of the pinned rev -> git apply.
-// Five temporary patches (Wayland app-id, Wayland frameless drag regions,
+// Six temporary patches (Wayland app-id, Wayland frameless drag regions,
 // native-Wayland drag-and-drop, CEF popup scheme registration, native-Wayland
-// window-state geometry) are applied
+// window-state geometry, native-Wayland window icon) are applied
 // to the copy; each auto-skips when the pinned source already carries an
 // equivalent upstream fix (marker check, then reverse-apply check) and
 // fails clearly on drift. Caller cleans up via the returned cleanup().
@@ -110,6 +110,23 @@ export function windowStatePatchAction(source) {
   const resizes = /set_bounds\(Some\(&bounds\)\)/.test(text);
   const guardedUnminimize = /Unminimize => \{[^}]*is_minimized\(\) != 0/s.test(text);
   if (resizes && guardedUnminimize) return 'skip';
+  return 'apply';
+}
+
+/** The one pinned-runtime source the native-Wayland window-icon patch touches. */
+export const WINDOW_ICON_SOURCE_FILE = 'src/wayland/window.rs';
+
+/**
+ * Whether the pinned source already gives the native Wayland window its icon
+ * upstream: the CEF window gets `set_window_icon`/`set_window_app_icon` from
+ * the window attributes. Partial matches still try to apply (and then fail
+ * clearly on drift).
+ */
+export function windowIconPatchAction(source) {
+  const text = typeof source === 'string' ? source : Object.values(source ?? {}).join('\n');
+  const setsIcons = /set_window_icon\(/.test(text) && /set_window_app_icon\(/.test(text);
+  const usesAttrs = /window_icon/.test(text.replace(/set_window_(app_)?icon/g, ''));
+  if (setsIcons && usesAttrs) return 'skip';
   return 'apply';
 }
 
@@ -221,6 +238,11 @@ const PATCH_DEFS = {
     driftHint:
       'Check whether upstream made set_size resize the native Wayland window (set_bounds) and guarded unminimize against maximized windows; otherwise refresh apps/desktop/patches/wayland-window-state.patch.',
   },
+  'wayland-window-icon': {
+    label: 'wayland-window-icon workaround',
+    driftHint:
+      'Check whether upstream passes the window icon to the native Wayland CEF window (set_window_icon / set_window_app_icon, and WindowMessage::SetIcon); otherwise refresh apps/desktop/patches/wayland-window-icon.patch.',
+  },
 };
 
 function idFromPatchPath(path) {
@@ -228,6 +250,7 @@ function idFromPatchPath(path) {
   if (path.includes('drag-drop')) return 'wayland-drag-drop';
   if (path.includes('popup')) return 'cef-popup-schemes';
   if (path.includes('window-state')) return 'wayland-window-state';
+  if (path.includes('window-icon')) return 'wayland-window-icon';
   return 'wayland-appid';
 }
 
@@ -237,6 +260,7 @@ function normalizePatches({
   dragDropPatchPath,
   popupPatchPath,
   windowStatePatchPath,
+  windowIconPatchPath,
   patchPaths,
 }) {
   const entries = [];
@@ -264,6 +288,7 @@ function normalizePatches({
   add('wayland-drag-drop', dragDropPatchPath);
   add('cef-popup-schemes', popupPatchPath);
   add('wayland-window-state', windowStatePatchPath);
+  add('wayland-window-icon', windowIconPatchPath);
   return entries;
 }
 
@@ -278,6 +303,7 @@ export function generatePatchedRuntime({
   dragDropPatchPath,
   popupPatchPath,
   windowStatePatchPath,
+  windowIconPatchPath,
   patchPaths,
   triple = linuxTargetTriple(),
 }) {
@@ -305,6 +331,7 @@ export function generatePatchedRuntime({
     dragDropPatchPath,
     popupPatchPath,
     windowStatePatchPath,
+    windowIconPatchPath,
     patchPaths,
   });
   const root = mkdtempSync(join(tmpdir(), 'mudrix-runtime-patches-'));
@@ -349,6 +376,9 @@ export function generatePatchedRuntime({
         pristineSkip.add(patch.id);
       }
       if (patch.id === 'wayland-window-state' && windowStatePatchAction(winSource) === 'skip') {
+        pristineSkip.add(patch.id);
+      }
+      if (patch.id === 'wayland-window-icon' && windowIconPatchAction(winSource) === 'skip') {
         pristineSkip.add(patch.id);
       }
     }
