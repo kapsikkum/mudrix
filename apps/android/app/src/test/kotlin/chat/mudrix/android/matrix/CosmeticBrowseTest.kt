@@ -268,4 +268,15 @@ class CosmeticBrowseTest {
         val t2 = saves.begin(deco)
         assertTrue(saves.run(deco, t2) { } is LastWins.Outcome.Saved)
     }
+
+    @Test
+    fun aStillWithNothingToSeeIsBlank() {
+        assertTrue(CosmeticStills.isBlank(IntArray(576)))
+        assertTrue(CosmeticStills.isBlank(IntArray(576) { 0x0aff0000 }))
+        assertTrue(CosmeticStills.isBlank(IntArray(576) { 0x00ffffff }))
+        val oneVisible = IntArray(576).also { it[300] = 0x80ff0000.toInt() }
+        assertFalse(CosmeticStills.isBlank(oneVisible))
+        assertFalse(CosmeticStills.isBlank(IntArray(576) { 0xff000000.toInt() }))
+        assertTrue(CosmeticStills.isBlank(IntArray(0)))
+    }
 }

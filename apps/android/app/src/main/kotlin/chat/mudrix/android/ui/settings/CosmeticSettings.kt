@@ -14,13 +14,11 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -43,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -50,7 +49,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.zIndex
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -81,14 +80,10 @@ import chat.mudrix.android.ui.WizardSearchField
 import chat.mudrix.android.ui.WizardTopBar
 import chat.mudrix.android.ui.cosmetics.BuiltinEffects
 import chat.mudrix.android.ui.cosmetics.CosmeticCatalog
-import chat.mudrix.android.ui.cosmetics.EffectOverlay
-import chat.mudrix.android.ui.cosmetics.FrameBox
-import chat.mudrix.android.ui.cosmetics.NameplateBox
 import chat.mudrix.android.ui.cosmetics.ProfileCosmeticsCache
-import chat.mudrix.android.ui.cosmetics.resolveCosmetics
-import chat.mudrix.android.ui.people.AccentAvatar
-import chat.mudrix.android.ui.people.BANNER_RATIO
-import chat.mudrix.android.ui.people.ProfileBanner
+import chat.mudrix.android.ui.people.PersonRowOf
+import chat.mudrix.android.ui.people.ProfileSheetCard
+import chat.mudrix.android.ui.people.rememberHomeserverSoftware
 import chat.mudrix.android.ui.people.TextFieldDialog
 import chat.mudrix.android.ui.people.rememberImagesPicker
 import chat.mudrix.android.ui.theme.theme
@@ -210,6 +205,7 @@ internal fun CosmeticsSettings(onBack: () -> Unit) {
     var packsLoading by remember { mutableStateOf(true) }
     var packsFailed by remember { mutableStateOf(false) }
     var uploading by remember { mutableStateOf(0) }
+    var supported by remember { mutableStateOf(true) }
     var uploadKind by remember { mutableStateOf(CosmeticKind.decoration) }
     var renaming by remember { mutableStateOf<CosmeticPacks.Item?>(null) }
     var renameText by remember { mutableStateOf("") }
@@ -223,7 +219,6 @@ internal fun CosmeticsSettings(onBack: () -> Unit) {
     val view = remember(kind, uploads, packGroups, builtins, query) {
         CosmeticBrowse.view(kind, uploads, packGroups.first, packGroups.second, builtins.getValue(kind), query)
     }
-    val cosmetics = resolveCosmetics(shown)
 
     fun fail(error: Throwable) =
         CopyToast.show(L10n.format("common.saveFailed", error.text), CopyToast.Kind.error)
@@ -258,11 +253,16 @@ internal fun CosmeticsSettings(onBack: () -> Unit) {
     }
 
     LaunchedEffect(session.client, me) { runCatching { freshProfile() } }
+    LaunchedEffect(session.client) {
+        val client = session.client ?: return@LaunchedEffect
+        supported = runCatching { client.supportsExtendedProfiles() }.getOrDefault(true)
+    }
     LaunchedEffect(session.client) { reloadUploads() }
     LaunchedEffect(session.client) { reloadPacks() }
 
     /** Shows the change now and saves it behind; resolves to whether it was saved (`null` takes off what is worn) */
     fun wear(of: CosmeticKind, item: CosmeticPacks.Item?): Deferred<Boolean> {
+        if (!supported) return CompletableDeferred(false)
         val stored = item?.let { CosmeticPacks.valueOf(it) }
         val value = stored?.let { CosmeticPacks.parseValue(it) }
         drafts = drafts + (of to WornDraft(value))
@@ -363,6 +363,7 @@ internal fun CosmeticsSettings(onBack: () -> Unit) {
     }
 
     val ownName = session.displayName ?: me.orEmpty()
+    val statusText = session.customStatus?.text
     val wornItems = remember(uploads, packs) { uploads + packs.flatMap { it.items } }
     val kindName = { of: CosmeticKind -> L10n.format("settings.cosmetics.kindPlural.${of.name}") }
 
@@ -399,6 +400,7 @@ internal fun CosmeticsSettings(onBack: () -> Unit) {
                                         ownName = ownName,
                                         ownAvatar = session.avatarUrl,
                                         onPress = { press(cell.item) },
+                                        enabled = supported,
                                         menu = if (cell.own) menuOf(cell.item) else null,
                                     )
                                 }
@@ -462,18 +464,24 @@ internal fun CosmeticsSettings(onBack: () -> Unit) {
                         Notice(tr("settings.cosmetics.unreadable"), tr("common.retry")) { scope.launch { reloadUploads() } }
                     }
                 }
-                item(key = "preview") {
-                    OwnProfileCard(cosmetics, ownName, me.orEmpty(), session.avatarUrl, shown.accent)
+                if (!supported) {
+                    item(key = "unsupported") {
+                        Text(
+                            tr("settings.account.extendedProfileUnsupported"),
+                            Modifier.padding(horizontal = WZ.Space.space6),
+                            style = wizardFont(WZ.FontSize.sm),
+                            color = theme.danger,
+                        )
+                    }
                 }
-                item(key = "chips") {
-                    WornChips(
-                        KINDS.mapNotNull { of ->
-                            WornCosmetics.wornKey(shown, of)?.let { url ->
-                                Triple(of, url, CosmeticBrowse.nameOf(of, url, builtins.getValue(of), wornItems, kindName(of)))
-                            }
-                        },
-                        onTakeOff = { of -> wear(of, null) },
-                    )
+                item(key = "preview") {
+                    LivePreview(kind, shown, ownName, me.orEmpty(), session.avatarUrl, statusText)
+                }
+                wornUrl?.let { url ->
+                    item(key = "worn") {
+                        val name = CosmeticBrowse.nameOf(kind, url, builtins.getValue(kind), wornItems, kindName(kind))
+                        WornRow(tr("settings.cosmetics.kind.${kind.name}"), name, supported) { wear(kind, null) }
+                    }
                 }
                 item(key = "tabs") { KindTabs(tab) { tab = it } }
                 if (view.canSearch) {
@@ -627,22 +635,25 @@ private fun PackHeader(name: String, source: String, added: Boolean, onAdd: () -
     }
 }
 
-/** The four kinds side by side; the one shown is underlined */
+/** The four kinds, the one shown underlined; when they do not fit in a row (large text, a long language) they wrap */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun KindTabs(selected: Int, onSelect: (Int) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = WZ.Space.space6).selectableGroup()) {
+    FlowRow(
+        Modifier.fillMaxWidth().padding(horizontal = WZ.Space.space6).selectableGroup(),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+    ) {
         KINDS.forEachIndexed { index, of ->
             val on = index == selected
             Box(
                 Modifier
-                    .weight(1f)
                     .heightIn(min = 48.dp)
                     .selectable(selected = on, role = Role.Tab, onClick = { onSelect(index) }),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     tr("settings.cosmetics.tab.${of.name}"),
-                    Modifier.padding(horizontal = WZ.Space.space1),
+                    Modifier.padding(horizontal = WZ.Space.space4),
                     style = wizardFont(WZ.FontSize.sm, if (on) FontWeight.SemiBold else FontWeight.Medium),
                     color = if (on) theme.textPrimary else theme.textMuted,
                     textAlign = TextAlign.Center,
@@ -661,54 +672,44 @@ private fun KindTabs(selected: Int, onSelect: (Int) -> Unit) {
     }
 }
 
-/** What is worn, one chip each; a chip takes it off, and shows even when its pack is gone */
-@OptIn(ExperimentalLayoutApi::class)
+/** What is worn in the kind shown: the kind, the name (even when its pack is gone) and a button to take it off */
 @Composable
-private fun WornChips(worn: List<Triple<CosmeticKind, String, String>>, onTakeOff: (CosmeticKind) -> Unit) {
-    if (worn.isEmpty()) return
-    FlowRow(
-        Modifier.fillMaxWidth().padding(horizontal = WZ.Space.space6),
-        horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3),
+private fun WornRow(kindLabel: String, name: String, enabled: Boolean, onTakeOff: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = WZ.Space.space6, end = WZ.Space.space3),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4),
     ) {
-        for ((of, _, name) in worn) {
-            CapsuleButton(name, "x", L10n.format("settings.cosmetics.takeOff", name)) { onTakeOff(of) }
-        }
+        Text(kindLabel, style = wizardFont(WZ.FontSize.sm), color = theme.textMuted, maxLines = 1)
+        Text(
+            name,
+            Modifier.weight(1f),
+            style = wizardFont(WZ.FontSize.md, FontWeight.SemiBold),
+            color = theme.textPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (enabled) IconAction("x", L10n.format("settings.cosmetics.takeOff", name), tint = theme.textMuted, onClick = onTakeOff)
     }
 }
 
-/** A compact copy of your profile card as others see it: frame, banner with effect, decoration, nameplate; no bio */
+/**
+ * What other people see of you with what is worn now, drawn by the same code as the profile sheet. The nameplate is not
+ * on the card, so that tab shows a member list row instead. It takes no input.
+ */
 @Composable
-private fun OwnProfileCard(cosmetics: CosmeticCatalog.Cosmetics?, name: String, userId: String, avatarUrl: String?, accent: String?) {
-    FrameBox(cosmetics?.frame.orEmpty(), Modifier.fillMaxWidth().padding(horizontal = WZ.Space.space6)) {
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(WZ.Radius.lg)).background(theme.bgSecondary)) {
-            Box(Modifier.fillMaxWidth().zIndex(1f)) {
-                Box(Modifier.fillMaxWidth().aspectRatio(BANNER_RATIO).background(theme.accent.copy(alpha = 0.45f))) {
-                    ProfileBanner(userId)
-                    EffectOverlay(cosmetics?.effect, null, Modifier.matchParentSize())
-                }
-                Box(
-                    Modifier.align(Alignment.BottomStart).padding(start = WZ.Space.space5).offset(y = WZ.SizeAvatar.xl / 2),
-                    contentAlignment = Alignment.BottomEnd,
-                ) {
-                    AccentAvatar(userId, name, avatarUrl, accent, cosmetics?.decoration)
-                }
+private fun LivePreview(kind: CosmeticKind, worn: ExtendedProfile, name: String, userId: String, avatarUrl: String?, statusText: String?) {
+    val context = LocalContext.current
+    // Others who show packs see them, whatever this phone's switch says
+    val cosmetics = remember(worn) { CosmeticCatalog.resolve(context, worn, showPacks = true) }
+    val software = rememberHomeserverSoftware(userId)
+    Box(Modifier.fillMaxWidth().padding(horizontal = WZ.Space.space6).clearAndSetSemantics {}) {
+        if (kind == CosmeticKind.nameplate) {
+            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(WZ.Radius.lg)).background(theme.groupedRow)) {
+                PersonRowOf(cosmetics, name, userId, avatarUrl, onClick = null)
             }
-            NameplateBox(cosmetics?.nameplate, Modifier.fillMaxWidth()) {
-                Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(
-                            start = WZ.Space.space5,
-                            end = WZ.Space.space5,
-                            top = WZ.SizeAvatar.xl / 2 + WZ.Space.space3,
-                            bottom = WZ.Space.space4,
-                        ),
-                    verticalArrangement = Arrangement.spacedBy(WZ.Space.space1),
-                ) {
-                    Text(name, style = wizardFont(WZ.FontSize.xl, FontWeight.Bold), color = theme.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(userId, style = wizardFont(WZ.FontSize.sm), color = theme.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            }
+        } else {
+            ProfileSheetCard(userId, name, avatarUrl, worn, cosmetics, statusText, software, presence = "online")
         }
     }
 }

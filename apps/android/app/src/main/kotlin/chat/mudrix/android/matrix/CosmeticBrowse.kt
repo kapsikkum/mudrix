@@ -175,3 +175,12 @@ class LastWins<K> {
         }
     }
 }
+
+/** Stills of cosmetics. Many animations start on an empty first frame, which says nothing about them. */
+object CosmeticStills {
+    /** Alpha below this counts as nothing seen */
+    const val SEEN = 16
+
+    /** Whether nothing can be seen in a picture's ARGB [pixels] */
+    fun isBlank(pixels: IntArray): Boolean = pixels.all { (it ushr 24) < SEEN }
+}
