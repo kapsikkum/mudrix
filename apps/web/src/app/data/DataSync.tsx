@@ -76,6 +76,17 @@ export function DataSync({ client }: { client: MudrixClient }) {
         stale.clear();
       }, STALE_DELAY_MS);
     };
+    // A saved pack arrives as two events, and reading packs again fetches the room's whole state
+    let packTimer: ReturnType<typeof setTimeout> | undefined;
+    const packRooms = new Set<string>();
+    const refreshPacks = (roomId: string) => {
+      packRooms.add(roomId);
+      clearTimeout(packTimer);
+      packTimer = setTimeout(() => {
+        packRooms.forEach((id) => invalidateImagePacks(client, id));
+        packRooms.clear();
+      }, STALE_DELAY_MS);
+    };
     let syncState: SyncState | null = null;
     let restartTimer: ReturnType<typeof setTimeout> | undefined;
     const restartSync = () => {
@@ -124,13 +135,14 @@ export function DataSync({ client }: { client: MudrixClient }) {
         staleQueries(roomId, eventType).forEach(markStale);
         if (eventType === 'm.space.child' || eventType === 'm.space.parent') refreshGraph();
         if (/^(im\.ponies\.room_emotes|m\.room\.image_pack|m\.space\.parent)$/.test(eventType))
-          invalidateImagePacks();
+          refreshPacks(roomId);
         window.dispatchEvent(new CustomEvent('mudrix:state', { detail: { roomId, eventType } }));
       }),
     ];
     return () => {
       clearTimeout(graphTimer);
       clearTimeout(staleTimer);
+      clearTimeout(packTimer);
       clearTimeout(restartTimer);
       window.removeEventListener('online', restartSync);
       subscriptions.forEach((s) => s.cancel());

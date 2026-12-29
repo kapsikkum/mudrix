@@ -557,7 +557,7 @@
         "usage": "Kullanım",
         "usageSticker": "Çıkartma",
         "usageEmoji": "Emoji (tepkiler)",
-        "usageBoth": "İkisi de",
+        "usageBoth": "Çıkartma ve emoji",
         "images": "Görseller",
         "addImages": "Görsel ekle",
         "someSkipped_one": "{{count}} dosya atlandı: desteklenmeyen biçim",

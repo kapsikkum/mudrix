@@ -11,6 +11,13 @@ import {
   mergePackInfo,
   parsePackInfo,
 } from '@/app/features/settings/emojis/imagePackTypes';
+import {
+  applySavedState,
+  cachedStateEvents,
+  expireStateEvents,
+  knownStateEvents,
+  type StateEntry,
+} from '@/app/hooks/packStateCache';
 import { mudrixKey } from '@/util/namespace';
 import { mergeSubscriptions, subscriptionRooms } from '@/util/cosmeticPacks';
 import { getErrorMessage } from '@/util/error';
@@ -70,36 +77,6 @@ type PackContent = Record<string, unknown>;
 
 const packListeners = new Set<() => void>();
 
-const STATE_TTL_MS = 5 * 60_000;
-let stateRequests = new WeakMap<
-  MatrixClient,
-  Map<string, { at: number; events: Promise<[string, string, PackContent][]> }>
->();
-
-function stateEvents(
-  client: MatrixClient,
-  roomId: string,
-  types: readonly string[]
-): Promise<[string, string, PackContent][]> {
-  let byKey = stateRequests.get(client);
-  if (!byKey) {
-    byKey = new Map();
-    stateRequests.set(client, byKey);
-  }
-  const key = `${roomId}\n${types.join('\n')}`;
-  const hit = byKey.get(key);
-  if (hit && Date.now() - hit.at < STATE_TTL_MS) return hit.events;
-  const events = client.stateEventsOfTypes(roomId, [...types]) as Promise<
-    [string, string, PackContent][]
-  >;
-  const entry = { at: Date.now(), events };
-  byKey.set(key, entry);
-  events.catch(() => {
-    if (byKey.get(key) === entry) byKey.delete(key);
-  });
-  return events;
-}
-
 let packIndexCache = new WeakMap<
   MatrixClient,
   {
@@ -108,10 +85,39 @@ let packIndexCache = new WeakMap<
   }
 >();
 
-export function invalidateImagePacks(): void {
-  stateRequests = new WeakMap();
+function announcePackChange(): void {
   packIndexCache = new WeakMap();
   packListeners.forEach((listener) => listener());
+}
+
+/** Reads the packs of one room, or of every room, again */
+export function invalidateImagePacks(client: MatrixClient, roomId?: string): void {
+  expireStateEvents(client, { roomId });
+  announcePackChange();
+}
+
+/** Shows a pack that was just saved straight away; reading it back can take a slow server a while */
+export function showSavedPack(
+  client: MatrixClient,
+  roomId: string,
+  stateKey: string,
+  content: PackContent
+): void {
+  applySavedState(client, roomId, stateKey, content, ROOM_PACK_TYPES);
+  announcePackChange();
+}
+
+const PICKER_REFRESH_MS = 30_000;
+
+/**
+ * Sync leaves out state changes when many messages arrive at once, so packs are read again when
+ * a picker opens. The ones already known stay on screen meanwhile.
+ */
+export function useFreshImagePacks(client: MatrixClient | null): void {
+  useEffect(() => {
+    if (!client) return;
+    if (expireStateEvents(client, { olderThanMs: PICKER_REFRESH_MS })) announcePackChange();
+  }, [client]);
 }
 
 export function usePackRevision(): number {
@@ -175,11 +181,18 @@ export async function readRoomPackContents(
   roomId: string,
   onError?: (error: unknown) => void
 ): Promise<Map<string, PackContent[]>> {
-  const byStateKey = new Map<string, PackContent[]>();
-  const events = await stateEvents(client, roomId, ROOM_PACK_TYPES).catch((error) => {
+  const events = await cachedStateEvents(client, roomId, ROOM_PACK_TYPES).catch((error) => {
     onError?.(error);
     return [];
   });
+  return groupPackContents(client, events);
+}
+
+function groupPackContents(
+  client: MatrixClient,
+  events: readonly StateEntry[]
+): Map<string, PackContent[]> {
+  const byStateKey = new Map<string, PackContent[]>();
   for (const type of ROOM_PACK_TYPES) {
     for (const [eventType, stateKey, content] of events) {
       if (eventType !== type) continue;
@@ -233,8 +246,33 @@ export async function findPackSourceForImage(
   return null;
 }
 
+/** A room's packs for its settings page: the known ones at once, then what the server has now */
+export function useRoomPackContents(
+  client: MatrixClient,
+  roomId: string
+): Map<string, PackContent[]> {
+  const revision = usePackRevision();
+  const [contents, setContents] = useState<Map<string, PackContent[]>>(new Map());
+
+  useEffect(() => invalidateImagePacks(client, roomId), [client, roomId]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const known = knownStateEvents(client, roomId, ROOM_PACK_TYPES) ?? [];
+    setContents(groupPackContents(client, known));
+    void readRoomPackContents(client, roomId).then((read) => {
+      if (!cancelled) setContents(read);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [client, roomId, revision]);
+
+  return contents;
+}
+
 export async function canonicalParents(client: MatrixClient, roomId: string): Promise<string[]> {
-  const parents = await stateEvents(client, roomId, ['m.space.parent']).catch(() => []);
+  const parents = await cachedStateEvents(client, roomId, ['m.space.parent']).catch(() => []);
   return parents.filter(([, , content]) => !!content?.canonical).map(([, stateKey]) => stateKey);
 }
 
@@ -480,7 +518,7 @@ export async function saveFavoritePacks(
     client.setAccountData(EMOTE_ROOMS_STABLE, { rooms }),
   ]);
   // The newly picked packs are read again at once instead of after the state cache expires.
-  invalidateImagePacks();
+  invalidateImagePacks(client);
 }
 
 export async function getAllRoomsPacks(

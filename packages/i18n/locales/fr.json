@@ -557,7 +557,7 @@
         "usage": "Utilisation",
         "usageSticker": "Autocollant",
         "usageEmoji": "Émoji (réactions)",
-        "usageBoth": "Les deux",
+        "usageBoth": "Autocollants et émojis",
         "images": "Images",
         "addImages": "Ajouter des images",
         "someSkipped_one": "{{count}} fichier ignoré : format non pris en charge",

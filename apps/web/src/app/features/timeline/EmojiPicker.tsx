@@ -23,6 +23,7 @@ import { useRecentEmoji } from '@/app/hooks/useRecentEmoji';
 import { contextMenuAtom } from '@/app/features/contextMenu/contextMenuAtom';
 import { useCoarsePointer } from '@/app/hooks/useCoarsePointer';
 import { useImagePacks } from '@/app/hooks/useImagePacks';
+import { useFreshImagePacks } from '@/app/hooks/useUserPacks';
 import { useDelayedFlag } from '@/app/hooks/useDelayedFlag';
 import { useBackToClose } from '@/app/hooks/useBackToClose';
 import { useOutsideDismiss, usePickerDrawer } from '@/app/hooks/usePickerShell';
@@ -161,6 +162,7 @@ export function EmojiPicker({
     return recent.filter((r) => r.url || isEmojiVersionSupported(r.emoji, maxEmojiVersion));
   }, [recent, searchQuery, maxEmojiVersion, emojiReady]);
 
+  useFreshImagePacks(ctx?.client ?? null);
   const { packs: imagePacks, loading: packsLoading } = useImagePacks(
     ctx?.client ?? null,
     ctx?.roomId ?? null

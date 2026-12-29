@@ -557,7 +557,7 @@
         "usage": "用途",
         "usageSticker": "スタンプ",
         "usageEmoji": "絵文字（リアクション）",
-        "usageBoth": "両方",
+        "usageBoth": "スタンプと絵文字",
         "images": "画像",
         "addImages": "画像を追加",
         "someSkipped_one": "{{count}} 件のファイルをスキップしました: 非対応の形式です",
