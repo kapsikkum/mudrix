@@ -53,7 +53,7 @@ import {
   useFriendsState,
   type Friend,
 } from '@/app/features/inbox/useFriends';
-import { startDm } from '@/app/hooks/useDms';
+import { getMatrixClientOrNull } from '@/client/initMatrix';
 import { useToast } from '@/app/hooks/useToast';
 import { getErrorMessage } from '@/util/error';
 import { AddFriendButton } from './AddFriendButton';
@@ -242,9 +242,8 @@ export function HomeWelcome({ client }: { client: MudrixClient }) {
   // Friend actions and room-invite actions serialize against each other (see Inbox).
   const anyActionBusy = friendBusyId !== null || inviteActions.busyId !== null;
 
-  // Opens the Inbox on an explicit tab (or its default when none is named); the Inbox consumes
-  // and clears the request, so the next plain opening is unaffected.
-  const openInbox = (tab: InboxTab | null = null) => {
+  // Only this opening is directed to the requested tab.
+  const openInbox = (tab: InboxTab) => {
     setInboxInitialTab(tab);
     setInboxOpen(true);
   };
@@ -267,15 +266,18 @@ export function HomeWelcome({ client }: { client: MudrixClient }) {
   // the busy claim (`begin`, which also refuses with no client) covers the DM open, failures
   // toast, and the friendship room id is never navigated to.
   const messageFriend = async (friend: Friend) => {
-    if (!client || inviteActions.busyId) return;
+    if (client !== getMatrixClientOrNull() || inviteActions.busyId) return;
     if (!beginFriendAction(friend.userId, 'message')) return;
     try {
-      const roomId = await startDm(friend.userId);
+      const roomId = await client.startDm(friend.userId);
+      if (client !== getMatrixClientOrNull()) return;
       setCurrentRoomId(roomId);
       setSidebarView('dms');
       navigate(roomPath('dm', roomId));
     } catch (err) {
-      toast.error(t('friends.actionFailed', { error: getErrorMessage(err) }));
+      if (client === getMatrixClientOrNull()) {
+        toast.error(t('friends.actionFailed', { error: getErrorMessage(err) }));
+      }
     } finally {
       endFriendAction(friend.userId);
     }
@@ -499,12 +501,14 @@ export function HomeWelcome({ client }: { client: MudrixClient }) {
           })}
         </ul>
       )}
-      {(friendsView.truncated || outgoingCount > 0) && (
+      {(acceptedFriends.length > 0 || outgoingCount > 0) && (
         <div className={css.friendsFooter}>
-          {friendsView.truncated && (
+          {acceptedFriends.length > 0 && (
             <button type="button" className={css.panelAction} onClick={() => openInbox('friends')}>
               {t('timeline.home.inboxLink')}
-              <span className={css.friendsCount}>{friendsView.matchCount}</span>
+              {friendsView.truncated && (
+                <span className={css.friendsCount}>{friendsView.matchCount}</span>
+              )}
             </button>
           )}
           {outgoingCount > 0 && (
@@ -650,7 +654,11 @@ export function HomeWelcome({ client }: { client: MudrixClient }) {
                 icon={<BellRingingIcon size={16} weight="fill" />}
                 title={t('timeline.home.unreadMentionsHeading')}
                 action={
-                  <button type="button" className={css.panelAction} onClick={() => openInbox()}>
+                  <button
+                    type="button"
+                    className={css.panelAction}
+                    onClick={() => openInbox('mentions')}
+                  >
                     {t('timeline.home.inboxLink')}
                   </button>
                 }
@@ -705,7 +713,11 @@ export function HomeWelcome({ client }: { client: MudrixClient }) {
                 icon={<EnvelopeSimpleIcon size={16} weight="fill" />}
                 title={t('timeline.home.pendingInvitesHeading')}
                 action={
-                  <button type="button" className={css.panelAction} onClick={() => openInbox()}>
+                  <button
+                    type="button"
+                    className={css.panelAction}
+                    onClick={() => openInbox('invites')}
+                  >
                     {t('timeline.home.inboxLink')}
                   </button>
                 }

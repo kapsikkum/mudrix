@@ -49,10 +49,9 @@ import {
   friendList,
   incomingFriendRequests,
   outgoingFriendRequests,
-  useFriends,
+  useFriendsState,
   type Friend,
 } from './useFriends';
-import { startDm } from '@/app/hooks/useDms';
 import { formatUserId } from '@/util/matrix';
 import * as css from './Inbox.css';
 import { vars } from '@/theme/vars.css';
@@ -99,7 +98,7 @@ function InboxContent({ mobile = false }: { mobile?: boolean }) {
   const sendReadReceipts = useAtomValue(sendReadReceiptsAtom);
 
   const invites = useInvites();
-  const friends = useFriends(client);
+  const { friends, loaded: friendsLoaded } = useFriendsState(client);
   const incomingFriends = useMemo(
     () => incomingFriendRequests(friends).sort((a, b) => (b.since ?? 0) - (a.since ?? 0)),
     [friends]
@@ -325,10 +324,11 @@ function InboxContent({ mobile = false }: { mobile?: boolean }) {
   };
 
   const handleMessageFriend = async (friend: Friend) => {
-    if (busyId) return;
+    if (!client || client !== getMatrixClientOrNull() || busyId) return;
     if (!beginFriendAction(friend.userId, 'message')) return;
     try {
-      const roomId = await startDm(friend.userId);
+      const roomId = await client.startDm(friend.userId);
+      if (client !== getMatrixClientOrNull()) return;
       setCurrentRoomId(roomId);
       setSidebarView('dms');
       closeForRoom();
@@ -444,7 +444,11 @@ function InboxContent({ mobile = false }: { mobile?: boolean }) {
       </div>
 
       <div className={css.content}>
-        {activeCount === 0 ? (
+        {tab === 'friends' && !friendsLoaded ? (
+          <div className={css.empty} role="status">
+            {t('common.loading')}
+          </div>
+        ) : activeCount === 0 ? (
           <div className={css.empty}>
             {tab === 'invites'
               ? t('inbox.emptyInvites')
