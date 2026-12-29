@@ -1120,7 +1120,7 @@ impl MudrixClient {
                     if self.sdk().get_room(id).map(|r| r.state()) == Some(RoomState::Joined) =>
                 {
                     tracing::warn!("Joined {id}, but finishing the join failed: {e}");
-                    self.clear_dropped(&id);
+                    self.clear_dropped(id);
                     Ok(id.to_string())
                 }
                 Some(id) => {
