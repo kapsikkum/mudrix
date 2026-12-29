@@ -145,12 +145,7 @@ import { collectSpaceItems, type SpaceTreeItem } from './spaceListFold';
 import { splitArchived, splitArchivedHierarchy } from '@/app/features/room/archivedRooms';
 import type { DmEntry } from '@/app/hooks/useDms';
 import { friendList, useFriendsState } from '@/app/features/inbox/useFriends';
-import {
-  DM_FILTER_MODES,
-  filterDms,
-  isDmFilterActive,
-  type DmFilterMode,
-} from './dmFilter';
+import { DM_FILTER_MODES, filterDms, isDmFilterActive, type DmFilterMode } from './dmFilter';
 
 const LIST_OVERSCAN = 5;
 
@@ -637,7 +632,11 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
   // sort, virtualisation and keyboard list built from the rows — intact.
   const [dmFilter, setDmFilter] = useState<DmFilterMode>('all');
   const [dmQuery, setDmQuery] = useState('');
-  const { friends } = useFriendsState(client);
+  const showDmFilter = isDmView || (mergeHomeAndDms && !isSpaceView);
+  const { friends, loaded: friendsLoaded } = useFriendsState(
+    showDmFilter && dmFilter === 'friends' ? client : null
+  );
+  const loadingDmFriends = dmFilter === 'friends' && !friendsLoaded;
   const acceptedFriendIds = useMemo(
     () => new Set(friendList(friends).map((friend) => friend.userId)),
     [friends]
@@ -670,15 +669,13 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
   }, [dmFilterAccountId, resetDmFilter]);
   // The bar belongs to the DM heading standalone; merged into Home it filters the DMs
   // wherever Home has put them, so it sits above the list there.
-  const showDmFilter = isDmView || (mergeHomeAndDms && !isSpaceView);
   const mergedDmFilterEmpty =
     showDmFilter && !isDmView && dmFilterActive && dms.length > 0 && filteredDms.length === 0;
   // A filtered merged Home shows a fragment: saving its order would write only the
   // visible ids (favourite/home order, section anchors) and drop the hidden DMs from
   // it, so drag-reordering stays off until the filter clears. Moving a single room
   // between groups writes no order and stays available.
-  const dmFilterBlocksReorder =
-    !isDmView && !isSpaceView && mergeHomeAndDms && dmFilterActive;
+  const dmFilterBlocksReorder = !isDmView && !isSpaceView && mergeHomeAndDms && dmFilterActive;
 
   // Modern keeps categories that are still empty, so channels can be put in them
   const rawHierarchyItems = useSpaceHierarchy(
@@ -2522,7 +2519,11 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
       return (
         <div ref={roomListRef} className={css.roomList}>
           <div className={css.emptyList}>
-            {dmFilterActive && dms.length > 0 ? t('nav.noMatches') : t('nav.noDms')}
+            {loadingDmFriends
+              ? t('common.loading')
+              : dmFilterActive && dms.length > 0
+                ? t('nav.noMatches')
+                : t('nav.noDms')}
           </div>
         </div>
       );
@@ -2643,11 +2644,8 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
 
       {showDmFilter && (
         <div className={css.dmFilterBar}>
-          <div
-            className={css.dmFilterChips}
-            role="group"
-            aria-label={t('room.dm.directMessages')}
-          >
+          {!isDmView && <span className={css.dmFilterEmpty}>{t('room.dm.directMessages')}</span>}
+          <div className={css.dmFilterChips} role="group" aria-label={t('room.dm.directMessages')}>
             {DM_FILTER_MODES.map((mode) => (
               <button
                 key={mode}
@@ -2673,7 +2671,11 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
             placeholder={t('room.settings.members.searchMembersPlaceholder')}
             aria-label={t('room.members.searchHint')}
           />
-          {mergedDmFilterEmpty && <p className={css.dmFilterEmpty}>{t('nav.noMatches')}</p>}
+          {mergedDmFilterEmpty && (
+            <p className={css.dmFilterEmpty}>
+              {loadingDmFriends ? t('common.loading') : t('nav.noMatches')}
+            </p>
+          )}
         </div>
       )}
 
