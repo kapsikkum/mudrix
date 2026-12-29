@@ -50,7 +50,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "prepare": "husky",
-    "test:ci": "node tools/ci/icons-gate.mjs && node tools/ci/i18n-keys-gate.mjs && node --test tools/ci/assemble-release.test.mjs tools/help/build.test.mjs tools/site/build.test.mjs apps/desktop/scripts/verify-cef-distribution.test.mjs apps/desktop/scripts/wayland-appid-patch.test.mjs tools/cef-codecs/generate-fixtures.test.mjs tools/cef-codecs/check-artifact.test.mjs tools/cef-codecs/build-cef-source.test.mjs tools/cef-codecs/package-cef-candidate.test.mjs packages/i18n/scripts/build.test.mjs"
+    "test:ci": "node tools/ci/icons-gate.mjs && node tools/ci/i18n-keys-gate.mjs && node --test tools/ci/assemble-release.test.mjs tools/help/build.test.mjs tools/site/build.test.mjs apps/desktop/scripts/linux-signer.test.mjs apps/desktop/scripts/verify-cef-distribution.test.mjs apps/desktop/scripts/wayland-appid-patch.test.mjs tools/cef-codecs/generate-fixtures.test.mjs tools/cef-codecs/check-artifact.test.mjs tools/cef-codecs/build-cef-source.test.mjs tools/cef-codecs/package-cef-candidate.test.mjs packages/i18n/scripts/build.test.mjs"
   },
   "engines": {
     "node": ">=22"

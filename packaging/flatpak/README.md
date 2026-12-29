@@ -44,8 +44,10 @@ touch `packaging/flatpak/` or the workflow itself.
    as the `flatpak-stage` artifact (one day). The sandbox checker's self-test also runs here.
 2. **flatpak** (`ubuntu-latest`): verifies the stage checksums, fetches Flathub's `shared-modules`
    at a pinned commit, installs the GNOME SDK for the runner user and runs `flatpak-builder` on
-   `chat.mudrix.desktop-cef.yml`, producing `mudrix.flatpak` on the `stable` branch with the
-   Flathub runtime repository recorded. The shared modules build `libayatana-appindicator`,
+   `chat.mudrix.desktop-cef.yml`, producing `mudrix.flatpak` on the branch chosen from the
+   version — `next` for a `-next.N` version, `stable` otherwise (the manifest sets no `branch:`,
+   so `flatpak-builder --default-branch` and `build-bundle`'s branch argument decide the ref) —
+   with the Flathub runtime repository recorded. The shared modules build `libayatana-appindicator`,
    which Tauri's tray dlopens at startup; the GNOME runtime does not ship it. A fail-closed
    `check-package-sandbox.sh` preflight then runs on the builder-produced `/app` tree
    (Zypak is built inside the SDK by the manifest, so only now can the full tree be
@@ -66,6 +68,12 @@ Download and unzip the artifact on a Linux machine with Flatpak, then:
 flatpak install --user ./mudrix.flatpak
 flatpak run chat.mudrix.desktop
 ```
+
+The bundle installs the branch it was built for (`next` for a `-next.N` version, `stable`
+otherwise; the `26.12.22-next.2` bundle predates branch selection and lands on `stable` — see
+"Branches, the launcher, and QA builds"). Confirm with
+`flatpak list --user --app --columns=name,application,branch,version`, and run a specific branch
+with `flatpak run --branch=<branch> chat.mudrix.desktop` when more than one branch is installed.
 
 The bundle names `https://flathub.org/repo/flathub.flatpakrepo` as its runtime repository, so the
 GNOME 51 runtime is fetched from Flathub on first install. Check it with
@@ -205,8 +213,9 @@ picker for other files. The portal grant lasts for the session.
 ## CEF + Zypak (production payload)
 
 The production payload is the CEF build (#312) packed by
-`chat.mudrix.desktop-cef.yml`: same app id, GNOME 51 runtime, `stable`
-branch and finish-args permissions model as the former WebKit package,
+`chat.mudrix.desktop-cef.yml`: same app id, GNOME 51 runtime, the same
+branch-per-version (`stable` or `next`, chosen by CI from the version) and finish-args permissions
+model as the former WebKit package,
 but the CEF binary + `lib/mudrix` runtime launched through Zypak
 (pinned at the tested release, mimic strategy forced in the wrapper),
 because Chromium's own sandbox cannot initialise inside Flatpak and its
@@ -221,8 +230,8 @@ disposable smoke/migration harnesses under `cef-zypak/` remain QA-only
 
 Publishing needs no new decision: the bundle rides the existing
 controls above (workflow artifact on manual/PR runs; `release.yml`
-attaches it on a version tag), still on the `stable` branch under the
-same app id, so installs update and reopen in place. Remaining QA
+attaches it on a version tag), on the version's branch under the
+same app id, so installs update and reopen in place on that branch. Remaining QA
 before calling the switch fully proven — real-GPU and native-Wayland
 runs, portal/media flows on a real session, and a harness rerun on
 every CEF bump — is listed in `cef-zypak/README.md`. The WebKit
@@ -243,30 +252,61 @@ default poll interval is 30 minutes. Mudrix has to be closed and opened again af
 the new version.
 
 A build that adds permissions, a missing portal or a host that refuses the request falls back to
-the software center or `flatpak update --user chat.mudrix.desktop//stable` (see "Branches and
-the launcher" below for why the full ref matters). A host may also ask the first time
+the software center or `flatpak update --user chat.mudrix.desktop//<branch>` for the branch that
+install came from (`stable` or `next`; see "Branches and the launcher" below for why the full ref
+matters). A host may also ask the first time
 whether Mudrix is allowed to install its own updates. No extra sandbox access is needed.
 
 ## Branches, the launcher, and QA builds
 
-The published app is `chat.mudrix.desktop` on the **`stable` branch only**. If a machine also
-has another branch of the same app id installed (an old test branch such as `local-test`),
-commands that name only the app id are ambiguous, and the desktop launcher follows whichever
-branch is _current_ — which may be the test branch, so the launcher quietly opens the old
-build (#430). Target the stable ref in full whenever more than one branch might exist:
+The published app is `chat.mudrix.desktop` on two branches: **`stable`** for stable versions and
+**`next`** for `-next.N` versions. The manifest sets no `branch:`; CI chooses the branch from the
+`package.json` version and passes it to both `flatpak-builder` (`--default-branch`) and
+`build-bundle`. An install updates from the remote and branch it came from, so the branch is the
+channel: a `next` install is offered newer `next` builds, a `stable` install newer stable builds.
+
+**Legacy exception:** the `26.12.22-next.2` bundle predates branch selection and lands on the
+`stable` ref despite its `-next` version (`flatpak list` shows `stable` /
+`26.12.22-next.2`). Later `-next.N` bundles are on `next` and do not update that install — move
+channels explicitly (below) if you installed it.
+
+**Check availability before installing from the remote.** Serving `next` from the signed
+`kapsikkum-apps` remote is future work: until the repository refresh publishes that branch, a
+`next` install from the remote finds nothing. Look first:
 
 ```sh
-flatpak install --user kapsikkum-apps chat.mudrix.desktop//stable   # or: --branch=stable
-flatpak run --branch=stable chat.mudrix.desktop
-flatpak update --user chat.mudrix.desktop//stable
+flatpak remote-ls --user kapsikkum-apps   # is there a chat.mudrix.desktop next row?
+```
+
+If the `next` row is absent, install the release's `.flatpak` bundle file instead; once the
+remote publishes `next`, reinstall/update the full `//next` ref from the remote to follow it.
+The signed remote's published state is the evidence in "Verifying that previous stable updates
+cleanly" below (2026-12-29: `stable` 26.12.21).
+
+If a machine also has another branch of the same app id installed (an old test branch such as
+`local-test`), commands that name only the app id are ambiguous, and the desktop launcher follows
+whichever branch is _current_ — which may be the test branch, so the launcher quietly opens the
+old build (#430). Target the full ref whenever more than one branch might exist:
+
+```sh
+flatpak install --user kapsikkum-apps chat.mudrix.desktop//stable   # or //next; --branch=<branch>
+flatpak run --branch=stable chat.mudrix.desktop                     # or --branch=next
+flatpak update --user chat.mudrix.desktop//stable                   # or //next
 flatpak list --user --app --columns=name,application,branch,version  # see what is really installed
 ```
 
-To make stable the launcher's branch again without removing the test branch:
+To make either branch the launcher's branch without removing the other:
 
 ```sh
 flatpak make-current --user chat.mudrix.desktop stable
+flatpak make-current --user chat.mudrix.desktop next
 ```
+
+**Both branches share one data directory.** Same app id means `stable` and `next` read and write
+the same per-app data (`~/.var/app/chat.mudrix.desktop/`: stores, tokens, CEF profile). Switching
+branch with `make-current` therefore keeps the sign-in and history — and a `next` build can
+migrate or corrupt exactly the stores a `stable` install later opens. That is the supported
+channel switch; test builds still never use the real installation or profile (next paragraph).
 
 (`flatpak uninstall --user chat.mudrix.desktop//local-test` removes a test branch for good;
 mention the full ref there too.)

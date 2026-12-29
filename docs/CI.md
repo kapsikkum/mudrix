@@ -13,7 +13,7 @@ minutes bill 10x; see
 | [android.yml](../.github/workflows/android.yml)             | push to `main` or `next` / PR touching `apps/android`, `crates`, `packages` (and build inputs), manual                                              | Core for Android, `fdroid` debug APK (+ `SHA256SUMS.txt`), unit tests; a release-signed `fdroid` APK when the signing secrets exist                                                                                                                                                                   |
 | [ios.yml](../.github/workflows/ios.yml)                     | push to `main` / PR touching `apps/ios`, `crates`, `packages` (and build inputs), manual                                                            | Core for iOS, `xcodegen`, unsigned Simulator build, XCTest, `.app` + screenshots + raw logs                                                                                                                                                                                                           |
 | [desktop.yml](../.github/workflows/desktop.yml)             | push to `main` or `next` / PR touching `apps/desktop`, `apps/web`, `crates`, `packages`, `packaging`, `flake.nix`, `nix` (and build inputs), manual | `tauri build --debug` on Windows, Linux and macOS: installers + raw binary; then Arch (`makepkg`), Fedora (`rpmbuild`) and Nix (`nix build` + module) packages from the Linux tarball, and an install test of the deb on Ubuntu                                                                       |
-| [flatpak.yml](../.github/workflows/flatpak.yml)             | manual, PR touching `packaging/flatpak/**` or the workflow, called by `release.yml`                                                                 | Release CEF binary (`--no-bundle`, no updater artifacts) staged as `bin/` + `lib/mudrix`, packed behind Zypak with a sandbox preflight; uploads `mudrix-flatpak-<version>` (`mudrix.flatpak` + SHA-256). Updates come from the installed remote via the Flatpak update portal, not the in-app updater |
+| [flatpak.yml](../.github/workflows/flatpak.yml)             | manual, PR touching `packaging/flatpak/**` or the workflow, called by `release.yml`                                                                 | Release CEF binary (`--no-bundle`, no updater artifacts) staged as `bin/` + `lib/mudrix`, behind Zypak (preflight); uploads `mudrix-flatpak-<version>` (`mudrix.flatpak` + SHA-256) on the `next` branch for `-next.N`, else `stable`. Updates follow installed remote/branch, not in-app updater     |
 | [release.yml](../.github/workflows/release.yml)             | `v*` tag, manual with a tag                                                                                                                         | Calls the four build workflows on the tag, assembles the release assets with `tools/ci/assemble-release.mjs` and publishes the GitHub release                                                                                                                                                         |
 | [pages.yml](../.github/workflows/pages.yml)                 | push to `main` or `next`, `v*` tag (pre-release tags do not deploy), manual                                                                         | Builds the newest stable tag and the pushed branch (or `next`/`main`) web builds and deploys them to GitHub Pages (`/app/` and `/next/`), with the front page and the help pages                                                                                                                      |
 | [branding-gate.yml](../.github/workflows/branding-gate.yml) | push to `main`, `next`, every pull request                                                                                                          | Fails when the upstream name shows up in user-visible text                                                                                                                                                                                                                                            |
@@ -114,13 +114,18 @@ with Chromium's sandbox on, and that the AppImage says why it can't; the
 `pkgrel` input (default 1) sets the PKGBUILD's `pkgrel`. The installers themselves are not code-signed, so
 SmartScreen and Gatekeeper complain.
 
-On Linux the desktop leg builds CEF by default on this integration branch: `run-tauri.mjs` pin-verifies
-the distribution against `apps/desktop/cef-distribution.json` before Cargo (the `cef-dist-mode`
-dispatch input selects `official` or `custom`; the release `workflow_call` has no such input and
-always uses `official`), cef-dll-sys downloads into the canonical `$CEF_PATH` (`.cef/`), and
+On Linux the desktop leg builds CEF by default: `run-tauri.mjs` pin-verifies the distribution
+against `apps/desktop/cef-distribution.json` before Cargo. The `cef-dist-mode` dispatch input
+selects `official` or `custom` (default `custom`); the release `workflow_call` has no such input,
+so release builds take the same `custom` default — the pinned codec-enabled distribution from
+`custom.hostedArchive`, SHA-256-verified before extraction and byte-verified against the pin.
+`cef-dll-sys` then builds against the canonical `$CEF_PATH` (`.cef/`), and
 `tauri.linux.conf.json`'s `beforeBundleCommand` stages `cef-dist/` before bundling. A separate
 `cef-spike` dispatch builds an isolated startup artifact instead of the normal matrix, and is gated
-to specific spike branches. Ubuntu's libraries come from the `tauri-linux-deps` action above.
+to specific spike branches. Rebuilding the custom CEF distribution itself stays manual by design
+(`cef-source-build.yml`: dispatch-only, from `next`, on a dedicated self-hosted runner labelled
+`mudrix-cef-source-build`; it publishes nothing — a rebuilt archive ships only by updating the pin
+in `cef-distribution.json`). Ubuntu's libraries come from the `tauri-linux-deps` action above.
 
 Run by hand: Actions -> Desktop -> Run workflow. A release must be dispatched on the version tag (`--ref v<version>`) with
 `profile=release`; `platforms` takes a JSON array, for example `["ubuntu-latest"]` to skip the expensive runners, and
@@ -136,8 +141,12 @@ workflows on the same tag, with `secrets: inherit`; the signing gates inside tho
 only this path ever sees the keys. `publish` is the only job with
 `contents: write`: it downloads the run's artifacts, runs `tools/ci/assemble-release.mjs` (which fails rather than
 leave a file out), writes the body from `whatsnew/<version>.md`, and runs `gh release create` (or
-`gh release upload --clobber` on a manual re-run with `replace`). A pre-release is marked as one, leaves out the
-msi/deb/rpm and ships no `latest.json`, so the desktop updater never offers it. The optional `APPS_REPO_TOKEN`
+`gh release upload --clobber` on a manual re-run with `replace`). A pre-release is marked as one and leaves out the
+msi/deb/rpm; it ships its own signed `latest.json`, which is also copied onto the rolling `next`
+release — the feed only clients who opted into pre-release updates poll, so the stable channel
+(GitHub "latest") never offers it. Its Flatpak bundle is built on the `next` branch; a stable tag's
+bundle is on `stable` (the `26.12.22-next.2` bundle predates branch selection and is on `stable`).
+The optional `APPS_REPO_TOKEN`
 secret makes the last step refresh the F-Droid and SideStore repos; without it the step is skipped.
 
 Run by hand: Actions -> Release -> Run workflow with an existing tag, and `replace` when the release is already

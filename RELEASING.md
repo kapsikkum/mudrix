@@ -35,8 +35,10 @@ suffix and sorts below the stable version it leads up to:
 ```
 
 Use `-next.N` for test builds cut from the `next` branch; `-rc.N` and `-beta.N` work the same way. A tag with a `-` in it
-is a pre-release: it must be marked as one on GitHub (not "latest"), and it is never offered by the desktop updater,
-because the updater reads `releases/latest/download/latest.json` and GitHub's "latest" ignores pre-releases.
+is a pre-release: it must be marked as one on GitHub (not "latest"), so the stable updater feed
+(`releases/latest/download/latest.json`, which follows GitHub's "latest") never carries it. Its signed
+`latest.json` is also copied onto the rolling `next` release, and only clients who opted into
+pre-release updates (Settings → About, or the native `includePrereleases` setting) poll that feed.
 
 Releases are `v*` tags, for example `v26.12.0-next.1`. The tag and `package.json` have to agree.
 
@@ -66,7 +68,7 @@ the tag with `package.json` (the old repos had one) is still to be written.
 | `mudrix-<v>-linux-x86_64.tar.gz`     | Linux tarball, with the PKGBUILD and RPM spec filled in                                                                                        |
 | `Mudrix-<v>-release.apk`             | Android, release-signed (the Android workflow's `mudrix-android-fdroid-release`)                                                               |
 | `Mudrix-unsigned.ipa`                | iOS for SideStore; there is no device-signed IPA                                                                                               |
-| `mudrix-<v>.flatpak`                 | Flatpak bundle from `flatpak.yml`, installed from a remote                                                                                     |
+| `mudrix-<v>.flatpak`                 | Flatpak bundle from `flatpak.yml`, installed from a remote; `stable` branch, `next` for `-next.N` (`26.12.22-next.2` on `stable`)              |
 | `latest.json`                        | update manifest read by the desktop updater; on a pre-release it also lands on the rolling `next` release (the opt-in pre-release feed)        |
 | `SHA256SUMS`                         | checksums of everything above                                                                                                                  |
 
@@ -99,7 +101,8 @@ new release), raise it: `PKGREL=2 node apps/desktop/scripts/package-linux.mjs` b
    `release.yml` checks that the tag matches `package.json` and is on the right branch, then builds everything on the
    tag, assembles the assets and publishes the release. A pre-release is published as a pre-release (never
    "latest"), without the msi/deb/rpm; its signed `latest.json` is copied onto the rolling `next` release, so
-   only users who opted into pre-release updates are offered it.
+   only users who opted into pre-release updates are offered it. Its Flatpak bundle is built on the
+   `next` branch (a stable tag's bundle is on `stable`).
 5. If the run fails, fix the cause and re-run it on the tag:
    `gh workflow run release.yml --ref v26.12.0 -f tag=v26.12.0 -f replace=true` (`replace` when the release already
    exists; from the UI, pick the tag in "Use workflow from"). The assets are re-uploaded with `--clobber`; nothing is
@@ -107,7 +110,12 @@ new release), raise it: `PKGREL=2 node apps/desktop/scripts/package-linux.mjs` b
 6. After a stable release, refresh the distribution repos: `gh workflow run update.yml -R kapsikkum/apps` (the
    workflow does it itself when the optional `APPS_REPO_TOKEN` secret exists). That rebuilds the F-Droid repository,
    the SideStore source (`https://kapsikkum.github.io/apps/sidestore.json`) and the Flatpak repository from the
-   release's `.flatpak` bundle; creating a release does not notify it, and its own schedule only runs every 6 hours.
+   release's `.flatpak` bundle, published on the branch the bundle was built for (`stable`, or `next` for a
+   `-next.N` version); creating a release does not notify it, and its own schedule only runs every 6 hours.
+   Serving the `next` branch from the signed Flatpak remote is future work: until the refresh publishes
+   it, check `flatpak remote-ls --user kapsikkum-apps` before telling anyone to install or update the
+   `next` branch from the remote — a missing `next` row means it is not published yet, and the release's
+   `.flatpak` bundle file is the install path in the meantime (see `packaging/flatpak/README.md`).
 7. Smoke test on a clean profile: install, sign in, receive a notification with the window closed (tray), check the
    unread badge, open a `matrix:` link, quit from the tray, and update from an older build.
 8. Point `nix/package.nix` at the new Linux tarball. `nix store prefetch-file
