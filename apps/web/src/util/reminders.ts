@@ -2,7 +2,7 @@ import { atom } from 'jotai';
 import type { MudrixClient } from '@mudrix/core';
 import { formatTime } from '@/util/format';
 import { legacyMudrixKey, mudrixKey } from '@/util/namespace';
-import { readFirstAccountData } from '@/app/hooks/useFirstAccountData';
+import { changeAccountData } from '@/app/data/changeAccountData';
 
 // "Remind me" reminders live in account data, so they follow the account to every device. Like
 // saved messages they store only room and event ids: the server never sees message text. They
@@ -35,10 +35,6 @@ export function parseReminders(content: unknown): Reminder[] {
     .sort((a, b) => a.at - b.at);
 }
 
-async function currentReminders(client: MudrixClient): Promise<Reminder[]> {
-  return parseReminders(await readFirstAccountData(client, REMINDER_TYPES));
-}
-
 export async function addReminder(
   client: MudrixClient,
   roomId: string,
@@ -51,18 +47,19 @@ export async function addReminder(
     eventId,
     at,
   };
-  await client.setAccountData(REMINDERS_TYPE, {
-    items: [...(await currentReminders(client)), reminder],
-  });
+  await changeAccountData(client, REMINDER_TYPES, (content) => ({
+    items: [...parseReminders(content), reminder],
+  }));
   return reminder;
 }
 
 /** Removes a reminder; false when it was already gone (another device delivered or cancelled it). */
 export async function removeReminder(client: MudrixClient, id: string): Promise<boolean> {
-  const current = await currentReminders(client);
-  if (!current.some((r) => r.id === id)) return false;
-  await client.setAccountData(REMINDERS_TYPE, { items: current.filter((r) => r.id !== id) });
-  return true;
+  return changeAccountData(client, REMINDER_TYPES, (content) => {
+    const current = parseReminders(content);
+    if (!current.some((r) => r.id === id)) return null;
+    return { items: current.filter((r) => r.id !== id) };
+  });
 }
 
 export type ReminderPreset = 'in20m' | 'in1h' | 'in3h' | 'tomorrow';

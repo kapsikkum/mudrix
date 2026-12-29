@@ -704,7 +704,7 @@ fun RoomListScreen(
     if (showSort) {
         RoomListSortSheet(
             options = roomList.options,
-            onChange = { next -> scope.launch { roomList.setOptions(next) } },
+            onChange = { change -> scope.launch { roomList.changeOptions(change) } },
             onDismiss = { showSort = false },
         )
     }
@@ -714,7 +714,7 @@ fun RoomListScreen(
 @Composable
 private fun RoomListSortSheet(
     options: RoomListOptions,
-    onChange: (RoomListOptions) -> Unit,
+    onChange: ((RoomListOptions) -> RoomListOptions) -> Unit,
     onDismiss: () -> Unit,
 ) {
     WizardSheet(onDismiss) {
@@ -731,7 +731,7 @@ private fun RoomListSortSheet(
                 RoomSortMode.Oldest -> tr("roomList.sortOldest")
                 RoomSortMode.Categorised -> tr("roomList.sortCategorised")
             }
-            RowFrame(onClick = { onChange(options.copy(pickedSort = mode)) }) {
+            RowFrame(onClick = { onChange { it.copy(pickedSort = mode) } }) {
                 RowLabel(label, null, Modifier.weight(1f))
                 RadioMark(options.sort == mode)
             }
@@ -740,12 +740,12 @@ private fun RoomListSortSheet(
         ToggleRow(
             tr("roomList.separateRoomsAndDms"),
             options.separateRoomsAndDms,
-            { onChange(options.copy(separateRoomsAndDms = it)) },
+            { checked -> onChange { it.copy(separateRoomsAndDms = checked) } },
         )
         ToggleRow(
             tr("roomList.favouritesSection"),
             options.favouritesSection,
-            { onChange(options.copy(favouritesSection = it)) },
+            { checked -> onChange { it.copy(favouritesSection = checked) } },
         )
         Spacer(Modifier.height(WZ.Space.space6))
     }

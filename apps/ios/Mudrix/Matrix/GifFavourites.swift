@@ -60,21 +60,19 @@ final class GifFavourites: ObservableObject {
     func isFavourite(_ url: String) -> Bool { urls.contains(url) }
 
     /// Stars or unstars a GIF, like the web's `toggleFavourite`: the newest goes first and the oldest falls
-    /// off the end. Puts the list back when the account cannot be written.
+    /// off the end. The change is applied to the list the server has; the list on screen goes back when the
+    /// account cannot be written.
     func toggle(_ url: String) async {
-        guard let client else { return }
-        let before = urls
-        let next = Self.toggled(before, url: url)
-        guard next != before else { return }
-        urls = next
+        guard let client, Self.isStorable(url) else { return }
+        let adding = !urls.contains(url)
+        urls = Self.changed(urls, url: url, adding: adding)
         do {
-            try await client.setAccountData(
-                eventType: Self.type,
-                content: Self.content(next, previous: contents[Self.type])
-            )
-            contents[Self.type] = Self.content(next, previous: contents[Self.type])
+            let written = try await client.changeAccountData(Self.readTypes) { current in
+                Self.content(Self.changed(Self.parse(current), url: url, adding: adding), previous: current)
+            }
+            if let written { contents[Self.type] = written }
         } catch {
-            urls = before
+            urls = Self.changed(urls, url: url, adding: !adding)
         }
     }
 
@@ -86,18 +84,20 @@ final class GifFavourites: ObservableObject {
         let data = defaults.data(forKey: Self.legacyKey) ?? Data()
         let legacy = Self.legacyUrls(from: data)
         guard !legacy.isEmpty else { return }
-        let raw = await client.firstAccountData(Self.readTypes)
-        let current = Self.parse(raw)
-        let merged = Self.sanitize(current + legacy)
-        guard merged != current else { return }
-        let content = Self.content(merged, previous: raw)
         do {
-            try await client.setAccountData(eventType: Self.type, content: content)
+            let written = try await client.changeAccountData(Self.readTypes) { raw in
+                let current = Self.parse(raw)
+                let merged = Self.sanitize(current + legacy)
+                guard merged != current else { return nil }
+                return Self.content(merged, previous: raw)
+            }
+            if let written {
+                contents[Self.type] = written
+                urls = Self.parse(written)
+            }
         } catch {
             return
         }
-        contents[Self.type] = content
-        urls = merged
     }
 
     // MARK: Values
@@ -133,9 +133,14 @@ final class GifFavourites: ObservableObject {
 
     /// The list after starring or unstarring `url`
     static func toggled(_ urls: [String], url: String) -> [String] {
+        changed(urls, url: url, adding: !urls.contains(url))
+    }
+
+    /// The list with `url` starred (first) or taken out
+    static func changed(_ urls: [String], url: String, adding: Bool) -> [String] {
         guard isStorable(url) else { return urls }
-        if urls.contains(url) { return urls.filter { $0 != url } }
-        return Array(([url] + urls).prefix(cap))
+        if adding { return sanitize([url] + urls) }
+        return urls.filter { $0 != url }
     }
 
     /// The stored event for a list

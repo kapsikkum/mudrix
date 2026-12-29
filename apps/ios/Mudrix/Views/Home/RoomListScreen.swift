@@ -220,8 +220,8 @@ struct RoomListScreen: View {
             }
         }
         .sheet(isPresented: $showSort) {
-            RoomListSortSheet(options: roomList.options) { next in
-                Task { await roomList.setOptions(next) }
+            RoomListSortSheet(options: roomList.options) { change in
+                Task { await roomList.changeOptions(change) }
             }
         }
         .alert(String(localized: renaming == nil ? "room.sections.newTitle" : "room.sections.renameTitle"),

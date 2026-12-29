@@ -1,16 +1,6 @@
 import Foundation
 import MudrixCore
 
-extension MudrixClient {
-    /// The content of the first of these account data types that exists, like the web's `readFirstAccountData`
-    func firstAccountData(_ types: [String]) async -> JSONValue? {
-        for type in types {
-            if let content = (try? await accountData(eventType: type)) ?? nil { return content }
-        }
-        return nil
-    }
-}
-
 struct SavedMessage: Equatable, Identifiable {
     let roomId: String
     let eventId: String
@@ -68,11 +58,12 @@ final class SavedMessages: ObservableObject {
 
     /// Saves the message, or removes it when it already is saved; true when it is saved now
     func toggle(client: MudrixClient, roomId: String, eventId: String) async throws -> Bool {
-        let current = Self.parse(await client.firstAccountData(Self.types))
-        let (next, saved) = Self.toggled(current, roomId: roomId, eventId: eventId, now: Self.nowMs)
-        try await client.setAccountData(eventType: Self.type, content: Self.toContent(next))
+        let written = try await client.changeAccountData(Self.types) { content in
+            Self.toContent(Self.toggled(Self.parse(content), roomId: roomId, eventId: eventId, now: Self.nowMs).0)
+        }
+        let next = Self.parse(written)
         items = next
-        return saved
+        return next.contains { $0.eventId == eventId }
     }
 
     nonisolated static var nowMs: Int64 { Int64(Date().timeIntervalSince1970 * 1000) }

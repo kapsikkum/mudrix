@@ -30,6 +30,16 @@ class GifFavouritesTest {
     }
 
     @Test
+    fun aChangeIsAppliedToTheListItIsGiven() {
+        val server = listOf("https://x", "https://a")
+        assertEquals(listOf("https://a", "https://x"), GifFavourites.changed(server, "https://a", true))
+        assertEquals(listOf("https://b", "https://x", "https://a"), GifFavourites.changed(server, "https://b", true))
+        assertEquals(listOf("https://x"), GifFavourites.changed(server, "https://a", false))
+        assertEquals(server, GifFavourites.changed(server, "https://gone", false))
+        assertEquals(50, GifFavourites.changed(urls(50), "https://new", true).size)
+    }
+
+    @Test
     fun anUnstorableUrlLeavesTheListAlone() {
         assertEquals(listOf("https://a"), GifFavourites.toggled(listOf("https://a"), "http://b"))
     }

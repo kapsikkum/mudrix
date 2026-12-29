@@ -17,12 +17,6 @@ import chat.mudrix.core.EventSource
 import chat.mudrix.core.Subscription
 import chat.mudrix.core.MudrixClient
 
-/** The content of the first of these account data types that exists, like the web's `readFirstAccountData` */
-suspend fun MudrixClient.firstAccountData(types: List<String>): JsonElement? {
-    for (type in types) runCatching { accountData(type) }.getOrNull()?.let { return it }
-    return null
-}
-
 data class SavedMessage(val roomId: String, val eventId: String, val savedAt: Long)
 
 /** A message's sender, first text and time, from the stored event */
@@ -63,9 +57,14 @@ class SavedMessages private constructor() {
 
     /** Saves the message, or removes it when it already is saved; true when it is saved now */
     suspend fun toggle(client: MudrixClient, roomId: String, eventId: String): Boolean {
-        val current = parse(client.firstAccountData(TYPES))
-        val (next, saved) = toggled(current, roomId, eventId, System.currentTimeMillis())
-        client.setAccountData(TYPE, toContent(next))
+        var next = emptyList<SavedMessage>()
+        var saved = false
+        client.changeAccountData(TYPES) { content ->
+            val result = toggled(parse(content), roomId, eventId, System.currentTimeMillis())
+            next = result.first
+            saved = result.second
+            toContent(next)
+        }
         items = next
         return saved
     }

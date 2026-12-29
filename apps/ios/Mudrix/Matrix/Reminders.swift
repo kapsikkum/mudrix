@@ -109,17 +109,20 @@ final class Reminders: ObservableObject {
 
     func add(client: MudrixClient, roomId: String, eventId: String, at: Int64) async throws {
         let reminder = Reminder(id: Self.newId(), roomId: roomId, eventId: eventId, at: at)
-        let current = Self.parse(await client.firstAccountData(Self.types))
-        try await client.setAccountData(eventType: Self.type, content: Self.toContent(current + [reminder]))
+        try await client.changeAccountData(Self.types) { content in
+            Self.toContent(Self.parse(content) + [reminder])
+        }
     }
 
     /// Removes a reminder; false when it was already gone (another device delivered or cancelled it)
     @discardableResult
     func remove(client: MudrixClient, id: String) async throws -> Bool {
-        let current = Self.parse(await client.firstAccountData(Self.types))
-        guard current.contains(where: { $0.id == id }) else { return false }
-        try await client.setAccountData(eventType: Self.type, content: Self.toContent(current.filter { $0.id != id }))
-        return true
+        let written = try await client.changeAccountData(Self.types) { content in
+            let current = Self.parse(content)
+            guard current.contains(where: { $0.id == id }) else { return nil }
+            return Self.toContent(current.filter { $0.id != id })
+        }
+        return written != nil
     }
 
     // MARK: Delivery

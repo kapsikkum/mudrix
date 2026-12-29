@@ -248,25 +248,33 @@ struct ProfileNoteSection: View {
             if saved { Text(String(localized: "profile.notesSaved")).font(.wizard(WZ.FontSize.sm)) }
         }
         .task(id: userId) {
-            note = await current()[userId] ?? ""
-            loaded = true
+            loaded = false
+            note = ""
+            guard let client = session.client else { return }
+            while !loaded, !Task.isCancelled {
+                do {
+                    let content = try await client.firstAccountData(ProfileFields.notesTypes)
+                    if note.isEmpty { note = ProfileFields.parseNotes(content)[userId] ?? "" }
+                    loaded = true
+                } catch {
+                    try? await Task.sleep(for: .seconds(5))
+                }
+            }
         }
     }
 
-    private func current() async -> [String: String] {
-        var content = await session.accountDataJSON(ProfileFields.notesType)
-        if content == nil { content = await session.accountDataJSON(ProfileFields.legacyNotesType) }
-        return ProfileFields.parseNotes(content.map { JSONValue(any: $0) })
-    }
-
+    @MainActor
     private func save() async {
-        guard loaded else { return }
-        var notes = await current()
+        guard loaded, let client = session.client else { return }
+        let id = userId
         let trimmed = String(note.prefix(ProfileFields.maxNoteLength))
-        if trimmed == (notes[userId] ?? "") { return }
-        if trimmed.isEmpty { notes.removeValue(forKey: userId) } else { notes[userId] = trimmed }
-        guard let object = ProfileFields.notesValue(notes).any as? [String: Any],
-              (try? await session.setAccountDataJSON(ProfileFields.notesType, object)) != nil else { return }
+        let written = try? await client.changeAccountData(ProfileFields.notesTypes) { content in
+            var notes = ProfileFields.parseNotes(content)
+            if trimmed == (notes[id] ?? "") { return nil }
+            if trimmed.isEmpty { notes.removeValue(forKey: id) } else { notes[id] = trimmed }
+            return ProfileFields.notesValue(notes)
+        }
+        guard written != nil else { return }
         saved = true
         try? await Task.sleep(for: .seconds(1.6))
         saved = false

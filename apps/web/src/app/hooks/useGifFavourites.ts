@@ -3,11 +3,13 @@ import type { MudrixClient } from '@mudrix/core';
 import { STORAGE_KEY_GIF_FAVOURITE_FILES, STORAGE_KEY_GIF_FAVOURITES } from '@/const/storageKeys';
 import { accountStorageKey } from '@/const/accountStorage';
 import { useAccountData, useSyncReady } from '@/app/data';
+import { changeAccountData } from '@/app/data/changeAccountData';
 import { mudrixKey, upstreamKey } from '@/util/namespace';
 import {
   GIF_FAVOURITES_CAP,
   type GifFavouriteFiles,
   type FavouriteStorage,
+  type GifFavouriteState,
   accountDataContent,
   descriptorsToCapture,
   filesForUrls,
@@ -15,6 +17,7 @@ import {
   readLegacyFavourites,
   readLocalFiles,
   resolveFavourites,
+  toggledContent,
   writeLocalFiles,
 } from './gifFavouritesData';
 
@@ -70,10 +73,7 @@ function localDescriptorKeys(primary: string): string[] {
   return [...keys];
 }
 
-function writeAccountFavourites(client: MudrixClient, urls: string[]): Promise<void> {
-  // Descriptors (decryption keys) must NEVER be written to account data: it is not E2EE.
-  return client.setAccountData(GIF_FAVOURITES_ACCOUNT_DATA, accountDataContent(urls));
-}
+const FAVOURITE_TYPES = [GIF_FAVOURITES_ACCOUNT_DATA, UPSTREAM_GIF_FAVOURITES];
 
 export function useGifFavourites(client: MudrixClient | null | undefined): {
   favourites: string[];
@@ -143,19 +143,22 @@ export function useGifFavourites(client: MudrixClient | null | undefined): {
   // Favourites saved by very old browser-only builds: merge them into account data once.
   useEffect(() => {
     if (!client || !syncReady || legacyUrls.length === 0) return;
-    void client
-      .accountData(GIF_FAVOURITES_ACCOUNT_DATA)
-      .then((existing) => {
-        const merged = resolveFavourites(
-          [existing, upstreamSynced],
-          readLocalFiles(storage, localKeys),
-          legacyUrls
-        );
+    let merged: GifFavouriteState | null = null;
+    // Descriptors (decryption keys) must NEVER be written to account data: it is not E2EE.
+    void changeAccountData(client, FAVOURITE_TYPES, (existing) => {
+      merged = resolveFavourites(
+        [existing, upstreamSynced],
+        readLocalFiles(storage, localKeys),
+        legacyUrls
+      );
+      return accountDataContent(merged.urls);
+    })
+      .then(() => {
+        if (!merged) return;
         setUrls(merged.urls);
         writeLocalFiles(storage, filesKey, merged.files);
-        return writeAccountFavourites(client, merged.urls);
+        storage.removeItem(legacyKey);
       })
-      .then(() => storage.removeItem(legacyKey))
       .catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [client, syncReady, legacyKey]);
@@ -169,17 +172,28 @@ export function useGifFavourites(client: MudrixClient | null | undefined): {
         : [url, ...urls].slice(0, GIF_FAVOURITES_CAP);
 
       const merged = mergeDescriptors(accountData, readLocalFiles(storage, localKeys));
+      const previousFile = merged[url];
       const nextFiles = filesForUrls(nextUrls, merged);
       if (!removing && file) nextFiles[url] = file;
 
-      const previous = { urls, files: filesForUrls(urls, merged) };
       // Optimistic: update the list and persist the descriptor to this device immediately.
       setUrls(nextUrls);
       const persisted = writeLocalFiles(storage, filesKey, nextFiles);
-      // Account data keeps only urls, never descriptors (no key leak).
-      writeAccountFavourites(client, nextUrls).catch(() => {
-        setUrls(previous.urls);
-        if (persisted) writeLocalFiles(storage, filesKey, previous.files);
+      // Account data keeps only urls, never descriptors (no key leak). The change is applied to
+      // the list the server has, so a favourite added on another device is not lost.
+      changeAccountData(client, FAVOURITE_TYPES, (content) =>
+        toggledContent(content, url, !removing)
+      ).catch(() => {
+        setUrls((now) =>
+          removing
+            ? [url, ...now.filter((u) => u !== url)].slice(0, GIF_FAVOURITES_CAP)
+            : now.filter((u) => u !== url)
+        );
+        if (!persisted) return;
+        const local = readLocalFiles(storage, localKeys);
+        if (previousFile) local[url] = previousFile;
+        else delete local[url];
+        writeLocalFiles(storage, filesKey, local);
       });
     },
     [client, urls, accountData, localKeys, filesKey]

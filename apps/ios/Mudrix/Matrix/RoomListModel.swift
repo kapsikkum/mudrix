@@ -545,12 +545,19 @@ final class RoomListModel: ObservableObject {
         options.pinnedUsers.compactMap { id in dms.first { $0.dmUserId == id } }
     }
 
-    /// Saves the DM screen's options to account data; puts them back when the account cannot be written.
-    func setOptions(_ next: RoomListOptions) async {
+    /// Changes the DM screen's options in account data: `change` is applied to what the server has, so options set
+    /// elsewhere are kept, and nothing is written when it cannot be read. The screen goes back when it cannot be saved.
+    func changeOptions(_ change: @escaping (inout RoomListOptions) -> Void) async {
         let previous = options
+        var next = previous
+        change(&next)
         options = next
         do {
-            try await client.setAccountData(eventType: RoomListOptions.eventType, content: next.content)
+            try await client.changeAccountData([RoomListOptions.eventType]) { content in
+                var server = RoomListOptions(content: content)
+                change(&server)
+                return server.content
+            }
         } catch {
             options = previous
         }
@@ -559,7 +566,7 @@ final class RoomListModel: ObservableObject {
     /// Pins or unpins a DM by its partner's user id, so the pin survives a room upgrade.
     func setPinned(_ room: RoomSummary, pinned: Bool) async {
         guard let userId = room.dmUserId else { return }
-        await setOptions(options.withPin(userId, pinned: pinned))
+        await changeOptions { $0 = $0.withPin(userId, pinned: pinned) }
     }
 
     func isPinned(_ room: RoomSummary) -> Bool {

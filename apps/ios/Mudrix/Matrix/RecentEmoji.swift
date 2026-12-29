@@ -17,7 +17,7 @@ final class RecentEmoji: ObservableObject {
     @Published private(set) var entries: [Entry] = []
 
     private static let eventType = "m.recent_emoji"
-    private static let limit = 30
+    nonisolated private static let limit = 30
     private static let quickCount = 6
     private static let defaultReactions = ["👍", "❤️", "😂", "😮", "😢", "🎉"]
 
@@ -26,6 +26,9 @@ final class RecentEmoji: ObservableObject {
     private var saveTask: Task<Void, Never>?
     /// Set while a pick is waiting to be written, so an older copy from the server doesn't undo it
     private var unsaved = false
+    /// Picks not written yet, oldest first
+    private var pending: [Use] = []
+    private var saving = false
 
     var quickReactions: [String] {
         var seen = Set<String>()
@@ -45,34 +48,85 @@ final class RecentEmoji: ObservableObject {
         subscription?.cancel()
         subscription = nil
         saveTask?.cancel()
+        pending = []
         unsaved = false
         client = nil
         entries = []
     }
 
     func use(_ emoji: String, label: String, url: String? = nil) {
-        let total = (entries.first { $0.emoji == emoji }?.total ?? 0) + 1
-        var next = entries.filter { $0.emoji != emoji }
-        next.insert(Entry(emoji: emoji, label: label, url: url, total: total), at: 0)
-        entries = Array(next.prefix(Self.limit))
+        entries = Self.using(entries, emoji: emoji, label: label, url: url)
+        pending.append(Use(emoji: emoji, label: label, url: url))
         unsaved = true
-        // Several picks in a row become one account data write
+        scheduleSave(after: 1)
+    }
+
+    /// Several picks in a row become one account data write
+    private func scheduleSave(after seconds: Double) {
         saveTask?.cancel()
         saveTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(1))
-            guard let self, !Task.isCancelled, let client = self.client,
-                  let data = try? JSONEncoder().encode(["recent_emoji": self.entries]),
-                  let content = try? JSONDecoder().decode(JSONValue.self, from: data) else { return }
-            try? await client.setAccountData(eventType: Self.eventType, content: content)
-            self.unsaved = false
+            try? await Task.sleep(for: .seconds(seconds))
+            guard let self, !Task.isCancelled else { return }
+            // A new pick cancels the wait above, not a write that has started
+            Task { await self.save() }
         }
     }
 
-    private func apply(_ content: JSONValue?) {
-        guard !unsaved, case .array(let list)? = content?["recent_emoji"] else { return }
-        entries = list.compactMap { item in
+    /// Applies the picks that are not saved yet to the list the server has now and writes it. A read that fails
+    /// writes nothing and the picks stay pending, so a short server problem cannot replace the list with only them.
+    private func save() async {
+        guard !saving else { return }
+        saving = true
+        defer { saving = false }
+        while let client, !pending.isEmpty {
+            let uses = pending
+            do {
+                let written = try await client.changeAccountData([Self.eventType]) { content in
+                    var list = Self.parse(content)
+                    for use in uses { list = Self.using(list, emoji: use.emoji, label: use.label, url: use.url) }
+                    return Self.content(list)
+                }
+                // Signing out meanwhile emptied the list
+                guard self.client === client else { return }
+                pending.removeFirst(uses.count)
+                if pending.isEmpty, let written { apply(written, force: true) }
+            } catch {
+                if self.client === client { scheduleSave(after: 30) }
+                return
+            }
+        }
+        unsaved = !pending.isEmpty
+    }
+
+    private func apply(_ content: JSONValue?, force: Bool = false) {
+        guard force || !unsaved, case .array(_)? = content?["recent_emoji"] else { return }
+        entries = Self.parse(content)
+    }
+
+    private struct Use {
+        let emoji: String
+        let label: String
+        let url: String?
+    }
+
+    /// The list after one more use of `emoji`, which goes first
+    nonisolated static func using(_ entries: [Entry], emoji: String, label: String, url: String?) -> [Entry] {
+        let total = (entries.first { $0.emoji == emoji }?.total ?? 0) + 1
+        var next = entries.filter { $0.emoji != emoji }
+        next.insert(Entry(emoji: emoji, label: label, url: url, total: total), at: 0)
+        return Array(next.prefix(Self.limit))
+    }
+
+    nonisolated static func parse(_ content: JSONValue?) -> [Entry] {
+        guard case .array(let list)? = content?["recent_emoji"] else { return [] }
+        return list.compactMap { item in
             guard let data = try? JSONEncoder().encode(item) else { return nil }
             return try? JSONDecoder().decode(Entry.self, from: data)
         }
+    }
+
+    nonisolated static func content(_ entries: [Entry]) -> JSONValue? {
+        guard let data = try? JSONEncoder().encode(["recent_emoji": entries]) else { return nil }
+        return try? JSONDecoder().decode(JSONValue.self, from: data)
     }
 }
