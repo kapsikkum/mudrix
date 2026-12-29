@@ -239,6 +239,15 @@ export const exploreOpenAtom = atom(false);
 
 export const getAppsOpenAtom = atom(false);
 export const inboxOpenAtom = atom(false);
+
+/** The Inbox's tabs; `inboxInitialTabAtom` names the one an opener wants to land on. */
+export type InboxTab = 'invites' | 'friends' | 'unreads' | 'mentions' | 'threads' | 'saved';
+/**
+ * Tab the next Inbox opening should show (Home's Friends panel asks for `friends`, so sent
+ * requests and the full friend list are one click away). The Inbox consumes it on mount and
+ * clears it, so a later plain opening starts on its default tab again.
+ */
+export const inboxInitialTabAtom = atom<InboxTab | null>(null);
 export const mobileYouOpenAtom = atom(false);
 
 export interface ComposerAttachment {

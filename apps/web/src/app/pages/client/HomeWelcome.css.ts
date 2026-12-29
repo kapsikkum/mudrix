@@ -433,6 +433,68 @@ export const inviteActions = style({
   flexShrink: 0,
 });
 
+// ---------- friends ----------
+
+/** The accepted-friends total next to the panel title; the rows below are only the first slice. */
+export const friendsCount = style({
+  marginInlineStart: '8px',
+  padding: '1px 7px',
+  borderRadius: vars.radius.pill,
+  backgroundColor: vars.color.bgTertiary,
+  color: vars.color.textMuted,
+  fontSize: fontSize.xs,
+  fontWeight: 600,
+  lineHeight: 1.4,
+  verticalAlign: 'middle',
+});
+
+/** Search box over the whole accepted list; shown only once the bounded slice hides someone. */
+export const friendsSearchWrap = style({
+  padding: '2px 16px 10px',
+});
+
+export const friendsSearch = style({
+  width: '100%',
+  minHeight: '40px',
+  padding: '8px 12px',
+  borderRadius: vars.radius.sm,
+  border: `1px solid ${vars.color.border}`,
+  backgroundColor: vars.color.bgInput,
+  color: vars.color.textPrimary,
+  font: 'inherit',
+  fontSize: fontSize.sm,
+  outline: 'none',
+  transition: 'border-color 150ms',
+  '::placeholder': { color: vars.color.textMuted },
+  ':focus': { borderColor: vars.color.accent },
+  '@media': { '(pointer: coarse)': { minHeight: '44px' } },
+});
+
+/** Loading, empty and no-match rows: plain text, apart from any list. */
+export const friendsStatus = style({
+  margin: 0,
+  padding: '14px 16px 16px',
+  fontSize: fontSize.sm,
+  lineHeight: 1.4,
+  color: vars.color.textMuted,
+});
+
+/** A friend's Matrix ID under their name: wraps whole on a narrow pane instead of ellipsising. */
+export const friendId = style([
+  rowSub,
+  { whiteSpace: 'normal', overflow: 'visible', textOverflow: 'clip', overflowWrap: 'anywhere' },
+]);
+
+/** One-click way to the full list (and to sent requests) in Inbox → Friends. */
+export const friendsFooter = style({
+  display: 'flex',
+  flexWrap: 'wrap',
+  alignItems: 'center',
+  gap: '4px 8px',
+  padding: '6px 8px',
+  borderTop: `1px solid ${vars.color.border}`,
+});
+
 // ---------- jump back in ----------
 
 export const roomGrid = style({

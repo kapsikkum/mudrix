@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { useAtom, useAtomValue, useSetAtom } from 'jotai';
@@ -16,12 +16,14 @@ import { Avatar } from '@/app/components/Avatar';
 import { Popover } from '@/app/components/Popover/Popover';
 import {
   currentRoomIdAtom,
+  inboxInitialTabAtom,
   inboxOpenAtom,
   mobileDrawerOpenAtom,
   pendingEventJumpAtom,
   openRoomThreadAtom,
   sidebarViewAtom,
   toggleUserProfileAtom,
+  type InboxTab,
 } from '@/app/store/atoms';
 import { sendReadReceiptsAtom } from '@/app/store/atoms/settings';
 import { getMatrixClientOrNull } from '@/client/initMatrix';
@@ -47,15 +49,14 @@ import {
   friendList,
   incomingFriendRequests,
   outgoingFriendRequests,
-  useFriends,
+  useFriendsState,
   type Friend,
 } from './useFriends';
-import { startDm } from '@/app/hooks/useDms';
 import { formatUserId } from '@/util/matrix';
 import * as css from './Inbox.css';
 import { vars } from '@/theme/vars.css';
 
-type Tab = 'invites' | 'friends' | 'unreads' | 'mentions' | 'threads' | 'saved';
+type Tab = InboxTab;
 
 function friendName(friend: Friend): string {
   return friend.displayName ?? formatUserId(friend.userId);
@@ -84,11 +85,20 @@ function InboxContent({ mobile = false }: { mobile?: boolean }) {
   const client = getMatrixClientOrNull();
   const setOpen = useSetAtom(inboxOpenAtom);
   const setDrawerOpen = useSetAtom(mobileDrawerOpenAtom);
-  const [pickedTab, setTab] = useState<Tab | null>(null);
+  const initialTab = useAtomValue(inboxInitialTabAtom);
+  const setInitialTab = useSetAtom(inboxInitialTabAtom);
+  // An opener can ask for a specific tab (Home's Friends panel → `friends`): it becomes the
+  // first pick, ahead of the first-non-empty default below. The atom is consumed on mount and
+  // cleared, and closing unmounts this content on both surfaces (desktop popover and the
+  // mobile page), so the next plain opening starts on the default tab again.
+  const [pickedTab, setTab] = useState<Tab | null>(() => initialTab);
+  useEffect(() => {
+    setInitialTab(null);
+  }, [setInitialTab]);
   const sendReadReceipts = useAtomValue(sendReadReceiptsAtom);
 
   const invites = useInvites();
-  const friends = useFriends(client);
+  const { friends, loaded: friendsLoaded } = useFriendsState(client);
   const incomingFriends = useMemo(
     () => incomingFriendRequests(friends).sort((a, b) => (b.since ?? 0) - (a.since ?? 0)),
     [friends]
@@ -314,10 +324,11 @@ function InboxContent({ mobile = false }: { mobile?: boolean }) {
   };
 
   const handleMessageFriend = async (friend: Friend) => {
-    if (busyId) return;
+    if (!client || client !== getMatrixClientOrNull() || busyId) return;
     if (!beginFriendAction(friend.userId, 'message')) return;
     try {
-      const roomId = await startDm(friend.userId);
+      const roomId = await client.startDm(friend.userId);
+      if (client !== getMatrixClientOrNull()) return;
       setCurrentRoomId(roomId);
       setSidebarView('dms');
       closeForRoom();
@@ -433,7 +444,11 @@ function InboxContent({ mobile = false }: { mobile?: boolean }) {
       </div>
 
       <div className={css.content}>
-        {activeCount === 0 ? (
+        {tab === 'friends' && !friendsLoaded ? (
+          <div className={css.empty} role="status">
+            {t('common.loading')}
+          </div>
+        ) : activeCount === 0 ? (
           <div className={css.empty}>
             {tab === 'invites'
               ? t('inbox.emptyInvites')
