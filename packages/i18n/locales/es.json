@@ -1544,7 +1544,8 @@
       "play": "Reproducir vídeo",
       "consent": "¿Mostrar vídeos incrustados de YouTube? YouTube puede ver tu dirección IP y datos del dispositivo cuando una tarjeta debe obtener el título y la miniatura de YouTube, y al reproducir un vídeo.",
       "allow": "Permitir",
-      "deny": "No permitir"
+      "deny": "No permitir",
+      "notLoaded": "Pulsa reproducir para cargar el título y la imagen desde YouTube"
     },
     "saveMessage": "Guardar mensaje",
     "unsaveMessage": "Quitar de guardados",

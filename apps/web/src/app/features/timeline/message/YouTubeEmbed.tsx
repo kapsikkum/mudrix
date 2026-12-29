@@ -1,13 +1,15 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAtom } from 'jotai';
 import { useQuery } from '@tanstack/react-query';
 import { PlayIcon } from '@phosphor-icons/react';
 import type { MudrixClient } from '@mudrix/core';
+import { useToast } from '@/app/hooks/useToast';
 import { useLinkPreview } from '@/app/hooks/useLinkPreview';
 import { fetchMediaBlobUrl } from '@/app/components/Avatar';
 import { retainCachedBlobUrl } from '@/app/features/timeline/message/mediaCache';
 import { youtubeEmbedsAtom } from '@/app/store/atoms';
+import { createYouTubePlayer } from '@/app/features/calls/watchTogether/youtube';
 import type { YouTubeVideo } from '@/util/youtube';
 import * as css from './LinkPreview.css';
 
@@ -18,6 +20,36 @@ interface YouTubeEmbedProps {
   isEncrypted: boolean;
   /** An earlier link of the message already asks about YouTube */
   repeat?: boolean;
+}
+
+/**
+ * The player runs in the same page as watch together's: YouTube refuses to play (error 153) straight
+ * on a page that has no web address, like the desktop app's.
+ */
+function Player({ video, onFail }: { video: YouTubeVideo; onFail: () => void }) {
+  const hostRef = useRef<HTMLDivElement>(null);
+  const onFailRef = useRef(onFail);
+  onFailRef.current = onFail;
+  const { id, start } = video;
+
+  useEffect(() => {
+    if (!hostRef.current) return undefined;
+    const player = createYouTubePlayer(hostRef.current, {
+      videoId: id,
+      autoplay: true,
+      start: () => start,
+      controls: true,
+      onReady: () => {},
+      onStateChange: () => {},
+      // The player says itself what is wrong with a video; only a page that never came needs help
+      onError: (kind) => {
+        if (kind === 'bridge') onFailRef.current();
+      },
+    });
+    return () => player.destroy();
+  }, [id, start]);
+
+  return <div ref={hostRef} className={css.ytFrameHost} />;
 }
 
 /**
@@ -34,6 +66,7 @@ export function YouTubeEmbed({ url, video, client, isEncrypted, repeat }: YouTub
   const [mode, setMode] = useAtom(youtubeEmbedsAtom);
   const { data, isLoading: previewLoading } = useLinkPreview(client, url, isEncrypted);
   const [playing, setPlaying] = useState(false);
+  const toast = useToast();
 
   // In an encrypted room (or one whose encryption state is not known yet) nothing may reach
   // YouTube before the person clicks play: not the oEmbed lookup, not its thumbnail. After the
@@ -107,12 +140,8 @@ export function YouTubeEmbed({ url, video, client, isEncrypted, repeat }: YouTub
     );
   }
 
-  const embedSrc = `https://www.youtube-nocookie.com/embed/${video.id}?autoplay=1&rel=0${
-    video.start > 0 ? `&start=${video.start}` : ''
-  }`;
-
   return (
-    <div className={css.ytCard}>
+    <div className={playing ? `${css.ytCard} ${css.ytCardPlaying}` : css.ytCard}>
       <span className={css.ytProvider}>YouTube</span>
       {mayContactYouTube && oembed?.author_name && (
         <span className={css.ytChannel}>{oembed.author_name}</span>
@@ -128,18 +157,20 @@ export function YouTubeEmbed({ url, video, client, isEncrypted, repeat }: YouTub
       </a>
       <div className={css.ytPlayer}>
         {playing ? (
-          <iframe
-            className={css.ytFrame}
-            src={embedSrc}
-            title={title}
-            allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-            allowFullScreen
-            referrerPolicy="strict-origin-when-cross-origin"
+          <Player
+            video={video}
+            onFail={() => {
+              setPlaying(false);
+              toast.error(t('common.somethingWentWrong'));
+            }}
           />
         ) : (
           <>
             {thumbSrc && (
               <img className={css.ytThumb} src={thumbSrc} alt="" referrerPolicy="no-referrer" />
+            )}
+            {!thumbSrc && !mayContactYouTube && (
+              <span className={css.ytNotLoaded}>{t('timeline.youtube.notLoaded')}</span>
             )}
             <button
               type="button"

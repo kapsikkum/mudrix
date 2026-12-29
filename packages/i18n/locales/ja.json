@@ -1544,7 +1544,8 @@
       "play": "動画を再生",
       "consent": "YouTube埋め込みを表示しますか？カードがYouTubeからタイトルとサムネイルを取得するときや動画を再生するときに、YouTubeにIPアドレスやデバイス情報が見えます。",
       "allow": "許可する",
-      "deny": "許可しない"
+      "deny": "許可しない",
+      "notLoaded": "再生すると、タイトルと画像をYouTubeから読み込みます"
     },
     "saveMessage": "メッセージを保存",
     "unsaveMessage": "保存から削除",

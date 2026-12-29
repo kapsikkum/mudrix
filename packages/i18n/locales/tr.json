@@ -1544,7 +1544,8 @@
       "play": "Videoyu oynat",
       "consent": "YouTube gömmeleri gösterilsin mi? Bir kart başlığını ve küçük resmini YouTube'dan alırken ve video oynatırken YouTube IP adresinizi ve cihaz bilgilerinizi görebilir.",
       "allow": "İzin ver",
-      "deny": "İzin verme"
+      "deny": "İzin verme",
+      "notLoaded": "Başlığı ve görseli YouTube'dan yüklemek için oynat'a bas"
     },
     "saveMessage": "Mesajı kaydet",
     "unsaveMessage": "Kaydedilenlerden kaldır",

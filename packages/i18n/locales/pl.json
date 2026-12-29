@@ -1586,7 +1586,8 @@
       "play": "Odtwórz film",
       "consent": "Pokazywać osadzone filmy YouTube? YouTube widzi Twój adres IP i dane urządzenia, gdy karta musi pobrać tytuł i miniaturę z YouTube oraz podczas odtwarzania filmu.",
       "allow": "Zezwól",
-      "deny": "Nie zezwalaj"
+      "deny": "Nie zezwalaj",
+      "notLoaded": "Naciśnij odtwarzanie, aby wczytać tytuł i obraz z YouTube"
     },
     "saveMessage": "Zapisz wiadomość",
     "unsaveMessage": "Usuń z zapisanych",

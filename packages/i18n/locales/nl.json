@@ -1544,7 +1544,8 @@
       "play": "Video afspelen",
       "consent": "YouTube-insluitingen tonen? YouTube kan je IP-adres en apparaatgegevens zien wanneer een kaart titel en miniatuur bij YouTube moet ophalen en wanneer je een video afspeelt.",
       "allow": "Toestaan",
-      "deny": "Niet toestaan"
+      "deny": "Niet toestaan",
+      "notLoaded": "Druk op afspelen om de titel en afbeelding van YouTube te laden"
     },
     "saveMessage": "Bericht opslaan",
     "unsaveMessage": "Verwijderen uit opgeslagen",

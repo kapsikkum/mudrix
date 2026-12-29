@@ -1544,7 +1544,8 @@
       "play": "Reproduzir vídeo",
       "consent": "Mostrar vídeos incorporados do YouTube? O YouTube pode ver o seu endereço IP e dados do dispositivo quando um cartão precisa obter o título e a miniatura do YouTube e ao reproduzir um vídeo.",
       "allow": "Permitir",
-      "deny": "Não permitir"
+      "deny": "Não permitir",
+      "notLoaded": "Aperte o play para carregar o título e a imagem do YouTube"
     },
     "saveMessage": "Guardar mensagem",
     "unsaveMessage": "Remover dos guardados",

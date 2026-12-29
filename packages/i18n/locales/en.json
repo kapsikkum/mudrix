@@ -1546,7 +1546,8 @@
       "play": "Play video",
       "consent": "Show YouTube embeds? YouTube can see your IP address and device details when a card has to fetch its title and thumbnail from YouTube, and when you play a video.",
       "allow": "Allow embeds",
-      "deny": "Don't allow"
+      "deny": "Don't allow",
+      "notLoaded": "Press play to load the title and picture from YouTube"
     },
     "saveMessage": "Save message",
     "unsaveMessage": "Remove from saved",

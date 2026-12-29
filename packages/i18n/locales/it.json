@@ -1544,7 +1544,8 @@
       "play": "Riproduci video",
       "consent": "Mostrare i video YouTube incorporati? YouTube può vedere il tuo indirizzo IP e i dettagli del dispositivo quando una scheda deve recuperare titolo e miniatura da YouTube e quando riproduci un video.",
       "allow": "Consenti",
-      "deny": "Non consentire"
+      "deny": "Non consentire",
+      "notLoaded": "Premi play per caricare titolo e immagine da YouTube"
     },
     "saveMessage": "Salva messaggio",
     "unsaveMessage": "Rimuovi dai salvati",
