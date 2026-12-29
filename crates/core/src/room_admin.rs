@@ -678,13 +678,13 @@ impl MudrixClient {
         // expired token gets one SDK refresh-and-retry instead of failing
         // with `M_UNKNOWN_TOKEN`.
         let http = reqwest::Client::builder()
-            .timeout(REPORT_TIMEOUT)
             .build()
             .map_err(|e| Error::Sdk(e.to_string()))?;
         let mut refreshed = false;
         loop {
             let response = http
                 .post(url.clone())
+                .timeout(REPORT_TIMEOUT)
                 .bearer_auth(self.sdk().access_token().unwrap_or_default())
                 .json(&body)
                 .send()
@@ -1309,7 +1309,7 @@ mod report_tests {
             ("M_FORBIDDEN".to_owned(), "no".to_owned())
         );
         // The request itself is bounded too, so a stalled server fails by
-        // timeout (the client built with `REPORT_TIMEOUT` in `report_event`)
+        // timeout (the request built with `REPORT_TIMEOUT` in `report_event`)
         // instead of hanging the call.
         assert_eq!(REPORT_TIMEOUT, Duration::from_secs(30));
         assert!(REPORT_ERROR_BODY_LIMIT > 0);
