@@ -70,6 +70,8 @@ x11rb = { version = "0.13", features = ["randr", "shm", "xfixes", "xinput"] }
 rustix = { version = "1", features = ["mm", "param"] }
 # Asks the kernel whether Chromium's sandbox can start (src/sandbox.rs)
 libc = "0.2"
+# "Check for updates" in a Flatpak reads the repository's ref (src/flatpak_update.rs)
+reqwest = { version = "0.13", default-features = false }
 # Call keybinds on Wayland go through the desktop's global shortcuts portal (src/global_keys/portal.rs),
 # and Flatpak's update monitor (src/flatpak_update.rs) through its own portal
 ashpd = { version = "0.14", default-features = false, features = ["tokio", "global_shortcuts", "flatpak"] }

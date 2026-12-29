@@ -131,22 +131,57 @@ pub async fn link_embed(url: String) -> Result<Option<LinkEmbedCard>> {
     if failed_lately(&link.request, now()) {
         return Err(Error::Sdk("link embed: failed a moment ago".into()));
     }
-    let card = ask(&link).await;
-    if card.is_err() {
-        note_failure(link.request, now());
+    // The service keeps a failure of its own for a while, unless it is told to look again
+    let card = match ask(&link, false).await {
+        Ok(Answer::Retry) => ask(&link, true).await,
+        answer => answer,
+    };
+    settle(card, link, now())
+}
+
+/// [`link_embed`] for a person who pressed "Retry": asks at once, whatever failed just before
+pub async fn retry_link_embed(url: String) -> Result<Option<LinkEmbedCard>> {
+    let Some(link) = EmbedLink::new(&url) else {
+        return Ok(None);
+    };
+    let card = ask(&link, true).await;
+    settle(card, link, MilliSecondsSinceUnixEpoch::now().get().into())
+}
+
+/// Remembers a failure, and turns an answer that is still "try again" into one
+fn settle(answer: Result<Answer>, link: EmbedLink, now: u64) -> Result<Option<LinkEmbedCard>> {
+    let card = match answer {
+        Ok(Answer::Card(card)) => Ok(card.map(|card| *card)),
+        Ok(Answer::Retry) => Err(Error::Sdk("link embed: not loaded yet".into())),
+        Err(e) => Err(e),
+    };
+    match &card {
+        Ok(_) => forget_failure(&link.request),
+        Err(_) => note_failure(link.request, now),
     }
     card
 }
 
-async fn ask(link: &EmbedLink) -> Result<Option<LinkEmbedCard>> {
-    let Some(page) = fetch_page(&link.request).await? else {
-        return Ok(None);
+enum Answer {
+    Card(Option<Box<LinkEmbedCard>>),
+    /// The service couldn't read the link: a hiccup of its own, or a deleted post
+    Retry,
+}
+
+async fn ask(link: &EmbedLink, refresh: bool) -> Result<Answer> {
+    let request = if refresh {
+        link.refreshed()
+    } else {
+        link.request.clone()
     };
-    match notice(&page) {
-        Some(Notice::Retry) => Err(Error::Sdk("link embed: not loaded yet".into())),
-        Some(Notice::NoCard) => Ok(None),
-        None => Ok(parse_page(&page, &link.canonical)),
-    }
+    let Some(page) = fetch_page(&request).await? else {
+        return Ok(Answer::Card(None));
+    };
+    Ok(match notice(&page) {
+        Some(Notice::Retry) => Answer::Retry,
+        Some(Notice::NoCard) => Answer::Card(None),
+        None => Answer::Card(parse_page(&page, &link.canonical).map(Box::new)),
+    })
 }
 
 /// When a link's request failed last (ms since 1970). The apps ask again each time the message
@@ -165,6 +200,11 @@ fn note_failure(request: String, now: u64) {
     let mut failures = FAILURES.lock().unwrap_or_else(|e| e.into_inner());
     failures.retain(|_, at| now.abs_diff(*at) < RETRY_AFTER_MS);
     failures.insert(request, now);
+}
+
+fn forget_failure(request: &str) {
+    let mut failures = FAILURES.lock().unwrap_or_else(|e| e.into_inner());
+    failures.remove(request);
 }
 
 /// A page that says why there is no card instead of being one
@@ -235,6 +275,14 @@ impl EmbedLink {
             canonical: url.into(),
             request,
         })
+    }
+}
+
+impl EmbedLink {
+    /// The address that makes the service look at the link again instead of repeating itself
+    fn refreshed(&self) -> String {
+        let separator = if self.request.contains('?') { '&' } else { '?' };
+        format!("{}{separator}refresh", self.request)
     }
 }
 
@@ -339,10 +387,18 @@ fn is_public_domain(host: &str) -> bool {
     true
 }
 
+/// Busy or broken for now, which says nothing about the link. After about ten links in a minute the
+/// service sends everything on to its original address, also links it has a card for.
+fn is_busy(status: reqwest::StatusCode) -> bool {
+    status == reqwest::StatusCode::TOO_MANY_REQUESTS
+        || status.is_server_error()
+        || status.is_redirection()
+}
+
 /// The service's page for a link; `None` for everything but a plain HTML answer
 async fn fetch_page(request_url: &str) -> Result<Option<String>> {
-    // Redirects (the service's way of saying "no card") must not be followed; the browser decides
-    // about those itself. No cookie store is enabled, and no `Referer` is sent.
+    // Redirects lead to the link's own site and must not be followed; the browser decides about
+    // those itself. No cookie store is enabled, and no `Referer` is sent.
     #[cfg(not(target_arch = "wasm32"))]
     let builder = reqwest::Client::builder().redirect(reqwest::redirect::Policy::none());
     #[cfg(target_arch = "wasm32")]
@@ -359,8 +415,7 @@ async fn fetch_page(request_url: &str) -> Result<Option<String>> {
             .await
             .map_err(|e| Error::Sdk(format!("link embed: {e}")))?;
         let status = response.status();
-        // Busy or broken for now, which says nothing about the link
-        if status == reqwest::StatusCode::TOO_MANY_REQUESTS || status.is_server_error() {
+        if is_busy(status) {
             return Err(Error::Sdk(format!("link embed: {status}")));
         }
         if status != reqwest::StatusCode::OK {
@@ -1151,6 +1206,35 @@ mod tests {
             1_000
         ));
         assert!(!failed_lately(request, 1_000 + RETRY_AFTER_MS));
+    }
+
+    #[test]
+    fn an_answer_settles_the_failure() {
+        let link = || EmbedLink::new("https://x.com/settle/status/1").unwrap();
+        assert!(settle(Ok(Answer::Retry), link(), 1_000).is_err());
+        assert!(failed_lately(&link().request, 2_000));
+        assert_eq!(settle(Ok(Answer::Card(None)), link(), 2_000).unwrap(), None);
+        assert!(!failed_lately(&link().request, 2_000));
+    }
+
+    #[test]
+    fn a_redirect_is_not_an_answer() {
+        let busy = |code: u16| is_busy(reqwest::StatusCode::from_u16(code).unwrap());
+        assert!(busy(302) && busy(429) && busy(503));
+        assert!(!busy(200) && !busy(404));
+    }
+
+    #[test]
+    fn looking_again_keeps_the_query() {
+        let refreshed = |url: &str| EmbedLink::new(url).unwrap().refreshed();
+        assert_eq!(
+            refreshed("https://x.com/a/status/1"),
+            "https://embeds.now/x.com/a/status/1?refresh"
+        );
+        assert_eq!(
+            refreshed("https://x.com/a/status/1?R5="),
+            "https://embeds.now/x.com/a/status/1?R5=&refresh"
+        );
     }
 
     #[test]

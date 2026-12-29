@@ -19,19 +19,6 @@ export const groupTitle = style({
   color: vars.color.textPrimary,
 });
 
-export const mudrixBadge = style({
-  display: 'inline-block',
-  marginInlineStart: '8px',
-  padding: '1px 8px',
-  borderRadius: vars.radius.pill,
-  fontSize: fontSize.rem70,
-  fontWeight: 600,
-  color: vars.color.textSecondary,
-  backgroundColor: vars.color.bgTertiary,
-  border: `1px solid ${vars.color.border}`,
-  verticalAlign: 'middle',
-});
-
 export const note = style({
   margin: 0,
   fontSize: fontSize.rem82,

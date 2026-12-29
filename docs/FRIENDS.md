@@ -224,7 +224,7 @@ Then, from (self, other) memberships in a validated joined room:
 | Self                                                                 | Other                                   | Meaning                         | What the client does                                                                                                                                                                                |
 | -------------------------------------------------------------------- | --------------------------------------- | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `join`                                                               | `invite`                                | Outgoing pending                | Show "Request sent"                                                                                                                                                                                 |
-| `invite`                                                             | `join`                                  | Incoming pending                | Show in Pending invites and the Inbox; Accept or Decline                                                                                                                                            |
+| `invite`                                                             | `join`                                  | Incoming pending                | Show on the Friends page and in the Inbox's invites; Accept or Decline                                                                                                                              |
 | `join`                                                               | `join`                                  | Mutual friends                  | Show as a friend                                                                                                                                                                                    |
 | `join`                                                               | `leave`                                 | Declined or unfriended          | Leave and forget. The membership before the leave (`prev_content`) says which: `invite` = declined, `join` = unfriended. The clean-up is identical either way, and you never notify about a decline |
 | `leave`                                                              | `invite`                                | Cancelled badly                 | A supporting client never leaves it like this (see Cancel). If seen, forget only                                                                                                                    |
@@ -353,7 +353,11 @@ never as an unnamed room invite. Opening such a room by link goes to the
 person's profile, not to a timeline.
 
 - Hide only rooms that pass validation (above). Unknown rooms stay visible
-  until their state completes, except for the join gap below.
+  until their state completes, except for the two gaps below.
+- **Sending a request:** the room exists before the invite does, so it can't
+  validate yet and would flash up as an unnamed room. Hide a room with the
+  friendship type that your own account created, unless it turns out to be
+  something else (a third member, an open join rule).
 - **Joins from another server:** a room can lack `m.room.create` for minutes
   after a remote join, and it would flash up as a normal room. Remember
   "this room claimed the friendship type in its invite" locally from the

@@ -15,14 +15,11 @@ import { Tooltip } from '@/app/components/Tooltip';
 import { Avatar } from '@/app/components/Avatar';
 import { Popover } from '@/app/components/Popover/Popover';
 import {
-  currentRoomIdAtom,
   inboxInitialTabAtom,
   inboxOpenAtom,
   mobileDrawerOpenAtom,
   pendingEventJumpAtom,
   openRoomThreadAtom,
-  sidebarViewAtom,
-  toggleUserProfileAtom,
   type InboxTab,
 } from '@/app/store/atoms';
 import { sendReadReceiptsAtom } from '@/app/store/atoms/settings';
@@ -44,32 +41,13 @@ import { SavedRow, ThreadRow, type RowKind } from './InboxRows';
 import { isRowActivationKey } from '@/app/features/keyboardShortcuts/keyEvents';
 import { useThreadsInbox, type InboxThread } from './useThreadsInbox';
 import { useInviteActions } from './useInviteActions';
-import { useFriendActions } from './useFriendActions';
-import {
-  friendList,
-  incomingFriendRequests,
-  outgoingFriendRequests,
-  useFriendsState,
-  type Friend,
-} from './useFriends';
-import { formatUserId } from '@/util/matrix';
+import { friendName } from '@/app/features/friends/friendsList';
+import { useFriendCommands } from '@/app/features/friends/useFriendCommands';
+import { incomingFriendRequests, useFriends } from './useFriends';
 import * as css from './Inbox.css';
 import { vars } from '@/theme/vars.css';
 
 type Tab = InboxTab;
-
-function friendName(friend: Friend): string {
-  return friend.displayName ?? formatUserId(friend.userId);
-}
-
-function friendSince(friend: Friend, language: string): string | null {
-  if (friend.since == null) return null;
-  return new Intl.DateTimeFormat(language, {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  }).format(friend.since);
-}
 
 const ROUTE_PREFIX: Record<Invite['kind'], string> = {
   room: '/r/',
@@ -87,7 +65,7 @@ function InboxContent({ mobile = false }: { mobile?: boolean }) {
   const setDrawerOpen = useSetAtom(mobileDrawerOpenAtom);
   const initialTab = useAtomValue(inboxInitialTabAtom);
   const setInitialTab = useSetAtom(inboxInitialTabAtom);
-  // An opener can ask for a specific tab (Home's Friends panel → `friends`): it becomes the
+  // An opener can ask for a specific tab (Home → `mentions`): it becomes the
   // first pick, ahead of the first-non-empty default below. The atom is consumed on mount and
   // cleared, and closing unmounts this content on both surfaces (desktop popover and the
   // mobile page), so the next plain opening starts on the default tab again.
@@ -98,35 +76,12 @@ function InboxContent({ mobile = false }: { mobile?: boolean }) {
   const sendReadReceipts = useAtomValue(sendReadReceiptsAtom);
 
   const invites = useInvites();
-  const { friends, loaded: friendsLoaded } = useFriendsState(client);
+  const friends = useFriends(client);
   const incomingFriends = useMemo(
     () => incomingFriendRequests(friends).sort((a, b) => (b.since ?? 0) - (a.since ?? 0)),
     [friends]
   );
-  const friendEntries = useMemo(
-    () =>
-      friendList(friends).sort((a, b) => friendName(a).localeCompare(friendName(b), i18n.language)),
-    [friends, i18n.language]
-  );
-  const outgoingFriends = useMemo(
-    () =>
-      outgoingFriendRequests(friends).sort((a, b) =>
-        friendName(a).localeCompare(friendName(b), i18n.language)
-      ),
-    [friends, i18n.language]
-  );
   const invitesCount = invites.length + incomingFriends.length;
-  const {
-    busyId: friendBusyId,
-    busyAction: friendBusyAction,
-    acceptingId: friendAcceptingId,
-    begin: beginFriendAction,
-    end: endFriendAction,
-    run: runFriendActionShared,
-  } = useFriendActions(client);
-  const toggleProfile = useSetAtom(toggleUserProfileAtom);
-  const setCurrentRoomId = useSetAtom(currentRoomIdAtom);
-  const setSidebarView = useSetAtom(sidebarViewAtom);
   const { mentions, mentionRoomIds } = useMentions(true);
   const hasUnreadMentions = useHasUnreadMentions();
   const saved = useAtomValue(savedMessagesAtom);
@@ -147,19 +102,16 @@ function InboxContent({ mobile = false }: { mobile?: boolean }) {
           : 'invites');
   const { threads: inboxThreads } = useThreadsInbox(tab === 'threads');
 
-  const friendsTabCount = friendEntries.length + outgoingFriends.length;
   const activeCount =
     tab === 'invites'
       ? invitesCount
-      : tab === 'friends'
-        ? friendsTabCount
-        : tab === 'unreads'
-          ? unreadList.length
-          : tab === 'mentions'
-            ? mentions.length
-            : tab === 'threads'
-              ? inboxThreads.length
-              : saved.length;
+      : tab === 'unreads'
+        ? unreadList.length
+        : tab === 'mentions'
+          ? mentions.length
+          : tab === 'threads'
+            ? inboxThreads.length
+            : saved.length;
 
   const openRoom = (kind: Invite['kind'], roomId: string) => {
     setOpen(false);
@@ -177,11 +129,6 @@ function InboxContent({ mobile = false }: { mobile?: boolean }) {
     client,
     onAccepted: (invite) => openRoom(invite.kind, invite.roomId),
   });
-
-  // Friend actions and room-invite actions serialize against each other: starting one
-  // disables the other's buttons, so an accept and a decline-and-block (possibly of the
-  // same person) can never run in parallel.
-  const anyActionBusy = friendBusyId !== null || busyId !== null;
 
   const handleMarkRead = (roomId: string) => {
     if (!client) return;
@@ -256,89 +203,15 @@ function InboxContent({ mobile = false }: { mobile?: boolean }) {
     }
   };
 
-  // A friend row opens the person's profile; the friendship room itself is never opened.
-  const openFriendProfile = (friend: Friend, element: HTMLElement) => {
-    closeForRoom();
-    const rect = element.getBoundingClientRect();
-    toggleProfile({
-      userId: friend.userId,
-      anchorRect: { top: rect.top, left: rect.left, width: rect.width, height: rect.height },
-      triggerElement: element,
-    });
-  };
-
-  const runFriendAction = async (friend: Friend, run: () => Promise<void>, accepting = false) => {
-    if (!client || busyId) return;
-    await runFriendActionShared(friend.userId, 'friend', () => run(), accepting);
-  };
-
-  const handleAcceptFriend = (friend: Friend) =>
-    runFriendAction(friend, () => client!.acceptFriendRequest(friend.userId), true);
-
-  const handleDeclineFriend = (friend: Friend) =>
-    runFriendAction(friend, () => client!.declineFriendRequest(friend.userId));
-
-  const handleCancelFriend = (friend: Friend) =>
-    runFriendAction(friend, () => client!.cancelFriendRequest(friend.userId));
-
-  // Decline and block for a friend request: one core call ignores the sender (so their
-  // homeserver stops later requests) and ends every friendship room with them. Declining
-  // alone would leave them free to send a fresh request immediately.
-  const handleDeclineAndBlockFriend = async (friend: Friend) => {
-    if (!client || busyId) return;
-    if (!beginFriendAction(friend.userId, 'block')) return;
-    try {
-      const name = friendName(friend);
-      const ok = await confirmDialog({
-        title: t('friends.declineAndBlockTitle', { name }),
-        message: t('friends.declineAndBlockBody', { name, id: friend.userId }),
-        confirmLabel: t('friends.declineAndBlock'),
-        danger: true,
-      });
-      if (!ok) return;
-      await client.blockFriend(friend.userId);
-    } catch (err) {
-      toast.error(t('friends.declineAndBlockFailed', { error: getErrorMessage(err) }));
-    } finally {
-      endFriendAction(friend.userId);
-    }
-  };
-
-  const handleRemoveFriend = async (friend: Friend) => {
-    if (!client || busyId) return;
-    if (!beginFriendAction(friend.userId, 'remove')) return;
-    try {
-      const ok = await confirmDialog({
-        title: t('friends.removeTitle', { name: friendName(friend) }),
-        message: t('friends.removeBody'),
-        confirmLabel: t('friends.removeFriend'),
-        danger: true,
-      });
-      if (!ok) return;
-      await client.removeFriend(friend.userId);
-    } catch (err) {
-      toast.error(t('friends.actionFailed', { error: getErrorMessage(err) }));
-    } finally {
-      endFriendAction(friend.userId);
-    }
-  };
-
-  const handleMessageFriend = async (friend: Friend) => {
-    if (!client || client !== getMatrixClientOrNull() || busyId) return;
-    if (!beginFriendAction(friend.userId, 'message')) return;
-    try {
-      const roomId = await client.startDm(friend.userId);
-      if (client !== getMatrixClientOrNull()) return;
-      setCurrentRoomId(roomId);
-      setSidebarView('dms');
-      closeForRoom();
-      navigate(`/dm/${encodeURIComponent(roomId)}`);
-    } catch (err) {
-      toast.error(t('friends.actionFailed', { error: getErrorMessage(err) }));
-    } finally {
-      endFriendAction(friend.userId);
-    }
-  };
+  // Friend actions and room-invite actions serialize against each other: starting one
+  // disables the other's buttons, so an accept and a decline-and-block (possibly of the
+  // same person) can never run in parallel.
+  const friendCommands = useFriendCommands(client, {
+    blocked: busyId !== null,
+    onLeave: closeForRoom,
+  });
+  const friendBusyId = friendCommands.busyId;
+  const anyActionBusy = friendBusyId !== null || busyId !== null;
 
   const markAllButton = ((tab === 'mentions' && hasUnreadMentions) ||
     (tab === 'unreads' && unreadList.length > 0)) && (
@@ -377,18 +250,6 @@ function InboxContent({ mobile = false }: { mobile?: boolean }) {
           {t('inbox.tabInvites')}
           {invitesCount > 0 && (
             <span className={css.tabCountAccent}>{invitesCount > 99 ? '99+' : invitesCount}</span>
-          )}
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === 'friends'}
-          className={tab === 'friends' ? css.tabActive : css.tab}
-          onClick={() => setTab('friends')}
-        >
-          {t('inbox.tabFriends')}
-          {friendsTabCount > 0 && (
-            <span className={css.tabCount}>{friendsTabCount > 99 ? '99+' : friendsTabCount}</span>
           )}
         </button>
         <button
@@ -444,23 +305,17 @@ function InboxContent({ mobile = false }: { mobile?: boolean }) {
       </div>
 
       <div className={css.content}>
-        {tab === 'friends' && !friendsLoaded ? (
-          <div className={css.empty} role="status">
-            {t('common.loading')}
-          </div>
-        ) : activeCount === 0 ? (
+        {activeCount === 0 ? (
           <div className={css.empty}>
             {tab === 'invites'
               ? t('inbox.emptyInvites')
-              : tab === 'friends'
-                ? t('friends.emptyFriends')
-                : tab === 'unreads'
-                  ? t('inbox.emptyUnreads')
-                  : tab === 'mentions'
-                    ? t('inbox.emptyMentions')
-                    : tab === 'threads'
-                      ? t('inbox.emptyThreads')
-                      : t('inbox.emptySaved')}
+              : tab === 'unreads'
+                ? t('inbox.emptyUnreads')
+                : tab === 'mentions'
+                  ? t('inbox.emptyMentions')
+                  : tab === 'threads'
+                    ? t('inbox.emptyThreads')
+                    : t('inbox.emptySaved')}
           </div>
         ) : tab === 'invites' ? (
           <>
@@ -474,12 +329,12 @@ function InboxContent({ mobile = false }: { mobile?: boolean }) {
                   className={css.item}
                   role="button"
                   tabIndex={0}
-                  onClick={(e) => openFriendProfile(friend, e.currentTarget)}
+                  onClick={(e) => friendCommands.openProfile(friend, e.currentTarget)}
                   onKeyDown={(e) => {
                     if (e.target !== e.currentTarget) return;
                     if (e.key === 'Enter' || e.key === ' ') {
                       e.preventDefault();
-                      openFriendProfile(friend, e.currentTarget);
+                      friendCommands.openProfile(friend, e.currentTarget);
                     }
                   }}
                 >
@@ -507,13 +362,13 @@ function InboxContent({ mobile = false }: { mobile?: boolean }) {
                       type="button"
                       className={css.acceptButton}
                       disabled={anyActionBusy}
-                      aria-busy={friendAcceptingId === friend.userId || undefined}
+                      aria-busy={friendCommands.acceptingId === friend.userId || undefined}
                       onClick={(e) => {
                         e.stopPropagation();
-                        void handleAcceptFriend(friend);
+                        void friendCommands.accept(friend);
                       }}
                     >
-                      {friendAcceptingId === friend.userId && (
+                      {friendCommands.acceptingId === friend.userId && (
                         <SpinnerGapIcon size={12} className="icon-spin" aria-hidden />
                       )}
                       {t('common.accept')}
@@ -524,7 +379,7 @@ function InboxContent({ mobile = false }: { mobile?: boolean }) {
                       disabled={anyActionBusy}
                       onClick={(e) => {
                         e.stopPropagation();
-                        void handleDeclineFriend(friend);
+                        void friendCommands.decline(friend);
                       }}
                     >
                       {t('common.decline')}
@@ -536,12 +391,13 @@ function InboxContent({ mobile = false }: { mobile?: boolean }) {
                         aria-label={t('friends.declineAndBlock')}
                         disabled={anyActionBusy}
                         aria-busy={
-                          (friendBusyAction === 'block' && friendBusyId === friend.userId) ||
+                          (friendCommands.busyAction === 'block' &&
+                            friendBusyId === friend.userId) ||
                           undefined
                         }
                         onClick={(e) => {
                           e.stopPropagation();
-                          void handleDeclineAndBlockFriend(friend);
+                          void friendCommands.declineAndBlock(friend);
                         }}
                       >
                         <ProhibitIcon size={14} />
@@ -633,113 +489,6 @@ function InboxContent({ mobile = false }: { mobile?: boolean }) {
                         </button>
                       </Tooltip>
                     )}
-                  </div>
-                </div>
-              );
-            })}
-          </>
-        ) : tab === 'friends' ? (
-          <>
-            {friendEntries.map((friend) => {
-              const name = friendName(friend);
-              const since = friendSince(friend, i18n.language);
-              return (
-                <div
-                  key={friend.userId}
-                  className={css.item}
-                  role="button"
-                  tabIndex={0}
-                  onClick={(e) => openFriendProfile(friend, e.currentTarget)}
-                  onKeyDown={(e) => {
-                    if (e.target !== e.currentTarget) return;
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      openFriendProfile(friend, e.currentTarget);
-                    }
-                  }}
-                >
-                  <Avatar
-                    name={name}
-                    id={friend.userId}
-                    mxcUrl={friend.avatarUrl ?? null}
-                    client={client ?? undefined}
-                    size="sm"
-                  />
-                  <div className={css.info}>
-                    <span className={css.name}>{name}</span>
-                    <span className={css.sub}>
-                      {since ? t('friends.friendSince', { when: since }) : t('friends.friendLabel')}
-                    </span>
-                  </div>
-                  <div className={css.actions}>
-                    <button
-                      type="button"
-                      className={css.acceptButton}
-                      disabled={anyActionBusy}
-                      aria-busy={friendBusyId === friend.userId || undefined}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        void handleMessageFriend(friend);
-                      }}
-                    >
-                      {t('profile.message')}
-                    </button>
-                    <button
-                      type="button"
-                      className={css.declineButton}
-                      disabled={anyActionBusy}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        void handleRemoveFriend(friend);
-                      }}
-                    >
-                      {t('friends.removeFriend')}
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-            {outgoingFriends.map((friend) => {
-              const name = friendName(friend);
-              return (
-                <div
-                  key={friend.userId}
-                  className={css.item}
-                  role="button"
-                  tabIndex={0}
-                  onClick={(e) => openFriendProfile(friend, e.currentTarget)}
-                  onKeyDown={(e) => {
-                    if (e.target !== e.currentTarget) return;
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      openFriendProfile(friend, e.currentTarget);
-                    }
-                  }}
-                >
-                  <Avatar
-                    name={name}
-                    id={friend.userId}
-                    mxcUrl={friend.avatarUrl ?? null}
-                    client={client ?? undefined}
-                    size="sm"
-                  />
-                  <div className={css.info}>
-                    <span className={css.name}>{name}</span>
-                    <span className={css.sub}>{t('friends.requestSent')}</span>
-                  </div>
-                  <div className={css.actions}>
-                    <button
-                      type="button"
-                      className={css.declineButton}
-                      disabled={anyActionBusy}
-                      aria-busy={friendBusyId === friend.userId || undefined}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        void handleCancelFriend(friend);
-                      }}
-                    >
-                      {t('friends.cancelRequest')}
-                    </button>
                   </div>
                 </div>
               );

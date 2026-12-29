@@ -2448,7 +2448,15 @@ export type VerificationStatus =
   | { state: 'emojis'; emojis: Array<VerificationEmoji>; decimals: [number, number, number] }
   | { state: 'confirmed' }
   | { state: 'done' }
-  | { state: 'cancelled'; reason: string; byUs: boolean };
+  | {
+      state: 'cancelled';
+      /**
+       * The Matrix code: `m.user`, `m.timeout`, `m.key_mismatch`, ...
+       */
+      code: string;
+      reason: string;
+      byUs: boolean;
+    };
 
 export type Widget = {
   id: string;
@@ -2807,6 +2815,16 @@ export class MudrixClient extends Remote {
    */
   static linkEmbed(url: string): Promise<LinkEmbedCard | null> {
     return runtime.call('MudrixClient.linkEmbed', null, [url]) as Promise<LinkEmbedCard | null>;
+  }
+
+  /**
+   * `linkEmbed` for a "Retry" button: asks at once, also right after a failure, which
+   * `linkEmbed` remembers for 30 seconds.
+   */
+  static retryLinkEmbed(url: string): Promise<LinkEmbedCard | null> {
+    return runtime.call('MudrixClient.retryLinkEmbed', null, [
+      url,
+    ]) as Promise<LinkEmbedCard | null>;
   }
 
   userProfile(userId: string): Promise<UserProfile> {

@@ -8,6 +8,7 @@ import { fetchMediaBlobUrl } from '@/app/components/Avatar';
 import { retainCachedBlobUrl } from '@/app/features/timeline/message/mediaCache';
 import { linkEmbedModeAtoms } from '@/app/store/atoms';
 import { providerEmbedData } from '@/util/embedCard';
+import { isGenericPreview } from '@/util/genericPreview';
 import { checkPublicHttpsUrl } from '@/util/integrationFetch';
 import {
   LINK_EMBED_SERVICE_BY_ID,
@@ -57,11 +58,13 @@ export function LinkEmbed({ url, match, mode, client, isEncrypted }: LinkEmbedPr
       : null;
   const isFrame = !!frameSrc;
 
-  const { data, isLoading: previewLoading } = useLinkPreview(
+  const { data: preview, isLoading: previewLoading } = useLinkPreview(
     client,
     mode === 'on' ? url : null,
     isEncrypted
   );
+
+  const data = preview && !isGenericPreview(preview, url, match.service) ? preview : null;
 
   const { data: metadata } = useQuery({
     queryKey: ['linkEmbedMetadata', match.service, match.url],

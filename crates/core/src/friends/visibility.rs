@@ -38,7 +38,7 @@ use super::{
     FRIENDSHIP_DM_EVENT,
 };
 use crate::{
-    friends::state::{validate, RoomSnapshot, SnapshotSource, Validation},
+    friends::state::{validate, RejectReason, RoomSnapshot, SnapshotSource, Validation},
     joining::JoinedHereState,
 };
 
@@ -59,6 +59,38 @@ pub(crate) fn friendship_room_hidden(
     joined_here_hint: bool,
 ) -> bool {
     validated || invited_claimed || joined_here_hint
+}
+
+/// Whether a room we created for a friendship is hidden although it isn't validated.
+/// Sending a request makes the room first and invites second, so it has its type long
+/// before it has a second member or a complete member list, and it would flash up as an
+/// unnamed room (here, on our other devices, and at every start until the members load).
+///
+/// Only rooms this account created: a friendship type on somebody else's room proves
+/// nothing until it validates. `rejected` is the last refresh finding that the room is
+/// something else after all (see [`own_room_rejected`]), which lists it again.
+pub(crate) fn own_friendship_hidden(
+    joined: bool,
+    type_claims: bool,
+    created_by_us: bool,
+    rejected: bool,
+) -> bool {
+    joined && type_claims && created_by_us && !rejected
+}
+
+/// Whether this verdict on a friendship-typed room of our own means it is an ordinary
+/// room. Missing data doesn't, nor does being alone in it: the invite hasn't landed yet,
+/// or it failed and the room is about to be cleaned up.
+fn own_room_rejected(verdict: Validation) -> bool {
+    match verdict {
+        Validation::Valid | Validation::Unknown => false,
+        Validation::NotFriendship(reason) => reason != RejectReason::OtherMissing,
+    }
+}
+
+pub(crate) fn created_by(room: &Room, user_id: &str) -> bool {
+    room.creators()
+        .is_some_and(|creators| creators.iter().any(|creator| creator.as_str() == user_id))
 }
 
 /// Whether an invite capture hides a room. The capture is a snapshot taken when
@@ -141,27 +173,40 @@ async fn local_snapshot(room: &Room) -> RoomSnapshot {
     )
 }
 
-/// The currently validated friendship room IDs from local state, claimed rooms only,
-/// read concurrently. Never fetches members: hydration is the caller's separate step.
-async fn validated_local(client: &Client, own_user_id: &str) -> HashSet<OwnedRoomId> {
+/// The currently validated friendship room IDs, and the rooms of our own that turned out
+/// not to be friendships, from local state, claimed rooms only, read concurrently. Never
+/// fetches members: hydration is the caller's separate step.
+async fn classify_local(
+    client: &Client,
+    own_user_id: &str,
+) -> (HashSet<OwnedRoomId>, HashSet<OwnedRoomId>) {
     let claimed: Vec<Room> = client
         .joined_rooms()
         .into_iter()
         .filter(claims_friendship_type)
         .collect();
     let own = own_user_id.to_owned();
-    let found: Vec<Option<OwnedRoomId>> = stream::iter(claimed)
+    let verdicts: Vec<(Room, Validation)> = stream::iter(claimed)
         .map(|room| {
             let own = own.clone();
             async move {
-                let snap = local_snapshot(&room).await;
-                (validate(&snap, &own) == Validation::Valid).then(|| room.room_id().to_owned())
+                let verdict = validate(&local_snapshot(&room).await, &own);
+                (room, verdict)
             }
         })
         .buffer_unordered(8)
         .collect()
         .await;
-    found.into_iter().flatten().collect()
+    let mut validated = HashSet::new();
+    let mut rejected_own = HashSet::new();
+    for (room, verdict) in verdicts {
+        if verdict == Validation::Valid {
+            validated.insert(room.room_id().to_owned());
+        } else if own_room_rejected(verdict) && created_by(&room, own_user_id) {
+            rejected_own.insert(room.room_id().to_owned());
+        }
+    }
+    (validated, rejected_own)
 }
 
 /// Background refresh of the live validated set: hydrate the members of
@@ -200,7 +245,8 @@ pub(crate) async fn refresh_validated_friendships(
             })
             .buffer_unordered(4);
         while hydration.next().await.is_some() {}
-        let ids = validated_local(&client, own_user_id).await;
+        let (ids, rejected_own) = classify_local(&client, own_user_id).await;
+        state.store_rejected_own_friendships(rejected_own);
         // Classify synchronously from the rooms as they are now, with no
         // await between this read and the publish's own recheck.
         let classified: HashSet<OwnedRoomId> = state
@@ -259,6 +305,63 @@ mod tests {
         assert!(friendship_room_hidden(false, false, true));
         // once settled and unvalidated, both are gone and the room is ordinary
         assert!(!friendship_room_hidden(false, false, false));
+    }
+
+    #[test]
+    fn a_request_being_sent_never_shows_its_room() {
+        let snapshot = |members: &[&str], members_complete: bool| RoomSnapshot {
+            members_complete,
+            ..snapshot_of(
+                "!sent:example.org",
+                SnapshotSource::JoinedLocal,
+                true,
+                Some(crate::FRIENDSHIP_ROOM_TYPE.to_owned()),
+                &members
+                    .iter()
+                    .map(|user| {
+                        serde_json::json!({
+                            "type": "m.room.member",
+                            "state_key": user,
+                            "content": { "membership": "join" },
+                        })
+                    })
+                    .collect::<Vec<_>>(),
+                &[serde_json::json!({
+                    "type": "m.room.join_rules",
+                    "state_key": "",
+                    "content": { "join_rule": "invite" },
+                })],
+            )
+        };
+        let me = "@me:example.org";
+        let hidden = |snap: &RoomSnapshot| {
+            let verdict = validate(snap, me);
+            friendship_room_hidden(verdict == Validation::Valid, false, false)
+                || own_friendship_hidden(true, true, true, own_room_rejected(verdict))
+        };
+        // created, nobody invited yet; the list may or may not count as loaded
+        assert!(hidden(&snapshot(&[me], true)));
+        assert!(hidden(&snapshot(&[me], false)));
+        // invited, but the members are marked missing until they are fetched again
+        assert!(hidden(&snapshot(&[me, "@them:example.org"], false)));
+        // validated
+        assert!(hidden(&snapshot(&[me, "@them:example.org"], true)));
+        // a third person makes it an ordinary room
+        assert!(!hidden(&snapshot(
+            &[me, "@them:example.org", "@other:example.org"],
+            true
+        )));
+    }
+
+    #[test]
+    fn only_our_own_joined_friendship_rooms_hide_before_validation() {
+        assert!(own_friendship_hidden(true, true, true, false));
+        // somebody else's room with the type isn't trusted until it validates
+        assert!(!own_friendship_hidden(true, true, false, false));
+        // an ordinary room of ours, and a room we left
+        assert!(!own_friendship_hidden(true, false, true, false));
+        assert!(!own_friendship_hidden(false, true, true, false));
+        assert!(!own_friendship_hidden(true, true, true, true));
     }
 
     #[test]

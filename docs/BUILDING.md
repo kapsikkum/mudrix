@@ -178,7 +178,8 @@ starts (`src/sandbox.rs`) and says what to install instead.
 The Flatpak workflow packs the release binary the same way (`bin/` plus `lib/mudrix`, launched
 through Zypak so the renderer sandbox survives). It builds no Tauri updater artifacts and exposes no
 signing key: the sandboxed app checks the remote it was installed from through the Flatpak update
-portal. **Update now** calls `UpdateMonitor.Update` on the monitor from `CreateUpdateMonitor`.
+portal, or right away with **Check for updates**, which compares the running commit with the
+repository's published ref. **Update now** calls `UpdateMonitor.Update` on the monitor from `CreateUpdateMonitor`.
 Only `Done` completes the install. Quit and reopen externally to use the new deployment.
 
 Bundle generation alone is not a pass: the AppImage's actual launch with Chromium's sandbox and the

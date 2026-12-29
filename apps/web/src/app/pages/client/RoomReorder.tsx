@@ -27,6 +27,7 @@ import {
   useSortable,
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
+import { clickIfReleasedInPlace } from './dragClick';
 import * as css from './RoomReorder.css';
 
 export interface ReorderRow {
@@ -279,16 +280,21 @@ export function RoomReorderProvider({
     setDropGroup(next?.kind === 'move' ? next.group : null);
   };
 
-  const handleDragEnd = ({ active, over }: DragEndEvent) => {
+  const handleDragEnd = (event: DragEndEvent) => {
+    const { active, over } = event;
     const data = active.data.current;
     reset();
     if (isParticipant(data)) {
       const target = targetForPerson(data, over ? String(over.id) : null);
       if (target) onMoveParticipant?.(data.userId, data.fromRoomId, target);
+      else clickIfReleasedInPlace(event);
       return;
     }
     const next = plan(String(active.id), over ? String(over.id) : null);
-    if (!next) return;
+    if (!next) {
+      clickIfReleasedInPlace(event);
+      return;
+    }
     if (next.kind === 'reorder') onReorder(next.section, next.ids, String(active.id));
     else if (next.kind === 'move') onMoveRoom?.(String(active.id), next.group);
     else if (next.kind === 'categories') onReorderCategories?.(next.parent, next.ids, next.moved);

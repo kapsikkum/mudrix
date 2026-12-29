@@ -147,6 +147,11 @@ interface DesktopAPI {
    */
   flatpakUpdateState?: () => Promise<FlatpakUpdateSnapshot>;
   /**
+   * Asks the Flatpak repository now, instead of waiting for the portal's own schedule, and
+   * resolves with the state that leaves. Rejects when the repository can't be read.
+   */
+  checkFlatpakUpdate?: () => Promise<FlatpakUpdateSnapshot>;
+  /**
    * Begins installing the waiting Flatpak update through the portal, atomically in the
    * shell (a second click is refused). Rejects when nothing may install or another
    * install already runs; the running app stays on the old version until it is quit.

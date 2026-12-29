@@ -10,6 +10,7 @@ import {
 } from '@/app/store/atoms';
 import { ToggleRow } from '@/app/components/Toggle';
 import { Button } from '@/app/components/Button';
+import { MudrixOnlyMark } from '@/app/components/MudrixOnlyMark';
 import { desktopGameDetection } from '@/util/desktop';
 import { isActivityHidden, useDetectedActivity } from '@/app/hooks/useActivitySharing';
 import { AddApplication } from './AddApplication';
@@ -35,7 +36,10 @@ export function Activity() {
 
   return (
     <div>
-      <h2 className={css.panelTitle}>{t('settings.activity.title')}</h2>
+      <h2 className={css.panelTitle}>
+        {t('settings.activity.title')}
+        <MudrixOnlyMark />
+      </h2>
       <div className={css.section}>
         <ToggleRow
           label={t('settings.activity.share')}

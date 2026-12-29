@@ -161,7 +161,7 @@ struct VerificationSheet: View {
                         .multilineTextAlignment(.center)
                     case .incoming(let otherUser, let isSelf):
                         Image("ph-shield-warning-regular").font(.system(size: WZ.SizeIcon.xxl)).foregroundStyle(theme.warningColor)
-                        Text(isSelf ? L10n.format("verification.newSignInDetected", otherUser)
+                        Text(isSelf ? String(localized: "verification.newSignInDetected")
                                     : L10n.format("verification.verificationRequestFrom", otherUser))
                             .multilineTextAlignment(.center)
                         HStack(spacing: WZ.Space.space4) {

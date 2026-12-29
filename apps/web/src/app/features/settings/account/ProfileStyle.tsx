@@ -21,6 +21,7 @@ import { getMatrixClientOrNull } from '@/client/initMatrix';
 import { Button } from '@/app/components/Button';
 import { Field } from '@/app/components/Field';
 import { Input } from '@/app/components/Input';
+import { MudrixOnlyMark } from '@/app/components/MudrixOnlyMark';
 import { Avatar } from '@/app/components/Avatar';
 import { useMediaBlobUrl } from '@/app/components/Avatar/useMediaBlobUrl';
 import { useToast } from '@/app/hooks/useToast';
@@ -1040,7 +1041,6 @@ export function ProfileStyle() {
     <div className={css.group}>
       <h4 className={css.groupTitle} data-subsection={t('profile.cosmetics.title')}>
         {t('profile.cosmetics.title')}
-        <span className={css.mudrixBadge}>{t('profile.cosmetics.mudrixOnly')}</span>
       </h4>
       <p className={css.note}>{t('profile.cosmetics.note')}</p>
 
@@ -1048,7 +1048,7 @@ export function ProfileStyle() {
         {/* Left Column: Customization Controls */}
         <div className={css.editorCol}>
           {/* Avatar Decoration Section */}
-          <Field label={t('profile.decoration.title')}>
+          <Field label={t('profile.decoration.title')} mark={<MudrixOnlyMark />}>
             <div className={css.cosmeticCard}>
               <div className={css.cosmeticHeader}>
                 <div className={css.cosmeticThumbCircle}>
@@ -1098,7 +1098,10 @@ export function ProfileStyle() {
           </Field>
 
           {/* Nameplate Section */}
-          <Field label={t('profile.nameplate.title', { defaultValue: 'Nameplates' })}>
+          <Field
+            label={t('profile.nameplate.title', { defaultValue: 'Nameplates' })}
+            mark={<MudrixOnlyMark />}
+          >
             <div className={css.cosmeticCard}>
               <div className={css.cosmeticHeader}>
                 <div className={css.cosmeticThumbSquare}>
@@ -1142,7 +1145,7 @@ export function ProfileStyle() {
           </Field>
 
           {/* Profile Effect Section */}
-          <Field label={t('profile.effect.title')}>
+          <Field label={t('profile.effect.title')} mark={<MudrixOnlyMark />}>
             <div className={css.cosmeticCard}>
               <div className={css.cosmeticHeader}>
                 <div className={css.cosmeticThumbSquare}>
@@ -1183,7 +1186,10 @@ export function ProfileStyle() {
           </Field>
 
           {/* Profile Frame Section */}
-          <Field label={t('profile.frame.title', { defaultValue: 'Profile Frames' })}>
+          <Field
+            label={t('profile.frame.title', { defaultValue: 'Profile Frames' })}
+            mark={<MudrixOnlyMark />}
+          >
             <div className={css.cosmeticCard}>
               <div className={css.cosmeticHeader}>
                 <div className={css.cosmeticThumbSquare}>
@@ -1225,7 +1231,7 @@ export function ProfileStyle() {
           </Field>
 
           {/* Status Section */}
-          <Field label={t('profile.status.title')} hint={t('profile.status.settingsHint')}>
+          <Field label={t('profile.status.title')} mark={<MudrixOnlyMark />}>
             <div className={css.statusRow}>
               {status && (status.emoji || status.text) ? (
                 <StatusPill status={status} />
@@ -1248,6 +1254,7 @@ export function ProfileStyle() {
           {/* Accent Color Section */}
           <Field
             label={t('profile.accent.title')}
+            mark={<MudrixOnlyMark />}
             hint={t('profile.accent.hint')}
             error={accentInvalid ? t('profile.accent.invalid') : undefined}
           >

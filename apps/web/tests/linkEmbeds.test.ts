@@ -64,7 +64,12 @@ test('X and Twitter posts become cards with the author from the URL', () => {
     matchLinkEmbed('https://x.com/i/web/status/1234567890')?.url,
     'https://x.com/i/status/1234567890'
   );
-  assert.equal(matchLinkEmbed('https://t.co/abc123')?.embedUrl, null);
+  assert.equal(
+    matchLinkEmbed('https://fxtwitter.com/jack/status/20')?.url,
+    'https://x.com/jack/status/20'
+  );
+  // Can lead anywhere, and embeds.now refuses it
+  assert.equal(matchLinkEmbed('https://t.co/abc123'), null);
   // A profile has no card of its own: only embeds.now draws it.
   const profile = matchLinkEmbed('https://x.com/jack');
   assert.equal(profile?.service, 'x');
@@ -299,7 +304,7 @@ test('Show loads an iframe or post immediately, with no click step', () => {
   // Ask only plans the prompt; Hide plans nothing. A short link keeps a card.
   assert.equal(planLinkEmbed(reddit!, 'ask')?.kind, 'prompt');
   assert.equal(planLinkEmbed(reddit!, 'off'), null);
-  assert.equal(planLinkEmbed(matchLinkEmbed('https://t.co/abc123')!, 'on')?.kind, 'card');
+  assert.equal(planLinkEmbed(matchLinkEmbed('https://redd.it/abc123')!, 'on')?.kind, 'card');
 });
 
 test('every service has its own mode, with only Spotify on by default', () => {
@@ -331,7 +336,7 @@ test('every service has its own mode, with only Spotify on by default', () => {
   assert.equal(resolveServiceLinkEmbedMode('x', { xEmbeds: 'bogus' }), 'ask');
 });
 
-test('embeds.now plan: every service but YouTube, only where the core can ask', () => {
+test('embeds.now plan: every service but YouTube and Spotify, only where the core can ask', () => {
   const reddit = matchLinkEmbed('https://www.reddit.com/r/aww/comments/abc123/')!;
   const instagram = matchLinkEmbed('https://www.instagram.com/p/CabcDEF_123/')!;
   const x = matchLinkEmbed('https://x.com/lefthanddraft/status/2123406832731656417')!;
@@ -363,17 +368,17 @@ test('embeds.now plan: every service but YouTube, only where the core can ask', 
     embedsNow: false,
   });
 
-  // YouTube keeps its player; Spotify's is for the browser
+  // YouTube and Spotify keep their own players
   assert.equal(isEmbedsNowService('youtube'), false);
-  assert.equal(isEmbedsNowService('spotify'), true);
-  assert.equal(planLinkEmbed(spotify, 'on', { embedsNow: true })?.kind, 'embeds-now');
+  assert.equal(isEmbedsNowService('spotify'), false);
+  assert.equal(planLinkEmbed(spotify, 'on', { embedsNow: true })?.kind, 'iframe');
   assert.equal(planLinkEmbed(spotify, 'on')?.kind, 'iframe');
   assert.deepEqual(planLinkEmbed(youtube, 'ask', { embedsNow: true }), {
     kind: 'prompt',
     service: 'youtube',
     embedsNow: false,
   });
-  assert.deepEqual(LINK_EMBED_SERVICES.filter((s) => isEmbedsNowService(s.id)).length, 13);
+  assert.deepEqual(LINK_EMBED_SERVICES.filter((s) => isEmbedsNowService(s.id)).length, 12);
 });
 
 test('embeds.now only links (profiles) plan nothing without embeds.now', () => {
@@ -382,7 +387,6 @@ test('embeds.now only links (profiles) plan nothing without embeds.now', () => {
     'https://www.threads.net/@zuck',
     'https://bsky.app/profile/bsky.app',
     'https://www.instagram.com/nasa/',
-    'https://open.spotify.com/user/spotify',
     'https://makerworld.com/en/models/1234567-a-sign#profileId-1',
   ]) {
     const match = matchLinkEmbed(url)!;
@@ -401,7 +405,6 @@ test('the link shapes embeds.now understands all match their service', () => {
     'https://mobile.twitter.com/jack/status/20': 'x',
     'https://x.com/jack': 'x',
     'https://twitter.com/jack': 'x',
-    'https://t.co/abc123': 'x',
     'https://www.instagram.com/reel/CabcDEF_123/': 'instagram',
     'https://www.instagram.com/mellythesciencegeek/reel/CabcDEF_123/': 'instagram',
     'https://www.instagram.com/someone/p/CabcDEF_123/': 'instagram',
@@ -491,4 +494,15 @@ test('links written with the embeds.now address stand for the original', () => {
   ]) {
     assert.equal(matchLinkEmbed(`https://${nothing}`), null, nothing);
   }
+});
+
+test('Pinterest pins match on every country site', () => {
+  for (const host of ['www.pinterest.de', 'pinterest.co.uk', 'de.pinterest.com', 'pinterest.com']) {
+    assert.equal(
+      matchLinkEmbed(`https://${host}/pin/123456789012345678/`)?.url,
+      'https://www.pinterest.com/pin/123456789012345678/',
+      host
+    );
+  }
+  assert.equal(matchLinkEmbed('https://pinterest.evil.example/pin/123456789012345678/'), null);
 });

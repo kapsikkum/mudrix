@@ -6,6 +6,7 @@ import {
   DotsThreeVerticalIcon,
   FunnelIcon,
   HouseIcon,
+  UsersIcon,
   MagnifyingGlassIcon,
   PencilSimpleIcon,
   PlusIcon,
@@ -148,7 +149,11 @@ import { arrangeModernItems, categoryParentsOf } from './modernRoomList';
 import { collectSpaceItems, type SpaceTreeItem } from './spaceListFold';
 import { splitArchived, splitArchivedHierarchy } from '@/app/features/room/archivedRooms';
 import type { DmEntry } from '@/app/hooks/useDms';
-import { friendList, useFriendsState } from '@/app/features/inbox/useFriends';
+import {
+  friendList,
+  incomingFriendRequests,
+  useFriendsState,
+} from '@/app/features/inbox/useFriends';
 import { DM_FILTER_MODES, filterDms, isDmFilterActive, type DmFilterMode } from './dmFilter';
 
 const LIST_OVERSCAN = 5;
@@ -165,7 +170,7 @@ const HOME_DMS_CATEGORY = 'home-dms';
 const DM_FILTER_LABEL_KEYS: Record<DmFilterMode, string> = {
   all: 'explore.filterAll',
   unread: 'whatsNew.unread',
-  friends: 'inbox.tabFriends',
+  friends: 'friends.title',
   favourites: 'nav.favourites',
 };
 
@@ -407,6 +412,7 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
   const lowPriorityRooms = useAtomValue(lowPriorityRoomsAtom);
   const navigate = useNavigate();
   const location = useLocation();
+  const onFriendsPage = location.pathname === '/friends';
   const client = getMatrixClientOrNull();
   const toast = useToast();
   const { openContextMenu, openContextMenuAt } = useContextMenu();
@@ -523,6 +529,14 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
     handleMarkSpaceAsRead,
   ]);
 
+  const [dmSearchOpen, setDmSearchOpen] = useState(false);
+  const dmSearchRef = useRef<HTMLInputElement>(null);
+  const viewMenuButtonRef = useRef<HTMLButtonElement>(null);
+  const openDmSearch = useCallback(() => {
+    setDmSearchOpen(true);
+    // After the menu has closed and handed focus back to its button
+    requestAnimationFrame(() => dmSearchRef.current?.focus());
+  }, []);
   const buildHomeMenuItems = useCallback(
     () =>
       buildHomeMenu({
@@ -537,6 +551,7 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
         onCreateSection: timeSorted ? undefined : () => void handleNewSectionRef.current(),
         includeDms: mergeHomeAndDms,
         onNewDm,
+        onSearchDms: openDmSearch,
       }),
     [
       t,
@@ -550,6 +565,7 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
       timeSorted,
       mergeHomeAndDms,
       onNewDm,
+      openDmSearch,
     ]
   );
 
@@ -562,8 +578,9 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
         graph: spaceGraph,
         sendReadReceipts,
         onNewDm,
+        onSearchDms: openDmSearch,
       }),
-    [t, client, allRooms, spaceGraph, sendReadReceipts, onNewDm]
+    [t, client, allRooms, spaceGraph, sendReadReceipts, onNewDm, openDmSearch]
   );
 
   const spaceMenuTrigger = useContextMenuTrigger(buildSpaceMenuItems);
@@ -636,10 +653,9 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
   // sort, virtualisation and keyboard list built from the rows — intact.
   const [dmFilter, setDmFilter] = useState<DmFilterMode>('all');
   const [dmQuery, setDmQuery] = useState('');
-  const showDmFilter = isDmView || (mergeHomeAndDms && !isSpaceView);
-  const { friends, loaded: friendsLoaded } = useFriendsState(
-    showDmFilter && dmFilter === 'friends' ? client : null
-  );
+  const showDmFilter = dmSearchOpen && (isDmView || (mergeHomeAndDms && !isSpaceView));
+  const { friends, loaded: friendsLoaded } = useFriendsState(isSpaceView ? null : client);
+  const friendRequestCount = useMemo(() => incomingFriendRequests(friends).length, [friends]);
   const loadingDmFriends = dmFilter === 'friends' && !friendsLoaded;
   const acceptedFriendIds = useMemo(
     () => new Set(friendList(friends).map((friend) => friend.userId)),
@@ -658,7 +674,8 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
     () => splitArchived(filteredDms, (entry) => entry.room.isArchived),
     [filteredDms]
   );
-  const resetDmFilter = useCallback(() => {
+  const closeDmSearch = useCallback(() => {
+    setDmSearchOpen(false);
     setDmFilter('all');
     setDmQuery('');
   }, []);
@@ -691,8 +708,8 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
   useEffect(() => {
     if (dmFilterAccountRef.current === dmFilterAccountId) return;
     dmFilterAccountRef.current = dmFilterAccountId;
-    resetDmFilter();
-  }, [dmFilterAccountId, resetDmFilter]);
+    closeDmSearch();
+  }, [dmFilterAccountId, closeDmSearch]);
   // The bar belongs to the DM heading standalone; merged into Home it filters the DMs
   // wherever Home has put them, so it sits above the list there.
   const mergedDmFilterEmpty =
@@ -2632,8 +2649,9 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
           ) : isDmView ? (
             <IconButton
               size="sm"
-              tooltip={t('common.markRead')}
-              aria-label={t('common.markRead')}
+              ref={viewMenuButtonRef}
+              tooltip={t('common.menu')}
+              aria-label={t('common.menu')}
               onClick={handleDmsMenu}
               {...dmMenuTrigger}
             >
@@ -2642,8 +2660,9 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
           ) : (
             <IconButton
               size="sm"
-              tooltip={t('common.markRead')}
-              aria-label={t('common.markRead')}
+              ref={viewMenuButtonRef}
+              tooltip={t('common.menu')}
+              aria-label={t('common.menu')}
               onClick={handleHomeMenu}
               {...homeMenuTrigger}
             >
@@ -2653,19 +2672,41 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
         </div>
       </header>
 
-      {!isDmView && !isSpaceView && (
-        <button
-          type="button"
-          className={currentRoomId === null ? css.homeLinkActive : css.homeLink}
-          aria-current={currentRoomId === null ? 'page' : undefined}
-          onClick={() => {
-            setDrawerOpen(false);
-            navigate('/', { state: { sidebarView: 'home', currentSpaceId: null } });
-          }}
-        >
-          <HouseIcon size={18} weight={currentRoomId === null ? 'fill' : 'regular'} />
-          <span className={css.homeLinkLabel}>{t('nav.home')}</span>
-        </button>
+      {!isSpaceView && !isDmView && (
+        <div className={css.homeLinks}>
+          <button
+            type="button"
+            className={location.pathname === '/' ? css.homeLinkActive : css.homeLink}
+            aria-current={location.pathname === '/' ? 'page' : undefined}
+            onClick={() => {
+              setDrawerOpen(false);
+              navigate('/', { state: { sidebarView: 'home', currentSpaceId: null } });
+            }}
+          >
+            <HouseIcon size={18} weight={location.pathname === '/' ? 'fill' : 'regular'} />
+            <span className={css.homeLinkLabel}>{t('nav.home')}</span>
+          </button>
+          <button
+            type="button"
+            className={onFriendsPage ? css.homeLinkActive : css.homeLink}
+            aria-current={onFriendsPage ? 'page' : undefined}
+            onClick={() => {
+              setDrawerOpen(false);
+              navigate('/friends', { state: { sidebarView: 'home', currentSpaceId: null } });
+            }}
+          >
+            <UsersIcon size={18} weight={onFriendsPage ? 'fill' : 'regular'} />
+            <span className={css.homeLinkLabel}>{t('friends.title')}</span>
+            {friendRequestCount > 0 && (
+              <span
+                className={css.homeLinkBadge}
+                aria-label={`${t('friends.requestsHeading')}: ${friendRequestCount}`}
+              >
+                {friendRequestCount > 99 ? '99+' : friendRequestCount}
+              </span>
+            )}
+          </button>
+        </div>
       )}
 
       {showDmFilter && (
@@ -2674,24 +2715,33 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
             <div className={css.dmFilterField}>
               <MagnifyingGlassIcon size={14} className={css.dmFilterSearchIcon} aria-hidden />
               <input
+                ref={dmSearchRef}
                 type="search"
                 className={css.dmFilterSearch}
                 value={dmQuery}
                 onChange={(e) => setDmQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key !== 'Escape' || e.nativeEvent.isComposing) return;
+                  e.preventDefault();
+                  e.stopPropagation();
+                  closeDmSearch();
+                  viewMenuButtonRef.current?.focus();
+                }}
                 placeholder={t('room.dm.directMessages')}
                 aria-label={t('room.dm.directMessages')}
               />
-              {dmFilterActive && (
-                <button
-                  type="button"
-                  className={css.dmFilterClear}
-                  aria-label={t('common.clear')}
-                  title={t('common.clear')}
-                  onClick={resetDmFilter}
-                >
-                  <XIcon size={12} weight="bold" />
-                </button>
-              )}
+              <button
+                type="button"
+                className={css.dmFilterClear}
+                aria-label={t('common.close')}
+                title={t('common.close')}
+                onClick={() => {
+                  closeDmSearch();
+                  viewMenuButtonRef.current?.focus();
+                }}
+              >
+                <XIcon size={12} weight="bold" />
+              </button>
             </div>
             <button
               type="button"

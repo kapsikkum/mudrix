@@ -11,7 +11,9 @@ class LinkEmbedsTest {
     fun xPostsAndShortLinks() {
         assertEquals(LinkEmbedService.x to "https://x.com/JesseCohenInv/status/2120962452137431338", match("https://twitter.com/JesseCohenInv/status/2120962452137431338?s=20"))
         assertEquals(LinkEmbedService.x to "https://x.com/i/status/123", match("https://x.com/i/web/status/123"))
-        assertEquals(LinkEmbedService.x to "https://t.co/abc", match("https://t.co/abc"))
+        assertEquals(LinkEmbedService.x to "https://x.com/jack/status/20", match("https://fxtwitter.com/jack/status/20"))
+        // Can lead anywhere, and embeds.now refuses it
+        assertNull(match("https://t.co/abc"))
         assertEquals(LinkEmbedService.x to "https://x.com/JesseCohenInv", match("https://x.com/JesseCohenInv"))
         assertNull(match("https://x.com/explore"))
         assertNull(match("https://x.com/way_too_long_user_name_here/status/1"))

@@ -5,19 +5,25 @@ import type { MudrixClient } from '@mudrix/core';
 import { UserPlusIcon } from '@phosphor-icons/react';
 import { userProfileAtom } from '@/app/store/atoms';
 import { Modal } from '@/app/components/Modal';
-import { Button } from '@/app/components/Button';
+import { Button, type ButtonSize } from '@/app/components/Button';
 import { UserPickerInput } from '@/app/features/room/UserPickerInput';
 import type { UserSuggestion } from '@/app/features/room/useInviteAutocomplete';
 import { canOpenProfileFor, typedProfileUserId } from './addFriendSearch';
 import * as css from './AddFriendButton.css';
 
 /**
- * "Add friend" for the Home Friends header: opens the shared user search (by Matrix ID or
+ * "Add friend" on Home and the Friends page: opens the shared user search (by Matrix ID or
  * by name, with recents and directory results) and, on picking someone, opens their profile
  * popup anchored to this button. Nothing is sent here — the popup's own Add Friend button
  * runs the consent/confirm and the request, and no DM is created.
  */
-export function AddFriendButton({ client }: { client: MudrixClient }) {
+export function AddFriendButton({
+  client,
+  size = 'sm',
+}: {
+  client: MudrixClient;
+  size?: ButtonSize;
+}) {
   const { t } = useTranslation();
   const setProfile = useSetAtom(userProfileAtom);
   const [open, setOpen] = useState(false);
@@ -102,7 +108,7 @@ export function AddFriendButton({ client }: { client: MudrixClient }) {
       <Button
         ref={buttonRef}
         variant="secondary"
-        size="sm"
+        size={size}
         aria-label={t('friends.addFriend')}
         onClick={openSearch}
       >

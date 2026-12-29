@@ -16,6 +16,8 @@ interface YouTubeEmbedProps {
   video: YouTubeVideo;
   client: MudrixClient;
   isEncrypted: boolean;
+  /** An earlier link of the message already asks about YouTube */
+  repeat?: boolean;
 }
 
 /**
@@ -27,7 +29,7 @@ interface YouTubeEmbedProps {
  * shown. Allowing turns the big cards on (playing then loads the privacy-enhanced
  * youtube-nocookie.com player); declining hides embeds until they are allowed in Settings.
  */
-export function YouTubeEmbed({ url, video, client, isEncrypted }: YouTubeEmbedProps) {
+export function YouTubeEmbed({ url, video, client, isEncrypted, repeat }: YouTubeEmbedProps) {
   const { t } = useTranslation();
   const [mode, setMode] = useAtom(youtubeEmbedsAtom);
   const { data, isLoading: previewLoading } = useLinkPreview(client, url, isEncrypted);
@@ -87,6 +89,7 @@ export function YouTubeEmbed({ url, video, client, isEncrypted }: YouTubeEmbedPr
       : null;
   const thumbSrc = thumb ?? oembedThumb;
 
+  if (mode === 'ask' && repeat) return null;
   if (mode === 'ask') {
     return (
       <div className={`${css.ytCard} ${css.ytPromptCard}`}>

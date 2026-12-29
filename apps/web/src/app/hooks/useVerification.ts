@@ -25,7 +25,7 @@ export function useVerification(client: MatrixClient | null) {
         setBanner({
           visible: true,
           text: isSelf
-            ? t('verification.newSignInDetected', { otherUser })
+            ? t('verification.newSignInDetected')
             : t('verification.verificationRequestFrom', { otherUser }),
           request,
         });

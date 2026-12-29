@@ -4128,10 +4128,13 @@ public enum VerificationStatus: Codable, Hashable, Sendable {
         }
     }
     public struct Cancelled: Codable, Hashable, Sendable {
+        /// The Matrix code: `m.user`, `m.timeout`, `m.key_mismatch`, ...
+        public var code: String
         public var reason: String
         public var byUs: Bool
 
-        public init(reason: String, byUs: Bool) {
+        public init(code: String, reason: String, byUs: Bool) {
+            self.code = code
             self.reason = reason
             self.byUs = byUs
         }
@@ -4491,6 +4494,12 @@ public final class MudrixClient: Remote, @unchecked Sendable {
     /// a browser tab).
     public static func linkEmbed(url: String) async throws -> LinkEmbedCard? {
         try await Runtime.shared.call("MudrixClient.linkEmbed", this: nil, [.value(url)])
+    }
+
+    /// `linkEmbed` for a "Retry" button: asks at once, also right after a failure, which
+    /// `linkEmbed` remembers for 30 seconds.
+    public static func retryLinkEmbed(url: String) async throws -> LinkEmbedCard? {
+        try await Runtime.shared.call("MudrixClient.retryLinkEmbed", this: nil, [.value(url)])
     }
 
     public func userProfile(userId: String) async throws -> UserProfile {

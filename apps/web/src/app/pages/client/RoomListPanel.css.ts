@@ -59,13 +59,21 @@ export const roomHeaderActions = style({
   gap: '4px',
 });
 
+/** Home and Friends, above the room list. */
+export const homeLinks = style({
+  display: 'flex',
+  flexDirection: 'column',
+  gap: '2px',
+  flexShrink: 0,
+  margin: '6px 8px 2px',
+});
+
 const homeLinkBase = style({
   display: 'flex',
   alignItems: 'center',
   gap: '10px',
   flexShrink: 0,
   minHeight: '36px',
-  margin: '6px 8px 2px',
   padding: '6px 10px',
   border: 'none',
   borderRadius: vars.radius.md,
@@ -84,7 +92,6 @@ const homeLinkBase = style({
   '@media': { '(pointer: coarse)': { minHeight: '44px' } },
 });
 
-/** The way back to the Home dashboard, above the Home room list. */
 export const homeLink = style([homeLinkBase]);
 
 export const homeLinkActive = style([
@@ -93,10 +100,23 @@ export const homeLinkActive = style([
 ]);
 
 export const homeLinkLabel = style({
+  flex: 1,
   minWidth: 0,
   overflow: 'hidden',
   textOverflow: 'ellipsis',
   whiteSpace: 'nowrap',
+});
+
+export const homeLinkBadge = style({
+  flexShrink: 0,
+  minWidth: '20px',
+  padding: '1px 6px',
+  borderRadius: vars.radius.pill,
+  backgroundColor: vars.color.danger,
+  color: '#fff',
+  fontSize: fontSize.xs,
+  lineHeight: 1.5,
+  textAlign: 'center',
 });
 
 export const roomList = style({

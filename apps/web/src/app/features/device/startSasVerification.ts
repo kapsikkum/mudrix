@@ -13,8 +13,12 @@ export function startSasVerification(
   let accepted = false;
   let disposed = false;
 
-  const cancel = () =>
-    setEmojiModal((prev) => (prev.phase !== 'done' ? { ...prev, phase: 'cancelled' } : prev));
+  const cancel = (cancelCode?: string) =>
+    setEmojiModal((prev) =>
+      prev.phase === 'done' || prev.phase === 'cancelled'
+        ? prev
+        : { ...prev, phase: 'cancelled', cancelCode }
+    );
 
   setEmojiModal({
     open: true,
@@ -29,23 +33,26 @@ export function startSasVerification(
       case 'ready':
         if (!started && !incoming) {
           started = true;
-          request.startSas().catch(cancel);
+          request.startSas().catch(() => cancel());
         }
         return;
       case 'sasIncoming':
         if (!accepted) {
           accepted = true;
-          request.acceptSas().catch(cancel);
+          request.acceptSas().catch(() => cancel());
         }
         return;
       case 'emojis':
-        setEmojiModal((prev) => ({ ...prev, phase: 'comparing', emojis: status.emojis }));
+        // Sent again when the other side confirms first, also while ours is on its way
+        setEmojiModal((prev) =>
+          prev.phase === 'confirmed' ? prev : { ...prev, phase: 'comparing', emojis: status.emojis }
+        );
         return;
       case 'done':
         setEmojiModal((prev) => ({ ...prev, phase: 'done' }));
         return;
       case 'cancelled':
-        cancel();
+        cancel(status.code);
         return;
     }
   });

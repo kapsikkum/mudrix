@@ -343,5 +343,11 @@ rpc_methods! {
         bare fn linkEmbed(url: String) -> Option<crate::LinkEmbedCard> {
             crate::link_embed(url).await
         }
+
+        /// `linkEmbed` for a "Retry" button: asks at once, also right after a failure, which
+        /// `linkEmbed` remembers for 30 seconds.
+        bare fn retryLinkEmbed(url: String) -> Option<crate::LinkEmbedCard> {
+            crate::retry_link_embed(url).await
+        }
     }
 }

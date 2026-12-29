@@ -9,6 +9,7 @@ import {
 } from '@phosphor-icons/react';
 import { useClient, useRoomSettings } from '@/app/data';
 import { Button, IconButton } from '@/app/components/Button';
+import { MudrixOnlyMark } from '@/app/components/MudrixOnlyMark';
 import { Toggle } from '@/app/components/Toggle';
 import { useConfirm } from '@/app/hooks/useConfirm';
 import { useToast } from '@/app/hooks/useToast';
@@ -175,7 +176,10 @@ export function RolesPanel({ spaceId }: { spaceId: string }) {
 
   return (
     <div>
-      <h2 className={css.panelTitle}>{t('room.settings.roles.title')}</h2>
+      <h2 className={css.panelTitle}>
+        {t('room.settings.roles.title')}
+        <MudrixOnlyMark />
+      </h2>
       <div className={css.section}>
         <p className={css.noResults} style={{ textAlign: 'start' }}>
           {t('room.settings.roles.note')}

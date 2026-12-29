@@ -16,6 +16,12 @@ import { vars } from '@/theme/vars.css';
 import { evaluateSessionVerification, waitForDeviceVerified } from './sessionVerification';
 import * as css from './EmojiVerificationModal.css';
 
+function cancelNote(code: string | undefined) {
+  if (code === 'm.key_mismatch') return 'verification.cancelledKeys';
+  if (code === 'm.timeout') return 'verification.cancelledTimeout';
+  return 'verification.cancelledNote';
+}
+
 export function EmojiVerificationModal() {
   const { t } = useTranslation();
   const [state, setAtom] = useAtom(emojiVerificationAtom);
@@ -46,11 +52,12 @@ export function EmojiVerificationModal() {
   const handleConfirm = async () => {
     const request = state.request;
     if (!request) return;
+    // Not verified until the other side confirms as well: the flow reports `done` then
+    setAtom((prev) => ({ ...prev, phase: 'confirmed' }));
     try {
       await request.confirm();
-      setAtom((prev) => ({ ...prev, phase: 'done' }));
     } catch {
-      setAtom((prev) => ({ ...prev, phase: 'cancelled' }));
+      setAtom((prev) => (prev.phase === 'confirmed' ? { ...prev, phase: 'cancelled' } : prev));
     }
   };
 
@@ -71,14 +78,18 @@ export function EmojiVerificationModal() {
   };
 
   const renderBody = () => {
-    if (state.phase === 'waiting') {
+    if (state.phase === 'waiting' || state.phase === 'confirmed') {
       return (
         <div className={css.waitingMsg}>
           <SpinnerGapIcon size={24} className="icon-spin" style={{ color: vars.color.accent }} />
           <span>
-            {state.otherUserId
-              ? t('verification.waitingFor', { user: state.otherUserId })
-              : t('verification.waitingForOther')}
+            {state.phase === 'confirmed'
+              ? isUserVerification
+                ? t('verification.waitingForConfirmUser', { user: state.otherUserId })
+                : t('verification.waitingForConfirm')
+              : isUserVerification
+                ? t('verification.waitingFor', { user: state.otherUserId })
+                : t('verification.waitingForOther')}
           </span>
         </div>
       );
@@ -111,7 +122,7 @@ export function EmojiVerificationModal() {
           <CheckCircleIcon size={32} style={{ color: vars.color.success }} />
           <span className={css.doneMsgTitle}>{t('verification.complete')}</span>
           <span className={css.doneMsgSubtitle}>
-            {state.otherUserId
+            {isUserVerification
               ? t('verification.deviceVerified', { user: state.otherUserId })
               : t('verification.deviceVerifiedOther')}
           </span>
@@ -124,7 +135,7 @@ export function EmojiVerificationModal() {
         <div className={css.doneMsg}>
           <XCircleIcon size={32} style={{ color: vars.color.danger }} />
           <span className={css.doneMsgTitle}>{t('verification.cancelled')}</span>
-          <span className={css.doneMsgSubtitle}>{t('verification.cancelledNote')}</span>
+          <span className={css.doneMsgSubtitle}>{t(cancelNote(state.cancelCode))}</span>
         </div>
       );
     }
@@ -133,7 +144,7 @@ export function EmojiVerificationModal() {
   };
 
   const renderFooter = () => {
-    if (state.phase === 'waiting') {
+    if (state.phase === 'waiting' || state.phase === 'confirmed') {
       return (
         <Button variant="secondary" size="md" onClick={handleCancel}>
           {t('common.cancel')}
@@ -164,7 +175,7 @@ export function EmojiVerificationModal() {
   return (
     <Modal
       open={state.open}
-      onClose={state.phase === 'waiting' || state.phase === 'comparing' ? handleCancel : close}
+      onClose={state.phase === 'done' || state.phase === 'cancelled' ? close : handleCancel}
       title={isUserVerification ? t('verification.verifyUser') : t('verification.verifyDevice')}
       size="md"
       zIndex={8500}

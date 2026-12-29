@@ -5,7 +5,8 @@ use matrix_sdk::{
     encryption::{
         recovery::RecoveryState,
         verification::{
-            SasState, SasVerification, Verification, VerificationRequest, VerificationRequestState,
+            CancelInfo, SasState, SasVerification, Verification, VerificationRequest,
+            VerificationRequestState,
         },
         VerificationState,
     },
@@ -87,6 +88,8 @@ pub enum VerificationStatus {
     Done,
     #[serde(rename_all = "camelCase")]
     Cancelled {
+        /// The Matrix code: `m.user`, `m.timeout`, `m.key_mismatch`, ...
+        code: String,
         reason: String,
         by_us: bool,
     },
@@ -123,6 +126,16 @@ pub struct VerificationFlow {
     sas: Mutex<Option<SasVerification>>,
 }
 
+fn cancelled(info: &CancelInfo) -> VerificationStatus {
+    let (code, by_us) = (info.cancel_code().as_str(), info.cancelled_by_us());
+    tracing::warn!(code, by_us, "verification cancelled: {}", info.reason());
+    VerificationStatus::Cancelled {
+        code: code.to_owned(),
+        reason: info.reason().to_owned(),
+        by_us,
+    }
+}
+
 fn sas_status(_sas: &SasVerification, state: SasState) -> VerificationStatus {
     match state {
         // The other side proposed the comparison and it's ours to accept. This doesn't follow
@@ -145,10 +158,7 @@ fn sas_status(_sas: &SasVerification, state: SasState) -> VerificationStatus {
         },
         SasState::Confirmed => VerificationStatus::Confirmed,
         SasState::Done { .. } => VerificationStatus::Done,
-        SasState::Cancelled(info) => VerificationStatus::Cancelled {
-            reason: info.reason().to_owned(),
-            by_us: info.cancelled_by_us(),
-        },
+        SasState::Cancelled(info) => cancelled(&info),
     }
 }
 
@@ -228,10 +238,7 @@ impl VerificationFlow {
                                     Some(Step::Request(VerificationRequestState::Cancelled(
                                         info,
                                     ))) => {
-                                        on_change(VerificationStatus::Cancelled {
-                                            reason: info.reason().to_owned(),
-                                            by_us: info.cancelled_by_us(),
-                                        });
+                                        on_change(cancelled(&info));
                                         return;
                                     }
                                     Some(Step::Request(_)) => {}
@@ -247,10 +254,7 @@ impl VerificationFlow {
                     return;
                 }
                 VerificationRequestState::Cancelled(info) => {
-                    on_change(VerificationStatus::Cancelled {
-                        reason: info.reason().to_owned(),
-                        by_us: info.cancelled_by_us(),
-                    });
+                    on_change(cancelled(&info));
                     return;
                 }
             }

@@ -505,7 +505,7 @@ fn hand_over_to_running_app() -> bool {
 
 pub fn run() {
     #[cfg(target_os = "linux")]
-    if !start_cef() || hand_over_to_running_app() {
+    if !start_cef() || (!dev::IS_DEV && hand_over_to_running_app()) {
         return;
     }
     #[cfg(target_os = "linux")]
@@ -804,6 +804,7 @@ pub fn run() {
             update::install_update,
             flatpak_update::flatpak_update_state,
             flatpak_update::flatpak_update_install,
+            flatpak_update::flatpak_update_check,
             screen_share::screen_capture_supported,
             screen_share::desktop_sources,
             screen_share::start_screen_capture,

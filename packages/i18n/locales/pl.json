@@ -1609,6 +1609,7 @@
       "exploreTitle": "Odkrywaj społeczności",
       "exploreDesc": "Przeglądaj publiczne przestrzenie i pokoje, do których możesz dołączyć",
       "setupHeading": "Dokończ konfigurację",
+      "waitingHeading": "Czeka na Ciebie",
       "profileTitle": "Dodaj zdjęcie profilowe",
       "profileDesc": "Pomóż znajomym rozpoznać cię na pierwszy rzut oka",
       "encryptionDesc": "Zweryfikuj tę sesję i utwórz kopię zapasową kluczy, aby nigdy nie stracić wiadomości",
@@ -1618,7 +1619,6 @@
       "invitedBy": "Zaproszenie od {{name}}",
       "invitation": "Zaproszenie",
       "mentionedYou": "{{name}} wspomina o tobie",
-      "justNow": "Przed chwilą",
       "recentHeading": "Wróć do rozmów",
       "dmLabel": "Wiadomość prywatna",
       "roomLabel": "Pokój",
@@ -1640,8 +1640,6 @@
       "friendsHeading": "Aktywność znajomych",
       "whatsNewHeading": "Nowości",
       "readAll": "Czytaj wszystko",
-      "unreadMentionsHeading": "Nieprzeczytane wzmianki",
-      "pendingInvitesHeading": "Oczekujące zaproszenia",
       "spaceLabel": "Przestrzeń",
       "acceptInvite": "Zaakceptuj zaproszenie do {{name}}",
       "declineInvite": "Odrzuć zaproszenie do {{name}}"
@@ -2135,7 +2133,6 @@
   "inbox": {
     "title": "Skrzynka",
     "tabInvites": "Zaproszenia",
-    "tabFriends": "Znajomi",
     "tabMentions": "Wzmianki",
     "invitedBy": "Zaproszenie od {{name}}",
     "emptyInvites": "Brak oczekujących zaproszeń",
@@ -2163,13 +2160,12 @@
     "calledYou": "Połączenie od {{name}}"
   },
   "friends": {
+    "title": "Znajomi",
     "addFriend": "Dodaj znajomego",
     "requestSent": "Wysłano zaproszenie",
     "cancelRequest": "Anuluj zaproszenie",
     "removeFriend": "Usuń znajomego",
     "incomingLabel": "Zaproszenie do znajomych",
-    "friendLabel": "Znajomy",
-    "friendSince": "Znajomi od {{when}}",
     "notTakingRequests": "{{name}} nie przyjmuje zaproszeń do znajomych",
     "unknownMudrix": "{{name}} może wymagać aktualizacji Mudrix, aby zobaczyć zaproszenia do znajomych.",
     "unknownGeneric": "Ich aplikacja może nie obsługiwać zaproszeń do znajomych.",
@@ -2181,7 +2177,12 @@
     "declineAndBlockTitle": "Odrzucić i zablokować {{name}}?",
     "declineAndBlockBody": "Spowoduje to odrzucenie zaproszenia do znajomych i zablokowanie {{id}}. Nie będziesz widzieć ich wiadomości ani otrzymywać od nich kolejnych zaproszeń do znajomych. Możesz cofnąć to z ich profilu.",
     "declineAndBlockFailed": "Nie udało się odrzucić i zablokować: {{error}}",
-    "emptyFriends": "Brak znajomych"
+    "emptyFriends": "Brak znajomych",
+    "emptyHint": "Dodaj kogoś, podając identyfikator Matrix. Pojawi się tutaj, gdy zaakceptuje zaproszenie.",
+    "requestsHeading": "Zaproszenia",
+    "sentHeading": "Wysłane zaproszenia",
+    "search": "Szukaj znajomych",
+    "allFriends": "Wszyscy znajomi"
   },
   "invite": {
     "inviteTo": "Zaproś do: {{name}}",
@@ -3282,14 +3283,15 @@
       "deleteMessage": "{{name}} zostanie usunięta ze wszystkich twoich urządzeń. Wysłane już wiadomości ją zachowają.",
       "default": "Domyślna persona",
       "defaultNote": "Wiadomości bez wyzwalacza są wysyłane jako ta persona, chyba że pokój wybierze inną."
-    }
+    },
+    "mudrixOnly": "Widoczne tylko dla użytkowników Mudrix"
   },
   "verification": {
     "otherDeviceHint": "Otwórz Mudrix (lub inną aplikację Matrix) na zweryfikowanym już urządzeniu i zaakceptuj prośbę.",
     "waitingForOtherDevice": "Oczekiwanie na drugie urządzenie…",
     "compareEmojis": "Sprawdź, czy te emoji pojawiają się w tej samej kolejności na drugim urządzeniu.",
     "cancelled": "Weryfikacja anulowana",
-    "newSignInDetected": "Wykryto nowe logowanie - zweryfikuj nową sesję użytkownika {{otherUser}}",
+    "newSignInDetected": "Inne z Twoich urządzeń chce się zweryfikować z tym urządzeniem. Zaakceptuj tylko, jeśli to Ty.",
     "verificationRequestFrom": "Prośba o weryfikację od {{otherUser}}",
     "verifyDevice": "Zweryfikuj urządzenie",
     "waitingFor": "Oczekiwanie, aż {{user}} zaakceptuje prośbę o weryfikację…",
@@ -3299,8 +3301,12 @@
     "theyDontMatch": "Nie pasują",
     "complete": "Weryfikacja zakończona",
     "deviceVerified": "Zweryfikowano: {{user}}",
-    "deviceVerifiedOther": "Urządzenie zostało zweryfikowane",
+    "deviceVerifiedOther": "Twoje dwa urządzenia teraz sobie ufają",
     "cancelledNote": "Weryfikacja została anulowana lub emoji nie pasowały.",
+    "waitingForConfirm": "Oczekiwanie na potwierdzenie przez drugie urządzenie…",
+    "waitingForConfirmUser": "Oczekiwanie na potwierdzenie przez {{user}}…",
+    "cancelledTimeout": "Trwało to zbyt długo. Zacznij od nowa, gdy oba urządzenia będą gotowe.",
+    "cancelledKeys": "Jedno z urządzeń ma klucze szyfrowania, które nie zgadzają się z kluczami na serwerze, więc nie można mu zaufać. Wyloguj się na tym urządzeniu, zaloguj ponownie i spróbuj jeszcze raz. Miej pod ręką klucz odzyskiwania.",
     "verifyUser": "Zweryfikuj użytkownika",
     "compareEmojisUser": "Porównaj te emoji z {{user}}. Jeśli dokładnie się zgadzają, zweryfikowaliście się nawzajem.",
     "setupOverwritesTitle": "Zastąpić istniejącą konfigurację szyfrowania?",
@@ -3539,7 +3545,6 @@
       "uncannyAlternate": "Niepokojący sobowtór"
     },
     "cosmetics": {
-      "mudrixOnly": "Widoczne dla użytkowników Mudrix",
       "note": "Są przechowywane w Twoim profilu pod kluczami io.github.kapsikkum.mudrix.*. Inne klienty Matrix je ignorują.",
       "title": "Kosmetyki profilu",
       "unsubscribedNote": "Twój obecny wybór pochodzi z pakietu, którego nie subskrybujesz. Pozostaje zaznaczony, ale aby był dostępny, ponownie zasubskrybuj go w sekcji Wybierz pakiety.",

@@ -9,7 +9,7 @@ import { pauseOtherPlayback } from '@/app/hooks/useAudioPlayback';
 import { RangeInput } from '@/app/components/Slider/RangeInput';
 import { MediaLightbox } from '@/app/components/MediaLightbox/MediaLightbox';
 import { linkEmbedModeAtoms } from '@/app/store/atoms';
-import { createCardCache } from '@/util/embedsNowCache';
+import { autoRetryDelay, createCardCache } from '@/util/embedsNowCache';
 import {
   galleryLayout,
   sanitizeEmbedCard,
@@ -24,7 +24,11 @@ import * as shellCss from './DiscordEmbed.css';
 import * as css from './EmbedsNowCard.css';
 import * as promptCss from './LinkEmbed.css';
 
-const cardCache = createCardCache((url) => MudrixClient.linkEmbed(url));
+const cardCache = createCardCache(
+  (url) => MudrixClient.linkEmbed(url),
+  undefined,
+  (url) => MudrixClient.retryLinkEmbed(url)
+);
 
 /** Everything a card on screen may do to a third-party host: no referrer, no credentials. */
 const MEDIA_PROPS = {
@@ -34,22 +38,36 @@ const MEDIA_PROPS = {
 } as const;
 
 function useEmbedsNowCard(url: string) {
-  const [manual, setManual] = useState(false);
+  // Set by "Retry" for its own request: a person asked, so nothing holds it back
+  const manualRef = useRef(false);
+  const [retrying, setRetrying] = useState(false);
   const query = useQuery({
     queryKey: ['embedsNowCard', url],
     queryFn: async () => {
-      if (!manual && passiveFetchesBlocked()) throw new Error('passive lookups are blocked');
+      if (manualRef.current) return { card: await cardCache.retry(url) };
+      if (passiveFetchesBlocked()) throw new Error('passive lookups are blocked');
       return { card: await cardCache.get(url) };
     },
+    refetchInterval: ({ state }) =>
+      state.status === 'error' && autoRetryDelay(state.errorUpdateCount),
     staleTime: Infinity,
     gcTime: 30 * 60 * 1000,
     retry: false,
   });
   const retry = () => {
-    setManual(true);
-    void query.refetch();
+    manualRef.current = true;
+    setRetrying(true);
+    void query.refetch().finally(() => {
+      manualRef.current = false;
+      setRetrying(false);
+    });
   };
-  return { card: query.data?.card, loading: query.isPending, failed: query.isError, retry };
+  return {
+    card: query.data?.card,
+    loading: query.isPending || retrying,
+    failed: query.isError,
+    retry,
+  };
 }
 
 function Lines({ lines }: { lines: MarkdownLine[] }) {
@@ -339,8 +357,8 @@ function CardSkeleton({ label, accent }: { label: string; accent: string }) {
 interface EmbedsNowCardProps {
   url: string;
   service: LinkEmbedServiceId;
-  /** What to show when there is no card: the plain homeserver preview. */
-  fallback: ReactNode;
+  /** The plain homeserver preview, or what it is given when that has nothing to say either. */
+  fallback: (otherwise: ReactNode) => ReactNode;
 }
 
 /**
@@ -355,21 +373,18 @@ export function EmbedsNowCard({ url, service, fallback }: EmbedsNowCardProps) {
 
   if (loading) return <CardSkeleton label={meta.label} accent={meta.accent} />;
   if (failed) {
-    return (
-      <>
-        <div className={shellCss.shell} style={{ borderLeftColor: meta.accent }}>
-          <span className={css.status}>
-            {t('timeline.linkEmbed.unavailable', { service: meta.label })}
-          </span>
-          <button type="button" className={css.retry} onClick={retry}>
-            {t('common.retry')}
-          </button>
-        </div>
-        {fallback}
-      </>
+    return fallback(
+      <div className={shellCss.shell} style={{ borderLeftColor: meta.accent }}>
+        <span className={css.status}>
+          {t('timeline.linkEmbed.unavailable', { service: meta.label })}
+        </span>
+        <button type="button" className={css.retry} onClick={retry}>
+          {t('common.retry')}
+        </button>
+      </div>
     );
   }
-  if (!safe || safe.blocks.length === 0) return <>{fallback}</>;
+  if (!safe || safe.blocks.length === 0) return fallback(null);
   return <EmbedsNowCardView card={safe} service={service} url={url} />;
 }
 

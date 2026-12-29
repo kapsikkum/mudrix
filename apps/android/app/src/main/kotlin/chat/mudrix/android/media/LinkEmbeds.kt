@@ -174,7 +174,7 @@ object LinkEmbeds {
     private val SPOTIFY_LOCALE = Regex("^intl-[a-z]{2,5}$", RegexOption.IGNORE_CASE)
     private val MAKERWORLD_MODEL = Regex("^(?:/[a-z]{2}(?:-[a-z]{2,4})?)?/models/(\\d{1,15})(?!\\d)", RegexOption.IGNORE_CASE)
 
-    private val X_HOSTS = setOf("x.com", "www.x.com", "twitter.com", "www.twitter.com", "mobile.twitter.com", "m.twitter.com")
+    private val X_HOSTS = setOf("x.com", "www.x.com", "twitter.com", "www.twitter.com", "mobile.twitter.com", "m.twitter.com", "fxtwitter.com", "vxtwitter.com", "fixupx.com", "fixvx.com")
     private val INSTAGRAM_HOSTS = setOf("instagram.com", "www.instagram.com", "m.instagram.com", "instagr.am", "www.instagr.am")
     private val REDDIT_HOSTS = setOf("reddit.com", "www.reddit.com", "old.reddit.com", "m.reddit.com", "new.reddit.com")
     private val FACEBOOK_HOSTS = setOf("facebook.com", "www.facebook.com", "m.facebook.com", "web.facebook.com", "mbasic.facebook.com")
@@ -210,7 +210,7 @@ object LinkEmbeds {
     private val LINKEDIN_URN = Regex("^urn:li:(activity|share|ugcPost):(\\d{1,30})$")
     private val TUMBLR_BLOG = Regex("^[A-Za-z0-9-]{1,64}$")
     private val TUMBLR_HOST = Regex("^[a-z0-9-]+\\.tumblr\\.com$")
-    private val PINTEREST_LOCAL_HOST = Regex("^[a-z]{2,5}\\.pinterest\\.com$")
+    private val PINTEREST_HOST = Regex("^(?:[a-z]{1,5}\\.)?pinterest\\.(?:at|ca|ch|cl|co\\.kr|co\\.uk|com|com\\.au|com\\.mx|de|dk|es|fr|ie|it|jp|nz|ph|pt|ru|se)$")
 
     private fun spotify(link: Link): String? {
         if (link.host == "spotify.link" || link.host == "spotify.app.link") return link.href()
@@ -233,7 +233,6 @@ object LinkEmbeds {
     }
 
     private fun x(link: Link): String? {
-        if (link.host == "t.co") return link.href()
         if (link.host !in X_HOSTS) return null
         val p = link.parts
         var user: String? = null
@@ -363,8 +362,7 @@ object LinkEmbeds {
 
     private fun pinterest(link: Link): String? {
         if (link.host == "pin.it") return link.href()
-        val localised = PINTEREST_LOCAL_HOST.matches(link.host) && link.host != "www.pinterest.com"
-        if (link.host !in setOf("pinterest.com", "www.pinterest.com", "m.pinterest.com") && !localised) return null
+        if (!PINTEREST_HOST.matches(link.host)) return null
         val id = link.at(1)
         if (link.at(0) != "pin" || id == null || !PIN_ID.matches(id)) return null
         return "https://www.pinterest.com/pin/$id/"
@@ -415,14 +413,14 @@ object LinkEmbeds {
         addAll(listOf("fb.watch", "fb.me"))
         addAll(THREADS_HOSTS)
         addAll(listOf("bsky.app", "www.bsky.app"))
-        addAll(listOf("pinterest.com", "www.pinterest.com", "m.pinterest.com", "pin.it"))
+        add("pin.it")
         addAll(listOf("linkedin.com", "www.linkedin.com", "m.linkedin.com", "lnkd.in", "www.lnkd.in"))
         addAll(listOf("tumblr.com", "www.tumblr.com", "tmblr.co", "www.tmblr.co"))
         addAll(listOf("makerworld.com", "www.makerworld.com"))
     }
 
     private fun isOwnedHost(host: String): Boolean =
-        host in OWNED_HOSTS || PINTEREST_LOCAL_HOST.matches(host) || TUMBLR_HOST.matches(host)
+        host in OWNED_HOSTS || PINTEREST_HOST.matches(host) || TUMBLR_HOST.matches(host)
 
     /** Mastodon has no host list: any instance's `/@user/<id>` or `/users/<user>/statuses/<id>` */
     private fun mastodon(link: Link): String? {

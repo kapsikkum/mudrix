@@ -605,6 +605,8 @@ impl MudrixClient {
         // validating) after this filter was built is hidden (or shown) as soon as
         // the refresh publishes it.
         let validated_friendships = self.friendship_validated_filter();
+        let rejected_own_friendships = self.joined_here.rejected_own_friendship_filter();
+        let own_user_id = self.user_id();
         // A build-time capture of invited rooms claiming the friendship type.
         // It goes stale the moment a captured room is joined, so the filter
         // below gates it on the room still actually being invited
@@ -650,12 +652,26 @@ impl MudrixClient {
                 // the new pair — never a dropped hint beside a stale empty
                 // validated set (a valid join flashing into the list).
                 let joined_here_hint = friendship_joined_here(id);
+                let type_claims = room
+                    .room_type()
+                    .is_some_and(|t| t.to_string() == crate::FRIENDSHIP_ROOM_TYPE);
                 let invited_claimed = crate::friends::visibility::invited_friendship_hidden(
                     room.state() == RoomState::Invited,
                     invited_friendships.contains(id.as_str()),
-                    room.room_type()
-                        .is_some_and(|t| t.to_string() == crate::FRIENDSHIP_ROOM_TYPE),
+                    type_claims,
                 );
+                // A request being sent: ours, and not validated until the invite has landed.
+                if crate::friends::visibility::own_friendship_hidden(
+                    room.state() == RoomState::Joined,
+                    type_claims,
+                    type_claims
+                        && own_user_id
+                            .as_deref()
+                            .is_some_and(|me| crate::friends::visibility::created_by(room, me)),
+                    rejected_own_friendships(id),
+                ) {
+                    return false;
+                }
                 !crate::friends::visibility::friendship_room_hidden(
                     validated_friendships(id),
                     invited_claimed,

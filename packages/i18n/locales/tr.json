@@ -1567,6 +1567,7 @@
       "exploreTitle": "Toplulukları keşfet",
       "exploreDesc": "Katılabileceğin herkese açık alanlara ve odalara göz at",
       "setupHeading": "Kurulumu tamamla",
+      "waitingHeading": "Sizi bekleyenler",
       "profileTitle": "Profil fotoğrafı ekle",
       "profileDesc": "Arkadaşların seni bir bakışta tanısın",
       "encryptionDesc": "Hiçbir mesajı kaybetmemek için bu oturumu doğrula ve anahtarlarını yedekle",
@@ -1576,7 +1577,6 @@
       "invitedBy": "{{name}} davet etti",
       "invitation": "Davet",
       "mentionedYou": "{{name}} senden bahsetti",
-      "justNow": "Az önce",
       "recentHeading": "Kaldığın yerden devam et",
       "dmLabel": "Doğrudan mesaj",
       "roomLabel": "Oda",
@@ -1592,8 +1592,6 @@
       "friendsHeading": "Arkadaş etkinliği",
       "whatsNewHeading": "Yenilikler",
       "readAll": "Tümünü oku",
-      "unreadMentionsHeading": "Okunmamış bahsetmeler",
-      "pendingInvitesHeading": "Bekleyen davetler",
       "spaceLabel": "Alan",
       "acceptInvite": "{{name}} davetini kabul et",
       "declineInvite": "{{name}} davetini reddet"
@@ -2035,7 +2033,6 @@
   "inbox": {
     "title": "Gelen kutusu",
     "tabInvites": "Davetler",
-    "tabFriends": "Arkadaşlar",
     "tabMentions": "Bahsetmeler",
     "invitedBy": "{{name}} tarafından davet edildi",
     "emptyInvites": "Bekleyen davet yok",
@@ -2059,13 +2056,12 @@
     "calledYou": "{{name}} aradı"
   },
   "friends": {
+    "title": "Arkadaşlar",
     "addFriend": "Arkadaş ekle",
     "requestSent": "İstek gönderildi",
     "cancelRequest": "İsteği iptal et",
     "removeFriend": "Arkadaşı kaldır",
     "incomingLabel": "Arkadaşlık isteği",
-    "friendLabel": "Arkadaş",
-    "friendSince": "{{when}} tarihinden beri arkadaş",
     "notTakingRequests": "{{name}} arkadaşlık isteklerini kabul etmiyor",
     "unknownMudrix": "{{name}} arkadaşlık isteklerini görmek için Mudrix'i güncellemek zorunda kalabilir.",
     "unknownGeneric": "Uygulamaları arkadaşlık isteklerini desteklemiyor olabilir.",
@@ -2077,7 +2073,12 @@
     "declineAndBlockTitle": "{{name}} reddedilsin ve engellensin mi?",
     "declineAndBlockBody": "Bu, arkadaşlık isteğini reddeder ve {{id}} kullanıcısını engeller. Onların mesajlarını görmeyecek ve onlardan başka arkadaşlık istekleri almayacaksınız. Bunu profilinden geri alabilirsiniz.",
     "declineAndBlockFailed": "Reddetme ve engelleme başarısız: {{error}}",
-    "emptyFriends": "Henüz arkadaş yok"
+    "emptyFriends": "Henüz arkadaş yok",
+    "emptyHint": "Matrix kimliğiyle birini ekleyin. Kabul ettiğinde burada görünür.",
+    "requestsHeading": "İstekler",
+    "sentHeading": "Gönderilen istekler",
+    "search": "Arkadaş ara",
+    "allFriends": "Tüm arkadaşlar"
   },
   "invite": {
     "inviteTo": "{{name}} odasına davet et",
@@ -3160,14 +3161,15 @@
       "deleteMessage": "{{name}} tüm cihazlarından kaldırılacak. Daha önce gönderdiğin mesajlar onu korur.",
       "default": "Varsayılan persona",
       "defaultNote": "Tetikleyicisi olmayan mesajlar, bir oda başkasını seçmedikçe bu persona olarak gönderilir."
-    }
+    },
+    "mudrixOnly": "Yalnızca Mudrix kullanıcılarına görünür"
   },
   "verification": {
     "otherDeviceHint": "Mudrix'i (veya başka bir Matrix uygulamasını) zaten doğrulanmış bir cihazda aç ve isteği kabul et.",
     "waitingForOtherDevice": "Diğer cihaz bekleniyor…",
     "compareEmojis": "Bu emojilerin diğer cihazda aynı sırada göründüğünü kontrol et.",
     "cancelled": "Doğrulama iptal edildi",
-    "newSignInDetected": "Yeni oturum açma algılandı - {{otherUser}} için yeni oturumu doğrulayın",
+    "newSignInDetected": "Başka bir cihazınız bu cihazla doğrulanmak istiyor. Yalnızca bunu siz yaptıysanız kabul edin.",
     "verificationRequestFrom": "{{otherUser}} kişisinden doğrulama isteği",
     "verifyDevice": "Cihazı doğrula",
     "waitingFor": "{{user}} doğrulama isteğini kabul etmesi bekleniyor…",
@@ -3177,8 +3179,12 @@
     "theyDontMatch": "Eşleşmiyor",
     "complete": "Doğrulama tamamlandı",
     "deviceVerified": "{{user}} doğrulandı",
-    "deviceVerifiedOther": "Cihaz doğrulandı",
+    "deviceVerifiedOther": "İki cihazınız artık birbirine güveniyor",
     "cancelledNote": "Doğrulama iptal edildi veya emojiler eşleşmedi.",
+    "waitingForConfirm": "Diğer cihazın onaylaması bekleniyor…",
+    "waitingForConfirmUser": "{{user}} onayı bekleniyor…",
+    "cancelledTimeout": "Çok uzun sürdü. Her iki cihaz da hazır olduğunda yeniden başlatın.",
+    "cancelledKeys": "İki cihazdan birinin şifreleme anahtarları sunucunuzdakilerle eşleşmiyor, bu yüzden güvenilir değil. O cihazda oturumu kapatın, yeniden oturum açın ve tekrar deneyin. Kurtarma anahtarınızı elinizin altında bulundurun.",
     "verifyUser": "Kullanıcıyı doğrula",
     "compareEmojisUser": "Bu emojileri {{user}} ile karşılaştır. Tam olarak eşleşiyorsa birbirinizi doğrulamış olursunuz.",
     "setupOverwritesTitle": "Mevcut şifreleme kurulumu değiştirilsin mi?",
@@ -3413,7 +3419,6 @@
       "uncannyAlternate": "Tekinsiz kopya"
     },
     "cosmetics": {
-      "mudrixOnly": "Mudrix kullanıcılarına görünür",
       "note": "Bunlar profilinizde io.github.kapsikkum.mudrix.* anahtarları altında saklanır. Diğer Matrix istemcileri bunları yok sayar.",
       "title": "Profil süslemeleri",
       "unsubscribedNote": "Mevcut seçiminiz, abone olmadığınız bir paketten geliyor. Seçili kalır, ancak kullanılabilir tutmak için Paketleri seç bölümünden yeniden abone olun.",

@@ -492,6 +492,7 @@ enum LinkEmbedLinks {
 
     private static let xHosts: Set<String> = [
         "x.com", "www.x.com", "twitter.com", "www.twitter.com", "mobile.twitter.com", "m.twitter.com",
+        "fxtwitter.com", "vxtwitter.com", "fixupx.com", "fixvx.com",
     ]
     /// First path segments of x.com that are pages, not accounts
     private static let xPages: Set<String> = [
@@ -501,7 +502,6 @@ enum LinkEmbedLinks {
     ]
 
     private static func x(_ l: Link) -> String? {
-        if l.host == "t.co" { return l.normalized }
         guard xHosts.contains(l.host) else { return nil }
         var user: String?
         var id: String?
@@ -648,7 +648,7 @@ enum LinkEmbedLinks {
         "open.spotify.com", "play.spotify.com", "spotify.link", "spotify.app.link",
         "t.co", "tiktok.com", "www.tiktok.com", "m.tiktok.com", "vt.tiktok.com", "vm.tiktok.com",
         "redd.it", "www.redd.it", "fb.watch", "fb.me", "bsky.app", "www.bsky.app",
-        "pinterest.com", "www.pinterest.com", "m.pinterest.com", "pin.it",
+        "pin.it",
         "linkedin.com", "www.linkedin.com", "m.linkedin.com", "lnkd.in", "www.lnkd.in",
         "tumblr.com", "www.tumblr.com", "tmblr.co", "www.tmblr.co", "makerworld.com", "www.makerworld.com",
     ]).union(xHosts).union(instagramHosts).union([
@@ -659,7 +659,7 @@ enum LinkEmbedLinks {
 
     private static func isOwned(_ host: String) -> Bool {
         if ownedHosts.contains(host) { return true }
-        if ok(host, "^[a-z]{2,5}\\.pinterest\\.com$") { return true }
+        if ok(host, pinterestHost) { return true }
         return ok(host, "^[a-z0-9-]+\\.tumblr\\.com$")
     }
 
@@ -683,10 +683,12 @@ enum LinkEmbedLinks {
         return l.normalized
     }
 
+    /// `de.pinterest.com`, `www.pinterest.de`, `pinterest.co.uk`, ...
+    private static let pinterestHost = "^([a-z]{1,5}\\.)?pinterest\\.(at|ca|ch|cl|co\\.kr|co\\.uk|com|com\\.au|com\\.mx|de|dk|es|fr|ie|it|jp|nz|ph|pt|ru|se)$"
+
     private static func pinterest(_ l: Link) -> String? {
         if l.host == "pin.it" { return l.normalized }
-        let localised = ok(l.host, "^[a-z]{2,5}\\.pinterest\\.com$") && l.host != "www.pinterest.com"
-        guard ["pinterest.com", "www.pinterest.com", "m.pinterest.com"].contains(l.host) || localised else { return nil }
+        guard ok(l.host, pinterestHost) else { return nil }
         guard l.at(0) == "pin", let id = l.at(1), ok(id, "^[0-9]{4,30}$") else { return nil }
         return "https://www.pinterest.com/pin/\(id)/"
     }

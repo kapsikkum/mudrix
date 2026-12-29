@@ -133,11 +133,10 @@ export type LinkEmbedPlan =
   | { kind: 'card'; service: LinkEmbedServiceId; url: string };
 
 /**
- * YouTube keeps its own player; every other service can be an embeds.now card. Spotify's player is
- * only used where embeds.now can't be (the browser).
+ * YouTube and Spotify keep their own players; every other service can be an embeds.now card.
  */
 export function isEmbedsNowService(service: LinkEmbedServiceId): boolean {
-  return service !== 'youtube';
+  return service !== 'youtube' && service !== 'spotify';
 }
 
 export interface PlanLinkEmbedOptions {
@@ -338,6 +337,11 @@ const X_HOSTS = [
   'www.twitter.com',
   'mobile.twitter.com',
   'm.twitter.com',
+  // Mirrors people paste so that other apps show a preview
+  'fxtwitter.com',
+  'vxtwitter.com',
+  'fixupx.com',
+  'fixvx.com',
 ] as const;
 
 const X_RESERVED_PATHS = new Set([
@@ -371,7 +375,6 @@ function isXHandle(value: string | undefined): value is string {
 }
 
 function xPost(url: URL): ServiceResult | null {
-  if (url.hostname.toLowerCase() === 't.co') return card(url);
   if (!hasHost(url, X_HOSTS)) return null;
 
   const parts = pathParts(url);
@@ -676,6 +679,10 @@ function bluesky(url: URL): ServiceResult | null {
   };
 }
 
+/** `de.pinterest.com`, `www.pinterest.de`, `pinterest.co.uk`, ... */
+const PINTEREST_HOST_RE =
+  /^(?:[a-z]{1,5}\.)?pinterest\.(?:at|ca|ch|cl|co\.kr|co\.uk|com|com\.au|com\.mx|de|dk|es|fr|ie|it|jp|nz|ph|pt|ru|se)$/;
+
 const OWNED_HOSTS = new Set<string>([
   'youtube.com',
   'www.youtube.com',
@@ -704,9 +711,6 @@ const OWNED_HOSTS = new Set<string>([
   ...THREADS_HOSTS,
   'bsky.app',
   'www.bsky.app',
-  'pinterest.com',
-  'www.pinterest.com',
-  'm.pinterest.com',
   'pin.it',
   'linkedin.com',
   'www.linkedin.com',
@@ -723,7 +727,7 @@ const OWNED_HOSTS = new Set<string>([
 
 function isOwnedHost(host: string): boolean {
   if (OWNED_HOSTS.has(host)) return true;
-  if (/^[a-z]{2,5}\.pinterest\.com$/.test(host)) return true;
+  if (PINTEREST_HOST_RE.test(host)) return true;
   return /^[a-z0-9-]+\.tumblr\.com$/.test(host);
 }
 
@@ -766,10 +770,7 @@ function mastodon(url: URL): ServiceResult | null {
 function pinterest(url: URL): ServiceResult | null {
   const host = url.hostname.toLowerCase();
   if (host === 'pin.it') return card(url);
-  const localised = /^[a-z]{2,5}\.pinterest\.com$/.test(host) && host !== 'www.pinterest.com';
-  if (!hasHost(url, ['pinterest.com', 'www.pinterest.com', 'm.pinterest.com']) && !localised) {
-    return null;
-  }
+  if (!PINTEREST_HOST_RE.test(host)) return null;
 
   const parts = pathParts(url);
   if (parts[0] !== 'pin' || !parts[1] || !/^\d{4,30}$/.test(parts[1])) return null;
@@ -886,7 +887,7 @@ export const LINK_EMBED_SERVICES: readonly LinkEmbedService[] = [
     id: 'x',
     label: 'X',
     accent: '#1d9bf0',
-    hosts: ['x.com', 'twitter.com', 'mobile.twitter.com', 't.co'],
+    hosts: ['x.com', 'twitter.com', 'mobile.twitter.com', 'fxtwitter.com'],
     parse: xPost,
   },
   {

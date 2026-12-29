@@ -74,7 +74,11 @@ export function About() {
       mountedRef.current = false;
     };
   }, []);
-  const { state: flatpakState, install: installFlatpak } = useFlatpakUpdate(managedByFlatpak);
+  const {
+    state: flatpakState,
+    check: checkFlatpak,
+    install: installFlatpak,
+  } = useFlatpakUpdate(managedByFlatpak);
   const flatpakView = flatpakUpdateView(flatpakState?.update ?? null);
   const checking = updateCheck === 'checking';
   // The web analogue of a downloaded installer: this visit's own check completed and found a
@@ -158,6 +162,21 @@ export function About() {
     }
     if (result === 'available') setUpdateAvailable(true);
     setUpdateCheck(result);
+  };
+
+  const handleFlatpakCheck = async () => {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setUpdateCheck('checking');
+    // An update it finds shows through the Flatpak state, so only the other outcomes stay here
+    let result: UpdateCheck | null;
+    try {
+      result = (await checkFlatpak()) === 'upToDate' ? 'upToDate' : null;
+    } catch {
+      result = 'error';
+    }
+    busyRef.current = false;
+    if (mountedRef.current) setUpdateCheck(result);
   };
 
   const handleInstall = async () => {
@@ -283,6 +302,29 @@ export function About() {
                   )}
                 </button>
               )}
+            {managedByFlatpak && flatpakView.button === 'check' && (
+              <button
+                type="button"
+                className={heroCss.downloadBtn}
+                onClick={() => void handleFlatpakCheck()}
+                disabled={checking}
+                aria-busy={checking || undefined}
+              >
+                {updateCheck === 'upToDate' ? (
+                  <CheckCircleIcon size={16} />
+                ) : (
+                  <ArrowClockwiseIcon
+                    size={16}
+                    className={checking ? heroCss.spinning : undefined}
+                  />
+                )}
+                {checking
+                  ? t('update.checking')
+                  : updateCheck === 'upToDate'
+                    ? t('update.upToDate')
+                    : t('update.checkNow')}
+              </button>
+            )}
             {managedByFlatpak && flatpakView.button === 'updateNow' && (
               <button
                 type="button"
@@ -312,7 +354,7 @@ export function About() {
               </button>
             )}
           </div>
-          {managedByFlatpak && (
+          {managedByFlatpak && flatpakView.message && (
             <span
               className={heroCss.updateStatus}
               role="status"

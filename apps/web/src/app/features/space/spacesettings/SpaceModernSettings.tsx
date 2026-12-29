@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { useClient, useSpaceGraph } from '@/app/data';
+import { MudrixOnlyMark } from '@/app/components/MudrixOnlyMark';
 import { Select } from '@/app/components/Select';
 import { ToggleRow } from '@/app/components/Toggle';
 import { useToast } from '@/app/hooks/useToast';
@@ -53,7 +54,10 @@ export function SpaceModernSettings({ spaceId }: { spaceId: string }) {
       <div className={css.section}>
         <div className={css.settingRow}>
           <div className={css.settingInfo}>
-            <span className={css.settingLabel}>{t('settings.appearance.roomListStyle')}</span>
+            <span className={css.settingLabel}>
+              {t('settings.appearance.roomListStyle')}
+              <MudrixOnlyMark />
+            </span>
             <span className={css.settingNote}>{t('settings.appearance.roomListStyleNote')}</span>
           </div>
           <Select<RoomListStyle>

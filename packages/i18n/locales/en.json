@@ -1569,6 +1569,7 @@
       "exploreTitle": "Explore communities",
       "exploreDesc": "Browse public spaces and rooms to join",
       "setupHeading": "Finish setting up",
+      "waitingHeading": "Waiting for you",
       "profileTitle": "Add a profile picture",
       "profileDesc": "Help your friends recognise you at a glance",
       "encryptionDesc": "Verify this session and back up your keys so you never lose a message",
@@ -1578,7 +1579,6 @@
       "invitedBy": "Invited by {{name}}",
       "invitation": "Invitation",
       "mentionedYou": "{{name}} mentioned you",
-      "justNow": "Just now",
       "recentHeading": "Jump back in",
       "dmLabel": "Direct message",
       "roomLabel": "Room",
@@ -1594,8 +1594,6 @@
       "friendsHeading": "Friends activity",
       "whatsNewHeading": "What's new",
       "readAll": "Read all",
-      "unreadMentionsHeading": "Unread mentions",
-      "pendingInvitesHeading": "Pending invites",
       "spaceLabel": "Space",
       "acceptInvite": "Accept invitation to {{name}}",
       "declineInvite": "Decline invitation to {{name}}"
@@ -2035,7 +2033,6 @@
   "inbox": {
     "title": "Inbox",
     "tabInvites": "Invites",
-    "tabFriends": "Friends",
     "tabMentions": "Mentions",
     "invitedBy": "Invited by {{name}}",
     "emptyInvites": "No pending invites",
@@ -2059,13 +2056,12 @@
     "calledYou": "{{name}} called"
   },
   "friends": {
+    "title": "Friends",
     "addFriend": "Add friend",
     "requestSent": "Request sent",
     "cancelRequest": "Cancel request",
     "removeFriend": "Remove friend",
     "incomingLabel": "Friend request",
-    "friendLabel": "Friend",
-    "friendSince": "Friends since {{when}}",
     "notTakingRequests": "{{name}} isn't taking friend requests",
     "unknownMudrix": "{{name}} may need to update Mudrix to see friend requests.",
     "unknownGeneric": "Their app may not support friend requests.",
@@ -2077,7 +2073,12 @@
     "declineAndBlockTitle": "Decline and block {{name}}?",
     "declineAndBlockBody": "This declines the friend request and blocks {{id}}. You won't see their messages or receive further friend requests from them. You can undo this from their profile.",
     "declineAndBlockFailed": "Failed to decline and block: {{error}}",
-    "emptyFriends": "No friends yet"
+    "emptyFriends": "No friends yet",
+    "emptyHint": "Add someone by their Matrix ID. They show up here once they accept.",
+    "requestsHeading": "Requests",
+    "sentHeading": "Sent requests",
+    "search": "Search friends",
+    "allFriends": "All friends"
   },
   "invite": {
     "inviteTo": "Invite to {{name}}",
@@ -3160,14 +3161,15 @@
       "deleteMessage": "{{name}} will be removed from all your devices. Messages you already sent keep it.",
       "default": "Default persona",
       "defaultNote": "Messages without a trigger are sent as this persona unless a room picks another."
-    }
+    },
+    "mudrixOnly": "Only visible to Mudrix users"
   },
   "verification": {
     "otherDeviceHint": "Open Mudrix (or another Matrix app) on a device that's already verified and accept the request.",
     "waitingForOtherDevice": "Waiting for the other device…",
     "compareEmojis": "Check that these emojis appear in the same order on the other device.",
     "cancelled": "Verification cancelled",
-    "newSignInDetected": "New sign-in detected - verify the new session for {{otherUser}}",
+    "newSignInDetected": "Another of your devices wants to verify with this one. Only accept if that's you.",
     "verificationRequestFrom": "Verification request from {{otherUser}}",
     "verifyDevice": "Verify device",
     "waitingFor": "Waiting for {{user}} to accept the verification request…",
@@ -3177,8 +3179,12 @@
     "theyDontMatch": "They don't match",
     "complete": "Verification complete",
     "deviceVerified": "{{user}} has been verified",
-    "deviceVerifiedOther": "The device has been verified",
+    "deviceVerifiedOther": "Your two devices now trust each other",
     "cancelledNote": "The verification was cancelled or the emojis did not match.",
+    "waitingForConfirm": "Waiting for the other device to confirm…",
+    "waitingForConfirmUser": "Waiting for {{user}} to confirm…",
+    "cancelledTimeout": "It took too long. Start again when both devices are ready.",
+    "cancelledKeys": "One of the two devices has encryption keys that don't match the ones on your server, so it can't be trusted. Sign out of that device, sign in again and retry. Keep your recovery key at hand.",
     "verifyUser": "Verify user",
     "compareEmojisUser": "Compare these emojis with {{user}}. If they match exactly, you've verified each other.",
     "setupOverwritesTitle": "Replace existing encryption setup?",
@@ -3413,7 +3419,6 @@
       "uncannyAlternate": "Uncanny Alternate"
     },
     "cosmetics": {
-      "mudrixOnly": "Visible to Mudrix users",
       "note": "These are stored in your profile under io.github.kapsikkum.mudrix.* keys. Other Matrix clients ignore them.",
       "title": "Profile cosmetics",
       "unsubscribedNote": "Your current selection comes from a pack you are not subscribed to. It stays selected, but re-subscribe via Select Packs to keep it available.",

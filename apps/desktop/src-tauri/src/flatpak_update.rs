@@ -3,6 +3,10 @@
 //! Without the portal (or with one older than version 2) the state stays `Unavailable` and the
 //! software center remains the only way to update.
 //!
+//! The portal looks for updates on its own schedule (every 30 minutes) and has no "check now", so
+//! the user's own check reads the commit the repository publishes for this branch. That only
+//! decides whether to offer the update: the portal still fetches, verifies and installs it.
+//!
 //! One authoritative, revisioned state (as in `update.rs`): every transition bumps the revision
 //! under the same lock that changes the fields, every `flatpak-update` event and every
 //! `flatpak_update_state` answer is that same snapshot, and the web UI applies only strictly
@@ -151,6 +155,8 @@ struct Inner {
     /// target was never known, or once fresh commits take over — in every such case
     /// the commits signals simply stay authoritative.
     just_installed: Option<String>,
+    /// The remote commit is what our own check read, which the portal hasn't confirmed
+    self_checked: bool,
     /// Asks the monitor task to install; absent until the portal handed out a monitor
     install: Option<mpsc::UnboundedSender<()>>,
 }
@@ -168,6 +174,7 @@ impl Default for FlatpakUpdateState {
                 commits: None,
                 install_target: None,
                 just_installed: None,
+                self_checked: false,
                 install: None,
             }),
         }
@@ -242,6 +249,7 @@ impl FlatpakUpdateState {
             }
             inner.just_installed = None;
         }
+        inner.self_checked = false;
         inner.commits = Some(Commits {
             running: running.to_owned(),
             local: local.to_owned(),
@@ -299,9 +307,52 @@ impl FlatpakUpdateState {
             } else {
                 FlatpakUpdate::Installed
             }
+        } else if status == Some(Status::Empty) && inner.self_checked {
+            // The repository has a newer commit, yet Flatpak had nothing to install: this copy
+            // comes from somewhere else (a bundle, a disabled remote). Not up to date, then.
+            FlatpakUpdate::Failed {
+                message: "Flatpak found nothing to install".to_owned(),
+                retryable: false,
+            }
         } else {
             candidate
         };
+        transition(&mut inner, new)
+    }
+
+    /// Whether the user's own check could tell anything new: not while an update is waiting,
+    /// installing or installed, and not without a monitor to install one.
+    fn can_check(&self) -> bool {
+        let inner = self.inner.lock().unwrap();
+        inner.install.is_some()
+            && matches!(
+                inner.state,
+                FlatpakUpdate::UpToDate | FlatpakUpdate::Failed { .. }
+            )
+    }
+
+    /// What the user's own check read from the repository. A state that moved on while the
+    /// request ran wins. The check can't see what is deployed, so the portal's last word on that
+    /// stands, and a commit already installed here isn't offered again by an outdated answer.
+    fn on_check(&self, running: &str, remote: &str) -> Option<FlatpakSnapshot> {
+        if !self.can_check() {
+            return None;
+        }
+        let mut inner = self.inner.lock().unwrap();
+        if inner.just_installed.as_deref() == Some(remote) {
+            return None;
+        }
+        let local = match &inner.commits {
+            Some(commits) if commits.running == running => commits.local.clone(),
+            _ => running.to_owned(),
+        };
+        let new = from_commits(running, &local, remote);
+        inner.self_checked = true;
+        inner.commits = Some(Commits {
+            running: running.to_owned(),
+            local,
+            remote: remote.to_owned(),
+        });
         transition(&mut inner, new)
     }
 
@@ -395,6 +446,68 @@ impl FlatpakUpdateState {
     }
 }
 
+/// The repository Mudrix is published in (`Url` in its flatpakref)
+const REPO: &str = "https://kapsikkum.github.io/apps/flatpak/repo";
+
+/// Which build is running, from `/.flatpak-info`
+#[derive(Debug, PartialEq, Eq)]
+struct Instance {
+    /// `app/<id>/<arch>/<branch>`
+    app_ref: String,
+    commit: String,
+}
+
+fn is_commit(text: &str) -> bool {
+    text.len() == 64 && text.bytes().all(|b| b.is_ascii_hexdigit())
+}
+
+fn parse_instance(info: &str) -> Option<Instance> {
+    let value = |wanted_section: &str, wanted_key: &str| {
+        let mut section = "";
+        info.lines().find_map(|line| {
+            let line = line.trim();
+            if let Some(name) = line.strip_prefix('[').and_then(|l| l.strip_suffix(']')) {
+                section = name;
+                return None;
+            }
+            let (key, value) = line.split_once('=')?;
+            (section == wanted_section && key == wanted_key && !value.is_empty()).then_some(value)
+        })
+    };
+    let commit = value("Instance", "app-commit").filter(|commit| is_commit(commit))?;
+    Some(Instance {
+        app_ref: format!(
+            "app/{}/{}/{}",
+            value("Application", "name")?,
+            value("Instance", "arch")?,
+            value("Instance", "branch")?
+        ),
+        commit: commit.to_owned(),
+    })
+}
+
+/// The commit the repository has for this ref now
+#[cfg(target_os = "linux")]
+async fn remote_commit(app_ref: &str) -> Result<String, String> {
+    let request = async {
+        reqwest::Client::builder()
+            .timeout(std::time::Duration::from_secs(20))
+            .build()?
+            .get(format!("{REPO}/refs/heads/{app_ref}"))
+            .send()
+            .await?
+            .error_for_status()?
+            .text()
+            .await
+    };
+    let text = request.await.map_err(|error| error.to_string())?;
+    let commit = text.trim();
+    if !is_commit(commit) {
+        return Err("the Flatpak repository sent no commit".to_owned());
+    }
+    Ok(commit.to_owned())
+}
+
 /// Publishes one transition the webview has not seen yet; `None` changed nothing.
 fn emit(app: &AppHandle, snapshot: Option<FlatpakSnapshot>) {
     if let Some(snapshot) = snapshot {
@@ -486,6 +599,29 @@ pub fn start(app: AppHandle) {
 
 #[tauri::command]
 pub fn flatpak_update_state(state: State<'_, FlatpakUpdateState>) -> FlatpakSnapshot {
+    state.snapshot()
+}
+
+/// The user's own check. Answers with the state it leaves, which a newer event may already have
+/// passed; rejects when the repository can't be read.
+#[cfg(target_os = "linux")]
+#[tauri::command]
+pub async fn flatpak_update_check(
+    app: AppHandle,
+    state: State<'_, FlatpakUpdateState>,
+) -> Result<FlatpakSnapshot, String> {
+    if state.can_check() {
+        let info = std::fs::read_to_string("/.flatpak-info").map_err(|e| e.to_string())?;
+        let instance = parse_instance(&info).ok_or("unreadable /.flatpak-info")?;
+        let remote = remote_commit(&instance.app_ref).await?;
+        emit(&app, state.on_check(&instance.commit, &remote));
+    }
+    Ok(state.snapshot())
+}
+
+#[cfg(not(target_os = "linux"))]
+#[tauri::command]
+pub fn flatpak_update_check(state: State<'_, FlatpakUpdateState>) -> FlatpakSnapshot {
     state.snapshot()
 }
 
@@ -782,6 +918,71 @@ mod tests {
         assert_eq!(empty.update, FlatpakUpdate::UpToDate);
         let deployed = state.on_commits("a", "b", "b").expect("deployed meanwhile");
         assert_eq!(deployed.update, FlatpakUpdate::Installed);
+    }
+
+    #[test]
+    fn the_running_build_is_read_from_flatpak_info() {
+        let commit = "e9b2637d46047a27470190c86247851c6046776ec52890984335146ae30c1210";
+        let info = format!(
+            "[Application]\nname=chat.mudrix.desktop\nruntime=runtime/org.gnome.Platform/x86_64/51\n\n\
+             [Instance]\ninstance-id=1\nbranch=next\narch=x86_64\napp-commit={commit}\n\n\
+             [Context]\nbranch=other\n"
+        );
+        assert_eq!(
+            parse_instance(&info),
+            Some(Instance {
+                app_ref: "app/chat.mudrix.desktop/x86_64/next".into(),
+                commit: commit.into(),
+            })
+        );
+        assert_eq!(parse_instance(&info.replace(commit, "nonsense")), None);
+        assert_eq!(parse_instance(""), None);
+    }
+
+    #[test]
+    fn a_check_offers_a_newer_commit_and_leaves_a_later_state_alone() {
+        let (state, _rx) = watched();
+        assert!(state.on_check("a", "b").is_none(), "no monitor ready yet");
+        let _ = state.set_ready();
+        assert!(state.on_check("a", "a").is_none(), "still up to date");
+        let found = state.on_check("a", "b").expect("a newer commit");
+        assert_eq!(found.update, FlatpakUpdate::Available);
+        // An outdated answer doesn't take a waiting update away, nor touch an install
+        assert!(state.on_check("a", "a").is_none());
+        state.begin_install().unwrap();
+        assert!(state.on_check("a", "a").is_none());
+        let done = state.on_progress(Some(Status::Done), None, None, None, None, None);
+        assert_eq!(done.unwrap().update, FlatpakUpdate::Installed);
+        assert!(state.on_check("a", "b").is_none());
+    }
+
+    #[test]
+    fn a_check_keeps_what_the_portal_said_is_deployed() {
+        let (state, _rx) = watched();
+        let _ = state.on_commits("a", "a", "a");
+        let _ = state.on_check("a", "b");
+        assert_eq!(snap(&state).update, FlatpakUpdate::Available);
+        let deployed = state.on_commits("a", "b", "b").expect("deployed elsewhere");
+        assert_eq!(deployed.update, FlatpakUpdate::Installed);
+    }
+
+    #[test]
+    fn nothing_to_install_after_a_check_found_an_update_is_a_failure() {
+        // A bundle or a disabled remote: the repository moved on, but Flatpak won't fetch it
+        let (state, _rx) = watched();
+        let _ = state.set_ready();
+        let _ = state.on_check("a", "b");
+        state.begin_install().unwrap();
+        let ended = state
+            .on_progress(Some(Status::Empty), None, None, None, None, None)
+            .expect("ends our install");
+        assert!(matches!(
+            ended.update,
+            FlatpakUpdate::Failed {
+                retryable: false,
+                ..
+            }
+        ));
     }
 
     #[test]

@@ -930,14 +930,16 @@ impl TimelineEntry {
 
 /// A live timeline of one room. Keep it alive as long as the room is shown.
 pub struct RoomTimeline {
-    /// Replaced by a fresh SDK timeline when its updates end (see `watch`)
-    current: Mutex<Arc<Timeline>>,
+    /// Replaced by a fresh SDK timeline when its updates end (see `watch`); shared with the kept
+    /// timeline of the room, if any
+    current: Arc<Mutex<Arc<Timeline>>>,
     /// Held while paginating, so two loads of older history don't race (shared with the cached
     /// thread timeline the view reuses)
     paginating: Arc<tokio::sync::Mutex<()>>,
     /// The messages around the read marker while those are shown instead of the live timeline
     /// (a room opened at its first unread message)
     focused: tokio::sync::watch::Sender<Option<Arc<Timeline>>>,
+    around_marker: AroundMarker,
     room: matrix_sdk::Room,
     kind: TimelineKind,
     own_user: Option<OwnedUserId>,
@@ -999,6 +1001,10 @@ const PREFETCHED_ITEMS: usize = 20;
 /// Recently opened or prefetched threads kept, so reopening one shows it at once
 const CACHED_THREADS: usize = 4;
 const PREFETCHING_THREADS: usize = 3;
+/// Recently opened rooms whose timelines are kept, so going back to one shows it at once
+const KEPT_ROOMS: usize = 8;
+/// A room scrolled back further than this is built again, from its newest messages
+const MAX_KEPT_ITEMS: usize = 500;
 
 struct CachedThread {
     room_id: OwnedRoomId,
@@ -1061,6 +1067,90 @@ impl ThreadTimelines {
     }
 }
 
+/// The live timeline of a room, kept after the room was left
+#[derive(Clone)]
+struct KeptRoom {
+    room_id: OwnedRoomId,
+    current: Arc<Mutex<Arc<Timeline>>>,
+    paginating: Arc<tokio::sync::Mutex<()>>,
+    around_marker: AroundMarker,
+}
+
+/// The messages around the read marker a room last opened at, with that marker
+type AroundMarker = Arc<Mutex<Option<(OwnedEventId, Arc<Timeline>)>>>;
+
+impl KeptRoom {
+    fn new(room_id: &RoomId, timeline: Timeline) -> Self {
+        Self {
+            room_id: room_id.to_owned(),
+            current: Arc::new(Mutex::new(Arc::new(timeline))),
+            paginating: Arc::default(),
+            around_marker: Arc::default(),
+        }
+    }
+
+    fn timeline(&self) -> Arc<Timeline> {
+        self.current
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+
+    /// The messages around `marker`, those of the last visit if it opened there too
+    async fn around(&self, room: &matrix_sdk::Room, marker: &EventId) -> Option<Arc<Timeline>> {
+        let kept = self
+            .around_marker
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone();
+        if let Some((at, timeline)) = kept {
+            if at == marker {
+                return Some(timeline);
+            }
+        }
+        let timeline = build_focused(room, event_focus(marker.to_owned(), UNREAD_CONTEXT))
+            .await
+            .ok()
+            .map(Arc::new)?;
+        *self
+            .around_marker
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = Some((marker.to_owned(), timeline.clone()));
+        Some(timeline)
+    }
+}
+
+/// The timelines of the last few rooms, newest first. They stay up to date in the background.
+#[derive(Default)]
+pub(crate) struct RoomTimelines(Mutex<VecDeque<KeptRoom>>);
+
+impl RoomTimelines {
+    fn take(&self, room_id: &RoomId) -> Option<KeptRoom> {
+        let mut recent = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let index = recent.iter().position(|kept| kept.room_id == room_id)?;
+        recent.remove(index)
+    }
+
+    fn keep(&self, kept: KeptRoom) {
+        let mut recent = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        recent.retain(|other| other.room_id != kept.room_id);
+        recent.push_front(kept);
+        recent.truncate(KEPT_ROOMS);
+    }
+
+    async fn open(&self, room: &matrix_sdk::Room) -> Result<KeptRoom> {
+        let kept = match self.take(room.room_id()) {
+            Some(kept) if kept.timeline().items().await.len() <= MAX_KEPT_ITEMS => kept,
+            _ => KeptRoom::new(
+                room.room_id(),
+                build_timeline(room, &TimelineKind::Main).await?,
+            ),
+        };
+        self.keep(kept.clone());
+        Ok(kept)
+    }
+}
+
 /// Which part of a room a timeline shows
 #[derive(Clone, Debug)]
 pub enum TimelineKind {
@@ -1093,7 +1183,9 @@ impl MudrixClient {
                     .await;
             }
         }
-        let (timeline, paginating, thread_root) = match &kind {
+        let mut unread_at = (None, None);
+        let mut around_marker = AroundMarker::default();
+        let (current, paginating, thread_root) = match &kind {
             TimelineKind::Thread { root_event_id } => {
                 let root = parse_event_id(root_event_id)?;
                 let cached = self.thread_timelines.get(room.room_id(), &root);
@@ -1105,22 +1197,28 @@ impl MudrixClient {
                             .insert(room.room_id(), &root, timeline)
                     }
                 };
-                (timeline, paginating, Some(root))
+                (Arc::new(Mutex::new(timeline)), paginating, Some(root))
+            }
+            TimelineKind::Main | TimelineKind::Unread => {
+                let kept = self.room_timelines.open(&room).await?;
+                if matches!(kind, TimelineKind::Unread) {
+                    unread_at = at_read_marker(&room, &kept).await;
+                }
+                around_marker = kept.around_marker;
+                (kept.current, kept.paginating, None)
             }
             _ => (
-                Arc::new(build_timeline(&room, &kind).await?),
+                Arc::new(Mutex::new(Arc::new(build_timeline(&room, &kind).await?))),
                 Arc::default(),
                 None,
             ),
         };
-        let (focused, unread) = match kind {
-            TimelineKind::Unread => at_read_marker(&room, &timeline).await,
-            _ => (None, None),
-        };
+        let (focused, unread) = unread_at;
         Ok(RoomTimeline {
-            current: Mutex::new(timeline),
+            current,
             paginating,
             focused: tokio::sync::watch::Sender::new(focused),
+            around_marker,
             room,
             kind,
             own_user: self.sdk().user_id().map(ToOwned::to_owned),
@@ -1244,8 +1342,9 @@ async fn build_focused(room: &matrix_sdk::Room, focus: TimelineFocus) -> Result<
 /// marker when the live timeline doesn't reach back to it
 async fn at_read_marker(
     room: &matrix_sdk::Room,
-    live: &Timeline,
+    kept: &KeptRoom,
 ) -> (Option<Arc<Timeline>>, Option<UnreadSince>) {
+    let live = &*kept.timeline();
     let Ok(markers) = ReadMarkers::load(room).await else {
         return (None, None);
     };
@@ -1289,10 +1388,7 @@ async fn at_read_marker(
     let Some(marker) = marker else {
         return (None, None);
     };
-    let focused = build_focused(room, event_focus(marker.clone(), UNREAD_CONTEXT))
-        .await
-        .ok()
-        .map(Arc::new);
+    let focused = kept.around(room, &marker).await;
     let start = match &focused {
         Some(focused) => unread_start_after(focused, &marker).await,
         None => None,
@@ -2730,6 +2826,11 @@ impl RoomTimeline {
                 return Ok(false);
             }
             if at_end {
+                // It misses whatever comes from now on, so the next visit loads it again
+                self.around_marker
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .take();
                 self.go_live();
                 return Ok(true);
             }

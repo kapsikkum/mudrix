@@ -241,11 +241,10 @@ export const getAppsOpenAtom = atom(false);
 export const inboxOpenAtom = atom(false);
 
 /** The Inbox's tabs; `inboxInitialTabAtom` names the one an opener wants to land on. */
-export type InboxTab = 'invites' | 'friends' | 'unreads' | 'mentions' | 'threads' | 'saved';
+export type InboxTab = 'invites' | 'unreads' | 'mentions' | 'threads' | 'saved';
 /**
- * Tab the next Inbox opening should show (Home's Friends panel asks for `friends`, so sent
- * requests and the full friend list are one click away). The Inbox consumes it on mount and
- * clears it, so a later plain opening starts on its default tab again.
+ * Tab the next Inbox opening should show. The Inbox consumes it on mount and clears it, so a
+ * later plain opening starts on its default tab again.
  */
 export const inboxInitialTabAtom = atom<InboxTab | null>(null);
 export const mobileYouOpenAtom = atom(false);
@@ -330,7 +329,10 @@ export interface EmojiVerificationState {
   request?: VerificationFlow;
   emojis?: VerificationEmoji[];
   otherUserId?: string;
-  phase: 'waiting' | 'comparing' | 'done' | 'cancelled';
+  /** `confirmed`: the emojis match here, and the other side hasn't said so yet */
+  phase: 'waiting' | 'comparing' | 'confirmed' | 'done' | 'cancelled';
+  /** Why it was cancelled, as a Matrix code (`m.key_mismatch`) */
+  cancelCode?: string;
 }
 export const emojiVerificationAtom = atom<EmojiVerificationState>({
   open: false,

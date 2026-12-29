@@ -58,9 +58,7 @@ const SERVICE_ICONS: Record<LinkEmbedServiceId, Icon> = {
 
 const allModesAtom = atom((get) => LINK_EMBED_SERVICES.map((s) => get(linkEmbedModeAtoms[s.id])));
 
-/** The browser can't ask embeds.now, so Spotify is its own player there */
-const isCard = ({ id }: LinkEmbedService) =>
-  isEmbedsNowService(id) && (isDesktop || id !== 'spotify');
+const isCard = ({ id }: LinkEmbedService) => isEmbedsNowService(id);
 const PLAYERS = LINK_EMBED_SERVICES.filter((service) => !isCard(service));
 const CARDS = LINK_EMBED_SERVICES.filter(isCard);
 
