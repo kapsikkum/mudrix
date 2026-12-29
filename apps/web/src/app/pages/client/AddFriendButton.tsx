@@ -3,7 +3,7 @@ import { useSetAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
 import type { MudrixClient } from '@mudrix/core';
 import { UserPlusIcon } from '@phosphor-icons/react';
-import { recentInvitesAtom, userProfileAtom } from '@/app/store/atoms';
+import { userProfileAtom } from '@/app/store/atoms';
 import { Modal } from '@/app/components/Modal';
 import { Button } from '@/app/components/Button';
 import { UserPickerInput } from '@/app/features/room/UserPickerInput';
@@ -20,7 +20,6 @@ import * as css from './AddFriendButton.css';
 export function AddFriendButton({ client }: { client: MudrixClient }) {
   const { t } = useTranslation();
   const setProfile = useSetAtom(userProfileAtom);
-  const setRecentInvites = useSetAtom(recentInvitesAtom);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -47,24 +46,12 @@ export function AddFriendButton({ client }: { client: MudrixClient }) {
   }, [client, open, close]);
 
   const openProfileFor = useCallback(
-    (userId: string, picked?: Pick<UserSuggestion, 'displayName' | 'avatarMxc'>) => {
+    (userId: string) => {
       const currentClient = clientRef.current;
+      if (openClientRef.current !== currentClient) return;
       if (!canOpenProfileFor(userId, currentClient.userId() || null)) {
         setError(t('common.noResults'));
         return;
-      }
-      if (picked) {
-        // Remember them for the shared picker, as the invite and DM searches do.
-        setRecentInvites((prev) => {
-          const next = prev.filter((u) => u.userId !== userId);
-          next.unshift({
-            userId,
-            displayName: picked.displayName,
-            avatarMxc: picked.avatarMxc,
-            timestamp: Date.now(),
-          });
-          return next.slice(0, 20);
-        });
       }
       const trigger = buttonRef.current;
       const rect = trigger?.getBoundingClientRect();
@@ -82,12 +69,12 @@ export function AddFriendButton({ client }: { client: MudrixClient }) {
       });
       close();
     },
-    [close, setProfile, setRecentInvites, t]
+    [close, setProfile, t]
   );
 
   const handlePick = useCallback(
     (suggestion: UserSuggestion) => {
-      openProfileFor(suggestion.userId, suggestion);
+      openProfileFor(suggestion.userId);
     },
     [openProfileFor]
   );
@@ -123,7 +110,7 @@ export function AddFriendButton({ client }: { client: MudrixClient }) {
         <span className={css.label}>{t('friends.addFriend')}</span>
       </Button>
       <Modal
-        open={open}
+        open={open && openClientRef.current === client}
         onClose={close}
         title={t('friends.addFriend')}
         titleIcon={<UserPlusIcon size={18} weight="fill" />}
@@ -134,7 +121,7 @@ export function AddFriendButton({ client }: { client: MudrixClient }) {
               {t('common.cancel')}
             </Button>
             <Button variant="primary" disabled={typedId === null} onClick={handleSubmit}>
-              {t('friends.addFriend')}
+              {t('presence.viewProfile')}
             </Button>
           </>
         }
@@ -152,7 +139,7 @@ export function AddFriendButton({ client }: { client: MudrixClient }) {
               onSubmit={handleSubmit}
               label={t('invite.userId')}
               helperText={t('invite.escapeStages')}
-              dropdownHint={t('friends.addFriend')}
+              dropdownHint={t('presence.viewProfile')}
               autoFocus
               excludeUserIds={selfSet}
             />

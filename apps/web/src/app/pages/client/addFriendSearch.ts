@@ -13,10 +13,7 @@ export function isFullUserId(value: string): boolean {
 }
 
 /** The user id a typed query may open a profile for, or null when it may not. */
-export function typedProfileUserId(
-  query: string,
-  myId: string | null | undefined
-): string | null {
+export function typedProfileUserId(query: string, myId: string | null | undefined): string | null {
   const id = query.trim();
   if (!isFullUserId(id)) return null;
   if (myId && id === myId) return null;
