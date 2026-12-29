@@ -1,5 +1,6 @@
 package chat.mudrix.android.ui.cosmetics
 
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import chat.mudrix.android.ui.rememberReducedMotion
@@ -253,6 +254,7 @@ fun CosmeticImage(
     animate: Boolean = false,
     width: Int = ART_WIDTH,
     forTile: Boolean = false,
+    alignment: Alignment = Alignment.Center,
 ) {
     val media = LocalMedia.current
     val prefs = LocalPrefs.current
@@ -286,8 +288,17 @@ fun CosmeticImage(
     }
     when {
         image is CosmeticImageSource.Builtin -> BuiltinEffect(image.id, modifier, animate = false)
-        drawable != null -> AnimatedDrawable(drawable!!, fit = true, modifier = modifier)
-        bitmap != null -> Image(bitmap!!.asImageBitmap(), null, modifier, contentScale = contentScale)
+        drawable != null -> {
+            val picture = drawable!!
+            // A still that only fills the width takes the height that goes with it; a view needs to be told
+            val sized = if (contentScale == ContentScale.FillWidth && picture.intrinsicWidth > 0 && picture.intrinsicHeight > 0) {
+                modifier.aspectRatio(picture.intrinsicWidth.toFloat() / picture.intrinsicHeight)
+            } else {
+                modifier
+            }
+            AnimatedDrawable(picture, fit = true, modifier = sized, contentScale = contentScale, alignment = alignment)
+        }
+        bitmap != null -> Image(bitmap!!.asImageBitmap(), null, modifier, alignment, contentScale)
         forTile && image != null && !settled -> Box(modifier, contentAlignment = Alignment.Center) { Spinner(size = WZ.SizeIcon.sm) }
     }
 }
@@ -357,7 +368,7 @@ fun NameplateBox(
                         },
                 ) {
                     if (fullBleed) Box(Modifier.matchParentSize().background(tintBrush))
-                    CosmeticImage(nameplate.image, Modifier.matchParentSize(), contentScale = ContentScale.Crop, animate = animate, width = artWidth, forTile = forTile)
+                    CosmeticImage(nameplate.image, Modifier.matchParentSize(), contentScale = ContentScale.Crop, animate = animate, width = artWidth, forTile = forTile, alignment = Alignment.CenterEnd)
                     if (fullBleed) {
                         // A quiet dim that carries a long name's last characters over a bright patch of art
                         Box(
@@ -440,5 +451,5 @@ fun EffectOverlay(effect: CosmeticImageSource?, intro: String?, modifier: Modifi
         }
     }
     val source = if (introDone) media else introMedia ?: media
-    CosmeticImage(source, modifier, contentScale = ContentScale.Crop, animate = true)
+    CosmeticImage(source, modifier, contentScale = ContentScale.Crop, animate = true, alignment = Alignment.TopCenter)
 }

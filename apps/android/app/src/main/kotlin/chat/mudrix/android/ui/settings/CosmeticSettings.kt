@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
@@ -136,7 +138,9 @@ private suspend fun uploadCosmetic(session: MatrixSession, context: Context, uri
         is CosmeticUploads.Check.Unsupported -> throw UploadRejected(L10n.format("profile.cosmetics.unsupportedFormat"))
         is CosmeticUploads.Check.TooLarge -> throw UploadRejected(L10n.format("profile.cosmetics.sizeLimit", check.mb))
     }
-    val fileName = name ?: uri.lastPathSegment?.substringAfterLast('/') ?: kind.name
+    // The photo picker gives a number instead of the file's name, which says nothing in the list
+    val fileName = name?.takeUnless { it.substringBeforeLast('.').all(Char::isDigit) }
+        ?: L10n.format("settings.cosmetics.kind.${kind.name}")
     return CosmeticPackStore.uploadPersonal(session, kind, data, mimetype, fileName)
 }
 
@@ -647,6 +651,8 @@ private fun KindTabs(selected: Int, onSelect: (Int) -> Unit) {
             val on = index == selected
             Box(
                 Modifier
+                    // As wide as its text; the line under it would otherwise take the whole row
+                    .width(IntrinsicSize.Max)
                     .heightIn(min = 48.dp)
                     .selectable(selected = on, role = Role.Tab, onClick = { onSelect(index) }),
                 contentAlignment = Alignment.Center,
