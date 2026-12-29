@@ -182,6 +182,38 @@ fn rescues_soft_logout(
     soft_logout && current_token.is_some() && refreshed_token != current_token
 }
 
+/// Whether `watch_session` already reported the session invalid for the token it currently
+/// holds. `reported` is the access token captured when `Invalid`/`Superseded` was last
+/// reported (`Some(None)` when no session could be read then, `None` when nothing was
+/// reported yet); the token is only ever compared, never logged or reported. Suppressing
+/// by token — not by a one-shot flag — keeps the duplicate revalidation broadcast for the
+/// same token from spinning, while a rejection of a later token (adopted from another
+/// tab/process, or refreshed since) is reported again.
+fn invalid_already_reported(
+    reported: &Option<Option<String>>,
+    current: Option<&str>,
+) -> bool {
+    match reported {
+        None => false,
+        Some(None) => true,
+        Some(Some(token)) => current.is_none() || current == Some(token.as_str()),
+    }
+}
+
+/// Whether the token a refresh just produced replaces the one a reported rejection was
+/// about, so that report no longer suppresses later ones. A refresh that produced the very
+/// token already reported changes nothing.
+fn token_change_clears_invalid_report(
+    reported: &Option<Option<String>>,
+    new_token: Option<&str>,
+) -> bool {
+    match reported {
+        None => false,
+        Some(None) => new_token.is_some(),
+        Some(Some(token)) => new_token.is_some_and(|new| new != token.as_str()),
+    }
+}
+
 /// Whether a failed `whoami` proves the server rejected the current token, as opposed to a
 /// network or server failure, which proves nothing. The SDK's send wrapper turns an
 /// `UnknownToken` into a refresh attempt and retries once, so a rejection surfaces either as a
@@ -608,9 +640,12 @@ impl MudrixClient {
         // rescue per token. Tokens refreshed by the SDK on its own give a token we didn't
         // rescue with, which allows the next soft logout to be rescued again.
         let mut refreshed_token: Option<String> = None;
-        // Set once `Invalid` is reported: the revalidation below makes the SDK broadcast the
-        // same rejection again, and reporting it (and re-checking) forever would spin.
-        let mut invalid_reported = false;
+        // The access token `Invalid`/`Superseded` was last reported for: the revalidation
+        // below makes the SDK broadcast the same rejection again, and reporting it (and
+        // re-checking) forever would spin — but only for that token. Once the session holds
+        // a different token (adopted or refreshed since), its rejection must be reported
+        // afresh, which a one-shot flag suppressed forever.
+        let mut invalid_reported_for: Option<Option<String>> = None;
         // A proven rejected token found outside the broadcast (restore validation, or the
         // sync probe in `watch_sync_state`: the SDK does not broadcast a 403 refresh
         // rejection, #442) lands here: `token_rejected` is set and this channel wakes the
@@ -619,8 +654,11 @@ impl MudrixClient {
         let mut fatal = self.token_fatal.subscribe();
         loop {
             use std::sync::atomic::Ordering;
-            if self.token_rejected.load(Ordering::SeqCst) && !invalid_reported {
-                invalid_reported = true;
+            let current_token = self.session().ok().map(|session| session.access_token);
+            if self.token_rejected.load(Ordering::SeqCst)
+                && !invalid_already_reported(&invalid_reported_for, current_token.as_deref())
+            {
+                invalid_reported_for = Some(current_token.clone());
                 if self.stored_tokens_differ() {
                     on_event(SessionEvent::Superseded);
                 } else {
@@ -640,22 +678,28 @@ impl MudrixClient {
             match change {
                 Ok(SessionChange::TokensRefreshed) => {
                     if let Ok(session) = self.session() {
+                        if token_change_clears_invalid_report(
+                            &invalid_reported_for,
+                            Some(session.access_token.as_str()),
+                        ) {
+                            invalid_reported_for = None;
+                        }
                         on_event(SessionEvent::Refreshed { session });
                     }
                 }
                 Ok(SessionChange::UnknownToken(data)) => {
-                    if invalid_reported {
+                    let token = self.session().ok().map(|session| session.access_token);
+                    if invalid_already_reported(&invalid_reported_for, token.as_deref()) {
                         continue;
                     }
                     // Another process refreshed and stored tokens this one never loaded: they
                     // are the only ones the server still accepts, and refreshing here with the
                     // rotated-out refresh token would end the session for both
                     if self.stored_tokens_differ() {
-                        invalid_reported = true;
+                        invalid_reported_for = Some(token.clone());
                         on_event(SessionEvent::Superseded);
                         continue;
                     }
-                    let token = self.session().ok().map(|session| session.access_token);
                     if rescues_soft_logout(
                         data.soft_logout,
                         refreshed_token.as_deref(),
@@ -688,11 +732,17 @@ impl MudrixClient {
                     match self.sdk().whoami().await {
                         Ok(_) => {
                             if let Ok(session) = self.session() {
+                                if token_change_clears_invalid_report(
+                                    &invalid_reported_for,
+                                    Some(session.access_token.as_str()),
+                                ) {
+                                    invalid_reported_for = None;
+                                }
                                 on_event(SessionEvent::Refreshed { session });
                             }
                         }
                         Err(error) if token_rejected(&error) => {
-                            invalid_reported = true;
+                            invalid_reported_for = Some(token.clone());
                             on_event(SessionEvent::Invalid {
                                 soft_logout: data.soft_logout,
                             });
@@ -711,6 +761,12 @@ impl MudrixClient {
                     // app instead of vanishing with the missed events.
                     tracing::debug!(missed, "session events dropped; re-reading the session");
                     if let Ok(session) = self.session() {
+                        if token_change_clears_invalid_report(
+                            &invalid_reported_for,
+                            Some(session.access_token.as_str()),
+                        ) {
+                            invalid_reported_for = None;
+                        }
                         on_event(SessionEvent::Refreshed { session });
                     }
                 }
@@ -880,6 +936,39 @@ mod tests {
         assert!(rescues_soft_logout(true, Some("t2"), Some("t3")));
         // No session means no refresh token to spend.
         assert!(!rescues_soft_logout(true, None, None));
+    }
+
+    #[test]
+    fn a_reported_rejection_suppresses_only_that_token() {
+        // Nothing reported yet: the first rejection is always reported.
+        assert!(!invalid_already_reported(&None, Some("t1")));
+        assert!(!invalid_already_reported(&None, None));
+        // The duplicate broadcast for the token already reported stays suppressed …
+        let reported = Some(Some("t1".to_owned()));
+        assert!(invalid_already_reported(&reported, Some("t1")));
+        // … including while the session cannot be read (same incident, no spin) …
+        assert!(invalid_already_reported(&reported, None));
+        // … but a different token adopted/refreshed since is a new rejection to report:
+        // this is the later rejection a one-shot flag suppressed forever.
+        assert!(!invalid_already_reported(&reported, Some("t2")));
+        // A report made without a readable session suppresses until a token change clears it.
+        assert!(invalid_already_reported(&Some(None), Some("t2")));
+        assert!(invalid_already_reported(&Some(None), None));
+    }
+
+    #[test]
+    fn only_a_token_change_clears_a_reported_rejection() {
+        let reported = Some(Some("t1".to_owned()));
+        // Re-reading/refreshing to the very token reported changes nothing.
+        assert!(!token_change_clears_invalid_report(&reported, Some("t1")));
+        assert!(!token_change_clears_invalid_report(&reported, None));
+        // A genuinely new token ends the suppression.
+        assert!(token_change_clears_invalid_report(&reported, Some("t2")));
+        // With nothing reported there is nothing to clear …
+        assert!(!token_change_clears_invalid_report(&None, Some("t2")));
+        // … and an unreadable-at-report-time token is cleared by any produced token.
+        assert!(token_change_clears_invalid_report(&Some(None), Some("t2")));
+        assert!(!token_change_clears_invalid_report(&Some(None), None));
     }
 
     fn matrix_error(

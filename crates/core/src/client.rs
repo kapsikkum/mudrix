@@ -153,6 +153,20 @@ fn same_tokens(a: &SessionTokens, b: &SessionTokens) -> bool {
     a.access_token == b.access_token && a.refresh_token == b.refresh_token
 }
 
+/// Whether adopting another instance's tokens should resume a sync that a proven token
+/// rejection stopped: only when the rejection gate was actually set, the adopted pair differs
+/// from the current one, the adopted pair was loaded (on the refresh-lock path; elsewhere the
+/// restarted sync's own refresh reloads it), and sync is still wanted — an explicit
+/// [`MudrixClient::stop_sync`] or a sync that was never started must not be undone by adoption.
+fn adopt_resumes_sync(
+    was_rejected: bool,
+    tokens_changed: bool,
+    tokens_loaded: bool,
+    sync_wanted: bool,
+) -> bool {
+    was_rejected && tokens_changed && tokens_loaded && sync_wanted
+}
+
 /// Which token sets a restore tries, in order (#442). A token file stamped for this session
 /// (`adopted`) wins over the saved session, with the saved tokens as the fallback when the
 /// adopted pair is proven rejected. A legacy unowned file (`legacy`) is never adopted
@@ -221,6 +235,11 @@ pub struct MudrixClient {
     #[cfg(not(target_arch = "wasm32"))]
     token_file: Option<Arc<crate::token_file::TokenFile>>,
     sync: Mutex<Option<Arc<SyncService>>>,
+    /// Whether sync should be running: set by `start_sync`, cleared only by an explicit
+    /// `stop_sync`. A stop because the tokens were proven rejected leaves it set, so
+    /// `adopt_session` can resume sync once replacement tokens arrive; a never-started or
+    /// explicitly stopped sync is never restarted by adoption.
+    sync_wanted: AtomicBool,
     /// The connection that brings Mudrix's own room state (see `custom_state`)
     pub(crate) state_sync: Mutex<Option<matrix_sdk::executor::JoinHandle<()>>>,
     /// The running identity reset's cancel sender, tagged with its generation so a
@@ -353,6 +372,7 @@ impl MudrixClient {
             #[cfg(not(target_arch = "wasm32"))]
             token_file: None,
             sync: Mutex::new(None),
+            sync_wanted: AtomicBool::new(false),
             state_sync: Mutex::new(None),
             identity_reset_cancel: Mutex::new(None),
             identity_reset_seq: AtomicU64::new(0),
@@ -656,33 +676,63 @@ impl MudrixClient {
         {
             return;
         }
-        // Another instance handed this one live tokens: a rejection proven against the old
-        // pair no longer describes the session.
-        self.token_rejected.store(false, Ordering::SeqCst);
+        let adopted = SessionTokens {
+            access_token: session.access_token.clone(),
+            refresh_token: session.refresh_token.clone(),
+        };
+        // Token values are only compared here, never logged or reported.
         let stale = self
             .client
             .session_tokens()
-            .is_some_and(|current| current.access_token != session.access_token);
-        *self.shared_tokens.lock().unwrap() = Some(SessionTokens {
-            access_token: session.access_token.clone(),
-            refresh_token: session.refresh_token.clone(),
-        });
-        // Only OAuth refreshes go through the cross-process lock, which reloads the newest
-        // tokens before refreshing
-        #[cfg(not(target_arch = "wasm32"))]
-        if stale
-            && (self.restored || self.token_file.is_some())
-            && matches!(
-                self.client.auth_api(),
-                Some(matrix_sdk::authentication::AuthApi::OAuth(_))
-            )
-        {
-            if let Err(error) = self.client.refresh_access_token().await {
-                tracing::warn!("couldn't load the tokens another process refreshed: {error}");
-            }
+            .is_some_and(|current| !same_tokens(&current, &adopted));
+        *self.shared_tokens.lock().unwrap() = Some(adopted);
+        if !stale {
+            // The pair this client already holds: a proven rejection of it (if any) still
+            // describes it, so neither lift the gate nor restart sync for the same tokens.
+            return;
         }
+        // Another instance handed this one live tokens: a rejection proven against the old
+        // pair no longer describes the session.
+        let was_rejected = self.token_rejected.swap(false, Ordering::SeqCst);
+        // Only OAuth refreshes go through the cross-process lock, which reloads the newest
+        // tokens before refreshing. Elsewhere (and on wasm) the pair enters the SDK through
+        // the shared slot above on the next refresh, which a restarted sync triggers.
+        #[cfg(not(target_arch = "wasm32"))]
+        let tokens_loaded = {
+            let mut loaded = true;
+            if (self.restored || self.token_file.is_some())
+                && matches!(
+                    self.client.auth_api(),
+                    Some(matrix_sdk::authentication::AuthApi::OAuth(_))
+                )
+            {
+                if let Err(error) = self.client.refresh_access_token().await {
+                    loaded = false;
+                    tracing::warn!("couldn't load the tokens another process refreshed: {error}");
+                }
+            }
+            loaded
+        };
         #[cfg(target_arch = "wasm32")]
-        let _ = stale;
+        let tokens_loaded = true;
+        if adopt_resumes_sync(
+            was_rejected,
+            stale,
+            tokens_loaded,
+            self.sync_wanted.load(Ordering::SeqCst),
+        ) {
+            // The rejection stop left sync wanted but not running, and clearing the gate
+            // alone resumes nothing (the web layer only restarts on error/offline states).
+            // `only_if_wanted` re-checks, so an explicit stop that raced this adoption wins.
+            if let Err(error) = self.start_sync_inner(true).await {
+                tracing::warn!("couldn't restart sync with the adopted session: {error}");
+            }
+        } else if was_rejected && !tokens_loaded {
+            // The adopted pair never entered the SDK: keep the gate closed so a later
+            // automatic restart cannot loop against the old tokens. The shared slot above
+            // still holds the adopted pair, and a later adoption can retry loading it.
+            self.token_rejected.store(true, Ordering::SeqCst);
+        }
     }
 
     /// The current session, to be stored by the app. Changes when tokens are refreshed.
@@ -718,13 +768,27 @@ impl MudrixClient {
 
     /// Starts (or resumes) the background sync. Room list and timelines need it running.
     pub async fn start_sync(&self) -> Result<()> {
+        // Record the want even when the rejection gate below refuses to run yet: sync
+        // stopped for rejected tokens counts as wanted, so `adopt_session` can resume it
+        // with replacement tokens, while only `stop_sync` below un-wants it.
+        self.sync_wanted.store(true, Ordering::SeqCst);
+        self.start_sync_inner(false).await
+    }
+
+    /// Starts the built sync service, unless `only_if_wanted` and sync is no longer wanted
+    /// (an explicit stop raced, or adoption is resuming a sync nobody asked to start).
+    async fn start_sync_inner(&self, only_if_wanted: bool) -> Result<()> {
         // A proven rejected token stays rejected: restarting would only loop against the
         // server (#442, where the web layer restarts sync on error/offline states).
         if self.token_rejected.load(Ordering::SeqCst) {
             return Ok(());
         }
         let _open = self.stores.open().await;
-        self.built_sync_service().await?.start().await;
+        let service = self.built_sync_service().await?;
+        if only_if_wanted && !self.sync_wanted.load(Ordering::SeqCst) {
+            return Ok(());
+        }
+        service.start().await;
         self.start_state_sync();
         Ok(())
     }
@@ -754,6 +818,10 @@ impl MudrixClient {
     }
 
     pub async fn stop_sync(&self) {
+        // An explicit stop un-wants sync (unlike the token-rejection stop in
+        // `stop_sync_if_token_rejected`, which calls `service.stop()` directly): adopting
+        // replacement tokens afterwards must not undo it.
+        self.sync_wanted.store(false, Ordering::SeqCst);
         self.stop_state_sync();
         let service = self.sync.lock().unwrap().clone();
         if let Some(service) = service {
@@ -1207,6 +1275,22 @@ mod tests {
             ),
             vec![token_pair("file"), token_pair("saved")]
         );
+    }
+
+    #[test]
+    fn adoption_resumes_only_a_rejected_wanted_sync_with_new_loaded_tokens() {
+        // Rejected, sync wanted, new pair, loaded: adoption resumes the stopped sync.
+        assert!(adopt_resumes_sync(true, true, true, true));
+        // No proven rejection to recover from: adoption alone never starts sync.
+        assert!(!adopt_resumes_sync(false, true, true, true));
+        // The adopted pair is the one already held (and possibly already rejected):
+        // lifting the gate and restarting would only loop against the server.
+        assert!(!adopt_resumes_sync(true, false, true, true));
+        // The new pair never entered the SDK (its refresh failed): do not restart
+        // sync against the old tokens.
+        assert!(!adopt_resumes_sync(true, true, false, true));
+        // Explicitly stopped (or never started) sync stays stopped on adoption.
+        assert!(!adopt_resumes_sync(true, true, true, false));
     }
 
     #[test]
