@@ -26,7 +26,8 @@ The installers are not code-signed, so your system warns the first time:
 - **macOS (Apple silicon):** open **System Settings -> Privacy & Security** and click **Open Anyway**.
 - **Linux:** make the AppImage executable (`chmod +x`) and run it, install the `.deb` or `.rpm`, or use the Flatpak above.
   Flatpak installs update from that repository: in the app under **Settings -> About**, in the software center or with
-  `flatpak update`.
+  `flatpak update`. For test builds, install `chat.mudrix.desktop//next` from the same repository. You can
+  [switch between stable and next](packaging/flatpak/README.md#branches-the-launcher-and-qa-builds) at any time.
 
 ## Features
 
