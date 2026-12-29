@@ -1467,6 +1467,17 @@ impl MudrixClient {
                 {
                     continue;
                 }
+                // Opening a friendship's DM must not trust the summary count
+                // for an unsynced candidate either: the same stale-count
+                // window the hint check closes would let this loop return
+                // the group the hint just rejected. Verify from a synced
+                // member list (bounded attempt inside); unverifiable skips
+                // the candidate, and creation below makes a fresh DM.
+                // Ordinary DM opens (no friendship winner) keep the summary
+                // count check above, as before.
+                if winner.is_some() && !self.room_has_two_active_members(&room).await {
+                    continue;
+                }
                 dm_room_id = Some(id.to_string());
                 break;
             }

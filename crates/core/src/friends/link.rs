@@ -3,9 +3,12 @@
 //! The web's friends list names only each person's representative room, so a link naming any
 //! other hidden friendship room — a duplicate loser not yet cleaned up, say — cannot be routed
 //! from `watchFriends` alone. [`MudrixClient::friendship_peer_for_room`] answers for one room
-//! from targeted local state: that room's snapshot only (never a member fetch, never the
-//! server), so an ordinary room, a room this device doesn't know, or an error all come back
-//! `None` and the app falls back to ordinary navigation.
+//! from that room's snapshot only: local state, plus — only for a joined room already claiming
+//! the friendship type whose members have not synced yet — one deduped member fetch (the SDK's
+//! `sync_members`), so an unsynced friendship resolves instead of masquerading as an ordinary
+//! room. An ordinary room (never claiming the type, so never fetched), a room this device
+//! doesn't know, or a failed fetch all come back `None` and the app's bounded fallback decides
+//! navigation from there.
 //!
 //! Privacy is the same rule the push path and the friends-list rows apply, and it is checked
 //! here, in the core, so no app can reveal what the core suppresses: an ignored peer never
@@ -58,14 +61,26 @@ fn reveal_peer(
     }
 }
 
+/// Whether resolving a link to this joined room may fetch its members: only
+/// when they have not synced yet. A synced room is read locally either way
+/// (`joined_snapshot_inner` itself no-ops the fetch then), and an ordinary
+/// room never reaches the fetch — the type prefilter in
+/// `friendship_peer_for_room` has already excluded it.
+fn link_needs_member_fetch(members_synced: bool) -> bool {
+    !members_synced
+}
+
 impl MudrixClient {
     /// The other person in a hidden friendship room, for routing a direct link to it: `Some`
     /// only when the room is a live, validated friendship (joined, claiming the type, complete
     /// members — the same bar as list hiding) or a friendship-typed invite, and revealing them
     /// passes the privacy rules above. Any duplicate room for the same person resolves on its
     /// own, without reference to which room represents the friendship in the friends list.
-    /// Local state only — no member fetch, no server round trip — so an unsynced room, an
-    /// ordinary room and an unknown room all answer `None`.
+    /// Local state, except that one claimed joined room with unsynced members gets a single
+    /// deduped `sync_members` fetch first (see `link_needs_member_fetch`): without it an
+    /// unsynced friendship classified `Unknown`, answered `None`, and the app fell through to
+    /// opening the hidden room as an ordinary timeline. A failed fetch leaves the snapshot
+    /// incomplete, hence `Unknown`, hence still `None` — the reveal side stays fail-closed.
     pub async fn friendship_peer_for_room(&self, room_id: &str) -> Option<String> {
         let own = self.own_user_id().ok()?;
         let room = self.sdk().get_room(parse_room_id(room_id).ok()?)?;
@@ -74,7 +89,8 @@ impl MudrixClient {
                 if !claims_friendship_type(&room) {
                     return None;
                 }
-                self.joined_snapshot_inner(&room, false).await
+                let fetch_members = link_needs_member_fetch(room.are_members_synced());
+                self.joined_snapshot_inner(&room, fetch_members).await
             }
             RoomState::Invited => self.invited_snapshot(&room).await?,
             _ => return None,
@@ -114,6 +130,15 @@ mod tests {
         crossed: bool,
     ) -> Option<String> {
         reveal_peer(class, Some(PEER), OWN, ignored, requests_open, crossed)
+    }
+
+    #[test]
+    fn only_an_unsynced_claimed_room_fetches_its_members() {
+        // Unsynced: fetch, or the room classified Unknown and the caller fell
+        // through to opening the hidden room as an ordinary timeline.
+        assert!(link_needs_member_fetch(false));
+        // Synced: local state only, no server round trip on a direct link.
+        assert!(!link_needs_member_fetch(true));
     }
 
     #[test]

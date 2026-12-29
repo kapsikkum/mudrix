@@ -439,9 +439,13 @@ the code above already follows the code. The differences, for the record:
   list diffs — a hidden room produces no diff to settle from. Server-provided
   notification lists drop validated rooms using the computed set.
   `start_dm` follows a mutual winner's DM hint only after verifying it (one
-  targeted local resolution, no hydrating every friendship), falls back to the
-  ordinary direct-chat lookup skipping spaces, friendship-typed, validated and
-  over-two-member rooms, links the DM back onto the winner best-effort, and
+  targeted local resolution, no hydrating every friendship; an unsynced hint
+  room's members are synced on demand — one bounded attempt — and the hint is
+  rejected if they still cannot be read, never verified from the summary
+  count), falls back to the ordinary direct-chat lookup skipping spaces,
+  friendship-typed, validated and over-two-member rooms (in a friendship
+  context, again only from a synced member list), links the DM back onto the
+  winner best-effort, and
   never returns the friendship room itself as a DM. The push path tags an
   invite whose stripped create claims the type as `FriendRequest` (dropped
   when the sender is ignored, or requests are closed — except a crossed
@@ -455,28 +459,33 @@ the code above already follows the code. The differences, for the record:
 - **Direct `/r/` and `/dm/` links (web):** opening either route (both render
   the same room page) for an unlisted room does not show a timeline while the
   room is resolved: the core answers one targeted lookup per room,
-  `friendshipPeerForRoom`, from that room's local state only — no member fetch,
-  no server round trip — so any hidden friendship room resolves to its
-  counterparty, duplicates included, not just the representative room
-  `watchFriends` names (a loaded friend/outgoing representative match is only
-  a fast path while the lookup is pending; an incoming match always waits for
-  the lookup, the sole authority on revealing a requester). On a peer the
-  navigation is replaced with Home (replace, not push, so Back cannot revisit
-  the friendship link and redirect again) and the counterparty's profile
-  opens. Listed rooms are
+  `friendshipPeerForRoom`, from that room's local state — plus, only for a
+  joined room already claiming the friendship type whose members have not
+  synced yet, one deduped member fetch (`sync_members`) so an unsynced
+  friendship resolves instead of masquerading as ordinary (ordinary rooms
+  never claim the type, so they are never fetched for) — so any hidden
+  friendship room resolves to its counterparty, duplicates included, not
+  just the representative room `watchFriends` names (a loaded friend/outgoing
+  representative match is only a fast path while the lookup is pending or
+  has failed; an incoming match always waits for the lookup, the sole
+  authority on revealing a requester). On a peer the navigation is replaced
+  with Home (replace, not push, so Back cannot revisit the friendship link
+  and redirect again) and the counterparty's profile opens. Listed rooms are
   never intercepted or looked up — an ordinary room, an ordinary invite, or a
   friendship-typed room the core left visible keeps its normal navigation.
   The lookup's privacy rules are the core's, so apps cannot reveal more: an
   ignored peer never resolves, an incoming request never resolves while
   requests are closed unless it is crossed, and ended/unknown/non-friendship
-  rooms never resolve; all of those, a lookup error, and ordinary unlisted
-  rooms are indistinguishable `null` answers that fall through to ordinary
-  handling. The web bounds its wait for the lookup (5s; error or timeout
-  settles as ordinary), so no link can sit blank indefinitely. One transient
-  consequence of the local-only lookup: a joined room whose members have not
-  synced locally yet resolves `null` for that navigation (unknown, like the
-  list filter's rule) and is not re-looked-up unless it passes through the
-  room list again.
+  rooms never resolve; those definitive answers, and ordinary unlisted
+  rooms, are indistinguishable `null` answers that fall through to ordinary
+  handling. A lookup that does not answer at all is different: the web
+  bounds its wait (5s), and an error or timeout settles as failed —
+  `unresolved`, shown as the preview/not-joined screen, never the room's
+  timeline — so no link can sit blank indefinitely, and no failed lookup can
+  open a hidden friendship room by falling through. A joined room whose
+  members still cannot be fetched after the one attempt resolves `null` for
+  that navigation (unknown, like the list filter's rule) and is not
+  re-looked-up unless it passes through the room list again.
 - **Decline vs unfriend label:** the issue distinguishes them by the
   membership before the leave. The state machine can carry that, but the core
   never populates it (it doesn't read timeline history), so the label is

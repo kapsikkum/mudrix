@@ -167,8 +167,11 @@ const RoomPage = memo(function RoomPage() {
   // An unlisted room is resolved by the core's per-room lookup, which covers duplicate
   // friendship rooms individually and applies the closed/ignored privacy rules; the loaded
   // friends list is only a fast path while that lookup is pending (see friendshipLink.ts).
-  // Any lookup failure — an error or the timeout below — settles as ordinary, so an unlisted
-  // room (not joined, unknown) always reaches the normal page instead of waiting forever.
+  // A lookup failure — an error or the timeout below — settles as failed (`unresolved`),
+  // never as ordinary: the room may be a hidden friendship, so it gets the bounded
+  // not-joined/preview screen instead of a timeline, without waiting forever. A lookup that
+  // answers (peer or none) is definitive and reaches the normal page as before; ordinary
+  // rooms answer none at once, far inside the timeout.
   // The redirect replaces the history entry (pushing Home would make Back revisit the friendship
   // link and redirect again, a loop) and the once-per-navigation guard keeps a re-render or a
   // strict double effect from firing it twice for the identical URL; a different room — or the
@@ -178,6 +181,8 @@ const RoomPage = memo(function RoomPage() {
   const [peerLookup, setPeerLookup] = useState<{
     roomId: string;
     peerUserId: string | null;
+    /** True when the lookup timed out or errored instead of answering (see the doc above). */
+    failed: boolean;
   } | null>(null);
   useEffect(() => {
     if (!client || !decodedRoomId) return;
@@ -191,18 +196,18 @@ const RoomPage = memo(function RoomPage() {
     let cancelled = false;
     let finished = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const settle = (peerUserId: string | null) => {
+    const settle = (peerUserId: string | null, failed = false) => {
       if (cancelled || finished) return;
       finished = true;
       if (timer !== undefined) clearTimeout(timer);
-      setPeerLookup({ roomId: decodedRoomId, peerUserId });
+      setPeerLookup({ roomId: decodedRoomId, peerUserId, failed });
     };
-    timer = setTimeout(() => settle(null), FRIENDSHIP_LINK_LOOKUP_TIMEOUT_MS);
+    timer = setTimeout(() => settle(null, true), FRIENDSHIP_LINK_LOOKUP_TIMEOUT_MS);
     void (async () => {
       try {
         settle((await client.friendshipPeerForRoom(decodedRoomId)) ?? null);
       } catch {
-        settle(null);
+        settle(null, true);
       }
     })();
     return () => {
@@ -215,6 +220,8 @@ const RoomPage = memo(function RoomPage() {
     roomListed,
     peerUserId:
       peerLookup && peerLookup.roomId === decodedRoomId ? peerLookup.peerUserId : undefined,
+    peerLookupFailed:
+      peerLookup && peerLookup.roomId === decodedRoomId ? peerLookup.failed : false,
     friendsLoaded,
     friends,
     ownUserId: client?.userId() ?? null,
@@ -240,7 +247,18 @@ const RoomPage = memo(function RoomPage() {
     navigate('/', { replace: true });
   }, [decodedRoomId, friendshipUserId, navigate, routeKey, setUserProfile]);
   if (!client || !decodedRoomId) return null;
-  if (friendshipDecision.kind !== 'ordinary') return null;
+  // 'wait' renders nothing yet (bounded by the lookup timeout); 'friendship' renders
+  // nothing while the redirect effect above replaces the navigation.
+  if (friendshipDecision.kind === 'wait' || friendshipDecision.kind === 'friendship') {
+    return null;
+  }
+  // Failed lookup: the room's kind is unknown and it may be a hidden friendship, so it
+  // never reaches a timeline. The bounded outcome is the same preview/not-joined screen an
+  // unlisted room gets — reachable, terminal, and recoverable by reloading once the core
+  // answers; a room that (re)appears in the list clears the failure and navigates normally.
+  if (friendshipDecision.kind === 'unresolved') {
+    return <NotJoinedScreen roomId={decodedRoomId} />;
+  }
   if (room?.isInvite) return <InviteScreen roomId={decodedRoomId} />;
   if (notJoined) return <NotJoinedScreen roomId={decodedRoomId} />;
   if (room && isVoiceRoom(room)) {

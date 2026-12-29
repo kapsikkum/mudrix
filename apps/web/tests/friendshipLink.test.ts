@@ -76,6 +76,71 @@ test('while the lookup is pending, only a friend/outgoing list match is a fast p
   );
 });
 
+test('a failed lookup is unresolved, not ordinary — never a timeline', () => {
+  // Timeout/error settle as failed (peerUserId null + peerLookupFailed): the room may be a
+  // hidden friendship the core never answered for, so the caller must not fall through.
+  assert.deepEqual(decide({ roomId: FRIENDSHIP_ROOM, peerUserId: null, peerLookupFailed: true }), {
+    kind: 'unresolved',
+  });
+  assert.deepEqual(
+    decide({ roomId: '!unknown:example.org', peerUserId: null, peerLookupFailed: true }),
+    { kind: 'unresolved' }
+  );
+  // Bounded: the failure only exists because the caller's timeout already fired; there is
+  // no second wait.
+  assert.equal(FRIENDSHIP_LINK_LOOKUP_TIMEOUT_MS, 5000);
+});
+
+test('on lookup failure the loaded friend/outgoing list may still redirect, incoming may not', () => {
+  for (const status of ['friend', 'outgoing'] as const) {
+    assert.deepEqual(
+      decide({
+        roomId: FRIENDSHIP_ROOM,
+        peerUserId: null,
+        peerLookupFailed: true,
+        friends: [friend({ status })],
+      }),
+      { kind: 'friendship', userId: OTHER }
+    );
+  }
+  // An incoming match on a failed lookup reveals nothing: only a core answer may do that.
+  assert.deepEqual(
+    decide({
+      roomId: FRIENDSHIP_ROOM,
+      peerUserId: null,
+      peerLookupFailed: true,
+      friends: [friend({ status: 'incoming' })],
+    }),
+    { kind: 'unresolved' }
+  );
+  // Before the list has loaded there is no fast path to fall back on either.
+  assert.deepEqual(
+    decide({
+      roomId: FRIENDSHIP_ROOM,
+      peerUserId: null,
+      peerLookupFailed: true,
+      friends: [friend()],
+      friendsLoaded: false,
+    }),
+    { kind: 'unresolved' }
+  );
+  // A listed room stays ordinary even when the lookup failed (listed wins, as ever).
+  assert.deepEqual(
+    decide({
+      roomId: FRIENDSHIP_ROOM,
+      peerUserId: null,
+      peerLookupFailed: true,
+      roomListed: true,
+    }),
+    { kind: 'ordinary' }
+  );
+  // A peer that did arrive wins over a stale failure flag.
+  assert.deepEqual(
+    decide({ roomId: FRIENDSHIP_ROOM, peerUserId: OTHER, peerLookupFailed: true }),
+    { kind: 'friendship', userId: OTHER }
+  );
+});
+
 test('a pending lookup waits — bounded by the caller, never indefinitely', () => {
   assert.deepEqual(decide({ roomId: FRIENDSHIP_ROOM, peerUserId: undefined }), { kind: 'wait' });
   // A match for a different (representative) room does not settle this room's lookup.
@@ -93,15 +158,16 @@ test('a pending lookup waits — bounded by the caller, never indefinitely', () 
     }),
     { kind: 'wait' }
   );
-  // The caller settles pending as none on error or timeout, which is an ordinary outcome
-  // below; the bound itself always exists.
+  // The caller settles pending as failed on error or timeout (the `unresolved` outcome
+  // above); the bound itself always exists.
   assert.equal(FRIENDSHIP_LINK_LOOKUP_TIMEOUT_MS, 5000);
 });
 
 test('a settled-none lookup is ordinary, whatever the friends list says', () => {
-  // Ordinary, unknown, suppressed (closed/ignored, core-side), error and timeout all settle
-  // here as null and fall through to the existing room page — suppressed request identities
-  // are indistinguishable from ordinary rooms, by design.
+  // Ordinary, unknown and suppressed (closed/ignored, core-side) settle here as a definitive
+  // null and fall through to the existing room page — suppressed request identities are
+  // indistinguishable from ordinary rooms, by design. (Timeout/error are `failed`, above,
+  // and never reach this outcome.)
   assert.deepEqual(decide({ roomId: '!unknown:example.org', friends: [friend()] }), {
     kind: 'ordinary',
   });

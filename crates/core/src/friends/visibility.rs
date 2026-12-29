@@ -104,6 +104,21 @@ pub(crate) fn dm_hint_verified(
         && two_active_members
 }
 
+/// Whether a DM-hint room verifiably has exactly two active members, for
+/// [`dm_hint_verified`]'s `two_active_members` input. Only a synced member list
+/// counts: the distinct active count read from an unsynced room is whatever
+/// subset happened to arrive locally (a third member's event may simply not
+/// have landed yet), and the sync summary's active count lags the same way, so
+/// neither may stand in for verification. Callers sync the room's members
+/// first (bounded) and pass `members_synced` as re-read after that attempt;
+/// still unsynced here means the evidence failed, and the hint is rejected.
+pub(crate) fn dm_hint_two_active_members(
+    members_synced: bool,
+    distinct_active_members: usize,
+) -> bool {
+    members_synced && distinct_active_members == 2
+}
+
 /// A joined room's snapshot from local state only (no member fetch, no network).
 /// Mirrors `joined_snapshot_inner(room, false)`; completeness is the SDK's flag, so
 /// an unsynced room stays `Unknown` and is never validated from this.
@@ -300,5 +315,19 @@ mod tests {
         // never when either side isn't actually joined in the linked room
         assert!(!ok(false, false, false, false, true, false, true, true));
         assert!(!ok(false, false, false, false, true, true, false, true));
+    }
+
+    #[test]
+    fn an_unsynced_member_list_never_verifies_two_active_members() {
+        // Synced: the exact distinct count decides.
+        assert!(dm_hint_two_active_members(true, 2));
+        assert!(!dm_hint_two_active_members(true, 3));
+        assert!(!dm_hint_two_active_members(true, 1));
+        assert!(!dm_hint_two_active_members(true, 0));
+        // Unsynced: a locally-arrived subset of two proves nothing — a third
+        // member may not have landed yet — so the hint must be rejected
+        // whatever the partial list (or stale summary count) says.
+        assert!(!dm_hint_two_active_members(false, 2));
+        assert!(!dm_hint_two_active_members(false, 0));
     }
 }

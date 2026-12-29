@@ -83,6 +83,12 @@ const AUTO_ACCEPT_VERIFY_ATTEMPTS: u32 = 10;
 /// friendship rooms, and purely serial reads would stall a round on the slowest room.
 /// Four matches the visibility refresh's hydration bound (`friends::visibility`).
 const MEMBERSHIP_HYDRATION_CONCURRENCY: usize = 4;
+/// Bound on the one member sync a DM-hint verification may wait for: the hint
+/// room is a DM-sized room (a handful of members), so its joined-members fetch
+/// answers at once normally; past this the hint is simply rejected and the
+/// caller falls back, instead of the DM open hanging on a wedged request
+/// (the SDK's own request timeout is far longer).
+const DM_HINT_MEMBER_SYNC_TIMEOUT: Duration = Duration::from_secs(10);
 /// How long the shared worker sleeps between retry rounds while failed clean-ups are
 /// queued and nothing else wakes it (the queued-retry tick from the old per-subscription
 /// loop, kept).
@@ -1906,10 +1912,60 @@ impl MudrixClient {
         (winner, hint)
     }
 
+    /// Whether `room` verifiably has exactly two active members. An unsynced
+    /// member list is synced first (one bounded, SDK-deduped attempt:
+    /// `sync_members` is a no-op once synced and fetches the joined members
+    /// otherwise), because neither the locally arrived subset nor the sync
+    /// summary's active count proves nobody else is in the room — a third
+    /// member's event may simply not have landed yet. Still unsynced after
+    /// the attempt (fetch failed or timed out) fails closed: `false`, so a
+    /// hinted room that cannot be verified is never followed, and the caller
+    /// falls back to its ordinary lookup/creation.
+    pub(crate) async fn room_has_two_active_members(&self, room: &Room) -> bool {
+        if !room.are_members_synced() {
+            match crate::net::with_timeout(room.sync_members(), DM_HINT_MEMBER_SYNC_TIMEOUT)
+                .await
+            {
+                Some(Ok(())) => {}
+                Some(Err(error)) => {
+                    tracing::debug!(
+                        "hint room {} members couldn't be fetched: {error}",
+                        room.room_id()
+                    );
+                }
+                None => {
+                    tracing::debug!(
+                        "hint room {} member sync timed out; treating it as unverified",
+                        room.room_id()
+                    );
+                }
+            }
+        }
+        if !room.are_members_synced() {
+            return false;
+        }
+        use matrix_sdk::RoomMemberships;
+        match room
+            .members_no_sync(
+                RoomMemberships::JOIN | RoomMemberships::INVITE | RoomMemberships::KNOCK,
+            )
+            .await
+        {
+            Ok(members) => {
+                let distinct: HashSet<_> =
+                    members.iter().map(|m| m.user_id().to_owned()).collect();
+                visibility::dm_hint_two_active_members(true, distinct.len())
+            }
+            Err(_) => false,
+        }
+    }
+
     /// Whether the room a DM hint points at may be treated as the DM with `user`:
     /// joined, not a space, not friendship-typed or itself validated, not the
     /// friendship room carrying the hint, marked direct with exactly this user,
-    /// both sides joined in it, and exactly two active members. Local reads only;
+    /// both sides joined in it, and exactly two active members. The member
+    /// list is synced on demand (bounded, see `room_has_two_active_members`)
+    /// so an unsynced room is verified from the server's list or not at all;
     /// anything unverifiable is rejected so the caller falls back safely.
     async fn verified_friendship_dm_room(
         &self,
@@ -1930,30 +1986,15 @@ impl MudrixClient {
             && direct_targets
                 .iter()
                 .any(|target| target.as_user_id() == Some(user.as_ref()));
+        // Sync first (inside the helper), then read memberships: the local
+        // reads below must see the same synced list the count was taken from.
+        let two_active_members = self.room_has_two_active_members(&room).await;
         let joined = |member: Option<matrix_sdk::room::RoomMember>| {
             member.is_some_and(|m| matches!(m.membership(), MembershipState::Join))
         };
         let user_joined = joined(room.get_member_no_sync(user).await.ok().flatten());
         let own_user = parse_user_id(own).ok()?;
         let own_joined = joined(room.get_member_no_sync(own_user).await.ok().flatten());
-        let two_active_members = if room.are_members_synced() {
-            use matrix_sdk::RoomMemberships;
-            match room
-                .members_no_sync(
-                    RoomMemberships::JOIN | RoomMemberships::INVITE | RoomMemberships::KNOCK,
-                )
-                .await
-            {
-                Ok(members) => {
-                    let distinct: HashSet<_> =
-                        members.iter().map(|m| m.user_id().to_owned()).collect();
-                    distinct.len() == 2
-                }
-                Err(_) => false,
-            }
-        } else {
-            room.active_members_count() == 2
-        };
         visibility::dm_hint_verified(
             room.is_space(),
             room.room_type()
