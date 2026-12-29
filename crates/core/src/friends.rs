@@ -1923,9 +1923,7 @@ impl MudrixClient {
     /// falls back to its ordinary lookup/creation.
     pub(crate) async fn room_has_two_active_members(&self, room: &Room) -> bool {
         if !room.are_members_synced() {
-            match crate::net::with_timeout(room.sync_members(), DM_HINT_MEMBER_SYNC_TIMEOUT)
-                .await
-            {
+            match crate::net::with_timeout(room.sync_members(), DM_HINT_MEMBER_SYNC_TIMEOUT).await {
                 Some(Ok(())) => {}
                 Some(Err(error)) => {
                     tracing::debug!(
@@ -1952,8 +1950,7 @@ impl MudrixClient {
             .await
         {
             Ok(members) => {
-                let distinct: HashSet<_> =
-                    members.iter().map(|m| m.user_id().to_owned()).collect();
+                let distinct: HashSet<_> = members.iter().map(|m| m.user_id().to_owned()).collect();
                 visibility::dm_hint_two_active_members(true, distinct.len())
             }
             Err(_) => false,

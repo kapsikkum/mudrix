@@ -189,10 +189,7 @@ fn rescues_soft_logout(
 /// by token — not by a one-shot flag — keeps the duplicate revalidation broadcast for the
 /// same token from spinning, while a rejection of a later token (adopted from another
 /// tab/process, or refreshed since) is reported again.
-fn invalid_already_reported(
-    reported: &Option<Option<String>>,
-    current: Option<&str>,
-) -> bool {
+fn invalid_already_reported(reported: &Option<Option<String>>, current: Option<&str>) -> bool {
     match reported {
         None => false,
         Some(None) => true,

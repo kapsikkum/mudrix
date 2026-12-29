@@ -24,7 +24,7 @@ index 158c818..5d59347 100644
      }
      WindowMessage::IsFullscreen(tx) => {
        _ = tx.send(Ok(
-@@ -233,7 +246,11 @@ pub(crate) fn handle_window_message(
+@@ -233,7 +246,13 @@ pub(crate) fn handle_window_message(
        }
      }
      WindowMessage::Unminimize => {
@@ -33,11 +33,13 @@ index 158c818..5d59347 100644
 +      // unminimize a window that is actually minimized: an explicit launch
 +      // (show + focus) of a restored maximized window must not undo the
 +      // maximize it just applied.
-+      if native.is_some_and(|native| native.window.is_minimized() != 0) {
++      if let Some(native) = native
++        && native.window.is_minimized() != 0
++      {
          native.window.restore();
        }
      }
-@@ -250,9 +267,15 @@ pub(crate) fn handle_window_message(
+@@ -250,9 +269,15 @@ pub(crate) fn handle_window_message(
        }
      }
      WindowMessage::SetFullscreen(fullscreen) => {
@@ -54,7 +56,7 @@ index 158c818..5d59347 100644
          native.window.set_fullscreen(i32::from(fullscreen));
        }
      }
-@@ -305,16 +328,28 @@ pub(crate) fn handle_window_message(
+@@ -305,16 +330,28 @@ pub(crate) fn handle_window_message(
      // `DragHandler::on_draggable_regions_changed` -> `Window::set_draggable_regions`
      // and inject the `-webkit-app-region` stylesheet (see `src/native_wayland/drag.rs`
      // in commit ddd270e).

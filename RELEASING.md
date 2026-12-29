@@ -68,7 +68,7 @@ the tag with `package.json` (the old repos had one) is still to be written.
 | `mudrix-<v>-linux-x86_64.tar.gz`     | Linux tarball, with the PKGBUILD and RPM spec filled in                                                                                        |
 | `Mudrix-<v>-release.apk`             | Android, release-signed (the Android workflow's `mudrix-android-fdroid-release`)                                                               |
 | `Mudrix-unsigned.ipa`                | iOS for SideStore; there is no device-signed IPA                                                                                               |
-| `mudrix-<v>.flatpak`                 | Flatpak bundle from `flatpak.yml`, installed from a remote; `stable` branch, `next` for `-next.N` (`26.12.22-next.2` on `stable`)              |
+| `mudrix-<v>.flatpak`                 | Flatpak bundle from `flatpak.yml`: `stable` for releases, `next` for prereleases (`26.12.22-next.2` predates the split).                       |
 | `latest.json`                        | update manifest read by the desktop updater; on a pre-release it also lands on the rolling `next` release (the opt-in pre-release feed)        |
 | `SHA256SUMS`                         | checksums of everything above                                                                                                                  |
 

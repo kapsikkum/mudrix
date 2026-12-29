@@ -220,8 +220,7 @@ const RoomPage = memo(function RoomPage() {
     roomListed,
     peerUserId:
       peerLookup && peerLookup.roomId === decodedRoomId ? peerLookup.peerUserId : undefined,
-    peerLookupFailed:
-      peerLookup && peerLookup.roomId === decodedRoomId ? peerLookup.failed : false,
+    peerLookupFailed: peerLookup && peerLookup.roomId === decodedRoomId ? peerLookup.failed : false,
     friendsLoaded,
     friends,
     ownUserId: client?.userId() ?? null,

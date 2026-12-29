@@ -45,7 +45,7 @@ touch `packaging/flatpak/` or the workflow itself.
 2. **flatpak** (`ubuntu-latest`): verifies the stage checksums, fetches Flathub's `shared-modules`
    at a pinned commit, installs the GNOME SDK for the runner user and runs `flatpak-builder` on
    `chat.mudrix.desktop-cef.yml`, producing `mudrix.flatpak` on the branch chosen from the
-   version — `next` for a `-next.N` version, `stable` otherwise (the manifest sets no `branch:`,
+   version — `next` for a prerelease, `stable` otherwise (the manifest sets no `branch:`,
    so `flatpak-builder --default-branch` and `build-bundle`'s branch argument decide the ref) —
    with the Flathub runtime repository recorded. The shared modules build `libayatana-appindicator`,
    which Tauri's tray dlopens at startup; the GNOME runtime does not ship it. A fail-closed
@@ -69,7 +69,7 @@ flatpak install --user ./mudrix.flatpak
 flatpak run chat.mudrix.desktop
 ```
 
-The bundle installs the branch it was built for (`next` for a `-next.N` version, `stable`
+The bundle installs the branch it was built for (`next` for a prerelease, `stable`
 otherwise; the `26.12.22-next.2` bundle predates branch selection and lands on `stable` — see
 "Branches, the launcher, and QA builds"). Confirm with
 `flatpak list --user --app --columns=name,application,branch,version`, and run a specific branch
@@ -259,8 +259,8 @@ whether Mudrix is allowed to install its own updates. No extra sandbox access is
 
 ## Branches, the launcher, and QA builds
 
-The published app is `chat.mudrix.desktop` on two branches: **`stable`** for stable versions and
-**`next`** for `-next.N` versions. The manifest sets no `branch:`; CI chooses the branch from the
+New bundles use two branches: **`stable`** for stable versions and **`next`** for prereleases.
+The manifest sets no `branch:`; CI chooses the branch from the
 `package.json` version and passes it to both `flatpak-builder` (`--default-branch`) and
 `build-bundle`. An install updates from the remote and branch it came from, so the branch is the
 channel: a `next` install is offered newer `next` builds, a `stable` install newer stable builds.
@@ -278,8 +278,7 @@ channels explicitly (below) if you installed it.
 flatpak remote-ls --user kapsikkum-apps   # is there a chat.mudrix.desktop next row?
 ```
 
-If the `next` row is absent, install the release's `.flatpak` bundle file instead; once the
-remote publishes `next`, reinstall/update the full `//next` ref from the remote to follow it.
+If the `next` row is absent, wait for the signed remote to publish it before switching channels.
 The signed remote's published state is the evidence in "Verifying that previous stable updates
 cleanly" below (2026-12-29: `stable` 26.12.21).
 
@@ -289,7 +288,7 @@ whichever branch is _current_ — which may be the test branch, so the launcher 
 old build (#430). Target the full ref whenever more than one branch might exist:
 
 ```sh
-flatpak install --user kapsikkum-apps chat.mudrix.desktop//stable   # or //next; --branch=<branch>
+flatpak install --user kapsikkum-apps chat.mudrix.desktop//stable   # or //next
 flatpak run --branch=stable chat.mudrix.desktop                     # or --branch=next
 flatpak update --user chat.mudrix.desktop//stable                   # or //next
 flatpak list --user --app --columns=name,application,branch,version  # see what is really installed
@@ -304,9 +303,8 @@ flatpak make-current --user chat.mudrix.desktop next
 
 **Both branches share one data directory.** Same app id means `stable` and `next` read and write
 the same per-app data (`~/.var/app/chat.mudrix.desktop/`: stores, tokens, CEF profile). Switching
-branch with `make-current` therefore keeps the sign-in and history — and a `next` build can
-migrate or corrupt exactly the stores a `stable` install later opens. That is the supported
-channel switch; test builds still never use the real installation or profile (next paragraph).
+branches changes the launcher, not the data. Quit Mudrix fully before switching. Older builds
+may not understand a newer store or use the same login tokens, so you may need to sign in again.
 
 (`flatpak uninstall --user chat.mudrix.desktop//local-test` removes a test branch for good;
 mention the full ref there too.)

@@ -80,9 +80,9 @@ jobs:
           version=$(node -p "require('./package.json').version")
           # The manifest carries no `branch:` field, so the branch passed to
           # flatpak-builder (--default-branch) and flatpak build-bundle below
-          # decides the ref: `next` for a -next.N version, `stable` otherwise.
+          # follows the same prerelease rule as release.yml.
           case "$version" in
-            *-next.*) branch=next ;;
+            *-*) branch=next ;;
             *) branch=stable ;;
           esac
           echo "version=$version" >> "$GITHUB_OUTPUT"

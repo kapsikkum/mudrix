@@ -135,10 +135,10 @@ test('on lookup failure the loaded friend/outgoing list may still redirect, inco
     { kind: 'ordinary' }
   );
   // A peer that did arrive wins over a stale failure flag.
-  assert.deepEqual(
-    decide({ roomId: FRIENDSHIP_ROOM, peerUserId: OTHER, peerLookupFailed: true }),
-    { kind: 'friendship', userId: OTHER }
-  );
+  assert.deepEqual(decide({ roomId: FRIENDSHIP_ROOM, peerUserId: OTHER, peerLookupFailed: true }), {
+    kind: 'friendship',
+    userId: OTHER,
+  });
 });
 
 test('a pending lookup waits — bounded by the caller, never indefinitely', () => {
