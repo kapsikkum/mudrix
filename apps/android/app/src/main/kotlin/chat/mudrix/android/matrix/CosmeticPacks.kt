@@ -271,6 +271,39 @@ object CosmeticPacks {
         return merged
     }
 
+    /**
+     * Reads every subscription event, changes the merged list and writes it back to each. All reads happen before any
+     * write, so a read that fails writes nothing; an event that does not exist (`read` gives null) is an empty one.
+     * Each event keeps its other fields and is only written when it changes.
+     */
+    suspend fun readChangeWriteSubscriptions(
+        types: List<String>,
+        read: suspend (String) -> JsonElement?,
+        write: suspend (String, JsonObject) -> Unit,
+        change: (Map<String, Map<String, JsonElement>>) -> Map<String, Map<String, JsonElement>>,
+    ): Map<String, Map<String, JsonElement>> {
+        val existing = types.map { CosmeticUploads.existingOf(read(it)) }
+        val rooms = change(mergeSubscriptions(existing))
+        val roomsJson = subscriptionsJson(rooms)["rooms"] ?: JsonObject(emptyMap())
+        types.forEachIndexed { index, type ->
+            val before = existing[index]
+            val fields = LinkedHashMap<String, JsonElement>(before.orEmpty())
+            fields["rooms"] = roomsJson
+            val next = JsonObject(fields)
+            if (before == null || next != before) write(type, next)
+        }
+        return rooms
+    }
+
+    /** Whether an image of a pack is a cosmetic (by its usage, else the pack's) rather than an emoji or sticker */
+    fun isCosmeticImage(pack: JsonObject?, image: JsonElement?): Boolean {
+        val packUsage = ((pack?.get("pack") as? JsonObject)?.get("usage") as? JsonArray)
+            ?.mapNotNull { it.string() }.orEmpty().ifEmpty { DEFAULT_USAGE }
+        val usage = ((image as? JsonObject)?.get("usage") as? JsonArray)
+            ?.mapNotNull { it.string() }.orEmpty().ifEmpty { packUsage }
+        return kindOf(usage) != null
+    }
+
     fun isSubscribed(rooms: Map<String, Map<String, JsonElement>>, roomId: String, stateKey: String): Boolean =
         rooms[roomId]?.containsKey(stateKey) == true
 
