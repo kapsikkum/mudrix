@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -666,13 +667,7 @@ private fun KindTabs(selected: Int, onSelect: (Int) -> Unit) {
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Box(
-                    Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .height(2.dp)
-                        .background(if (on) theme.accent else theme.border),
-                )
+                if (on) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(2.dp).background(theme.accent))
             }
         }
     }
@@ -715,7 +710,18 @@ private fun LivePreview(kind: CosmeticKind, worn: ExtendedProfile, name: String,
                 PersonRowOf(cosmetics, name, userId, avatarUrl, onClick = null)
             }
         } else {
-            ProfileSheetCard(userId, name, avatarUrl, worn, cosmetics, statusText, software, presence = "online")
+            val shape = RoundedCornerShape(WZ.Radius.lg)
+            ProfileSheetCard(
+                userId,
+                name,
+                avatarUrl,
+                worn,
+                cosmetics,
+                statusText,
+                software,
+                presence = "online",
+                surface = Modifier.clip(shape).background(theme.groupedRow).border(WZ.BorderWidth.thin, theme.border, shape),
+            )
         }
     }
 }

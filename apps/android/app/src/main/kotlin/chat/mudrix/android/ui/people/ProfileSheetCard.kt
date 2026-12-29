@@ -44,7 +44,8 @@ import chat.mudrix.tokens.WZ
  * cosmetics page's preview both draw this, so what you set up there is what the sheet shows. The nameplate is not on
  * the card; it shows on member and DM rows.
  *
- * The slots are what only the sheet has: a button on the banner, more beside the ID, and what comes under the badges.
+ * [surface] is what the card lies on, inside the frame; the sheet needs none. The slots are what only the sheet has:
+ * a button on the banner, more beside the ID, and what comes under the badges.
  */
 @Composable
 internal fun ProfileSheetCard(
@@ -57,6 +58,7 @@ internal fun ProfileSheetCard(
     software: HomeserverSoftware?,
     presence: String?,
     modifier: Modifier = Modifier,
+    surface: Modifier = Modifier,
     bannerTopEnd: @Composable BoxScope.() -> Unit = {},
     besideId: @Composable RowScope.() -> Unit = {},
     footer: @Composable ColumnScope.() -> Unit = {},
@@ -65,7 +67,7 @@ internal fun ProfileSheetCard(
     val pronouns = extended.pronouns.joinToString(", ")
     val identity = listOf(userId, pronouns).filter { it.isNotEmpty() }.joinToString(" • ")
     FrameBox(cosmetics?.frame.orEmpty(), modifier.fillMaxWidth()) {
-        Box(Modifier.fillMaxWidth()) {
+        Box(Modifier.fillMaxWidth().then(surface)) {
             Column(Modifier.fillMaxWidth()) {
                 // Above the lower part, so the lower half of the avatar that overlaps it is not washed out
                 Box(Modifier.fillMaxWidth().zIndex(1f)) {

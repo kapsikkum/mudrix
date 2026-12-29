@@ -408,7 +408,8 @@ internal fun AnimatedDrawable(
                 })
             }
         },
-        modifier = modifier,
+        // A view may draw past its edges, and a picture that fills its box is larger than it
+        modifier = modifier.clipToBounds(),
         update = { view ->
             if (view.drawable !== drawable) {
                 view.setImageDrawable(drawable)
