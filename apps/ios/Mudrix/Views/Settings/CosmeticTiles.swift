@@ -273,7 +273,8 @@ private struct EffectArt: View {
     @ViewBuilder
     private var effect: some View {
         if item.url.hasPrefix("mxc://") {
-            CosmeticTilePicture(url: item.url, live: live)
+            // Out of layout, so a large picture fills the card and does not widen it
+            Color.clear.overlay { CosmeticTilePicture(url: item.url, live: live, contentMode: .fill) }.clipped()
         } else {
             BuiltinEffectPreview(id: item.url)
         }

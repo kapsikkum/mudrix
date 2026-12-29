@@ -5,6 +5,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 
 /**
  * The person's own cosmetic uploads, kept in the personal pack (`im.ponies.user_emotes`) next to their emoji and
@@ -73,9 +74,12 @@ object CosmeticUploads {
         CosmeticPacks.parsePack(null, "personal", listOf(content))?.items.orEmpty()
 
     /** The pack content with an upload in it, and the shortcode the upload got */
-    class Added(val content: JsonObject, val shortcode: String)
+    class Added(val content: JsonObject, val shortcode: String, val body: String = shortcode)
 
-    /** [existing] with one upload added; the pack and every other image stay as they are */
+    /**
+     * [existing] with one upload added; the pack and every other image stay as they are. With [numbered], a name that
+     * is taken gets a number.
+     */
     fun withUpload(
         existing: JsonObject?,
         kind: CosmeticKind,
@@ -83,8 +87,12 @@ object CosmeticUploads {
         mimetype: String,
         size: Long,
         fileName: String,
+        numbered: Boolean = false,
     ): Added {
         val images = imagesOf(existing)
+        val name = bodyOf(fileName, kind.name)
+        val taken = images.values.mapNotNull { ((it as? JsonObject)?.get("body") as? JsonPrimitive)?.contentOrNull }.toSet()
+        val body = if (!numbered || name !in taken) name else generateSequence(2) { it + 1 }.map { "$name $it" }.first { it !in taken }
         val base = PackUpload.shortcodeFromFile(fileName, kind.name).take(PackUpload.MAX_SHORTCODE - SHORTCODE_ROOM)
         val shortcode = PackUpload.uniqueShortcode(base, images.keys.toMutableSet())
         val info = linkedMapOf<String, JsonElement>(
@@ -94,11 +102,11 @@ object CosmeticUploads {
         val image = linkedMapOf<String, JsonElement>(
             "url" to JsonPrimitive(url),
             "usage" to JsonArray(usageOf(kind).map { JsonPrimitive(it) }),
-            "body" to JsonPrimitive(bodyOf(fileName, kind.name)),
+            "body" to JsonPrimitive(body),
             "mimetype" to JsonPrimitive(mimetype),
             "info" to JsonObject(info),
         )
-        return Added(withImage(existing, shortcode, JsonObject(image)), shortcode)
+        return Added(withImage(existing, shortcode, JsonObject(image)), shortcode, body)
     }
 
     /** [existing] with the image under [shortcode] added or replaced; a missing `pack` object is created */

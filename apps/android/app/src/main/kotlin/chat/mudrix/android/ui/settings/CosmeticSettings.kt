@@ -141,8 +141,8 @@ private suspend fun uploadCosmetic(session: MatrixSession, context: Context, uri
     }
     // The photo picker gives a number instead of the file's name, which says nothing in the list
     val fileName = name?.takeUnless { it.substringBeforeLast('.').all(Char::isDigit) }
-        ?: L10n.format("settings.cosmetics.kind.${kind.name}")
-    return CosmeticPackStore.uploadPersonal(session, kind, data, mimetype, fileName)
+    val label = L10n.format("settings.cosmetics.kind.${kind.name}")
+    return CosmeticPackStore.uploadPersonal(session, kind, data, mimetype, fileName ?: label, numbered = fileName == null)
 }
 
 /** The cosmetics that come with the app, by kind */
@@ -297,6 +297,7 @@ internal fun CosmeticsSettings(onBack: () -> Unit) {
         scope.launch {
             uploading += 1
             val done = mutableListOf<CosmeticPackStore.Uploaded>()
+            var problem: String? = null
             try {
                 for (uri in uris) {
                     try {
@@ -305,16 +306,21 @@ internal fun CosmeticsSettings(onBack: () -> Unit) {
                         uploads = CosmeticUploads.itemsOf(uploaded.content)
                         uploadsUnreadable = false
                     } catch (e: UploadRejected) {
-                        CopyToast.show(e.message.orEmpty(), CopyToast.Kind.error)
+                        problem = e.message.orEmpty()
                     }
                 }
             } catch (e: Exception) {
-                fail(e)
+                problem = L10n.format("common.saveFailed", e.text)
             } finally {
                 uploading -= 1
             }
-            if (done.size == 1) CopyToast.show(uploadedText(target, done[0].body))
-            if (done.size > 1) CopyToast.show(L10n.format("settings.cosmetics.uploadsDone"))
+            // Only one message fits, and the ones that worked are already in the grid
+            val failed = problem
+            when {
+                failed != null -> CopyToast.show(failed, CopyToast.Kind.error)
+                done.size == 1 -> CopyToast.show(uploadedText(target, done[0].body))
+                done.size > 1 -> CopyToast.show(L10n.format("settings.cosmetics.uploadsDone"))
+            }
             // One file is one you want to wear; several are a collection to pick from
             if (uris.size == 1 && done.size == 1) {
                 val one = done[0]

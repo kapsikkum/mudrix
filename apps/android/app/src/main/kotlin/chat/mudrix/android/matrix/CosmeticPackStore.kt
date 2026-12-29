@@ -128,16 +128,19 @@ object CosmeticPackStore {
         bytes: ByteArray,
         mimetype: String,
         fileName: String,
+        numbered: Boolean = false,
     ): Uploaded {
         val client = session.client ?: error("not signed in")
         val url = client.uploadMedia(bytes, mimetype)
         var shortcode = ""
+        var body = ""
         val content = updatePersonal(session) { existing ->
-            CosmeticUploads.withUpload(existing, kind, url, mimetype, bytes.size.toLong(), fileName)
-                .also { shortcode = it.shortcode }
-                .content
+            val added = CosmeticUploads.withUpload(existing, kind, url, mimetype, bytes.size.toLong(), fileName, numbered)
+            shortcode = added.shortcode
+            body = added.body
+            added.content
         }
-        return Uploaded(url, shortcode, CosmeticUploads.bodyOf(fileName, kind.name), content)
+        return Uploaded(url, shortcode, body, content)
     }
 
     /** Changes the name an upload is shown under; returns the pack as it is now */

@@ -143,6 +143,8 @@ final class CosmeticStore: ObservableObject {
     private struct Prepared {
         let mxc: String
         let fileName: String
+        /// The picture came without a name, so it is called after its kind and gets a number
+        let numbered: Bool
         let mimetype: String
     }
 
@@ -167,7 +169,8 @@ final class CosmeticStore: ObservableObject {
                 var content = pack
                 added = []
                 for file in prepared {
-                    let result = try CosmeticUpload.adding(to: content, kind: kind, fileName: file.fileName, url: file.mxc,
+                    let result = try CosmeticUpload.adding(to: content, kind: kind, fileName: file.fileName,
+                                                           numbered: file.numbered, url: file.mxc,
                                                            mimetype: file.mimetype)
                     content = result.content
                     added.append(CosmeticPackItem(shortcode: result.shortcode, name: result.name, url: file.mxc, kind: kind,
@@ -211,7 +214,9 @@ final class CosmeticStore: ObservableObject {
                 show(.unsupported, kind: kind)
                 return nil
             }
-            return try await send(data, fileName: CosmeticUpload.fallbackName(of: kind), kind: kind, session: session)
+            // Photos doesn't give the name of the file
+            let name = NSLocalizedString("settings.cosmetics.kind.\(kind.rawValue)", comment: "")
+            return try await send(data, fileName: name, numbered: true, kind: kind, session: session)
         case .file(let url):
             let scoped = url.startAccessingSecurityScopedResource()
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
@@ -232,7 +237,7 @@ final class CosmeticStore: ObservableObject {
         return (try? handle.read(upToCount: 12)) ?? Data()
     }
 
-    private func send(_ data: Data, fileName: String, kind: CosmeticKind, session: MatrixSession) async throws -> Prepared? {
+    private func send(_ data: Data, fileName: String, numbered: Bool = false, kind: CosmeticKind, session: MatrixSession) async throws -> Prepared? {
         let mimetype = CosmeticUpload.mimetype(of: data)
         if let problem = CosmeticUpload.check(mimetype: mimetype, size: data.count, kind: kind) {
             show(problem, kind: kind)
@@ -240,7 +245,7 @@ final class CosmeticStore: ObservableObject {
         }
         guard let mimetype else { return nil }
         let mxc = try await session.uploadMedia(data, mimeType: mimetype)
-        return Prepared(mxc: mxc, fileName: fileName, mimetype: mimetype)
+        return Prepared(mxc: mxc, fileName: fileName, numbered: numbered, mimetype: mimetype)
     }
 
     private func show(_ problem: CosmeticUpload.Problem, kind: CosmeticKind) {

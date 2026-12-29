@@ -19,12 +19,15 @@ struct ProfileCardView<MenuButton: View, HandleBadge: View, Below: View>: View {
     /// Under the badges, still on the card
     @ViewBuilder let below: () -> Below
 
+    @EnvironmentObject private var prefs: AppPreferences
     @Environment(\.theme) private var theme
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
 
     var body: some View {
         VStack(spacing: 0) {
             ProfileBannerHeader(userId: userId, name: name, avatarUrl: avatarUrl, accent: profile.accent,
                                 decoration: profile.avatarDecoration, menu: menu)
+                .environment(\.playsDecorations, !prefs.reducesMotion(systemSetting: systemReduceMotion))
             identity
             below()
         }

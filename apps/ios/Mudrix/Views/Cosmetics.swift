@@ -19,6 +19,30 @@ extension EnvironmentValues {
         get { self[OnNameplateKey.self] }
         set { self[OnNameplateKey.self] = newValue }
     }
+
+    /// Avatar decorations play here, as on a profile card; in lists they stay still
+    var playsDecorations: Bool {
+        get { self[PlaysDecorationsKey.self] }
+        set { self[PlaysDecorationsKey.self] = newValue }
+    }
+}
+
+private struct PlaysDecorationsKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+/// A picture that covers its whole box and is cut off below when it is taller, as effects are on the web
+private struct CoveringPicture<Picture: View>: View {
+    let size: CGSize
+    @ViewBuilder let picture: () -> Picture
+
+    var body: some View {
+        Color.clear
+            .overlay(alignment: .top) {
+                picture().aspectRatio(size.width / max(size.height, 1), contentMode: .fill)
+            }
+            .clipped()
+    }
 }
 
 /// A pack cosmetic's image, fetched with the session's own login
@@ -44,17 +68,18 @@ struct CosmeticImage: View {
 /// A pack cosmetic that plays when it is animated (GIF, APNG, WebP)
 struct CosmeticAnimatedImage: View {
     let url: String
+    /// Covers the whole box instead of fitting in it
+    var covers = false
 
     @Environment(\.mediaLoader) private var mediaLoader
     @State private var image: UIImage?
 
     var body: some View {
         Group {
-            if let image, image.images != nil {
-                AnimatedImageView(image: image, contentMode: .scaleAspectFit)
-                    .allowsHitTesting(false)
+            if let image, covers {
+                CoveringPicture(size: image.size) { picture(image) }
             } else if let image {
-                Image(uiImage: image).resizable().scaledToFit()
+                picture(image).scaledToFit()
             } else {
                 Color.clear
             }
@@ -64,6 +89,16 @@ struct CosmeticAnimatedImage: View {
             if let full = await mediaLoader?.image(for: .object(["url": .string(url)]), thumbnailSize: nil, animated: true) {
                 image = full
             }
+        }
+    }
+
+    @ViewBuilder
+    private func picture(_ image: UIImage) -> some View {
+        if image.images != nil {
+            AnimatedImageView(image: image, contentMode: .scaleAspectFit)
+                .allowsHitTesting(false)
+        } else {
+            Image(uiImage: image).resizable()
         }
     }
 }
@@ -79,7 +114,9 @@ struct CosmeticIntroImage: View {
     var body: some View {
         Group {
             if let image {
-                AnimatedImageView(image: image, contentMode: .scaleAspectFit, loops: 1)
+                CoveringPicture(size: image.size) {
+                    AnimatedImageView(image: image, contentMode: .scaleAspectFit, loops: 1)
+                }
             } else {
                 Color.clear
             }
@@ -103,12 +140,16 @@ struct CosmeticDecoration: View {
     let value: CosmeticValue?
     let size: CGFloat
 
+    @Environment(\.playsDecorations) private var plays
+
     var body: some View {
         if let url = CosmeticPacks.mediaURL(value) {
-            CosmeticImage(url: url)
-                .frame(width: size * 1.2, height: size * 1.2)
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
+            Group {
+                if plays { CosmeticAnimatedImage(url: url) } else { CosmeticImage(url: url) }
+            }
+            .frame(width: size * 1.2, height: size * 1.2)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
         } else if case .id(let id)? = value, let image = BuiltinCosmetics.decoration(id) {
             Image(decorative: image)
                 .resizable()
@@ -313,7 +354,7 @@ struct CosmeticEffect: View {
                 } else if let intro, !introDone {
                     CosmeticIntroImage(url: intro) { introDone = true }
                 } else {
-                    CosmeticAnimatedImage(url: url)
+                    CosmeticAnimatedImage(url: url, covers: true)
                 }
             } else if case .id(let id)? = value, BuiltinEffectArt.draws(id) {
                 BuiltinProfileEffect(id: id)
