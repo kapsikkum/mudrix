@@ -152,6 +152,14 @@ final class MatrixSession: ObservableObject {
         await restore()
     }
 
+    /// The way out when an account can't be opened: signs it out, and the next saved one takes over
+    func signOutUnrestored() async {
+        guard client == nil, !isRestoring, let stored = SessionStore.active() else { return }
+        state = .restoring
+        await logout(stored.session.userId)
+        await restore()
+    }
+
     func discover(_ server: String) async throws -> ServerInfo {
         try await MudrixClient.discover(server: server)
     }

@@ -52,6 +52,9 @@ struct MudrixApp: App {
                         Button("common.retry") { Task { await session.retryRestore() } }
                             .buttonStyle(PrimaryButtonStyle())
                             .frame(maxWidth: WZ.Size.sidebar)
+                        Button("auth.signOut") { Task { await session.signOutUnrestored() } }
+                            .buttonStyle(SecondaryButtonStyle())
+                            .frame(maxWidth: WZ.Size.sidebar)
                     }
                     .padding(WZ.Space.space9)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)

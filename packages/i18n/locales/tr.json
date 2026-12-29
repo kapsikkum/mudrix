@@ -3226,6 +3226,19 @@
       "verifiedReset": "{{name}} kişisinin doğrulanmış kimliği sıfırlandı. Doğrulamayı geri çekene kadar mesaj gönderilemez.",
       "withdraw": "Doğrulamayı geri çek",
       "failed": "Kimlik güncellenemedi: {{error}}"
+    },
+    "signInAgain": {
+      "title": "Şifrelemeyi düzeltmek için yeniden giriş yap",
+      "short": "Diğer cihazların bu oturumu artık doğrulayamıyor.",
+      "why": "Bu cihazdaki şifreleme anahtarları artık sunucudakilerle aynı değil, bu yüzden diğer cihazların onu doğrulayamıyor. Oturumu kapatıp yeniden giriş yapmak bunu düzeltir.",
+      "enterKey": "Sonrasında eski mesajlarını okumak için kurtarma anahtarın gerekir. Şimdi gir: Mudrix oturumu kapatmadan önce anahtarın çalıştığını ve tüm mesaj anahtarlarının yedeklendiğini kontrol eder.",
+      "noKey": "Sonrasında eski mesajlarını okumak için bir kurtarma anahtarı gerekir ve henüz bir tane yok. Önce bir tane oluştur.",
+      "noWay": "Kurtarma anahtarın yok ve bu cihazda oluşturulamıyor. Sonrasında eski şifreli mesajlarını yalnızca başka bir cihazda oturumun hâlâ açıksa okuyabilirsin.",
+      "check": "Kontrol et ve oturumu kapat",
+      "skip": "Kontrol etmeden oturumu kapat",
+      "skipTitle": "Oturum kontrol edilmeden kapatılsın mı?",
+      "skipBody": "Kurtarma anahtarın çalışmazsa ve başka hiçbir cihazda oturumun açık değilse, eski şifreli mesajlarını artık okuyamazsın.",
+      "noBackup": "Anahtar doğru, ancak mesaj anahtarların onunla yedeklenmemiş. Oturumu şimdi kapatırsan eski mesajlarını kaybedebilirsin."
     }
   },
   "titleBar": {

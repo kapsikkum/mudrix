@@ -4247,6 +4247,15 @@ export class MudrixClient extends Remote {
     return runtime.call('MudrixClient.sessionKeysMismatch', this, []) as Promise<boolean>;
   }
 
+  /**
+   * Makes sure signing out loses no messages: the recovery key works, and every room key
+   * of this session is in the key backup (waits for the upload). Errors:
+   * `wrongRecoveryKey`, `noKeyBackup`.
+   */
+  checkRecoveryKey(recoveryKey: string): Promise<void> {
+    return runtime.call('MudrixClient.checkRecoveryKey', this, [recoveryKey]) as Promise<void>;
+  }
+
   watchEncryptionStatus(listener: (value: EncryptionStatus) => void): Subscription {
     return runtime.watch('MudrixClient.watchEncryptionStatus', this, [listener], Subscription);
   }

@@ -134,6 +134,14 @@ iOS delivered for the same event, so there is only ever one entry.
 
 ## Encryption keys
 
+- **A session whose keys don't match the server's has to sign in again** (#520, December 2026). Its keys can't be
+  repaired, since other devices refuse a session whose signing key changed. Web and desktop compare the two once per start, 15 seconds
+  after the first sync, and a second look a minute later has to agree. Before signing out, `checkRecoveryKey` makes sure
+  the recovery key opens the stored keys, that they fit the key backup, and that every room key is uploaded. It doesn't
+  call `recover`, which would publish a signature for the wrong keys, unless the backup is off.
+- **A session without its crypto store is never restored.** Core answers `storeMissing` and the apps sign out. Restoring
+  would make new keys under the old session, which is how a session gets into the state above. iOS keeps the account when
+  the app group is missing or only background work asked, because the store may just be out of reach.
 - Room-key **file** import/export (an exported `.txt` key file) is separate from the recovery key. The recovery key
   restores from server-side key backup and works on every platform including web. File import/export is offered where
   matrix-rust-sdk allows it (desktop and mobile, by path); on web it is not possible with the current SDK.

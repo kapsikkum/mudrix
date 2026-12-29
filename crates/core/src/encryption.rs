@@ -3,7 +3,7 @@ use std::{collections::BTreeMap, sync::Mutex};
 use futures_util::{pin_mut, stream, StreamExt};
 use matrix_sdk::{
     encryption::{
-        recovery::RecoveryState,
+        recovery::{RecoveryError, RecoveryState},
         verification::{
             CancelInfo, SasState, SasVerification, Verification, VerificationRequest,
             VerificationRequestState,
@@ -385,6 +385,74 @@ impl MudrixClient {
             tracing::warn!(%device_id, "the server publishes other keys for this session than its crypto store holds");
         }
         Ok(mismatch)
+    }
+
+    /// Makes sure signing out loses no messages: the recovery key opens the account's stored
+    /// keys, those keys fit the key backup on the server, and every room key of this session is
+    /// in that backup. Waits for the upload. Fails with `wrongRecoveryKey`, or with
+    /// `noKeyBackup` when the account keeps no backup that the recovery key can open.
+    ///
+    /// Reads only where it can. [`Self::recover`] would also sign this session's keys, which the
+    /// session this is for (see [`Self::session_keys_mismatch`]) must not publish.
+    pub async fn check_recovery_key(&self, recovery_key: &str) -> Result<()> {
+        use matrix_sdk::ruma::{
+            api::client::backup::get_latest_backup_info::v3::Request,
+            events::secret::request::SecretName,
+        };
+        use matrix_sdk_base::crypto::{
+            store::types::BackupDecryptionKey, types::RoomKeyBackupInfo,
+        };
+
+        let encryption = self.sdk().encryption();
+        let store = encryption
+            .secret_storage()
+            .open_secret_store(recovery_key.trim())
+            .await
+            .map_err(RecoveryError::from)?;
+        // The new session is verified with this one
+        let identity = store
+            .get_secret(SecretName::CrossSigningSelfSigningKey)
+            .await
+            .map_err(RecoveryError::from)?;
+        let backup_key = store
+            .get_secret(SecretName::RecoveryKey)
+            .await
+            .map_err(RecoveryError::from)?
+            .and_then(|key| BackupDecryptionKey::from_base64(&key).ok());
+        let (Some(_), Some(backup_key)) = (identity, backup_key) else {
+            return Err(Error::NoKeyBackup);
+        };
+        let latest = match self.sdk().send(Request::new()).await {
+            Ok(latest) => latest,
+            Err(error)
+                if error
+                    .as_client_api_error()
+                    .is_some_and(|e| e.status_code == 404) =>
+            {
+                return Err(Error::NoKeyBackup)
+            }
+            Err(error) => return Err(error.into()),
+        };
+        let info: RoomKeyBackupInfo = latest
+            .algorithm
+            .deserialize_as_unchecked()
+            .map_err(|e| Error::Sdk(format!("unreadable key backup: {e}")))?;
+        if !backup_key.backup_key_matches(&info) {
+            return Err(Error::NoKeyBackup);
+        }
+
+        let backups = encryption.backups();
+        if !backups.are_enabled().await {
+            // Only importing the keys turns the backup on
+            self.recover(recovery_key).await?;
+            if !backups.are_enabled().await {
+                return Err(Error::NoKeyBackup);
+            }
+        }
+        backups
+            .wait_for_steady_state()
+            .await
+            .map_err(|e| Error::Sdk(e.to_string()))
     }
 
     /// Reports the encryption status now and whenever recovery or verification changes.

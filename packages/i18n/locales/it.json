@@ -3226,6 +3226,19 @@
       "verifiedReset": "L'identità verificata di {{name}} è stata reimpostata. Non è possibile inviare messaggi finché non ritiri la verifica.",
       "withdraw": "Ritira verifica",
       "failed": "Impossibile aggiornare l'identità: {{error}}"
+    },
+    "signInAgain": {
+      "title": "Accedi di nuovo per riparare la crittografia",
+      "short": "Gli altri tuoi dispositivi non possono più verificare questa sessione.",
+      "why": "Le chiavi di crittografia di questo dispositivo non sono più quelle che il server conosce, quindi gli altri tuoi dispositivi non possono verificarlo. Per risolvere, esci e accedi di nuovo.",
+      "enterKey": "Dopo ti servirà la chiave di recupero per leggere i messaggi precedenti. Inseriscila ora: prima di farti uscire, Mudrix controlla che funzioni e che tutte le chiavi dei messaggi siano salvate.",
+      "noKey": "Dopo ti servirà una chiave di recupero per leggere i messaggi precedenti e non ne hai ancora una. Creane prima una.",
+      "noWay": "Non hai una chiave di recupero e su questo dispositivo non è possibile crearla. Dopo potrai leggere i vecchi messaggi cifrati solo se hai ancora effettuato l'accesso su un altro dispositivo.",
+      "check": "Controlla ed esci",
+      "skip": "Esci senza controllare",
+      "skipTitle": "Uscire senza controllare?",
+      "skipBody": "Se la chiave di recupero non funziona e non hai effettuato l'accesso su altri dispositivi, non potrai più leggere i vecchi messaggi cifrati.",
+      "noBackup": "La chiave è giusta, ma le chiavi dei tuoi messaggi non sono salvate con essa. Se esci ora potresti perdere i messaggi precedenti."
     }
   },
   "titleBar": {

@@ -54,6 +54,7 @@ import chat.mudrix.android.ui.settings.AddAccountScreen
 import chat.mudrix.android.ui.settings.EncryptionSetupScreen
 import chat.mudrix.android.ui.settings.EncryptionSetupState
 import chat.mudrix.android.ui.PrimaryButton
+import chat.mudrix.android.ui.SecondaryButton
 import chat.mudrix.android.ui.WizardLogo
 import chat.mudrix.android.ui.applyCaptureBlock
 import chat.mudrix.android.ui.followReducedMotion
@@ -384,6 +385,7 @@ private fun Root() {
                 Text(tr("auth.sessionLoadFailed"), style = wizardFont(WZ.FontSize.xxl, FontWeight.Bold), color = theme.textPrimary)
                 Text(state.message, style = wizardFont(WZ.FontSize.md), color = theme.textMuted, textAlign = TextAlign.Center)
                 PrimaryButton(tr("common.retry"), { scope.launch { session.retryRestore() } }, Modifier.widthIn(max = WZ.Size.sidebar))
+                SecondaryButton(tr("auth.signOut"), { scope.launch { session.signOutUnrestored() } }, Modifier.widthIn(max = WZ.Size.sidebar))
             }
         }
         MatrixSession.State.LoggedIn -> {

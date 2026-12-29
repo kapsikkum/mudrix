@@ -3226,6 +3226,19 @@
       "verifiedReset": "Se restableció la identidad verificada de {{name}}. No se pueden enviar mensajes hasta que retires la verificación.",
       "withdraw": "Retirar verificación",
       "failed": "No se pudo actualizar la identidad: {{error}}"
+    },
+    "signInAgain": {
+      "title": "Vuelve a iniciar sesión para reparar el cifrado",
+      "short": "Tus otros dispositivos ya no pueden verificar esta sesión.",
+      "why": "Las claves de cifrado de este dispositivo ya no son las que el servidor tiene para él, así que tus otros dispositivos no pueden verificarlo. Se arregla cerrando sesión y volviendo a entrar.",
+      "enterKey": "Después necesitarás tu clave de recuperación para leer los mensajes antiguos. Escríbela ahora: Mudrix comprueba que funciona y que todas tus claves de mensajes están guardadas antes de cerrar la sesión.",
+      "noKey": "Después necesitarás una clave de recuperación para leer los mensajes antiguos y todavía no tienes ninguna. Configura una primero.",
+      "noWay": "No tienes clave de recuperación y no se puede configurar una en este dispositivo. Después solo podrás leer tus mensajes cifrados antiguos si sigues con la sesión abierta en otro dispositivo.",
+      "check": "Comprobar y cerrar sesión",
+      "skip": "Cerrar sesión sin comprobar",
+      "skipTitle": "¿Cerrar sesión sin comprobar?",
+      "skipBody": "Si tu clave de recuperación no funciona y no tienes la sesión abierta en ningún otro dispositivo, ya no podrás leer tus mensajes cifrados antiguos.",
+      "noBackup": "La clave es correcta, pero tus claves de mensajes no están guardadas con ella. Si cierras sesión ahora, puedes perder mensajes antiguos."
     }
   },
   "titleBar": {

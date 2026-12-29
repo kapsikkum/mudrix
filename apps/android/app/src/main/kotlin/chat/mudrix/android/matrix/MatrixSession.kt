@@ -217,6 +217,17 @@ class MatrixSession(private val scope: CoroutineScope = MainScope()) {
         restore()
     }
 
+    /** The way out when an account can't be opened: signs it out, and the next saved one takes over */
+    suspend fun signOutUnrestored() {
+        if (client != null || isRestoring) return
+        val stored = SessionStore.active() ?: return
+        toCompletion {
+            state = State.Restoring
+            logout(stored.session.userId)
+            restore()
+        }
+    }
+
     suspend fun discover(server: String): ServerInfo = MudrixClient.discover(server)
 
     suspend fun login(server: String, identifier: LoginIdentifier, password: String) {

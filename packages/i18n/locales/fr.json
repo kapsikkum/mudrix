@@ -3226,6 +3226,19 @@
       "verifiedReset": "L'identité vérifiée de {{name}} a été réinitialisée. Aucun message ne peut être envoyé tant que vous n'avez pas retiré la vérification.",
       "withdraw": "Retirer la vérification",
       "failed": "Impossible de mettre à jour l'identité : {{error}}"
+    },
+    "signInAgain": {
+      "title": "Reconnectez-vous pour réparer le chiffrement",
+      "short": "Vos autres appareils ne peuvent plus vérifier cette session.",
+      "why": "Les clés de chiffrement de cet appareil ne sont plus celles que le serveur connaît, donc vos autres appareils ne peuvent pas le vérifier. Il suffit de vous déconnecter puis de vous reconnecter.",
+      "enterKey": "Vous aurez ensuite besoin de votre clé de récupération pour lire vos anciens messages. Saisissez-la maintenant : Mudrix vérifie qu'elle fonctionne et que toutes vos clés de messages sont sauvegardées avant de vous déconnecter.",
+      "noKey": "Il vous faudra ensuite une clé de récupération pour lire vos anciens messages, et vous n'en avez pas encore. Commencez par en créer une.",
+      "noWay": "Vous n'avez pas de clé de récupération et il est impossible d'en créer une sur cet appareil. Ensuite, vous ne pourrez lire vos anciens messages chiffrés que si vous êtes encore connecté sur un autre appareil.",
+      "check": "Vérifier et se déconnecter",
+      "skip": "Se déconnecter sans vérifier",
+      "skipTitle": "Se déconnecter sans vérifier ?",
+      "skipBody": "Si votre clé de récupération ne fonctionne pas et que vous n'êtes connecté sur aucun autre appareil, vous ne pourrez plus lire vos anciens messages chiffrés.",
+      "noBackup": "La clé est bonne, mais vos clés de messages ne sont pas sauvegardées avec elle. Si vous vous déconnectez maintenant, vous risquez de perdre d'anciens messages."
     }
   },
   "titleBar": {
