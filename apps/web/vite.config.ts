@@ -174,11 +174,20 @@ function denoisePlugin(): Plugin {
 }
 
 // Spellcheck dictionaries (Hunspell .aff/.dic from the dictionary-* devDependencies, one licence file
-// each) are served raw at <base>dictionaries/<lang>/{index.aff,index.dic,license} so they stay out
-// of the JS bundles and out of git: the dev server answers from node_modules, the build copies them
-// into dist/. Keep the language list in sync with src/util/spellcheck/languages.ts.
+// each) are served raw at <base>dictionaries/<lang>/{index.aff.txt,index.dic.txt,license.txt} so they
+// stay out of the JS bundles and out of git: the dev server answers from node_modules, the build
+// copies them into dist/. Keep the language list in sync with src/util/spellcheck/languages.ts.
+// The served names carry a `.txt` suffix the package files do not have: Tauri's asset protocol
+// falls back to `text/html` for unknown extensions, and the CEF runtime injects its init scripts
+// into `text/html` responses, corrupting the payload (see src/util/spellcheck/dictionaryPayload.ts,
+// whose DICTIONARY_AFF_FILE/DICTIONARY_DIC_FILE must match the served names below).
 const SPELLCHECK_DICTIONARIES = ['en', 'de', 'es', 'fr', 'it', 'nl', 'pl', 'pt', 'ru', 'tr'];
-const DICTIONARY_FILES = ['index.aff', 'index.dic', 'license'];
+/** [file in the dictionary-<lang> package, name it is served/emitted under] */
+const DICTIONARY_FILES: [string, string][] = [
+  ['index.aff', 'index.aff.txt'],
+  ['index.dic', 'index.dic.txt'],
+  ['license', 'license.txt'],
+];
 
 /** A file of a hoisted dependency, which npm may keep here or in the workspace root. */
 function packageFile(path: string): string {
@@ -204,23 +213,24 @@ function spellcheckDictionariesPlugin(): Plugin {
         const prefix = `${base}dictionaries/`;
         if (!path.startsWith(prefix)) return next();
         const [lang, file] = path.slice(prefix.length).split('/');
+        const source = DICTIONARY_FILES.find(([, served]) => served === file)?.[0];
         if (
           !SPELLCHECK_DICTIONARIES.includes(lang) ||
-          !DICTIONARY_FILES.includes(file) ||
-          !existsSync(dictionaryFile(lang, file))
+          !source ||
+          !existsSync(dictionaryFile(lang, source))
         ) {
           return next();
         }
         res.setHeader('Content-Type', 'text/plain; charset=utf-8');
-        res.end(readFileSync(dictionaryFile(lang, file)));
+        res.end(readFileSync(dictionaryFile(lang, source)));
       });
     },
     generateBundle() {
       for (const lang of SPELLCHECK_DICTIONARIES) {
-        for (const file of DICTIONARY_FILES) {
+        for (const [file, served] of DICTIONARY_FILES) {
           this.emitFile({
             type: 'asset',
-            fileName: `dictionaries/${lang}/${file}`,
+            fileName: `dictionaries/${lang}/${served}`,
             source: readFileSync(dictionaryFile(lang, file)),
           });
         }

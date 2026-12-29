@@ -1,4 +1,5 @@
 import { publicUrl } from '../publicUrl';
+import { DICTIONARY_AFF_FILE, DICTIONARY_DIC_FILE } from './dictionaryPayload';
 import { isSpellcheckAvailable, isSpellcheckLanguage } from './languages';
 import { isUserAccepted } from './personalDictionary';
 import type { WorkerRequest, WorkerResponse } from './spellcheck.worker';
@@ -92,8 +93,8 @@ function ensureLoaded(lang: string): Promise<boolean> {
     p = request({
       op: 'load',
       lang,
-      affUrl: publicUrl(`dictionaries/${lang}/index.aff`),
-      dicUrl: publicUrl(`dictionaries/${lang}/index.dic`),
+      affUrl: publicUrl(`dictionaries/${lang}/${DICTIONARY_AFF_FILE}`),
+      dicUrl: publicUrl(`dictionaries/${lang}/${DICTIONARY_DIC_FILE}`),
     }).then((res) => {
       clearTimeout(timer);
       const ok = !!res && 'ok' in res && res.ok;

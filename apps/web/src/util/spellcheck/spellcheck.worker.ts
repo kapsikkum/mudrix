@@ -1,4 +1,5 @@
 import { createSpeller, type Speller } from './spellcheckCore';
+import { assertDictionaryPayload } from './dictionaryPayload';
 
 export type WorkerRequest =
   | { id: number; op: 'load'; lang: string; affUrl: string; dicUrl: string }
@@ -12,17 +13,31 @@ export type WorkerResponse =
 
 const spellers = new Map<string, Promise<Speller | null>>();
 
-async function fetchBytes(url: string): Promise<Uint8Array> {
+async function fetchBytes(url: string): Promise<{ bytes: Uint8Array; contentType: string | null }> {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`${res.status} ${url}`);
-  return new Uint8Array(await res.arrayBuffer());
+  return {
+    bytes: new Uint8Array(await res.arrayBuffer()),
+    contentType: res.headers.get('content-type'),
+  };
 }
 
 function load(lang: string, affUrl: string, dicUrl: string): Promise<Speller | null> {
   let p = spellers.get(lang);
   if (!p) {
     p = Promise.all([fetchBytes(affUrl), fetchBytes(dicUrl)])
-      .then(([aff, dic]) => createSpeller(aff, dic))
+      .then(([aff, dic]) => {
+        // A response that is not the raw Hunspell text (e.g. wrapped in HTML by the CEF
+        // runtime) would load as an empty dictionary and mark every word incorrect;
+        // reject it so the language simply stays unchecked.
+        assertDictionaryPayload({
+          aff: aff.bytes,
+          dic: dic.bytes,
+          affContentType: aff.contentType,
+          dicContentType: dic.contentType,
+        });
+        return createSpeller(aff.bytes, dic.bytes);
+      })
       .catch(() => null);
     spellers.set(lang, p);
   }

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import {
   SPELLCHECK_LANGUAGES,
@@ -21,6 +22,12 @@ import {
   removePersonalWord,
   subscribePersonalWords,
 } from '../src/util/spellcheck/personalDictionary.ts';
+import {
+  assertDictionaryPayload,
+  DICTIONARY_AFF_FILE,
+  DICTIONARY_DIC_FILE,
+  dicWordCount,
+} from '../src/util/spellcheck/dictionaryPayload.ts';
 
 const words = (text: string) => tokenizeWords(text).map((t) => t.word);
 
@@ -203,4 +210,82 @@ test('the personal dictionary persists and notifies', () => {
     install(realStorage);
     reloadPersonalWords();
   }
+});
+
+test('dictionaries are served under .txt names the CEF runtime will not HTML-wrap', () => {
+  // Tauri serves unknown extensions as text/html and the CEF runtime injects init scripts
+  // into text/html responses, corrupting index.aff/index.dic into an HTML document. The
+  // .txt suffix keeps them text/plain everywhere; the Vite plugin must serve exactly the
+  // names the spellcheck client fetches.
+  assert.equal(DICTIONARY_AFF_FILE, 'index.aff.txt');
+  assert.equal(DICTIONARY_DIC_FILE, 'index.dic.txt');
+  const viteConfig = readFileSync(new URL('../vite.config.ts', import.meta.url), 'utf-8');
+  for (const pair of [
+    `['index.aff', '${DICTIONARY_AFF_FILE}']`,
+    `['index.dic', '${DICTIONARY_DIC_FILE}']`,
+    `['license', 'license.txt']`,
+  ]) {
+    assert.ok(viteConfig.includes(pair), `vite.config.ts must serve ${pair}`);
+  }
+  const client = readFileSync(
+    new URL('../src/util/spellcheck/spellcheck.ts', import.meta.url),
+    'utf-8'
+  );
+  assert.ok(client.includes('DICTIONARY_AFF_FILE'), 'spellcheck.ts must fetch DICTIONARY_AFF_FILE');
+  assert.ok(client.includes('DICTIONARY_DIC_FILE'), 'spellcheck.ts must fetch DICTIONARY_DIC_FILE');
+  assert.equal(/index\.(aff|dic)`/.test(client), false, 'no bare .aff/.dic fetches left');
+});
+
+test('dictionary payload validation accepts raw Hunspell text', () => {
+  const enc = (s: string) => new TextEncoder().encode(s);
+  const good = {
+    aff: enc('SET UTF-8\nTRY esianrtol\n'),
+    dic: enc('49568\nhello\nworld\n'),
+    affContentType: 'text/plain',
+    dicContentType: 'text/plain; charset=utf-8',
+  };
+  assertDictionaryPayload(good); // does not throw
+  assertDictionaryPayload({ ...good, affContentType: null, dicContentType: null });
+  assert.equal(dicWordCount(good.dic), 49568);
+  assert.equal(dicWordCount(enc('3\r\none\ntwo\nthree\n')), 3);
+  assert.equal(dicWordCount(enc('\uFEFF7\none\n')), 7);
+});
+
+test('dictionary payload validation rejects HTML-wrapped or count-less responses', () => {
+  const enc = (s: string) => new TextEncoder().encode(s);
+  // The shape the CEF runtime returned for the real files: the raw text inside an HTML
+  // document carrying injected init scripts, served as text/html.
+  const wrappedAff = enc(
+    '<html><head><script>init()</script></head><body>SET UTF-8\n</body></html>'
+  );
+  const wrappedDic = enc(
+    '<html><head><script>init()</script></head><body>2\nhello\nworld\n</body></html>'
+  );
+  const raw = {
+    aff: enc('SET UTF-8\n'),
+    dic: enc('2\nhello\nworld\n'),
+    affContentType: 'text/plain',
+    dicContentType: 'text/plain',
+  };
+  const bad: Array<[string, Parameters<typeof assertDictionaryPayload>[0]]> = [
+    ['aff served as html', { ...raw, aff: wrappedAff, affContentType: 'text/html' }],
+    ['dic served as html', { ...raw, dic: wrappedDic, dicContentType: 'text/html; charset=utf-8' }],
+    ['uppercase html type', { ...raw, dicContentType: 'TEXT/HTML' }],
+    ['html-wrapped dic mislabelled text/plain', { ...raw, dic: wrappedDic }],
+    ['html-wrapped aff mislabelled text/plain', { ...raw, aff: wrappedAff }],
+    ['dic without a word count', { ...raw, dic: enc('hello\nworld\n') }],
+    ['dic count is not positive', { ...raw, dic: enc('0\n') }],
+    ['empty aff', { ...raw, aff: new Uint8Array() }],
+    ['empty dic', { ...raw, dic: new Uint8Array() }],
+  ];
+  for (const [label, payload] of bad) {
+    assert.throws(
+      () => assertDictionaryPayload(payload),
+      /invalid spellcheck dictionary payload/,
+      label
+    );
+  }
+  assert.equal(dicWordCount(wrappedDic), null);
+  assert.equal(dicWordCount(enc('hello\n')), null);
+  assert.equal(dicWordCount(new Uint8Array()), null);
 });
